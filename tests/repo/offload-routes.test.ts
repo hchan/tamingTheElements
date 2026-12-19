@@ -58,7 +58,7 @@ describe('offload-routes.json', () => {
   });
   it('gives every measure route the cpu group (measure jobs run in the job server cpu group)', () => {
     const measure = data.routes.filter((r) => r.placement === 'measure');
-    expect(measure.length).toBeGreaterThan(0);
+    expect(measure.map((r) => r.job)).toEqual(['balance:compare', 'sim:match', 'fun:*', 'ability:*', 'assets:bake']);
     for (const r of measure) expect(r.group, `${r.job} needs group "cpu"`).toBe('cpu');
     for (const r of data.routes) if (r.placement !== 'measure') expect(r.group).toBeUndefined();
   });

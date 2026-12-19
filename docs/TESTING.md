@@ -6,13 +6,13 @@ How to run, place and write tests. Run everything with `corepack pnpm <script>` 
 
 | Command | What it runs |
 |---|---|
-| `pnpm test` | Vitest projects `core` and `repo` (node): unit tests in `src/**/*.test.ts`, plus `tests/repo/` and `tests/lint/` |
+| `pnpm test` | Vitest projects `core` and `repo` (node): unit tests in `src/**/*.test.ts`, plus `tests/repo/`, `tests/lint/` and `tests/sim/` |
 | `pnpm test:legacy` | Vitest project `legacy`: `tests/legacy/**`, integrity of the recorded legacy fixtures (no legacy code runs) |
 | `pnpm oracle:restore` | Opt-in: extract the legacy game from git tag `legacy-crafty-1.0` into the gitignored `.oracle` directory (never `user.properties`) |
 | `pnpm test:oracle` | Vitest project `oracle`: `tests/oracle/**` characterization tests that run the restored legacy code in `node:vm`; without `.oracle` one skipped placeholder prints how to restore it |
 | `pnpm test:browser` | Vitest project `browser`: `tests/browser/**/*.browser.test.ts` in headless Chromium, Firefox and WebKit (local runner; `pnpm test:browser:pc` routes the same run to the PC cpu-short lane through the e2e router kind `vitest-browser`, PC only, no Mac fallback; engines come from `playwright install chromium firefox webkit` in the PC clone) |
 | `pnpm e2e` | Playwright (`playwright.config.ts`): `tests/e2e/*.spec.ts` against `vite build --mode test` (written to the per-checkout `tte-e2e-build` directory inside the git dir, never `dist/`) served by `vite preview` through `tools/ci/e2e-server.ts` on the checkout's own port (`tools/ci/e2e-port.ts`; `E2E_PORT=n` picks another port for parallel worktrees) |
-| `pnpm visual:capture`, `visual:pacing`, `visual:regress`, `visual:update` | Visual QA (`playwright.visual.config.ts`, `tests/visual/`): screenshots, videos, frame pacing and screenshot regression; `ci:local --visual` adds them. See [VISUAL-QA.md](VISUAL-QA.md) |
+| `pnpm visual:capture`, `visual:abilities`, `visual:stills`, `visual:pacing`, `visual:regress`, `visual:update` | Visual QA (`playwright.visual.config.ts`, `tests/visual/`): screenshots, videos, frame pacing and screenshot regression; `ci:local --visual` adds them. See [VISUAL-QA.md](VISUAL-QA.md) |
 | `pnpm golden:record` | `tools/gen/record-golden.ts`: rewrites the bot-vs-bot goldens in `tests/fixtures/replays/`; `--ruleset arcade` writes only the Arcade goldens (`arcade-1v1.replay.json`: scripted AI; `arcade-moves`, `arcade-weather` and the 2v2 `arcade-tag`: hand-scripted inputs from `tools/gen/arcade-moves.ts`) and leaves the Classic goldens alone |
 | `pnpm fun:gates` | `tools/ci/fun-gates.ts`: the nightly fun gates. Plays Arcade (AI level 3, all 66 pairings, `--seeds 8`, `--team-sizes 1,2`) headlessly, judges round length, time-over rate, stalemate (stall) rate, first-hit time, combo median/p90, hits per minute, comeback rate, multi-hit combo share and the per-race win-rate spread (worst/best race) against the inclusive bands in the committed `tools/ci/fun-gates.json`, plus a latency mark (wall ms per sim second); writes `out/fun-gates.json`, exits 1 on a miss (`--no-fail` to only report). Manual dispatch only (`.github/workflows/nightly-fun-gates.yml`, schedule removed 2026-11-17 to save Actions minutes); run `pnpm fun:gates` locally; not in PR CI. Move a band only on purpose, with `pnpm fun:noise` numbers in the commit. Metric maths: `tests/repo/fun-gates.test.ts` |
 | `pnpm fun:noise` | `tools/ci/fun-noise.ts`: one (team size, AI level) configuration (`--team-size`, `--ai-level`) played in several seed blocks (`--blocks 4 --block-size 8`, all pairings); prints per metric the block min / mean / max against the tight fun-gate bands, to size the noise before moving a band. Headless, minutes per configuration; run the four of 1v1/2v2 x AI level 2/3 in parallel |
@@ -27,8 +27,8 @@ How to run, place and write tests. Run everything with `corepack pnpm <script>` 
 | `pnpm lint`, `pnpm typecheck`, `pnpm depcruise`, `pnpm build` | ESLint (including the `src/core` determinism bans; `tools/**/*.{ts,mts,mjs,cjs}` is linted too, without type info and with `no-explicit-any`, non-null assertions, `no-console`, `no-useless-assignment`, `no-dynamic-delete` and `no-require-imports` relaxed), `tsc -b`, dependency rules, typecheck plus Vite build |
 
 Pre-merge set (the local gate is the per-commit check; GitHub Actions runs only once a day, see [DEPLOYMENT.md](DEPLOYMENT.md), and runs `test:coverage` (which includes the `dom` project that `pnpm test` skips) and `test:browser` but NOT e2e):
-`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build && pnpm e2e`.
-Run `pnpm e2e` (and `pnpm e2e:pages` when the base path or build changed) before pushing (it routes to the GPU PC by default, see "Routing e2e to the PC"); it is no longer a CI job.
+`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build`.
+Browser runs are not part of the pre-merge set: the full `pnpm e2e` is the nightly safety net on the GPU PC (see the push rule below), and `pnpm e2e:smoke` or `pnpm e2e:pages` (when the base path or build changed) are optional checks for risky changes (PC only, see "Routing e2e to the PC"); e2e is not a CI job.
 
 `pnpm size:check` (after `build`) enforces the structural bundle checks (menu is Phaser-free and sim-free; there are no byte budgets); see [PERFORMANCE.md](PERFORMANCE.md).
 
@@ -45,8 +45,8 @@ workers (`VITEST_MAX_WORKERS`, a quarter of the cores, minimum 2) whenever load1
 `tools/ci/gate.ts`; an explicit `VITEST_MAX_WORKERS` wins); this changes only how many files run at once, never the results.
 The slow property cases carry an explicit 900 s timeout, a hang guard that asserts nothing.
 Vitest `testTimeout` and `hookTimeout` are both 240 s in every project (`TEST_TIMEOUT_MS` in `vitest.config.ts`; the vitest hook default of 10 s
-failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 900 s
-guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
+failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 300 s
+guard, Python dumps its stack and exits at 280 s via `faulthandler.dump_traceback_later`, so a hang is a red naming the stuck line). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
 (`LOAD_SKIP_FACTOR`); correctness and allocation checks always run. Never add retries or loosen assertions for load.
 
 ### Builder checklist
@@ -54,6 +54,8 @@ guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skippe
 1. Verify the item still reproduces on current `main` (it may already be fixed by a merge).
 2. Rebase the worktree on `main` before the final gate.
 3. Run `pnpm check:pc` (the same checks as one PC unit-lane job, no Mac load; exit 94 means the PC is down: report it) or, on the Mac, `pnpm check:builder` (changed-file tests, tsc, depcruise when a `src/**/*.ts` file changed, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (a builder's green `gate:fast --base main` lets the merge skip when main has not moved); which check runs when is the canonical [cadence table](OPTIMISTIC-CI.md#cadence).
+   Never pipe a check through `tail` (it loses the exit code): redirect to a log and record the code, `pnpm check:builder > .scratch/check.log 2>&1; echo rc=$? >> .scratch/check.log`, then read the log.
+   `pnpm check:builder --pc-only --mq-subject "Merge <what> (<WP id>)"` queues the branch at the front of the merge queue (line 2 of `TTE_MQ_QUEUE`, default `~/claudetmp/mq.queue`) when the PC gate exits 0; any other exit queues nothing.
    Never pipe a check through `tail` (its exit code replaces the real one): run `corepack pnpm -s check:quick` (typecheck, depcruise, eslint of changed files, no pipe; real exits in `.scratch/check-quick/exit-<step>.txt`, one summary line).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
@@ -89,7 +91,7 @@ Example: `SIM_FUZZ_RUNS=500 SIM_FUZZ_TICKS=1500 pnpm test`. Single file: `pnpm e
 | End to end (real browser, real build) | `tests/e2e/*.spec.ts` |
 | Accessibility (axe audit, keyboard-only, reduce motion, rebinding, gamepad, announcements) | `tests/e2e/a11y.spec.ts`, `keyboard.spec.ts`, `a11y-features.spec.ts`; see [ACCESSIBILITY.md](ACCESSIBILITY.md) |
 | Hit feedback (fake sinks: 100% feedback coverage over real Arcade matches, reduced motion; the V6 flash in the browser) | `src/game/fx/event-fx.test.ts`, `src/game/views/character-view.test.ts`, `src/game/hud/arcade-hud.test.ts`, `tests/e2e/arcade-juice.spec.ts`, `tests/e2e/manual-fx-age.spec.ts`, `src/game/hud/combo-anchor.test.ts`, `tests/e2e/combo-anchor.spec.ts` (anchored combo counter; long gate) |
-| Arcade Versus (setup builder, Arcade AI levels, recorded flag, no storage access; no save store in its modules; 2v2: team-size and partner parsing, the AI's seeded partner, the per-hero AI, every hero's end state; e2e: on the menu by default, hit, super from X and the touch button, KO, results, rematch, save untouched; the 2v2 picker, tag on 3 and the touch Tag button, KO entrance, 2v2 results) | `src/game/app/arcade-setup.test.ts`, `tests/repo/arcade-no-save-writes.test.ts`, `tests/e2e/arcade.spec.ts`, `tests/e2e/arcade-tag.spec.ts`; the production path (`?ff=` ignored, on by default, lazy chunk under the Pages subpath) in `tests/e2e-pages/pages-arcade.spec.ts` |
+| Arcade Versus (setup builder, Arcade AI levels, recorded flag, no storage access; no save store in its modules; 2v2: team-size and partner parsing, the AI's seeded partner, the per-hero AI, every hero's end state; e2e: on the menu by default, hit, super from X and the touch button, KO, results, rematch, save untouched; the 2v2 picker, tag on 3 and the touch Tag button, KO entrance, 2v2 results; 3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, three KOs a round, results with all six; reduced motion keeps the call full size; swap press: one tag per press and the cooldown message; KO entrance size and edge clipping at each viewport; swap flash) | `src/game/app/arcade-setup.test.ts`, `tests/repo/arcade-no-save-writes.test.ts`, `tests/e2e/arcade.spec.ts`, `tests/e2e/arcade-tag.spec.ts`; the production path (`?ff=` ignored, on by default, lazy chunk under the Pages subpath) in `tests/e2e-pages/pages-arcade.spec.ts` |
 | Online quick match through the relay (the spec builds its own bundle; no @smoke online spec; `?ff=netbot`, `?netsim=` and `__TTE__.net()` are dev/test only; `LockstepSession.checkpoints()` unit test) | `src/testing/net/checkpoints.test.ts`, `tests/e2e/online-quick.spec.ts` |
 | Tester mode (cheat core, session and save slot, UI pieces, e2e) | `src/core/tester/tester.test.ts`, `src/game/platform/tester/session.test.ts`, `src/ui/tester/tester-ui.test.ts`, `tests/e2e/tester-mode.spec.ts`; see [TESTER-MODE.md](TESTER-MODE.md) |
 | Legacy loader stubs (Crafty, jQuery, DOM, clock, seeded random) | `src/testing/legacy/` |
@@ -150,6 +152,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 
 ### Read-only CI helpers (run by hand with `tsx`)
 
+- `pnpm mutant <file> <sed-expr> <vitest-file>...` (`tools/dev/mutant.ts`): applies one `sed -E` mutant, runs vitest on the named files, always restores the file (also on failure or Ctrl-C), prints KILLED (exit 0) or SURVIVED (exit 1); exit 2 when the expression leaves the file unchanged.
 - `tools/ci/dropped-test-cases.ts [baseRef=main] [headRef=HEAD]`: warns when a merge or rebase result lost `it(`/`test(` cases the base ref had (exit 0 clean, 1 cases dropped).
 - `tools/ci/guards-for-files.ts [base=main]`: maps changed files to the `tests/repo` guard tests that read them, one test file per line, so a rebase fixer resolving a conflict in `src/` runs the source guards too.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).
@@ -280,6 +283,7 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?manual=1` | The demo arena starts paused so a test steps every tick | `src/game/scenes/arena-probe.ts` |
 | `?netsim=lat:..,jitter:..,loss:..,dup:..,seed:..` | Simulated network conditions for an online match | `src/game/net/netsim.ts`, `src/game/app/online-arena.ts` |
 | `?matchticks=<N>` | Ends an online match as a draw at tick N | `src/game/app/online-arena.ts` |
+| `?stallticks=<N>` | Online lockstep stall timeout in ticks (the online-result rig passes 1500) | `src/game/app/online-arena.ts`, `src/game/scenes/launch.ts` |
 
 ## Writing a new ability or character test
 
@@ -489,7 +493,7 @@ A red 23:00 precheck (`gate:commit`) records its failing test names (vitest FAIL
 - `red`: finished with failures. `failed` lists file and title; `unrecorded` is the subset not covered by `tools/ci/known-red.json`. Those are the ones to act on.
 - `pending`: submitted, not collected. Normal between 23:00 and 02:00 (or until the retries end at 04:30). If it is still pending the next day, collect did not run or could not finish: run `pnpm nightly:collect`.
 - `not-run`: nothing was learned, never read it as pass. `reason` says why: `git fetch failed`, `could not prepare the nightly worktree`, `no job id from the router`, `submit failed`, or the router exit code below.
-- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 PC refused the job, 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
+- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 frames stall (the PC frame preflight failed; `nightly:status` prints it as "PC refused the job"), 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
 - **Stale:** a status whose `finishedAt` (or `startedAt`) is over 36 h old prints `STALE` and counts as `not-run`. It means a night was missed (Mac asleep or off, agents not installed, submit never reached the PC). Warning only; nothing blocks a push on it yet.
 - `nightly-e2e.ts` exits 2 (and runs nothing) if `CI`, `TTE_E2E_LOCAL` or `TTE_ALLOW_MAC_E2E` is set in its environment. There is no Mac fallback by design.
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
-import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
+import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
@@ -125,5 +126,19 @@ describe('tutorial steps', () => {
     p = advance(p, hit(3));
     expect(currentStep(p)?.id).toBe('weather');
     expect(advance(p, hit(3))).toBe(p);
+  });
+});
+
+describe('Lesson 2 prompt keys', () => {
+  const lesson2 = (s: readonly { id: string; prompt: string }[]): string => s.find((x) => x.id === 'ability')?.prompt ?? '';
+  it('names Charge and its box number (8, as on the action bar), never a Melee action', () => {
+    const p = lesson2(TUTORIAL_STEPS);
+    expect(p).toContain('Charge (8)');
+    expect(p).not.toContain('Melee (H)');
+  });
+  it('shows the rebound key when Charge is moved to J', () => {
+    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'charge', ['KeyJ'])));
+    expect(p).toContain('Charge (J)');
+    expect(p).not.toContain('(H)');
   });
 });

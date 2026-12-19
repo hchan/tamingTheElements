@@ -85,7 +85,7 @@ describe('parry (rule: a guard press up to 8 ticks before a hit; no damage, 10 t
     s.arcade[T(1, ArcadeT.meter)] = METER_BAR;
     const ev: SimEvent[] = [...step(world, [G, Cmd.super])];
     for (let t = 0; t < 60; t++) ev.push(...step(world, [G, 0]));
-    expect(of(ev, SimEventKind.hitConfirmed).length).toBeGreaterThan(0);
+    expect(of(ev, SimEventKind.hitConfirmed)).toHaveLength(5);
     expect(of(ev, SimEventKind.guarded)).toEqual([]);
     expect(of(ev, SimEventKind.parried)).toEqual([]);
   });

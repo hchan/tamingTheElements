@@ -3,7 +3,7 @@
 // Offline and deterministic: integer degrees through a Q14 sine table, Q16 fixed-point affine matrices, nearest-neighbour sampling,
 // integer alpha compositing and png-lite output, so the bytes depend only on the inputs. W, SW and NW are never baked: resolveRow
 // mirrors them from E, SE and NE at runtime.
-// Opt-in upgrades for painted (portrait) rigs (ADR-0033): a per-rig `frame` size and `box`, `sample: "ss2"` (a 2x supersampled
+// Opt-in upgrades for painted (portrait) rigs (ADR-0020): a per-rig `frame` size and `box`, `sample: "ss2"` (a 2x supersampled
 // triangle-mesh render with bilinear taps on premultiplied integer RGBA, box-filtered down), `res` (art px per frame px), bones
 // with Q8 skin weights (on a regular grid, or on a free-form `verts`/`tris` mesh whose duplicated vertices are seams), per-direction static offsets, wave/noise deformers, alpha/bright channels and additive parts. Rigs that do
 // not opt in bake byte-identically to before.
@@ -56,7 +56,7 @@ export function bakeRigs(files: SourceFiles, reuseLock?: string): BakeResult {
   const errors: string[] = [];
   const byRig = new Map<string, Map<string, Uint8Array>>();
   for (const [path, bytes] of [...files].sort(byPath)) {
-    if (path === LOCK_NAME || path.endsWith('.gitkeep')) continue;
+    if (path === LOCK_NAME || path === POST_BAKE_NAME || path.endsWith('.gitkeep')) continue;
     const m = FILE_RE.exec(path);
     if (!m) {
       errors.push(`${path}: unexpected file (expected <rig>/rig.json, license.txt, prep.lock.json, parts/<name>.png or keys/<action>/<dir>/<NN>.png)`);
@@ -201,13 +201,32 @@ const lockedOutputs = (lock: string | undefined): string[] => {
   }
 };
 
+/** rel path under the sheets dir -> the sha256 its post-bake script leaves (imgWorkArea/rigs/post-bake.json, key `files`). */
+export type PostBake = Readonly<Record<string, { readonly script: string; readonly sha256: string }>>;
+export const POST_BAKE_NAME = 'post-bake.json';
+function readPostBake(rigsDir: string): PostBake {
+  const p = join(rigsDir, POST_BAKE_NAME);
+  return existsSync(p) ? ((JSON.parse(readFileSync(p, 'utf8')) as { files?: PostBake }).files ?? {}) : {};
+}
+
 /** What `--check` reports: LOCK_NAME if the lock differs, outputs that are missing or differ, and orphans of the previous lock. */
-export function staleFiles(res: BakeResult, prevLock: string | undefined, readOutput: (rel: string) => Uint8Array | undefined): string[] {
+export function staleFiles(
+  res: BakeResult,
+  prevLock: string | undefined,
+  readOutput: (rel: string) => Uint8Array | undefined,
+  post: PostBake = {},
+): string[] {
   const stale: string[] = [];
   if (prevLock !== res.lock) stale.push(LOCK_NAME);
+  // A post-baked file (rewritten by a script after the bake) is judged by its recorded hash, not by the raw bake bytes.
+  const postOk = (rel: string, cur: Uint8Array | undefined): boolean | undefined => {
+    const want = post[rel];
+    return want === undefined ? undefined : cur !== undefined && sha256(cur) === want.sha256;
+  };
   for (const [rel, bytes] of res.outputs) {
     const cur = readOutput(rel);
-    if (cur === undefined || !Buffer.from(cur).equals(bytes)) stale.push(rel);
+    if (postOk(rel, cur) ?? (cur !== undefined && Buffer.from(cur).equals(bytes))) continue;
+    stale.push(rel);
   }
   // A skipped rig is verified against the locked output hashes (a missing or edited file is stale).
   const covered = new Set<string>();
@@ -215,7 +234,7 @@ export function staleFiles(res: BakeResult, prevLock: string | undefined, readOu
     for (const [rel, hash] of Object.entries(outs)) {
       covered.add(rel);
       const cur = readOutput(rel);
-      if (cur === undefined || sha256(cur) !== hash) stale.push(rel);
+      if (!(postOk(rel, cur) ?? (cur !== undefined && sha256(cur) === hash))) stale.push(rel);
     }
   for (const rel of lockedOutputs(prevLock)) if (!res.outputs.has(rel) && !covered.has(rel) && readOutput(rel) !== undefined) stale.push(rel);
   return stale;
@@ -234,7 +253,7 @@ export function runBake(opts: {
   const res = bakeRigs(readSources(rigsDir), opts.check ? prevLock : undefined);
   if (res.errors.length > 0) return { code: 1, message: res.errors.join('\n') };
   const read = (rel: string): Uint8Array | undefined => (existsSync(join(sheetsDir, rel)) ? new Uint8Array(readFileSync(join(sheetsDir, rel))) : undefined);
-  const stale = staleFiles(res, prevLock, read);
+  const stale = staleFiles(res, prevLock, read, readPostBake(rigsDir));
   const full = (rel: string): string => (rel === LOCK_NAME ? lockPath : join(sheetsDir, rel));
   if (res.rigs.length === 0 && stale.length === 0)
     return { code: 0, message: `assets:bake: no rigs under ${RIGS_DIR}, nothing to bake${opts.check ? ' (check ok)' : ''}` };

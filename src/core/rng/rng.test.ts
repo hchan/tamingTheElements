@@ -94,8 +94,7 @@ describe('Sfc32 helpers', () => {
     const rng = seedSfc32(4, 'capture');
     for (let i = 0; i < 20; i++) rng.nextU32();
     const saved = rng.saveState();
-    expect(saved).toBeInstanceOf(Uint32Array);
-    expect(saved.length).toBe(4);
+    expect(Array.from(saved)).toEqual([636122686, 582222280, 2995484648, 1745190390]);
     const expected = Array.from({ length: 10 }, () => rng.nextU32());
     rng.loadState(saved);
     expect(Array.from({ length: 10 }, () => rng.nextU32())).toEqual(expected);

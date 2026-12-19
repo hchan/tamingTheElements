@@ -248,6 +248,8 @@ export interface TourPickOptions {
   readonly boardOption?: BoardToggleSpec | null;
   /** The toggle's starting state. */
   readonly board?: boolean;
+  /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty). */
+  readonly onChallenges?: (lead: string) => void;
 }
 
 const NAMES = ['hero1', 'hero2', 'hero3'] as const;
@@ -302,7 +304,14 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     roster.randomAimed();
   });
   const actions = el('div', 'heroActions');
-  actions.append(random, start, hint, back);
+  const challenges = o.onChallenges;
+  if (challenges) {
+    const b = el('button', 'menuButton', 'Challenges');
+    b.type = 'button';
+    b.id = 'tourChallenges';
+    b.addEventListener('click', () => { challenges(fields['hero1']?.value ?? ''); });
+    actions.append(random, start, hint, b, back);
+  } else actions.append(random, start, hint, back);
   const scroll = el('div', 'pickScroll');
   scroll.append(intro, ...(o.boardOption ? [boardToggleRow(o.boardOption, o.board === true)] : []), hidden, roster.node);
   form.append(jumpToFightChip([start, random]), scroll, actions);

@@ -22,9 +22,9 @@ describe('menu showcase', () => {
     const host = document.createElement('div');
     vi.stubGlobal('document', undefined);
     try {
-      expect(() => {
-        mountShowcase(host)();
-      }).not.toThrow();
+      const off = mountShowcase(host);
+      off();
+      expect(host.childNodes.length).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -37,7 +37,7 @@ describe('menu showcase', () => {
     const off = mountShowcase(host);
     const layer = host.querySelector(`#${MENU_SHOWCASE_ID}`);
     expect(layer?.getAttribute('aria-hidden')).toBe('true');
-    expect(layer?.querySelectorAll('img').length).toBeGreaterThan(0);
+    expect(layer?.querySelectorAll('img').length).toBe(2);
     expect(layer?.querySelectorAll('a, button, input, [tabindex]').length).toBe(0);
     expect([...(layer?.querySelectorAll('img') ?? [])].every((i) => i.alt === '')).toBe(true);
     expect(layer?.textContent).toBe('');

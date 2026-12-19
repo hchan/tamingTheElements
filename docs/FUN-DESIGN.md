@@ -58,16 +58,20 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
   (`src/core/sim/clock.ts`) reads the world flag bit (hashed state), never a module variable.
 - **State.** One new `SimState.arcade: Int32Array`, **length 0 when the flag is off**. `hash()` and `snapshot()` iterate
   `stateArrays`, so a zero-length array adds no bytes and Classic hashes stay identical. Layout (all Int32):
-  - per entity (`ARCADE_E = 16` ints x 64): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
+  - per entity (`ARCADE_E` ints x 64, fields `ArcadeE`): `stunUntil, kbVx, kbVy` (Q4: 1/16 px per tick), `juggle, invulnUntil,
     dashUntil, dashReadyAt, blockUntil, parryUntil, parryLockUntil, guardDrain, comboStunTotal, wallBounced, aim,
-    dashDodged, weatherReadyAt` (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
-  - per team (`ARCADE_T = 18` ints x 2): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 6
-    (primary, secondary, dash, guard, super, weather), lastDirPress, lastDir, roundsWon, superState, pressUsed,
-    confirmTick, weatherCharge`;
-  - world (`ARCADE_W = 66`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
+    dashDodged, weatherReadyAt, chargeUntil, chargeReadyAt, rootUntil, rootImmuneUntil, trapReadyAt, trapSlowUntil,
+    elemReadyAt, elemUntil, cleanseReadyAt, runUntil, runReadyAt, supportCastUntil, entryBoostUntil, rollMark`
+    (WP 16 renamed `guardState` and `guardMeter`: `guardDrain` is 1000 minus the guard meter);
+  - per team (`ARCADE_T` ints x 2, fields `ArcadeT`): `meter, comboHits, comboDamageQ4, comboStart, prevCmd, pressTick x 11
+    (primary, secondary, dash, guard, super, weather, charge, trap, elemental, cleanse, run), lastDirPress, lastDir,
+    dirRise, roundsWon, superState, pressUsed, confirmTick, weatherCharge, inPatch, supportReadyAt`;
+  - world (`ARCADE_W`, fields `ArcadeW`): `gameTick, freezeUntil, freezeKind, round, phase, phaseUntil, roundTimer, slowMoUntil,
     roundWinner, weather, weatherUntil, weatherTeam`, then the terrain slots (`stage, swapAt, swapTo, terrainGen,
-    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (5 x 4) and the trap table (4 x 7).
-    The count is `ARCADE_W` in `src/core/sim/state.ts`; `clock.test.ts` pins the layout.
+    patchCount`), `sudden` (1 in the sudden-death round), the patch rectangles (`PATCH_MAX` x 4), the trap table
+    (`TRAP_WORLD_MAX` x `TRAP_STRIDE`) and the stage hazard slot (`HAZARD_STRIDE` ints from `HAZARD_BASE`, fields `HazardF`).
+    The sizes are the constants in `src/core/sim/state.ts` (`ARCADE_W = HAZARD_BASE + HAZARD_STRIDE`); `clock.test.ts` pins the
+    layout and `tests/repo/fun-design-arcade-sizes.test.ts` fails on a stale `ARCADE_[ETW] = N` in docs/.
   - **Sudden death.** A draw round that leaves both teams on `ROUNDS_TO_WIN` starts one extra round: everyone at
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
@@ -1290,7 +1294,7 @@ own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/system
   guarding hero may cast. A cast with nothing to clear still spends the cooldown. State `ArcadeE.cleanseReadyAt`, per character, reset each round.
 - **Event:** `cleanse {element, team, cleared}` (element: the hero's kind 1 fire, 2 water, 3 earth, 4 air, 5 void) for the later view and audio (`playSfx('cleanse', element)`).
 - **AI:** Normal and Hard press it when rooted or slowed (`cleanseSensible`); water's elemental Cleanse defers to it while it is ready.
-- **Slot:** a common slot beside Trap and Tag, not a hero-kit slot (see `ideas/brainstorm/action-bar-rethink-hero-kits.md`). No key, HUD box or animation yet (view WP).
+- **Slot:** a common slot beside Trap and Tag, not a hero-kit slot (see `ideas/in-progress/action-bar-rethink-hero-kits.md`). No key, HUD box or animation yet (view WP).
 - **Overlap:** water's elemental (2.24) is also called Cleanse; a later WP renames it.
 
 ### 2.25 Giant heroes (Arcade, sim, SIM_VERSION 41)
@@ -1593,7 +1597,7 @@ that uses them, and measurable by `fun:report`.
 |---|---|---|---|---|---|
 | 1 | `WP-arcade-flag` (done) | sim | `rulesetArcade` in `flags.ts`; `SimState.arcade` (length 0 when off) in `state.ts` and `createMatch`; `isArcade`, `now(s)` clock helper replacing `W.tick` reads in every system; freeze gate in `step.ts`; `inputMaskFor(flags)` in `commands.ts`, `net/session.ts`, `replay/validate.ts`; `src/core/data/arcade.ts` skeleton | Classic goldens: hashes identical; new `classic-hash-pins` test; flag-bit order test (old names keep their bits); arcade state length 0 when off; snapshot round trip with the flag on | The `now()` refactor touches every system: it must be mechanical, proven by the goldens and the balance baseline (0 delta) |
 | 2 | `WP-arcade-hitstop` (done) | sim | `systems/arcade/hit.ts` (strength, hit-stop, `hitConfirmed`, Arcade `damage`); Arcade branches in `projectile.ts` and `melee.ts`; `arcadeInput` clock | Freeze length per strength; events keep unique ids while frozen; cooldowns do not elapse while frozen; Classic untouched | Melee hits and DoT also need the hit path; Hurricane multi-hit |
-| 3 | `WP-arcade-stun-knockback` (done) | sim | stun, Q4 knockback, wall clamp and bounce (bounds-y fixed in Arcade), juggle and stun caps, `canAct` in the 4 cast sites and movement, Tornado and Vines caps | Distances per strength; wall bounce once; property test: no stun chain over 120 ticks under random commands (`sim.property.test.ts` style) | Freeze abilities feel weak or still abusive; tune in data |
+| 3 | `WP-arcade-stun-knockback` (done) | sim | stun, Q4 knockback, wall clamp and bounce (bounds-y fixed in Arcade), juggle and stun caps, `canAct` in the 4 cast sites and movement, Tornado and Vines caps | Distances per strength; wall bounce once; property test: no stun chain over 120 ticks under random commands (`stun-properties.test.ts`) | Freeze abilities feel weak or still abusive; tune in data |
 | 4 | `WP-arcade-combo` (done) | sim | combo counter, scaling, counter hits, `comboEnded`, `recovered` | Scaling table, reset rules, combo end tick | None big |
 | 5 | `WP-arcade-tooling` (done: report-only gate plus super and combo coverage from WP 10; `--ai-level` picks the AI level since WP 23, `fun:compare` and `--replay` are later) | tools | `run-match --ruleset/--team-size/--ai-level`, `tools/sim/fun-metrics.ts`, `fun:report`, `fun-gate.test.ts` (report-only at first), `record-golden --ruleset arcade`, first Arcade golden `tests/fixtures/replays/arcade-1v1.replay.json` | Reducer unit tests on synthetic events; golden verifies | Gate runtime on CI |
 | 6 | `WP-arcade-juice-hits` (done) | view | `RenderView.arcade()`; `event-fx.ts` strength-scaled sparks, working flash (V6), jitter, shake; damage numbers and combo UI in `src/game/hud/` + `Hud.ts` | Fake-sink tests: feedback coverage 100%, reduced motion drops motion only | V6 cause is not known yet (budget a spike) |
@@ -1844,8 +1848,9 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
 - **Who may call.** The active hero must be free (`isFree`, 2.6). A super freeze blocks the call; hit-stop does not (the press
   buffers). A guarding hero may call. A tag and an assist on the same tick: the tag wins.
 - **Damage taken by the assistant.** While on screen it takes `ASSIST_DAMAGE_TAKEN_PM` = 1500 per mille (x1.5), from its own
-  bench HP, and is knocked away without stun; the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
-  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate.
+  bench HP, with no stun or knockback (2.31b, built dark); the hit does not feed `comboHits` or start a juggle. Damage floors at 1 HP (the DoT
+  floor rule), so an assist never KOs a hero. Hits on it give the opponent meter at the normal rate. Gem water shards hit it like
+  ordinary shots (after their split grace); super icicles never do.
 - **Tag rules that later ideas depend on.** (1) Tag swaps the active slot and books `TAG_COOLDOWN_TICKS` (150); the entrance
   attack is free. (2) A tag-in hero is invulnerable `TAG_INVULN_TICKS` (20; 60 after a KO). (3) The benched hero heals toward
   `restCap` (red life). (4) A forced swap (`mvc-snapback`) reuses the tag-in path with the entrance attack, books no cooldown on
@@ -1867,6 +1872,7 @@ The variant layer on top of the unbuilt 2.31 call. All numbers are ESTIMATES. Ar
 - **Choice (D7-D9, D19-D20).** Picked once at team select, not per press: one assist button. Stored as optional `assist?: 0|1|2` per roster member (absent = alpha) in MatchSetup and ReplayHeader, validated. 3v3 calls the first living benched hero. Easy AI uses alpha; Normal and Hard draw once from `seedSfc32(matchSeed, 'assist.pick')` in the match builder. Chip reads "Assist α Projectile", cycled left/right.
 - **Timeline (D10-D12).** The assistant keeps `EntityFlag.benched`; "on screen" is assist state. It spawns 96 px behind the caller, jumps in for 12 game ticks, casts once through the ordinary cast path (cooldown saved and restored), stays `stayTicks`, leaves.
 - **Built, dark (S8, `assist-entry-cast-leave`).** `assistStep` places the assistant 96 px behind the caller (clamped to the arena, caller facing and aim), and at call + 12 casts its variant row (alpha row if the hero lacks the variant), emitting `assistCast` only when something was cast, then stays until call + `stayTicks` and leaves (`assistEnded` left; a KO swap ends it with koSwap). The assistant gets no rest heal while on screen; a round reset ends the phase (roundReset) and zeroes the team block (cooldown too). Guard held on the cast tick fizzles it (cooldown stays spent). Flag yAssist only; SIM_VERSION unchanged.
+- **Built, dark (S9, `assist-hittable`).** While entering or staying, the assistant (alive, benched, not dead, not translucent, not invulnerable: `enemyAssistant` in `arcade/assist-hit.ts`) is a second hurtbox for the other team's melee and projectiles, checked only after the active hero was not hit (the active hero is hit first). `hitAssistant` removes the plain Arcade hit amount (`arcadeHitAmount`, no combo scale) x `ASSIST_DAMAGE_TAKEN_PM`, floored at 1 HP, emits `damage`, gives the hitter's team meter (the assistant's team none) and ends the assist (`assistEnded` hit; a hit while entering means no `assistCast`). No guard, parry, Bubble, stun, combo, knockback, hit-stop or riders; a Snag does damage only; a shot that hits it skips `onProjectileHit`, split and pierce; uncounted bullets (super icicles, gem shards) and supers, traps, hazards, charge, clash and apocalypse never hit it. No new event kind. Flag yAssist only; SIM_VERSION unchanged.
 - **Damage and cost (D13-D17).** Any hit ends the assist at once (a hit before the cast stuffs it), takes x1.5 from its own HP, floors at 1 HP, no stun, combo or juggle; meter goes to the hitter. One team cooldown of 600 ticks, no meter cost. Tag wins a same-tick press and is refused while an assist is on screen; a KO auto-swap ends it first. Rest heal pauses for the assistant.
 - **AI (D18).** Easy never calls; Normal and Hard call on a free, ready tick with a per-kind trigger, as a pure function of the view (no RNG draw).
 - **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `yAssist` (not the data constant; it sorts last among the flags, so no existing flag bit moves and the Arcade goldens stay identical); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical, so the early slices re-record no golden.
@@ -1899,3 +1905,13 @@ unchanged. Turning one on is a sim change (bump and re-record, with a stated rea
   (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full
   steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
   growth and fade (`fireBlastFadePm`), which this flag does not change. Off.
+
+## 8. Magic
+
+Design: [design/archon-magic.md](design/archon-magic.md). One team magic pool behind the `withMagic` flag (`src/core/flags.ts`, default false, so dark for players; with the flag off the pool stays 0 and every cast keeps its old support-pool or cooldown pacing). Data: `src/core/data/arcade-magic.ts`; logic: `src/core/sim/systems/arcade/magic.ts` (`magicOn`, `regenMagic`, `resetMagic`, `trySpell`) and `magic-math.ts`. The pool is `ArcadeT.magic` in the team block. Every number is an estimate until the M10 measurement.
+
+- **Regen and reset (M2b).** `MAGIC_REGEN` 2 per unfrozen fight game tick (1 orb of `MAGIC_ORB` 1000 per 500 ticks), capped at `MAGIC_MAX` 3000 (3 orbs); held during hit-stop and super freezes, KO slow motion and outside the `fight` phase. `resetMagic` (called from `arcade/round.ts`) sets both pools to `MAGIC_START` 1000 at each round start.
+- **Spend gate (M3).** `trySpell` pays first and returns the replacement lock; a short pool refuses the cast with the pool untouched and the press kept. Costs in `MAGIC_SPELLS` (lock in ticks): Cleanse 1000 (100); partner Cleanse and bench heal 1000 (0: the team support pool still paces them; the magic check comes before it).
+- **Elementals.** Fire Ember, Air Gale and Earth Stoneskin cost 2000 (lock 750) in `arcade/elemental.ts`. These effects are unchanged: only the cost and lock replace the old cooldown.
+- **Water: Freeze (M4).** Water's elemental casts Freeze (`arcade/spell-freeze.ts`): costs 2000, lock 500, a `FREEZE_TICKS` 40 root on the foe's controlled hero, written like a Snag root (Cleanse ends it, root immunity follows). Refused, with nothing spent, when the foe is rooted, root-immune, invulnerable or dashing, or beyond `FREEZE_RANGE_X` 480 px horizontally or `FREEZE_RANGE_Y` 160 px vertically. Guard and parry do not stop it.
+- **Void: Remove (M5).** Void's elemental casts Remove (`arcade/spell-remove.ts`): costs 1000, lock 100; it destroys the nearest foe trap-table entry of any kind within `REMOVE_RANGE` 480 px Manhattan, centre to centre (ties go to the lowest slot), with a doused `trapTriggered` event. No foe trap in range refuses the cast and spends nothing.

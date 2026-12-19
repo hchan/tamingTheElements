@@ -16,7 +16,7 @@ describe('devilPose', () => {
   it('idle is a low skirt; trigger rises and flings grit', () => {
     expect(devilPose('idle', ph(0.4)).fling).toBe(0);
     expect(devilPose('trigger', ph(0.4)).height).toBeGreaterThan(devilPose('idle', ph(0.4)).height);
-    expect(devilPose('trigger', ph(0.4)).fling).toBeGreaterThan(0);
+    expect(devilPose('trigger', ph(0.4)).fling).toBe(1);
   });
   it('death fades; only death fades', () => {
     expect(devilPose('death', ph(0.4), false, 0.25).alpha).toBe(0.25);

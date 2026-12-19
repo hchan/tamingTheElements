@@ -85,7 +85,7 @@ Health is never shown by colour alone (`src/game/hud/bars.ts`, `buffs.ts`, drawn
   a 120 ms white disc over the fighter, not a full-screen flash. Reduced motion keeps the shield, bar, words, rings (static,
   not growing), the flash and one static spark per hit, and drops the dash afterimages, projectile trails, flying sparks and
   shards and the rising words (FUN-DESIGN section 3).
-- Arcade trap (WP 39b): Z or 0, pad Y, P2 M, or the touch Trap button (cooldown in seconds). Each trap on the floor carries its words ("Fire Bomb (arming)"), never colour alone; reduced motion stops the end-of-life blink (`tests/e2e/arcade-trap.spec.ts`).
+- Arcade trap (WP 39b): Z or 3, pad Y, P2 M, or the touch Trap button (cooldown in seconds). Each trap on the floor carries its words ("Fire Bomb (arming)"), never colour alone; reduced motion stops the end-of-life blink (`tests/e2e/arcade-trap.spec.ts`).
 - Arcade elemental ability (FUN-DESIGN 2.24): V or Minus, the key after 0, which its box wears as - (rebindable), pad L3, P2 Semicolon, or the touch Element button. The action bar slot draws the element's alchemical symbol (its shape, not its colour, tells the element) with the ability's name, "<Name> on" while it runs and whole seconds while it cools; a refused press shows "<Name> ready in N s" or "No element ability for this hero"; the live region says "Your Gale: speed up." or "Enemy Cleanse: 2 debuffs cleared." politely (`src/game/a11y/a11y.test.ts`, `src/game/hud/action-bar-slots.test.ts`).
 - Arcade charge (WP-arcade-charge, FUN-DESIGN 2.17): H, pad R3 or the touch Charge button. A charge pops "CHARGE!" over the fighter and says "You charged." or "The enemy charged." in the live region; the arrival hit sparks like any hit. Reduced motion keeps the word and the line and drops the afterimages (`tests/e2e/arcade-charge.spec.ts`).
 - Arcade weather (`src/game/fx/weather-view.ts`, WP-arcade-weather-view): the weather up is a HUD badge with a glyph that
@@ -203,7 +203,7 @@ rebindable with the conflict check, and a save that already uses R leaves it unb
 the Dash button, like the others.
 
 Arcade tag (FUN-DESIGN 2.6; WP-arcade-tag-view): in a 2v2 Arcade Versus match the tag is the first swap, unchanged from
-Classic: the **Tag 1** action (key 3, rebindable) and pad LB (`ARCADE_PAD` keeps it; RB, LT and RT are Arcade's dash,
+Classic: the **Tag 1** action (key 9, rebindable) and pad LB (`ARCADE_PAD` keeps it; RB, LT and RT are Arcade's dash,
 guard and super). In the match it is labelled Tag: the "TAG" caption over the swap slot, the HUD's tag word, the picker's
 text and a touch **Tag** button above Weather (2v2 only) that holds the Tag 1 key. The key-binding screen keeps the
 Classic name, so Classic menus are unchanged.
@@ -223,7 +223,7 @@ Classic name, so Classic menus are unchanged.
 | Arcade terrain view: every terrain event gives its feedback (fake sink), a distinct pattern and word per element (not colour alone), reduced motion drops only particles, glow pulse and fades, buff badge, live lines, 0 listeners after leaving | `src/game/fx/terrain-fx.test.ts`, `src/game/fx/terrain-view-chips.test.ts`, `src/game/fx/terrain-view-parts.test.ts`, `tests/e2e/arcade-terrain.spec.ts` |
 | Arcade weather view: every weather event (each kind, new, replaced, renewed, ended) gives its feedback (fake sink), reduced motion drops only the particles and motion, badge by glyph, word, seconds and notched bar, live lines; R and pad X Arcade only, binding conflicts and old saves; touch Weather button; 0 listeners after leaving | `src/game/fx/weather-fx.test.ts`, `src/game/fx/weather-view.test.ts`, `src/game/input/arcade-bindings.test.ts`, `tests/e2e/arcade-weather.spec.ts` |
 | Hazard warning view: each warning onset gives one live line through the throttled announcer (`say`), none for a repeat of the same kind, no private live region | `src/game/fx/hazard-state-reader.test.ts`, `src/game/fx/hazard-view.test.ts` |
-| Arcade tag view: team lines, red life by dashes and words, tag cooldown bar and word, TAG! and KO-entrance calls, live lines, reduced motion keeps the call at full size and drops the slide; the picker's Team and partner (Tab order, disabled in 1v1); key 3 and the touch Tag button; 0 listeners after leaving | `src/game/hud/tag-fx.test.ts`, `src/game/hud/tag-view.test.ts`, `tests/e2e/arcade-tag.spec.ts` |
+| Arcade tag view: team lines, red life by dashes and words, tag cooldown bar and word, TAG! and KO-entrance calls, live lines, reduced motion keeps the call at full size and drops the slide; the picker's Team and partner (Tab order, disabled in 1v1); key 9 and the touch Tag button; 0 listeners after leaving | `src/game/hud/tag-fx.test.ts`, `src/game/hud/tag-view.test.ts`, `tests/e2e/arcade-tag.spec.ts` |
 | Arcade clash burst: every `clash` gives one burst (fake sink), winner colour on top, cancel core, reduced motion keeps a static ring; one pooled Graphics, 0 listeners after leaving | `src/game/fx/clash-fx.test.ts`, `src/game/fx/clash-view.test.ts` |
 | prefs, bindings, motion planner, gamepad mapping, HUD cues, announcer, focus trap, menu key rules | `src/game/platform/a11y/prefs.test.ts`, `src/game/platform/input/bindings.test.ts`, `src/game/fx/motion.test.ts`, `src/game/input/gamepad.test.ts`, `src/game/hud/hud.test.ts`, `src/game/a11y/a11y.test.ts`, `src/ui/keyboard.test.ts` |
 

@@ -3,23 +3,30 @@
  * `pnpm merge:queue --retry-held` merges branches held under a PC gate freeze (tools/ci/merge-held-pure.ts; a refused non-fix merge is recorded in <git-common-dir>/tte-gate/merge-held.json, rc 13 unchanged).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
+ * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on), then, when the diff touches tests/, docs/, ideas/, tools/ci or src/**\/*.test.ts and that check is green, the whole `tests/repo` project (tools/ci/merge-queue-repo-guard.ts): a test failing now but not on the pre-merge main resets main and exits 21; reds also on the parent are warn-only.
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
-import { dirname, basename, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { sleep } from '../sleep';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
+import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, depcruiseNeeded, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
+import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
-import { EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
+import { writeRepoRed } from './mq-repo-red-note';
+import { mqDir } from './mq-dir';
+import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
+import { branchHasWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
+export { worktreeBusy };
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
 
@@ -145,56 +152,6 @@ function retryHeldMain(): number {
   return 0;
 }
 
-/** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
-function rebaseInWorktree(branch: string): boolean {
-  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
-  const path = wt?.match(/^worktree (.+)$/m)?.[1];
-  if (!path) return false;
-  const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
-  if (r.status === 0) return true;
-  const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
-  for (let i = 0; i < 50; i++) {
-    const un = run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean);
-    if (un.length !== 1 || un[0] !== OWED_LEDGER) break;
-    const t = ledgerResolution((n) => {
-      const o = run(['show', `:${String(n)}:${OWED_LEDGER}`]);
-      return o.status === 0 ? o.stdout : undefined;
-    });
-    if (t === undefined) break;
-    writeFileSync(resolve(path, OWED_LEDGER), t);
-    run(['add', OWED_LEDGER]);
-    if (run(['rebase', '--continue']).status === 0) return true;
-  }
-  const ok = resolveIdeasRebase({
-    unmerged: () => run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean),
-    stage: (n, f) => {
-      const o = run(['show', `:${String(n)}:${f}`]);
-      return o.status === 0 ? o.stdout : undefined;
-    },
-    write: (f, text) => {
-      writeFileSync(resolve(path, f), text);
-      run(['add', f]);
-    },
-    next: () => run(['rebase', '--continue']).status === 0,
-    moved: (side, f) => {
-      const ref = side === 2 ? 'HEAD' : 'REBASE_HEAD';
-      const base = f.slice(f.lastIndexOf('/') + 1);
-      const hit = run(['ls-tree', '-r', '--name-only', ref, '--', 'ideas/']).stdout.split('\n').find((p) => p !== f && p.slice(p.lastIndexOf('/') + 1) === base);
-      if (!hit) return undefined;
-      const o = run(['show', `${ref}:${hit}`]);
-      return o.status === 0 ? { path: hit, text: o.stdout } : undefined;
-    },
-    remove: (f) => void run(['rm', '-f', '--', f]),
-  });
-  if (!ok) run(['rebase', '--abort']);
-  return ok;
-}
-
-/** Resolved ledger text from index stages 1 (base), 2 (main), 3 (branch); undefined when a stage is missing or unparseable. */
-function ledgerResolution(stage: (n: number) => string | undefined): string | undefined {
-  const [b, o, t] = [stage(1), stage(2), stage(3)];
-  return b === undefined || o === undefined || t === undefined ? undefined : resolveLedgerConflict(b, o, t);
-}
 
 /** Runs the merge; a throw after `git merge` started aborts an unfinished merge (a landed merge commit stays) and returns EXIT_THREW with the reason. */
 export async function mergeGuarded(args: Args, run: (a: Args, mergeStarting: () => void) => Promise<number> = mergeLocked, cwd?: string): Promise<number> {
@@ -234,12 +191,12 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
     return 0;
   }
   if (!args.allowStale) {
-    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch) });
+    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch), hasWorktree: () => branchHasWorktree(args.branch), refresh: () => refreshWithoutWorktree(args.branch) });
     if (!fresh.ok) {
       console.error(`merge:queue: ${fresh.message}`);
       return EXIT_STALE_FORK;
     }
-    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; auto-rebased onto main once`);
+    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; refreshed onto main once (rebase, or a main merge when it has no worktree)`);
   }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
@@ -310,6 +267,10 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
         return afterMerge(args, changed, pre);
       }
     }
+    if (sheetsConflictPlan(files) === 'repack') {
+      const rc = autoResolveSheets(git);
+      return rc === 0 ? afterMerge(args, changed, pre) : rc;
+    }
     const plan = conflictPlan({ files, additive: ADDITIVE_FILES, resolvable: (f) => resolveAdditive(readFileSync(f, 'utf8')) !== undefined });
     if (plan.action === 'ledger') {
       const text = ledgerResolution((n) => {
@@ -357,6 +318,7 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
 }
 
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
+  repointMovedIdeasInRepo(pre, git);
   const mergeSha = git(['rev-parse', 'HEAD']).trim(); // the merge commit we made; every reset below re-reads HEAD and requires it to equal this
   if (mergeSha !== pre) {
     const revMsg = silentRevertMessage(args.branch, silentRevertsInRepo(process.cwd(), pre, args.branch, (f) => ADDITIVE_FILES.includes(f) || f === OWED_LEDGER || f.startsWith('ideas/')));
@@ -391,11 +353,12 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed, noLaptopGates: noLaptopGatesOn(process.cwd()) });
-  const label = plan.mode === 'skip' ? 'typecheck only (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
+  const label = plan.mode === 'skip' ? 'typecheck + eslint (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'skip') console.log(`merge:queue: ${plan.reason}`);
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
   if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep, log: (l) => console.error(l) });
+  if (plan.mode === 'optimistic' && !depcruiseNeeded(changed)) console.log('merge-queue: depcruise skipped (no code in diff)');
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
   const res = runSteps(cmds, (c) => {
     const tStep = Date.now();
@@ -412,6 +375,9 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
     if (recent.warn) console.error(recent.warn);
   }
+  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s)) : undefined;
+  for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
+  if (repoRed?.fresh.length) { if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); return EXIT_NEW_REPO_RED; }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();
@@ -453,37 +419,3 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
 }
 
 if (process.argv[1]?.endsWith('merge-queue.ts')) void main().then((c) => process.exit(c));
-
-/** True when some process (a builder's gate/vitest) has its cwd inside `path`. Injectable runner for tests; lsof failure means not busy. */
-export function worktreeBusy(path: string, run: () => string = () => spawnSync('lsof', ['-d', 'cwd', '-Fn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout ?? ''): boolean {
-  return busyFromLsof(run(), path);
-}
-
-/** Removes the merged branch's worktree per cleanupPlan; returns the one outcome line. Never uses -D and never stashes. */
-function removeBranchWorktree(args: Args, common: string): string {
-  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
-  const path = wt?.match(/^worktree (.+)$/m)?.[1];
-  const statusLines = path ? spawnSync('git', ['status', '--porcelain'], { cwd: path, encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
-  const busy = path ? worktreeBusy(path) : false;
-  const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines, busy });
-  if (plan.action === 'keep' || !path) return `kept ${path ?? args.branch} (${plan.reason})`;
-  let archived = '';
-  if (plan.archiveUntracked) {
-    const dest = resolve(dirname(common), '.scratch', 'wt-archive', basename(path));
-    const files = spawnSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: path, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
-    let big = 0;
-    for (const f of files) {
-      if (statSync(resolve(path, f)).size > 5 * 1024 * 1024) big++;
-      else {
-        mkdirSync(dirname(resolve(dest, f)), { recursive: true });
-        copyFileSync(resolve(path, f), resolve(dest, f));
-      }
-    }
-    archived = `; archived ${String(files.length - big)} file(s) to ${dest}${big ? `, ${String(big)} over 5 MB not copied` : ''}`;
-  }
-  spawnSync('git', ['worktree', 'unlock', path]);
-  const rm = spawnSync('git', ['worktree', 'remove', '--force', path], { encoding: 'utf8' });
-  if (rm.status !== 0) return `kept ${path} (git worktree remove failed: ${rm.stderr.trim()})`;
-  const br = spawnSync('git', ['branch', '-d', args.branch], { encoding: 'utf8' });
-  return `removed ${path} (${plan.reason}${archived}); branch ${br.status === 0 ? 'deleted (merged)' : 'kept'}`;
-}

@@ -115,12 +115,12 @@ export function frameName(set: FrameSet, i: number): string {
 export const GLOW_SPRITES: ReadonlySet<string> = new Set(['wispera', 'echo', 'lavax', 'hyalia', 'zephra', 'umbrel']);
 /** Lavax is near-black basalt: its light is a warm molten gold, so it reads as lit from within on the fire and earth floors. */
 const GLOW_TINT_BY_SPRITE: Readonly<Record<string, number>> = { lavax: 0xffa850 };
-export const GLOW_KEY = 'hero-glow';
+const GLOW_KEY = 'hero-glow';
 const SOFT_GLOW_KEY = 'hero-glow-soft';
 /** Lavax rim alphas: lower than the pale heroes because additive gold piles up on the bright air floor. */
-export const LAVAX_GLOW_ALPHA = 0.5;
-export const LAVAX_HALO_ALPHA = 0.5;
-export const GLOW_TINT = 0xb4d2ff;
+const LAVAX_GLOW_ALPHA = 0.5;
+const LAVAX_HALO_ALPHA = 0.5;
+const GLOW_TINT = 0xb4d2ff;
 const GLOW_ALPHA = 0.65;
 export const HALO_ALPHA = 0.4;
 /** Normal-blend deep-indigo aura behind every hero: a pale or stony body keeps a dark edge on the bright air floor (display only). */
@@ -140,7 +140,7 @@ export const FOE_PIP_TINT = 0xe01828;
 export const FOE_PIP_ALPHA = 1;
 /** Pip diameter in logical px and its gap above the body top. */
 export const FOE_PIP_SIZE = 76;
-export const FOE_PIP_GAP = 14;
+const FOE_PIP_GAP = 14;
 /** Flat crimson floor ring under the foe's feet (mirror-foe-cue-faint-shot-evidence): a hard-edged ellipse wider than the body, independent of the sprite's palette. */
 export const FOE_FLOOR_TINT = 0xff2a38;
 export const FOE_FLOOR_ALPHA = 1;
@@ -200,7 +200,7 @@ export function foeCueTextures(scene: Phaser.Scene): boolean {
 }
 
 /** A gaussian-style falloff (many stops, no visible edge) for the molten rim so it never reads as a blotch on a bright floor. */
-export function softGlowTexture(scene: Phaser.Scene): string | undefined {
+function softGlowTexture(scene: Phaser.Scene): string | undefined {
   try {
     if (scene.textures.exists(SOFT_GLOW_KEY)) return SOFT_GLOW_KEY;
     const t = scene.textures.createCanvas(SOFT_GLOW_KEY, 64, 64);

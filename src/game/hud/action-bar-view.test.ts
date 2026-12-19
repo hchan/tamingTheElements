@@ -122,7 +122,7 @@ describe('ActionBarView', () => {
     const first = r.images[0];
     expect(first?.texture.key).toBe('sprite:adrenaline');
     expect(first?.visible).toBe(true);
-    expect(first?.displayW).toBeGreaterThan(0);
+    expect(first?.displayW).toBeCloseTo(75.547, 3);
     expect(first?.displayW).toBeLessThanOrEqual(SLOT_SIDE);
   });
 
@@ -158,7 +158,7 @@ describe('ActionBarView', () => {
     back['fillRect'] = (x: number, _y: number, w: number): unknown => { if (w >= 1280) rects.push({ x, w }); return back; };
     r.v.update();
     const wide = hudFrame(1558);
-    expect(rects.length).toBeGreaterThan(0);
+    expect(rects.length).toBe(2);
     for (const q of rects) {
       expect(q.x).toBe(PANEL_X);
       expect(q.w).toBe(PANEL_W);

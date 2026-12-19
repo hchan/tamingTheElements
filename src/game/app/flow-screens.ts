@@ -44,7 +44,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
   return {
     ...base,
     newGame: () => newGameScreen(ctx),
-    storyMode: () => cinematicScreen(ctx, () => {
+    storyMode: () => cinematicScreen(ctx, 'Story', () => {
       navigate('main');
     }),
     battleground: () => redirect(navigate, 'garrison'),
@@ -87,7 +87,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
 
 /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
 function newGameScreen(ctx: FlowCtx): Screen {
-  return cinematicScreen(ctx, (life, node) => {
+  return cinematicScreen(ctx, 'New game', (life, node) => {
     const meta = seedSfc32(ctx.deps.now() >>> 0, 'meta');
     const fail = (message: string): void => {
       if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
@@ -106,7 +106,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
 }
 
 /** Plays the story chain in a Phaser game that lives only as long as the screen; `onEnd` runs once. */
-function cinematicScreen(ctx: FlowCtx, onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
+function cinematicScreen(ctx: FlowCtx, heading: string, onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
   let node: HTMLElement | undefined;
   let game: GameHandle | undefined;
   const life = { disposed: false };
@@ -115,6 +115,10 @@ function cinematicScreen(ctx: FlowCtx, onEnd: (life: { disposed: boolean }, node
       const mountNode = el('div');
       node = mountNode;
       mountNode.id = CINEMATIC_ID;
+      const h1 = el('h1');
+      h1.className = 'srOnly';
+      h1.textContent = heading;
+      mountNode.append(h1);
       container.append(mountNode);
       if (!detectWebgl(ctx.deps.flags.forceNoWebgl)) {
         showWebglError(mountNode);
@@ -125,7 +129,7 @@ function cinematicScreen(ctx: FlowCtx, onEnd: (life: { disposed: boolean }, node
           if (life.disposed) return;
           const host = el('div');
           host.id = 'game';
-          mountNode.replaceChildren(host);
+          mountNode.append(host);
           let ended = false;
           if (ctx.deps.flags.failGame) throw new Error('WebGL unsupported (injected)');
           game = createGame(host, false, {

@@ -10,7 +10,7 @@ Workflow details are in [docs/BRANCHING.md](docs/BRANCHING.md): trunk-based, one
 3. Run the checks before asking for review:
 
    ```sh
-   pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm test:legacy && pnpm build && pnpm e2e
+   pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build && pnpm e2e
    ```
 
    `pnpm size:check` (after `build`) enforces the bundle-size budgets; to raise one deliberately see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).

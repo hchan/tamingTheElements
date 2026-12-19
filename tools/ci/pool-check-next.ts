@@ -116,7 +116,7 @@ export function hasBlockedBy(text: string): boolean {
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
   return v !== undefined && v !== '' && !/^none\b/.test(v) && v !== 'null' && v !== '-';
 }
-export interface NextPartition { shown: { slug: string; cls: IdeaClass; sim?: 'yes' | 'no' | 'unknown'; notBuilder?: string }[]; hidden: Record<HideReason, number> }
+export interface NextPartition { shown: { slug: string; cls: IdeaClass; sim?: 'yes' | 'no' | 'unknown'; notBuilder?: string }[]; hidden: Record<HideReason, number>; /** hide reason per hidden slug (for the per-idea `hidden <slug>` lines) */ why: Map<string, string> }
 
 /** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, Archon and gems ideas (by slug), and art-class ideas. First matching reason counts. */
 export function partitionNext(
@@ -127,8 +127,9 @@ export function partitionNext(
   isSimYes: (slug: string) => boolean = () => false,
   claudeOnly: (slug: string) => boolean = () => false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0, 'claude-only': 0 } };
+  const out: NextPartition = { shown: [], why: new Map(), hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0, 'claude-only': 0 } };
   for (const c of cands) {
+    const before = JSON.stringify(out.hidden);
     if (isDone(c.slug)) out.hidden.done++;
     else if (isGated(c.slug)) out.hidden.gated++;
     else if (simHold && c.cls === 'sim') out.hidden['sim-held']++;
@@ -145,6 +146,7 @@ export function partitionNext(
       out.hidden['claude-only']++;
       if (showAll) out.shown.push({ ...c, notBuilder: 'files only under .claude/' });
     } else out.shown.push(c);
+    if (JSON.stringify(out.hidden) !== before) out.why.set(c.slug, (Object.keys(out.hidden) as HideReason[]).find((k) => JSON.parse(before)[k] !== out.hidden[k]) as string);
   }
   return out;
 }
@@ -380,6 +382,15 @@ export { UNTESTED_CAP, UNTESTED_DIRS, readTsTree, untestedLines, untestedModules
 export function staleIdeasLine(slugs: readonly string[]): string | undefined {
   if (slugs.length === 0) return undefined;
   return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
+}
+
+/**
+ * Merged-but-unmoved ideas that `idea:move` can still move: the brainstorm file is present and no `ideas/done/<slug>.md` exists (planMove throws
+ * "already exists" there, so a hint would fail in a builder worktree). `--next` prints the stale-ideas summary and one fix line from these slugs,
+ * not one hint per slug.
+ */
+export function movableUnmoved(slugs: readonly string[], hasBrainstorm: (slug: string) => boolean, hasDone: (slug: string) => boolean): string[] {
+  return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s));
 }
 
 /** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */

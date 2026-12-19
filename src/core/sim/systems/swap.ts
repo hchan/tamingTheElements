@@ -71,7 +71,8 @@ export function tagTargets(world: SimWorld, team: number, id: number): number[] 
 /**
  * Legacy benchHelper/unbenchHelper plus the swap cooldown stamp. Keeps hp; halves the rest-heal gap; starts the rest timer.
  * Arcade (FUN-DESIGN 2.6): `to` enters at `from`'s position (not the team start), the cooldown is TAG_COOLDOWN_TICKS,
- * and the tag entrance follows (`tagEntrance`: invulnerability, the free entrance attack, `tagIn`).
+ * and the tag entrance follows (`tagEntrance`: invulnerability, the free entrance attack, `tagIn`). `entrance` false (a delayed
+ * hyper link, docs/design/delayed-hyper.md) skips the entrance casts; the cooldown is booked either way.
  */
 export function performSwap(
   world: SimWorld,
@@ -79,6 +80,7 @@ export function performSwap(
   team: number,
   from: number,
   to: number,
+  entrance = true,
 ): void {
   const s = world.state;
   const tick = now(s);
@@ -110,7 +112,7 @@ export function performSwap(
   s.teams[base + TeamField.activeSlot] = teamMembers(world, team).indexOf(to);
   s.teams[base + TeamField.swapCooldownUntil] = tick + (arcade ? TAG_COOLDOWN_TICKS : SWAP_COOLDOWN_TICKS);
   sink.emit(to, SimEventKind.swapped, { from, to, team });
-  tagEntrance(world, sink, team, from, to);
+  tagEntrance(world, sink, team, from, to, entrance);
 }
 
 /** The team's active character: in the roster, not dead, not benched; -1 once the team is wiped. */

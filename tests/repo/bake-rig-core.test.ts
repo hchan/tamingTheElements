@@ -205,6 +205,20 @@ describe('rig bake (tools/assets/bake-rig.ts)', () => {
     expect(bakeRigs(fixture(), other).skipped.size).toBe(0);
   });
 
+  it('a post-baked file is judged by its recorded hash: matching passes, the raw bake bytes or an edit are stale', () => {
+    const a = bakeRigs(fixture());
+    const rel = 'fiara/idle/SE/02.png';
+    const post = new Uint8Array([7, 7, 7]);
+    const hash = createHash('sha256').update(post).digest('hex');
+    const allow = { [rel]: { script: 'x.py', sha256: hash } };
+    const disk = (bytes: Uint8Array) => (r: string) => (r === rel ? bytes : a.outputs.get(r));
+    expect(staleFiles(a, a.lock, disk(post), allow)).toEqual([]);
+    expect(staleFiles(a, a.lock, disk(post))).toEqual([rel]);
+    expect(staleFiles(a, a.lock, disk(a.outputs.get(rel) as Uint8Array), allow)).toEqual([rel]);
+    const s = bakeRigs(fixture(), a.lock);
+    expect(staleFiles(s, a.lock, disk(post), allow)).toEqual([]);
+  });
+
   it('the shipped rigs are up to date: pnpm assets:bake --check passes', () => {
     const r = runBake({ check: true });
     expect(r.code).toBe(0);

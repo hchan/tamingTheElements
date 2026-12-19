@@ -151,7 +151,7 @@ describe('run end', () => {
     expect(moved).toBeGreaterThanOrEqual(RUN_TICKS);
     expect(moved).toBeLessThanOrEqual(RUN_TICKS + 3);
     const readyAt = s.arcade[E(0, ArcadeE.runReadyAt)] ?? 0;
-    expect(readyAt).toBeGreaterThan(0);
+    expect(readyAt).toBe(600);
     expect(readyAt - now(s)).toBeLessThanOrEqual(RUN_COOLDOWN_TICKS);
   });
 

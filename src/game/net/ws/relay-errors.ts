@@ -1,4 +1,4 @@
-/** Relay ERROR codes, one named constant per row of docs/ONLINE-PROTOCOL.md section 7 (0x0001..0x000F). Close codes (1000, 4003, 4011) live in close-failure.ts. */
+/** Relay ERROR codes, one named constant per row of docs/ONLINE-PROTOCOL.md section 5 (0x0001..0x000F). Close codes (1000, 4003, 4011) live in close-failure.ts. */
 export const ERR_BAD_FRAME = 0x0001;
 export const ERR_TOO_BIG = 0x0002;
 export const ERR_VERSION_MISMATCH = 0x0003;

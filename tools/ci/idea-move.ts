@@ -16,6 +16,16 @@ export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done'] as const;
 export const IDEA_SCAN_FOLDERS = [...IDEA_FOLDERS, 'epics'] as const;
 const STATUS: Record<string, string> = { brainstorm: 'idea', 'in-progress': 'in-progress', done: 'done' };
 
+/** An idea with a bullet `- OPEN slice...` is part-done (ideas/README.md); tests/repo/done-ideas-no-open-slice.test.ts guards ideas/done with the same pattern. */
+export const OPEN_SLICE = /^\s*[-*]\s*OPEN slice\b/;
+
+/** First OPEN-slice bullet as `{ line (1-based), text }`, or null. */
+export function findOpenSlice(text: string): { line: number; text: string } | null {
+  const lines = text.split('\n');
+  const i = lines.findIndex((l) => OPEN_SLICE.test(l));
+  return i < 0 ? null : { line: i + 1, text: (lines[i] ?? '').trim() };
+}
+
 export interface MovePlan { from: string; to: string; files: Record<string, string> }
 
 /** Read every ideas md (scan folders) keyed `folder/name.md`. */
@@ -39,7 +49,7 @@ function rewriteBare(seg: string, oldPath: string, newPath: string, moved: (p: s
 }
 
 /** Rewrite relative links of one file (outside code fences and inline code). `moved` maps an old target path to its new path, or null. */
-function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
+export function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p: string) => string | null): string {
   let fenced = false;
   return text.split('\n').map((line) => {
     if (/^\s*(```|~~~)/.test(line)) { fenced = !fenced; return line; }
@@ -73,13 +83,17 @@ export function withStatus(text: string, status: string, today = localDate()): s
 }
 
 /** Pure plan: `files` is every ideas md keyed `folder/name.md`. Returns the new file map (moved file under its new key). */
-export function planMove(files: Record<string, string>, slug: string, folder: string): MovePlan {
+export function planMove(files: Record<string, string>, slug: string, folder: string, opts: { force?: boolean } = {}): MovePlan {
   if (!(IDEA_FOLDERS as readonly string[]).includes(folder)) throw new Error(`bad folder: ${folder}`);
   const from = Object.keys(files).find((k) => k.endsWith(`/${slug}.md`) && !k.startsWith('epics/'));
   if (!from) throw new Error(`${slug}: not found in ideas/`);
   const to = `${folder}/${slug}.md`;
   if (from === to) return { from, to, files: { ...files } };
   if (files[to] !== undefined) throw new Error(`${to} already exists`);
+  if (folder === 'done' && !opts.force) {
+    const open = findOpenSlice(files[from] ?? '');
+    if (open) throw new Error(`${from}:${open.line}: still has an OPEN slice bullet (${open.text}); finish or reword it, or pass --force`);
+  }
   const moved = (p: string): string | null => (p === from ? to : files[p] !== undefined ? p : null);
   const out: Record<string, string> = {};
   for (const [k, text] of Object.entries(files)) {
@@ -105,13 +119,15 @@ export function suggestRepoint(files: string[], fromFile: string, href: string):
 }
 
 if (process.argv[1]?.endsWith('idea-move.ts')) {
-  const [slug, folder] = process.argv.slice(2);
-  if (!slug || !folder) { console.error('usage: pnpm idea:move <slug> <folder>'); process.exit(2); }
+  const args = process.argv.slice(2);
+  const force = args.includes('--force');
+  const [slug, folder] = args.filter((a) => a !== '--force');
+  if (!slug || !folder) { console.error('usage: pnpm idea:move <slug> <folder> [--force]'); process.exit(2); }
   const git = (...a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const ideas = join(git('rev-parse', '--show-toplevel'), 'ideas');
   const files = loadIdeaFiles(ideas);
   try {
-    const plan = planMove(files, slug, folder);
+    const plan = planMove(files, slug, folder, { force });
     if (plan.from !== plan.to) git('mv', join(ideas, plan.from), join(ideas, plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
     if (plan.from !== plan.to) {

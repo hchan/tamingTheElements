@@ -31,7 +31,7 @@ describe('online-tuning', () => {
   });
 
   it('correction smoothing constants are consistent', () => {
-    expect(CORRECTION_DECAY).toBeGreaterThan(0);
+    expect(CORRECTION_DECAY).toBe(0.8);
     expect(CORRECTION_DECAY).toBeLessThan(1);
     expect(CORRECTION_MIN_PX).toBeLessThan(CORRECTION_MAX_PX);
   });

@@ -8,7 +8,7 @@ import { arcadeRaceNumbers, arcadeSuperPm } from '../../arcade-numbers';
 import { computeDamage, damageDealt } from '../../../rules/damage';
 import { now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, EntityFlag, EntityKind, World as W } from '../../state';
+import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, EntityFlag, EntityKind, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { damageDecreasePct, thornsDamageOf } from '../status';
 import { ccOnHit, ccRiders, spendKindled } from './cc';
@@ -77,6 +77,52 @@ export function hitStop(world: SimWorld, sink: EventSink, source: number, ticks:
   sink.emit(source, SimEventKind.hitStop, { ticks, cause });
 }
 
+/** True for the six trap defs (bomb, spike, tusk, urchin, chime, maw). */
+export function isTrapDef(defIdx: number): boolean {
+  return defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF
+    || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF;
+}
+
+/**
+ * The health an Arcade hit of ability `defIdx` would remove (before the victim's HP clamp): chart, weather, light cycle,
+ * terrain cap, race pm (a trap takes it on its base, floored at TRAP_HIT_FLOOR), elemental buffs, iced bonus
+ * `ccBonusPm`, combo scale `scalePm`, Giant and Stone skin. Reads state only.
+ */
+export function arcadeHitAmount(
+  s: SimState, attacker: number, victim: number, base: number, defIdx: number, sup: boolean, ccBonusPm: number, scalePm: number,
+): number {
+  const attDef = CHARACTERS[s.defId[attacker] ?? 0];
+  const attEl = attDef?.element ?? 'void';
+  const defEl = CHARACTERS[s.defId[victim] ?? 0]?.element ?? 'void';
+  // The attacker race's Arcade damage pm (FUN-DESIGN 2.13), a super takes arcadeSuperPm (1000 unless listed). A trap hit takes it on its base,
+  // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
+  const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
+  const trap = isTrapDef(defIdx);
+  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF ? 0 : TRAP_HIT_FLOOR) : base;
+  const racePm = trap ? 1000 : pm;
+  const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
+  let charted = weatherDamage(s, computeDamage(input), attEl);
+  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
+  charted = lightCycleDamage(charted, now(s), attEl);
+  // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
+  const tpm = terrainDamagePm(s, attacker);
+  if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
+  // The race damage pm (a trap hit uses 1000; a super uses its arcadeSuperPm); 1000 keeps the value exact.
+  const raced = racePm === 1000 ? charted : (charted * racePm) / 1000;
+  // Ember and Stoneskin (FUN-DESIGN 2.24) on every hit, supers and traps too.
+  const epm0 = elementalDamagePm(s, attacker, victim);
+  const epm = ccBonusPm === 1000 ? epm0 : (epm0 * ccBonusPm) / 1000; // iced shatter bonus (flag withCrowdControl)
+  const raw = epm === 1000 ? raced : (raced * epm) / 1000;
+  // Unscaled hits keep the Classic value exactly (x * 1000 / 1000 can round).
+  const scaled = scalePm === 1000 ? raw : (raw * scalePm) / 1000;
+  // Giant (gem): the attacker's damage and knockback scale (gemHitPm is 1000 without it).
+  const gpm = gemHitPm(s, attacker);
+  const scaledG = gpm === 1000 ? scaled : (scaled * gpm) / 1000;
+  // Stone skin (gem): the victim takes less (gemSkinPm is 1000 without it).
+  const skin = gemSkinPm(s, victim);
+  return skin === 1000 ? scaledG : (scaledG * skin) / 1000;
+}
+
 /**
  * The single Arcade hit path (FUN-DESIGN 2.1): `source` (a projectile or melee entity) of ability `defIdx` hits
  * `victim` for `base` damage on behalf of `attacker`, whose multiplier and element apply. The damage is the Classic
@@ -102,7 +148,7 @@ export function applyArcadeHit(
   const s = world.state;
   const team = s.team[source] ?? 0;
   const strength = defIdx === SUPER_DEF ? HitStrength.super : defIdx === CHARGE_DEF ? HitStrength.medium
-    : defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
+    : isTrapDef(defIdx) ? HitStrength.medium : (HIT_STRENGTH[defIdx] ?? HitStrength.light);
   // Supers are unblockable (FUN-DESIGN 2.8).
   const sup = strength === HitStrength.super;
   // A grab (roster batch 3) beats Guard and Parry like a super.
@@ -121,36 +167,9 @@ export function applyArcadeHit(
   const counter = isCounterHit(s, victim);
   const combo = guard ? 1 : comboHit(world, sink, source, team, victim);
   const scalePm = guard ? GUARD_CHIP_PM : comboScalePm(combo, strength);
-  const attDef = CHARACTERS[s.defId[attacker] ?? 0];
-  const attEl = attDef?.element ?? 'void';
-  const defEl = CHARACTERS[s.defId[victim] ?? 0]?.element ?? 'void';
-  // The attacker race's Arcade damage pm (FUN-DESIGN 2.13), a super takes arcadeSuperPm (1000 unless listed). A trap hit takes it on its base,
-  // floored at TRAP_HIT_FLOOR, before the chart (WP 39e), so a low-damagePm race's trap is not worth 13 HP.
-  const pm = sup ? arcadeSuperPm(attDef?.id ?? '') : arcadeRaceNumbers(attDef?.id ?? '')[1];
-  const trap = defIdx === TRAP_BOMB_DEF || defIdx === TRAP_SPIKE_DEF || defIdx === TRAP_TUSK_DEF || defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF || defIdx === TRAP_MAW_DEF;
-  const hitBase = trap ? Math.max((base * Math.min(pm, TRAP_PM_CAP)) / 1000, defIdx === TRAP_URCHIN_DEF || defIdx === TRAP_CHIME_DEF ? 0 : TRAP_HIT_FLOOR) : base;
-  const racePm = trap ? 1000 : pm;
-  const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
-  let charted = weatherDamage(s, computeDamage(input), attEl);
-  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
-  charted = lightCycleDamage(charted, now(s), attEl);
-  // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
-  const tpm = terrainDamagePm(s, attacker);
-  if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
-  // The race damage pm (a trap hit uses 1000; a super uses its arcadeSuperPm); 1000 keeps the value exact.
-  const raced = racePm === 1000 ? charted : (charted * racePm) / 1000;
-  // Ember and Stoneskin (FUN-DESIGN 2.24) on every hit, supers and traps too.
-  const epm0 = elementalDamagePm(s, attacker, victim);
-  const epm = cc === null || cc.bonusPm === 1000 ? epm0 : (epm0 * cc.bonusPm) / 1000; // iced shatter bonus (flag withCrowdControl)
-  const raw = epm === 1000 ? raced : (raced * epm) / 1000;
-  // Unscaled hits keep the Classic value exactly (x * 1000 / 1000 can round).
-  const scaled = scalePm === 1000 ? raw : (raw * scalePm) / 1000;
-  // Giant (gem): the attacker's damage and knockback scale (gemHitPm is 1000 without it).
-  const gpm = gemHitPm(s, attacker);
-  const scaledG = gpm === 1000 ? scaled : (scaled * gpm) / 1000;
-  // Stone skin (gem): the victim takes less (gemSkinPm is 1000 without it).
-  const skin = gemSkinPm(s, victim);
-  const amount = skin === 1000 ? scaledG : (scaledG * skin) / 1000;
+  const trap = isTrapDef(defIdx);
+  const gpm = gemHitPm(s, attacker); // read before the HP write (Giant also scales the knockback below)
+  const amount = arcadeHitAmount(s, attacker, victim, base, defIdx, sup, cc === null ? 1000 : cc.bonusPm, scalePm);
   const before = s.hp[victim] ?? 0;
   s.hp[victim] = before - amount;
   sink.emit(source, SimEventKind.damage, { target: victim, attacker, amount });

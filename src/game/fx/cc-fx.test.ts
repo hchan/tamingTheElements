@@ -37,11 +37,13 @@ describe('looks and shapes', () => {
     expect(CC_FRAMES.length + CC_LINE_SHAPES.length).toBe(CC_SHAPES.length);
   });
   it('every release is a fade of at most 150 ms in reduced motion', () => {
+    const ticks: Record<string, number> = {};
     expect(REDUCED_RELEASE_MS).toBeLessThanOrEqual(150);
     for (const r of Object.keys(RELEASE_MS) as (keyof typeof RELEASE_MS)[]) {
       expect(releaseTicks(r, true) * 20).toBeLessThanOrEqual(150);
-      expect(releaseTicks(r, false)).toBeGreaterThan(0);
+      ticks[r] = releaseTicks(r, false);
     }
+    expect(ticks).toEqual({ shake: 7, snap: 3, settle: 5, burst: 12.5, crack: 5, slack: 12.5, unwind: 10, glob: 10, rise: 10, lighten: 6, dissolve: 7.5 });
     expect(releaseTicks('none', false)).toBe(0);
   });
 });
@@ -241,17 +243,19 @@ describe('hard-CC body kinds (iced, downed, silenced, dazed)', () => {
     for (const k of ['iced', 'downed', 'dazed'] as const) expect(CC_HOLDS[k]).toBe(true);
   });
   it('each kind draws overlay parts, still under reduced motion', () => {
+    const counts: Record<string, number> = {};
     for (const [, kind] of kinds) {
       const o = makeCcOut();
       ccParts(kind, BOX, 5, 40, false, 'full', 0, o);
-      expect(o.nParts + o.nSegs).toBeGreaterThan(0);
+      counts[kind] = o.nParts + o.nSegs;
       const a = makeCcOut();
       const b = makeCcOut();
       ccParts(kind, BOX, 1, 40, true, 'full', 0, a);
       ccParts(kind, BOX, 90, 40, true, 'full', 0, b);
-      expect(a.nParts + a.nSegs).toBeGreaterThan(0);
+      expect(a.nParts + a.nSegs).toBe(counts[kind]);
       expect(a.parts.slice(0, a.nParts)).toEqual(b.parts.slice(0, b.nParts));
     }
+    expect(counts).toEqual({ iced: 24, downed: 43, silenced: 36, dazed: 6 });
   });
   it('downed and silenced are bold at game size: many segments and a big filled glyph', () => {
     const d = makeCcOut();

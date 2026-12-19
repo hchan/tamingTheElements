@@ -156,7 +156,7 @@ describe('placeCombo', () => {
     const rect: HudRect = { x: 600, y: 120, w: 80, h: 200 };
     const o = run(newPlaceState(), base({ obstacles: [rect], count: 1, b0: 320 }));
     expect(o.stuck).toBe(false);
-    expect(Math.abs(o.targetX - 640)).toBeGreaterThan(0);
+    expect(Math.abs(o.targetX - 640)).toBe(126);
     expect(overlapsAny(o.targetX, o.targetY, W / 2, H, [rect], 1, COMBO_GAP - 0.01)).toBe(false);
   });
   it('is stuck, at the natural spot and capped alpha, when nothing fits', () => {
@@ -324,8 +324,8 @@ describe('placeCombo layout invariants (seeded sweep; replaces e2e combo-anchor 
       }
     }
     // The sweep must actually reach the hard branches, or it proves nothing.
-    expect(stuckSeen).toBeGreaterThan(0);
-    expect(slidSeen).toBeGreaterThan(0);
+    expect(stuckSeen).toBe(178);
+    expect(slidSeen).toBe(60);
   });
 
   it('keeps two counters (own and rival) the gap apart unless one is stuck (case 8)', () => {

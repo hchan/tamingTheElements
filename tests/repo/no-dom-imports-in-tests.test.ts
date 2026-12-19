@@ -13,11 +13,13 @@ const SAFE = new Set([
   'src/game/assets/sheet-spec', 'src/game/app/training-frame-trace.generated', 'src/game/audio/arcade-cues', 'src/game/audio/mute-key', 'src/game/fx/fx-font', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',
   'src/game/cinematics/scripts/call-of-the-tamer', 'src/game/cinematics/scripts/disturbance', 'src/game/cinematics/scripts/pria',
   'src/game/cinematics/scripts/restoring-balance', 'src/game/fx/status-ring-art', 'src/game/hud/ability-icon-art',
-  'src/game/hud/bars', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/round-result', 'src/game/net/match-end', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
+  'src/game/hud/bars', 'src/game/hud/magic-orbs', 'src/game/hud/bench-support-markers', 'src/game/hud/cancel-window', 'src/game/hud/cc-dr-tracker', 'src/game/hud/round-result', 'src/game/net/match-end', 'src/game/hud/slim-hud', 'src/game/input/gamepad', 'src/game/input/local-two', 'src/game/net/relay', 'src/game/net/ws/chat-rules',
   'src/game/net/ws/fake-lobby-relay', 'src/game/net/ws/text-codec', 'src/game/platform/input/bindings', 'src/game/platform/splash-art',
   'src/game/platform/storage/save-store', 'src/game/platform/tester/session', 'src/game/scenes/scene-wipe', 'src/game/views/hero-scale',
   'src/game/views/opaque-span', 'src/ui/element-marks', 'src/ui/screens/help-controls', 'src/ui/screens/help-guide',
-  'src/ui/screens/showcase-data', 'src/game/hud/kit-names', 'src/ui/screens/signature-traps', 'src/game/fx/cutin-gate',
+  // Online protocol pin tests: pure constants and codecs, no DOM globals (checked 2026-12-17; lobby-protocol only imports net/relay and relay-errors, online-rematch only rematch-protocol).
+  'src/game/net/ws/lobby-protocol', 'src/game/net/ws/rematch-protocol', 'src/game/app/online-rematch',
+  'src/ui/screens/showcase-data','src/game/hud/kit-names', 'src/ui/screens/signature-traps', 'src/game/fx/cutin-gate',
 ]);
 const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;

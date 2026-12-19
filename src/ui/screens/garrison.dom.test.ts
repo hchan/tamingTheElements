@@ -94,7 +94,10 @@ describe('garrison screen in the DOM', () => {
     h.host.querySelector<HTMLButtonElement>('#loadStatus + button')?.click();
     for (let i = 0; i < 50; i++) await Promise.resolve();
     expect(h.host.querySelector('#loadStatus')).toBeNull();
-    expect(row(h, 'h0')).toBeTruthy();
+    expect(row(h, 'h0').textContent).toContain('Fiara');
+    expect(row(h, 'h1').textContent).toContain('Aqua');
+    expect(row(h, 'h0').getAttribute('aria-pressed')).toBe('false');
+    expect(calls).toBe(2);
   });
 
   it('renders each hero as a keyboard-operable toggle button', async () => {
@@ -172,7 +175,7 @@ describe('garrison screen in the DOM', () => {
     const setup = h.onMatch.mock.calls[0]?.[0];
     expect(setup?.mode).toBe('battle');
     expect(setup?.heroes.map((x) => x.id)).toEqual(['h1']);
-    expect(setup?.opponents.length).toBeGreaterThan(0);
+    expect(setup?.opponents.length).toBe(1);
     expect(h.navigate).toHaveBeenCalledWith('loading');
   });
 

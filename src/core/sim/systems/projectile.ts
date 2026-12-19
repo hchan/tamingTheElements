@@ -17,6 +17,7 @@ import { damageDecreasePct } from './status';
 import { controlledId } from './movement';
 import { isArcade, now } from '../clock';
 import { applyArcadeHit } from './arcade/hit';
+import { markGemShard, shotHitsAssistant } from './arcade/assist-hit';
 import { bufferedCmd, onArcadeCast } from './arcade/buffer';
 import { blindDir, isSilenced } from './arcade/cc-state';
 import { canAct, isInvulnerable } from './arcade/stun';
@@ -164,6 +165,7 @@ function gemSplit(world: SimWorld, bullet: number, x: number, y: number, dir: nu
     const id = spawnBulletId(world, owner, defIdx, def, (dir + 7 + i) & 7);
     if (id < 0) return;
     s.hitMask[id] = SUPER_BULLET;
+    markGemShard(s, id);
     s.expireTick[id] = now(s) + GEM_SHARD_GRACE_TICKS;
     s.w[id] = w;
     s.h[id] = h;
@@ -311,10 +313,14 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       }
     }
     const target = controlledId(world, 1 - (s.team[id] ?? 0));
-    if (target < 0 || ((s.flags[target] ?? 0) & EntityFlag.translucent) !== 0) continue;
     const box = { x, y, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
-    const tbox = { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 };
-    if (!aabbOverlap(box, tbox)) continue;
+    if (target < 0 || ((s.flags[target] ?? 0) & EntityFlag.translucent) !== 0
+      || !aabbOverlap(box, { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 })) {
+      // Assist is hittable (flag yAssist, dark): a shot that misses the active hero may hit the enemy assistant (no
+      // onProjectileHit, no split or pierce); it ends there. A no-op without the assist block.
+      if (shotHitsAssistant(s, sink, id, box)) despawn(world, id, s.owner[id] ?? 0);
+      continue;
+    }
     if (shardGrace(s, id) || gemPierced(s, id)) continue;
     if (isInvulnerable(s, target)) {
       // Arcade only: an invulnerable character lets bullets through; a dasher may score a perfect dodge.

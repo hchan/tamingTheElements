@@ -33,7 +33,7 @@ proposes). Estimates must be verified before anything depends on them.
 
 ## 3. Session flow (HTTPS, then WebSocket)
 
-Base URL: **one build-time value**, for example `VITE_ONLINE_URL=https://relay.example.invalid` (same style as `VITE_SIGNAL_URL` [fact]). It is the **HTTP API** base only.
+Base URL: **one build-time value**, for example `VITE_ONLINE_URL=https://relay.example.invalid` (read in `src/game/net/ws/config.ts` [fact]). It is the **HTTP API** base only.
 The HTTP API and the WebSocket API are separate hosts, so the client never derives the WebSocket address: `/ticket` returns it (step 2). Absent value means the online entries are not offered. No other place in the client knows the host.
 
 ```mermaid
@@ -95,6 +95,8 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | `0x25` | LOBBY_ROWS | S to C | `n u8` (0 to 20), then `n` rows: `code 6 x ASCII`, `element u8`, `pingHint u8`, `ageSec u16`, `nameLen u8`, `name` (UTF-8) | 2 to 542 |
 | `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `pingHint u8`, `nameLen u8` (1 to 16), `name` | 6 + `nameLen` (max 22) |
 | `0x27` | ROOM_LEAVE | C to S | none | 1 |
+| `0x28` | REMATCH_OFFER | C to S | `offer u8` (1 offer, 0 withdraw; caps bit 2 only, section 4c) | 2 |
+| `0x29` | REMATCH_NOTICE | S to C | `event u8` (0 peer offered, 1 peer withdrew, 2 peer left; section 4c) | 2 |
 | `0x30` | MATCH_START | S to C | `matchId u8` (relay-assigned, from 1, see section 2), `slot u8` (0 or 1), `seed u32`, `inputDelay u8`, `simVersion u16`, `batchEvery u8` (ticks between batches) | 11 |
 | `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY or REJECT, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
 | `0x40` | BATCH | both | `seq u32`, then **exactly one `Packet`** as `encodePacket` writes it | 1 + 4 + 300 = 305 |

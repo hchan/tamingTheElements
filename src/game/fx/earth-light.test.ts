@@ -10,11 +10,13 @@ describe('earth-light helpers', () => {
     expect(Math.max(...xs)).toBeLessThanOrEqual(1000);
   });
   it('breathes within bounds, and is fixed and lower when motion is reduced', () => {
+    let lo = Infinity;
     for (let ms = 0; ms < 20000; ms += 250) {
       const a = shaftAlpha(2, ms, false);
-      expect(a).toBeGreaterThan(0);
+      lo = Math.min(lo, a);
       expect(a).toBeLessThanOrEqual(SHAFT_ALPHA);
     }
+    expect(lo).toBeCloseTo(0.1892149, 6);
     expect(shaftAlpha(2, 0, true)).toBe(SHAFT_ALPHA * 0.75);
     expect(shaftAlpha(2, 9999, true)).toBe(SHAFT_ALPHA * 0.75);
   });

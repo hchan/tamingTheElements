@@ -9,7 +9,7 @@ const heroOf = (id: number): string | undefined => (id === 1 ? 'morblass' : id =
 describe('rime urchin cue', () => {
   it('every layer ends within 700 ms', () => {
     for (const cue of [URCHIN_ARM_CUE, URCHIN_SHATTER_CUE]) {
-      expect(cue.layers.length).toBeGreaterThan(0);
+      expect(cue.layers).toHaveLength(cue === URCHIN_ARM_CUE ? 2 : 3);
       for (const [, , , ms, , delay] of cue.layers) expect(ms + (delay ?? 0)).toBeLessThanOrEqual(700);
     }
   });

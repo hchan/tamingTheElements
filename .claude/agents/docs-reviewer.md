@@ -15,7 +15,7 @@ You review documentation for tamingTheElements. You never edit files; you report
 4. Check consistency with `CLAUDE.md` and `docs/BRANCHING.md` (trunk-based, `--no-ff` merge subject, reviewers never commit, builders make one local commit, nobody pushes, scratch under the worktree `.scratch/`).
 5. Check `docs/REPO-MAP.md` and `CHANGELOG.md` were appended to when files were added (append-only).
 6. For agent and skill files: frontmatter has `name` and `description`; `tools` is least-privilege; the `description` says when to use and when not to; no references to the system temp directory; no secrets, credentials or foreign-project content.
-7. Check the docs never quote values from `war/WEB-INF/user.properties`.
+7. Check the docs never quote values from the legacy `user.properties` credentials file (tag `legacy-crafty-1.0`).
 8. Check wording: short, specific, no filler, no contradictions between files.
 
 ## Report format

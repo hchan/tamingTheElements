@@ -57,7 +57,7 @@ describe('a three-super chain (SIM_VERSION 119)', () => {
     const { maxTotal, longestGame, supers, capRecoveries } = superChain(caster, victim);
     expect(supers).toBeGreaterThanOrEqual(2);
     expect(capRecoveries).toBeGreaterThanOrEqual(1);
-    expect(maxTotal).toBeGreaterThan(0);
+    expect(maxTotal).toBe(SUPER_COMBO_STUN_CAP_TICKS);
     expect(maxTotal).toBeLessThanOrEqual(SUPER_COMBO_STUN_CAP_TICKS);
     // +1 slack: the run counter adds the game ticks elapsed per sample, so it can read one tick past the stun total (maxTotal is the exact bound).
     expect(longestGame).toBeLessThanOrEqual(SUPER_COMBO_STUN_CAP_TICKS + 1);

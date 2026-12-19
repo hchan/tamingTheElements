@@ -37,7 +37,7 @@ function play(benchHealOn: boolean): { casts: number; endHp: number } {
 describe('the Arcade AI bench heal over a whole 2v2 match (flag passed through the ArcadeTactics seam)', () => {
   it('flag on: a bench-heal command is issued and the benched partner HP rises; flag off: none issued, less HP than with it', () => {
     const on = play(true);
-    expect(on.casts).toBeGreaterThan(0);
+    expect(on.casts).toBe(1); // pinned seeded value (measured twice)
     expect(on.endHp).toBeGreaterThan(START_HP);
     const off = play(false);
     expect(off.casts).toBe(0);

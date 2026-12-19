@@ -81,13 +81,15 @@ export const ARCADE_E = 30;
  * chord's super press is pending (see systems/arcade/buffer.ts). `lastDir` is the bit of the last rising direction edge
  * and `lastDirPress` its game tick plus one (the double-tap dash); `confirmTick` is the game tick plus one of the team's
  * last confirmed hit (the dash cancel window). `supportReadyAt` is the game tick the team's shared support pool is ready again (one pool for every bench hero's support ability, systems/arcade/support.ts). `dirRise` is the game tick plus one of the last rising direction edge (any direction, 0 = none; Run reads it). `weatherCharge` is the weather charge, 0..WEATHER_CHARGE_FULL (weather.ts).
+ * `magic` is the team's magic pool (docs/design/archon-magic.md, M2a): dark, nothing reads or writes it yet, so it stays 0
+ * (always 0 without the `withMagic` flag).
  */
 export const ArcadeT = {
   meter: 0, comboHits: 1, comboDamageQ4: 2, comboStart: 3, prevCmd: 4, pressTick: 5, lastDirPress: 16, lastDir: 17,
   dirRise: 18, roundsWon: 19, superState: 20, pressUsed: 21, confirmTick: 22, weatherCharge: 23, inPatch: 24,
-  supportReadyAt: 25,
+  supportReadyAt: 25, magic: 26,
 } as const;
-export const ARCADE_T = 26;
+export const ARCADE_T = 27;
 /**
  * World ints. `gameTick` is the game clock (see sim/clock.ts); `freezeUntil`, `phaseUntil` and `slowMoUntil` are in
  * W.tick units, `roundTimer` in game ticks left. `phase` is a RoundPhase (data/arcade.ts); `roundWinner` holds the
@@ -181,12 +183,13 @@ export const WEATHER_A_LENGTH = 4;
 
 /**
  * Assist block (dark, flag yAssist, Arcade only; the input buffer and `assistStep`, arcade/assist.ts, read and write it). Per entity `ASSIST_E` ints at
- * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn. Per team `ASSIST_T` ints at
+ * `id * ASSIST_E`: the assist variant (0 alpha, 1 beta, 2 gamma), written at spawn, and `shard` (1 on a gem water shard, set by
+ * projectile.ts `gemSplit`, so assist-hit.ts can tell it from a super icicle; both carry SUPER_BULLET). Per team `ASSIST_T` ints at
  * `ASSIST_TEAM_BASE + team * ASSIST_T`: `readyAt` (game tick the next call is allowed), `assistant` (entity id + 1, 0 none), `phase`
  * (AssistPhase), `phaseUntil` (game tick the phase ends), `pressTick` (game tick of the call press). Times are ticks from `now(s)`.
  */
-export const AssistE = { variant: 0 } as const;
-export const ASSIST_E = 1;
+export const AssistE = { variant: 0, shard: 1 } as const;
+export const ASSIST_E = 2;
 export const AssistT = { readyAt: 0, assistant: 1, phase: 2, phaseUntil: 3, pressTick: 4 } as const;
 export const ASSIST_T = 5;
 export const AssistPhase = { none: 0, entering: 1, staying: 2 } as const;

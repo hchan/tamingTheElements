@@ -14,7 +14,7 @@ describe('crimson fire cast cue', () => {
     expect(at(0).embers.length).toBe(6);
   });
   it('fans out in front of the caster, mirrored when facing west', () => {
-    expect(at(8, 0).tri[1]?.x).toBeGreaterThan(0);
+    expect(at(8, 0).tri[1]?.x).toBe(94);
     expect(at(8, 4).tri[1]?.x).toBeLessThan(0);
   });
   it('widens to the 80 px hit box and fades', () => {

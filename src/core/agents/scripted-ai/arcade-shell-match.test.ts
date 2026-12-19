@@ -44,8 +44,8 @@ function play(on: boolean): { plants: number; firstPlant: number } {
 describe('the Arcade AI Stone Shell plant over a stepped 1v1 match (rule forced on through the shellPlantWanted call)', () => {
   it('flag on: Rokcore issues a plant command when a foe shot is incoming; flag off: never', () => {
     const on = play(true);
-    expect(on.plants).toBeGreaterThan(0);
-    expect(on.firstPlant).toBeGreaterThanOrEqual(0);
+    expect(on.plants).toBe(1); // exact: one plant per 120-tick run (SETUP seed 11, deterministic)
+    expect(on.firstPlant).toBe(26); // first plant on tick 26
     expect(play(false).plants).toBe(0);
   });
 });

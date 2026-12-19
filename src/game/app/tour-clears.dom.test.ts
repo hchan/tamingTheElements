@@ -102,7 +102,7 @@ describe('World Tour clear through the Bonus Stage', () => {
     screen.mount(host);
     document.getElementById('tourResumeRun')?.click();
     document.getElementById('tourFight')?.click();
-    await vi.waitFor(() => { expect(h.onResult).toBeDefined(); });
+    await vi.waitFor(() => { expect(typeof h.onResult).toBe('function'); });
     h.onResult?.({ outcome: 'win' });
     h.onDone?.(bonusStageStart('ice'));
     document.getElementById('bonusContinue')?.click();

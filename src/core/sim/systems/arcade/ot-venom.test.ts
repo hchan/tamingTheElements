@@ -105,7 +105,7 @@ describe('OT3 venom rider', () => {
     castSelf(sick, new EventSink(now(sick.state)), 0, 0, now(sick.state));
     const cleanGain = hpOf(clean) - 20;
     const sickGain = hpOf(sick) - 20;
-    expect(cleanGain).toBeGreaterThan(0);
+    expect(cleanGain).toBe(5);
     expect(sickGain).toBe(Math.trunc(cleanGain / 2));
     // First pulse tick: the mending pulse is +2 clean, +1 under venom (the venom's own DoT is separate: it started the same tick).
     const c0 = hpOf(clean);
@@ -129,8 +129,8 @@ describe('OT3 venom rider', () => {
     };
     const full = run(false);
     const half = run(true);
-    expect(full).toBeGreaterThan(0);
-    expect(half).toBeGreaterThan(0);
+    expect(full).toBeCloseTo(15.76, 9);
+    expect(half).toBe(6);
     expect(half).toBeLessThanOrEqual(full / 2 + 1);
   });
 

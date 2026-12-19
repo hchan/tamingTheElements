@@ -49,6 +49,6 @@ describe('ReloadChime', () => {
 
   it('has a cooldown for every element 1-4 and none for 0', () => {
     expect(ELEMENTAL_READY_TICKS[0]).toBe(0);
-    for (const ticks of [...ELEMENTAL_READY_TICKS].slice(1)) expect(ticks).toBeGreaterThan(0);
+    expect([...ELEMENTAL_READY_TICKS]).toEqual([0, 1750, 1250, 1750, 1750]);
   });
 });

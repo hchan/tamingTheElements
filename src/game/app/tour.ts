@@ -1,25 +1,22 @@
 import { preloadBattleModules } from './tour-preload';
+import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
 import { TOUR_AGAIN_ID, tourStageChip } from '@ui/screens/tour';
-import { requestOpenTesterPanel } from '@ui/tester/install';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { tester } from '../platform/tester/session';
-import type { ArenaLaunch } from '../scenes/launch';
-import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
 import { routeForStart } from './board-route';
 import { launchBoard } from './board-open';
 import { markFirstRunSeen } from './first-run-hint';
-import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
+import { inVisualOrder, isMeleeRace, touchButtons } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
-import { openingRush, parseCompleteTeam, tourFight } from './tour-match';
-import { playSfx } from '../audio/sfx';
-import { mountWindupCue } from './tour-windup';
+import { parseCompleteTeam, tourFight } from './tour-match';
+import { launchArena } from './tour-arena';
+import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { bonusElementFor, bonusStageDue, bonusTier } from './bonus-stage-model';
 import { bonusStageView } from './bonus-stage-view';
@@ -27,6 +24,13 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
+import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, survivalRoundSeed } from './tour-challenges';
+import { climbMove, climbShareLine } from './climb-model';
+import { climbRung, recordClimbRung } from '../platform/climb-record';
+import { saveDailyResult } from './daily-best-line';
+import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
+import { survivalBest } from '../platform/survival-best';
+import { todayUtc } from './daily-pick';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /**
@@ -40,56 +44,14 @@ export interface TourDeps {
   readonly storage: TourStorage | undefined;
   /** A fresh run seed (crypto in the browser). */
   readonly randomSeed: () => number;
-}
-
-/** How long the versus splash stays before the match starts. */
-const SPLASH_MS = 1200;
-
-/** The arena launch for a tour fight: Arcade setup, an opening rush on stage 1, tester hooks; never records. */
-function tourLaunch(
-  arcadeLaunch: typeof ArcadeLaunchFn,
-  deps: TourDeps,
-  fight: ReturnType<typeof tourFight>,
-  buttons: ReturnType<typeof touchButtons>,
-  onResult: (win: boolean) => void,
-): ArenaLaunch {
-  const { pick } = fight;
-  const base: ArenaLaunch = arcadeLaunch(pick, fight.seed, {
-    onView: (v) => { watchTouch(buttons, v); },
-    cheats: tester.enabled,
-    cc: deps.flags.cc,
-    record: false,
-    // Never recording, so the store is never written: the Tour keeps only its own run.
-    replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
-    onResult: (res) => { onResult(res.outcome === 'win'); },
-  });
-  const faded: ArenaLaunch = { ...base, stageFade: true };
-  const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
-  const rushed: ArenaLaunch = rush
-    ? {
-        ...faded,
-        enemy: rush,
-        arcadeView: (arena, v, alpha) => {
-          base.arcadeView?.(arena, v, alpha);
-          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
-        },
-      }
-    : faded;
-  return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
-}
-
-/** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. In a battle the pause dialog owns Escape, so it does nothing there. */
-function listenEscape(navigate: (route: string) => void, inBattle: () => boolean): () => void {
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !inBattle() && !(e.target instanceof HTMLSelectElement)) {
-      e.preventDefault();
-      navigate('main');
-    }
-  };
-  document.addEventListener('keydown', onKey);
-  return () => {
-    document.removeEventListener('keydown', onKey);
-  };
+  /** The clock in ms (default `Date.now`); the Daily Challenge's date and elapsed time. */
+  readonly now?: () => number;
+  /** Where the Daily Challenge best is kept (default: the browser store). */
+  readonly dailyStore?: Parameters<typeof saveDailyResult>[2];
+  /** Where the best Survival streak is kept (default: the browser store). */
+  readonly survivalStore?: Parameters<typeof survivalBest>[0];
+  /** Where the Ladder rung is kept (default: the browser store). */
+  readonly climbStore?: Parameters<typeof climbRung>[1];
 }
 
 /** The mounted Tour screen's state and transitions (one instance per `tourScreen`). */
@@ -166,12 +128,148 @@ class TourController {
         const team = parseCompleteTeam(v);
         if (team && routeForStart(v, this.deps.flags) === 'board') this.startBoard();
         else if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
-      }),
+      }, (lead) => { this.showChallenges(leadHero(lead), () => { this.showPick(); }); }),
     );
   }
 
   private showResume(saved: TourRun): void {
-    this.show(resumeCard(saved, () => { this.set(saved); }, this.again));
+    this.show(resumeCard(saved, () => { this.set(saved); }, this.again, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+  }
+
+  /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
+  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
+    const date = todayUtc((this.deps.now ?? Date.now)());
+    const season = ladderSeason(date);
+    this.show(challengesCard({
+      lead, date, store: this.deps.dailyStore, result, resultNote,
+      survivalBest: survivalBest(this.deps.survivalStore),
+      season, ladderRung: climbRung(season, this.deps.climbStore),
+      onLadder: () => { if (lead) this.startLadder(lead, season, back); },
+      onDaily: () => { if (lead) this.startDaily(lead, date, back); },
+      onSurvival: () => {
+        if (!lead) return;
+        const seed = this.deps.flags.seed ?? (this.deps.now ?? Date.now)() >>> 0;
+        this.startSurvivalRound(lead, back, seed, beginTourSurvival(lead, seed));
+      },
+      onBack: back,
+    }));
+  }
+
+  /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
+  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const pick = survivalPick(ctx);
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed: survivalRoundSeed(seed, ctx.run.round), rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const step = survivalStep({ flags: { seed }, now: this.deps.now ?? Date.now, survivalStore: this.deps.survivalStore }, ctx, res);
+            if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
+            else this.showChallenges(lead, back, step.line, step.note);
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
+  }
+
+  /** One Ladder fight on the lead hero at the stored rung: a win climbs, a loss drops (never below the tier floor); the new rung is stored and the card shows it. Never recorded as a replay. */
+  private startLadder(lead: CharacterId, season: string, back: () => void): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const rung = climbRung(season, this.deps.climbStore);
+    const { pick, seed } = ladderFight(lead, season, rung);
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed: this.deps.flags.seed ?? seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const won = res.outcome === 'win';
+            const next = climbMove(rung, won);
+            recordClimbRung(season, next, this.deps.climbStore);
+            this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
+  }
+
+  /** One Daily Challenge fight on the lead hero: never recorded as a replay; the result saves the day's best and returns to the card. */
+  private startDaily(lead: CharacterId, date: string, back: () => void): void {
+    const battle = el('div');
+    battle.id = 'battle';
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
+      showWebglError(battle);
+      return;
+    }
+    battle.append(el('h1', 'heading', 'Loading...'));
+    focusHeading(battle);
+    const { pick, seed } = dailyFight(lead, date);
+    const startedMs = (this.deps.now ?? Date.now)();
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
+        if (this.epoch !== mine) return;
+        const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        const launch = launchArena({
+          arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onResult: (res) => {
+            if (this.epoch !== mine) return;
+            const timeSec = Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
+            const line = saveDailyResult(date, { won: res.outcome === 'win', timeSec }, this.deps.dailyStore);
+            this.showChallenges(lead, back, line);
+          },
+        });
+        const host = el('div');
+        host.id = 'game';
+        battle.replaceChildren(host);
+        this.game = createGame(host, launch);
+        host.append(...inVisualOrder(buttons));
+      })
+      .catch((e: unknown) => {
+        if (this.epoch !== mine) return;
+        showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
+      });
   }
 
   private showWon(r: TourRun): void {
@@ -294,8 +392,16 @@ class TourController {
     { arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }: Awaited<ReturnType<typeof preloadBattleModules>>,
   ): void {
     const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-    const launch = tourLaunch(arcadeLaunch, this.deps, fight, buttons, (win) => {
-      if (this.epoch === mine) this.afterFight(r, win);
+    const launch = launchArena({
+      arcadeLaunch,
+      pick: fight.pick,
+      seed: fight.seed,
+      rush: fight.stage.index === 0,
+      cc: this.deps.flags.cc,
+      buttons,
+      onResult: (res) => {
+        if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
+      },
     });
     const host = el('div');
     host.id = 'game';

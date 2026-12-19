@@ -5,7 +5,11 @@ import { GAMEPAD_NOTE, PRACTICE_COPY, ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS
 
 describe('help static copy and tables', () => {
   it('gamepad rows are non-empty with unique actions and keys', () => {
-    expect(GAMEPAD_ROWS.length).toBeGreaterThan(0);
+    expect(GAMEPAD_ROWS.map((r) => r.action)).toEqual([
+      'Move', 'Attack', 'Second attack', 'Snag (some heroes)', 'Dash', 'Guard (hold)', 'Weather', 'Charge', 'Super',
+      'Trap', 'Element', 'Cleanse', 'Bench Heal', 'Tag', 'Tag 2', 'Run Away / Run Towards', 'Pause',
+    ]);
+    expect(GAMEPAD_ROWS[0]).toEqual({ action: 'Move', keys: 'Left stick or d-pad' });
     for (const rows of [GAMEPAD_ROWS, SYSTEM_ROWS]) {
       expect(new Set(rows.map((r) => r.action)).size).toBe(rows.length);
       for (const r of rows) {

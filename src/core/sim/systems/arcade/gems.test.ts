@@ -135,7 +135,7 @@ describe('element gems G1', () => {
     step(w, [0, 0]);
     const until1 = w.state.gems[GEM_TEAM_BASE + GemT.until] ?? 0;
     const k1 = w.state.gems[GEM_TEAM_BASE + GemT.active] ?? 0;
-    expect(k1).toBeGreaterThan(0);
+    expect(k1).toBe(2);
     park(w, 0);
     for (let i = 0; i < 100; i++) step(w, [0, 0]);
     stand(w, 0, 1);
@@ -161,6 +161,6 @@ describe('element gems G1', () => {
     restore(w.state, buf);
     expect(hash(w.state)).toBe(h);
     expect(w.state.gems[2 * GEM_STRIDE + GemF.taken]).toBe(1);
-    expect(w.state.gems[GEM_TEAM_BASE + GemT.active]).toBeGreaterThan(0);
+    expect(w.state.gems[GEM_TEAM_BASE + GemT.active]).toBe(2);
   });
 });

@@ -1,6 +1,6 @@
 # Strategic board between fights (design, first slice)
 
-Status: design only, no code and no sim edit. Source idea: [archon-board-layer](../../ideas/done/archon-board-layer.md); epic
+Status: slices A to H are built (see the Status column in Slices); I (online turns) is open. No fight sim edit. Source idea: [archon-board-layer](../../ideas/done/archon-board-layer.md); epic
 [archon-board-game](../../ideas/epics/archon-board-game.md). The rules sheet, paper simulation and GO verdict already live in
 [FUN-DESIGN.md](../FUN-DESIGN.md) section 2.30 (script `tools/sim/board-paper.ts`); this file turns them into a build plan and does not
 repeat the numbers. Owner pre-approved design and balance; numbers here are first drafts for playtest.
@@ -81,19 +81,19 @@ fight reward, not a board piece).
 
 ## Slices (each S, one work package, in order)
 
-| Id | Slice | Layer | Files (new unless noted) | Test |
-|---|---|---|---|---|
-| A | Pure board model: grid, bands, draft, reach, legal moves, contest outcome, heal, win and cap | core (no sim state) | board folder under core, export line in `src/core/index.ts`, row in `docs/REPO-MAP.md` | Unit: legal moves, reach, wipe-out, Nexus hold, cap; property test that no move is illegal; same seed same game |
-| B | Board runner on the paper script's rules, reading the same greedy mover | tools | `tools/sim/board-paper.ts` retargeted to the model | The paper numbers reproduce within noise with the 40-round cap |
-| C | App state: run, save key, resume, fight hand-over (start match, read result) | app | `src/game/app` | DOM test: reload resumes; a fight result updates board health |
-| D | Board screen: grid, bands, cursor, keyboard and pad, announcer lines | view | `src/game` | Unit for cursor and focus; e2e shot of the board on all four bands |
-| E | Fight bridge: split flash, stage per band, Nexus Void fight, result card back to the board | view and app | `src/game` | e2e: one full move-to-fight round trip |
-| F | Versus entry and World Tour option (menu toggle, no mode words) | app | `src/game/app` | DOM test pins the allowed words; repo test for banned words |
-| G | Board AI (the separate idea `archon-board-ai`) | core | board folder | Never-illegal-move property test |
-| H | Power points (the idea above) | core and view | board folder, `src/game` | Unit plus shot |
-| I | Online turns | netcode | protocol docs first | Own design pass; out of scope here |
+| Id | Slice | Layer | Files (new unless noted) | Test | Status |
+|---|---|---|---|---|---|
+| A | Pure board model: grid, bands, draft, reach, legal moves, contest outcome, heal, win and cap | core (no sim state) | board folder under core, export line in `src/core/index.ts`, row in `docs/REPO-MAP.md` | Unit: legal moves, reach, wipe-out, Nexus hold, cap; property test that no move is illegal; same seed same game | built: [archon-board-model-slice-a](../../ideas/done/archon-board-model-slice-a.md) |
+| B | Board runner on the paper script's rules, reading the same greedy mover | tools | `tools/sim/board-paper.ts` retargeted to the model | The paper numbers reproduce within noise with the 40-round cap | built: [archon-board-runner-slice-b](../../ideas/done/archon-board-runner-slice-b.md) |
+| C | App state: run, save key, resume, fight hand-over (start match, read result) | app | `src/game/app` | DOM test: reload resumes; a fight result updates board health | built: [archon-board-slice-c](../../ideas/done/archon-board-slice-c.md) |
+| D | Board screen: grid, bands, cursor, keyboard and pad, announcer lines | view | `src/game` | Unit for cursor and focus; e2e shot of the board on all four bands | built: [board-scene-slice-d-verified](../../ideas/done/board-scene-slice-d-verified.md) |
+| E | Fight bridge: split flash, stage per band, Nexus Void fight, result card back to the board | view and app | `src/game` | e2e: one full move-to-fight round trip | built: [archon-board-result-card-slice-e](../../ideas/done/archon-board-result-card-slice-e.md) |
+| F | Versus entry and World Tour option (menu toggle, no mode words) | app | `src/game/app` | DOM test pins the allowed words; repo test for banned words | built: [board-menu-toggle-ui](../../ideas/done/board-menu-toggle-ui.md) (menu placement owner-gated) |
+| G | Board AI (the separate idea `archon-board-ai`) | core | board folder | Never-illegal-move property test | built: [archon-board-ai](../../ideas/in-progress/archon-board-ai.md) |
+| H | Power points (the idea above) | core and view | board folder, `src/game` | Unit plus shot | built: [archon-power-points-model](../../ideas/done/archon-power-points-model.md), [archon-power-points-turn-wire](../../ideas/done/archon-power-points-turn-wire.md) |
+| I | Online turns | netcode | protocol docs first | Own design pass; out of scope here | open |
 
-Slices A to F are sim-free in the sense of the fight sim: none edits fight state, goldens or balance baselines.
+Slices A to H are sim-free in the sense of the fight sim: none edits fight state, goldens or balance baselines.
 
 ## Risks and open questions
 
