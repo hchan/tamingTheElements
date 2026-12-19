@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: low
 size: S
@@ -13,3 +13,5 @@ ideas-no-todo-body and ideas-no-done-twin guard tests red locally. `pnpm coord:t
 `WARN stray untracked idea files in main` line (up to 5 names) when `git status --porcelain -- ideas/`
 shows untracked files. Warn only; nothing is deleted. Helper: `tools/ci/coord-tick-stray.ts`; test:
 `tests/repo/coord-tick-stray.test.ts`.
+
+Closed 2026-12-19: shipped in 495433c04

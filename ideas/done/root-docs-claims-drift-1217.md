@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: low
 size: S
@@ -17,3 +17,5 @@ Checked CONTRIBUTING.md, SECURITY.md and ideas/README.md prose against the repo.
 ## Progress
 
 - DONE slice: the three fixes and the test.
+
+Closed 2026-12-19: shipped in faaaaaffa
