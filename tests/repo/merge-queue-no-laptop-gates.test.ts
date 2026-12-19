@@ -33,11 +33,11 @@ describe('no-laptop-gates switch', () => {
     expect(src).toContain('postMergeSteps(plan.mode');
     expect(src).toContain('deletedTestsMessage');
   });
-  it('skip mode: an ideas/ diff adds a repo vitest step naming ideas-queue and e2e-idea-paths; no ratchet match is typecheck only', () => {
+  it('skip mode: an ideas/ diff adds a repo vitest step naming ideas-queue and e2e-idea-paths; no ratchet match is typecheck plus eslint', () => {
     const v = postMergeSteps('skip', ['ideas/done/x.md'], () => true).find((c) => c.includes('vitest'));
     expect(v).toContain('tests/repo/ideas-queue.test.ts');
     expect(v).toContain('tests/repo/e2e-idea-paths.test.ts');
-    expect(postMergeSteps('skip', ['tools/ci/x.ts'], () => true)).toEqual([['pnpm', 'typecheck']]);
+    expect(postMergeSteps('skip', ['tools/ci/x.ts'], () => true)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'exec', 'eslint', 'tools/ci/x.ts']]);
   });
   it('brief tells builders to skip gates only with the switch on', () => {
     const p = parseArgs(['s', '--files', 'a.ts', '--sim', 'no']);
