@@ -17,7 +17,7 @@ const scratch = (): string => {
 /** A scratch git repo, so `gateDir` resolves `<repo>/.git/tte-gate` with no network or PC. */
 function gitRepo(): { repo: string; dir: string } {
   const repo = scratch();
-  expect(spawnSync('git', ['init', '-q'], { cwd: repo }).status).toBe(0);
+  expect(spawnSync('git', ['init', '-q'], { cwd: repo, timeout: 30_000 }).status).toBe(0);
   return { repo, dir: gateDir(repo) };
 }
 
@@ -50,9 +50,9 @@ describe('gateDir', () => {
   it('is <git-common-dir>/tte-gate and is shared by a linked worktree', () => {
     const { repo, dir } = gitRepo();
     expect(dir).toBe(join(realpathSync(repo), '.git', 'tte-gate'));
-    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: repo });
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: repo, timeout: 30_000 });
     const wt = join(scratch(), 'wt');
-    expect(spawnSync('git', ['worktree', 'add', '-q', '-b', 'other', wt], { cwd: repo }).status).toBe(0);
+    expect(spawnSync('git', ['worktree', 'add', '-q', '-b', 'other', wt], { cwd: repo, timeout: 30_000 }).status).toBe(0);
     expect(gateDir(wt)).toBe(dir);
   });
 });
