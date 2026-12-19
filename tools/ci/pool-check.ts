@@ -46,7 +46,7 @@ import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
-import { type Git, queuedDoneChecker, queuedDoneIndex } from './pool-done';
+import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
@@ -205,7 +205,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
-const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: POOL_GIT_MAX_BUFFER });
 const git: Git = gitRaw;
 
 /** `seams.beforeClaimWrite` runs between the verdict and the claim write (tests widen the race window with it). */

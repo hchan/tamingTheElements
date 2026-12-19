@@ -12,4 +12,4 @@ Twin of [signature-slot3-lavax-dark](signature-slot3-lavax-dark.md) (WP ai-lava-
 not guarding, and no own Fire Bomb lives; the caller's `canPlant` still gates cooldown, cap and spot. One import and one call line in `arcade.ts`
 next to the Stone Shell line. Flag off: no plant, state hash and goldens unchanged, no SIM bump. Tests: `arcade-lava.test.ts`.
 Gaps: no stepped-duel test (flags are consts, ScriptedAI cannot reach them); range is not tuned, no approach/stand check, no balance pass.
-Parent: [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md).
+Parent: [signature-slot3-lavax](../done/signature-slot3-lavax.md).
