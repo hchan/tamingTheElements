@@ -110,8 +110,10 @@ Can start NOW, before any sim change (no hash change, nothing in the sim reads t
   `pool:check --shared src/core/index.ts`); otherwise the view carries the numbers. sim: no.
 - M6a orb model (pure HUD). New `src/game/hud/magic-orbs.ts` (value -> 3 orb fills, dim flag per spell cost, label
   "Magic N") + test. sim: no.
-- M10a tools: let `sim:match` / `balance:compare` take a sim-flag override (`tools/sim/run-match-sim.ts` + its CLI) if
-  it cannot already; test. sim: no.
+- M10a tools: built (already existed as `TTE_SIM_FLAGS`; runner-level test added in tests/repo/run-match-sim.test.ts).
+  Usage: `TTE_SIM_FLAGS=withMagic=1 pnpm sim:match ...` vs `TTE_SIM_FLAGS=withMagic=0`; same variable for
+  `pnpm balance:compare` (it prints a WARN; `balance:record` refuses it). Unknown names throw; `withMagic` is
+  accepted once M2a adds it to SimFlags. sim: no.
 
 Sim chain (one sim slot at a time, each after the previous merge; no sim brief while the night is NOT PUSHED):
 
