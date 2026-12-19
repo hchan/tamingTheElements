@@ -1,6 +1,6 @@
 # Archon magic resource (slow-regen pool for utility spells): design
 
-Status: design decided 2026-12-14 (owner delegated design decisions); no sim change yet, `withMagic` is not built. Idea:
+Status: design decided 2026-12-14 (owner delegated design decisions); slice M2a built (SIM_VERSION 168): the dark `withMagic` flag and `ArcadeT.magic` exist, nothing reads or writes magic yet. Idea:
 `ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/brainstorm/archon-freeze-heal-remove.md`,
 `ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
@@ -8,7 +8,7 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 167 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live, so the magic go-live below takes the next free version).
+- SIM_VERSION is 168 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live and 168 to M2a, so the magic go-live below takes the next free version).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
