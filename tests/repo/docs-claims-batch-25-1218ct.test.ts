@@ -37,7 +37,7 @@ describe('docs claims batch 25: legacy docs and ideas README', () => {
     }
   });
 
-  it('rows that cite a KNOWN-BUG comment have that marker in the cited file', () => {
+  it('rows that cite a known-bug marker comment have that marker in the cited file', () => {
     for (const row of knownRows) {
       const m = /\/\/ KNOWN-BUG:([a-z0-9-]+)/.exec(row);
       const slug = m?.[1];
