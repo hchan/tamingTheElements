@@ -7,6 +7,8 @@ export const MINION_CAP_PER_TEAM = 2;
 export const MINION_LIFE_TICKS = 300;
 export const MINION_HP = 40;
 export const MINION_DAMAGE = 8;
+/** Ticks between a minion's touch strikes (dark: no system applies it yet). */
+export const MINION_STRIKE_EVERY_TICKS = 50;
 /** Magic (energy) cost of a summon and the upkeep drain per second (50 ticks) per live minion (Archon II style). */
 export const MINION_SUMMON_COST = 20;
 export const MINION_UPKEEP_PER_SECOND = 2;
@@ -51,12 +53,16 @@ export interface MinionRow {
   readonly chase: number;
   /** Hit points while armed (shots and swings take their damage off it; 0 on the empty row). */
   readonly hp: number;
+  /** Touch damage per strike (0 on the empty row; dark, nothing applies it yet). */
+  readonly damage: number;
+  /** Ticks between strikes after arming (0 = never strikes). */
+  readonly strikeEvery: number;
 }
 
 /** Row 0 is empty (no minion); row 1 is the generic chaser. */
 export const MINION_ROWS: readonly MinionRow[] = [
-  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0, hp: 0 },
-  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1, hp: MINION_HP },
+  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0, hp: 0, damage: 0, strikeEvery: 0 },
+  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1, hp: MINION_HP, damage: MINION_DAMAGE, strikeEvery: MINION_STRIKE_EVERY_TICKS },
 ];
 
 /** Owner hero id -> row index into MINION_ROWS. Ships empty. */

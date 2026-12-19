@@ -56,8 +56,12 @@ describe('Fire Bomb path switch (LAVA_CRACK_ENABLED)', () => {
     else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, FIRE, undefined, owner, pool, lava);
     return JSON.stringify([u.calls, g.calls]);
   };
-  it('is off in the shipped data, so the default Fire Bomb look is unchanged', () => {
-    expect(LAVA_CRACK_ENABLED).toBe(false);
+  it('is on in the shipped data, so a Lavax Fire Bomb is the vent and any other owner keeps the Fire Bomb look', () => {
+    expect(LAVA_CRACK_ENABLED).toBe(true);
+    const u = recordGfx();
+    const g = recordGfx();
+    paintTrap(u.gfx, g.gfx, TrapKind.fireBomb, 100, 200, armed, 1, FIRE, undefined, LAVA_OWNER); // default flags
+    expect(JSON.stringify([u.calls, g.calls])).toBe(draw(TrapKind.fireBomb, true));
     expect(draw(TrapKind.fireBomb)).toBe(draw(TrapKind.fireBomb, false));
   });
   it('flag on: a Lavax Fire Bomb is the vent, drawn at the box centre', () => {
