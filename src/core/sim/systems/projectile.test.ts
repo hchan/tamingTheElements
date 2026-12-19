@@ -300,7 +300,7 @@ describe('Arcade Fire Blast falloff (FUN-DESIGN 2.27)', () => {
     const far = hitDamage(1100);
     expect(near.age).toBeLessThanOrEqual(20);
     expect(far.age).toBeGreaterThan(75);
-    expect(near.dealt).toBeGreaterThan(0);
+    expect(near.dealt).toBeCloseTo(33.44, 6);
     expect(far.dealt / near.dealt).toBeCloseTo(FIRE_BLAST_FLOOR_PM / 1000, 2);
   });
 

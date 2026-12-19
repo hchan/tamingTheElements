@@ -66,5 +66,6 @@ describe('PlaytestRecorder', () => {
     expect(() => {
       rec.record(createMatch(SETUP), IDLE);
     }).not.toThrow();
+    expect(rec.finish()).toBeUndefined();
   });
 });

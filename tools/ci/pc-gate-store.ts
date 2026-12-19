@@ -30,6 +30,8 @@ export type StoredStatus = PcGateStatus & {
   staleKey?: string | null;
   /** Epoch ms (07:00 local) a nightly-window skip said the gate resubmits; the "resubmits at" line prints once per value. */
   resubmitDueAt?: number | null;
+  /** Sha whose rc=124 timeout was already requeued once (pc-gate-requeue.ts). */
+  timeoutRequeuedSha?: string | null;
   /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
   unreadable?: string;
 };

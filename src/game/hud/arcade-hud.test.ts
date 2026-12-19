@@ -203,7 +203,7 @@ describe('lifeTicks', () => {
   });
   it('doubles the step instead of cluttering', () => {
     const t = lifeTicks(2500, 0, 460);
-    expect(t.length).toBeGreaterThan(0);
+    expect(t.length).toBe(12);
     expect(t.length).toBeLessThanOrEqual(12);
     const gaps = t.slice(1).map((x, i) => x - (t[i] ?? 0));
     for (const g of gaps) expect(g).toBeGreaterThanOrEqual(8);

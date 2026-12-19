@@ -39,7 +39,7 @@ describe('assist state block (dark, flag yAssist)', () => {
   it('has ASSIST_LENGTH for Arcade with the flag on, matching the layout', () => {
     expect(duel(true, true).state.assist.length).toBe(ASSIST_LENGTH);
     expect(ASSIST_LENGTH).toBe(ASSIST_TEAM_BASE + 2 * ASSIST_T);
-    expect(ASSIST_LENGTH).toBe(74);
+    expect(ASSIST_LENGTH).toBe(138);
   });
 
   it('writes the roster variant per character at spawn', () => {

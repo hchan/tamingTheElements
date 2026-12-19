@@ -12,6 +12,7 @@ import { acquireLease, releaseLease } from './lease';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
 import { parseWorktrees, unfinishedText } from './coord-worktrees';
+import { markMergedNotes } from './coord-ready-notes';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
@@ -317,9 +318,17 @@ export function redmainText(common: string, nowMs: number): string {
   } catch (e) { return `UNREADABLE: ${e instanceof Error ? e.message : String(e)}`; }
 }
 
-export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH, unfinished: (cwd: string) => string = unfinishedText): string {
+/** True when `branch` is an ancestor of main; false (keep the note) on any git failure or unknown branch. */
+function mergedIntoMain(common: string, branch: string): boolean {
+  try { execFileSync('git', ['merge-base', '--is-ancestor', branch, 'main'], { cwd: common, stdio: 'ignore' }); return true; } catch { return false; }
+}
+
+export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH, unfinished: (cwd: string) => string = unfinishedText, isAncestor: (branch: string) => boolean = (b) => mergedIntoMain(common, b)): string {
   const dir = coordDir(common);
-  const parts = COORD_FILES.map((n) => `== ${n} ==\n${readCoord(dir, n).trimEnd() || '(empty)'}`);
+  const parts = COORD_FILES.map((n) => {
+    const body = readCoord(dir, n).trimEnd();
+    return `== ${n} ==\n${(n === 'ready.md' ? markMergedNotes(body, isAncestor) : body) || '(empty)'}`;
+  });
   const pc = join(common, 'tte-gate', 'pc-gate-status.json');
   let status = '(none)';
   if (existsSync(pc)) {

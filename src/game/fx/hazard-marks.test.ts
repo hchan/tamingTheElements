@@ -17,7 +17,7 @@ describe('hazard-marks', () => {
   it('chevrons: returns the mark count, one pass without halo, two with', () => {
     const a = fake();
     const n = chevrons(a.g, 0, 0, 144, 90, 1, 0, 0xffffff, 1);
-    expect(n).toBeGreaterThan(0);
+    expect(n).toBe(4);
     expect(count(a.calls, 'lineBetween')).toBe(n * 2);
     const b = fake();
     expect(chevrons(b.g, 0, 0, 144, 90, 1, 0, 0xffffff, 1, true)).toBe(n);

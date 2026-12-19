@@ -27,6 +27,7 @@ function duel(gap: number): SimWorld {
 }
 
 describe('roll to cross (FUN-DESIGN 2.7)', () => {
+  // skip reason: ROLL_ENABLED is false (NO-GO, shipped OFF, balance moved past tolerance); runs when it is flipped. See ideas/done/mvc-roll-cross-slice.md and ideas/done/skipped-tests-audit-1217.md.
   it.skipIf(!ROLL_ENABLED)('a dash toward an adjacent foe lands ROLL_LAND_PX behind it, with no push back', () => {
     const world = duel(20);
     const s = world.state;

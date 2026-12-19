@@ -121,6 +121,9 @@ function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldo
   return r;
 }
 
+// Pinned seeded plant counts with the cooldown cleared every tick (measured twice); the cap/spot checks bound them.
+const FREE_PLANTS: Record<string, number> = { chime: 51, devil: 1, flutter: 33, leech: 1, slime: 1, tusks: 67 };
+
 describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h) => {
   it('(a) sim flag on, AI flag off: the AI never plants and nothing lands', () => {
     const r = play(h, true, false);
@@ -134,19 +137,19 @@ describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h
 
   it('(b) both on: a plant command is issued and the hero trap entity appears in the sim state within the window', () => {
     const r = play(h, true, true);
-    expect(r.plants).toBeGreaterThan(0);
-    expect(r.firstPlant).toBeGreaterThanOrEqual(0);
+    expect(r.plants).toBe(1);
+    expect(r.firstPlant).toBe(0);
     expect(r.firstPlant).toBeLessThan(TICKS);
     expect(r.planted).toBe(r.firstPlant); // castTrap landed it on the very tick of the command
-    expect(r.live).toBeGreaterThan(0);
+    expect(r.live).toBe(1);
     expect(r.cooldown).toBe(h.cooldown); // slime's dark effect is only in stepTraps (sticky floor): its cast equals the generic Puddle's (the sticky floor has its own test)
     expect(r.life).toBe(h.life); // the hero's own dark trap (the sim flag took effect), not the generic life
   });
 
   it('(c) own trap live: never a plant command while one stands, even with the cooldown cleared every tick', () => {
     const r = play(h, true, true, { noCooldown: true });
-    expect(r.plants).toBeGreaterThan(0); // the rule does fire when no own trap stands (so the check below can bite)
-    expect(r.live).toBeGreaterThan(0);
+    expect(r.plants).toBe(FREE_PLANTS[h.name]); // the rule does fire when no own trap stands (so the check below can bite)
+    expect(r.live).toBe(1);
     expect(r.whileLive).toBe(0);
     // The AI's own canPlant spot check can also stop a re-plant, so the rule's own-trap clause is probed directly on the live state.
     expect(r.ruleWithout).toBe(true);
@@ -155,7 +158,7 @@ describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h
 
   it('(c) foe guarding: the AI does not plant', () => {
     // Control at the same distance without a guard: the AI does plant, so the guard (not the range gate) is what holds it back below.
-    expect(play(h, true, true, { near: true }).plants).toBeGreaterThan(0);
+    expect(play(h, true, true, { near: true }).plants).toBe(1);
     const r = play(h, true, true, { guard: true });
     expect(r.plants).toBe(0);
   });

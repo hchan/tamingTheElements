@@ -14,7 +14,8 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { advanceDrill, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { publishCardAvoid } from './tutorial-avoid';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
-import { advance, initialProgress, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
+import { getBindings } from '../platform/input/bindings';
+import { advance, initialProgress, tutorialSteps, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
 
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
@@ -135,7 +136,7 @@ export function mountTutorial(container: HTMLElement): void {
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
   const drill = drillHeroFromHash(window.location.hash);
-  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : TUTORIAL_STEPS;
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(getBindings());
   const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
   const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
   let progress: TutorialProgress = initialProgress();

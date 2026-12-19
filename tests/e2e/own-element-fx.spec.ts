@@ -104,11 +104,27 @@ test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('a static glow: ages advance but the drawn parts do not change', async ({ page }) => {
     await setup(page, 'rokcore', 3, false);
-    const a = await probe(page);
-    expect(a?.reduced).toBe(true);
-    expect(a?.active).toHaveLength(1);
-    expect(a?.parts).toBeGreaterThan(0);
+    const snap = (p: Probe | undefined): string => `probe=${JSON.stringify(p)}`;
+    // Poll until the fx is spawned (the probe can read before the first draw), and keep the last values in the message.
+    let a: Probe | undefined;
+    await expect
+      .poll(
+        async () => {
+          a = await probe(page);
+          // On timeout the failure diff shows the last probe values instead of "ready".
+          return (a?.active.length ?? 0) > 0 && (a?.parts ?? 0) > 0 ? 'ready' : snap(a);
+        },
+        { message: 'reduced-motion fx should be spawned and drawn (active > 0, parts > 0)' },
+      )
+      .toBe('ready');
+    expect(a?.reduced, `reduced flag; ${snap(a)}`).toBe(true);
+    expect(a?.active, `active count; ${snap(a)}`).toHaveLength(1);
+    expect(a?.parts, `parts drawn; ${snap(a)}`).toBeGreaterThan(0);
     await step(page, 25);
-    expect((await probe(page))?.parts).toBe(a?.parts);
+    // Under a loaded full run the sim can nudge the idle hero off the patch (a stage hazard or knock-back) during the 25 ticks, which ends the
+    // effect and reads as 0 parts. What is pinned is the painter (static at any age: own-element-view.test.ts), so put the hero back first.
+    await placeAt(page, (await page.evaluate<{ rects: number[] } | undefined>(`window.__TTE__.arena.terrain()`))?.rects ?? [], false);
+    const b = await probe(page);
+    expect(b?.parts, `parts after 25 ticks; before ${snap(a)} after ${snap(b)}`).toBe(a?.parts);
   });
 });

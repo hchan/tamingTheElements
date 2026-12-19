@@ -30,4 +30,11 @@ describe('stun-meter design doc matches StunMeterReading', () => {
     expect(docFields(DOC.replace('| `dizzyTicks` |', '| `dizzyLeft` |'))).not.toEqual(code);
     expect(codeFields(MODEL.replace('readonly max:', 'readonly maxValue:'))).not.toEqual(docFields(DOC));
   });
+
+  it('status line is current: no removed sim hold, no done idea called blocked', () => {
+    expect(DOC).not.toMatch(/sim hold/i);
+    for (const m of DOC.matchAll(/ideas\/done\/[\w-]+\.md[^.]*?\bblocked\b/gs)) {
+      expect.fail(`done idea called blocked: ${m[0]}`);
+    }
+  });
 });

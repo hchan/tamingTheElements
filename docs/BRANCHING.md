@@ -40,7 +40,7 @@ graph LR
 
 `main` is the default branch and is always green on the local check (below) and releasable. Nothing known to be broken sits on it:
 a merge that turns it red is reverted first. A branch is created from the current `main`, never from another branch, and `main`
-is never merged into a branch to catch up. If `main` moved, rebase the unpublished branch onto it and re-run the check.
+is not a source to branch from again. If `main` moved, catch up with `git merge main` (the builder flow in `.claude/agents/wp-implementer.md` step 1 does exactly this) and re-run the check. History is never rewritten, so no rebase of a branch that was shared or published.
 
 ## A branch: size, life and name
 
@@ -82,7 +82,7 @@ Unfinished work merges dark. A flag is a plain constant or config entry, off on 
 
 Writers commit on their branch; the coordinating session runs the check and the merge. Pushing is not done by hand: the nightly push slots do it (see [OPTIMISTIC-CI.md#cadence](OPTIMISTIC-CI.md#cadence)).
 
-GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron) or on manual dispatch, and its deploy job publishes the current `main` to Pages only if that run passes (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
+GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron), on manual dispatch, or when a nightly push slot dispatches it after a successful push (`dispatchPages` in `tools/ci/nightly-push.ts`, called from `tools/ci/push-slot.ts`). Its pages-build job deploys the last commit the long gate passed, not necessarily the current `main`: `tools/ci/long-gate-verdict.ts` picks the sha and the workflow runs `git checkout --detach "$SHA"` before building (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Hotfix and revert
 

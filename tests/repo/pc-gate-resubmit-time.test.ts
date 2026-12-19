@@ -25,7 +25,7 @@ describe('pc-gate tick prints the resubmit time of a nightly-window skip', () =>
     writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ sha: 'b'.repeat(40), state: 'pass' }));
     const first: string[] = [];
     await tick(mk(new Date(2026, 10, 27, 23, 0), first));
-    expect(first.join('')).toContain('skip (nightly window 22:30-07:00)');
+    expect(first.join('')).toContain('skip (nightly window 22:30-07:00');
     expect(first.join('')).toContain('resubmits at 07:00');
     expect((JSON.parse(readFileSync(join(dir, 'pc-gate-status.json'), 'utf8')) as { resubmitDueAt: number }).resubmitDueAt).toBe(new Date(2026, 10, 28, 7, 0).getTime());
     const second: string[] = [];

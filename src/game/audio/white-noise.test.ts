@@ -47,7 +47,7 @@ describe('whiteNoise', () => {
       whiteNoise(ctx);
       const d = data.get(0);
       if (!d) throw new Error('channel 0 not requested');
-      expect(d.length).toBeGreaterThan(0);
+      expect(d.length).toBe(24000);
       for (const v of d) expect(v).toBeLessThan(1);
     } finally {
       spy.mockRestore();

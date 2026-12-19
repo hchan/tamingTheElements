@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TICK_MS } from '@core/index';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
-import { KEY_WORDS, LESSONS, PICKER_STEPS, actionBarKeys } from './help-guide';
+import { KEY_WORDS, LESSONS, MODES_COPY, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
   it('lesson text has no phone or touch wording (owner dropped phone work)', () => {
@@ -104,5 +104,10 @@ describe('help guide data', () => {
     expect(KEY_WORDS['`']).toBe('backquote');
     expect(KEY_WORDS['.']).toBe('full stop');
     expect(Object.keys(KEY_WORDS)).toHaveLength(10);
+  });
+
+  it('World Tour line mentions the Challenges button and its three modes (help-modes-tour-challenges)', () => {
+    const tour = MODES_COPY.find((l) => l.startsWith('World Tour')) ?? '';
+    for (const w of ['Challenges', 'Daily Challenge', 'Survival', 'Ladder']) expect(tour).toContain(w);
   });
 });

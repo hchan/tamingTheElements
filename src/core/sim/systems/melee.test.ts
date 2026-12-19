@@ -84,7 +84,7 @@ describe('melee system', () => {
       const s = world.state;
       step(world, casterTeam === 0 ? [Cmd.secondary, 0] : [0, Cmd.secondary]);
       const caster = casterTeam;
-      expect(s.abil[cooldownIdx(caster, 1)]).toBeGreaterThan(0);
+      expect(s.abil[cooldownIdx(caster, 1)]).toBe(151);
       expect(s.abil[cooldownIdx(1 - caster, 1)]).toBe(0);
       expect(s.abil[countIdx(caster, 1)]).toBe(1);
       expect(Array.from(s.team.slice(0, 3))).toEqual([0, 1, casterTeam]);
@@ -121,7 +121,7 @@ describe('melee system', () => {
     const teamsBefore = [s.team[p], s.team[e]];
     step(world, [Cmd.secondary, 0]);
     expect([s.team[p], s.team[e]]).toEqual(teamsBefore);
-    expect(s.abil[cooldownIdx(p, 1)]).toBeGreaterThan(0);
+    expect(s.abil[cooldownIdx(p, 1)]).toBe(51);
   });
 
   // KNOWN-BUG:steal-health-translucent

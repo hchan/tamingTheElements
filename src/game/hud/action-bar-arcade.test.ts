@@ -29,7 +29,7 @@ describe('Arcade boxes (one consistent bar)', () => {
   });
   it('shows no Arcade-only boxes without Arcade read-outs', () => {
     expect(buildSlots(bar()).map((s) => s.kind)).not.toEqual(expect.arrayContaining(['dash']));
-    expect(buildSlots(bar()).length).toBeGreaterThan(0);
+    expect(buildSlots(bar())).toHaveLength(5);
     expect(buildSlots(bar()).every((s) => s.touch === '')).toBe(true);
   });
   it('always keeps a dimmed disabled Charge box for a ranged hero, so slots never shift', () => {
@@ -75,7 +75,7 @@ describe('layout never goes right and keeps a finger-sized box', () => {
     const last = slotLayout(MAX_SLOTS - 1, k);
     expect(a.x).toBeLessThan(10);
     expect(last.x + last.size).toBeLessThanOrEqual(1280);
-    expect(last.row).toBeGreaterThan(0);
+    expect(last.row).toBe(1);
     expect(last.y).toBeLessThan(a.y);
     expect(barTop(MAX_SLOTS, k)).toBeLessThanOrEqual(last.y);
   });
@@ -90,14 +90,14 @@ describe('cooldownLook (the one cooldown look)', () => {
   const look = (p: number, dis = false, age = -1, reduced = false) => cooldownLook(p, dis, { x: 10, y: 20, size: 77 }, age, reduced);
   it('shades the not-ready part with one fixed alpha, nothing when ready', () => {
     expect(look(1).fill).toBeUndefined();
-    expect(look(0.4).fill?.length).toBeGreaterThan(0);
+    expect(look(0.4).fill?.length).toBe(10);
     expect(look(0.4).fillAlpha).toBe(look(0.8).fillAlpha);
   });
   it('flashes eased out over READY_FLASH_MS then stops', () => {
     const a = look(1, false, 0).flashAlpha;
     const b = look(1, false, READY_FLASH_MS / 2).flashAlpha;
     expect(a).toBeGreaterThan(b);
-    expect(b).toBeGreaterThan(0);
+    expect(b).toBe(0.05625);
     expect(look(1, false, READY_FLASH_MS).flashAlpha).toBe(0);
     expect(look(1, false, -1).pulse).toBe(0);
   });
@@ -197,7 +197,7 @@ describe('arcadeTailSlots (Cleanse, then Run)', () => {
     expect(arcadeTailSlots(arc({ cleanseIn: 0 }), bar())[0]?.[0].progress).toBe(1);
     expect(arcadeTailSlots(arc({ cleanseIn: -5 }), bar())[0]?.[0].progress).toBe(1);
     const part = arcadeTailSlots(arc({ cleanseIn: 250 }), bar())[0]?.[0];
-    expect(part?.progress).toBeGreaterThan(0);
+    expect(part?.progress).toBe(0.5);
     expect(part?.progress).toBeLessThan(1);
   });
   it('adds Run after Cleanse, on the run command', () => {

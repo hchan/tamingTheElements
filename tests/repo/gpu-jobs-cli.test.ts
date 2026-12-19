@@ -32,6 +32,8 @@ const gpu = async (args: string[], extra: Record<string, string> = {}): Promise<
     process.env = before;
   }
 };
+// A refused connect is final in retryConnect (no 3 s + 8 s real backoff per call), so these tests stay about the outage handling, not the sleeps.
+const DOWN = { FAKE_SSH_DOWN: '1', FAKE_SSH_STDERR: 'ssh: connect to host pc port 22: Connection refused' };
 const queueFile = (name = 'q.json', bulk = false): string => {
   const p = join(root, name);
   writeFileSync(p, JSON.stringify({ jobs: [{ bulk }] }));
@@ -72,6 +74,7 @@ beforeEach(() => {
   delete process.env['TTE_JOBS_TOKEN'];
   delete process.env['TTE_JOBS_ADMIN_TOKEN'];
   delete process.env['FAKE_SSH_DOWN'];
+  delete process.env['FAKE_SSH_STDERR'];
 });
 afterEach(() => {
   process.env = saved;
@@ -243,7 +246,7 @@ describe('gpu CLI against the fake PC', () => {
   it('an unreachable PC exits 94 and never prints the alias', async () => {
     await setup();
     const alias = process.env['TTE_REMOTE'] as string;
-    const r = await gpu(['status'], { FAKE_SSH_DOWN: '1' });
+    const r = await gpu(['status'], DOWN);
     expect(r.code).toBe(94);
     expect(r.out + r.err).not.toContain(alias);
   });
@@ -261,10 +264,10 @@ describe('gpu CLI against the fake PC', () => {
     writeFileSync(join(root, 'pueue-state.json'), JSON.stringify(st));
     const calls = join(root, 'calls.log');
     writeFileSync(calls, '');
-    process.env['FAKE_SSH_DOWN'] = '1';
+    Object.assign(process.env, DOWN);
     process.env['FAKE_SSH_CALLS'] = calls;
     const dropDown = (): void => {
-      if (readFileSync(calls, 'utf8').split('\n').length > 16) delete process.env['FAKE_SSH_DOWN']; // over the old 10-poll cap
+      if (readFileSync(calls, 'utf8').split('\n').length > 16) { delete process.env['FAKE_SSH_DOWN']; delete process.env['FAKE_SSH_STDERR']; } // over the old 10-poll cap
     };
     const timer = setInterval(dropDown, 2);
     try {
@@ -277,7 +280,7 @@ describe('gpu CLI against the fake PC', () => {
   it('wait exits 94 once the outage passes TTE_JOBS_UNREACHABLE_MS', async () => {
     await setup();
     const t0 = Date.now();
-    const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '150' });
+    const r = await gpu(['wait', 'job-1'], { ...DOWN, TTE_JOBS_UNREACHABLE_MS: '150' });
     expect(r.code).toBe(94);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(150);
   });
@@ -288,7 +291,7 @@ describe('gpu CLI against the fake PC', () => {
     const real = globalThis.setTimeout;
     const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => (delays.push(ms), real(fn, ms))) as typeof setTimeout);
     try {
-      const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '250', TTE_JOBS_POLL_MS: low });
+      const r = await gpu(['wait', 'job-1'], { ...DOWN, TTE_JOBS_UNREACHABLE_MS: '250', TTE_JOBS_POLL_MS: low });
       expect(r.code).toBe(94);
     } finally {
       spy.mockRestore();
@@ -303,7 +306,7 @@ describe('gpu CLI against the fake PC', () => {
     let skew = 0;
     const spy = vi.spyOn(Date, 'now').mockImplementation(() => (skew += 6 * 60_000) + real()); // each read jumps 6 min
     try {
-      const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: bad });
+      const r = await gpu(['wait', 'job-1'], { ...DOWN, TTE_JOBS_UNREACHABLE_MS: bad });
       expect(r.code).toBe(94);
     } finally {
       spy.mockRestore();

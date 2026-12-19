@@ -64,4 +64,16 @@ describe('docs/REPO-MAP.md', () => {
       .filter((p) => !existsSync(resolve(root, p)));
     expect(missing).toEqual([]);
   });
+
+  it('names only test and spec files that are tracked', () => {
+    const tracked = new Set(
+      execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', timeout: 60_000 })
+        .split('\n')
+        .map((f) => f.slice(f.lastIndexOf('/') + 1)),
+    );
+    const dead = [...new Set([...repoMap.matchAll(/`([^`\s*<>{}]+\.(?:spec|test)\.ts)`/g)].map((m) => m[1] as string))].filter(
+      (n) => !tracked.has(n.slice(n.lastIndexOf('/') + 1)),
+    );
+    expect(dead).toEqual([]);
+  });
 });

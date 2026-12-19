@@ -1,12 +1,25 @@
+import doc from '../../../../docs/ONLINE-PROTOCOL.md?raw';
 import { describe, expect, it } from 'vitest';
 import * as E from './relay-errors';
 
-describe('relay error codes (docs/ONLINE-PROTOCOL.md section 7)', () => {
-  it('pins each value against the doc table', () => {
-    expect({ ...E }).toEqual({
-      ERR_BAD_FRAME: 1, ERR_TOO_BIG: 2, ERR_VERSION_MISMATCH: 3, ERR_TICKET_INVALID: 4, ERR_BUSY: 5, ERR_NO_ROOM: 6, ERR_FULL: 7,
-      ERR_FULL_HOUSE: 8, ERR_RATE_LIMITED: 9, ERR_SIM_MISMATCH: 10, ERR_RESTING: 11, ERR_INTERNAL: 12, ERR_CHAT_LIMIT: 13,
-      ERR_CHAT_UNDELIVERED: 14, ERR_NO_REMATCH: 15,
-    });
+/** Rows of the section 5 table: `0x000N` | name, as { code, name }. */
+function docRows(): { code: number; name: string }[] {
+  const text = doc;
+  const start = text.indexOf('## 5. Error codes');
+  const end = text.indexOf('\n## 6.', start);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const section = text.slice(start, end);
+  return [...section.matchAll(/^\| `0x([0-9A-Fa-f]{4})` \| ([a-z-]+) \|/gm)].map((m) => ({ code: parseInt(m[1] ?? '', 16), name: m[2] ?? '' }));
+}
+
+const toExport = (name: string): string => `ERR_${name.toUpperCase().replace(/-/g, '_')}`;
+
+describe('relay error codes (docs/ONLINE-PROTOCOL.md section 5)', () => {
+  it('has one ERR_* export per doc row and one row per export, with equal values', () => {
+    const rows = docRows();
+    expect(rows.length).toBeGreaterThan(0);
+    const fromDoc = Object.fromEntries(rows.map((r) => [toExport(r.name), r.code]));
+    expect(rows.length).toBe(Object.keys(fromDoc).length);
+    expect({ ...E }).toEqual(fromDoc);
   });
 });

@@ -75,6 +75,9 @@ describe('battle screen', () => {
     expect(r.host.textContent).toContain('Loading');
     await started();
     expect(r.host.querySelector('#battle #game')).not.toBeNull();
+    // The Loading heading must be gone once the game host is mounted: left in flow it pushes the canvas below the viewport (nightly 2026-12-17, responsive.spec).
+    expect(r.host.textContent).not.toContain('Loading');
+    expect(r.host.querySelector('#battle')?.children).toHaveLength(1);
     const launch = launchOf();
     expect(launch.recorder).toBeUndefined();
     expect(launch.tester).toBeUndefined();

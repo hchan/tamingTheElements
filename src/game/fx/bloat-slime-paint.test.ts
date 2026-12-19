@@ -60,7 +60,7 @@ describe('paintBloatSlime', () => {
     const u = recordGfx();
     paintBloatSlime(u.gfx, recordGfx().gfx, 0, 0, ph(0.4), 1, WATER, 'death', false, 0);
     const fills = u.calls.filter((c) => c.fn === 'fillStyle');
-    expect(fills.length).toBeGreaterThan(0);
+    expect(fills).toHaveLength(7);
     expect(fills.every((c) => c.args[1] === 0)).toBe(true);
   });
   it('reduced motion: the clock no longer moves the picture', () => {

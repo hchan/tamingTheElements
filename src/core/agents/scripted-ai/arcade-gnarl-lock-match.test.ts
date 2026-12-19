@@ -51,7 +51,7 @@ describe('Gnarlroot flag on in a live match: movement uses the sapling\'s own co
     const d0 = Math.abs(640 - sap());
     let kites = 0;
     for (let i = 0; i < 40; i++) { const c = kite(); if (c !== 0) kites++; step(w, [c, 0]); }
-    expect(kites).toBeGreaterThan(0);
+    expect(kites).toBe(40); // pinned seeded value (every tick kites)
     expect(Math.abs(s.x[0] - sap())).toBeLessThan(d0 - 50); // free after the lock: with the default 500-based lock it would still be pinned
   });
 });

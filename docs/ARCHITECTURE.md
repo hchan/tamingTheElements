@@ -91,7 +91,7 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
   (`Int32Array`, `TEAM_STRIDE` ints per team: `activeSlot`, `swapCooldownUntil`). Index it as
   `teams[team * TEAM_STRIDE + TeamField.x]`; never alias the two (`tests/repo/no-team-block-alias.test.ts`).
 - `SimState.abil`: per-character ability cooldowns and active counts (`ABIL_STRIDE` ints per entity id, index with
-  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 Capture). Legacy deep-copies
+  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 the legacy Capture slot, 3 the fourth slot; `ABILITY_SLOTS` = 4). Legacy deep-copies
   `abilitiesInfo` into every character, so a swapped-in character has its own cooldowns.
 - `SimState.status`: per-entity status slots (`STATUS_SLOTS` x `STATUS_STRIDE`: id, sourceId, startTick, expireTick,
   magnitude), see `src/core/sim/systems/status.ts`.
@@ -152,7 +152,7 @@ swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the 
 heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), `trap.ts` skips a Fire Bomb hit with a rock between blast and foe (`blastCover`, emits `blastBlocked` 86), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
 Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
-hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
+hazard per stage, a 1 s (earth 2 s) warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
 lane and earth a rockfall on a fighter (small per-mille damage, never a KO), water a tide and air a gust (a 1 px a tick
 drift, the gust 4 px on dashing or knocked-back fighters). `RenderArcade.hazard` carries it to the lazy `hazard-view` chunk.
 Elemental clash (`arcade/clash.ts`, the `collision` slot): overlapping projectiles of opposing teams clash by their
@@ -163,11 +163,11 @@ Tag team (FUN-DESIGN 2.6): the `swap` slot is the tag in Arcade. A tag needs the
 applies it and `RenderArcade.swapBlock(team, slot)` hands the same bits to the HUD), and books 150 game ticks; `performSwap` puts the partner at the outgoing character's spot and runs the tag entrance
 (`arcade/tag.ts`: 20 ticks of invulnerability, 60 after a KO auto-swap from the `death` slot, and the primary cast at
 once through the usual cast functions with its cooldown restored, so it is free; `tagIn`). The `rest` slot heals benched
-characters 1% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
+characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life), and only while benched.
 
 | # | System | Status |
 |---|---|---|
-| 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
+| 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, the magic regen pass (`regenMagic` in `systems/arcade/magic.ts`, called from the per-team loop in `arcadeInputSystem` right after `guardTick` and before the bench heal, elemental and Cleanse casts; only with the `withMagic` flag, so dark), weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
 | 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (live in Arcade: `arcadeSetup` sets it), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; gameplay effects gated by `WEATHER_EFFECTS_ENABLED` (on): rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`) run at its end |
@@ -296,7 +296,7 @@ sequenceDiagram
 ## Scenes and DOM menus
 
 Phaser scenes in `src/game/scenes/`: `Boot`, `Preload`, `Arena` (runs the driver and sim, installs the test probe), `Hud`
-(parallel to Arena, reads `RenderView`), `Cinematic` (data-driven by `src/game/cinematics/`). DOM menus (`src/ui/`) own
+(parallel to Arena, reads `RenderView`), `Cinematic` (data-driven by `src/game/cinematics/`), `Board` (the board map and its fights). DOM menus (`src/ui/`) own
 everything outside a match (router, screens); the composition root `src/game/app/` wires them to scenes. Scenes read the sim
 only through the `RenderView` facade in `src/core/sim/view.ts` and never decide gameplay (for example death is a sim system).
 `RenderView.arcade()` (undefined in Classic) adds the Arcade read-outs: hit-stop freeze, live combo hits and damage and the
@@ -353,14 +353,14 @@ and draws in the `Hud` scene the red life (rest cap above the health) as dashes 
 bar, "IN" and "BENCH" lines, and a tag bar and word under each side's bars, and the "TAG!" call; in the Arena the
 entrance flash at the incoming hero's spot from `tagIn` (a KO entrance when the outgoing hero is dead) and a "TAG"
 caption over the swap slot; lines go to the live region (pure rules and the bar geometry, pinned to `bars.ts` by a
-test, in `tag-fx.ts`). One Hud Graphics and seven Texts at most, one Arena Graphics and Text, one `postupdate` listener.
+test, in `tag-fx.ts`). One Hud Graphics and nine Texts at most, one Arena Graphics and Text, one `postupdate` listener.
 
 Arcade Versus (`#arcade`, FUN-DESIGN WP 11) is a separate flow, not part of `AppFlow` (`flow.ts`, the story: garrison,
 battle, results, save). `main.ts` adds the route with a dynamic import, so its code is its own `arcade-versus` chunk and
 the menu entry stays small and Phaser-free. The screen (`src/game/app/arcade-versus.ts`, DOM in
 `src/ui/screens/arcade-versus.ts`, picks in `src/game/app/arcade-pick.ts`) runs picker, battle and results inside the
 one route. With the battle it loads the match builder, its own `arcade-setup` chunk: `arcadeLaunch`
-(`src/game/app/arcade-setup.ts`) builds a 1v1 or 2v2 `MatchSetup` with `rulesetArcade`, `difficulty: 1`, chapter 1 (no
+(`src/game/app/arcade-setup.ts`) builds a 1v1 or 2v2 `MatchSetup` with `rulesetArcade`, `difficulty: 1` unless a Versus handicap is picked, chapter 1 (no
 Capture) and 0 XP (in 2v2 the player's two races, and the AI's race plus a second one drawn from the match seed among
 the races nobody picked), and the core `ScriptedAI` with its Arcade layer as the enemy (Easy drops its super; in 2v2 one
 per hero, the one in play answering, as the tools' team bot). The Arena needs nothing new: the Arcade HUD, juice, super
@@ -393,7 +393,7 @@ Per-module detail: [legacy/INVENTORY.md](legacy/INVENTORY.md).
 
 ## Presentation scaling vs simulation scaling
 
-The simulation is fixed: a logical 1280x720 arena, speeds in px/tick, 50 Hz. Nothing about the window, aspect
+The simulation is fixed: a logical 1280x720 canvas (the `DEFAULT_ARENA` play field is 1280x620 under a 100 px HUD), speeds in px/tick, 50 Hz. Nothing about the window, aspect
 ratio, device pixel ratio or the display-size setting reaches `src/core`; an e2e test
 (`tests/e2e/responsive.spec.ts`) proves the sim hash after 50 stepped ticks is identical at every viewport.
 

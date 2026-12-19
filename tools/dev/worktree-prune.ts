@@ -29,6 +29,8 @@ interface PruneEnv {
   repo: string;
   home: string;
   nowMs: number;
+  /** Tests: treat nowMs as the only clock (default: re-checks use max(nowMs, Date.now()) so a stale scan stays safe). */
+  frozenClock?: boolean;
   /** Optional queue.md path (default: <git-common-dir>/tte-gate/coord/queue.md). */
   queueFile?: string;
   log: (s: string) => void;
@@ -176,7 +178,7 @@ function removeOne(r: Row, env: PruneEnv): string {
   try { log = gd === null ? '' : readFileSync(join(gd, 'logs', 'HEAD'), 'utf8'); } catch { /* none */ }
   const created = firstReflogEntryMs(log);
   const last = lastReflogEntryMs(log);
-  const now = Math.max(env.nowMs, Date.now());
+  const now = env.frozenClock === true ? env.nowMs : Math.max(env.nowMs, Date.now());
   if (r.minAge > 0 && ((created !== null && now - created < r.minAge * 60_000) || (last !== null && now - last < r.minAge * 60_000) || newerFile(e.path, r.minAge))) {
     return `skipped ${e.path}: became young before removal`;
   }
@@ -193,7 +195,7 @@ function removeOne(r: Row, env: PruneEnv): string {
 }
 
 /** Unregistered dirs under .claude/worktrees: remove only when young-guard passes and nothing but regenerable entries remain. */
-function orphans(repo: string, listed: ReadonlySet<string>, o: { apply: boolean; minAge: number; nowMs: number }, log: (s: string) => void): void {
+function orphans(repo: string, listed: ReadonlySet<string>, o: { apply: boolean; minAge: number; nowMs: number; frozenClock?: boolean }, log: (s: string) => void): void {
   const dir = join(repo, '.claude', 'worktrees');
   if (!existsSync(dir)) return;
   for (const n of readdirSync(dir)) {
@@ -202,7 +204,7 @@ function orphans(repo: string, listed: ReadonlySet<string>, o: { apply: boolean;
     try {
       if (!statSync(p).isDirectory()) continue;
       const entries = readdirSync(p);
-      if (Math.max(o.nowMs, Date.now()) - statSync(p).mtimeMs < o.minAge * 60_000 || newerFile(p, o.minAge)) { log(`keep orphan ${p}: young`); continue; }
+      if ((o.frozenClock === true ? o.nowMs : Math.max(o.nowMs, Date.now())) - statSync(p).mtimeMs < o.minAge * 60_000 || newerFile(p, o.minAge)) { log(`keep orphan ${p}: young`); continue; }
       if (!orphanRemovable(entries)) { log(`keep orphan ${p}: has content (${entries.filter((x) => !orphanRemovable([x])).slice(0, 3).join(', ')})`); continue; }
       const gd = gitDirOf(p);
       if (gd !== null && existsSync(gd)) { log(`keep orphan ${p}: gitdir still exists, run git worktree repair ${p}`); continue; }
@@ -261,7 +263,7 @@ export function run(opt: PruneOptions, env: PruneEnv): { rows: Row[]; removed: s
       git(['worktree', 'prune'], env.repo);
       for (const h of harvestFromRefs(env.repo)) log(`harvest from salvage ref: ${h}`);
     }
-    orphans(env.repo, new Set(list.map((e) => e.path)), { apply: opt.apply, minAge: opt.minAge, nowMs: env.nowMs }, log);
+    orphans(env.repo, new Set(list.map((e) => e.path)), { apply: opt.apply, minAge: opt.minAge, nowMs: env.nowMs, frozenClock: env.frozenClock }, log);
     if (!opt.apply) log('dry run; pass --apply to remove (at most --max per run)');
   }
   return { rows, removed };

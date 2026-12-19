@@ -95,6 +95,18 @@ export function inNightlyWindow(now: Date, localOffsetMin = 0): boolean {
   return m >= WINDOW_START_MIN || m < WINDOW_END_MIN;
 }
 
+/** Skip line for the nightly window with the resume time, e.g. `nightly window 22:30-07:00; resumes 07:00 MST in 22 min`. Outside the window it returns the plain reason. */
+export function nightlyWindowSkipReason(now: Date, tzLabel = '', localOffsetMin = 0): string {
+  const base = 'nightly window 22:30-07:00';
+  if (!inNightlyWindow(now, localOffsetMin)) return base;
+  const l = shiftLocal(now, localOffsetMin);
+  const m = l.getHours() * 60 + l.getMinutes();
+  const left = (WINDOW_END_MIN - m + 1440) % 1440;
+  const hh = String(Math.floor(WINDOW_END_MIN / 60)).padStart(2, '0');
+  const mm = String(WINDOW_END_MIN % 60).padStart(2, '0');
+  return `${base}; resumes ${hh}:${mm}${tzLabel ? ` ${tzLabel}` : ''} in ${left} min`;
+}
+
 /** Epoch ms of the start of the current local clock hour. */
 export function hourStartMs(now: Date, localOffsetMin = 0): number {
   const l = shiftLocal(now, localOffsetMin);

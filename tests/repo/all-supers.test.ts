@@ -49,7 +49,8 @@ function run(slug: string, seed: number): { started: number[]; ended: number; ha
 describe('every hero super fires deterministically (qa-r24)', () => {
   it('has 24 playable heroes and every skip is documented with a reason', () => {
     expect(HEROES).toHaveLength(24);
-    for (const [h, why] of Object.entries(SKIPS)) { expect(HEROES).toContain(h); expect(why.length).toBeGreaterThan(0); }
+    expect(SKIPS).toEqual({});
+    expect(HEROES.filter((h) => !(h in SKIPS))).toHaveLength(24);
   });
 
   it.each(HEROES.filter((h) => !(h in SKIPS)))('%s: super fires, spends meter, hurts the foe, and the same seed gives the same hashes', (slug) => {

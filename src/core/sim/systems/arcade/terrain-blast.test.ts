@@ -26,12 +26,12 @@ describe('Fire Bomb blast against a rock (FUN-DESIGN 2.15)', () => {
   });
 
   it('a Fire Bomb with a rock between its blast and the foe deals no damage and emits blastBlocked', () => {
-    const w = duel('lavax', 'curomo'); // lavax: a plain Fire Bomb (sindarosa plants the Ash Maw since 162)
+    const w = duel('kindrel', 'curomo'); // kindrel: a plain Fire Bomb (sindarosa plants the Ash Maw since 162, lavax the Magma Vent since 167)
     terrain(w, EARTH, [[440, 200, 4, 300]]);
     w.state.x[1] = 446;
     const hp = w.state.hp[1];
     const ev = run(w, 80, [Cmd.trap, 0]);
-    expect(of(ev, K.trapTriggered).length).toBeGreaterThan(0);
+    expect(of(ev, K.trapTriggered)).toHaveLength(1);
     expect(of(ev, K.blastBlocked)).toHaveLength(1);
     expect(w.state.hp[1]).toBe(hp);
   });

@@ -39,6 +39,12 @@ export interface SimFlags {
    */
   readonly withCrowdControl: boolean;
   /**
+   * Arcade only (docs/design/archon-magic.md, slice M2a): the per-team magic pool `ArcadeT.magic`. Dark: no system reads or
+   * writes it yet, so with it off the field stays 0. It sorts between withCrowdControl and withOverTime ("withM"), so it
+   * shifts the world flag bits of withOverTime, withSummons, withWeather, xTrainingHitStun and yAssist by one (SIM_VERSION 168).
+   */
+  readonly withMagic: boolean;
+  /**
    * Arcade only (ideas/brainstorm/hot-dot-abilities.md): over-time statuses burning 18, venom 19 and mending 20 with a pulse
    * system (systems/arcade/over-time.ts). Live in Arcade matches since SIM_VERSION 159 (burning only; the other riders are dark); with it off no over-time path touches state, so hashes are
    * unchanged. Sorts after withCrowdControl ("wiO" > "wiC"), so no existing flag bit moves.
@@ -65,7 +71,7 @@ export interface SimFlags {
    * Arcade only (ideas/done/assist-flag-state-block.md, slice S6 of mvc-variable-assist): allocates the assist state block
    * (`SimState.assist`: per-entity variant, per-team cooldown and assist phase). Dark: nothing reads or writes it during a tick yet,
    * and Classic stays empty even with it on. Off it adds nothing to the hash. Sorts last ("y" > "x"), so no existing flag bit moves
-   * (flagBit 4096).
+   * (flagBit 8192 since withMagic, SIM_VERSION 168; was 4096).
    */
   readonly yAssist: boolean;
 }
@@ -81,6 +87,7 @@ export const DEFAULT_SIM_FLAGS: SimFlags = {
   walkAboveActionBar: false,
   walkSwapInPlace: false,
   withCrowdControl: false,
+  withMagic: false,
   withOverTime: false,
   withSummons: false,
   withWeather: false,
@@ -152,6 +159,7 @@ export function decodeFlags(encoded: string): SimFlags {
     walkAboveActionBar: on.has('walkAboveActionBar'),
     walkSwapInPlace: on.has('walkSwapInPlace'),
     withCrowdControl: on.has('withCrowdControl'),
+    withMagic: on.has('withMagic'),
     withOverTime: on.has('withOverTime'),
     withSummons: on.has('withSummons'),
     withWeather: on.has('withWeather'),

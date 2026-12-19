@@ -16,7 +16,8 @@ import {
 } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
-import { SWAP_COOLDOWN_TICKS } from '../swap';
+import { performSwap, SWAP_COOLDOWN_TICKS } from '../swap';
+import { EventSink } from '../../events';
 import { skipIntro } from './round-testkit';
 import { isInvulnerable } from './stun';
 
@@ -179,6 +180,38 @@ describe('tag swap and entrance attack', () => {
   });
 });
 
+describe('tag entrance flag off (delayed hyper link)', () => {
+  const swapNoEntrance = (w: SimWorld): SimEvent[] => {
+    const sink = new EventSink(now(w.state));
+    performSwap(w, sink, 0, 0, 1, false);
+    return sink.events;
+  };
+
+  it('casts nothing, leaves cooldown and count alone, books the tag cooldown, emits tagIn entrance 0 hyper 1', () => {
+    const w = tagDuel();
+    const s = w.state;
+    const cd = cooldownIdx(1, 0);
+    const before = [s.abil[cd], s.abil[countIdx(1, 0)]];
+    const ev = swapNoEntrance(w);
+    expect(of(ev, SimEventKind.tagIn)).toMatchObject([{ from: 0, to: 1, entrance: 0, hyper: 1 }]);
+    expect([s.abil[cd], s.abil[countIdx(1, 0)]]).toEqual(before);
+    expect(owned(w, 1)).toHaveLength(0);
+    expect(owned(w, 1, EntityKind.melee)).toHaveLength(0);
+    expect(benched(w, 0)).toBe(true);
+    expect(benched(w, 1)).toBe(false);
+    expect(s.teams[COOLDOWN]).toBe(now(s) + TAG_COOLDOWN_TICKS);
+    expect(isInvulnerable(s, 1)).toBe(true);
+  });
+
+  it('default path still casts and carries no hyper field', () => {
+    const w = tagDuel();
+    const ev = of(step(w, TAG), SimEventKind.tagIn)[0];
+    expect(ev?.entrance).toBe(1);
+    expect(ev?.hyper).toBeUndefined();
+    expect(owned(w, 1)).toHaveLength(1);
+  });
+});
+
 describe('tag combo (FUN-DESIGN 2.6)', () => {
   it('a tag while the opponent is stunned keeps the combo running: the entrance attack is hit 2', () => {
     const w = tagDuel(true, 520, 200);
@@ -286,7 +319,7 @@ describe('tag determinism', () => {
     const w = tagDuel();
     step(w, [0, Cmd.swap1]);
     expect(w.state.teams[COOLDOWN]).toBe(0);
-    expect(w.state.teams[TEAM_STRIDE + COOLDOWN]).toBeGreaterThan(0);
+    expect(w.state.teams[TEAM_STRIDE + COOLDOWN]).toBe(150);
     expect(w.state.arcade[ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.meter]).toBe(METER_CAST);
   });
 });
