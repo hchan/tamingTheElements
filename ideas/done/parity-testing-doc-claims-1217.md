@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: medium
 size: S
@@ -15,3 +15,5 @@ Two drifts in the TESTING.md command table, fixed and pinned by `tests/repo/test
 
 - the `pnpm test` row omitted `tests/sim/`, which the `repo` project includes;
 - the visual row omitted `visual:abilities` and `visual:stills`.
+
+Closed 2026-12-19: shipped in 183be33a8

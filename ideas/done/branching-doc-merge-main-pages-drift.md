@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-17
 priority: low
 size: S
@@ -14,3 +14,5 @@ dispatch and deploys "the current main"; in fact `tools/ci/push-slot.ts` also di
 pages-build job deploys the last commit the long gate passed (`tools/ci/long-gate-verdict.ts`, `git checkout --detach "$SHA"`).
 
 Fix: doc corrected; `tests/repo/branching-doc-drift.test.ts` pins it.
+
+Closed 2026-12-19: shipped in d328abfe9
