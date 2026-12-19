@@ -43,8 +43,8 @@ export function lessonBridge(e: SimEvent): void {
   const key = `${String(e.tick)}:${String(e.sourceId)}:${String(e.kind)}:${String(e.seq)}`;
   if (seen.has(key)) return;
   if (seen.size > 256) seen.clear();
-  seen.add(key);
   const host = globalThis as { dispatchEvent?: (e: unknown) => boolean; CustomEvent?: new (t: string, i: { detail: unknown }) => unknown };
-  if (!host.dispatchEvent || !host.CustomEvent) return;
+  if (!host.dispatchEvent || !host.CustomEvent) return; // not seen: a dispatcher attached later still gets a replay of this event
+  seen.add(key);
   host.dispatchEvent(new host.CustomEvent('tte:sim-event', { detail: { kind, stage: e['stage'] ?? 0 } }));
 }
