@@ -7,7 +7,7 @@ describe('match-end END_DETAIL', () => {
   it('has seven distinct, non-empty details', () => {
     expect(details).toHaveLength(7);
     expect(new Set(details).size).toBe(details.length);
-    for (const d of details) expect(d.length).toBeGreaterThan(0);
+    expect(details).toEqual(['sim-end', 'tick-limit', 'conceded', 'opponent-conceded', 'opponent-left', 'stalled', 'relay-closed']);
   });
 
   it('keeps every detail within the replay validator limit', () => {

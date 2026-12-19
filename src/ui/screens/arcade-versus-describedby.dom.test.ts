@@ -17,7 +17,7 @@ describe('arcade versus aria-describedby targets', () => {
   it('every aria-describedby in the screen points at an element inside the screen root', () => {
     const page = mount(undefined, { size: '2', partner: '' });
     const described = [...page.querySelectorAll('[aria-describedby]')];
-    expect(described.length).toBeGreaterThan(0);
+    expect(described.length).toBe(9);
     for (const node of described) {
       for (const id of (node.getAttribute('aria-describedby') ?? '').split(/\s+/)) {
         const target = document.getElementById(id);

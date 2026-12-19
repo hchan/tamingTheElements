@@ -96,7 +96,7 @@ describe('GhostPool', () => {
     expect(g.texture.key).toBe('hero');
     clk.animMs = 350;
     pool.fade();
-    expect(g.angle).toBeGreaterThan(0);
+    expect(g.angle).toBe(70);
     expect(g.alpha).toBe(1);
     clk.animMs = 699;
     pool.fade();

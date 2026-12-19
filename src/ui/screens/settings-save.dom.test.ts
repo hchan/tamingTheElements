@@ -13,7 +13,7 @@ describe('applyUiScale / loadSave', () => {
     const el = document.createElement('div');
     applyUiScale(1.2, el);
     expect(el.style.getPropertyValue('--ui-scale')).toBe('1.2');
-    expect(Number(el.style.getPropertyValue('--canvas-fraction'))).toBeGreaterThan(0);
+    expect(Number(el.style.getPropertyValue('--canvas-fraction'))).toBeCloseTo(0.75, 10);
   });
 
   it('loadSave returns an empty state for missing or corrupt storage, and migrates a stored save', () => {

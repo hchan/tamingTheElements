@@ -10,7 +10,7 @@ describe('lingerSession', () => {
     const stop = lingerSession({ update });
     vi.advanceTimersByTime(1000);
     stop();
-    expect(update.mock.calls.length).toBeGreaterThan(0);
+    expect(update.mock.calls.length).toBe(10);
     expect(update.mock.calls.length).toBeLessThanOrEqual(10);
   });
 

@@ -60,7 +60,7 @@ Returns a result, never throws.
 
 | Input | Result |
 |---|---|
-| null or non-object | ok, `newEmptyState()` (`chapter: 0`, `displaySettings: 1.25`) |
+| null or non-object | ok, `newEmptyState()` (`chapter: 0`, `displaySettings: 1.6`, the Largest preset) |
 | no `schemaVersion` (v0) | ok, migrated v0 to v1 to v2 |
 | `schemaVersion: 1` | ok, migrated to v2 |
 | `schemaVersion: 2` | validated; `{kind: 'invalid'}` error on failure |

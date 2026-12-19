@@ -52,7 +52,7 @@ describe('Arcade 8-way aim (FUN-DESIGN 2.12)', () => {
       const s = world.state;
       step(world, [held | primary, 0]);
       const [b] = bullets(world);
-      expect(b).toBeDefined();
+      expect(bullets(world)).toHaveLength(1);
       const id = b ?? 0;
       // Auto-face (FUN-DESIGN 2.22): a held diagonal overrides; a held cardinal still faces the foe (east in this duel).
       const e = d % 2 === 1 ? d : 0;

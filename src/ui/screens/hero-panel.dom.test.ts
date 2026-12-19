@@ -105,7 +105,7 @@ describe('heroPanel Details disclosure (MENU-B)', () => {
     const d = (): HTMLDetailsElement => p.node.querySelector('details.heroDetails') as HTMLDetailsElement;
     expect(d().open).toBe(false);
     expect(d().querySelector('summary')?.textContent).toBe('Details');
-    expect(d().querySelectorAll('.heroAbility').length).toBeGreaterThan(0);
+    expect(d().querySelectorAll('.heroAbility').length).toBe(3);
     expect(p.node.querySelector('.heroStats')?.closest('details')).toBeNull();
     d().open = true;
     d().dispatchEvent(new Event('toggle'));
@@ -234,7 +234,7 @@ describe('heroPanel Trap row', () => {
     p.show(id);
     const row = p.node.querySelector('.heroAbilities .heroTrap');
     const trap = heroProfile(id).trap;
-    expect(trap).toBeDefined();
+    expect(trap?.name).toBe("Brine Leech");
     expect(row?.querySelector('b')?.textContent).toBe(`Trap: ${String(trap?.name)}`);
     expect(row?.querySelector('.heroKey')?.textContent).toBe('3');
     expect(row?.querySelector('.heroAbilityDesc')?.textContent).toBe(trap?.description);

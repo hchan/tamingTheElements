@@ -22,8 +22,8 @@ describe('ability lessons', () => {
       expect(lessons).toHaveLength(c.abilities.length);
       for (const l of lessons) {
         expect(typeof l?.line, c.id).toBe('string');
-        expect(l?.line.length, c.id).toBeGreaterThan(0);
-        expect(l?.tip.length, c.id).toBeGreaterThan(0);
+        expect(l?.line, c.id).toMatch(/^[A-Z][^\n]*[.!]$/);
+        expect(l?.tip, c.id).toMatch(/^[A-Z][^\n]*[.!]$/);
       }
       for (const a of c.abilities) expect(ABILITY_LESSONS.has(a), a).toBe(true);
     }

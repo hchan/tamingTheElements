@@ -82,8 +82,7 @@ describe('publishCardAvoid', () => {
     const { root, host } = mount({});
     publishCardAvoid(reg, root, host);
     const rect = cardAvoidRect(CARD, CANVAS);
-    expect(rect?.w).toBeGreaterThan(0);
-    expect(rect?.h).toBeGreaterThan(0);
+    expect(rect).toEqual({ x: 100, y: 50, w: 200, h: 80 });
     const all = reg.get(HUD_AVOID_KEY) as unknown[][];
     expect(all[TUTORIAL_AVOID_SLOT]).toEqual([rect]);
   });

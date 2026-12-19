@@ -313,7 +313,7 @@ describe('per-hero super scale (ARCADE_SUPER_PM)', () => {
   it('morblass super is scaled by its pm (150 base -> 120 base-equivalent); the pm ratio holds against the unscaled hit', () => {
     const unscaled = withRow(undefined, () => superHit('morblass'));
     const scaled = superHit('morblass');
-    expect(unscaled).toBeGreaterThan(0);
+    expect(unscaled).toBe(132);
     expect(scaled).toBeCloseTo((unscaled * arcadeSuperPm('morblass')) / 1000, 6);
     expect(scaled).toBeLessThan(unscaled);
     expect(SUPER_TIDE_DAMAGE * arcadeSuperPm('morblass')).toBe(120_000);
@@ -324,7 +324,7 @@ describe('per-hero super scale (ARCADE_SUPER_PM)', () => {
     const b = withRow(undefined, () => superHit('curomo'));
     const c = withRow(500, () => superHit('curomo'));
     expect([b, c]).toEqual([a, a]);
-    expect(a).toBeGreaterThan(0);
+    expect(a).toBe(132);
   });
 
   it('non-super morblass hits keep damagePm and ignore the super row (Classic never calls applyArcadeHit, pinned in hit.test.ts)', () => {

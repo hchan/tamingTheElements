@@ -34,14 +34,14 @@ describe('heroProfile', () => {
     for (const id of PLAYABLE) {
       const p = heroProfile(id);
       const ch = getCharacter(id);
-      expect(p.name.length).toBeGreaterThan(0);
+      expect(p.name, id).toMatch(/^[A-Z][a-z]+/);
       expect(p.element).toBe(ch.element);
       expect(p.sprite).toBe(ch.sprite);
       expect(p.stats).toContainEqual(['Life', String(ch.maxHealth)]);
       expect(heroProfile(id, 123).stats).toContainEqual(['Life', '123']);
       expect(p.stats).toContainEqual(['Speed', String(ch.speed)]);
       expect(p.stats).toContainEqual(['Size', sizeWord(sizeOfSlug(id))]);
-      expect(p.abilities.length).toBeGreaterThan(0);
+      expect(p.abilities.length).toBe(ch.abilities.length);
     }
   });
 

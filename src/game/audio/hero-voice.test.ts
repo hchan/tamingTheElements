@@ -43,7 +43,7 @@ const ev = (kind: number, data: Record<string, number>): SimEvent => ({ kind, ti
 
 describe('HERO_VOICES table', () => {
   it('has an entry for every hero id and no stray ids', () => {
-    for (const id of HEROES) expect(HERO_VOICES[id], id).toBeDefined();
+    for (const id of HEROES) expect(Object.keys(HERO_VOICES[id] ?? {}).sort(), id).toEqual(['decay', 'filter', 'pitch']);
     expect(Object.keys(HERO_VOICES).sort()).toEqual([...HEROES].sort());
     for (const id of HEROES) expect(CHARACTERS.some((c) => c.id === id), id).toBe(true);
   });

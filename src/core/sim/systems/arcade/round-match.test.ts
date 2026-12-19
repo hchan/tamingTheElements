@@ -66,7 +66,7 @@ describe('between rounds', () => {
     // Sindarosa (roster first) is active again, Lavax benched with a fresh rest timer; the KO kept the multiplier.
     expect([s.flags[0], s.flags[1], s.flags[2]]).toEqual([EntityFlag.alive, EntityFlag.alive | EntityFlag.benched, EntityFlag.alive]);
     expect(s.expireTick[1]).toBeGreaterThan(now(s));
-    expect(s.dmgMult[0]).toBeGreaterThan(0);
+    expect(s.dmgMult[0]).toBe(1.1);
     expect(s.teams[TeamField.activeSlot]).toBe(0);
     expect(s.teams[TeamField.swapCooldownUntil]).toBe(0);
     expect(s.teams[TEAM_STRIDE + TeamField.activeSlot]).toBe(0);

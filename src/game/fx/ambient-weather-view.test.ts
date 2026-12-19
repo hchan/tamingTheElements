@@ -45,7 +45,7 @@ describe('CastDuck (cast weather wins)', () => {
     expect(d.step(100 + 4 * CROSSFADE_TICKS, false, false)).toBe(BLEND_FULL);
     // After the cast the weight follows the schedule's own tick (its clock kept running), not a paused one.
     const t = firstRainTick(3) + 400;
-    expect(ambientWeight(ambientAt('water', 3, t), false) * d.step(t, false, false)).toBeGreaterThan(0);
+    expect(ambientWeight(ambientAt('water', 3, t), false) * d.step(t, false, false)).toBe(600);
   });
 
   it('reduced motion has no fade; a backward tick snaps; the same tick sequence gives the same output', () => {

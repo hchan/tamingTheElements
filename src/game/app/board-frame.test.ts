@@ -83,7 +83,7 @@ describe('frameStep', () => {
     frameStep(m, { ...base, held: [], pressed: ['KeyR'], nowMs: 0 });
     expect(m.showReach).toBe(true);
     const want = reachSquares(m.run.state, p.x, p.y).length;
-    expect(want).toBeGreaterThan(0);
+    expect(want).toBe(12);
     expect(count()).toBe(want);
     const empty = [...Array(64).keys()].map((i) => ({ x: i % 8, y: Math.floor(i / 8) })).find((q) => !m.run.state.pieces.some((pc) => pc.x === q.x && pc.y === q.y));
     m.cursor = newCursor(empty?.x ?? 0, empty?.y ?? 0);

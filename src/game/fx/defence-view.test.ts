@@ -100,7 +100,7 @@ describe('defence view: parry and guard-break effects', () => {
     m.feed(100, [ev(SimEventKind.parried, 100, 7, { target: 0, attacker: 1, reflected: 0 })]);
     m.frame();
     const rects = m.reg.get(CALLOUT_RECTS_KEY) as { w: number; h: number }[];
-    expect(rects.length).toBeGreaterThan(0);
+    expect(rects.length).toBe(1);
     expect(rects[0]?.w).toBe(120);
     m.feed(100 + POP_TICKS);
     m.frame();
@@ -139,14 +139,14 @@ describe('defence view: Snag root (FUN-DESIGN 2.20)', () => {
     m.feed(100 + POP_TICKS, [ev(SimEventKind.snag, 100 + POP_TICKS, 4, { id: 1, reason: SnagEvent.freed })]);
     m.frame();
     expect(state(m.scene)).toMatchObject({ roots: 0, pops: [FREED_WORD] });
-    expect(state(m.scene).sparks).toBeGreaterThan(0);
+    expect(state(m.scene).sparks).toBe(6);
   });
   it('a guarded throw only sparks; an expiry draws nothing', () => {
     const m = mount();
     m.feed(100, [ev(SimEventKind.snag, 100, 1, { id: 0, reason: SnagEvent.guarded }), ev(SimEventKind.snag, 100, 1, { id: 1, reason: SnagEvent.expired })]);
     m.frame();
     expect(state(m.scene)).toMatchObject({ roots: 0, rings: 0, pops: [] });
-    expect(state(m.scene).sparks).toBeGreaterThan(0);
+    expect(state(m.scene).sparks).toBe(6);
     expect(m.lines).toEqual([]);
   });
 });

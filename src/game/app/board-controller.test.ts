@@ -60,7 +60,7 @@ describe('boardInput', () => {
     expect(r.boardLine).toMatch(/selected, \d+ targets?\.$/);
     const n = r.cursor.targets.length;
     expect(r.boardLine).toMatch(new RegExp(`selected, ${String(n)} targets?\\.$`));
-    expect(r.cursor.targets.length).toBeGreaterThan(0);
+    expect(n).toBe(12);
   });
 
   it('confirming a step plays the move', () => {

@@ -13,7 +13,7 @@ describe('roster-hero-info', () => {
   });
   it('repeat call returns the cached value', () => {
     const a = heroLife(H, 2);
-    expect(a).toBeGreaterThan(0);
+    expect(a).toBe(294);
     expect(heroLife(H, 2)).toBe(a);
   });
   it('formats labels', () => {

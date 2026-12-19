@@ -69,8 +69,8 @@ describe('visitHero', () => {
     expect(s.nRows).toBe(2);
     expect(s.rows[0]).toMatchObject({ id: 1, kind: 'iced' });
     const row = s.rows[0];
-    expect(row?.parts).toBeGreaterThan(0);
-    expect(s.usedParts).toBeGreaterThan(0);
+    expect(row?.parts).toBe(8);
+    expect(s.usedParts).toBe(16);
     expect(s.usedParts).toBe(arena.imgs.length);
     expect(arena.imgs.every((i) => i.visible && i.alpha <= 1)).toBe(true);
     expect((row?.back ?? 0) + (row?.front ?? 0)).toBeLessThanOrEqual(row?.parts ?? 0);
