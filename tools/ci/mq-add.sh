@@ -4,7 +4,7 @@
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
 # Without a subject it uses "Merge <subject of the branch tip commit>".
-# On success prints ONE line, "mq-add: queued <branch> (position N, row: <subject>)"; that line is the proof it queued.
+# On success prints ONE line, "mq-add: queued <branch> (row L of D, oldest Xm, subject: <subject>)"; that line is the proof it queued.
 # A failed append prints a message on stderr and exits 1.
 # Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
 # Refuses (exit 74, unique to this check, tools/ci/mq-add-stale-base.ts) a branch whose base is more than MAX_FORK_BEHIND (merge-queue-pure.ts) first-parent
@@ -59,6 +59,24 @@ repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 "$repo_root/node_modules/.bin/tsx" "$repo_root/tools/ci/mq-add-stale-base.ts" "$branch"
 src=$?
 [ "$src" = 0 ] || exit "$src"
+# Guard (tools/ci/mq-add-guard.ts): refuses stray base commits. Run via corepack pnpm exec tsx (bare tsx is not on PATH);
+# it must NOT fail open: a missing runner, missing file or crash exits non-zero and nothing is queued.
+repo="$PWD"
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+if [ ! -f "$root/tools/ci/mq-add-guard.ts" ]; then
+  echo "mq-add: guard file $root/tools/ci/mq-add-guard.ts is missing; $branch is NOT queued" >&2
+  exit 70
+fi
+if ! command -v corepack >/dev/null 2>&1; then
+  echo "mq-add: corepack not found on PATH, cannot run the guard; $branch is NOT queued" >&2
+  exit 70
+fi
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts guard "$branch" "$repo")
+grc=$?
+if [ "$grc" != 0 ]; then
+  echo "mq-add: guard failed (exit $grc) for $branch; it is NOT queued" >&2
+  exit "$grc"
+fi
 if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
@@ -70,8 +88,12 @@ if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
   echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
   exit 1
 fi
-pos=$(wc -l < "$queue" | tr -d ' ')
-echo "mq-add: queued $branch (position $pos, row: $subject)"
+rowinfo=$(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts row "$branch" 2>/dev/null)
+if [ -z "$rowinfo" ]; then
+  pos=$(wc -l < "$queue" | tr -d ' ')
+  rowinfo="row $pos of $pos, oldest ?m"
+fi
+echo "mq-add: queued $branch ($rowinfo, subject: $subject)"
 # Result grep line and requeue warning (tools/ci/mq-add-report.ts); best effort, never fails the add.
 head=$(git rev-parse "$branch" 2>/dev/null)
 [ -n "$head" ] && (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-report.ts "$branch" "$head" --record 2>/dev/null | grep -v 'queue position')
