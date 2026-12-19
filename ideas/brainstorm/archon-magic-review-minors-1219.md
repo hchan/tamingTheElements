@@ -1,4 +1,7 @@
 ---
+status: idea
+added: 2026-12-19
+sim: no
 priority: low
 ---
 # Archon magic review minors (M6b, M7b), 2026-12-19
