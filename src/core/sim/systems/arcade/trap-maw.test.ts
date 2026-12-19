@@ -77,7 +77,7 @@ describe('Ashen Maw (Sindarosa slot 3, live)', () => {
     expect(10_000 - (s.hp[1] ?? 0)).toBeGreaterThanOrEqual(MAW_DAMAGE);
     expect(isRooted(s, 1)).toBe(true);
     expect((s.arcade[1 * ARCADE_E + ArcadeE.rootUntil] ?? 0) - now(s)).toBe(MAW_ROOT_TICKS);
-    expect(cleansableOt(s, 1)).toBeGreaterThan(0); // burning
+    expect(cleansableOt(s, 1)).toBe(1); // burning
     // Team 1 casts Cleanse once its own stun ends.
     s.arcade[1 * ARCADE_E + ArcadeE.stunUntil] = 0;
     s.arcade[ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.pressTick + Press.cleanse] = now(s) + 1;

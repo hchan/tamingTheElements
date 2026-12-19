@@ -59,7 +59,7 @@ describe('NetsimTransport', () => {
   });
   it('drops about the loss percentage, the same way for the same seed', () => {
     const a = drain(cfg({ loss: 10 }), 2000);
-    expect(a.out.length).toBeGreaterThan(1650);
+    expect(a.out.length).toBe(1791);
     expect(a.out.length).toBeLessThan(1950);
     expect(a.net.dropped + a.out.length).toBe(2000);
     expect(drain(cfg({ loss: 10 }), 2000).out).toEqual(a.out);
@@ -71,6 +71,6 @@ describe('NetsimTransport', () => {
     expect(j).not.toEqual(seq(200));
     const d = drain(cfg({ dup: 50 }), 200);
     expect(d.out.length).toBe(200 + d.net.duplicated);
-    expect(d.net.duplicated).toBeGreaterThan(0);
+    expect(d.net.duplicated).toBe(106);
   });
 });

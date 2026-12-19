@@ -46,8 +46,8 @@ function play(on: boolean): { plants: number; firstPlant: number } {
 describe('the Arcade AI Grave Tusks plant over a stepped 1v1 match (rule forced on through the tusksPlantWanted call)', () => {
   it('flag on: pax issues a plant command within the window; flag off: never', () => {
     const on = play(true);
-    expect(on.plants).toBeGreaterThan(0);
-    expect(on.firstPlant).toBeGreaterThanOrEqual(0);
+    expect(on.plants).toBe(1); // pinned seeded value (measured twice)
+    expect(on.firstPlant).toBe(0);
     expect(on.firstPlant).toBeLessThan(TICKS);
     expect(play(false).plants).toBe(0);
   });

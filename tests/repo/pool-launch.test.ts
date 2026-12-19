@@ -29,6 +29,21 @@ describe('pool-launch', () => {
     expect(t).toContain('Risk rows');
     expect(t).toContain('full `gate:commit`');
   });
+  it('brief names the repo guard tests and the no-email rule', () => {
+    const p = parseArgs(['my-slug', '--files', 'a.ts', '--sim', 'no']);
+    if (!p) throw new Error('parse');
+    const t = briefSkeleton(p, '/w/my-slug');
+    expect(t).toContain('vitest run --root . tests/repo');
+    expect(t).toContain('tests/repo/no-host-literals');
+    expect(t).toContain('tests/repo/repo-map');
+    expect(t).toContain('tests/repo/no-team-block-alias');
+    expect(t).toContain('never write an email address');
+  });
+  it('brief tells builders to commit the idea move in the same commit as code and tests', () => {
+    const p = parseArgs(['my-slug', '--files', 'a.ts', '--sim', 'no']);
+    if (!p) throw new Error('parse');
+    expect(briefSkeleton(p, '/w/my-slug')).toContain('to ideas/done/ (status: done) in the SAME commit as the code and tests');
+  });
   it('script file exists', () => {
     expect(existsSync('tools/ci/pool-launch.ts')).toBe(true);
   });

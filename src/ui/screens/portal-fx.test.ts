@@ -84,7 +84,7 @@ describe('portal-fx', () => {
     target.fire('mouseenter');
     expect(fx.running).toBe(true);
     frames.shift()?.();
-    expect(fx.emberCount).toBeGreaterThan(0);
+    expect(fx.emberCount).toBe(1);
     target.fire('mouseleave');
     expect(fx.running).toBe(false);
     expect(cancelled).toHaveLength(1);
@@ -96,12 +96,12 @@ describe('portal-fx', () => {
     target.fire('mouseenter');
     expect(frames).toHaveLength(0);
     expect(fx.running).toBe(false);
-    expect(fx.emberCount).toBeGreaterThan(0);
+    expect(fx.emberCount).toBe(12);
   });
 
   it('dispose removes every listener and ignores later events', () => {
     const { fx, target, frames } = setup(false);
-    expect(target.count()).toBeGreaterThan(0);
+    expect(target.count()).toBe(4);
     target.fire('mouseenter');
     fx.dispose();
     expect(target.count()).toBe(0);

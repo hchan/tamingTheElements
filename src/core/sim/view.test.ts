@@ -43,10 +43,10 @@ describe('RenderView.arcade (FUN-DESIGN section 3)', () => {
     expect(after).toBe(before);
     expect(after?.frozen).toBe(true);
     expect(after?.comboHits).toEqual([1, 0]);
-    expect(after?.comboDamage[0]).toBeGreaterThan(0);
+    expect(after?.comboDamage[0]).toBe(13.375);
     // Both meters rise: the attacker by 800 and the victim by 600 per mille of the life share removed.
     expect(after?.meter[0]).toBeGreaterThan(after?.meter[1] ?? 0);
-    expect(after?.meter[1]).toBeGreaterThan(0);
+    expect(after?.meter[1]).toBe(9);
     expect(after?.stunned(1)).toBe(true);
     expect(after?.invulnerable(1)).toBe(false);
   });
@@ -176,8 +176,8 @@ describe('RenderArcade crowd-control read-outs (CA1)', () => {
     world.state.hp[1] = 10_000;
     applyArcadeHit(world, new EventSink(0), 0, 0, 1, 16, ABILITY_DEFS.findIndex((d) => d.id === 'fire-blast'), 0);
     const ar = view.arcade();
-    expect(ar?.stunLeft(1)).toBeGreaterThan(0);
-    expect(ar?.kbSpeed(1)).toBeGreaterThan(0);
+    expect(ar?.stunLeft(1)).toBe(20);
+    expect(ar?.kbSpeed(1)).toBe(14);
   });
 
   it('abilitySlugAt names an ability and returns an empty string for the special defs', () => {

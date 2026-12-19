@@ -82,7 +82,7 @@ describe('Rime Urchin (Morblass slot 3, live)', () => {
     const w = touch(true);
     const s = w.state;
     const lost = 10_000 - (s.hp[1] ?? 0);
-    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeCloseTo(18.018, 3);
     expect(lost).toBeLessThan(20);
     expect(URCHIN_DAMAGE).toBe(12);
     expect((s.arcade[E1(ArcadeE.stunUntil)] ?? 0) - now(s)).toBe(URCHIN_STUN_TICKS);

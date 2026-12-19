@@ -81,13 +81,15 @@ export const ARCADE_E = 30;
  * chord's super press is pending (see systems/arcade/buffer.ts). `lastDir` is the bit of the last rising direction edge
  * and `lastDirPress` its game tick plus one (the double-tap dash); `confirmTick` is the game tick plus one of the team's
  * last confirmed hit (the dash cancel window). `supportReadyAt` is the game tick the team's shared support pool is ready again (one pool for every bench hero's support ability, systems/arcade/support.ts). `dirRise` is the game tick plus one of the last rising direction edge (any direction, 0 = none; Run reads it). `weatherCharge` is the weather charge, 0..WEATHER_CHARGE_FULL (weather.ts).
+ * `magic` is the team's magic pool (docs/design/archon-magic.md, M2a): dark, nothing reads or writes it yet, so it stays 0
+ * (always 0 without the `withMagic` flag).
  */
 export const ArcadeT = {
   meter: 0, comboHits: 1, comboDamageQ4: 2, comboStart: 3, prevCmd: 4, pressTick: 5, lastDirPress: 16, lastDir: 17,
   dirRise: 18, roundsWon: 19, superState: 20, pressUsed: 21, confirmTick: 22, weatherCharge: 23, inPatch: 24,
-  supportReadyAt: 25,
+  supportReadyAt: 25, magic: 26,
 } as const;
-export const ARCADE_T = 26;
+export const ARCADE_T = 27;
 /**
  * World ints. `gameTick` is the game clock (see sim/clock.ts); `freezeUntil`, `phaseUntil` and `slowMoUntil` are in
  * W.tick units, `roundTimer` in game ticks left. `phase` is a RoundPhase (data/arcade.ts); `roundWinner` holds the

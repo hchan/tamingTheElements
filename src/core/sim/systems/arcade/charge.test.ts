@@ -133,7 +133,7 @@ describe('charge arrival', () => {
     for (let t = 0; t < 8; t++) evs = evs.concat(step(world, [0, 0]));
     expect(ofKind(evs, SimEventKind.chargeEnded)).toMatchObject([{ reason: ChargeEnd.arrived }]);
     expect(ofKind(evs, SimEventKind.hitConfirmed)).toHaveLength(1);
-    expect(hp0 - (s.hp[1] ?? 0)).toBeGreaterThan(0);
+    expect(hp0 - (s.hp[1] ?? 0)).toBeCloseTo(18.0048, 4);
     expect(isStunned(s, 1)).toBe(true);
     expect(meterOf(s, 0)).toBeGreaterThanOrEqual(METER_CHARGE);
   });
@@ -161,7 +161,7 @@ describe('charge armour (SIM_VERSION 50)', () => {
     };
     const armoured = run(true);
     const plain = run(false);
-    expect(armoured.lost).toBeGreaterThan(0);
+    expect(armoured.lost).toBeCloseTo(30.008, 4);
     expect(armoured.stunned).toBe(false);
     expect(armoured.moved).toBe(false);
     expect(plain.stunned).toBe(true);

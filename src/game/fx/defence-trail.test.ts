@@ -24,7 +24,7 @@ describe('defence trail', () => {
   it('a skipped tick resets the trail', () => {
     const t = createDefenceTrail();
     for (let tick = 0; tick < TRAIL; tick++) t.sample(2, tick, 0, tick);
-    expect(dots(t, 2).length).toBeGreaterThan(0);
+    expect(dots(t, 2).length).toBe(3);
     t.sample(2, 0, 0, TRAIL + 1);
     expect(dots(t, 2).length).toBe(0);
     expect(t.live(2, TRAIL + 1)).toBe(true);
