@@ -71,6 +71,13 @@ if [ "$grc" != 0 ]; then
   echo "mq-add: guard failed (exit $grc) for $branch; it is NOT queued" >&2
   exit "$grc"
 fi
+# Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 76 refuses).
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo")
+crc=$?
+if [ "$crc" != 0 ]; then
+  echo "mq-add: checks failed (exit $crc) for $branch; it is NOT queued" >&2
+  exit "$crc"
+fi
 if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
