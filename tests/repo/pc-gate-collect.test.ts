@@ -199,3 +199,19 @@ describe('submitJob', () => {
     expect(r).toMatchObject({ state: 'pending', sha: 'sha2', jobId: 'id1', attemptId: null });
   });
 });
+
+describe('collect rc=124 timeout', () => {
+  it('requeues once and prints timeout, requeued instead of a verdict', async () => {
+    const { d, out } = mk(baseQueue({ poll: () => ok(124) }));
+    const r = await collect(d, pending());
+    expect(out.join('')).toContain('timeout, requeued');
+    expect(r.rawId).toMatch(/^raw-/);
+    expect(r.timeoutRequeuedSha).toBe('sha1');
+  });
+  it('a second timeout of the same sha is not requeued again', async () => {
+    const { d, out } = mk(baseQueue({ poll: () => ok(124) }));
+    const r = await collect(d, pending({ timeoutRequeuedSha: 'sha1' }));
+    expect(out.join('')).not.toContain('requeued');
+    expect(r.rawId).toBeNull();
+  });
+});
