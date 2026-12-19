@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { sleep } from '../sleep';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
+import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, depcruiseNeeded, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
@@ -358,6 +358,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
   if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep, log: (l) => console.error(l) });
+  if (plan.mode === 'optimistic' && !depcruiseNeeded(changed)) console.log('merge-queue: depcruise skipped (no code in diff)');
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
   const res = runSteps(cmds, (c) => {
     const tStep = Date.now();

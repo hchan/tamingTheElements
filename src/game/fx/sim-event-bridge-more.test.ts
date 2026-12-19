@@ -132,4 +132,13 @@ describe('sim-event-bridge more', () => {
     lessonBridge(ev(SimEventKind.cleanse, base));
     expect(built).toBe(0);
   });
+  it('an event raised with no dispatcher is delivered once one appears, and never twice', () => {
+    vi.stubGlobal('dispatchEvent', undefined);
+    vi.stubGlobal('CustomEvent', undefined);
+    lessonBridge(ev(SimEventKind.cleanse, base));
+    const { details } = hostSpy();
+    lessonBridge(ev(SimEventKind.cleanse, base));
+    lessonBridge(ev(SimEventKind.cleanse, base));
+    expect(details).toEqual([{ kind: 'cleanse', stage: 0 }]);
+  });
 });

@@ -11,6 +11,7 @@ import { castBenchHeal } from './bench-heal';
 import { castCleanse } from './cleanse';
 import { castElemental, expireElementals } from './elemental';
 import { guardTick } from './guard';
+import { regenMagic } from './magic';
 import { controlledId } from '../movement';
 import { startRun } from './run';
 import { expireRoots } from './snag';
@@ -44,6 +45,7 @@ export function arcadeInputSystem(world: SimWorld, cmds: readonly [Command, Comm
     startCharge(world, sink, team, controlledId(world, team), controlledId(world, 1 - team));
     startRun(world, sink, team);
     guardTick(world, team);
+    regenMagic(world, team);
     castBenchHeal(world, sink, team);
     castElemental(world, sink, team);
     castCleanse(world, sink, team);

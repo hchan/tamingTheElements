@@ -109,8 +109,8 @@ describe('Ice Blast clamps (abilities-effects fixture)', () => {
     expect(s.speed[1]).toBe(5);
   });
 
-  // KNOWN-BUG:ice-blast-slow-permanent-when-slots-full
-  it.fails('restores the speed after the slow duration even when all status slots were full', () => {
+  // Fixed 2026-12-19 (was KNOWN-BUG:ice-blast-slow-permanent-when-slots-full)
+  it('restores the speed after the slow duration even when all status slots were full', () => {
     const { world, s } = rig(7);
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = (1 * STATUS_SLOTS + slot) * STATUS_STRIDE;
