@@ -35,7 +35,7 @@ describe('EventFx plain-hit weight (QA r34)', () => {
       sink.pop = () => log.push('pop');
       arcadeFx(sink, reduced).consume([confirmed(1, 0, { amount: 0 })]);
       expect(log.filter((l) => l.startsWith('number') || l === 'pop')).toEqual([]);
-      expect(log.length).toBeGreaterThan(0);
+      expect(log.length).toBe(reduced ? 2 : 3);
     }
   });
   it('a popped plain hit shows one floating number: no HUD number beside it; scaled hits, supers and reduced motion keep theirs (QA r39)', () => {
@@ -59,9 +59,9 @@ describe('EventFx plain-hit weight (QA r34)', () => {
   it('light hits get a camera nudge, weaker than a medium one', () => {
     const [ld = 0, li = 0] = SHAKE_BY_STRENGTH[0] ?? [];
     const [, mi = 0] = SHAKE_BY_STRENGTH[1] ?? [];
-    expect(li).toBeGreaterThan(0);
+    expect(li).toBe(0.0016);
     expect(li).toBeLessThan(mi);
-    expect(ld).toBeGreaterThan(0);
+    expect(ld).toBe(55);
   });
 });
 

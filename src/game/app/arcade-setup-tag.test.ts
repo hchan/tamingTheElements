@@ -180,7 +180,12 @@ describe('arcadeBot side offset and foe fallback', () => {
     expect(foeOf(0)).toBe('sindarosa');
   });
 
-  it('a 1v1 bot is the lone scripted AI', () => {
-    expect(arcadeBot({ ...base, p1: [hero('sindarosa')], p2: [hero('pax')] }, 1)).toBeInstanceOf(ScriptedAI);
+  it('a 1v1 bot is the lone scripted AI, built for its own side against the other lead', () => {
+    const bot = arcadeBot({ ...base, p1: [hero('sindarosa')], p2: [hero('pax')] }, 1);
+    expect(bot).toBeInstanceOf(ScriptedAI);
+    expect(bot.id).toBe('arcade-ai');
+    expect(vi.mocked(scriptedProfileFor)).toHaveBeenCalledTimes(1);
+    const [mine, foe] = vi.mocked(scriptedProfileFor).mock.calls[0] ?? [];
+    expect([mine?.id, foe?.id]).toEqual(['pax', 'sindarosa']);
   });
 });

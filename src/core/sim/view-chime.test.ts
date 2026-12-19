@@ -50,7 +50,7 @@ describe('RenderArcade.trapRing (Resonance Chime stage 2, dark)', () => {
     for (let i = 0; i < 300; i++) {
       step(w, [0, 0]);
       const ring = v.arcade()?.trapRing ?? [];
-      expect(ring.length).toBeGreaterThan(0);
+      expect(ring.length).toBe(4);
       expect(ring.every((r) => r === -1)).toBe(true);
     }
   });

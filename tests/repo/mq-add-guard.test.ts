@@ -1,43 +1,143 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-import { mqAddGuard } from '../../tools/ci/mq-add-guard';
-import { repoRoot as ROOT } from './helpers/repo-root';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
 
-const SCRATCH = join(ROOT, '.scratch', 'mq-add-guard-test');
-mkdirSync(SCRATCH, { recursive: true });
-const dir = mkdtempSync(join(SCRATCH, 'repo-'));
-afterAll(() => {
-  rmSync(dir, { recursive: true, force: true });
+const script = resolve('tools/ci/mq-add.sh');
+
+function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => string } {
+  mkdirSync('.scratch', { recursive: true });
+  const repo = mkdtempSync(join(resolve('.scratch'), prefix));
+  const git = (...a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: 'pipe', timeout: 60_000 });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 't@example.com');
+  git('config', 'user.name', 't');
+  git('config', 'commit.gpgsign', 'false');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  return { repo, git };
+}
+
+function run(repo: string, args: string[], env: Record<string, string | undefined> = {}) {
+  return spawnSync('/bin/sh', [script, ...args], {
+    cwd: repo,
+    env: { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', ...env },
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+}
+
+describe('mq-add-guard pure helpers', () => {
+  it('slugTag reads the trailing (slug)', () => {
+    expect(slugTag('Add it (wp-1)')).toBe('wp-1');
+    expect(slugTag('No tag here')).toBeUndefined();
+  });
+
+  it('strayCommits keeps wip-marker and same-slug commits, flags the rest', () => {
+    const c = (subject: string) => ({ sha: 'a'.repeat(40), subject });
+    expect(strayCommits([c('Do it (x-1)'), c('wip-marker')])).toEqual([]);
+    expect(strayCommits([c('Do it (x-1)'), c('part 1 (x-1)')])).toEqual([]);
+    expect(strayCommits([c('Do it (x-1)'), c('Other work (y-2)')]).map((s) => s.subject)).toEqual(['Other work (y-2)']);
+    expect(strayCommits([c('untagged'), c('another')]).map((s) => s.subject)).toEqual(['another']);
+    expect(strayCommits([])).toEqual([]);
+  });
+
+  it('pins the row text format: line number, depth, oldest age', () => {
+    expect(rowText('a\tx\nb\ty\nc\tz\n', 7)).toBe('row 3 of 3, oldest 7m');
+    expect(rowText('a\tx\n', 0)).toBe('row 1 of 1, oldest 0m');
+    expect(ageMinutes(1000, 1000 - 125)).toBe(2);
+    expect(ageMinutes(1000, 2000)).toBe(0);
+  });
+
+  it('oldestAdded uses only queued branches and falls back to now', () => {
+    expect(oldestAdded('a\tx\nb\ty\n', '100\ta\n200\tb\n50\tgone\n', 1000)).toBe(100);
+    expect(oldestAdded('a\tx\n', '', 1000)).toBe(1000);
+    expect(oldestAdded('a\tx\n', '100\ta\n300\ta\n', 1000)).toBe(300);
+  });
 });
 
-describe('mqAddGuard', () => {
-  it('refuses in-progress and brainstorm idea files', () => {
-    expect(mqAddGuard(['ideas/in-progress/a.md'], false).refuse).toContain('ideas/in-progress/a.md');
-    expect(mqAddGuard(['ideas/brainstorm/b.md'], false).refuse).not.toBeNull();
-    expect(mqAddGuard(['ideas/done/a.md'], false).refuse).toBeNull();
+describe('mq-add.sh guard wiring', () => {
+  it('exits loudly non-zero and queues nothing when the tsx runner (corepack) is not on PATH', () => {
+    const { repo, git } = tempRepo('mq-guard-nopath-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
+    const bin = join(repo, 'bin');
+    mkdirSync(bin);
+    for (const t of ['git', 'dirname', 'wc', 'tr', 'cut', 'grep', 'awk', 'cat']) {
+      for (const d of ['/usr/bin', '/bin']) if (existsSync(join(d, t))) { symlinkSync(join(d, t), join(bin, t)); break; }
+    }
+    const r = run(repo, ['feat'], { PATH: bin });
+    expect(r.status).toBe(70);
+    expect(r.stderr).toContain('corepack not found on PATH');
+    expect(r.stderr).toContain('NOT queued');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
   });
-  it('needs a gate only for non-test, non-ideas, non-docs files', () => {
-    const v = mqAddGuard(['tools/ci/x.ts', 'tests/repo/x.test.ts', 'docs/REPO-MAP.md', 'ideas/done/a.md'], true);
-    expect(v).toEqual({ refuse: null, needsGate: true, nonTestFiles: ['tools/ci/x.ts'], linkNodeModules: true });
-    expect(mqAddGuard(['tests/repo/x.test.ts'], false).needsGate).toBe(false);
+
+  it('refuses a branch carrying a stray commit and queues nothing', () => {
+    const { repo, git } = tempRepo('mq-guard-stray-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(75);
+    expect(r.stderr).toContain('REFUSED feat');
+    expect(r.stderr).toContain('Somebody else work (other-9)');
+    expect(r.stdout).toBe('');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
   });
-  it('CLI refuses a fixture branch with an in-progress idea', () => {
-    const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 60_000 });
-    git('init', '-q', '-b', 'main');
-    git('config', 'user.email', 'a@b.invalid');
-    git('config', 'user.name', 'x');
-    writeFileSync(join(dir, 'k'), 'x');
+
+  it('passes a clean branch (wip-marker plus tip) and pins the output format', () => {
+    const { repo, git } = tempRepo('mq-guard-clean-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'wip-marker');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-3)');
+    writeFileSync(join(repo, 'mq.queue'), 'older\tMerge older\n');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.split('\n')[0]).toBe('mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-3))');
+    expect(readFileSync(join(repo, 'mq.queue'), 'utf8')).toBe('older\tMerge older\nfeat\tMerge Add it (wp-3)\n');
+  });
+
+  it('MQ_ADD_ALLOW_STRAY=1 lets a stray-commit branch through', () => {
+    const { repo, git } = tempRepo('mq-guard-allow-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
+  });
+});
+
+describe('mq-add own checks', () => {
+  it('multiCommitWarning warns on two own commits, not on one or wip-marker', () => {
+    const c = (subject: string) => ({ sha: 'b'.repeat(40), subject });
+    expect(multiCommitWarning('f', [c('Do it (x-1)')])).toBeUndefined();
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('wip-marker')])).toBeUndefined();
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('more (x-1)')])).toContain('2 commits of its own');
+  });
+
+  it('briefPaths and outsideBrief flag files outside the idea Files section', () => {
+    const idea = '# t\n\n## Files\ntools/ci/mq-add.ts (or the guard), tests/repo.\n\n## Other\nfoo/bar.ts\n';
+    expect(briefPaths(idea)).toEqual(['tools/ci/mq-add.ts', 'tests/repo']);
+    expect(outsideBrief(['tools/ci/mq-add.ts', 'tests/repo/a.test.ts', 'ideas/done/x.md', 'src/core/sim.ts'], briefPaths(idea))).toEqual(['src/core/sim.ts']);
+    expect(outsideBrief(['src/x.ts'], [])).toEqual([]);
+  });
+
+  it('mq-add.sh warns on a second own commit and refuses a file outside the brief', () => {
+    const { repo, git } = tempRepo('mq-checks-');
+    git('checkout', '-q', '-b', 'feat');
+    mkdirSync(join(repo, 'ideas', 'done'), { recursive: true });
+    mkdirSync(join(repo, 'src'));
+    writeFileSync(join(repo, 'ideas', 'done', 'wp-4.md'), '# i\n\n## Files\ntools/ci/a.ts\n');
     git('add', '-A');
-    git('commit', '-q', '-m', 'base');
-    git('checkout', '-q', '-b', 'topic');
-    mkdirSync(join(dir, 'ideas', 'in-progress'), { recursive: true });
-    writeFileSync(join(dir, 'ideas', 'in-progress', 'a.md'), 'x');
+    git('commit', '-q', '-m', 'part one (wp-4)');
+    writeFileSync(join(repo, 'src', 'other.ts'), 'export const x = 1;\n');
     git('add', '-A');
-    git('commit', '-q', '-m', 'idea');
-    const r = spawnSync(join(ROOT, 'node_modules', '.bin', 'tsx'), [join(ROOT, 'tools', 'ci', 'mq-add-guard.ts'), 'topic'], { cwd: dir, encoding: 'utf8', timeout: 120_000 });
-    expect(r.status).toBe(1);
-    expect(r.stdout).toContain('REFUSE');
+    git('commit', '-q', '-m', 'Add it (wp-4)');
+    const r = run(repo, ['feat']);
+    expect(r.stderr).toContain('2 commits of its own');
+    expect(r.status).toBe(78);
+    expect(r.stderr).toContain('src/other.ts');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+    expect(run(repo, ['feat'], { MQ_ADD_SKIP_CHECKS: '1' }).status).toBe(0);
   });
 });

@@ -39,7 +39,7 @@ describe('ambientAnnouncer', () => {
     expect(say('clear')?.text).toBe('The sky clears.');
   });
   it('every state has a line and no line or word uses a banned player word', () => {
-    for (const st of ['clear', ...NON_CLEAR] as AmbientState[]) expect(AMBIENT_LINES[st].length, st).toBeGreaterThan(0);
+    for (const st of ['clear', ...NON_CLEAR] as AmbientState[]) expect(AMBIENT_LINES[st], st).toMatch(/^[A-Z][^.]*\.$/);
     expect(`${Object.values(AMBIENT_LINES).join(' ')} ${Object.values(AMBIENT_WORDS).join(' ')}`).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });

@@ -42,18 +42,18 @@ function dealt(world: SimWorld, defIdx: number, base: number, guard = false): { 
 describe('arcadeHitAmount equals the damage event of applyArcadeHit', () => {
   it('plain hit', () => {
     const r = dealt(duel(), LIGHT, 10);
-    expect(r.amount).toBeGreaterThan(0);
+    expect(r.amount).toBeCloseTo(16.17, 9);
     expect(r.amount).toBe(r.expected);
   });
   it('super', () => {
     const r = dealt(duel(), SUPER_DEF, 40);
-    expect(r.amount).toBeGreaterThan(0);
+    expect(r.amount).toBe(44);
     expect(r.amount).toBe(r.expected);
   });
   it('trap: floor (tiny base) and a large base', () => {
-    for (const [def, base] of [[TRAP_BOMB_DEF, 1], [TRAP_SPIKE_DEF, 1], [TRAP_BOMB_DEF, 500]] as const) {
+    for (const [def, base, pin] of [[TRAP_BOMB_DEF, 1, 22], [TRAP_SPIKE_DEF, 1, 22], [TRAP_BOMB_DEF, 500, 808.5]] as const) {
       const r = dealt(duel(), def, base);
-      expect(r.amount).toBeGreaterThan(0);
+      expect(r.amount).toBeCloseTo(pin, 9);
       expect(r.amount).toBe(r.expected);
     }
     expect(isTrapDef(TRAP_BOMB_DEF) && !isTrapDef(LIGHT) && !isTrapDef(SUPER_DEF)).toBe(true);

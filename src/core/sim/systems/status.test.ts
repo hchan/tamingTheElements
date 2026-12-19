@@ -110,7 +110,7 @@ describe('status data', () => {
       const delta = (d as { readonly speedDelta?: number }).speedDelta;
       return delta === undefined ? [] : [[d.id, delta]];
     });
-    expect(deltas.length).toBeGreaterThan(0);
+    expect(deltas.length).toBe(3);
     for (const [id, delta] of deltas) {
       expect(Number.isInteger(delta), id).toBe(true);
       expect(delta | 0, id).toBe(delta);

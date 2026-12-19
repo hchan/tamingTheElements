@@ -81,7 +81,7 @@ describe('mountGemView', () => {
     feed([taken(0)]);
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.bursts).toBe(1);
-    expect(a.calls.fills).toBeGreaterThan(0);
+    expect(a.calls.fills).toBe(10);
     v.tick = 10 + burstLife('pickup') + 1;
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.bursts).toBe(0);

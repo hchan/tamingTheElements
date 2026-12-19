@@ -13,15 +13,15 @@ describe('docs/SAVE-FORMAT.md constants match code', () => {
     const src = read('src/game/platform/storage/idb-save-store.ts');
     const name = /export const DB_NAME = '([^']+)';/.exec(src)?.[1] ?? '';
     const ver = /^const DB_VERSION = (\d+);/m.exec(src)?.[1] ?? '';
-    expect(name).toBeDefined();
-    expect(ver).toBeDefined();
+    expect(name).toBe('tte');
+    expect(ver).toBe('1');
     expect(doc).toContain(`IndexedDB database \`${name}\` (v${ver})`);
   });
 
   it('bindings version marker _v', () => {
     const src = read('src/game/platform/input/bindings.ts');
     const ver = /^const BINDINGS_VERSION = '([^']+)';/m.exec(src)?.[1] ?? '';
-    expect(ver).toBeDefined();
+    expect(ver).toBe('2');
     expect(doc).toContain(`\`_v: ['${ver}']\``);
   });
 

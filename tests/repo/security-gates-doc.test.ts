@@ -34,7 +34,7 @@ describe('docs/SECURITY-GATES.md matches the repo', () => {
 
   it('pins the gitleaks version used by secrets.yml', () => {
     const v = /GITLEAKS_VERSION:\s*([\d.]+)/.exec(read('.github/workflows/secrets.yml'))?.[1] ?? '';
-    expect(v).toBeTruthy();
+    expect(v).toBe('8.30.1');
     expect(doc).toContain(`gitleaks ${v}`);
   });
 

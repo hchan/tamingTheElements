@@ -61,3 +61,13 @@ export function chooseTarget(i: TargetInput): Target {
   const skip = i.prevNightSha !== undefined && i.prevNightSha === sha && (prevTier === 'full' || prevTier === (i.tier ?? 'full'));
   return { sha, source, precheck: source === 'tip', skip, reason };
 }
+
+/**
+ * A last-green target more than MAX_TARGET_BEHIND_COMMITS behind main (undefined: usable). Inside the nightly window the PC gate is frozen
+ * (22:30-07:00), so no fresher green can appear: fall back to the tip; outside it, skip (the caller records a not-run status).
+ */
+export function staleTarget(t: Target, behind: number | undefined, inWindow: boolean): { action: 'fallback' | 'skip'; line: string; reason: string } | undefined {
+  if (t.source !== 'last-green' || behind === undefined || behind <= MAX_TARGET_BEHIND_COMMITS) return undefined;
+  const sha7 = t.sha.slice(0, 7);
+  return { action: inWindow ? 'fallback' : 'skip', line: `${inWindow ? 'last green' : 'target'} ${sha7} is ${String(behind)} behind main`, reason: `stale target ${sha7} ${String(behind)} behind main` };
+}

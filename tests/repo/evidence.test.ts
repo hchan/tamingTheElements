@@ -33,7 +33,11 @@ describe('pushable', () => {
   ])('blocks: %s', (_n, ev) => {
     expect(pushable(rc, ev, true)).toBe(false);
     expect(explain(rc, ev).every((r) => /^(gate-commit|e2e-full|evidence ledger)/.test(r))).toBe(true);
-    expect(explain(rc, ev).length).toBeGreaterThan(0);
+  });
+  it('explains a missing gate-commit with exactly one gate-commit reason', () => {
+    const reasons = explain(rc, [e2e]);
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/^gate-commit/);
   });
   it('allows known-red full e2e-full only', () => {
     expect(pushable(rc, [gate, row({ check: 'e2e-full', verdict: 'red', knownRed: true })], true)).toBe(true);

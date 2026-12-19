@@ -35,7 +35,7 @@ describe('verifyReplayLog', () => {
     const r = verifyReplayLog(t);
     expect(r.ok).toBe(false);
     if (r.ok || r.kind !== 'mismatch') throw new Error('expected mismatch');
-    expect(r.firstDivergentTick).toBeGreaterThan(0);
+    expect(r.firstDivergentTick).toBe(50);
     expect(r.actual).not.toBe(r.expected);
   });
 

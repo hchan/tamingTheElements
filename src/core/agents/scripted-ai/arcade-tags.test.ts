@@ -47,9 +47,9 @@ describe('the Arcade AI in a match (WP-arcade-ai-personalities)', () => {
 
   it('a Hard Turtle guards and parries the shots it observes; a Hard Rushdown dodges through them', () => {
     const turtle = defence(TURTLE);
-    expect(turtle.guarded).toBeGreaterThan(0);
-    expect(turtle.parried).toBeGreaterThan(0);
-    expect(defence(RUSHDOWN).perfectDodge).toBeGreaterThan(0);
+    expect(turtle.guarded).toBe(12);
+    expect(turtle.parried).toBe(7);
+    expect(defence(RUSHDOWN).perfectDodge).toBe(16);
   });
 });
 
@@ -125,7 +125,7 @@ describe('the Arcade AI tags (WP-arcade-tag)', () => {
         if (e.kind === SimEventKind.matchEnded) ended = true;
       }
     }
-    expect(tags).toBeGreaterThan(0);
+    expect(tags).toBe(8); // was 6 before Magma Vent went live (SIM_VERSION 167, lavax plants slot 3)
     expect(ended).toBe(true);
   });
 });

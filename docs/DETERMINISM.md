@@ -243,6 +243,14 @@ shifts the bits of the names sorted after it, which changes hashes only of match
 anyway. UI flags (`src/game/platform/flags.ts`) must not influence the sim and are not recorded. Unfinished
 sim work goes behind a default-off sim flag ([ADR 0013](adr/0013-trunk-based-wps-and-flags.md)).
 
+SIM_VERSION 168 (Arcade only; Classic bit-identical): magic slice M2a ([design/archon-magic.md](design/archon-magic.md)) adds the dark
+`withMagic` sim flag and one Int32 per team, `ArcadeT.magic` (`ARCADE_T` 26 -> 27, so `ARCADE_WORLD_BASE` moves by `TEAM_COUNT`).
+`withMagic` sorts between `withCrowdControl` and `withOverTime`, so the world flag bits of `withOverTime`, `withSummons`,
+`withWeather`, `xTrainingHitStun` and `yAssist` move up by one. Nothing reads or writes the field yet; with the flag off it stays 0
+(a property test pins it). The field is part of the hashed, snapshotted Arcade block, so Arcade hashes move; Classic has no
+Arcade block and sets none of the moved flags. Arcade goldens were re-recorded (inputs and events unchanged, only hashes and the
+header moved); Classic goldens change only in the `simVersion` header.
+
 ## Save format
 
 Saves are outside the hashed sim state and are never read by `step`. The format, versions and migrations are in

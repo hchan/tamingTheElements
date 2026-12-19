@@ -63,7 +63,7 @@ describe('pickShowcase', () => {
         expect(r.flip).toBe(true);
       }
     }
-    expect(leftSlotRight).toBeGreaterThan(0);
-    expect(rightSlotRight).toBeGreaterThan(0);
+    expect(leftSlotRight).toBe(113);
+    expect(rightSlotRight).toBe(114);
   });
 });
