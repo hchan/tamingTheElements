@@ -39,6 +39,7 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
+import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
@@ -46,7 +47,7 @@ import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
-import { type Git, queuedDoneChecker, queuedDoneIndex } from './pool-done';
+import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
@@ -205,7 +206,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
-const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: POOL_GIT_MAX_BUFFER });
 const git: Git = gitRaw;
 
 /** `seams.beforeClaimWrite` runs between the verdict and the claim write (tests widen the race window with it). */
@@ -377,6 +378,7 @@ function main(seams: PoolCheckSeams = {}): number {
       const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
+    out.blocked.push(...everyIdeaLines(ideas.map((i) => i.slug), out, [heldDoneLine(held) ?? '', ...gateWait.filter((w) => w.why).map((w) => w.c.slug)], part, pcPart.shown, pcState));
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), pcPart.shown.filter((c) => !c.notBuilder).length, Date.now());
     return part.shown.some((c) => !c.notBuilder) ? 0 : 1;

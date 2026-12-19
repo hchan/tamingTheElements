@@ -14,6 +14,7 @@ import { step } from '../../src/core/sim/step';
 import { SIM_VERSION } from '../../src/core/version';
 import { type AtomicFs, writeAtomic } from '../assets/write-atomic';
 import { makeAgent } from '../sim/run-match';
+import { magicScript } from './arcade-magic';
 import { arcadeScripts, recordArcadeScript } from './arcade-moves';
 
 const TICKS = 1500;
@@ -114,7 +115,8 @@ export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
       outs.push({ url, text: serializeReplay(recordScripted(setup, ticks, a, b)), ticks });
     }
     // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
-    for (const script of arcadeScripts()) {
+    // arcade-magic (withMagic flag, archon-magic M9) is built by tools/gen/arcade-magic.ts.
+    for (const script of [...arcadeScripts(), magicScript()]) {
       assertNoTesterFlags(script.setup.flags);
       const url = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
       outs.push({ url, text: serializeReplay(recordArcadeScript(script)), ticks: script.inputs[0].length });
