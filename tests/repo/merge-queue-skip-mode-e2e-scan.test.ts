@@ -7,7 +7,7 @@ describe('no-laptop-gates (skip) post-merge steps for a spec change', () => {
     expect(v).toBeDefined();
     for (const t of E2E_SCAN_TESTS) expect(v).toContain(t);
   });
-  it('a src-only change still runs typecheck alone', () => {
-    expect(postMergeSteps('skip', ['src/game/a.ts'], () => true)).toEqual([['pnpm', 'typecheck']]);
+  it('a src-only change still runs typecheck and eslint', () => {
+    expect(postMergeSteps('skip', ['src/game/a.ts'], () => true)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'exec', 'eslint', 'src/game/a.ts']]);
   });
 });
