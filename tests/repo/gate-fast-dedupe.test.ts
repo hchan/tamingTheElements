@@ -95,15 +95,21 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     expect(pollMsFromEnv('250')).toBe(250);
   });
 
-  it('dedupeFast logs the lease reclaim of a dead in-flight holder', async () => {
-    const ctx = makeCtx(process.cwd(), 'HEAD~1');
-    if (!ctx) return;
-    const name = `fast-run-${cacheKey(ctx.tree, ctx.baseTree, 'fast', ctx.fp)}`;
+  it('dedupeFast logs the lease reclaim of a dead in-flight holder, whatever the real gate cache holds', async () => {
+    // A fresh real-cache stamp for the repo's own HEAD vs HEAD~1 must not matter: the test runs in the temp repo.
+    const real = makeCtx(process.cwd(), 'HEAD~1');
+    if (real) record(real, 'fast');
+    writeFileSync(join(dir, 'a.txt'), 'two\n');
+    sh('commit', '-qam', 'two');
+    const c = makeCtx(dir, 'HEAD~1');
+    expect(c).toBeDefined();
+    if (!c) return;
+    const name = `fast-run-${cacheKey(c.tree, c.baseTree, 'fast', c.fp)}`;
     const root = mkdtempSync(join(resolve('.scratch'), 'dedupe-lease-'));
     const dead = 2 ** 22 + 54321;
     writeFileSync(join(root, `${name}.lease`), JSON.stringify({ name, pid: dead, token: 'tok', heartbeatAt: Date.now(), deadlineAt: Date.now() + 60_000, heartbeatMs: 60_000 }));
     const lines: string[] = [];
-    const r = await dedupeFast(['tsx', 'tools/ci/gate-fast.ts'], root, { TTE_GATE_CACHE: '1' }, (m) => lines.push(m));
+    const r = await dedupeFast(['tsx', 'tools/ci/gate-fast.ts'], root, { TTE_GATE_CACHE: '1' }, (m) => lines.push(m), dir);
     if (r?.kind === 'run') r.release();
     rmSync(root, { recursive: true, force: true });
     expect(lines.join('\n')).toContain(`holder pid ${String(dead)} is dead`);
