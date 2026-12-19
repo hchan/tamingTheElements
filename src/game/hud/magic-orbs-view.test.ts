@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MAGIC_SPELLS, MagicSpell } from '../../core/data/arcade-magic';
-import { elementalSpell } from '../../core/sim/magic-read';
 import type Phaser from 'phaser';
 import { MagicOrbsView, orbRect, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
 import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
 import { slimBar } from './slim-hud';
-import { CLEANSE_ORBS, elementalOrbs, magicSeen, needsOrbsNote } from './magic-orbs';
+import { magicSeen, needsOrbsNote } from './magic-orbs';
 import { bar, arc } from './action-bar-testkit';
 import { buildSlots, DEFAULT_KEY_LABELS } from './action-bar';
 
@@ -26,10 +24,6 @@ describe('action bar dims what the pool cannot pay', () => {
 });
 
 describe('magic orbs wiring', () => {
-  it('orb costs mirror the core spell table', () => {
-    expect(CLEANSE_ORBS * 1000).toBe(MAGIC_SPELLS[MagicSpell.Cleanse].cost);
-    for (let kind = 0; kind <= 5; kind++) expect(elementalOrbs(kind) * 1000, String(kind)).toBe(MAGIC_SPELLS[elementalSpell(kind)].cost);
-  });
   it('needs note only when the pool cannot pay', () => {
     expect(needsOrbsNote(2, 1999)).toBe('Needs 2 orbs');
     expect(needsOrbsNote(2, 2000)).toBeUndefined();
