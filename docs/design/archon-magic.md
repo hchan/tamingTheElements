@@ -1,6 +1,6 @@
 # Archon magic resource (slow-regen pool for utility spells): design
 
-Status: design decided 2026-12-14 (owner delegated design decisions); no sim change yet, `withMagic` is not built. Idea:
+Status: design decided 2026-12-14 (owner delegated design decisions); slice M2a built (SIM_VERSION 168): the dark `withMagic` flag and `ArcadeT.magic` exist, nothing reads or writes magic yet. Idea:
 `ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/brainstorm/archon-freeze-heal-remove.md`,
 `ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
@@ -8,7 +8,7 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 167 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live, so the magic go-live below takes the next free version).
+- SIM_VERSION is 168 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live and 168 to M2a, so the magic go-live below takes the next free version).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
@@ -28,7 +28,7 @@ All numbers are estimates until the M10 measurement.
   withSummons, withWeather, xTrainingHitStun, yAssist (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
-- File sizes: `src/core/sim/view.ts` 502 lines, `src/core/agents/observation.ts` (over 500 lines: add reads
+- File sizes: `src/core/sim/view.ts` 506 lines, `src/core/agents/observation.ts` 527 (already over 500: add reads
   through a helper, net growth at most 3 lines each). No source line-cap test exists (only CSS, 800).
 
 ## Decisions (1 to 15)
@@ -138,21 +138,21 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
   on), new `systems/arcade/spell-remove.ts` (scan foe entries in index order, strict `<` Manhattan), a one-entry
   remove helper exported from `systems/arcade/trap.ts` only if no existing one fits (`douseTraps` is box-based,
   `clearTraps` clears all). Tests: nearest foe entry, tie to lowest index, own traps kept, refusal without target.
-- M7 read facades (hash-neutral): new src/core/sim/magic-read.ts (planned), `src/core/sim/view.ts`
+- M7 read facades (hash-neutral): new `src/core/sim/magic-read.ts` (built), `src/core/sim/view.ts`
   (`RenderArcade.magic: [number, number]`, about 3 lines), `src/core/agents/observation.ts` (fold ticks-to-afford into
   `cleanseIn`, `elemIn` and the support readiness under the flag, about 2 lines). Tests: view values, observation
   unchanged with the flag off. Can run any time after M2b.
 - M7b AI casts: the scripted-AI elemental rule (`git grep -n "elemIn" src/core/agents`, at most 2 files): water casts
   Freeze when the foe is in range and not root-immune, void casts Remove with a foe trap in range. After M5 and M7.
-- M9 golden: new tools/gen/arcade-magic.ts (planned) (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
-  withMagic), the new tests/fixtures/replays/arcade-magic.replay.json (planned), its cross-browser list entry and an
+- M9 golden: `tools/gen/arcade-magic.ts` (built with `tools/gen/arcade-script.ts`, flags rulesetArcade +
+  withMagic), `tests/fixtures/replays/arcade-magic.replay.json`, its cross-browser list entry and an
   events-fire assertion (spend, short refusal, regen to full, round reset, partner Cleanse, Heal, Freeze, Remove).
   Stated reason: new golden for the magic flag. After M7b.
 
 Presentation and go-live:
 
 - M6b HUD wiring (sim: no): `src/game/hud/action-bar.ts` (dim + "Needs N orbs" note, reuse the refusal line path of
-  `hud/action-bar-view.ts`), new src/game/hud/magic-orbs-view.ts (planned) (pooled Graphics + Text in the Hud scene, one
+  `hud/action-bar-view.ts`), src/game/hud/magic-orbs-view.ts (built: pooled Graphics + Text in the Hud scene, one
   listener, removed with the scene), its mount line in the existing round-view or Hud mount. After M7 and M6a.
   a11y-ux-reviewer pass.
 - M8 help words (sim: no): `src/ui/screens/guide-data.ts`, `help-controls.ts` (+ dom test): "Spells cost magic orbs.

@@ -33,6 +33,7 @@ export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false
     'Idea file: commit the move of ideas/brainstorm/<slug>.md to ideas/done/ (status: done) in the SAME commit as the code and tests; never leave the move uncommitted.',
     'Repo checks: before committing run `vitest run --root . tests/repo` (at least tests/repo/no-host-literals, tests/repo/repo-map, tests/repo/no-team-block-alias); never write an email address (e.g. a commit-trailer string) into a tools/ source file.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
+    'After each test file goes green, make a local `git commit` of it (do not push), so pruning or a crash does not lose finished work.',
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
     'Last action: write `.scratch/builder-result.txt` with `corepack pnpm exec tsx tools/ci/builder-result.ts --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <gate output> --exit <n> [--e2e <line> | --e2e-result <json>] [--followups a,b] --failing-first <new test id> yes|no|n/a "<reason>"`; the coordinator reads it instead of the transcript.',
     'Report: ONE final report only (branch, sha, results, follow-ups as idea files).',
