@@ -53,7 +53,7 @@ const WIDE_STEP_IN = Math.ceil((ARCADE_ARENA_WIDTH - ARENA_WIDTH) / 7);
  * diagonal held, a hero's aim and facing follow the foe (FUN-DESIGN 2.22). Returns the tick at which both are in place.
  */
 const BACKWARD_WALL_EXTRA = 140;
-function home(p1: Track, p2: Track, at: number, walk: number, rows = 31, gap = 25): number {
+export function home(p1: Track, p2: Track, at: number, walk: number, rows = 31, gap = 25): number {
   // Walking away from the foe runs at half speed (SIM_VERSION 67), so the wall legs take BACKWARD_WALL_EXTRA more ticks: start
   // that much earlier (`at` stays the tick the segment used to be in place) but at least 60 ticks after the tracks' last input (a cast's recovery must be over before the wall legs).
   const from = Math.max(at - BACKWARD_WALL_EXTRA, Math.max(p1.tick, p2.tick) + gap);

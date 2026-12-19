@@ -165,9 +165,11 @@ export function elementalSensible(level: ArcadeAiLevel, a: ArcadeView, pm: numbe
   if (level === AI_EASY || a.elemIn !== 0) return false;
   switch (a.elemKind) {
     case 1: return a.oppStun > 0 || dist <= ARCADE_AI_EMBER_PX;
-    case 2: return (a.selfRooted > 0 || a.selfSlowed) && a.cleanseIn !== 0;
+    case 2: if (a.elemTarget !== undefined) return a.elemTarget; // withMagic: water's elemental is Freeze (M7b)
+      return (a.selfRooted > 0 || a.selfSlowed) && a.cleanseIn !== 0;
     case 3: return a.oppSuperActive || pm < 500;
     case 4: return dist > ARCADE_AI_FAR_PX;
+    case 5: return a.elemTarget === true; // withMagic: void's elemental is Remove, with a foe trap in reach
     default: return false;
   }
 }

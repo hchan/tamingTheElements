@@ -59,7 +59,7 @@ function run(root: string, repo: string, active: boolean) {
     env: {
       ...cleanEnv(), TTE_AGENT_POOL: '1', TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_TARGET: '5', TTE_POOL_LOAD1: '1', TTE_POOL_BATTERY: '90',
       TTE_SLO_DIR: join(work, 'no-slo'), TTE_LOCK_ROOT: lock, TTE_NOW_MS: String(Date.parse('2026-11-28T09:00:00Z')), TZ: 'UTC',
-      CLAUDE_PROJECT_DIR: repo, TTE_POOL_MAX_BLOCKS: '9', TTE_HANDOFF_DIR: join(work, 'handoff'),
+      TTE_CPU_LOCK_ROOT: join(work, 'cpu-slots'), TTE_POOL_FAKE_FREE_GB: '500', CLAUDE_PROJECT_DIR: repo, TTE_POOL_MAX_BLOCKS: '9', TTE_HANDOFF_DIR: join(work, 'handoff'),
     },
   });
 }
@@ -87,5 +87,20 @@ describe('Stop hook count and notice dedupe', () => {
     expect(second.stderr).not.toContain('NOT PUSHED: main is');
     writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt: '2026-11-28T02:13:00Z', blockers: ['a different blocker'] }));
     expect(run(root, repo, true).stderr).toContain('NOT PUSHED: main is');
+  });
+  it('ignores a real busy cpu-slot queue in the ambient env (hermetic: it silenced the hook once, rc=21 in a merge)', () => {
+    const busy = join(work, 'busy-slots');
+    for (let i = 0; i < 4; i++) {
+      const lock = join(busy, `cpu-wait-${String(process.pid + i)}.lock`);
+      mkdirSync(lock, { recursive: true });
+      writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + i, cwd: '/w/x', cmd: 'gate' }));
+    }
+    const prev = process.env['TTE_CPU_LOCK_ROOT'];
+    process.env['TTE_CPU_LOCK_ROOT'] = busy;
+    try {
+      expect(run(tasks('t4', { builders: 0, scout: false }), project('p4', 'claude failed'), false).stderr).toContain('NOT PUSHED: main is');
+    } finally {
+      if (prev === undefined) delete process.env['TTE_CPU_LOCK_ROOT']; else process.env['TTE_CPU_LOCK_ROOT'] = prev;
+    }
   });
 });
