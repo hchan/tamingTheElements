@@ -1,5 +1,5 @@
 import { REMOVE_RANGE } from '../../../data/arcade-magic';
-import { TrapReason } from '../../../data/arcade-traps';
+import { TRAP_BOX_PX, TrapReason } from '../../../data/arcade-traps';
 import { type EventSink } from '../../events';
 import { TRAP_WORLD_MAX, TrapF } from '../../state';
 import type { SimWorld } from '../../world';
@@ -13,8 +13,10 @@ import { removeTrapEntry, trapEntryBase } from './trap';
  */
 export function removeTarget(world: SimWorld, team: number, id: number): number {
   const s = world.state;
-  const cx = s.x[id] ?? 0;
-  const cy = s.y[id] ?? 0;
+  // Centre to centre: the caster's box centre against the trap square's centre.
+  const half = Math.trunc(TRAP_BOX_PX / 2);
+  const cx = (s.x[id] ?? 0) + Math.trunc((s.w[id] ?? 0) / 2) - half;
+  const cy = (s.y[id] ?? 0) + Math.trunc((s.h[id] ?? 0) / 2) - half;
   let best = -1;
   let bestD = REMOVE_RANGE + 1;
   for (let slot = 0; slot < TRAP_WORLD_MAX; slot++) {

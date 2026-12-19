@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAGIC_REGEN, MAGIC_SPELLS, MagicSpell, REMOVE_RANGE } from '../../../data/arcade-magic';
-import { TrapKind, TrapReason } from '../../../data/arcade-traps';
+import { TRAP_BOX_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -29,11 +29,18 @@ function duel(withMagic: boolean): SimWorld {
 const pool = (w: SimWorld): number => w.state.arcade[M] ?? 0;
 const of = (evs: readonly SimEvent[], k: number): SimEvent[] => evs.filter((e) => e.kind === k);
 const base = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
-/** Far-future timers so the trap pass leaves the entry alone (never armed, never expiring). */
+/**
+ * Places a trap whose CENTRE is at the caster's centre plus (x - 300, y - 300): the caster stands at (300, 300), so the
+ * x, y arguments read as if both were points, and Remove measures centre to centre. Far-future timers so the trap pass
+ * leaves the entry alone (never armed, never expiring).
+ */
 function put(w: SimWorld, slot: number, team: number, x: number, y: number): void {
   const b = base(slot);
   const a = w.state.arcade;
-  a[b + TrapF.kind] = TrapKind.puddle; a[b + TrapF.x] = x; a[b + TrapF.y] = y; a[b + TrapF.team] = team;
+  const half = Math.trunc(TRAP_BOX_PX / 2);
+  const tx = x + Math.trunc((w.state.w[0] ?? 0) / 2) - half;
+  const ty = y + Math.trunc((w.state.h[0] ?? 0) / 2) - half;
+  a[b + TrapF.kind] = TrapKind.puddle; a[b + TrapF.x] = tx; a[b + TrapF.y] = ty; a[b + TrapF.team] = team;
   a[b + TrapF.armAt] = now(w.state) + 100_000; a[b + TrapF.endAt] = now(w.state) + 100_000; a[b + TrapF.owner] = team;
 }
 const live = (w: SimWorld, slot: number): boolean => (w.state.arcade[base(slot) + TrapF.kind] ?? 0) !== 0;
