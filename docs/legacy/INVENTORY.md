@@ -45,8 +45,8 @@ Map of the legacy game. The `war/` directory was retired from the tree on 2026-1
 | `war/home.html`, `war/todo.html` | Landing page and to-do list | `docs/legacy/home.md`, `docs/legacy/TODO-legacy.md` |
 | `war/favicon.ico`, `war/favicon.png` | Icons | `public/favicon.png` |
 | `tools/*.pl` | Perl asset manifest generators (retired in R6) | `tools/assets/*.ts` |
-| `imgWorkArea/` | Art sources (PNG, xcf) | `art/png/**`, `art/src/**` (LFS) |
-| `visio/elementalBalanceEquation.*` | Balance diagram | `art/diagrams/` |
+| `imgWorkArea/` | Art sources (PNG, xcf) | `art/png/**`, `art/src/**` (LFS; planned, `art/` is not in the tree yet and `imgWorkArea/` is still used) |
+| `visio/elementalBalanceEquation.*` | Balance diagram | `art/diagrams/` (planned, `art/` is not in the tree yet; `visio/` is still used) |
 | `Gruntfile.js`, `gulpfile.js`, `node-webkit.package.json` | Build and NW.js packaging | none (retired) |
 | `package.json` | Legacy package manifest | rewritten for pnpm/TS |
 | `.classpath`, `.project`, `.settings/` | Eclipse files | none (retired) |

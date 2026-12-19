@@ -11,6 +11,8 @@ import { pending, Press, usePress } from './buffer';
 import { isSilenced } from './cc-state';
 import { applyOt, healFactorPm } from './over-time';
 import { isFree } from './stun';
+import { MagicSpell } from '../../../data/arcade-magic';
+import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
 import { SupportResult, startSupport, supportReadyAt } from './support';
 
 /**
@@ -47,6 +49,7 @@ export function castBenchHeal(world: SimWorld, sink: EventSink, team: number): v
   const target = partnerId(world, team);
   const g = now(s);
   if (g < supportReadyAt(s, team) || benchHealAmount(world, target) <= 0) return;
+  if (magicOn(s) && trySpell(world, team, MagicSpell.Heal) === MAGIC_REFUSED) return; // magic before the support pool
   if (startSupport(world, team, SUPPORT_HEAL_COOLDOWN_TICKS) !== SupportResult.ok) return;
   const amount = benchHealAmount(world, target);
   s.hp[target] = (s.hp[target] ?? 0) + amount;

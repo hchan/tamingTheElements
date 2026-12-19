@@ -48,6 +48,8 @@ import { blastCover, kindOf, patchOver, stageOf } from './terrain';
 
 const EARTH = 3;
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
+/** `slotBase` for the Remove spell scan (spell-remove.ts). */
+export const trapEntryBase = slotBase;
 
 const SUMMONS_BIT = flagBit('withSummons');
 
@@ -254,6 +256,11 @@ function endTrap(s: SimState, sink: EventSink, slot: number, reason: number): vo
     slot, trap: a[b + TrapF.kind] ?? 0, reason, x: a[b + TrapF.x] ?? 0, y: a[b + TrapF.y] ?? 0, team: a[b + TrapF.team] ?? 0,
   });
   a.fill(0, b, b + TRAP_STRIDE);
+}
+
+/** Ends one trap entry with the normal `trapTriggered` event (`reason`) and no effect on anyone (the Remove spell). */
+export function removeTrapEntry(s: SimState, sink: EventSink, slot: number, reason: number): void {
+  endTrap(s, sink, slot, reason);
 }
 
 /**

@@ -55,6 +55,7 @@ guard, Python dumps its stack and exits at 280 s via `faulthandler.dump_tracebac
 2. Rebase the worktree on `main` before the final gate.
 3. Run `pnpm check:pc` (the same checks as one PC unit-lane job, no Mac load; exit 94 means the PC is down: report it) or, on the Mac, `pnpm check:builder` (changed-file tests, tsc, depcruise when a `src/**/*.ts` file changed, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (a builder's green `gate:fast --base main` lets the merge skip when main has not moved); which check runs when is the canonical [cadence table](OPTIMISTIC-CI.md#cadence).
    Never pipe a check through `tail` (it loses the exit code): redirect to a log and record the code, `pnpm check:builder > .scratch/check.log 2>&1; echo rc=$? >> .scratch/check.log`, then read the log.
+   `pnpm check:builder --pc-only --mq-subject "Merge <what> (<WP id>)"` queues the branch at the front of the merge queue (line 2 of `TTE_MQ_QUEUE`, default `~/claudetmp/mq.queue`) when the PC gate exits 0; any other exit queues nothing.
    Never pipe a check through `tail` (its exit code replaces the real one): run `corepack pnpm -s check:quick` (typecheck, depcruise, eslint of changed files, no pipe; real exits in `.scratch/check-quick/exit-<step>.txt`, one summary line).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
@@ -151,6 +152,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 
 ### Read-only CI helpers (run by hand with `tsx`)
 
+- `pnpm mutant <file> <sed-expr> <vitest-file>...` (`tools/dev/mutant.ts`): applies one `sed -E` mutant, runs vitest on the named files, always restores the file (also on failure or Ctrl-C), prints KILLED (exit 0) or SURVIVED (exit 1); exit 2 when the expression leaves the file unchanged.
 - `tools/ci/dropped-test-cases.ts [baseRef=main] [headRef=HEAD]`: warns when a merge or rebase result lost `it(`/`test(` cases the base ref had (exit 0 clean, 1 cases dropped).
 - `tools/ci/guards-for-files.ts [base=main]`: maps changed files to the `tests/repo` guard tests that read them, one test file per line, so a rebase fixer resolving a conflict in `src/` runs the source guards too.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).

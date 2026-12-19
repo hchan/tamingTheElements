@@ -2,7 +2,34 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { skipLine } from '../../tools/ci/mq-runner-pure';
 import { findResult, waitForResult } from '../../tools/ci/mq-wait-pure';
-import { EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, EXIT_LINT, EXIT_NOTE_ONLY, EXIT_NO_COMMITS, EXIT_SCRATCH, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+import { EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, EXIT_LINT, EXIT_NOTE_ONLY, EXIT_NO_COMMITS, EXIT_SCRATCH, lintBranchFiles, mqAdd, parseMqArgs, scratchPaths, type LintIo, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+
+describe('lintBranchFiles lints the branch content, not main', () => {
+  const mkIo = (wt: string | undefined): { io: LintIo; runs: { args: string[]; cwd?: string; input?: string }[] } => {
+    const runs: { args: string[]; cwd?: string; input?: string }[] = [];
+    const io: LintIo = {
+      worktree: () => wt,
+      // main's copy is red, the branch's is clean: only a lint with no cwd and no stdin (main's files) fails.
+      eslint: (args, cwd, input) => { runs.push({ args, cwd, input }); return cwd === undefined && input === undefined ? 1 : 0; },
+      show: (b, f) => `// ${b}:${f}\n`,
+    };
+    return { io, runs };
+  };
+  it('runs eslint in the branch worktree when one exists', () => {
+    const { io, runs } = mkIo('/wt/b');
+    expect(lintBranchFiles(['a.ts'], 'b', io)).toBe(0);
+    expect(runs).toEqual([{ args: ['--no-warn-ignored', 'a.ts'], cwd: '/wt/b', input: undefined }]);
+  });
+  it('lints git show content on stdin when there is no worktree', () => {
+    const { io, runs } = mkIo(undefined);
+    expect(lintBranchFiles(['a.ts', 'b.ts'], 'br', io)).toBe(0);
+    expect(runs.map((r) => [r.args.slice(-1)[0], r.input])).toEqual([['a.ts', '// br:a.ts\n'], ['b.ts', '// br:b.ts\n']]);
+  });
+  it('fails when the branch content is red', () => {
+    const io: LintIo = { worktree: () => undefined, eslint: () => 1, show: () => 'x' };
+    expect(lintBranchFiles(['a.ts'], 'br', io)).toBe(1);
+  });
+});
 
 const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
