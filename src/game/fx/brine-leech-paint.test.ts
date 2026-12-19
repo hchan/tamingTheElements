@@ -35,7 +35,7 @@ describe('leechPose', () => {
     const idle = leechPose('idle', ph(0.4));
     expect(span(latch.xs)).toBeLessThan(span(idle.xs));
     expect(latch.girth).toBeGreaterThan(idle.girth);
-    expect(latch.drip).toBeGreaterThan(0);
+    expect(latch.drip).toBeCloseTo(0.5767, 4);
     expect(idle.drip).toBe(0);
   });
 

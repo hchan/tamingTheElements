@@ -47,7 +47,7 @@ function plant(world: SimWorld, tusks: boolean): readonly { kind: number; trap?:
 describe('Grave Tusks (Pax slot 3, live)', () => {
   it('ships live', () => {
     expect(GRAVE_TUSKS_ENABLED).toBe(true);
-    expect(ARCADE_T).toBeGreaterThan(0);
+    expect(ARCADE_T).toBe(27);
   });
 
   it('flag on: Pax plants a Spike that lives 160 ticks after arming, 700 tick cooldown, cap 1', () => {
@@ -63,7 +63,7 @@ describe('Grave Tusks (Pax slot 3, live)', () => {
     w.state.x[0] = 300; w.state.y[0] = 700;
     expect(plant(w, true)).toHaveLength(0);
     expect(trapCount(w.state, 0)).toBe(1);
-    expect(plant(w, false).length).toBeGreaterThan(0);
+    expect(plant(w, false)).toHaveLength(1);
     expect(trapCount(w.state, 0)).toBe(2);
   });
 

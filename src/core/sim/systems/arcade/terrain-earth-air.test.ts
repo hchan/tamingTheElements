@@ -65,14 +65,14 @@ describe('earth patch (rule: a rock for the other elements; earth walks over; sh
     terrain(w, EARTH, [[500, 200, 100, 300]]);
     const ev = run(w, 80, [Cmd.primary, 0]);
     const blocked = of(ev, K.projectileBlocked);
-    expect(blocked.length).toBeGreaterThan(0);
+    expect(blocked).toHaveLength(3);
     expect(blocked[0]?.['x']).toBeLessThan(600);
     expect(blocked[0]?.['x']).toBeGreaterThanOrEqual(400);
     expect(of(ev, K.damage)).toHaveLength(0);
     // Every blocked shot is gone and released its slot count: active shots are those still in flight.
     const flying = Array.from({ length: MAX_ENTITIES }, (_, i) => i).filter((i) => w.state.kind[i] === EntityKind.projectile && ((w.state.flags[i] ?? 0) & EntityFlag.alive) !== 0);
     expect(w.state.abil[countIdx(0, 0)]).toBe(flying.length);
-    expect(w.state.abil[cooldownIdx(0, 0)]).toBeGreaterThan(0);
+    expect(w.state.abil[cooldownIdx(0, 0)]).toBe(93);
   });
 
   it('lets an earth hero\'s own shots pass over its rocks', () => {
@@ -80,7 +80,7 @@ describe('earth patch (rule: a rock for the other elements; earth walks over; sh
     terrain(w, EARTH, [[500, 200, 100, 300]]);
     const ev = run(w, 120, [0, Cmd.secondary]);
     expect(of(ev, K.projectileBlocked)).toHaveLength(0);
-    expect(of(ev, K.damage).length).toBeGreaterThan(0);
+    expect(of(ev, K.damage)).toHaveLength(2);
   });
 
   it('does not stop shots or bodies on any other stage', () => {

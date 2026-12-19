@@ -123,7 +123,7 @@ describe('Inferno Beam variants', () => {
     const hit = duel('sindarosa');
     for (const w of [miss, hit]) w.state.y[1] = (w.state.y[0] ?? 0) + (w.state.h[0] ?? 0) / 2 + 90;
     expect(hitsOf(cast(miss))).toHaveLength(0);
-    expect(hitsOf(cast(hit)).length).toBeGreaterThan(0);
+    expect(hitsOf(cast(hit)).length).toBe(5);
   });
 
   it('Crimson Tide gives +2 speed for 150 ticks when the beam ends', () => {
@@ -157,7 +157,7 @@ describe('Inferno Beam variants', () => {
     const before = s.hp[0];
     const ev = cast(world);
     const dealt = hitsOf(ev).reduce((n, e) => n + Number(e['amount']), 0);
-    expect(dealt).toBeGreaterThan(0);
+    expect(dealt).toBe(173.8);
     expect(s.hp[0]).toBeCloseTo(before + (dealt * 35) / 1000, 6);
     const full = duel('fiara');
     cast(full);
@@ -199,7 +199,7 @@ describe('Vortex variants', () => {
     s.hp[0] = (s.maxHp[0] ?? 0) - 90;
     const before = s.hp[0];
     const dealt = hitsOf(castPinned(world, 550)).reduce((n, e) => n + Number(e['amount']), 0);
-    expect(dealt).toBeGreaterThan(0);
+    expect(dealt).toBe(187);
     expect(s.hp[0]).toBeCloseTo(Math.min(before + (dealt * 50) / 1000, s.maxHp[0] ?? 0), 6);
   });
 
@@ -280,7 +280,7 @@ describe('Quake Rings variants', () => {
 describe('super stun under the SIM_VERSION 117 caps', () => {
   it('the last ring of Overgrowth stuns at most 46 ticks (26 hit + 20 root)', () => {
     const left = stunLeftAtHit(duel('treenoc', 'pax', 100), 500, 3);
-    expect(left).toBeGreaterThan(0);
+    expect(left).toBe(33);
     expect(left).toBeLessThanOrEqual(46);
   });
 
@@ -324,7 +324,7 @@ describe('Tidal Wave variants', () => {
     expect(hits).toHaveLength(1);
     expect(hits[0]?.['strength']).toBe(3);
     expect(of(ev, SimEventKind.superEnded)).toHaveLength(1);
-    expect(s.speed[1]).toBeGreaterThan(0);
+    expect(s.speed[1]).toBe(5);
 
     const w2 = duel('curomo', 'pax', 300);
     run(w2, 1, SUPER);

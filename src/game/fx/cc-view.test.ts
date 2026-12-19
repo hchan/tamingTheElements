@@ -72,11 +72,11 @@ describe('cc view frame path', () => {
     mountCcView(f.scene, fakeView(st), () => 0.5, () => false, () => false);
     for (let i = 0; i < 40; i++) { st.tick++; f.draw(); }
     const warm = f.images();
-    expect(warm).toBeGreaterThan(0);
+    expect(warm).toBe(11);
     expect(warm).toBeLessThanOrEqual(MAX_CC_PARTS_TOTAL);
     for (let i = 0; i < 300; i++) { st.tick++; f.draw(); }
     expect(f.images()).toBe(warm);
-    expect(MAX_CC_SEGS_TOTAL).toBeGreaterThan(0);
+    expect(MAX_CC_SEGS_TOTAL).toBe(160);
   });
 });
 
@@ -145,7 +145,7 @@ describe('cc view position fraction', () => {
     const hold0 = frame(0.2, 1);
     const hold1 = frame(0.7, 1);
     // Same pos with different timing alpha: the draw is as large; moving pos alone moves the anchors.
-    expect(hold0.length).toBeGreaterThan(0);
+    expect(hold0.length).toBe(134);
     expect(hold0.length).toBe(hold1.length);
     expect(frame(0.5, 0)).not.toEqual(frame(0.5, 1));
   });

@@ -9,7 +9,7 @@ describe('leadAbilityNames', () => {
 
   it('names the Snag slot "Snag" for every hero that has one, and only that slot', () => {
     const heroes = Object.entries(ARCADE_SNAG_SLOT);
-    expect(heroes.length).toBeGreaterThan(0);
+    expect(heroes.map(([h]) => h).sort()).toEqual(['curomo', 'echo', 'treenoc', 'wispera']);
     for (const [hero, slot] of heroes) {
       if (slot === undefined) continue;
       const names = leadAbilityNames(hero);

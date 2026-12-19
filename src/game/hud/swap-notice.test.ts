@@ -51,7 +51,7 @@ describe('noticeAlpha', () => {
   it('holds steady, then fades, then ends', () => {
     expect(noticeAlpha(0, false)).toBe(1);
     const mid = noticeAlpha(NOTICE_MS - 150, false);
-    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBe(0.5);
     expect(mid).toBeLessThan(1);
     expect(noticeAlpha(NOTICE_MS, false)).toBe(0);
   });
@@ -102,7 +102,7 @@ describe('elementalNotice', () => {
 describe('busy swap line', () => {
   it('has a busy line for refusals the bits cannot explain', () => {
     expect(SWAP_BUSY_LINE).toBe("Can't tag right now");
-    expect(SWAP_BUSY_TICKS).toBeGreaterThan(0);
+    expect(SWAP_BUSY_TICKS).toBe(3);
   });
   it('is due only after more than the grace game ticks', () => {
     expect(busySwapDue(-1, 100, 3)).toBe(false);

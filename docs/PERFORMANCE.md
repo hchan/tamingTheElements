@@ -1,6 +1,6 @@
 # Performance budgets
 
-Six checks keep the game fast. All are deliberately generous where the machine matters (CI is shared, SwiftShader is software
+Seven checks keep the game fast. All are deliberately generous where the machine matters (CI is shared, SwiftShader is software
 rendering) and strict where the number is deterministic (bytes). The design target is a sim tick under 0.5 ms so rollback can
 resimulate several ticks in one 16.6 ms frame.
 

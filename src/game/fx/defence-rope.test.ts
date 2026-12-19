@@ -31,11 +31,11 @@ describe('drawRope', () => {
   it('grow 1 draws segments on both back and front', () => {
     const b = fakeGraphics();
     const f = fakeGraphics();
-    expect(drawRope(b.g, f.g, 100, 50, 60, 80, 1, false)).toBeGreaterThan(0);
-    expect(b.rec.strokes).toBeGreaterThan(0);
-    expect(f.rec.strokes).toBeGreaterThan(0);
-    expect(b.rec.lines).toBeGreaterThan(0);
-    expect(f.rec.lines).toBeGreaterThan(0);
+    expect(drawRope(b.g, f.g, 100, 50, 60, 80, 1, false)).toBe(32);
+    expect(b.rec.strokes).toBe(4);
+    expect(f.rec.strokes).toBe(4);
+    expect(b.rec.lines).toBe(64);
+    expect(f.rec.lines).toBe(64);
   });
 
   it('strokes the dark rim before the rope colour', () => {

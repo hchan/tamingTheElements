@@ -85,15 +85,15 @@ describe('Classic mainBar and benchBar stay left-anchored for both teams (legacy
 
 describe('HUD bar geometry invariants', () => {
   it('keeps every line width positive and each line no wider than its max', () => {
-    expect(BAR_LINE).toBeGreaterThan(0);
-    expect(BENCH_LINE).toBeGreaterThan(0);
+    expect(BAR_LINE).toBe(10);
+    expect(BENCH_LINE).toBe(6);
     expect(BAR_LINE).toBeLessThanOrEqual(BAR_LINE_MAX);
     expect(BENCH_LINE).toBeLessThanOrEqual(BENCH_LINE_MAX);
     expect(BENCH_LINE_MAX).toBeLessThan(BAR_LINE_MAX);
   });
 
   it('has a positive bench sprite and two bench rows that fit inside the HUD height below the main bar', () => {
-    expect(BENCH_SPRITE).toBeGreaterThan(0);
+    expect(BENCH_SPRITE).toBe(40);
     for (const i of [0, 1]) {
       const g = benchBar(0, i);
       expect(g.y + g.lineMax / 2).toBeLessThanOrEqual(HUD_HEIGHT);

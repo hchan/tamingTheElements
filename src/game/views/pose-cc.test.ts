@@ -73,6 +73,6 @@ describe('PoseCc wiring', () => {
     expect(st.release).not.toBe('none');
     const p = fresh();
     cc.apply(p, img as never, char({ id: 1 }), 1, 0, false);
-    expect(Math.abs(p.rot) + Math.abs(p.oy) + Math.abs(p.ox) + Math.abs(1 - p.alpha)).toBeGreaterThan(0);
+    expect(Math.abs(p.rot) + Math.abs(p.oy) + Math.abs(p.ox) + Math.abs(1 - p.alpha)).toBe(83);
   });
 });

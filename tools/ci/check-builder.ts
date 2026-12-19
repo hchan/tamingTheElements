@@ -6,9 +6,10 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
-import { usageExit } from './flag-arg';
+import { flagValue, usageExit } from './flag-arg';
+import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
@@ -17,6 +18,7 @@ import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
+import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -95,11 +97,34 @@ function behindMain(): number {
   } catch { return 0; }
 }
 
-export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
+/** --pc-only: record the submitted job in the tte-gate ledger so coord:tick can collect the verdict after this wrapper dies (builder-gate-ledger.ts). Best effort. */
+export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | undefined): ReturnType<typeof realPcDeps> {
+  return {
+    ...d,
+    out: (s) => {
+      d.out(s);
+      const id = SUBMITTED_RE.exec(s)?.[1];
+      if (!id) return;
+      try {
+        const repo = repoRoot();
+        const git = (a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', timeout: 30_000 }).trim();
+        const dir = resolve(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), 'tte-gate');
+        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, ...(subject !== undefined ? { subject } : {}) });
+      } catch { /* the ledger is an extra; the wrapper still waits */ }
+    },
+  };
+}
+
+export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache] [--pc-only --mq-subject "Merge <what> (<WP id>)"]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
-  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base']);
+  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base', '--mq-subject']);
   if (bad) return bad;
+  const mqSubject = flagValue(argv, '--mq-subject');
+  if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
+    console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
+    return 2;
+  }
   const stale = staleBaseLine(behindMain(), process.env['TTE_GATE_ALLOW_STALE'] === '1');
   if (stale) { console.log(stale); return 9; }
   const base = parseBase(argv);
@@ -130,9 +155,15 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(realPcDeps(repoRoot()))) : await runOnPc(realPcDeps(repoRoot()));
+    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(ledgerDeps(realPcDeps(repoRoot()), mqSubject))) : await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
+      if (rc === 0 && mqSubject !== undefined) {
+        const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
+        console.log(`check:builder: queued ${branch} at position ${String(queueFrontFile(queuePath(), branch, mqSubject))}`);
+        // The collector must not mq-add this branch a second time.
+        try { markQueued(join(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoRoot(), encoding: 'utf8', timeout: 30_000 }).trim(), 'tte-gate'), branch, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim()); } catch { /* ledger is an extra */ }
+      }
       return rc;
     }
     if (pcOnly) { console.log('check:builder: PC unusable and --pc-only forbids the Mac fallback'); return 94; }
