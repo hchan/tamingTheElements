@@ -44,11 +44,10 @@ describe('docs/design/archon-magic.md claims', () => {
     expect(read('src/core/data/arcade-snapback.ts')).toContain('export const SNAPBACK_COST = METER_BAR;');
   });
 
-  it('team block layout: ARCADE_T 26, supportReadyAt 25, magic would be 26', () => {
+  it('team block layout: ARCADE_T 27, supportReadyAt 25, magic 26 (M2a)', () => {
     expect(magic).toContain('`ArcadeT.magic = 26`, `ARCADE_T` 26 -> 27');
-    expect(state).toContain('export const ARCADE_T = 26;');
-    expect(state).toMatch(/supportReadyAt: 25,/);
-    expect(state).not.toMatch(/magic:/);
+    expect(state).toContain('export const ARCADE_T = 27;');
+    expect(state).toMatch(/supportReadyAt: 25, magic: 26,/);
   });
 
   it('entity fields reused for locks keep their indices (cleanseReadyAt 24, elemReadyAt 22)', () => {
@@ -63,10 +62,9 @@ describe('docs/design/archon-magic.md claims', () => {
     expect(read('src/core/sim/systems/arcade/round.ts')).toContain('s.arcade[b + ArcadeT.weatherCharge] = 0;');
   });
 
-  it('withMagic is not built yet and the listed SimFlags exist', () => {
-    expect(magic).toContain('`withMagic` is not built');
-    expect(flags).not.toContain('withMagic');
-    for (const f of ['rulesetArcade', 'testerCapture', 'walkAboveActionBar', 'withCrowdControl', 'withOverTime', 'withSummons', 'withWeather']) {
+  it('withMagic is built (M2a) and the listed SimFlags exist', () => {
+    expect(magic).toContain('slice M2a built');
+    for (const f of ['withMagic', 'rulesetArcade', 'testerCapture', 'walkAboveActionBar', 'withCrowdControl', 'withOverTime', 'withSummons', 'withWeather']) {
       expect(magic, f).toContain(f);
       expect(flags, f).toContain(`readonly ${f}: boolean;`);
     }
