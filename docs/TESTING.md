@@ -152,6 +152,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 
 ### Read-only CI helpers (run by hand with `tsx`)
 
+- `pnpm mutant <file> <sed-expr> <vitest-file>...` (`tools/dev/mutant.ts`): applies one `sed -E` mutant, runs vitest on the named files, always restores the file (also on failure or Ctrl-C), prints KILLED (exit 0) or SURVIVED (exit 1); exit 2 when the expression leaves the file unchanged.
 - `tools/ci/dropped-test-cases.ts [baseRef=main] [headRef=HEAD]`: warns when a merge or rebase result lost `it(`/`test(` cases the base ref had (exit 0 clean, 1 cases dropped).
 - `tools/ci/guards-for-files.ts [base=main]`: maps changed files to the `tests/repo` guard tests that read them, one test file per line, so a rebase fixer resolving a conflict in `src/` runs the source guards too.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).

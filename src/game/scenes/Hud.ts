@@ -1,5 +1,6 @@
 import { FoeTray } from '../hud/foe-tray';
 import { AssistIndicator } from '../hud/assist-indicator';
+import { MagicOrbsView } from '../hud/magic-orbs-view';
 import Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { coreDisplayWidth, fitScene, viewHeight, viewWidth } from '../boot/viewport';
@@ -62,6 +63,7 @@ export class Hud extends Phaser.Scene {
   private readonly lifeRow = new HudLifeRow(this, this.flags, () => this.arcade);
   private readonly foeTray = new FoeTray(this);
   private readonly assistIndicator = new AssistIndicator(this);
+  private readonly magicOrbs = new MagicOrbsView(this);
   private arenaView: (() => HudRect) | undefined;
   private ccDr: CcDrTracker | undefined;
   /** Arcade: each side's last active hero (name, max life), kept for the K.O. gap label. */
@@ -131,6 +133,7 @@ export class Hud extends Phaser.Scene {
       this.classicRow.destroy();
       this.statusChips.destroy();
       this.numbers.destroy();
+      this.magicOrbs.destroy();
       this.combo.destroy();
       this.view = undefined;
       this.arcade = undefined;
@@ -261,6 +264,7 @@ export class Hud extends Phaser.Scene {
     if (this.gfx) for (const team of TEAMS) this.lifeRow.drawMeter(this.gfx, model, team);
     this.foeTray.draw(model.foe, this.flags.highContrast);
     this.assistIndicator.draw(model.assist, this.flags.highContrast);
+    this.magicOrbs.draw(this.view?.arcade()?.magic, this.flags.highContrast);
     if (from && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
     this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);
     this.numbers.draw(model, from, frame, dim, this.combo.texts);

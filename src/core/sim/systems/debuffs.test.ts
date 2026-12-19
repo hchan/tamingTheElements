@@ -6,11 +6,11 @@ import { allocEntity } from '../alloc';
 import { NO_COMMAND } from '../commands';
 import { Cmd } from '../commands';
 import { createMatch } from '../match';
-import { EntityFlag, EntityKind } from '../state';
+import { EntityFlag, EntityKind, STATUS_SLOTS, STATUS_STRIDE } from '../state';
 import { step } from '../step';
 import { createWorld, type SimWorld } from '../world';
 import { onProjectileHit } from './debuffs';
-import { listStatuses } from './status';
+import { listStatuses, StatusId } from './status';
 
 const run = (w: SimWorld, n: number) => {
   for (let i = 0; i < n; i++) step(w, [NO_COMMAND, NO_COMMAND]);
@@ -107,6 +107,20 @@ describe('Ice Blast clamps (abilities-effects fixture)', () => {
     s.flags[1] = (s.flags[1] ?? 0) | EntityFlag.translucent;
     expect(onProjectileHit(world, 'ice-blast', 1, 0)).toBe(false);
     expect(s.speed[1]).toBe(5);
+  });
+
+  // Fixed 2026-12-19 (was KNOWN-BUG:ice-blast-slow-permanent-when-slots-full)
+  it('restores the speed after the slow duration even when all status slots were full', () => {
+    const { world, s } = rig(7);
+    for (let slot = 0; slot < STATUS_SLOTS; slot++) {
+      const b = (1 * STATUS_SLOTS + slot) * STATUS_STRIDE;
+      s.status[b] = StatusId.rockArmour;
+      s.status[b + 1] = 1;
+      s.status[b + 3] = 1_000_000; // far-future expiry, never ends in this test
+    }
+    onProjectileHit(world, 'ice-blast', 1, 0);
+    run(world, 151);
+    expect(s.speed[1]).toBe(7);
   });
 
   it('keeps the slow if the caster is dead', () => {
