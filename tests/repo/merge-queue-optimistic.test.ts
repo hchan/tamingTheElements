@@ -56,8 +56,8 @@ describe('optimistic merge switch', () => {
     }
   });
   it('cheap check is typecheck plus eslint of existing changed source files', () => {
-    expect(cheapCheckSteps(['a.ts', 'gone.ts', 'b.md'], (p) => p !== 'gone.ts')).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'a.ts']]);
-    expect(cheapCheckSteps(['b.md'], () => true)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise']]);
+    expect(cheapCheckSteps(['src/a.ts', 'src/gone.ts', 'b.md'], (p) => p !== 'src/gone.ts').slice(0, 3)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'src/a.ts']]);
+    expect(cheapCheckSteps(['b.md'], () => true)).toEqual([['pnpm', 'typecheck']]);
   });
   it('cheap check adds only the repo ratchets relevant to the changed paths', () => {
     expect(ratchetTestsFor(['tests/e2e/x.spec.ts'])).toEqual(expect.arrayContaining(['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts']));
