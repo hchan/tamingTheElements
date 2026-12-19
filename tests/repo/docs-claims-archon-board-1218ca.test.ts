@@ -3,7 +3,6 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot as ROOT } from './helpers/repo-root';
 import { BOARD_ROSTER, BOARD_SIZE, MAX_PER_ELEMENT, MAX_ROUNDS, TEAM_SIZE, bandOf } from '../../src/core/board/board';
-import { REPEAT_MS } from '../../src/game/app/board-keys';
 
 const DOC = join(ROOT, 'docs/design/archon-board.md');
 const doc = readFileSync(DOC, 'utf8');
@@ -31,7 +30,8 @@ describe('docs/design/archon-board.md claims', () => {
     expect(doc).toContain('cap the game at 40 rounds');
     expect(MAX_ROUNDS).toBe(40);
     expect(doc).toContain('repeat after 250 ms');
-    expect(REPEAT_MS).toBe(250);
+    // read as text: tests/repo may import only allowlisted DOM-free src/game modules (no-dom-imports-in-tests)
+    expect(readFileSync(join(ROOT, 'src/game/app/board-keys.ts'), 'utf8')).toContain('export const REPEAT_MS = 250;');
   });
 
   it('cited source files and linked ideas exist', () => {
