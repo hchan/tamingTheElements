@@ -54,8 +54,8 @@ describe('ADR-0020 portrait rigs', () => {
     expect(has('tools/assets/wispera-art')).toBe(true);
     for (const h of ['pax', 'sindarosa', 'curomo']) expect(has(`tools/assets/portrait-rig/spec/${h}.json`), h).toBe(true);
   });
-  it('drift: bake-rig.ts cites the portrait opt-ins as ADR-0033, while this ADR is 0020', () => {
-    expect(read('tools/assets/bake-rig.ts')).toContain('(ADR-0033)');
+  it('bake-rig.ts cites the portrait opt-ins as ADR-0020, matching this ADR', () => {
+    expect(read('tools/assets/bake-rig.ts')).toContain('(ADR-0020)');
     expect(adr).toMatch(/^# ADR-0020:/);
   });
 });
