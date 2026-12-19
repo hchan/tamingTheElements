@@ -1,6 +1,5 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
 import { failedRepoTests, repoTestsGuard, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
@@ -41,7 +40,7 @@ describe('merge:queue runs the tests/repo project after a merge that can break i
     const outFile = (step: string[]): string => (step.find((a) => a.startsWith('--outputFile=')) as string).slice('--outputFile='.length);
     const red = (root: string, ids: string[]): string => report(ids.map((id) => ({ name: `${root}/tests/repo/${id}.test.ts`, status: 'failed', assertionResults: [{ status: 'failed', fullName: 't' }] })));
     const guard = (mainReds: string[], parentReds: string[], cleanReds: string[]): string[] => {
-      const root = mkdtempSync(join(tmpdir(), 'mq-guard-'));
+      const root = (mkdirSync(resolve('.scratch'), { recursive: true }), mkdtempSync(join(resolve('.scratch'), 'mq-guard-')));
       const put = (reds: string[]) => (step: string[]) => {
         writeFileSync(outFile(step), red(root, reds));
       };
