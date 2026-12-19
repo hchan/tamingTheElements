@@ -107,7 +107,7 @@ describe('ArcadeTactics: confirms, supers and combo caps', () => {
       }
       if (sawSuper) fired++;
     }
-    expect(fired).toBeGreaterThan(0);
+    expect(fired).toBe(6);
   });
 
   it('does not super without the meter, while stunned, casting, recovering, off the band, or on Easy', () => {

@@ -267,7 +267,7 @@ describe('an Arcade match is Classic shifted by its freezes', () => {
       ),
       { numRuns: 40, seed: 0xa4c },
     );
-    expect(hits).toBeGreaterThan(0);
+    expect(hits).toBe(35);
   });
 
   it('Hurricane hit intervals (hitMask) run on the game clock across a freeze', () => {

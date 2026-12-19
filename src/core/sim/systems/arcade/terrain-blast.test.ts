@@ -31,7 +31,7 @@ describe('Fire Bomb blast against a rock (FUN-DESIGN 2.15)', () => {
     w.state.x[1] = 446;
     const hp = w.state.hp[1];
     const ev = run(w, 80, [Cmd.trap, 0]);
-    expect(of(ev, K.trapTriggered).length).toBeGreaterThan(0);
+    expect(of(ev, K.trapTriggered)).toHaveLength(1);
     expect(of(ev, K.blastBlocked)).toHaveLength(1);
     expect(w.state.hp[1]).toBe(hp);
   });

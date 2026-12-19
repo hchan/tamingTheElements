@@ -88,7 +88,7 @@ describe('Resonance Chime (Echo slot 3, dark flag)', () => {
   it('flag on: ring 1 hits for about 14 and the slot waits for ring 2', () => {
     const w = ring1(true);
     const lost = 10_000 - (w.state.hp[1] ?? 0);
-    expect(lost).toBeGreaterThan(0);
+    expect(lost).toBeCloseTo(18.9728, 3);
     expect(lost).toBeLessThan(20);
     expect(CHIME_DAMAGE).toBe(14);
     expect(w.state.arcade[T(0, TrapF.kind)]).toBe(TrapKind.gust);
@@ -109,7 +109,7 @@ describe('Resonance Chime (Echo slot 3, dark flag)', () => {
     s.x[1] = (s.arcade[T(0, TrapF.x)] ?? 0) + 28 + 62; // the foe stayed in the ring 2 square (knockback may have moved it)
     s.y[1] = s.arcade[T(0, TrapF.y)] ?? 0;
     run(w, true);
-    expect(early - (s.hp[1] ?? 0)).toBeGreaterThan(0);
+    expect(early - (s.hp[1] ?? 0)).toBeCloseTo(18.9728, 3);
     expect(s.arcade[T(0, TrapF.kind)]).toBe(0);
   });
 

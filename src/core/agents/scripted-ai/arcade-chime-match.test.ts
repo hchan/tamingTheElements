@@ -64,7 +64,7 @@ describe('the Arcade AI chime ring-2 escape over a stepped match (rule forced on
     const on = play(true);
     expect(on.ringPending).toBe(true);
     expect(on.first).toBe(Cmd.right); // the nearest edge of the ring-2 square from where the foe stands
-    expect(on.moved).toBeGreaterThan(0);
+    expect(on.moved).toBe(88); // pinned seeded value (measured twice)
     const off = play(false);
     expect(off.ringPending).toBe(true);
     expect(off.first & MOVES).not.toBe(Cmd.right);

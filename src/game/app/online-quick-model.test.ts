@@ -17,7 +17,15 @@ const match = (o: Partial<{ slot: number; inputDelay: number; batchEvery: number
 
 describe('online quick match model', () => {
   it('shows some control in every state and Back never during a match', () => {
-    for (const s of STATES) expect(controlsFor(s).length).toBeGreaterThan(0);
+    expect(controlsFor('idle')).toEqual(['quickFind', 'quickBack']);
+    expect(controlsFor('connecting')).toEqual(['quickCancel']);
+    expect(controlsFor('queued')).toEqual(['quickCancel']);
+    expect(controlsFor('matched')).toEqual(['quickReady', 'quickPick', 'quickLeave']);
+    expect(controlsFor('playing')).toEqual(['quickLeave', 'quickLink']);
+    expect(controlsFor('ended')).toEqual(['quickAgain', 'quickBack']);
+    expect(controlsFor('update')).toEqual(['quickReload', 'quickBack']);
+    expect(controlsFor('failed')).toEqual(['quickRetry', 'quickBack']);
+    for (const s of STATES) expect(controlsFor(s), s).not.toHaveLength(0);
     expect(controlsFor('playing')).not.toContain('quickBack');
     expect(controlsFor('resting')).toEqual(['quickBack']);
     expect(controlsFor('update')).not.toContain('quickRetry');

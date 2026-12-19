@@ -17,7 +17,7 @@ describe('lobby demo', () => {
     const s = demoLobbyState();
     expect(s.connected).toBe(true);
     expect(s.supported).toBe(true);
-    expect(s.rows.length).toBeGreaterThan(0);
+    expect(s.rows).toHaveLength(4);
     expect(s.rows).toBe(DEMO_ROWS);
     expect({ ...s, connected: false, supported: false, rows: [] }).toEqual({ ...initialLobbyState(), connected: false, supported: false, rows: [] });
   });

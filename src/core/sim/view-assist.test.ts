@@ -50,7 +50,7 @@ describe('assistView', () => {
     for (let i = 0; i < 100; i++) step(w, [0, 0]);
     const c = assistView(w.state)[0];
     expect(c?.phase).toBe(AssistPhase.none);
-    expect(c?.readyIn).toBeGreaterThan(0);
+    expect(c?.readyIn).toBe(485);
     expect(c?.readyIn).toBeLessThan(ASSIST_COOLDOWN_TICKS);
   });
 });

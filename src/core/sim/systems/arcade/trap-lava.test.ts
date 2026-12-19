@@ -75,7 +75,7 @@ describe('Lava Crack (Lavax slot 3, dark flag)', () => {
     const w = erupt('lavax', true);
     const s = w.state;
     expect(10_000 - (s.hp[1] ?? 0)).toBeGreaterThanOrEqual(TRAP_FIRE_DAMAGE);
-    expect(cleansableOt(s, 1)).toBeGreaterThan(0);
+    expect(cleansableOt(s, 1)).toBe(1);
     expect(s.arcade[T(0, TrapF.kind)]).toBe(TrapKind.fireBomb);
     expect(s.arcade[T(0, TrapF.armAt)]).toBe(-1);
     expect(s.arcade[T(0, TrapF.endAt)]).toBe(now(s) + LAVA_POOL_TICKS);

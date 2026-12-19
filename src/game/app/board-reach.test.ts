@@ -10,7 +10,7 @@ describe('reachSquares', () => {
     if (!enemy) throw new Error('no enemy piece');
     expect(enemy.side).not.toBe(state.turn);
     const sq = reachSquares(state, enemy.x, enemy.y);
-    expect(sq.length).toBeGreaterThan(0);
+    expect(sq.length).toBe(12);
     const r = reachOf(enemy.hero.speed);
     for (const s of sq) {
       expect(Math.max(Math.abs(s.x - enemy.x), Math.abs(s.y - enemy.y))).toBeLessThanOrEqual(r);

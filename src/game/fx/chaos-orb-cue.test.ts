@@ -14,7 +14,7 @@ describe('chaos orb cast cue', () => {
     expect(chaosGather(0, 0, 0, -1, false)).toBeUndefined();
   });
   it('sits on the hand in front of the caster', () => {
-    expect(at(5, 0).hand.x).toBeGreaterThan(0);
+    expect(at(5, 0).hand.x).toBe(22);
     expect(at(5, 4).hand.x).toBeLessThan(0);
   });
   it('motes close in and the glow swells, flashing at the end', () => {
@@ -24,7 +24,7 @@ describe('chaos orb cast cue', () => {
     expect(dist(b)).toBeLessThan(dist(a));
     expect(b.glow).toBeGreaterThan(a.glow);
     expect(a.flash).toBe(0);
-    expect(b.flash).toBeGreaterThan(0);
+    expect(b.flash).toBeCloseTo(0.7619047619, 9);
   });
   it('reduced motion: no motes, no flash, same still glow at any age', () => {
     const r = at(2, 1, true);
