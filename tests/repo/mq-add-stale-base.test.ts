@@ -42,5 +42,5 @@ describe('mq-add.sh stale-base refusal', () => {
     const fresh = add('fresh');
     expect(fresh.rc).toBe(0);
     expect(fresh.out).toContain('mq-add: queued fresh');
-  }, 120_000);
+  });
 });
