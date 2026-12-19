@@ -121,7 +121,7 @@ describe('docs/ONLINE-MEASURE.md claims', () => {
     for (const p of ['src/testing/net/online-measure.ts', 'tools/online-measure.ts', 'src/testing/net/online-measure.test.ts', 'ONLINE-PROTOCOL.md']) {
       expect(doc, p).toContain(p);
     }
-    expect(doc).toContain('`batch-every.test.ts`');
+    expect(doc).toContain('`src/testing/net/batch-every.test.ts`');
     for (const p of ['src/testing/net/online-measure.ts', 'tools/online-measure.ts', 'src/testing/net/online-measure.test.ts', 'src/testing/net/batch-every.test.ts', 'docs/ONLINE-PROTOCOL.md']) {
       expect(existsSync(resolve(root, p)), p).toBe(true);
     }
