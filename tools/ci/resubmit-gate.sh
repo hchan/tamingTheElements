@@ -27,6 +27,10 @@ while :; do
   if [ "$rc" = 75 ] && [ "$attempt" = 1 ]; then attempt=2; continue; fi
   break
 done
+if [ "$rc" != 0 ]; then
+  # name the failing test files and titles (first 10) from the vitest summary in the log
+  "$root/node_modules/.bin/tsx" "$root/tools/ci/gate-failing-tests.ts" "$log" 2>/dev/null | sed 's/^/  failing: /' >> "$log"
+fi
 "$root/node_modules/.bin/tsx" "$root/tools/ci/write-gate-result.ts" "$PWD" "$rc" "$(( first * 1000 ))" >> "$log" 2>&1
 [ "$made_link" = 1 ] && [ -L node_modules ] && rm node_modules
 exit "$rc"
