@@ -155,7 +155,7 @@ describe('small rules files', () => {
     expect(rule).toContain(entries);
     expect(read('README.md')).toContain(entries);
     for (const f of ['main.css', 'Hud.ts', 'action-bar.ts', 'arcade-hud.ts', 'pose-layer.ts']) {
-      const hits = execFileSync('git', ['ls-files', '--', `**/${f}`, f], { cwd: ROOT, encoding: 'utf8' }).trim();
+      const hits = execFileSync('git', ['ls-files', '--', `**/${f}`, f], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 }).trim();
       expect(hits, f).not.toBe('');
     }
     expect(exists('src/game/fx')).toBe(true);
@@ -196,7 +196,7 @@ describe('README.md claims', () => {
   });
 
   it('the legacy tag named in the README exists and war/ is gone', () => {
-    const tags = execFileSync('git', ['tag', '-l', 'legacy-crafty-1.0'], { cwd: ROOT, encoding: 'utf8' });
+    const tags = execFileSync('git', ['tag', '-l', 'legacy-crafty-1.0'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
     expect(readme).toContain('legacy-crafty-1.0');
     expect(tags.trim()).toBe('legacy-crafty-1.0');
     expect(exists('war')).toBe(false);

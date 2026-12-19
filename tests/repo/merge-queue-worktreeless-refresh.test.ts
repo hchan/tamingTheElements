@@ -7,7 +7,7 @@ import { branchHasWorktree, refreshWithoutWorktree } from '../../tools/ci/merge-
 import { EXIT_STALE_BASE, refusalSuffix } from '../../tools/ci/mq-runner-pure';
 
 const scratch = resolve(__dirname, '../../.scratch');
-const sh = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8' }).trim();
+const sh = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', timeout: 30_000 }).trim();
 
 /** Repo on main with `shared.txt`; branch `b` forks, then main gains `n` commits (the last one touches `main-side.txt`, or `shared.txt` when conflicting). */
 function repo(n: number, conflict: boolean): string {
