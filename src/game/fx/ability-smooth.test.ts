@@ -196,12 +196,16 @@ describe('columnEnvelope', () => {
     expect(columnEnvelope(LIFE, LIFE, true).alpha).toBe(0);
   });
   it('stays finite and in range for a short life (grow and fade overlap)', () => {
+    let prevY = 0;
     for (let t = 0; t <= 300; t += 10) {
       const e = columnEnvelope(t, 200, false);
       expect(e.alpha).toBeGreaterThanOrEqual(0);
       expect(e.alpha).toBeLessThanOrEqual(1);
-      expect(e.scaleY).toBeGreaterThan(0);
+      expect(e.scaleY).toBeGreaterThanOrEqual(prevY);
+      prevY = e.scaleY;
     }
+    expect(columnEnvelope(0, 200, false).scaleY).toBeCloseTo(0.18444, 4);
+    expect(prevY).toBe(0.7);
   });
 });
 

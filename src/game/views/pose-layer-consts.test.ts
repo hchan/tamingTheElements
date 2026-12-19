@@ -28,8 +28,8 @@ describe('pose-layer-consts', () => {
   it('timings and gaps are positive integers', () => {
     for (const v of [GUARD_ROW_MS, LUNGE_HOLD_MS, HURRICANE_REPEAT_MS, AFTER_GAP_PX]) {
       expect(Number.isInteger(v)).toBe(true);
-      expect(v).toBeGreaterThan(0);
     }
+    expect([GUARD_ROW_MS, LUNGE_HOLD_MS, HURRICANE_REPEAT_MS, AFTER_GAP_PX]).toEqual([140, 25, 1500, 16]);
   });
 
   it('a Hurricane repeat window spans more than one 500 ms pulse', () => {

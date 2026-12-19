@@ -11,7 +11,7 @@ describe('boardSplitFlash', () => {
     expect(mid?.alpha).toBeCloseTo(0.4, 10);
     expect(start?.alpha).toBeGreaterThan(mid?.alpha ?? 1);
     expect(mid?.alpha).toBeGreaterThan(last?.alpha ?? 1);
-    expect(last?.alpha).toBeGreaterThan(0);
+    expect(last?.alpha).toBeCloseTo(0.002, 10);
     expect(boardSplitFlash(SPLIT_FLASH_MS, 800, 600, 'fire', false)).toBeUndefined();
     expect(boardSplitFlash(-1, 800, 600, 'fire', false)).toBeUndefined();
   });

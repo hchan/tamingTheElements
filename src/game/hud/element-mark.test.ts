@@ -17,7 +17,7 @@ describe('elementMark', () => {
   });
   it('void is hollow, unlike every other filled polygon', () => {
     const m = elementMark('void', 8);
-    expect(m.kind === 'poly' && m.hole?.length).toBeGreaterThan(0);
+    expect(m.kind === 'poly' && m.hole?.length).toBe(8);
     for (const e of ELEMENTS.filter((x) => x !== 'void')) {
       const o = elementMark(e, 8);
       expect(o.kind === 'poly' ? o.hole : undefined).toBeUndefined();

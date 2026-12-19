@@ -65,7 +65,7 @@ describe.each(LEVELS)('meter gains at level %i (level-independent)', (level) => 
     const before = s.hp[1] ?? 0;
     const dealt = applyArcadeHit(world, new EventSink(0), 0, 0, 1, 20, WIND_CONE, 0);
     expect(dealt).toBeCloseTo(before - (s.hp[1] ?? 0), 9);
-    expect(dealt).toBeGreaterThan(0);
+    expect(dealt).toBeCloseTo(level === 1 ? 29.48 : 69.5123, 3);
     expect(meterOf(s, 0)).toBe(Math.floor((dealt * 800) / maxHp));
     expect(meterOf(s, 1)).toBe(Math.floor((dealt * 600) / maxHp));
   });
@@ -178,6 +178,6 @@ describe('meter properties', () => {
       }),
       { numRuns: 30, seed: 0x3e7e },
     );
-    expect(gained).toBeGreaterThan(0);
+    expect(gained).toBe(13514);
   });
 });

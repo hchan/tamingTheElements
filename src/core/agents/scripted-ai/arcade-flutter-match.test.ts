@@ -46,8 +46,8 @@ function play(on: boolean): { plants: number; firstPlant: number } {
 describe('the Arcade AI Ember Flutter plant over a stepped 1v1 match (live defaults; off forced through the flutterPlantWanted call)', () => {
   it('flag on: fiara issues a plant command within the window; flag off: never', () => {
     const on = play(true);
-    expect(on.plants).toBeGreaterThan(0);
-    expect(on.firstPlant).toBeGreaterThanOrEqual(0);
+    expect(on.plants).toBe(1); // seeded SETUP, identical on two runs: one plant, then the stacked plant guards (own-trap, trapIn, team cap, spot) block a second within 120 ticks
+    expect(on.firstPlant).toBe(0); // planted on the first AI tick
     expect(on.firstPlant).toBeLessThan(TICKS);
     expect(play(false).plants).toBe(0);
   });

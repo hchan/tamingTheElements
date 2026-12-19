@@ -9,7 +9,11 @@ describe('aboutModel', () => {
   });
   it('includes author, credits and the version stamp', () => {
     expect(m.author).toBe('Henry Chan');
-    expect(m.credits.length).toBeGreaterThan(0);
+    expect(m.credits).toEqual([
+      'Game design and code: Henry Chan',
+      'Built with Phaser, TypeScript and Vite',
+      'Bristle Stomp icon glyph "Deer Track" by Delapouite, game-icons.net, CC BY 3.0',
+    ]);
     expect(m.version).toBe('v1.2.3 (abc1234)');
   });
 });

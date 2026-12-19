@@ -3,12 +3,11 @@ import { APP_TITLE, ROUTE_NAMES, defaultScreens, resolveRoute, routeTitle } from
 
 describe('route titles', () => {
   it('every route has a non-empty title that names the app', () => {
-    expect(ROUTE_NAMES.length).toBeGreaterThan(1);
-    for (const name of ROUTE_NAMES) {
-      const t = routeTitle(name);
-      expect(t.length).toBeGreaterThan(0);
-      expect(t).toContain(APP_TITLE);
-    }
+    expect(ROUTE_NAMES).toHaveLength(25);
+    for (const name of ROUTE_NAMES) expect(routeTitle(name)).toContain(APP_TITLE);
+    expect(routeTitle('tour')).toBe(`World Tour - ${APP_TITLE}`);
+    expect(routeTitle('victory')).toBe(`Results - ${APP_TITLE}`);
+    expect(routeTitle('loading')).toBe(`Battle - ${APP_TITLE}`);
   });
 
   it('the main menu is just the app name and every sub-screen is "<screen> - <app>"', () => {

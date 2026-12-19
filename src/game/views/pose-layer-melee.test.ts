@@ -101,7 +101,7 @@ describe('melee abilities (first sight of the box is the cast cue)', () => {
     for (let i = 0; i < 30; i++) h.step(16);
     expect(heldAfter(h, hit(hurricane))).toBe(0);
     for (let i = 0; i < 12; i++) h.step(16);
-    expect(heldAfter(h, hit(hurricane))).toBeGreaterThan(0);
+    expect(heldAfter(h, hit(hurricane))).toBe(32);
     const other = harness({ arcade: true, vx: 0 });
     for (let i = 0; i < 30; i++) other.step(16);
     expect(heldAfter(other, hit(defOf('groundShock')))).toBe(0);

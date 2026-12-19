@@ -32,7 +32,7 @@ describe('frozenPath', () => {
   it('TTE_FROZEN_OFF=1 or an empty list lifts the freeze', () => {
     expect(frozenPath('tools/ci/nightly-push.ts', { TTE_FROZEN_OFF: '1' })).toBeUndefined();
     expect(frozenPath('tools/ci/nightly-push.ts', {}, [])).toBeUndefined();
-    expect(FROZEN_PREFIXES.length).toBeGreaterThan(0);
+    expect(FROZEN_PREFIXES).toEqual(['tools/ci/merge-queue', 'tools/ci/nightly-push']);
   });
 });
 

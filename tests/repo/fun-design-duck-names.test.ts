@@ -15,9 +15,8 @@ describe('FUN-DESIGN music duck constants', () => {
     ['SUPER_DUCK_MS', SUPER_DUCK_MS],
     ['KO_DUCK_MS', KO_DUCK_MS],
   ] as const)('%s is stated, and every stated value equals the code value', (name, ms) => {
-    const values = statedMs(doc, name);
-    expect(values.length).toBeGreaterThan(0);
-    expect(values.every((v) => v === ms)).toBe(true);
+    // docs/FUN-DESIGN.md states each constant exactly twice (table row plus prose).
+    expect(statedMs(doc, name)).toEqual([ms, ms]);
   });
   it('a wrong value in the doc is caught', () => {
     const bad = doc.replaceAll(`${String(SUPER_DUCK_MS)} ms`, '1 ms');

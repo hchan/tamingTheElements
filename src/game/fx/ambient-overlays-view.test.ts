@@ -111,7 +111,7 @@ describe('ambient overlays follow the camera', () => {
     view.width = 640;
     mountAmbientOverlays(scene, viewAt(0), 1, () => false);
     setAmbientOverlay(scene, 'rain');
-    expect(emitters.length).toBeGreaterThan(0);
+    expect(emitters).toHaveLength(3);
     for (const e of emitters) expect(e.x).toBe(600);
     view.x = 800;
     events.emit('postupdate');
@@ -158,7 +158,7 @@ describe('ambient overlays view handle', () => {
     expect(emitters).toHaveLength(first.length);
     expect(first.some((e) => e.destroyed)).toBe(false);
     setAmbientOverlay(scene, 'clear');
-    expect(first.length).toBeGreaterThan(0);
+    expect(first).toHaveLength(2);
     expect(first.every((e) => e.destroyed)).toBe(true);
     expect(ambientOverlayState(scene)?.emitters).toBe(0);
   });
@@ -173,7 +173,7 @@ describe('ambient overlays view handle', () => {
     let reduce = false;
     mountAmbientOverlays(b.scene, viewAt(0), 1, () => reduce);
     setAmbientOverlay(b.scene, 'rain');
-    expect(b.emitters.length).toBeGreaterThan(0);
+    expect(b.emitters).toHaveLength(3);
     reduce = true;
     b.events.emit('postupdate');
     expect(b.emitters.every((e) => e.destroyed)).toBe(true);
@@ -187,7 +187,7 @@ describe('ambient overlays view handle', () => {
     setAmbientOverlay(scene, 'dust');
     loop.delta = 25;
     events.emit('postupdate');
-    expect(emitters.length).toBeGreaterThan(0);
+    expect(emitters).toHaveLength(2);
     expect(emitters.every((e) => e.paused)).toBe(true);
     view.tick = 6;
     events.emit('postupdate');
@@ -206,7 +206,7 @@ describe('ambient overlays view handle', () => {
     expect(washes).toHaveLength(1);
     expect(washes[0]?.visible).toBe(true);
     expect(ambientOverlayState(scene)).toMatchObject({ flashes: 1 });
-    expect(ambientOverlayState(scene)?.flash).toBeGreaterThan(0);
+    expect(ambientOverlayState(scene)?.flash).toBe(0.3);
     view.tick = strike + 50;
     events.emit('postupdate');
     expect(washes[0]?.visible).toBe(false);
@@ -223,7 +223,7 @@ describe('ambient overlays view handle', () => {
     expect(events.count).toBe(0);
     expect(ambientOverlayState(scene)).toBeUndefined();
     expect(setAmbientOverlay(scene, 'rain')).toBe(false);
-    expect(emitters.length).toBeGreaterThan(0);
+    expect(emitters).toHaveLength(3);
     expect(emitters.every((e) => e.destroyed)).toBe(true);
     expect(washes[0]?.destroyed).toBe(true);
   });

@@ -8,7 +8,7 @@ describe('ARCHITECTURE.md scenes, tag view and Arcade launch claims match the co
   it('lists every scene the Phaser config registers', () => {
     const cfg = read('src/game/boot/phaser-config.ts');
     const names = /scene: \[([^\]]+)\]/.exec(cfg)?.[1]?.split(',').map((s) => s.trim()) ?? [];
-    expect(names.length).toBeGreaterThan(0);
+    expect(names).toEqual(['Boot', 'Preload', 'Arena', 'Hud', 'Cinematic', 'Board']);
     const at = doc.indexOf('Phaser scenes in `src/game/scenes/`');
     const line = doc.slice(at, doc.indexOf('\n\n', at));
     for (const n of names) expect(line, n).toContain(`\`${n}\``);

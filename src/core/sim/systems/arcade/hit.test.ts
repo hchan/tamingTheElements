@@ -184,7 +184,7 @@ describe('hit-stop', () => {
         return 10_000 - (world.state.hp[1] ?? 0);
       };
       const classic = amount(false);
-      expect(classic, race).toBeGreaterThan(0);
+      expect(classic, race).toBeCloseTo({ sindarosa: 44, pax: 27.5, ishimi: 8.8 }[race], 6);
       expect(amount(true), race).toBeCloseTo((classic * arcadeRaceNumbers(race)[1] * sizeDamagePm(sizeOfSlug(race))) / 1_000_000, 9);
     }
   });

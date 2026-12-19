@@ -201,7 +201,7 @@ describe('openingRush (QA r122 stage 1 dead walk)', () => {
   it('closes the stage 1 gap sooner than the plain Easy AI against an idle player', () => {
     const plain = ticksToContact(false);
     const rushed = ticksToContact(true);
-    expect(rushed).toBeGreaterThan(0);
+    expect(rushed).toBe(22);
     expect(rushed).toBeLessThanOrEqual(130);
     expect(plain === -1 || plain > rushed + 15).toBe(true);
   });

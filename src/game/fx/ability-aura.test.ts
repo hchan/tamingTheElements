@@ -8,11 +8,13 @@ describe('ability auras', () => {
     expect(new Set(AURAS.map((a) => a.shape)).size).toBe(AURAS.length);
   });
   it('draws polygons for every aura, with even coordinate counts', () => {
+    const counts: number[] = [];
     for (const a of AURAS) {
       const polys = auraPolys(a, box, 7, false);
-      expect(polys.length).toBeGreaterThan(0);
+      counts.push(polys.length);
       for (const p of polys) expect(p.pts.length % 2).toBe(0);
     }
+    expect(counts).toEqual([4, 6, 5]);
   });
   it('reduced motion holds still: the polygons do not change with age', () => {
     for (const a of AURAS) expect(auraPolys(a, box, 1, true)).toEqual(auraPolys(a, box, 40, true));

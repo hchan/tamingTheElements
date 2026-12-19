@@ -104,7 +104,7 @@ describe('mountWindupCue', () => {
 
   it('destroys the graphics and drops every listener on shutdown', () => {
     const { g, emit, count } = mount([{ team: 1 }], { v: 20 });
-    expect(count()).toBeGreaterThan(0);
+    expect(count()).toBe(3);
     emit('shutdown');
     expect(g['destroyed']).toBe(true);
     expect(count()).toBe(0);

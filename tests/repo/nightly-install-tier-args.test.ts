@@ -9,7 +9,7 @@ describe('nightly install tier args', () => {
     expect(j[0]?.args).toEqual(['--tier', 'important']);
   });
   it('every submit-retry job runs the important tier', () => {
-    expect(PRECHECK_RETRY_JOBS.length).toBeGreaterThan(0);
+    expect(PRECHECK_RETRY_JOBS.map((j) => j.label)).toEqual(['dev.tte.nightly-e2e-submit-retry1', 'dev.tte.nightly-e2e-submit-retry2']);
     for (const j of PRECHECK_RETRY_JOBS) expect(j.args, j.label).toEqual(['--tier', 'important']);
   });
   it('the weekly submit and collect jobs run the rest tier', () => {

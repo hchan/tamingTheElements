@@ -11,7 +11,7 @@ describe('damage numbers', () => {
     expect(Math.abs((slots[1]?.[0] ?? 0) - (slots[0]?.[0] ?? 0))).toBeGreaterThan(40);
     expect(Math.abs((slots[2]?.[0] ?? 0) - (slots[0]?.[0] ?? 0))).toBeGreaterThan(40);
     expect(NUMBER_BANNER_ALPHA).toBeLessThan(0.5);
-    expect(NUMBER_BANNER_ALPHA).toBeGreaterThan(0);
+    expect(NUMBER_BANNER_ALPHA).toBe(0.4);
   });
   it('float up 24 px over 500 ms; reduced motion fades them in place', () => {
     expect([0, NUMBER_MS / 2, NUMBER_MS, NUMBER_MS * 2].map((a) => numberRise(a, false))).toEqual([-0, -12, -24, -24]);
@@ -31,7 +31,7 @@ describe('damage numbers', () => {
     expect(m.numbers).toHaveLength(NUMBER_SLOTS);
     expect(m.numbers[0]).toMatchObject({ live: true, x: NUMBER_SLOTS * 200, serial: 2 });
     m.update(NUMBER_MS - 1, [0, 0], [0, 0]);
-    expect(m.numbers.length).toBeGreaterThan(0);
+    expect(m.numbers.filter((n) => n.live)).toHaveLength(NUMBER_SLOTS);
     expect(m.numbers.every((n) => n.live)).toBe(true);
     m.update(1, [0, 0], [0, 0]);
     expect(m.numbers.some((n) => n.live)).toBe(false);

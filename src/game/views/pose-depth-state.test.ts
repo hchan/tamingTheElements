@@ -35,7 +35,7 @@ describe('PoseDepthState', () => {
     clk.fxMs = SUPER_HOLD_MS - 1;
     st.expireHolds();
     st.step(1, pose(), 100, true);
-    expect(st.z[1]).toBeGreaterThan(0);
+    expect(st.z[1]).toBeCloseTo(0.2340716571, 8);
   });
 
   it('a weaker cast pulse never replaces a stronger one still running', () => {

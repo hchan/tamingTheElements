@@ -88,7 +88,7 @@ describe('hitAssistant', () => {
     s.hp[ASSISTANT] = 500;
     const def = defIdx('crimson-fire');
     const want = (arcadeHitAmount(s, FOE, ASSISTANT, 13, def, false, 1000, 1000) * ASSIST_DAMAGE_TAKEN_PM) / 1000;
-    expect(want).toBeGreaterThan(0);
+    expect(want).toBeCloseTo(18.1896, 4);
     const sink = new EventSink(0);
     expect(hitAssistant(s, sink, FOE, FOE, ASSISTANT, 13, def)).toBe(want);
     expect(s.hp[ASSISTANT]).toBe(500 - want);
@@ -149,7 +149,7 @@ describe('assist is hittable in a match', () => {
     const dmg = targets(evs, SimEventKind.damage, ASSISTANT);
     expect(dmg).toHaveLength(1);
     const amount = dmg[0]?.amount ?? 0;
-    expect(amount).toBeGreaterThan(0);
+    expect(amount).toBeCloseTo(18.1896, 4);
     expect(s.hp[ASSISTANT]).toBe(hp0 - amount);
     expect(of(evs, SimEventKind.assistEnded)).toMatchObject([{ team: 0, assistant: ASSISTANT, reason: AssistEnd.hit }]);
     expect(targets(evs, SimEventKind.hitConfirmed, ASSISTANT)).toEqual([]);
@@ -276,7 +276,7 @@ describe('gem water shards and super icicles (both SUPER_BULLET)', () => {
     const id = superShot(w, def, 8, true);
     expect(isGemShard(s, id)).toBe(true);
     const want = (arcadeHitAmount(s, FOE, ASSISTANT, 8, def, false, 1000, 1000) * ASSIST_DAMAGE_TAKEN_PM) / 1000;
-    expect(want).toBeGreaterThan(0);
+    expect(want).toBeCloseTo(17.182176, 4);
     const sink = new EventSink(0);
     expect(shotHitsAssistant(s, sink, id, boxOf(w, ASSISTANT))).toBe(true);
     expect(s.hp[ASSISTANT]).toBe(500 - want);
