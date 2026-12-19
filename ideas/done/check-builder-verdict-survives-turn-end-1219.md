@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-18
 sim: no
 priority: high
