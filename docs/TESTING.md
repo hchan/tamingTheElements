@@ -45,8 +45,8 @@ workers (`VITEST_MAX_WORKERS`, a quarter of the cores, minimum 2) whenever load1
 `tools/ci/gate.ts`; an explicit `VITEST_MAX_WORKERS` wins); this changes only how many files run at once, never the results.
 The slow property cases carry an explicit 900 s timeout, a hang guard that asserts nothing.
 Vitest `testTimeout` and `hookTimeout` are both 240 s in every project (`TEST_TIMEOUT_MS` in `vitest.config.ts`; the vitest hook default of 10 s
-failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 900 s
-guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
+failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 300 s
+guard, Python dumps its stack and exits at 280 s via `faulthandler.dump_traceback_later`, so a hang is a red naming the stuck line). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
 (`LOAD_SKIP_FACTOR`); correctness and allocation checks always run. Never add retries or loosen assertions for load.
 
 ### Builder checklist
@@ -55,6 +55,7 @@ guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skippe
 2. Rebase the worktree on `main` before the final gate.
 3. Run `pnpm check:pc` (the same checks as one PC unit-lane job, no Mac load; exit 94 means the PC is down: report it) or, on the Mac, `pnpm check:builder` (changed-file tests, tsc, depcruise when a `src/**/*.ts` file changed, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (a builder's green `gate:fast --base main` lets the merge skip when main has not moved); which check runs when is the canonical [cadence table](OPTIMISTIC-CI.md#cadence).
    Never pipe a check through `tail` (it loses the exit code): redirect to a log and record the code, `pnpm check:builder > .scratch/check.log 2>&1; echo rc=$? >> .scratch/check.log`, then read the log.
+   `pnpm check:builder --pc-only --mq-subject "Merge <what> (<WP id>)"` queues the branch at the front of the merge queue (line 2 of `TTE_MQ_QUEUE`, default `~/claudetmp/mq.queue`) when the PC gate exits 0; any other exit queues nothing.
    Never pipe a check through `tail` (its exit code replaces the real one): run `corepack pnpm -s check:quick` (typecheck, depcruise, eslint of changed files, no pipe; real exits in `.scratch/check-quick/exit-<step>.txt`, one summary line).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
