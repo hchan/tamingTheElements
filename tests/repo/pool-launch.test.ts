@@ -39,6 +39,11 @@ describe('pool-launch', () => {
     expect(t).toContain('tests/repo/no-team-block-alias');
     expect(t).toContain('never write an email address');
   });
+  it('brief tells builders to commit the idea move in the same commit as code and tests', () => {
+    const p = parseArgs(['my-slug', '--files', 'a.ts', '--sim', 'no']);
+    if (!p) throw new Error('parse');
+    expect(briefSkeleton(p, '/w/my-slug')).toContain('to ideas/done/ (status: done) in the SAME commit as the code and tests');
+  });
   it('script file exists', () => {
     expect(existsSync('tools/ci/pool-launch.ts')).toBe(true);
   });

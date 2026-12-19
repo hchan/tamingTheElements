@@ -13,7 +13,7 @@ import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { sleep } from '../sleep';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
+import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, depcruiseNeeded, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
@@ -24,7 +24,7 @@ import { writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
-import { rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
+import { branchHasWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { worktreeBusy };
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
@@ -191,12 +191,12 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
     return 0;
   }
   if (!args.allowStale) {
-    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch) });
+    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch), hasWorktree: () => branchHasWorktree(args.branch), refresh: () => refreshWithoutWorktree(args.branch) });
     if (!fresh.ok) {
       console.error(`merge:queue: ${fresh.message}`);
       return EXIT_STALE_FORK;
     }
-    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; auto-rebased onto main once`);
+    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; refreshed onto main once (rebase, or a main merge when it has no worktree)`);
   }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
@@ -353,11 +353,12 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed, noLaptopGates: noLaptopGatesOn(process.cwd()) });
-  const label = plan.mode === 'skip' ? 'typecheck only (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
+  const label = plan.mode === 'skip' ? 'typecheck + eslint (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'skip') console.log(`merge:queue: ${plan.reason}`);
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
   if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep, log: (l) => console.error(l) });
+  if (plan.mode === 'optimistic' && !depcruiseNeeded(changed)) console.log('merge-queue: depcruise skipped (no code in diff)');
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
   const res = runSteps(cmds, (c) => {
     const tStep = Date.now();

@@ -161,7 +161,7 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBe(120);
+    expect(a.fun?.hits).toBe(68); // was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(6378);
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(7386);
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {
