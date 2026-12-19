@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { repoRoot as root } from './helpers/repo-root';
 
-/** Checkable claims of ADR-0016 (art sources in Git LFS). Drift pinned: LFS is still commented out, there is no art/ dir. */
+/** Checkable claims of ADR-0016 (art sources in Git LFS). Drift pinned: LFS is still commented out, there is no art/ dir; the ADR now says so. */
 const read = (p: string): string => readFileSync(resolve(root, p), 'utf8');
 const adr = read('docs/adr/0016-art-sources-in-git-lfs.md');
 const xcfCount = (): number => readdirSync(resolve(root, 'imgWorkArea')).filter((f) => f.endsWith('.xcf')).length;
@@ -28,9 +28,10 @@ describe('ADR-0016 art sources in Git LFS', () => {
   it('drift: there is no art/ directory (ADR says sources move under art/)', () => {
     expect(existsSync(resolve(root, 'art'))).toBe(false);
   });
-  it('drift: imgWorkArea has 54 top-level xcf files, not the 87 in the ADR', () => {
-    expect(adr).toContain('87 xcf files');
-    expect(xcfCount()).toBe(54);
+  it('states no stale xcf count and the in-place LFS decision (1218ch fix)', () => {
+    expect(adr).not.toContain('87 xcf files');
+    expect(adr).toContain('in place in `imgWorkArea`');
+    expect(adr).toContain('still commented out');
   });
   it('runtime loads PNGs from public/assets/img', () => {
     expect(existsSync(resolve(root, 'public/assets/img'))).toBe(true);
