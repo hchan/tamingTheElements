@@ -107,3 +107,14 @@ export const GATE_CODES: readonly { code: number; name: string }[] = [
   { code: 76, name: 'EXIT_CPU_SLOT_CANCELLED' },
   { code: GATE_CPU_FALLBACK_NOT_FULL, name: 'GATE_CPU_FALLBACK_NOT_FULL' },
 ];
+
+/**
+ * mq-add-guard.ts refusal codes, outside both blocks above. The stray-commit guard used 75 until 2026-12-19, which collided with
+ * the cpu-slot timeout (GATE_CODES); it now exits 79. 74 stays MQ_ADD_STALE_BASE_RC (mq-add-stale-base.ts).
+ */
+export const MQ_ADD_CHECKS_REFUSED = 78;
+export const MQ_ADD_STRAY_COMMITS = 79;
+export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
+  { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
+  { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
+];

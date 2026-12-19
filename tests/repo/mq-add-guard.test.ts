@@ -79,7 +79,7 @@ describe('mq-add.sh guard wiring', () => {
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
     const r = run(repo, ['feat']);
-    expect(r.status).toBe(75);
+    expect(r.status).toBe(79);
     expect(r.stderr).toContain('REFUSED feat');
     expect(r.stderr).toContain('Somebody else work (other-9)');
     expect(r.stdout).toBe('');
