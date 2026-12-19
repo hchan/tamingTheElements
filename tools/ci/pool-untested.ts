@@ -80,6 +80,8 @@ export function untestedToolFiles(files: ReadonlyMap<string, string>): string[] 
   const testText = [...files].filter(([p]) => isTestFile(p) && (p.startsWith('tests/') || p.startsWith('tools/'))).map(([, t]) => t).join('\n');
   const imported = new Set<string>();
   for (const m of testText.matchAll(/(?:from|import)\s*\(?\s*['"][^'"]*?([\w-]+\/[\w.-]+?)(?:\.[jt]s)?['"]/g)) imported.add(m[1] as string);
+  // A no-export CLI script cannot be imported; a test that names its `tools/<dir>/<name>.ts` path (to spawn it) covers it.
+  for (const m of testText.matchAll(/['"`/]tools\/([\w-]+\/[\w-]+)\.ts['"`]/g)) imported.add(m[1] as string);
   return [...files].filter(([p, src]) => {
     const m = /^tools\/([^/]+)\/([^/]+)\.ts$/.exec(p);
     if (!m || isTestFile(p) || p.endsWith('.d.ts') || toolExcluded(p)) return false;

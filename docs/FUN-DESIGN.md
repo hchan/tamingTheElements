@@ -1905,3 +1905,13 @@ unchanged. Turning one on is a sim change (bump and re-record, with a stated rea
   (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full
   steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
   growth and fade (`fireBlastFadePm`), which this flag does not change. Off.
+
+## 8. Magic
+
+Design: [design/archon-magic.md](design/archon-magic.md). One team magic pool behind the `withMagic` flag (`src/core/flags.ts`, default false, so dark for players; with the flag off the pool stays 0 and every cast keeps its old support-pool or cooldown pacing). Data: `src/core/data/arcade-magic.ts`; logic: `src/core/sim/systems/arcade/magic.ts` (`magicOn`, `regenMagic`, `resetMagic`, `trySpell`) and `magic-math.ts`. The pool is `ArcadeT.magic` in the team block. Every number is an estimate until the M10 measurement.
+
+- **Regen and reset (M2b).** `MAGIC_REGEN` 2 per unfrozen fight game tick (1 orb of `MAGIC_ORB` 1000 per 500 ticks), capped at `MAGIC_MAX` 3000 (3 orbs); held during hit-stop and super freezes, KO slow motion and outside the `fight` phase. `resetMagic` (called from `arcade/round.ts`) sets both pools to `MAGIC_START` 1000 at each round start.
+- **Spend gate (M3).** `trySpell` pays first and returns the replacement lock; a short pool refuses the cast with the pool untouched and the press kept. Costs in `MAGIC_SPELLS` (lock in ticks): Cleanse 1000 (100); partner Cleanse and bench heal 1000 (0: the team support pool still paces them; the magic check comes before it).
+- **Elementals.** Fire Ember, Air Gale and Earth Stoneskin cost 2000 (lock 750) in `arcade/elemental.ts`. These effects are unchanged: only the cost and lock replace the old cooldown.
+- **Water: Freeze (M4).** Water's elemental casts Freeze (`arcade/spell-freeze.ts`): costs 2000, lock 500, a `FREEZE_TICKS` 40 root on the foe's controlled hero, written like a Snag root (Cleanse ends it, root immunity follows). Refused, with nothing spent, when the foe is rooted, root-immune, invulnerable or dashing, or beyond `FREEZE_RANGE_X` 480 px horizontally or `FREEZE_RANGE_Y` 160 px vertically. Guard and parry do not stop it.
+- **Void: Remove (M5).** Void's elemental casts Remove (`arcade/spell-remove.ts`): costs 1000, lock 100; it destroys the nearest foe trap-table entry of any kind within `REMOVE_RANGE` 480 px Manhattan, centre to centre (ties go to the lowest slot), with a doused `trapTriggered` event. No foe trap in range refuses the cast and spends nothing.

@@ -26,5 +26,74 @@
     "sindarosa": 1,
     "treenoc": 0.182,
     "wispera": 0.818
+  },
+  "styleSummary": {
+    "styles": [
+      "melee",
+      "ranged"
+    ],
+    "cells": [
+      [
+        {
+          "games": 320,
+          "winRate": 0.5
+        },
+        {
+          "games": 560,
+          "winRate": 0.4
+        }
+      ],
+      [
+        {
+          "games": 560,
+          "winRate": 0.6
+        },
+        {
+          "games": 672,
+          "winRate": 0.5
+        }
+      ]
+    ],
+    "crossMeleeVsRanged": {
+      "games": 560,
+      "winRate": 0.4,
+      "stdErr": 0.021
+    },
+    "meanWinRate": {
+      "melee": 0.436,
+      "ranged": 0.546
+    },
+    "heroCount": {
+      "melee": 5,
+      "ranged": 7
+    },
+    "byElement": {
+      "air": {
+        "melee": 0.5,
+        "ranged": 0.773,
+        "gap": -0.273
+      },
+      "earth": {
+        "melee": 0.319,
+        "ranged": 0.818,
+        "gap": -0.499
+      },
+      "fire": {
+        "ranged": 0.591
+      },
+      "water": {
+        "melee": 0.545,
+        "ranged": 0.228,
+        "gap": 0.317
+      }
+    },
+    "top6": {
+      "melee": 2,
+      "ranged": 4
+    },
+    "bottom6": {
+      "melee": 3,
+      "ranged": 3
+    }
   }
 }

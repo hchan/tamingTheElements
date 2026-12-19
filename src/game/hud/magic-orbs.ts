@@ -1,4 +1,4 @@
-/** Pure HUD model for the magic orbs (dormant: nothing imports it yet). */
+/** Pure HUD model for the magic orbs (drawn by magic-orbs-view.ts; the action bar reads the costs). */
 
 /** Magic per orb (estimate, tuned at measurement). */
 export const MAGIC_PER_ORB = 1000;
@@ -19,4 +19,22 @@ export function magicOrbs(value: number): MagicOrbs {
   const v = Number.isFinite(value) ? Math.min(MAGIC_MAX, Math.max(0, value)) : 0;
   const orbs = Math.floor(v / MAGIC_PER_ORB) as 0 | 1 | 2 | 3;
   return { orbs, partial: orbs === MAGIC_ORB_COUNT ? 0 : (v - orbs * MAGIC_PER_ORB) / MAGIC_PER_ORB };
+}
+
+/** Orbs the common Cleanse costs (mirrors `MAGIC_SPELLS[Cleanse]`; a test pins it). */
+export const CLEANSE_ORBS = 1;
+
+/** Orbs an elemental press costs for a weather kind: void (Remove) 1, every other kind 2 (mirrors `elementalSpell`; a test pins it). */
+export function elementalOrbs(kind: number): number {
+  return kind === 5 ? 1 : 2;
+}
+
+/** True once either team's magic has been above 0: with the flag off both stay 0 for the whole match, so nothing is drawn or dimmed. */
+export function magicSeen(seen: boolean, magic: readonly [number, number] | undefined): boolean {
+  return seen || (magic !== undefined && (magic[0] > 0 || magic[1] > 0));
+}
+
+/** "Needs N orbs" when `value` magic cannot pay `orbs` orbs, else undefined. */
+export function needsOrbsNote(orbs: number, value: number): string | undefined {
+  return value >= orbs * MAGIC_PER_ORB ? undefined : `Needs ${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'}`;
 }
