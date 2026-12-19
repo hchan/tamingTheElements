@@ -45,8 +45,8 @@ workers (`VITEST_MAX_WORKERS`, a quarter of the cores, minimum 2) whenever load1
 `tools/ci/gate.ts`; an explicit `VITEST_MAX_WORKERS` wins); this changes only how many files run at once, never the results.
 The slow property cases carry an explicit 900 s timeout, a hang guard that asserts nothing.
 Vitest `testTimeout` and `hookTimeout` are both 240 s in every project (`TEST_TIMEOUT_MS` in `vitest.config.ts`; the vitest hook default of 10 s
-failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 900 s
-guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
+failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 300 s
+guard, Python dumps its stack and exits at 280 s via `faulthandler.dump_traceback_later`, so a hang is a red naming the stuck line). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
 (`LOAD_SKIP_FACTOR`); correctness and allocation checks always run. Never add retries or loosen assertions for load.
 
 ### Builder checklist
