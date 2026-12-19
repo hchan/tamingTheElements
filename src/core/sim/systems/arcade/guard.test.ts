@@ -105,7 +105,7 @@ describe('guard meter (rule: drains floor(dealt * 8000 / maxHp), regenerates 5 p
     const g = now(s) + LATE;
     const chip = of(landAt(world, g, G), SimEventKind.guarded)[0]?.['chip'] ?? 0;
     const drain = Math.floor((chip * GUARD_DRAIN_PM) / (s.maxHp[0] ?? 1));
-    expect(drain).toBeGreaterThan(0);
+    expect(drain).toBe(81);
     expect(s.arcade[E(0, ArcadeE.guardDrain)]).toBe(drain);
     // Held guard (and block-stun): no regeneration; the frozen hit-stop ticks do not count either.
     until(world, g + 12, G);

@@ -64,7 +64,7 @@ describe('the Treenoc Gnarlroot AI kite over a stepped Arcade duel (both flags p
   it('flags on: Treenoc steps back toward its armed sapling and the distance shrinks; each flag off alone: no kite, no movement', () => {
     const on = play(true, true);
     expect(on.armed).toBe(true);
-    expect(on.kites).toBeGreaterThan(0);
+    expect(on.kites).toBe(60); // pinned seeded value (measured twice)
     expect(on.d1).toBeLessThan(on.d0 - 100);
     for (const [g, a] of [[false, true], [true, false]] as const) {
       const off = play(g, a);

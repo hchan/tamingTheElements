@@ -178,7 +178,7 @@ describe('stage hazard effects', () => {
     const hp1 = s.hp[1] ?? 0;
     const evs = run(world, hazardWarnTicks(stage));
     const amount = Math.floor(((s.maxHp[0] ?? 0) * (HAZARD_DAMAGE_PM[stage] ?? 0)) / HP_PM);
-    expect(amount).toBeGreaterThan(0);
+    expect(amount).toBe(stage === 1 ? 24 : 30);
     expect(of(evs, K.hazardHit)).toMatchObject([{ sourceId: 0, team: 0, amount, hazard: stage }]);
     expect(s.hp[0]).toBe(hp0 - amount);
     expect(s.hp[1]).toBe(hp1);
@@ -263,7 +263,7 @@ describe('stage hazard lifetime', () => {
     a[AW(ArcadeW.phase)] = RoundPhase.ko;
     run(world, 1);
     expect(hazardOf(world.state).kind).toBe(0);
-    expect(a[HZ(HazardF.next)]).toBeGreaterThan(0);
+    expect(a[HZ(HazardF.next)]).toBe(1313);
     const gen = a[HZ(HazardF.gen)];
     expect(gen).toBe(1);
     clearHazard(world.state);

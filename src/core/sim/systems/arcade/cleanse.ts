@@ -13,6 +13,8 @@ import { freeRoot } from './snag';
 import { isFree } from './stun';
 import { SupportResult, startSupport, supportReadyAt } from './support';
 import { partnerId } from '../swap';
+import { MagicSpell } from '../../../data/arcade-magic';
+import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
 import { kindOf } from './terrain';
 
 /**
@@ -58,7 +60,12 @@ export function castCleanse(world: SimWorld, sink: EventSink, team: number): voi
     castPartnerCleanse(world, sink, team, id, e, g);
     return;
   }
-  s.arcade[e + ArcadeE.cleanseReadyAt] = g + CLEANSE_COOLDOWN_TICKS;
+  let lock = CLEANSE_COOLDOWN_TICKS;
+  if (magicOn(s)) {
+    lock = trySpell(world, team, MagicSpell.Cleanse); // withMagic: pays first; short of magic is refused, press kept
+    if (lock === MAGIC_REFUSED) return;
+  }
+  s.arcade[e + ArcadeE.cleanseReadyAt] = g + lock;
   let cleared = 0;
   if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) > g) cleared++;
   freeRoot(s, sink, id, id);
@@ -74,7 +81,9 @@ export function castCleanse(world: SimWorld, sink: EventSink, team: number): voi
 /** Partner branch of `castCleanse`: refused (press kept) while the support pool cools; else it books both cooldowns and the cast. */
 function castPartnerCleanse(world: SimWorld, sink: EventSink, team: number, id: number, e: number, g: number): void {
   const s = world.state;
-  if (g < supportReadyAt(s, team) || startSupport(world, team, CLEANSE_COOLDOWN_TICKS) !== SupportResult.ok) return;
+  if (g < supportReadyAt(s, team)) return;
+  if (magicOn(s) && trySpell(world, team, MagicSpell.PartnerCleanse) === MAGIC_REFUSED) return; // magic before the support pool
+  if (startSupport(world, team, CLEANSE_COOLDOWN_TICKS) !== SupportResult.ok) return;
   const target = partnerId(world, team);
   s.arcade[e + ArcadeE.cleanseReadyAt] = g + CLEANSE_COOLDOWN_TICKS;
   s.arcade[e + ArcadeE.supportCastUntil] = g + SUPPORT_CAST_TICKS;

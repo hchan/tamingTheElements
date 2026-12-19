@@ -11,9 +11,23 @@ function mdIn(dir: string): string[] {
     e.isDirectory() ? mdIn(`${dir}/${e.name}`) : e.name.endsWith('.md') ? [`${dir}/${e.name}`] : [],
   );
 }
-const files = ['README.md', 'CLAUDE.md', ...mdIn('docs'), ...mdIn('.claude/rules')].filter(
-  (f) => !retired.has(f),
-);
+// same set links.test.ts scans
+const skillMds = readdirSync(resolve(root, '.claude/skills'), { withFileTypes: true })
+  .filter((e) => e.isDirectory() && existsSync(resolve(root, `.claude/skills/${e.name}/SKILL.md`)))
+  .map((e) => `.claude/skills/${e.name}/SKILL.md`);
+const files = [
+  'README.md',
+  'CONTRIBUTING.md',
+  'CLAUDE.md',
+  'SECURITY.md',
+  'ideas/README.md',
+  ...mdIn('docs'),
+  ...mdIn('.claude/rules'),
+  ...mdIn('.claude/agents'),
+  ...skillMds,
+  ...mdIn('tools'),
+  ...mdIn('.github'),
+].filter((f) => !retired.has(f));
 
 const noFences = (s: string): string => s.replace(/```[\s\S]*?```/g, '');
 const linkRe = /\[[^\]]*\]\(([^)\s#]*)#([^)\s]+)(?:\s+"[^"]*")?\)/g;

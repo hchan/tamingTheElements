@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
+import { failedRepoTests, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
+
+const report = (results: object[]): string => JSON.stringify({ numTotalTestSuites: 1, testResults: results });
+
+describe('merge:queue runs the tests/repo project after a merge that can break it', () => {
+  it('should-run: only when the diff touches tests/, docs/, ideas/, tools/ci or a src test file', () => {
+    for (const p of ['tests/repo/a.test.ts', 'docs/REPO-MAP.md', 'ideas/done/x.md', 'tools/ci/gate.ts', 'src/core/a.test.ts']) expect(repoTestsShouldRun([p])).toBe(true);
+    for (const p of ['src/core/a.ts', 'public/assets/x.png', 'tools/assets/x.py', 'package.json']) expect(repoTestsShouldRun([p])).toBe(false);
+    expect(repoTestsShouldRun([])).toBe(false);
+  });
+  it('parses failed tests from the vitest json report, relative to the root', () => {
+    const out = report([
+      { name: '/r/tests/repo/a.test.ts', status: 'failed', assertionResults: [{ status: 'passed', fullName: 'ok' }, { status: 'failed', fullName: 'a b' }] },
+      { name: '/r/tests/repo/b.test.ts', status: 'failed', assertionResults: [] },
+      { name: '/r/tests/repo/c.test.ts', status: 'passed', assertionResults: [{ status: 'passed', fullName: 'x' }] },
+    ]);
+    expect(failedRepoTests(out, '/r')).toEqual(['tests/repo/a.test.ts :: a b', 'tests/repo/b.test.ts :: <suite>']);
+    expect(failedRepoTests('', '/r')).toBeUndefined();
+    expect(failedRepoTests(report([]), '/r')).toEqual([]);
+  });
+  it('new reds are those failing after the merge but not on the baseline; an unreadable baseline blocks', () => {
+    expect(newRepoReds(['a', 'b'], ['b', 'c'])).toEqual(['a']);
+    expect(newRepoReds(['b'], ['b'])).toEqual([]);
+    expect(newRepoReds(['a'], undefined)).toEqual(['a']);
+  });
+  it('rc 21 is registered and merge-queue.ts wires the guard, the reset and the exit; the doc names it', () => {
+    expect(EXIT_NEW_REPO_RED).toBe(21);
+    expect(rcEntry(21)?.name).toBe('EXIT_NEW_REPO_RED');
+    expect(repoTestsStep('x.json')).toContain('--outputFile=x.json');
+    const src = readFileSync('tools/ci/merge-queue.ts', 'utf8');
+    expect(src).toMatch(/repoTestsShouldRun\(changed\)/);
+    expect(src).toMatch(/resetIfOurs\(pre, mergeSha\)[\s\S]{0,300}EXIT_NEW_REPO_RED/);
+    expect(readFileSync('docs/OPTIMISTIC-CI.md', 'utf8')).toMatch(/exit \*\*21\*\*/);
+  });
+});

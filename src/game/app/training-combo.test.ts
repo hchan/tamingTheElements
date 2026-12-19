@@ -41,7 +41,7 @@ describe('training combo readout', () => {
       if (ar && ar.comboHits[0] > 0) readout = tracker.poll(view);
     }
     expect(sawOpponentCombo).toBe(false);
-    expect(readout?.hits).toBeGreaterThan(0);
+    expect(readout?.hits).toBe(1);
     expect(readout?.damage).toBeGreaterThan(0);
   });
 });

@@ -23,7 +23,7 @@ describe('live open games list on the Online screen', () => {
     await run(r, 1500);
     expect(r.clients).toHaveLength(1);
     const ws = r.h.svc.sockets[0] as TestWs;
-    expect(frames(ws, 0x24)).toBeGreaterThan(0); // LOBBY_LIST polled once WELCOME was replayed
+    expect(frames(ws, 0x24)).toBe(1); // LOBBY_LIST polled once WELCOME was replayed
     ws.serve(rows('Ashe'));
     await run(r, 50);
     expect(q(n, LOBBY_LIST_ID).textContent).toContain('Ashe');

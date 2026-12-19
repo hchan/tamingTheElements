@@ -361,7 +361,7 @@ flowchart TD
   UI --> W["Wait retryAfterSec, default 1 h when 0, no earlier retry"]
 ```
 
-[fact: `restingTick`, `RESTING_CLOSE_MS` 60 s [choice]]. A HELLO while resting is answered with ERROR `resting` and close 4011, which also refuses
+[fact: `restingTick`, `RESTING_CLOSE_MS` 60 s [choice]]. A HELLO while resting is closed with 4011 and no ERROR frame (a denied handshake shows a browser only 1006, so resting is announced by HTTP 503 from `/session` or `/ticket`); this also refuses
 resumes. The client does not reconnect after 4011 and refuses `connect()` until the wait is over.
 
 ## 12. Version mismatch
@@ -587,7 +587,7 @@ flowchart TD
 | 8 | Per-match state across invocations needs a store; check its cost per match | backend adapter owner |
 | 9 | Kill switch scope: let a running match finish (current rule: until the match ends or 60 s) or cut it | product owner |
 | 10 | Origin: the GitHub Pages origin allowed, its base URL baked into the build | release owner |
-| 11 | Wiring: quick match wires the Arena and menu to the online client; check whether HASH, RESULT and DESYNC senders are still called only by the harness | client owner |
+| 11 | ~~Wiring: HASH, RESULT and DESYNC senders called only by the harness~~ done: the quick match screen sends them through `src/game/net/ws/match-report.ts` (`online-quick*.ts`) | client owner |
 | 12 | ~~Retirement of the WebRTC path~~ done: WebRTC is removed, Online is WebSocket only | product owner |
 
 ## 20. Where the code is

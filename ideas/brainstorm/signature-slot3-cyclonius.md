@@ -6,7 +6,7 @@ priority: medium
 
 # Cyclonius slot 3: Dust Devil (minion, air)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../in-progress/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A small whirl of grit drifts at the foe on a slight curve, shoving (light knockback every 40 ticks, no damage); pushes foes toward walls and traps.

@@ -26,8 +26,12 @@ describe('bake-rig-smooth-prep', () => {
   });
 
   it('hashQ is deterministic and within [-Q, Q)', () => {
-    expect(hashQ(1, 2, 3, 4)).toBe(hashQ(1, 2, 3, 4));
-    expect(hashQ(1, 2, 3, 4)).not.toBe(hashQ(2, 2, 3, 4));
+    // Pinned outputs (recorded from the current mixing); a changed constant or shift must turn this red.
+    expect(hashQ(0, 0, 0, 0)).toBe(-65536);
+    expect(hashQ(1, 2, 3, 4)).toBe(-35310);
+    expect(hashQ(2, 2, 3, 4)).toBe(-61748);
+    expect(hashQ(-5, 7, 11, 42)).toBe(-40682);
+    expect(hashQ(100, 200, 3, 9)).toBe(23757);
     for (let k = 0; k < 50; k++) {
       const h = hashQ(k, k * 7, k * 13, 9);
       expect(h).toBeGreaterThanOrEqual(-Q);

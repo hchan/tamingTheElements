@@ -22,7 +22,7 @@ describe('training panel model', () => {
   });
 
   it('has a label for every dummy mode', () => {
-    for (const m of DUMMY_MODES) expect(DUMMY_MODE_LABELS[m].length, m).toBeGreaterThan(0);
+    expect(DUMMY_MODES.map((m) => DUMMY_MODE_LABELS[m])).toEqual(['Stand', 'Guard', 'Guard after hit', 'Counter', 'Dash away', 'Playback']);
   });
 
   it('reset requests a reset and keeps options', () => {

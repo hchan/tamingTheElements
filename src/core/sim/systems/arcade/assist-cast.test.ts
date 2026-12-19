@@ -163,7 +163,7 @@ describe('assist entry cast and leave', () => {
     const g = call(w);
     const evs = toCast(w, g, [Cmd.primary, 0]);
     expect(of(evs, SimEventKind.assistCast)).toHaveLength(1);
-    expect(w.state.abil[cooldownIdx(0, 0)] ?? 0).toBeGreaterThan(0);
+    expect(w.state.abil[cooldownIdx(0, 0)] ?? 0).toBe(763);
   });
 
   it('the assist cast leaves the caller team buffered-press flags untouched (pressUsed)', () => {

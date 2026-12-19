@@ -17,7 +17,7 @@ describe('defender debris (QA r40)', () => {
     const earth = debrisPiece('earth', 3, DEBRIS_MS * 0.9, 1);
     expect(fire?.dx).toBeGreaterThan(10);
     expect(fire?.dy).toBeLessThan(0);
-    expect(earth?.dy).toBeGreaterThan(0);
+    expect(earth?.dy).toBeCloseTo(110.7069, 3);
     expect(debrisPiece('fire', 0, 100, -1)?.dx).toBeLessThan(0);
     expect(debrisPiece('fire', 0, DEBRIS_MS, 1)).toBeUndefined();
     expect(debrisPiece('fire', 0, -1, 1)).toBeUndefined();

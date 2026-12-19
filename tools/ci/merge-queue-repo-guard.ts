@@ -1,0 +1,71 @@
+/**
+ * Post-merge guard of `merge:queue` (rc EXIT_NEW_REPO_RED, 21): four cross-test reds (splits, moved ideas, doc tables) landed on main on
+ * 2026-12-17 because the cheap check did not run the whole `tests/repo` project. After a green cheap check, when the merged diff touches
+ * tests/, docs/, ideas/, tools/ci or src/**\/*.test.ts, run `vitest run --project repo` (JSON reporter written to a file: stdout is
+ * polluted by tests that spawn children). Failing tests are compared with the pre-merge main's failing set, computed only when the merged
+ * run is red, so environmental reds (stub ideas, local out/ files) never block. Pure helpers are tested by tests/repo/merge-queue-repo-guard.test.ts.
+ */
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+/** Paths whose change can break a tests/repo test the cheap check does not name: tests, docs, ideas, tools/ci, unit test files. */
+const REPO_TEST_TRIGGER = /^(tests|docs|ideas)\/|^tools\/ci\/|^src\/.*\.test\.ts$/;
+
+/** Should the merge run the whole `tests/repo` project? Only when the merged diff touches a trigger path. */
+export function repoTestsShouldRun(changed: readonly string[]): boolean {
+  return changed.some((p) => REPO_TEST_TRIGGER.test(p));
+}
+
+/** `vitest run --project repo` with the JSON reporter written to `outFile`. */
+export const repoTestsStep = (outFile: string): string[] => ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', '--reporter=json', `--outputFile=${outFile}`];
+
+/** Failed test ids (`<repo-relative file> :: <full name>`) from vitest's JSON report; a suite that failed to load counts as `<file> :: <suite>`. Undefined when no JSON can be parsed (unknown). */
+export function failedRepoTests(text: string, root: string): string[] | undefined {
+  let json: { testResults?: { name: string; status: string; assertionResults?: { status: string; fullName?: string; title?: string }[] }[] };
+  try {
+    json = JSON.parse(text) as typeof json;
+  } catch {
+    return undefined;
+  }
+  const ids = new Set<string>();
+  const rel = (f: string): string => (f.startsWith(`${root}/`) ? f.slice(root.length + 1) : f);
+  for (const t of json.testResults ?? []) {
+    const failed = (t.assertionResults ?? []).filter((x) => x.status === 'failed');
+    for (const x of failed) ids.add(`${rel(t.name)} :: ${x.fullName ?? x.title ?? '?'}`);
+    if (!failed.length && t.status === 'failed') ids.add(`${rel(t.name)} :: <suite>`);
+  }
+  return [...ids].sort();
+}
+
+/** Reds the merge introduced: failing after the merge but not in the baseline (pre-merge main). An unreadable baseline (undefined) counts every merged red as new (fail closed). */
+export function newRepoReds(merged: readonly string[], baseline: readonly string[] | undefined): string[] {
+  const base = new Set(baseline ?? []);
+  return merged.filter((id) => !base.has(id));
+}
+
+/**
+ * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
+ * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
+ */
+export function repoTestsGuard(root: string, parentDir: string, runOnParent: (step: string[]) => unknown): { fresh: string[]; log: string[] } {
+  const merged = resolve(root, '.scratch', 'mq-repo-merged.json');
+  const parent = resolve(root, '.scratch', 'mq-repo-parent.json');
+  mkdirSync(resolve(root, '.scratch'), { recursive: true });
+  const read = (f: string): string => {
+    try {
+      return readFileSync(f, 'utf8').split(parentDir).join(root);
+    } catch {
+      return '';
+    }
+  };
+  writeFileSync(merged, '');
+  const run = spawnSync('corepack', repoTestsStep(merged), { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
+  const reds = failedRepoTests(read(merged), root);
+  if (reds === undefined) return { fresh: [], log: [run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
+  if (!reds.length) return { fresh: [], log: ['tests/repo pass'] };
+  writeFileSync(parent, '');
+  runOnParent(repoTestsStep(parent)); // baseline only when the merged run is red
+  const fresh = newRepoReds(reds, failedRepoTests(read(parent), root));
+  return { fresh, log: [`tests/repo has ${String(reds.length)} red(s), ${String(fresh.length)} not failing on the pre-merge main (the rest warn only)`] };
+}

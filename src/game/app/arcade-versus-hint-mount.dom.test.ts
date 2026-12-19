@@ -1,0 +1,226 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { JOIN_IN_ID } from './join-in-screen';
+import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
+import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+import { arcadeVersusScreen, mountArcade, unmountArcade } from './arcade-versus';
+import { flush } from './flow-kit';
+import { ctx, deps, h, installArcadeHooks, lastOpts, result, setSel, submit } from './arcade-versus-test-helpers';
+
+vi.mock('../boot/webgl-check', async () => (await import('./arcade-versus-test-helpers')).webglMock());
+vi.mock('../boot/phaser-config', async () => (await import('./arcade-versus-test-helpers')).phaserConfigMock());
+vi.mock('./arcade-setup', async () => (await import('./arcade-versus-test-helpers')).arcadeSetupMock());
+vi.mock('./download', async () => (await import('./arcade-versus-test-helpers')).downloadMock());
+vi.mock('../fx/victory-still', async (orig) => (await import('./arcade-versus-test-helpers')).fxMock(orig));
+vi.mock('../fx/ko-fallback', async (orig) => (await import('./arcade-versus-test-helpers')).fxMock(orig));
+vi.mock('../fx/ko-still', async (orig) => (await import('./arcade-versus-test-helpers')).fxMock(orig));
+vi.mock('../fx/ko-collapse', async (orig) => (await import('./arcade-versus-test-helpers')).fxMock(orig));
+
+installArcadeHooks();
+
+describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
+  it('the key hint has a solid backing and text of at least 14px, so it reads over any floor', () => {
+    const p = keysHint(5000);
+    expect(Number.parseFloat(p.style.fontSize)).toBeGreaterThanOrEqual(14);
+    const bg = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(p.style.backgroundColor);
+    expect(bg).not.toBeNull();
+    expect(Number(bg?.[4] ?? 1)).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('the key hint is compact: one short line per player, core keys only, so it stays small at the Smallest display size', () => {
+    const p = keysHint(5000);
+    const lines = [...p.querySelectorAll('span')].map((s) => s.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^Player 1: /);
+    expect(lines[1]).toMatch(/^Player 2: I J K L move, U attack/);
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(110);
+    expect(p.textContent).not.toMatch(/weather|charge|cleanse|\(hold\)|second attack/);
+  });
+
+  it('the key hint sits above the action bar, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      expect(p.style.bottom).toBe('34%');
+      expect(p.style.visibility).toBe('hidden');
+      vi.advanceTimersByTime(6000);
+      expect(p.style.visibility).toBe('hidden'); // fallback is later than that
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('');
+      expect(p.style.opacity).toBe('');
+      vi.advanceTimersByTime(4999);
+      expect(p.style.opacity).toBe('');
+      vi.advanceTimersByTime(1);
+      expect(p.style.opacity).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint is revealed by FIGHT_OVER_EVENT and the listener is then removed', () => {
+    vi.useFakeTimers();
+    try {
+      const removeSpy = vi.spyOn(window, 'removeEventListener');
+      const p = keysHint(5000);
+      // Before the event: the 7 s fallback timer is pending.
+      expect(vi.getTimerCount()).toBe(1);
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('');
+      expect(removeSpy.mock.calls.filter(([type]) => type === FIGHT_OVER_EVENT)).toHaveLength(1);
+      // The fallback was cleared; only the fade timer is left.
+      expect(vi.getTimerCount()).toBe(1);
+      // The listener is gone: a second event does not reveal a re-hidden hint.
+      p.style.visibility = 'hidden';
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('hidden');
+      vi.advanceTimersByTime(5000);
+      expect(p.style.opacity).toBe('0');
+      expect(vi.getTimerCount()).toBe(0);
+      // Past the old 7 s fallback nothing re-reveals it.
+      vi.advanceTimersByTime(10000);
+      expect(p.style.visibility).toBe('hidden');
+      removeSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint still shows when no FIGHT! banner ever ends (fallback)', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      vi.advanceTimersByTime(30000);
+      expect(p.style.visibility).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('local two-player: key hint, player headings and summaries', async () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    setSel('arcadeMode', 'local');
+    submit();
+    await flush();
+    expect(ctx.host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)?.textContent.length).toBeGreaterThan(10);
+    lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
+    expect(ctx.host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
+    expect(ctx.host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');
+    (ctx.host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
+    await flush();
+    lastOpts().onResult(
+      result({ pick: { local: true, player: 'sindarosa', enemy: 'pax' } as never, outcome: 'win', heroes: [{ race: 'sindarosa', team: 0, pct: 10 }, { race: 'pax', team: 1, pct: 20 }] as never }),
+    );
+    expect(ctx.host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 1 wins!');
+    expect(ctx.host.textContent).toContain("P1: Sindarosa (fire) 10% left. P2: Pax (earth) 20% left.");
+  });
+
+  it('builds the picked team and rematches with the same pick', async () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    setSel('arcadeSize', '3');
+    setSel('arcadeLevel', 'hard');
+    submit();
+    await flush();
+    const first = h.launches[0]?.pick as { level: string; partner?: string; partner2?: string };
+    expect(first.level).toBe('hard');
+    expect(first.partner).toEqual(expect.any(String));
+    expect(first.partner2).toEqual(expect.any(String));
+    lastOpts().onResult(result());
+    (ctx.host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
+    await flush();
+    expect(h.launches[1]?.pick).toEqual(first);
+    // The click event must not leak in as the seed (it would become seed 0 in arcadeSetup).
+    expect(typeof h.launches[1]?.seed).toBe('number');
+    // The picker re-reads the remembered pick on "Change fighters" (happy-dom does not honour option.selected, so
+    // the restored select values are covered by the e2e specs, not here).
+    lastOpts().onResult(result());
+    (ctx.host.querySelector(`#${ARCADE_CHANGE_ID}`) as HTMLElement).click();
+    expect(ctx.host.querySelector('#arcadePick')).not.toBeNull();
+  });
+
+  it('results: a second player joins in with J, picks a hero, and the rematch is two-player', async () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    submit();
+    await flush();
+    lastOpts().onResult(result());
+    expect(ctx.host.textContent).toContain('Press to join in');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+    expect(ctx.host.textContent).toContain('Pick your hero');
+    (ctx.host.querySelector(`#${JOIN_IN_ID} button`) as HTMLElement).click();
+    await flush();
+    expect(h.launches).toHaveLength(2);
+    expect(h.launches[1]?.pick).toMatchObject({ local: true });
+    expect(ctx.host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
+  });
+
+  it('unmounting on the results screen drops the join-in key listener', async () => {
+    const screen = arcadeVersusScreen(deps());
+    screen.mount(ctx.host);
+    submit();
+    await flush();
+    lastOpts().onResult(result());
+    expect(ctx.host.textContent).toContain('Press to join in');
+    screen.unmount();
+    const press = (key: string): boolean => {
+      const ev = new KeyboardEvent('keydown', { key, cancelable: true });
+      document.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    // J is the leak's tell. (Escape is not asserted: earlier tests in this file leave their own screens mounted,
+    // and those still preventDefault Escape.)
+    expect(press('j')).toBe(false);
+    expect(ctx.host.textContent).not.toContain('Pick your hero');
+  });
+
+  it('a stale Phaser import is ignored after unmount', async () => {
+    const screen = arcadeVersusScreen(deps());
+    screen.mount(ctx.host);
+    submit();
+    screen.unmount();
+    await flush();
+    expect(h.created).toHaveLength(0);
+    expect(ctx.host.querySelector('#battle')).toBeNull();
+  });
+
+  it('shows an error screen when the launch builder throws', async () => {
+    arcadeVersusScreen(
+      deps({
+        now: () => {
+          throw new Error('boom');
+        },
+      }),
+    ).mount(ctx.host);
+    submit();
+    await flush();
+    expect(ctx.host.querySelector('[role=alert]')?.textContent).toContain('The battle could not start');
+    expect(ctx.host.textContent).toContain('boom');
+  });
+
+  it('stringifies a non-Error failure', async () => {
+    arcadeVersusScreen(
+      deps({
+        now: () => {
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
+          throw 'plain';
+        },
+      }),
+    ).mount(ctx.host);
+    submit();
+    await flush();
+    expect(ctx.host.textContent).toContain('plain');
+  });
+
+  it('mountArcade replaces the live instance; unmountArcade clears it', () => {
+    mountArcade(ctx.host, deps());
+    mountArcade(ctx.host, deps());
+    expect(ctx.host.querySelectorAll('#arcadePick')).toHaveLength(1);
+    unmountArcade();
+    expect(ctx.host.querySelector('#arcadePick')).toBeNull();
+    unmountArcade();
+  });
+
+  it('mountArcade builds browser deps by default', () => {
+    mountArcade(ctx.host);
+    expect(ctx.host.querySelector('#arcadePick')).not.toBeNull();
+  });
+});

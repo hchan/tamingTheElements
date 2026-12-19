@@ -1,4 +1,4 @@
-import { MINIONS_DEFAULT } from '../../../data/arcade-minions';
+import { MINIONS_DEFAULT, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_BOX_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -10,6 +10,16 @@ import { minionRowOf } from './trap-minion-row';
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
 
 export { minionRowOf };
+
+/**
+ * Pure strike rhythm (dark: stepMinion does not call it yet): true on every `row.strikeEvery`-th tick after `armTick`, never on the arming
+ * tick itself and never for a row with no strike interval or no damage.
+ */
+export function minionStrikeDue(armTick: number, nowTick: number, row: MinionRow | undefined): boolean {
+  if (!row || row.strikeEvery <= 0 || row.damage <= 0) return false;
+  const since = nowTick - armTick;
+  return since > 0 && since % row.strikeEvery === 0;
+}
 
 /** Ends the slot (`trapTriggered` with `reason`, sourceId the owner) and zeroes it. */
 function end(s: SimState, sink: EventSink, slot: number, reason: number): void {

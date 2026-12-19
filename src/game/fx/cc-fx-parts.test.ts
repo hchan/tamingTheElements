@@ -111,7 +111,7 @@ describe('ccParts', () => {
     const b = makeCcOut();
     ccParts('gust', BOX, 3, 40, false, 'full', 1, a);
     ccParts('gust', BOX, 20, 40, false, 'full', 1, b);
-    expect(a.nSegs).toBeGreaterThan(0);
+    expect(a.nSegs).toBe(24);
     expect(Array.from(a.lines.slice(0, 12))).not.toEqual(Array.from(b.lines.slice(0, 12)));
   });
   it('uses only known shapes and finite values', () => {
@@ -208,7 +208,7 @@ describe('ccParts', () => {
       const o = makeCcOut();
       ccParts('reel', BOX, 0, 60, true, 'full', 0, o);
       const n = ccParts('stagger', BOX, 0, 60, true, 'full', 0, o);
-      expect(n).toBeGreaterThan(0);
+      expect(n).toBe(2);
       expect(o.parts.slice(0, n).every((p) => !p.behind)).toBe(true);
     });
   });
@@ -255,7 +255,7 @@ describe('ccReleaseParts and ccSuppress', () => {
     expect(ccReleaseParts('glob', BOX, 2, false, 'full', 1, o)).toBe(2);
     o.nParts = 0;
     ccReleaseParts('unwind', BOX, 2, false, 'full', 1, o);
-    expect(o.nSegs).toBeGreaterThan(0);
+    expect(o.nSegs).toBe(12);
     o.nParts = 0;
     o.nSegs = 0;
     expect(ccReleaseParts('glob', BOX, releaseTicks('glob', false) + 1, false, 'full', 1, o)).toBe(0);

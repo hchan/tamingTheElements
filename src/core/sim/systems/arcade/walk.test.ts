@@ -83,7 +83,7 @@ describe('walk inertia (Arcade only)', () => {
     const x = w.state.x[0] ?? 0;
     step(w, [0, 0]);
     const slid = (w.state.x[0] ?? 0) - x;
-    expect(slid).toBeGreaterThan(0);
+    expect(slid).toBeCloseTo(4.662, 3);
     expect(slid).toBeLessThan(sp);
     for (let i = 0; i < 6; i++) step(w, [0, 0]);
     const rest = w.state.x[0] ?? 0;
@@ -160,7 +160,7 @@ describe('backward walk (SIM_VERSION 67)', () => {
   it('walking away from the foe covers about BACKWARD_WALK_PM of the forward distance', () => {
     const fwd = run(Cmd.right);
     const back = run(Cmd.left);
-    expect(back).toBeGreaterThan(0);
+    expect(back).toBeCloseTo(40.95, 2);
     expect(back).toBeLessThan(fwd);
     expect(Math.abs(back - (fwd * BACKWARD_WALK_PM) / 1000)).toBeLessThan(fwd * 0.1);
   });
@@ -179,7 +179,7 @@ describe('backward walk (SIM_VERSION 67)', () => {
     for (let i = 0; i < 12; i++) step(w, [Cmd.up, 0]);
     const w2 = duel();
     for (let i = 0; i < 12; i++) step(w2, [Cmd.down, 0]);
-    expect(Math.abs((w.state.y[0] ?? 0) - y0)).toBeGreaterThan(0);
+    expect(Math.abs((w.state.y[0] ?? 0) - y0)).toBeCloseTo(77.35, 2);
     expect(Math.abs((w.state.y[0] ?? 0) - y0)).toBe(Math.abs((w2.state.y[0] ?? 0) - y0));
   });
 

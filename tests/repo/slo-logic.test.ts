@@ -58,7 +58,7 @@ describe('slo gate slots (replay 2026-12-01)', () => {
   });
   it('slots before 07:00 and after 22:59 are not counted; night does not break the streak', () => {
     const f = facts('2026-12-02T08:05', { verdicts: [{ sha: 'z000', endedMs: ms('2026-11-30T21:40'), verdict: 'pass' }] });
-    expect(gateMisses(f, table.params).length).toBeGreaterThan(0);
+    expect(gateMisses(f, table.params).length).toBe(16);
     expect(gateMisses(f, table.params).every((m) => !/ (0[0-6]|23):00$/.test(m.label))).toBe(true);
   });
 });
@@ -181,7 +181,7 @@ describe('slo rest finding cause', () => {
   it('a not-run rest status names the failed submit and its reason, not "not collected"', () => {
     const f = facts('2026-12-12T03:30', { rest: { state: 'not-run', startedMs: ms('2026-12-06T10:00'), reason: 'precheck failed at c7e7fa5; not submitted' } });
     const r = pick(f, 'rest');
-    expect(r.missed).toBeGreaterThan(0);
+    expect(r.missed).toBe(1);
     expect(r.cause).toContain('not-run (submit did not run: precheck failed at c7e7fa5; not submitted)');
     expect(r.cause).not.toContain('not collected');
   });

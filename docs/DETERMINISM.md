@@ -39,7 +39,7 @@ floats. Iterate entities in id order only.
 
 ## Time
 
-Time is the integer `tick`, at 50 Hz, so one tick is 20 ms. The wall clock lives only in the fixed-step driver
+Time is the integer `tick`, at 50 Hz, so one tick is 20 ms (`TICK_MS` in `src/core/data/types.ts`). The wall clock lives only in the fixed-step driver
 (`src/game/loop/fixed-step-driver.ts`), which injects it and calls `step` a whole number of times. Ability tables keep both the
 legacy milliseconds and the tick count (`cooldownTicks`, `durationTicks` in `src/core/data/abilities-a.ts`,
 `abilities-b.ts`); `src/core/data/abilities-b.test.ts` checks the conversion, including that delays that are not a multiple of
@@ -243,15 +243,23 @@ shifts the bits of the names sorted after it, which changes hashes only of match
 anyway. UI flags (`src/game/platform/flags.ts`) must not influence the sim and are not recorded. Unfinished
 sim work goes behind a default-off sim flag ([ADR 0013](adr/0013-trunk-based-wps-and-flags.md)).
 
+SIM_VERSION 168 (Arcade only; Classic bit-identical): magic slice M2a ([design/archon-magic.md](design/archon-magic.md)) adds the dark
+`withMagic` sim flag and one Int32 per team, `ArcadeT.magic` (`ARCADE_T` 26 -> 27, so `ARCADE_WORLD_BASE` moves by `TEAM_COUNT`).
+`withMagic` sorts between `withCrowdControl` and `withOverTime`, so the world flag bits of `withOverTime`, `withSummons`,
+`withWeather`, `xTrainingHitStun` and `yAssist` move up by one. Nothing reads or writes the field yet; with the flag off it stays 0
+(a property test pins it). The field is part of the hashed, snapshotted Arcade block, so Arcade hashes move; Classic has no
+Arcade block and sets none of the moved flags. Arcade goldens were re-recorded (inputs and events unchanged, only hashes and the
+header moved); Classic goldens change only in the `simVersion` header.
+
 ## Save format
 
 Saves are outside the hashed sim state and are never read by `step`. The format, versions and migrations are in
 [SAVE-FORMAT.md](SAVE-FORMAT.md) (code: `src/core/save/`). A save-affecting change needs a schema version, not a `SIM_VERSION`
 bump, unless it also changes sim inputs.
 
-SIM_VERSION 104 (Arcade only; Classic bit-identical): `JUGGLE_STUN_STEP` 2 -> 6 and `COMBO_STUN_CAP_TICKS` 150 -> 120, so juggle and combo stun are shorter. Arcade goldens and the Arcade baselines were re-recorded; Classic goldens change only in the `simVersion` header.
+SIM_VERSION 104 (Arcade only; Classic bit-identical): `JUGGLE_STUN_STEP` 2 -> 6 and `COMBO_STUN_CAP_TICKS` 150 -> 120 (both retuned later; now 4 and 60 in `src/core/data/arcade.ts`), so juggle and combo stun are shorter. Arcade goldens and the Arcade baselines were re-recorded; Classic goldens change only in the `simVersion` header.
 
-SIM_VERSION 118 (Arcade only; Classic bit-identical): super hits obey `SUPER_COMBO_STUN_CAP_TICKS` 80 (game ticks), so overlapping super chains are capped; a super landing on the stun-expiry tick still starts a new combo (see `ideas/done/super-stun-expiry-seam.md`). Race numbers retuned (R8). Arcade goldens and baselines were re-recorded; Classic goldens change only in the `simVersion` header.
+SIM_VERSION 118 (Arcade only; Classic bit-identical): super hits obey `SUPER_COMBO_STUN_CAP_TICKS` (80 when added in 118, retuned later; now 66) game ticks, so overlapping super chains are capped; a super landing on the stun-expiry tick still starts a new combo (see `ideas/done/super-stun-expiry-seam.md`). Race numbers retuned (R8). Arcade goldens and baselines were re-recorded; Classic goldens change only in the `simVersion` header.
 
 SIM_VERSION 119 (Arcade only; Classic bit-identical): closes the two v118 super-stun gaps. A super hit that would pass `SUPER_COMBO_STUN_CAP_TICKS` is clamped to the remaining room (it recovers with `stunCap` only at room 0), and an expired stun keeps its budget as `-comboStunTotal`, which a super landing within `STUN_IMMUNE_TICKS` of the expiry carries instead of starting a fresh chain. Plain hits still start fresh. Arcade goldens and baselines were re-recorded; Classic goldens change only in the `simVersion` header.
 

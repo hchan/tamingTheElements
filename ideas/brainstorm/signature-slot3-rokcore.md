@@ -6,7 +6,7 @@ priority: medium
 
 # Rokcore slot 3: Stone Husk (minion, earth)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../in-progress/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A hunched rock-crab walks in front of Rokcore and blocks shots; it does not attack. Shell of 40 hp.
@@ -25,7 +25,7 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 
 - 2026-12-11: Stone Shell 2v2 at 64 seeds: GO, largest move rokcore +1.7pp, stalemates 0, timeouts 0 ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)).
 - 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](../done/signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](../done/trap-flags-core-export.md)) remain.
-- 2026-12-11 progress: standalone Stone Husk painter `src/game/fx/stone-husk-paint.ts` (poses cast/idle/trigger/death, death fade, static reduced-motion pose) landed unhooked (work package rokcore-trap-painter); still open: hook into `paintTrap` (held), view wiring.
+- 2026-12-11 progress: standalone Stone Husk painter `src/game/fx/stone-husk-paint.ts` (poses cast/idle/trigger/death, death fade, static reduced-motion pose) landed unhooked (work package rokcore-trap-painter); hook into `paintTrap` is done (the `husk` branch, tested in src/game/fx/trap-paint-moth.test.ts); only the flag flip remains.
 
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [stone-husk-paint.ts](../../src/game/fx/stone-husk-paint.ts); hook-up is done, `husk` branch), AI plant ([rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md), match tests [ai-shell-chime-match-tests](../done/ai-shell-chime-match-tests.md)), balance GO ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)). Stale: AI rule, view painter, balance pass, ability-usage coverage. Open: Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit); Help (`enabledSignatureHeroes` in src/ui/screens/signature-traps.ts has no shell flag, so rokcore is left out; blocked by [trap-flags-core-export](../done/trap-flags-core-export.md)).
 

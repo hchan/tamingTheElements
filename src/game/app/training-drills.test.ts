@@ -6,8 +6,8 @@ describe('training combo drills', () => {
   it('every drill forces a real dummy mode and has a positive goal', () => {
     for (const d of DRILLS) {
       expect(DUMMY_MODES).toContain(d.dummy);
-      expect(d.goalHits).toBeGreaterThan(0);
     }
+    expect(DRILLS.map((d) => d.goalHits)).toEqual([3, 5, 2, 3]);
   });
 
   it('cycles off, each drill, then off', () => {

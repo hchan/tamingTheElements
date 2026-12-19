@@ -5,6 +5,8 @@ import { waitFor, waitForArena } from './support/wait';
 
 // Roster24 Glimmaw victory still (src/game/fx/victory-still.ts) on the Versus results behind ?ff=roster24: fetched only when
 // the screen shows. SHOT_DIR=<dir> saves a headless screenshot. Long gate (no @smoke): a real two-round fight, about 20 s.
+// Arena wait for these two-round specs: the test budget is 120 s and the fight takes about 20 s, so allow 90 s (the shared 55 s default timed out nykra on the PC full lane, 2026-12-18, under load).
+const ARENA_WAIT_LONG_MS = 90_000;
 const SUPER = 1 << 13;
 const SHOT_DIR = process.env['SHOT_DIR'];
 const ROUND = 90 + 30 + 120 + 60 + 71;
@@ -20,7 +22,7 @@ for (const hero of ['glimmaw', 'kindrel', 'umbrel', 'durrok', 'quarrak']) test(`
   await page.getByLabel('Your race').selectOption(hero);
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   expect(stillRequests).toEqual([]);
   for (let round = 0; round < 2; round++) {
@@ -46,7 +48,7 @@ for (const hero of ['umbrel', 'abyssor', 'nykra', 'glimmaw', 'quarrak', 'ouroth'
   await page.getByLabel('Your race').selectOption('fiara');
   await page.getByLabel('AI race').selectOption(hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   expect(koRequests).toEqual([]);
   for (let round = 0; round < 2; round++) {
@@ -71,7 +73,7 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
   await page.getByLabel('Your race').selectOption(side === 'win' ? 'hyalia' : 'fiara');
   await page.getByLabel('AI race').selectOption(side === 'win' ? 'fiara' : 'hyalia');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
@@ -99,7 +101,7 @@ for (const hero of ['fiara', 'cyclonius', 'wispera', 'lavax', 'morblass', 'echo'
   await page.getByLabel('Your race').selectOption(hero === 'fiara' ? 'glimmaw' : 'fiara');
   await page.getByLabel('AI race').selectOption(hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
@@ -133,7 +135,7 @@ for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins
   await page.getByLabel('Your race').selectOption(kind === 'victory' ? hero : 'fiara');
   await page.getByLabel('AI race').selectOption(kind === 'victory' ? 'fiara' : hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);

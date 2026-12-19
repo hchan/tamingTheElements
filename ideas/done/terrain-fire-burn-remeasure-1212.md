@@ -8,7 +8,7 @@ added: 2026-12-12
 
 Re-run of [terrain-fire-burn-measure](terrain-fire-burn-measure.md) (NO-GO on 2026-12-10, mainly because its withOverTime control was out of gate).
 Burning is now live in Arcade (SIM_VERSION 159) and the Arcade baselines are re-recorded (SIM_VERSION 163), so the control is simply the
-current baseline. Slice C fire half of [archon-terrain-rules](archon-terrain-rules.md).
+current baseline. Slice C fire half of [archon-terrain-rules](../in-progress/archon-terrain-rules.md).
 
 Method (measurement): `TERRAIN_FIRE_BURN_ENABLED = true` in a scratch edit of src/core/sim/arcade-numbers.ts, reverted before commit
 (`git diff main -- src tools` is empty); `balance:compare` (tools/sim/balance.ts), Arcade, same seeds as the baselines (default seeds, not

@@ -38,6 +38,16 @@ const s2c: Frame[] = [
   { t: 'error', code: ErrorCode.resting, retryAfterSec: 30, detail: 0 },
 ];
 
+/** A decode result is either an error with a known code and reason, or a frame that survives a re-encode. */
+function expectWellFormed(r: ReturnType<typeof decodeFrame>): void {
+  if (r.ok) {
+    expect(decodeFrame(encodeFrame(r.frame))).toEqual(r);
+  } else {
+    expect([ErrorCode.badFrame, ErrorCode.tooBig]).toContain(r.code);
+    expect(r.reason.length).toBeGreaterThan(0);
+  }
+}
+
 describe('codec', () => {
   it('round-trips every c2s frame', () => {
     for (const f of c2s) {
@@ -86,11 +96,13 @@ describe('codec', () => {
     // fuzz: every prefix and single-byte mutation decodes to a result
     for (const f of [...c2s, ...s2c]) {
       const b = encodeFrame(f);
-      for (let n = 0; n < b.length; n++) expect(() => decodeFrame(b.subarray(0, n))).not.toThrow();
+      // empty prefix is always a bad frame; every prefix yields a well-formed result
+      expect(decodeFrame(b.subarray(0, 0))).toMatchObject({ ok: false, code: ErrorCode.badFrame });
+      for (let n = 0; n < b.length; n++) expectWellFormed(decodeFrame(b.subarray(0, n)));
       for (let i = 0; i < b.length; i++) {
         const m = b.slice();
         m[i] = (m[i] as number) ^ 0xff;
-        expect(() => decodeFrame(m)).not.toThrow();
+        expectWellFormed(decodeFrame(m));
       }
     }
   });

@@ -10,13 +10,15 @@ import { AMBIENT_LAYERS, LAYERS, WEATHER_TEXTURES } from './weather-particles';
 describe('overlay layers', () => {
   it('every non-clear state of every stage has layers; clear has none', () => {
     expect(OVERLAY_LAYERS.clear).toEqual([]);
+    const counts: Record<string, number> = {};
     for (const el of ELEMENTS) {
       for (const st of AMBIENT_STATES[el]) {
         const layers = overlayLayers(st, false);
-        expect(layers.length, `${el}/${st}`).toBeGreaterThan(0);
+        counts[`${el}/${st}`] = layers.length;
         for (const l of layers) expect(WEATHER_TEXTURES).toContain(l.tex);
       }
     }
+    expect(counts).toEqual({ "fire/heatHaze": 2, "fire/ashFall": 3, "water/fog": 2, "water/rain": 3, "water/storm": 3, "earth/dust": 2, "earth/sandstorm": 3, "air/wind": 3, "air/lightning": 2 });
   });
   it('reuses the cast weather presets by reference where the look matches', () => {
     expect(OVERLAY_LAYERS.rain).toBe(LAYERS[1]);

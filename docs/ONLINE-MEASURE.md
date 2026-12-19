@@ -30,7 +30,7 @@ next to the measurements as such: "about 67 billed msgs/s per match" and "90-120
 
 ```
 pnpm online:measure [--ticks 3000] [--batch-every 1] [--profile ideal|typical|bad] [--latency ms] [--jitter ms] [--dup pct] [--reorder pct] [--loss pct]
-                    [--delay 2] [--rollback 6] [--seed 11] [--json]
+                    [--delay 2] [--rollback <contract value>] [--seed 11] [--no-catch-up] [--json]
 ```
 
 Text table by default, the full report as JSON with `--json`. Exit code 0 when the final hashes are equal, 1 when not, 2 on a usage error.
@@ -41,7 +41,7 @@ Text table by default, the full report as JSON with `--json`. Exit code 0 when t
 nothing is lost, only delayed by up to N-1 updates. `setHidden`, `forfeit` and the update that ends the match or the link send at once. The relay's MATCH_START carries
 `batchEvery`; the harness passes the value to `RelayCore` and to both sessions. Game code passes it through: `Arena.ts` hands MATCH_START's `batchEvery` and `inputDelay` to the session. Recommended live values are 3 and 4 (see ONLINE-PROTOCOL.md section 9).
 
-## Sample (3000 ticks, `typical` profile, rollback window 6, input delay 2; all measurement, local harness, virtual clock)
+## Sample (3000 ticks, `typical` profile, rollback window 6 (samples measured before the window became 8 in c91977e45, 2026-11-26; current `ROLLBACK_WINDOW` is 8), input delay 2; all measurement, local harness, virtual clock)
 
 | batchEvery | msgs/s per match | bytes/s | one-way ms p50 / p95 / max | rollbacks | stalls | hashes equal |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ near the "poor" threshold in `link-quality.ts`, which supports open question 2 i
 
 ## Stalls by `batchEvery` and input delay (re-measured after WP-ONLINE-FIX-CLIENT)
 
-3000 ticks, rollback window 6, summed over both sessions; measurement, local harness, virtual clock, matchId reset per match. The stall column of the sample table
+3000 ticks, rollback window 6 (measured before the window became 8; current `ROLLBACK_WINDOW` is 8), summed over both sessions; measurement, local harness, virtual clock, matchId reset per match. The stall column of the sample table
 above predates the per-match transport reset and is not comparable.
 
 | profile | batchEvery | inputDelay | stalls | hashes equal |

@@ -7,7 +7,7 @@ describe('glimmaw fx', () => {
     expect(lureOrb(0, 0, 0, LURE_TICKS + 1, false)).toBeUndefined();
   });
   it('lure hangs on the side the caster faces', () => {
-    expect(lureOrb(0, 0, 0, 20, false)?.bulb.x).toBeGreaterThan(0);
+    expect(lureOrb(0, 0, 0, 20, false)?.bulb.x).toBe(64);
     expect(lureOrb(0, 0, 4, 20, false)?.bulb.x).toBeLessThan(0);
   });
   it('lure fades out and keeps its core inside the bulb', () => {

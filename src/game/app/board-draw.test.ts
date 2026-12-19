@@ -78,7 +78,8 @@ describe('itemStyle', () => {
   it('insets and outlines power points and pieces so they stay visible on a same-colour band', () => {
     const pt = itemStyle({ kind: 'point', rect, color: 1, element: 'fire' });
     const pc = itemStyle({ kind: 'piece', rect, color: 1, text: 'x 1', pieceId: 1, side: 0 });
-    for (const st of [pt, pc]) { expect(st.inset).toBeGreaterThan(0); expect(st.outline).toBeDefined(); }
+    expect([pt.inset, pc.inset]).toEqual([0.28, 0.16]);
+    expect([pt.outline, pc.outline]).toEqual([0xffffff, 0x24202c]);
     expect(pc.round).toBe(true);
   });
   it('fills cells and bands edge to edge', () => {

@@ -19,7 +19,7 @@ describe('hyalia / zephra / abyssor cast fx', () => {
     expect(first?.rings).toEqual([]);
     expect(first?.motes.length).toBe(10);
     expect(bellPulse(0, 0, 0, true)?.rings.length).toBe(3);
-    expect(bellPulse(0, 0, 10, false)?.rings.length).toBeGreaterThan(0);
+    expect(bellPulse(0, 0, 10, false)?.rings.length).toBe(3);
     expect(bellPulse(0, 0, BELL_TICKS + 1, false)).toBeUndefined();
     expect(staticMote(0, 0, 0, 5, false)?.bolt.length).toBe(16);
     expect(staticMote(0, 0, 0, MOTE_TICKS + 1, false)).toBeUndefined();
@@ -32,7 +32,7 @@ describe('hyalia / zephra / abyssor cast fx', () => {
     expect(late).toBeGreaterThan(early);
   });
   it('mote flies the way the caster faces', () => {
-    expect(staticMote(0, 0, 0, 10, false)?.head.x).toBeGreaterThan(0);
+    expect(staticMote(0, 0, 0, 10, false)?.head.x).toBe(110);
     expect(staticMote(0, 0, 4, 10, false)?.head.x).toBeLessThan(0);
   });
   it('pull lashes out to its reach, then hauls back', () => {

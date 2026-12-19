@@ -34,7 +34,7 @@ describe('rounds and tag (rule: patches redrawn each round; the active hero\'s e
     }
     expect(rounds).toEqual([1, 2, 3]);
     const stage = stageOf(w.state);
-    expect(stage).toBeGreaterThan(0);
+    expect(stage).toBe(1);
     expect(w.state.arcade[AW(ArcadeW.terrainGen)]).toBe(3);
     expect(new Set(first.map((r) => r.join())).size).toBe(3);
     for (const r of first) expect(r.length).toBeGreaterThanOrEqual(TERRAIN_COUNT_MIN);
@@ -147,6 +147,7 @@ describe('determinism', () => {
     expect(ArcadeW.patches + PATCH_MAX * 4).toBe(TRAP_TABLE);
     expect(TRAP_TABLE + TRAP_WORLD_MAX * TRAP_STRIDE).toBe(HAZARD_BASE);
     expect(HAZARD_BASE + HAZARD_STRIDE).toBe(ARCADE_W);
-    expect(ArcadeT.supportReadyAt).toBe(ARCADE_T - 1);
+    expect(ArcadeT.supportReadyAt).toBe(ARCADE_T - 2);
+    expect(ArcadeT.magic).toBe(ARCADE_T - 1);
   });
 });

@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
+import { repoRedSuffix, takeRepoRed } from './mq-repo-red-note';
 import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
@@ -13,6 +14,8 @@ import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
 import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
+import { gitHealDeps, healDeletedTests } from './mq-auto-merge-main';
+import { EXIT_DELETED_TESTS } from './mq-rc';
 import { sleep } from '../sleep';
 
 async function main(): Promise<void> {
@@ -27,6 +30,7 @@ async function main(): Promise<void> {
   // Every rewrite re-reads the live file and renames a temp over it, so a plain `>>` append from mq-add.sh is never lost.
   const tmp = `${q}.rewrite.tmp`;
   const io: QueueIo = { read: () => readFileSync(q, 'utf8'), size: () => statSync(q).size, writeTmp: (t) => writeFileSync(tmp, t), commit: () => renameSync(tmp, q) };
+  const healed = new Set<string>(); // rc 9 auto-heal runs once per branch
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
@@ -55,9 +59,16 @@ async function main(): Promise<void> {
       await sleep(30000);
       continue;
     }
+    if (mergeRc === EXIT_DELETED_TESTS && !healed.has(branch)) {
+      healed.add(branch);
+      if (healDeletedTests(branch, gitHealDeps)) {
+        console.log(`mq: ${branch} rc=9 auto-healed (merged main, restored deleted test files); requeued once`);
+        continue; // the row stays; the next pass re-runs merge:queue
+      }
+    }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
-    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${refusalSuffix(rc)}`;
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${refusalSuffix(rc)}`;
     console.log(done);
     appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
     if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it

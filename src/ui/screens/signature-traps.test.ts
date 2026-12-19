@@ -25,7 +25,7 @@ describe('signature traps', () => {
   });
 
   it('every enabled hero has a variant with a non-empty name and effect', () => {
-    expect(heroes.length).toBeGreaterThan(0);
+    expect(heroes).toHaveLength(9);
     expect(variants.map((v) => v.heroId)).toEqual(heroes);
     for (const v of variants) {
       expect(v.name.trim()).not.toBe('');
