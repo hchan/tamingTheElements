@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-19
 priority: medium
 size: S
@@ -15,3 +15,5 @@ Cause: no assertion raced; the test (six selects, FIGHT intro of 91 ticks, 300 l
 Fix: `test.slow()` on this test (spec only, no src/core).
 
 Before run (round 1): `--grep "3v3 duel" --repeat-each 20`: 20 passed, 0 failed (PC job raw-20261219-204619-short-20b420, sha dd94801). Not reproduced at lower load; the fix is made because the 60 s timeout in the failing log is unambiguous.
+
+After run (round 1): same command, 20 passed, 0 failed (raw-20261219-205634-short-b80a24, sha aa7c227). Proof is weak by nature (before also green); the fix is a timeout budget matching the logged 60 s timeout.
