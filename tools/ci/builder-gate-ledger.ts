@@ -19,6 +19,12 @@ export interface BuilderGateRow {
   branch: string;
   sha: string;
   subject?: string;
+  /** gpu-queue owner namespace the job was submitted under (a worktree's own, not main's). */
+  owner?: string;
+  /** Submit time, epoch ms. */
+  submittedAt?: number;
+  /** First collect that saw the job `missing` (ages old rows that have no submittedAt). */
+  firstMissingAt?: number;
   /** PASS/FAIL line already printed (a failed mq-add retries without printing PASS again). */
   reported?: boolean;
   /** mq-add succeeded (collector) or the wrapper queued the branch itself. */
@@ -98,9 +104,19 @@ export function firstFailingTest(log: string): string {
 
 export interface MqResult { ok: boolean; line: string }
 
+/** A job that never reached a verdict and is still unknown to the server after this long is reported as MISSING. */
+export const MISSING_AFTER_MS = 3 * 3_600_000;
+
+type CollectQueue = Pick<GateQueue, 'state' | 'poll' | 'rawState'>;
+
 export interface CollectDeps {
   dir: string;
-  queue: Pick<GateQueue, 'state' | 'poll'>;
+  queue: CollectQueue;
+  /** Queue for a job's submit-time owner namespace; defaults to `queue`. */
+  queueFor?: (owner: string | undefined) => CollectQueue;
+  /** Owner of an old row that recorded none, derived from its `worktree-<name>` branch. */
+  ownerFromBranch?: (branch: string) => string | undefined;
+  now?: () => number;
   /** Fetches the job log text; may throw. */
   log: (jobId: string) => Promise<string>;
   mqAdd: (branch: string, subject: string) => MqResult;
@@ -116,8 +132,25 @@ export async function collectBuilderGates(d: CollectDeps): Promise<void> {
   for (const snap of readRows(d.dir)) {
     if (snap.collected) continue;
     try {
-      if (!d.queue.state || (await d.queue.state(snap.jobId)) !== 'final') continue;
-      const rc = await d.queue.poll(snap.jobId);
+      const owner = snap.owner ?? d.ownerFromBranch?.(snap.branch);
+      const queue = d.queueFor?.(owner) ?? d.queue;
+      if (!queue.state) continue;
+      const st = await queue.state(snap.jobId);
+      if (st === 'missing') { reportMissing(d, snap.jobId); continue; }
+      if (st !== 'final') continue;
+      const raw = await queue.rawState?.(snap.jobId);
+      if (raw === 'cancelled' || raw === 'lost') {
+        withLock(d.dir, () => {
+          const rows = readRows(d.dir);
+          const row = rows.find((r) => r.jobId === snap.jobId);
+          if (!row || row.collected) return;
+          d.out(`${raw.toUpperCase()} ${row.branch} ${row.jobId}`);
+          row.collected = true;
+          writeRows(d.dir, rows);
+        });
+        continue;
+      }
+      const rc = await queue.poll(snap.jobId);
       if (rc === undefined) continue;
       let log = '';
       if (rc !== 0) { try { log = await d.log(snap.jobId); } catch { /* log unavailable */ } }
@@ -141,6 +174,22 @@ export async function collectBuilderGates(d: CollectDeps): Promise<void> {
       });
     } catch { /* PC unreachable: retry next tick */ }
   }
+}
+
+/** Ages a `missing` row (stamping its first sighting when it has no submit time); after MISSING_AFTER_MS prints one MISSING line and collects it. */
+function reportMissing(d: CollectDeps, jobId: string): void {
+  const now = (d.now ?? Date.now)();
+  withLock(d.dir, () => {
+    const rows = readRows(d.dir);
+    const row = rows.find((r) => r.jobId === jobId);
+    if (!row || row.collected) return;
+    const since = row.submittedAt ?? row.firstMissingAt;
+    if (since === undefined) { row.firstMissingAt = now; writeRows(d.dir, rows); return; }
+    if (now - since <= MISSING_AFTER_MS) return;
+    d.out(`MISSING ${row.branch} ${row.jobId} (resubmit)`);
+    row.collected = true;
+    writeRows(d.dir, rows);
+  });
 }
 
 /** Real mq-add: `~/claudetmp/mq-add.sh <branch> <subject>`; returns ok plus its one-line proof, or a failure note. */

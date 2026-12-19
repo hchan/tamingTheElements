@@ -18,6 +18,7 @@ import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
+import { ownerId } from '../gpu-queue/client';
 import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -97,7 +98,7 @@ export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | u
         const repo = repoRoot();
         const git = (a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', timeout: 30_000 }).trim();
         const dir = resolve(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), 'tte-gate');
-        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, ...(subject !== undefined ? { subject } : {}) });
+        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, owner: ownerId(process.env, repo), submittedAt: Date.now(), ...(subject !== undefined ? { subject } : {}) });
       } catch { /* the ledger is an extra; the wrapper still waits */ }
     },
   };

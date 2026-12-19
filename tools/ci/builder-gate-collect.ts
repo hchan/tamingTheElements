@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { collectBuilderGates, ledgerFile, realMqAdd } from './builder-gate-ledger';
 import { UNIT_LANE } from './gate-pc';
+import { ownerId } from '../gpu-queue/client';
 import { realQueue } from './pc-gate-real';
 import { redact } from './redact';
 
@@ -18,8 +19,18 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const dir = gateDir(repo);
   if (!existsSync(ledgerFile(dir))) return 0;
   const queue = realQueue(process.env, repo, UNIT_LANE);
+  const byOwner = new Map<string, ReturnType<typeof realQueue>>();
+  const queueFor = (owner: string | undefined): ReturnType<typeof realQueue> => {
+    if (!owner) return queue;
+    let q = byOwner.get(owner);
+    if (!q) { q = realQueue({ ...process.env, TTE_JOBS_OWNER: owner }, repo, UNIT_LANE); byOwner.set(owner, q); }
+    return q;
+  };
   await collectBuilderGates({
-    dir, queue, mqAdd: realMqAdd,
+    dir, queue, queueFor,
+    /** `worktree-<name>` branches ran in `<repo>/.claude/worktrees/<name>` (ownerId falls back to the path when that is gone). */
+    ownerFromBranch: (b) => (b.startsWith('worktree-') ? ownerId(process.env, join(repo, '.claude', 'worktrees', b.slice('worktree-'.length))) : undefined),
+    mqAdd: realMqAdd,
     out: (l) => { console.log(redact(l)); },
     log: async (id) => {
       const dest = join(repo, '.scratch', 'builder-gate', id.replace(/[^\w.-]/g, '_'));
