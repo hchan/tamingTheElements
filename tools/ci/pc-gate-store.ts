@@ -28,6 +28,8 @@ export type StoredStatus = PcGateStatus & {
   stalledKeys?: string[];
   /** Episode key of the last stale-verdict line written (one line per episode). */
   staleKey?: string | null;
+  /** Sha whose rc=124 timeout was already requeued once (pc-gate-requeue.ts). */
+  timeoutRequeuedSha?: string | null;
   /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
   unreadable?: string;
 };
