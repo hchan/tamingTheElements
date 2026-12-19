@@ -27,7 +27,7 @@ All numbers are estimates until the M10 measurement.
   withWeather (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
-- File sizes: `src/core/sim/view.ts` 502 lines, `src/core/agents/observation.ts` 510 (already over 500: add reads
+- File sizes: `src/core/sim/view.ts` 506 lines, `src/core/agents/observation.ts` 517 (already over 500: add reads
   through a helper, net growth at most 3 lines each). No source line-cap test exists (only CSS, 800).
 
 ## Decisions (1 to 15)
@@ -137,7 +137,7 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
   on), new `systems/arcade/spell-remove.ts` (scan foe entries in index order, strict `<` Manhattan), a one-entry
   remove helper exported from `systems/arcade/trap.ts` only if no existing one fits (`douseTraps` is box-based,
   `clearTraps` clears all). Tests: nearest foe entry, tie to lowest index, own traps kept, refusal without target.
-- M7 read facades (hash-neutral): new src/core/sim/magic-read.ts (planned), `src/core/sim/view.ts`
+- M7 read facades (hash-neutral): new `src/core/sim/magic-read.ts` (built), `src/core/sim/view.ts`
   (`RenderArcade.magic: [number, number]`, about 3 lines), `src/core/agents/observation.ts` (fold ticks-to-afford into
   `cleanseIn`, `elemIn` and the support readiness under the flag, about 2 lines). Tests: view values, observation
   unchanged with the flag off. Can run any time after M2b.
