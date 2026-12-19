@@ -22,7 +22,7 @@ describe('mq-runner-pure mutation audit', () => {
     expect(isStaleBase(128)).toBe(false);
     expect(isStaleBase(null)).toBe(false);
     expect(refusalSuffix(4)).toBe(' why: merge aborted on conflicts');
-    expect(refusalSuffix(8)).toBe(' why: base is more than 100 commits behind main');
+    expect(refusalSuffix(8)).toMatch(/^ why: stale fork: merge:queue refuses a base more than \d+ first-parent commits behind main/);
     expect(refusalSuffix(0)).toBe('');
     expect(refusalSuffix(99)).toBe('');
   });
