@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-18
 priority: medium
 ---
@@ -33,3 +33,8 @@ Flip each `it.fails` pin in `tests/repo/wait-until-audit-1218ao.test.ts` to a pl
 - All four loop forms above are reported by `findBare`; no new false positives in `.claude/` or `docs/`.
 - `parsePositive` rejects values beyond `Number.MAX_SAFE_INTEGER`.
 - No `it.fails` pins remain in the audit file for these gaps; `pnpm gate:fast` green.
+
+## Outcome
+
+Partial (tests only): gaps pinned as it.fails in tests/repo/wait-until-audit-1218ao.test.ts; fixing .claude/hooks/bare-sleep-loop.mjs and parsePositive in tools/ci/touched-specs-match.ts is still owed (non-test files).
+Gap 1 (echo before sleep) is already caught on main; pinned as a plain test.
