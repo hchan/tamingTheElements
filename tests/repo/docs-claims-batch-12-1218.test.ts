@@ -15,7 +15,7 @@ const scripts = (): Record<string, string> => (JSON.parse(read('package.json')) 
 function citedPaths(doc: string): string[] {
   const out = new Set<string>();
   for (const m of doc.matchAll(/(?<![\w./-])((?:src|tests|tools|docs|\.claude)\/[A-Za-z0-9_./-]+\.(?:ts|md|json|py|sh|css))/g)) {
-    out.add(m[1]);
+    out.add(m[1] ?? '');
   }
   return [...out];
 }
@@ -57,7 +57,7 @@ describe('.claude/agents claims', () => {
   it('commands the agents quote point at test files that exist', () => {
     const all = AGENTS.map((a) => read(`.claude/agents/${a}.md`)).join('\n');
     for (const m of all.matchAll(/vitest run --project (\w+) ([^\s<`]+)`/g)) {
-      expect(existsSync(m[2]), m[2]).toBe(true);
+      expect(existsSync(m[2] ?? ''), m[2]).toBe(true);
     }
   });
 });
@@ -166,7 +166,7 @@ describe('SECURITY.md and legacy ARCHIVE claims', () => {
     expect(doc).toContain('.gitleaksignore');
     expect(existsSync('.gitleaksignore')).toBe(true);
     expect(existsSync('.github/workflows/secrets.yml')).toBe(true);
-    for (const m of doc.matchAll(/\]\((docs\/[^)#\s]+)/g)) expect(existsSync(m[1]), m[1]).toBe(true);
+    for (const m of doc.matchAll(/\]\((docs\/[^)#\s]+)/g)) expect(existsSync(m[1] ?? ''), m[1]).toBe(true);
   });
 
   it('oracle scripts exist and settings deny the credentials file', () => {
@@ -178,8 +178,8 @@ describe('SECURITY.md and legacy ARCHIVE claims', () => {
   it('ARCHIVE.md: pnpm scripts it names exist', () => {
     const doc = read('docs/legacy/ARCHIVE.md');
     for (const m of doc.matchAll(/pnpm ([a-z][\w:-]*)/g)) {
-      if (['install', 'exec', 'run'].includes(m[1])) continue;
-      expect(scripts()[m[1]], m[1]).toBeDefined();
+      if (['install', 'exec', 'run'].includes(m[1] ?? '')) continue;
+      expect(scripts()[m[1] ?? ''], m[1]).toBeDefined();
     }
   });
 });
