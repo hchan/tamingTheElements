@@ -2,10 +2,31 @@
 import { spawnSync, execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, basename, resolve } from 'node:path';
-import { busyFromLsof, cleanupPlan, OWED_LEDGER, resolveIdeasRebase, resolveLedgerConflict } from './merge-queue-pure';
+import { busyFromLsof, cleanupPlan, OWED_LEDGER, parseMergeTreeConflicts, resolveIdeasRebase, resolveLedgerConflict, type RefreshResult } from './merge-queue-pure';
 import type { Args } from './merge-queue-args';
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
+
+/** True when `branch` is checked out in some worktree. */
+export function branchHasWorktree(branch: string, cwd?: string): boolean {
+  return execFileSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8', cwd }).split('\n').includes(`branch refs/heads/${branch}`);
+}
+
+/**
+ * Checkout-free refresh of a worktree-less branch: `git merge-tree --write-tree branch main`, and when clean a merge commit (parents branch, main)
+ * moved in with an atomic update-ref that names the old sha. On conflicts nothing is written and the conflicting files are returned.
+ */
+export function refreshWithoutWorktree(branch: string, cwd?: string, into = 'HEAD'): RefreshResult {
+  const run = (a: string[]) => spawnSync('git', a, { encoding: 'utf8', cwd });
+  const old = run(['rev-parse', '--verify', `refs/heads/${branch}`]).stdout.trim();
+  const mt = run(['merge-tree', '--write-tree', '--name-only', branch, into]);
+  if (mt.status === 1) return { ok: false, conflicts: parseMergeTreeConflicts(mt.stdout) };
+  const tree = mt.stdout.split('\n')[0]?.trim() ?? '';
+  if (mt.status !== 0 || !old || !tree) return { ok: false, conflicts: [] };
+  const c = run(['commit-tree', tree, '-p', branch, '-p', into, '-m', `Merge main into ${branch} (refresh fork point for merge:queue)`]).stdout.trim();
+  if (!c) return { ok: false, conflicts: [] };
+  return run(['update-ref', `refs/heads/${branch}`, c, old]).status === 0 ? { ok: true } : { ok: false, conflicts: [] };
+}
 
 /** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
 export function rebaseInWorktree(branch: string): boolean {
