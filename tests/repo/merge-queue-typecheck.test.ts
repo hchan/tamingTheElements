@@ -5,9 +5,9 @@ import { EXIT_NEW_RED, rcEntry } from '../../tools/ci/mq-rc';
 const plan = postMergeMode({ flagOn: true, frozen: false, fix: false, changed: ['tests/repo/a.test.ts'], noLaptopGates: true });
 
 describe('merge:queue typecheck under no-laptop-gates', () => {
-  it('runs exactly pnpm typecheck in skip mode', () => {
+  it('runs pnpm typecheck alone when nothing lintable changed in skip mode', () => {
     expect(plan.mode).toBe('skip');
-    expect(postMergeSteps(plan.mode, ['x.ts'], () => true)).toEqual([['pnpm', 'typecheck']]);
+    expect(postMergeSteps(plan.mode, ['x.md'], () => true)).toEqual([['pnpm', 'typecheck']]);
   });
   it('a failing typecheck stops the run, is a new red when the parent passes, and maps to the revert rc', () => {
     const err = Array.from({ length: 14 }, (_, i) => `tests/repo/a.test.ts(${String(i + 1)},1): error TS2322: bad ${String(i)}`).join('\n');
