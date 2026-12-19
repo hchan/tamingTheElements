@@ -15,6 +15,7 @@ import { kindOf } from './terrain';
 import { MagicSpell } from '../../../data/arcade-magic';
 import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
 import { applyFreeze, freezeTarget } from './spell-freeze';
+import { applyRemove, removeTarget } from './spell-remove';
 
 /**
  * The elemental ability (FUN-DESIGN 2.24, ideas/in-progress/elemental-ability.md): `Cmd.elemental` (bit 10, buffered)
@@ -25,6 +26,7 @@ import { applyFreeze, freezeTarget } from './spell-freeze';
  * Blast and tidal slows. Void heroes have none.
  */
 
+const VOID = 5; // the weather kind of void (WEATHER_ELEMENTS row 5); its elemental cooldown is 0
 const WATER = 2;
 const FIRE = 1;
 const AIR = 4;
@@ -44,6 +46,17 @@ export function castElemental(world: SimWorld, sink: EventSink, team: number): v
   const cooldown = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
   const e = id * ARCADE_E;
   const g = now(s);
+  if (magicOn(s) && kind === VOID) { // withMagic: void's elemental is Remove
+    const slot = removeTarget(world, team, id);
+    if (slot < 0 || g < (s.arcade[e + ArcadeE.elemReadyAt] ?? 0)) return; // no foe trap in reach: nothing spent, press kept
+    const lockTicks = trySpell(world, team, MagicSpell.Remove);
+    if (lockTicks === MAGIC_REFUSED) return;
+    s.arcade[e + ArcadeE.elemReadyAt] = g + lockTicks;
+    applyRemove(world, sink, slot);
+    usePress(s, team, Press.elemental);
+    sink.emit(id, SimEventKind.elementalCast, { element: kind, team, cleared: 0 });
+    return;
+  }
   if (cooldown === 0 || g < (s.arcade[e + ArcadeE.elemReadyAt] ?? 0)) return;
   let lock = cooldown;
   if (magicOn(s) && kind === WATER) { // withMagic: water's elemental is Freeze, not its Cleanse duplicate
