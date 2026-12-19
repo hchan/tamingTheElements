@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
-import { MAGIC_ORB_COUNT, magicOrbs, magicSeen } from './magic-orbs';
+import { MAGIC_ORB_COUNT, MAGIC_PER_ORB, magicSeen } from './magic-orbs';
 
 /**
  * Magic orbs in the Hud scene (docs/design/archon-magic.md, M6b): three orbs per team under the bar, read only from
@@ -12,8 +12,9 @@ import { MAGIC_ORB_COUNT, magicOrbs, magicSeen } from './magic-orbs';
 
 export const ORB_RADIUS = 7;
 export const ORB_GAP = 20;
-export const ORB_Y = 96;
-const ORB_FONT_PX = 10;
+/** Below the status-chip rows (two rows of 16 px chips from CHIP_Y, see `orbRect`), so orbs and chips never share pixels. */
+export const ORB_Y = 134;
+const ORB_FONT_PX = 16;
 const ORB_DEPTH = 99;
 const TEXT_GAP = 12;
 const FULL = 0xe6c86a;
@@ -30,6 +31,15 @@ export function orbsWord(orbs: number): string {
   return `${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'}`;
 }
 
+const TEXT_W = 64;
+const ORB_H = 20;
+
+/** The box the orbs and their word fill for `team` (x, y, w, h in Hud px). */
+export function orbRect(team: number): { x: number; y: number; w: number; h: number } {
+  const w = MAGIC_ORB_COUNT * ORB_GAP + TEXT_W;
+  return { x: team === 0 ? slimBar(0).minX : slimBar(1).maxX - w, y: ORB_Y - ORB_H / 2, w, h: ORB_H };
+}
+
 export class MagicOrbsView {
   private gfx: Phaser.GameObjects.Graphics | undefined;
   private readonly texts: (Phaser.GameObjects.Text | undefined)[] = [];
@@ -42,13 +52,15 @@ export class MagicOrbsView {
     if (magic === undefined || !(this.seen = magicSeen(this.seen, magic))) return;
     const g = (this.gfx ??= this.scene.add.graphics().setDepth(ORB_DEPTH));
     g.clear();
-    for (const team of [0, 1]) {
-      const m = magicOrbs(magic[team] ?? 0);
+    for (let team = 0; team < 2; team++) {
+      const v = magic[team] ?? 0;
+      const whole = Math.min(MAGIC_ORB_COUNT, Math.floor(Math.max(0, v) / MAGIC_PER_ORB));
+      const partial = whole >= MAGIC_ORB_COUNT ? 0 : Math.max(0, v) / MAGIC_PER_ORB - whole;
       for (let i = 0; i < MAGIC_ORB_COUNT; i++) {
         const x = orbX(team, i);
         g.fillStyle(EMPTY, 1).fillCircle(x, ORB_Y, ORB_RADIUS);
-        if (i < m.orbs) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, ORB_RADIUS);
-        else if (i === m.orbs && m.partial > 0) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, Math.max(1, ORB_RADIUS * m.partial));
+        if (i < whole) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, ORB_RADIUS);
+        else if (i === whole && partial > 0) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, Math.max(1, ORB_RADIUS * partial));
         g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : EDGE, 1).strokeCircle(x, ORB_Y, ORB_RADIUS);
       }
       let t = this.texts[team];
@@ -56,7 +68,7 @@ export class MagicOrbsView {
         t = hudText(this.scene, ORB_FONT_PX).setOrigin(team === 0 ? 0 : 1, 0.5);
         this.texts[team] = t;
       }
-      const word = orbsWord(m.orbs);
+      const word = orbsWord(whole);
       if (t.text !== word) t.setText(word);
       t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(true).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), ORB_Y);
     }

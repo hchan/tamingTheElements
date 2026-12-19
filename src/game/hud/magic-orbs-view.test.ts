@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { MAGIC_SPELLS, MagicSpell } from '../../core/data/arcade-magic';
 import { elementalSpell } from '../../core/sim/magic-read';
-import { orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
+import type Phaser from 'phaser';
+import { MagicOrbsView, orbRect, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
+import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
+import { slimBar } from './slim-hud';
 import { CLEANSE_ORBS, elementalOrbs, magicSeen, needsOrbsNote } from './magic-orbs';
 import { bar, arc } from './action-bar-testkit';
 import { buildSlots, DEFAULT_KEY_LABELS } from './action-bar';
@@ -42,5 +45,55 @@ describe('magic orbs wiring', () => {
     expect(orbX(1, 0) - orbX(1, 1)).toBe(ORB_GAP);
     expect(orbsWord(1)).toBe('1 orb');
     expect(orbsWord(3)).toBe('3 orbs');
+  });
+});
+
+interface Counts { gfx: number; text: number; destroyed: number }
+function stubScene(c: Counts): Phaser.Scene {
+  const chain = (): unknown => {
+    const o: Record<string, unknown> = { text: '' };
+    for (const m of ['setDepth', 'setOrigin', 'setColor', 'setVisible', 'setPosition', 'clear', 'fillStyle', 'fillCircle', 'lineStyle', 'strokeCircle']) o[m] = () => o;
+    o['setText'] = (t: string) => { o['text'] = t; return o; };
+    o['destroy'] = () => { c.destroyed++; };
+    return o;
+  };
+  return {
+    scale: { width: 1280, height: 720 },
+    add: { graphics: () => { c.gfx++; return chain(); }, text: () => { c.text++; return chain(); } },
+  } as unknown as Phaser.Scene;
+}
+
+describe('MagicOrbsView', () => {
+  it('creates nothing while magic stays 0, creates once, reuses, and destroy clears the latch', () => {
+    const c: Counts = { gfx: 0, text: 0, destroyed: 0 };
+    const v = new MagicOrbsView(stubScene(c));
+    for (let i = 0; i < 5; i++) v.draw([0, 0], false);
+    v.draw(undefined, false);
+    expect(c).toEqual({ gfx: 0, text: 0, destroyed: 0 });
+    v.draw([1000, 1000], false);
+    v.draw([1500, 3000], false);
+    expect(c).toEqual({ gfx: 1, text: 2, destroyed: 0 });
+    v.destroy();
+    expect(c.destroyed).toBe(3);
+    v.draw([0, 0], false);
+    expect(c).toMatchObject({ gfx: 1, text: 2 });
+  });
+});
+
+describe('orb rect clears the status-chip rows', () => {
+  const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  it('does not intersect the worst-case chip block (CHIP_MAX chips, 16 px text boost) for either team', () => {
+    const k = 16 / CHIP_FONT;
+    const w = Math.round(CHIP_W * k);
+    const h = Math.round(16 * k);
+    const gap = Math.round(CHIP_GAP * k);
+    const bar = (t: number) => slimBar(t);
+    const perRow = Math.max(1, Math.floor((460 + gap) / (w + gap)));
+    const rows = Math.ceil(CHIP_MAX / perRow);
+    for (const team of [0, 1]) {
+      const chips = { x: bar(team).minX, y: CHIP_Y, w: 460, h: rows * (h + gap) };
+      expect(hit(orbRect(team), chips), `team ${String(team)}`).toBe(false);
+    }
   });
 });
