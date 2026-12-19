@@ -353,7 +353,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed, noLaptopGates: noLaptopGatesOn(process.cwd()) });
-  const label = plan.mode === 'skip' ? 'typecheck only (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
+  const label = plan.mode === 'skip' ? 'typecheck + eslint (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'skip') console.log(`merge:queue: ${plan.reason}`);
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);

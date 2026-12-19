@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
+import { lintableChanged } from './merge-queue-lint';
 import { parseOwed, type OwedRerun } from './owed-reruns';
 import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
@@ -130,7 +131,7 @@ export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoo
 
 /** Cheap check commands (as `corepack` args): typecheck, depcruise (core-only-via-index slips past typecheck), plus eslint on the changed lintable files that still exist. */
 export function cheapCheckSteps(changed: readonly string[], exists: (p: string) => boolean): string[][] {
-  const lint = changed.filter((p) => /\.(ts|tsx|mts|cjs|js|mjs)$/.test(p) && exists(p));
+  const lint = lintableChanged(changed, exists);
   const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
   const ratchets = ratchetTestsFor(changed);
@@ -149,6 +150,9 @@ export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly st
     // depcruise (about 4 s) only when a src/**/*.test.ts changed: two probe tests merged with layering errors on 2026-12-16.
     const steps = [['pnpm', 'typecheck']];
     if (changed.some((p) => /^src\/.*\.test\.ts$/.test(p))) steps.push(['pnpm', 'depcruise']);
+    // eslint of the changed lintable files (seconds): 9 lint errors reached main via skip mode on 2026-12-18 and froze the PC gate.
+    const lint = lintableChanged(changed, exists);
+    if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
     if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
     return steps;
   }
