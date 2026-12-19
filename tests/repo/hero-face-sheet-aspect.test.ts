@@ -18,7 +18,7 @@ export function pngSize(buf: Buffer): { w: number; h: number } {
 
 /** Sheets whose size is not 4 square frames, as "name WxH". */
 export function badSheets(sizes: ReadonlyMap<string, { w: number; h: number }>): string[] {
-  return [...sizes].filter(([, s]) => s.h === 0 || s.w !== 4 * s.h).map(([n, s]) => `${n} ${s.w}x${s.h}`);
+  return [...sizes].filter(([, s]) => s.h === 0 || s.w !== 4 * s.h).map(([n, s]) => `${n} ${String(s.w)}x${String(s.h)}`);
 }
 
 const read = (p: string): string => readFileSync(resolve(ROOT, p), 'utf8');
