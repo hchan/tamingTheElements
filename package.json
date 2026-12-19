@@ -99,6 +99,7 @@
     "pool:log": "tsx tools/ci/pool-log.ts",
     "coord:show": "tsx tools/ci/coord-state.ts",
     "coord:tick": "tsx tools/ci/coord-tick.ts",
+    "coord:tick-lite": "tsx tools/ci/coord-tick-lite.ts",
     "slo:check": "tsx tools/ci/slo-check.ts",
     "redmain:fix": "tsx tools/ci/redmain-fix.ts",
     "load:check": "tsx tools/ci/load-check.ts",

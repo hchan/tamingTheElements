@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+sim: no
 added: 2026-12-18
 priority: medium
 ---
