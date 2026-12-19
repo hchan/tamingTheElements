@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-30
 sim: no
@@ -23,7 +23,7 @@ Part 1 (menu-showcase stylesheet load) merged in e735b80a9. Part 2 (e2e-server.t
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: part 2: the e2e-server.test.ts "a port that stays taken" timing flake under PC load.
+- DONE slice (30d66cfe9, test tests/repo/e2e-server.test.ts, see Done below): part 2: the e2e-server.test.ts "a port that stays taken" timing flake under PC load.
 
 ## Done (2026-11-30, dom-project-document-not-defined-flake)
 

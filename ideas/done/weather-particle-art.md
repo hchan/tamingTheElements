@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -26,7 +26,7 @@ Progress (2026-11-28, ideas hygiene): e58a64832 recorded the haze evaluation (pa
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: haze painting integration beyond the stretched-image trial, if the owner wants painted haze.
+- DONE slice (closed 2026-12-10 below, painted haze tried and not adopted; src/game/fx/weather-particles-view.test.ts): haze painting integration beyond the stretched-image trial, if the owner wants painted haze.
 
 ## Closed 2026-12-10
 
