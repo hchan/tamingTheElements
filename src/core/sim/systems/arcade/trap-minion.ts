@@ -12,7 +12,7 @@ const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot
 export { minionRowOf };
 
 /**
- * Pure strike rhythm (dark, not wired into stepMinion): true on every `row.strikeEvery`-th tick after `armTick`, never on the arming
+ * Pure strike rhythm (dark: stepMinion does not call it yet): true on every `row.strikeEvery`-th tick after `armTick`, never on the arming
  * tick itself and never for a row with no strike interval or no damage.
  */
 export function minionStrikeDue(armTick: number, nowTick: number, row: MinionRow | undefined): boolean {
