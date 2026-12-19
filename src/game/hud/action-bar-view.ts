@@ -16,6 +16,7 @@ import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
 import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
+import { magicSeen } from './magic-orbs';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
@@ -123,6 +124,9 @@ export class ActionBarView extends ActionBarSlotArt {
   /** Top edge of the bar's panel in the bar's own 1280x720 box (last update); the camera frames the floor above it. */
   panelTop = BAR_Y;
 
+  /** True once the team's magic has been above 0 (the flag is on): until then the bar shows no orb costs. */
+  private magicSeen = false;
+
   update(): void {
     this.box = this.place?.() ?? IDENTITY;
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
@@ -133,7 +137,8 @@ export class ActionBarView extends ActionBarSlotArt {
     const k = coreDisplayWidth(this.scene) / LOGICAL_W;
     const clock = cleanseClockOf(this.view);
     if (bar && ar) clock.sync(ar.round, bar.tick);
-    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick)) : undefined;
+    if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
+    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen) : undefined;
     const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
     const grouped = !this.mirror && extras && this.arrange ? this.arrange(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : built;

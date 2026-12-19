@@ -22,6 +22,16 @@ describe('sim flags', () => {
     expect(decodeFlags('')).toEqual(DEFAULT_SIM_FLAGS);
   });
 
+  it('encodes withMagic in sorted position and round-trips it (M2a)', () => {
+    const f = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withCrowdControl: true, withMagic: true, withOverTime: true };
+    expect(DEFAULT_SIM_FLAGS.withMagic).toBe(false);
+    expect(encodeFlags(f)).toBe('rulesetArcade,withCrowdControl,withMagic,withOverTime');
+    expect(decodeFlags(encodeFlags(f))).toEqual(f);
+    expect(decodeFlags('withMagic')).toEqual({ ...DEFAULT_SIM_FLAGS, withMagic: true });
+    expect(flagBits(f)).toBe(8 | 128 | 256 | 512);
+    expect(flagsFromBits(256)).toEqual({ ...DEFAULT_SIM_FLAGS, withMagic: true });
+  });
+
   it('rejects unknown flags', () => {
     expect(() => decodeFlags('nope')).toThrow(/unknown sim flag/);
   });
@@ -36,6 +46,7 @@ describe('sim flags', () => {
       'walkAboveActionBar',
       'walkSwapInPlace',
       'withCrowdControl',
+      'withMagic',
       'withOverTime',
       'withSummons',
       'withWeather',
@@ -43,11 +54,13 @@ describe('sim flags', () => {
       'yAssist',
     ]);
     expect(FLAG_NAMES.at(-1)).toBe('yAssist');
-    expect(flagBit('yAssist')).toBe(4096);
-    expect(flagBit('xTrainingHitStun')).toBe(2048);
-    expect(flagBit('withOverTime')).toBe(256);
-    expect(flagBit('withSummons')).toBe(512);
-    expect(flagBit('withWeather')).toBe(1024);
+    // withMagic (SIM_VERSION 168, M2a) sorts after withCrowdControl and moves every later flag up one bit.
+    expect(flagBit('yAssist')).toBe(8192);
+    expect(flagBit('xTrainingHitStun')).toBe(4096);
+    expect(flagBit('withWeather')).toBe(2048);
+    expect(flagBit('withSummons')).toBe(1024);
+    expect(flagBit('withOverTime')).toBe(512);
+    expect(flagBit('withMagic')).toBe(256);
     expect(flagBit('withCrowdControl')).toBe(128);
     expect(flagBit('walkSwapInPlace')).toBe(64);
     expect(flagBit('walkAboveActionBar')).toBe(32);
