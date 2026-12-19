@@ -7,6 +7,8 @@
 # On success prints ONE line, "mq-add: queued <branch> (row L of D, oldest Xm, subject: <subject>)"; that line is the proof it queued.
 # A failed append prints a message on stderr and exits 1.
 # Refuses (exit 69, same as the mq-add.ts MQ_ADD_NO_COMMITS code) a branch with no commits ahead of main.
+# Refuses (exit 74, unique to this check, tools/ci/mq-add-stale-base.ts) a branch whose base is more than MAX_FORK_BEHIND (merge-queue-pure.ts) first-parent
+# commits behind main, naming the branch, the distance, the limit and the fix (git -C <worktree> merge main); no auto-merge.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
 mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"
@@ -71,6 +73,10 @@ if [ "$grc" != 0 ]; then
   echo "mq-add: guard failed (exit $grc) for $branch; it is NOT queued" >&2
   exit "$grc"
 fi
+# Stale-base check (after the guard so a missing runner still exits 70): rc 74 when the fork point is too far behind main.
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-stale-base.ts "$branch")
+src=$?
+[ "$src" = 0 ] || exit "$src"
 # Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 76 refuses).
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo")
 crc=$?
