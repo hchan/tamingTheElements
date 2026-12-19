@@ -4,11 +4,15 @@ import { arcadePlayfield, PLAYFIELD_INSET_TOP } from '../../src/core/data/arcade
 import { STREAM_NAMES } from '../../src/core/rng/streams';
 import { ABIL_STRIDE, ABILITY_SLOTS, EntityFlag, F64_FIELDS, I32_FIELDS, MAX_ENTITIES, STATUS_SLOTS, STATUS_STRIDE, TEAM_STRIDE } from '../../src/core/sim/state';
 import { CLASSIC_BAR_ARENA, DEFAULT_ARENA } from '../../src/core/sim/world';
-import { MAX_FRAME_MS, MAX_STEPS_PER_FRAME } from '../../src/game/loop/fixed-step-driver';
 
 // Batch 14: README.md, ideas/README.md, docs/ARCHITECTURE.md and docs/PARITY.md claims not pinned by
 // architecture-docs-claims / root-docs-claims. Where a doc is loose, the REAL value is pinned (see the drift notes).
 const read = (p: string): string => readFileSync(p, 'utf8');
+// Parsed from source: importing the driver pulls DOM types into the node-only repo typecheck.
+const driverConst = (name: string): number =>
+  Number(new RegExp(`export const ${name} = (\\d+);`).exec(read('src/game/loop/fixed-step-driver.ts'))?.[1] ?? NaN);
+const MAX_FRAME_MS = driverConst('MAX_FRAME_MS');
+const MAX_STEPS_PER_FRAME = driverConst('MAX_STEPS_PER_FRAME');
 const readme = read('README.md');
 const ideas = read('ideas/README.md');
 const arch = read('docs/ARCHITECTURE.md');
