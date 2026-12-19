@@ -87,8 +87,8 @@ export interface MqDeps {
   slugMerged?: (slug: string) => boolean;
   /** Other branches waiting in the queue with their changed files. */
   queuedOthers?: (branch: string) => { branch: string; files: string[] }[];
-  /** Runs eslint on the given existing files and returns its exit code (errors printed). */
-  lint: (files: string[]) => number;
+  /** Runs eslint on the branch's copy of the given files and returns its exit code (errors printed). */
+  lint: (files: string[], branch: string) => number;
   /** Runs `pnpm <args>` and returns its exit code. */
   pnpm: (args: string[]) => number;
   /** Files changed by the branch against main. */
@@ -179,7 +179,7 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   }
   const toLint = lintable(changed);
   if (toLint.length) {
-    const lrc = d.lint(toLint);
+    const lrc = d.lint(toLint, a.branch);
     if (lrc !== 0) {
       d.log(`refused ${a.branch}: eslint failed (rc ${String(lrc)}) on changed files`);
       return EXIT_LINT;
@@ -243,8 +243,36 @@ export function writeStatusFile(b: string, text: string, dir: string = process.e
   writeFileSync(join(dir, statusFileName(b)), text);
 }
 
+export const branchWorktree = (branch: string): string | undefined =>
+  spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout.split('\n\n')
+    .find((blk) => blk.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+
+export interface LintIo {
+  worktree: (branch: string) => string | undefined;
+  /** Runs eslint with the given extra args in cwd (undefined = process.cwd()) and optional stdin text. */
+  eslint: (args: string[], cwd: string | undefined, input?: string) => number;
+  show: (branch: string, file: string) => string;
+}
+
+/** Lints the branch's content, never main's copy: in the branch's worktree when it exists, else via `git show` on stdin. */
+export function lintBranchFiles(files: string[], branch: string, io: LintIo): number {
+  const wt = io.worktree(branch);
+  if (wt) return io.eslint(['--no-warn-ignored', ...files], wt);
+  let rc = 0;
+  for (const f of files) {
+    if (io.eslint(['--no-warn-ignored', '--stdin', '--stdin-filename', f], undefined, io.show(branch, f)) !== 0) rc = 1;
+  }
+  return rc;
+}
+
+const realLintIo: LintIo = {
+  worktree: branchWorktree,
+  eslint: (args, cwd, input) => spawnSync('corepack', ['pnpm', 'exec', 'eslint', ...args], { cwd, input, stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'] }).status ?? 1,
+  show: (b, f) => spawnSync('git', ['show', `${b}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout,
+};
+
 const real: MqDeps = {
-  lint: (files) => spawnSync('corepack', ['pnpm', 'exec', 'eslint', '--no-warn-ignored', ...files], { stdio: 'inherit' }).status ?? 1,
+  lint: (files, branch) => lintBranchFiles(files, branch, realLintIo),
   pnpm: (args) => spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' }).status ?? 1,
   diff: (b) => spawnSync('git', ['diff', '-z', '--name-only', '--diff-filter=d', `main...${b}`], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean),
   ahead: (b) => {
@@ -267,8 +295,7 @@ const real: MqDeps = {
   identicalOnMain: (b, files) => spawnSync('git', ['diff', '--quiet', 'main', b, '--', ...files]).status === 0,
   head: () => spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(),
   ideasCheck: (tests, branch) => {
-    const wt = spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout.split('\n\n')
-      .find((blk) => blk.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+    const wt = branchWorktree(branch);
     if (!wt) return 0; // no checkout of the branch to test; the merge-time gate still covers it
     return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit' }).status ?? 1;
   },
