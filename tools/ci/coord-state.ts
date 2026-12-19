@@ -15,6 +15,7 @@ import { parseWorktrees, unfinishedText } from './coord-worktrees';
 import { waitingPcJobsText } from './coord-pc-jobs';
 import { readRuns } from './run-ledger';
 import { markMergedNotes } from './coord-ready-notes';
+import { branchGateText } from './coord-branch-gate';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
@@ -363,6 +364,7 @@ if (process.argv[1]?.endsWith('coord-state.ts')) {
     process.stdout.write(showCoord(common));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
     process.stdout.write(`\n== waiting pc jobs ==\n${waitingPcJobsBlock(common)}\n`);
+    process.stdout.write(`\n== branch gates ==\n${branchGateText('.')}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
   } catch { /* never fail a session start */ }
 }
