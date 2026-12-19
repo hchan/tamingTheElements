@@ -8,6 +8,7 @@
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
 # gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree whose branch is not merged into main also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree.
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
+# Under 10 GB free and falling (disk-guard trend log) it prints the GB and trend and does not block.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
 # Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
 # Every tsx call is time-bound (tl: alarm, shared 7 s deadline) so the hook finishes under its 10 s timeout.
@@ -178,6 +179,21 @@ if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && tl node_mo
 if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ]; then
   (cd "$qh" && tl node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
 fi
+# Disk trend (idea stop-hook-disk-trend-1218bt): under $TTE_POOL_TREND_GB (default 10) GB free (df) AND falling (last two free=NG lines of the disk-guard trend log,
+# $DISK_GUARD_LOG, default ~/Library/Logs/dev.tte.disk-guard.log) means launches only fill the disk: print the GB and trend, do not block. Any read error means no skip.
+tgb="${TTE_POOL_TREND_GB:-10}"; case "$tgb" in ''|*[!0-9]*) tgb=10;; esac
+dfree=$(df -Pk "${qh:-.}" 2>/dev/null | awk 'NR==2 {printf "%d", $4/1048576}')
+case "$dfree" in ''|*[!0-9]*) ;; *)
+  if [ "$dfree" -lt "$tgb" ]; then
+    tlog="${DISK_GUARD_LOG:-$HOME/Library/Logs/dev.tte.disk-guard.log}"
+    tpair=$(grep -o ' free=[0-9.]*G' "$tlog" 2>/dev/null | tail -n 2 | sed 's/ free=//; s/G//' | tr '\n' ' ')
+    tprev=${tpair%% *}; tlast=${tpair#* }; tlast=${tlast%% *}
+    if [ -n "$tprev" ] && [ -n "$tlast" ] && awk -v a="$tprev" -v b="$tlast" 'BEGIN{exit !(b+0 < a+0)}' 2>/dev/null; then
+      echo "disk falling: ${dfree} GB free (under ${tgb} GB), trend ${tprev}G -> ${tlast}G in the disk-guard log; no launch order, not blocking the stop." >&2
+      exit 0
+    fi
+  fi;;
+esac
 # Nothing launchable (idea stop-hook-none-quiet): pool:check --next (about 25 s, too slow for this hook) writes <lock root>/next-cache.json
 # (tools/ci/pool-next-cache.ts). Fresh (under $TTE_POOL_NEXT_FRESH_MIN, default 20 min) with launchable 0: block once per distinct state
 # (builder count + cache time), then stay silent until a new --next run or a builder change (was 43 identical blocks on 2026-12-16).
