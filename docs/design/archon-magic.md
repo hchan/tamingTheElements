@@ -151,7 +151,7 @@ Sim chain (one sim slot at a time, each after the previous merge; no sim brief w
 Presentation and go-live:
 
 - M6b HUD wiring (sim: no): `src/game/hud/action-bar.ts` (dim + "Needs N orbs" note, reuse the refusal line path of
-  `hud/action-bar-view.ts`), new src/game/hud/magic-orbs-view.ts (planned) (pooled Graphics + Text in the Hud scene, one
+  `hud/action-bar-view.ts`), src/game/hud/magic-orbs-view.ts (built: pooled Graphics + Text in the Hud scene, one
   listener, removed with the scene), its mount line in the existing round-view or Hud mount. After M7 and M6a.
   a11y-ux-reviewer pass.
 - M8 help words (sim: no): `src/ui/screens/guide-data.ts`, `help-controls.ts` (+ dom test): "Spells cost magic orbs.
