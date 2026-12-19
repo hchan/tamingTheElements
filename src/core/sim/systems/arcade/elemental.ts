@@ -14,6 +14,7 @@ import { isFree } from './stun';
 import { kindOf } from './terrain';
 import { MagicSpell } from '../../../data/arcade-magic';
 import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
+import { applyFreeze, freezeTarget } from './spell-freeze';
 
 /**
  * The elemental ability (FUN-DESIGN 2.24, ideas/in-progress/elemental-ability.md): `Cmd.elemental` (bit 10, buffered)
@@ -45,7 +46,18 @@ export function castElemental(world: SimWorld, sink: EventSink, team: number): v
   const g = now(s);
   if (cooldown === 0 || g < (s.arcade[e + ArcadeE.elemReadyAt] ?? 0)) return;
   let lock = cooldown;
-  if (magicOn(s) && kind !== WATER) { // water's Freeze replaces its Cleanse in slice M4; until then it stays free
+  if (magicOn(s) && kind === WATER) { // withMagic: water's elemental is Freeze, not its Cleanse duplicate
+    const foe = freezeTarget(world, team, id);
+    if (foe < 0) return; // into immunity, invulnerable, dashing or out of range: nothing spent, press kept
+    lock = trySpell(world, team, MagicSpell.Freeze);
+    if (lock === MAGIC_REFUSED) return;
+    s.arcade[e + ArcadeE.elemReadyAt] = g + lock;
+    applyFreeze(world, sink, id, foe);
+    usePress(s, team, Press.elemental);
+    sink.emit(id, SimEventKind.elementalCast, { element: kind, team, cleared: 0 });
+    return;
+  }
+  if (magicOn(s)) {
     lock = trySpell(world, team, kind === FIRE ? MagicSpell.Ember : kind === AIR ? MagicSpell.Gale : MagicSpell.Stoneskin);
     if (lock === MAGIC_REFUSED) return;
   }
