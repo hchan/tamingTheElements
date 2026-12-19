@@ -46,6 +46,7 @@ export const setupArb: fc.Arbitrary<MatchSetup> = fc.record({
     walkAboveActionBar: fc.constant(false),
     walkSwapInPlace: fc.boolean(),
     withCrowdControl: fc.boolean(),
+    withMagic: fc.boolean(),
     withOverTime: fc.boolean(),
     withSummons: fc.constant(false),
     withWeather: fc.constant(false),
