@@ -6,16 +6,16 @@ describe("fun-report exact arcade 1v1 sample (audit 1218x)", () => {
 
   it("overall counters", () => {
     const o = r.overall;
-    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 63, 5, 200, 636]);
-    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([303, 147, 114, 608, 44, 213, 0]);
+    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 63, 5, 203, 632]); // supers 200 and dashes 636 before SIM_VERSION 167
+    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([273, 139, 113, 560, 43, 216, 0]); // was 303, 147, 114, 608, 44, 213 (trapsPlaced 213) before SIM_VERSION 167
     expect([o.stalemateRate, o.timeoutRate, o.timeOverRate, o.maxComboHits, o.medianComboHits]).toEqual([0, 0, 0, 12, 1]);
   });
 
   it("timing metrics", () => {
     expect(r.overall.medianSeconds).toBeCloseTo(107.28, 2);
-    expect(r.overall.medianRoundSeconds).toBeCloseTo(32.96, 2);
-    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.48, 2);
-    expect(r.overall.hitsPerMinute).toBeCloseTo(66.587, 3);
+    expect(r.overall.medianRoundSeconds).toBeCloseTo(32.7, 2); // was 32.96 before SIM_VERSION 167
+    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.34, 2); // was 1.48 before SIM_VERSION 167
+    expect(r.overall.hitsPerMinute).toBeCloseTo(67.598, 3); // was 66.587 before SIM_VERSION 167
   });
 
   it("per-race win rates", () => {

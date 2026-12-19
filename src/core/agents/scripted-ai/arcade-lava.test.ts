@@ -7,10 +7,10 @@ const bomb = { kind: TrapKind.fireBomb, x: 0, y: 0, own: true, armIn: 0, left: 5
 const want = (dist = 60, guard = false, traps = [] as (typeof bomb)[], hero: string = LAVA_OWNER) => lavaPlantWanted(hero, dist, guard, traps, true, true);
 
 describe('lavaPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_LAVA_ON).toBe(false);
-    expect(lavaPlantWanted(LAVA_OWNER, 60, false, [], true)).toBe(false);
-    expect(lavaPlantWanted(LAVA_OWNER, 60, false, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_LAVA_ON).toBe(true);
+    expect(lavaPlantWanted(LAVA_OWNER, 60, false, [], true)).toBe(true);
+    expect(lavaPlantWanted(LAVA_OWNER, 60, false, [])).toBe(true);
   });
   it('is false with either flag off', () => {
     expect(lavaPlantWanted(LAVA_OWNER, 60, false, [], false, true)).toBe(false);

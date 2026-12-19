@@ -12,4 +12,4 @@ Unit tests sit beside their module (`foo.ts`, `foo.test.ts`). Cross-cutting suit
 
 ## Consequences
 
-Low friction for unit tests and a clear home for wide suites. Cost: two places to look.
+Low friction for unit tests and a clear home for wide suites. Cost: two places to look. Unit tests for `tools/` scripts have no colocated `*.test.ts`: vitest collects only `src/` and the `tests/repo`, `tests/lint` and `tests/sim` folders, so they live in `tests/repo`.
