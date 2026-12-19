@@ -51,9 +51,13 @@ async function main(): Promise<number> {
     const runner = (process.env.MUTANT_RUNNER ?? 'corepack pnpm exec vitest run').split(' ').filter(Boolean);
     const code = await new Promise<number>((resolve) => {
       const child = spawn(runner[0] as string, [...runner.slice(1), ...tests], { stdio: 'inherit', timeout: TIMEOUT_MS });
-      child.on('error', () => resolve(2));
+      child.on('error', () => resolve(-1));
       child.on('close', (c) => resolve(c ?? 2));
     });
+    if (code === -1) {
+      console.error('could not start the test runner');
+      return 2;
+    }
     if (code === 0) {
       console.log('SURVIVED');
       return 1;
