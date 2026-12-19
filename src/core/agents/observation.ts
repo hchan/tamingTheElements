@@ -19,6 +19,9 @@ import { isGuarding } from '../sim/systems/arcade/stun';
 import { superSpecOf } from '../sim/systems/arcade/super';
 import { kindOf, patchRects, stageOf } from '../sim/systems/arcade/terrain';
 import { trapCount } from '../sim/systems/arcade/trap';
+import { magicOn } from '../sim/systems/arcade/magic';
+import { freezeTarget } from '../sim/systems/arcade/spell-freeze';
+import { removeTarget } from '../sim/systems/arcade/spell-remove';
 import { hasSlow } from '../sim/systems/debuffs';
 import { arcadeLeft, hazardField, trapField } from '../sim/arcade-read';
 
@@ -158,6 +161,11 @@ export interface ArcadeView {
    */
   readonly elemKind: number;
   readonly elemIn: number;
+  /**
+   * withMagic only (M7b; absent with the flag off): whether this hero's elemental cast has a target right now, using the
+   * sim's own checks: water Freeze (`freezeTarget`: foe in range, not root-immune) or void Remove (`removeTarget`: a foe trap in reach).
+   */
+  readonly elemTarget?: boolean;
   /** Game ticks until the common Cleanse (Cmd.cleanse) is ready (0: now). */
   readonly cleanseIn: number;
   readonly selfRooted: number;
@@ -338,6 +346,7 @@ function apocalypseLeftOf(s: SimState, side: number): { apocalypseLeft?: number 
 }
 
 function arcadeViewOf(
+  world: SimWorld,
   s: SimState,
   side: number,
   self: FighterView | undefined,
@@ -402,7 +411,8 @@ function arcadeViewOf(
     trapCount: trapCount(s, side),
     fireShot: self !== undefined && SNAG_FIRE_ABILITIES.includes(CHARACTERS[s.defId[self.id] ?? 0]?.abilities[0] ?? ''),
     elemKind,
-    elemIn: (ELEMENTAL_COOLDOWN_TICKS[elemKind] ?? 0) === 0 ? -1 : withMagicWait(s, side, elementalSpell(elemKind), left(self, ArcadeE.elemReadyAt)),
+    elemIn: (ELEMENTAL_COOLDOWN_TICKS[elemKind] ?? 0) === 0 && !(magicOn(s) && elemKind === 5) ? -1 : withMagicWait(s, side, elementalSpell(elemKind), left(self, ArcadeE.elemReadyAt)),
+    ...(magicOn(s) && { elemTarget: self !== undefined && ((elemKind === 2 && freezeTarget(world, side, self.id) >= 0) || (elemKind === 5 && removeTarget(world, side, self.id) >= 0)) }),
     cleanseIn: withMagicWait(s, side, MagicSpell.Cleanse, left(self, ArcadeE.cleanseReadyAt)),
     selfRooted: left(self, ArcadeE.rootUntil),
     selfSlowed: self !== undefined && (left(self, ArcadeE.trapSlowUntil) > 0 || hasSlow(s.status, self.id)),
@@ -491,7 +501,7 @@ export function createObservationView(world: SimWorld, side: 0 | 1): Observation
     cooldowns: Array.from({ length: 4 }, (_, k) =>
       self === undefined ? 0 : Math.max(0, (s.abil[cooldownIdx(self.id, k)] ?? 0) - gameTick),
     ),
-    ...(isArcade(s) && { arcade: arcadeViewOf(s, side, self, opponent) }),
+    ...(isArcade(s) && { arcade: arcadeViewOf(world, s, side, self, opponent) }),
   };
 }
 
