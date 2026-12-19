@@ -45,3 +45,17 @@ Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 
 ## Round 2, sets 97 and 113 (pax-static-round2-sets-97-113, 2026-12-16): NOT RUN
 
 Scratch copies of base, arm A and arm B were rebuilt (base: static off; arms: `STATIC_ENABLED` true, duration 40, arm B period 30 on the static row of `OT_SPECS`), and the first job (base, 2v2 arcade full roster, 16 seeds, seed 97) went through `tools/ci/cpu-slot.ts`. It printed `cpu-slot: wait timed out after 1800 s, command NOT run` (exit 75) at Mac load1 about 28 to 30. `pc:probe` at the same time: PC busy (load 21.0, router queue 5 queued). No bypass was used, no other set ran, so there are no numbers for sets 97 and 113 and no pooled verdict for arm B. State stays as after set 81: arm A NO-GO; arm B (pooled pax +2.3 over sets 65 and 81, per-set +5.4 and -0.8) still needs sets 97 and 113 when load allows (load1 under the cpu-slot cap). The scratch copies and a `run.sh` (arm, seed) were in the worktree `.scratch/` (not committed). Nothing flipped, no src/core edit.
+
+## Round 2, sets 97 and 113 (coordinator-run, 2026-12-19)
+
+Same setup as sets 65 and 81: base (static off) against arm B only (`STATIC_ENABLED` true, static row duration 40, period 30), 2v2 arcade full roster, scripted agents, 16 seeds per set; per-hero win-rate pp from `.scratch/m10c/cmp2.cjs` (worktree agent-a82a6d43e97c5a35f).
+
+| set | pax pp | other movers | stalemates |
+|---|---|---|---|
+| 97 | +5.7 | zephra +2.4, sindarosa -2.4, hyalia -1.9 | 0 -> 0 |
+| 113 | +2.2 | rokcore -2.4, quarrak -1.4, curomo +1.4 | 0 -> 0 |
+
+Arm B pooled over sets 65, 81, 97 and 113 (64 seeds, simple mean of four equal sets): pax +3.1 (5.4, -0.8, 5.7, 2.2); zephra about +2.2 (set 65 under 2.2, 3.5, 2.4, 0.8); no other hero near 5 pp; stalemates 0 in every set.
+
+Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 pp, stalemates not up): arm B is a marginal PASS (pax +3.1, right at the line; no hero over 5 pooled; stalemates flat). The per-set pax spread (-0.8 to +5.7) is wide, so this is a pairing effect, not a steady buff.
+Next: a separate sim-slot brief may turn static on with arm B values (src/core/data/arcade.ts static row and `STATIC_ENABLED`, SIM_VERSION bump, goldens re-recorded with this verdict as the stated reason), then re-run the M10c magic on/off check, since pax is the hero that broke the magic bar. No flag flip in this commit.
