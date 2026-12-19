@@ -11,12 +11,12 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as lava from './arcade-lava';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark lava rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `gate.on` supplies both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the lava rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `gate.on` leaves the real defaults (live), off forces both flags false.
 const gate = { on: false };
 const real = lava.lavaPlantWanted;
 vi.spyOn(lava, 'lavaPlantWanted').mockImplementation((hero, foeDist, guarding, traps) =>
-  gate.on ? real(hero, foeDist, guarding, traps, true, true) : real(hero, foeDist, guarding, traps));
+  gate.on ? real(hero, foeDist, guarding, traps, true, true) : real(hero, foeDist, guarding, traps, false, false));
 
 const TICKS = 120;
 const GAP_PX = 100; // foe centre distance: inside ARCADE_AI_LAVA_RANGE_PX (112)
