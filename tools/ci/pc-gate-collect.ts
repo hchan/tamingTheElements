@@ -14,6 +14,7 @@ import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
 import { statusFile, errText, type StoredStatus } from './pc-gate-store';
+import { shouldRequeueTimeout, TIMEOUT_REQUEUED_LINE } from './pc-gate-requeue';
 import type { Deps } from './pc-gate';
 
 export const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
@@ -128,6 +129,11 @@ export async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
   recordRun(d, out, s.jobId ?? rawId, fetchErr ? `fetch failed: ${fetchErr}` : undefined);
   if (out.state === 'pass') resolveReds(d, s.jobId ?? rawId, s.sha);
+  if (shouldRequeueTimeout({ rc, sha: s.sha, requeuedSha: s.timeoutRequeuedSha })) {
+    d.out(`${TIMEOUT_REQUEUED_LINE}\n`);
+    const again = await submitJob(d, { ...out, timeoutRequeuedSha: s.sha }, s.sha ?? '');
+    return { ...again, timeoutRequeuedSha: s.sha };
+  }
   return out;
 }
 

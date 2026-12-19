@@ -12,7 +12,7 @@ import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
 import { inTrapRecovery, trapCooldownTicks } from './stun';
 import { castTrap, stepTraps } from './trap';
-import { minionRowOf } from './trap-minion';
+import { minionRowOf, minionStrikeDue } from './trap-minion';
 
 const ROW = MINION_ROWS[1] as MinionRow;
 const FIARA = { fiara: 1 };
@@ -163,5 +163,21 @@ describe('minion cast wiring (dark)', () => {
     expect(inTrapRecovery(s, 0, undefined, undefined, FIARA)).toBe(true);
     s.arcade[ArcadeE.trapReadyAt] = now(s) + ROW.cooldown - TRAP_CAST_TICKS;
     expect(inTrapRecovery(s, 0, undefined, undefined, FIARA)).toBe(false);
+  });
+});
+
+describe('minionStrikeDue (dark strike rhythm)', () => {
+  it('strikes every strikeEvery ticks after arming, never on the arming tick', () => {
+    expect(ROW.strikeEvery).toBe(50);
+    const hits = [];
+    for (let t = 100; t <= 300; t++) if (minionStrikeDue(100, t, ROW)) hits.push(t);
+    expect(hits).toEqual([150, 200, 250, 300]);
+    expect(minionStrikeDue(100, 99, ROW)).toBe(false);
+  });
+  it('an empty row or a missing row never strikes', () => {
+    const empty = MINION_ROWS[0] as MinionRow;
+    for (let t = 0; t <= 200; t++) expect(minionStrikeDue(0, t, empty)).toBe(false);
+    expect(minionStrikeDue(0, 50, undefined)).toBe(false);
+    expect(minionStrikeDue(0, 50, { ...ROW, damage: 0 })).toBe(false);
   });
 });
