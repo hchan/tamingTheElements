@@ -84,7 +84,7 @@ describe('hash mutation guards', () => {
     const buf = new Uint32Array(new Float64Array([NaN]).buffer);
     const f = new Float64Array(1);
     const w = new Uint32Array(f.buffer);
-    w[0] = buf[0] ^ 1;
+    w[0] = (buf[0] as number) ^ 1;
     w[1] = (buf[1] as number) | 1;
     n2.x[0] = f[0] as number;
     expect(n2.x[0]).toBeNaN();
