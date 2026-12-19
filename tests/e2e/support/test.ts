@@ -1,4 +1,5 @@
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
+import { withNavRetry } from './transient-nav';
 import { appSnapshot } from './wait';
 
 /** Max time failure capture may take; it can never fail or hang a test. */
@@ -65,6 +66,12 @@ export async function attachFailureCapture(testInfo: TestInfo, logs: readonly Co
  * so a timed-out test shows what the page said. Passing tests are untouched. Specs with extra pages call `captureConsole`.
  */
 export const test = base.extend<{ failureCapture: undefined }>({
+  // One retry of page.goto on a transient network error (net::ERR_NETWORK_CHANGED and friends), for every spec using this fixture.
+  page: async ({ page }, use) => {
+    const goto = page.goto.bind(page);
+    page.goto = (...args: Parameters<Page['goto']>) => withNavRetry(() => goto(...args));
+    await use(page);
+  },
   failureCapture: [
     async ({ page }, use, testInfo) => {
       const log: ConsoleLog = { name: 'console.txt', lines: [] };
