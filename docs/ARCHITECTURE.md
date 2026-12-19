@@ -91,7 +91,7 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
   (`Int32Array`, `TEAM_STRIDE` ints per team: `activeSlot`, `swapCooldownUntil`). Index it as
   `teams[team * TEAM_STRIDE + TeamField.x]`; never alias the two (`tests/repo/no-team-block-alias.test.ts`).
 - `SimState.abil`: per-character ability cooldowns and active counts (`ABIL_STRIDE` ints per entity id, index with
-  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 Capture). Legacy deep-copies
+  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 the legacy Capture slot, 3 the fourth slot; `ABILITY_SLOTS` = 4). Legacy deep-copies
   `abilitiesInfo` into every character, so a swapped-in character has its own cooldowns.
 - `SimState.status`: per-entity status slots (`STATUS_SLOTS` x `STATUS_STRIDE`: id, sourceId, startTick, expireTick,
   magnitude), see `src/core/sim/systems/status.ts`.
@@ -167,7 +167,7 @@ characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life),
 
 | # | System | Status |
 |---|---|---|
-| 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
+| 1 | input (`systems/arcade/input.ts`) | Arcade only (returns at once in Classic): press edges for the input buffer on every tick; stun and combo expiry (`recovered`, `comboEnded`), dash starts (`dashed`), guard meter regeneration and parry windows, the magic regen pass (`regenMagic` in `systems/arcade/magic.ts`, called from the per-team loop in `arcadeInputSystem` right after `guardTick` and before the bench heal, elemental and Cleanse casts; only with the `withMagic` flag, so dark), weather expiry and casts (`weatherEnded`, `weatherChanged`) on unfrozen ticks |
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
 | 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`; with `withSummons` a fire hero plants the Ember Moth, kind 5, which chases the foe and bursts, dark); stage hazards (`arcade/hazard.ts`) and, with `withWeather` (live in Arcade: `arcadeSetup` sets it), the ambient weather block `SimState.weather` (`arcade/ambient-weather-step.ts`, rewritten each tick from stage, match seed and game tick; length 0 when off, so no hash change; gameplay effects gated by `WEATHER_EFFECTS_ENABLED` (on): rain trims burning in `arcade/over-time.ts`, wind drifts projectiles one pixel every 5 ticks in `arcade/ambient-weather-step.ts`) run at its end |
@@ -393,7 +393,7 @@ Per-module detail: [legacy/INVENTORY.md](legacy/INVENTORY.md).
 
 ## Presentation scaling vs simulation scaling
 
-The simulation is fixed: a logical 1280x720 arena, speeds in px/tick, 50 Hz. Nothing about the window, aspect
+The simulation is fixed: a logical 1280x720 canvas (the `DEFAULT_ARENA` play field is 1280x620 under a 100 px HUD), speeds in px/tick, 50 Hz. Nothing about the window, aspect
 ratio, device pixel ratio or the display-size setting reaches `src/core`; an e2e test
 (`tests/e2e/responsive.spec.ts`) proves the sim hash after 50 stepped ticks is identical at every viewport.
 

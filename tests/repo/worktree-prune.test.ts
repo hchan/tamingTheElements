@@ -22,6 +22,8 @@ let n = 0;
 let repo = '';
 let home = '';
 let lines: string[] = [];
+// One clock per test, frozen in beforeEach: fixture ages and the prune run both measure from it, so slow setup under load cannot shift them.
+let NOW = 0;
 
 // One template repo (init + commit) is built once; each test gets a copy (no worktrees exist yet, so no absolute paths to fix).
 const template = join(root, 'template');
@@ -50,11 +52,12 @@ beforeEach(() => {
   mkdirSync(join(home, 'claudetmp'), { recursive: true });
   cpSync(template, repo, { recursive: true });
   lines = [];
+  NOW = Date.now();
 });
 
 /** Rewrite every file mtime and the newest reflog entry epoch to `hoursAgo` (file mtime of logs/HEAD stays "now"). */
 function age(wt: string, hoursAgo: number): void {
-  const t = new Date(Date.now() - hoursAgo * HOUR);
+  const t = new Date(NOW - hoursAgo * HOUR);
   execFileSync('find', [wt, '-name', '.git', '-prune', '-o', '-exec', 'touch', '-h', '-t', fmt(t), '{}', '+'], { timeout: 60_000 });
   const gd = /gitdir: (.+)/.exec(readFileSync(join(wt, '.git'), 'utf8'))?.[1]?.trim() ?? '';
   const log = join(gd, 'logs', 'HEAD');
@@ -79,7 +82,7 @@ function wt(name: string, o: { commit?: boolean; untracked?: Record<string, stri
 }
 
 const go = (o: Partial<PruneOptions> = {}, extra: { queueFile?: string; home?: string } = {}): void => {
-  run(opts(o), { repo, home: extra.home ?? home, nowMs: Date.now(), queueFile: extra.queueFile, log: (s) => { lines.push(s); } });
+  run(opts(o), { repo, home: extra.home ?? home, nowMs: NOW, frozenClock: true, queueFile: extra.queueFile, log: (s) => { lines.push(s); } });
 };
 const branches = (): string[] => g(repo, 'branch', '--format=%(refname:short)').split('\n').filter(Boolean);
 
@@ -238,7 +241,7 @@ describe('young worktrees and orphan dirs', () => {
     mkdirSync(p, { recursive: true });
     writeFileSync(join(p, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', name)}\n`);
     for (const [f, c] of Object.entries(files)) { mkdirSync(join(p, f, '..'), { recursive: true }); writeFileSync(join(p, f), c); }
-    const t = new Date(Date.now() - hoursAgo * HOUR);
+    const t = new Date(NOW - hoursAgo * HOUR);
     const walk = (d: string): void => {
       for (const e of readdirSync(d, { withFileTypes: true })) { const q = join(d, e.name); if (e.isDirectory()) walk(q); else lutimesSync(q, t, t); }
       utimesSync(d, t, t);
