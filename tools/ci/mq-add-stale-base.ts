@@ -13,9 +13,9 @@ export const MQ_ADD_STALE_BASE_RC = 74;
 export const staleBaseRefusal = (branch: string, behind: number, max: number = MAX_FORK_BEHIND): string =>
   `mq-add: refused ${branch}: base is ${String(behind)} commits behind main (limit ${String(max)}); the runner would fail it with rc=8. Fix: git -C <worktree> merge main, then re-run mq-add`;
 
-export function checkStaleBase(branch: string): { rc: number; message?: string } {
-  const base = spawnSync('git', ['merge-base', 'main', branch], { encoding: 'utf8' }).stdout.trim();
-  const behind = forkBehind(`${base}`, process.cwd(), 'main');
+export function checkStaleBase(branch: string, cwd: string = process.cwd()): { rc: number; message?: string } {
+  const base = spawnSync('git', ['merge-base', 'main', branch], { encoding: 'utf8', cwd, timeout: 60_000 }).stdout.trim();
+  const behind = forkBehind(`${base}`, cwd, 'main');
   if (behind <= MAX_FORK_BEHIND) return { rc: 0 };
   return { rc: MQ_ADD_STALE_BASE_RC, message: staleBaseRefusal(branch, behind) };
 }
@@ -23,7 +23,7 @@ export function checkStaleBase(branch: string): { rc: number; message?: string }
 if (process.argv[1]?.endsWith('mq-add-stale-base.ts')) {
   const branch = process.argv[2];
   if (!branch) { console.error('usage: mq-add-stale-base.ts <branch>'); process.exit(64); }
-  const r = checkStaleBase(branch);
+  const r = checkStaleBase(branch, process.argv[3]);
   if (r.message) console.error(r.message);
   process.exit(r.rc);
 }

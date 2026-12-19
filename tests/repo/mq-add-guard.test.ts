@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageMinutes, oldestAdded, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
 
@@ -104,5 +104,40 @@ describe('mq-add.sh guard wiring', () => {
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
     expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
+  });
+});
+
+describe('mq-add own checks', () => {
+  it('multiCommitWarning warns on two own commits, not on one or wip-marker', () => {
+    const c = (subject: string) => ({ sha: 'b'.repeat(40), subject });
+    expect(multiCommitWarning('f', [c('Do it (x-1)')])).toBeUndefined();
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('wip-marker')])).toBeUndefined();
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('more (x-1)')])).toContain('2 commits of its own');
+  });
+
+  it('briefPaths and outsideBrief flag files outside the idea Files section', () => {
+    const idea = '# t\n\n## Files\ntools/ci/mq-add.ts (or the guard), tests/repo.\n\n## Other\nfoo/bar.ts\n';
+    expect(briefPaths(idea)).toEqual(['tools/ci/mq-add.ts', 'tests/repo']);
+    expect(outsideBrief(['tools/ci/mq-add.ts', 'tests/repo/a.test.ts', 'ideas/done/x.md', 'src/core/sim.ts'], briefPaths(idea))).toEqual(['src/core/sim.ts']);
+    expect(outsideBrief(['src/x.ts'], [])).toEqual([]);
+  });
+
+  it('mq-add.sh warns on a second own commit and refuses a file outside the brief', () => {
+    const { repo, git } = tempRepo('mq-checks-');
+    git('checkout', '-q', '-b', 'feat');
+    mkdirSync(join(repo, 'ideas', 'done'), { recursive: true });
+    mkdirSync(join(repo, 'src'));
+    writeFileSync(join(repo, 'ideas', 'done', 'wp-4.md'), '# i\n\n## Files\ntools/ci/a.ts\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'part one (wp-4)');
+    writeFileSync(join(repo, 'src', 'other.ts'), 'export const x = 1;\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'Add it (wp-4)');
+    const r = run(repo, ['feat']);
+    expect(r.stderr).toContain('2 commits of its own');
+    expect(r.status).toBe(78);
+    expect(r.stderr).toContain('src/other.ts');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+    expect(run(repo, ['feat'], { MQ_ADD_SKIP_CHECKS: '1' }).status).toBe(0);
   });
 });
