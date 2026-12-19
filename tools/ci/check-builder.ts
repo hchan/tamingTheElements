@@ -6,7 +6,7 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
 import { flagValue, usageExit } from './flag-arg';
 import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
@@ -18,7 +18,7 @@ import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
-import { SUBMITTED_RE, appendRow } from './builder-gate-ledger';
+import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -147,6 +147,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
       if (rc === 0 && mqSubject !== undefined) {
         const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
         console.log(`check:builder: queued ${branch} at position ${String(queueFrontFile(queuePath(), branch, mqSubject))}`);
+        // The collector must not mq-add this branch a second time.
+        try { markQueued(join(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoRoot(), encoding: 'utf8', timeout: 30_000 }).trim(), 'tte-gate'), branch, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim()); } catch { /* ledger is an extra */ }
       }
       return rc;
     }

@@ -1,11 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appendRow, collectBuilderGates, firstFailingTest, ledgerFile, SUBMITTED_RE, type CollectDeps } from '../../tools/ci/builder-gate-ledger';
+import { appendRow, collectBuilderGates, markQueued, readRows, withLock, firstFailingTest, ledgerFile, SUBMITTED_RE, type CollectDeps } from '../../tools/ci/builder-gate-ledger';
 import { tick, type Runner } from '../../tools/ci/coord-tick';
 
 type State = 'queued' | 'running' | 'final' | 'missing';
 
+const failMq = new Set<string>();
 function setup(jobs: Record<string, { state: State; rc?: number; log?: string }>): { deps: CollectDeps; out: string[]; mq: string[]; dir: string } {
   const root = join(process.cwd(), '.scratch');
   mkdirSync(root, { recursive: true });
@@ -16,7 +17,7 @@ function setup(jobs: Record<string, { state: State; rc?: number; log?: string }>
     dir,
     queue: { state: (id) => Promise.resolve(jobs[id]?.state ?? 'missing'), poll: (id) => Promise.resolve(jobs[id]?.rc) },
     log: (id) => Promise.resolve(jobs[id]?.log ?? ''),
-    mqAdd: (b, s) => { mq.push(`${b}|${s}`); return `mq-add: queued ${b}`; },
+    mqAdd: (b, s) => { mq.push(`${b}|${s}`); return { ok: !failMq.has(b), line: `mq-add: queued ${b}` }; },
     out: (l) => out.push(l),
   };
   return { deps, out, mq, dir };
@@ -54,6 +55,48 @@ describe('builder gate ledger', () => {
     const rows = readFileSync(ledgerFile(dir), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { collected?: boolean });
     expect(rows).toHaveLength(3);
     expect(rows.some((r) => r.collected)).toBe(false);
+  });
+
+  it('a failed mq-add leaves the row for a retry, prints PASS once, and succeeds on the next collect', async () => {
+    const { deps, out, mq, dir } = setup({ j8: { state: 'final', rc: 0 } });
+    appendRow(dir, { jobId: 'j8', branch: 'b8', sha: 'a', subject: 'Merge y (wp-8)' });
+    failMq.add('b8');
+    await collectBuilderGates(deps);
+    failMq.delete('b8');
+    expect(readRows(dir)[0]?.collected).toBeFalsy();
+    await collectBuilderGates(deps);
+    expect(mq).toEqual(['b8|Merge y (wp-8)', 'b8|Merge y (wp-8)']);
+    expect(out.filter((l) => l === 'PASS b8')).toHaveLength(1);
+    expect(readRows(dir)[0]?.collected).toBe(true);
+    await collectBuilderGates(deps);
+    expect(mq).toHaveLength(2);
+  });
+
+  it('a row the wrapper already queued is not mq-added again', async () => {
+    const { deps, out, mq, dir } = setup({ j9: { state: 'final', rc: 0 } });
+    appendRow(dir, { jobId: 'j9', branch: 'b9', sha: 'abc', subject: 'Merge z (wp-9)' });
+    markQueued(dir, 'b9', 'abc');
+    await collectBuilderGates(deps);
+    expect(mq).toEqual([]);
+    expect(out).toEqual([]);
+  });
+
+  it('an append made while collect is running survives', async () => {
+    const { deps, dir } = setup({ ja: { state: 'final', rc: 0 } });
+    appendRow(dir, { jobId: 'ja', branch: 'ba', sha: 'a' });
+    const state = deps.queue.state;
+    deps.queue.state = async (id) => { appendRow(dir, { jobId: 'jnew', branch: 'bnew', sha: 'n' }); return state?.(id) ?? 'missing'; };
+    await collectBuilderGates(deps);
+    const rows = readRows(dir);
+    expect(rows.map((r) => r.jobId).sort()).toEqual(['ja', 'jnew']);
+    expect(rows.find((r) => r.jobId === 'ja')?.collected).toBe(true);
+  });
+
+  it('a stale lock is broken; a fresh lock is waited on until the timeout', () => {
+    const { dir } = setup({});
+    mkdirSync(`${ledgerFile(dir)}.lock`);
+    expect(() => withLock(dir, () => 1, 600_000, 100)).toThrow(/lock timeout/);
+    expect(withLock(dir, () => 2, -1, 100)).toBe(2);
   });
 
   it('a red job whose log is unreadable still prints FAIL with the job id', async () => {
