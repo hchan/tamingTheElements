@@ -39,6 +39,19 @@ describe('showcase data audit', () => {
     }
     expect(pickShowcase(7, slots)).toEqual(pickShowcase(7, slots));
   });
+  it('the coin flip is a real coin: front-facing heroes get both flip values', () => {
+    const flips = new Set<boolean>();
+    for (let seed = 0; seed < 100; seed++) {
+      for (const x of pickShowcase(seed, ['ground', 'floater'])) if (x.hero.facing === 'front') flips.add(x.flip);
+    }
+    expect([...flips].sort()).toEqual([false, true]);
+  });
+  it('a floater picks Wispera only about half the time when it is legal', () => {
+    let wispera = 0;
+    for (let seed = 0; seed < 200; seed++) if (pickShowcase(seed, ['floater'])[0]?.hero.sprite === 'wispera') wispera++;
+    expect(wispera).toBeGreaterThan(40);
+    expect(wispera).toBeLessThan(160);
+  });
   it('long slot lists fall back past element uniqueness yet stay unique and dragon-limited', () => {
     const slots: SlotKind[] = Array.from({ length: 12 }, (_, i) => (i % 3 === 2 ? 'floater' : 'ground'));
     let sawRepeatEl = false;
