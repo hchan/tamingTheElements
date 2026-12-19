@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { KO_PHASE_TICKS, ROUND_END_TICKS, ROUND_INTRO_TICKS } from '../../src/core/data/arcade';
 import { ROLLBACK_WINDOW } from '../../src/core/net/limits';
-import { PING_MS } from '../../src/game/net/ws/online-client-parts';
 import { PROFILES } from '../../src/testing/net/online-measure';
 
 /** Claims in ROUND-PACING, GPU-ART, ONLINE-MEASURE and CLAUDE-SETUP match the repo (source-text based). */
@@ -81,7 +80,8 @@ describe('docs/ONLINE-MEASURE.md claims', () => {
     expect(PROFILES.bad).toMatchObject({ latencyMs: 120, jitterMs: 60, dupPct: 2, reorderPct: 5, lossPct: 0 });
   });
   it('ping every 2 s and the CLI defaults match the usage block', () => {
-    expect(PING_MS).toBe(2000);
+    // read as text: online-client-parts is not on the no-dom-imports-in-tests allowlist
+    expect(read('src/game/net/ws/online-client-parts.ts')).toContain('export const PING_MS = 2000;');
     const cli = read('tools/online-measure.ts');
     expect(cli).toContain("ticks: { type: 'string', default: '3000' }");
     expect(cli).toContain("'batch-every': { type: 'string', default: '1' }");
