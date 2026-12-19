@@ -44,11 +44,10 @@ describe('docs/design/archon-magic.md claims', () => {
     expect(read('src/core/data/arcade-snapback.ts')).toContain('export const SNAPBACK_COST = METER_BAR;');
   });
 
-  it('team block layout: ARCADE_T 26, supportReadyAt 25, magic would be 26', () => {
+  it('team block layout: ARCADE_T 27, supportReadyAt 25, magic 26 (M2a)', () => {
     expect(magic).toContain('`ArcadeT.magic = 26`, `ARCADE_T` 26 -> 27');
-    expect(state).toContain('export const ARCADE_T = 26;');
-    expect(state).toMatch(/supportReadyAt: 25,/);
-    expect(state).not.toMatch(/magic:/);
+    expect(state).toContain('export const ARCADE_T = 27;');
+    expect(state).toMatch(/supportReadyAt: 25, magic: 26,/);
   });
 
   it('entity fields reused for locks keep their indices (cleanseReadyAt 24, elemReadyAt 22)', () => {
@@ -63,19 +62,35 @@ describe('docs/design/archon-magic.md claims', () => {
     expect(read('src/core/sim/systems/arcade/round.ts')).toContain('s.arcade[b + ArcadeT.weatherCharge] = 0;');
   });
 
-  it('withMagic is not built yet and the listed SimFlags exist', () => {
-    expect(magic).toContain('`withMagic` is not built');
-    expect(flags).not.toContain('withMagic');
-    for (const f of ['rulesetArcade', 'testerCapture', 'walkAboveActionBar', 'withCrowdControl', 'withOverTime', 'withSummons', 'withWeather']) {
+  it('withMagic is built (M2a) and the listed SimFlags exist', () => {
+    expect(magic).toContain('slice M2a built');
+    for (const f of ['withMagic', 'rulesetArcade', 'testerCapture', 'walkAboveActionBar', 'withCrowdControl', 'withOverTime', 'withSummons', 'withWeather']) {
       expect(magic, f).toContain(f);
       expect(flags, f).toContain(`readonly ${f}: boolean;`);
     }
   });
 
-  it('planned files are marked planned and still do not exist', () => {
-    for (const p of ['src/core/data/arcade-magic.ts', 'src/core/sim/systems/arcade/magic-math.ts', 'src/core/sim/magic-read.ts', 'src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
-      expect(magic, p).toContain(`${p} (planned)`);
-      expect(existsSync(join(root, p)), p).toBe(false);
+  it('M9 built the arcade-magic golden and the doc no longer calls it planned', () => {
+    for (const p of ['tools/gen/arcade-magic.ts', 'tests/fixtures/replays/arcade-magic.replay.json']) {
+      expect(existsSync(join(root, p)), p).toBe(true);
+      expect(magic).not.toContain(`${p} (planned)`);
+    }
+  });
+
+  it('M6b built magic-orbs-view.ts and the doc no longer calls it planned', () => {
+    expect(existsSync(join(root, 'src/game/hud/magic-orbs-view.ts'))).toBe(true);
+    expect(magic).not.toContain('src/game/hud/magic-orbs-view.ts (planned)');
+  });
+
+  it('M7 built magic-read.ts and the doc no longer calls it planned', () => {
+    expect(existsSync(join(root, 'src/core/sim/magic-read.ts'))).toBe(true);
+    expect(magic).not.toContain('src/core/sim/magic-read.ts (planned)');
+  });
+
+  it('M1 files built by archon-magic-data-math exist and are no longer marked planned', () => {
+    for (const p of ['src/core/data/arcade-magic.ts', 'src/core/sim/systems/arcade/magic-math.ts']) {
+      expect(magic, p).not.toContain(`${p} (planned)`);
+      expect(existsSync(join(root, p)), p).toBe(true);
     }
   });
 
@@ -103,11 +118,11 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('the two files it calls over 500 lines still are, by the measured counts', () => {
-    expect(magic).toContain('`src/core/sim/view.ts` 502 lines');
-    expect(lines('src/core/sim/view.ts')).toBe(502);
-    // Doc says 510; the file has grown to 515. Pinned at the real value.
-    expect(magic).toContain('`src/core/agents/observation.ts` 510');
-    expect(lines('src/core/agents/observation.ts')).toBe(515);
+    // Re-pinned after M7 added the read facades (view.ts 502 -> 506, observation.ts 515 -> 517, then 527 after M7b).
+    expect(magic).toContain('`src/core/sim/view.ts` 506 lines');
+    expect(lines('src/core/sim/view.ts')).toBe(506);
+    expect(magic).toContain('`src/core/agents/observation.ts` 527');
+    expect(lines('src/core/agents/observation.ts')).toBe(527);
   });
 
   it('the Classic team block alias guard test exists and TEAM_STRIDE is 2', () => {
