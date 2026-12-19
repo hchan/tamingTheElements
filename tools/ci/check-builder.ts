@@ -8,7 +8,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
-import { usageExit } from './flag-arg';
+import { flagValue, usageExit } from './flag-arg';
+import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
@@ -83,11 +84,16 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   return run();
 }
 
-export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
+export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache] [--pc-only --mq-subject "Merge <what> (<WP id>)"]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
-  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base']);
+  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base', '--mq-subject']);
   if (bad) return bad;
+  const mqSubject = flagValue(argv, '--mq-subject');
+  if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
+    console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
+    return 2;
+  }
   const base = parseBase(argv);
   const changed = changedFiles(base);
   const plan = planBuilder(changed);
@@ -119,6 +125,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(realPcDeps(repoRoot()))) : await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
+      if (rc === 0 && mqSubject !== undefined) {
+        const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
+        console.log(`check:builder: queued ${branch} at position ${String(queueFrontFile(queuePath(), branch, mqSubject))}`);
+      }
       return rc;
     }
     if (pcOnly) { console.log('check:builder: PC unusable and --pc-only forbids the Mac fallback'); return 94; }
