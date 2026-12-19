@@ -38,13 +38,13 @@ describe('Stop hook launch order under load', () => {
     const r = stop('24', 7);
     expect(r.status).toBe(2);
     expect(r.err).toContain('Launch 1 builders');
-    expect(r.err).toContain('Load cap: load1 24 allows at most 1 launch(es)');
+    expect(r.err).toContain('Load1 24 allows at most 1 launch(es)');
   });
 
   it('load1 10: orders the missing count capped at 4', () => {
     const big = stop('10', 7);
     expect(big.err).toContain('Launch 4 builders');
-    expect(big.err).toContain('Load cap: load1 10 allows at most 4 launch(es)');
+    expect(big.err).toContain('Load1 10 allows at most 4 launch(es)');
     expect(stop('10', 3).err).toContain('Launch 3 builders');
   });
 });
