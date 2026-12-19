@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-17
 priority: medium
 sim: no
@@ -18,3 +18,5 @@ Pure formatter unit test: given fake `ps` output and a load list, assert the lin
 
 ## Files
 tools/ci/coord-tick.ts (summary hook), a new pure helper under tools/ci/, tests/repo/coord-tick-top-processes.test.ts.
+
+Closed 2026-12-19: superseded by coord-tick-top-processes-1218co (tools/ci/coord-tick-top.ts, commit 7c0e0a0bb on main); branch worktree-agent-a65dbba54be4443bf abandoned (add/add conflict, same feature).

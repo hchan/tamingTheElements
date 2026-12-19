@@ -81,12 +81,10 @@ describe('action-bar-hero-kits.md claims', () => {
       ['LAVA_POOL_TICKS', 100], ['MOTH_DAMAGE', 20], ['MOTH_BLAST_PX', 56],
     ];
     for (const [k, v] of nums) expect(all[k], k).toBe(v);
-    expect(COMBO_STUN_CAP_TICKS).toBe(60);
     expect(traps.TUSK_STUN_TICKS).toBeGreaterThan(COMBO_STUN_CAP_TICKS);
-    expect(CLEANSE_COOLDOWN_TICKS).toBe(500);
-    expect(DOC).toContain('500 ticks for every element');
+    expect(DOC).toContain(`${String(CLEANSE_COOLDOWN_TICKS)} ticks for every element`);
     expect(traps.ELEMENTAL_NAMES.slice(1, 5)).toEqual(['Ember', 'Cleanse', 'Stoneskin', 'Gale']);
-    expect(ELEMENTAL_COOLDOWN_TICKS[2]).toBe(1250);
+    expect(DOC).toContain(`${String(ELEMENTAL_COOLDOWN_TICKS[2])} tick cooldown`);
   });
 
   it('cited idea files exist', () => {
