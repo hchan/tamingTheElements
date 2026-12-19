@@ -59,7 +59,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     const run = (...a: string[]) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
     const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
     expect(ok.status).toBe(0);
-    expect(ok.stdout).toBe("mq-add: queued feat (position 2, row: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
+    expect(ok.stdout).toBe("mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
     const bad = run('empty');
     expect(bad.status).toBe(69);
     expect(bad.stdout).toBe('');
