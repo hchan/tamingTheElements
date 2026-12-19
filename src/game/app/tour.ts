@@ -16,6 +16,7 @@ import { inVisualOrder, isMeleeRace, touchButtons } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
 import { parseCompleteTeam, tourFight } from './tour-match';
 import { launchArena } from './tour-arena';
+import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { bonusElementFor, bonusStageDue, bonusTier } from './bonus-stage-model';
 import { bonusStageView } from './bonus-stage-view';
@@ -51,23 +52,6 @@ export interface TourDeps {
   readonly survivalStore?: Parameters<typeof survivalBest>[0];
   /** Where the Ladder rung is kept (default: the browser store). */
   readonly climbStore?: Parameters<typeof climbRung>[1];
-}
-
-/** How long the versus splash stays before the match starts. */
-const SPLASH_MS = 1200;
-
-/** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. In a battle the pause dialog owns Escape, so it does nothing there. */
-function listenEscape(navigate: (route: string) => void, inBattle: () => boolean): () => void {
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !e.defaultPrevented && !inBattle() && !(e.target instanceof HTMLSelectElement)) {
-      e.preventDefault();
-      navigate('main');
-    }
-  };
-  document.addEventListener('keydown', onKey);
-  return () => {
-    document.removeEventListener('keydown', onKey);
-  };
 }
 
 /** The mounted Tour screen's state and transitions (one instance per `tourScreen`). */

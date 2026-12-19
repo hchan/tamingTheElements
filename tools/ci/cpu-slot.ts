@@ -82,6 +82,11 @@ export function timeoutLine(timeoutMs: number): string {
   return `cpu-slot: wait timed out after ${String(Math.round(timeoutMs / 1000))} s, command NOT run`;
 }
 
+/** True for `check-builder.ts ... --pc-only`: it only submits to the PC and waits, so it takes no local cpu slot (check-builder-pc-only-no-cpu-slot-1219). */
+export function isPcOnlyCheckBuilder(cmd: readonly string[]): boolean {
+  return cmd.some((a) => /(^|[\\/])check-builder\.ts$/.test(a)) && cmd.includes('--pc-only');
+}
+
 export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
@@ -226,7 +231,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     process.stderr.write('usage: tsx tools/ci/cpu-slot.ts -- <cmd...>\n');
     return 2;
   }
-  if (isPassthrough(env)) return run(cmd, env);
+  if (isPassthrough(env) || isPcOnlyCheckBuilder(cmd)) return run(cmd, env);
   if (env['TTE_CPU_SLOT_NO_DOCS_ONLY'] !== '1') {
     const d = await import('./gate-docs-only');
     if (d.wantsDocsOnlyPath(cmd, process.cwd())) {

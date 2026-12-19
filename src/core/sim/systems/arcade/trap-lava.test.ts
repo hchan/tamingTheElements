@@ -57,9 +57,9 @@ function erupt(hero: string, lava: boolean): SimWorld {
   return w;
 }
 
-describe('Lava Crack (Lavax slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(LAVA_CRACK_ENABLED).toBe(false);
+describe('Lava Crack (Lavax slot 3, live flag)', () => {
+  it('ships live', () => {
+    expect(LAVA_CRACK_ENABLED).toBe(true);
   });
 
   it('flag on: Lavax plants a Fire Bomb, life 120 after arming, cooldown 600', () => {
