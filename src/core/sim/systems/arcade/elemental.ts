@@ -12,6 +12,9 @@ import { isSilenced } from './cc-state';
 import { freeRoot } from './snag';
 import { isFree } from './stun';
 import { kindOf } from './terrain';
+import { MagicSpell } from '../../../data/arcade-magic';
+import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
+import { applyFreeze, freezeTarget } from './spell-freeze';
 
 /**
  * The elemental ability (FUN-DESIGN 2.24, ideas/in-progress/elemental-ability.md): `Cmd.elemental` (bit 10, buffered)
@@ -24,6 +27,7 @@ import { kindOf } from './terrain';
 
 const WATER = 2;
 const FIRE = 1;
+const AIR = 4;
 
 /**
  * `team`'s controlled hero casts on a pending elemental press. Refused (the press stays buffered) outside the fight,
@@ -41,7 +45,23 @@ export function castElemental(world: SimWorld, sink: EventSink, team: number): v
   const e = id * ARCADE_E;
   const g = now(s);
   if (cooldown === 0 || g < (s.arcade[e + ArcadeE.elemReadyAt] ?? 0)) return;
-  s.arcade[e + ArcadeE.elemReadyAt] = g + cooldown;
+  let lock = cooldown;
+  if (magicOn(s) && kind === WATER) { // withMagic: water's elemental is Freeze, not its Cleanse duplicate
+    const foe = freezeTarget(world, team, id);
+    if (foe < 0) return; // into immunity, invulnerable, dashing or out of range: nothing spent, press kept
+    lock = trySpell(world, team, MagicSpell.Freeze);
+    if (lock === MAGIC_REFUSED) return;
+    s.arcade[e + ArcadeE.elemReadyAt] = g + lock;
+    applyFreeze(world, sink, id, foe);
+    usePress(s, team, Press.elemental);
+    sink.emit(id, SimEventKind.elementalCast, { element: kind, team, cleared: 0 });
+    return;
+  }
+  if (magicOn(s)) {
+    lock = trySpell(world, team, kind === FIRE ? MagicSpell.Ember : kind === AIR ? MagicSpell.Gale : MagicSpell.Stoneskin);
+    if (lock === MAGIC_REFUSED) return;
+  }
+  s.arcade[e + ArcadeE.elemReadyAt] = g + lock;
   let cleared = 0;
   if (kind === WATER) {
     if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) > g) cleared++;
