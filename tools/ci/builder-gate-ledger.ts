@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { blockingSleep } from '../sleep';
 import type { GateQueue } from './pc-gate-real';
 
 export const BUILDER_GATES_FILE = 'builder-gates.jsonl';
@@ -32,9 +33,7 @@ const lockDir = (dir: string): string => `${ledgerFile(dir)}.lock`;
 export const LOCK_STALE_MS = 180_000;
 const LOCK_WAIT_MS = 200_000;
 
-function pause(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-}
+const pause = blockingSleep;
 
 /** Runs fn holding the ledger lock (mkdir is atomic); a stale lock is broken after LOCK_STALE_MS. */
 export function withLock<T>(dir: string, fn: () => T, staleMs = LOCK_STALE_MS, waitMs = LOCK_WAIT_MS): T {
