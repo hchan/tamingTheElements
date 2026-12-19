@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultShadowPath, reportFile } from './evidence-shadow-report';
 import { aheadBreachIn } from './slo-ahead';
 import { strayIdeasLine } from './coord-tick-stray';
+import { topProcessesLine } from './coord-tick-top';
 import { pcJobLine } from './coord-tick-pcjob';
 import { freezeFirstLine, type FreezeInput } from './coord-tick-freeze';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
@@ -25,6 +26,8 @@ export interface TickDeps {
   /** Optional: stored pc-gate status plus main sha, for the FREEZE first line. */
   gateFreeze?: () => { status: FreezeInput | null; mainSha: string | null };
   load1: () => number;
+  /** Optional: the top-CPU-processes line for high load (empty string when none). */
+  topProcesses?: (load1: number) => string;
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
   agentBranches?: () => AgentBranch[] | AgentBranchError;
@@ -205,6 +208,7 @@ export function tick(deps: TickDeps): string[] {
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
+    ...(deps.topProcesses?.(l1) ? [deps.topProcesses(l1)] : []),
     ...(deps.liveClaims ? [agentCountsLine(deps.liveClaims())] : []),
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)}${jobPart} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
@@ -281,7 +285,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, gateFreeze: realGateFreeze });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, gateFreeze: realGateFreeze });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }

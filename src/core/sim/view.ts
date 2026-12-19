@@ -10,6 +10,7 @@ import type { AbilityDef } from '../data/types';
 import { capturable } from '../rules/progression';
 import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, WeatherA, World } from './state';
 import { arcadeE, hazardField, trapField } from './arcade-read';
+import { magicPool } from './magic-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
 import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump } from './systems/arcade/stun';
@@ -77,6 +78,8 @@ export interface RenderArcade {
   readonly comboDamage: [number, number];
   /** Hyper meter per team, 0..METER_MAX (1000 per bar). */
   readonly meter: [number, number];
+  /** Magic pool per team (archon-magic M7; 0,0 with the `withMagic` flag off). */
+  readonly magic: [number, number];
   /** Round number (1-based; 0 before the first tick), its `RoundPhase` and the round timer in game ticks left. */
   round: number;
   phase: number;
@@ -300,7 +303,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     }
   };
   const ar: RenderArcade = {
-    frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
+    frozen: false, gameTick: 0, slowHold: false, comboHits: [0, 0], comboDamage: [0, 0], meter: [0, 0], magic: [0, 0], round: 0, phase: 0, timer: 0, sudden: false, roundsWon: [0, 0],
     weather: 0, weatherLeft: 0, weatherCharge: [0, 0], stage: 0, swapLeft: 0, swapTo: 0, patchCount: 0, patches: new Array<number>(PATCH_MAX * 4).fill(0),
     traps: new Array<number>(TRAP_WORLD_MAX * TRAP_VIEW_STRIDE).fill(0), trapRing: new Array<number>(TRAP_WORLD_MAX).fill(-1), trapOwner: new Array<string>(TRAP_WORLD_MAX).fill(''), trapLatched: new Array<number>(TRAP_WORLD_MAX).fill(0), trapPool: new Array<number>(TRAP_WORLD_MAX).fill(0), trapMoment: new Array<number>(TRAP_WORLD_MAX * TRAP_MOMENT_STRIDE).fill(0), hazard: new Array<number>(HAZARD_VIEW_STRIDE).fill(0),
     stunned: (id) => isStunned(s, id), swapBlock: (team, slot) => swapAllowed(world, team, slot),
@@ -441,6 +444,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
         ar.comboHits[t] = s.arcade[b + ArcadeT.comboHits] ?? 0;
         ar.comboDamage[t] = (s.arcade[b + ArcadeT.comboDamageQ4] ?? 0) / Q4_ONE;
         ar.meter[t] = s.arcade[b + ArcadeT.meter] ?? 0;
+        ar.magic[t] = magicPool(s, t);
         ar.roundsWon[t] = s.arcade[b + ArcadeT.roundsWon] ?? 0;
         ar.weatherCharge[t] = s.arcade[b + ArcadeT.weatherCharge] ?? 0;
       }
