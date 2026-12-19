@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_FATIGUE_FLOOR_PM, ARCADE_AI_FATIGUE_STEP_PM, ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM,
+  ARCADE_AI_HARD_EASED_KNOBS, ARCADE_AI_KNOBS, type ArcadeAiLevel,
+} from './arcade-ai-knobs';
+import { easedFatigueScale, fatigueFloor, knobsFor } from './arcade-ai-ease';
+
+afterEach(() => {
+  vi.doUnmock('./arcade-ai-knobs');
+  vi.resetModules();
+});
+
+describe('arcade-ai-ease (ease flag off)', () => {
+  const levels: ArcadeAiLevel[] = [AI_EASY, AI_NORMAL, AI_HARD];
+
+  it('knobsFor and fatigueFloor return each level own row, Hard included', () => {
+    for (const l of levels) {
+      expect(knobsFor(l)).toBe(ARCADE_AI_KNOBS[l]);
+      expect(fatigueFloor(l)).toBe(ARCADE_AI_FATIGUE_FLOOR_PM[l]);
+    }
+    expect(knobsFor(AI_HARD)).not.toBe(ARCADE_AI_HARD_EASED_KNOBS);
+    expect(fatigueFloor(AI_HARD)).toBe(400);
+  });
+
+  it('easedFatigueScale drops 120 pm per threat and stops exactly at the level floor', () => {
+    expect(ARCADE_AI_FATIGUE_STEP_PM).toBe(120);
+    expect(easedFatigueScale(AI_NORMAL, 0)).toBe(1000);
+    expect(easedFatigueScale(AI_NORMAL, 1)).toBe(880);
+    expect(easedFatigueScale(AI_NORMAL, 4)).toBe(520);
+    expect(easedFatigueScale(AI_NORMAL, 5)).toBe(500);
+    expect(easedFatigueScale(AI_HARD, 4)).toBe(520);
+    expect(easedFatigueScale(AI_HARD, 5)).toBe(400);
+    expect(easedFatigueScale(AI_HARD, 50)).toBe(400);
+    expect(easedFatigueScale(AI_EASY, 50)).toBe(1000);
+  });
+});
+
+describe('arcade-ai-ease (ease flag on)', () => {
+  it('swaps only the Hard row and floor for the eased ones', () => {
+    vi.resetModules();
+    vi.doMock('./arcade-ai-knobs', (orig) => orig<typeof import('./arcade-ai-knobs')>().then((k) => ({ ...k, ARCADE_AI_HARD_EASE_ON: true })));
+    return import('./arcade-ai-ease').then((m) => {
+    expect(m.knobsFor(AI_HARD)).toEqual(ARCADE_AI_HARD_EASED_KNOBS);
+    expect(m.knobsFor(AI_NORMAL)).toEqual(ARCADE_AI_KNOBS[AI_NORMAL]);
+    expect(m.knobsFor(AI_EASY)).toEqual(ARCADE_AI_KNOBS[AI_EASY]);
+    expect(m.fatigueFloor(AI_HARD)).toBe(ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM);
+    expect(m.fatigueFloor(AI_NORMAL)).toBe(500);
+    expect(m.easedFatigueScale(AI_HARD, 5)).toBe(400);
+    expect(m.easedFatigueScale(AI_HARD, 6)).toBe(280);
+    expect(m.easedFatigueScale(AI_HARD, 7)).toBe(250);
+    });
+  });
+});
