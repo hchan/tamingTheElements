@@ -97,7 +97,7 @@ describe('docs/ARCHITECTURE.md sim state layout', () => {
     expect(arch).toContain('`activeSlot`, `swapCooldownUntil`');
     expect(ABILITY_SLOTS).toBe(4);
     expect(ABIL_STRIDE).toBe(8);
-    expect(arch).toContain('slot 0 primary, 1 secondary, 2 Capture');
+    expect(arch).toContain('slot 0 primary, 1 secondary, 2 the legacy Capture slot');
   });
   it('status slots are 8 x 5 ints', () => {
     expect([STATUS_SLOTS, STATUS_STRIDE]).toEqual([8, 5]);
