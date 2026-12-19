@@ -501,5 +501,7 @@
  * 168: Arcade only (Classic hashes unchanged). Magic resource M2a (docs/design/archon-magic.md, ideas/brainstorm/archon-magic-resource.md): the `withMagic` sim flag (sorts between withCrowdControl and withOverTime, so withOverTime, withSummons, withWeather, xTrainingHitStun and yAssist move up one world flag bit) and `ArcadeT.magic` (ARCADE_T 26 -> 27, so ARCADE_WORLD_BASE moves by TEAM_COUNT). Dark: nothing reads or writes magic yet and no launcher sets the flag; behaviour is unchanged.
  *    Re-record reason: hashed Arcade team block grew by one Int32 (ArcadeT.magic) and the withMagic flag shifts world flag bits; inputs and events unchanged. Classic goldens change only in the simVersion header.
  * 169: Arcade only (Classic hashes unchanged). Dust Devil goes live (signature-slot3-cyclonius): `DUST_DEVIL_ENABLED` and `ARCADE_AI_DEVIL_ON` flip to true, so Cyclonius's slot-3 Gust becomes a drifting Dust Devil (light shove every 40 ticks, no damage, 200 ticks) and the scripted AI plants it. Balance GO at 64 seeds. No state layout change.
+ * 170: Arcade only (Classic hashes unchanged). Static (air shock) goes live (pax-2v2-hot-dot-retune): `STATIC_ENABLED` true and the static OT_SPECS row is period 30, duration 40 (was 20 and 60), so Zephra's static-mote shocks. No state layout change.
+ *    Re-record reason: pax static round 2 marginal PASS, pooled pax +3.1 pp over 64 seeds; Arcade goldens and the Arcade baselines change on purpose, Classic goldens only in the simVersion header.
  */
-export const SIM_VERSION = 169;
+export const SIM_VERSION = 170;
