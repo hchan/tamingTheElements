@@ -65,9 +65,9 @@ function shotOn(w: SimWorld, dmg: number): number {
   return id;
 }
 
-describe('Dust Devil (Cyclonius slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(DUST_DEVIL_ENABLED).toBe(false);
+describe('Dust Devil (Cyclonius slot 3, live flag)', () => {
+  it('ships live', () => {
+    expect(DUST_DEVIL_ENABLED).toBe(true);
   });
 
   it('flag on: arms as a gust with life 200, cooldown 650 and hp 10', () => {
@@ -159,12 +159,15 @@ describe('Dust Devil (Cyclonius slot 3, dark flag)', () => {
     expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered && e['reason'] === TrapReason.timeout)).toBe(true);
   });
 
-  it('flag off: plain Gust, shots pass, hash equals the no-flag run', () => {
+  it('flag off: plain Gust, shots pass; the shipped default equals flag on and differs from off', () => {
     const w = duel();
     plant(w, false);
     const x = duel();
     plant(x);
-    expect(hash(w.state)).toBe(hash(x.state));
+    const y = duel();
+    plant(y, true);
+    expect(hash(x.state)).toBe(hash(y.state));
+    expect(hash(w.state)).not.toBe(hash(x.state));
     expect(A(w, TrapF.endAt)).toBe(now(w.state) + TRAP_ARM_TICKS + 150);
     expect(devilBlocks(w.state, new EventSink(0), shotOn(w, 40), false)).toBe(false);
   });

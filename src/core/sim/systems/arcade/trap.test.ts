@@ -167,7 +167,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it.each([
-    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['cyclonius', TrapKind.gust],
+    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['echo', TrapKind.gust],
   ] as const)('%s trap times out after arming + its life with no foe near', (hero, kind) => {
     const world = duel(hero);
     const hp = world.state.hp[1];
@@ -224,7 +224,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it('a Gust shoves the foe away without damage', () => {
-    const world = duel('cyclonius');
+    const world = duel('echo');
     const s = world.state;
     run(world, 1, [Cmd.trap, 0]);
     toArm(world);

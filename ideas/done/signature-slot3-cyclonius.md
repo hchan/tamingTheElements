@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -25,3 +25,5 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [dust-devil-paint.ts](../../src/game/fx/dust-devil-paint.ts)), AI rule ([ai-dust-devil-rule](../done/ai-dust-devil-rule.md), match tests [ai-slime-leech-flutter-tusks-devil-match-tests](../done/ai-slime-leech-flutter-tusks-devil-match-tests.md)), melee damage, balance GO at 64 seeds, Cyclonius +4.2pp 2v2 ([dust-devil-balance-measure-followup](../done/dust-devil-balance-measure-followup.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)), Help via `DUST_DEVIL_ENABLED`. Stale items (painter, AI rule, Help text, balance pass) are done. Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
 
 - Remaining (verified 2026-12-12): flip the flag with a SIM_VERSION bump (src/core/version.ts:477, now 157) and re-recorded goldens/baselines (reason stated in the commit); core flag still false (src/core/data/arcade-traps.ts:283 DUST_DEVIL_ENABLED, ARCADE_AI_DEVIL_ON false) is the flag flip, held by the sim hold; nothing else. Done with evidence: melee damage (devilMeleeHit), AI rule, painter hooked at trap-paint.ts:270, Guide text, Help via devil flag (signature-traps.ts:28), balance GO 64 seeds. Truly only the flag flip is left.
+
+- **Result (2026-12-19):** Dust Devil live at SIM_VERSION 169: `DUST_DEVIL_ENABLED` and `ARCADE_AI_DEVIL_ON` on, goldens re-recorded, balance GO at 64 seeds.
