@@ -2,15 +2,16 @@
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
  * gate-locks.ts (stale after 4 h or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
+import { lintableChanged } from './merge-queue-lint';
 import { parseOwed, type OwedRerun } from './owed-reruns';
 import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN } from './mq-rc';
 import { isIdeasOnly } from './merge-queue-ideas';
 import { mentionedRepoTestsOnDisk } from './merge-queue-repo-tests';
 export { CONFLICT_MARKER_GREP, doneTwinMessage, hasConflictMarkers, ideaNotMovedMessage, isIdeasOnly, mergeIdeaSides, resolveIdeasRebase, type RebaseIdeasDeps } from './merge-queue-ideas';
@@ -128,10 +129,16 @@ export const noLaptopGatesOn = (repoRoot: string): boolean => existsSync(join(re
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));
 
-/** Cheap check commands (as `corepack` args): typecheck, depcruise (core-only-via-index slips past typecheck), plus eslint on the changed lintable files that still exist. */
+/** True when the merged diff can change the dependency graph: a code file under src/, tools/ or tests/, or package.json / tsconfig* / .dependency-cruiser*. Docs, ideas, markdown and assets alone skip depcruise. */
+export function depcruiseNeeded(changed: readonly string[]): boolean {
+  return changed.some((p) => /^(src|tools|tests)\/.*\.(ts|tsx|js|mjs|cjs)$/.test(p) || /(^|\/)(package\.json|tsconfig[^/]*|\.dependency-cruiser[^/]*)$/.test(p));
+}
+
+/** Cheap check commands (as `corepack` args): typecheck, depcruise when the diff has code (core-only-via-index slips past typecheck), plus eslint on the changed lintable files that still exist. */
 export function cheapCheckSteps(changed: readonly string[], exists: (p: string) => boolean): string[][] {
-  const lint = changed.filter((p) => /\.(ts|tsx|mts|cjs|js|mjs)$/.test(p) && exists(p));
-  const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
+  const lint = lintableChanged(changed, exists);
+  const steps = [['pnpm', 'typecheck']];
+  if (depcruiseNeeded(changed)) steps.push(['pnpm', 'depcruise']);
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
   const ratchets = ratchetTestsFor(changed);
   for (const t of mentionedRepoTestsOnDisk(changed)) if (!ratchets.includes(t)) ratchets.push(t);
@@ -149,6 +156,9 @@ export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly st
     // depcruise (about 4 s) only when a src/**/*.test.ts changed: two probe tests merged with layering errors on 2026-12-16.
     const steps = [['pnpm', 'typecheck']];
     if (changed.some((p) => /^src\/.*\.test\.ts$/.test(p))) steps.push(['pnpm', 'depcruise']);
+    // eslint of the changed lintable files (seconds): 9 lint errors reached main via skip mode on 2026-12-18 and froze the PC gate.
+    const lint = lintableChanged(changed, exists);
+    if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
     if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
     return steps;
   }
@@ -331,44 +341,10 @@ export function orderQueue(items: readonly QueueItem[]): QueueItem[] {
   return real.length ? real : items.filter((i) => i.sweep).sort(byNewest);
 }
 
-/** Most first-parent commits main may be ahead of a branch's fork point before merge:queue refuses it (override: --allow-stale). */
-export const MAX_FORK_BEHIND = 20;
-export { EXIT_STALE_FORK };
-
-/** First-parent commits on `into` (default HEAD) that the branch does not contain; merges count once, not their side commits. */
-export function forkBehind(branch: string, cwd: string, into = 'HEAD'): number {
-  return Number(execFileSync('git', ['rev-list', '--first-parent', '--count', `${branch}..${into}`], { cwd, encoding: 'utf8' }).trim());
-}
+export * from './merge-queue-fork';
 
 /** ANSI colour escapes; ESC built from its char code so no-control-regex stays quiet. */
 const ANSI_SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
-
-/** True when the branch tip is already an ancestor of `into` (default HEAD): nothing to merge. */
-export function alreadyMerged(branch: string, cwd: string, into = 'HEAD'): boolean {
-  return spawnSync('git', ['merge-base', '--is-ancestor', branch, into], { cwd }).status === 0;
-}
-
-/** Refusal text when the branch is stale (more than `max` behind), else undefined. */
-export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_BEHIND): string | undefined {
-  if (behind <= max) return undefined;
-  return `${branch} forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merging could silently revert newer main work. To rebase: git checkout -B ${branch} main and redo, or git rebase main in its worktree; or pass --allow-stale.`;
-}
-
-export interface ForkFreshDeps {
-  behind: () => number;
-  /** Rebases the branch onto main in its own worktree; true on success (a failed rebase must be aborted by the callee). */
-  rebase: () => boolean;
-}
-export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
-
-/** Stale-fork gate with one auto-rebase: a stale branch is rebased once and rechecked; refuses only if the rebase fails or it is still stale. */
-export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_FORK_BEHIND): ForkFresh {
-  const first = staleForkMessage(branch, deps.behind(), max);
-  if (!first) return { ok: true, rebased: false };
-  if (!deps.rebase()) return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
-  const again = staleForkMessage(branch, deps.behind(), max);
-  return again ? { ok: false, message: again } : { ok: true, rebased: true };
-}
 
 const relTo = (root: string, p: string): string => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
 
