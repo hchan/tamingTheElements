@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parseBase, planBuilder } from '../../tools/ci/check-builder';
+import { parseBase, planBuilder, preflightGuards, repoGuardTests } from '../../tools/ci/check-builder';
 
 const all = (): boolean => true;
+
+const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-no-done-twin.test.ts'];
 
 const GUARD = (g: string[]): string[] => ['exec', 'vitest', 'run', '--project', 'repo', ...g];
 
@@ -12,8 +14,8 @@ describe('check-builder repo guards', () => {
     expect(planBuilder(['.gitignore'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts']));
   });
   it('adds ideas-no-todo-body.test.ts for ideas files', () => {
-    expect(planBuilder(['ideas/done/x.md'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts', 'tests/repo/ideas-no-todo-body.test.ts']));
-    expect(planBuilder(['ideas/x.txt'], all).steps).toContainEqual(GUARD(['tests/repo/ideas-no-todo-body.test.ts']));
+    expect(planBuilder(['ideas/done/x.md'], all).steps).toContainEqual(GUARD(['tests/repo/links.test.ts', 'tests/repo/ideas-no-todo-body.test.ts', ...IDEA_GUARDS]));
+    expect(planBuilder(['ideas/x.txt'], all).steps).toContainEqual(GUARD(['tests/repo/ideas-no-todo-body.test.ts', ...IDEA_GUARDS]));
   });
   it('adds spawn-timeout-guard.test.ts for tests/repo test files', () => {
     expect(planBuilder(['tests/repo/new.test.ts'], all).steps).toContainEqual(GUARD(['tests/repo/spawn-timeout-guard.test.ts']));
@@ -78,5 +80,25 @@ describe('check-builder cache wiring', () => {
     expect(src).toContain("from './gate-cache'");
     expect(src).toContain('cacheDisabled(argv');
     expect(src).toContain("'--base', base");
+  });
+});
+
+describe('check-builder guard preflight', () => {
+  it('maps ideas/ changes to the idea-path guards and skips missing files', () => {
+    expect(repoGuardTests(['ideas/done/x.md'], all)).toEqual(expect.arrayContaining(IDEA_GUARDS));
+    expect(repoGuardTests(['ideas/done/x.md'], (p) => !p.endsWith('ideas-links.test.ts'))).not.toContain('tests/repo/ideas-links.test.ts');
+    expect(repoGuardTests(['src/a.ts'], all)).toEqual([]);
+  });
+  it('runs the guards before a submit and stops on a red', () => {
+    const calls: string[][] = [];
+    const red = preflightGuards(['tools/ci/x.ts', 'ideas/done/x.md'], (g) => { calls.push(g); return 1; }, all);
+    expect(red.submit).toBe(false);
+    expect(red.status).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toEqual(expect.arrayContaining(IDEA_GUARDS));
+    expect(preflightGuards(['ideas/done/x.md'], () => 0, all).submit).toBe(true);
+    const none: string[][] = [];
+    expect(preflightGuards(['tools/ci/x.ts'], (g) => { none.push(g); return 1; }, all).submit).toBe(true);
+    expect(none).toHaveLength(0);
   });
 });

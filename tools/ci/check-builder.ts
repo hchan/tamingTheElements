@@ -24,11 +24,15 @@ import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
 
+const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-no-done-twin.test.ts'];
+
 /** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
-export function repoGuardTests(live: readonly string[]): string[] {
+export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync): string[] {
   const out: string[] = [];
   if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
   if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
+  // Idea moves broke a spec comment citing a moved idea and left a done idea with a brainstorm twin (2026-12-19, 12-minute PC rounds lost).
+  if (live.some((p) => p.startsWith('ideas/'))) out.push(...IDEA_GUARDS.filter((g) => exists(g)));
   if (live.some((p) => /^tests\/repo\/[^/]+\.test\.ts$/.test(p))) out.push('tests/repo/spawn-timeout-guard.test.ts');
   // A new e2e spec without its tools/ci/test-tiers.json entry reddened the PC unit gate (2026-12-12); `related` cannot see the JSON.
   if (live.some((p) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(p))) out.push('tests/repo/test-tiers.test.ts', 'tests/repo/touched-specs.test.ts', 'tests/repo/e2e-inline-raf-guard.test.ts');
@@ -66,6 +70,22 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   // Two probe-test branches merged with layering errors (src/game test importing src/ui and back) because only typecheck ran (builder-check-depcruise-1216).
   if (live.some((p) => /^src\/.*\.ts$/.test(p))) steps.push(['depcruise']);
   return { risky: false, reason: verdict.reason, steps };
+}
+
+/**
+ * Risky and --pc-only runs go straight to the PC, which costs a 12-minute round per red; the whole-tree guards take about 1 s locally.
+ * Pure decision: run the guards (injected runner returns the exit status) and say whether to submit. A red never submits.
+ */
+export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync): { submit: boolean; guards: string[]; status: number } {
+  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists);
+  if (!guards.length) return { submit: true, guards, status: 0 };
+  const status = run(guards);
+  return { submit: status === 0, guards, status };
+}
+
+function realGuardRun(guards: string[]): number {
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...guards], { stdio: 'inherit', env: loadEnv(), timeout: 300_000 });
+  return r.status ?? 1;
 }
 
 export { parseBase };
@@ -138,6 +158,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     }
   }
   if (pcOnly && !plan.risky) { console.log('check:builder: not a risk row; use check:pc'); return 2; }
+  if (plan.risky) {
+    const pre = preflightGuards(changed, realGuardRun);
+    if (!pre.submit) { console.log(`check:builder FAIL: repo guards before the PC submit (${pre.guards.join(' ')}); nothing submitted`); return pre.status || 1; }
+  }
   const where = decidePlacement({ risky: plan.risky, remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac', pcOnly });
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
