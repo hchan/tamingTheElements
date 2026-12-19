@@ -59,3 +59,5 @@ Slices:
 6. Go-live: flip the flag, SIM_VERSION bump, goldens, a 64-seed balance check; GO only if no hero moves more than 5 pp.
 
 Notes: the bench heal already covers "heal an ally". Owner choice still open: the magic cost, against docs/design/archon-magic.md points 5 and 12.
+
+- Progress 2026-12-19 (heal view slice, no code): audited and found the heal presentation already on main since slice A (d68a1e10c): `src/game/fx/heal-fx.ts` (HealWatch, pulse, motes, reduced-motion static ring) wired in `defence-view.ts`, tests `heal-fx.test.ts` and `heal-layer.test.ts`, shot spec `tests/e2e/heal-fx.spec.ts`. The "Presentation of heal: partial" row in the table above is stale. Freeze and remove remain.
