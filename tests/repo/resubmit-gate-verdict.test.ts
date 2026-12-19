@@ -31,7 +31,7 @@ describe('resubmit-gate.sh verdict', () => {
     const dir = mkdtempSync(join(tmpdir(), 'rg-verdict-'));
     try {
       mkdirSync(join(dir, 'node_modules'));
-      const r = spawnSync('sh', [script, dir], { encoding: 'utf8', timeout: 30000, env: { ...process.env, TTE_RESUBMIT_CMD: cmd } });
+      const r = spawnSync('sh', [script, dir], { encoding: 'utf8', timeout: 30000, env: { ...process.env, TTE_RESUBMIT_CMD: cmd, TTE_RESUBMIT_PROBE_CMD: 'true', TTE_RESUBMIT_WAIT_SEC: '5' } });
       return { out: r.stdout, log: readFileSync(join(dir, '.scratch/resubmit.log'), 'utf8'), code: r.status };
     } finally {
       rmSync(dir, { recursive: true, force: true });
