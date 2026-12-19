@@ -30,11 +30,11 @@ function isDead(flags: Int32Array, id: number): boolean {
   return ((flags[id] ?? 0) & EntityFlag.alive) === 0;
 }
 
-function addSlot(world: SimWorld, victim: number, statusId: number, caster: number, ticks: number): void {
+function addSlot(world: SimWorld, victim: number, statusId: number, caster: number, ticks: number): boolean {
   const s = world.state;
   let slot = 0;
   while (slot < STATUS_SLOTS && (s.status[base(victim, slot)] ?? 0) !== StatusId.none) slot++;
-  if (slot === STATUS_SLOTS) return;
+  if (slot === STATUS_SLOTS) return false;
   const tick = now(s);
   const b = base(victim, slot);
   s.status[b] = statusId;
@@ -42,6 +42,7 @@ function addSlot(world: SimWorld, victim: number, statusId: number, caster: numb
   s.status[b + 2] = tick;
   s.status[b + 3] = tick + ticks;
   s.status[b + 4] = 0;
+  return true;
 }
 
 /**
@@ -60,10 +61,11 @@ export function onProjectileHit(world: SimWorld, abilitySlug: string, victim: nu
   }
   if (abilitySlug === 'ice-blast') {
     if (heldKind(s, victim) === CcKind.iced) return false; // no new chill on an iced victim (flag withCrowdControl)
+    // Slow only when a status slot was free, else no expiry would ever restore the speed (fixed 2026-12-19).
+    if (!addSlot(world, victim, StatusId.iceBlast, caster, ICE_BLAST_TICKS)) return false;
     s.speed[victim] = (s.speed[victim] ?? 0) + ICE_BLAST_DELTA;
     // Legacy clamp: a negative speed becomes half the default speed.
     if ((s.speed[victim] ?? 0) < 0) s.speed[victim] = (s.baseSpeed[victim] ?? 0) / 2;
-    addSlot(world, victim, StatusId.iceBlast, caster, ICE_BLAST_TICKS);
     return true;
   }
   return false;
