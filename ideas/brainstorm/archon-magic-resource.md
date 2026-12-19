@@ -8,3 +8,5 @@ priority: medium
 # Magic resource separate from meter
 
 Source of the idea: Archon II. A slow-regenerating magic pool for spells (heal, freeze, unfreeze, remove) distinct from the super meter. Spend it on utility so the super stays a payoff.
+
+Progress: slice M1 (data + pure math) has landed: `src/core/data/arcade-magic.ts`, `src/core/sim/systems/arcade/magic-math.ts` (archon-magic-data-math).
