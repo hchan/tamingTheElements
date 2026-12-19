@@ -109,12 +109,12 @@ describe('docs/design/archon-magic.md claims', () => {
     expect(missing).toEqual([]);
   });
 
-  it('the two files it calls over 500 lines still are, by the measured counts', () => {
+  it('the two files it calls over 500 lines still are', () => {
     expect(magic).toContain('`src/core/sim/view.ts` 502 lines');
     expect(lines('src/core/sim/view.ts')).toBe(502);
-    // Doc says 510; the file has grown to 515. Pinned at the real value.
-    expect(magic).toContain('`src/core/agents/observation.ts` 510');
-    expect(lines('src/core/agents/observation.ts')).toBe(515);
+    // The doc no longer quotes a count for observation.ts (it drifted 510 -> 515); it only says over 500.
+    expect(magic).toContain('`src/core/agents/observation.ts` (over 500 lines');
+    expect(lines('src/core/agents/observation.ts')).toBeGreaterThan(500);
   });
 
   it('the Classic team block alias guard test exists and TEAM_STRIDE is 2', () => {
