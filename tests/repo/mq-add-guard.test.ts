@@ -1,0 +1,108 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { ageMinutes, oldestAdded, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
+
+const script = resolve('tools/ci/mq-add.sh');
+
+function tempRepo(prefix: string): { repo: string; git: (...a: string[]) => string } {
+  mkdirSync('.scratch', { recursive: true });
+  const repo = mkdtempSync(join(resolve('.scratch'), prefix));
+  const git = (...a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: 'pipe', timeout: 60_000 });
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 't@example.com');
+  git('config', 'user.name', 't');
+  git('config', 'commit.gpgsign', 'false');
+  git('commit', '-q', '--allow-empty', '-m', 'base');
+  return { repo, git };
+}
+
+function run(repo: string, args: string[], env: Record<string, string | undefined> = {}) {
+  return spawnSync('/bin/sh', [script, ...args], {
+    cwd: repo,
+    env: { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '', ...env },
+    encoding: 'utf8',
+    timeout: 120_000,
+  });
+}
+
+describe('mq-add-guard pure helpers', () => {
+  it('slugTag reads the trailing (slug)', () => {
+    expect(slugTag('Add it (wp-1)')).toBe('wp-1');
+    expect(slugTag('No tag here')).toBeUndefined();
+  });
+
+  it('strayCommits keeps wip-marker and same-slug commits, flags the rest', () => {
+    const c = (subject: string) => ({ sha: 'a'.repeat(40), subject });
+    expect(strayCommits([c('Do it (x-1)'), c('wip-marker')])).toEqual([]);
+    expect(strayCommits([c('Do it (x-1)'), c('part 1 (x-1)')])).toEqual([]);
+    expect(strayCommits([c('Do it (x-1)'), c('Other work (y-2)')]).map((s) => s.subject)).toEqual(['Other work (y-2)']);
+    expect(strayCommits([c('untagged'), c('another')]).map((s) => s.subject)).toEqual(['another']);
+    expect(strayCommits([])).toEqual([]);
+  });
+
+  it('pins the row text format: line number, depth, oldest age', () => {
+    expect(rowText('a\tx\nb\ty\nc\tz\n', 7)).toBe('row 3 of 3, oldest 7m');
+    expect(rowText('a\tx\n', 0)).toBe('row 1 of 1, oldest 0m');
+    expect(ageMinutes(1000, 1000 - 125)).toBe(2);
+    expect(ageMinutes(1000, 2000)).toBe(0);
+  });
+
+  it('oldestAdded uses only queued branches and falls back to now', () => {
+    expect(oldestAdded('a\tx\nb\ty\n', '100\ta\n200\tb\n50\tgone\n', 1000)).toBe(100);
+    expect(oldestAdded('a\tx\n', '', 1000)).toBe(1000);
+    expect(oldestAdded('a\tx\n', '100\ta\n300\ta\n', 1000)).toBe(300);
+  });
+});
+
+describe('mq-add.sh guard wiring', () => {
+  it('exits loudly non-zero and queues nothing when the tsx runner (corepack) is not on PATH', () => {
+    const { repo, git } = tempRepo('mq-guard-nopath-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
+    const bin = join(repo, 'bin');
+    mkdirSync(bin);
+    for (const t of ['git', 'dirname', 'wc', 'tr', 'cut', 'grep', 'awk', 'cat']) {
+      for (const d of ['/usr/bin', '/bin']) if (existsSync(join(d, t))) { symlinkSync(join(d, t), join(bin, t)); break; }
+    }
+    const r = run(repo, ['feat'], { PATH: bin });
+    expect(r.status).toBe(70);
+    expect(r.stderr).toContain('corepack not found on PATH');
+    expect(r.stderr).toContain('NOT queued');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+  });
+
+  it('refuses a branch carrying a stray commit and queues nothing', () => {
+    const { repo, git } = tempRepo('mq-guard-stray-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(75);
+    expect(r.stderr).toContain('REFUSED feat');
+    expect(r.stderr).toContain('Somebody else work (other-9)');
+    expect(r.stdout).toBe('');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+  });
+
+  it('passes a clean branch (wip-marker plus tip) and pins the output format', () => {
+    const { repo, git } = tempRepo('mq-guard-clean-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'wip-marker');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-3)');
+    writeFileSync(join(repo, 'mq.queue'), 'older\tMerge older\n');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.split('\n')[0]).toBe('mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-3))');
+    expect(readFileSync(join(repo, 'mq.queue'), 'utf8')).toBe('older\tMerge older\nfeat\tMerge Add it (wp-3)\n');
+  });
+
+  it('MQ_ADD_ALLOW_STRAY=1 lets a stray-commit branch through', () => {
+    const { repo, git } = tempRepo('mq-guard-allow-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
+  });
+});
