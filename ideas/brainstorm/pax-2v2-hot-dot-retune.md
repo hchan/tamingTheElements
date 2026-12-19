@@ -59,3 +59,19 @@ Arm B pooled over sets 65, 81, 97 and 113 (64 seeds, simple mean of four equal s
 
 Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 pp, stalemates not up): arm B is a marginal PASS (pax +3.1, right at the line; no hero over 5 pooled; stalemates flat). The per-set pax spread (-0.8 to +5.7) is wide, so this is a pairing effect, not a steady buff.
 Next: a separate sim-slot brief may turn static on with arm B values (src/core/data/arcade.ts static row and `STATIC_ENABLED`, SIM_VERSION bump, goldens re-recorded with this verdict as the stated reason), then re-run the M10c magic on/off check, since pax is the hero that broke the magic bar. No flag flip in this commit.
+
+## Round 2, sets 97 and 113 (pax-2v2-hot-dot-retune, 2026-12-19): MEASURED, NO-GO (marginal)
+
+Arm B only (`STATIC_ENABLED` true, static row of `OT_SPECS` duration 40, period 30; scratch copy with only that edit) against base (static off, main 920a3a5f8). 2v2 arcade full roster, scripted agents, 16 seeds per set, seeds 97 and 113, each through cpu-slot. All numbers measured; pp = arm minus base win rate (score over games). Raw JSON and `analyze.mjs` stayed in the worktree `.scratch/pax/` (not committed).
+
+| set | pax pp | other movers | stalemates |
+|---|---|---|---|
+| 97 | +5.7 | zephra +2.4, sindarosa -2.4, hyalia -1.9, ishimi -1.4, ouroth -1.4 | 0 -> 0 |
+| 113 | +2.2 | rokcore -2.4, quarrak -1.4, curomo +1.4, fiara -1.1, abyssor +1.1 | 0 -> 0 |
+| 97 + 113 pooled (32 seeds) | +3.9 | sindarosa -1.8, zephra +1.6, curomo +1.0, umbrel -1.0, rokcore -0.8 | 0 -> 0 |
+
+Timeouts 0 and 0 in both sets.
+
+Pooled over all four sets (65, 81, 97, 113; 64 seeds; simple mean of four equal 16-seed sets, hand computed from the per-set pax values +5.4, -0.8, +5.7, +2.2): pax about +3.1. No other hero is over 2 pp in any new set, so none can pass 5 pp pooled (the set 65 and 81 mover lists are only partly recorded: zephra at most about +2.5 there, estimate). Stalemates 0 in every set.
+
+Verdict against the criteria (no hero over 5 pp pooled, pax at or under about 3 pp, stalemates not up): pooled it is borderline (pax +3.1, just over the line, no other hero near 5 pp, stalemates flat). But pax is over 5 pp in two of four sets (65 and 97), the per-set spread is large (-0.8 to +5.7), and about 3 pp of noise per 16-seed set (estimate) cannot explain two sets above 5. NO-GO as measured: `STATIC_ENABLED` stays false, no flag flipped, no SIM bump, no golden or baseline touched. If the owner accepts the pooled rule alone, arm B is a marginal GO; otherwise the next step is a pax-targeted fix (cap the Zephra pairing, or period 40) and one more 64-seed round.
