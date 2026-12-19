@@ -3,7 +3,7 @@
 | Target | URL | Trigger | `VITE_BASE` |
 |---|---|---|---|
 | Local | `http://localhost:5173` (dev), `:4173` (preview) | manual | `/` (default) |
-| GitHub Pages | `https://hchan.github.io/tamingTheElements/` | push to `main`, after `check` and `e2e` pass | `/tamingTheElements/` |
+| GitHub Pages | `https://hchan.github.io/tamingTheElements/` | daily cron, manual dispatch, or a nightly push slot dispatch (never on push); after `check`, `coverage` and `browser` pass | `/tamingTheElements/` |
 
 GitHub Pages is the only deploy target (owner, 2026-11-19).
 
@@ -27,8 +27,8 @@ corepack pnpm e2e:pages                # build with VITE_BASE=/tamingTheElements
 
 Workflow: `.github/workflows/ci.yml`.
 
-- The workflow runs once a day (cron `0 14 * * *`, 14:00 UTC) and on manual dispatch (`env -u GITHUB_TOKEN gh workflow run CI`). It does NOT run on push or pull request (owner decision 2026-11-17, to save Actions minutes); the local gate is the per-commit check.
-- The run builds `check`, `coverage` and the cross-browser `browser` job; `pages-build` and `deploy` `need` all three, so Pages updates once a day (or on dispatch) with the current `main`, and only if they pass. The Playwright e2e suites (`e2e`, `e2e:pages`) are NOT in Actions any more (the suite outgrew the 15 minute job limit); they are part of the local gate. Pages and the default builds are production builds written to `dist/` and `dist-pages/`; the e2e test build (`--mode test`, contains `window.__TTE__`) goes to a per-checkout `tte-e2e-build` directory inside the git dir and `pnpm size:check` fails if `dist/` ever contains `__TTE__`.
+- The workflow runs once a day (cron `0 14 * * *`, 14:00 UTC), on manual dispatch (`env -u GITHUB_TOKEN gh workflow run CI`) and when a nightly push slot dispatches it after a successful push (`dispatchPages` in `tools/ci/push-slot.ts`). It does NOT run on push or pull request (owner decision 2026-11-17, to save Actions minutes); the local gate is the per-commit check.
+- The run builds `check`, `coverage` and the cross-browser `browser` job; `pages-build` and `deploy` `need` all three, so Pages updates once a day (or on dispatch) and only if they pass. `pages-build` builds the last commit the nightly long gate passed (`tools/ci/long-gate-verdict.ts`, `git checkout --detach "$SHA"`), not necessarily the current `main`; the `ignore_long_gate` dispatch input overrides that. The Playwright e2e suites (`e2e`, `e2e:pages`) are NOT in Actions any more (the suite outgrew the 15 minute job limit); they are part of the local gate. Pages and the default builds are production builds written to `dist/` and `dist-pages/`; the e2e test build (`--mode test`, contains `window.__TTE__`) goes to a per-checkout `tte-e2e-build` directory inside the git dir and `pnpm size:check` fails if `dist/` ever contains `__TTE__`.
 - Only the `deploy` job has `pages: write` and `id-token: write`; the workflow default is `contents: read`.
 - `deploy` uses concurrency group `pages` with `cancel-in-progress: false`, so a deploy is never cut off.
 - Action versions are pinned to commit SHAs (verified with `env -u GITHUB_TOKEN gh api repos/<owner>/<repo>/git/ref/tags/<tag>`).
@@ -87,7 +87,7 @@ fewer anyway:
 
 Rollback = redeploy the previous tag (or previous good `main` commit):
 
-1. Preferred: `git revert` the bad change on `main` (revert first, per `docs/BRANCHING.md`); the push redeploys.
+1. Preferred: `git revert` the bad change on `main` (revert first, per `docs/BRANCHING.md`); the next Pages run (daily cron or push-slot dispatch) redeploys.
 2. To redeploy a specific earlier version without a new commit: Actions > the earlier successful `CI` run on `main` for that
    commit/tag > "Re-run all jobs". The `deploy` job republishes that commit's build.
 

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { defaultShadowPath, reportFile } from './evidence-shadow-report';
 import { aheadBreachIn } from './slo-ahead';
 import { strayIdeasLine } from './coord-tick-stray';
+import { topProcessesLine } from './coord-tick-top';
 import { pcJobLine } from './coord-tick-pcjob';
 import { freezeFirstLine, type FreezeInput } from './coord-tick-freeze';
 import { builderGatesLine, collectBuilderLogs } from './builder-gates-line';
@@ -26,6 +27,8 @@ export interface TickDeps {
   /** Optional: stored pc-gate status plus main sha, for the FREEZE first line. */
   gateFreeze?: () => { status: FreezeInput | null; mainSha: string | null };
   load1: () => number;
+  /** Optional: the top-CPU-processes line for high load (empty string when none). */
+  topProcesses?: (load1: number) => string;
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
   agentBranches?: () => AgentBranch[] | AgentBranchError;
@@ -39,8 +42,10 @@ export interface TickDeps {
   pcJobStartMs?: () => number | null;
   /** Optional: raw `git status --porcelain -- ideas/` of the main checkout, for the stray-idea-files warning. */
   strayIdeas?: () => string;
-  /** Optional: the builder-gates line (see builder-gates-line.ts). */
-  builderGates?: () => string | null;
+  /** Optional: output of the builder-gate collector (one PASS/FAIL line per newly finished check:builder PC job). */
+  builderGates?: () => string;
+  /** Optional: the builder-gates summary line (see builder-gates-line.ts). */
+  builderGatesLine?: () => string | null;
   now?: () => number;
 }
 
@@ -208,6 +213,7 @@ export function tick(deps: TickDeps): string[] {
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
+    ...(deps.topProcesses?.(l1) ? [deps.topProcesses(l1)] : []),
     ...(deps.liveClaims ? [agentCountsLine(deps.liveClaims())] : []),
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)}${jobPart} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
@@ -218,12 +224,14 @@ export function tick(deps: TickDeps): string[] {
   let stray: string | null = null;
   try { stray = deps.strayIdeas ? strayIdeasLine(deps.strayIdeas()) : null; } catch { /* unreadable status: no warning */ }
   const starved = starvedLine(next.out);
+  const verdicts: string[] = [];
+  try { for (const l of (deps.builderGates?.() ?? '').split('\n')) if (l.trim() !== '') verdicts.push(`BUILDER-GATE ${l.trim()}`); } catch { /* collector failed: no lines */ }
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
   let gates: string | null = null;
-  try { gates = deps.builderGates?.() ?? null; } catch { /* unreadable log: no line */ }
+  try { gates = deps.builderGatesLine?.() ?? null; } catch { /* unreadable log: no line */ }
   let freeze: string | null = null;
   try { const f = deps.gateFreeze?.(); freeze = f ? freezeFirstLine(f.status, f.mainSha) : null; } catch { /* unreadable status: no line */ }
-  return [...(freeze ? [freeze] : []), ...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(gates ? [gates] : []), ...(stray ? [stray] : []), ...details];
+  return [...(freeze ? [freeze] : []), ...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(staleMoveLineOf(next.out) ? [staleMoveLineOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...(gates ? [gates] : []), ...(stray ? [stray] : []), ...verdicts, ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -275,7 +283,6 @@ function realStrayIdeas(): string {
   return shell(`git -C '${common.slice(0, -5)}' status --porcelain -- ideas/`).out;
 }
 
-/** Gate line over the main checkout's `.claude/worktrees/*` resubmit logs. */
 function realBuilderGates(): string | null {
   const common = shell('git rev-parse --path-format=absolute --git-common-dir').out.trim();
   return common.endsWith('/.git') ? builderGatesLine(collectBuilderLogs(`${common.slice(0, -5)}/.claude/worktrees`)) : null;
@@ -292,7 +299,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, gateFreeze: realGateFreeze, builderGates: realBuilderGates });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, builderGates: () => shell('corepack pnpm exec tsx tools/ci/builder-gate-collect.ts').out, gateFreeze: realGateFreeze, builderGatesLine: realBuilderGates });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }

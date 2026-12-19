@@ -37,7 +37,7 @@ verdict. Judgment-heavy agents use `opus`, mechanical ones `sonnet`.
 | `repo-score` | opus | 0-5 score per category from commands actually run (read-only) |
 | `art-director` | sonnet | Approves or rejects candidate art before it enters `public/assets` (not code, sim or balance) |
 | `small-planner` | sonnet | Read-only planner for one narrow question (about 12 files) |
-| `wp-implementer` | see file | Implements one work package (writes files; never commits) |
+| `wp-implementer` | see file | Implements one work package (writes files; makes one local commit in its worktree, never pushes) |
 
 ## Skills (`.claude/skills/<name>/SKILL.md`)
 

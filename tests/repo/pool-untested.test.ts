@@ -68,6 +68,15 @@ describe('pool-untested (split from pool-check-next)', () => {
     expect(untestedToolFiles(files)).toEqual(['tools/sim/other-gap.ts']);
   });
 
+  it('untestedToolFiles counts a test that spawns the script by its tools/<dir>/<name>.ts path (no-export CLI scripts)', () => {
+    const files = new Map([
+      ['tools/dev/spawned.ts', longBody],
+      ['tools/dev/gap.ts', longBody],
+      ['tests/repo/spawned.test.ts', "const SCRIPT = join(ROOT, 'tools/dev/spawned.ts');"],
+    ]);
+    expect(untestedToolFiles(files)).toEqual(['tools/dev/gap.ts']);
+  });
+
   it('untestedModules skips slugs with a done or brainstorm idea or a live claim', () => {
     const files = new Map([['tools/sim/tour-opening-damage.ts', longBody], ['tools/qa/playthrough.ts', longBody]]);
     expect(untestedModules(files)).toHaveLength(2);

@@ -30,7 +30,9 @@ describe('ELEMENT_FACTOR', () => {
 
 describe('ABOUT_LINES', () => {
   it('is a non-empty list of non-blank sentences', () => {
-    expect(ABOUT_LINES.length).toBeGreaterThan(0);
-    for (const l of ABOUT_LINES) expect(l.trim()).not.toBe('');
+    expect(ABOUT_LINES).toEqual([
+      'Taming the Elements is a top-down elemental arena game.',
+      'Pick an elemental, fight an opponent, win XP and snag weakened opponents into your garrison.',
+    ]);
   });
 });

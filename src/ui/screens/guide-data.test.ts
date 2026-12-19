@@ -193,13 +193,13 @@ describe('Trap card signature rows', () => {
     expect(trapOf(off)?.variants).toHaveLength(4);
   });
 
-  it('with the real flags the Trap card adds the live Grave Tusks (pax), Brine Leech (curomo), Ashen Maw (sindarosa), Bloat Slime (ishimi), Rime Urchin (morblass) and Ember Flutter (fiara) rows after the four element traps', () => {
-    expect(enabledSignatureHeroes()).toEqual(['pax', 'curomo', 'sindarosa', 'ishimi', 'morblass', 'fiara']);
+  it('with the real flags the Trap card adds the live Grave Tusks (pax), Brine Leech (curomo), Ashen Maw (sindarosa), Lava Crack (lavax), Bloat Slime (ishimi), Rime Urchin (morblass) and Ember Flutter (fiara) rows after the four element traps', () => {
+    expect(enabledSignatureHeroes()).toEqual(['pax', 'curomo', 'sindarosa', 'lavax', 'ishimi', 'morblass', 'fiara']);
     const v = trapOf()?.variants ?? [];
     expect(v.slice(0, 4)).toEqual(trapVariants());
-    expect(v.slice(4).map((x) => [x.heroId, x.name])).toEqual([['pax', 'Grave Tusks'], ['curomo', 'Brine Leech'], ['sindarosa', 'Ashen Maw'], ['ishimi', 'Bloat Slime'], ['morblass', 'Rime Urchin'], ['fiara', 'Ember Flutter']]);
-    expect(v[9]?.effect).toMatch(/water puts it out/);
-    expect(v[9]?.effect).not.toMatch(/Classic|Arcade|ruleset|Capture/);
+    expect(v.slice(4).map((x) => [x.heroId, x.name])).toEqual([['pax', 'Grave Tusks'], ['curomo', 'Brine Leech'], ['sindarosa', 'Ashen Maw'], ['lavax', 'Lava Crack'], ['ishimi', 'Bloat Slime'], ['morblass', 'Rime Urchin'], ['fiara', 'Ember Flutter']]);
+    expect(v[10]?.effect).toMatch(/water puts it out/);
+    expect(v[10]?.effect).not.toMatch(/Classic|Arcade|ruleset|Capture/);
   });
 
   it('devil on gives cyclonius, ahead of flutter', () => {

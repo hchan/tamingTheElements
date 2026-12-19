@@ -184,7 +184,7 @@ describe('over-time core (flag withOverTime)', () => {
       p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
     });
     expect(apply(idle, OtKind.burning)).toBe(false); // still in the intro
-    expect(hp).toBeGreaterThan(0);
+    expect(hp).toBe(w.state.maxHp[VICTIM] ?? 0);
   });
 
   it('pulses are on the game clock: a hit-stop holds them and they resume on the same game tick', () => {

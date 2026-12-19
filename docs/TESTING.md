@@ -27,8 +27,8 @@ How to run, place and write tests. Run everything with `corepack pnpm <script>` 
 | `pnpm lint`, `pnpm typecheck`, `pnpm depcruise`, `pnpm build` | ESLint (including the `src/core` determinism bans; `tools/**/*.{ts,mts,mjs,cjs}` is linted too, without type info and with `no-explicit-any`, non-null assertions, `no-console`, `no-useless-assignment`, `no-dynamic-delete` and `no-require-imports` relaxed), `tsc -b`, dependency rules, typecheck plus Vite build |
 
 Pre-merge set (the local gate is the per-commit check; GitHub Actions runs only once a day, see [DEPLOYMENT.md](DEPLOYMENT.md), and runs `test:coverage` (which includes the `dom` project that `pnpm test` skips) and `test:browser` but NOT e2e):
-`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build && pnpm e2e`.
-Run `pnpm e2e` (and `pnpm e2e:pages` when the base path or build changed) before pushing (it routes to the GPU PC by default, see "Routing e2e to the PC"); it is no longer a CI job.
+`pnpm lint && pnpm typecheck && pnpm depcruise && pnpm test && pnpm exec vitest run --project dom && pnpm test:legacy && pnpm build`.
+Browser runs are not part of the pre-merge set: the full `pnpm e2e` is the nightly safety net on the GPU PC (see the push rule below), and `pnpm e2e:smoke` or `pnpm e2e:pages` (when the base path or build changed) are optional checks for risky changes (PC only, see "Routing e2e to the PC"); e2e is not a CI job.
 
 `pnpm size:check` (after `build`) enforces the structural bundle checks (menu is Phaser-free and sim-free; there are no byte budgets); see [PERFORMANCE.md](PERFORMANCE.md).
 
@@ -45,8 +45,8 @@ workers (`VITEST_MAX_WORKERS`, a quarter of the cores, minimum 2) whenever load1
 `tools/ci/gate.ts`; an explicit `VITEST_MAX_WORKERS` wins); this changes only how many files run at once, never the results.
 The slow property cases carry an explicit 900 s timeout, a hang guard that asserts nothing.
 Vitest `testTimeout` and `hookTimeout` are both 240 s in every project (`TEST_TIMEOUT_MS` in `vitest.config.ts`; the vitest hook default of 10 s
-failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 900 s
-guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
+failed real-git `beforeEach` hooks under load). Subprocess-heavy files carry named hang-guard limits (`tests/repo/gpu-ctl-py.test.ts`: 32 s alone, 300 s
+guard, Python dumps its stack and exits at 280 s via `faulthandler.dump_traceback_later`, so a hang is a red naming the stuck line). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skipped, with a printed reason, when load1 exceeds 4x the core count
 (`LOAD_SKIP_FACTOR`); correctness and allocation checks always run. Never add retries or loosen assertions for load.
 
 ### Builder checklist
@@ -55,6 +55,7 @@ guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skippe
 2. Rebase the worktree on `main` before the final gate.
 3. Run `pnpm check:pc` (the same checks as one PC unit-lane job, no Mac load; exit 94 means the PC is down: report it) or, on the Mac, `pnpm check:builder` (changed-file tests, tsc, depcruise when a `src/**/*.ts` file changed, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (a builder's green `gate:fast --base main` lets the merge skip when main has not moved); which check runs when is the canonical [cadence table](OPTIMISTIC-CI.md#cadence).
    Never pipe a check through `tail` (it loses the exit code): redirect to a log and record the code, `pnpm check:builder > .scratch/check.log 2>&1; echo rc=$? >> .scratch/check.log`, then read the log.
+   `pnpm check:builder --pc-only --mq-subject "Merge <what> (<WP id>)"` queues the branch at the front of the merge queue (line 2 of `TTE_MQ_QUEUE`, default `~/claudetmp/mq.queue`) when the PC gate exits 0; any other exit queues nothing.
    Never pipe a check through `tail` (its exit code replaces the real one): run `corepack pnpm -s check:quick` (typecheck, depcruise, eslint of changed files, no pipe; real exits in `.scratch/check-quick/exit-<step>.txt`, one summary line).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
@@ -151,6 +152,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 
 ### Read-only CI helpers (run by hand with `tsx`)
 
+- `pnpm mutant <file> <sed-expr> <vitest-file>...` (`tools/dev/mutant.ts`): applies one `sed -E` mutant, runs vitest on the named files, always restores the file (also on failure or Ctrl-C), prints KILLED (exit 0) or SURVIVED (exit 1); exit 2 when the expression leaves the file unchanged.
 - `tools/ci/dropped-test-cases.ts [baseRef=main] [headRef=HEAD]`: warns when a merge or rebase result lost `it(`/`test(` cases the base ref had (exit 0 clean, 1 cases dropped).
 - `tools/ci/guards-for-files.ts [base=main]`: maps changed files to the `tests/repo` guard tests that read them, one test file per line, so a rebase fixer resolving a conflict in `src/` runs the source guards too.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).
@@ -491,7 +493,7 @@ A red 23:00 precheck (`gate:commit`) records its failing test names (vitest FAIL
 - `red`: finished with failures. `failed` lists file and title; `unrecorded` is the subset not covered by `tools/ci/known-red.json`. Those are the ones to act on.
 - `pending`: submitted, not collected. Normal between 23:00 and 02:00 (or until the retries end at 04:30). If it is still pending the next day, collect did not run or could not finish: run `pnpm nightly:collect`.
 - `not-run`: nothing was learned, never read it as pass. `reason` says why: `git fetch failed`, `could not prepare the nightly worktree`, `no job id from the router`, `submit failed`, or the router exit code below.
-- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 PC refused the job, 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
+- Exit codes recorded in `exit`: 89 not routed to the PC, 93 PC job lost (closed browser or `state lost`; also what an overlapping run can cause), 94 PC unreachable, 95 PC busy, 96 frames stall (the PC frame preflight failed; `nightly:status` prints it as "PC refused the job"), 97 PC not set up (run `pnpm gpu:setup`), 130 cancelled. Any other code shows as `router exit N`; 0 or 1 without a `results.json` shows `no results.json`.
 - **Stale:** a status whose `finishedAt` (or `startedAt`) is over 36 h old prints `STALE` and counts as `not-run`. It means a night was missed (Mac asleep or off, agents not installed, submit never reached the PC). Warning only; nothing blocks a push on it yet.
 - `nightly-e2e.ts` exits 2 (and runs nothing) if `CI`, `TTE_E2E_LOCAL` or `TTE_ALLOW_MAC_E2E` is set in its environment. There is no Mac fallback by design.
 

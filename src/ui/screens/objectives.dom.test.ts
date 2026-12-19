@@ -83,7 +83,7 @@ describe('objectives screen in the DOM', () => {
       captureKey: () => 'C',
     });
     expect(h.querySelector('h1')?.textContent).toBe('Chapter 1 Objectives');
-    expect(h.querySelectorAll('.objectiveLine').length).toBeGreaterThan(0);
+    expect(h.querySelectorAll('.objectiveLine').length).toBe(2);
     expect(advance(h)).toBeNull();
   });
 

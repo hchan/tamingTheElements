@@ -23,6 +23,7 @@ describe('roster-view helpers', () => {
       expect(Number.isInteger(hp)).toBe(true);
       expect(hp).toBeGreaterThan(0);
     }
+    expect(heroLife(hero, 1)).toBe(717);
   });
 
   it('heroLife clamps team size to 1..3 and is stable across calls', () => {
