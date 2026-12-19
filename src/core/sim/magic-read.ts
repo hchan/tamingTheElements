@@ -1,4 +1,4 @@
-import type { MagicSpell } from '../data/arcade-magic';
+import { MagicSpell } from '../data/arcade-magic';
 import { magicOf, magicOn } from './systems/arcade/magic';
 import { ticksToAfford } from './systems/arcade/magic-math';
 import type { SimState } from './state';
@@ -21,4 +21,12 @@ export function magicWaitTicks(s: SimState, team: number, spell: MagicSpell): nu
 /** `readyIn` ticks folded with the magic wait: the later of the two. Unchanged with the flag off. */
 export function withMagicWait(s: SimState, team: number, spell: MagicSpell, readyIn: number): number {
   return readyIn < 0 ? readyIn : Math.max(readyIn, magicWaitTicks(s, team, spell));
+}
+
+/**
+ * The spell an elemental press costs for a weather kind (1 fire, 2 water, 3 earth, 4 air, 5 void), mirroring
+ * `castElemental` in systems/arcade/elemental.ts: fire Ember, water Freeze (M4), air Gale, void Remove (M5), anything else Stoneskin.
+ */
+export function elementalSpell(kind: number): MagicSpell {
+  return kind === 1 ? MagicSpell.Ember : kind === 2 ? MagicSpell.Freeze : kind === 4 ? MagicSpell.Gale : kind === 5 ? MagicSpell.Remove : MagicSpell.Stoneskin;
 }

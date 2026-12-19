@@ -4,7 +4,7 @@ import { MagicSpell } from '../data/arcade-magic';
 import { characterId } from '../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../flags';
 import { hash } from './hash';
-import { magicWaitTicks, withMagicWait } from './magic-read';
+import { elementalSpell, magicWaitTicks, withMagicWait } from './magic-read';
 import { createMatch } from './match';
 import { ARCADE_T, ARCADE_TEAM_BASE, ArcadeT } from './state';
 import { skipIntro } from './systems/arcade/round-testkit';
@@ -58,5 +58,13 @@ describe('magic read facades (M7)', () => {
     const p = createObservationView(poor, 0).arcade;
     expect(p?.cleanseIn).toBe(500);
     expect(p?.elemIn).toBe(1000);
+  });
+
+  it('elementalSpell maps each kind to the spell its cast charges (water casts Freeze, void Remove)', () => {
+    expect(elementalSpell(1)).toBe(MagicSpell.Ember);
+    expect(elementalSpell(2)).toBe(MagicSpell.Freeze);
+    expect(elementalSpell(3)).toBe(MagicSpell.Stoneskin);
+    expect(elementalSpell(4)).toBe(MagicSpell.Gale);
+    expect(elementalSpell(5)).toBe(MagicSpell.Remove);
   });
 });

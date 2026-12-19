@@ -4,7 +4,7 @@ import { gemTeamIdx } from '../sim/systems/arcade/gem-power';
 import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, GemF, GEM_STRIDE, GemT, HazardF, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, World, type SimState } from '../sim/state';
 import type { SimWorld } from '../sim/world';
 import { MagicSpell } from '../data/arcade-magic';
-import { withMagicWait } from '../sim/magic-read';
+import { elementalSpell, withMagicWait } from '../sim/magic-read';
 import { CHIME_OWNER, TrapKind, APOCALYPSE_ENABLED, APOCALYPSE_USED_FLAG, APOCALYPSE_WINDOW_TICKS, ARCADE_SNAG_SLOT, RoundPhase, CC_RIDERS, CcKind, ELEMENTAL_COOLDOWN_TICKS, FREEZE_RIDER_ENABLED, SNAG_FIRE_ABILITIES } from '../data/arcade';
 import { CHARACTERS } from '../data/characters';
 import { drawnExtraOfSlug } from '../data/size';
@@ -402,7 +402,7 @@ function arcadeViewOf(
     trapCount: trapCount(s, side),
     fireShot: self !== undefined && SNAG_FIRE_ABILITIES.includes(CHARACTERS[s.defId[self.id] ?? 0]?.abilities[0] ?? ''),
     elemKind,
-    elemIn: (ELEMENTAL_COOLDOWN_TICKS[elemKind] ?? 0) === 0 ? -1 : withMagicWait(s, side, MagicSpell.Ember, left(self, ArcadeE.elemReadyAt)),
+    elemIn: (ELEMENTAL_COOLDOWN_TICKS[elemKind] ?? 0) === 0 ? -1 : withMagicWait(s, side, elementalSpell(elemKind), left(self, ArcadeE.elemReadyAt)),
     cleanseIn: withMagicWait(s, side, MagicSpell.Cleanse, left(self, ArcadeE.cleanseReadyAt)),
     selfRooted: left(self, ArcadeE.rootUntil),
     selfSlowed: self !== undefined && (left(self, ArcadeE.trapSlowUntil) > 0 || hasSlow(s.status, self.id)),
