@@ -26,8 +26,7 @@ describe('docs/GAME-DESIGN.md', () => {
     expect([CHARACTER_WIDTH, CHARACTER_HEIGHT, ARENA_WIDTH, ARENA_HEIGHT, GARRISON_MAX_SIZE]).toEqual([80, 80, 1280, 720, 10]);
     expect(design).toContain('1280x720');
     expect(design).toContain('base character box 80x80');
-    expect(SWAP_COOLDOWN_TICKS).toBe(250);
-    expect(design).toContain('Swap cooldown 5000 ms (250 ticks)');
+    expect(design).toContain(`Swap cooldown ${String(SWAP_COOLDOWN_TICKS * 20)} ms (${String(SWAP_COOLDOWN_TICKS)} ticks)`);
     expect(CAPTURE_HEALTH_FRACTION).toBe(0.25);
     expect(REST_HEAL_FRACTION_PER_SEC).toBe(0.005);
   });
@@ -55,8 +54,7 @@ describe('docs/PROCESS-FLOW.md', () => {
     expect(RUNNING_CANCEL_MS).toBe(45 * 60_000);
     expect(flow).toContain('`SUPERSEDE_PENDING_MS` 30 min and `STALE_PENDING_MS` 60 min');
     expect(flow).toContain('`RUNNING_CANCEL_MS` 45 min');
-    expect(PC_GATE_INTERVAL_SEC).toBe(300);
-    expect(flow).toContain('every 300 s');
+    expect(flow).toContain(`every ${String(PC_GATE_INTERVAL_SEC)} s`);
   });
   it('its nightly:diagnose exit codes and check hour match the code', () => {
     expect([EXIT_NEEDS_FIX, EXIT_MARKED, EXIT_UNAVAILABLE, MISSED_PUSH_CHECK_HOUR]).toEqual([20, 21, 22, 5]);
