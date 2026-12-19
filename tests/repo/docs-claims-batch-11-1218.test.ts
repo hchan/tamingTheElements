@@ -71,10 +71,15 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('planned files are marked planned and still do not exist', () => {
-    for (const p of ['src/core/sim/magic-read.ts', 'src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
+    for (const p of ['src/game/hud/magic-orbs-view.ts', 'tools/gen/arcade-magic.ts']) {
       expect(magic, p).toContain(`${p} (planned)`);
       expect(existsSync(join(root, p)), p).toBe(false);
     }
+  });
+
+  it('M7 built magic-read.ts and the doc no longer calls it planned', () => {
+    expect(existsSync(join(root, 'src/core/sim/magic-read.ts'))).toBe(true);
+    expect(magic).not.toContain('src/core/sim/magic-read.ts (planned)');
   });
 
   it('M1 files built by archon-magic-data-math exist and are no longer marked planned', () => {
@@ -108,11 +113,11 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('the two files it calls over 500 lines still are, by the measured counts', () => {
-    expect(magic).toContain('`src/core/sim/view.ts` 502 lines');
-    expect(lines('src/core/sim/view.ts')).toBe(502);
-    // Doc says 510; the file has grown to 515. Pinned at the real value.
-    expect(magic).toContain('`src/core/agents/observation.ts` 510');
-    expect(lines('src/core/agents/observation.ts')).toBe(515);
+    // Re-pinned after M7 added the read facades (view.ts 502 -> 506, observation.ts 515 -> 517).
+    expect(magic).toContain('`src/core/sim/view.ts` 506 lines');
+    expect(lines('src/core/sim/view.ts')).toBe(506);
+    expect(magic).toContain('`src/core/agents/observation.ts` 517');
+    expect(lines('src/core/agents/observation.ts')).toBe(517);
   });
 
   it('the Classic team block alias guard test exists and TEAM_STRIDE is 2', () => {
