@@ -16,7 +16,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
 import { fromNightly, fromNightlySkip } from './pc-run';
-import { chooseTarget, MAX_TARGET_BEHIND_COMMITS, TARGET_ENV } from './nightly-target';
+import { chooseTarget, staleTarget, TARGET_ENV } from './nightly-target';
 import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
@@ -103,14 +103,13 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   const tip = tipRes.stdout.trim();
   if (tipRes.code !== 0 || !SHA_RE.test(tip)) return fail('', tipRes.code, 'git rev-parse main failed');
   const tin = targetInput(d, tip, tier);
-  const target = chooseTarget(tin);
+  let target = chooseTarget(tin);
+  const inWindow = tier === 'full' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
+  const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
+  const stale = opts.allowStale || resume ? undefined : staleTarget(target, tin.commitsBehind, inWindow);
+  if (stale?.action === 'skip') { d.out(`nightly: skipped: ${stale.line}; wait for the PC gate on main (--allow-stale overrides)\n`); return fail(target.sha, null, stale.reason); }
+  if (stale) { target = chooseTarget({ ...tin, mode: 'tip' }); d.out(`nightly: ${stale.line}; window fallback to tip ${target.sha.slice(0, 7)} (PC gate frozen 22:30-07:00)\n`); }
   let sha = target.sha;
-  const behind = target.source === 'last-green' ? tin.commitsBehind : undefined;
-  const resume = tier === 'full' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0) && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
-  if (!opts.allowStale && !resume && behind !== undefined && behind > MAX_TARGET_BEHIND_COMMITS) {
-    d.out(`nightly: skipped: target ${sha.slice(0, 7)} is ${String(behind)} behind main; wait for the PC gate on main (--allow-stale overrides)\n`);
-    return 0;
-  }
   if (target.skip) {
     const prev = readStatus(d.statusDir);
     d.out(`nightly: skip, ${sha.slice(0, 7)} already tested ${prev?.finishedAt.slice(0, 10) ?? '?'} (${prev?.state ?? '?'})\n`);

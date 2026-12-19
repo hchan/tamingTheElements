@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { notRunStatus } from '../../tools/ci/nightly-status';
@@ -45,7 +45,11 @@ afterEach(() => {
 describe('nightly:submit refuses a last-green target too far behind main', () => {
   it('skips without submitting when the target is more than the limit behind', () => {
     behind = MAX_TARGET_BEHIND_COMMITS + 1;
-    expect(submit(deps())).toBe(0);
+    const now = new Date(2026, 11, 6, 12, 5); // local noon: outside the nightly window
+    const fresh = new Date(now.getTime() - 3_600_000).toISOString();
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ state: 'pass', sha: GREEN, lastGreenSha: GREEN, updatedAt: fresh }));
+    writeFileSync(join(dir, 'gate', 'pc-gate-history.jsonl'), `${JSON.stringify({ sha: GREEN, state: 'pass', updatedAt: fresh })}\n`);
+    expect(submit({ ...deps(), now: () => now })).toBe(0);
     const text = outs.join('');
     expect(text).toContain(`skipped: target ${GREEN.slice(0, 7)} is ${String(behind)} behind main; wait for the PC gate on main`);
     expect(text).not.toContain('submitted');
@@ -83,17 +87,23 @@ describe('nightly:submit refuses a last-green target too far behind main', () =>
       expect(text).not.toContain('skipped');
       expect(text).toContain(`target ${GREEN.slice(0, 7)} (last-green`);
     });
-    it('still skips outside the window (12:48)', () => {
-      behind = 41;
-      putPrev('not-run');
-      submit(at(12));
-      expect(outs.join('')).toContain('skipped: target');
-    });
-    it('still skips in the window when the previous nightly did not end not-run', () => {
+    it('out of window: skips visibly and writes a not-run status with the stale reason (12:48)', () => {
       behind = 41;
       putPrev('pass');
-      submit(at(0));
+      submit(at(12));
       expect(outs.join('')).toContain('skipped: target');
+      const st = JSON.parse(readFileSync(join(dir, 'gate', 'nightly-status.json'), 'utf8')) as { state: string; reason: string };
+      expect(st.state).toBe('not-run');
+      expect(st.reason).toBe(`stale target ${GREEN.slice(0, 7)} 41 behind main`);
+    });
+    it('in window with a stale green and a previous pass: falls back to the tip', () => {
+      behind = MAX_TARGET_BEHIND_COMMITS + 1;
+      putPrev('pass');
+      submit(at(0));
+      const text = outs.join('');
+      expect(text).toContain(`nightly: last green ${GREEN.slice(0, 7)} is ${String(behind)} behind main; window fallback to tip ${TIP.slice(0, 7)} (PC gate frozen 22:30-07:00)`);
+      expect(text).toContain(`target ${TIP.slice(0, 7)} (tip`);
+      expect(text).not.toContain('skipped');
     });
   });
 });
