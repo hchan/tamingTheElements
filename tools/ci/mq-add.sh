@@ -77,7 +77,7 @@ fi
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-stale-base.ts "$branch" "$repo")
 src=$?
 [ "$src" = 0 ] || exit "$src"
-# Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 76 refuses).
+# Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 78 refuses).
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo")
 crc=$?
 if [ "$crc" != 0 ]; then
