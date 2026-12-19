@@ -9,8 +9,8 @@ describe('gem-cues audit 1218l', () => {
       expect(gemCue(el, 'fizzle')).toBe(FIZZLE[el]);
       expect(PICKUP[el]).not.toBe(FIZZLE[el]);
     }
-    expect(gemCue('void' as never, 'pickup')).toBeUndefined();
-    expect(gemCue('void' as never, 'fizzle')).toBeUndefined();
+    expect(gemCue('void', 'pickup')).toBeUndefined();
+    expect(gemCue('void', 'fizzle')).toBeUndefined();
   });
   it('pins every pickup and fizzle layer', () => {
     expect(PICKUP).toEqual({
