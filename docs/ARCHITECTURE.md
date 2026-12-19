@@ -91,7 +91,7 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
   (`Int32Array`, `TEAM_STRIDE` ints per team: `activeSlot`, `swapCooldownUntil`). Index it as
   `teams[team * TEAM_STRIDE + TeamField.x]`; never alias the two (`tests/repo/no-team-block-alias.test.ts`).
 - `SimState.abil`: per-character ability cooldowns and active counts (`ABIL_STRIDE` ints per entity id, index with
-  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 the legacy Capture slot, 3 the fourth slot; `ABILITY_SLOTS` = 4). Legacy deep-copies
+  `cooldownIdx(id, slot)` / `countIdx(id, slot)`; slot 0 primary, 1 secondary, 2 the legacy Capture slot, 3 spare: no character has a fourth ability, and the Arcade "slot 3" signature trap keeps its cooldown in `ArcadeE.trapReadyAt`, not here; `ABILITY_SLOTS` = 4). Legacy deep-copies
   `abilitiesInfo` into every character, so a swapped-in character has its own cooldowns.
 - `SimState.status`: per-entity status slots (`STATUS_SLOTS` x `STATUS_STRIDE`: id, sourceId, startTick, expireTick,
   magnitude), see `src/core/sim/systems/status.ts`.

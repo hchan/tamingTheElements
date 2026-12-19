@@ -92,12 +92,13 @@ describe('docs/ARCHITECTURE.md sim state layout', () => {
     expect(arch).toContain(`(\`F64_FIELDS\`): \`${F64_FIELDS.join(' ')}\``);
     expect(arch).toContain(`(\`I32_FIELDS\`): \`${I32_FIELDS.join(' ')}\``);
   });
-  it('TEAM_STRIDE is 2 with the two documented fields; ABILITY_SLOTS is 4 though the doc names only 3 slots (drift)', () => {
+  it('TEAM_STRIDE is 2 with the two documented fields; ABILITY_SLOTS is 4 and the doc names all 4 slots', () => {
     expect(TEAM_STRIDE).toBe(2);
     expect(arch).toContain('`activeSlot`, `swapCooldownUntil`');
     expect(ABILITY_SLOTS).toBe(4);
     expect(ABIL_STRIDE).toBe(8);
-    expect(arch).toContain('slot 0 primary, 1 secondary, 2 the legacy Capture slot');
+    expect(arch).toContain('slot 0 primary, 1 secondary, 2 the legacy Capture slot, 3 spare:');
+    expect(arch).toContain(`\`ABILITY_SLOTS\` = ${String(ABILITY_SLOTS)})`);
   });
   it('status slots are 8 x 5 ints', () => {
     expect([STATUS_SLOTS, STATUS_STRIDE]).toEqual([8, 5]);
