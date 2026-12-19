@@ -3,7 +3,7 @@
 // Offline and deterministic: integer degrees through a Q14 sine table, Q16 fixed-point affine matrices, nearest-neighbour sampling,
 // integer alpha compositing and png-lite output, so the bytes depend only on the inputs. W, SW and NW are never baked: resolveRow
 // mirrors them from E, SE and NE at runtime.
-// Opt-in upgrades for painted (portrait) rigs (ADR-0033): a per-rig `frame` size and `box`, `sample: "ss2"` (a 2x supersampled
+// Opt-in upgrades for painted (portrait) rigs (ADR-0020): a per-rig `frame` size and `box`, `sample: "ss2"` (a 2x supersampled
 // triangle-mesh render with bilinear taps on premultiplied integer RGBA, box-filtered down), `res` (art px per frame px), bones
 // with Q8 skin weights (on a regular grid, or on a free-form `verts`/`tris` mesh whose duplicated vertices are seams), per-direction static offsets, wave/noise deformers, alpha/bright channels and additive parts. Rigs that do
 // not opt in bake byte-identically to before.
