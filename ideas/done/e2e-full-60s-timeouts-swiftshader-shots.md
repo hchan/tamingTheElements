@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-30
 ---
@@ -19,7 +19,7 @@ Next: rerun just these specs alone through the router; if they pass alone, raise
 - NOT verified in a browser: the PC was down (pc:probe "PC down (timeout)", router exit 94, `e2e ran on: nowhere`). Kept as an idea: rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot, cc-fx via the router when the PC is up, then `idea:move` to done.
 - Not touched: status-ring 7.4 m, ambient-weather 7.1 m, roster24-shot 6.6 m (slow but within their budgets).
 
-- OPEN slice: rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot and cc-fx through the router once the PC is up (not verified in a browser), then idea:move to done.
+- DONE slice (verified in Verification below; d15422d97 and d3722de2b on main, test.setTimeout(180_000) in tests/e2e/stage-hazards.spec.ts): rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot and cc-fx through the router once the PC is up (not verified in a browser), then idea:move to done.
 
 ## Verification (2026-11-30, long gate, no @smoke)
 
