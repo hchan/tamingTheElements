@@ -129,14 +129,14 @@ describe('debuffs audit 1218q', () => {
     expect(hasSlow(tidal.s.status, 1)).toBe(true);
   });
 
-  it('a full slot block still slows or freezes but records no new slot', () => {
+  it('a full slot block neither slows nor records a slot (Ice Blast fix 2026-12-19)', () => {
     const { world, s } = rig(20);
     for (let i = 0; i < STATUS_SLOTS; i++) applyBuff(world, 1, 'adrenaline');
     const before = listStatuses(s, 1).length;
-    expect(onProjectileHit(world, 'ice-blast', 1, 0)).toBe(true);
+    expect(onProjectileHit(world, 'ice-blast', 1, 0)).toBe(false);
     expect(listStatuses(s, 1).length).toBe(before);
     expect(before).toBe(STATUS_SLOTS);
     expect(listStatuses(s, 2)).toEqual([]);
-    expect(s.speed[1]).toBe(20 + 5 * STATUS_SLOTS - 2);
+    expect(s.speed[1]).toBe(20 + 5 * STATUS_SLOTS);
   });
 });
