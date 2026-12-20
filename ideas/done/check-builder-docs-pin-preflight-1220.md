@@ -1,3 +1,12 @@
+---
+status: done
+added: 2026-12-20
+priority: medium
+sim: no
+---
+# check-builder docs-pin preflight
+
+A src/ change (delayed-hyper super.ts) failed the PC gate:commit after 351 s on whole-tree doc pins that the local preflight never ran.
 
 ## Outcome
 
