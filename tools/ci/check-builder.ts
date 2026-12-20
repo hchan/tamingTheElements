@@ -17,6 +17,8 @@ import { dataFileTests } from './data-file-tests';
 import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
+import { queueLength, runWithRc124Requeue } from './rc124-requeue';
+import { cacheFile, readCache } from './pc-probe';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
@@ -112,6 +114,11 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   return run();
 }
 
+/** PC jobs waiting, from the shared cached probe (no new ssh); undefined when there is no fresh cache entry. */
+export function cachedQueueLength(root: string): number | undefined {
+  try { return queueLength(readCache(cacheFile(root), Date.now(), 120)?.queued); } catch { return undefined; }
+}
+
 /** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
 export function staleBaseLine(behind: number, allow = false): string | undefined {
   if (!(behind > 0) || allow) return undefined;
@@ -189,7 +196,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(ledgerDeps(realPcDeps(repoRoot()), mqSubject))) : await runOnPc(realPcDeps(repoRoot()));
+    const once = (): Promise<number | undefined> => runOnPc(pcOnly ? ledgerDeps(realPcDeps(repoRoot()), mqSubject) : realPcDeps(repoRoot()));
+    const rc = pcOnly ? await runPcRetryOnBusy(() => runWithRc124Requeue(once, () => cachedQueueLength(repoRoot()))) : await once();
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
       if (rc === 0 && mqSubject !== undefined) {

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-16
 sim: no
 priority: medium
@@ -25,3 +25,7 @@ Built: `e2e owed:` line on abandoned wait or cancel, plus a queue position line 
 4. Test: tests/repo/e2e-route-queue.test.ts (fake `ahead`; fails on main).
 5. Open follow-up only if 20 min proves too short or too long in practice: tune the default, or add server-side short-lane priority.
 - Triage 2026-12-16 (brainstorm-stale-triage-1216): partly built (6f9fb20f3, on main); ETA and short-lane priority are design decisions that still need a call, so the idea stays open.
+
+## ETA line 2026-12-17
+
+Built: the queue line now carries position and an ETA labelled estimate (flat 300 s per job, tools/ci/e2e-queue-eta.ts, tests/repo/e2e-queue-eta.test.ts). No duration data exists, so it stays an estimate.

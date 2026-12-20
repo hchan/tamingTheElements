@@ -6,7 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
-import { repoRedSuffix, takeRepoRed } from './mq-repo-red-note';
+import { conflictSuffix, repoRedSuffix, takeConflicts, takeRepoRed } from './mq-repo-red-note';
 import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
-    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${refusalSuffix(rc)}`;
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
     console.log(done);
     appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
     if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it

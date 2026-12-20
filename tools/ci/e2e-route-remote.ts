@@ -7,6 +7,7 @@ import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { queueLine, recordQueueStatus } from './pc-queue-status';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
+import { formatQueueWait } from './e2e-queue-eta';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
 import { dropStaleShots, type SourcePlan } from './pc-snapshot';
@@ -52,7 +53,20 @@ export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOS
 export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = ''): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
-  const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
+  if (p.kind === 'vitest-browser') {
+    // `pnpm test:browser` on the PC: vitest browser project (chromium, firefox, webkit); no Playwright flags, retries or frame check.
+    return {
+      id,
+      lane,
+      ...(source.tree ? { tree: source.tree } : {}),
+      source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
+      command: ['corepack', 'pnpm', 'exec', 'vitest', 'run', '--project', 'browser', ...p.rest],
+      env: {},
+      fetch: [...dropStaleShots(p.fetch)],
+      preflight: false,
+    };
+  }
+  const args =flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
   const spec: JobSpec = {
     id,
     lane,
@@ -368,7 +382,7 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
       owed.waitedSec = waited;
     }
     if (n <= 0 || signal?.aborted) return;
-    d.err.write(`PC queue: ${String(n)} job(s) ahead of ${rawId}, waited ${String(waited)} s of ${String(o.maxWaitSec ?? 0)} s\n`);
+    d.err.write(`${formatQueueWait(rawId, n, waited, o.maxWaitSec ?? 0)}\n`);
     if (waited >= (o.maxWaitSec ?? 0)) {
       await q.cancelRaw(rawId, "e2e router: queue busy past wait limit").catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
       d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);

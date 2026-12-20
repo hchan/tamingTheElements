@@ -230,7 +230,7 @@ describe('runPc against the fake ssh', () => {
         await expect(
           runQueued(P('run', 'a.spec.ts', 'b.spec.ts'), ENV, root, d, {}, undefined, { lane: 'short', maxWaitSec: 60, pollSec: 30, sleep: () => Promise.resolve() }),
         ).rejects.toThrow(/queue busy/);
-        expect(err.text()).toMatch(/PC queue: 3 job\(s\) ahead of raw-\S+, waited 30 s of 60 s/);
+        expect(err.text()).toMatch(/PC queue: 3 job\(s\) ahead of raw-\S+ \(position 4\), waited 30 s of 60 s, ETA about 15 min \(estimate/);
         const lines = err.text().split('\n').filter((l) => l.startsWith('e2e owed:'));
         expect(lines).toHaveLength(1);
         expect(lines[0]).toMatch(/^e2e owed: reason=queue-busy job=raw-\S+ sha=[0-9a-f]{7} ahead=3 waited=60s specs=a\.spec\.ts b\.spec\.ts$/);
