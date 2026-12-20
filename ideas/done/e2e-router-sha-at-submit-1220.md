@@ -1,6 +1,7 @@
 ---
 status: done
 priority: high
+added: 2026-12-20
 class: bug
 added: 2026-12-20
 ---
