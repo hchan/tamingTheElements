@@ -110,6 +110,7 @@
     "hit-feel-capture.spec.ts": { "sec": 27, "tests": 1, "srcTests": 1 },
     "hit-juice-shot.spec.ts": { "sec": 7, "tests": 1, "srcTests": 1 },
     "hit-mark-element.spec.ts": { "sec": 135, "tests": 8, "srcTests": 1 },
+    "hud-hotbar-key-order-shots.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "hud-labels-sf.spec.ts": { "sec": 6, "tests": 1, "srcTests": 1 },
     "hud-polish-r77.spec.ts": { "sec": 9, "tests": 2, "srcTests": 2 },
     "hud-text-clear.spec.ts": { "sec": 18, "tests": 2, "srcTests": 2 },
