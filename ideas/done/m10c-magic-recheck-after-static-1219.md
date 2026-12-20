@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 class: balance
 added: 2026-12-19
 priority: medium
