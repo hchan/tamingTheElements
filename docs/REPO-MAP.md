@@ -29,6 +29,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 | `tools/bench/` | `bakeoff-table.ts` (pure Mac versus PC timing table builder) and `sd-bench.py` (Stable Diffusion benchmark on cuda or mps) |
 | `tools/qa/` | `playthrough.ts` (headless QA playthrough screenshots of a super cut-in, a match end and a 2v2 tag swap through the test-mode hooks) and `playthrough-pure.ts` (its pure helpers) |
 | `tools/sbom/` | `sbom.sh` (`pnpm sbom`): production-only CycloneDX SBOM to `out/sbom.cdx.json` |
+| `docs/QA-REGRESSIONS.md` | Ledger of owner-reported defects: date, report, cause, pinning test, screenshot; a done `class: bug` idea must name a test or spec path in its Outcome (`tests/repo/done-bug-ideas-name-a-test.test.ts`) |
 | `docs/FUN-DESIGN.md` | Design (not built) of the opt-in Arcade ruleset behind the `rulesetArcade` sim flag: fun diagnosis, features in ticks, juice, fun metrics and the work-package plan, see [FUN-DESIGN.md](FUN-DESIGN.md) |
 | `docs/adr/` | Architecture decision records, see the [ADR index](adr/README.md) |
 | `docs/legacy/` | Legacy module inventory and known-bug table |

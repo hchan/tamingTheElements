@@ -1,4 +1,4 @@
-import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
+import { BEATS, DELAYED_HYPER_ENABLED, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
 import { ELEMENTAL_NAMES, WEATHER_PM } from '@core/lazy-index';
 import { elementalShown } from '../../game/platform/cleanse-info';
 import { describe, expect, it } from 'vitest';
@@ -29,6 +29,18 @@ describe('guide data', () => {
       expect(c.key).not.toBe('');
       expect(c.effect).not.toBe('');
     }
+  });
+
+  it('lists the Delayed Hyper card only when its flag is on, right after Super', () => {
+    const ids = (on: boolean) => commonAbilities(DEFAULT_BINDINGS, undefined, on).map((c) => c.id);
+    expect(ids(false)).not.toContain('delayed-hyper');
+    expect(commonAbilities(DEFAULT_BINDINGS).map((c) => c.id)).toEqual(ids(DELAYED_HYPER_ENABLED));
+    const on = commonAbilities(DEFAULT_BINDINGS, undefined, true);
+    expect(on.map((c) => c.id).indexOf('delayed-hyper')).toBe(on.map((c) => c.id).indexOf('super') + 1);
+    const card = on.find((c) => c.id === 'delayed-hyper');
+    expect(ICON_NAMES).toContain(card?.icon);
+    expect([card?.name, card?.effect, card?.cooldown].join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
+    expect(card?.cooldown).toContain('1 meter bar');
   });
 
   it('Snag wears the bound key (C by default), not a vague "Hero attack"', () => {
