@@ -350,7 +350,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     const out = { candidates: nextOutput(undefined, pcPart.shown), blocked: [] as string[], summary: [] as string[], rest: [] as string[] };
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.filter((c) => !c.notBuilder).map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
-    out.summary.push(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
+    out.summary.push(hiddenLine(part.hidden, claims.get('sim')?.slug) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
     const staleSlugs: string[] = [];
     // One action (the stale-ideas summary plus one fix line) instead of a hint per slug; slugs whose move would fail here are left out.
