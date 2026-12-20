@@ -10,6 +10,10 @@ import {
 
 // pc-lane-concurrency-1220: short/unit jobs run beside a full job when the PC has room; `.claude/pc-lanes-serial.on` restores serial.
 const idle: LaneView = { load: 12, memMb: 14_000, slotBReady: true, unitA: false, unitAFull: false, unitB: false, short: false };
+const scratch = (prefix: string): string => {
+  mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+  return mkdtempSync(join(process.cwd(), '.scratch', prefix));
+};
 const v = (o: Partial<LaneView>): LaneView => ({ ...idle, ...o });
 
 describe('admit (pure queue decision)', () => {
@@ -87,7 +91,7 @@ describe('renderJob concurrent vs serial', () => {
     expect(sh(unit, true)).not.toContain('> "$BASE/locks/unit.full-holder"');
   });
   it('every concurrent variant is valid bash', () => {
-    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'plc-'));
+    const dir = scratch('plc-');
     try {
       for (const s of [unit, gate, short, full]) {
         const f = join(dir, `${s.id}.sh`);
@@ -116,7 +120,7 @@ describe('rollback switch', () => {
     expect(serialFrom({}, false)).toBe(false);
     expect(serialFrom({ TTE_PC_LANES_SERIAL: '1' }, false)).toBe(true);
     expect(serialFrom({}, true)).toBe(true);
-    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'plc-sw-'));
+    const dir = scratch('plc-sw-');
     try {
       expect(lanesSerial({}, dir, () => undefined)).toBe(false);
       mkdirSync(join(dir, '.claude'));
