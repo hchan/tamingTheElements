@@ -6,7 +6,7 @@ added: 2026-12-19
 
 # Magic AI "Easy never casts" test is not vacuous
 
-Source: M7b in [archon-magic-review-minors-1219.md](../brainstorm/archon-magic-review-minors-1219.md). Test-only: the test in `src/core/agents/scripted-ai/arcade-magic-ai.test.ts` asserts Normal casts and Easy does not on the same state.
+Source: M7b in [archon-magic-review-minors-1219.md](archon-magic-review-minors-1219.md). Test-only: the test in `src/core/agents/scripted-ai/arcade-magic-ai.test.ts` asserts Normal casts and Easy does not on the same state.
 
 ## Outcome
 
