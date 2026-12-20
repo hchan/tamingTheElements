@@ -32,7 +32,7 @@ export const FIT_SCREENS: readonly FitScreen[] = [
   { route: 'about', hash: '#about' },
   { route: 'storyMode', hash: '#storyMode' },
   { route: 'wiki', hash: '#wiki', exempt: 'long reference list, scrolls by design' },
-  { route: 'keyBindings', hash: '#keyBindings' },
+  { route: 'keyBindings', hash: '#keyBindings', exempt: 'long list of every binding (4000+ px), scrolls by design' },
   { route: 'battleground', hash: '#battleground', exempt: 'Phaser canvas scene, not a DOM page' },
   { route: 'loading', hash: '#loading', exempt: 'transient loading overlay' },
   { route: 'victory', hash: '#victory' },
