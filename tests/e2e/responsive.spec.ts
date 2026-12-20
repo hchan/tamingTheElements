@@ -88,7 +88,7 @@ for (const vp of VIEWPORTS) {
     test(
       'canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash',
       { tag: vp.w === 800 || vp.w === 1280 ? '@smoke' : [] },
-      async ({ page }, info) => {
+      async ({ page }) => {
         const errors = collectErrors(page);
         await page.goto('/?ff=arenaDemo&manual=1');
         await page.locator('#game canvas').waitFor();
@@ -102,13 +102,12 @@ for (const vp of VIEWPORTS) {
         expect(r.bw / (r.w * vp.dsf)).toBeGreaterThanOrEqual(0.5);
         await page.evaluate(`window.__TTE__.arena.step(50, [0, 0])`);
         expect(await page.evaluate<number>(`window.__TTE__.arena.hash()`)).toBe(HASH_AFTER_50);
-        await page.screenshot({ path: info.outputPath('arena.png') });
         expect(errors).toEqual([]);
       },
     );
 
     // One boot for menu, help, garrison and battle (they were four boots); the steps keep the old case names.
-    test('menu, help, garrison and battle fit the viewport', async ({ page }, info) => {
+    test('menu, help, garrison and battle fit the viewport', async ({ page }) => {
       const errors = collectErrors(page);
       await page.goto(START);
       await page.getByText('Help', { exact: true }).waitFor();
@@ -156,7 +155,6 @@ for (const vp of VIEWPORTS) {
       await test.step('garrison has no horizontal overflow', async () => {
         const s = await page.evaluate<Scroll>(SCROLL);
         expect(s.sw, 'garrison scrollWidth').toBeLessThanOrEqual(s.iw);
-        await page.screenshot({ path: info.outputPath('garrison.png') });
       });
       await test.step('battle: action bar clicks map through the scaling, chrome stays visible', async () => {
         await startBattle(page, 'enterPracticeContainer');
@@ -192,7 +190,6 @@ for (const vp of VIEWPORTS) {
             })
             .toEqual(expected);
         }
-        await page.screenshot({ path: info.outputPath('battle.png') });
       });
       await leaveBattle(page);
       expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
