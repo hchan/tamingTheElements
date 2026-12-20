@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { HANG_EXIT, HANG_IDLE_SEC } from './vitest-hang-detect';
+import { BESIDE_MAX_LOAD, FULL_HOLDER, SLOT_B, VIEW_SH } from './pc-lane-concurrency';
 
 /** Header of health.csv (sampled every 30 s by job.sh; cores is nproc, constant per run). */
 export const HEALTH_HEADER = 'ts,load1,memavail_mb,gpu_temp,gpu_util,cores';
@@ -237,7 +238,30 @@ export function jobKey(spec: JobSpec, runLine: string, workers: number): string 
   return createHash('sha256').update(JSON.stringify([spec.kind ?? 'e2e', spec.lane, spec.tree ?? spec.source.sha, line, env, workers])).digest('hex');
 }
 
-export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
+/** Render options. `concurrent` (pc-lane-concurrency-1220; callers pass `!lanesSerial()`): short/unit jobs run beside a full job and unit jobs may use slot b. Default: the old serial job.sh. */
+export interface RenderOpts { concurrent?: boolean }
+
+/** Concurrent unit lane (non-reserved): slot a unless the gate's pending marker reserves it, else slot b when tte_admit allows; polls every 15 s. */
+function unitSlotLoop(id: string, waitSec: number): string {
+  return `# Lock: unit slot a, or slot b (${SLOT_B.clone}) beside a busy slot a when tte_admit allows (pc-lane-concurrency-1220).
+while :; do
+  if [ -z "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)" ] && tte_try unit-a >/dev/null; then
+    exec 9>"$LOCK"; flock -n 9 && break
+  fi
+  if why=$(tte_try unit-b); then
+    exec 9>"$BASE/${SLOT_B.lock}"
+    if flock -n 9; then LOCK=$BASE/${SLOT_B.lock}; CLONE=$BASE/${SLOT_B.clone}; export TMPDIR=$BASE/${SLOT_B.tmp}; mkdir -p "$TMPDIR"; echo "unit slot b (beside $(cat "$BASE/locks/unit.lock.holder" 2>/dev/null || echo unknown))"; break; fi
+  fi
+  exec 9>&-
+  echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown) (slot b: \${why:-n/a})"
+  [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
+  sleep 15
+done
+HOLDING=1
+echo ${id} > "$LOCK.holder"`;
+}
+
+export function renderJob(spec: JobSpec, opts: RenderOpts = {}): { jobSh: string; startSh: string } {
   const { id, lane: laneName, source } = spec;
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   for (const k of Object.keys(spec.env)) if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) throw new Error(`bad env key: ${k}`);
@@ -259,6 +283,10 @@ export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
 
   const reserved = spec.reserved === true;
   if (reserved && laneName !== 'unit') throw new Error('reserved jobs run in the unit lane');
+  // Concurrent: short/unit jobs (never full, never the reserved gate) admit at BESIDE_MAX_LOAD and check the short/unit cap.
+  const beside = opts.concurrent === true && !reserved && laneName !== 'full';
+  const maxLoad = beside ? BESIDE_MAX_LOAD : 10;
+  const unitSlots = beside && laneName === 'unit';
   const fetchSource = fetchSourceLines(source);
   const key = jobKey(spec, gate ? (spec.checkCommand ?? (spec.fast ? gateFastCommand(spec.fastBase) : GATE_COMMAND)) : cmdLine, workers);
 
@@ -303,7 +331,7 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   # Last line of the job log: a run that dies without a summary still says its exit, elapsed time, free RAM and disk.
   echo "job end rc=$rc after $((SECONDS - T0))s MemAvailable=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)MB disk_free=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')GB"
   [ "$PENDING_MINE" = 1 ] && rm -f "$PENDING"
-  # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
+${reserved ? `  [ "$HOLDING" = 1 ] && [ "$(cat "$BASE/${FULL_HOLDER}" 2>/dev/null)" = ${shellQuote(id)} ] && rm -f "$BASE/${FULL_HOLDER}"\n` : ''}  # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
   [ "$HOLDING" = 1 ] && pkill -f -- "--user-data-dir=$TMPDIR" 2>/dev/null
   status done "$rc" "$res"
   kill -TERM -- "-$PGID" 2>/dev/null
@@ -313,7 +341,7 @@ fail() { finish "$1"; }
 trap 'fail 143' TERM INT
 trap 'finish $?' EXIT
 status queued 0 pending
-
+${beside ? `${VIEW_SH}\n` : ''}
 # 1. Queue: the RAM${reserved ? '' : ', load'} guard${reserved ? '' : 's'} first (no lane lock held while waiting), then the lane lock, then disk.
 mkdir -p "$(dirname "$LOCK")" "$TMPDIR"
 GW=$SECONDS
@@ -327,17 +355,17 @@ done
 touch "$PENDING"; PENDING_MINE=1` : `while :; do
   load=$(cut -d. -f1 /proc/loadavg)
   mem=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
-  if [ "$load" -le 10 ] && [ "$mem" -ge ${minMemKb} ]; then break; fi
+  if [ "$load" -le ${maxLoad} ] && [ "$mem" -ge ${minMemKb} ]${beside && laneName === 'short' ? ' && tte_try short >/dev/null' : ''}; then break; fi
   [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: load $load, MemAvailable $mem kB"; fail 95; }
   sleep 15
 done
-${laneName === 'unit' ? `# A fresh gate-pending marker means the reserved gate job waits for this lane: do not take the lock ahead of it.
+${unitSlots ? unitSlotLoop(id, waitSec) : laneName === 'unit' ? `# A fresh gate-pending marker means the reserved gate job waits for this lane: do not take the lock ahead of it.
 while [ -n "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)" ]; do
   echo "unit lane reserved for the gate job"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: gate job has the lane reserved"; fail 95; }
   sleep 15
 done` : ':'}`}
-exec 9>"$LOCK"
+${unitSlots ? '' : `exec 9>"$LOCK"
 until flock -w ${Math.min(60, waitSec)} 9; do
   echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown)"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
@@ -345,7 +373,7 @@ until flock -w ${Math.min(60, waitSec)} 9; do
 done
 HOLDING=1
 echo ${id} > "$LOCK.holder"
-${reserved ? 'rm -f "$PENDING"; PENDING_MINE=0\n' : ''}[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
+`}${reserved ? `rm -f "$PENDING"; PENDING_MINE=0\necho ${id} > "$BASE/${FULL_HOLDER}"\n` : ''}[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
 TQ=$((SECONDS - T0)); T1=$SECONDS; status syncing 0 pending
 
 # 2. Sync the source into the lane clone.
