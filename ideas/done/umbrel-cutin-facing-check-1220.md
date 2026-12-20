@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 sim: no
 size: small
@@ -14,3 +14,7 @@ Follow-up from `umbrel-faces-wrong-way-arena-1220` (owner report 2026-12-20): th
 Goal: screenshot the Umbrel super cut-in (play-local skill, headless) and compare it with the arena facing; flip `CUTIN_NATIVE_FACING.umbrel` only if the cut-in reads wrong, with a test that fails on the old value. If it reads fine, record that in Outcome and move to done.
 
 Files: `src/game/fx/cutin-gate.ts` and its test.
+
+## Outcome
+
+Checked 2026-12-20 with headless screenshots (Umbrel as left and right caster vs Treenoc): the cut-in reads right-facing and mirrors correctly, so `CUTIN_NATIVE_FACING.umbrel` stays 1. No code change.
