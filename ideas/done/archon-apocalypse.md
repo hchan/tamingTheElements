@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-12
 ---
@@ -27,10 +27,14 @@ Gap summary: the whole new behaviour is sim work (a command, meter drain, damage
 
 Slices:
 
-- OPEN slice (sim yes, blocked by the sim hold and the single sim slot): Apocalypse core. Behind a new flag (`withApocalypse`, default off), when the round timer is at or under APOCALYPSE_WINDOW_TICKS (about 500) and the team meter is full, a command spends the whole meter and damages every enemy on screen for a share of max life (a draw-breaker, not an instant kill), once per team per round; emits an `apocalypse` event. Tests: sim unit tests flag on and off, determinism property test, goldens untouched with the flag off. Needs a design decision on damage (balance), so Opus plans first.
+- DONE slice (live since SIM_VERSION 155, `APOCALYPSE_ENABLED = true`, [apocalypse-golive-flip](../done/apocalypse-golive-flip.md), [apocalypse-core-sim](../done/apocalypse-core-sim.md)): Apocalypse core. Behind a new flag (`withApocalypse`, default off), when the round timer is at or under APOCALYPSE_WINDOW_TICKS (about 500) and the team meter is full, a command spends the whole meter and damages every enemy on screen for a share of max life (a draw-breaker, not an instant kill), once per team per round; emits an `apocalypse` event. Tests: sim unit tests flag on and off, determinism property test, goldens untouched with the flag off. Needs a design decision on damage (balance), so Opus plans first.
 - DONE slice (merged; `FINAL_SECONDS_CUE`, `timerPulse`, `finalSecondsLine` in `src/game/hud/round-announcer.ts`, test `src/game/hud/round-final-seconds.test.ts`): last-10-seconds presentation, built only on existing view fields. Goal: when `RenderArcade.timer` is at or under 10 s (500 ticks) in a normal or sudden round, show a one-line "FINAL SECONDS" cue next to the timer, pulse the timer, and when the player's team meter is at or over 1 bar add "Super ready" to the existing screen-reader line. No new sim state, no new events, no player-facing "Apocalypse" word until the sim slice ships. Files: `src/game/hud/round-view.ts` (the `timerStyle` helper and `drawTimerAndPips`), the helper's existing test or a new `src/game/hud/round-view-final-seconds.test.ts`, `src/game/hud/round-announcer.ts` for the screen-reader line. Tests: pure `timerStyle` unit cases at 501, 500 and 0 ticks and with `sudden`; reduced-motion pref disables the pulse. Acceptance: `pnpm gate:fast` green, no change in any golden or baseline, a real-game screenshot of the timer at 9 s (play-local skill).
-- OPEN slice (sim no, ready brief, tiny): design note. Add an "Apocalypse" subsection to `docs/FUN-DESIGN.md` beside the sudden-death text (line 71) fixing the open numbers (window, cost, damage share, whether it can KO, AI use) so the sim slice has a spec. Files: `docs/FUN-DESIGN.md`. Acceptance: docs tests green (`tests/repo`).
+- DONE slice (design note shipped in `docs/FUN-DESIGN.md` line 79 onward, window, cost, damage share): design note. Add an "Apocalypse" subsection to `docs/FUN-DESIGN.md` beside the sudden-death text (line 71) fixing the open numbers (window, cost, damage share, whether it can KO, AI use) so the sim slice has a spec. Files: `docs/FUN-DESIGN.md`. Acceptance: docs tests green (`tests/repo`).
 
 ## Findings (2026-11-30)
 
 Merged work was the audit and FUN-DESIGN design note; remaining slices split into apocalypse-final-seconds-cue and apocalypse-core-sim.
+
+## Outcome
+
+Done 2026-12-20. The Apocalypse is live (SIM_VERSION 155, flag `APOCALYPSE_ENABLED` true), with its FUN-DESIGN spec, final-seconds cue and view. Test: `src/core/sim/systems/arcade/apocalypse.test.ts`. The optional Super-hold input stays dark (`APOCALYPSE_HOLD_ENABLED`, [apocalypse-super-hold-dark](../done/apocalypse-super-hold-dark.md), test `src/core/sim/systems/arcade/apocalypse-hold.test.ts`) and is tracked in docs/design/dark-flags.md.
