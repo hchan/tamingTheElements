@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { strayCommits, type Commit } from './mq-add-guard';
 
 export const TIERS_FILE = 'tools/ci/test-tiers.json';
 
@@ -38,6 +39,10 @@ export function mergeTiers(baseText: string, oursText: string, theirsText: strin
 export const MQ_ADD_NOT_QUEUED_RC = 4;
 
 export interface MergeMainDeps {
+  /** Optional: the branch's non-merge commits beyond main, newest first (to spot stray commits main dropped). */
+  branchCommits?(branch: string): Commit[];
+  /** Optional: resets the worktree to main and cherry-picks `own` (oldest first); false (state restored) on a conflict. */
+  rebuild?(worktree: string, own: string[]): boolean;
   /** Commits on main that the branch does not have. */
   behind(branch: string): number;
   /** Worktree path of the branch, or undefined when it has none or only the main checkout holds it. */
@@ -56,7 +61,25 @@ export interface MergeMainDeps {
 
 export interface MergeMainResult { rc: number; message?: string }
 
+/** Stray base commits (e.g. a commit main dropped when the queue reverted a merge): rebuild the branch from main plus its own commits. */
+function rebuildStray(branch: string, wt: string, d: MergeMainDeps): MergeMainResult | undefined {
+  if (!d.branchCommits || !d.rebuild || process.env.MQ_ADD_ALLOW_STRAY === '1') return undefined;
+  const commits = d.branchCommits(branch);
+  const stray = strayCommits(commits);
+  if (stray.length === 0) return undefined;
+  const dropped = new Set(stray.map((c) => c.sha));
+  const own = commits.filter((c) => !dropped.has(c.sha)).map((c) => c.sha).reverse();
+  const list = stray.map((c) => `${c.sha.slice(0, 9)} ${c.subject}`).join('; ');
+  if (!d.rebuild(wt, own)) return { rc: MQ_ADD_NOT_QUEUED_RC, message: `mq-add: NOT queued (stray base commits and the rebuild onto main conflicted: ${list})` };
+  return { rc: 0, message: `mq-add: rebuilt ${branch} on main with ${String(own.length)} own commit(s), dropped stray: ${list}` };
+}
+
 export function mergeMainIfBehind(branch: string, d: MergeMainDeps): MergeMainResult {
+  const wt0 = d.worktreeOf(branch);
+  if (wt0 && d.dirtyFiles(wt0).length === 0) {
+    const rb = rebuildStray(branch, wt0, d);
+    if (rb) { if (rb.rc !== 0) return rb; console.log(rb.message); }
+  }
   const n = d.behind(branch);
   if (n <= 0) return { rc: 0 };
   const wt = d.worktreeOf(branch);
@@ -90,6 +113,19 @@ export function gitDeps(repo: string): MergeMainDeps {
         if (path && new RegExp(`^branch refs/heads/${b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'm').test(blk)) return path;
       }
       return undefined;
+    },
+    branchCommits: (b) => lines(run(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${b}`, '--').stdout).map((l) => { const [sha = '', ...r] = l.split('\t'); return { sha, subject: r.join('\t') }; }),
+    rebuild: (w, own) => {
+      const orig = run(w, 'rev-parse', 'HEAD').stdout.trim();
+      run(w, 'reset', '-q', '--hard', 'main');
+      for (const sha of own) {
+        if (run(w, '-c', 'commit.gpgsign=false', 'cherry-pick', sha).status !== 0) {
+          run(w, 'cherry-pick', '--abort');
+          run(w, 'reset', '-q', '--hard', orig);
+          return false;
+        }
+      }
+      return true;
     },
     dirtyFiles: (w) => run(w, 'status', '--porcelain').stdout.split('\n').filter(Boolean).map((l) => l.slice(3)),
     merge: (w) => run(w, 'merge', 'main', '--no-edit').status === 0,
