@@ -103,6 +103,11 @@ describe('sim: yes and done-progress hiding', () => {
     expect(hasSimYes('sim: no')).toBe(false);
     expect(hasSimYes('# x\nthe sim: yes is prose?')).toBe(false);
   });
+  it('names the sim slot holder and the unblock count on the sim-yes part', () => {
+    const p = partitionNext([c('a'), c('b'), c('d')], () => false, false, () => false, () => false, false, (s) => s !== 'a');
+    expect(hiddenLine(p.hidden, 'holder-x')).toBe('hidden 2: 2 sim-yes (sim slot held by holder-x; 2 unblock when it frees)');
+    expect(hiddenLine(p.hidden)).toBe('hidden 2: 2 sim-yes');
+  });
   it('hides sim-yes ideas without a hold, but --all shows them', () => {
     const yes = (s: string) => s === 'b';
     const p = partitionNext([c('a'), c('b')], () => false, false, () => false, () => false, false, yes);
