@@ -26,7 +26,7 @@ export const NATIVE_FACING: Readonly<Record<string, NativeFacing>> = {
   rokcore: 'front',
   sindarosa: 'east',
   treenoc: 'front',
-  umbrel: 'front',
+  umbrel: 'west',
   vortigal: 'east',
   wispera: 'front',
   zephra: 'west',
