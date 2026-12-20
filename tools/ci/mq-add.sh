@@ -3,6 +3,7 @@
 #        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
 #        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
+# A red row is dropped by the runner on its first failure (every rc except 6, 13, 17); mq-drop.sh <branch> removes a row by hand.
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
 # Without a subject it uses "Merge <subject of the branch tip commit>".
 # On success prints ONE line, "mq-add: queued <branch> (row L of D, oldest Xm, subject: <subject>)"; that line is the proof it queued.
