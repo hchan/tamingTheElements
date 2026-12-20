@@ -537,7 +537,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 75
+    "expects": 70
   },
   "tour-fight-match.spec.ts": {
     "poll": 0,

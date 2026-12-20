@@ -38,7 +38,6 @@
     "tour-challenges-ladder.spec.ts": "P1",
     "tour-map-regions.spec.ts": "P2",
     "picker-1920.spec.ts": "P2",
-    "tour-card-portraits.spec.ts": "P2",
     "hud-hotbar-key-order-shots.spec.ts": "P2",
     "tour-stage-fits-viewport.spec.ts": "P2",
     "all-screens-fit-viewport.spec.ts": "P2",
