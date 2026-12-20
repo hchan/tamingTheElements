@@ -163,3 +163,7 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 [hard-spread-report-tool](../done/hard-spread-report-tool.md): `tsx tools/sim/hard-spread.ts [--title T] a.json b.json` reads saved `sim:match --tournament --json` outputs (one per seed set) and prints sd/min/max per set and averaged, the per-hero table and the over (above 65 on every set) / under (below 35) lists in the format of the tables above, so they can be reproduced after the step 2 AI pass. sd is the population sd over heroes. Parent stays open.
 
 - 2026-12-17: blocked-by cleared (owner removed the NOT PUSHED sim hold, 29aef5aaf); stale-night-hold-blockers-1217.
+
+## Slice A outcome (2026-12-20, dark switch built)
+
+Added `ARCADE_AI_HARD_MOVE_OFF = 0` (arcade-ai-knobs.ts), a bitmask of Hard-only movement pieces: `HARD_MOVE_FOOTSIES` 1, `HARD_MOVE_WALL_HOLD_STEP` 2, `HARD_MOVE_STEP_APART` 4, `HARD_MOVE_BACK_OFF` 8 (the swept rock slide is not a bit). `ArcadeTactics` takes it as a last optional constructor argument (`hardMoveOff`), threaded into `footsies` and `wallHoldStep` in the `zoned` chain, and into the stepApart and ranged back-off branches of `decide`. One unit test per bit in `arcade-hard-move-off.test.ts`. No gameplay change at 0; no SIM_VERSION, golden or baseline change. Note for slice B: the `zone` rule (not a bit) also backs a ranged hero off, so measure back-off with tag-team or zone interplay in mind. Slice B (measure with bits set, needs the sim slot) is the coordinator's.
