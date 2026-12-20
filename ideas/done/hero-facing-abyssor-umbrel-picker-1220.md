@@ -28,3 +28,4 @@ Paths (worktree `.claude/worktrees/agent-ae5e0708c95647748/.scratch/shots/`): `b
 - After: Abyssor's HUD portrait and picker icon look right, the arena fighter faces its foe on the right, the menu showcase shows it facing inward. Umbrel unchanged in all screens (right-facing).
 - KO collapse not captured (needs a played-out match end); it uses the same Large file, covered by the mirrored asset and the test.
 - Pins updated for the abyssor facing change: showcase-data(-more) tests (right-facing count 14, seeded picks, left/right slot counts) and the abyssorLarge sha256 in `tools/assets/roster24-art/install-large-provenance.json` (the mirrored file is now the shipped one).
+- Pinned by `tests/repo/strip-facing.test.ts` (fails on the old abyssor art).
