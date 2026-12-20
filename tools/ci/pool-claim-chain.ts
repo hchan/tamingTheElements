@@ -15,3 +15,18 @@ export function successorSlice(slug: string, openIdeas: readonly IdeaText[]): st
   }
   return undefined;
 }
+
+/** Successor lookup over the open ideas on main (brainstorm, then in-progress), via the caller's git and main-file readers. */
+export const chainSuccessorOf = (gitRaw: (a: string[]) => string, readOnMain: (rel: string) => string | undefined) => (slug: string): string | undefined => {
+  const open: IdeaText[] = [];
+  for (const d of ['brainstorm', 'in-progress']) {
+    let names: string[] = [];
+    try { names = gitRaw(['ls-tree', '--name-only', 'main', `ideas/${d}/`]).split('\n'); } catch { /* no main */ }
+    for (const n of names) {
+      const m = /([^/]+)\.md$/.exec(n);
+      const t = m ? readOnMain(`ideas/${d}/${m[1] as string}.md`) : undefined;
+      if (m && t) open.push({ slug: m[1] as string, text: t });
+    }
+  }
+  return successorSlice(slug, open);
+};
