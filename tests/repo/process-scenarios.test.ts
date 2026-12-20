@@ -147,9 +147,9 @@ describe('(c) runner under a freeze', () => {
     expect(mergeQueueArgs(parseQueueLine('b\ts'))).toEqual(['pnpm', 'merge:queue', 'b', 's']);
     expect(queueLine('b', 's', false)).toBe('b\ts\n');
   });
-  it('nextRow: head when unfrozen; first fix row when frozen, none when no fix row queued', () => {
+  it('nextRow: first fix row always; head when unfrozen without one, none when no fix row queued', () => {
     const rows = ['a\tsa', 'b\tsb\t--fix', 'c\tsc\t--fix'];
-    expect(nextRow(rows, false)).toBe('a\tsa');
+    expect(nextRow(rows, false)).toBe('b\tsb\t--fix');
     expect(nextRow(rows, true)).toBe('b\tsb\t--fix');
     expect(nextRow(['a\tsa'], true)).toBeUndefined();
     expect(nextRow([], false)).toBeUndefined();

@@ -19,8 +19,8 @@ describe('design doc status lines match source flags', () => {
   it('signature-traps.md live count equals the number of true signature-trap flags', () => {
     const src = read('src/core/data/arcade-traps.ts');
     const live = [...src.matchAll(/export const ([A-Z_]+)_ENABLED = true;/g)].map((m) => m[1] ?? '');
-    const sig = live.filter((n) => ['GRAVE_TUSKS', 'BRINE_LEECH', 'ASH_MAW', 'BLOAT_SLIME', 'RIME_URCHIN', 'EMBER_FLUTTER'].includes(n));
-    expect(sig).toHaveLength(6);
-    expect(statusLine(read('docs/design/signature-traps.md'))).toMatch(/six of twelve are live/);
+    const sig = live.filter((n) => ['GRAVE_TUSKS', 'BRINE_LEECH', 'ASH_MAW', 'BLOAT_SLIME', 'RIME_URCHIN', 'EMBER_FLUTTER', 'LAVA_CRACK', 'DUST_DEVIL'].includes(n));
+    expect(sig).toHaveLength(8);
+    expect(statusLine(read('docs/design/signature-traps.md'))).toMatch(/eight of twelve are live/);
   });
 });

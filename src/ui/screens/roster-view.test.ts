@@ -18,7 +18,7 @@ describe('roster-view helpers', () => {
   it('heroLife is a positive integer and stable across cached calls', () => {
     const a = heroLife(ID, 1);
     expect(Number.isInteger(a)).toBe(true);
-    expect(a).toBeGreaterThan(0);
+    expect(a).toBe(717);
     expect(heroLife(ID, 1)).toBe(a);
   });
 
@@ -55,7 +55,7 @@ describe('roster-view picker buttons carry data-element', () => {
     expect(tiles).toHaveLength(races.length);
     for (const t of tiles) expect(t.getAttribute('data-element')).toBe(getCharacter(t.dataset['hero'] as CharacterId).element);
     const rows = [...v.node.querySelectorAll<HTMLButtonElement>('.rosterSlot')];
-    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBe(2);
     const player = v.node.querySelector('#roster-player');
     const enemy = v.node.querySelector('#roster-enemy');
     expect(player?.getAttribute('data-element')).toBe(getCharacter('sindarosa' as CharacterId).element);

@@ -26,7 +26,8 @@ import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPe
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
-import { readNightly, readNightlyStart } from './pc-gate-nightly';
+import { resubmitNote } from './pc-gate-resubmit';
+import { readNightly,readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 
 /** Short local zone name (e.g. MST) for the nightly-window resume line; empty when ICU has none. */
@@ -158,6 +159,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       if (dec.action === 'skip' && !force) {
         const reason = dec.reason === 'nightly window 22:30-07:00' ? nightlyWindowSkipReason(d.now(), tzAbbrev(d.now()), d.localOffsetMin?.() ?? 0) : dec.reason;
         d.out(`pc-gate: skip (${reason})${nextSlotSuffix(dec.reason, d.now(), d.localOffsetMin?.() ?? 0)}\n`);
+        const rn = dec.reason.startsWith('nightly window') ? resubmitNote(d.now(), s.resubmitDueAt, d.localOffsetMin?.() ?? 0) : null;
+        if (rn) {
+          if (rn.line) d.out(rn.line);
+          if (s.resubmitDueAt !== rn.dueAt) writeStored(d.dir, { ...s, resubmitDueAt: rn.dueAt });
+        }
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {

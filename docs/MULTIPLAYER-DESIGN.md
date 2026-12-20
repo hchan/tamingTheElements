@@ -361,7 +361,7 @@ flowchart TD
   UI --> W["Wait retryAfterSec, default 1 h when 0, no earlier retry"]
 ```
 
-[fact: `restingTick`, `RESTING_CLOSE_MS` 60 s [choice]]. A HELLO while resting is answered with ERROR `resting` and close 4011, which also refuses
+[fact: `restingTick`, `RESTING_CLOSE_MS` 60 s [choice]]. A HELLO while resting is closed with 4011 and no ERROR frame (a denied handshake shows a browser only 1006, so resting is announced by HTTP 503 from `/session` or `/ticket`); this also refuses
 resumes. The client does not reconnect after 4011 and refuses `connect()` until the wait is over.
 
 ## 12. Version mismatch

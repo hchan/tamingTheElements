@@ -109,6 +109,8 @@ describe('router names a reason when the sha is unknown', () => {
   });
 
   it('a job that delivers no status.json prints `sha unknown (<reason>)`', async () => {
+    // The job never writes status.json, so ctl.sh follow declares it lost after TTE_LOST_POLLS dead polls (0.3 s each, default 100 = 30 s); 2 keeps the same path.
+    process.env['TTE_LOST_POLLS'] = '2';
     const noStatus = okBody.split('\n').filter((l) => !l.includes('status.json')).join('\n');
     const out = sink();
     const note: Note = {};

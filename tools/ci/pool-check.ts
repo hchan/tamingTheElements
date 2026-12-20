@@ -39,6 +39,7 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
+import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
@@ -46,7 +47,7 @@ import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
-import { type Git, queuedDoneChecker, queuedDoneIndex } from './pool-done';
+import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
@@ -56,7 +57,7 @@ export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, release
 import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
-import { untestedSkipSlugs } from './pool-untested';
+import { untestedSkipSlugs } from './pool-untested'; import { applyOverlap } from './pool-next-queued'; import { chainSuccessorOf } from './pool-claim-chain';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, movableUnmoved, heldDoneLine, type SimFlag, blockerKind, type BlockerKind, classifyIdea, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 import { blockingSleep } from '../sleep';
 import { claimDoneReason, doneReason, mergedOnMain, mergedUnmoved, readyDoneReason, shippedReason, staleLocation } from './pool-check-done-reason';
@@ -205,7 +206,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
-const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: POOL_GIT_MAX_BUFFER });
 const git: Git = gitRaw;
 
 /** `seams.beforeClaimWrite` runs between the verdict and the claim write (tests widen the race window with it). */
@@ -377,6 +378,7 @@ function main(seams: PoolCheckSeams = {}): number {
       const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
+    applyOverlap(out, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '', top); out.blocked.push(...everyIdeaLines(ideas.map((i) => i.slug), out, [heldDoneLine(held) ?? '', ...gateWait.filter((w) => w.why).map((w) => w.c.slug)], part, pcPart.shown, pcState));
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), pcPart.shown.filter((c) => !c.notBuilder).length, Date.now());
     return part.shown.some((c) => !c.notBuilder) ? 0 : 1;
@@ -442,7 +444,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const noteBlock = !done && !p.force && !gate && dep === '' ? freeText ?? progressBlocked(ideaText) : undefined;
   const running = !done && !gate && !dep && !noteBlock && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
   const decideLocked = (): { code: number; busy?: string } => {
-    for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
+    for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git), Date.now(), chainSuccessorOf(gitRaw, readOnMain))) console.error(`released claims of merged slug ${s}`);
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const simClaim = lock.code === EXIT_SIM_BUSY ? readClaims(root, Date.now()).get('sim') : undefined;
     const orphan = simClaim ? orphanNote(simClaim, Date.now(), worktreeActivity) : undefined;

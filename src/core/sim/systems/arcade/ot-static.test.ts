@@ -40,9 +40,9 @@ const dmg = (evs: readonly SimEvent[]): number =>
   evs.filter((e) => e.kind === SimEventKind.otPulse && e['status'] === StatusId.static).reduce((a, e) => a + Number(e['amount']), 0);
 
 describe('static kind (air DoT)', () => {
-  it('is status 22, 1 damage per 20 ticks for 60, refresh not stack', () => {
+  it('is status 22, 1 damage per 30 ticks for 40, refresh not stack', () => {
     expect(StatusId.static).toBe(22);
-    expect(spec).toMatchObject({ periodTicks: 20, durationTicks: 60, amount: 1, maxStacks: 1, heal: false });
+    expect(spec).toMatchObject({ periodTicks: 30, durationTicks: 40, amount: 1, maxStacks: 1, heal: false });
     expect(OT_RIDERS.some((r) => r.slug === 'static-mote' && r.kind === OtKind.static)).toBe(true);
   });
 
@@ -51,7 +51,7 @@ describe('static kind (air DoT)', () => {
     const hp = w.state.hp[VICTIM] ?? 0;
     expect(shock(w)).toBe(true);
     const evs = run(w, spec.durationTicks + 2);
-    expect(dmg(evs)).toBe(spec.amount * (spec.durationTicks / spec.periodTicks));
+    expect(dmg(evs)).toBe(spec.amount * Math.floor(spec.durationTicks / spec.periodTicks));
     expect(w.state.hp[VICTIM]).toBe(hp - dmg(evs));
     expect(hasStatus(w.state, VICTIM, StatusId.static)).toBe(false);
   });
@@ -94,11 +94,11 @@ describe('static kind (air DoT)', () => {
 });
 
 describe('static rider switch', () => {
-  it('STATIC_ENABLED is off: a landed static-mote through the real hit path leaves nothing', () => {
-    expect(STATIC_ENABLED).toBe(false);
+  it('STATIC_ENABLED is on (SIM_VERSION 170): a landed static-mote through the real hit path shocks', () => {
+    expect(STATIC_ENABLED).toBe(true);
     const w = duel(true);
     applyArcadeHit(w, new EventSink(now(w.state)), ATT, ATT, VICTIM, 10, def('static-mote'), 0);
-    expect(hasStatus(w.state, VICTIM, StatusId.static)).toBe(false);
+    expect(hasStatus(w.state, VICTIM, StatusId.static)).toBe(true);
   });
 
   it('riderTable drops only static rows unless staticOn', () => {

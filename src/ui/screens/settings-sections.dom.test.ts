@@ -82,7 +82,7 @@ describe('audioControls() with blocked storage', () => {
       const box = sections.audioControls();
       expect(box.tagName).toBe('FIELDSET');
       const sliders = box.querySelectorAll('input[type=range]');
-      expect(sliders.length).toBeGreaterThan(0);
+      expect(sliders.length).toBe(2);
       for (const s of sliders) {
         expect((s as HTMLInputElement).value).toBe('100');
         (s as HTMLInputElement).value = '40';

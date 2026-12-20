@@ -13,8 +13,8 @@ Player-facing words never include Classic, Arcade, ruleset or Capture; the third
 - Landed: common Cleanse (`Cmd.cleanse`, SIM_VERSION 47, `systems/arcade/cleanse.ts`, 10 s cooldown), the grouped view-only bar behind
   `?ff=barGroups`, the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
 - Live signature slot 3 (flag on): Ember Flutter (fiara), Bloat Slime (ishimi), Grave Tusks (pax), Ashen Maw (sindarosa), Rime Urchin
-  (morblass), Brine Leech (curomo).
-- Dark (flag off, sim written): Lava Crack (lavax, `LAVA_CRACK_ENABLED`), Resonance Chime (echo), Dust Devil (cyclonius), Stone Husk
+  (morblass), Brine Leech (curomo), Lava Crack (lavax, `LAVA_CRACK_ENABLED`).
+- Dark (flag off, sim written): Resonance Chime (echo), Dust Devil (cyclonius), Stone Husk
   (rokcore, `STONE_SHELL_ENABLED`), Gnarlroot (treenoc). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
   (`TrapKind.minion`, `MINIONS_ENABLED = false`) is dark.
 - Not done: a sim slot model where Guard, Cleanse, Elemental and Weather are declared common slots, water's own common elemental,
@@ -56,11 +56,11 @@ the live rows and first guesses (balance pass, S9) for dark rows.
 | curomo | water | Brine Leech: eel-leech chases the foe, latches 150 ticks, slow 30%, 1 hp per 10 ticks | minion | 600, 1, 5 hp | Cleanse or Dash breaks the latch, any hit kills it, fire evaporates it, Guard | live |
 | ishimi | water | Bloat Slime: sac bursts on touch, foe slowed 50% for 120 ticks, floor sticky 60 ticks | trap | 500, 2, none | Dash through, Cleanse, burn the sac early | live |
 | morblass | water | Rime Urchin: frozen mine, 12 damage, 36 tick plain hit-stun | trap | 550, 2, none | Guard stops the stun, fire douses it at once; Cleanse does not end hit-stun | live |
-| cyclonius | air | Dust Devil: grit whirl drifts at the foe, light shove every 40 ticks, no damage, 200 ticks | minion | 650, 1, 4 hp | Guard, Dash sideways, 10 hp of damage kills it | dark (`DUST_DEVIL_ENABLED`) |
+| cyclonius | air | Dust Devil: grit whirl drifts at the foe, light shove every 40 ticks, no damage, 200 ticks | minion | 650, 1, 4 hp | Guard, Dash sideways, 10 hp of damage kills it | live (`DUST_DEVIL_ENABLED`) |
 | echo | air | Resonance Chime: rings (14), then rings again 50 ticks later in a 1.5x radius (14) | trap | 500, 2, none | leave within the ripple window, Guard the second ring | dark (`RESONANCE_CHIME_ENABLED`) |
 | wispera | air | Mote Swarm: gnat-lights orbit the foe 150 ticks, steal 1 hp per 12 ticks for wispera (cap 10) | minion | 650, 1, 4 hp | Cleanse disperses it, area attacks kill it, Dash does not shake it | not started |
 | fiara | fire | Ember Flutter (Ember Moth): moth chases and bursts for 20 in 56 px | minion | 500, 2, 5 hp | any hit pops it for half, water douses, Guard | live |
-| lavax | fire | Lava Crack (Magma Vent): crack arms 30 ticks, erupts 22 in 112 px, lava pool 100 ticks | trap | 600, 1, none | Dash out, water or ice hardens it, Guard | dark (`LAVA_CRACK_ENABLED`) |
+| lavax | fire | Lava Crack (Magma Vent): crack arms 30 ticks, erupts 22 in 112 px, lava pool 100 ticks | trap | 600, 1, none | Dash out, water or ice hardens it, Guard | live (`LAVA_CRACK_ENABLED`) |
 | sindarosa | fire | Ashen Maw: bite 18 damage, root 60 ticks, burning | trap | 550, 2, none | Cleanse removes the root, water douses, Dash before it closes | live |
 | pax | earth | Grave Tusks: 20 damage, stun clamped to the 60 tick combo cap | trap | 700, 1, none | Guard turns it to a stumble, Dash, soil heaves while arming | live |
 | rokcore | earth | Stone Husk: rock-crab blocks shots for 300 ticks, shell 40, no attack | minion | 650, 1, 6 hp | go around it, 40 damage breaks it, Charge shoves it | dark (`STONE_SHELL_ENABLED`) |

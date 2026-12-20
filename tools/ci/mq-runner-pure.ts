@@ -3,6 +3,7 @@
  * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
+import { MAX_FORK_BEHIND } from './merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
 
 export { EXIT_CONFLICT };
@@ -27,9 +28,9 @@ export function parseQueueLine(line: string): { branch: string; subject: string;
   return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
 }
 export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
-/** Next row to run: the head when not frozen; while the PC gate is frozen only a `--fix` row can land, so the first fix row (undefined when none, the runner then sleeps). */
+/** Next row to run: the first `--fix` row always goes first (a fix row queued behind non-fix rows starved for hours); with no fix row, the head when not frozen, nothing while the PC gate is frozen (the runner then sleeps). */
 export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
-  return frozen ? lines.find((l) => parseQueueLine(l).fix) : lines[0];
+  return lines.find((l) => parseQueueLine(l).fix) ?? (frozen ? undefined : lines[0]);
 }
 /** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
 export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
@@ -62,7 +63,7 @@ export function dedupeQueue(lines: readonly string[]): string[] {
 
 export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
 
-const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main` };
+const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `stale fork: merge:queue refuses a base more than ${String(MAX_FORK_BEHIND)} first-parent commits behind main (the runner pre-check refuses more than ${String(MAX_BASE_BEHIND)})` };
 
 /** ` why: <reason>` for a refusal rc (so the `mq: <branch> rc=N` result line carries it), '' for rc 0 and codes without a reason. */
 export const refusalSuffix = (rc: number): string => (rc !== 0 && WHY[rc] ? ` why: ${WHY[rc]}` : '');

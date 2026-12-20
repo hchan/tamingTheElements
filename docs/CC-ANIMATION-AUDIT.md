@@ -1,7 +1,7 @@
 # Crowd-control and status animation audit (2026-11-28)
 
 Audit slice of [ideas/in-progress/crowd-control-animations.md](../ideas/in-progress/crowd-control-animations.md). Presentation only; read-only
-survey of `src/core/sim/systems/status.ts` (`StatusId`, lines 15-30) against the renderer. Rows 8 and 14-22 were refreshed against main `dbaf62844` (status-dot-view.ts since `d2c0e0c93`, bleed and static since `6c02d1d29`); other line numbers are as of main `70023c385` and may have drifted.
+survey of `src/core/sim/systems/status.ts` (`StatusId`, ids 1-24) against the renderer. Rows 8 and 14-22 were refreshed against main `dbaf62844` (status-dot-view.ts since `d2c0e0c93`, bleed and static since `6c02d1d29`); other line numbers are as of main `70023c385` and may have drifted.
 
 ## What draws a status today
 
@@ -39,7 +39,9 @@ survey of `src/core/sim/systems/status.ts` (`StatusId`, lines 15-30) against the
 | 19 | venom | over-time.ts | `STATUS_LOOKS[19]` (`status-fx.ts`); six drops sliding down the body and a pool at the feet (`status-dot-view.ts`); HUD chip `VENOM` (`status-icons.ts`) | yes |
 | 20 | mending | over-time.ts | `STATUS_LOOKS[20]` (`status-fx.ts`); five plus marks and motes drifting up (`status-dot-view.ts`); HUD chip `MEND` (`status-icons.ts`) | yes |
 | 21 | bleed (live: `BLEED_ENABLED = true` since SIM_VERSION 166) | status.ts, over-time.ts | `STATUS_LOOKS[21]` (`status-fx.ts`); three small flank cuts, each seeping a thin drip that runs down and fades (`drawBleed`, `status-dot-view.ts`); HUD chip `BLEED` (`status-icons.ts`) | yes |
-| 22 | static (dark by default: `STATIC_ENABLED`) | status.ts, over-time.ts | `STATUS_LOOKS[22]` (`status-fx.ts`); seven crackling motes hopping round the body plus short ticks, no bolt zigzags (`drawStatic`, `status-dot-view.ts`); HUD chip `SHOCK` (`status-icons.ts`) | yes |
+| 22 | static (live since SIM_VERSION 170: `STATIC_ENABLED`) | status.ts, over-time.ts | `STATUS_LOOKS[22]` (`status-fx.ts`); seven crackling motes hopping round the body plus short ticks, no bolt zigzags (`drawStatic`, `status-dot-view.ts`); HUD chip `SHOCK` (`status-icons.ts`) | yes |
+| 23 | blinded (dark: no hero applies it; `arcade/cc.ts`) | status.ts, arcade/cc.ts | no body look yet; HUD chip `BLIND` (`status-icons.ts`) | chip only |
+| 24 | frozen (dark: no hero applies it; `arcade/cc.ts`) | status.ts, arcade/cc.ts | no body look yet; HUD chip `FROZEN` (`status-icons.ts`) | chip only |
 | - | Snag root (not a StatusId; `rootUntil`) | snag.ts | rope view (`defence-fx.ts`), CC `snared` pose, glyph and release (`cc-fx-look.ts`) | yes |
 | - | mire (trap slow, `trapSlowUntil`) | trap.ts | CC `mired` gait 0.6 | yes |
 | - | knockback | `kbSpeed` | CC `flung` | yes |

@@ -64,7 +64,7 @@ describe('tourPickView', () => {
     expect(slotText(2)).toContain('Tag');
     expect(document.querySelectorAll('.heroTile')).toHaveLength(RACES.length);
     expect(document.querySelector('.heroPanel .heroName')?.textContent).toBe('Sindarosa');
-    expect(document.querySelectorAll('.heroAbility').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.heroAbility').length).toBe(3);
   });
 
   it('has no Add, Swap or x buttons', () => {

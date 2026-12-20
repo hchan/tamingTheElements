@@ -12,7 +12,7 @@ describe('mode scaling', () => {
       for (const k of ['damage', 'heal'] as const) {
         const v = scalingPermille(m, k);
         expect(Number.isInteger(v)).toBe(true);
-        expect(v).toBeGreaterThan(0);
+        expect(v).toBe(1000);
       }
     }
   });

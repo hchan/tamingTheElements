@@ -36,7 +36,7 @@ describe('arcade state block', () => {
   it('is empty in Classic and ARCADE_LENGTH ints in Arcade', () => {
     expect(createMatch(CLASSIC).state.arcade.length).toBe(0);
     expect(createMatch(ARCADE).state.arcade.length).toBe(ARCADE_LENGTH);
-    expect(ARCADE_LENGTH).toBe(30 * MAX_ENTITIES + 26 * TEAM_COUNT + 38 + 4 * 7 + 10);
+    expect(ARCADE_LENGTH).toBe(30 * MAX_ENTITIES + 27 * TEAM_COUNT + 38 + 4 * 7 + 10);
   });
 
   it('has distinct field offsets that fit their strides (FUN-DESIGN 2.1 layout)', () => {
@@ -267,7 +267,7 @@ describe('an Arcade match is Classic shifted by its freezes', () => {
       ),
       { numRuns: 40, seed: 0xa4c },
     );
-    expect(hits).toBeGreaterThan(0);
+    expect(hits).toBe(34); // was 35 before Dust Devil went live (SIM_VERSION 169)
   });
 
   it('Hurricane hit intervals (hitMask) run on the game clock across a freeze', () => {

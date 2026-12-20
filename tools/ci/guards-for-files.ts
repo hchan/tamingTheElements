@@ -23,6 +23,27 @@ export function guardsForFiles(changed: readonly string[], tests: Readonly<Recor
     .sort();
 }
 
+const T = (n: string): string => `tests/repo/${n}.test.ts`;
+const TOOLS_DIRS = 'ci|dev|coord|qa|bench|gpu-queue|sim|assets|gen|oracle|relay-conformance|visual';
+
+/** Hygiene tests that scan a glob (they name no changed file, so mentionsPath misses them): path pattern -> tests that cover it. */
+export const HYGIENE_GUARDS: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
+  [/^(src\/(ui|game)|tools\/ci)\/.*\.ts$/, [T('file-size')]],
+  [/^tools\/ci\/[^/]+\.ts$/, [T('tools-ci-cli-referenced')]],
+  [new RegExp(`^tools/(?:(?:${TOOLS_DIRS})/)?[^/]+\\.ts$`), [T('tools-ci-headers')]],
+  [/^(tools\/(ci|dev)\/|\.github\/|\.claude\/(agents|hooks|rules|skills|workflows)\/|\.claude\/settings\.json$|CLAUDE\.md$|docs\/TESTING\.md$)/, [T('no-host-literals')]],
+  [/^(tests|src)\/.*\.test\.ts$/, [T('no-low-test-timeouts'), T('test-timeout-floor')]],
+  [/^tests\/repo\/[^/]+\.test\.ts$/, [T('spawn-timeout-guard')]],
+  [/^ideas\//, [T('ideas-no-done-twin')]],
+];
+
+/** Pure: sorted hygiene tests whose scan glob covers any of `changed`. A test never maps to itself. */
+export function hygieneGuards(changed: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const c of changed) for (const [re, ts] of HYGIENE_GUARDS) if (re.test(c)) for (const t of ts) if (t !== c) out.add(t);
+  return [...out].sort();
+}
+
 function readRepoTests(root: string): Record<string, string> {
   const dir = join(root, 'tests', 'repo');
   const tests: Record<string, string> = {};
@@ -44,5 +65,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = first ?? 'main';
   const root = join(fileURLToPath(import.meta.url), '..', '..', '..');
   const files = process.argv.length > 3 ? process.argv.slice(3) : changedFiles(base, { committedOnly: true });
-  for (const t of guardsForFiles(files, readRepoTests(root))) console.log(t);
+  const tests = readRepoTests(root);
+  const all = new Set([...guardsForFiles(files, tests), ...hygieneGuards(files).filter((t) => t in tests)]);
+  for (const t of [...all].sort()) console.log(t);
 }

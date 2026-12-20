@@ -167,7 +167,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it.each([
-    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['cyclonius', TrapKind.gust],
+    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['echo', TrapKind.gust],
   ] as const)('%s trap times out after arming + its life with no foe near', (hero, kind) => {
     const world = duel(hero);
     const hp = world.state.hp[1];
@@ -200,7 +200,7 @@ describe('Trap fuse and triggers', () => {
       return of(evs, SimEventKind.hitConfirmed)[0]?.['amount'] ?? 0;
     };
     const sindarosa = bombHit('sindarosa'); // 22 x 760 pm = 16.7, floored at 20
-    expect(sindarosa).toBeGreaterThan(0);
+    expect(sindarosa).toBe(22);
     expect(bombHit('lavax')).toBe(sindarosa); // 22 x 870 pm = 19.1, floored at 20
     expect(bombHit('fiara') / sindarosa).toBeCloseTo((TRAP_FIRE_DAMAGE * 1470) / 1000 / TRAP_HIT_FLOOR, 9); // 30.2, above it
   });
@@ -224,7 +224,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it('a Gust shoves the foe away without damage', () => {
-    const world = duel('cyclonius');
+    const world = duel('echo');
     const s = world.state;
     run(world, 1, [Cmd.trap, 0]);
     toArm(world);
@@ -253,7 +253,7 @@ describe('Trap fuse and triggers', () => {
     const slowStep = s.x[1] - slowX;
     s.x[1] = 900;
     const left = (s.arcade[E(1, ArcadeE.trapSlowUntil)] ?? 0) - now(s);
-    expect(left).toBeGreaterThan(0);
+    expect(left).toBe(59);
     run(world, left - 1);
     expect(trapSlowPm(s, 1)).toBe(TRAP_PUDDLE_SLOW_PM);
     run(world, 1);

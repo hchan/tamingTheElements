@@ -11,12 +11,12 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import * as lava from './arcade-lava';
 import { SETUP } from './arcade-test-kit';
 
-// ArcadeTactics has no constructor seam for the dark lava rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `gate.on` supplies both flags, off leaves the real defaults (dark).
+// ArcadeTactics has no constructor seam for the lava rule (the flags are module constants read as default
+// arguments), so the call it makes is wrapped: `gate.on` leaves the real defaults (live), off forces both flags false.
 const gate = { on: false };
 const real = lava.lavaPlantWanted;
 vi.spyOn(lava, 'lavaPlantWanted').mockImplementation((hero, foeDist, guarding, traps) =>
-  gate.on ? real(hero, foeDist, guarding, traps, true, true) : real(hero, foeDist, guarding, traps));
+  gate.on ? real(hero, foeDist, guarding, traps, true, true) : real(hero, foeDist, guarding, traps, false, false));
 
 const TICKS = 120;
 const GAP_PX = 100; // foe centre distance: inside ARCADE_AI_LAVA_RANGE_PX (112)
@@ -48,8 +48,8 @@ function play(on: boolean): { plants: number; firstPlant: number; planted: boole
 describe('the Arcade AI Lava Crack plant over a stepped 1v1 match (rule forced on through the lavaPlantWanted call)', () => {
   it('flags on: Lavax plants within the first half of a close duel; flags off: never', () => {
     const on = play(true);
-    expect(on.plants).toBeGreaterThan(0);
-    expect(on.firstPlant).toBeLessThan(TICKS / 2);
+    expect(on.plants).toBe(1);
+    expect(on.firstPlant).toBe(0);
     expect(on.planted).toBe(true);
     const off = play(false);
     expect(off.plants).toBe(0);

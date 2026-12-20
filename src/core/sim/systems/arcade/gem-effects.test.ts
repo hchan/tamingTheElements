@@ -94,10 +94,28 @@ describe('element gems G2: fire', () => {
     const id = castOnce(homing);
     step(homing, [0, 0]);
     expect(homing.state.vy[id]).toBeLessThan(0);
-    expect(homing.state.vx[id]).toBeGreaterThan(0);
+    expect(homing.state.vx[id]).toBe(8);
     let hit = 0;
     for (let t = 0; t < 150 && hit === 0; t++) hit = damageOf(step(homing, [0, 0]));
-    expect(hit).toBeGreaterThan(0);
+    expect(hit).toBeCloseTo(14.4927, 3);
+  });
+
+  // morblass-sindarosa-fireball-damage-87k-1220: a vertical homing shot first stepped its cross axis (vx 0 -> 0.5), after which
+  // the old code read it as a horizontal shot and eased the main axis down toward the foe's slope, so the shot crawled at
+  // under 1 px/tick; a Fireball grows 2% a tick without a cap (KNOWN-BUG:fireball-damage-cap-typo) and one such crawl reached 22M damage.
+  it('Homing never slows the main axis of a vertical shot (no crawling Fireball)', () => {
+    const w = duel('fiara', 'pax', 1);
+    power(w, 0, GemFire.homing);
+    const id = castOnce(w);
+    w.state.vx[id] = 0;
+    w.state.vy[id] = -8;
+    w.state.dir[id] = 6;
+    w.state.x[1] = 700; w.state.y[1] = 100;
+    for (let t = 0; t < 12; t++) {
+      step(w, [0, 0]);
+      expect(w.state.vy[id]).toBe(-8);
+    }
+    expect(w.state.vx[id]).toBeGreaterThan(0);
   });
 
   it('Giant scales damage by scalePm but the hurtbox by at most the cap, and expiry restores the size', () => {
@@ -189,7 +207,7 @@ describe('element gems G2: water', () => {
     expect(w.state.hp[1]).toBe(10_000); // the absorbed hit took nothing
     let after = 0;
     for (let t = 0; t < 200 && after === 0; t++) after = damageOf(step(w, [Cmd.secondary, 0]));
-    expect(after).toBeGreaterThan(0); // the next hit lands
+    expect(after).toBeCloseTo(5.2509, 3); // the next hit lands
   });
 
   it('replays the same hash after a snapshot restore with a power active', () => {

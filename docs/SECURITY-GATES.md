@@ -2,9 +2,9 @@
 
 | Gate | Workflow | Blocking | Notes |
 |---|---|---|---|
-| CodeQL (`javascript-typescript`, `security-and-quality`) | `codeql.yml` | Report in Security tab | push to main, PRs, weekly. Scans `src`, `tools`, `tests`. Only the analyze job has `security-events: write`. |
-| Secret scan (gitleaks 8.30.1, pinned binary + sha256) | `secrets.yml` | Yes | Full history and working tree, always `--redact`. |
-| Dependency audit (`pnpm audit --prod`, OSV-Scanner on the lockfile) | `osv.yml` | No (`continue-on-error`) | Lockfile PRs, main, nightly. |
+| CodeQL (`javascript-typescript`, `security-and-quality`) | `codeql.yml` | Report in Security tab | weekly (Monday cron) and manual dispatch, not on push or PR. Scans `src`, `tools`, `tests`. Only the analyze job has `security-events: write`. |
+| Secret scan (gitleaks 8.30.1, pinned binary + sha256) | `secrets.yml` | Yes | Weekly (Monday cron) and manual dispatch, not on push or PR. Full history and working tree, always `--redact`. |
+| Dependency audit (`pnpm audit --prod`, OSV-Scanner on the lockfile) | `osv.yml` | No (`continue-on-error`) | Weekly (Monday cron) and manual dispatch. |
 | Coverage floors for `src/core`, `src/ui` and `src/game` | `ci.yml` job `coverage` | Yes | `pnpm test:coverage`; report uploaded as artifact `coverage-report`. |
 | SBOM (CycloneDX, production deps) | `sbom.yml` | No | Weekly, on release, manual. Artifact `sbom-cyclonedx`. Local: `pnpm sbom`. |
 

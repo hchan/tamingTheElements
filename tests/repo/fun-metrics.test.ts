@@ -161,14 +161,14 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBeGreaterThan(0);
+    expect(a.fun?.hits).toBe(68); // was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBeGreaterThan(0);
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeGreaterThan(0);
+    expect(r.fun?.supers).toBe(9); // was 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1350.8, 2); // was 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBeGreaterThan(0);
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(10126); // was 7386 before SIM_VERSION 169 (Dust Devil live)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

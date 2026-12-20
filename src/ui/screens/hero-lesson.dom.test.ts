@@ -33,7 +33,7 @@ describe('heroLessonBlock', () => {
   it('shows a Watch line only for lessons that carry a counter', () => {
     const hero = CHARACTERS.find((c) => lessonsFor(c.id).some((l) => l?.counter))?.id as CharacterId;
     const withCounter = lessonsFor(hero).filter((l) => l?.counter);
-    expect(withCounter.length).toBeGreaterThan(0);
+    expect(withCounter.length).toBe(1);
     const rows = [...(heroLessonBlock(hero)?.querySelectorAll('.heroLessonRow') ?? [])];
     const watched = rows.filter((r) => r.querySelector('.heroLessonCounter'));
     expect(watched.length).toBe(withCounter.length);

@@ -10,10 +10,9 @@ const want = (opp = box(400 + 140), o: { guard?: boolean; traps?: (typeof gust)[
   devilPlantWanted(o.hero ?? DEVIL_OWNER, self, opp, o.guard ?? false, o.traps ?? [], true, true);
 
 describe('devilPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_DEVIL_ON).toBe(false);
-    expect(devilPlantWanted(DEVIL_OWNER, self, box(540), false, [], true)).toBe(false);
-    expect(devilPlantWanted(DEVIL_OWNER, self, box(540), false, [])).toBe(false);
+  it('is live by default', () => {
+    expect(ARCADE_AI_DEVIL_ON).toBe(true);
+    expect(devilPlantWanted(DEVIL_OWNER, self, box(540), false, [])).toBe(true);
   });
   it('is false with either flag off', () => {
     expect(devilPlantWanted(DEVIL_OWNER, self, box(540), false, [], false, true)).toBe(false);

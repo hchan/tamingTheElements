@@ -5,10 +5,11 @@
  * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. The merger still runs gate:fast (docs/TESTING.md).
  */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
-import { usageExit } from './flag-arg';
+import { flagValue, usageExit } from './flag-arg';
+import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
@@ -17,19 +18,31 @@ import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
+import { ensureNodeModules } from './link-node-modules';
+import { ownerId } from '../gpu-queue/client';
+import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
 
+const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-no-done-twin.test.ts'];
+
 /** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
-export function repoGuardTests(live: readonly string[]): string[] {
+const DOC_PIN_RE = /^(docs-claims-.*|.*-doc)\.test\.ts$/;
+const listRepoTests = (): string[] => { try { return readdirSync('tests/repo'); } catch { return []; } };
+
+export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): string[] {
   const out: string[] = [];
+  // A src/ or tools/ change broke whole-tree doc pins (a line count, an import claim) that only the 351 s PC gate caught (2026-12-19).
+  if (live.some((p) => p.startsWith('src/') || p.startsWith('tools/'))) out.push(...repoTestFiles().filter((f) => DOC_PIN_RE.test(f)).sort().map((f) => `tests/repo/${f}`));
   if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
   if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
+  // Idea moves broke a spec comment citing a moved idea and left a done idea with a brainstorm twin (2026-12-19, 12-minute PC rounds lost).
+  if (live.some((p) => p.startsWith('ideas/'))) out.push(...IDEA_GUARDS.filter((g) => exists(g)));
   if (live.some((p) => /^tests\/repo\/[^/]+\.test\.ts$/.test(p))) out.push('tests/repo/spawn-timeout-guard.test.ts');
   // A new e2e spec without its tools/ci/test-tiers.json entry reddened the PC unit gate (2026-12-12); `related` cannot see the JSON.
   if (live.some((p) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(p))) out.push('tests/repo/test-tiers.test.ts', 'tests/repo/touched-specs.test.ts', 'tests/repo/e2e-inline-raf-guard.test.ts');
-  return out;
+  return [...new Set(out)];
 }
 
 interface BuilderPlan {
@@ -40,7 +53,7 @@ interface BuilderPlan {
 }
 
 /** Pure planner: changed list -> pnpm argv lists. `exists` filters deleted paths. */
-export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources): BuilderPlan {
+export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources, repoTestFiles: () => readonly string[] = listRepoTests): BuilderPlan {
   const verdict = classify(changed);
   if (verdict.risk === 'risky') return { risky: true, reason: verdict.reason, steps: [['gate:fast']] };
   const live = changed.filter((p) => exists(p));
@@ -54,7 +67,7 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const dataTests = dataFileTests(live);
   if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
   // Whole-tree guards (links, done-idea TODO bodies, spawn timeouts) scan every file, so `related` misses them.
-  const guards = repoGuardTests(live).filter((g) => !dataTests.includes(g));
+  const guards = repoGuardTests(live, existsSync, repoTestFiles).filter((g) => !dataTests.includes(g));
   if (guards.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...guards]);
   // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
   steps.push(['typecheck']);
@@ -63,6 +76,22 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   // Two probe-test branches merged with layering errors (src/game test importing src/ui and back) because only typecheck ran (builder-check-depcruise-1216).
   if (live.some((p) => /^src\/.*\.ts$/.test(p))) steps.push(['depcruise']);
   return { risky: false, reason: verdict.reason, steps };
+}
+
+/**
+ * Risky and --pc-only runs go straight to the PC, which costs a 12-minute round per red; the whole-tree guards take about 1 s locally.
+ * Pure decision: run the guards (injected runner returns the exit status) and say whether to submit. A red never submits.
+ */
+export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): { submit: boolean; guards: string[]; status: number } {
+  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists, repoTestFiles);
+  if (!guards.length) return { submit: true, guards, status: 0 };
+  const status = run(guards);
+  return { submit: status === 0, guards, status };
+}
+
+function realGuardRun(guards: string[]): number {
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...guards], { stdio: 'inherit', env: loadEnv(), timeout: 300_000 });
+  return r.status ?? 1;
 }
 
 export { parseBase };
@@ -83,11 +112,51 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   return run();
 }
 
-export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache]';
+/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
+export function staleBaseLine(behind: number, allow = false): string | undefined {
+  if (!(behind > 0) || allow) return undefined;
+  return `check:builder: branch is ${String(behind)} commit(s) behind main; run git merge main first (TTE_GATE_ALLOW_STALE=1 to skip).`;
+}
+
+function behindMain(): number {
+  try {
+    return Number(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch { return 0; }
+}
+
+/** --pc-only: record the submitted job in the tte-gate ledger so coord:tick can collect the verdict after this wrapper dies (builder-gate-ledger.ts). Best effort. */
+export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | undefined): ReturnType<typeof realPcDeps> {
+  return {
+    ...d,
+    out: (s) => {
+      d.out(s);
+      const id = SUBMITTED_RE.exec(s)?.[1];
+      if (!id) return;
+      try {
+        const repo = repoRoot();
+        const git = (a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', timeout: 30_000 }).trim();
+        const dir = resolve(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), 'tte-gate');
+        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, owner: ownerId(process.env, repo), submittedAt: Date.now(), ...(subject !== undefined ? { subject } : {}) });
+      } catch { /* the ledger is an extra; the wrapper still waits */ }
+    },
+  };
+}
+
+export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache] [--pc-only --mq-subject "Merge <what> (<WP id>)"]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
-  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base']);
+  const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base', '--mq-subject']);
   if (bad) return bad;
+  const nm = ensureNodeModules(process.cwd());
+  if (!nm.ok) { console.error(nm.message); return 2; }
+  if (nm.linked) console.log(`check:builder: linked node_modules -> ${nm.linked}`);
+  const mqSubject = flagValue(argv, '--mq-subject');
+  if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
+    console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
+    return 2;
+  }
+  const stale = staleBaseLine(behindMain(), process.env['TTE_GATE_ALLOW_STALE'] === '1');
+  if (stale) { console.log(stale); return 9; }
   const base = parseBase(argv);
   const changed = changedFiles(base);
   const plan = planBuilder(changed);
@@ -112,13 +181,23 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     }
   }
   if (pcOnly && !plan.risky) { console.log('check:builder: not a risk row; use check:pc'); return 2; }
+  if (plan.risky) {
+    const pre = preflightGuards(changed, realGuardRun);
+    if (!pre.submit) { console.log(`check:builder FAIL: repo guards before the PC submit (${pre.guards.join(' ')}); nothing submitted`); return pre.status || 1; }
+  }
   const where = decidePlacement({ risky: plan.risky, remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac', pcOnly });
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(realPcDeps(repoRoot()))) : await runOnPc(realPcDeps(repoRoot()));
+    const rc = pcOnly ? await runPcRetryOnBusy(() => runOnPc(ledgerDeps(realPcDeps(repoRoot()), mqSubject))) : await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
+      if (rc === 0 && mqSubject !== undefined) {
+        const branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
+        console.log(`check:builder: queued ${branch} at position ${String(queueFrontFile(queuePath(), branch, mqSubject))}`);
+        // The collector must not mq-add this branch a second time.
+        try { markQueued(join(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repoRoot(), encoding: 'utf8', timeout: 30_000 }).trim(), 'tte-gate'), branch, execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim()); } catch { /* ledger is an extra */ }
+      }
       return rc;
     }
     if (pcOnly) { console.log('check:builder: PC unusable and --pc-only forbids the Mac fallback'); return 94; }

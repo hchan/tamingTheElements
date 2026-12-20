@@ -22,3 +22,20 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 - OPEN slice: the live browser rerun itself, blocked on TTE_RELAY_URL in the environment.
 - OPEN slice, 12-run bar (Merged 2026-12-10: live-browser-run-on-pc): the fps verdict has shipped (`fpsVerdict` in tools/live-browser-match-lib.ts, see [live-browser-fps-verdict](../done/live-browser-fps-verdict.md)). The transport bar for the browser path is 12 runs on the GPU PC (hardware GL preferred) or a quiet Mac, headless, one at a time, with `TTE_RELAY_URL` from the env only. Record pass count, fps and receive gaps in live-browser-match-stalls.
+
+## Rerun 2026-12-19
+
+4 runs of `pnpm online:live-browser` on the Mac (headless, one at a time, default 150 frames/s limits, address from env, none printed). Mac load1 was 17.8 to 20.3 during the runs (measurement, `uptime`), so this was not a quiet Mac. Duration is the total tool time; "match" is from "arenas running" to "ended" (matchmaking took 8 to 14 s of the total). All numbers are measurements.
+
+| Run | Total | Match | Result | fps A / B | Longest receive gap A / B | "Connection lost" | Mirrored end lines | Ticks stepped/s (median, max) |
+|-----|-------|-------|--------|-----------|---------------------------|-------------------|--------------------|-------------------------------|
+| 1 | 40.7 s | 25.0 s | pass | 6.9 / 6.8 | 3281 / 3102 ms | 0 | identical ("draw", tick 300) | 9, 52 |
+| 2 | 27.7 s | 18.3 s | pass | 7.1 / 6.7 | 2423 / 2275 ms | 0 | identical | 21, 52 |
+| 3 | 30.5 s | 20.7 s | pass | 5.4 / 5.4 | 3039 / 3587 ms | 0 | identical | 21, 52 |
+| 4 | 27.6 s | 17.6 s | pass | 6.8 / 6.9 | 2303 / 3055 ms | 0 | identical | 25, 52 |
+
+Against 2026-11-26 (22 to 58 s, 2 of 4 passes): 4 of 4 pass, no connection loss, matches complete in 18 to 25 s of match time, so the stalls are gone but none is near the 6 s nominal.
+
+Verdict (measurement-based reading): render-bound, not a relay stall. Page fps was 5.4 to 7.1 against the 12 fps verdict threshold, ticks stepped per second arrive in bursts of 26 or 52 (the 50-ticks-per-frame cap catching up after slow frames) with 0/s on the frames between, and the clients sent a steady 17 to 18 frames/s mean (peak 127/s total of the 150/s grant), so the relay kept cadence. SwiftShader at load1 near 20 explains the slow frames.
+
+Next step (idea stays in brainstorm): rerun the 12-run transport bar on the GPU PC (hardware GL) or a Mac with load1 under 5, where fps should clear 12 and the match should finish near nominal. Record pass count, fps and gaps in live-browser-match-stalls.

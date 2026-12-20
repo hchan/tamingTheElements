@@ -61,7 +61,7 @@ describe('cast root (dark)', () => {
     const free = fresh();
     recordPresses(free.state, dash);
     startDash(free, sink, 0, dash[0], true);
-    expect(free.state.vx[0]).toBeGreaterThan(0);
+    expect(free.state.vx[0]).toBe(21);
   });
 
   it('flag off: the cast does not root, and an uncast match hashes the same either way', () => {

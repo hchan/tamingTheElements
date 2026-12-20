@@ -63,7 +63,7 @@ describe('character details screen in the DOM', () => {
     const v = characterDetails({ id: 'h0', characterName: 'Fiara', experience: 10 }, 1);
     const boxes = [...host.querySelectorAll('.characterAbility')];
     expect(boxes.length).toBe(v?.abilities.length);
-    expect(boxes.length).toBeGreaterThan(0);
+    expect(boxes.length).toBe(2);
     boxes.forEach((b, i) => {
       expect(b.querySelector('h2')?.textContent).toBe(v?.abilities[i]?.name);
       expect(lines(b, 'div')).toEqual(v?.abilities[i]?.lines);

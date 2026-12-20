@@ -123,7 +123,7 @@ describe('element gems G3: air', () => {
       return w.state.arcade[1 * ARCADE_E + ArcadeE.kbVx] ?? 0;
     };
     const plain = kb(duel('wispera', 'pax', 4));
-    expect(plain).toBeGreaterThan(0);
+    expect(plain).toBe(144);
     const w = duel('wispera', 'pax', 4);
     power(w, 0, GemAir.gust);
     expect(GEM_GUST_PULL_PX).toBeGreaterThan(0);
@@ -140,7 +140,7 @@ describe('element gems G3: air', () => {
       return (w.state.x[0] ?? 0) - x0;
     };
     const base = walked(4, GemAir.gust);
-    expect(base).toBeGreaterThan(0);
+    expect(base).toBe(195.25);
     expect(walked(4, GemAir.tailwind)).toBeGreaterThan((base * 1100) / 1000);
     expect(walked(4, GemAir.tailwind)).toBeLessThanOrEqual((base * (GEM_TAILWIND_PM + 50)) / 1000);
     expect(walked(1, GemAir.tailwind)).toBeCloseTo(base);

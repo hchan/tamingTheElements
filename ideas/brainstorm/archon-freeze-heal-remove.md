@@ -46,3 +46,18 @@ Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens
 - 2026-12-12: ally heal half of slice C ticked (support-bench-heal done). Open: slice B go-live and "remove", waiting on minion kind 6 go-live.
 
 - Triage 2026-12-16 (brainstorm-stale-triage-1216): still open, not closed. Slices A and ally heal are on main (d68a1e10c, 6b6de63cc); slice B go-live and "remove" need sim work (FREEZE_RIDER flag, SIM_VERSION, goldens) or a summon entity.
+
+## Plan (2026-12-18)
+
+Slices:
+
+1. Data (done in this slice): `src/core/data/arcade-spells.ts`, dark flag `ARCHON_SPELLS_ENABLED`, constants (all estimates) and the pure `freezeInRange` and `nearestFoeTrap`. Nothing reads it yet.
+2. Freeze on water's elemental slot, dark. It shares Snag's `rootImmuneUntil`. A refusal keeps the press and does not stamp the cooldown.
+3. Remove on void's elemental slot, dark. It exports `endTrap` from trap.ts and shares one helper with trap-minion.
+4. AI and observation, dark.
+5. fx labels.
+6. Go-live: flip the flag, SIM_VERSION bump, goldens, a 64-seed balance check; GO only if no hero moves more than 5 pp.
+
+Notes: the bench heal already covers "heal an ally". Owner choice still open: the magic cost, against docs/design/archon-magic.md points 5 and 12.
+
+- Progress 2026-12-19 (heal view slice, no code): audited and found the heal presentation already on main since slice A (d68a1e10c): `src/game/fx/heal-fx.ts` (HealWatch, pulse, motes, reduced-motion static ring) wired in `defence-view.ts`, tests `heal-fx.test.ts` and `heal-layer.test.ts`, shot spec `tests/e2e/heal-fx.spec.ts`. The "Presentation of heal: partial" row in the table above is stale. Freeze and remove remain.

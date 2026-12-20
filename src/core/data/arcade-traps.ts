@@ -85,7 +85,7 @@ export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
 
 /**
- * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
  * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
  * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
  */
@@ -119,7 +119,7 @@ export const LEECH_COOLDOWN_TICKS = 600;
 export const LEECH_TITHE_HP = 5;
 
 /**
- * Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
  * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
  * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
  */
@@ -131,13 +131,13 @@ export const MAW_LIFE_TICKS = 160;
 export const MAW_COOLDOWN_TICKS = 550;
 
 /**
- * Lava Crack (Lavax slot 3, ideas/brainstorm/signature-slot3-lavax.md, docs/design/signature-traps.md; DARK: nothing uses it while this
+ * Lava Crack (Lavax slot 3, ideas/done/signature-slot3-lavax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
  * is false). Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
  * LAVA_LIFE_TICKS after arming; on trigger (touch or timeout) it erupts (TRAP_FIRE_DAMAGE, the TRAP_BLAST_PX blast, burning via applyOt,
  * needs withOverTime) and leaves a lava pool in the same slot (a fireBomb entry with armAt -1, endAt the pool end) that costs
  * LAVA_POOL_DRIP_HP per LAVA_POOL_DRIP_TICKS for LAVA_POOL_TICKS to a foe standing in it (not guarding, not invulnerable, never below 1 hp). Estimates.
  */
-export const LAVA_CRACK_ENABLED = false;
+export const LAVA_CRACK_ENABLED = true;
 export const LAVA_OWNER = 'lavax';
 export const LAVA_TEAM_MAX = 1;
 export const LAVA_COOLDOWN_TICKS = 600;
@@ -279,7 +279,7 @@ export const SHELL_TEAM_MAX = 1;
  * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
  * (TrapReason.broken); the hp is stored in the slot's `armAt` as -hp. Estimates.
  */
-export const DUST_DEVIL_ENABLED = false;
+export const DUST_DEVIL_ENABLED = true;
 export const DEVIL_OWNER = 'cyclonius';
 export const DEVIL_HP = 10;
 export const DEVIL_LIFE_TICKS = 200;

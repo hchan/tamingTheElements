@@ -8,7 +8,7 @@ import { TOUR_CONTINUES, TOUR_TEAM_SIZE } from '../app/tour-model';
 describe('net and tour constants', () => {
   it('keeps every END_DETAIL word within END_DETAIL_MAX', () => {
     for (const w of Object.values(END_DETAIL)) {
-      expect(w.length).toBeGreaterThan(0);
+      expect(w).toMatch(/^[a-z]/);
       expect(w.length).toBeLessThanOrEqual(END_DETAIL_MAX);
     }
   });

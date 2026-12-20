@@ -137,7 +137,7 @@ describe('applyCcPose bounds', () => {
     applyCcPose(l, 'stagger', 'void', ccStyleOf('x'), 1, 0, -1, 0, true);
     applyCcPose(r, 'stagger', 'void', ccStyleOf('x'), 1, 0, 1, 0, true);
     expect(l.rot).toBe(-r.rot);
-    expect(r.rot).toBeGreaterThan(0);
+    expect(r.rot).toBe(6);
   });
   it('adds to the pose it is given and keeps the amplitude style effective', () => {
     const p = fresh();
@@ -206,7 +206,7 @@ describe('applyCcRelease', () => {
     expect(start.oy).toBeCloseTo(CC_DOWNED_OY, 5);
     const mid = fresh();
     applyCcRelease(mid, 'rise', 'legged', ccStyleOf('x'), len / 2, 1, false);
-    expect(mid.rot).toBeGreaterThan(0);
+    expect(mid.rot).toBe(37.5);
     expect(mid.rot).toBeLessThan(CC_DOWNED_ROT);
     const end = fresh();
     applyCcRelease(end, 'rise', 'legged', ccStyleOf('x'), len, 1, false);

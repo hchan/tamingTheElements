@@ -3,7 +3,7 @@
 Everything below is a **measurement**, not an estimate and not a retune. No `src/core`, golden or baseline file changed.
 Idea: [balance-report-24-heroes-after-roster24](../ideas/done/balance-report-24-heroes-after-roster24.md).
 
-- Build: main `68570fb3e`, `SIM_VERSION` 122.
+- Build: main `68570fb3e`, `SIM_VERSION` 122 at measurement time (a snapshot; the current value is in `src/core/version.ts`, so the numbers below are not re-measured).
 - Command (one run per cell, through `tools/ci/cpu-slot.ts`):
   `tsx tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level {3,5} --seeds 8 --seed 41`
 - `--roster full` = all 24 non-void heroes (hidden ones included), 276 pairings x 8 seeds = 2208 matches per cell, sides swapped on odd seeds.
@@ -65,4 +65,4 @@ Curomo is in the extremes of every cell. Resolving the ties needs more seeds (16
 ## Limits
 
 One seed set (41), 8 seeds, one run per cell; no hold-out set and no `balance:compare` (it covers the baseline roster only).
-Follow-ups: one idea per outlier hero, `ideas/brainstorm/balance-24-report-<hero>.md`, plus `balance-24-report-hard-ai-spread.md`.
+Follow-ups: one idea per outlier hero, `ideas/done/balance-24-report-<hero>.md` (all done), plus `ideas/done/balance-24-report-hard-ai-spread.md`.

@@ -111,7 +111,7 @@ describe('CharacterView hit flash and jitter (V6)', () => {
     const { view, img } = make();
     view.flash(0x123456);
     view.apply(withFlags(EntityFlag.alive), 0, 1);
-    expect(view.washAlpha).toBeGreaterThan(0);
+    expect(view.washAlpha).toBe(0.38);
     expect(img.tint).toBe(0xffffff);
   });
 

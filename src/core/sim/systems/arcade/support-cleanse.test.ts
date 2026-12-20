@@ -57,7 +57,7 @@ describe('support slice D: partner cleanse', () => {
     const evs = cleanses(step(w, [CAST, 0]));
     expect(evs).toMatchObject([{ sourceId: 0, team: 0, cleared: 1, target: 1, boost: 1 }]);
     expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(0);
-    expect(s.arcade[E(0, ArcadeE.rootUntil)]).toBeGreaterThan(0);
+    expect(s.arcade[E(0, ArcadeE.rootUntil)]).toBe(200);
     expect(supportReadyAt(s, 0)).toBe(g + CLEANSE_COOLDOWN_TICKS);
     expect(s.arcade[E(0, ArcadeE.cleanseReadyAt)]).toBe(g + CLEANSE_COOLDOWN_TICKS);
     expect(s.arcade[E(0, ArcadeE.supportCastUntil)]).toBe(g + SUPPORT_CAST_TICKS);
@@ -95,7 +95,7 @@ describe('support slice D: partner cleanse', () => {
     s.arcade[E(1, ArcadeE.rootUntil)] = now(s) + 200;
     for (let i = 0; i < 30; i++) step(w, [0, 0]);
     expect(cleanses(step(w, [CAST, 0]))).toEqual([]);
-    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBeGreaterThan(0);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(201);
   });
 
   it('without Cmd.down it is the plain self Cleanse; in 1v1 down falls back to self too', () => {
@@ -106,7 +106,7 @@ describe('support slice D: partner cleanse', () => {
     const evs = cleanses(step(w, [Cmd.cleanse, 0]));
     expect(evs[0]?.target).toBeUndefined();
     expect(s.arcade[E(0, ArcadeE.rootUntil)]).toBe(0);
-    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBeGreaterThan(0);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(200);
     expect(supportReadyAt(s, 0)).toBe(0);
     expect(s.arcade[E(0, ArcadeE.supportCastUntil)]).toBe(0);
 
@@ -148,7 +148,7 @@ describe('support slice D: partner cleanse', () => {
       s.arcade[E(0, ArcadeE.trapSlowUntil)] = now(s) + 200;
       expect(cleanses(step(w, [CAST, 0]))).toMatchObject([{ target: 1, cleared: 1 }]);
       expect(s.arcade[E(1, ArcadeE.trapSlowUntil)]).toBe(0);
-      expect(s.arcade[E(0, ArcadeE.trapSlowUntil)]).toBeGreaterThan(0);
+      expect(s.arcade[E(0, ArcadeE.trapSlowUntil)]).toBe(200);
     });
 
     it('an Ice Blast slow ends on the benched partner and gives its speed back', () => {
