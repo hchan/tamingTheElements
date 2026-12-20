@@ -30,6 +30,16 @@ export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
  */
 export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
 
+/**
+ * Hard AI move-off bitmask (idea hard-ai-spread, slice A), built dark: each set bit disables one Hard-only movement piece.
+ * Measurement only; 0 is the shipped behaviour. The swept rock slide is deliberately not a bit.
+ */
+export const HARD_MOVE_FOOTSIES = 1;
+export const HARD_MOVE_WALL_HOLD_STEP = 2;
+export const HARD_MOVE_STEP_APART = 4;
+export const HARD_MOVE_BACK_OFF = 8;
+export const ARCADE_AI_HARD_MOVE_OFF = 0;
+
 /** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
 export const ARCADE_AI_EASY_OPENING_TICKS = 175;
 export const ARCADE_AI_EASY_OPENING_MASK: Command =

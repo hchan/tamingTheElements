@@ -6,7 +6,7 @@ import { footsieStep } from './arcade-footsies';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_EASY_TRAP_BLIND, ARCADE_AI_KNOBS, RUSHDOWN, centreDist, hazardExit, hazardKeepOut, toward, trapDashable, trapNudge, trapOnStep, wallHold, zoneStep, type ArcadeAiLevel } from './arcade-ai';
 import { chimeEscape } from './arcade-chime';
 import { Mem, type Memory } from './arcade-memory';
-import { ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS } from './arcade-ai-knobs';
+import { ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS, HARD_MOVE_FOOTSIES, HARD_MOVE_WALL_HOLD_STEP } from './arcade-ai-knobs';
 import { ARCADE_AI_RUN_FAR_PX, ARCADE_AI_RUN_NEAR_PX, ARCADE_AI_RUN_STILL_TICKS, ARCADE_AI_SLIDE_TICKS, ARCADE_AI_STALE_TICKS, ARCADE_AI_WALL_PROBE, ATTACK, MOVE, hitsRock, rockOnLine, runCornered, stepOf, sweptHits } from './arcade-steer';
 
 /** Movement rules (zone, footsies, wall hold, run, hazard, rock slide, trap avoidance) of the Arcade scripted AI (split from arcade.ts, no logic change). */
@@ -35,10 +35,10 @@ export function zone(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a
  * Footsies (SIM_VERSION 107, Hard only; `footsieStep` in arcade-footsies.ts): committed steps, a whiff punish and a ranged close-in.
  * Same gates as `zone` (fight, free, not stale); no draw and no memory.
  */
-export function footsies(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command): Command {
+export function footsies(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command, hardMoveOff = 0): Command {
   const self = view.self;
   const opp = view.opponent;
-  if (self === undefined || opp === undefined || level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
+  if (self === undefined || opp === undefined || level < AI_HARD || (hardMoveOff & HARD_MOVE_FOOTSIES) !== 0 || a.phase !== RoundPhase.fight) return cmd;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
   if (view.tick - mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
   const ranged = a.chargeIn === -1;
@@ -53,10 +53,10 @@ export function footsies(level: ArcadeAiLevel, mem: Memory, view: ObservationVie
  * intro, while stunned, frozen or in a super, after ARCADE_AI_STALE_TICKS without damage (the stalemate escape), and for a dash,
  * guard, super, charge or trap command. No draw and no memory, so the other rules draw as before; Normal and Easy are untouched.
  */
-export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command): Command {
+export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command, hardMoveOff = 0): Command {
   const self = view.self;
   const opp = view.opponent;
-  if (self === undefined || opp === undefined || level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
+  if (self === undefined || opp === undefined || level < AI_HARD || (hardMoveOff & HARD_MOVE_WALL_HOLD_STEP) !== 0 || a.phase !== RoundPhase.fight) return cmd;
   if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
   // SIM_VERSION 152: a melee hold outlives the 8 s staleness gate (an idle pinned foe never changes hp) but still ends after ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS
   // (an unbounded hold re-created the nykra vs vortigal clinch stalemate); ranged keeps the 8 s escape.
