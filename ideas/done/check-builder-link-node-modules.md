@@ -1,5 +1,6 @@
 ---
 status: done
+added: 2026-12-19
 priority: medium
 ---
 # check-builder links node_modules into a bare worktree
