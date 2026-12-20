@@ -87,7 +87,14 @@ describe('check-builder guard preflight', () => {
   it('maps ideas/ changes to the idea-path guards and skips missing files', () => {
     expect(repoGuardTests(['ideas/done/x.md'], all)).toEqual(expect.arrayContaining(IDEA_GUARDS));
     expect(repoGuardTests(['ideas/done/x.md'], (p) => !p.endsWith('ideas-links.test.ts'))).not.toContain('tests/repo/ideas-links.test.ts');
-    expect(repoGuardTests(['src/a.ts'], all)).toEqual([]);
+    expect(repoGuardTests(['src/a.ts'], all, () => [])).toEqual([]);
+  });
+  it('adds the docs-claims and *-doc pins for src/ or tools/ changes only', () => {
+    const files = () => ['docs-claims-batch-12-1218.test.ts', 'delayed-hyper-doc.test.ts', 'links.test.ts', 'docs-claims-x.test.ts.bak'];
+    const want = ['tests/repo/delayed-hyper-doc.test.ts', 'tests/repo/docs-claims-batch-12-1218.test.ts'];
+    expect(repoGuardTests(['src/core/sim/systems/arcade/super.ts'], all, files)).toEqual(want);
+    expect(repoGuardTests(['tools/ci/x.ts', 'src/a.ts'], all, files)).toEqual(want);
+    expect(repoGuardTests(['tests/e2e/a.spec.ts'], all, files)).not.toContain(want[0]);
   });
   it('runs the guards before a submit and stops on a red', () => {
     const calls: string[][] = [];

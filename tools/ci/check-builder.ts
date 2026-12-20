@@ -5,7 +5,7 @@
  * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. The merger still runs gate:fast (docs/TESTING.md).
  */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
 import { flagValue, usageExit } from './flag-arg';
@@ -27,8 +27,13 @@ const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
 const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-no-done-twin.test.ts'];
 
 /** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
-export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync): string[] {
+const DOC_PIN_RE = /^(docs-claims-.*|.*-doc)\.test\.ts$/;
+const listRepoTests = (): string[] => { try { return readdirSync('tests/repo'); } catch { return []; } };
+
+export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): string[] {
   const out: string[] = [];
+  // A src/ or tools/ change broke whole-tree doc pins (a line count, an import claim) that only the 351 s PC gate caught (2026-12-19).
+  if (live.some((p) => p.startsWith('src/') || p.startsWith('tools/'))) out.push(...repoTestFiles().filter((f) => DOC_PIN_RE.test(f)).sort().map((f) => `tests/repo/${f}`));
   if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
   if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
   // Idea moves broke a spec comment citing a moved idea and left a done idea with a brainstorm twin (2026-12-19, 12-minute PC rounds lost).
@@ -36,7 +41,7 @@ export function repoGuardTests(live: readonly string[], exists: (p: string) => b
   if (live.some((p) => /^tests\/repo\/[^/]+\.test\.ts$/.test(p))) out.push('tests/repo/spawn-timeout-guard.test.ts');
   // A new e2e spec without its tools/ci/test-tiers.json entry reddened the PC unit gate (2026-12-12); `related` cannot see the JSON.
   if (live.some((p) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(p))) out.push('tests/repo/test-tiers.test.ts', 'tests/repo/touched-specs.test.ts', 'tests/repo/e2e-inline-raf-guard.test.ts');
-  return out;
+  return [...new Set(out)];
 }
 
 interface BuilderPlan {
