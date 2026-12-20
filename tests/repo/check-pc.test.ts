@@ -33,6 +33,13 @@ function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string 
 }
 
 describe('check:pc', () => {
+  it('runs test-tiers.test.ts when a new e2e spec or repo test changed, not otherwise', () => {
+    const all = (): boolean => true;
+    expect(buildCheckCommand(['tests/e2e/new-thing.spec.ts'], all)).toContain('tests/repo/test-tiers.test.ts');
+    expect(buildCheckCommand(['tests/repo/new-thing.test.ts'], all)).toContain('tests/repo/test-tiers.test.ts');
+    expect(buildCheckCommand(['src/a.ts', 'tests/e2e/helpers/x.ts'], all)).not.toContain('test-tiers');
+  });
+
   it('builds tsc, eslint and vitest related for live changed files only', () => {
     const c = buildCheckCommand(['src/a.ts', 'gone.ts', 'README.md'], (p) => p !== 'gone.ts');
     expect(c).toContain('pnpm typecheck');

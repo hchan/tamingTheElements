@@ -21,6 +21,8 @@ import { redact } from './redact';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
+/** A new or changed spec: its per-file tier entry (tools/ci/test-tiers.json) is checked by test-tiers.test.ts. */
+const SPEC = /^tests\/(?:e2e\/[^/]+\.spec\.ts|repo\/[^/]+\.test\.ts)$/;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
 const MQ_ADD = /^tools\/ci\/mq-add[^/]*$/;
@@ -42,6 +44,7 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
   const tests = [...new Set([...live.filter((p) => TESTABLE.test(p)), ...mqAddTests(live, listTests)])];
   if (tests.length) steps.push(`${pnpm} vitest related --run --passWithNoTests ${q(tests)}`);
+  if (live.some((p) => SPEC.test(p))) steps.push(`${pnpm} vitest run --project repo tests/repo/test-tiers.test.ts`);
   const script = ['rc=0', ...steps.map((s) => `${s} || rc=1`), 'exit $rc'].join('; ');
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }
