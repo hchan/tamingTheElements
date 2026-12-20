@@ -51,7 +51,7 @@ export const SHOWCASE_HEROES: readonly ShowcaseHero[] = [
   h('ouroth', 'fire', 'medium', 0.97, 'right', 'stand', 0.965),
   h('nykra', 'water', 'medium', 0.97, 'right', 'stand', 1.204),
   h('glimmaw', 'water', 'medium', 0.97, 'right', 'stand', 0.991),
-  h('abyssor', 'water', 'large', 0.98, 'front', 'stand', 1.015),
+  h('abyssor', 'water', 'large', 0.98, 'right', 'stand', 1.015),
   h('quarrak', 'earth', 'large', 0.98, 'right', 'stand', 0.995),
   h('durrok', 'earth', 'medium', 0.97, 'right', 'stand', 1.117),
   h('umbrel', 'earth', 'medium', 0.97, 'right', 'stand', 0.886),
