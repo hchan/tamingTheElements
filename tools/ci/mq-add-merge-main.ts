@@ -74,7 +74,19 @@ function rebuildStray(branch: string, wt: string, d: MergeMainDeps): MergeMainRe
   return { rc: 0, message: `mq-add: rebuilt ${branch} on main with ${String(own.length)} own commit(s), dropped stray: ${list}` };
 }
 
+/** Thrown by dirtyFiles when `git status` cannot run in the worktree (pruned or removed directory). */
+export class WorktreeMissingError extends Error {}
+
 export function mergeMainIfBehind(branch: string, d: MergeMainDeps): MergeMainResult {
+  try {
+    return mergeMainInner(branch, d);
+  } catch (e) {
+    if (!(e instanceof WorktreeMissingError)) throw e;
+    return { rc: MQ_ADD_NOT_QUEUED_RC, message: `mq-add: NOT queued (worktree for ${branch} missing; run \`git worktree add <path> ${branch}\`)` };
+  }
+}
+
+function mergeMainInner(branch: string, d: MergeMainDeps): MergeMainResult {
   const wt0 = d.worktreeOf(branch);
   if (wt0 && d.dirtyFiles(wt0).length === 0) {
     const rb = rebuildStray(branch, wt0, d);
@@ -99,14 +111,20 @@ export function mergeMainIfBehind(branch: string, d: MergeMainDeps): MergeMainRe
   return { rc: MQ_ADD_NOT_QUEUED_RC, message: `mq-add: NOT queued (stale, conflicts in: ${files.join(', ')})` };
 }
 
+type GitRun = (cwd: string, ...args: string[]) => { stdout?: string | null; status: number | null };
 const run = (cwd: string, ...args: string[]) => spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 120_000 });
 const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
-export function gitDeps(repo: string): MergeMainDeps {
+export function gitDeps(repo: string, runner: GitRun = run): MergeMainDeps {
+  const status = (w: string): string[] => {
+    const r = runner(w, 'status', '--porcelain');
+    if (r.status !== 0 || typeof r.stdout !== 'string') throw new WorktreeMissingError(w);
+    return r.stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
+  };
   return {
-    behind: (b) => Number(run(repo, 'rev-list', '--count', `${b}..main`, '--').stdout.trim()) || 0,
+    behind: (b) => Number(runner(repo, 'rev-list', '--count', `${b}..main`, '--').stdout?.trim()) || 0,
     worktreeOf: (b) => {
-      const blocks = run(repo, 'worktree', 'list', '--porcelain').stdout.split('\n\n').filter(Boolean);
+      const blocks = (runner(repo, 'worktree', 'list', '--porcelain').stdout ?? '').split('\n\n').filter(Boolean);
       // First block is the main checkout; never merge there.
       for (const blk of blocks.slice(1)) {
         const path = /^worktree (.+)$/m.exec(blk)?.[1];
@@ -127,7 +145,7 @@ export function gitDeps(repo: string): MergeMainDeps {
       }
       return true;
     },
-    dirtyFiles: (w) => run(w, 'status', '--porcelain').stdout.split('\n').filter(Boolean).map((l) => l.slice(3)),
+    dirtyFiles: status,
     merge: (w) => run(w, 'merge', 'main', '--no-edit').status === 0,
     conflictFiles: (w) => lines(run(w, 'diff', '--name-only', '--diff-filter=U').stdout),
     abort: (w) => { run(w, 'merge', '--abort'); },
