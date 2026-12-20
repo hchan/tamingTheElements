@@ -17,10 +17,10 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-light-dark-cycle](../in-progress/archon-light-dark-cycle.md)
 - [archon-magic-resource](../brainstorm/archon-magic-resource.md)
 - [archon-power-points](../done/archon-power-points.md)
-- [archon-adept-summons](../in-progress/archon-adept-summons.md)
+- [archon-adept-summons](../done/archon-adept-summons.md)
 - [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md)
-- [archon-wraith-invisible](../in-progress/archon-wraith-invisible.md)
-- [archon-apocalypse](../in-progress/archon-apocalypse.md)
+- [archon-wraith-invisible](../done/archon-wraith-invisible.md)
+- [archon-apocalypse](../done/archon-apocalypse.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
 - [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
@@ -44,7 +44,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-2 Pieces, power points and summons
 
-- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../in-progress/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../in-progress/archon-wraith-invisible.md), [summon-temporary-minions](../done/summon-temporary-minions.md)
+- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../done/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../done/archon-wraith-invisible.md), [summon-temporary-minions](../done/summon-temporary-minions.md)
 - Size: L
 - Shared files: src/core/board/*, src/core/data/*
 - Flags: SIM, OWNER-GATED
@@ -52,7 +52,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-3 Spells and endgame rules
 
-- Members: [archon-apocalypse](../in-progress/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
+- Members: [archon-apocalypse](../done/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
 - Size: M
 - Shared files: src/core/board/*
 - Flags: SIM, OWNER-GATED
@@ -70,5 +70,5 @@ Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
 - [archon-board-ai](../done/archon-board-ai.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-projectile-steering](../done/archon-projectile-steering.md)
-- Members: [archon-apocalypse](../in-progress/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
+- Members: [archon-apocalypse](../done/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
 - Members: [archon-board-ai](../done/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
