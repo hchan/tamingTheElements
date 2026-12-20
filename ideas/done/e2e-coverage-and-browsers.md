@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -66,7 +66,7 @@ Progress (2026-11-28, ideas hygiene): a5d874708 shipped Hud/Arena pure-logic cov
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: Arena/Hud wiring specs, Firefox/WebKit e2e, coverage tooling decision (see its Remaining section).
+- Closed slice (2026-12-20 verified): Arena/Hud wiring is covered by nightly e2e specs, Firefox/WebKit by the vitest browser project, coverage tooling not pursued (see Closed 2026-12-10).
 
 ## Progress (2026-12-01, e2e-coverage-and-browsers)
 
@@ -75,3 +75,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 ## Closed 2026-12-10
 
 Evidence: unit coverage passes and phaser-config/bars-pure pins are on main (sections above). Arena/Hud drawing is covered by e2e and screenshot specs, which are PC-only and run in the 23:00 full run (docs/OPTIMISTIC-CI.md#cadence); repeated full runs and `e2e:pages` are that standing nightly, not an idea. Golden replays already run in Firefox/WebKit via the vitest `browser` project (CI). `e2e:itch` is dropped (owner: GitHub Pages only). A coverage provider is an owner-gated devDependency with no demand; not pursued. Flaky tests were removed by the owner (remove-flaky-tests, 547c262f6).
+
+## Outcome
+
+Verified on main 2026-12-20: `src/game/hud/bars-pure.test.ts` exists; `vitest.config.ts` has a `browser` project running `tests/browser/**/*.browser.test.ts` on chromium, firefox and webkit; Arena/Hud e2e specs exist in `tests/e2e` (`arena-smoke.spec.ts`, `fight-hud-shots.spec.ts`, `hud-polish-r77.spec.ts`) and run in the 23:00 full run. Playwright Firefox/WebKit e2e and a coverage provider are deliberately not pursued (owner-gated, no demand).

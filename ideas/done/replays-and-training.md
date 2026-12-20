@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-12
 ---
@@ -25,10 +25,14 @@ Shipped 2026-11-29: elapsed / total clock (m:ss at 50 Hz) next to the tick count
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: wiring a ghost into a training/versus setup with a UI picker, training dummy frame data, live input display, share link/URL.
+- Closed slice (2026-12-20 verified): ghost picker in Training, training dummy frame data, live input display and share link all exist on main (see Closed 2026-12-08).
 
 Progress (2026-12-01, ghost pick model): `src/game/app/training-ghost-pick.ts` (pure model: `listGhostChoices`, `pickGhostAgent(entries, id, side)` returning the replay's `ghostAgent` or a stand-mode `TrainingDummy` when the list is empty or the id unknown); unit-tested, no UI wiring, no src/core change. Remains: UI picker wiring in Training, live input display, share link/URL.
 
 Progress (2026-12-01, training-ghost-picker-row): the Training panel has a "Ghost replay" row that cycles the saved replays (newest first) and drives the dummy through `pickGhostAgent`; disabled with a note when none are saved. Remains: live input display, share link/URL.
 
 Closed 2026-12-08: ghost picker (training-ghost-pick.ts, cycleGhost in training-panel-view.ts), frame data (training-frame-data.ts), live input display on #training, share link (readShareLink in replay-viewer.ts) and the showHitboxes toggle all exist on main.
+
+## Outcome
+
+Verified on main 2026-12-20: ghost picker (`src/game/app/training-ghost-pick.ts`, `cycleGhost` in `training-panel-view.ts` and `training-panel-model.ts`), frame data (`src/game/app/training-frame-data.ts`, used by `training.ts`), live input display (`showInputs` row, `input-display.ts`), share link (`readShareLink` in `replay-viewer.ts`, `replay-share.ts`) and the `showHitboxes` toggle. Tests: `training-panel-model.test.ts`, `replay-share.test.ts`, `training-frame-data.test.ts`, `training-history.dom.test.ts`. Nothing left over.
