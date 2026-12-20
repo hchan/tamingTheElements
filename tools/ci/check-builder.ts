@@ -18,6 +18,7 @@ import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
+import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
 import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
@@ -146,6 +147,9 @@ export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [-
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base', '--mq-subject']);
   if (bad) return bad;
+  const nm = ensureNodeModules(process.cwd());
+  if (!nm.ok) { console.error(nm.message); return 2; }
+  if (nm.linked) console.log(`check:builder: linked node_modules -> ${nm.linked}`);
   const mqSubject = flagValue(argv, '--mq-subject');
   if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
     console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
