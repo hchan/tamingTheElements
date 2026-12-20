@@ -5,7 +5,7 @@
  * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. The merger still runs gate:fast (docs/TESTING.md).
  */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
 import { flagValue, usageExit } from './flag-arg';
@@ -27,8 +27,13 @@ const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
 const IDEA_GUARDS = ['tests/repo/ideas-links.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-no-done-twin.test.ts'];
 
 /** Whole-tree guard tests that `vitest related` never selects; each is chosen by the kind of file that changed. */
-export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync): string[] {
+const DOC_PIN_RE = /^(docs-claims-.*|.*-doc)\.test\.ts$/;
+const listRepoTests = (): string[] => { try { return readdirSync('tests/repo'); } catch { return []; } };
+
+export function repoGuardTests(live: readonly string[], exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): string[] {
   const out: string[] = [];
+  // A src/ or tools/ change broke whole-tree doc pins (a line count, an import claim) that only the 351 s PC gate caught (2026-12-19).
+  if (live.some((p) => p.startsWith('src/') || p.startsWith('tools/'))) out.push(...repoTestFiles().filter((f) => DOC_PIN_RE.test(f)).sort().map((f) => `tests/repo/${f}`));
   if (live.some((p) => p.endsWith('.md') || p === '.gitignore')) out.push('tests/repo/links.test.ts');
   if (live.some((p) => p.startsWith('ideas/'))) out.push('tests/repo/ideas-no-todo-body.test.ts');
   // Idea moves broke a spec comment citing a moved idea and left a done idea with a brainstorm twin (2026-12-19, 12-minute PC rounds lost).
@@ -36,7 +41,7 @@ export function repoGuardTests(live: readonly string[], exists: (p: string) => b
   if (live.some((p) => /^tests\/repo\/[^/]+\.test\.ts$/.test(p))) out.push('tests/repo/spawn-timeout-guard.test.ts');
   // A new e2e spec without its tools/ci/test-tiers.json entry reddened the PC unit gate (2026-12-12); `related` cannot see the JSON.
   if (live.some((p) => /^tests\/e2e\/[^/]+\.spec\.ts$/.test(p))) out.push('tests/repo/test-tiers.test.ts', 'tests/repo/touched-specs.test.ts', 'tests/repo/e2e-inline-raf-guard.test.ts');
-  return out;
+  return [...new Set(out)];
 }
 
 interface BuilderPlan {
@@ -47,7 +52,7 @@ interface BuilderPlan {
 }
 
 /** Pure planner: changed list -> pnpm argv lists. `exists` filters deleted paths. */
-export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources): BuilderPlan {
+export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources, repoTestFiles: () => readonly string[] = listRepoTests): BuilderPlan {
   const verdict = classify(changed);
   if (verdict.risk === 'risky') return { risky: true, reason: verdict.reason, steps: [['gate:fast']] };
   const live = changed.filter((p) => exists(p));
@@ -61,7 +66,7 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const dataTests = dataFileTests(live);
   if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
   // Whole-tree guards (links, done-idea TODO bodies, spawn timeouts) scan every file, so `related` misses them.
-  const guards = repoGuardTests(live).filter((g) => !dataTests.includes(g));
+  const guards = repoGuardTests(live, existsSync, repoTestFiles).filter((g) => !dataTests.includes(g));
   if (guards.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...guards]);
   // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
   steps.push(['typecheck']);
@@ -76,8 +81,8 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
  * Risky and --pc-only runs go straight to the PC, which costs a 12-minute round per red; the whole-tree guards take about 1 s locally.
  * Pure decision: run the guards (injected runner returns the exit status) and say whether to submit. A red never submits.
  */
-export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync): { submit: boolean; guards: string[]; status: number } {
-  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists);
+export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): { submit: boolean; guards: string[]; status: number } {
+  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists, repoTestFiles);
   if (!guards.length) return { submit: true, guards, status: 0 };
   const status = run(guards);
   return { submit: status === 0, guards, status };
