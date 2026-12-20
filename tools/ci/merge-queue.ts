@@ -9,6 +9,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
+import { isEvidenceOnly } from './merge-queue-evidence-only';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { sleep } from '../sleep';
@@ -215,7 +216,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
     console.error(`merge:queue: ${twinMsg}`);
     return EXIT_DONE_TWIN;
   }
-  const notMoved = ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
+  const notMoved = isEvidenceOnly(changed) ? undefined : ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
   if (notMoved) {
     console.error(notMoved);
     return EXIT_IDEA_NOT_MOVED;
