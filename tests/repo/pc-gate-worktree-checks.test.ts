@@ -1,5 +1,4 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseCheckLog, worktreeCheckLine, worktreeCheckLines } from '../../tools/ci/pc-gate-worktree-checks';
@@ -21,7 +20,8 @@ describe('pc-gate worktree checks', () => {
     expect(parseCheckLog('nothing')).toBeNull();
   });
   it('reads one line per worktree and tolerates a missing dir', () => {
-    const root = mkdtempSync(join(tmpdir(), 'wtc-'));
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), '.scratch', 'wtc-'));
     mkdirSync(join(root, 'w1', '.scratch'), { recursive: true });
     mkdirSync(join(root, 'w2'), { recursive: true });
     writeFileSync(join(root, 'w1', '.scratch', 'cb.log'), 'gate: submitted j1 for s1\n');
