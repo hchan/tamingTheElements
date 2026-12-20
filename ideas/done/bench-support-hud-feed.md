@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 blocked-by: support-bench-heal
 added: 2026-11-29
 priority: medium
@@ -17,7 +17,7 @@ Progress (2026-11-30): the pure collector `src/game/hud/bench-support-feed.ts` (
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: wiring `BenchSupportFeed` into the HUD per frame and real bench support sim events (blocked by the backline support sim slices).
+- Done slice: wiring `BenchSupportFeed` into the HUD per frame and real bench support sim events (shipped 2026-12-09, see the Done section below).
 
 ## Builder note 2026-12-01
 
@@ -26,3 +26,7 @@ A builder found the sim emits no bench-support events (`grep -rn 'bench.\?suppor
 ## Done (2026-12-09, support-bench-hud-e2e-slice)
 
 Sim events (SIM 142/143/148) are mapped and fed by BenchSupportStep; tests/e2e/bench-support-real-sim.spec.ts drives a real 2v2 Arcade sim (no injected hook): heal and cleanse/boost labels appear on team 0 bench slot 0 only, including a same-tick swap; mutation (feed call removed) fails it. PC run passed, screenshot checked (+1% boost on the bench chip). Long gate (visual, about 20 s).
+
+## Outcome
+
+Shipped: sim events (SIM 142/143/148) feed `BenchSupportFeed` through BenchSupportStep. Evidence: `tests/e2e/bench-support-real-sim.spec.ts` (real 2v2 sim, no injected hook; passed on the PC, screenshot checked). The earlier OPEN bullet was stale.
