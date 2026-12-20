@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { looksWest } from '../../src/game/assets/native-facing';
 import { collectErrors } from './parity/helpers';
-import { HEROES, foeOf, open1v1, place, raf } from './support/facing-shots';
+import { foeOf, open1v1, place, raf } from './support/facing-shots';
 
 // Hero facing sweep (idea qa-hero-facing-sweep): for every hero, on the left of the arena and on the right, the REAL drawn sprite (sheets probe:
 // texture and the draw flip) must look at its foe. `looksWest(hero, flipX)` folds in the native-facing table (native-facing.ts), the same rule
@@ -15,6 +15,9 @@ type Side = 'left' | 'right';
 interface Row { hero: string; side: Side; foe: string; texture: string; flipX: boolean; looksWest: boolean | null; want: 'east' | 'west'; verdict: 'pass' | 'FAIL' | 'legacy' | 'missing' }
 const rowFile = (hero: string, side: Side): string => `${OUT}/row-${hero}-${side}.json`;
 interface Drawn { id: number; texture: string; flipX: boolean }
+// Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one hero per element plus the front-facing one (the 24-hero loop took about 300 s). The native-facing
+// table for every hero is pinned by tests/repo/native-facing-is-native-west.test.ts; this spec only proves the real draw path honours it.
+const HEROES = ['fiara', 'abyssor', 'zephra', 'quarrak', 'echo'] as const;
 const SIDES: readonly Side[] = ['left', 'right'];
 
 for (const hero of HEROES) {
