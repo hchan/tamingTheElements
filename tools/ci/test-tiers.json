@@ -40,6 +40,7 @@
     "picker-1920.spec.ts": "P2",
     "tour-card-portraits.spec.ts": "P2",
     "tour-stage-fits-viewport.spec.ts": "P2",
+    "all-screens-fit-viewport.spec.ts": "P2",
     "tour-splash-bench-layout.spec.ts": "P2",
     "wall-tuck-shots.spec.ts": "P2",
     "a11y-features.spec.ts": "P1",
