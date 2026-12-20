@@ -1,5 +1,5 @@
 // Mirrors each 80 px frame (in place, frame order kept) of the named public/assets/img/map/<hero>.png strips.
-// Run: pnpm exec tsx tools/assets/mirror-map-strips.ts nykra zephra
+// Run: pnpm exec tsx tools/assets/mirror-map-strips.ts nykra zephra abyssor abyssorLarge
 // Why: these strips were painted looking left (mirror images of <hero>Large.png); the picker and HUD faces draw them unflipped.
 // The mirror is its own inverse, so run it once per strip; tests/repo/strip-facing.test.ts fails when a strip is the wrong way round.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -29,7 +29,9 @@ if (process.argv[1]?.endsWith('mirror-map-strips.ts')) {
   rejectArgs(process.argv.slice(2).filter((a) => a.startsWith('-')), 'tsx tools/assets/mirror-map-strips.ts <hero>...');
   for (const hero of heroes) {
     const file = resolve(repoRoot, 'public/assets/img/map', `${hero}.png`);
-    writeFileSync(file, encodePng(mirrorFrames(decodePng(readFileSync(file)))));
+    const img = decodePng(readFileSync(file));
+    // a `<hero>Large` name is one painting (mirror the whole width); a plain name is an 80 px strip
+    writeFileSync(file, encodePng(mirrorFrames(img, hero.endsWith('Large') ? img.width : FRAME)));
     console.log(`mirrored ${file}`);
   }
 }

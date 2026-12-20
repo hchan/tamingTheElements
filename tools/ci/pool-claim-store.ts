@@ -79,11 +79,17 @@ export function releaseClaims(root: string, slug: string): number {
   return n;
 }
 
-/** Drops claims whose slug already merged to main (`isMerged`), so they stop holding shared files or the sim slot. Returns the slugs released. */
-export function releaseMergedClaims(root: string, isMerged: (slug: string) => boolean, now: number = Date.now()): string[] {
+/** Drops claims whose slug already merged to main (`isMerged`), so they stop holding shared files or the sim slot. Returns the slugs released.
+ * With `successor(slug)` naming the next slice of the same chain, the sim claim is handed to that slice (re-slugged, `since` kept) and the rest released. */
+export function releaseMergedClaims(root: string, isMerged: (slug: string) => boolean, now: number = Date.now(), successor?: (slug: string) => string | undefined): string[] {
   const out: string[] = [];
   for (const slug of new Set([...readClaims(root, now).values()].map((c) => c.slug))) {
-    if (isMerged(slug)) { releaseClaims(root, slug); out.push(slug); }
+    if (!isMerged(slug)) continue;
+    const next = successor?.(slug);
+    const sim = next === undefined ? undefined : readClaims(root, now).get('sim');
+    releaseClaims(root, slug);
+    if (next !== undefined && sim?.slug === slug) writeFileSync(join(claimsDir(root), `${claimName('sim')}.json`), JSON.stringify({ key: 'sim', slug: next, worktree: '', since: sim.since }));
+    out.push(slug);
   }
   return out;
 }

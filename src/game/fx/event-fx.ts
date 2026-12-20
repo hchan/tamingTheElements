@@ -6,6 +6,7 @@ import { isRakeDef, smoothKindForDef } from './ability-smooth';
 import { RAKE_CORE_COLOR } from './ability-aura';
 import { classicShakeFor, classicWeightFor, holdFramesFor, shakeFor } from './motion';
 import { lightFireCore } from './fire-core';
+import { HyperCounterView } from './hyper-counter-view';
 import { RING_KO_WEIGHT, RING_MIN_STRENGTH, SUPER_FLASH_GAP_TICKS, SUPER_GOLD_SPARKS, lifeFraction, popSize, shakeBoost } from './hit-feel';
 
 /**
@@ -116,7 +117,7 @@ export class EventFx {
   private hitStrength = 0;
   private hitColor = 0;
   /** Casters of the running hyper chain per team (cleared by an unchained super and by round start). */
-  private readonly chains = new Map<number, number[]>();
+  private readonly hyper = new HyperCounterView();
   private lastSuperFlash = -1e9;
   /** Tick of the latest spin-ability hit per attacker id (for telling pulse 1 from pulses 2..). */
   private readonly lastSpinHit = new Map<number, number>();
@@ -133,7 +134,7 @@ export class EventFx {
     for (const e of events) {
       const k = e.kind; lessonBridge(e);
       if (k === SimEventKind.apocalypse) { if (this.deduper.firstSeen(e)) this.apocalypse(); continue; }
-      if (k === SimEventKind.roundStarted) this.chains.clear();
+      if (k === SimEventKind.roundStarted) this.hyper.reset();
       if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) { simEventBridge(e); this.hyperChain(e); } }
       if (k === SimEventKind.damage ? this.opts.arcade === true : k !== SimEventKind.hitConfirmed && k !== SimEventKind.hitStop) continue;
       if (!this.deduper.firstSeen(e)) continue;
@@ -145,12 +146,8 @@ export class EventFx {
 
   /** HYPER x2 / x3 on a chained super; TEAM HYPER when three different heroes cast in one chain. An unchained super restarts the chain. */
   private hyperChain(e: SimEvent): void {
-    const caster = e['caster'] ?? e.sourceId;
-    const team = this.opts.teamOf?.(caster) ?? 0;
-    if (e['chained'] !== 1) { this.chains.set(team, [caster]); return; }
-    const chain = [...(this.chains.get(team) ?? []), caster];
-    this.chains.set(team, chain);
-    this.sink.banner?.(new Set(chain).size >= 3 ? 'TEAM HYPER' : `HYPER x${String(chain.length)}`);
+    const label = this.hyper.onSuperStarted(e, this.opts.teamOf?.(e['caster'] ?? e.sourceId) ?? 0);
+    if (label !== undefined) this.sink.banner?.(label);
   }
 
   /** The Apocalypse (kind 88): one heavy shake and the screen wash; reduced motion drops both (the sound still plays). */

@@ -5,6 +5,7 @@ import {
   SUPER_BURST, SUPER_ICICLE_EVERY, SUPER_ICICLE_FAN, SUPER_QUAKE_RING_PX, SUPER_SPECS, SUPER_TIDE_SLOW_TICKS,
   SUPER_TIDE_SPEED_PX, SuperShape, quakeRingSide, superOf, type SuperSpec,
 } from '../../../data/arcade-supers';
+import { DELAYED_HYPER_COST } from '../../../data/arcade-delayed-hyper';
 import { CHARACTERS } from '../../../data/characters';
 import { aabbOverlap, type Aabb } from '../../../math/aabb';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
@@ -19,10 +20,12 @@ import type { SimWorld } from '../../world';
 import { abilitySlot } from '../ability-info';
 import { controlledId } from '../movement';
 import { ABILITY_DEFS, SUPER_BULLET, spawnBulletId } from '../projectile';
+import { performSwap } from '../swap';
 import { applyTimedStatus, StatusId } from '../status';
 import { APOCALYPSE_HOLD_ENABLED, APOCALYPSE_HOLD_TICKS, apocalypseReady, castApocalypse } from './apocalypse';
 import { bufferedCmd, Press, pressAge, usePress } from './buffer';
 import { isSilenced } from './cc-state';
+import { chainPressReady, chainTarget, delayedHyperReady } from './delayed-hyper';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
 import { setKnockback } from './knockback';
 import { meterOf, spendMeter } from './meter';
@@ -225,7 +228,7 @@ function runSuper(world: SimWorld, sink: EventSink, team: number): void {
  * the first game tick after the freeze), makes the caster invulnerable through the freeze and SUPER_INVULN_AFTER_TICKS
  * past it, emits `superStarted` with that id and freezes the game SUPER_FREEZE_TICKS (`hitStop` cause super).
  */
-function startSuper(world: SimWorld, sink: EventSink, team: number): void {
+function startSuper(world: SimWorld, sink: EventSink, team: number, chained = false): void {
   const s = world.state;
   const caster = controlledId(world, team);
   if (caster < 0 || (s.arcade[stateIndex(team)] ?? 0) !== 0 || meterOf(s, team) < SUPER_COST || !canAct(world, caster) || isSilenced(s, caster)) return;
@@ -256,8 +259,27 @@ function startSuper(world: SimWorld, sink: EventSink, team: number): void {
   const inv = caster * ARCADE_E + ArcadeE.invulnUntil;
   s.arcade[inv] = Math.max(s.arcade[inv] ?? 0, g + 1 + SUPER_INVULN_AFTER_TICKS);
   usePress(s, team, Press.super);
-  sink.emit(caster, SimEventKind.superStarted, { caster, superId: spec.id });
+  sink.emit(caster, SimEventKind.superStarted, chained ? { caster, superId: spec.id, chained: 1 } : { caster, superId: spec.id });
   hitStop(world, sink, caster, SUPER_FREEZE_TICKS, HitStopCause.super);
+}
+
+/**
+ * Delayed hyper link (docs/design/delayed-hyper.md D3 to D5, dark behind DELAYED_HYPER_ENABLED): a fresh Super press while the team's super
+ * runs inside the window cuts it at once (`superEnded`, no after-effects), tags the next living teammate in at the caster's spot with no
+ * entrance attack and starts that hero's own super (1 bar, `superStarted` with `chained` 1). Every refusal is checked before the cut,
+ * so a refused press changes nothing. Returns true when the chain started.
+ */
+function chainSuper(world: SimWorld, sink: EventSink, team: number): boolean {
+  const s = world.state;
+  const fx = (s.arcade[stateIndex(team)] ?? 0) - 1;
+  if (fx < 0 || !chainPressReady(world, team) || !delayedHyperReady(world, team)) return false;
+  const from = s.owner[fx] ?? 0;
+  const to = chainTarget(world, team, from);
+  if (to < 0 || meterOf(s, team) < DELAYED_HYPER_COST || !canAct(world, to) || isSilenced(s, to)) return false;
+  endSuper(world, sink, team, fx, false);
+  performSwap(world, sink, team, from, to, false);
+  startSuper(world, sink, team, true);
+  return true;
 }
 
 /** Ends both teams' live supers (the round reset, arcade/round.ts) with `superEnded`; no after-effects. */
@@ -278,6 +300,7 @@ export function arcadeSuperSystem(world: SimWorld, cmds: readonly [Command, Comm
   for (let team = 0; team < TEAM_COUNT; team++) runSuper(world, sink, team);
   for (let team = 0; team < TEAM_COUNT; team++) {
     if (!hasCmd(bufferedCmd(world.state, team, cmds[team] ?? 0), Cmd.super)) continue;
+    if (chainSuper(world, sink, team)) continue;
     // Dark slice (APOCALYPSE_ENABLED): in the window with a full meter the Super command is the Apocalypse instead.
     if (apocalypseReady(world, team)) {
       // Hold input (dark, APOCALYPSE_HOLD_ENABLED): a press never starts a Super here; the Apocalypse needs the raw command
