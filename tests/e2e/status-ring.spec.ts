@@ -26,6 +26,8 @@ async function start(page: Page): Promise<readonly [number, number]> {
   await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
+  // The status view is a lazy chunk: statusFx() is undefined until it mounts (the 2026-12-20 nightly saw undefined for 10 s on a loaded PC), so wait for the mount before any ring is granted.
+  await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   const ids = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 900, 360, 4); return [m.id, f.id]; })()`);
   await frames(page);

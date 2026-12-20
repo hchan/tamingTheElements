@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { MagicOrbsView, orbRect, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
+import { MagicOrbsView, ORB_Y, orbRect, orbY, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
 import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
 import { slimBar } from './slim-hud';
 import { magicSeen, needsOrbsNote } from './magic-orbs';
@@ -52,7 +52,7 @@ function stubScene(c: Counts): Phaser.Scene {
     return o;
   };
   return {
-    scale: { width: 1280, height: 720 },
+    scale: { width: 1280, height: 720 }, registry: { get: () => undefined },
     add: { graphics: () => { c.gfx++; return chain(); }, text: () => { c.text++; return chain(); } },
   } as unknown as Phaser.Scene;
 }
@@ -88,6 +88,18 @@ describe('orb rect clears the status-chip rows', () => {
     for (const team of [0, 1]) {
       const chips = { x: bar(team).minX, y: CHIP_Y, w: 460, h: rows * (h + gap) };
       expect(hit(orbRect(team), chips), `team ${String(team)}`).toBe(false);
+    }
+  });
+  it('wrapped label (3 chip rows): the orbs sit below the live chip block, and the rest state is unchanged', () => {
+    const h = 16;
+    const gap = 3;
+    const chips = [0, 1, 2].map((r) => ({ y: CHIP_Y + 40 + r * (h + gap), h }));
+    const bottom = Math.max(...chips.map((c) => c.y + c.h));
+    expect(orbY()).toBe(ORB_Y);
+    expect(orbY(chips)).toBeGreaterThan(ORB_Y);
+    for (const team of [0, 1]) {
+      const r = orbRect(team, chips);
+      expect(r.y, `team ${String(team)}`).toBeGreaterThanOrEqual(bottom);
     }
   });
 });

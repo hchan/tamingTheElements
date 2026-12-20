@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
-import { failedRepoTests, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
+import { failedRepoTests, repoTestsGuard, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
 
 const report = (results: object[]): string => JSON.stringify({ numTotalTestSuites: 1, testResults: results });
 
@@ -34,5 +35,25 @@ describe('merge:queue runs the tests/repo project after a merge that can break i
     expect(src).toMatch(/repoTestsShouldRun\(changed\)/);
     expect(src).toMatch(/resetIfOurs\(pre, mergeSha\)[\s\S]{0,300}EXIT_NEW_REPO_RED/);
     expect(readFileSync('docs/OPTIMISTIC-CI.md', 'utf8')).toMatch(/exit \*\*21\*\*/);
+  });
+  describe('repoTestsGuard compares like for like (stubbed runners)', () => {
+    const outFile = (step: string[]): string => (step.find((a) => a.startsWith('--outputFile=')) as string).slice('--outputFile='.length);
+    const red = (root: string, ids: string[]): string => report(ids.map((id) => ({ name: `${root}/tests/repo/${id}.test.ts`, status: 'failed', assertionResults: [{ status: 'failed', fullName: 't' }] })));
+    const guard = (mainReds: string[], parentReds: string[], cleanReds: string[]): string[] => {
+      const root = (mkdirSync(resolve('.scratch'), { recursive: true }), mkdtempSync(join(resolve('.scratch'), 'mq-guard-')));
+      const put = (reds: string[]) => (step: string[]) => {
+        writeFileSync(outFile(step), red(root, reds));
+      };
+      return repoTestsGuard(root, join(root, 'parent'), put(parentReds), put(cleanReds), (step) => {
+        put(mainReds)(step);
+        return { status: 1 };
+      }).fresh;
+    };
+    it('a red only in the main checkout (untracked inputs) is not fresh', () => {
+      expect(guard(['env'], [], [])).toEqual([]);
+    });
+    it('a red that stays red in a clean worktree of the merge and not on the parent is still fresh', () => {
+      expect(guard(['env', 'real'], [], ['real'])).toEqual(['tests/repo/real.test.ts :: t']);
+    });
   });
 });

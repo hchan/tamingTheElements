@@ -80,7 +80,7 @@ describe('signatureTrapName', () => {
   const heroes = ['pax', 'curomo', 'sindarosa', 'lavax', 'fiara', 'ishimi', 'morblass'];
   const off = { tusks: false, leech: false, maw: false, lava: false, slime: false, urchin: false };
   it('real flags name only the live Grave Tusks (pax), Brine Leech (curomo), Ashen Maw (sindarosa), Lava Crack (lavax), Ember Flutter (fiara), Bloat Slime (ishimi) and Rime Urchin (morblass)', () => {
-    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'curomo' ? 'Brine Leech' : h === 'sindarosa' ? 'Ashen Maw' : h === 'lavax' ? 'Lava Crack' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
+    for (const h of heroes) expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'curomo' ? 'Brine Leech' : h === 'sindarosa' ? 'Ashen Maw' : h === 'lavax' ? 'Lava Crack' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : h === 'cyclonius' ? 'Dust Devil' : undefined);
   });
   it('an injected flag names only its owner', () => {
     const cases: [keyof typeof off, string, string][] = [
@@ -107,9 +107,9 @@ describe('signatureTrapName, remaining five', () => {
       for (const h of heroes) expect(signatureTrapName(h, flags), `${flag} ${h}`).toBe(h === owner ? name : undefined);
     }
   });
-  it('default flags name only pax, sindarosa, fiara, ishimi and morblass (live); the six-flag object names nothing', () => {
+  it('default flags name only pax, sindarosa, fiara, ishimi, cyclonius and morblass (live); the six-flag object names nothing', () => {
     for (const h of heroes) {
-      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : undefined);
+      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : h === 'cyclonius' ? 'Dust Devil' : undefined);
       expect(signatureTrapName(h, off)).toBeUndefined();
     }
   });

@@ -279,7 +279,7 @@ export const SHELL_TEAM_MAX = 1;
  * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
  * (TrapReason.broken); the hp is stored in the slot's `armAt` as -hp. Estimates.
  */
-export const DUST_DEVIL_ENABLED = false;
+export const DUST_DEVIL_ENABLED = true;
 export const DEVIL_OWNER = 'cyclonius';
 export const DEVIL_HP = 10;
 export const DEVIL_LIFE_TICKS = 200;

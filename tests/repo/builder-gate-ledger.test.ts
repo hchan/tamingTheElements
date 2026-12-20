@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appendRow, collectBuilderGates, markQueued, readRows, withLock, firstFailingTest, ledgerFile, SUBMITTED_RE, type CollectDeps } from '../../tools/ci/builder-gate-ledger';
+import { appendRow, collectBuilderGates, markQueued, readRows, withLock, firstFailingTest, ledgerFile, SUBMITTED_RE, MISSING_AFTER_MS, type CollectDeps } from '../../tools/ci/builder-gate-ledger';
 import { tick, type Runner } from '../../tools/ci/coord-tick';
 
 type State = 'queued' | 'running' | 'final' | 'missing';
@@ -117,5 +117,67 @@ describe('builder gate ledger', () => {
     const lines = tick({ run, load1: () => 1, mergesSinceLastTick: () => 0, builderGates: () => 'PASS b1\nFAIL b2 t > x\n' });
     expect(lines).toContain('BUILDER-GATE PASS b1');
     expect(lines).toContain('BUILDER-GATE FAIL b2 t > x');
+  });
+
+  it('resolves a row in the namespace it was submitted from (owner), not the collector\'s own', async () => {
+    const { deps, out, dir } = setup({});
+    const seen: (string | undefined)[] = [];
+    deps.queueFor = (owner) => {
+      seen.push(owner);
+      return { state: () => Promise.resolve(owner === 'agent-x-1' ? 'final' : 'missing'), poll: () => Promise.resolve(1) };
+    };
+    appendRow(dir, { jobId: 'jw', branch: 'worktree-agent-x', sha: 'a', owner: 'agent-x-1' });
+    await collectBuilderGates(deps);
+    expect(seen).toContain('agent-x-1');
+    expect(out).toEqual([expect.stringMatching(/^FAIL worktree-agent-x \(exit 1, job jw/)]);
+  });
+
+  it('an old row without an owner derives it from the worktree branch name', async () => {
+    const { deps, dir } = setup({});
+    const seen: (string | undefined)[] = [];
+    deps.queueFor = (owner) => { seen.push(owner); return { state: () => Promise.resolve('final'), poll: () => Promise.resolve(0) }; };
+    deps.ownerFromBranch = (b) => `own-${b}`;
+    appendRow(dir, { jobId: 'jo', branch: 'worktree-agent-y', sha: 'a' });
+    await collectBuilderGates(deps);
+    expect(seen).toEqual(['own-worktree-agent-y']);
+  });
+
+  it('a cancelled or lost job reports once and is collected', async () => {
+    const { deps, out, dir } = setup({ jc: { state: 'final' }, jl: { state: 'final' } });
+    const raw: Record<string, string> = { jc: 'cancelled', jl: 'lost' };
+    deps.queue.rawState = (id) => Promise.resolve(raw[id]);
+    appendRow(dir, { jobId: 'jc', branch: 'bc', sha: 'a' });
+    appendRow(dir, { jobId: 'jl', branch: 'bl', sha: 'a' });
+    await collectBuilderGates(deps);
+    await collectBuilderGates(deps);
+    expect(out).toEqual(['CANCELLED bc jc', 'LOST bl jl']);
+    expect(readRows(dir).every((r) => r.collected)).toBe(true);
+  });
+
+  it('a row still missing after 3 h reports MISSING once; a young missing row waits', async () => {
+    const { deps, out, dir } = setup({});
+    let now = 1_000_000_000;
+    deps.now = () => now;
+    appendRow(dir, { jobId: 'jm', branch: 'bm', sha: 'a', submittedAt: now });
+    await collectBuilderGates(deps);
+    expect(out).toEqual([]);
+    now += MISSING_AFTER_MS + 1;
+    await collectBuilderGates(deps);
+    await collectBuilderGates(deps);
+    expect(out).toEqual(['MISSING bm jm (resubmit)']);
+    expect(readRows(dir)[0]?.collected).toBe(true);
+  });
+
+  it('an old missing row with no timestamp is aged from its first sighting', async () => {
+    const { deps, out, dir } = setup({});
+    let now = 5_000_000_000;
+    deps.now = () => now;
+    appendRow(dir, { jobId: 'jq', branch: 'bq', sha: 'a' });
+    await collectBuilderGates(deps);
+    expect(out).toEqual([]);
+    now += MISSING_AFTER_MS + 1;
+    await collectBuilderGates(deps);
+    await collectBuilderGates(deps);
+    expect(out).toEqual(['MISSING bq jq (resubmit)']);
   });
 });
