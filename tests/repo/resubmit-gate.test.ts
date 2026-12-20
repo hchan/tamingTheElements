@@ -35,6 +35,14 @@ describe('tools/ci/resubmit-gate.sh', () => {
     expect(text).not.toMatch(/\bssh\b|\d+\.\d+\.\d+\.\d+/);
   });
 
+  it('appends failing test lines from the parser to the log on a red run', () => {
+    const wt = mkdtempSync(join(scratch, 'f-'));
+    mkdirSync(join(wt, 'node_modules'));
+    const r = run([wt], "echo ' FAIL  tests/repo/foo.test.ts > foo > does a thing'; exit 1");
+    expect(r.status).toBe(1);
+    expect(readFileSync(join(wt, '.scratch/resubmit.log'), 'utf8')).toContain('  failing: tests/repo/foo.test.ts > foo > does a thing');
+  });
+
   it('logs rc and does not retry on a normal exit', () => {
     const wt = mkdtempSync(join(scratch, 'a-'));
     mkdirSync(join(wt, 'node_modules'));

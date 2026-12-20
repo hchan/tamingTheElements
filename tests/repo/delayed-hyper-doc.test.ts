@@ -21,10 +21,11 @@ describe('docs/design/delayed-hyper.md dark claims', () => {
     expect(data).toMatch(/export const DELAYED_HYPER_WINDOW_TICKS = 50;/);
   });
 
-  it('super.ts does not import delayed-hyper', () => {
+  it('super.ts imports delayed-hyper only for the dark chain (S3 wired, flag false)', () => {
     const imports = read('src/core/sim/systems/arcade/super.ts')
       .split('\n')
       .filter((l) => /^\s*(import|export)\b.*from\b/.test(l));
-    expect(imports.filter((l) => /delayed-hyper/.test(l))).toEqual([]);
+    expect(imports.filter((l) => /delayed-hyper/.test(l)).length).toBeGreaterThan(0);
+    expect(read('src/core/sim/systems/arcade/super.ts')).toMatch(/DELAYED_HYPER_ENABLED/);
   });
 });

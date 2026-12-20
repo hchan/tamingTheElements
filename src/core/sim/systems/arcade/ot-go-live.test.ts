@@ -29,10 +29,10 @@ const hit = (w: SimWorld, slug: string): void => {
 };
 
 describe('hot-dot F1 go-live (SIM_VERSION 166)', () => {
-  it('bleed and melee mending are live, static stays dark, bleed caps at 2 stacks', () => {
+  it('bleed and melee mending are live, static went live at SIM_VERSION 170, bleed caps at 2 stacks', () => {
     expect(BLEED_ENABLED).toBe(true);
     expect(MELEE_HOT_ENABLED).toBe(true);
-    expect(STATIC_ENABLED).toBe(false);
+    expect(STATIC_ENABLED).toBe(true);
     expect(OT_SPECS[OtKind.bleed]?.maxStacks).toBe(2);
   });
 
