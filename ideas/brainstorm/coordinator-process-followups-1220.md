@@ -18,3 +18,4 @@ Small tooling gaps hit during the 2026-12-19/20 merge and refill loop. One slice
 - Investigate why non-fix rows landed during the 22:30-07:00 freeze.
 
 Test: each slice adds a `tests/repo` case that fails without it.
+- done (check-builder result file): `pnpm check:builder` now writes `.scratch/check-builder-result.json` in the worktree when it ends, even on a red or a throw (`tools/ci/check-builder-result.ts`, wired through `runWithResultFile` in check-builder.ts). Fields: `sha` (HEAD), `exit`, `gateRanOn` (the last `gate ran on:` line), `jobId` (from `gate: submitted <id>`) and `finishedAt` (ISO). The coordinator can read it after the builder agent has ended. Test: `tests/repo/check-builder-result-file.test.ts`.

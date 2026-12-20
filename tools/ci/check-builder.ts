@@ -22,6 +22,7 @@ import { cacheFile, readCache } from './pc-probe';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
+import { runWithResultFile } from './check-builder-result';
 import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -220,4 +221,4 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   return 0;
 }
 
-if (process.argv[1]?.endsWith('check-builder.ts')) void main().then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('check-builder.ts')) void runWithResultFile(() => main()).then((c) => process.exit(c));
