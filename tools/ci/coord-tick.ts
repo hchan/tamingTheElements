@@ -161,7 +161,11 @@ const DIAGNOSE: Record<number, string> = {
   22: 'UNAVAILABLE (state unknown): report it, launch nothing on it',
 };
 
+export const HIGH_LOAD = 28;
+
 export function tick(deps: TickDeps): string[] {
+  const l0 = deps.load1();
+  if (l0 >= HIGH_LOAD) return [`load ${l0.toFixed(1)}: no launch, no merges`];
   const r = (k: keyof typeof STEPS): StepResult => deps.run(STEPS[k]);
   const disk = r('disk');
   const probe = r('probe');
@@ -213,7 +217,7 @@ export function tick(deps: TickDeps): string[] {
     const jl = deps.pcJobLog ? pcJobLine(deps.pcJobLog(), deps.pcJobStartMs?.() ?? null, deps.now ? deps.now() : Date.now()) : undefined;
     if (jl) jobPart = ` | ${jl}`;
   } catch { /* unreadable job log: print nothing extra */ }
-  const l1 = deps.load1();
+  const l1 = l0;
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
     ...(deps.topProcesses?.(l1) ? [deps.topProcesses(l1)] : []),
