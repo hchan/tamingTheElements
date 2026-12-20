@@ -49,7 +49,7 @@ describe('test-tiers.json auto-resolve', () => {
   const t = (files: Record<string, string>): string => JSON.stringify({ schema: 1, files }, null, 2) + '\n';
   it('mergeTiers keeps both sides added lines and honours deletions', () => {
     const out = mergeTiers(t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1' }), t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1', 'b.spec.ts': 'P2' }), t({ 'a.spec.ts': 'P1', 'c.spec.ts': 'P2' }));
-    expect(JSON.parse(out as string).files).toEqual({ 'a.spec.ts': 'P1', 'b.spec.ts': 'P2', 'c.spec.ts': 'P2' });
+    expect((JSON.parse(out as string) as { files: unknown }).files).toEqual({ 'a.spec.ts': 'P1', 'b.spec.ts': 'P2', 'c.spec.ts': 'P2' });
     expect(mergeTiers('{', t({}), t({}))).toBeUndefined();
   });
   it('a conflict only in test-tiers.json is resolved, syncs durations and queues', () => {
