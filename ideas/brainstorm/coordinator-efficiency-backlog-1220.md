@@ -9,7 +9,9 @@ priority: medium
 Owner 2026-12-20: efficiency lines must be built or filed, not only reported. Two are already built
 (`tick-output-quiet-1220`: quiet `pc:gate tick` and one-line mq drops; `mq-add-router-guards-1220`: mq-add refuses
 test-deleting rows without a "delete" subject, prints the ran-on line, router refuses dirty branch-proof runs).
-Still open, each a small slice:
+Still open, each a small slice (top item first):
+
+- PC router: let short-lane checks run beside a full gate (five builder checks sat queued behind one lane on 2026-12-20 while Mac load1 was 12; builders idled up to 39 min). Builders should get "queued behind N" at once and end, with the coordinator watching the job.
 
 - `coord:tick` prints the important-tier measured minutes against the 15-30 min target and the 4-worker vs 1-worker result.
 - `coord:tick` prints each builder's pending PC job id and queue position (today four scratch logs are grepped).
