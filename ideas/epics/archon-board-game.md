@@ -19,7 +19,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-power-points](../done/archon-power-points.md)
 - [archon-adept-summons](../in-progress/archon-adept-summons.md)
 - [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md)
-- [archon-wraith-invisible](../in-progress/archon-wraith-invisible.md)
+- [archon-wraith-invisible](../done/archon-wraith-invisible.md)
 - [archon-apocalypse](../in-progress/archon-apocalypse.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
@@ -44,7 +44,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-2 Pieces, power points and summons
 
-- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../in-progress/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../in-progress/archon-wraith-invisible.md), [summon-temporary-minions](../done/summon-temporary-minions.md)
+- Members: [archon-power-points](../done/archon-power-points.md), [archon-adept-summons](../in-progress/archon-adept-summons.md), [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md), [archon-wraith-invisible](../done/archon-wraith-invisible.md), [summon-temporary-minions](../done/summon-temporary-minions.md)
 - Size: L
 - Shared files: src/core/board/*, src/core/data/*
 - Flags: SIM, OWNER-GATED
