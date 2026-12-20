@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-29
 ---
@@ -17,10 +17,10 @@ Follow-up to [procedural-fx-screenshots-owed](../done/procedural-fx-screenshots-
 
 ## Slices
 
-- OPEN slice: hurl rock. Shoot several ticks (for example 8, 14, 20, 30, 45) to find out whether the procedural rock draws at all; trace the `quarrak-fx` hurlRock path (`src/game/fx/quarrak-fx.ts`, its test, and the view that consumes it). Fix if it never draws. Acceptance: a real-game screenshot with the rock visible mid-flight, and clear after landing.
-- OPEN slice: hoof crash. Shoot later ticks (5, 8, 12, 18) and compare with the ring the code describes (`src/game/fx/ability-aura*.ts`, `ability-motion-view.ts`). Decide whether the spokes are the intended early frame or a bug; fix the ring if a bug. Acceptance: a real-game screenshot showing the flat ellipse ring at its peak frame.
-- OPEN slice: rake colour. Confirm whether a hit spark is layered over the rake core; if so, make the rake core read bone (`RAKE_CORE_COLOR`) or tone down the spark. Acceptance: a real-game screenshot with a visibly bone-coloured rake, plus a shot with the effect cleared afterwards.
-- OPEN slice: lure orb (optional). Leave as is unless the owner wants it larger; record the shot in the owning idea file.
+- Done slice: hurl rock (fx-hurl-hoof-vis, commit f946f584d). Shoot several ticks (for example 8, 14, 20, 30, 45) to find out whether the procedural rock draws at all; trace the `quarrak-fx` hurlRock path (`src/game/fx/quarrak-fx.ts`, its test, and the view that consumes it). Fix if it never draws. Acceptance: a real-game screenshot with the rock visible mid-flight, and clear after landing.
+- Done slice: hoof crash (fx-hurl-hoof-vis, commit f946f584d). Shoot later ticks (5, 8, 12, 18) and compare with the ring the code describes (`src/game/fx/ability-aura*.ts`, `ability-motion-view.ts`). Decide whether the spokes are the intended early frame or a bug; fix the ring if a bug. Acceptance: a real-game screenshot showing the flat ellipse ring at its peak frame.
+- Done slice: rake colour (fixed in 1affe3db5, idea procedural-fx-rake-colour-cyan). Confirm whether a hit spark is layered over the rake core; if so, make the rake core read bone (`RAKE_CORE_COLOR`) or tone down the spark. Acceptance: a real-game screenshot with a visibly bone-coloured rake, plus a shot with the effect cleared afterwards.
+- Done slice: lure orb (optional; left as is, no change wanted). Leave as is unless the owner wants it larger; record the shot in the owning idea file.
 
 ## Result (fx-hurl-hoof-vis, 2026-11-29)
 
@@ -28,3 +28,7 @@ Follow-up to [procedural-fx-screenshots-owed](../done/procedural-fx-screenshots-
 - Hoof crash: the ring was a 70 px wide thin sand-brown line hidden under the fighters; the blue spokes are the hoofCrash sprite art. Ring now spans 2.6x the box, 6 px cream line with dark edge and a dust fill.
 - Shots: `.scratch/fx/{before,}/` in worktree `fx-hurl-hoof-vis`, spec `tests/e2e/fx-hurl-hoof-visibility.spec.ts` (one frame per tick).
 - Rake colour slice (3) not done; it stays open as its own idea. Lure orb left as is.
+
+## Outcome
+
+All slices shipped or closed: hurl rock and hoof crash in f946f584d (spec `tests/e2e/fx-hurl-hoof-visibility.spec.ts`), rake colour in 1affe3db5 (idea [procedural-fx-rake-colour-cyan](../done/procedural-fx-rake-colour-cyan.md)), lure orb left as is. The earlier OPEN bullets were stale.
