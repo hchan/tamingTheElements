@@ -24,7 +24,7 @@ describe('docs/CC-ANIMATION-AUDIT.md claims', () => {
       'src/core/sim/systems/arcade/over-time.ts',
       'src/core/sim/systems/arcade/trap.ts',
       'src/core/sim/systems/arcade/snag.ts',
-      'ideas/in-progress/crowd-control-animations.md',
+      'ideas/done/crowd-control-animations.md',
     ]) {
       expect(existsSync(p), p).toBe(true);
     }
