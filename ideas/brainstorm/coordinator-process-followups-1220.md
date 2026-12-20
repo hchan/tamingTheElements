@@ -10,7 +10,7 @@ priority: low
 Small tooling gaps hit during the 2026-12-19/20 merge and refill loop. One slice each, take any in order:
 
 - `pool:check --next`: annotate briefs that are queued, in flight or already fixed on a queued branch, and print how many unblock when the held sim slot frees.
-- `pool:check --claim`: accept an idea file that exists only on the builder's branch (today exit 13).
+- `pool:check --claim`: accept an idea file that exists only on the builder's branch (today exit 13). DONE: `--branch <name>` reads the idea via `git show` (tools/ci/pool-check-branch.ts, tests/repo/pool-check-branch.test.ts).
 - `mq-add.sh`: refuse a branch already in `mq.queue`; show the lock holder and queue position.
 - merge runner: on rc=20 merge main into the branch and retry once; on rc=21 print the failing test names.
 - e2e router: compare the proof sha with the sha main had at submit time, not at the end (exit 99 after main moves mid-run).
