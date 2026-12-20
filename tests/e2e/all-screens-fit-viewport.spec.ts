@@ -6,14 +6,8 @@ import { collectErrors, START } from './parity/helpers';
 // The World Tour stage screen has its own spec (tour-stage-fits-viewport). Long gate: layout, one page load per screen and size.
 test.setTimeout(180_000);
 
-// Screens that overflow today: not fixed here (see ideas/brainstorm). Keyed by route, value is the one-line reason.
-const OVERFLOWS_TODAY: Readonly<Record<string, string>> = {
-  main: 'menu is 1509 px tall at 1280x720 (page scroll)',
-  settings: 'settings is 1514-1797 px tall at every size',
-  about: 'about overflows at 1280x720 and 1366x768 (875-886 px)',
-  keyBindings: 'key bindings list is 4178-4849 px tall at every size',
-  victory: 'bare #victory falls back to the menu, which overflows (same as main)',
-};
+// Screens that overflow today (none since qa-fix-overflowing-screens-1220). Keyed by route, value is the one-line reason.
+const OVERFLOWS_TODAY: Readonly<Record<string, string>> = {};
 
 for (const screen of fitChecked()) {
   const reason = OVERFLOWS_TODAY[screen.route];
