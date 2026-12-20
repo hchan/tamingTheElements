@@ -3,7 +3,7 @@
  *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 1 on any other failure
  *   tsx mq-add-guard.ts row <branch>               after the append: prints "row L of D, oldest Xm"
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
- * `(<slug>)` as the branch tip: a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
+ * `(<slug>)` as the branch tip, and that was already on the branch at creation (reflog; later commits are its own work): a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
  *   tsx mq-add-guard.ts checks <branch> <repoDir>  warns on several own commits; refuses (78) files outside the idea's
  *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
@@ -24,7 +24,7 @@ export function slugTag(subject: string): string | undefined {
 }
 
 /** Commits (newest first, tip first) that are not the branch's own work. */
-export function strayCommits(commits: Commit[]): Commit[] {
+export function strayCommits(commits: Commit[], base?: ReadonlySet<string>): Commit[] {
   const tip = commits[0];
   if (!tip) return [];
   const tag = slugTag(tip.subject);
@@ -32,7 +32,18 @@ export function strayCommits(commits: Commit[]): Commit[] {
   for (const c of commits) { const t = slugTag(c.subject); if (t !== undefined) count.set(t, (count.get(t) ?? 0) + 1); }
   // Own: the tip's tag, a tag the tip subject names (fix-up "Fix lint of x-1 (x-fix)"), or a tag shared by several of the branch's commits.
   const own = (t: string | undefined): boolean => t !== undefined && (t === tag || (count.get(t) ?? 0) > 1 || tip.subject.includes(t));
-  return commits.slice(1).filter((c) => c.subject !== 'wip-marker' && !own(slugTag(c.subject)));
+  // `base` (when known): only commits that were already on the branch at its creation can be stray; later commits are its own work.
+  return commits.slice(1).filter((c) => c.subject !== 'wip-marker' && !own(slugTag(c.subject)) && (base === undefined || base.has(c.sha)));
+}
+
+/** Shas in `main..<creation point of branch>` (from its reflog), or undefined when the creation point is unknown. */
+export function baseShas(branch: string, repo: string): Set<string> | undefined {
+  try {
+    const entries = execFileSync('git', ['reflog', 'show', '--format=%H%x09%gs', `refs/heads/${branch}`, '--'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }).split('\n').filter(Boolean);
+    const [sha, msg] = (entries[entries.length - 1] ?? '').split('\t');
+    if (!sha || !msg?.startsWith('branch: Created from')) return undefined;
+    return new Set(execFileSync('git', ['rev-list', `main..${sha}`, '--'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 }).split('\n').filter(Boolean));
+  } catch { return undefined; }
 }
 
 export function strayMessage(branch: string, stray: Commit[]): string {
@@ -97,7 +108,7 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
-      const stray = strayCommits(commits);
+      const stray = strayCommits(commits, baseShas(branch, repo));
       if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(MQ_ADD_STRAY_COMMITS); }
     } else if (mode === 'checks' && branch && repo) {
       if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);

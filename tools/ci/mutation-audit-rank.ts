@@ -7,6 +7,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const TRAILER = ['Co-Authored-By: Claude Sonnet 5.5 <noreply', 'anthropic.com>'].join('@');
+
 export interface RankEntry {
   file: string;
   sourceLines: number;
@@ -45,7 +47,7 @@ Verify: \`corepack pnpm exec vitest run --project <project> <each touched test f
 \`corepack pnpm exec eslint --max-warnings 0 <each touched test file>\`.
 
 Commit once, ending with:
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+${TRAILER}
 `;
 }
 

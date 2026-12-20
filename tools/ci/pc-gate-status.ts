@@ -3,6 +3,8 @@ import { withTimeout, STATUS_PROBE_TIMEOUT_MS } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { failureLabel, failureLines, needsReportLine, pendingLine, probeLine, tickStale, unreachableLine } from './pc-gate-logic';
 import { readStored, type StoredStatus } from './pc-gate-store';
+import { join } from 'node:path';
+import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
 import type { Deps } from './pc-gate';
 
@@ -95,5 +97,7 @@ export async function status(d: Deps): Promise<number> {
   if (fresh) d.out(`${fresh}\n`);
   const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);
+  // Builder worktrees' PC checks (cb.log): tells 'still running' from 'failed'.
+  for (const l of worktreeCheckLines(join(d.dir, '..', '..', '.claude', 'worktrees'))) d.out(`${l}\n`);
   return 0;
 }

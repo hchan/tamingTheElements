@@ -7,7 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { strayCommits, type Commit } from './mq-add-guard';
+import { baseShas, strayCommits, type Commit } from './mq-add-guard';
 
 export const TIERS_FILE = 'tools/ci/test-tiers.json';
 
@@ -41,6 +41,8 @@ export const MQ_ADD_NOT_QUEUED_RC = 4;
 export interface MergeMainDeps {
   /** Optional: the branch's non-merge commits beyond main, newest first (to spot stray commits main dropped). */
   branchCommits?(branch: string): Commit[];
+  /** Optional: shas present at the branch's creation (stray candidates); undefined = unknown, every commit is a candidate. */
+  baseOf?(branch: string): ReadonlySet<string> | undefined;
   /** Optional: resets the worktree to main and cherry-picks `own` (oldest first); false (state restored) on a conflict. */
   rebuild?(worktree: string, own: string[]): boolean;
   /** Commits on main that the branch does not have. */
@@ -65,7 +67,7 @@ export interface MergeMainResult { rc: number; message?: string }
 function rebuildStray(branch: string, wt: string, d: MergeMainDeps): MergeMainResult | undefined {
   if (!d.branchCommits || !d.rebuild || process.env.MQ_ADD_ALLOW_STRAY === '1') return undefined;
   const commits = d.branchCommits(branch);
-  const stray = strayCommits(commits);
+  const stray = strayCommits(commits, d.baseOf?.(branch));
   if (stray.length === 0) return undefined;
   const dropped = new Set(stray.map((c) => c.sha));
   const own = commits.filter((c) => !dropped.has(c.sha)).map((c) => c.sha).reverse();
@@ -115,6 +117,7 @@ export function gitDeps(repo: string): MergeMainDeps {
       return undefined;
     },
     branchCommits: (b) => lines(run(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${b}`, '--').stdout).map((l) => { const [sha = '', ...r] = l.split('\t'); return { sha, subject: r.join('\t') }; }),
+    baseOf: (b) => baseShas(b, repo),
     rebuild: (w, own) => {
       const orig = run(w, 'rev-parse', 'HEAD').stdout.trim();
       run(w, 'reset', '-q', '--hard', 'main');

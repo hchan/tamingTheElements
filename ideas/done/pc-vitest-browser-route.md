@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-16
 priority: medium
 sim: no
@@ -30,3 +30,9 @@ Owner steps, on the PC clone (WSL Ubuntu), run by the owner:
 - Owner approved the engine install. Done through the job server (gate-kind job on the cpu-unit lane): `playwright install chromium firefox webkit` (job raw-20261217-035052-unit-595bf5, rc 0), then a headless launch of each engine (job raw-20261217-041744-unit-86e8bc, rc 0): chromium 158.0.8127.18, firefox 159.0, webkit 27.2. No `install-deps` was needed (no OWNER ACTION).
 - Built: router kind `vitest-browser` (`pnpm test:browser:pc`), cpu-short lane, PC only; `test:browser` placement `pc` in offload-routes.json; tests in tests/repo/e2e-route-vitest-browser.test.ts.
 - NOT yet verified end to end: two router runs of tests/browser/determinism.browser.test.ts (jobs raw-20261217-042339-short-66798f, raw-20261217-043930-short-1d48f5) waited about 15 min in the cpu-short queue, then ended `cancelled` (rc 130) with no output. Probable cause (unverified): the server reaper "no follower polled for 15 min" (ctl.py reap_queued), because waitTurn polls `ahead`, which may not count as a follower poll; an ssh banner timeout also appeared. Next: rerun when cpu-short is idle, and check whether `ahead` refreshes the follower timestamp.
+
+## Outcome (2026-12-20)
+Reaper cause already fixed (tools/gpu-queue/client.ts:327-328 polls `log`, so it counts as a live follower). Two `pnpm test:browser:pc` runs, one after the other, both exit 0 (3 files, 57 tests passed on chromium, firefox, webkit). Run 2 reused run 1's job (same tree, "requested 94bec9d, ran 2cded82 (same tree, reused job)"), so it confirms the route but is not a second fresh execution.
+- e2e ran on: PC (queue job raw-20261220-135941-short-b83e47, short lane, sha 2cded82 = snapshot of HEAD 6b86dbd, 2026-12-20T05:59-08:00) -> exit 0
+- e2e ran on: PC (queue job raw-20261220-135941-short-b83e47, short lane, sha 2cded82 = snapshot of HEAD 6b86dbd, 2026-12-20T06:00-08:00) -> exit 0
+- Test: tests/repo/e2e-route-vitest-browser.test.ts

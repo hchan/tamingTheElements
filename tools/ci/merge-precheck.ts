@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED } from './mq-rc';
 import { ideaNotMovedMessage } from './merge-queue-pure';
+import { isEvidenceOnly } from './merge-queue-evidence-only';
 
 export type Folder = 'done' | 'in-progress' | 'brainstorm' | 'none';
 const FOLDERS = ['done', 'in-progress', 'brainstorm'] as const;
@@ -25,7 +26,7 @@ export function deriveSlug(subject: string): string | undefined {
 }
 
 /** Pure: `folderOf(ref, slug)` says which ideas folder holds the slug at `ref` ('branch' or 'main'). */
-export function precheck(branch: string, subject: string, folderOf: (ref: 'branch' | 'main', slug: string) => Folder): Precheck {
+export function precheck(branch: string, subject: string, folderOf: (ref: 'branch' | 'main', slug: string) => Folder, changed: readonly string[] = []): Precheck {
   const slug = deriveSlug(subject);
   const out: Precheck = { branch, slug, onBranch: 'none', onMain: 'none', warnings: [] };
   if (!slug) return out;
@@ -34,7 +35,7 @@ export function precheck(branch: string, subject: string, folderOf: (ref: 'branc
   if (out.onMain === 'done' && (out.onBranch === 'brainstorm' || out.onBranch === 'in-progress')) {
     out.warnings.push({ code: EXIT_DONE_TWIN, text: `exit ${EXIT_DONE_TWIN}: ${slug} is already in ideas/done on main but ${branch} still has ideas/${out.onBranch}/${slug}.md` });
   }
-  const notMoved = ideaNotMovedMessage(subject, (s) => folderOf('branch', s) === 'brainstorm');
+  const notMoved = isEvidenceOnly(changed) ? undefined : ideaNotMovedMessage(subject, (s) => folderOf('branch', s) === 'brainstorm');
   if (notMoved) out.warnings.push({ code: EXIT_IDEA_NOT_MOVED, text: `exit ${EXIT_IDEA_NOT_MOVED}: ${notMoved}` });
   return out;
 }
@@ -47,6 +48,11 @@ function gitFolderOf(ref: 'branch' | 'main', slug: string, branch: string): Fold
   return 'none';
 }
 
+function changedFiles(branch: string): string[] {
+  const r = spawnSync('git', ['diff', '--name-only', `main...${branch}`], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : [];
+}
+
 function main(argv: readonly string[]): number {
   if (!argv.length || argv.length % 2) {
     console.error('usage: merge-precheck.ts <branch> "<subject>" [<branch> "<subject>" ...]');
@@ -55,7 +61,7 @@ function main(argv: readonly string[]): number {
   let bad = false;
   for (let i = 0; i < argv.length; i += 2) {
     const branch = argv[i] as string;
-    const r = precheck(branch, argv[i + 1] as string, (ref, slug) => gitFolderOf(ref, slug, branch));
+    const r = precheck(branch, argv[i + 1] as string, (ref, slug) => gitFolderOf(ref, slug, branch), changedFiles(branch));
     console.log(`${branch}: slug=${r.slug ?? '(none)'} branch=${r.onBranch} main=${r.onMain}${r.warnings.length ? '' : ' ok'}`);
     for (const w of r.warnings) {
       console.log(`  WARN ${w.text}`);

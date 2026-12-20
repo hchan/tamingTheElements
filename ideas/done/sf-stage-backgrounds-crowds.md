@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -28,7 +28,7 @@ Progress (2026-11-28, ideas hygiene): 9da6bd0b7 shipped the Arcade stage backdro
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: more parallax layers, stage foreground, ambient props, per-element hazards, arms-up reaction art.
+- Shipped: parallax backdrop, crowd reactions, per-element foreground tufts (terrain-stage*.ts) and hazards (stage-selection-hazards, done). The leftover art (more parallax layers, ambient props, arms-up reaction art) belongs to the tte-art-gpu-server session.
 
 ## Progress (2026-12-01, sf-stage-backgrounds-crowds)
 
@@ -37,3 +37,7 @@ Stage foreground slice built: per-element natural tufts (fire shards, water reed
 ## Closed 2026-12-10
 
 Shipped: parallax backdrop, crowd reactions to hits, supers and KOs, and the per-element foreground tufts (terrain-stage*.ts). Hazards are carried by [stage-selection-hazards](../done/stage-selection-hazards.md) (done). The leftover (more parallax layers, ambient props, arms-up crowd art, taller foreground) is art generation, which belongs to the tte-art-gpu-server session, not a coordinator idea.
+
+## Outcome
+
+Shipped in src/game/fx/terrain-stage*.ts. Tests: src/game/fx/terrain-stage.test.ts, src/game/fx/terrain-stage-layout.test.ts (foregroundTufts), src/game/fx/terrain-stage-frames.test.ts.
