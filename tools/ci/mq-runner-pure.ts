@@ -144,3 +144,9 @@ export function runnerArgsError(argv: readonly string[]): string | undefined {
   if (argv.length > 1) return `mq-runner: takes at most one queue file, got ${String(argv.length)} arguments\n${MQ_RUNNER_USAGE}`;
   return undefined;
 }
+
+/** Print a runner line and also append it to the log only when stdout is not that log already (the usual launch redirects stdout into it, which printed every `mq:` line twice). */
+export function emitRunnerLine(line: string, stdoutIsLog: boolean, print: (l: string) => void, append: (l: string) => void): void {
+  print(line);
+  if (!stdoutIsLog) append(`${line}\n`);
+}

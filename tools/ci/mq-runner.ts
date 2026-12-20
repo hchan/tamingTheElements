@@ -4,7 +4,7 @@
  * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 6 and 13 keep the row and wait; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, fstatSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
 import { conflictSuffix, repoRedSuffix, takeConflicts, takeRepoRed } from './mq-repo-red-note';
 import { join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
 import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 import { gitHealDeps, healDeletedTests } from './mq-auto-merge-main';
 import { EXIT_DELETED_TESTS } from './mq-rc';
@@ -30,6 +30,7 @@ async function main(): Promise<void> {
   // Every rewrite re-reads the live file and renames a temp over it, so a plain `>>` append from mq-add.sh is never lost.
   const tmp = `${q}.rewrite.tmp`;
   const io: QueueIo = { read: () => readFileSync(q, 'utf8'), size: () => statSync(q).size, writeTmp: (t) => writeFileSync(tmp, t), commit: () => renameSync(tmp, q) };
+  const emit = (l: string): void => emitRunnerLine(l, stdoutIsFile(join(mqDir(), RUNNER_LOG)), (x) => console.log(x), (x) => appendFileSync(join(mqDir(), RUNNER_LOG), x));
   const healed = new Set<string>(); // rc 9 auto-heal runs once per branch
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
@@ -47,8 +48,7 @@ async function main(): Promise<void> {
     const drop = (): void => void rewriteQueue(io, (cur) => removeRow(cur, line));
     const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
     if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
-      console.log(skipLine(branch));
-      appendFileSync(join(mqDir(), RUNNER_LOG), `${skipLine(branch)}\n`);
+      emit(skipLine(branch));
       drop();
       continue;
     }
@@ -69,8 +69,7 @@ async function main(): Promise<void> {
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
     const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
-    console.log(done);
-    appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
+    emit(done);
     if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
@@ -80,6 +79,15 @@ async function main(): Promise<void> {
     }
     drop();
   }
+}
+
+/** True when fd 1 is the same file as `path` (stdout redirected into the runner log). */
+function stdoutIsFile(path: string): boolean {
+  try {
+    const a = fstatSync(1);
+    const b = statSync(path);
+    return a.isFile() && a.ino === b.ino && a.dev === b.dev;
+  } catch { return false; }
 }
 
 if (process.argv[1]?.endsWith('mq-runner.ts')) void main();
