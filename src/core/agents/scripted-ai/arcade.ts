@@ -38,7 +38,7 @@ import { easedFatigueScale, knobsFor } from './arcade-ai-ease';
 import {
   AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
-  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_HARD_NO_SIDESTEP_ON, ARCADE_AI_HARD_NO_STILL_DODGE_ON, ARCADE_AI_TRANSLUCENT_BLIND_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
+  ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_HARD_MOVE_OFF, HARD_MOVE_BACK_OFF, HARD_MOVE_STEP_APART, ARCADE_AI_HARD_NO_SIDESTEP_ON, ARCADE_AI_HARD_NO_STILL_DODGE_ON, ARCADE_AI_TRANSLUCENT_BLIND_ON, ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
   centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
   trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
@@ -133,6 +133,8 @@ export class ArcadeTactics {
     private readonly noSidestep: boolean = ARCADE_AI_HARD_NO_SIDESTEP_ON,
     /** Whether a Hard dodge ignores a shot that is not yet in flight (default `ARCADE_AI_HARD_NO_STILL_DODGE_ON`, dark). */
     private readonly noStillDodge: boolean = ARCADE_AI_HARD_NO_STILL_DODGE_ON,
+    /** Hard-only movement pieces switched off, a bitmask (default `ARCADE_AI_HARD_MOVE_OFF`, 0: none; idea hard-ai-spread). */
+    private readonly hardMoveOff: number = ARCADE_AI_HARD_MOVE_OFF,
   ) {}
 
   /**
@@ -152,7 +154,7 @@ export class ArcadeTactics {
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot)));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out))))))))));
+    const zoned = gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff))))))));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
@@ -353,7 +355,7 @@ export class ArcadeTactics {
     // Hard never stands inside the foe (no pushbox): overlapped boxes step apart, the attack still goes out (QA r66/r67 wall pin).
     // Not in a stale fight: a short-reach melee hero (nykra 70 px) only connects overlapped, so the step-apart and the walk-in
     // dithered at the touching edge forever (nykra vs vortigal stalemates, ideas/done/ai-hard-stalemate-findings.md).
-    if (this.level >= AI_HARD && !stale && a.oppStun === 0 && a.oppRooted === 0) {
+    if (this.level >= AI_HARD && (this.hardMoveOff & HARD_MOVE_STEP_APART) === 0 && !stale && a.oppStun === 0 && a.oppRooted === 0) {
       const apart = stepApart(self, opp, arcadePlayfield());
       if (apart !== 0) return (cmd & ~MOVE) | apart;
     }
@@ -407,7 +409,7 @@ export class ArcadeTactics {
     if (this.level > 0 && (cmd & ATTACK) === 0 && a.oppStun === 0 && a.oppRooted === 0) {
       const ranged = a.chargeIn === -1;
       if (ranged && stale && (cmd & MOVE) === 0) return cmd | toward(self, opp);
-      if (!ranged ? (cmd & MOVE) === 0 : this.level >= AI_HARD && style !== RUSHDOWN) {
+      if (!ranged ? (cmd & MOVE) === 0 : this.level >= AI_HARD && (this.hardMoveOff & HARD_MOVE_BACK_OFF) === 0 && style !== RUSHDOWN) {
         const bit = spacingBit(self, opp, ranged, arcadePlayfield());
         if (bit !== 0) return (cmd & ~MOVE) | bit;
       }
