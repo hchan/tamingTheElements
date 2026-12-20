@@ -88,7 +88,9 @@ for (const vp of SIZES) {
     await check(page, 'bonus', vp, '#bonusStage .bonusField button');
     const n = await page.locator('#bonusStage .bonusTarget').count();
     for (let i = 0; i < n; i++) {
-      await page.locator('#bonusStage .bonusTarget:not([disabled])').first().click({ force: true, timeout: 2000 }).catch(() => undefined);
+      const live = page.locator('#bonusStage .bonusTarget:not([disabled])');
+      if ((await live.count()) === 0) break; // every target already hit or the stage ended; no error is swallowed
+      await live.first().click({ force: true, timeout: 2000 });
     }
     await expect(page.locator('#bonusResult')).toBeVisible({ timeout: 30_000 });
     await check(page, 'bonusresult', vp, '#bonusResult a, #bonusResult button');
