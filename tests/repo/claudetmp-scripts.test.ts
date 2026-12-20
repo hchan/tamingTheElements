@@ -59,7 +59,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     const run = (...a: string[]) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
     const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
     expect(ok.status).toBe(0);
-    // the freeze note (tools/ci/mq-freeze-note.ts) appears only in the 22:30-07:00 window; this test must not depend on the clock
+    // the freeze note (tools/ci/mq-freeze-note.ts) appears only under a PC gate freeze; this test must not depend on the clock
     expect(ok.stdout.split('\n').filter((l) => !l.startsWith('mq-add: merges frozen')).join('\n')).toBe("mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
     const bad = run('empty');
     expect(bad.status).toBe(69);
