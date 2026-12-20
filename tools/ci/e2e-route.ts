@@ -84,8 +84,8 @@ export function writeE2eResult(cwd: string, code: number, info: RunInfo): void {
 let signalsHooked = false;
 /** The Mac run through the browser slot. With a `reason` this is a fallback: a banner says so. */
 export function runLocal(p: Parsed, env: Env = process.env, reason?: string, macLoad?: number): Promise<number> {
-  const json = env['PLAYWRIGHT_JSON_OUTPUT_FILE'] && p.kind !== 'flake' && !p.rest.some((a) => a.startsWith('--reporter'));
-  const base = p.kind === 'flake' ? ['tsx', 'tools/ci/e2e-flake.ts', ...p.rest] : ['playwright', 'test', ...kindArgs(p), ...(p.workers ? [`--workers=${String(p.workers)}`] : [])];
+  const json = env['PLAYWRIGHT_JSON_OUTPUT_FILE'] && p.kind !== 'flake' && p.kind !== 'vitest-browser' && !p.rest.some((a) => a.startsWith('--reporter'));
+  const base = p.kind === 'vitest-browser' ? ['vitest', 'run', '--project', 'browser', ...p.rest] : p.kind === 'flake' ? ['tsx', 'tools/ci/e2e-flake.ts', ...p.rest] : ['playwright', 'test', ...kindArgs(p), ...(p.workers ? [`--workers=${String(p.workers)}`] : [])];
   const cmd = json ? [...base, '--reporter=list,html,json,./tools/ci/e2e-reporter.ts'] : base;
   if (reason) {
     const lim = env['TTE_MAC_LOAD_MAX'] ?? String(DEFAULT_LIMITS.macLoadMax);
