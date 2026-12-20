@@ -20,7 +20,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-adept-summons](../in-progress/archon-adept-summons.md)
 - [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md)
 - [archon-wraith-invisible](../in-progress/archon-wraith-invisible.md)
-- [archon-apocalypse](../in-progress/archon-apocalypse.md)
+- [archon-apocalypse](../done/archon-apocalypse.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
 - [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
@@ -52,7 +52,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-3 Spells and endgame rules
 
-- Members: [archon-apocalypse](../in-progress/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
+- Members: [archon-apocalypse](../done/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
 - Size: M
 - Shared files: src/core/board/*
 - Flags: SIM, OWNER-GATED
@@ -70,5 +70,5 @@ Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
 - [archon-board-ai](../in-progress/archon-board-ai.md)
 - [archon-draw-both-die](../done/archon-draw-both-die.md)
 - [archon-projectile-steering](../done/archon-projectile-steering.md)
-- Members: [archon-apocalypse](../in-progress/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
+- Members: [archon-apocalypse](../done/archon-apocalypse.md), [archon-draw-both-die](../done/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../done/archon-handicap-and-concede.md)
 - Members: [archon-board-ai](../in-progress/archon-board-ai.md), [archon-projectile-steering](../done/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
