@@ -1,6 +1,7 @@
 ---
 status: done
 priority: high
+added: 2026-12-20
 class: bug
 ---
 # e2e router judges the proof sha against HEAD at submit time
