@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lastVerdict } from '../../tools/ci/resubmit-verdict';
@@ -28,7 +27,7 @@ describe('resubmit-gate.sh verdict', () => {
   });
 
   const run = (cmd: string): { out: string; log: string; code: number | null } => {
-    const dir = mkdtempSync(join(tmpdir(), 'rg-verdict-'));
+    const dir = mkdtempSync(join(resolve('.scratch'), 'rg-verdict-'));
     try {
       mkdirSync(join(dir, 'node_modules'));
       const r = spawnSync('sh', [script, dir], { encoding: 'utf8', timeout: 30000, env: { ...process.env, TTE_RESUBMIT_CMD: cmd, TTE_RESUBMIT_PROBE_CMD: 'true', TTE_RESUBMIT_WAIT_SEC: '5' } });
