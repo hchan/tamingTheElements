@@ -65,6 +65,8 @@ export function mountShowcase(container: HTMLElement): () => void {
   const layer = el('div');
   layer.id = MENU_SHOWCASE_ID;
   layer.setAttribute('aria-hidden', 'true');
+  // The stylesheet loads lazily: until it lands, the layer must not push the menu down the page (qa-fix-overflowing-screens-1220).
+  layer.style.cssText = 'position:fixed;inset:0;overflow:hidden;pointer-events:none';
   const slots = slotsFor(window.innerWidth, window.innerHeight);
   pickShowcase(seedValue(), slots).forEach((p, i) => {
     const side = p.slot === 'floater' ? 'sky' : i === 0 ? 'left' : 'right';

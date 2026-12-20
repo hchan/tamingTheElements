@@ -69,3 +69,13 @@ export function headWarn(ran: string | undefined, head: string | undefined, same
 /** Loud tag for the `e2e ran on:` line when the tested sha is neither HEAD nor a same-tree snapshot of it (idea e2e-router-sha-mismatch); empty when the sha is unknown. */
 export const headMismatchTag = (ran: string | undefined, head: string | undefined, base?: string): string =>
   ran && head ? ` [MISMATCH: tested ${ran.slice(0, 7)}${snapBase(base)}, HEAD is ${head.slice(0, 7)}; NOT proof for HEAD]` : '';
+
+/**
+ * headWarn for a run judged against the HEAD captured at submit time (idea e2e-router-sha-at-submit-1220): main moving during a long run
+ * must not turn a run of the submitted commit into a mismatch. `endHead` (HEAD when the run finished) is only named in the text when it moved.
+ */
+export function headWarnAtSubmit(ran: string | undefined, submitHead: string | undefined, endHead: string | undefined, sameTree = false, base?: string): string | undefined {
+  const w = headWarn(ran, submitHead, sameTree, base);
+  if (!w || !ran || !submitHead || !endHead || !shaMismatch(submitHead, endHead)) return w;
+  return `${w} (HEAD moved during the run, now ${endHead.slice(0, 7)})`;
+}

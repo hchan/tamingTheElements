@@ -8,7 +8,7 @@ added: 2026-12-19
 
 Goal: `orbRect` in `src/game/hud/magic-orbs-view.ts` assumed at most two chip rows, so a wrapped health label pushed the chips onto the orbs. Derive the orb y from the bottom edge of the published chip rects (CHIP_RECTS_KEY), with a failing 3-row test first.
 
-Source: [archon-magic-review-minors-1219](../brainstorm/archon-magic-review-minors-1219.md) (M6b minor).
+Source: [archon-magic-review-minors-1219](archon-magic-review-minors-1219.md) (M6b minor).
 
 ## Outcome
 

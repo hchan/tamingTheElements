@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gitInit } from './helpers/git-fixture';
-import { MQ_ADD_NOT_QUEUED_RC, mergeMainIfBehind, type MergeMainDeps } from '../../tools/ci/mq-add-merge-main';
+import { MQ_ADD_NOT_QUEUED_RC, TIERS_FILE, gitDeps, mergeMainIfBehind, mergeTiers, type MergeMainDeps } from '../../tools/ci/mq-add-merge-main';
 
 const fake = (o: Partial<MergeMainDeps> & { log?: string[] }): MergeMainDeps => ({
   behind: () => 3,
@@ -42,6 +42,23 @@ describe('mergeMainIfBehind (injected git)', () => {
   });
   it('no own worktree: left to the stale-base check', () => {
     expect(mergeMainIfBehind('b', fake({ worktreeOf: () => undefined }))).toEqual({ rc: 0 });
+  });
+});
+
+describe('test-tiers.json auto-resolve', () => {
+  const t = (files: Record<string, string>): string => JSON.stringify({ schema: 1, files }, null, 2) + '\n';
+  it('mergeTiers keeps both sides added lines and honours deletions', () => {
+    const out = mergeTiers(t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1' }), t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1', 'b.spec.ts': 'P2' }), t({ 'a.spec.ts': 'P1', 'c.spec.ts': 'P2' }));
+    expect((JSON.parse(out as string) as { files: unknown }).files).toEqual({ 'a.spec.ts': 'P1', 'b.spec.ts': 'P2', 'c.spec.ts': 'P2' });
+    expect(mergeTiers('{', t({}), t({}))).toBeUndefined();
+  });
+  it('a conflict only in test-tiers.json is resolved, syncs durations and queues', () => {
+    const log: string[] = [];
+    const r = mergeMainIfBehind('b', fake({ merge: () => false, conflictFiles: () => [TIERS_FILE], resolveTiers: () => { log.push('resolve'); return true; }, syncDurations: () => { log.push('sync'); }, log }));
+    expect(r.rc).toBe(0);
+    expect(log).toEqual(['resolve', 'sync']);
+    const o = fake({ merge: () => false, conflictFiles: () => [TIERS_FILE, 'x.ts'], resolveTiers: () => true, log });
+    expect(mergeMainIfBehind('b', o).rc).toBe(4);
   });
 });
 
@@ -88,5 +105,32 @@ describe('mq-add.sh merges main when behind (real git)', () => {
     const r = add(wt, 'dirty');
     expect(r.status).toBe(4);
     expect(r.stderr).toContain('NOT queued (stale, uncommitted changes in: d.txt)');
+  });
+});
+
+describe('stray base commits are rebuilt (real git)', () => {
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const dir = mkdtempSync(join(resolve('.scratch'), 'mq-stray-'));
+  afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
+  const repo = join(dir, 'repo');
+  const git = (cwd: string, ...a: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', timeout: 60_000 }).trim();
+  const commitFile = (cwd: string, f: string, body: string, msg: string) => { writeFileSync(join(cwd, f), body); git(cwd, 'add', f); git(cwd, 'commit', '-q', '-m', msg); };
+
+  it('a commit main dropped is removed; the branch keeps only its own commit', () => {
+    mkdirSync(repo);
+    gitInit(repo, ['-b', 'main']);
+    commitFile(repo, 'a.txt', 'base\n', 'base (base)');
+    commitFile(repo, 'dropped.txt', 'x\n', 'Merge dropped work (dropped-wp)');
+    const wt = join(dir, 'wt-stray');
+    git(repo, 'worktree', 'add', '-q', '-b', 'stray', wt);
+    commitFile(wt, 'own.txt', 'own\n', 'Own work (own-wp)');
+    git(repo, 'reset', '-q', '--hard', 'main~1'); // the queue reverted the merge: main dropped the commit
+    commitFile(repo, 'later.txt', 'l\n', 'Later (later-wp)');
+    const r = mergeMainIfBehind('stray', gitDeps(repo));
+    expect(r.rc).toBe(0);
+    expect(git(repo, 'log', '--format=%s', 'main..stray')).toBe('Own work (own-wp)');
+    expect(git(repo, 'rev-list', '--count', 'stray..main')).toBe('0');
+    expect(git(wt, 'ls-files')).not.toContain('dropped.txt');
+    expect(git(wt, 'ls-files')).toContain('own.txt');
   });
 });

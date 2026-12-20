@@ -6,6 +6,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Layers, tick pipeline and sim state |
 | [DETERMINISM.md](DETERMINISM.md) | The determinism contract for `src/core` |
 | [TESTING.md](TESTING.md) | Test commands, layout, fixtures and guard tests |
+| [QA-REGRESSIONS.md](QA-REGRESSIONS.md) | Ledger of owner-reported defects with their pinning tests |
 | [PARITY.md](PARITY.md) | Legacy parity checklist with test evidence |
 | [BALANCE.md](BALANCE.md) | Balance tooling and audit results |
 | [TESTER-MODE.md](TESTER-MODE.md) | Opt-in tester mode for playtesting the live site: cheat code, options and a 5-minute checklist |

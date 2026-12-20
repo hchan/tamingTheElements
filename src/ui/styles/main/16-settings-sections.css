@@ -110,3 +110,24 @@ html:has(.settingsBar) {
   font-size: 1.4em;
   margin: 0;
 }
+
+/* Desktop fit (qa-fix-overflowing-screens-1220): the Settings and About pages are one viewport tall and their body scrolls inside the page, so the document itself never scrolls (the sticky Save bar stays at the foot of the form). */
+@media (min-height: 501px) {
+  #menu .menuPage:has(> .settingsForm),
+  #menu .menuPage:has(> .aboutPanel) {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: calc(100dvh - 36px);
+    min-height: 0;
+  }
+  #menu .menuPage > .settingsForm,
+  #menu .menuPage > .aboutPanel {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  #menu .menuPage > .settingsForm > .settingsBar {
+    bottom: 0;
+  }
+}

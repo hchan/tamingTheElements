@@ -16,4 +16,8 @@ Three small tooling slices found while running the 2026-12-20 queue. Each is its
 Test per slice: a failing test in `tests/repo/` on old main.
 Files: `tools/ci/merge-queue.ts`, `tools/ci/mq-add*.ts` (or the repo copy of mq-add), `tools/ci/pc-gate.ts`.
 
-Progress (2026-12-20): slice 1 DONE (mq-repo-red-note), slice 2 left to the mq-add builder, slice 3 DONE (`pc:gate tick` prints one `builder job <worktree> <id> <state> (<age>)` line per uncollected builder-worktree job; test tests/repo/pc-gate-tick-pending-builders.test.ts).
+## Progress
+
+- DONE slice 1: rc=21 names (tools/ci/mq-repo-red-note.ts, already on main)
+- DONE slice 3: `pc:gate tick` lists builder jobs (tests/repo/pc-gate-tick-pending-builders.test.ts)
+- OPEN slice 2: left to the mq-add builder
