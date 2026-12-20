@@ -359,12 +359,6 @@
     "waitForTimeout": 0,
     "expects": 11
   },
-  "move-wings-knees.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 5
-  },
   "own-element-fx.spec.ts": {
     "poll": 0,
     "waitForFunction": 0,
@@ -430,12 +424,6 @@
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 36
-  },
-  "roster24-shot.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 2
   },
   "round-end-panel.spec.ts": {
     "poll": 0,
