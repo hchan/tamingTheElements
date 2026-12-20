@@ -57,8 +57,9 @@ describe('magic spend gates (M3)', () => {
     expect(of(step(w, [0, 0]), SimEventKind.cleanse)).toHaveLength(1);
   });
 
-  it('Ember, Gale and Stoneskin cost 2000 and lock 750; 1000 refuses', () => {
-    for (const hero of ['sindarosa', 'cyclonius', 'pax']) {
+  it('Ember, Gale and Stoneskin cost 2000 and use their table lock; 1000 refuses', () => {
+    const spells = { sindarosa: MagicSpell.Ember, cyclonius: MagicSpell.Gale, pax: MagicSpell.Stoneskin };
+    for (const hero of ['sindarosa', 'cyclonius', 'pax'] as const) {
       const w = duel([hero], true, hero === 'pax' ? 'sindarosa' : 'pax');
       setPool(w, 1000);
       expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(0);
@@ -68,8 +69,27 @@ describe('magic spend gates (M3)', () => {
       const g = now(w.state);
       expect(of(step(w, [0, 0]), SimEventKind.elementalCast)).toHaveLength(1);
       expect(spent(2000, pool(w), 2000)).toBe(true);
-      expect(w.state.arcade[ArcadeE.elemReadyAt]).toBe(g + MAGIC_SPELLS[MagicSpell.Ember].lockTicks);
+      expect(w.state.arcade[ArcadeE.elemReadyAt]).toBe(g + MAGIC_SPELLS[spells[hero]].lockTicks);
     }
+  });
+
+  it('Gale lock is 1750 ticks: with a full pool a second Gale is refused until then', () => {
+    expect(MAGIC_SPELLS[MagicSpell.Gale].lockTicks).toBe(1750);
+    const w = duel(['cyclonius'], true, 'pax');
+    setPool(w, 10_000);
+    expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(1);
+    const first = now(w.state) - 1;
+    let casts = 0;
+    while (now(w.state) < first + 1750 - 1) {
+      setPool(w, 10_000);
+      w.state.hp[0] = 100_000;
+      casts += of(step(w, [(now(w.state) & 1) ? Cmd.elemental : 0, 0]), SimEventKind.elementalCast).length;
+    }
+    expect(casts).toBe(0);
+    setPool(w, 10_000);
+    let later = 0;
+    for (let i = 0; i < 8; i++) { setPool(w, 10_000); later += of(step(w, [(i & 1) ? 0 : Cmd.elemental, 0]), SimEventKind.elementalCast).length; }
+    expect(later).toBeGreaterThanOrEqual(1);
   });
 
   it('partner Cleanse: spends before the support pool; refusal leaves the pool and press untouched', () => {
