@@ -39,13 +39,14 @@ async function toWarning(page: Page, hero: string, stage: number): Promise<Marke
 }
 
 for (const [element, hero, stage] of CASES) {
-  test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }, info) => {
+  test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     const out = process.env.HAZARD_OUT;
     const snap = async (name: string): Promise<void> => {
+      if (!out) return; // screenshots only for the grim-look review (HAZARD_OUT); the nightly keeps the assertions (trim 2026-12-20, e2e-trim-heavy-batch2-1220)
       await frames(page);
-      const path = out ? `${out}/hazard-${element}-${name}.png` : info.outputPath(`hazard-${element}-${name}.png`);
+      const path = `${out}/hazard-${element}-${name}.png`;
       expect((await page.locator('#game canvas').screenshot({ path })).length).toBeGreaterThan(2000);
     };
     const warn = await toWarning(page, hero, stage);
