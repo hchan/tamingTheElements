@@ -1,4 +1,5 @@
 import type { MatchSetup } from '@core/index';
+import { wireMatchEndMontage } from './vs-montage-wire';
 import { linkLine } from '../net/link-quality';
 import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
@@ -40,6 +41,8 @@ export interface QuickHost {
   view: QuickView | undefined;
   store: ReturnType<typeof restStore>;
   rematch: ReturnType<typeof createQuickRematch>;
+  /** Cancels and clears the match-end montage on the heading (flag `vsMontage`). */
+  offMontage: (() => void) | undefined;
   readonly deps: QuickDeps;
   readonly set: (s: QuickState, text?: string) => void;
   dropMatch(): void;
@@ -47,6 +50,21 @@ export interface QuickHost {
   failWith(f: OnlineFailure): void;
   showRest(): void;
   rank(g: number, m: MatchEvent, winner: number | null): void;
+}
+
+/** Plays the match-end montage on the result heading when `?ff=vsMontage` is on (no art); `h.offMontage` stops it and clears its marks. */
+export function playEndMontage(h: QuickHost, winner: number, s: MatchSetup): void {
+  h.offMontage?.();
+  const node = h.view?.root.querySelector<HTMLElement>('h1');
+  if (!node) return;
+  const tone = winner < 0 ? 'draw' : winner === h.side ? 'win' : 'lose';
+  const hero = winner < 0 ? undefined : (winner === 0 ? s.p1 : s.p2)[0]?.character;
+  const cancel = wireMatchEndMontage(node, tone, hero, { flags: h.deps.flags ?? { vsMontage: false } });
+  h.offMontage = () => {
+    cancel();
+    for (const c of Array.from(node.classList)) if (c.startsWith('montage-step-')) node.classList.remove(c);
+    for (const a of Array.from(node.attributes)) if (a.name.startsWith('data-montage-')) node.removeAttribute(a.name);
+  };
 }
 
 /** Start the lockstep arena for the match on screen; `g` is the screen generation it was started in. */
@@ -82,6 +100,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
         return;
       }
       h.set('ended', endText(end.winner, h.side, end.rounds));
+      playEndMontage(h, end.winner, s);
       h.rematch.arm(c);
     },
     onStatus: (st, sess) => {
