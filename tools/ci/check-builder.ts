@@ -52,7 +52,7 @@ interface BuilderPlan {
 }
 
 /** Pure planner: changed list -> pnpm argv lists. `exists` filters deleted paths. */
-export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources): BuilderPlan {
+export function planBuilder(changed: readonly string[], exists: (p: string) => boolean = existsSync, domSources: () => ReadonlyMap<string, string> = loadUiSources, repoTestFiles: () => readonly string[] = listRepoTests): BuilderPlan {
   const verdict = classify(changed);
   if (verdict.risk === 'risky') return { risky: true, reason: verdict.reason, steps: [['gate:fast']] };
   const live = changed.filter((p) => exists(p));
@@ -66,7 +66,7 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const dataTests = dataFileTests(live);
   if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
   // Whole-tree guards (links, done-idea TODO bodies, spawn timeouts) scan every file, so `related` misses them.
-  const guards = repoGuardTests(live).filter((g) => !dataTests.includes(g));
+  const guards = repoGuardTests(live, existsSync, repoTestFiles).filter((g) => !dataTests.includes(g));
   if (guards.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...guards]);
   // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
   steps.push(['typecheck']);
@@ -81,8 +81,8 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
  * Risky and --pc-only runs go straight to the PC, which costs a 12-minute round per red; the whole-tree guards take about 1 s locally.
  * Pure decision: run the guards (injected runner returns the exit status) and say whether to submit. A red never submits.
  */
-export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync): { submit: boolean; guards: string[]; status: number } {
-  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists);
+export function preflightGuards(changed: readonly string[], run: (guards: string[]) => number, exists: (p: string) => boolean = existsSync, repoTestFiles: () => readonly string[] = listRepoTests): { submit: boolean; guards: string[]; status: number } {
+  const guards = repoGuardTests(changed.filter((p) => exists(p)), exists, repoTestFiles);
   if (!guards.length) return { submit: true, guards, status: 0 };
   const status = run(guards);
   return { submit: status === 0, guards, status };
