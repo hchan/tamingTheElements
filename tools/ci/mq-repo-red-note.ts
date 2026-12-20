@@ -70,3 +70,8 @@ export function takeRepoRed(dir: string): string[] {
     return [];
   }
 }
+
+/** One greppable line for a runner mq row: `merge:queue: reds: <name1>; <name2>` (all names, whitespace collapsed). */
+export function repoRedLine(fresh: readonly string[]): string {
+  return `merge:queue: reds: ${fresh.map((n) => n.replace(/\s+/g, ' ').trim()).join('; ')}`;
+}
