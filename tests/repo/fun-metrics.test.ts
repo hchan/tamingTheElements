@@ -167,8 +167,8 @@ describe('run-match rule options', () => {
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBe(7);
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(980.87, 2);
+    expect(r.fun?.supers).toBe(9); // was 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1350.8, 2); // was 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {
