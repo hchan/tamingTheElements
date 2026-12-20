@@ -18,4 +18,4 @@ The runner already drops every red row on its first failure; `keepsRow` keeps on
 - tests/repo/mq-runner-drop-policy.test.ts and tests/repo/mq-drop.test.ts green; mq-runner, argv ratchet, repo-map, claudetmp-scripts tests stay green; check:pc green.
 
 ## Progress
-- 2026-12-20: filed; building. pool:check claim exit 11 (docs/REPO-MAP.md held by archon-spells-dead-code-retire-1220), so the REPO-MAP bullet is NOT edited here; follow-up owed.
+- 2026-12-20: filed; building. pool:check claim exit 11 (docs/REPO-MAP.md held by archon-spells-dead-code-retire-1220), the archon branch then merged, the claim was re-taken (exit 0) and the REPO-MAP bullet added.
