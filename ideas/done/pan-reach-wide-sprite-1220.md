@@ -2,7 +2,7 @@
 status: done
 added: 2026-12-20
 priority: medium
-class: bug
+class: qa
 ---
 
 # Pan reach for wide sprites (vortigal)
