@@ -60,6 +60,7 @@ import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, movableUnmoved, heldDoneLine, type SimFlag, blockerKind, type BlockerKind, classifyIdea, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 import { blockingSleep } from '../sleep';
+import { successorSlice, type IdeaText } from './pool-claim-chain';
 import { claimDoneReason, doneReason, mergedOnMain, mergedUnmoved, readyDoneReason, shippedReason, staleLocation } from './pool-check-done-reason';
 
 export const EXIT_DONE = 10;
@@ -169,6 +170,20 @@ const readOnHead = (rel: string): string | undefined => {
 const readInTree = (rel: string): string | undefined => (existsSync(rel) ? readFileSync(rel, 'utf8') : undefined);
 /** Idea text from main, else the claiming worktree's own branch, else its working tree (a new idea filed on the builder's branch counts). */
 const readIdea = firstReader(readOnMain, readOnHead, readInTree);
+/** Next open slice of a merged slug's chain (an idea on main whose blocked-by names it), for the sim claim hand-over. */
+const chainSuccessor = (slug: string): string | undefined => {
+  const open: IdeaText[] = [];
+  for (const d of ['brainstorm', 'in-progress']) {
+    let names: string[] = [];
+    try { names = gitRaw(['ls-tree', '--name-only', 'main', `ideas/${d}/`]).split('\n'); } catch { /* no main */ }
+    for (const n of names) {
+      const m = /([^/]+)\.md$/.exec(n);
+      const t = m ? readOnMain(`ideas/${d}/${m[1] as string}.md`) : undefined;
+      if (m && t) open.push({ slug: m[1] as string, text: t });
+    }
+  }
+  return successorSlice(slug, open);
+};
 const doneOnMain = (slug: string): boolean => readOnMain(`ideas/done/${slug}.md`) !== undefined;
 const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'done'].some((d) => readOnMain(`ideas/${d}/${slug}.md`) !== undefined);
 
@@ -444,7 +459,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const noteBlock = !done && !p.force && !gate && dep === '' ? freeText ?? progressBlocked(ideaText) : undefined;
   const running = !done && !gate && !dep && !noteBlock && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
   const decideLocked = (): { code: number; busy?: string } => {
-    for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
+    for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git), Date.now(), chainSuccessor)) console.error(`released claims of merged slug ${s}`);
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const simClaim = lock.code === EXIT_SIM_BUSY ? readClaims(root, Date.now()).get('sim') : undefined;
     const orphan = simClaim ? orphanNote(simClaim, Date.now(), worktreeActivity) : undefined;
