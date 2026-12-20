@@ -1,6 +1,6 @@
 # Signature slot-3 traps and minions (design table)
 
-Status: design; seven of twelve are live (Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin, Brine Leech, Lava Crack), the others dark. Not yet flagged (no *_ENABLED flag): Mote Swarm. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
+Status: design; eight of twelve are live (Dust Devil, Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin, Brine Leech, Lava Crack), the others dark. Not yet flagged (no *_ENABLED flag): Mote Swarm. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
 of the 12 can be built on the **existing trap system** (`src/core/sim/systems/arcade/trap.ts`: plant 72 px ahead, arm 30 ticks, trigger
 box 56 px plus 24 px, life by kind, team cap 2) with no new entity kind. A minion is a trap entity with a `chase` or `follow` flag, not a
 new world object. Follow-up files: one per hero in [ideas/brainstorm/](../../ideas/brainstorm/) (`signature-slot3-<hero>.md`).
@@ -8,6 +8,8 @@ new world object. Follow-up files: one per hero in [ideas/brainstorm/](../../ide
 Rules for all twelve: elemental and non-humanoid (beasts, growths, vents, cairns, never people); grim and desaturated; one cooldown
 renderer; counterplay always exists (Guard, Dash, Cleanse, fire burns plant and web things); the thing dies on its owner's KO; a visible
 countdown ring. Ticks are 50 Hz game ticks (500 = 10 s). Numbers are first guesses for the balance pass.
+
+Live (SIM_VERSION 169, Arcade only): Cyclonius's Dust Devil (`DUST_DEVIL_ENABLED = true`, AI rule `ARCADE_AI_DEVIL_ON = true`; logic in `src/core/sim/systems/arcade/trap-devil.ts`). The slot-3 Gust drifts at the foe, shoves lightly every 40 ticks for no damage, lives 200 ticks, cooldown 650; Guard, Dash sideways, or 10 hp of damage ends it. Balance GO at 64 seeds.
 
 Live (SIM_VERSION 161, Arcade only): Pax's Grave Tusks (`GRAVE_TUSKS_ENABLED = true` in `src/core/data/arcade-traps.ts`; `TRAP_TUSK_DEF` 0x104 in hit.ts; tests in trap-tusks.test.ts). Pax's Spike does 20 damage, lives 160 ticks, cooldown 700, cap 1; the 70 tick stun is clamped to the 60 tick combo stun cap (`COMBO_STUN_CAP_TICKS`), since a longer plain stun would recover the victim instead. Constants are estimates.
 

@@ -89,6 +89,6 @@ export function orphanMessage(orphans: string[], max = maxOrphans): string {
 /** Strict positive integer for a CLI flag; throws a usage error naming the flag. */
 export function parsePositive(flag: string, raw: string | number | undefined): number {
   const text = String(raw);
-  if (!/^\d+$/.test(text) || Number(text) <= 0) throw new Error(`usage: ${flag} needs a positive integer, got ${JSON.stringify(text)}`);
+  if (!/^\d+$/.test(text) || Number(text) <= 0 || Number(text) > Number.MAX_SAFE_INTEGER) throw new Error(`usage: ${flag} needs a positive integer, got ${JSON.stringify(text)}`);
   return Number(text);
 }

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
+import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { MAGIC_ORB_COUNT, MAGIC_PER_ORB, magicSeen } from './magic-orbs';
 
 /**
@@ -12,7 +13,7 @@ import { MAGIC_ORB_COUNT, MAGIC_PER_ORB, magicSeen } from './magic-orbs';
 
 export const ORB_RADIUS = 7;
 export const ORB_GAP = 20;
-/** Below the status-chip rows (two rows of 16 px chips from CHIP_Y, see `orbRect`), so orbs and chips never share pixels. */
+/** The orb row's resting y: below two rows of 16 px chips from CHIP_Y. A taller chip block (a wrapped health label) pushes it down, see `orbY`. */
 export const ORB_Y = 134;
 const ORB_FONT_PX = 16;
 const ORB_DEPTH = 99;
@@ -33,11 +34,19 @@ export function orbsWord(orbs: number): string {
 
 const TEXT_W = 64;
 const ORB_H = 20;
+const CHIP_CLEAR = 4;
+
+/** Orb centre y: ORB_Y, or lower when the team's live chip block (the published chip rects) ends below the orb box's top edge. */
+export function orbY(chips?: readonly Pick<HudRect, 'y' | 'h'>[]): number {
+  let bottom = Number.NEGATIVE_INFINITY;
+  for (const c of chips ?? []) bottom = Math.max(bottom, c.y + c.h);
+  return Math.max(ORB_Y, Math.ceil(bottom + CHIP_CLEAR + ORB_H / 2));
+}
 
 /** The box the orbs and their word fill for `team` (x, y, w, h in Hud px). */
-export function orbRect(team: number): { x: number; y: number; w: number; h: number } {
+export function orbRect(team: number, chips?: readonly Pick<HudRect, 'y' | 'h'>[]): { x: number; y: number; w: number; h: number } {
   const w = MAGIC_ORB_COUNT * ORB_GAP + TEXT_W;
-  return { x: team === 0 ? slimBar(0).minX : slimBar(1).maxX - w, y: ORB_Y - ORB_H / 2, w, h: ORB_H };
+  return { x: team === 0 ? slimBar(0).minX : slimBar(1).maxX - w, y: orbY(chips) - ORB_H / 2, w, h: ORB_H };
 }
 
 export class MagicOrbsView {
@@ -54,14 +63,15 @@ export class MagicOrbsView {
     g.clear();
     for (let team = 0; team < 2; team++) {
       const v = magic[team] ?? 0;
+      const oy = orbY((this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined)?.[team]);
       const whole = Math.min(MAGIC_ORB_COUNT, Math.floor(Math.max(0, v) / MAGIC_PER_ORB));
       const partial = whole >= MAGIC_ORB_COUNT ? 0 : Math.max(0, v) / MAGIC_PER_ORB - whole;
       for (let i = 0; i < MAGIC_ORB_COUNT; i++) {
         const x = orbX(team, i);
-        g.fillStyle(EMPTY, 1).fillCircle(x, ORB_Y, ORB_RADIUS);
-        if (i < whole) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, ORB_RADIUS);
-        else if (i === whole && partial > 0) g.fillStyle(FULL, 1).fillCircle(x, ORB_Y, Math.max(1, ORB_RADIUS * partial));
-        g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : EDGE, 1).strokeCircle(x, ORB_Y, ORB_RADIUS);
+        g.fillStyle(EMPTY, 1).fillCircle(x, oy, ORB_RADIUS);
+        if (i < whole) g.fillStyle(FULL, 1).fillCircle(x, oy, ORB_RADIUS);
+        else if (i === whole && partial > 0) g.fillStyle(FULL, 1).fillCircle(x, oy, Math.max(1, ORB_RADIUS * partial));
+        g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : EDGE, 1).strokeCircle(x, oy, ORB_RADIUS);
       }
       let t = this.texts[team];
       if (!t) {
@@ -70,7 +80,7 @@ export class MagicOrbsView {
       }
       const word = orbsWord(whole);
       if (t.text !== word) t.setText(word);
-      t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(true).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), ORB_Y);
+      t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(true).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), oy);
     }
   }
 

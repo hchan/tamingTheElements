@@ -48,7 +48,13 @@ export function newRepoReds(merged: readonly string[], baseline: readonly string
  * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
  * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
  */
-export function repoTestsGuard(root: string, parentDir: string, runOnParent: (step: string[]) => unknown): { fresh: string[]; log: string[] } {
+export function repoTestsGuard(
+  root: string,
+  parentDir: string,
+  runOnParent: (step: string[]) => unknown,
+  runOnMerged?: (step: string[]) => unknown,
+  runInRoot: (step: string[]) => { status: number | null } = (step) => spawnSync('corepack', step, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } }),
+): { fresh: string[]; log: string[] } {
   const merged = resolve(root, '.scratch', 'mq-repo-merged.json');
   const parent = resolve(root, '.scratch', 'mq-repo-parent.json');
   mkdirSync(resolve(root, '.scratch'), { recursive: true });
@@ -60,12 +66,28 @@ export function repoTestsGuard(root: string, parentDir: string, runOnParent: (st
     }
   };
   writeFileSync(merged, '');
-  const run = spawnSync('corepack', repoTestsStep(merged), { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
+  const run = runInRoot(repoTestsStep(merged));
   const reds = failedRepoTests(read(merged), root);
   if (reds === undefined) return { fresh: [], log: [run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
   if (!reds.length) return { fresh: [], log: ['tests/repo pass'] };
   writeFileSync(parent, '');
   runOnParent(repoTestsStep(parent)); // baseline only when the merged run is red
-  const fresh = newRepoReds(reds, failedRepoTests(read(parent), root));
-  return { fresh, log: [`tests/repo has ${String(reds.length)} red(s), ${String(fresh.length)} not failing on the pre-merge main (the rest warn only)`] };
+  let fresh = newRepoReds(reds, failedRepoTests(read(parent), root));
+  const log: string[] = [];
+  if (fresh.length && runOnMerged) {
+    // Like for like: the baseline ran in a clean worktree, the merged run in the main checkout (untracked files, local out/ dirs). A red that
+    // also is red only in the main checkout is environmental; re-run the merged commit in a clean worktree and keep only reds that stay red there.
+    const clean = resolve(root, '.scratch', 'mq-repo-merged-clean.json');
+    writeFileSync(clean, '');
+    runOnMerged(repoTestsStep(clean));
+    const cleanReds = failedRepoTests(read(clean), root);
+    if (cleanReds !== undefined) {
+      const stay = new Set(cleanReds);
+      const env = fresh.filter((id) => !stay.has(id));
+      fresh = fresh.filter((id) => stay.has(id));
+      if (env.length) log.push(`${String(env.length)} red(s) only in the main checkout, green in a clean worktree of the merge (environmental, warn only)`);
+    }
+  }
+  log.push(`tests/repo has ${String(reds.length)} red(s), ${String(fresh.length)} not failing on the pre-merge main (the rest warn only)`);
+  return { fresh, log };
 }

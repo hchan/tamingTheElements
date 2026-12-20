@@ -75,6 +75,8 @@ export interface GateQueue {
   ahead?(rawId: string): Promise<number>;
   /** The server's own state for the job; preferred over `queued` when present. */
   state?(rawId: string): Promise<'queued' | 'running' | 'final' | 'missing'>;
+  /** The server's exact state string (done, failed, cancelled, lost, ...), undefined when no row. */
+  rawState?(rawId: string): Promise<string | undefined>;
 }
 
 /** The real queue: the cpu-short lane through the job server client. poll() never blocks longer than POLL_TIMEOUT_MS. */
@@ -94,6 +96,7 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
     fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
     cancel: async (rawId, reason) => abortAfter(q().cancelRaw(rawId, reason), CALL_TIMEOUT_MS),
     state: async (rawId) => abortAfter(q().jobState?.(rawId) ?? Promise.reject(new CtlError('job state unsupported', NOT_RUN_UNREACHABLE)), CALL_TIMEOUT_MS),
+    rawState: async (rawId) => abortAfter(q().jobRawState?.(rawId) ?? Promise.resolve(undefined), CALL_TIMEOUT_MS),
     queued: async (rawId) => (await abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS)) > 0,
     ahead: async (rawId) => abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS),
   };

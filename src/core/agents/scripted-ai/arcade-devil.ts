@@ -2,8 +2,8 @@ import { TrapKind } from '../../data/arcade';
 import { DEVIL_OWNER, DUST_DEVIL_ENABLED, TRAP_BOX_PX, TRAP_PLACE_PX, TRAP_TRIGGER_PX } from '../../data/arcade-traps';
 import type { TrapView } from '../observation';
 
-/** Dark (AI usage rule for the Dust Devil, signature-slot3-cyclonius): Cyclonius's AI plants the devil on a foe at mid range. */
-export const ARCADE_AI_DEVIL_ON = false;
+/** Live (AI usage rule for the Dust Devil, signature-slot3-cyclonius): Cyclonius's AI plants the devil on a foe at mid range. */
+export const ARCADE_AI_DEVIL_ON = true;
 
 /** Nearest foe centre distance (px, Chebyshev) that still plants: inside this the foe is in melee reach and a melee hit hurts the devil. Estimate (72 place distance + 8 margin). */
 export const ARCADE_AI_DEVIL_MIN_PX = TRAP_PLACE_PX + 8;

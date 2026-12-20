@@ -20,3 +20,7 @@ Art redo of the near-square heroes to per-hero proportions, owned by the tte-art
 ## Decision 2026-12-16
 
 Owner delegated: keep as is; art-session-owned and blocked on art-director. Not moved.
+
+## Guard 2026-12-19
+
+`tests/repo/hero-face-sheet-aspect.test.ts` now fails loudly if a hero small sheet is not 4 square frames (what `.heroFace` 400% 100% needs) or if `.tsFace.tsPainted` stops using `background-size: contain` (see ideas/done/hero-face-sheet-aspect-guard-1219.md). The pan camera and HUD portrait checks remain.

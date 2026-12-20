@@ -267,7 +267,7 @@ describe('an Arcade match is Classic shifted by its freezes', () => {
       ),
       { numRuns: 40, seed: 0xa4c },
     );
-    expect(hits).toBe(35);
+    expect(hits).toBe(34); // was 35 before Dust Devil went live (SIM_VERSION 169)
   });
 
   it('Hurricane hit intervals (hitMask) run on the game clock across a freeze', () => {

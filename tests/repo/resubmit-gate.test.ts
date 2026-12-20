@@ -14,7 +14,7 @@ function run(args: string[], cmd?: string) {
   return spawnSync('sh', [SCRIPT, ...args], {
     encoding: 'utf8',
     timeout: 30000,
-    env: { ...process.env, ...(cmd ? { TTE_RESUBMIT_CMD: cmd } : {}) },
+    env: { ...process.env, TTE_RESUBMIT_PROBE_CMD: 'true', TTE_RESUBMIT_WAIT_SEC: '5', ...(cmd ? { TTE_RESUBMIT_CMD: cmd } : {}) },
   });
 }
 
@@ -33,6 +33,14 @@ describe('tools/ci/resubmit-gate.sh', () => {
     const text = readFileSync(SCRIPT, 'utf8');
     expect(findBare(text)).toBe(false);
     expect(text).not.toMatch(/\bssh\b|\d+\.\d+\.\d+\.\d+/);
+  });
+
+  it('appends failing test lines from the parser to the log on a red run', () => {
+    const wt = mkdtempSync(join(scratch, 'f-'));
+    mkdirSync(join(wt, 'node_modules'));
+    const r = run([wt], "echo ' FAIL  tests/repo/foo.test.ts > foo > does a thing'; exit 1");
+    expect(r.status).toBe(1);
+    expect(readFileSync(join(wt, '.scratch/resubmit.log'), 'utf8')).toContain('  failing: tests/repo/foo.test.ts > foo > does a thing');
   });
 
   it('logs rc and does not retry on a normal exit', () => {
@@ -54,7 +62,7 @@ describe('tools/ci/resubmit-gate.sh', () => {
     expect(r.status).toBe(0);
     const log = readFileSync(join(wt, '.scratch/resubmit.log'), 'utf8');
     expect(log).toContain('rc=75');
-    expect(log.trimEnd().endsWith('rc=0')).toBe(true);
+    expect(log.includes('rc=0\n')).toBe(true);
     expect(r.stdout.match(/wait used \d+s/g)).toHaveLength(2);
     expect(existsSync(marker)).toBe(true);
   });

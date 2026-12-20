@@ -12,12 +12,12 @@ import * as rules from './arcade-devil';
 import { SETUP } from './arcade-test-kit';
 
 // ArcadeTactics has no constructor seam for the dark devil rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off leaves the real defaults (dark).
+// arguments), so the call it makes is wrapped: `rule.on` appends both flags, off appends both flags false.
 const rule = { on: false };
 type Wanted = (...args: unknown[]) => boolean;
 const realWanted = rules.devilPlantWanted as unknown as Wanted;
 vi.spyOn(rules, 'devilPlantWanted').mockImplementation((...args: unknown[]) =>
-  rule.on ? realWanted(...args, true, true) : realWanted(...args));
+  rule.on ? realWanted(...args, true, true) : realWanted(...args, false, false));
 
 const TICKS = 120;
 const FOE_DX = 160;

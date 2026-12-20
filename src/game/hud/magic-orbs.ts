@@ -24,9 +24,9 @@ export function magicOrbs(value: number): MagicOrbs {
 /** Orbs the common Cleanse costs (mirrors `MAGIC_SPELLS[Cleanse]`; a test pins it). */
 export const CLEANSE_ORBS = 1;
 
-/** Orbs an elemental press costs for a weather kind: void (Remove) 1, every other kind 2 (mirrors `elementalSpell`; a test pins it). */
+/** Orbs an elemental press costs for a weather kind: void (Remove) and Stoneskin (kinds 0 and 3) 1, fire, water and air 2 (mirrors `elementalSpell`; a test pins it). */
 export function elementalOrbs(kind: number): number {
-  return kind === 5 ? 1 : 2;
+  return kind === 1 || kind === 2 || kind === 4 ? 2 : 1;
 }
 
 /** True once either team's magic has been above 0: with the flag off both stay 0 for the whole match, so nothing is drawn or dimmed. */

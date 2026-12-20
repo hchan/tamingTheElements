@@ -85,6 +85,7 @@ const tagLines = async (page: Page): Promise<string[][]> => {
 };
 
 test('Two players is a 3v3 duel: three hero selects each, both players tag with their own keys', async ({ page }) => {
+  test.slow(); // 25-35 s on SwiftShader alone, over the 60 s default on a loaded PC (raw-20261219-201643-short-ac4fd2)
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await expect(page.getByLabel('Player 2 hero 2')).toBeHidden();

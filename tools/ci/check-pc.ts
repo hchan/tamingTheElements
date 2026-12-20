@@ -7,7 +7,7 @@
  */
 import { changedFiles, parseBase } from './changed-files';
 import { usageExit } from './flag-arg';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newId } from './e2e-route-remote';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
@@ -21,18 +21,30 @@ import { redact } from './redact';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
+/** A new or changed spec: its per-file tier entry (tools/ci/test-tiers.json) is checked by test-tiers.test.ts. */
+const SPEC = /^tests\/(?:e2e\/[^/]+\.spec\.ts|repo\/[^/]+\.test\.ts)$/;
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
+const MQ_ADD = /^tools\/ci\/mq-add[^/]*$/;
+const MQ_ADD_TEST = /^mq-add(-[\w-]+)?\.test\.ts$/;
+
+/** The mq-add test files to add when a tools/ci/mq-add* file changed (mq-add.sh has no import edge for `vitest related`). */
+export function mqAddTests(changed: readonly string[], list: () => string[] = () => readdirSync('tests/repo')): string[] {
+  if (!changed.some((p) => MQ_ADD.test(p))) return [];
+  return list().filter((f) => MQ_ADD_TEST.test(f)).sort().map((f) => `tests/repo/${f}`);
+}
+
 /** Pure: the one bash line the PC job runs. Every step runs (so one log shows all reds); the exit is 1 if any failed. */
-export function buildCheckCommand(changed: readonly string[], exists: (p: string) => boolean = existsSync): string {
+export function buildCheckCommand(changed: readonly string[], exists: (p: string) => boolean = existsSync, listTests?: () => string[]): string {
   const live = changed.filter((p) => exists(p));
   const q = (xs: readonly string[]): string => xs.map(shellQuote).join(' ');
   const pnpm = 'corepack pnpm exec';
   const steps = ['corepack pnpm typecheck']; // the command merge:queue runs
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
-  const tests = live.filter((p) => TESTABLE.test(p));
+  const tests = [...new Set([...live.filter((p) => TESTABLE.test(p)), ...mqAddTests(live, listTests)])];
   if (tests.length) steps.push(`${pnpm} vitest related --run --passWithNoTests ${q(tests)}`);
+  if (live.some((p) => SPEC.test(p))) steps.push(`${pnpm} vitest run --project repo tests/repo/test-tiers.test.ts`);
   const script = ['rc=0', ...steps.map((s) => `${s} || rc=1`), 'exit $rc'].join('; ');
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }
@@ -69,9 +81,20 @@ export interface CheckDeps {
 
 /** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
 export async function runCheckPc(d: CheckDeps): Promise<number> {
+  let where = 'nowhere (PC job not run)';
+  const code = await runInner(d, (w) => { where = w; });
+  // Always the last line, also for exit 94/95 and docs-only, so a log without it is a dead run, not a quiet one.
+  if (!where.startsWith('PC ')) d.out(`check:pc ran on: ${where} -> exit ${String(code)}\n`);
+  return code;
+}
+
+/** How often the waiting line repeats while the job is queued or running. */
+export const WAIT_LINE_MS = 60_000;
+
+async function runInner(d: CheckDeps, setWhere: (w: string) => void): Promise<number> {
   const out = (s: string): void => d.out(`${s}\n`);
   const changed = d.changed();
-  if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); return 0; }
+  if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); setWhere('nowhere (docs-only diff)'); return 0; }
   const command = buildCheckCommand(changed);
   if (!(await d.queue.ready())) { out('check:pc: PC or job server not usable (not a verdict; no Mac fallback)'); return 94; }
   const id = d.newId();
@@ -93,11 +116,13 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
   out(`check:pc: submitted ${rawId} (tsc, eslint of changed files, vitest related; working tree snapshot)`);
   const now = d.now ?? Date.now;
   const t0 = now();
+  let lastWait = -Infinity;
   for (;;) {
     let rc: number | undefined;
     try { rc = await d.queue.poll(rawId); } catch (e) { out(`check:pc: lost the PC: ${redact(e instanceof Error ? e.message : String(e))}`); return 94; }
     if (rc !== undefined) {
-      if (NOT_RUN_RCS.includes(rc) || rc === 95) { out(`check:pc ran on: nowhere (PC job not run, exit ${String(rc)})`); return 94; }
+      if (NOT_RUN_RCS.includes(rc) || rc === 95) { setWhere(`nowhere (PC job ${rawId} not run, raw exit ${String(rc)})`); return 94; }
+      setWhere('PC ');
       const dest = join(d.dir, 'check-pc', id, 'out');
       let log = '';
       try {
@@ -113,6 +138,18 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
       out(first ? `check:pc FIRST FAILURE: ${first}` : 'check:pc FAIL: no file:line found; see the log tail below');
       if (!first) out(redact(log.split('\n').slice(-40).join('\n')));
       return 1;
+    }
+    if (now() - lastWait >= WAIT_LINE_MS) {
+      lastWait = now();
+      let st = 'queued or running';
+      try {
+        const n = d.queue.ahead ? await d.queue.ahead(rawId) : undefined;
+        const state = d.queue.state ? await d.queue.state(rawId) : undefined;
+        if (state === 'running') st = 'running';
+        else if (n !== undefined) st = n === 0 ? 'queued, next in line' : `queued behind ${String(n)}`;
+        else if (state) st = state;
+      } catch { /* position is optional */ }
+      out(`check:pc: waiting for ${rawId}: ${st}, ${String(Math.round((now() - t0) / 1000))} s`);
     }
     if (now() - t0 > PC_WAIT_MS) { await d.queue.cancel(rawId, "check:pc over 60 min").catch(() => undefined); out('check:pc: PC job over 60 min, cancelled'); return 94; }
   }
