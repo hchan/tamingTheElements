@@ -5,7 +5,45 @@
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { EXIT_NEW_REPO_RED } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_NEW_REPO_RED } from './mq-rc';
+
+export const CONFLICT_FILE = 'last-conflict.txt';
+
+/** Conflicted paths from `git status --porcelain`: unmerged codes only; DU/UD are modify/delete conflicts and get a `(modify/delete)` tag. */
+export function conflictEntries(porcelain: string): string[] {
+  const out: string[] = [];
+  for (const l of porcelain.split('\n')) {
+    const code = l.slice(0, 2);
+    if (!['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'].includes(code)) continue;
+    const path = l.slice(3).trim();
+    out.push(code === 'DU' || code === 'UD' ? `${path} (modify/delete)` : path);
+  }
+  return out;
+}
+
+/** Suffix for the `mq:` line on rc 4: ` conflicts=a, b (+N more)` (first 5 names), else ''. */
+export function conflictSuffix(rc: number, entries: readonly string[]): string {
+  if (rc !== EXIT_CONFLICT || entries.length === 0) return '';
+  const shown = entries.slice(0, 5).join(', ');
+  return ` conflicts=${shown}${entries.length > 5 ? ` (+${String(entries.length - 5)} more)` : ''}`;
+}
+
+export function writeConflicts(dir: string, entries: readonly string[]): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, CONFLICT_FILE), `${entries.join('\n')}\n`);
+}
+
+/** Read and clear the conflict note (a stale file must not leak into a later row). */
+export function takeConflicts(dir: string): string[] {
+  const p = join(dir, CONFLICT_FILE);
+  try {
+    const lines = readFileSync(p, 'utf8').split('\n').filter(Boolean);
+    rmSync(p, { force: true });
+    return lines;
+  } catch {
+    return [];
+  }
+}
 
 export const REPO_RED_FILE = 'last-repo-red.txt';
 

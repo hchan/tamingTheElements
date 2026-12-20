@@ -17,7 +17,7 @@ export type PcView =
 export type Policy = 'mac' | 'wait' | 'fail';
 
 export interface Ask {
-  kind: 'run' | 'smoke' | 'pages' | 'flake';
+  kind: 'run' | 'smoke' | 'pages' | 'flake' | 'vitest-browser';
   /** Tests selected, repeats included; undefined = unknown (not short). */
   tests: number | undefined;
   /** Lane the router would pick without a probe. */

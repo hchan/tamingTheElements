@@ -162,7 +162,8 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
         if (NOT_RUN_RCS.includes(rc)) return stop(`job not run, exit ${String(rc)}`, rc);
         d.out(`gate ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}\n`);
         if (rc !== 0) await noteInfra(d, rawId);
-        return rc === 0 ? 0 : 1;
+        // rc 124 (hard timeout) stays 124: not a verdict about the code, check:builder --pc-only may requeue it (rc124-requeue.ts).
+        return rc === 0 ? 0 : rc === 124 ? 124 : 1;
       }
       if (d.down && now() - lastDown >= PC_DOWN_CHECK_MS) {
         lastDown = now();
