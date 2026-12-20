@@ -164,7 +164,8 @@ export function branchDoneIsStale(slug: string, branch: string, git: Git): boole
   if (!base) return false;
   const inherited = gitOk(git, ['cat-file', '-e', `${base}:ideas/done/${slug}.md`]) !== undefined;
   const onMain = gitOk(git, ['cat-file', '-e', `main:ideas/done/${slug}.md`]) !== undefined;
-  return inherited && !onMain && gitOk(git, ['cat-file', '-e', `main:ideas/brainstorm/${slug}.md`]) !== undefined;
+  const reopened = ['brainstorm', 'in-progress'].some((d) => gitOk(git, ['cat-file', '-e', `main:ideas/${d}/${slug}.md`]) !== undefined);
+  return inherited && !onMain && reopened;
 }
 
 /**
