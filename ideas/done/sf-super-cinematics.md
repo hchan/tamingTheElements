@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -20,8 +20,12 @@ Add: tag cinematics alongside supers (tag-in and tag-out stingers); render-only,
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: tag-in and tag-out stingers.
+- DONE slice: tag-in and tag-out stingers (tag-out 436424c43, `src/game/hud/tag-out-fx.test.ts`; tag-in drop 65666815f, `src/game/views/tag-entry.test.ts`).
 
 ## Closed (2026-12-08, ideas-close-shipped-sweep-2)
 
 Shipped: super cut-in, KO slow-mo and punch-in, tag-out stinger (436424c43), tag-in drop-in (65666815f). Nothing open.
+
+## Outcome
+
+Super cut-in, KO slow-mo and punch-in, tag-out stinger and tag-in drop all shipped. Test: `src/game/hud/tag-out-fx.test.ts` (also `src/game/views/tag-entry.test.ts`).
