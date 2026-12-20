@@ -28,9 +28,9 @@ export function parseQueueLine(line: string): { branch: string; subject: string;
   return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
 }
 export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
-/** Next row to run: the head when not frozen; while the PC gate is frozen only a `--fix` row can land, so the first fix row (undefined when none, the runner then sleeps). */
+/** Next row to run: the first `--fix` row always goes first (a fix row queued behind non-fix rows starved for hours); with no fix row, the head when not frozen, nothing while the PC gate is frozen (the runner then sleeps). */
 export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
-  return frozen ? lines.find((l) => parseQueueLine(l).fix) : lines[0];
+  return lines.find((l) => parseQueueLine(l).fix) ?? (frozen ? undefined : lines[0]);
 }
 /** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
 export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
