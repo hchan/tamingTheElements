@@ -198,6 +198,7 @@
     "tour-challenges-survival.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tour-fight-match.spec.ts": { "sec": 5, "tests": 1, "srcTests": 1 },
     "tour-map-regions.spec.ts": { "sec": 10, "tests": 1, "srcTests": 2 },
+    "tour-result-screens-fit-viewport.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },
     "tour-splash-bench-layout.spec.ts": { "sec": 2, "tests": 1, "srcTests": 1 },
     "tour-stage-fits-viewport.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tour-tile-name-size.spec.ts": { "sec": 4, "tests": 2, "srcTests": 1 },
