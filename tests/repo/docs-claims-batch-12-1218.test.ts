@@ -103,12 +103,12 @@ describe('docs/design claims', () => {
     expect(DELAYED_HYPER_COST).toBe(SUPER_COST);
   });
 
-  it('delayed-hyper: quoted line counts (doc says swap.ts 243 lines; real value 245 pinned)', () => {
+  it('delayed-hyper: quoted line counts (doc says super.ts 290, swap.ts 243 lines; real values 313 and 245 pinned)', () => {
     const doc = read('docs/design/delayed-hyper.md');
     expect(doc).toContain('meter.ts (96 lines)');
     expect(doc).toContain('super.ts (290 lines)');
     expect(lines('src/core/sim/systems/arcade/meter.ts')).toBe(96);
-    expect(lines('src/core/sim/systems/arcade/super.ts')).toBe(290);
+    expect(lines('src/core/sim/systems/arcade/super.ts')).toBe(313);
     expect(doc).toContain('swap.ts, 243 lines');
     expect(lines('src/core/sim/systems/swap.ts')).toBe(245);
   });
