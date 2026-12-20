@@ -43,6 +43,7 @@ export function dropFlags(args: readonly string[], names: readonly string[]): st
 }
 /** Tests the filters select times the repeat count; undefined when Playwright cannot say. */
 export function testsOf(p: Parsed, count: Counter): number | undefined {
+  if (p.kind === 'vitest-browser') return undefined; // Playwright cannot count vitest tests; the lane is fixed
   const base = kindArgs(p);
   const n = count(p.kind === 'flake' ? dropFlags(base, ['--repeat', '--summary-json']) : dropFlags(base, ['--repeat-each']));
   return n === undefined ? undefined : n * repeatOf(base);
@@ -50,6 +51,7 @@ export function testsOf(p: Parsed, count: Counter): number | undefined {
 /** An argv token naming one spec file (not a :LINE filter). */
 export const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 export function pickLane(p: Parsed, count: Counter): LaneName {
+  if (p.kind === 'vitest-browser') return 'short';
   if (p.lane) return p.lane;
   if (p.full) return 'full';
   const n = testsOf(p, count);
