@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
 
@@ -107,6 +107,33 @@ describe('mq-add.sh guard wiring', () => {
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
     expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
+  });
+});
+
+describe('mq-add stale ancestor refusal', () => {
+  it('staleAncestors flags a deny-listed sha with another slug, not the tip own work', () => {
+    const c = (sha: string, subject: string) => ({ sha, subject });
+    const deny = '# bad\nb27579e66  # mutation audit\n';
+    const bad = c('b27579e66cb522f93f72a7f68f8f395352fc20d4', 'Mutation-audit ranking (mut-1)');
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (wp-1)'), bad], deny)).toEqual([bad]);
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (mut-1)'), bad], deny)).toEqual([]);
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (wp-1)')], deny)).toEqual([]);
+  });
+
+  it('mq-add.sh refuses a deny-listed ancestor with the rebuild advice, and ALLOW_STRAY skips it', () => {
+    const { repo, git } = tempRepo('mq-guard-stale-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Mutation-audit ranking (mut-1)');
+    const sha = git('rev-parse', 'HEAD').trim();
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-5)');
+    const denyFile = join(repo, 'deny.txt');
+    writeFileSync(denyFile, `${sha.slice(0, 9)}\n`);
+    const r = run(repo, ['feat'], { MQ_STALE_ANCESTORS_FILE: denyFile });
+    expect(r.status).toBe(79);
+    expect(r.stderr).toContain('git log --no-merges main..feat');
+    expect(r.stderr).toContain('cherry-picking');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+    expect(run(repo, ['feat'], { MQ_STALE_ANCESTORS_FILE: denyFile, MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
   });
 });
 
