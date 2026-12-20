@@ -12,4 +12,4 @@ Run these in one quiet PC window, each through the router in the foreground:
 2. [damage-numbers-setting-e2e-owed-run](damage-numbers-setting-e2e-owed-run.md): `corepack pnpm e2e -- tests/e2e/damage-numbers-setting.spec.ts --repeat-each=3` with SHOT_DIR set; look at the two shots.
 3. [axe-moderate-record-counts](axe-moderate-record-counts.md): `corepack pnpm e2e -- tests/e2e/a11y.spec.ts`; copy the `axe-moderate "<screen>": N [rule ids]` lines into tests/e2e/fixtures/axe-moderate.json.
 Acceptance: all three child ideas are moved to done (or re-filed with a measured cause); copy each `e2e ran on:` line.
-Why owed: PC short lane queued over 20 min each, see [pc-e2e-short-lane-starvation-1216](../in-progress/pc-e2e-short-lane-starvation-1216.md).
+Why owed: PC short lane queued over 20 min each, see [pc-e2e-short-lane-starvation-1216](pc-e2e-short-lane-starvation-1216.md).
