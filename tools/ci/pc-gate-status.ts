@@ -4,6 +4,7 @@ import { freshSubmitHint } from './pc-gate-stale';
 import { failureLabel, failureLines, needsReportLine, pendingLine, probeLine, tickStale, unreachableLine } from './pc-gate-logic';
 import { readStored, type StoredStatus } from './pc-gate-store';
 import { logFb } from './pc-gate-collect';
+import { readRows } from './builder-gate-ledger';
 import type { Deps } from './pc-gate';
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
@@ -96,4 +97,20 @@ export async function status(d: Deps): Promise<number> {
   const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);
   return 0;
+}
+
+/** Tick lines for uncollected PC check jobs submitted from builder worktrees (not main): worktree, job id, state, age. */
+export async function builderJobLines(d: Deps): Promise<string[]> {
+  let rows: ReturnType<typeof readRows>;
+  try { rows = readRows(d.dir).filter((r) => r.collected !== true && r.branch !== 'main'); } catch { return []; }
+  const out: string[] = [];
+  for (const r of rows) {
+    let state = 'unknown';
+    try {
+      state = (await withTimeout(d.queue.rawState?.(r.jobId) ?? Promise.resolve(undefined), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS)) ?? 'unknown';
+    } catch { /* PC unreachable: state stays unknown */ }
+    const age = r.submittedAt === undefined ? 'unknown age' : `${String(Math.round((d.now().getTime() - r.submittedAt) / 60_000))} min old`;
+    out.push(`pc-gate: builder job ${r.branch} ${r.jobId} ${state} (${age})`);
+  }
+  return out;
 }
