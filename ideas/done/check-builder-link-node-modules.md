@@ -1,4 +1,5 @@
 ---
+status: done
 priority: medium
 ---
 # check-builder links node_modules into a bare worktree
