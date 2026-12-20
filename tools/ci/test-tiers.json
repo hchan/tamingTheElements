@@ -41,6 +41,7 @@
     "tour-card-portraits.spec.ts": "P2",
     "hud-hotbar-key-order-shots.spec.ts": "P2",
     "tour-stage-fits-viewport.spec.ts": "P2",
+    "all-screens-fit-viewport.spec.ts": "P2",
     "tour-splash-bench-layout.spec.ts": "P2",
     "tour-result-screens-fit-viewport.spec.ts": "P2",
     "wall-tuck-shots.spec.ts": "P2",
