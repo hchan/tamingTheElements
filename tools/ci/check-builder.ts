@@ -111,6 +111,18 @@ export async function runPcRetryOnBusy(run: () => Promise<number | undefined>, p
   return run();
 }
 
+/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
+export function staleBaseLine(behind: number, allow = false): string | undefined {
+  if (!(behind > 0) || allow) return undefined;
+  return `check:builder: branch is ${String(behind)} commit(s) behind main; run git merge main first (TTE_GATE_ALLOW_STALE=1 to skip).`;
+}
+
+function behindMain(): number {
+  try {
+    return Number(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch { return 0; }
+}
+
 /** --pc-only: record the submitted job in the tte-gate ledger so coord:tick can collect the verdict after this wrapper dies (builder-gate-ledger.ts). Best effort. */
 export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | undefined): ReturnType<typeof realPcDeps> {
   return {
@@ -139,6 +151,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
     return 2;
   }
+  const stale = staleBaseLine(behindMain(), process.env['TTE_GATE_ALLOW_STALE'] === '1');
+  if (stale) { console.log(stale); return 9; }
   const base = parseBase(argv);
   const changed = changedFiles(base);
   const plan = planBuilder(changed);
