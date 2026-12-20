@@ -41,6 +41,7 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
+import { readNextOutput, writeNextOutput, pcQueueDepth, pcQueueLine, deferDeepQueue } from './pool-next-fast';
 import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -289,6 +290,24 @@ function main(seams: PoolCheckSeams = {}): number {
     return 0;
   }
   if (process.argv[2] === '--next') {
+    const cacheKey = (): string => `${process.argv.slice(2).join(' ')}|${resolve(gitRaw(['rev-parse', '--show-toplevel']).trim())}|${gitRaw(['rev-parse', 'main', 'HEAD']).trim().replace(/\s+/g, '+')}`;
+    const cacheFile = process.env.TTE_POOL_NEXT_CACHE_FILE || join(dirname(common), '.scratch', 'pool-next-output-cache.json');
+    const useCache = !process.env.TTE_POOL_NEXT_NO_CACHE;
+    let key = '';
+    if (useCache) {
+      try { key = cacheKey(); } catch { /* no key: no cache */ }
+      const hit = key ? readNextOutput(cacheFile, key, Date.now()) : undefined;
+      if (hit) { for (const l of hit.lines) console.log(l); return hit.code; }
+    }
+    const captured: string[] = [];
+    const realLog = console.log;
+    console.log = (...a: unknown[]): void => { captured.push(a.map(String).join(' ')); realLog(...a); };
+    let rc: number;
+    try { rc = nextRun(); } finally { console.log = realLog; }
+    if (useCache && key) writeNextOutput(cacheFile, key, Date.now(), rc, captured);
+    return rc;
+  }
+  function nextRun(): number {
     const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)
     const releasedStale = releaseStaleClaims(lockRootFor(common), staleProbe(common, gitRaw), Date.now());
     for (const l of releasedStale) console.log(l);
@@ -342,13 +361,18 @@ function main(seams: PoolCheckSeams = {}): number {
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''),
       (slug) => isClaudeOnly(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
-    try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
+    let pcDepth: number | undefined;
+    try { const pr = readCache(cacheFile(top), Date.now(), 600); pcState = pr?.state; pcDepth = pcQueueDepth(pr as { queued?: Record<string, unknown> } | undefined); } catch { /* no probe: hide nothing */ }
     const gatesUp = runningGates(join(common, 'tte-gate'));
     const gateWait = part.shown.map((c) => ({ c, why: runningGateReason(readTop(`ideas/brainstorm/${c.slug}.md`) ?? '', gatesUp) }));
     for (const w of gateWait) if (w.why) console.log(`${w.c.slug}: skipped, ${w.why}`);
     part.shown = gateWait.filter((w) => !w.why).map((w) => w.c);
+    const deferred = deferDeepQueue(part.shown, pcDepth, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
+    for (const l of deferred.lines) console.log(l);
+    part.shown = deferred.shown;
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     const out = { candidates: nextOutput(undefined, pcPart.shown), blocked: [] as string[], summary: [] as string[], rest: [] as string[] };
+    out.summary.push(pcQueueLine(pcDepth));
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.filter((c) => !c.notBuilder).map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden, claims.get('sim')?.slug) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
