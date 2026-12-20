@@ -28,7 +28,11 @@ export function strayCommits(commits: Commit[]): Commit[] {
   const tip = commits[0];
   if (!tip) return [];
   const tag = slugTag(tip.subject);
-  return commits.slice(1).filter((c) => c.subject !== 'wip-marker' && !(tag !== undefined && slugTag(c.subject) === tag));
+  const count = new Map<string, number>();
+  for (const c of commits) { const t = slugTag(c.subject); if (t !== undefined) count.set(t, (count.get(t) ?? 0) + 1); }
+  // Own: the tip's tag, a tag the tip subject names (fix-up "Fix lint of x-1 (x-fix)"), or a tag shared by several of the branch's commits.
+  const own = (t: string | undefined): boolean => t !== undefined && (t === tag || (count.get(t) ?? 0) > 1 || tip.subject.includes(t));
+  return commits.slice(1).filter((c) => c.subject !== 'wip-marker' && !own(slugTag(c.subject)));
 }
 
 export function strayMessage(branch: string, stray: Commit[]): string {
