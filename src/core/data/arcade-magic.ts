@@ -46,6 +46,8 @@ export const MAGIC_SPELLS: Readonly<Record<MagicSpell, MagicSpellData>> = {
   [MagicSpell.Remove]: { cost: 1000, lockTicks: 100 },
   [MagicSpell.Freeze]: { cost: 2000, lockTicks: 500 },
   [MagicSpell.Ember]: { cost: 2000, lockTicks: 750 },
-  [MagicSpell.Gale]: { cost: 2000, lockTicks: 750 },
+  // 1750 = the magic-off Gale pace. At 750 the AI recast Gale every ~1000 ticks and drained the shared team magic
+  // pool, starving the partner's Stoneskin, Cleanse and bench Heal (cyclonius/pax 2v2 with magic on).
+  [MagicSpell.Gale]: { cost: 2000, lockTicks: 1750 },
   [MagicSpell.Stoneskin]: { cost: 2000, lockTicks: 750 },
 };
