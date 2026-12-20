@@ -47,17 +47,23 @@ Remaining: slice B go-live (flip FREEZE_RIDER_ENABLED, SIM_VERSION bump, goldens
 
 - Triage 2026-12-16 (brainstorm-stale-triage-1216): still open, not closed. Slices A and ally heal are on main (d68a1e10c, 6b6de63cc); slice B go-live and "remove" need sim work (FREEZE_RIDER flag, SIM_VERSION, goldens) or a summon entity.
 
-## Plan (2026-12-18)
+## Plan (corrected 2026-12-20, archon-freeze-heal-remove-close-1220)
 
-Slices:
+The 2026-12-18 six-slice plan is mostly superseded by the archon-magic M-series (`docs/design/archon-magic.md`, parent `archon-magic-resource.md`):
 
-1. Data (done in this slice): `src/core/data/arcade-spells.ts`, dark flag `ARCHON_SPELLS_ENABLED`, constants (all estimates) and the pure `freezeInRange` and `nearestFoeTrap`. Nothing reads it yet.
-2. Freeze on water's elemental slot, dark. It shares Snag's `rootImmuneUntil`. A refusal keeps the press and does not stamp the cooldown.
-3. Remove on void's elemental slot, dark. It exports `endTrap` from trap.ts and shares one helper with trap-minion.
-4. AI and observation, dark.
-5. fx labels.
-6. Go-live: flip the flag, SIM_VERSION bump, goldens, a 64-seed balance check; GO only if no hero moves more than 5 pp.
+1. Data slice (`src/core/data/arcade-spells.ts`, `ARCHON_SPELLS_ENABLED`): superseded, now a dead duplicate of `src/core/data/arcade-magic.ts` (`FREEZE_TICKS` 40). See "Dead code" below.
+2. Freeze: superseded by M4, commit `db61f1b79` ("Archon magic M4: Freeze"), `src/core/sim/systems/arcade/spell-freeze.ts`, test `spell-freeze.test.ts`. Dark behind the `withMagic` ruleset flag.
+3. Remove: superseded by M5, commit `20dedad65` ("Add Remove spell"), `src/core/sim/systems/arcade/spell-remove.ts`. Dark behind `withMagic`.
+4. AI and observation: on main as M7b (commit `6730c41e3`, "Arcade magic AI casts"); follow-up test fix `magic-ai-easy-never-test-1219` (merged, `72afa4f0a`). No open idea file.
+5. fx labels: M6 HUD orbs (`src/game/hud/magic-orbs.ts`); follow-ups merged (`magic-orbs-rect-wrapped-label-1219`, `69afee64a`). No open idea file.
+6. Go-live of the spells: M11 in `docs/design/archon-magic.md`. There is NO separate M11 idea file; it lives in `ideas/brainstorm/archon-magic-resource.md` (M10c verdict NO GO: only pax breaks the 5.0 pp bar) and the retune idea `ideas/brainstorm/magic-retune-gale-lock-cyclonius-pax-1220.md`; also `m10c-magic-recheck-after-static-1219`, `magic-remeasure-2v2-cyclonius-pax-1220`, `archon-magic-review-minors-1219`.
 
-Notes: the bench heal already covers "heal an ally". Owner choice still open: the magic cost, against docs/design/archon-magic.md points 5 and 12.
+Ally heal ("heal an ally") is done: `ideas/done/support-bench-heal.md`.
+
+Dead code (not removed here; a later code slice): `src/core/data/arcade-spells.ts` and `ARCHON_SPELLS_ENABLED` have no reader outside their own test `src/core/data/arcade-spells.test.ts`; the only doc reference is the `ARCHON_SPELLS_ENABLED` row of `docs/design/dark-flags.md` (line 69), which also names slices 2 to 5. Retire the file, its test and that row together.
+
+Still open and covered by no other idea: slice B go-live, flip `FREEZE_RIDER_ENABLED` (`src/core/data/arcade.ts:467`, Kelp Lash), SIM_VERSION bump, goldens, balance (measured GO in `ideas/done/freeze-rider-golive-measure.md`; dark-flags row line 30). This idea stays in brainstorm for that, plus the dead-code retirement.
+
+Notes: the bench heal already covers "heal an ally". Owner choice on the magic cost is tracked in `archon-magic-resource.md`.
 
 - Progress 2026-12-19 (heal view slice, no code): audited and found the heal presentation already on main since slice A (d68a1e10c): `src/game/fx/heal-fx.ts` (HealWatch, pulse, motes, reduced-motion static ring) wired in `defence-view.ts`, tests `heal-fx.test.ts` and `heal-layer.test.ts`, shot spec `tests/e2e/heal-fx.spec.ts`. The "Presentation of heal: partial" row in the table above is stale. Freeze and remove remain.

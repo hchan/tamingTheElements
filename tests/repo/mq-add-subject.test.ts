@@ -34,4 +34,9 @@ describe('tools/ci/mq-add.sh', () => {
     const { repo, queue } = setup();
     expect(run(repo, queue, 'feat')).toBe('feat\tMerge Add the thing (wp-1)\n');
   });
+
+  it('--fix appends the third field the runner reads as a fix row', () => {
+    const { repo, queue } = setup();
+    expect(run(repo, queue, '--fix', 'feat', 'Merge custom (x)')).toBe('feat\tMerge custom (x)\t--fix\n');
+  });
 });

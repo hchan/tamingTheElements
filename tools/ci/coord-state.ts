@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
 import { parseWorktrees, unfinishedText } from './coord-worktrees';
 import { waitingPcJobsText } from './coord-pc-jobs';
+import { waitingOnGateText } from './coord-waiting-gate';
 import { readRuns } from './run-ledger';
 import { markMergedNotes } from './coord-ready-notes';
 import { branchGateText } from './coord-branch-gate';
@@ -358,11 +359,16 @@ function waitingPcJobsBlock(common: string): string {
   try { return waitingPcJobsText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), readRuns(join(common, 'tte-gate'))); } catch { return '(unavailable)'; }
 }
 
+function waitingOnGateBlock(): string {
+  try { return waitingOnGateText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain'))); } catch { return '(unavailable)'; }
+}
+
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
+    process.stdout.write(`\n== waiting on gate ==\n${waitingOnGateBlock()}\n`);
     process.stdout.write(`\n== waiting pc jobs ==\n${waitingPcJobsBlock(common)}\n`);
     process.stdout.write(`\n== branch gates ==\n${branchGateText('.')}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);

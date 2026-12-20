@@ -15,7 +15,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [controller-and-touch](../done/controller-and-touch.md)
 - [tutorial-and-help](../done/tutorial-and-help.md)
 - [sf-training-mode](../in-progress/sf-training-mode.md)
-- [replays-and-training](../in-progress/replays-and-training.md)
+- [replays-and-training](../done/replays-and-training.md)
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
 

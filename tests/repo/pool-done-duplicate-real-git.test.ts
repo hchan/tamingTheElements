@@ -73,4 +73,17 @@ describe('duplicate and stale branch detection against real git', () => {
     expect(branchDoneIsStale('re', 'inherits', git)).toBe(true);
     expect(branchDoneIsStale('fresh', 'moves', git)).toBe(false);
   });
+  it('a reopened idea that main moved back to ideas/in-progress is stale too', () => {
+    sh(['checkout', '-q', 'main']);
+    write('ideas/done/re2.md', 'done\n');
+    commit('ship re2');
+    sh(['checkout', '-q', '-b', 'inherits2', 'main']);
+    write('z2.txt', 'z\n');
+    commit('unrelated 2');
+    sh(['checkout', '-q', 'main']);
+    mkdirSync(join(dir, 'ideas/in-progress'), { recursive: true });
+    sh(['mv', 'ideas/done/re2.md', 'ideas/in-progress/re2.md']);
+    commit('triage re2 to in-progress');
+    expect(branchDoneIsStale('re2', 'inherits2', git)).toBe(true);
+  });
 });

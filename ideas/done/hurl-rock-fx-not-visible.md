@@ -14,4 +14,4 @@ size: S
 
 Also from the same shots: Hoof Crash draws as a spoke fan (no flat ground ring seen at tick 5; shoot later ticks), and the Lure Orb is small at game scale.
 
-Done: duplicate of [procedural-fx-hurl-rock-hoof-crash-visibility](../in-progress/procedural-fx-hurl-rock-hoof-crash-visibility.md) (rock enlarged, trail added; hoof ring fixed).
+Done: duplicate of [procedural-fx-hurl-rock-hoof-crash-visibility](procedural-fx-hurl-rock-hoof-crash-visibility.md) (rock enlarged, trail added; hoof ring fixed).
