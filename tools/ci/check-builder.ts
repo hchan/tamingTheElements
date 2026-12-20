@@ -9,6 +9,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { changedFiles, parseBase } from './changed-files';
 import { flagValue, usageExit } from './flag-arg';
+import { withStatusFile } from './pc-checks-status';
 import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
@@ -150,6 +151,11 @@ export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | u
   };
 }
 
+/** Mirrors the PC job's printed lines into the per-branch status file (pc-checks-status.ts, read by `pnpm pc:checks`). */
+function tracked(d: ReturnType<typeof realPcDeps>): ReturnType<typeof realPcDeps> {
+  return { ...d, out: withStatusFile(d.out, process.cwd()) };
+}
+
 export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [--mac] [--force] [--no-cache] [--pc-only --mq-subject "Merge <what> (<WP id>)"]';
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
@@ -197,7 +203,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
-    const once = (): Promise<number | undefined> => runOnPc(pcOnly ? ledgerDeps(realPcDeps(repoRoot()), mqSubject) : realPcDeps(repoRoot()));
+    const once = (): Promise<number | undefined> => runOnPc(tracked(pcOnly ? ledgerDeps(realPcDeps(repoRoot()), mqSubject) : realPcDeps(repoRoot())));
     const rc = pcOnly ? await runPcRetryOnBusy(() => runWithRc124Requeue(once, () => cachedQueueLength(repoRoot()))) : await once();
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
