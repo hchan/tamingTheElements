@@ -19,3 +19,7 @@ Small tooling gaps hit during the 2026-12-19/20 merge and refill loop. One slice
 
 Test: each slice adds a `tests/repo` case that fails without it.
 - done (check-builder result file): `pnpm check:builder` now writes `.scratch/check-builder-result.json` in the worktree when it ends, even on a red or a throw (`tools/ci/check-builder-result.ts`, wired through `runWithResultFile` in check-builder.ts). Fields: `sha` (HEAD), `exit`, `gateRanOn` (the last `gate ran on:` line), `jobId` (from `gate: submitted <id>`) and `finishedAt` (ISO). The coordinator can read it after the builder agent has ended. Test: `tests/repo/check-builder-result-file.test.ts`.
+- `pool:check --next`: annotate briefs that are queued, in flight or already fixed on a queued branch, and print how many unblock when the held sim slot frees.
+- `pool:check --claim`: accept an idea file that exists only on the builder's branch (today exit 13). DONE: `--branch <name>` reads the idea via `git show` (tools/ci/pool-check-branch.ts, tests/repo/pool-check-branch.test.ts).
+- e2e durations sync: touch only the branch's own specs.
+- Investigate why non-fix rows landed during the 22:30-07:00 freeze.

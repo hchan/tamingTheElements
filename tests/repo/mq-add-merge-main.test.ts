@@ -134,3 +134,14 @@ describe('stray base commits are rebuilt (real git)', () => {
     expect(git(wt, 'ls-files')).toContain('own.txt');
   });
 });
+
+describe('missing worktree', () => {
+  it('git status failing in a pruned worktree refuses cleanly instead of crashing', () => {
+    const runner = (_cwd: string, ...args: string[]) => (args[0] === 'worktree'
+      ? { stdout: 'worktree /main\n\nworktree /gone\nbranch refs/heads/b\n', status: 0 }
+      : args[0] === 'rev-list' ? { stdout: '3\n', status: 0 } : { stdout: undefined, status: 128 });
+    const r = mergeMainIfBehind('b', gitDeps('/main', runner));
+    expect(r.rc).toBe(MQ_ADD_NOT_QUEUED_RC);
+    expect(r.message).toBe('mq-add: NOT queued (worktree for b missing; run `git worktree add <path> b`)');
+  });
+});
