@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 priority: medium
 class: process
@@ -13,3 +13,11 @@ Evidence (2026-12-20): `ideas-one-folder-per-slug-1220` passed the builder's `ga
 - Test: a unit test of the selection that fails on old main (new ideas-* file in the diff selects the pins test).
 - Acceptance: `pnpm gate:fast` on a branch that adds an unlisted ideas-* test goes red before the merge.
 - Size: S, files `tools/ci/gate-fast.ts` and its test only.
+
+## Outcome
+
+`gate:fast` now adds a `test:ideas-pins` step (tests/repo/gate-fast-ideas-pins.test.ts) when the diff adds or renames an ideas-*, docs-idea* or known-red-ideas-exist test (`ideasPinTestAdded` in tools/ci/gate-fast.ts). Test: tests/repo/gate-fast-pins.test.ts.
+
+## Outcome
+
+`gate:fast` now adds a `test:ideas-pins` step (tests/repo/gate-fast-ideas-pins.test.ts) when the diff adds or renames an ideas-*, docs-idea* or known-red-ideas-exist test (`ideasPinTestAdded` in tools/ci/gate-fast.ts). Test: tests/repo/gate-fast-pins.test.ts.
