@@ -40,6 +40,9 @@ describe('mq-add-guard pure helpers', () => {
     expect(strayCommits([c('Do it (x-1)'), c('Other work (y-2)')]).map((s) => s.subject)).toEqual(['Other work (y-2)']);
     expect(strayCommits([c('untagged'), c('another')]).map((s) => s.subject)).toEqual(['another']);
     expect(strayCommits([])).toEqual([]);
+    // a fix-up tip with another tag does not make the branch's earlier commits stray
+    expect(strayCommits([c('Fix lint of x-1 (x-fix)'), c('Do it (x-1)')])).toEqual([]);
+    expect(strayCommits([c('Fix (a-fix)'), c('Do it (a)'), c('More (a)')])).toEqual([]);
   });
 
   it('pins the row text format: line number, depth, oldest age', () => {

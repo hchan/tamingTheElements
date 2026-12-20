@@ -1,5 +1,6 @@
 #!/bin/sh
 # usage: mq-add.sh <branch> ["<subject>"]
+#        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
 #        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
@@ -47,6 +48,8 @@ case "$1" in
     exit 1 ;;
 esac
 
+fixfield=""
+if [ "$1" = "--fix" ]; then fixfield="$(printf '\t--fix')"; shift; fi
 branch="$1"
 subject="$2"
 mq_cwd="$PWD"
@@ -99,7 +102,7 @@ tipsub=$(git log -1 --format=%s "$branch" --)
 git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.test\.ts$' | (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-test-delete-hint.ts "$branch" "$tipsub") || true
 # Refuse a branch whose tests/repo test runs git init without the identity helper (rc=21 after merge otherwise).
 if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-identity-precheck.ts" "$branch") || exit 3; fi
-if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
+if ! printf '%s\t%s%s\n' "$branch" "$subject" "$fixfield" >> "$queue"; then
   echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
   exit 1
 fi

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gitInit } from './helpers/git-fixture';
-import { MQ_ADD_NOT_QUEUED_RC, mergeMainIfBehind, type MergeMainDeps } from '../../tools/ci/mq-add-merge-main';
+import { MQ_ADD_NOT_QUEUED_RC, TIERS_FILE, mergeMainIfBehind, mergeTiers, type MergeMainDeps } from '../../tools/ci/mq-add-merge-main';
 
 const fake = (o: Partial<MergeMainDeps> & { log?: string[] }): MergeMainDeps => ({
   behind: () => 3,
@@ -42,6 +42,23 @@ describe('mergeMainIfBehind (injected git)', () => {
   });
   it('no own worktree: left to the stale-base check', () => {
     expect(mergeMainIfBehind('b', fake({ worktreeOf: () => undefined }))).toEqual({ rc: 0 });
+  });
+});
+
+describe('test-tiers.json auto-resolve', () => {
+  const t = (files: Record<string, string>): string => JSON.stringify({ schema: 1, files }, null, 2) + '\n';
+  it('mergeTiers keeps both sides added lines and honours deletions', () => {
+    const out = mergeTiers(t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1' }), t({ 'a.spec.ts': 'P1', 'old.spec.ts': 'P1', 'b.spec.ts': 'P2' }), t({ 'a.spec.ts': 'P1', 'c.spec.ts': 'P2' }));
+    expect(JSON.parse(out as string).files).toEqual({ 'a.spec.ts': 'P1', 'b.spec.ts': 'P2', 'c.spec.ts': 'P2' });
+    expect(mergeTiers('{', t({}), t({}))).toBeUndefined();
+  });
+  it('a conflict only in test-tiers.json is resolved, syncs durations and queues', () => {
+    const log: string[] = [];
+    const r = mergeMainIfBehind('b', fake({ merge: () => false, conflictFiles: () => [TIERS_FILE], resolveTiers: () => { log.push('resolve'); return true; }, syncDurations: () => { log.push('sync'); }, log }));
+    expect(r.rc).toBe(0);
+    expect(log).toEqual(['resolve', 'sync']);
+    const o = fake({ merge: () => false, conflictFiles: () => [TIERS_FILE, 'x.ts'], resolveTiers: () => true, log });
+    expect(mergeMainIfBehind('b', o).rc).toBe(4);
   });
 });
 
