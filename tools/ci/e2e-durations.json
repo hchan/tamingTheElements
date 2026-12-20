@@ -98,6 +98,7 @@
     "hero-facing-end-shots.spec.ts": { "sec": 40, "tests": 2, "srcTests": 2 },
     "hero-facing-move-shots.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "hero-facing-shots.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
+    "hero-facing-sweep.spec.ts": { "sec": 1800, "tests": 25, "srcTests": 25 },
     "hero-portrait-shot.spec.ts": { "sec": 125, "tests": 8, "srcTests": 1 },
     "hero-scale.spec.ts": { "sec": 190, "tests": 4, "srcTests": 2 },
     "hero-trap-row.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },

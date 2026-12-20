@@ -211,6 +211,7 @@
     "idle-aura-shots.spec.ts": "P2",
     "turn-flip-shots.spec.ts": "P2",
     "hero-facing-shots.spec.ts": "P2",
+    "hero-facing-sweep.spec.ts": "P2",
     "hero-facing-action-shots.spec.ts": "P2",
     "hero-facing-end-shots.spec.ts": "P2",
     "hero-facing-move-shots.spec.ts": "P2",
