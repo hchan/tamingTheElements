@@ -14,8 +14,8 @@ import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
 import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, type QueueIo, skipLine, isStaleBase, staleBaseArgs, keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
-import { gitHealDeps, healDeletedTests } from './mq-auto-merge-main';
-import { EXIT_DELETED_TESTS } from './mq-rc';
+import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merge-main';
+import { EXIT_DELETED_TESTS, EXIT_SILENT_REVERT } from './mq-rc';
 import { sleep } from '../sleep';
 
 async function main(): Promise<void> {
@@ -31,6 +31,7 @@ async function main(): Promise<void> {
   const tmp = `${q}.rewrite.tmp`;
   const io: QueueIo = { read: () => readFileSync(q, 'utf8'), size: () => statSync(q).size, writeTmp: (t) => writeFileSync(tmp, t), commit: () => renameSync(tmp, q) };
   const healed = new Set<string>(); // rc 9 auto-heal runs once per branch
+  const retried20 = new Set<string>(); // rc 20 merge-main retry runs once per branch
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
@@ -65,6 +66,10 @@ async function main(): Promise<void> {
         console.log(`mq: ${branch} rc=9 auto-healed (merged main, restored deleted test files); requeued once`);
         continue; // the row stays; the next pass re-runs merge:queue
       }
+    }
+    if (mergeRc === EXIT_SILENT_REVERT && retrySilentRevert(branch, retried20, gitHealDeps)) {
+      console.log(`mq: ${branch} rc=20 merged main into the branch; requeued once`);
+      continue;
     }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);

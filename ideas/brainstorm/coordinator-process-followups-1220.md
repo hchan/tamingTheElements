@@ -23,3 +23,5 @@ Test: each slice adds a `tests/repo` case that fails without it.
 - `pool:check --claim`: accept an idea file that exists only on the builder's branch (today exit 13). DONE: `--branch <name>` reads the idea via `git show` (tools/ci/pool-check-branch.ts, tests/repo/pool-check-branch.test.ts).
 - e2e durations sync: touch only the branch's own specs.
 - Investigate why non-fix rows landed during the 22:30-07:00 freeze.
+- DONE slice: rc=20 retry (mq-runner merges main into the branch and requeues once; tests/repo/mq-runner-rc20-retry.test.ts)
+- DONE slice: rc=21 names (mq-repo-red-note.ts, already on main)
