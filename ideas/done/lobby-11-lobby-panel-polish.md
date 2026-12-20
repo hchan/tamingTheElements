@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 priority: low
 sim: no
@@ -46,7 +46,7 @@ Done: the row being joined gets class `onlineLobbyJoining` and the list `aria-bu
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: share-code and remaining blocked polish items, plus the owed router run (PC unreachable, exit 94).
+- DONE slice: share-code and remaining polish shipped (evidence: HostedGame.private in src/game/net/ws/lobby-state.ts:30, "Game code" line in src/game/app/online-lobby-view.ts:159); the owed router run went green on the PC (exit 0).
 
 ## Progress (2026-12-01, branch worktree-agent-a629137cf1ff8b5f4, focus-order slice)
 
@@ -65,3 +65,7 @@ Checked every "Not done" item against main: the demo flag, Playwright spec, Tab 
 Done: share code only for private games. `HostedGame.private` (set from `openingPrivate`, which `privateStep` create sets; ROOM_OPEN games are public); the view shows "Game code: ABC 234" (formatRoomCode) only on my own private hosted game. Demo: `&lobbyHost=private|public`. Tests: dom, lobby-state, lobby-private, spec. Router run green (PC, exit 0); the screenshot is written on the PC and was not fetched back. No slice remains; moved to done.
 ## Progress (2026-12-01, branch worktree-agent-a7c67b337377bc135, re-check)
 Re-checked main af9eab09a: focus order and Tab wrap are shipped (see done/lobby-11-tab-wrap-stale-rows). Share code for private games is still unbuildable: `HostedGame` carries a `code` but no public/private flag, `online-lobby-view.ts` never renders it, and `lobby-private.ts` (`privateStep`, `formatRoomCode`) is not wired into the panel. Needs a view-level private-room entry first. No code changed. Idea stays in brainstorm.
+
+## Outcome
+
+Every slice shipped: demo flag and spec, tab order and wrap, refresh focus, joining state, private-only share code. The 12-01 "unbuildable" re-check was out of date. Test: src/game/app/online-lobby-view.dom.test.ts.
