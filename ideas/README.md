@@ -31,6 +31,8 @@ priority: high | medium | low
 ---
 ```
 
+**`class: visual` (owner, 2026-12-19).** An idea whose result a player sees (art, HUD, menus, arenas, fx) carries `class: visual` in its front matter. Once done (added on or after 2026-12-19), its `## Outcome` must name a real-game screenshot, a .png path under docs/qa/, .scratch/shots/ or a nightly artefact dir; `tests/repo/ideas-visual-evidence.test.ts` fails otherwise. Reviewers open the screenshot.
+
 Part-done ideas: record slices in `## Progress` as `- DONE slice: <what>` and `- OPEN slice: <what>` (a slice letter or note before the colon is fine, e.g. `- OPEN slice B (sim yes): ...`, and the bullet may sit under any heading); `pool:check --next` hides an idea with DONE lines and no OPEN line.
 
 There is **no cap**: record every idea and todo, however many, including ones the assistant thinks of itself (owner decision 2026-11-12). `tests/repo/ideas-queue.test.ts` checks that each status matches its folder, and `tests/repo/ideas-priority.test.ts` that open ideas carry one priority line. Detailed designs still belong in `docs/FUN-DESIGN.md`; an idea file links to its row.

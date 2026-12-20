@@ -49,6 +49,7 @@ esac
 
 branch="$1"
 subject="$2"
+mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
 ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
 if [ "$ahead" = 0 ]; then
@@ -67,6 +68,11 @@ if ! command -v corepack >/dev/null 2>&1; then
   echo "mq-add: corepack not found on PATH, cannot run the guard; $branch is NOT queued" >&2
   exit 70
 fi
+# Merge main into a behind branch first (tools/ci/mq-add-merge-main.ts): a stale branch would fail the runner with rc=20.
+# A conflict or a dirty worktree aborts and queues nothing (exit 4). Never touches the main checkout.
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-merge-main.ts "$branch" "$mq_cwd")
+mrc=$?
+[ "$mrc" = 0 ] || exit "$mrc"
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts guard "$branch" "$repo")
 grc=$?
 if [ "$grc" != 0 ]; then
@@ -91,6 +97,8 @@ fi
 # Hint (not a refusal) when the branch deletes test files and the tip subject lacks split/delete/remove/drop/move: the runner would give rc=9.
 tipsub=$(git log -1 --format=%s "$branch" --)
 git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.test\.ts$' | (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-test-delete-hint.ts "$branch" "$tipsub") || true
+# Refuse a branch whose tests/repo test runs git init without the identity helper (rc=21 after merge otherwise).
+if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-identity-precheck.ts" "$branch") || exit 3; fi
 if ! printf '%s\t%s\n' "$branch" "$subject" >> "$queue"; then
   echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
   exit 1

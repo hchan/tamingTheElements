@@ -14,7 +14,7 @@ export const IDEAS_PIN_TESTS = [
   'tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-shipped.test.ts', 'tests/repo/ideas-stale.test.ts',
   'tests/repo/ideas-folders.test.ts', 'tests/repo/ideas-no-done-twin.test.ts', 'tests/repo/ideas-no-repeated-lines.test.ts',
   'tests/repo/ideas-no-todo-body.test.ts', 'tests/repo/known-red-ideas-exist.test.ts',
-  'tests/repo/ideas-added-date.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/ideas-priority.test.ts', 'tests/repo/ideas-epic-slice-status.test.ts', 'tests/repo/ideas-report-cli.test.ts', 'tests/repo/ideas-readme-claims.test.ts', 'tests/repo/ideas-front-matter-status.test.ts',
+  'tests/repo/ideas-added-date.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/ideas-priority.test.ts', 'tests/repo/ideas-epic-slice-status.test.ts', 'tests/repo/ideas-report-cli.test.ts', 'tests/repo/ideas-readme-claims.test.ts', 'tests/repo/ideas-front-matter-status.test.ts', 'tests/repo/ideas-visual-evidence.test.ts',
   'tests/repo/docs-ideas-links.test.ts', 'tests/repo/docs-idea-paths.test.ts',
 ] as const;
 
