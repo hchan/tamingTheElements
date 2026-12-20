@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -18,7 +18,7 @@ The Training readout (src/game/app/training-frame-data.ts) estimates startup = d
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: the sim cast-phase trace for true startup frames (sim brief, blocked by the not-pushed rule).
+- DONE slice: the sim cast-phase trace for true startup frames was closed as won't-do ([training-frame-data-sim-cast-phase](../done/training-frame-data-sim-cast-phase.md); the measured trace table in tests/repo/frame-trace-table.test.ts covers startup without a src/core change).
 
 ## Remaining (2026-12-10, training-frame-data-cast-trace-slice)
 
@@ -37,3 +37,7 @@ Shipped slices: [readout](../done/training-frame-data-readout.md), [trace-slice]
 [elemental-trap-rows](../done/training-frame-data-elemental-trap-rows.md), [run-row](../done/training-frame-data-run-row.md),
 [dash-guard](../done/training-frame-data-dash-guard.md). The "slots 2+" item was corrected in triage (every hero has 2 slots, both traced).
 Remaining optional sim-side item filed as [training-frame-data-sim-cast-phase](../done/training-frame-data-sim-cast-phase.md).
+
+## Outcome
+
+All slices shipped; the sim cast-phase item is closed as won't-do. Test: `tests/repo/frame-trace-table.test.ts` (measured trace table behind the Training readout), plus `tests/repo/frame-trace-buff-deterministic.test.ts` and `tests/repo/frame-trace-heal.test.ts`.
