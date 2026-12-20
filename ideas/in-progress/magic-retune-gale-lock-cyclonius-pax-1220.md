@@ -19,3 +19,5 @@ Optional: ArcadeView `magic` field (observation.ts:415) so Gale casts only from 
 Risks: fiara -3.6 and curomo +4.5 are near the bar; one sim-changing agent at a time.
 
 Task 1 outcome (2026-12-19): Gale lockTicks 750 -> 1750 in arcade-magic.ts with comment; new test in magic-spells.test.ts (fails on old data, passes now); existing 2000-cost test now reads each hero spell lock. No SIM_VERSION bump, no golden change. Tasks 2 and 3 remain (coordinator measures).
+
+Task 3 outcome (2026-12-20): Stoneskin cost 2000 -> 1000, lockTicks 750 -> 1750 in arcade-magic.ts with comment; new test 'Stoneskin costs 1000 with a 1750-tick lock: a second cast is refused until then' in src/core/sim/systems/arcade/magic-spells.test.ts; the cost/lock test now reads each spell's cost. No SIM_VERSION bump, no golden change. Coordinator measures.
