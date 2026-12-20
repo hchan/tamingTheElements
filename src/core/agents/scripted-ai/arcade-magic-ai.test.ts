@@ -65,7 +65,9 @@ describe('AI magic casts (M7b)', () => {
     expect(want(off)).toBe(false);
   });
 
-  it('Easy never casts', () => {
-    expect(elementalSensible(AI_EASY, arcadeOf(duel('curomo', true)), 900, 200)).toBe(false);
+  it('Easy never casts: on one state where Normal casts, Easy does not', () => {
+    const view = arcadeOf(duel('curomo', true));
+    expect(elementalSensible(AI_NORMAL, view, 900, 200)).toBe(true);
+    expect(elementalSensible(AI_EASY, view, 900, 200)).toBe(false);
   });
 });
