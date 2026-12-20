@@ -57,18 +57,19 @@ describe('magic spend gates (M3)', () => {
     expect(of(step(w, [0, 0]), SimEventKind.cleanse)).toHaveLength(1);
   });
 
-  it('Ember, Gale and Stoneskin cost 2000 and use their table lock; 1000 refuses', () => {
+  it('Ember and Gale cost 2000, Stoneskin costs 1000; each uses its table lock; a short pool refuses', () => {
     const spells = { sindarosa: MagicSpell.Ember, cyclonius: MagicSpell.Gale, pax: MagicSpell.Stoneskin };
     for (const hero of ['sindarosa', 'cyclonius', 'pax'] as const) {
       const w = duel([hero], true, hero === 'pax' ? 'sindarosa' : 'pax');
-      setPool(w, 1000);
+      const cost = MAGIC_SPELLS[spells[hero]].cost;
+      setPool(w, cost - 10);
       expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(0);
       expect(w.state.arcade[ArcadeE.elemReadyAt]).toBe(0);
       expect(pending(w.state, 0, Press.elemental)).toBe(true);
-      setPool(w, 2000);
+      setPool(w, cost);
       const g = now(w.state);
       expect(of(step(w, [0, 0]), SimEventKind.elementalCast)).toHaveLength(1);
-      expect(spent(2000, pool(w), 2000)).toBe(true);
+      expect(spent(cost, pool(w), cost)).toBe(true);
       expect(w.state.arcade[ArcadeE.elemReadyAt]).toBe(g + MAGIC_SPELLS[spells[hero]].lockTicks);
     }
   });
@@ -87,6 +88,24 @@ describe('magic spend gates (M3)', () => {
     }
     expect(casts).toBe(0);
     setPool(w, 10_000);
+    let later = 0;
+    for (let i = 0; i < 8; i++) { setPool(w, 10_000); later += of(step(w, [(i & 1) ? 0 : Cmd.elemental, 0]), SimEventKind.elementalCast).length; }
+    expect(later).toBeGreaterThanOrEqual(1);
+  });
+
+  it('Stoneskin costs 1000 with a 1750-tick lock: a second cast is refused until then', () => {
+    expect(MAGIC_SPELLS[MagicSpell.Stoneskin]).toEqual({ cost: 1000, lockTicks: 1750 });
+    const w = duel(['pax'], true, 'sindarosa');
+    setPool(w, 10_000);
+    expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(1);
+    const first = now(w.state) - 1;
+    let casts = 0;
+    while (now(w.state) < first + 1750 - 1) {
+      setPool(w, 10_000);
+      w.state.hp[0] = 100_000;
+      casts += of(step(w, [(now(w.state) & 1) ? Cmd.elemental : 0, 0]), SimEventKind.elementalCast).length;
+    }
+    expect(casts).toBe(0);
     let later = 0;
     for (let i = 0; i < 8; i++) { setPool(w, 10_000); later += of(step(w, [(i & 1) ? 0 : Cmd.elemental, 0]), SimEventKind.elementalCast).length; }
     expect(later).toBeGreaterThanOrEqual(1);

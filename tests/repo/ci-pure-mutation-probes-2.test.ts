@@ -52,7 +52,7 @@ describe('coord-tick pure parts', () => {
     return { code, out };
   };
   it('load1 of exactly 28 says launch nothing', () => {
-    expect(tick({ run: run({}), load1: () => 28, mergesSinceLastTick: () => 0 })[0]).toBe('load1 28.0 (>= 28: launch nothing)');
+    expect(tick({ run: run({}), load1: () => 28, mergesSinceLastTick: () => 0 })).toEqual(['load 28.0: no launch, no merges']);
   });
   it('two candidates are starved, three are not', () => {
     expect(starvedLine('candidate a\ncandidate b')).toContain('pool STARVED: 2 candidates');
