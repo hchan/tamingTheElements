@@ -12,3 +12,8 @@ priority: medium
 - Slice: a `tests/repo` test that fails when a spec waits on a view-dependent predicate (`__TTE__` status/ring state) without first awaiting the lazy view (`waitForArena`-style helper), or a helper that status-ring and sibling specs share.
 - Close this idea only after the 23:00 nightly shows `status-ring.spec.ts` green on a sha containing 9fbcd9d77.
 - Files: `tests/e2e/status-ring.spec.ts`, one new `tests/repo/*.test.ts`. Tools/tests only, no sim change.
+
+## Outcome (slice 1, idea stays open)
+
+- Guard: `tests/repo/e2e-status-view-wait-guard.test.ts` fails on the pre-fix status-ring spec text (no `statusFx() !== undefined` wait before the first `arena.step(`) and passes on the current spec. `status-ring-water-slow.spec.ts` reads rings without the wait and is listed as known-unguarded (ratchet); follow-up: add the wait there and drop the entry.
+- Close only after the 23:00 nightly shows `status-ring.spec.ts` green on a sha containing 9fbcd9d77.
