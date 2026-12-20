@@ -93,3 +93,4 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../done/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../done/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Members: [weather-particle-art](../done/weather-particle-art.md), [idle-element-auras](../in-progress/idle-element-auras.md), [idle-echo-afterimage](../done/idle-echo-afterimage.md)
 - Members: [dynamic-weather-during-match](../done/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../done/element-gems-powerups.md)
+- [tilemap-environments](../done/tilemap-environments.md) (done): Randomised tilemap environments. Fire, water, air, earth arenas as seeded tile maps with better art.
