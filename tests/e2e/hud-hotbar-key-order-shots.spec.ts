@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Hotbar key order (hud-hotbar-key-order-1220): the Arcade bar's number-key labels ascend left to right. The label order itself is pinned by
 // src/game/hud/action-bar-key-order.dom.test.ts; this spec takes real-game screenshots of the bar when SHOT_DIR is set (SHOT_TAG names before/after).
@@ -19,7 +19,7 @@ async function fight(page: Page, team: '1' | '2'): Promise<void> {
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(100)`);
-  await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+  await frames(page);
 }
 
 for (const [w, h] of [[1280, 720], [1920, 1080]] as const) {
