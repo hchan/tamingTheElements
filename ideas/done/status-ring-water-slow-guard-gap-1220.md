@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 size: S
 priority: low
@@ -11,4 +11,7 @@ priority: low
 
 - Slice: add the poll to that spec, then drop it from `KNOWN_UNGUARDED`.
 - Files: `tests/e2e/status-ring-water-slow.spec.ts`, `tests/repo/e2e-status-view-wait-guard.test.ts`. Run the spec via `pnpm e2e -- <spec>` (PC only).
-- Blocked by: the guard branch landing on main.
+
+## Outcome
+
+status-ring-water-slow.spec.ts now polls statusFx() !== undefined (60 s) after every waitForArena, before the first arena.step(; KNOWN_UNGUARDED is empty. Guard test: tests/repo/e2e-status-view-wait-guard.test.ts (fails if the poll line is removed).
