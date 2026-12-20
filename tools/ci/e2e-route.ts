@@ -357,6 +357,12 @@ export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
   return dirty ? 'worktree has uncommitted changes: the run tests a snapshot, not HEAD; commit first for proof' : undefined;
 }
 
+/** Refusal text when the worktree is dirty, the run is not the full lane and `--allow-dirty` is absent; else undefined. */
+export function dirtyRefusal(dirtyNote: string | undefined, p: Pick<Parsed, 'full' | 'lane' | 'allowDirty'>): string | undefined {
+  if (!dirtyNote || p.allowDirty || p.full || p.lane === 'full') return undefined;
+  return 'refusing to queue: the worktree has uncommitted tracked changes, so the run is NOT proof for HEAD; commit first, or pass --allow-dirty to run the snapshot anyway';
+}
+
 /** Local hour after which a PC run collides with the 23:00 nightly full e2e. */
 export const LATE_SUBMIT_HOUR = 23;
 /** Estimated PC minutes for a full or flake lane run (estimate, not measured). */
@@ -399,7 +405,9 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     if (p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status) return await runPc(p, env, cwd, d, ctl.signal);
     const dirty = dirtyWorktreeNote(spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' }).stdout ?? '');
-    if (dirty) process.stderr.write(`${dirty}\n`);
+    const dirtyStop = dirtyRefusal(dirty, p);
+    if (dirty) process.stderr.write(`NOT proof for HEAD: ${dirty}\n`);
+    if (dirtyStop) throw new UsageError(dirtyStop);
     const file = cacheFile(cwd);
     const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
     if (flag) {
