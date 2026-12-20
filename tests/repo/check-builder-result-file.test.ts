@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ describe('check:builder result file', () => {
     expect(r.jobId).toBeNull();
   });
   it('writes the file even when main fails or throws', async () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(join(resolve('.scratch'), 'cbr-'));
     const f = join(dir, 'sub', 'r.json');
     expect(await runWithResultFile(() => { void process.stdout.write(OUT); return Promise.resolve(1); }, f)).toBe(1);
