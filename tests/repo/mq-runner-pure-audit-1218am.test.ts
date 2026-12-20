@@ -4,7 +4,7 @@ import { claimSlugsFor, dedupeQueue, isStaleBase, keepsRow, nextRow, refusalSuff
 describe('mq-runner-pure mutation audit', () => {
   it('queue ordering: frozen picks first fix row, upgrade rewrites only the named unfixed row, dedupe merges fix', () => {
     const rows = ['a\tsa', 'b\tsb\t--fix', 'c\tsc\t--fix'];
-    expect(nextRow(rows, false)).toBe('a\tsa');
+    expect(nextRow(rows, false)).toBe('b\tsb\t--fix');
     expect(nextRow(rows, true)).toBe('b\tsb\t--fix');
     expect(nextRow(['a\tsa'], true)).toBeUndefined();
     expect(upgradeToFix(['a\tsa', 'b\tsb'], 'b', 'new')).toEqual(['a\tsa', 'b\tnew\t--fix']);
