@@ -11,7 +11,7 @@ const INTRO = 91;
 const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1], ['water', 'curomo', 2], ['earth', 'rokcore', 3], ['air', 'echo', 4]];
 
 for (const [element, hero, stage] of CASES) {
-  test(`Arcade ${element} stage draws its tile floor, patches and trap pads`, async ({ page }, info) => {
+  test(`Arcade ${element} stage draws its tile floor, patches and trap pads`, async ({ page }) => {
     // Normal runs take 20-38 s (steps plus ~5 screenshots under SwiftShader); cold first runs on a loaded PC passed 60 s (2026-11-30).
     test.slow();
     const errors = collectErrors(page);
@@ -23,8 +23,9 @@ for (const [element, hero, stage] of CASES) {
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
     const out = process.env.FLOOR_OUT ?? process.env.SHOT_DIR;
     const snap = async (name: string): Promise<void> => {
+      if (!out) return; // screenshots only for the grim-look review (FLOOR_OUT/SHOT_DIR); the nightly keeps the stage, backdrop and trap assertions (trim 2026-12-20, e2e-trim-heavy-batch2-1220)
       await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
-      const shot = await page.locator('#game canvas').screenshot({ path: out ? `${out}/arcade-${element}${name}.png` : info.outputPath(`arcade-${element}${name}.png`) });
+      const shot = await page.locator('#game canvas').screenshot({ path: `${out}/arcade-${element}${name}.png` });
       expect(shot.length).toBeGreaterThan(2000);
     };
     if (stage === 1) await snap('-fight'); // the FIGHT! banner (the first ticks after the intro)
