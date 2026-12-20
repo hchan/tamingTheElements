@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 size: S
 added: 2026-11-30
@@ -18,4 +18,8 @@ Merge 3bb2cf0b1 capped the rAF waits but no PC run verified it; the idea stays u
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: PC verification of the rAF-wait cap: `e2e -- tests/e2e/terrain-chips-water.spec.ts` green.
+- DONE: PC verification of the rAF-wait cap, `e2e -- tests/e2e/terrain-chips-water.spec.ts` green 3/3 on the PC (commit 3dd54c7a6).
+
+## Outcome
+
+Done. The rAF-wait cap (3bb2cf0b1) was verified: `tests/e2e/terrain-chips-water.spec.ts` green 3/3 on the PC, recorded in commit 3dd54c7a6. The earlier "OPEN slice" bullet was stale and caused the 2026-12-17 triage to reopen it.
