@@ -45,6 +45,7 @@ export function enhanceStage(
   team: readonly CharacterId[] = [],
 ): void {
   ensureCss('tourSelectCss', 'tour-select.css');
+  ensureCss('tourStageFitCss', 'tour-stage-fit.css');
   card.classList.add('tsGrim');
   elementBackdrop(card, stage.location);
   const lines = Array.from(card.querySelectorAll(':scope > p'));
