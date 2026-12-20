@@ -42,3 +42,19 @@ describe('map strip frame 0 looks the way its Large painting does', () => {
     });
   }
 });
+
+// Owner 2026-12-19: Abyssor looked LEFT in the picker, HUD strip, menu showcase and tour select (strip and Large were both painted left, so the
+// strip-vs-Large test above passed). Convention: every picker/menu painting looks right (or head-on). Reference fingerprints of the right-facing pose.
+const ref = JSON.parse(readFileSync('tests/fixtures/facing/right-facing-masks.json', 'utf8')) as { masks: Record<string, number[]> };
+describe('Abyssor and Umbrel face the convention direction (right) on picker, HUD, showcase and tour art', () => {
+  for (const hero of ['abyssor', 'umbrel']) {
+    it(hero, () => {
+      const right = Float64Array.from(ref.masks[hero] ?? []);
+      const img = read(`${hero}Large`);
+      const large = mask(img, 0, img.width);
+      const strip = mask(read(hero), 0, 80);
+      expect(dist(large, right, false), `${hero}Large faces right`).toBeLessThan(dist(large, right, true));
+      expect(dist(strip, right, false), `${hero} strip faces right`).toBeLessThan(dist(strip, right, true));
+    });
+  }
+});
