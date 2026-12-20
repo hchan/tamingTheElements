@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 class: bug
 added: 2026-12-20
 priority: high
@@ -17,3 +17,5 @@ sim: no
 ## Outcome
 
 - `start()` in the spec waits (`expect.poll`, 60 s) until `statusFx()` is defined before stepping. Test: `tests/e2e/status-ring.spec.ts` (all 12 tests, 3 of 3 on the PC after the fix).
+
+- Verification 2026-12-20 (merged main incl. 9fbcd9d), `pnpm e2e -- tests/e2e/status-ring.spec.ts` via the router, 3 runs, each 12 passed, 0 failed (PC runs 20261220-122623, -123634, -123646). Test: `tests/e2e/status-ring.spec.ts`.
