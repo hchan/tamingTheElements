@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 class: bug
 added: 2026-12-20
 priority: high
@@ -16,4 +16,6 @@ sim: no
 
 ## Outcome
 
-- `start()` in the spec waits (`expect.poll`, 60 s) until `statusFx()` is defined before stepping. Test: `tests/e2e/status-ring.spec.ts` (all 12 tests, 3 of 3 on the PC after the fix).
+- `start()` in the spec waits (`expect.poll`, 60 s) until `statusFx()` is defined before stepping. Test: `tests/e2e/status-ring.spec.ts` (all 12 tests; one PC run after the fix, see Verification).
+
+- Verification 2026-12-20 (merged main incl. 9fbcd9d): ONE independent PC run, `pnpm e2e -- tests/e2e/status-ring.spec.ts` via the router, 12/12 passed at aa24493 (snapshot of HEAD edf74cb, job raw-20261220-122623-short-c7392d). Two further invocations printed the same `e2e ran on:` job and reused that result, so they are not counted. The red was a load-dependent race (flake), not deterministic, so one green run is weak evidence: more repeat runs are needed before calling it settled (the nightly full e2e is the next check). Test: `tests/e2e/status-ring.spec.ts`.
