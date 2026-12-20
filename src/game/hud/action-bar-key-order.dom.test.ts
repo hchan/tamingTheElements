@@ -27,7 +27,9 @@ const scene = {
 /** The key labels in the order they are drawn on screen: rows bottom up, each left to right. */
 function renderedLabels(slots: ActionSlot[], styled: boolean): string[] {
   const art = new Art(scene, styled, false);
-  slots.forEach((s, i) => art.label(i, s));
+  slots.forEach((s, i) => {
+    art.label(i, s);
+  });
   return [...art.keys].sort((a, b) => b.y - a.y || a.x - b.x).map((k) => k.text.split('\n')[0] ?? '');
 }
 
