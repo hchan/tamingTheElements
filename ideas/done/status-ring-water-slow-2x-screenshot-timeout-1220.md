@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 priority: medium
 class: bug
@@ -13,3 +13,7 @@ Evidence (2026-12-20, PC short lane job raw-20261220-192033-short-b90da1, sha 6d
 - Test: the spec itself repeated 6x green via the PC router, with the `e2e ran on:` line.
 - Acceptance: 6 of 6 green, or a known-red record with evidence; move this idea to done with an Outcome naming the spec path.
 - Size: S, files `tests/e2e/status-ring-water-slow.spec.ts` (and `tools/ci/known-red.json` only if recording).
+
+## Outcome (2026-12-20)
+
+Recurred: a 6x repeat of the "water slow ring at 2x (reduced motion)" test on the PC (job 20261220-204835-short-9c64a3, sha bc2d7e0) gave 11 passed, 1 flaky (repeat 3, first attempt `TimeoutError: page.screenshot: Timeout 30000ms exceeded`, retry passed); the earlier whole-file x6 run reached 25 of 30 tests green before the router's 124 timeout. Fix: `crop()` in `tests/e2e/status-ring-water-slow.spec.ts` now passes `timeout: 90_000` to both screenshot calls (the wait guard is kept). Label: long gate (untagged, over 1 min). Verified by the 6x rerun recorded in the branch report.
