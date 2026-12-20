@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-11-19
 ---
@@ -61,7 +61,7 @@ Progress (2026-11-28, ideas hygiene): 65118c684 shipped the audit findings. Rema
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: Arena step 3 (arena-sim-feed, L, high risk) and the ranked Hud.ts items.
+- DONE slice: Arena step 3 (arena-sim-feed) and the ranked Hud.ts items (evidence: `src/game/scenes/arena-tick-pipeline.ts` + test, ideas/done/arena-sim-feed.md; `src/game/hud/hud-*.ts`, `life-label-fit.ts`; Hud.ts 279 lines, checked 2026-12-20).
 
 ## Audit 2026-12-01 (solid-audit-remaining, checked on main 1fb53e4b5)
 
@@ -71,7 +71,7 @@ Arena.ts is 490 lines, Hud.ts 259. The Hud list above predates the splits; names
 | --- | --- | --- |
 | Arena 1 arena-input | DONE | `scenes/arena-input.ts` (`mountArenaInput`), `arena-input.test.ts` |
 | Arena 2 lazy-views | DONE | `scenes/arena-lazy-views.ts` + test |
-| Arena 3 arena-sim-feed | OPEN (L, high risk) | `Arena.advance()` still holds the fan-out (fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion, lines 353-363); needs an Opus plan |
+| Arena 3 arena-sim-feed | DONE later (see Outcome) | `Arena.advance()` still holds the fan-out (fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion, lines 353-363); needs an Opus plan |
 | Arena 4 arena-draw | DONE | `scenes/arena-draw.ts` + test |
 | Arena 5 playback-controller | DONE | `scenes/arena-playback.ts` + test (`playbackCtl` in Arena) |
 | Hud 1 combo-placer | DONE (as `HudCombo`) | `hud/hud-combo.ts` (310 lines), `combo-anchor.ts` |
@@ -83,3 +83,7 @@ Arena.ts is 490 lines, Hud.ts 259. The Hud list above predates the splits; names
 | Hud 7 meter-view | DONE in effect | `HudLifeRow.drawMeter/meterTexts`, `hud/meter-math.ts`; Hud.ts only orchestrates |
 
 Only Arena step 3 is open; it is excluded from builder slices (high risk, src/core event order). Next action: an Opus max-effort planner for `TickPipeline.consume`, then a Sonnet build. No S or M step remains, so no code was moved.
+
+## Outcome
+
+Every Arena and Hud step is done (verified 2026-12-20 on main). Files: `src/game/scenes/arena-input.ts`, `arena-lazy-views.ts`, `arena-tick-pipeline.ts` (+ `arena-tick-pipeline.test.ts`), `arena-draw.ts`, `arena-playback.ts`; `src/game/hud/hud-combo.ts`, `hud-numbers.ts`, `life-label-fit.ts`, `hud-status-chips.ts` (`hud-status-chips.test.ts`), `hud-bar-painter.ts`, `hud-life-row.ts` (`hud-life-row.test.ts`), `hud-portraits.ts`. Hud.ts is 279 lines. Arena step 3 closed via ideas/done/arena-sim-feed.md. Later targets (pose-layer.ts, arcade-versus.ts, then the src/core files via an Opus planner) stay as plain text above, not tracked here.
