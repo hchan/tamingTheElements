@@ -1,4 +1,14 @@
 {
   "schema": 1,
-  "entries": []
+  "entries": [
+    {
+      "file": "tests/e2e/status-ring.spec.ts",
+      "titleIncludes": "status ring tiles differ from no-status crops, left",
+      "tier": "P2",
+      "firstSeen": "2026-12-20",
+      "idea": "ideas/in-progress/status-ring-freeze-ring-red-1220.md",
+      "note": "freeze ring poll saw undefined on nightly main 5fde3cf; fix 9fbcd9d77 (wait for the lazy status view) postdates the red",
+      "status": "open"
+    }
+  ]
 }

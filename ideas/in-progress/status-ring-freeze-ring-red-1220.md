@@ -17,3 +17,7 @@ sim: no
 ## Outcome
 
 - `start()` in the spec waits (`expect.poll`, 60 s) until `statusFx()` is defined before stepping. Test: `tests/e2e/status-ring.spec.ts` (all 12 tests, 3 of 3 on the PC after the fix).
+
+## Progress
+
+- 2026-12-20: recorded in tools/ci/known-red.json as `open` (nightly "Do next"). The red predates fix 9fbcd9d77; close the record once a nightly on a sha containing it passes.
