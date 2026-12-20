@@ -53,7 +53,20 @@ export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOS
 export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = ''): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
-  const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
+  if (p.kind === 'vitest-browser') {
+    // `pnpm test:browser` on the PC: vitest browser project (chromium, firefox, webkit); no Playwright flags, retries or frame check.
+    return {
+      id,
+      lane,
+      ...(source.tree ? { tree: source.tree } : {}),
+      source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
+      command: ['corepack', 'pnpm', 'exec', 'vitest', 'run', '--project', 'browser', ...p.rest],
+      env: {},
+      fetch: [...dropStaleShots(p.fetch)],
+      preflight: false,
+    };
+  }
+  const args =flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
   const spec: JobSpec = {
     id,
     lane,
