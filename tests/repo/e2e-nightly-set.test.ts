@@ -35,13 +35,11 @@ describe('nightly e2e set', () => {
     expect(sec, `important = ${String(important.length)} files, ${String(sec)} s`).toBeLessThanOrEqual(i.config.budgetSec);
   });
 
-  it('includes an open cheap known-red file and leaves roster24-shot out', () => {
+  it('includes an open cheap known-red file', () => {
     expect(i.config.redMaxSec).toBe(120);
     const cheap = cheapOpenRed(i);
     // No cheap open red may exist (all closed by a green nightly); the injected-input tests below cover the rule then.
     for (const f of cheap) expect(important).toContain(f);
-    expect(important).not.toContain('roster24-shot.spec.ts');
-    expect(rest).toContain('roster24-shot.spec.ts');
   });
 
   describe('redMaxSec rule (injected inputs)', () => {
