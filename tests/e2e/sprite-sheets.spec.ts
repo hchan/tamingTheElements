@@ -114,7 +114,7 @@ test('a fixture sheet: own row, mirrored row, legacy fallback, and only the char
   expect(errors).toEqual([]);
 });
 
-test('Morblass (?p1=morblass) is drawn from its rigged atlas in the real game', async ({ page }, info) => {
+test('Morblass (?p1=morblass) is drawn from its rigged atlas in the real game', async ({ page }) => {
   const { errors } = collect(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=morblass');
   await page.locator('#game canvas').waitFor();
@@ -126,9 +126,7 @@ test('Morblass (?p1=morblass) is drawn from its rigged atlas in the real game', 
   const id = morb?.id ?? -1;
   await face(page, id, 0);
   await expect.poll(async () => (await drawnAs(page, id))?.texture, { message: 'morblass is drawn from its sheet' }).toBe('sheet:morblass');
-  await page.screenshot({ path: info.outputPath('morblass-idle-e.png') });
   await face(page, id, 7);
   await expect.poll(async () => (await drawnAs(page, id))?.frame, { message: 'morblass idle SE frame' }).toMatch(/^idle\/SE#[0-3]$/);
-  await page.screenshot({ path: info.outputPath('morblass-idle-se.png') });
   expect(errors).toEqual([]);
 });
