@@ -22,7 +22,7 @@ async function fight(page: Page, team: '1' | '2'): Promise<void> {
   await frames(page);
 }
 
-for (const [w, h] of [[1280, 720], [1920, 1080]] as const) {
+for (const [w, h] of [[1280, 720], [1920, 1080], [2560, 1440]] as const) {
   for (const team of ['1', '2'] as const) {
     test(`hotbar at ${String(w)}x${String(h)} in ${team}v${team}`, async ({ page }) => {
       if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
