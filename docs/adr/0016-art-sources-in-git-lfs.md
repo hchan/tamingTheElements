@@ -4,11 +4,13 @@ Status: accepted
 
 ## Context
 
-`imgWorkArea` holds 87 xcf files (about 122 MB) plus vsd diagrams, which bloat the repository.
+`imgWorkArea` holds dozens of top-level xcf files (about 122 MB) plus vsd diagrams, which bloat the repository.
 
 ## Decision
 
-Store xcf/vsd sources in Git LFS under `art/`. The runtime loads exported PNGs and packed atlases generated from `art/png`.
+Store xcf/vsd sources in Git LFS, in place in `imgWorkArea` (there is no `art/` directory). The runtime loads exported PNGs and packed atlases generated from the exported art.
+
+Current state: the LFS filter lines for `*.xcf` and `*.vsd` in `.gitattributes` are still commented out, so the sources are not yet in LFS.
 
 ## Consequences
 

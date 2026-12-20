@@ -12,4 +12,4 @@ Result (measurement, 2026-12-10): verdict NO-GO as is, on the 2v2 gate; 1v1 not 
 - Control: the same 2v2 run with both flags off reproduces the baseline exactly (every hero +0.0pp, stalemates 0, timeouts 0), so the baseline is not stale and the nykra move comes from the flags. Nykra has no Devil link, so at 8 seeds it may be noise (unverified); the 2v2 seeds are fixed in ARCADE_2V2_PARAMS with no CLI flag.
 - Cyclonius itself gains only +3.3pp, inside the 5pp gate.
 - Gap: the arcade 1v1 full-roster run (16 seeds, `--ruleset arcade --roster full`) was not completed: the first attempt was killed (exit 143) and the rerun was stopped on the coordinator's request to finish. No 1v1 numbers, so no 1v1 verdict.
-Remaining: 1v1 full-roster run, 64-seed 2v2 check of nykra, then flip with SIM_VERSION bump and re-recorded goldens/baselines. Parent: ideas/brainstorm/signature-slot3-cyclonius.md.
+Remaining: 1v1 full-roster run, 64-seed 2v2 check of nykra, then flip with SIM_VERSION bump and re-recorded goldens/baselines. Parent: ideas/done/signature-slot3-cyclonius.md.

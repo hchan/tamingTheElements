@@ -50,10 +50,9 @@ describe('Gust path switch (DUST_DEVIL_ENABLED)', () => {
   };
   const cx = 100 + TRAP_BOX_PX / 2;
   const cy = 200 + TRAP_BOX_PX / 2;
-  it('is off in the shipped data, so the default Gust look is unchanged', () => {
-    expect(DUST_DEVIL_ENABLED).toBe(false);
+  it('is on in the shipped data (an ownerless Gust keeps the default look)', () => {
+    expect(DUST_DEVIL_ENABLED).toBe(true);
     expect(draw(TrapKind.gust)).toBe(draw(TrapKind.gust, false));
-    expect(draw(TrapKind.gust, undefined, armed, DEVIL_OWNER)).toBe(draw(TrapKind.gust, false));
   });
   it('flag on: a Cyclonius Gust is the devil, drawn at the box centre', () => {
     expect(draw(TrapKind.gust, true)).not.toBe(draw(TrapKind.gust, false));

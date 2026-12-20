@@ -100,6 +100,24 @@ describe('element gems G2: fire', () => {
     expect(hit).toBeCloseTo(14.4927, 3);
   });
 
+  // morblass-sindarosa-fireball-damage-87k-1220: a vertical homing shot first stepped its cross axis (vx 0 -> 0.5), after which
+  // the old code read it as a horizontal shot and eased the main axis down toward the foe's slope, so the shot crawled at
+  // under 1 px/tick; a Fireball grows 2% a tick without a cap (KNOWN-BUG:fireball-damage-cap-typo) and one such crawl reached 22M damage.
+  it('Homing never slows the main axis of a vertical shot (no crawling Fireball)', () => {
+    const w = duel('fiara', 'pax', 1);
+    power(w, 0, GemFire.homing);
+    const id = castOnce(w);
+    w.state.vx[id] = 0;
+    w.state.vy[id] = -8;
+    w.state.dir[id] = 6;
+    w.state.x[1] = 700; w.state.y[1] = 100;
+    for (let t = 0; t < 12; t++) {
+      step(w, [0, 0]);
+      expect(w.state.vy[id]).toBe(-8);
+    }
+    expect(w.state.vx[id]).toBeGreaterThan(0);
+  });
+
   it('Giant scales damage by scalePm but the hurtbox by at most the cap, and expiry restores the size', () => {
     expect(GEM_GIANT_SCALE_PM).toBeGreaterThan(GEM_GIANT_HURTBOX_CAP_PM);
     const dmg0 = firstHit(duel('fiara', 'pax', 1));

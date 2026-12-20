@@ -40,6 +40,9 @@ describe('mq-add-guard pure helpers', () => {
     expect(strayCommits([c('Do it (x-1)'), c('Other work (y-2)')]).map((s) => s.subject)).toEqual(['Other work (y-2)']);
     expect(strayCommits([c('untagged'), c('another')]).map((s) => s.subject)).toEqual(['another']);
     expect(strayCommits([])).toEqual([]);
+    // a fix-up tip with another tag does not make the branch's earlier commits stray
+    expect(strayCommits([c('Fix lint of x-1 (x-fix)'), c('Do it (x-1)')])).toEqual([]);
+    expect(strayCommits([c('Fix (a-fix)'), c('Do it (a)'), c('More (a)')])).toEqual([]);
   });
 
   it('pins the row text format: line number, depth, oldest age', () => {
@@ -79,7 +82,7 @@ describe('mq-add.sh guard wiring', () => {
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
     const r = run(repo, ['feat']);
-    expect(r.status).toBe(75);
+    expect(r.status).toBe(79);
     expect(r.stderr).toContain('REFUSED feat');
     expect(r.stderr).toContain('Somebody else work (other-9)');
     expect(r.stdout).toBe('');

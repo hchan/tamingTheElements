@@ -8,6 +8,9 @@ import {
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
   DEFAULT_SIM_FLAGS,
+  DELAYED_HYPER_COST,
+  DELAYED_HYPER_ENABLED,
+  DELAYED_HYPER_WINDOW_TICKS,
   computeDamage,
   type Element,
 } from '@core/index';
@@ -108,7 +111,11 @@ export function keyOf(b: Bindings, a: GameAction): string {
 }
 
 /** Abilities every fighter has, with numbers read from the data tables. */
-export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL_SIGNATURE_FLAGS): readonly AbilityCard[] {
+export function commonAbilities(
+  b: Bindings,
+  flags: SignatureFlags = REAL_SIGNATURE_FLAGS,
+  delayedHyper: boolean = DELAYED_HYPER_ENABLED,
+): readonly AbilityCard[] {
   return [
     {
       id: 'dash',
@@ -142,6 +149,7 @@ export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL_SIGNAT
       effect: COMMON_EFFECT.super,
       icon: 'super',
     },
+    ...(delayedHyper ? [delayedHyperCard(b)] : []),
     {
       id: 'trap',
       name: 'Trap',
@@ -184,6 +192,18 @@ export function commonAbilities(b: Bindings, flags: SignatureFlags = REAL_SIGNAT
       icon: 'snag',
     },
   ];
+}
+
+/** The delayed hyper card (listed only while `DELAYED_HYPER_ENABLED`): numbers from the data file, plain words only. */
+function delayedHyperCard(b: Bindings): AbilityCard {
+  return {
+    id: 'delayed-hyper',
+    name: 'Delayed Hyper',
+    key: keyOf(b, 'super'),
+    cooldown: `${String(DELAYED_HYPER_COST / METER_BAR)} meter bar per link`,
+    effect: `While your Super is running, press Super again within ${secs(DELAYED_HYPER_WINDOW_TICKS)} and the next hero on your team tags in and casts theirs. It cuts the first Super short. A hero on screen as an assist cannot chain it.`,
+    icon: 'super',
+  };
 }
 
 /** Element kinds in ELEMENTAL_* tables: 1 fire, 2 water, 3 earth, 4 air. */

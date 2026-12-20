@@ -125,7 +125,7 @@ describe('the Arcade AI tags (WP-arcade-tag)', () => {
         if (e.kind === SimEventKind.matchEnded) ended = true;
       }
     }
-    expect(tags).toBe(8); // was 6 before Magma Vent went live (SIM_VERSION 167, lavax plants slot 3)
+    expect(tags).toBe(10); // was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
     expect(ended).toBe(true);
   });
 });

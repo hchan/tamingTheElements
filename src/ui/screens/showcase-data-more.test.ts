@@ -23,7 +23,7 @@ describe('showcase data (more)', () => {
     expect(count((x) => x.size === 'medium')).toBe(13);
     expect(count((x) => x.motion === 'dragon')).toBe(3);
     expect(count((x) => x.motion === 'float')).toBe(6);
-    expect(count((x) => x.facing === 'right')).toBe(13);
+    expect(count((x) => x.facing === 'right')).toBe(14);
   });
 
   it('pins a few hero rows', () => {
@@ -69,7 +69,7 @@ describe('pickShowcase (more)', () => {
       ['wispera', 'floater', false],
       ['ouroth', 'ground', true],
       ['cyclonius', 'floater', true],
-      ['abyssor', 'ground', true],
+      ['abyssor', 'ground', false],
       ['durrok', 'floater', false],
     ]);
     expect(p[0]?.phase).toBeCloseTo(0.21976301027461886, 12);
@@ -80,7 +80,7 @@ describe('pickShowcase (more)', () => {
     const p = pickShowcase(3, ['floater', 'ground']);
     expect(p.map((x) => [x.hero.sprite, x.slot, x.flip])).toEqual([
       ['wispera', 'floater', true],
-      ['abyssor', 'ground', true],
+      ['abyssor', 'ground', false],
     ]);
     expect(p[1]?.phase).toBeCloseTo(0.4561921926215291, 12);
   });

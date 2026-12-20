@@ -23,7 +23,7 @@ beforeEach(() => {
   vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
   vi.spyOn(process.stderr, 'write').mockImplementation((s) => { err.push(String(s)); return true; });
 });
-afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
 const io = { git: (_c: string, a: string[]): string | null => (a[0] === 'rev-parse' ? '/fx/.git' : ''), readFile: (): string => `${[1, 2, 3, 4, 5].map(nightlyRow).join('\n')}\n` };
 const runs = (argv: string[]): { code: number; text: string } => { out.length = 0; const code = e2eRuns(argv, '/fx', io); return { code, text: out.join('') }; };
@@ -39,8 +39,11 @@ describe('--n=3 equals form', () => {
     expect(runs(['--n']).code).toBe(2);
   });
   it('pc-greens: --n=3 and --n 3 give 3 rows, bad values exit 2', () => {
+    // Pin the wall clock: newestAgeH derives from Date.now(), so two runs a moment apart differ under load.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T12:00:00.000Z') });
     const eq = greens(['--n=3', '--json']);
     expect((JSON.parse(eq.text) as { greens: unknown[] }).greens).toHaveLength(3);
+    vi.setSystemTime(new Date('2026-11-30T12:00:00.000Z'));
     expect(greens(['--n', '3', '--json']).text).toBe(eq.text);
     expect(greens(['--n=0']).code).toBe(2);
     expect(greens(['--n=x']).code).toBe(2);

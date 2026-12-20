@@ -154,6 +154,8 @@ export type AheadClient = QueueClient & {
   ahead(rawId: string): Promise<number>;
   /** The server's own state for the job (`list` row): queued, running, final (done, failed, cancelled, lost) or missing (no row). */
   jobState?(rawId: string): Promise<'queued' | 'running' | 'final' | 'missing'>;
+  /** The server's exact state string for the job (`list` row), undefined when there is no row. */
+  jobRawState?(rawId: string): Promise<string | undefined>;
   /** Per-lane running and queued jobs from the server's `status` (all owners). */
   laneStatus(signal?: AbortSignal): Promise<Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] } | undefined>>;
 };
@@ -336,6 +338,13 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         const st = rows.find((j) => j['id'] === rawName(rawId))?.['state'];
         if (st === undefined) return 'missing';
         return st === 'queued' || st === 'running' ? st : 'final';
+      }),
+    jobRawState: (rawId) =>
+      guarded(async () => {
+        const r = await ask(c, ['list', '--owner', c.owner]);
+        const rows = Array.isArray(r['jobs']) ? (r['jobs'] as Record<string, unknown>[]) : [];
+        const st = rows.find((j) => j['id'] === rawName(rawId))?.['state'];
+        return typeof st === 'string' ? st : undefined;
       }),
     laneStatus: (signal) =>
       guarded(async () => {
