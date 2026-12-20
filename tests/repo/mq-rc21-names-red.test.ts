@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { repoRedSuffix, takeRepoRed, writeRepoRed } from '../../tools/ci/mq-repo-red-note';
 
 describe('mq rc=21 names the new red test', () => {
-  it('puts the first failing file and title plus a count in the suffix', () => {
-    const s = repoRedSuffix(21, ['tests/repo/a.test.ts > moved idea is listed', 'tests/repo/b.test.ts > other']);
-    expect(s).toBe(' red=tests/repo/a.test.ts > moved idea is listed (+1 more)');
+  it('puts the first 3 failing names and a count of the rest in the suffix', () => {
+    expect(repoRedSuffix(21, ['a.test.ts > one', 'b.test.ts > two'])).toBe(' red=a.test.ts > one | b.test.ts > two');
+    const s = repoRedSuffix(21, ['a.test.ts > one', 'b.test.ts > two', 'c.test.ts > three', 'd.test.ts > four', 'e.test.ts > five']);
+    expect(s).toBe(' red=a.test.ts > one | b.test.ts > two | c.test.ts > three (+2 more)');
   });
   it('adds nothing for other rcs or an empty list', () => {
     expect(repoRedSuffix(0, ['x'])).toBe('');
