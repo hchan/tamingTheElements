@@ -97,7 +97,7 @@ function run(page: Page, budget: number, stepFirst: boolean, stopAtShot: boolean
       if (!fx) return { samples, stopped: false };
       samples.push(fx);
       if (${String(stopAtShot)} && (${String(reduced)} ? fx.nameAlpha === 1 : fx.zoom >= 1.14)) return { samples, stopped: true };
-      a.step(${String(STRIDE)});
+      a.step(fx.zoom > 1.02 && fx.zoom < 1.2 ? 1 : ${String(STRIDE)});
     }
     return { samples, stopped: false };
   })()`);
@@ -110,8 +110,8 @@ async function watch(page: Page, testInfo: TestInfo, p: Place, label: string, op
   let used = 0;
   let again = true;
   while (again && used < 40) {
-    const r = await run(page, Math.ceil((40 - used) / STRIDE), shotTaken, !shotTaken, opts.reduced === true);
-    used += r.samples.length * STRIDE;
+    const r = await run(page, 40 - used, shotTaken, !shotTaken, opts.reduced === true);
+    used += r.samples.length;
     again = r.stopped;
     for (const fx of r.samples) {
       first ??= fx;
