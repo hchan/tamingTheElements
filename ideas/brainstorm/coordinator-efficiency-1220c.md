@@ -14,3 +14,7 @@ Measured on 2026-12-20; each line is one S slice with a test that fails without 
 2. `pc:gate tick` keeps listing builder jobs as "unknown" after their Mac-side check:pc/check:builder waiter was killed. Drop (or mark `orphaned`) a builder job whose local waiter pid is gone.
 3. Important-tier timing runs: add a `--retries 0` option (or document `TTE_E2E_RETRIES=0`) for duration measurements; retries on timeout reds doubled lost time in the 4-worker run (1-1.9 min per failed try).
 4. Builders branched from an integration branch run the repo e2e guards (e2e-raw-waits, touched-specs, e2e-nightly-set, e2e-durations-sync-src-tests) before editing, so inherited reds are named in their report (put this in the builder brief template).
+
+## Outcome (item 1)
+
+Done: `repoTestSelection` in tools/ci/merge-queue-repo-guard.ts picks gate:fast's always-run PIN_TESTS (plus the module guard) and the tests that mention a changed path (the cheap check's selector); merge-queue passes that file list to the post-merge repo vitest (baseline and clean re-run too). Full project fallback for gate-fast, selector, vitest config, package.json, lockfile changes or a throwing selection. Test: tests/repo/merge-queue-repo-selection-1220c.test.ts. Items 2-4 remain open.
