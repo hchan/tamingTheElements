@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ABILITIES } from '../../core/data/abilities-all';
+import { ALL_ABILITIES } from '../../core';
 import { aiIconKeyOfSprite } from './ability-icon-art';
 
 // Moved from tests/e2e/ability-icons-shot.spec.ts: the race -> bar sprite -> approved AI icon mapping is data, not browser.
