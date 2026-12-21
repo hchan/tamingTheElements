@@ -141,7 +141,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 14
+    "expects": 6
   },
   "cast-tint.spec.ts": {
     "poll": 0,
