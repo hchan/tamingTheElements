@@ -9,7 +9,7 @@ const READS_RINGS = /statusFx\(\)[^\n]*\.rings/;
 const MOUNT_WAIT = /expect\.poll\([^\n]*statusFx\(\)[^\n]*!==\s*undefined/;
 const STEP = /arena\.step\(/;
 // Siblings that read rings without the wait yet (ratchet: remove an entry once its spec waits; do not add new ones).
-const KNOWN_UNGUARDED = new Set(['status-ring-water-slow.spec.ts']);
+const KNOWN_UNGUARDED = new Set<string>();
 
 /** Returns a problem string, or undefined when the spec text waits for the status view before stepping. */
 export function missingStatusViewWait(text: string): string | undefined {
