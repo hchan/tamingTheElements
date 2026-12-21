@@ -26,6 +26,7 @@ import { freemem, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { PcError } from './pc-remote';
 import { flagFileFor, flagVerdict } from './pc-flag';
 import { cacheFile, probe as realProbe, keyOf, noteExit, readCache, writeCache } from './pc-probe';
@@ -262,7 +263,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (r === 'busy') queueBusy = true;
     else if (r !== 'direct') return r;
   }
-  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly };
+  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly, besideFull: !lanesSerial(env, cwd) };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
   let waited = queueBusy ? limits.pcBusyWaitSec : 0;
@@ -384,7 +385,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       return code;
     }
     const remote = defaultRemote(alias as string, env);
-    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
+    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: (spec) => renderJob(spec, { concurrent: !lanesSerial(process.env, cwd) }), count: realCount, out: process.stdout, err: process.stderr };
     if (queueEnabled(env) || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {

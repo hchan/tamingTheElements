@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -49,6 +50,18 @@ export function baseShas(branch: string, repo: string): Set<string> | undefined 
 export function strayMessage(branch: string, stray: Commit[]): string {
   const list = stray.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits):\n${list}\nRebase the branch onto main or set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
+}
+
+/** Deny-listed shas (tools/ci/mq-stale-ancestors.txt: one sha or prefix per line, `#` comments) found in the branch with a subject slug other than the tip's. */
+export function staleAncestors(commits: Commit[], denyText: string): Commit[] {
+  const deny = denyText.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter((l) => l.length >= 7);
+  const tag = commits[0] ? slugTag(commits[0].subject) : undefined;
+  return commits.filter((c) => deny.some((d) => c.sha.startsWith(d)) && (slugTag(c.subject) === undefined || slugTag(c.subject) !== tag));
+}
+
+export function staleMessage(branch: string, stale: Commit[]): string {
+  const list = stale.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
+  return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt):\n${list}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main.`;
 }
 
 /** Minutes between two epoch-second values, floored, never negative. */
@@ -114,9 +127,17 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
   const [mode, branch, repo] = process.argv.slice(2);
   try {
     if (mode === 'guard' && branch && repo) {
+      if (process.env.MQ_ADD_ALLOW_REVERTED !== '1') {
+        const f = revertedFile();
+        const refusal = existsSync(f) ? revertedRefusal(repo, branch, readFileSync(f, 'utf8')) : undefined;
+        if (refusal) { console.error(refusal); process.exit(MQ_ADD_STRAY_COMMITS); }
+      }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
+      const denyFile = process.env.MQ_STALE_ANCESTORS_FILE || join(import.meta.dirname, 'mq-stale-ancestors.txt');
+      const stale = staleAncestors(commits, existsSync(denyFile) ? readFileSync(denyFile, 'utf8') : '');
+      if (stale.length > 0) { console.error(staleMessage(branch, stale)); process.exit(MQ_ADD_STRAY_COMMITS); }
       const stray = strayCommits(commits, baseShas(branch, repo));
       if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(MQ_ADD_STRAY_COMMITS); }
     } else if (mode === 'checks' && branch && repo) {
