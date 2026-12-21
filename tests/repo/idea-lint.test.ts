@@ -6,7 +6,7 @@ import { lintIdea } from '../../tools/ci/idea-lint';
 
 const fm = (status: string, extra = 'added: 2026-12-20\npriority: low\n') => `---\nstatus: ${status}\n${extra}---\n# x\n`;
 const root = resolve(__dirname, '../..');
-const run = (...files: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/idea-lint.ts', ...files], { cwd: root, encoding: 'utf8' });
+const run = (...files: string[]) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/idea-lint.ts', ...files], { cwd: root, encoding: 'utf8', timeout: 60000 });
 const scratch = join(root, '.scratch');
 mkdirSync(scratch, { recursive: true });
 const dir = mkdtempSync(join(scratch, 'idea-lint-'));
@@ -40,5 +40,13 @@ describe('idea:lint', () => {
     const r = run();
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
+  });
+});
+
+describe('idea-lint CLI flags', () => {
+  it('rejects an unknown flag with exit 2 instead of linting every idea', () => {
+    const r = run('--bogus');
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('unknown flag --bogus');
   });
 });
