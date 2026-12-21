@@ -144,10 +144,8 @@ for (const v of SNAG_VIEWS) {
       for (let i = 0; i < 6; i++) {
         await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
         await frames(page);
-        // One page round trip per step (probe and chip boxes together): each extra evaluate costs a SwiftShader frame under 4-worker load.
-        const read = await page.evaluate<{ fx: AuraProbe | undefined; texts: Box[] }>(`({ fx: window.__TTE__.arena.abilityFx(), texts: window.__TTE__.arena.hudTextSizes() })`);
-        const pops = read.fx?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
-        const texts = read.texts;
+        const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
+        const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;
