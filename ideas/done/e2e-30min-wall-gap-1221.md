@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: high
 added: 2026-12-21
 ---
@@ -36,3 +36,7 @@ One-line S briefs.
 ## Test
 
 Each brief carries its own test above. The fetched job stays in this worktree's `.scratch/run` and is not committed.
+
+## Outcome
+
+Analysis done (2026-12-21). Briefs taken from it: longest-first file order (queued), the online-result split (queued), and the 3 vs 4 workers measurement (running, idea e2e-full-3-vs-4-workers-measure-1221). Owner decision the same day: 45 min hard limit, 30 min soft target, so no further trim briefs unless a run passes 45 min.
