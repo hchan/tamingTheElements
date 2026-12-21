@@ -46,12 +46,14 @@ async function shots(page: Page, name: string, command: number): Promise<void> {
   }
 }
 
-// One hero per element (fire, water, air, earth); other casts are covered by the aura, snag and super tests below.
+// Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one cast per element or distinct code path (16 casts took about 120 s); the buff, snag, heal and
+// super tests below keep their own assertions.
 const CASES = [
   { name: 'rock-pellet', me: 'rokcore', gap: 600, cmd: SECONDARY },
-  { name: 'snag-echo', me: 'echo', gap: 500, cmd: PRIMARY },
+  { name: 'strangling-branches', me: 'treenoc', gap: 150, cmd: SECONDARY },
   { name: 'crimson-fire', me: 'lavax', gap: 600, cmd: PRIMARY },
   { name: 'curomo-primary', me: 'curomo', gap: 160, cmd: PRIMARY },
+  { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
 ] as const;
 
 for (const c of CASES) {
@@ -128,13 +130,13 @@ for (const v of SNAG_VIEWS) {
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
       let seen = 0;
-      const canvas = await page.locator('#game canvas').boundingBox();
-      const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
       for (let i = 0; i < 6; i++) {
         await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
         await frames(page);
         const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
         const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
+        const canvas = await page.locator('#game canvas').boundingBox();
+        const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;

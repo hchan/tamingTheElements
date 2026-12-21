@@ -8,7 +8,8 @@ const PORT = e2ePort(process.cwd());
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  workers: 1,
+  // Default 1 everywhere; the PC full lane sets TTE_E2E_WORKERS=4 (tools/ci/pc-job.ts LANES, docs/TESTING.md).
+  workers: Number(process.env['TTE_E2E_WORKERS'] ?? 1),
   forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   timeout: 60_000, // software-rendered CI runners are slower than a local GPU
   // CI only: one retry, with a trace. A pass-after-retry is reported as flaky by Playwright; never hide it (docs/TESTING.md).

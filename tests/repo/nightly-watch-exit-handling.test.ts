@@ -10,7 +10,7 @@ let calls: string[];
 let out: string;
 const statusFile = (): string => join(dir, 'gate', 'nightly-status.json');
 
-function deps(next: () => number, now: () => Date, listed = ''): WatchDeps {
+function deps(next: () => number, now: () => Date, listed = '', waitErr = ''): WatchDeps {
   return {
     env: {},
     repo: join(dir, 'repo'),
@@ -19,7 +19,7 @@ function deps(next: () => number, now: () => Date, listed = ''): WatchDeps {
     run: (cmd, args): RunResult => {
       const line = `${cmd} ${args.join(' ')}`;
       calls.push(line);
-      return { code: line.includes('gpu:wait') ? next() : 0, stdout: line.includes('gpu:list') ? listed : '', stderr: '' };
+      return { code: line.includes('gpu:wait') ? next() : 0, stdout: line.includes('gpu:list') ? listed : '', stderr: line.includes('gpu:wait') ? waitErr : '' };
     },
     out: (s) => {
       out += s;
@@ -57,6 +57,13 @@ describe('nightly watcher exit handling', () => {
     expect(code).toBe(0);
     expect(out).toContain('ended red (gpu:wait exit 1); collecting once');
     expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
+  });
+  it('gpu:wait exits with the job rc and says the job failed, job list lacks it: collects exactly once', () => {
+    const code = watch(deps(() => 1, () => new Date('2026-11-28T01:00:00Z'), 'raw-8  me  done\n', 'job raw-9: failed (rc 1)\n'));
+    expect(code).toBe(0);
+    expect(out).toContain('ended red (gpu:wait exit 1); collecting once');
+    expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(1);
   });
   it('gpu:wait exits 1 and the job list says running: no collect', () => {
     const code = watch(deps(() => 1, () => new Date('2026-11-28T01:00:00Z'), 'raw-9  me  running\n'));

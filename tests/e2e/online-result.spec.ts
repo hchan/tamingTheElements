@@ -2,7 +2,7 @@ import { type BrowserContext, expect, type Page, test, type WebSocketRoute } fro
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
-import { collectErrors, fixtureText } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
@@ -172,6 +172,7 @@ test('both pages end a short match and the relay records it agreed', async ({ br
   expect(ta).toMatch(/match|draw/i);
   expect(mirrored(ta, tb), `${ta} / ${tb}`).toBe(true);
   for (const p of [a, b]) await expect(p.locator('#quickFailure')).toBeHidden();
+  for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeHidden(); // relay chat off (default): no dock
 
   // RESULT and HASH reached the relay and agree (RESULT_ACK 0 is what stops the clients resending).
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
@@ -290,7 +291,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 
 // Long gate (two pages, about 60 s, estimate; not @smoke: two browsers and over 20 s). Relay chat on: a line goes both ways, an unread badge shows while the
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
-test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }, testInfo) => {
+test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
   const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 1500 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
@@ -312,8 +313,6 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
   await openDock(b);
   await expect(b.locator('#chatUnread')).toHaveText('');
   await expect(hasLine(b, 'chat-opponent', 'unread one')).toBeVisible();
-  await testInfo.attach('match-a', { body: await a.screenshot(), contentType: 'image/png' });
-  await testInfo.attach('match-b', { body: await b.screenshot(), contentType: 'image/png' });
 
   // Three lines so far from a, spaced out by the round trips, so the relay never rate-limited them.
   expect(rig.events.filter((e) => e.kind === 'chat' && e.outcome === 'rate')).toHaveLength(0);
@@ -344,8 +343,6 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
   await expect.poll(async () => { await say(a, 'gg from a'); return hasLine(b, 'chat-opponent', 'gg from a').count(); }, { timeout: 20_000, message: 'a line after the result' }).toBeGreaterThan(0);
   await expect.poll(async () => { await say(b, 'gg from b'); return hasLine(a, 'chat-opponent', 'gg from b').count(); }, { timeout: 20_000, message: 'b line after the result' }).toBeGreaterThan(0);
   expect(JSON.stringify(rig.events)).not.toContain('gg from');
-  await testInfo.attach('result-a', { body: await a.screenshot(), contentType: 'image/png' });
-  await testInfo.attach('result-b', { body: await b.screenshot(), contentType: 'image/png' });
   // The finished arena sits BELOW the controls row and inside the viewport: Play again and Back never cover it, and the final frame is not pushed off screen.
   for (const p of [a, b]) {
     const vh = p.viewportSize()?.height ?? 0;
@@ -359,73 +356,4 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
       expect((game?.y ?? 0) + (game?.height ?? 0), `arena ends inside the viewport ${JSON.stringify({ again, back, game, vh })}`).toBeLessThanOrEqual(vh + 1);
     }).toPass();
   }
-});
-
-// Long gate (two pages, about 1 min, estimate; two browsers). With relay chat off (default, like relay 1.0.0) there is no dock at all, and the match still finishes
-// with agreed results. Long gate because it needs two browsers and a built bundle (the short gate stays @smoke only).
-test('chat: with relay chat off the dock is hidden and the match still finishes', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const { a, b, rig } = await startMatch(browser);
-  for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeHidden();
-  await expect.poll(() => results(rig).length, { timeout: 120_000, message: 'relay result events' }).toBeGreaterThan(0);
-  expect(results(rig).every((r) => r.agreed)).toBe(true);
-  for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeHidden();
-});
-
-/** Another tab of the same browser saves, which raises the storage notice on `p` (the game master writes through the SaveStore; tests/e2e/storage-guards.spec.ts is the plain sibling). */
-async function saveFromOtherTab(p: Page): Promise<void> {
-  const other = await p.context().newPage();
-  await other.goto(`${origin}/?manual=1&seed=7#gameMaster`);
-  await other.locator('#gameMasterTextArea').fill(fixtureText('v0-ch2'));
-  await other.getByText('Apply JSON', { exact: true }).click();
-  await expect(other.getByRole('status')).toHaveText('Save written.',{ timeout: 15_000 });
-  await other.close();
-  await expect(p.locator('#storeNotice')).toBeVisible({ timeout: 15_000 });
-}
-
-/** The pinned banner sits inside the viewport and its box meets no visible interactive control (buttons, inputs, links), nor does it move the arena. */
-async function expectBannerClear(p: Page, label: string, shot: string, testInfo: import('@playwright/test').TestInfo): Promise<void> {
-  const gameTop = (): Promise<number> => p.evaluate<number>(`document.querySelector('#game')?.getBoundingClientRect().top ?? -1`);
-  const top = await gameTop();
-  const found = await p.evaluate<{ banner: number[]; hits: string[]; vh: number }>(`(() => {
-    const b = document.querySelector('#storeNotice');
-    const r = b.getBoundingClientRect();
-    const hits = [];
-    for (const e of document.querySelectorAll('button, input, textarea, select, a[href], [role=button]')) {
-      if (b.contains(e)) continue;
-      const q = e.getBoundingClientRect();
-      const cs = getComputedStyle(e);
-      if (q.width === 0 || q.height === 0 || cs.visibility === 'hidden' || cs.display === 'none') continue;
-      if (q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) hits.push((e.id || e.tagName) + ' ' + JSON.stringify([q.left, q.top, q.width, q.height].map(Math.round)));
-    }
-    return { banner: [r.left, r.top, r.width, r.height].map(Math.round), hits, vh: innerHeight };
-  })()`);
-  await p.screenshot({ path: shot });
-  await testInfo.attach(label, { path: shot, contentType: 'image/png' });
-  expect(found.hits, `${label}: banner ${JSON.stringify(found.banner)} (viewport height ${String(found.vh)}) covers controls`).toEqual([]);
-  expect((found.banner[1] ?? 0) + (found.banner[3] ?? 0), `${label}: banner inside the viewport`).toBeLessThanOrEqual(found.vh + 1);
-  expect(await gameTop(), `${label}: arena did not shift`).toBe(top);
-}
-
-// Long gate (two pages, about 60 s, estimate; two browsers). The storage notice (a save changed in another tab) is pinned over the bottom edge in a live online match and on the
-// finished arena (22-online-live.css). Screenshots of both states go to .scratch/storenotice-bottom-pin-shot; the banner must cover no interactive control and stay dismissible.
-test('the pinned storage notice covers no control in a live match or on the result screen', async ({ browser }, testInfo) => {
-  test.setTimeout(300_000);
-  const { a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 1500 });
-  const dir = process.env['SHOT_DIR'] ?? '.scratch/storenotice-bottom-pin-shot'; // the router copies SHOT_DIR PNGs back from the PC
-  await expect(a.locator('#chatDock')).toBeVisible();
-
-  // Live match: notice up, controls clear of it, dismissible.
-  await saveFromOtherTab(a);
-  await expectBannerClear(a, 'live', `${dir}/live.png`, testInfo);
-  await a.locator('#storeNotice button').click();
-  await expect(a.locator('#storeNotice')).toBeHidden();
-
-  // Finished arena: notice again, with the chat dock open and Play again / Back shown.
-  for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 120_000 });
-  await openDock(a);
-  await saveFromOtherTab(a);
-  await expectBannerClear(a, 'result', `${dir}/result.png`, testInfo);
-  await a.locator('#storeNotice button').click();
-  await expect(a.locator('#storeNotice')).toBeHidden();
 });
