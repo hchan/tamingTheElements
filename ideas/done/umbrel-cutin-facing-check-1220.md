@@ -18,3 +18,5 @@ Files: `src/game/fx/cutin-gate.ts` and its test.
 ## Outcome
 
 Checked 2026-12-20 with headless screenshots (Umbrel as left and right caster vs Treenoc): the cut-in reads right-facing and mirrors correctly, so `CUTIN_NATIVE_FACING.umbrel` stays 1. No code change.
+
+The current facing stays pinned by `src/game/fx/cutin-gate.test.ts` ("umbrel composite looks right (claws forward, tentacles trailing): flipped when cast from the right, so it faces the foe").
