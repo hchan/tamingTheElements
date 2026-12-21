@@ -193,7 +193,7 @@ test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker,
   expect(errors).toEqual([]);
 });
 
-test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async ({ page }, info) => {
+test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async ({ page }) => {
   const UP = 1;
   const RIGHT = 8;
   const errors = collectErrors(page);
@@ -221,7 +221,6 @@ test('8-way aim: the arrow follows the held diagonal, turns back to the foe afte
   // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart).
   expect(Math.abs((ne?.x ?? 0) - (cx + d))).toBeLessThanOrEqual(8);
   expect(Math.abs((ne?.y ?? 0) - (cy - d))).toBeLessThanOrEqual(8);
-  await info.attach('arcade-aim-ne', { body: await page.locator('#game canvas').screenshot(), contentType: 'image/png' });
   // Released (auto-face, FUN-DESIGN 2.22): with no diagonal held the aim turns back to the foe, who is due east on the row, and the shot hits.
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
   expect(await aim()).toMatchObject({ visible: true, angle: 0 });
@@ -232,8 +231,8 @@ test('8-way aim: the arrow follows the held diagonal, turns back to the foe afte
 });
 
 // The 24-hero roster is the default: the menu's Versus entry, with no `?ff=` flag, lists all 24 playable heroes (plus Empty) in the hero pickers.
-// Long gate: one page load, a screenshot is attached to the report.
-test('Versus from the menu with no flags offers all 24 heroes', async ({ page }, info) => {
+// One page load.
+test('Versus from the menu with no flags offers all 24 heroes', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(START);
   await page.getByRole('link', { name: /Versus/ }).or(page.getByRole('button', { name: /Versus/ })).first().click();
@@ -242,6 +241,5 @@ test('Versus from the menu with no flags offers all 24 heroes', async ({ page },
   await expect(race.locator('option')).toHaveCount(25); // 24 heroes plus Empty
   await expect(page.getByLabel('AI race').locator('option')).toHaveCount(25);
   await expect(race.locator('option[value="umbrel"]')).toHaveCount(1);
-  await info.attach('versus-picker', { body: await page.screenshot(), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
