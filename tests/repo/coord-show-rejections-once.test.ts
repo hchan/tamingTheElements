@@ -11,7 +11,9 @@ describe('coord:show rejection notes print once', () => {
     const common = mkdtempSync(join(resolve('.scratch'), 'rej-once-'));
     try {
       mkdirSync(coordDir(common), { recursive: true });
-      const ready = (rc: number): void => writeFileSync(join(coordDir(common), 'ready.md'), `- s | size:S | files: | shared: | sim:no | probe:\n${note(rc)}\n`);
+      const ready = (rc: number): void => {
+        writeFileSync(join(coordDir(common), 'ready.md'), `- s | size:S | files: | shared: | sim:no | probe:\n${note(rc)}\n`);
+      };
       const file = join(common, 'seen.json');
       const show = (all = false): string => showCoord(common, 0, join(common, 'none.json'), () => '', () => false, { file, all }).split('== ready.md ==')[1]?.split('== pc runs ==')[0] ?? '';
       ready(8);

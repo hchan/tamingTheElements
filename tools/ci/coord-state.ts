@@ -384,6 +384,11 @@ function waitingOnGateBlock(): string {
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
+    const unknownArgs = process.argv.slice(2).filter((a) => a !== '--all');
+    if (unknownArgs.length) {
+      console.error(`usage: coord-state.ts [--all] (unknown flag: ${unknownArgs.join(' ')})`);
+      process.exit(2);
+    }
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common, Date.now(), LEDGER_PATH, unfinishedText, (b) => mergedIntoMain(common, b), { file: rejectionSeenFile(common), all: process.argv.includes('--all') }));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
