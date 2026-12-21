@@ -18,7 +18,6 @@ vi.mock('../boot/phaser-config', () => ({
 beforeEach(() => { h$.created.length = 0; resetRestMemory(); });
 afterEach(() => { document.body.replaceChildren(); });
 
-const realTick = (): Promise<void> => new Promise((res) => { setTimeout(res, 20); });
 const marked = (n: HTMLElement): boolean => [...n.classList].some((c) => c.startsWith('montage-step-'));
 
 async function endedHeading(vsMontage: boolean): Promise<{ r: Rig; heading: HTMLElement }> {
@@ -26,9 +25,12 @@ async function endedHeading(vsMontage: boolean): Promise<{ r: Rig; heading: HTML
   const [a] = await play(r);
   h$.created[0]?.launch.onEnd?.({ winner: 0, activeSlot: 0, capturedIndices: [] });
   await run(r, 100);
-  await realTick();
-  const heading = a.querySelector<HTMLElement>('h1');
-  if (!heading) throw new Error('no heading');
+  // Wait for the ended card (and, with the flag on, its montage step) instead of a real sleep (dom-no-real-sleeps).
+  const heading = await vi.waitFor(() => {
+    const h = a.querySelector<HTMLElement>('h1');
+    if (!h || (vsMontage && h.dataset.montageStep === undefined)) throw new Error('no ended heading yet');
+    return h;
+  });
   return { r, heading };
 }
 
