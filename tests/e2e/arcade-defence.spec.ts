@@ -130,12 +130,18 @@ test('Arcade: the guard shield and bar, chip sparks, a parry with its flash, pin
   // Curomo (stunned by the parried Ice Shock) recovers, then dashes up: afterimages behind him.
   await dash(page);
   expect((await defence(page))?.ghosts).toBeGreaterThan(0);
-  // From across the arena, a Fire Blast leaves trails.
+  expect(errors).toEqual([]);
+});
+
+// Its own test (was the tail of the one above): a second full match load in the same test pushed the pair past the 60 s
+// timeout on a loaded 4-worker PC run (e2e-30min-t7b-arcade-defence-reds-1220).
+test('Arcade: from across the arena, a Fire Blast leaves trails', async ({ page }) => {
+  const errors = collectErrors(page);
   expect(await trails(page)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
-test('reduced motion: no afterimages or trails, but the shield, bar, rings and pops stay; Classic never loads the view', async ({ page }) => {
+test('Classic never loads the defence view', async ({ page }) => {
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
   await demo(page, 'arenaDemo');
@@ -143,7 +149,9 @@ test('reduced motion: no afterimages or trails, but the shield, bar, rings and p
   await frames(page);
   expect(requested.filter((u) => u.includes('defence-view'))).toEqual([]);
   expect(await page.evaluate(`window.__TTE__.arena.defence()`)).toBeUndefined();
+});
 
+test('reduced motion: no afterimages or trails, but the shield, bar, rings and pops stay', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await demo(page, 'arenaDemo,arcade');
   await guardedHit(page);

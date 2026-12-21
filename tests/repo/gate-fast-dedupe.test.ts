@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lookup, record, type Ctx } from '../../tools/ci/gate-cache';
@@ -35,7 +35,10 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     return 'ran';
   };
 
+  const savedGit: Record<string, string> = {};
   beforeAll(() => {
+    // An inherited GIT_DIR/GIT_INDEX_FILE (hook or gate env) would point the temp repo's git calls, and its stamp store, at the outer repo.
+    for (const k of Object.keys(process.env)) if (/^GIT_(DIR|WORK_TREE|INDEX_FILE|COMMON_DIR)$/.test(k)) { savedGit[k] = process.env[k] ?? ''; Reflect.deleteProperty(process.env, k); }
     mkdirSync('.scratch', { recursive: true });
     dir = mkdtempSync(join(process.cwd(), '.scratch', 'gate-fast-dedupe-'));
     sh('init', '-q', '-b', 'main');
@@ -47,6 +50,7 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     stampDir(dir);
   });
   afterAll(() => {
+    Object.assign(process.env, savedGit);
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -108,6 +112,12 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     const root = mkdtempSync(join(resolve('.scratch'), 'dedupe-lease-'));
     const dead = 2 ** 22 + 54321;
     writeFileSync(join(root, `${name}.lease`), JSON.stringify({ name, pid: dead, token: 'tok', heartbeatAt: Date.now(), deadlineAt: Date.now() + 60_000, heartbeatMs: 60_000 }));
+    record(c, 'fast'); // seed: a green stamp for this exact key (what a stale shared cache looks like)
+    // Isolate: the stamp store must be the temp repo's own, and empty of stamps, so a cache hit cannot beat the lease path.
+    const stamps = stampDir(dir);
+    expect(resolve(stamps).startsWith(resolve(dir))).toBe(true);
+    for (const f of readdirSync(stamps)) if (/^(fast|commit|push)-.*\.json$/.test(f)) rmSync(join(stamps, f));
+    expect(lookup(c, 'fast')).toBeUndefined();
     const lines: string[] = [];
     const r = await dedupeFast(['tsx', 'tools/ci/gate-fast.ts'], root, { TTE_GATE_CACHE: '1' }, (m) => lines.push(m), dir);
     if (r?.kind === 'run') r.release();

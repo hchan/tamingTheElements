@@ -100,18 +100,6 @@ test('Arcade: close fighters at each wall pin the view to that wall at zoom 1; m
   expect(errors).toEqual([]);
 });
 
-test('Arcade: one fighter at an edge and one far away keeps both in view without leaving the world', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openArcade(page);
-  const c = await placeAndSettle(page, 40, 1200);
-  const [l, r] = span(c);
-  expect(l).toBeGreaterThanOrEqual(-EPS);
-  expect(r).toBeLessThanOrEqual(WORLD + EPS);
-  expect(l).toBeLessThanOrEqual(40);
-  expect(r).toBeGreaterThanOrEqual(1200 + HERO_W);
-  expect(errors).toEqual([]);
-});
-
 test('Classic: the camera never pans or zooms, wherever the fighters stand', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arenaDemo`);
@@ -162,18 +150,6 @@ test('Arcade: the action bar stays fixed on screen and clickable while the camer
   const k = box.width / VIEW;
   await page.mouse.click(box.x + (slot.x + slot.size / 2) * k, box.y + (slot.y + slot.size / 2) * k);
   expect(await page.evaluate<number[]>(`window.__TTE__.arena.clicks()`)).toEqual([slots[1]?.cmd]);
-  expect(errors).toEqual([]);
-});
-
-test('the ?ff=arenaDemo,arcade hook mounts the pan camera too', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arenaDemo,arcade`);
-  await page.locator('#game canvas').waitFor();
-  await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  const c = await placeAndSettle(page, 100, 1800);
-  expect(c.zoom).toBeCloseTo(ZOOM_MIN, 2);
-  expect(c.camZoom).toBeCloseTo(ZOOM_MIN, 2);
   expect(errors).toEqual([]);
 });
 

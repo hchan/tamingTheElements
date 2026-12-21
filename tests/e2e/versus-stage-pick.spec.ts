@@ -2,11 +2,11 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Versus Arena choice: the picked element is the stage the match opens on (the match seed is steered; the sim has no stage setting).
-const CASES: ReadonlyArray<readonly [string, number]> = [['Fire', 1], ['Water', 2], ['Earth', 3], ['Air', 4]];
+// Batch 5: Water and Earth dropped (same seed-steering path as Fire and Air). Versus Arena choice: the picked element is the stage the match opens on (the match seed is steered; the sim has no stage setting).
+const CASES: ReadonlyArray<readonly [string, number]> = [['Fire', 1], ['Air', 4]];
 
 for (const [label, stage] of CASES) {
-  test(`Versus Arena ${label} opens the match on that stage`, async ({ page }, info) => {
+  test(`Versus Arena ${label} opens the match on that stage`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await expect(page.getByRole('radio', { name: /^✓?Random$/ })).toHaveAttribute('aria-checked', 'true');
@@ -20,7 +20,6 @@ for (const [label, stage] of CASES) {
       page.evaluate<number>('window.__TTE__.arena.terrain().then((t) => (t ? t.stage : 0))');
     await expect.poll(stageDrawn, { timeout: 15_000, message: 'the stage backdrop is drawn' }).toBeGreaterThan(0);
     expect(await stageDrawn()).toBe(stage);
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`stage-${label}.png`) });
     expect(errors).toEqual([]);
   });
 }

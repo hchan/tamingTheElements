@@ -32,7 +32,7 @@ describe('merge:queue runs only the repo tests affected by the merged diff (coor
   it('a rename lists the old path too (--no-renames) and a renamed docs file falls back to the whole project', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(resolve('.scratch', 'mq-ren-'));
-    const git = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+    const git = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 30_000 });
     git('init', '-q');
     git('config', 'user.email', 'a@b.c');
     git('config', 'user.name', 'n');
