@@ -1,4 +1,5 @@
 import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapReason, type SimEvent } from '@core/index';
+import { ffSet } from '../platform/ff-list';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -213,6 +214,14 @@ export interface AnnouncerOptions {
   readonly repeatMs?: number;
   /** Most lines kept waiting; older ones are dropped first. */
   readonly maxQueue?: number;
+}
+
+/** Gap between spoken lines when `?ff=fastAnnounce` is on (dev and test builds only): e2e specs wait on lines without 1.5 s real-time spacing. */
+export const FAST_ANNOUNCE_GAP_MS = 50;
+
+/** The Announcer options for a page: `?ff=fastAnnounce` shrinks the line gap, but only in dev or test builds; production keeps the 1500 ms default. */
+export function announcerOptionsFor(search: string, devOrTest: boolean): AnnouncerOptions {
+  return devOrTest && ffSet(search).has('fastAnnounce') ? { minGapMs: FAST_ANNOUNCE_GAP_MS } : {};
 }
 
 /**
