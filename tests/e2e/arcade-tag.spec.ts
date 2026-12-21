@@ -12,7 +12,7 @@ import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recor
 
 // The 3v3, reduced-motion and swap-press tests are in arcade-tag-rest.spec.ts (same tier; split for the 4-worker tail).
 
-// The probe read without tag()'s two-frame wait: used where only sim state (stepped synchronously) is read, since each frame wait costs 0.7-1.7 s under SwiftShader.
+// The probe read without tag()'s two-frame wait: used where only sim state (stepped synchronously) is read, since each frame wait costs 0.7-1.7 s under SwiftShader (measured 2026-12-21).
 const tagNow = (page: Page): Promise<Tag | undefined> => page.evaluate<Tag | undefined>(`window.__TTE__.arena.tag()`);
 
 test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab order in 1v1)', async ({ page }) => {
