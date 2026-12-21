@@ -90,8 +90,9 @@
   #arcadePick .vsStage {
     gap: 0.5em;
   }
+  /* e2e-30min-t7a-keybind-picker-reds-1220: the 2v2 partner slot (147 px with its assist chip) ended 3.6 px under the bar at 1280x720; 0.1em trims the bar by about 6 px. */
   #menu #arcadePick .vsActions {
-    padding-block: 0.3em;
+    padding-block: 0.1em;
   }
   #arcadePick .heroGrid {
     gap: 4px;
