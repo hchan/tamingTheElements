@@ -7,6 +7,7 @@ import { defaultRemote } from './e2e-route-remote';
 import { remoteAlias } from './redact';
 import { withTimeout } from './pc-gate-fallbacks';
 import { renderJob, type JobSpec } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { planSource } from './pc-snapshot';
 
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
@@ -42,7 +43,7 @@ export function realPrepare(repo: string, opts: { reserved?: boolean } = {}): Pr
         id, lane: 'unit', kind: 'gate', tree: source.tree, ...(opts.reserved ? { reserved: true, waitSec: GATE_LOCK_WAIT_SEC } : {}), ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
-      const { jobSh, startSh } = renderJob(spec);
+      const { jobSh, startSh } = renderJob(spec, { concurrent: !lanesSerial(process.env, repo) });
       writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate', ...(fast ? { fast: true } : {}) })}\n`);
