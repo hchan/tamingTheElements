@@ -75,6 +75,7 @@
     "flake:ledger": "tsx tools/ci/flake-ledger.ts",
     "idea:claim": "tsx tools/ci/idea-claim.ts",
     "idea:move": "tsx tools/ci/idea-move.ts",
+    "idea:lint": "tsx tools/ci/idea-lint.ts",
     "ideas:shipped": "tsx tools/ci/ideas-shipped.ts",
     "idea:audit": "tsx tools/coord/idea-audit.ts",
     "progress:snapshot": "tsx tools/ci/progress-snapshot.ts",
