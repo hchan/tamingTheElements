@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
@@ -16,14 +16,8 @@ async function open(page: Page): Promise<void> {
 const sim = (page: Page, detail: object): Promise<unknown> =>
   page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${JSON.stringify(detail)} }))`);
 
-test('practice shows lesson 1 with a ring, walks the lessons and finishes', async ({ page }) => {
-  const errors = collectErrors(page);
-  await open(page);
-  const title = page.locator('#tutorialTitle');
-  await expect(title).toContainText('Lesson 1');
-  await expect(page.locator('#tutorialRing')).toBeVisible();
-  expect(await page.locator('#tutorialCard').innerText()).not.toMatch(BANNED);
-
+/** Walks lessons 1-7 with the sim events the real fight emits, then holds Guard until lesson 8 shows. */
+async function toLesson8(page: Page, title: Locator): Promise<void> {
   await sim(page, { kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 2');
   await sim(page, { kind: 'hit', ability: 4 });
@@ -46,10 +40,30 @@ test('practice shows lesson 1 with a ring, walks the lessons and finishes', asyn
   await page.evaluate('window.__TTE__.arena.stepLive(30)');
   await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 5000, message: 'holding Guard moves the lesson on' }).toBe(true);
   await page.keyboard.up('KeyQ');
-  const card = page.locator('#tutorialCard');
-  await expect(card).toContainText(/double damage/);
+}
+
+// Split in two (lessons 1-8, then 9-11 with their stage restarts): one test with four arena builds outran the 60 s timeout at 4 workers (red 2026-12-20).
+test('practice shows lesson 1 with a ring and walks lessons 2 to 8', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page);
+  const title = page.locator('#tutorialTitle');
+  await expect(title).toContainText('Lesson 1');
+  await expect(page.locator('#tutorialRing')).toBeVisible();
+  expect(await page.locator('#tutorialCard').innerText()).not.toMatch(BANNED);
+  await toLesson8(page, title);
+  await expect(page.locator('#tutorialCard')).toContainText(/double damage/);
   await sim(page, { kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 8');
+  expect(errors).toEqual([]);
+});
+
+test('practice walks the patch lessons 9 to 11 and finishes', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page);
+  const title = page.locator('#tutorialTitle');
+  await toLesson8(page, title);
+  const card = page.locator('#tutorialCard');
+  await sim(page, { kind: 'hit', ability: 3 });
   await sim(page, { kind: 'patch', stage: 1 });
   await sim(page, { kind: 'hit', ability: 3 });
   // Each new patch lesson restarts the fight on its own stage.
