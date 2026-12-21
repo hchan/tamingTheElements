@@ -8,7 +8,10 @@ const PORT = e2ePort(process.cwd());
 
 // Opt-in small viewport (ideas/brainstorm/e2e-30min-small-viewport-1221.md): SwiftShader renders on the CPU, so cost scales with pixel count.
 // Only specs that never read or depend on the page size belong here; everything else keeps Playwright's default 1280x720.
-const SMALL_VIEWPORT_SPECS = [/arcade\.spec\.ts$/, /arcade-super\.spec\.ts$/, /tester-mode\.spec\.ts$/];
+const SMALL_VIEWPORT_SPECS = [
+  /arcade\.spec\.ts$/, /arcade-super\.spec\.ts$/, /tester-mode\.spec\.ts$/,
+  /arcade-(rounds|weather|defence|trap)\.spec\.ts$/, /pseudo3d-(depth|orbit|rope)\.spec\.ts$/,
+];
 
 export default defineConfig({
   testDir: 'tests/e2e',
