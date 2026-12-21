@@ -10,7 +10,7 @@ import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recor
 // listeners after leaving and the Classic menu unchanged; 3v3 (WP-arcade-3v3) with two BENCH lines and Tag 2. Page-side code is passed as strings because tsconfig.node has
 // no DOM lib; `manual=1` starts the arena paused, and the effects run on the view tick, so they hold between steps.
 
-// The 3v3, reduced-motion, swap-press and KO-size tests are in arcade-tag-rest.spec.ts (same tier; split for the 4-worker tail).
+// The 3v3, reduced-motion and swap-press tests are in arcade-tag-rest.spec.ts (same tier; split for the 4-worker tail).
 
 test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab order in 1v1)', async ({ page }) => {
   const errors = collectErrors(page);
@@ -142,3 +142,32 @@ test('2v2: two rounds won, results with both heroes; 0 listeners after', async (
   expect(errors).toEqual([]);
 });
 
+// WP-HF2 (HF2-1): the KO entrance call is smaller, capped at 360 px, pops from 1.25x at most, stays on screen and off the live damage numbers.
+for (const [w, h] of [[1280, 720]] as const) {
+  test(`KO entrance call stays small and clear of damage numbers at ${String(w)}x${String(h)}`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: w, height: h });
+    await fight2v2(page);
+    const [active] = await characters(page, 0);
+    await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
+    let done = 0;
+    for (const n of [1, 2, 5, 12]) {
+      await step(page, n);
+      done += n;
+      const t = await tag(page);
+      const b = t?.callBox;
+      expect(t?.call).toBe('PAX IN!');
+      expect(b?.w).toBeLessThanOrEqual(360 + 0.5);
+      expect(b?.x).toBeGreaterThanOrEqual(16);
+      expect((b?.x ?? 0) + (b?.w ?? 0)).toBeLessThanOrEqual(1280 - 16);
+      expect(t?.callScale).toBeLessThanOrEqual(1.26);
+      const boxes = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(`window.__TTE__.arena.fx().numberBoxes`);
+      for (const nb of boxes) {
+        const hit = b && nb.x < b.x + b.w && nb.x + nb.w > b.x && nb.y < b.y + b.h && nb.y + nb.h > b.y;
+        expect(hit).toBeFalsy();
+      }
+      if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/ko-in-${String(w)}-t${String(done)}.png` });
+    }
+    expect(errors).toEqual([]);
+  });
+}

@@ -87,7 +87,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 45
+    "expects": 52
   },
   "arcade-terrain.spec.ts": {
     "poll": 0,
@@ -579,7 +579,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 34
+    "expects": 27
   },
   "sprite-sheets-fixture.spec.ts": {
     "poll": 0,
