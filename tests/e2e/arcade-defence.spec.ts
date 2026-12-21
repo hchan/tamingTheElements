@@ -20,7 +20,6 @@ interface Defence {
 }
 
 // TIMING-TEMP
-const T0 = { t: 0 };
 async function tm<T>(label: string, f: () => Promise<T>): Promise<T> {
   const a = Date.now();
   const r = await f();
