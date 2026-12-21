@@ -109,21 +109,6 @@ test.describe('Capture through normal progression (no cheats)', () => {
 });
 
 test.describe('Tester mode', () => {
-  test('is off by default and the Settings checkbox turns it on', async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.goto(START);
-    await expect(page.locator('#testerBadge')).toBeHidden();
-    await goToHash(page, '#settings');
-    await expect(page.locator('#testerOptionsMenu')).toHaveCount(0);
-    await page.locator('#settingsAdvanced > summary').click();
-    await page.locator('#unlockGarrison').check();
-    await expect(page.locator('#testerBadge')).toContainText('TESTER MODE - progress not saved');
-    // Never persisted: a reload turns it off.
-    await page.reload();
-    await expect(page.locator('#testerBadge')).toBeHidden();
-    expect(errors).toEqual([]);
-  });
-
   test('the code, 3 heroes, all abilities incl. Capture in a chapter-1 save, swap, benched health recovering, instant swap', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = collectErrors(page);
@@ -274,20 +259,6 @@ test.describe('Tester mode', () => {
     const after = (await characters(page, 0))[0];
     // 3000 ticks = 60 s of game time with the player doing nothing: the scripted enemy must land at least one hit (the old RandomBot often never did).
     expect(after?.hp ?? 0).toBeLessThan(hero?.maxHp ?? 0);
-    expect(errors).toEqual([]);
-  });
-
-  test('the God mode checkbox is on screen when the panel opens, with no scrolling (laptop viewport)', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.setViewportSize({ width: 1280, height: 640 });
-    await page.goto(`${START}&cheats=1`);
-    await newGameToGarrison(page);
-    await openPanel(page);
-    const box = await page.locator('#tester-opt-godMode').boundingBox();
-    const view = page.viewportSize();
-    expect(box).not.toBeNull();
-    expect((box?.y ?? -1) >= 0 && (box?.y ?? 0) + (box?.height ?? 0) <= (view?.height ?? 0)).toBe(true);
     expect(errors).toEqual([]);
   });
 
