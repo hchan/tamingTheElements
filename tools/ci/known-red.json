@@ -44,7 +44,7 @@
       "titleIncludes": "2v2: two rounds won, results with both heroes",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: --repeat-each 5 whole spec, 20 passed 0 failed (raw-20261221-193436-short-bc99ea): load flake, keep watching",
       "status": "open",
       "tier": "P1"
     },
@@ -53,7 +53,7 @@
       "titleIncludes": "Z lays a trap with its words and starts the cooldown",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: --repeat-each 5 whole spec, 10 passed 0 failed (raw-20261221-194614-short-2b52e7): load flake, keep watching",
       "status": "open",
       "tier": "P1"
     },
@@ -62,7 +62,7 @@
       "titleIncludes": "Arcade Versus from the menu: a hit, a super with X",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: --repeat-each 5 whole spec, 24 passed 1 flaky (this test passed on retry; raw-20261221-195050-short-e152b4): load flake, keep watching",
       "status": "open",
       "tier": "P0"
     },
@@ -71,7 +71,7 @@
       "titleIncludes": "8-way aim: the arrow follows the held diagonal",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: --repeat-each 5 whole spec, all 5 passed (raw-20261221-195050-short-e152b4): load flake, keep watching",
       "status": "open",
       "tier": "P0"
     },
