@@ -30,7 +30,7 @@
     "arcade-juice.spec.ts": { "sec": 43, "tests": 5, "srcTests": 4 },
     "arcade-local.spec.ts": { "sec": 41, "tests": 6, "srcTests": 6 },
     "arcade-pan.spec.ts": { "sec": 51, "tests": 7, "srcTests": 5 },
-    "arcade-rounds.spec.ts": { "sec": 40, "tests": 5, "srcTests": 5 },
+    "arcade-rounds.spec.ts": { "sec": 40, "tests": 5, "srcTests": 3 },
     "arcade-stage-floors-rest.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "arcade-stage-floors.spec.ts": { "sec": 96, "tests": 4, "srcTests": 1 },
     "arcade-super.spec.ts": { "sec": 22, "tests": 4, "srcTests": 5 },
