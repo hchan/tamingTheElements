@@ -66,7 +66,7 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   expect(errors).toEqual([]);
 });
 
-test('reduced motion keeps the call at full size; 1v1 builds no tag view and no Tag button', async ({ page }) => {
+test('reduced motion keeps the call at full size', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await fight2v2(page);
   await page.keyboard.down('Digit9');
@@ -74,8 +74,10 @@ test('reduced motion keeps the call at full size; 1v1 builds no tag view and no 
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   await page.keyboard.up('Digit9');
   expect(await tag(page)).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 });
+});
 
-  await page.goto('about:blank');
+// Its own test: one arena boot per test keeps each well inside the 60 s budget when four workers share the PC.
+test('1v1 builds no tag view and no Tag button', async ({ page }) => {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('1');
   await page.getByRole('button', { name: 'Fight!' }).click();
