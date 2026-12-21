@@ -188,3 +188,15 @@ describe('renderJob swallowed steps', () => {
     expect(jobSh).not.toMatch(/\|\| true\nfinish/);
   });
 });
+
+describe('full lane runs 4 workers with 1 retry (nightly e2e to 30 min, owner 2026-12-20)', () => {
+  it('renders --workers=4 and TTE_E2E_RETRIES=1 for a full-lane direct run, none of it on the short lane', () => {
+    const cmd = ['corepack', 'pnpm', 'exec', 'playwright', 'test', 'tests/e2e/x.spec.ts'];
+    const full = renderJob(base({ direct: true, lane: 'full', command: cmd })).jobSh;
+    expect(full).toContain("'--workers=4'");
+    expect(full).toContain('export TTE_E2E_RETRIES=1');
+    const short = renderJob(base({ direct: true, lane: 'short', command: cmd })).jobSh;
+    expect(short).toContain("'--workers=1'");
+    expect(short).not.toContain('TTE_E2E_RETRIES');
+  });
+});

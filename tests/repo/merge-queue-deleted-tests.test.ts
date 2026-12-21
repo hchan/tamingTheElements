@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deletedTestsMessage } from '../../tools/ci/merge-queue-pure';
+import { deletedTestsMessage, deleteCheckSubject } from '../../tools/ci/merge-queue-pure';
 
 describe('merge:queue deleted-test guard', () => {
   it('refuses a deleted test file when the tip subject does not say why', () => {
@@ -13,5 +13,17 @@ describe('merge:queue deleted-test guard', () => {
   });
   it('ignores deleted non-test files', () => {
     expect(deletedTestsMessage('b', ['src/a.ts', 'docs/x.md'], 'Tidy')).toBeUndefined();
+  });
+});
+
+describe('deleteCheckSubject (a merge-of-main tip does not hide the Drop commit)', () => {
+  it('reads the newest own commit when the tip merges main', () => {
+    const own = 'Drop and move low-value e2e shot specs (wp)';
+    expect(deleteCheckSubject("Merge branch 'main' into e2e-30min-integ-1220", own)).toBe(own);
+    expect(deletedTestsMessage('b', ['tests/e2e/x.spec.ts'], deleteCheckSubject("Merge branch 'main' into b", own))).toBeUndefined();
+  });
+  it('keeps the tip otherwise', () => {
+    expect(deleteCheckSubject('Tidy things', 'Drop x')).toBe('Tidy things');
+    expect(deleteCheckSubject("Merge branch 'main' into b", undefined)).toBe("Merge branch 'main' into b");
   });
 });
