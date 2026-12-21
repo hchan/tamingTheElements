@@ -1,11 +1,11 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deferDeepQueue, firstStepCheckPc, pcQueueDepth, pcQueueLine, readNextOutput, writeNextOutput } from '../../tools/ci/pool-next-fast';
 
 describe('pool:check --next output cache', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'pool-next-fast-'));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const dir = mkdtempSync(join(resolve('.scratch'), 'pool-next-fast-'));
   const f = join(dir, 'c.json');
   it('hits within 60 s for the same key, misses after, on another key, or when missing', () => {
     expect(readNextOutput(f, 'k', 1000)).toBeUndefined();

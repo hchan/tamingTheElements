@@ -41,7 +41,8 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
-import { readNextOutput, writeNextOutput, pcQueueDepth, pcQueueLine, deferDeepQueue } from './pool-next-fast';
+import { cachedNext, pcQueueDepth, pcQueueLine, deferDeepQueue, needsPc, hidePcBound } from './pool-next-fast';
+export { needsPc, hidePcBound };
 import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -118,21 +119,6 @@ export function nextOutput(ready: string | undefined, candidates: readonly (stri
   const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag; notBuilder?: string }): string => (typeof c === 'string' ? `candidate ${c}` : `${c.notBuilder ? 'not-builder' : 'candidate'} ${c.slug}${c.notBuilder ? ` (${c.notBuilder})` : ''} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}${c.sim ? ` sim=${c.sim}` : ''}`);
   const nb = (c: string | { notBuilder?: string }): boolean => typeof c !== 'string' && c.notBuilder !== undefined;
   return candidates.length ? [...candidates.filter((c) => !nb(c)), ...candidates.filter(nb)].map(line).join('\n') : 'none';
-}
-
-/** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
-export const needsPc = (text: string): boolean => /\be2e\b|screenshot|playwright/i.test(text);
-
-/**
- * `--next` with the PC not usable (probe `busy`, `down` or `broken`): drops candidates whose idea text needs the PC and counts them.
- * `state` undefined (no fresh probe) hides nothing. `ideaText` and the probe are injected so tests never touch ssh.
- */
-export function hidePcBound<T extends { slug: string }>(
-  cands: readonly T[], state: string | undefined, ideaText: (slug: string) => string,
-): { shown: T[]; hidden: number } {
-  if (state === undefined || state === 'up') return { shown: [...cands], hidden: 0 };
-  const shown = cands.filter((c) => !needsPc(ideaText(c.slug)));
-  return { shown, hidden: cands.length - shown.length };
 }
 
 /** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
@@ -290,22 +276,7 @@ function main(seams: PoolCheckSeams = {}): number {
     return 0;
   }
   if (process.argv[2] === '--next') {
-    const cacheKey = (): string => `${process.argv.slice(2).join(' ')}|${resolve(gitRaw(['rev-parse', '--show-toplevel']).trim())}|${gitRaw(['rev-parse', 'main', 'HEAD']).trim().replace(/\s+/g, '+')}`;
-    const cacheFile = process.env.TTE_POOL_NEXT_CACHE_FILE || join(dirname(common), '.scratch', 'pool-next-output-cache.json');
-    const useCache = !process.env.TTE_POOL_NEXT_NO_CACHE;
-    let key = '';
-    if (useCache) {
-      try { key = cacheKey(); } catch { /* no key: no cache */ }
-      const hit = key ? readNextOutput(cacheFile, key, Date.now()) : undefined;
-      if (hit) { for (const l of hit.lines) console.log(l); return hit.code; }
-    }
-    const captured: string[] = [];
-    const realLog = console.log;
-    console.log = (...a: unknown[]): void => { captured.push(a.map(String).join(' ')); realLog(...a); };
-    let rc: number;
-    try { rc = nextRun(); } finally { console.log = realLog; }
-    if (useCache && key) writeNextOutput(cacheFile, key, Date.now(), rc, captured);
-    return rc;
+    return cachedNext(process.argv.slice(2), common, gitRaw, nextRun);
   }
   function nextRun(): number {
     const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)

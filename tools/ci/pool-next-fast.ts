@@ -4,7 +4,7 @@
  * (2) `pc-queue: N deep` comes from the router's probe cache (`queued` per lane); above PC_QUEUE_DEFER briefs whose first gate is check:pc are deferred.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 export const NEXT_TTL_MS = 60_000;
 /** ESTIMATE, not measured: above this many queued PC jobs a check:pc brief only deepens the queue. */
@@ -59,4 +59,39 @@ export function deferDeepQueue<T extends { slug: string }>(
     else shown.push(c);
   }
   return { shown, lines };
+}
+
+/** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
+export const needsPc = (text: string): boolean => /\be2e\b|screenshot|playwright/i.test(text);
+
+/**
+ * `--next` with the PC not usable (probe `busy`, `down` or `broken`): drops candidates whose idea text needs the PC and counts them.
+ * `state` undefined (no fresh probe) hides nothing. `ideaText` and the probe are injected so tests never touch ssh.
+ */
+export function hidePcBound<T extends { slug: string }>(
+  cands: readonly T[], state: string | undefined, ideaText: (slug: string) => string,
+): { shown: T[]; hidden: number } {
+  if (state === undefined || state === 'up') return { shown: [...cands], hidden: 0 };
+  const shown = cands.filter((c) => !needsPc(ideaText(c.slug)));
+  return { shown, hidden: cands.length - shown.length };
+}
+
+/**
+ * Runs `run` (the `--next` body, which prints with console.log) through the 60 s output cache.
+ * No cache under VITEST or with TTE_POOL_NEXT_NO_CACHE (tests spawn the CLI against changing fixtures).
+ */
+export function cachedNext(argv: readonly string[], common: string, gitRaw: (a: string[]) => string, run: () => number): number {
+  if (process.env.TTE_POOL_NEXT_NO_CACHE || process.env.VITEST) return run();
+  const file = process.env.TTE_POOL_NEXT_CACHE_FILE || join(dirname(common), '.scratch', 'pool-next-output-cache.json');
+  let key = '';
+  try { key = `${argv.join(' ')}|${resolve(gitRaw(['rev-parse', '--show-toplevel']).trim())}|${gitRaw(['rev-parse', 'main', 'HEAD']).trim().replace(/\s+/g, '+')}`; } catch { return run(); }
+  const hit = readNextOutput(file, key, Date.now());
+  if (hit) { for (const l of hit.lines) console.log(l); return hit.code; }
+  const captured: string[] = [];
+  const realLog = console.log;
+  console.log = (...a: unknown[]): void => { captured.push(a.map(String).join(' ')); realLog(...a); };
+  let rc: number;
+  try { rc = run(); } finally { console.log = realLog; }
+  writeNextOutput(file, key, Date.now(), rc, captured);
+  return rc;
 }
