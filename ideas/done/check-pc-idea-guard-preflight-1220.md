@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 priority: high
 class: process
@@ -16,3 +16,7 @@ tests/e2e changed, and refuses to submit on a red, printing the first failure.
 
 Test: a repo test that a branch with an ideas/done file lacking `status: done` makes the preflight exit non-zero without a PC submit
 (stub the submit).
+
+## Outcome
+
+Shipped: `check:pc` runs `tools/ci/check-pc-preflight.ts` (ideas guards, docs-claims, done-bug ideas, e2e-page-errors when tests/e2e changed) before submitting, and exits 1 with `check:pc preflight FAILED: <first failing test>` without a PC submit. Test: `tests/repo/check-pc-preflight.test.ts`.
