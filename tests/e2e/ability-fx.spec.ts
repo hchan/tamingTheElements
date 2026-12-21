@@ -46,23 +46,14 @@ async function shots(page: Page, name: string, command: number): Promise<void> {
   }
 }
 
+// Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one cast per element or distinct code path (16 casts took about 120 s); the buff, snag, heal and
+// super tests below keep their own assertions.
 const CASES = [
   { name: 'rock-pellet', me: 'rokcore', gap: 600, cmd: SECONDARY },
-  { name: 'rock-armour', me: 'rokcore', gap: 800, cmd: PRIMARY },
-  { name: 'adrenaline', me: 'pax', gap: 800, cmd: PRIMARY },
   { name: 'strangling-branches', me: 'treenoc', gap: 150, cmd: SECONDARY },
-  { name: 'fire-heal', me: 'fiara', gap: 800, cmd: PRIMARY },
-  { name: 'fire-dance', me: 'lavax', gap: 800, cmd: SECONDARY },
-  { name: 'snag-treenoc', me: 'treenoc', gap: 500, cmd: PRIMARY },
-  { name: 'snag-curomo', me: 'curomo', gap: 500, cmd: SECONDARY },
-  { name: 'snag-echo', me: 'echo', gap: 500, cmd: PRIMARY },
-  { name: 'ishimi-circus', me: 'ishimi', gap: 500, cmd: PRIMARY },
-  { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
   { name: 'crimson-fire', me: 'lavax', gap: 600, cmd: PRIMARY },
   { name: 'curomo-primary', me: 'curomo', gap: 160, cmd: PRIMARY },
-  { name: 'curomo-secondary', me: 'curomo', gap: 160, cmd: SECONDARY },
-  { name: 'curomo-secondary-far', me: 'curomo', gap: 600, cmd: SECONDARY },
-  { name: 'curomo-primary-far', me: 'curomo', gap: 600, cmd: PRIMARY },
+  { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
 ] as const;
 
 for (const c of CASES) {

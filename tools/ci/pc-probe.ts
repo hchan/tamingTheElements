@@ -19,6 +19,7 @@ import type { PcView } from './pc-decide';
 import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
 import { formatQueue, readQueue, recordLaneState } from './pc-probe-queue';
+import { formatWaiters, readMacSide } from './pc-probe-waiters';
 import { queueClient } from '../gpu-queue/client';
 import { sleep as realSleep } from '../sleep';
 
@@ -406,6 +407,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   recordLaneState(resolve(dirname(file), 'tte-gate'), lanes, Date.now());
   const q = formatQueue(lanes);
   out.write(`${json ? JSON.stringify(shown) : `${formatProbe(p, hit !== undefined)}${q ? `; ${q}` : ''}`}\n`);
+  const mac = json ? undefined : readMacSide(env['TTE_CPU_LOCK_ROOT'] || resolve(dirname(file), 'tte-cpu-slots'), Date.now());
+  if (mac) out.write(`${formatWaiters(lanes, mac)}\n`);
   return probeExit(p);
 }
 

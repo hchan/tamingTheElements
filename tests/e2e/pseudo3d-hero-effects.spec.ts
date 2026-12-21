@@ -4,8 +4,7 @@ import { START, collectErrors } from './parity/helpers';
 import { frames, waitForArena } from './support/wait';
 
 // Pseudo-3D hero effects, real-game screenshots (WebGL, headless): the depth shade on a super (brighter) and on a turn flip (darker),
-// the frost shatter shards, and the lunge afterimages. Shots are attached to the run (a PC run returns them) and, with SHOT_DIR,
-// saved there. The frost rim glow (src/game/fx/frost-rim.ts) is not on main yet, so its shot is not taken here.
+// the frost shatter shards, and the lunge afterimages. Shots are taken only with SHOT_DIR (no assertion reads them; each cost 1-2 s) and saved there. The frost rim glow (src/game/fx/frost-rim.ts) is not on main yet, so its shot is not taken here.
 // Long gate: visual, about 20 s each, no @smoke.
 
 const INTRO = 91;
@@ -22,6 +21,7 @@ const stepFrame = async (page: Page, cmds = ''): Promise<void> => {
 
 /** Cropped screenshot around a hero (as cc-fx-shot): attached to the run and saved under SHOT_DIR when set. */
 async function shot(page: Page, id: number, name: string): Promise<Buffer> {
+  if (!SHOT_DIR) return Buffer.alloc(0); // shots cost 1-2 s each on SwiftShader and nothing asserts on them: only with SHOT_DIR
   await frames(page);
   const box = await page.locator('#game canvas').boundingBox();
   const at = await page.evaluate<{ x: number; y: number; w: number; h: number; cam: { camZoom: number; scrollX: number } } | undefined>(

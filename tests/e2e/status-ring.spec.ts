@@ -79,8 +79,8 @@ function pixelDiff(page: Page, a: Buffer, b: Buffer): Promise<number> {
 const grant = (page: Page, id: number, status: number, ticks: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.grantStatus(${String(id)}, ${String(status)}, ${String(ticks)})`);
 
 for (const reduced of [false, true]) {
-  test(`status rings draw, stack and clear${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
-    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+  // Trim 2026-12-20 (e2e-trim-heavy-batch2-1220): the reduced-motion pass keeps only the one test that asserts something reduced motion changes (tide-motion); the state and tile tests run once.
+  if (!reduced) test(`status rings draw, stack and clear`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
@@ -110,7 +110,7 @@ for (const reduced of [false, true]) {
   });
 
   // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide. The tide test then still timed out in the nightly at de63fb7 with 14 shots (after the sweep went reduced-only and five windows), so the tide half is split a last time (2026-12-16): 'tide' draws the tile (2 shots) and 'tide-motion' holds the ring still over six windows (6 shots). The status-ring-shots repo test guards the split.
-  for (const side of ['left', 'right', 'tide', 'tide-motion'] as const) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
+  for (const side of ['left', 'right', 'tide', 'tide-motion'] as const) if (reduced === (side === 'tide-motion')) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
