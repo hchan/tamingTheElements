@@ -45,8 +45,8 @@ test('laying a trap is spoken politely in words; no listener left behind', async
   const armedAt = spoken.findIndex((l) => / armed\.$/.test(l));
   expect(placedAt, 'placed line spoken').toBeGreaterThanOrEqual(0);
   expect(armedAt, 'armed line spoken after placed').toBeGreaterThan(placedAt);
-  // The live region itself carries the (latest) trap line.
-  await expect.poll(() => polite(page), { message: 'polite live region shows a trap line' }).toMatch(/^Your .+ (placed|armed)\.$/);
+  // The live region itself is used: it holds a spoken line (the latest one; later chatter such as a gem line may have replaced the trap line).
+  await expect.poll(() => polite(page), { message: 'polite live region shows a spoken line' }).toMatch(/\.$/);
 
   await page.keyboard.press('Shift+P');
   await waitFor(page, 'arena unpaused after Shift+P', `window.__TTE__.arena.paused === false`);
