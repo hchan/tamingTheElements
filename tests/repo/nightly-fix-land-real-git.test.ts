@@ -5,9 +5,9 @@
  * The 11 cases follow the WP3 plan section 7.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { integrateMain, keepMerged, pushMerged, type LandDeps, type PushGreens } from '../../tools/ci/nightly-fix-land';
 import { DISPATCH_PAGES_ARGS, pushArgsFor } from '../../tools/ci/nightly-push';
 
@@ -86,6 +86,25 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     return { t, f, m };
   };
 
+  let tpl: string;
+  beforeAll(() => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    tpl = mkdtempSync(join(resolve('.scratch'), 'fix-land-tpl-'));
+    root = tpl; // env() uses root as HOME while the template is built
+    git(tpl, 'init', '-q', '--bare', '-b', 'main', join(tpl, 'origin.git'));
+    git(tpl, 'clone', '-q', join(tpl, 'origin.git'), join(tpl, 'clone'));
+    const c = join(tpl, 'clone');
+    git(c, 'checkout', '-q', '-B', 'main');
+    git(c, 'config', 'user.name', 'Rehearsal');
+    git(c, 'config', 'user.email', 'rehearsal@example.invalid');
+    git(c, 'config', 'commit.gpgsign', 'false');
+    commit(c, 'base.txt');
+    git(c, 'push', '-q', 'origin', 'main');
+  });
+  afterAll(() => {
+    rmSync(tpl, { recursive: true, force: true });
+  });
+
   beforeEach(() => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     root = mkdtempSync(join(resolve('.scratch'), 'fix-land-')); // worktree .scratch, not the system temp
@@ -96,14 +115,9 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     now = START;
     envExtra = {};
     interceptPush = undefined;
-    git(root, 'init', '-q', '--bare', '-b', 'main', origin);
-    git(root, 'clone', '-q', origin, clone);
-    git(clone, 'checkout', '-q', '-B', 'main');
-    git(clone, 'config', 'user.name', 'Rehearsal');
-    git(clone, 'config', 'user.email', 'rehearsal@example.invalid');
-    git(clone, 'config', 'commit.gpgsign', 'false');
-    commit(clone, 'base.txt');
-    git(clone, 'push', '-q', 'origin', 'main');
+    cpSync(join(tpl, 'origin.git'), origin, { recursive: true }); // template copy instead of init+clone+config+commit+push per case
+    cpSync(join(tpl, 'clone'), clone, { recursive: true });
+    git(clone, 'remote', 'set-url', 'origin', origin);
   });
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
