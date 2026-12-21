@@ -2,6 +2,7 @@
 status: done
 title: arcade-defence.spec.ts reds in the 4-worker important-tier run
 priority: high
+added: 2026-12-20
 class: bug
 ---
 
