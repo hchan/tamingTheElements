@@ -28,9 +28,19 @@ export function parseQueueLine(line: string): { branch: string; subject: string;
   return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
 }
 export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
-/** Next row to run: the first `--fix` row always goes first (a fix row queued behind non-fix rows starved for hours); with no fix row, the head when not frozen, nothing while the PC gate is frozen (the runner then sleeps). */
-export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
-  return lines.find((l) => parseQueueLine(l).fix) ?? (frozen ? undefined : lines[0]);
+/** True when every changed path is a `*.md` file under docs/ or ideas/ (and at least one path changed): such a row cannot break code gates, so it may jump the queue. */
+export const isDocsOnlyPaths = (paths: readonly string[]): boolean => paths.length > 0 && paths.every((p) => /^(docs|ideas)\/.+\.md$/.test(p));
+/** `git diff` argv listing the paths a branch changes against main. */
+export const changedPathsArgs = (branch: string): string[] => ['diff', '--name-only', `main...${branch}`];
+/**
+ * Next row to run, in order: the first `--fix` row (a fix row queued behind non-fix rows starved for hours), then, when not frozen, the first docs-only row
+ * (`docsOnly(branch)` is the only I/O, called lazily; omitted = no docs lane), then the head. While the PC gate is frozen only fix rows run (the runner sleeps).
+ * Called only between merges: the row being merged is removed before the next pick, so reordering never moves it.
+ */
+export function nextRow(lines: readonly string[], frozen: boolean, docsOnly?: (branch: string) => boolean): string | undefined {
+  const fix = lines.find((l) => parseQueueLine(l).fix);
+  if (fix !== undefined || frozen) return fix;
+  return (docsOnly ? lines.find((l) => docsOnly(queueBranch(l))) : undefined) ?? lines[0];
 }
 /** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
 export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
