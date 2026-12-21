@@ -99,7 +99,7 @@ export async function status(d: Deps): Promise<number> {
   const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);
   // Builder worktrees' PC checks (cb.log): tells 'still running' from 'failed'.
-  for (const l of worktreeCheckLines(join(d.dir, '..', '..', '.claude', 'worktrees'))) d.out(`${l}\n`);
+  for (const l of worktreeCheckLines(join(d.dir, '..', '..', '.claude', 'worktrees'), join(d.dir, 'wt-checks-seen.txt'))) d.out(`${l}\n`);
   return 0;
 }
 

@@ -3,7 +3,7 @@
 #
 #   TTE_REMOTE=<ssh-alias> ssh "$TTE_REMOTE" wsl -d Ubuntu --cd '~' -- bash -s < tools/dev/pc-setup.sh
 #
-# Idempotent and sudo-free. It makes ~/tte-offload/{lanes/short,lanes/unit,locks,jobs,tmp/short,tmp/unit,tmp/full,results}, clones the short- and unit-lane
+# Idempotent and sudo-free. It makes ~/tte-offload/{lanes/short,lanes/unit,lanes/unit-b,locks,jobs,tmp/short,tmp/unit,tmp/unit-b,tmp/full,results}, clones the short-, unit- and unit-b-lane
 # checkouts from the base clone's origin URL (or fetches it), installs dependencies (Chromium for the short lane only), links the Windows Georgia
 # fonts (the game's text font; without it fontconfig falls back to Noto Serif and text-fit specs can go red on the PC only),
 # and prints the WSL idle-timeout and font status. Nothing about the machine is stored in the repo or printed here.
@@ -24,12 +24,13 @@ fonts_src=${TTE_WIN_FONTS:-/mnt/c/Windows/Fonts}
 base=$off/tamingTheElements
 short=$off/lanes/short/tamingTheElements
 unit=$off/lanes/unit/tamingTheElements
+unitb=$off/lanes/unit-b/tamingTheElements  # second unit slot (pc-lane-concurrency-1220); without it unit jobs stay serial
 warn=0
 note() { printf '%s\n' "$*"; }
 bad() { printf 'WARN: %s\n' "$*"; warn=1; }
 
-mkdir -p "$off"/lanes/short "$off"/lanes/unit "$off"/locks "$off"/jobs "$off"/tmp/short "$off"/tmp/unit "$off"/tmp/full "$off"/results
-touch "$off"/locks/full.lock "$off"/locks/short.lock "$off"/locks/unit.lock
+mkdir -p "$off"/lanes/short "$off"/lanes/unit "$off"/lanes/unit-b "$off"/locks "$off"/jobs "$off"/tmp/short "$off"/tmp/unit "$off"/tmp/unit-b "$off"/tmp/full "$off"/results
+touch "$off"/locks/full.lock "$off"/locks/short.lock "$off"/locks/unit.lock "$off"/locks/unit-b.lock
 note "layout: ok ($off)"
 
 export NVM_DIR=${NVM_DIR:-$HOME/.nvm}
@@ -44,7 +45,7 @@ else
   if [ -z "$url" ]; then
     bad "base clone has no origin remote"
   else
-    for lane in short unit; do
+    for lane in short unit unit-b; do
       dir=$off/lanes/$lane/tamingTheElements
       if [ -d "$dir/.git" ]; then
         git -C "$dir" fetch -q origin && note "$lane clone: ok (fetched)" || bad "$lane clone fetch failed"
@@ -58,7 +59,7 @@ fi
 if [ "${TTE_SETUP_SKIP_INSTALL:-0}" = 1 ]; then
   note "install: skipped (TTE_SETUP_SKIP_INSTALL=1)"
 else
-  for c in "$base" "$short" "$unit"; do
+  for c in "$base" "$short" "$unit" "$unitb"; do
     [ -d "$c/.git" ] || continue
     if ( cd "$c" && corepack pnpm install --frozen-lockfile >/dev/null 2>&1 ); then note "install ($(basename "$(dirname "$c")")): ok"; else bad "pnpm install failed in a clone"; fi
   done

@@ -357,7 +357,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 11
+    "expects": 8
   },
   "own-element-fx.spec.ts": {
     "poll": 0,
