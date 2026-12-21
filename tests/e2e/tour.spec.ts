@@ -70,7 +70,28 @@ test('World Tour: pick a team, fight stage 1 to a win, land on the stage 2 card,
   expect(errors).toEqual([]);
 });
 
-test('World Tour: Controls on the stage card once, a team splash skipped by Enter and by a click, no first-run card and a stage chip in the fight', async ({ page }) => {
+test('World Tour: the versus splash is skipped by Enter and by a click', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade,holdSplash#tour`);
+  await page.getByRole('button', { name: 'Start tour' }).click();
+  await page.getByRole('button', { name: 'Fight' }).click();
+  await expect(page.locator('#tourSplash svg')).toHaveCount(2);
+  await page.keyboard.press('Enter');
+  await waitForArena(page);
+  await expect(page.locator('#tourSplash')).toHaveCount(0);
+
+  // Leaving mid-splash never starts a battle; a click skips it.
+  await page.goto(`${START}&ff=arcade,holdSplash#main`);
+  await page.goto(`${START}&ff=arcade,holdSplash#tour`);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.getByRole('button', { name: 'Fight' }).click();
+  await page.locator('#tourSplash').click();
+  await waitForArena(page);
+  await page.evaluate(`window.__TTE__.settled()`);
+  expect(errors).toEqual([]);
+});
+
+test('World Tour: Controls on the stage card once, a team splash, no first-run card and a stage chip in the fight', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade,holdSplash#tour`);
   await page.getByRole('button', { name: 'Start tour' }).click();
@@ -96,14 +117,6 @@ test('World Tour: Controls on the stage card once, a team splash skipped by Ente
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.locator('#tourStage')).toBeVisible();
   await expect(page.locator('#tourStage [data-fact="controls"]')).toHaveCount(0);
-  // Leaving mid-splash never starts a battle; a click skips it (the Enter skip is covered above).
-  await page.getByRole('button', { name: 'Fight' }).click();
-  await expect(page.locator('#tourSplash svg')).toHaveCount(2);
-  await page.locator('#tourSplash').click();
-  await waitForArena(page);
-  await expect(page.locator('#tourSplash')).toHaveCount(0);
-  await expect(page.locator('#tourHudStage')).toHaveText(/Stage 1 of 9/);
-  await page.evaluate(`window.__TTE__.settled()`);
   expect(errors).toEqual([]);
 });
 

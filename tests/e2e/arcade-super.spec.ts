@@ -45,15 +45,9 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
   })()`);
 }
 
-test('Arcade: a super dims the arena, slides in the element cut-in, punches the camera in and adds no listeners', async ({ page }) => {
+test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in', async ({ page }) => {
   const errors = collectErrors(page);
-  // The Arcade arena is only reachable through the demo; the cinematic only uses scene events (dropped with the scene),
-  // so the counted window/document listeners must not move across a super.
-  await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
-  await page.locator('#game canvas').waitFor();
-  await waitForArena(page);
-  const listenersBefore = await page.evaluate<number>(`window.__TTE__.listeners()`);
-  await cast(page, 5);
+  await castSuper(page, 'arenaDemo,arcade', 5);
   // The cinematic code loads on the first super, then follows the view tick.
   await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await frames(page);
@@ -74,7 +68,6 @@ test('Arcade: a super dims the arena, slides in the element cut-in, punches the 
   const cam = await page.evaluate<{ zoom: number; camZoom: number }>(`window.__TTE__.arena.camera()`);
   expect(cam.camZoom).toBeCloseTo(cam.zoom, 3);
   expect(cam.zoom).toBeLessThanOrEqual(1);
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listenersBefore);
   expect(errors).toEqual([]);
 });
 
@@ -121,5 +114,21 @@ test('Classic: the super bit does nothing and no cinematic shows', async ({ page
   await castSuper(page, 'arenaDemo', 5);
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('Arcade: the super adds no window or document listeners (the arena teardown count is unchanged)', async ({ page }) => {
+  // The Arcade arena is only reachable through the demo until WP-arcade-entry, which has no exit route; the cinematic
+  // only uses scene events (dropped with the scene), so the counted listeners must not move.
+  const errors = collectErrors(page);
+  await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
+  await waitForArena(page);
+  const before = await page.evaluate<number>(`window.__TTE__.listeners()`);
+  await cast(page, 5);
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
+  await page.evaluate(`window.__TTE__.arena.step(45)`);
+  await frames(page);
+  expect(await superFx(page)).toBeUndefined();
+  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(before);
   expect(errors).toEqual([]);
 });
