@@ -1,7 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
-import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recordLive, step, tag } from './support/arcade-tag';
+import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recordLive, step, tag, type Tag } from './support/arcade-tag';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
 // (keyboard order, the partner disabled in 1v1), a 2v2 Arcade Versus match with the team HUD (who is in, the bench with
@@ -12,8 +12,9 @@ import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recor
 
 // The 3v3, reduced-motion and swap-press tests are in arcade-tag-rest.spec.ts (same tier; split for the 4-worker tail).
 
-let T0 = Date.now();
-const lap = (l: string): void => { const n = Date.now(); console.log(`LAP ${l} ${String(n - T0)}`); T0 = n; };
+// The probe read without tag()'s two-frame wait: used where only sim state (stepped synchronously) is read, since each frame wait costs 0.7-1.7 s under SwiftShader.
+const tagNow = (page: Page): Promise<Tag | undefined> => page.evaluate<Tag | undefined>(`window.__TTE__.arena.tag()`);
+
 test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab order in 1v1)', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
@@ -51,14 +52,10 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
 });
 
 test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ page }) => {
-  T0 = Date.now();
   const errors = collectErrors(page);
   await fight2v2(page);
-  lap('1');
   await expect(page.locator('#arcadeTag')).toBeVisible();
-  lap('2');
-  const start = await tag(page);
-  lap('3');
+  const start = await tagNow(page);
   expect(start).not.toHaveProperty('caption');
   expect(start?.lines[0]).toEqual(['IN Sindarosa', expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/), 'TAG READY']);
   expect(start?.lines[1]?.[0]).toBe('IN Fiara');
@@ -66,17 +63,11 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ p
   // Red life: Sindarosa hurt, then benched by a tag on the 3 key (live ticks: the keyboard agent plays the player).
   // A tag pressed during FIGHT! is not swallowed: the call waits for the banner at most BANNER_WAIT_TICKS (15 view ticks), then plays in full.
   const [lead] = await characters(page, 0);
-  lap('4');
   await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.4))})`);
-  lap('5');
   await page.keyboard.down('Digit9');
-  lap('6');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  lap('7');
   await page.keyboard.up('Digit9');
-  lap('8');
   const tagged = await tag(page);
-  lap('9');
   expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1, ko: false });
   expect(tagged?.callScale).toBeGreaterThan(1);
   // WP-HF1: the call sits over the drawn head (never on it) and under the top bar's chips.
@@ -88,56 +79,38 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ p
   expect(tagged?.lines[0]?.[1]).toMatch(/^BENCH Sindarosa [▲≈■●◆] 4\d% \+\d+% red$/);
   expect(tagged?.lines[0]?.[2]).toMatch(/^TAG \d\.\ds$/);
   await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the tag-in' }).toContain('Tag! Pax is in, Sindarosa rests.');
-  lap('10');
   // Past the short banner wait the call is still up (its 60 ticks start when it is released).
   await step(page, 20);
-  lap('11');
-  expect(await tag(page)).toMatchObject({ call: 'TAG!' });
-  lap('12');
+  expect(await tagNow(page)).toMatchObject({ call: 'TAG!' });
   // The flash and call go; the cooldown (150 game ticks) runs out; the bench heals toward its red life.
   await step(page, 160);
-  lap('13');
-  const later = await tag(page);
-  lap('14');
+  const later = await tagNow(page);
   expect(later).toMatchObject({ call: '', flashes: 0 });
   expect(later?.lines[0]?.[2]).toBe('TAG READY');
   // The touch Tag button tags back.
   await page.locator('#arcadeTag').hover();
-  lap('15');
   await page.mouse.down();
-  lap('16');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  lap('17');
   await page.mouse.up();
-  lap('18');
-  expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
-  lap('19');
+  expect((await tagNow(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
   // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
   const [active] = await characters(page, 0);
-  lap('20');
   await recordLive(page);
-  lap('21');
   await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
-  lap('22');
   await step(page, 1);
-  lap('23');
-  const ko = await tag(page);
-  lap('24');
+  const ko = await tagNow(page);
   expect(ko).toMatchObject({ call: 'PAX IN!', ko: true });
   expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
   await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
-  lap('25');
   expect(errors).toEqual([]);
 });
 
 // Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
 test('2v2: two rounds won, results with both heroes; 0 listeners after', async ({ page }) => {
-  T0 = Date.now();
   const errors = collectErrors(page);
   await fight2v2(page);
-  lap('26');
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {
@@ -148,16 +121,12 @@ test('2v2: two rounds won, results with both heroes; 0 listeners after', async (
     await step(page, KO_TO_ROUND_END + (round === 0 ? INTRO : 0));
   }
   await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 10_000 });
-  lap('27');
   const summary = await page.locator('#arcadeResults .matchEndSummary').innerText();
-  lap('28');
   expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left\. AI \(Normal\): Fiara \(fire\) knocked out, .+ knocked out\.$/);
   const shotDir = process.env['SHOT_DIR'];
   if (shotDir) await page.screenshot({ path: `${shotDir}/results-2v2.png` });
-  lap('29');
   // The Phaser canvas is removed a frame after the results mount; measured earlier it still pushes the buttons ~560 px down (nightly flake).
   await expect(page.locator('#game canvas')).toHaveCount(0);
-  lap('30');
   // QA r120 N1: the action buttons fit the 720 px desktop viewport without scrolling (12 px bottom padding).
   const height = page.viewportSize()?.height ?? 720;
   for (const sel of ['#arcadeRematch', '#arcadeChange', 'a.menuButton']) {
@@ -165,22 +134,13 @@ test('2v2: two rounds won, results with both heroes; 0 listeners after', async (
     expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} bottom`).toBeLessThanOrEqual(height - 12);
   }
   await page.getByRole('link', { name: 'Main Menu' }).click();
-  lap('31');
   await waitFor(page, 'return to #main', `window.location.hash === '#main'`);
-  lap('32');
   await page.evaluate(`window.__TTE__.settled()`);
-  lap('33');
   await expect(page.locator('#game canvas')).toHaveCount(0);
-  lap('34');
   await expect(page.locator('#arcadeTag')).toHaveCount(0);
-  lap('35');
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
-  lap('36');
-  // Arcade is on by default: the menu leads with it.
-  await page.goto(START);
-  lap('37');
+  // Arcade is on by default: the menu leads with it (the #main menu already shown after Main Menu; a fresh page.goto(START) cost about 8 s for the same list).
   await expect(page.locator('#menu .mainMenuList li button')).toHaveText(MENU);
-  lap('38');
   expect(errors).toEqual([]);
 });
 
