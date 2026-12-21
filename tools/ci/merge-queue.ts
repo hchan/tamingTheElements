@@ -19,6 +19,7 @@ import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
 import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
+import { recordRevertedMerge } from './mq-reverted-shas';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { mergedPathsNoRenames, repoTestSelection, repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
 import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq-repo-red-note';
@@ -379,7 +380,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json'])) : undefined;
   for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
-  if (repoRed?.fresh.length) { if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
+  if (repoRed?.fresh.length) { recordRevertedMerge(process.cwd(), mergeSha, args.branch); if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();

@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -105,6 +106,11 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
   const [mode, branch, repo] = process.argv.slice(2);
   try {
     if (mode === 'guard' && branch && repo) {
+      if (process.env.MQ_ADD_ALLOW_REVERTED !== '1') {
+        const f = revertedFile();
+        const refusal = existsSync(f) ? revertedRefusal(repo, branch, readFileSync(f, 'utf8')) : undefined;
+        if (refusal) { console.error(refusal); process.exit(MQ_ADD_STRAY_COMMITS); }
+      }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
