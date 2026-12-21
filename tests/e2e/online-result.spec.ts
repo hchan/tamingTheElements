@@ -28,6 +28,8 @@ let origin = '';
 const opened: BrowserContext[] = [];
 /** Console errors and page exceptions of every page the test opened (parity/helpers collectErrors); asserted empty after each test. */
 const pageErrors: string[][] = [];
+let T0 = Date.now();
+const mark = (s: string): void => { if (s === 'test start') T0 = Date.now(); console.log('LAP', s, Date.now() - T0); };
 
 
 test.beforeAll(async () => {
@@ -117,6 +119,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     }),
   )) as [Page, Page];
   const pages = [a, b];
+  mark('booted');
   await a.locator('#quickFind').click();
   await expect(a.locator('#quickStatus')).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
