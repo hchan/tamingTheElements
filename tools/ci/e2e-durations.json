@@ -39,7 +39,7 @@
     "arcade-terrain.spec.ts": { "sec": 14, "tests": 2, "srcTests": 2 },
     "arcade-trap.spec.ts": { "sec": 14, "tests": 2, "srcTests": 2 },
     "arcade-weather.spec.ts": { "sec": 37, "tests": 3, "srcTests": 3 },
-    "arcade.spec.ts": { "sec": 45, "tests": 6, "srcTests": 6 },
+    "arcade.spec.ts": { "sec": 45, "tests": 6, "srcTests": 5 },
     "arena-hint-contrast-shots.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "arena-smoke.spec.ts": { "sec": 16, "tests": 2, "srcTests": 2 },
     "assist-hud-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
