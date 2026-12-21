@@ -106,7 +106,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   // Both peers boot in parallel (two SwiftShader page loads are the bulk of a test's setup).
   const [a, b] = (await Promise.all(
     ['a', 'b'].map(async (name) => {
-      const context = await browser.newContext();
+      const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
       opened.push(context);
       const page = await context.newPage();
       pageErrors.push(collectErrors(page));
