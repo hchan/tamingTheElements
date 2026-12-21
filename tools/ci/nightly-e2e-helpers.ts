@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from '
 import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
+export { collectRestamp } from './e2e-restamp';
 import { exitToResult } from './exit-result';
 import { redact } from './redact';
 import type { Verdict } from './result';

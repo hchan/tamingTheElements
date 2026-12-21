@@ -83,7 +83,9 @@ class QuickScreen implements Screen, QuickHost {
   private offTab: (() => void) | undefined;
   readonly store: ReturnType<typeof restStore>;
 
+  offMontage: (() => void) | undefined;
   readonly set = (s: QuickState, text?: string): void => {
+    if (s !== 'ended') { this.offMontage?.(); this.offMontage = undefined; }
     this.state = s;
     if (text !== undefined) this.base = text;
     this.view?.say(this.base);
@@ -310,6 +312,7 @@ class QuickScreen implements Screen, QuickHost {
     this.chat?.destroy(); this.chat = undefined; this.dock = undefined; this.myName = undefined;
     this.lobby?.stop(); this.lobby = undefined;
     this.stopLive();
+    this.offMontage?.(); this.offMontage = undefined;
     this.view?.root.remove();
     this.view = undefined;
   };

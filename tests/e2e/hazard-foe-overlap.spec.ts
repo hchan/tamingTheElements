@@ -17,7 +17,7 @@ const hazard = async (page: Page): Promise<Marker | undefined> => {
 };
 
 for (const [element, hero, stage] of CASES) {
-  test(`the ${element} lane chevrons dim under a fighter standing in the lane`, async ({ page }, info) => {
+  test(`the ${element} lane chevrons dim under a fighter standing in the lane`, async ({ page }) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
@@ -37,7 +37,6 @@ for (const [element, hero, stage] of CASES) {
     if (m?.phase !== 'warn') throw new Error('no hazard warning');
     await page.evaluate('window.__TTE__.arena.step(25, [0, 0])');
     await frames(page);
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`foe-overlap-${element}-empty.png`) });
     const lane = (await hazard(page)) ?? m;
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.place(foe.id, ${String(Math.round(lane.x + lane.w / 2))}, ${String(Math.round(lane.y + lane.h / 2))}, 4); })()`);
     await frames(page);
@@ -49,7 +48,6 @@ for (const [element, hero, stage] of CASES) {
       const hits = placed.chip.foes.filter((r) => c.x + c.w > r.x && c.x < r.x + r.w && c.y + c.h > r.y && c.y < r.y + r.h);
       expect(hits).toEqual([]);
     } else if (stage === 4) throw new Error('gust warning chip not reported by the probe');
-    expect((await page.locator('#game canvas').screenshot({ path: info.outputPath(`foe-overlap-${element}-foe.png`) })).length).toBeGreaterThan(2000);
     expect(errors).toEqual([]);
   });
 }

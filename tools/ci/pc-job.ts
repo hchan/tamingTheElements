@@ -43,10 +43,15 @@ export interface Lane {
   hardSec: number;
 }
 
+/** Full-lane Playwright workers and retries (owner 2026-12-20: nightly e2e to 30 min; 4 workers plus 1 retry on the PC).
+ * Measured 2026-12-20: the important tier took 10.9 min on 4 workers on the Mac, against 1.5-2.3 h on the PC's 1 worker. */
+export const FULL_LANE_WORKERS = 4;
+export const FULL_LANE_RETRIES = 1;
+
 export const LANES: Record<LaneName, Lane> = {
   short: { clone: 'lanes/short/tamingTheElements', lock: 'locks/short.lock', port: 7970, tmp: 'tmp/short', workers: 1, waitSec: 45 * 60, hardSec: 40 * 60 },
   unit: { clone: 'lanes/unit/tamingTheElements', lock: 'locks/unit.lock', port: 7980, tmp: 'tmp/unit', workers: 1, waitSec: 10 * 60, hardSec: 25 * 60 },
-  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: 1, waitSec: 3 * 3600, hardSec: 7 * 3600 },
+  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: FULL_LANE_WORKERS, waitSec: 3 * 3600, hardSec: 7 * 3600 },
 };
 
 /** 'e2e' (default): the command runs under browser-slot with the Playwright env. 'gate': the unit-lane gate, no browser. */
@@ -143,7 +148,7 @@ export E2E_PORT=${lane.port} E2E_PAGES_PORT=${lane.port + 1}
 rm -rf "$TMPDIR"; mkdir -p "$TMPDIR"
 export TTE_RESULTS=$OUT
 export PLAYWRIGHT_HTML_OPEN=never
-export PLAYWRIGHT_JSON_OUTPUT_FILE=$OUT/results.json
+${laneName === 'full' ? `export TTE_E2E_RETRIES=${FULL_LANE_RETRIES}\n` : ''}export PLAYWRIGHT_JSON_OUTPUT_FILE=$OUT/results.json
 export PLAYWRIGHT_HTML_OUTPUT_DIR=$OUT/report PLAYWRIGHT_HTML_REPORT=$OUT/report
 export TTE_JOB_ID=${shellQuote(id)} TTE_LANE=${shellQuote(laneName)} TTE_JOB_SHA=${shellQuote(source.sha)}
 # The custom reporter only exists in newer checkouts; an older sha still runs with the stock ones.
@@ -248,7 +253,8 @@ export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
   const workers = spec.workers ?? lane.workers;
   const words = spec.command.map(shellQuote);
   if (spec.direct) {
-    words.push('"--reporter=$R"', shellQuote('--trace=retain-on-failure'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
+    const flakeHunt = spec.command.some((w) => w.startsWith('--repeat-each')); // flake hunts keep a trace of every failing attempt
+    words.push('"--reporter=$R"', shellQuote(flakeHunt ? '--trace=retain-on-failure' : '--trace=on-first-retry'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
   }
   const cmdLine = words.join(' ');
   const envLines = Object.entries(spec.env).map(([k, v]) => `export ${k}=${shellQuote(v)}`);
