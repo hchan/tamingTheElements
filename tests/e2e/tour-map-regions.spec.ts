@@ -3,18 +3,14 @@ import { collectErrors, START } from './parity/helpers';
 
 // World Tour map regions strip (sf-world-map-tour slice 2): element regions with a status word each and the path to the boss.
 // Long gate: visual check, one page load, not core path.
-test('World Tour map lists element regions with words for status and the path to the boss', async ({ page }) => {
+test('World Tour map picture is laid out on the stage card', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#tour`);
   await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
   await page.getByLabel('Hero 2').selectOption('rokcore');
   await page.getByLabel('Hero 3').selectOption('curomo');
   await page.getByRole('button', { name: 'Start tour' }).click();
-  const regions = page.locator('#tourRegions li');
-  await expect(regions).toHaveCount(5);
-  await expect(regions.first()).toContainText(/cleared, Next$/);
-  await expect(regions.last()).toContainText('(Boss)');
-  await expect(page.locator('#tourRegions .tsPathToBoss')).toHaveText('8 stages to the boss.');
+  // Region and path words are pinned in tour-map.dom.test.ts; only the painted SVG size needs a real layout.
   // tour-map-svg-hidden-in-card: the winding-path SVG is shown on the card, not display:none.
   const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(100);

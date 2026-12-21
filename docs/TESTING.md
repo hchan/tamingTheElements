@@ -155,6 +155,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 - `pnpm mutant <file> <sed-expr> <vitest-file>...` (`tools/dev/mutant.ts`): applies one `sed -E` mutant, runs vitest on the named files, always restores the file (also on failure or Ctrl-C), prints KILLED (exit 0) or SURVIVED (exit 1); exit 2 when the expression leaves the file unchanged.
 - `tools/ci/dropped-test-cases.ts [baseRef=main] [headRef=HEAD]`: warns when a merge or rebase result lost `it(`/`test(` cases the base ref had (exit 0 clean, 1 cases dropped).
 - `tools/ci/guards-for-files.ts [base=main]`: maps changed files to the `tests/repo` guard tests that read them, one test file per line, so a rebase fixer resolving a conflict in `src/` runs the source guards too.
+- `pnpm idea:lint [file.md ...]` (`tools/ci/idea-lint.ts`): checks ideas front matter (status exactly idea/planned/in-progress/done/epic and matching its folder, `added:` and a valid `priority:` present); exit 1 lists `file: reason`.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).
 - `tools/ci/open-branch-duplicate-slugs.ts`: lists open `worktree-*` branches ahead of main that share an idea slug, so duplicate builders can be dropped early (exit 1 when any group).
 - `tools/ci/mutation-audit-rank.ts --dir <path> [--brief]`: ranks the files of a directory by source lines per expect count and, with `--brief`, prints a mutation-audit builder brief (read-only, exit 0).
@@ -212,7 +213,8 @@ save-backed screens show "Loading...") still need their own wait (`loaded()` in 
 
 - **Config** (`playwright.config.ts`, `playwright.pages.config.ts`): `expect` timeout 10 s, `actionTimeout` 30 s (main config) (an unclickable element
   fails fast with a call log instead of eating the 60 s test timeout), `retries: 1` and `trace: 'on-first-retry'` only when `CI` is set.
-  Locally retries stay 0, except the router's PC short lane, which sets `TTE_E2E_RETRIES=1`. A pass-after-retry is reported as "flaky" by Playwright: treat it as a bug, not as green.
+  Locally retries stay 0, except the router's PC short and full lanes, which set `TTE_E2E_RETRIES=1`. A pass-after-retry is reported as "flaky" by Playwright: treat it as a bug, not as green.
+  **Workers (owner, 2026-12-20):** `workers` is `Number(process.env.TTE_E2E_WORKERS ?? 1)`, so 1 everywhere except the PC full lane (`LANES.full.workers = 4` in `tools/ci/pc-job.ts`, sent to the job as `TTE_E2E_WORKERS` plus `--workers=4`); short and unit lanes stay 1. Router `--workers N` (for example `--workers 1`) is the one-line way to compare. Tests inside one spec file still run in order on one worker (no `fullyParallel`); only spec files run side by side. Findings and the 4-worker guard check: `ideas/in-progress/e2e-workers-4-pc-lane-1220.md`.
   `E2E_PORT` (main) and `E2E_PAGES_PORT` / `E2E_PORT` (pages, default 4174) let worktrees run side by side.
   Parallel e2e or QA runs (several agents, several worktrees) must each set their own `E2E_PORT`, or they collide on the same preview server; QA runs use the range 7900-7999.
 - **Boot readiness**: main suite `waitForReady` / `gotoReady(page, url)` (`tests/e2e/parity/helpers.ts`) = `__TTE__.ready`; then `waitForRoute`

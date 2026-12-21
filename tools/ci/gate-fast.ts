@@ -42,6 +42,13 @@ export function ideasChanged(changed: readonly string[]): boolean {
   return changed.some((p) => p.startsWith('ideas/'));
 }
 
+/** The list-completeness pin for IDEAS_PIN_TESTS. A diff that adds or renames an ideas-*, docs-idea* or known-red-ideas-exist test must run it by name, so an unlisted new pin test fails in the builder's gate, not in the merge. */
+export const IDEAS_PINS_LIST_TEST = 'tests/repo/gate-fast-ideas-pins.test.ts';
+const IDEAS_PIN_FILE = /^tests\/repo\/(ideas-[^/]+|docs-idea[^/]+|known-red-ideas-exist)\.test\.ts$/;
+export function ideasPinTestAdded(changed: readonly string[]): boolean {
+  return changed.some((p) => IDEAS_PIN_FILE.test(p));
+}
+
 /** Fast whole-repo ratchet and guard tests (measured 2026-12-17: about 0.2-0.6 s each, about 3 s together). `--changed` cannot trace them, so a gate:commit on the PC failed on two of them that gate:fast skipped; they always run by name (gate-fast-always-run-ratchets). */
 export const RATCHET_TESTS = [
   'tests/repo/argv-unknown-flag-ratchet.test.ts',
@@ -105,6 +112,7 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
   parallel.push({ name: 'typecheck', args: ['typecheck'] }, { name: 'depcruise', args: ['depcruise'] });
   const chain: FastStep[] = [{ name: 'test:dom', args: ['exec', 'vitest', 'run', '--project', 'dom'] }];
   if (ideasChanged(changed)) chain.push({ name: 'test:ideas', args: ['exec', 'vitest', 'run', '--project', 'repo', ...IDEAS_TESTS] });
+  if (ideasPinTestAdded(changed)) chain.push({ name: 'test:ideas-pins', args: ['exec', 'vitest', 'run', '--project', 'repo', IDEAS_PINS_LIST_TEST] });
   if (repoNeedsFull(changed)) {
     chain.push(
       { name: 'test:core', args: ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests'] },

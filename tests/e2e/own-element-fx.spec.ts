@@ -16,10 +16,9 @@ interface Probe {
 const WEATHER = 1 << 14;
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
+// curomo (water) is covered by the heal-pulse test below and rokcore (earth) by the reduced-motion test; the loop keeps one hero per remaining path.
 const RACES: readonly [string, number][] = [
   ['sindarosa', 1],
-  ['curomo', 2],
-  ['rokcore', 3],
   ['cyclonius', 4],
 ];
 

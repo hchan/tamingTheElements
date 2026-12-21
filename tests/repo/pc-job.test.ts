@@ -76,13 +76,16 @@ describe('renderJob', () => {
 
   it('adds trace, reporter, output and workers only for a direct playwright run', () => {
     const direct = renderJob(base({ direct: true, workers: 2, command: ['corepack', 'pnpm', 'exec', 'playwright', 'test', 'tests/e2e/x.spec.ts'] })).jobSh;
-    expect(direct).toContain("'--trace=retain-on-failure'");
+    expect(direct).toContain("'--trace=on-first-retry'");
+    expect(direct).not.toContain('retain-on-failure');
     expect(direct).toContain('"--reporter=$R"');
     expect(direct).toContain('R=list,json,html; [ -f tools/ci/e2e-reporter.ts ] && R="$R,./tools/ci/e2e-reporter.ts"');
     expect(direct).toContain("export TTE_JOB_ID='20261118-120000-short-abc123' TTE_LANE='short'");
     expect(direct).toContain('"--output=$OUT/test-results"');
     expect(direct).toContain("'--workers=2'");
-    expect(renderJob(base()).jobSh).not.toContain('--trace=retain-on-failure');
+    expect(renderJob(base()).jobSh).not.toContain('--trace=');
+    const hunt = renderJob(base({ direct: true, command: ['playwright', 'test', '--repeat-each=5'] })).jobSh;
+    expect(hunt).toContain("'--trace=retain-on-failure'");
     expect(renderJob(base({ lane: 'full', direct: true })).jobSh).toContain('"--reporter=$R"');
   });
 
@@ -186,5 +189,17 @@ describe('renderJob swallowed steps', () => {
     expect(jobSh).toContain('playwright install chromium >/dev/null 2>&1 || echo "WARN pc-job: playwright install exit $?"');
     expect(jobSh).toContain('} || echo "WARN pc-job: result fetch exit $?"\nfinish "$RC"');
     expect(jobSh).not.toMatch(/\|\| true\nfinish/);
+  });
+});
+
+describe('full lane runs 4 workers with 1 retry (nightly e2e to 30 min, owner 2026-12-20)', () => {
+  it('renders --workers=4 and TTE_E2E_RETRIES=1 for a full-lane direct run, none of it on the short lane', () => {
+    const cmd = ['corepack', 'pnpm', 'exec', 'playwright', 'test', 'tests/e2e/x.spec.ts'];
+    const full = renderJob(base({ direct: true, lane: 'full', command: cmd })).jobSh;
+    expect(full).toContain("'--workers=4'");
+    expect(full).toContain('export TTE_E2E_RETRIES=1');
+    const short = renderJob(base({ direct: true, lane: 'short', command: cmd })).jobSh;
+    expect(short).toContain("'--workers=1'");
+    expect(short).not.toContain('TTE_E2E_RETRIES');
   });
 });
