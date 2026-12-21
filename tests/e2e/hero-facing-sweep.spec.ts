@@ -16,7 +16,7 @@ interface Row { hero: string; side: Side; foe: string; texture: string; flipX: b
 const rowFile = (hero: string, side: Side): string => `${OUT}/row-${hero}-${side}.json`;
 interface Drawn { id: number; texture: string; flipX: boolean }
 // Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one hero per element plus the front-facing one (the 24-hero loop took about 300 s). The native-facing
-// table for every hero is pinned by tests/repo/native-facing-is-native-west.test.ts; this spec only proves the real draw path honours it.
+// table for every hero is pinned by the native-facing repo test; this spec only proves the real draw path honours it.
 const HEROES = ['fiara', 'abyssor', 'zephra', 'quarrak', 'echo'] as const;
 const SIDES: readonly Side[] = ['left', 'right'];
 
