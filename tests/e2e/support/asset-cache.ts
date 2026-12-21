@@ -22,7 +22,7 @@ export const isCacheableAsset = (url: string): boolean => {
   return u.search === '' && /\/assets\/.+\.(png|jpe?g|webp|gif|json|ogg|mp3|wav|m4a|woff2?|ttf|atlas|svg)$/i.test(u.pathname);
 };
 
-async function serve(route: Route): Promise<void> {
+async function handle(route: Route): Promise<void> {
   const req = route.request();
   const url = req.url();
   if (req.method() !== 'GET' || !isCacheableAsset(url)) {
@@ -40,15 +40,6 @@ async function serve(route: Route): Promise<void> {
     cache.set(url, hit);
   }
   await route.fulfill({ status: hit.status, headers: hit.headers, body: hit.body });
-}
-
-/** A page that closes mid-fetch ends the route with an error; that is the test ending, never a failure of the cache. */
-async function handle(route: Route): Promise<void> {
-  try {
-    await serve(route);
-  } catch {
-    /* test ended or response disposed */
-  }
 }
 
 /** Installs the cache on `context`. Registered first, so a spec's own later `page.route` / `context.route` wins (Playwright runs the latest route first). */
