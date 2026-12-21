@@ -1,7 +1,8 @@
 #!/bin/sh
 # usage: mq-add.sh <branch> ["<subject>"]
 #        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
-#        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
+#        mq-add.sh --front [--fix] <branch> ["<subject>"]   inserts the row as row 2 (row 1 is in progress; an empty or one-row queue appends), via mq-queue-front.ts (atomic temp file + rename, line count must grow by exactly 1)
+#        mq-add.sh --status <branch>                prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # A red row is dropped by the runner on its first failure (every rc except 6, 13, 17); mq-drop.sh <branch> removes a row by hand.
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
@@ -50,7 +51,14 @@ case "$1" in
 esac
 
 fixfield=""
-if [ "$1" = "--fix" ]; then fixfield="$(printf '\t--fix')"; shift; fi
+front=""
+while :; do
+  case "$1" in
+    --fix) fixfield="$(printf '\t--fix')"; shift ;;
+    --front) front=1; shift ;;
+    *) break ;;
+  esac
+done
 branch="$1"
 subject="$2"
 mq_cwd="$PWD"
@@ -108,7 +116,18 @@ git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.t
 [ "$?" = 0 ] || exit 9
 # Refuse a branch whose tests/repo test runs git init without the identity helper (rc=21 after merge otherwise).
 if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-identity-precheck.ts" "$branch") || exit 3; fi
-if ! printf '%s\t%s%s\n' "$branch" "$subject" "$fixfield" >> "$queue"; then
+if [ -n "$front" ]; then
+  before=$([ -f "$queue" ] && grep -c . "$queue" || echo 0)
+  if ! (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-queue-front.ts "$queue" "$branch" "$subject$fixfield" >/dev/null); then
+    echo "mq-add: FAILED to insert $branch at the front of $queue; the branch is NOT queued" >&2
+    exit 1
+  fi
+  after=$(grep -c . "$queue")
+  if [ "$after" != "$((before + 1))" ]; then
+    echo "mq-add: line count went $before -> $after after --front for $branch (expected +1); check $queue" >&2
+    exit 1
+  fi
+elif ! printf '%s\t%s%s\n' "$branch" "$subject" "$fixfield" >> "$queue"; then
   echo "mq-add: FAILED to append $branch to $queue; the branch is NOT queued" >&2
   exit 1
 fi
