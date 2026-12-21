@@ -28,8 +28,6 @@ let origin = '';
 const opened: BrowserContext[] = [];
 /** Console errors and page exceptions of every page the test opened (parity/helpers collectErrors); asserted empty after each test. */
 const pageErrors: string[][] = [];
-let T0 = Date.now();
-const mark = (s: string): void => { if (s === 'test start') T0 = Date.now(); console.log('LAP', s, Date.now() - T0); };
 
 
 test.beforeAll(async () => {
@@ -119,12 +117,10 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     }),
   )) as [Page, Page];
   const pages = [a, b];
-  mark('booted');
   await a.locator('#quickFind').click();
   await expect(a.locator('#quickStatus')).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
   await pickAndReady(pages);
-  mark('pickAndReady done');
   return { rig, a, b };
 }
 
@@ -168,13 +164,10 @@ function mirrored(x: string, y: string): boolean {
 
 test('both pages end a short match and the relay records it agreed, and Play again starts a second agreed match', async ({ browser }) => {
   test.setTimeout(240_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser);
-  mark('startMatch returned');
 
   // The match runs to the tick limit; both pages show an end line and the Play again button.
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  mark('ended view');
   const ta = (await a.locator('#quickStatus').textContent()) ?? '';
   const tb = (await b.locator('#quickStatus').textContent()) ?? '';
   expect(ta).toMatch(/match|draw/i);
@@ -196,7 +189,6 @@ test('both pages end a short match and the relay records it agreed, and Play aga
   await pickAndReady([a, b]);
   expect(rig.events.filter((e) => e.kind === 'match-start')).toHaveLength(2);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  mark('ended view');
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBe(2);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
 
@@ -208,9 +200,7 @@ test('both pages end a short match and the relay records it agreed, and Play aga
 
 test('a dropped socket mid-match resumes the same match, with no second game', async ({ browser }) => {
   test.setTimeout(240_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser);
-  mark('startMatch returned');
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
   await runTicks(a, 75); // let the match run before the drop
@@ -219,7 +209,6 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   await route?.close({ code: 1006 });
 
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  mark('ended view');
   expect(rig.events.filter((e) => e.kind === 'match-start')).toHaveLength(1);
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
@@ -231,11 +220,8 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
 // inbound.ts (binaryType arraybuffer, synchronous decode) rather than the unit-test fake.
 test('a match with binary relay frames ends agreed on both pages', async ({ browser }) => {
   test.setTimeout(240_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser, { binary: true });
-  mark('startMatch returned');
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  mark('ended view');
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
   expect(rig.events.some((e) => e.kind === 'desync')).toBe(false);
@@ -246,9 +232,7 @@ test('a match with binary relay frames ends agreed on both pages', async ({ brow
 // tests/e2e/pause-reasons.spec.ts does). Arena then calls session.setHidden, so the hidden side keeps the peer informed; the match must still end agreed with no failure banner.
 test('a tab hidden for a few seconds mid-match still ends agreed on both pages', async ({ browser }) => {
   test.setTimeout(240_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser);
-  mark('startMatch returned');
   const setHidden = (hidden: boolean): Promise<unknown> =>
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
   await runTicks(a, 50);
@@ -256,7 +240,6 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
   await runTicks(a, 75); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  mark('ended view');
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
   expect(rig.events.some((e) => e.kind === 'desync')).toBe(false);
@@ -271,9 +254,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 // The "Your opponent left" line is only reachable when gone arrives during a live match (a paused match), which this rig does not produce.
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser, { stallTicks: 250 });
-  mark('startMatch returned');
   await runTicks(a, 30); // just past the first lockstep exchange so the drop is mid-match (75 starved to 21 ticks in 30 s at 4 workers; the test needs the stall timeout, not match length)
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
@@ -304,9 +285,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
-  mark('test start');
   const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 800 });
-  mark('startMatch returned');
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
   await openDock(a);
   await openDock(b);
