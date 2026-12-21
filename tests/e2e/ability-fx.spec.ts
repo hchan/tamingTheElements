@@ -47,11 +47,12 @@ async function shots(page: Page, name: string, command: number): Promise<void> {
 }
 
 // Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one cast per element or distinct code path (16 casts took about 120 s); the buff, snag, heal and
-// super tests below keep their own assertions. Trimmed again 2026-12-21 (e2e-30min-trim-ability-fx-1221): Crimson Fire (crimson-fire-cue-shot.spec.ts)
-// and Curomo's Ice Shock (ice-shock-fx.spec.ts, cast-tint.spec.ts) are cast and checked for page errors in their own specs.
+// super tests below keep their own assertions.
 const CASES = [
   { name: 'rock-pellet', me: 'rokcore', gap: 600, cmd: SECONDARY },
   { name: 'strangling-branches', me: 'treenoc', gap: 150, cmd: SECONDARY },
+  { name: 'crimson-fire', me: 'lavax', gap: 600, cmd: PRIMARY },
+  { name: 'curomo-primary', me: 'curomo', gap: 160, cmd: PRIMARY },
   { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
 ] as const;
 
@@ -172,8 +173,7 @@ for (const e of ELEMENT_SHAPES) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); a.step(10); })()`);
     const read = (): Promise<{ element: string; shape: string; age: number; paths: number } | undefined> =>
       page.evaluate(`window.__TTE__.arena.superBurst()`);
-    await frames(page); // the burst is drawn by a render; poll fast after it instead of on the default 100-1000 ms back-off
-    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
+    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape' }).toBe(e.shape);
     expect((await read())?.element).toBe(e.element);
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
