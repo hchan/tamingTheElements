@@ -16,9 +16,9 @@ import { type PreviewServer, startPreview } from './support/preview-server';
 const ONLINE_URL = 'https://relay.example.invalid';
 const OUT_DIR = 'node_modules/.tte-e2e-online-result';
 const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
-const MATCH_TICKS = 300; // 6 s of sim at 50 Hz.
+const MATCH_TICKS = 100; // 2 s of sim at 50 Hz; measured 2026-12-21: two SwiftShader pages run the lockstep sim at about 13 Hz, so a match costs ticks/13 s of wall time and setup is only about 1 s. Every tick above what a test needs is wall time.
 
-// The rig's lockstep stall timeout (session ticks; production default 250, about 5 s). Two SwiftShader pages on a loaded PC can freeze one side for 5 s and end a healthy match with "Connection lost" (about 1 in 10, red-online-result-agreed). The peer-gone test passes stallTicks: 250 to keep the default.
+// The rig's lockstep stall timeout (session ticks; production default 250, about 5 s). Two SwiftShader pages on a loaded PC can freeze one side for 5 s and end a healthy match with "Connection lost" (about 1 in 10, red-online-result-agreed). The peer-gone test passes stallTicks: 120 (about 9 s at the measured 13 Hz) so the stall fires soon; it needs a timeout, not its production length.
 const RIG_STALL_TICKS = 1500;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
@@ -203,7 +203,7 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   const { rig, a, b } = await startMatch(browser);
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
-  await runTicks(a, 75); // let the match run before the drop
+  await runTicks(a, 40); // let the match run before the drop
   const route = rig.sender.routes.get('a');
   expect(route).toBeDefined();
   await route?.close({ code: 1006 });
@@ -232,12 +232,12 @@ test('a match with binary relay frames ends agreed on both pages', async ({ brow
 // tests/e2e/pause-reasons.spec.ts does). Arena then calls session.setHidden, so the hidden side keeps the peer informed; the match must still end agreed with no failure banner.
 test('a tab hidden for a few seconds mid-match still ends agreed on both pages', async ({ browser }) => {
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
+  const { rig, a, b } = await startMatch(browser, { ticks: 150 });
   const setHidden = (hidden: boolean): Promise<unknown> =>
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
-  await runTicks(a, 50);
+  await runTicks(a, 20);
   await setHidden(true);
-  await runTicks(a, 75); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
+  await runTicks(a, 40); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
@@ -254,7 +254,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 // The "Your opponent left" line is only reachable when gone arrives during a live match (a paused match), which this rig does not produce.
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser, { stallTicks: 250 });
+  const { rig, a, b } = await startMatch(browser, { stallTicks: 120 });
   await runTicks(a, 30); // just past the first lockstep exchange so the drop is mid-match (75 starved to 21 ticks in 30 s at 4 workers; the test needs the stall timeout, not match length)
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
@@ -285,7 +285,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
-  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 800 });
+  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 400 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
   await openDock(a);
   await openDock(b);
