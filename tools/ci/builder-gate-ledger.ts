@@ -23,6 +23,10 @@ export interface BuilderGateRow {
   owner?: string;
   /** Submit time, epoch ms. */
   submittedAt?: number;
+  /** pid of the local waiter (check:builder wrapper) that submitted the job; absent on old rows. */
+  waiterPid?: number;
+  /** pc:gate tick already printed `orphaned` for this row (its waiter died); the tick lists it no more. */
+  orphaned?: boolean;
   /** First collect that saw the job `missing` (ages old rows that have no submittedAt). */
   firstMissingAt?: number;
   /** PASS/FAIL line already printed (a failed mq-add retries without printing PASS again). */
@@ -82,6 +86,15 @@ function writeRows(dir: string, rows: readonly BuilderGateRow[]): void {
 /** Appends a row (a repeat of the same job id is replaced), under the lock. */
 export function appendRow(dir: string, row: BuilderGateRow): void {
   withLock(dir, () => { writeRows(dir, [...readRows(dir).filter((r) => r.jobId !== row.jobId), row]); });
+}
+
+/** Flags a row as orphaned (its local waiter is gone), under the lock. */
+export function markOrphaned(dir: string, jobId: string): void {
+  withLock(dir, () => {
+    const rows = readRows(dir);
+    for (const r of rows) if (r.jobId === jobId) r.orphaned = true;
+    writeRows(dir, rows);
+  });
 }
 
 /** Patches the flags of the uncollected rows of a branch+sha (the wrapper queued it itself), under the lock. */

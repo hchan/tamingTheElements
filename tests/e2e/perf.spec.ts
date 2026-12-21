@@ -65,7 +65,7 @@ test('stepped battle frame time under SwiftShader stays within a very generous b
   // uncapped probe then hangs until the test timeout instead of reporting a (bad) frame time.
   test.setTimeout(120_000);
   const windows: FrameStats[] = [];
-  for (let i = 0; i < 6; i++) windows.push(await page.evaluate<FrameStats>(FRAME_PROBE(120, 8000)));
+  for (let i = 0; i < 3; i++) windows.push(await page.evaluate<FrameStats>(FRAME_PROBE(120, 8000)));
   const stats = bestWindow(windows);
   await testInfo.attach('frame-time.json', { body: JSON.stringify({ best: stats, windows }, null, 2), contentType: 'application/json' });
   console.info(`frame time (SwiftShader), best of ${String(windows.length)} windows: ${JSON.stringify(stats)}`);

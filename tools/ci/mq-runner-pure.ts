@@ -42,6 +42,16 @@ export function upgradeToFix(lines: readonly string[], branch: string, subject: 
 export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolean }): string[] => ['pnpm', 'merge:queue', ...(r.fix ? [FIX_FIELD] : []), r.branch, r.subject];
 /** rc 6 (merge lock held), rc 13 (PC gate frozen, non-fix row) and rc 17 (main checkout dirty: global, not the branch's fault) keep the row queued and wait; every other rc drops it. */
 export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN || rc === EXIT_DIRTY_MAIN;
+/** Inverse of {@link keepsRow}: every other rc (red rows, `--fix` rows too) drops the row after its result line is logged. */
+export const dropsRow = (rc: number): boolean => !keepsRow(rc);
+
+/** Queue text with every row for `branch` removed (`--fix` rows too) and blank lines dropped, applied to the text as it is now so rows appended meanwhile (other branches) stay. */
+export const removeBranchRows = (raw: string, branch: string): string =>
+  raw
+    .split('\n')
+    .filter((l) => l.trim() && queueBranch(l) !== branch)
+    .map((l) => `${l}\n`)
+    .join('');
 
 /** Drops blank lines and later lines for a branch already queued (first position wins); the kept row becomes the `--fix` variant when any duplicate is `--fix`. */
 export function dedupeQueue(lines: readonly string[]): string[] {

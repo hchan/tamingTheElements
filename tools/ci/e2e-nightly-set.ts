@@ -94,12 +94,23 @@ export function totalSec(durations: DurationsData, files: readonly string[]): nu
   return files.reduce((a, f) => a + secOf(durations, f), 0);
 }
 
+/** Pure: the source with `//` and block comments removed; string, template and regex-free literals are kept (so a URL in a string survives). */
+export function stripComments(src: string): string {
+  const re = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
+  return src.replace(re, (m, str: string | undefined) => str ?? ' ');
+}
+
+/** Pure: true when the spec source carries a real @smoke tag (title or tag option), not one only named in a comment. */
+export function hasSmokeTag(src: string): boolean {
+  return stripComments(src).includes('@smoke');
+}
+
 export function loadInputs(): Inputs {
   const dir = join(root, 'tests', 'e2e');
   const specs = readdirSync(dir)
     .filter((f) => f.endsWith('.spec.ts'))
     .sort();
-  const smokeFiles = specs.filter((f) => readFileSync(join(dir, f), 'utf8').includes('@smoke'));
+  const smokeFiles = specs.filter((f) => hasSmokeTag(readFileSync(join(dir, f), 'utf8')));
   const json = <T>(n: string): T => JSON.parse(readFileSync(join(here, n), 'utf8')) as T;
   return {
     specs,
