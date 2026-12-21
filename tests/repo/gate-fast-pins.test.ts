@@ -28,3 +28,17 @@ describe('gate-fast runs the orphan-module guard when src/game or src/ui files c
     expect(existsSync(guard)).toBe(true);
   });
 });
+
+describe('gate-fast runs the ideas pin list test when a new ideas pin test is in the diff', () => {
+  const pinsTest = 'tests/repo/gate-fast-ideas-pins.test.ts';
+  const names = (changed: string[]): string[] => planSteps(changed, 'HEAD~1', []).chain.flatMap((s) => s.args);
+  it('a new or renamed ideas-*, docs-idea* or known-red-ideas-exist test selects it by name', () => {
+    for (const f of ['tests/repo/ideas-new-thing.test.ts', 'tests/repo/docs-idea-x.test.ts', 'tests/repo/known-red-ideas-exist.test.ts']) {
+      const chain = planSteps(['ideas/brainstorm/a.md', f], 'HEAD~1', []).chain;
+      expect(chain.find((s) => s.name === 'test:ideas-pins')?.args, f).toContain(pinsTest);
+    }
+  });
+  it('an unrelated diff does not add the extra step', () => {
+    expect(names(['tests/repo/other.test.ts', 'ideas/brainstorm/a.md'])).not.toContain('test:ideas-pins');
+  });
+});

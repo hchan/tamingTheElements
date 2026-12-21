@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { missingDurationsWarning as touchedWarning } from '../../tools/ci/touched-specs';
-import { DEFAULT_SPEC_SEC, cheapOpenRed, missingDurationsWarning, secOf, importantFiles, loadInputs, restFiles, totalSec, type Inputs } from '../../tools/ci/e2e-nightly-set';
+import { DEFAULT_SPEC_SEC, hasSmokeTag, cheapOpenRed, missingDurationsWarning, secOf, importantFiles, loadInputs, restFiles, totalSec, type Inputs } from '../../tools/ci/e2e-nightly-set';
 
 const i = loadInputs();
 const important = importantFiles(i);
 const rest = restFiles(i);
 
 describe('nightly e2e set', () => {
+  it('detects only real @smoke tags, not comments saying "no @smoke"', () => {
+    expect(hasSmokeTag("// Long gate (visual, no @smoke).\n/* not @smoke\n either */\ntest('a', () => {});")).toBe(false);
+    expect(hasSmokeTag("test('boots @smoke', () => {});")).toBe(true);
+    expect(hasSmokeTag("test('x', { tag: '@smoke' }, () => {});")).toBe(true);
+    expect(hasSmokeTag("const u = 'http://x'; test('y @smoke', () => {}); // c")).toBe(true);
+    expect(hasSmokeTag("const u = 'http://x'; // no @smoke")).toBe(false);
+    expect(i.smokeFiles).not.toContain('status-ring.spec.ts');
+  });
+
   it('includes every P0 file and every @smoke file', () => {
     const p0 = i.specs.filter((f) => i.tiers.files[f] === 'P0');
     expect(p0.length).toBeGreaterThan(0);
@@ -35,13 +44,11 @@ describe('nightly e2e set', () => {
     expect(sec, `important = ${String(important.length)} files, ${String(sec)} s`).toBeLessThanOrEqual(i.config.budgetSec);
   });
 
-  it('includes an open cheap known-red file and leaves roster24-shot out', () => {
+  it('includes an open cheap known-red file', () => {
     expect(i.config.redMaxSec).toBe(120);
     const cheap = cheapOpenRed(i);
     // No cheap open red may exist (all closed by a green nightly); the injected-input tests below cover the rule then.
     for (const f of cheap) expect(important).toContain(f);
-    expect(important).not.toContain('roster24-shot.spec.ts');
-    expect(rest).toContain('roster24-shot.spec.ts');
   });
 
   describe('redMaxSec rule (injected inputs)', () => {

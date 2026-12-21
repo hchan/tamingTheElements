@@ -6,7 +6,7 @@ import { readStored, type StoredStatus } from './pc-gate-store';
 import { join } from 'node:path';
 import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
-import { readRows } from './builder-gate-ledger';
+import { readRows, markOrphaned } from './builder-gate-ledger';
 import type { Deps } from './pc-gate';
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
@@ -106,9 +106,15 @@ export async function status(d: Deps): Promise<number> {
 /** Tick lines for uncollected PC check jobs submitted from builder worktrees (not main): worktree, job id, state, age. */
 export async function builderJobLines(d: Deps): Promise<string[]> {
   let rows: ReturnType<typeof readRows>;
-  try { rows = readRows(d.dir).filter((r) => r.collected !== true && r.branch !== 'main'); } catch { return []; }
+  try { rows = readRows(d.dir).filter((r) => r.collected !== true && r.orphaned !== true && r.branch !== 'main'); } catch { return []; }
   const out: string[] = [];
+  const alive = d.pidAlive ?? defaultPidAlive;
   for (const r of rows) {
+    if (r.waiterPid !== undefined && !alive(r.waiterPid)) {
+      out.push(`pc-gate: builder job ${r.branch} ${r.jobId} orphaned (local waiter pid ${String(r.waiterPid)} gone; not listed again)`);
+      try { markOrphaned(d.dir, r.jobId); } catch { /* ledger busy: printed again next tick */ }
+      continue;
+    }
     let state = 'unknown';
     try {
       state = (await withTimeout(d.queue.rawState?.(r.jobId) ?? Promise.resolve(undefined), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS)) ?? 'unknown';
@@ -117,4 +123,8 @@ export async function builderJobLines(d: Deps): Promise<string[]> {
     out.push(`pc-gate: builder job ${r.branch} ${r.jobId} ${state} (${age})`);
   }
   return out;
+}
+
+function defaultPidAlive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
 }

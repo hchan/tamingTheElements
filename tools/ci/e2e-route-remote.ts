@@ -73,8 +73,8 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     ...(source.tree ? { tree: source.tree } : {}),
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
-    // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
+    // Short and full lanes: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
+    env: { ...((lane === 'short' || lane === 'full') && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(!flake ? { TTE_E2E_WORKERS: String(p.workers ?? LANES[lane].workers) } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
     fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
     preflight: true,
     direct: !flake,
