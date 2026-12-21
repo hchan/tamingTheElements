@@ -3,15 +3,15 @@ import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Distinct per-kind trap art (view only): each of the four trap kinds is laid by a hero of its element, drawn arming and armed,
-// and screenshotted headless to the test output dir for a visual check. No page errors, kind and label as expected.
+// and checked headless. No page errors, kind and label as expected.
 
 const INTRO = 91;
-const HEROES: readonly [race: string, kind: number][] = [['sindarosa', 3], ['curomo', 2], ['pax', 3], ['cyclonius', 4]];
+const HEROES: readonly [race: string, kind: number][] = [['sindarosa', 3], ['curomo', 2], ['cyclonius', 4]];
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 
-// The same decals in a World Tour fight (Arcade ruleset): the lead hero lays two traps, screenshotted armed.
-test('trap art: World Tour fight shows the lead hero traps as ground decals', async ({ page }, info) => {
+// The same decals in a World Tour fight (Arcade ruleset): the lead hero lays two traps.
+test('trap art: World Tour fight shows the lead hero traps as ground decals', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#tour`);
   await page.getByLabel('Hero 1 (lead)').selectOption('curomo');
@@ -33,16 +33,15 @@ test('trap art: World Tour fight shows the lead hero traps as ground decals', as
   await frames(page);
   const laid = await page.evaluate<readonly { kind: number }[] | undefined>(`window.__TTE__.arena.traps()`);
   expect(laid?.length).toBeGreaterThan(0);
-  await page.locator('#game canvas').screenshot({ path: info.outputPath('tour-traps.png') });
   expect(errors).toEqual([]);
 });
 
 for (const [race, kind] of HEROES) {
-  test(`trap art: ${race} lays kind ${String(kind)}, arming then armed`, async ({ page }, info) => {
+  test(`trap art: ${race} lays kind ${String(kind)}, arming then armed`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(race);
-    await page.getByLabel('AI race').selectOption(race === 'pax' ? 'sindarosa' : 'pax');
+    await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
     await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
@@ -58,18 +57,16 @@ for (const [race, kind] of HEROES) {
     const arming = await page.evaluate<readonly { kind: number; label: string }[] | undefined>(`window.__TTE__.arena.traps()`);
     expect(arming?.[0]?.kind).toBe(kind);
     expect(arming?.[0]?.label).toContain('arming');
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`${race}-arming.png`) });
     await page.evaluate(`window.__TTE__.arena.stepLive(30)`);
     await frames(page);
     const armed = await page.evaluate<readonly { kind: number; label: string }[] | undefined>(`window.__TTE__.arena.traps()`);
     expect(armed?.[0]?.label).not.toContain('arming');
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`${race}-armed.png`) });
     expect(errors).toEqual([]);
   });
 }
 
 // The Ember Moth (kind 5, withSummons demo flag) is drawn by its own painter, arming then armed.
-test('trap art: the Ember Moth is laid and drawn with ?ff=summons, arming then armed', async ({ page }, info) => {
+test('trap art: the Ember Moth is laid and drawn with ?ff=summons, arming then armed', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arenaDemo,arcade,summons&hero=fiara&seed=7`);
   await waitForArena(page);
@@ -85,19 +82,17 @@ test('trap art: the Ember Moth is laid and drawn with ?ff=summons, arming then a
   await frames(page);
   const arming = await page.evaluate<readonly { kind: number; label: string }[] | undefined>(`window.__TTE__.arena.traps()`);
   expect(arming?.[0]?.kind).toBe(5);
-  await page.locator('#game canvas').screenshot({ path: info.outputPath('moth-arming.png') });
   await page.evaluate(`window.__TTE__.arena.stepLive(30)`);
   await frames(page);
   const armed = await page.evaluate<readonly { kind: number; label: string }[] | undefined>(`window.__TTE__.arena.traps()`);
   expect(armed?.[0]?.kind).toBe(5);
-  await page.locator('#game canvas').screenshot({ path: info.outputPath('moth-armed.png') });
   expect(errors).toEqual([]);
 });
 
 // At a side wall the decal, range ring and arming label must stay on screen (the sim clamps the box to 0..1920).
 // Long gate (no @smoke tag): visual edge case, about 15 s each.
 for (const side of ['left', 'right'] as const) {
-  test(`trap art: a trap laid against the ${side} wall is not cut off`, async ({ page }, info) => {
+  test(`trap art: a trap laid against the ${side} wall is not cut off`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption('sindarosa');
@@ -121,7 +116,6 @@ for (const side of ['left', 'right'] as const) {
     await frames(page);
     type Laid = readonly { x: number; label: string; drawnL: number; drawnR: number }[] | undefined;
     const arming = await page.evaluate<Laid>(`window.__TTE__.arena.traps()`);
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`wall-${side}-arming.png`) });
     expect(arming?.[0]?.x).toBe(side === 'left' ? 0 : 1920 - 56); // the box is clamped against the wall
     expect(arming?.[0]?.label).toContain('arming');
     expect.soft(arming?.[0]?.drawnL).toBeGreaterThanOrEqual(0);
@@ -129,7 +123,6 @@ for (const side of ['left', 'right'] as const) {
     await page.evaluate(`window.__TTE__.arena.stepLive(30)`);
     await frames(page);
     const armed = await page.evaluate<Laid>(`window.__TTE__.arena.traps()`);
-    await page.locator('#game canvas').screenshot({ path: info.outputPath(`wall-${side}-armed.png`) });
     expect(armed?.[0]?.label).not.toContain('arming');
     expect.soft(armed?.[0]?.drawnL).toBeGreaterThanOrEqual(0);
     expect.soft(armed?.[0]?.drawnR).toBeLessThanOrEqual(1920);

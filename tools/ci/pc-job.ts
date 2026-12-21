@@ -253,7 +253,8 @@ export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
   const workers = spec.workers ?? lane.workers;
   const words = spec.command.map(shellQuote);
   if (spec.direct) {
-    words.push('"--reporter=$R"', shellQuote('--trace=retain-on-failure'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
+    const flakeHunt = spec.command.some((w) => w.startsWith('--repeat-each')); // flake hunts keep a trace of every failing attempt
+    words.push('"--reporter=$R"', shellQuote(flakeHunt ? '--trace=retain-on-failure' : '--trace=on-first-retry'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
   }
   const cmdLine = words.join(' ');
   const envLines = Object.entries(spec.env).map(([k, v]) => `export ${k}=${shellQuote(v)}`);

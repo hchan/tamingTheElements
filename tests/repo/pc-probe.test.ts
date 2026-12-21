@@ -76,7 +76,8 @@ describe('parseProbe', () => {
     [{ load1: '10.5' }, 'busy', 'load'],
     [{ load1: '10' }, 'up', undefined],
     [{ mem_kb: '3000000' }, 'busy', 'ram'],
-    [{ mem_kb: '8388608' }, 'up', undefined], // 2048 + 1536 x 4 full-lane workers = 8192 MB
+    // RAM floor = 2048 MB + 1536 MB per worker of the widest lane (pc-probe.ts); the full lane runs 4 workers.
+    [{ mem_kb: String((2048 + 1536 * Math.max(...Object.values(LANES).map((l) => l.workers))) * 1024) }, 'up', undefined],
     [{ mem_kb: '8000000' }, 'busy', 'ram'],
     [{ disk_kb: '9000000' }, 'broken', 'disk'],
     [{ clone_full: '0' }, 'broken', 'clone'],
