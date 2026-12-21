@@ -262,7 +262,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser, { stallTicks: 250 });
-  await runTicks(a, 75); // let the match run before the drop
+  await runTicks(a, 30); // just past the first lockstep exchange so the drop is mid-match (75 starved to 21 ticks in 30 s at 4 workers; the test needs the stall timeout, not match length)
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
   await rig.core.handleClose('a', rig.ctx);
