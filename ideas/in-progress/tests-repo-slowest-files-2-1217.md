@@ -22,3 +22,6 @@ Test files only, assertions unchanged. Each file timed alone with `corepack pnpm
 - worktree-prune.test.ts still spends about 0.4 s per case on git spawns (`worktree add`, `age` via find).
 
 Open 2026-12-19: remaining candidates not done: disk-guard-tick-tiers, disk-guard-exit-status, disk-guard-prune-tier1 (needs DISK_GUARD_POLL_SEC knob), nightly-fix-land-real-git unexamined.
+| tests/repo/nightly-fix-land-real-git.test.ts | 37.6 s and 70.5 s (load 24) | 24.9 s (load 25; two earlier runs 45-55 s at load 30, so noisy) | Each of 14 cases ran init, clone, 3 config, commit and push (about 9 git spawns) in `beforeEach`; now a template bare origin plus clone is built once in `beforeAll` and copied per case (one `remote set-url`). Remaining cost is `build()` and the code under test's own git spawns (0.6-3 s per case under load). |
+- disk-guard-tick-tiers (29.8 s), disk-guard-exit-status (26.7 s), disk-guard-prune-tier1 (26.3 s): `tools/ci/disk-guard.sh` `run_body` polls with a real `sleep 1` per tier (about 3 s per case), plus a real `lsof`/`ps` snapshot. A fast-`sleep` PATH shim would skew the stall-limit tests (they count those seconds) and tick-tiers' busy test needs the real `lsof`; the clean fix is a production knob (for example `DISK_GUARD_POLL_SEC`) so tests poll at 0.1 s.
+- nightly-fix-land-real-git: done 2026-12-20 (see table).
