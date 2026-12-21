@@ -14,6 +14,7 @@ import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
 import { renderJob, shellQuote, type JobSpec } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { planSource } from './pc-snapshot';
 import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
 import { isDocsOnly } from './gate-docs-only';
@@ -182,7 +183,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
-      const { jobSh, startSh } = renderJob(spec);
+      const { jobSh, startSh } = renderJob(spec, { concurrent: !lanesSerial(process.env, repo) });
       writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate' })}\n`);
