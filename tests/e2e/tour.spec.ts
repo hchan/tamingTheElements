@@ -102,6 +102,7 @@ test('World Tour: Controls on the stage card once, a team splash skipped by Ente
   await page.locator('#tourSplash').click();
   await waitForArena(page);
   await expect(page.locator('#tourSplash')).toHaveCount(0);
+  await expect(page.locator('#tourHudStage')).toHaveText(/Stage 1 of 9/);
   await page.evaluate(`window.__TTE__.settled()`);
   expect(errors).toEqual([]);
 });
