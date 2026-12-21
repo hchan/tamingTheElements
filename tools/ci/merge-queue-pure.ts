@@ -388,9 +388,9 @@ export function deletedTestsMessage(branch: string, deleted: readonly string[], 
 }
 
 /** Subject the test-delete rule reads: the tip, unless the tip is a merge of main (the queue's stale-fork refresh or mq-add adds one),
- * then the newest non-merge commit on the branch, so a refresh cannot hide a "Drop ..." or "Move ..." commit. */
-export function deleteCheckSubject(tip: string, newestOwn: string | undefined): string {
-  return /^Merge (branch|remote-tracking branch) '(origin\/)?main'/.test(tip) && newestOwn ? newestOwn : tip;
+ * or any merge commit (e.g. merging a sibling branch in), then the newest non-merge commit on the branch, so a merge cannot hide a "Drop ..." or "Move ..." commit. */
+export function deleteCheckSubject(tip: string, newestOwn: string | undefined, tipIsMerge = false): string {
+  return (tipIsMerge || /^Merge (branch|remote-tracking branch) '(origin\/)?main'/.test(tip)) && newestOwn ? newestOwn : tip;
 }
 
 /** Subject markers of a PC-gate red fix: `redmain-fix`, `red-fix`, `fix red`, `pc-gate red`. */
