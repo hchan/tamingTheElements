@@ -101,12 +101,12 @@ for (const size of SIZES) {
         const errors = collectErrors(page);
         await arcade(page, p.race, p.foe);
         // each 4096 px atlas loads lazily the first time its hero is drawn (the legacy `map:` strip shows until then): sample only once both are in
-        await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.loaded : [])`), { timeout: 90_000, message: 'portrait race and foe sheets load' }).toEqual(expect.arrayContaining([p.race, p.foe]));
+        await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.loaded : [])`), { timeout: 90_000, intervals: [100], message: 'portrait race and foe sheets load' }).toEqual(expect.arrayContaining([p.race, p.foe]));
         await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 560, 380, 0); a.place(f.id, 760, 380, 4); })()`);
-        const samples = await fight(page, 40, 10);
+        const samples = await fight(page, 40, 20);
         await shot(page, `${tag}-${p.race}-vs-${p.foe}-idle`);
         // the AI closes in, casts and hits: walk, cast, hurt and guard rows as the fight shows them
-        samples.push(...(await fight(page, 260, 6)));
+        samples.push(...(await fight(page, 260, 10)));
         await shot(page, `${tag}-${p.race}-vs-${p.foe}-fight`);
         const actions = checkSamples(samples);
         expect([...actions].some((a) => a.startsWith(`${p.race}:`)), JSON.stringify([...actions])).toBe(true);
@@ -129,10 +129,10 @@ for (const size of SIZES) {
       await page.evaluate(`window.__TTE__.arena.step(91)`);
       // each atlas (the lead's and the stage 1 foe's) loads lazily the first time its hero is drawn (the legacy strip shows until then);
       // the foe depends on the seed and the roster (24 heroes now), so assert both drawn heroes use an atlas, whoever the foe is
-      await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`), { timeout: 90_000, message: 'sindarosa sheet is drawn' }).toEqual(expect.arrayContaining(['sheet:sindarosa']));
+      await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`), { timeout: 90_000, intervals: [100], message: 'sindarosa sheet is drawn' }).toEqual(expect.arrayContaining(['sheet:sindarosa']));
       const drawn = await page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`);
       expect(drawn.length === 2 && drawn.every((t) => t.startsWith('sheet:')), JSON.stringify(drawn)).toBe(true);
-      const samples = await fight(page, 200, 8);
+      const samples = await fight(page, 200, 10);
       await shot(page, `${tag}-tour-stage1`);
       const actions = checkSamples(samples);
       expect([...actions].some((a) => a.startsWith('sindarosa:')), JSON.stringify([...actions])).toBe(true);
