@@ -1,4 +1,5 @@
 ---
+status: done
 priority: high
 class: process
 ---
