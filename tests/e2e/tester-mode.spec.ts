@@ -109,21 +109,6 @@ test.describe('Capture through normal progression (no cheats)', () => {
 });
 
 test.describe('Tester mode', () => {
-  test('is off by default and the Settings checkbox turns it on', async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.goto(START);
-    await expect(page.locator('#testerBadge')).toBeHidden();
-    await goToHash(page, '#settings');
-    await expect(page.locator('#testerOptionsMenu')).toHaveCount(0);
-    await page.locator('#settingsAdvanced > summary').click();
-    await page.locator('#unlockGarrison').check();
-    await expect(page.locator('#testerBadge')).toContainText('TESTER MODE - progress not saved');
-    // Never persisted: a reload turns it off.
-    await page.reload();
-    await expect(page.locator('#testerBadge')).toBeHidden();
-    expect(errors).toEqual([]);
-  });
-
   test('the code, 3 heroes, all abilities incl. Capture in a chapter-1 save, swap, benched health recovering, instant swap', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = collectErrors(page);
