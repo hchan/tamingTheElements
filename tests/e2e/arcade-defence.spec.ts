@@ -19,13 +19,6 @@ interface Defence {
   pops: string[];
 }
 
-// TIMING-TEMP
-async function tm<T>(label: string, f: () => Promise<T>): Promise<T> {
-  const a = Date.now();
-  const r = await f();
-  console.log(`PHASE ${label} ${String(Date.now() - a)}`);
-  return r;
-}
 const UP = 1 << 0;
 const LEFT = 1 << 2;
 const PRIMARY = 1 << 4;
@@ -39,37 +32,33 @@ const COOLDOWN = 60;
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const defence = async (page: Page): Promise<Defence | undefined> => {
-  const a = Date.now();
   await frames(page);
-  const b = Date.now();
-  const r = await page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
-  console.log(`PHASE defenceCall frames=${String(b - a)} eval=${String(Date.now() - b)}`);
-  return r;
+  return page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
 };
 const step = (page: Page, n: number, cmds: [number, number] = [0, 0]): Promise<unknown> =>
-  tm(`stepCall n=${String(n)}`, () => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`));
+  page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`);
 const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
 
 /** Demo arena (Curomo vs Pax) past the intro, Curomo 80 px left of Pax, facing: Ice Shock lands the next tick. */
 async function demo(page: Page, ff: string, foeX = 180): Promise<void> {
-  await tm('demo.goto', () => page.goto(`/?ff=${ff}&manual=1&seed=7`));
-  await tm('demo.canvas', () => page.locator('#game canvas').waitFor());
-  await tm('demo.waitForArena', () => waitForArena(page));
-  await tm('demo.introplace', () => page.evaluate(`(() => {
+  await page.goto(`/?ff=${ff}&manual=1&seed=7`);
+  await page.locator('#game canvas').waitFor();
+  await waitForArena(page);
+  await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
     const [me, foe] = a.characters();
     a.place(me.id, 100, 380, 0);
     a.place(foe.id, ${String(foeX)}, 380, 4);
-  })()`));
+  })()`);
 }
 
 /**
  * Steps (Curomo casting Ice Shock, Pax guarding) until Pax's guard bar drops: a guarded hit. Ice Shock, not Shards of
  * Ice: in Arcade Curomo's secondary is Snag (FUN-DESIGN 2.20), which a guard wastes without chip.
  */
-async function guardedHitInner(page: Page): Promise<void> {
+async function guardedHit(page: Page): Promise<void> {
   // Held past the parry window first, so the hit is guarded, not parried.
   await step(page, 12, [0, GUARD]);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; for (let i = 0; i < 40; i++) a.step(1, [${String(PRIMARY)}, ${String(GUARD)}]); })()`);
@@ -79,7 +68,7 @@ async function guardedHitInner(page: Page): Promise<void> {
  * Pax presses guard, then Curomo casts Ice Shock (it lands the next tick, so inside the parry window); tried a few times
  * (from the same places, after its cooldown and the whiff lock). Returns the attempt that parried, or 0.
  */
-async function parryInner(page: Page): Promise<number> {
+async function parry(page: Page): Promise<number> {
   for (let i = 1; i <= 4; i++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(COOLDOWN)}); const [me, foe] = a.characters(); a.place(me.id, 100, 380, 0); a.place(foe.id, 180, 380, 4); })()`);
     await step(page, 1, [0, GUARD]);
@@ -91,7 +80,7 @@ async function parryInner(page: Page): Promise<number> {
 }
 
 /** Curomo, once free, dashes up (the dash moves him well over 30 px in 6 ticks). */
-async function dashInner(page: Page): Promise<void> {
+async function dash(page: Page): Promise<void> {
   const myY = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.team === 0).y`);
   await step(page, 40);
   const before = await myY();
@@ -106,24 +95,19 @@ async function dashInner(page: Page): Promise<void> {
  * (after checking that the shot flies).
  */
 async function trails(page: Page): Promise<number> {
-  await tm('trails.goto', () => page.goto(`${START}&ff=arcade#arcade`));
-  await tm('trails.select1', () => page.getByLabel('Your race').selectOption('sindarosa'));
-  await tm('trails.select2', () => page.getByLabel('AI race').selectOption('pax'));
-  await tm('trails.fight', () => page.getByRole('button', { name: 'Fight!' }).click());
-  await tm('trails.waitForArena', () => waitForArena(page));
-  await tm('trails.introplace', () => page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1100, 360, 4); })()`));
-  await tm('trails.step1', () => step(page, 1, [PRIMARY, 0]));
-  await tm('trails.step4', () => step(page, 4));
-  const d = await tm('trails.defence', () => defence(page));
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('sindarosa');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
+  await step(page, 1, [PRIMARY, 0]);
+  await step(page, 4);
+  const d = await defence(page);
   expect(d?.projectiles).toBeGreaterThan(0);
   return d?.trails ?? -1;
 }
 
-const guardedHit = (p: Page): Promise<void> => tm('guardedHit', () => guardedHitInner(p));
-const parry = (p: Page): Promise<number> => tm('parry', () => parryInner(p));
-const dash = (p: Page): Promise<void> => tm('dash', () => dashInner(p));
-test.beforeEach(({}, ti) => { console.log(`PHASE TEST_START ${ti.title.slice(0, 30)}`); });
-test.afterEach(({}, ti) => { console.log(`PHASE TEST_TOTAL ${ti.title.slice(0, 30)} ${String(ti.duration)}`); });
 test('Arcade: the guard shield and bar, chip sparks, a parry with its flash, ping and pop, a dash and trails', async ({ page }) => {
   const errors = collectErrors(page);
   await demo(page, 'arenaDemo,arcade');
@@ -178,11 +162,7 @@ test('reduced motion: no afterimages or trails, but the shield, bar, rings and p
   expect(parried?.pops).toContain('PARRY');
   await dash(page);
   expect((await defence(page))?.ghosts).toBe(0);
-  const ctx = page.context();
-  await tm('newPage', async () => { await page.close({ runBeforeUnload: false }); });
-  const page2 = await ctx.newPage();
-  await page2.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await trails(page2)).toBe(0);
+  expect(await trails(page)).toBe(0);
 });
 
 test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too; a guard break is spoken; 0 listeners after', async ({ page }) => {
