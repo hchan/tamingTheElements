@@ -106,7 +106,6 @@ async function dashInner(page: Page): Promise<void> {
  * (after checking that the shot flies).
  */
 async function trails(page: Page): Promise<number> {
-  await tm('trails.blank', () => page.goto('about:blank'));
   await tm('trails.goto', () => page.goto(`${START}&ff=arcade#arcade`));
   await tm('trails.select1', () => page.getByLabel('Your race').selectOption('sindarosa'));
   await tm('trails.select2', () => page.getByLabel('AI race').selectOption('pax'));
@@ -179,7 +178,11 @@ test('reduced motion: no afterimages or trails, but the shield, bar, rings and p
   expect(parried?.pops).toContain('PARRY');
   await dash(page);
   expect((await defence(page))?.ghosts).toBe(0);
-  expect(await trails(page)).toBe(0);
+  const ctx = page.context();
+  await tm('newPage', async () => { await page.close({ runBeforeUnload: false }); });
+  const page2 = await ctx.newPage();
+  await page2.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await trails(page2)).toBe(0);
 });
 
 test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too; a guard break is spoken; 0 listeners after', async ({ page }) => {
