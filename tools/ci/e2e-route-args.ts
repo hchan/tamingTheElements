@@ -12,6 +12,8 @@ export interface Parsed {
   full: boolean;
   lane?: LaneName;
   workers?: number;
+  /** Overrides the PC lane's TTE_E2E_RETRIES (0-3) for this run. */
+  retries?: number;
   include: string[];
   fetch: string[];
   detach: boolean;
@@ -63,6 +65,11 @@ export function parseArgs(argv: readonly string[]): Parsed {
     else if (a === '--pc-only') p.pcOnly = true;
     else if (a === '--fresh') p.fresh = freshNonce();
     else if (a === '--allow-dirty') p.allowDirty = true;
+    else if (a === '--retries') {
+      const r = val(i++, a);
+      if (!/^[0-3]$/.test(r)) throw new UsageError('--retries is 0 to 3');
+      p.retries = Number(r);
+    }
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;

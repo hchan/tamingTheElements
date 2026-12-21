@@ -22,3 +22,7 @@ Done: `repoTestSelection` in tools/ci/merge-queue-repo-guard.ts picks gate:fast'
 ## Outcome (item 2)
 
 Done: a dead recorded waiter pid was already marked orphaned (earlier slice). Added the pid-less case: pure `orphanReason` in tools/ci/pc-gate-orphan.ts (injected pid-alive; `ORPHAN_AGE_MIN` = 180) marks a row with no waiter pid orphaned when its PC state is `unknown` and it is at least 180 min old; `builderJobLines` prints one line when it is marked, then drops it. The PC job is never cancelled or touched. Test: tests/repo/pc-gate-tick-pending-builders.test.ts (failed before the wiring: the old-unknown row printed `unknown`, not `orphaned`). Items 3-4 remain open.
+
+## Outcome (item 3)
+
+Done: router flag `--retries <0-3>` (parsed in tools/ci/e2e-route-args.ts, applied in tools/ci/e2e-route-remote.ts buildSpec) overrides the PC short and full lane `TTE_E2E_RETRIES` for one run; default stays 1. Test: tests/repo/e2e-route-retries-flag.test.ts. Documented in docs/TESTING.md. Item 4 remains open.
