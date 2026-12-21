@@ -102,7 +102,7 @@ async function finishOnResults(page: Page): Promise<void> {
   await expect(page.locator('#game canvas')).toHaveCount(0);
 }
 
-test('on by default: the menu has the five entries Play, Versus, Online, Settings, Help; no Settings toggle; #arcade opens', { tag: '@smoke' }, async ({ page }) => {
+test('on by default: the menu has the five entries Play, Versus, Online, Settings, Help; no Settings toggle; #arcade opens; the picker offers all 24 heroes', { tag: '@smoke' }, async ({ page }) => {
   const errors = collectErrors(page);
   await seedViaGameMaster(page, fixture('v0-ch3'));
   await goToHash(page, '#main');
@@ -111,6 +111,12 @@ test('on by default: the menu has the five entries Play, Versus, Online, Setting
   await page.evaluate(`window.location.hash = '#arcade'`);
   await waitForRoute(page, '#versus');
   await expect(page.locator('#arcadePick')).toHaveCount(1);
+  // The 24-hero roster is the default: the Versus picker, with no `?ff=` flag, lists all 24 playable heroes (plus Empty) in the hero pickers.
+  const race = page.getByLabel('Your race');
+  await expect(race).toBeVisible();
+  await expect(race.locator('option')).toHaveCount(25); // 24 heroes plus Empty
+  await expect(page.getByLabel('AI race').locator('option')).toHaveCount(25);
+  await expect(race.locator('option[value="umbrel"]')).toHaveCount(1);
   await goToHash(page, '#settings');
   await expect(page.getByLabel('Arcade Versus (preview)')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -228,18 +234,4 @@ test('8-way aim: the arrow follows the held diagonal, turns back to the foe afte
   await page.evaluate(`window.__TTE__.arena.step(80)`);
   expect((await characters(page, 1)).find((c) => c.id === foe)?.hp).toBeLessThan(before?.hp ?? 0);
   expect(errors).toEqual([]);
-});
-
-// The 24-hero roster is the default: the menu's Versus entry, with no `?ff=` flag, lists all 24 playable heroes (plus Empty) in the hero pickers.
-// One page load.
-test('Versus from the menu with no flags offers all 24 heroes', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.goto(START);
-  await page.getByRole('link', { name: /Versus/ }).or(page.getByRole('button', { name: /Versus/ })).first().click();
-  const race = page.getByLabel('Your race');
-  await expect(race).toBeVisible();
-  await expect(race.locator('option')).toHaveCount(25); // 24 heroes plus Empty
-  await expect(page.getByLabel('AI race').locator('option')).toHaveCount(25);
-  await expect(race.locator('option[value="umbrel"]')).toHaveCount(1);
-  if (errors.length > 0) throw new Error(errors.join('\n'));
 });
