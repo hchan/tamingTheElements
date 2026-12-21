@@ -127,6 +127,8 @@ test('a chained combo on the idle foe shows the counter clear of the lesson card
     for (let t = 0; t < 300 && n < 2; t++) {
       a.place(foe.id, 1500, 380, 4);
       a.step(1, [t < 20 ? 64 : 32, 0]);
+      // The HUD only needs a painted frame to publish the counter, so look every 4th tick (a combo outlives 4 ticks).
+      if (t % 4 !== 3) continue;
       await raf();
       const c = a.fx().comboBoxes.find((b) => b.team === 0);
       n = c ? c.hits : 0;
@@ -178,6 +180,8 @@ test('a chained combo mid-arena puts the counter in the band slot, not stuck und
     for (let t = 0; t < 300 && n < 2; t++) {
       a.place(foe.id, 780, 380, 4);
       a.step(1, [t < 20 ? 64 : 32, 0]);
+      // The HUD only needs a painted frame to publish the counter, so look every 4th tick (a combo outlives 4 ticks).
+      if (t % 4 !== 3) continue;
       await raf();
       const c = a.fx().comboBoxes.find((b) => b.team === 0);
       n = c ? c.hits : 0;
@@ -194,7 +198,6 @@ test('a chained combo mid-arena puts the counter in the band slot, not stuck und
     c = await page.evaluate<Counter | undefined>(`window.__TTE__.arena.fx().comboBoxes.find((b) => b.team === 0)`);
     if (c?.mode === 'band') break;
   }
-  await page.screenshot({ path: '.scratch/tutorial-combo-stuck-under-card/mid-arena.png' });
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
   const k = c as Counter;
   expect(k, 'no combo counter for team 0').toBeDefined();
