@@ -53,6 +53,7 @@ import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } fro
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
+import { readQueuedClaimSlugs } from './pool-queued-slugs';
 import { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims } from './pool-claim-store';
 export { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim };
 export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims };
@@ -450,7 +451,7 @@ function main(seams: PoolCheckSeams = {}): number {
     if (orphan && lock.busy) lock.busy = `${lock.busy}: ${orphan}`;
     const held = lock.code === 0 && p.claim && heldByWorktree(p.brief.slug, readClaims(root, Date.now()), process.cwd());
     if (held) return { code: 0, busy: 'already held by you' };
-    const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
+    const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now(), readQueuedClaimSlugs()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
     const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
