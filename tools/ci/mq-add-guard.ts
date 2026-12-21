@@ -109,6 +109,15 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
+export function queuedPosition(queueText: string, branch: string): number {
+  const rows = queueText.split('\n').filter((l) => l !== '');
+  return rows.findIndex((l) => l.split('\t')[0] === branch) + 1;
+}
+
+/** Exit code of the already-queued refusal. */
+export const MQ_ADD_ALREADY_QUEUED = 4;
+
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 }
@@ -147,6 +156,10 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
       }
+    } else if (mode === 'dup' && branch) {
+      const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
+      const pos = existsSync(queueFile) ? queuedPosition(readFileSync(queueFile, 'utf8'), branch) : 0;
+      if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();
       const queueFile = process.env.MQ_QUEUE_FILE || join(dir, 'mq.queue');

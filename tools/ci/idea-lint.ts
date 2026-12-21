@@ -54,6 +54,11 @@ export function lintFiles(files: string[]): string[] {
 
 if (process.argv[1]?.endsWith('idea-lint.ts')) {
   const args = process.argv.slice(2);
+  const flag = args.find((a) => a.startsWith('-'));
+  if (flag) {
+    console.error(`idea-lint: unknown flag ${flag}; usage: tsx tools/ci/idea-lint.ts [idea files...]`);
+    process.exit(2);
+  }
   const files = args.length ? args.filter((a) => existsSync(a)) : walk('ideas');
   const problems = lintFiles(files);
   for (const p of problems) console.error(p);

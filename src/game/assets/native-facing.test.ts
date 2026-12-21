@@ -6,7 +6,7 @@ import { NATIVE_FACING, looksWest, type NativeFacing } from './native-facing';
 const DECLARED: Record<string, NativeFacing> = {
   abyssor: 'west', brazgor: 'east', curomo: 'east', cyclonius: 'east', durrok: 'east', echo: 'front', fiara: 'east', glimmaw: 'east',
   hyalia: 'east', ishimi: 'front', kindrel: 'east', lavax: 'front', morblass: 'front', nykra: 'west', ouroth: 'east', pax: 'east',
-  quarrak: 'east', rokcore: 'front', sindarosa: 'east', treenoc: 'front', umbrel: 'front', vortigal: 'east', wispera: 'front', zephra: 'west',
+  quarrak: 'east', rokcore: 'front', sindarosa: 'east', treenoc: 'front', umbrel: 'west', vortigal: 'east', wispera: 'front', zephra: 'west',
 };
 const E = 0;
 const W = 4;
