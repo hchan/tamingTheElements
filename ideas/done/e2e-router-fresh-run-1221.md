@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-21
 priority: high
 ---
@@ -12,4 +12,4 @@ Goal: `pnpm e2e -- --fresh <specs>` mixes a nonce into the job env (TTE_E2E_FRES
 
 ## Outcome
 
-Open.
+Done. `--fresh` puts a per-call nonce (TTE_E2E_FRESH) in the job env, so the job key differs. Test: tests/repo/e2e-route-fresh-flag.test.ts (fails on old main: two --fresh calls had the same key).

@@ -374,6 +374,7 @@ export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin:
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
   try {
     const p = parseArgs(argv);
+    if (p.fresh && !p.rest.includes('--list')) process.stderr.write('e2e fresh: yes (reuse disabled)\n');
     const alias = remoteAlias(env, cwd);
     const r = route(p, env, alias);
     if (r.where === 'refuse') throw new UsageError(r.why);

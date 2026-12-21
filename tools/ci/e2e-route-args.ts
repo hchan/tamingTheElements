@@ -18,6 +18,8 @@ export interface Parsed {
   status: boolean;
   fallback?: Policy;
   pcOnly?: boolean;
+  /** `--fresh`: a nonce that enters the job env, hence the job key, so the server cannot dedupe or reuse an earlier green. */
+  fresh?: string;
   rest: string[];
 }
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -28,6 +30,10 @@ export class UsageError extends Error {}
 export class LineFilterError extends UsageError {}
 export const LINE_FILTER_EXIT = 98;
 const LINE_FILTER = /\.(spec|test)\.[cm]?[jt]sx?:\d+(:\d+)?$/;
+
+let freshSeq = 0;
+/** Unique per call (clock plus a process counter), so two `--fresh` runs never share a job key. */
+export const freshNonce = (): string => `${Date.now().toString(36)}-${(freshSeq++).toString(36)}`;
 
 /** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -49,6 +55,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
     else if (a === '--pc-only') p.pcOnly = true;
+    else if (a === '--fresh') p.fresh = freshNonce();
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
