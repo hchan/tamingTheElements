@@ -41,8 +41,8 @@ const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
 
 /** Demo arena (Curomo vs Pax) past the intro, Curomo 80 px left of Pax, facing: Ice Shock lands the next tick. */
-async function demo(page: Page, ff: string, foeX = 180, heroes = ''): Promise<void> {
-  await page.goto(`/?ff=${ff}&manual=1&seed=7${heroes}`);
+async function demo(page: Page, ff: string, foeX = 180): Promise<void> {
+  await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await page.evaluate(`(() => {
@@ -90,13 +90,17 @@ async function dash(page: Page): Promise<void> {
 }
 
 /**
- * The Arcade demo arena with Sindarosa vs Pax (the demo's Curomo has no projectile in Arcade, his Shards of Ice slot is
- * Snag, FUN-DESIGN 2.20; the `?hero=` and `?foe=` flags skip the menu flow's second boot): Sindarosa far from Pax casts
- * Fire Blast; returns the trail dots drawn 4 ticks into the flight (after checking that the shot flies).
+ * A new Arcade Versus match (Sindarosa vs Pax; the demo's Curomo has no projectile in Arcade, his Shards of Ice slot is
+ * Snag, FUN-DESIGN 2.20): Sindarosa far from Pax casts Fire Blast; returns the trail dots drawn 4 ticks into the flight
+ * (after checking that the shot flies).
  */
 async function trails(page: Page): Promise<number> {
-  await demo(page, 'arenaDemo,arcade', 1100, '&hero=sindarosa&foe=pax');
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me] = a.characters(); a.place(me.id, 300, 380, 0); })()`);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('sindarosa');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
   await step(page, 1, [PRIMARY, 0]);
   await step(page, 4);
   const d = await defence(page);
