@@ -15,6 +15,7 @@ import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
 import { dataFileTests } from './data-file-tests';
 import { domAffectedTests, loadUiSources } from './dom-affected-tests';
+import { precheckSteps, precheckThenSubmit } from './check-builder-precheck';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { queueLength, runWithRc124Requeue } from './rc124-requeue';
@@ -198,6 +199,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
   if (pcOnly && !plan.risky) { console.log('check:builder: not a risk row; use check:pc'); return 2; }
   if (plan.risky) {
+    // Local eslint of changed files plus the affected repo tests (gate:fast's selector) before any PC round (risk-gate-local-precheck-1220).
+    const local = precheckThenSubmit(precheckSteps(changed, base, (live) => repoGuardTests(live)), (st) => spawnSync('corepack', ['pnpm', ...st.args], { stdio: 'inherit', env: loadEnv(), timeout: 300_000 }).status ?? 1, () => 0);
+    if (!local.submit) { console.log(`check:builder FAIL: local precheck step ${local.failed ?? '?'} (failing file:line or test names above); nothing submitted`); return local.status || 1; }
     const pre = preflightGuards(changed, realGuardRun);
     if (!pre.submit) { console.log(`check:builder FAIL: repo guards before the PC submit (${pre.guards.join(' ')}); nothing submitted`); return pre.status || 1; }
   }
