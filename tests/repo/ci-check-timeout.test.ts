@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 describe('ci.yml check job timeout', () => {
   it('gives the check job at least 25 minutes', () => {
     const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
-    const m = /\n  check:\n(?:    .*\n)*?    timeout-minutes: (\d+)/.exec(yml);
+    const m = /\n {2}check:\n(?: {4}.*\n)*? {4}timeout-minutes: (\d+)/.exec(yml);
     expect(m, 'check job timeout-minutes not found').not.toBeNull();
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(25);
   });
