@@ -423,7 +423,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 36
+    "expects": 5
   },
   "round-end-panel.spec.ts": {
     "poll": 0,
@@ -501,7 +501,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 6
+    "expects": 0
   },
   "status-fx.spec.ts": {
     "poll": 0,

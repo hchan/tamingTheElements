@@ -85,7 +85,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'signature-fx.spec.ts',
   'slot-tooltip.spec.ts',
   'stage-ambient.spec.ts',
-  'stage-hazards.spec.ts',
   'stage-noise-shot.spec.ts',
   'status-dot-hot.spec.ts',
   'status-fx.spec.ts',
