@@ -97,7 +97,7 @@ export { emitNotices, emitMissedAlarm, missedUnknownLine, emitSloBreaches, emitS
 import { failedFromSummary, collect, submitJob, recordRun, recordNotRunEvidence, noJobId } from './pc-gate-collect';
 export { failedFromSummary };
 import { statusFile, readStored, writeStored, errText } from './pc-gate-store';
-import { unreadableLine, describe, detailLines, passesOnMain, downLine, status } from './pc-gate-status';
+import { unreadableLine, describe, detailLines, passesOnMain, downLine, status, builderJobLines } from './pc-gate-status';
 export { unreadableLine, describe, detailLines, passesOnMain, status };
 import { emitNotices, emitMissedAlarm, emitSloBreaches, emitStalledAlarms } from './pc-gate-alarms';
 
@@ -128,6 +128,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   emitMissedAlarm(d);
   emitSloBreaches(d);
   emitStalledAlarms(d);
+  for (const l of await builderJobLines(d)) d.out(`${l}\n`);
   const load = d.load1?.();
   // Under load a due submit still runs (gateDue); otherwise only the cheap collect step runs, never a submit or cancel.
   const collectOnly = load !== undefined && load >= LOAD_SKIP && !gateDue(d);
