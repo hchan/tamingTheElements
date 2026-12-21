@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mqDir } from '../../tools/ci/mq-dir';
 
-const scripts = ['mq-add.sh', 'mq-runner.sh', 'guard-merge-wait.sh'];
+const scripts = ['mq-add.sh', 'mq-drop.sh','mq-runner.sh', 'guard-merge-wait.sh'];
 
 describe('process scripts live in tools/ci, not ~/claudetmp', () => {
   for (const s of scripts) {

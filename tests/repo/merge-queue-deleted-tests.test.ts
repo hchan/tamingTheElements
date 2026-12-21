@@ -22,6 +22,9 @@ describe('deleteCheckSubject (a merge-of-main tip does not hide the Drop commit)
     expect(deleteCheckSubject("Merge branch 'main' into e2e-30min-integ-1220", own)).toBe(own);
     expect(deletedTestsMessage('b', ['tests/e2e/x.spec.ts'], deleteCheckSubject("Merge branch 'main' into b", own))).toBeUndefined();
   });
+  it('reads the newest own commit when the tip merges any branch (a sibling e2e branch merged in)', () => {
+    expect(deleteCheckSubject('Merge e2e-30min-integ-1220 into batch6', 'Drop and move demoted e2e specs, batch 6', true)).toBe('Drop and move demoted e2e specs, batch 6');
+  });
   it('keeps the tip otherwise', () => {
     expect(deleteCheckSubject('Tidy things', 'Drop x')).toBe('Tidy things');
     expect(deleteCheckSubject("Merge branch 'main' into b", undefined)).toBe("Merge branch 'main' into b");
