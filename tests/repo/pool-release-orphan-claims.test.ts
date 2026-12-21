@@ -1,6 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ORPHAN_CLAIM_MIN_MS, type StaleClaimProbe } from '../../tools/ci/pool-check-next';
 import { readClaims, releaseStaleClaims, writeClaims } from '../../tools/ci/pool-claim-store';
@@ -15,11 +14,12 @@ const probe: StaleClaimProbe = {
   mergedIntoMain: () => false,
   hasIdea: (slug) => ideas.has(slug),
 };
+const scratch = resolve(import.meta.dirname, '../../.scratch');
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 function seed(slug: string, ageMs: number): string {
-  const root = mkdtempSync(join(tmpdir(), 'orphan-claims-'));
+  const root = (mkdirSync(scratch, { recursive: true }), mkdtempSync(join(scratch, 'orphan-claims-')));
   dirs.push(root);
   writeClaims(root, { slug, files: [], shared: [], sim: false }, WT, NOW - ageMs);
   return root;
