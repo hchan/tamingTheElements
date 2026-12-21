@@ -120,16 +120,24 @@ export function cachedQueueLength(root: string): number | undefined {
   try { return queueLength(readCache(cacheFile(root), Date.now(), 120)?.queued); } catch { return undefined; }
 }
 
-/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
-export function staleBaseLine(behind: number, allow = false): string | undefined {
-  if (!(behind > 0) || allow) return undefined;
+/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed) or the count could not be measured (undefined); undefined when fresh or allowed. */
+export function staleBaseLine(behind: number | undefined, allow = false): string | undefined {
+  if (allow) return undefined;
+  if (behind === undefined) return 'check:builder: could not measure commits behind main (git failed); merge main and retry, or set TTE_GATE_ALLOW_STALE=1.';
+  if (!(behind > 0)) return undefined;
   return `check:builder: branch is ${String(behind)} commit(s) behind main; run git merge main first (TTE_GATE_ALLOW_STALE=1 to skip).`;
 }
 
-function behindMain(): number {
+/** Commits HEAD lacks from main; undefined when git throws or prints a non-number. */
+export function parseBehind(out: string): number | undefined {
+  const n = Number(out.trim());
+  return out.trim() !== '' && Number.isFinite(n) ? n : undefined;
+}
+
+function behindMain(): number | undefined {
   try {
-    return Number(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-  } catch { return 0; }
+    return parseBehind(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch { return undefined; }
 }
 
 /** --pc-only: record the submitted job in the tte-gate ledger so coord:tick can collect the verdict after this wrapper dies (builder-gate-ledger.ts). Best effort. */
