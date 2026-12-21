@@ -39,11 +39,15 @@ const COOLDOWN = 60;
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const defence = async (page: Page): Promise<Defence | undefined> => {
+  const a = Date.now();
   await frames(page);
-  return page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
+  const b = Date.now();
+  const r = await page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
+  console.log(`PHASE defenceCall frames=${String(b - a)} eval=${String(Date.now() - b)}`);
+  return r;
 };
 const step = (page: Page, n: number, cmds: [number, number] = [0, 0]): Promise<unknown> =>
-  page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`);
+  tm(`stepCall n=${String(n)}`, () => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`));
 const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
 
@@ -118,6 +122,7 @@ async function trails(page: Page): Promise<number> {
 const guardedHit = (p: Page): Promise<void> => tm('guardedHit', () => guardedHitInner(p));
 const parry = (p: Page): Promise<number> => tm('parry', () => parryInner(p));
 const dash = (p: Page): Promise<void> => tm('dash', () => dashInner(p));
+test.beforeEach(({}, ti) => { console.log(`PHASE TEST_START ${ti.title.slice(0, 30)}`); });
 test.afterEach(({}, ti) => { console.log(`PHASE TEST_TOTAL ${ti.title.slice(0, 30)} ${String(ti.duration)}`); });
 test('Arcade: the guard shield and bar, chip sparks, a parry with its flash, ping and pop, a dash and trails', async ({ page }) => {
   const errors = collectErrors(page);
