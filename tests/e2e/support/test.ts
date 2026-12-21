@@ -1,5 +1,4 @@
 import { test as base, expect, type Page, type TestInfo } from '@playwright/test';
-import { installAssetCache } from './asset-cache';
 import { withNavRetry } from './transient-nav';
 import { appSnapshot } from './wait';
 
@@ -71,7 +70,6 @@ export const test = base.extend<{ failureCapture: undefined }>({
   page: async ({ page }, use) => {
     const goto = page.goto.bind(page);
     page.goto = (...args: Parameters<Page['goto']>) => withNavRetry(() => goto(...args));
-    await installAssetCache(page.context());
     await use(page);
   },
   failureCapture: [
