@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-21
 size: S
 priority: medium
@@ -18,3 +18,7 @@ class: bug
 - tests/repo/mq-add-fix-upgrades-queued-row.test.ts
 
 Acceptance: async `--fix` on a queued non-fix row rewrites it in place as a fix row and prints `upgraded to --fix`; without `--fix` the "NOT queued" refusal is unchanged.
+
+## Outcome
+
+`mq-add.sh --fix <branch>` on an already-queued non-fix row now rewrites it in place as a fix row (guard `dup --fix`, `upgradeQueuedRow` reusing `upgradeToFix`) and prints `upgraded to --fix`; without `--fix` the NOT queued refusal is unchanged. Test: tests/repo/mq-add-fix-upgrades-queued-row.test.ts.
