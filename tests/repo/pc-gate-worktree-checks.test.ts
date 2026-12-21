@@ -28,4 +28,15 @@ describe('pc-gate worktree checks', () => {
     expect(worktreeCheckLines(root)).toEqual(['pc-gate: worktree w1: check RUNNING job j1 for s1']);
     expect(worktreeCheckLines(join(root, 'nope'))).toEqual([]);
   });
+  it('with a seen file a DONE row prints once, RUNNING rows every time', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const root = mkdtempSync(join(process.cwd(), '.scratch', 'wts-'));
+    for (const [n, log] of [['d', 'gate: submitted j1 for s1\nrc=0\n'], ['r', 'gate: submitted j2 for s2\n']] as const) {
+      mkdirSync(join(root, n, '.scratch'), { recursive: true });
+      writeFileSync(join(root, n, '.scratch', 'cb.log'), log);
+    }
+    const seen = join(root, 'seen.txt');
+    expect(worktreeCheckLines(root, seen)).toHaveLength(2);
+    expect(worktreeCheckLines(root, seen)).toEqual(['pc-gate: worktree r: check RUNNING job j2 for s2']);
+  });
 });
