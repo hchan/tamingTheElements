@@ -3,6 +3,7 @@
 #        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
 #        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
+# A red row is dropped by the runner on its first failure (every rc except 6, 13, 17); mq-drop.sh <branch> removes a row by hand.
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
 # Without a subject it uses "Merge <subject of the branch tip commit>".
 # On success prints ONE line, "mq-add: queued <branch> (row L of D, oldest Xm, subject: <subject>)"; that line is the proof it queued.
@@ -54,13 +55,6 @@ branch="$1"
 subject="$2"
 mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
-ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
-if [ "$ahead" = 0 ]; then
-  echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
-  exit 69
-fi
-# Guard (tools/ci/mq-add-guard.ts): refuses stray base commits. Run via corepack pnpm exec tsx (bare tsx is not on PATH);
-# it must NOT fail open: a missing runner, missing file or crash exits non-zero and nothing is queued.
 repo="$PWD"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ ! -f "$root/tools/ci/mq-add-guard.ts" ]; then
@@ -71,6 +65,17 @@ if ! command -v corepack >/dev/null 2>&1; then
   echo "mq-add: corepack not found on PATH, cannot run the guard; $branch is NOT queued" >&2
   exit 70
 fi
+# Refuse a branch that already has a row in the queue (exit 4): guard "dup" mode, after the runner checks so a missing corepack still exits 70.
+(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch")
+drc=$?
+[ "$drc" = 0 ] || exit "$drc"
+ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
+if [ "$ahead" = 0 ]; then
+  echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
+  exit 69
+fi
+# Guard (tools/ci/mq-add-guard.ts): refuses stray base commits. Run via corepack pnpm exec tsx (bare tsx is not on PATH);
+# it must NOT fail open: a missing runner, missing file or crash exits non-zero and nothing is queued.
 # Merge main into a behind branch first (tools/ci/mq-add-merge-main.ts): a stale branch would fail the runner with rc=20.
 # A conflict or a dirty worktree aborts and queues nothing (exit 4). Never touches the main checkout.
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-merge-main.ts "$branch" "$mq_cwd")
