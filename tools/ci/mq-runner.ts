@@ -1,5 +1,5 @@
 /**
- * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Queue lines are
+ * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Next-row order: `--fix` rows, then docs-only rows (branch diff touches only docs/ or ideas/ `*.md`), then queue order. Queue lines are
  * `branch<TAB>subject` (default ~/claudetmp/mq.queue). Each pass dedupes the queue by branch, skips branches with nothing
  * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 6, 13 and 17 keep the row and wait, every other rc drops it after logging `mq: <branch> rc=N`; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
  */
@@ -12,7 +12,7 @@ import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
 import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merge-main';
 import { EXIT_DELETED_TESTS, EXIT_SILENT_REVERT } from './mq-rc';
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
     if (lines.length !== raw.filter(Boolean).length) rewriteQueue(io, dedupeRaw);
-    const line = nextRow(lines, isFrozen(common));
+    const line = nextRow(lines, isFrozen(common), (b) => isDocsOnlyPaths(spawnSync('git', changedPathsArgs(b), { encoding: 'utf8', timeout: 30000 }).stdout.split('\n').filter(Boolean)));
     if (!line) {
       await sleep(15000);
       continue;
