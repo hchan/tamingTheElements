@@ -47,6 +47,9 @@ export interface Deps {
   rawCapMb?: number;
 }
 export const defaultRemote = (alias: string, env: Env): Remote => ({ alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' });
+/** Config that runs the costliest specs first (tools/ci/e2e-order.ts). */
+export const ORDERED_CONFIG = 'playwright.ordered.config.ts';
+
 export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
 /** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
@@ -66,7 +69,9 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
       preflight: false,
     };
   }
-  const args =flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
+  // Full lane: costliest specs first via the ordered config (Playwright ignores CLI file order; tools/ci/e2e-order.ts).
+  const ordered = lane === 'full' && p.kind === 'run' && !base.some((a) => a === '--config' || a.startsWith('--config='));
+  const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : ordered ? ['--config', ORDERED_CONFIG, ...base] : base;
   const spec: JobSpec = {
     id,
     lane,
