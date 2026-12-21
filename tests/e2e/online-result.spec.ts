@@ -285,7 +285,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
-  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 400 });
+  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 300 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
   await openDock(a);
   await openDock(b);
