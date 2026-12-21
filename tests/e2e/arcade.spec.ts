@@ -102,7 +102,7 @@ async function finishOnResults(page: Page): Promise<void> {
   await expect(page.locator('#game canvas')).toHaveCount(0);
 }
 
-test('on by default: the menu has the five entries Play, Versus, Online, Settings, Help; no Settings toggle; #arcade opens', { tag: '@smoke' }, async ({ page }) => {
+test('on by default: the menu has the five entries Play, Versus, Online, Settings, Help; no Settings toggle; #arcade opens; the picker offers all 24 heroes', { tag: '@smoke' }, async ({ page }) => {
   const errors = collectErrors(page);
   await seedViaGameMaster(page, fixture('v0-ch3'));
   await goToHash(page, '#main');
@@ -111,6 +111,12 @@ test('on by default: the menu has the five entries Play, Versus, Online, Setting
   await page.evaluate(`window.location.hash = '#arcade'`);
   await waitForRoute(page, '#versus');
   await expect(page.locator('#arcadePick')).toHaveCount(1);
+  // The 24-hero roster is the default: the Versus picker, with no `?ff=` flag, lists all 24 playable heroes (plus Empty) in the hero pickers.
+  const race = page.getByLabel('Your race');
+  await expect(race).toBeVisible();
+  await expect(race.locator('option')).toHaveCount(25); // 24 heroes plus Empty
+  await expect(page.getByLabel('AI race').locator('option')).toHaveCount(25);
+  await expect(race.locator('option[value="umbrel"]')).toHaveCount(1);
   await goToHash(page, '#settings');
   await expect(page.getByLabel('Arcade Versus (preview)')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -193,7 +199,7 @@ test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker,
   expect(errors).toEqual([]);
 });
 
-test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async ({ page }, info) => {
+test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async ({ page }) => {
   const UP = 1;
   const RIGHT = 8;
   const errors = collectErrors(page);
@@ -221,7 +227,6 @@ test('8-way aim: the arrow follows the held diagonal, turns back to the foe afte
   // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart).
   expect(Math.abs((ne?.x ?? 0) - (cx + d))).toBeLessThanOrEqual(8);
   expect(Math.abs((ne?.y ?? 0) - (cy - d))).toBeLessThanOrEqual(8);
-  await info.attach('arcade-aim-ne', { body: await page.locator('#game canvas').screenshot(), contentType: 'image/png' });
   // Released (auto-face, FUN-DESIGN 2.22): with no diagonal held the aim turns back to the foe, who is due east on the row, and the shot hits.
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
   expect(await aim()).toMatchObject({ visible: true, angle: 0 });
@@ -229,19 +234,4 @@ test('8-way aim: the arrow follows the held diagonal, turns back to the foe afte
   await page.evaluate(`window.__TTE__.arena.step(80)`);
   expect((await characters(page, 1)).find((c) => c.id === foe)?.hp).toBeLessThan(before?.hp ?? 0);
   expect(errors).toEqual([]);
-});
-
-// The 24-hero roster is the default: the menu's Versus entry, with no `?ff=` flag, lists all 24 playable heroes (plus Empty) in the hero pickers.
-// Long gate: one page load, a screenshot is attached to the report.
-test('Versus from the menu with no flags offers all 24 heroes', async ({ page }, info) => {
-  const errors = collectErrors(page);
-  await page.goto(START);
-  await page.getByRole('link', { name: /Versus/ }).or(page.getByRole('button', { name: /Versus/ })).first().click();
-  const race = page.getByLabel('Your race');
-  await expect(race).toBeVisible();
-  await expect(race.locator('option')).toHaveCount(25); // 24 heroes plus Empty
-  await expect(page.getByLabel('AI race').locator('option')).toHaveCount(25);
-  await expect(race.locator('option[value="umbrel"]')).toHaveCount(1);
-  await info.attach('versus-picker', { body: await page.screenshot(), contentType: 'image/png' });
-  if (errors.length > 0) throw new Error(errors.join('\n'));
 });
