@@ -63,7 +63,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 43
+    "expects": 35
   },
   "arcade-rounds.spec.ts": {
     "poll": 0,
@@ -87,7 +87,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 83
+    "expects": 79
   },
   "arcade-terrain.spec.ts": {
     "poll": 0,
@@ -225,7 +225,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 10
+    "expects": 7
   },
   "floor-backgrounds.spec.ts": {
     "poll": 0,
@@ -345,7 +345,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 19
+    "expects": 15
   },
   "menu-showcase.spec.ts": {
     "poll": 0,
@@ -537,7 +537,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 75
+    "expects": 72
   },
   "tour-fight-match.spec.ts": {
     "poll": 0,

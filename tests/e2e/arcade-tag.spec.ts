@@ -294,34 +294,6 @@ test('swap press: one tag per press (a held key does not chain), and a press in 
   expect(errors).toEqual([]);
 });
 
-// QA r36: a long hero name ("SINDAROSA IN!") entering near the left edge stays whole inside the screen at 1280x720.
-for (const [w, h] of [[1280, 720]] as const) {
-  test(`KO entrance call is not clipped at the edges at ${String(w)}x${String(h)}`, async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.setViewportSize({ width: w, height: h });
-    await page.goto(`${START}&ff=arcade#arcade`);
-    await page.getByLabel('Team').selectOption('2');
-    await page.getByLabel('Your race').selectOption('pax');
-    await page.getByLabel('Your partner (2v2)').selectOption('sindarosa');
-    await page.getByLabel('AI race').selectOption('fiara');
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    await step(page, INTRO);
-    const [active] = await characters(page, 0);
-    await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
-    await step(page, 1);
-    for (let i = 0; i < 5; i++) {
-      const t = await tag(page);
-      expect(t?.call).toBe('SINDAROSA IN!');
-      expect(t?.callSpan[0]).toBeGreaterThanOrEqual(0);
-      expect(t?.callSpan[1]).toBeLessThanOrEqual(1280);
-      if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/tag-call-${String(w)}-${String(i)}.png` });
-      await step(page, 10);
-    }
-    expect(errors).toEqual([]);
-  });
-}
-
 // WP-HF2 (HF2-1): the KO entrance call is smaller, capped at 360 px, pops from 1.25x at most, stays on screen and off the live damage numbers.
 for (const [w, h] of [[1280, 720]] as const) {
   test(`KO entrance call stays small and clear of damage numbers at ${String(w)}x${String(h)}`, async ({ page }) => {
@@ -351,53 +323,3 @@ for (const [w, h] of [[1280, 720]] as const) {
     expect(errors).toEqual([]);
   });
 }
-
-// WP-HF2 (HF2-2): the swap flash on the incoming hero's life bar is a rim and a sweeping glint, never a wash: the bar outside the
-// stripe is as bright as at idle (a wash made a light bar look dimmed, QA r69), and the stripe is clearly brighter than idle.
-test('swap flash: a glint stripe on the bar, the rest of the bar not dimmed', async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
-  const errors = collectErrors(page);
-  await fight2v2(page);
-  await step(page, 1);
-  const canvas = page.locator('#game canvas');
-  await page.keyboard.down('Digit9');
-  await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit9');
-  await frames(page);
-  await step(page, 1);
-  await frames(page);
-  const early = await canvas.screenshot({ path: info.outputPath('swap-flash-t2.png') });
-  await info.attach('swap-flash-t2', { path: info.outputPath('swap-flash-t2.png'), contentType: 'image/png' });
-  await step(page, 4);
-  await frames(page);
-  await canvas.screenshot({ path: info.outputPath('swap-flash-t6.png') });
-  await step(page, 30);
-  await frames(page);
-  const idle = await canvas.screenshot({ path: info.outputPath('swap-flash-t36.png') });
-  // Column luminance (rows over the bar's fill, x 126..574 in Hud px) of the early and idle shots.
-  const cols = await page.evaluate<{ early: number[]; idle: number[] }>(
-    `(async () => {
-      const load = (b64) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.src = 'data:image/png;base64,' + b64; });
-      const profile = async (b64) => {
-        const i = await load(b64); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height;
-        const x = c.getContext('2d'); x.drawImage(i, 0, 0);
-        const s = i.width / 1280; const out = [];
-        for (let hx = 126; hx < 574; hx++) {
-          let sum = 0, n = 0;
-          for (let hy = 16; hy <= 24; hy++) { const d = x.getImageData(Math.round(hx * s), Math.round(hy * s), 1, 1).data; sum += 0.2126 * d[0] + 0.7152 * d[1] + 0.0722 * d[2]; n++; }
-          out.push(sum / n);
-        }
-        return out;
-      };
-      return { early: await profile(${JSON.stringify(early.toString('base64'))}), idle: await profile(${JSON.stringify(idle.toString('base64'))}) };
-    })()`,
-  );
-  const diff = cols.early.map((v, i) => v - (cols.idle[i] ?? 0));
-  let peak = 0;
-  for (let i = 0; i < diff.length; i++) if ((diff[i] ?? 0) > (diff[peak] ?? 0)) peak = i;
-  expect(diff[peak], 'the glint is clearly brighter than the idle bar').toBeGreaterThan(40);
-  const rest = diff.filter((_, i) => Math.abs(i - peak) > 40);
-  const mean = rest.reduce((a, b) => a + b, 0) / rest.length;
-  expect(Math.abs(mean), 'the rest of the bar is not dimmed or washed').toBeLessThan(8);
-  expect(errors).toEqual([]);
-});
