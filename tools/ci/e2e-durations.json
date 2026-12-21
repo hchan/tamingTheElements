@@ -53,7 +53,7 @@
     "board-move-to-fight.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "board-power-points-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "board-toggle.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
-    "callout-pop-lanes.spec.ts": { "sec": 138, "tests": 2, "srcTests": 2 },
+    "callout-pop-lanes.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "cast-tint.spec.ts": { "sec": 9, "tests": 1, "srcTests": 1 },
     "cc-dr-chip-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "cc-fx-shot.spec.ts": { "sec": 74, "tests": 7, "srcTests": 2 },
