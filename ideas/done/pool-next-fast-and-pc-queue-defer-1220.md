@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 priority: medium
 ---
@@ -14,3 +14,7 @@ Done in this slice (tools/ci/pool-next-fast.ts, tests/repo/pool-next-fast.test.t
 - Extra line `pc-queue: N deep` (sum of the router probe's `queued` lanes; `unknown` without a fresh probe). With N > 5 a brief whose first gate command is check:pc prints `<slug>: defer (PC queue N>5)` and is not launchable.
 
 Open: the 5 threshold is an estimate; the lane that matters for check:pc is `unit` only, which the total over-counts.
+
+## Outcome
+
+Built: pool:check --next result cache (off under VITEST) and PC-queue deferral in tools/ci/pool-next-fast.ts; test tests/repo/pool-next-fast.test.ts.
