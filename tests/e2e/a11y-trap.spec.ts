@@ -15,7 +15,7 @@ const TRAP_NAME_ALTERNATION = [...TRAP_NAMES.filter((n) => n !== ''), ...Object.
 const polite = (page: Page): Promise<string> => page.evaluate<string>(`document.getElementById('liveRegion')?.textContent ?? ''`);
 
 async function start(page: Page): Promise<void> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
