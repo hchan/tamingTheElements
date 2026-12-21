@@ -76,7 +76,8 @@ describe('parseProbe', () => {
     [{ load1: '10.5' }, 'busy', 'load'],
     [{ load1: '10' }, 'up', undefined],
     [{ mem_kb: '3000000' }, 'busy', 'ram'],
-    [{ mem_kb: '3670016' }, 'up', undefined],
+    [{ mem_kb: '8388608' }, 'up', undefined], // 2048 + 1536 x 4 full-lane workers = 8192 MB
+    [{ mem_kb: '8000000' }, 'busy', 'ram'],
     [{ disk_kb: '9000000' }, 'broken', 'disk'],
     [{ clone_full: '0' }, 'broken', 'clone'],
     [{ frames_stall_age: '30', frames_ok_age: '100' }, 'broken', 'frames'],
