@@ -68,7 +68,7 @@ describe('disk-guard tier loop', () => {
     const env = {
       ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
       DISK_GUARD_STUB_TIERS: '1', T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25',
-      DISK_GUARD_STALL_TIER: '1', DISK_GUARD_TIER_SEC: '20',
+      DISK_GUARD_STALL_TIER: '1', DISK_GUARD_TIER_SEC: '600',
     };
     const first = spawn('bash', [SCRIPT, 'go'], { env, stdio: 'ignore' /* spawn-timeout-ok: killed in finally */ });
     try {

@@ -112,7 +112,7 @@ if [ -z "$rowinfo" ]; then
   rowinfo="row $pos of $pos, oldest ?m"
 fi
 echo "mq-add: queued $branch ($rowinfo, subject: $subject)"
-# Freeze note (tools/ci/mq-freeze-note.ts): said at queue time in the 22:30-07:00 window or under a PC gate freeze; best effort.
+# Freeze note (tools/ci/mq-freeze-note.ts): said at queue time under a PC gate freeze only (no clock window); best effort.
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-freeze-note.ts 2>/dev/null)
 # Result grep line and requeue warning (tools/ci/mq-add-report.ts); best effort, never fails the add.
 head=$(git rev-parse "$branch" 2>/dev/null)

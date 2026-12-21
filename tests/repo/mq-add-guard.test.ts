@@ -78,15 +78,28 @@ describe('mq-add.sh guard wiring', () => {
 
   it('refuses a branch carrying a stray commit and queues nothing', () => {
     const { repo, git } = tempRepo('mq-guard-stray-');
-    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    git('checkout', '-q', 'main');
+    git('reset', '-q', '--hard', 'main~1'); // main dropped the commit the branch was cut on
+    git('checkout', '-q', 'feat');
     const r = run(repo, ['feat']);
     expect(r.status).toBe(79);
     expect(r.stderr).toContain('REFUSED feat');
     expect(r.stderr).toContain('Somebody else work (other-9)');
     expect(r.stdout).toBe('');
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+  });
+
+  it('does not refuse the branch\'s own later commits that carry a different WP id', () => {
+    const { repo, git } = tempRepo('mq-guard-own-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Earlier own work (wp-a)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-b)');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(0);
+    expect(r.stderr).not.toContain('stray');
   });
 
   it('passes a clean branch (wip-marker plus tip) and pins the output format', () => {
@@ -103,9 +116,12 @@ describe('mq-add.sh guard wiring', () => {
 
   it('MQ_ADD_ALLOW_STRAY=1 lets a stray-commit branch through', () => {
     const { repo, git } = tempRepo('mq-guard-allow-');
-    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    git('checkout', '-q', 'main');
+    git('reset', '-q', '--hard', 'main~1');
+    git('checkout', '-q', 'feat');
     expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
   });
 });

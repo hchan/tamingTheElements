@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hermetic } from './disk-guard-hermetic';
+import { TEST_POLL_SEC, hermetic } from './disk-guard-hermetic';
 import { scratchGit } from './scratch-git-testkit';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
@@ -98,5 +98,10 @@ describe('disk-guard exit status is honest', () => {
 
   it('keeps exit 0 in try mode for a failing action', () => {
     expect(run(30, {}, ['try', 'failing action', 'false']).status).toBe(0);
+  });
+
+  it('keeps the production poll at 1 s when DISK_GUARD_POLL_SEC is unset, and the tests use the fast knob', () => {
+    expect(readFileSync(SCRIPT, 'utf8')).toContain('sleep "${DISK_GUARD_POLL_SEC:-1}"');
+    expect(hermetic({}).DISK_GUARD_POLL_SEC).toBe(TEST_POLL_SEC);
   });
 });

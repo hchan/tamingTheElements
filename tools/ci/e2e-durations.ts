@@ -1,6 +1,7 @@
 /**
  * Rewrites `tools/ci/e2e-durations.json` (seconds and test count per spec) from a Playwright `results.json`.
- *   corepack pnpm e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ *   corepack pnpm e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ * `--from` rewrites only the entries of specs the run executed (other rows stay byte-identical, so a short run dirties nothing else); `--full` replaces the whole file.
  * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
  * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
  * Without `--write` it prints the diff against the current file and changes nothing.
@@ -87,6 +88,11 @@ export function diffDurations(oldD: Durations, newD: Durations): DurationsDiff {
   };
 }
 
+/** A partial run: entries for the executed specs come from `next`; every other row (and the smoke block when the run had no smoke test) stays as recorded. */
+export function mergeDurations(oldD: Durations, next: Durations): Durations {
+  return { ...next, smoke: next.smoke.tests > 0 ? next.smoke : oldD.smoke, specs: { ...oldD.specs, ...next.specs } };
+}
+
 /** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
 export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = []): Durations {
   const specs: Durations['specs'] = {};
@@ -112,9 +118,9 @@ export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number
 
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write]';
+  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write]';
   const VALUE_FLAGS = ['--from', '--sha', '--upper-bound'];
-  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--write', '--force', '--orphans'];
+  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--write', '--force', '--full', '--orphans'];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (VALUE_FLAGS.includes(a)) {
@@ -181,9 +187,10 @@ function main(argv: string[]): number {
   const res = readJson<PwResults>(from);
   if (!res) return 1;
   const source = basename(dirname(from)) || from;
-  const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper, buildTestsIn());
-  const specCount = Object.keys(next.specs).length;
-  const testCount = Object.values(next.specs).reduce((a, v) => a + v.tests, 0);
+  const ran = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper, buildTestsIn());
+  const next = oldD && !args.includes('--full') ? mergeDurations(oldD, ran) : ran;
+  const specCount = Object.keys(ran.specs).length;
+  const testCount = Object.values(ran.specs).reduce((a, v) => a + v.tests, 0);
   console.log(`${specCount} specs, ${testCount} tests, smoke ${next.smoke.tests} tests in ${next.smoke.sec} s`);
   if (oldD) {
     const d = diffDurations(oldD, next);
