@@ -103,18 +103,20 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   const ctx: RelayCtx = { now: () => Date.now() + clock.skew, randomInt: (n) => Math.floor(Math.random() * n) };
   const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
   const rig: Rig = { core, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
-  const pages: Page[] = [];
-  for (const name of ['a', 'b']) {
-    const context = await browser.newContext();
-    opened.push(context);
-    const page = await context.newPage();
-    pageErrors.push(collectErrors(page));
-    await serve(page, name, rig);
-    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(opts.stallTicks ?? RIG_STALL_TICKS)}&ff=netbot#online`);
-    pages.push(page);
-  }
-  const [a, b] = pages as [Page, Page];
-  for (const p of pages) await expect(p.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
+  // Both peers boot in parallel (two SwiftShader page loads are the bulk of a test's setup).
+  const [a, b] = (await Promise.all(
+    ['a', 'b'].map(async (name) => {
+      const context = await browser.newContext();
+      opened.push(context);
+      const page = await context.newPage();
+      pageErrors.push(collectErrors(page));
+      await serve(page, name, rig);
+      await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(opts.stallTicks ?? RIG_STALL_TICKS)}&ff=netbot#online`);
+      await expect(page.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
+      return page;
+    }),
+  )) as [Page, Page];
+  const pages = [a, b];
   await a.locator('#quickFind').click();
   await expect(a.locator('#quickStatus')).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
@@ -130,13 +132,12 @@ async function runTicks(p: Page, n: number): Promise<void> {
 }
 
 async function pickAndReady(pages: Page[]): Promise<void> {
-  for (const p of pages) {
+  await Promise.all(pages.map(async (p) => {
     await expect(p.locator('#quickStatus')).toContainText('Opponent found', { timeout: 20_000 });
     await expect(p.locator('#quickReady')).toBeVisible();
-  }
-  await pages[0]?.locator('#quickReady').click();
-  await pages[1]?.locator('#quickReady').click();
-  for (const p of pages) {
+  }));
+  await Promise.all(pages.map((p) => p.locator('#quickReady').click()));
+  await Promise.all(pages.map(async (p) => {
     await expect(p.locator('#quickMenu')).toBeVisible({ timeout: 30_000 });
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Layout (user report: too much black margin): in a match the arena fills the viewport as in Play; the controls are folded into the round menu icon.
@@ -150,7 +151,7 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     expect(top, why).toBeLessThanOrEqual(2);
     // The menu icon fold is not clicked here: the match is short (MATCH_TICKS) and the icon hides when it ends (guard: e2e-online-result-no-menu-click.test.ts).
     await expect(p.locator('#quickLeave')).toBeHidden();
-  }
+  }));
 }
 
 const results = (rig: Rig): Extract<RelayEvent, { kind: 'result' }>[] => rig.events.filter((e): e is Extract<RelayEvent, { kind: 'result' }> => e.kind === 'result');
