@@ -20,6 +20,7 @@ export function repoTestsShouldRun(changed: readonly string[]): boolean {
 }
 
 /** Changes that can alter which tests are selected or how vitest runs them: these (and an unusable selection) fall back to the whole repo project. */
+const FULL_FALLBACK_DIRS = /^(docs|ideas|\.claude)\/|^tsconfig[^/]*\.json$|^tests\/setup\/|^tests\/(?!repo\/[^/]+\.test\.ts$)/;
 const FULL_FALLBACK = /^(vitest[^/]*\.config\.|package\.json$|pnpm-lock\.yaml$|tools\/ci\/(gate-fast|merge-queue-repo-guard|merge-queue-repo-tests)\.ts$)/;
 
 /**
@@ -28,12 +29,18 @@ const FULL_FALLBACK = /^(vitest[^/]*\.config\.|package\.json$|pnpm-lock\.yaml$|t
  * or lockfile changed, or the selection threw). The full project still runs in the hourly PC gate:commit.
  */
 export function repoTestSelection(changed: readonly string[], mentioned: (c: readonly string[]) => string[] = (c) => mentionedRepoTestsOnDisk(c)): string[] | undefined {
-  if (changed.some((p) => FULL_FALLBACK.test(p))) return undefined;
+  if (changed.some((p) => FULL_FALLBACK.test(p) || FULL_FALLBACK_DIRS.test(p))) return undefined;
   try {
     return [...new Set<string>([...PIN_TESTS, ...(moduleGuardNeeded(changed) ? MODULE_GUARD_TESTS : []), ...mentioned(changed)])].sort();
   } catch {
     return undefined;
   }
+}
+
+/** Changed paths of the merge for selection: `--no-renames` so a rename lists both the old and the new path (as merge-queue-idea-note does). Undefined when git fails (full project). */
+export function mergedPathsNoRenames(cwd: string, pre: string, mergeSha: string): string[] | undefined {
+  const r = spawnSync('git', ['diff', '--name-only', '--no-renames', pre, mergeSha], { cwd, encoding: 'utf8', maxBuffer: 1 << 28 });
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : undefined;
 }
 
 /** `vitest run --project repo` with the JSON reporter written to `outFile`; `files` narrows it to those test files (a missing file on the parent matches nothing). */
