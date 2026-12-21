@@ -1,6 +1,6 @@
 ---
 title: e2e repo guards follow support-helper imports
-status: brainstorm
+status: idea
 priority: medium
 added: 2026-12-20
 class: process
