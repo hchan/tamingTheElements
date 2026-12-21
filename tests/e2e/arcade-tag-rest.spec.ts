@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { waitForArena, frames } from './support/wait';
 import { INTRO, KO_TO_ROUND_END, fight2v2, step, tag } from './support/arcade-tag';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
@@ -66,6 +66,16 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   expect(errors).toEqual([]);
 });
 
+test('reduced motion keeps the call at full size', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await fight2v2(page);
+  await page.keyboard.down('Digit9');
+  await frames(page);
+  await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
+  await page.keyboard.up('Digit9');
+  expect(await tag(page)).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 });
+});
+
 // Its own test: one arena boot per test keeps each well inside the 60 s budget when four workers share the PC.
 test('1v1 builds no tag view and no Tag button', async ({ page }) => {
   await page.goto(`${START}&ff=arcade#arcade`);
@@ -80,8 +90,6 @@ test('1v1 builds no tag view and no Tag button', async ({ page }) => {
 
 test('swap press: one tag per press (a held key does not chain), and a press in the cooldown says when it is ready', async ({ page }) => {
   const errors = collectErrors(page);
-  // Reduced motion (folded in from its own test to save an arena boot): the first tag's call stays at full size.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await fight2v2(page);
   const notice = (): Promise<string> => page.evaluate<string>(`window.__TTE__.arena.swapNotice()`);
   const press = async (): Promise<void> => {
@@ -92,7 +100,6 @@ test('swap press: one tag per press (a held key does not chain), and a press in 
   expect(await notice()).toBe('');
   await page.keyboard.down('Digit9');
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  expect(await tag(page)).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 });
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Pax');
   expect(await notice()).toBe(''); // the tag went through: no refusal
   // Still held through the cooldown and past it: no second tag.
