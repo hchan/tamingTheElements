@@ -53,7 +53,7 @@
     {"area":"tester","globs":["src/ui/tester/**","src/game/platform/tester/**","src/ui/styles/tester-panel.css"],"specs":["tester-mode.spec.ts"]},
     {"area":"platform","globs":["src/game/platform/**"],"specs":["display-size.spec.ts","storage-guards.spec.ts","settings-save.spec.ts"]},
     {"area":"views","globs":["src/game/views/**"],"specs":["hero-facing-shots.spec.ts","sprite-sheets.spec.ts","hero-scale.spec.ts","pseudo3d-depth.spec.ts","pseudo3d-orbit.spec.ts","pseudo3d-rope.spec.ts","idle-aura.spec.ts","idle-aura-menu.spec.ts","idle-motif.spec.ts","smooth-movement.spec.ts","nykra-void-rim.spec.ts","hero-facing-end-shots.spec.ts","pseudo3d-hero-effects.spec.ts"],"narrow":"stem"},
-    {"area":"assets","globs":["src/game/assets/**","public/assets/**","tools/assets/png-lite.ts"],"specs":["sprite-sheets.spec.ts","hero-scale.spec.ts","effect-sprites-shot.spec.ts","floor-backgrounds.spec.ts","elemental-heroes-shot.spec.ts","hero-portrait-shot.spec.ts"]},
+    {"area":"assets","globs":["src/game/assets/**","public/assets/**","tools/assets/png-lite.ts"],"specs":["sprite-sheets.spec.ts","sprite-sheets-fixture.spec.ts","hero-scale.spec.ts","effect-sprites-shot.spec.ts","floor-backgrounds.spec.ts","elemental-heroes-shot.spec.ts","hero-portrait-shot.spec.ts"]},
     {"area":"loop","globs":["src/game/loop/**"],"specs":["perf.spec.ts","arena-smoke.spec.ts","smooth-movement.spec.ts","gpu-layer-cost.spec.ts","headless-fixed-tick-shots.spec.ts"]}
   ],
   "broadAlways": ["parity/golden-paths.spec.ts"],
