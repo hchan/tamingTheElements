@@ -26,12 +26,11 @@ test('a non-clear sky draws the SKY badge; a cast weather replaces it', async ({
   let a: Ambient = { state: 'clear' };
   for (let i = 0; i < 200 && a.state === 'clear'; i++) {
     await step(page, 25);
-    await frames(page);
     a = await page.evaluate<Ambient>(`window.__TTE__.arena.ambientWeather()`);
   }
   expect(a.state).not.toBe('clear');
   await step(page, 200);
-  await frames(page, 10);
+  await frames(page, 3);
   const s = await sky(page);
   expect(s.skyBadge).toMatch(/^SKY [A-Z ]+$/);
   expect(s.skyAlpha).toBeGreaterThan(0);
@@ -56,7 +55,6 @@ async function intoCrossfade(page: Page): Promise<Sample> {
   let a: Sample = { state: 'clear', prev: 'clear', blend: 1000 };
   for (let i = 0; i < 400 && (a.state === 'clear' || a.blend >= 1000 || a.blend < 500); i++) {
     await step(page, a.state === 'clear' ? 25 : 5);
-    await frames(page);
     a = await page.evaluate<Sample>(`window.__TTE__.arena.ambientWeather()`);
     if (a.state !== 'clear' && a.blend >= 1000) break;
   }
