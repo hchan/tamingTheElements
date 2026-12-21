@@ -53,4 +53,11 @@ export function ranOnReport(dir: string): string {
   return NO_RAN_ON;
 }
 
-if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) console.log(ranOnReport(process.argv[2] ?? process.cwd()));
+if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) {
+  const args = process.argv.slice(2);
+  if (args.length > 1 || args.some((a) => a.startsWith('-'))) {
+    console.error('usage: tsx tools/ci/mq-add-ran-on.ts [worktree dir] (unknown flag or extra argument)');
+    process.exit(2);
+  }
+  console.log(ranOnReport(args[0] ?? process.cwd()));
+}

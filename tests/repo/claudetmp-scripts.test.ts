@@ -60,7 +60,9 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
     expect(ok.status).toBe(0);
     // the freeze note (tools/ci/mq-freeze-note.ts) appears only under a PC gate freeze; this test must not depend on the clock
-    expect(ok.stdout.split('\n').filter((l) => !l.startsWith('mq-add: merges frozen')).join('\n')).toBe("mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
+    // the ran-on line (tools/ci/mq-add-ran-on.ts) is checked separately: exactly one, after the queued line
+    expect(ok.stdout.split('\n').filter((l) => /^mq-add: (latest e2e ran on:|no ran-on line found)/.test(l))).toHaveLength(1);
+    expect(ok.stdout.split('\n').filter((l) => !l.startsWith('mq-add: merges frozen') && !/^mq-add: (latest e2e ran on:|no ran-on line found)/.test(l)).join('\n')).toBe("mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
     const bad = run('empty');
     expect(bad.status).toBe(69);
     expect(bad.stdout).toBe('');
