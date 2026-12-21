@@ -203,7 +203,8 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
   const newestOwn = spawnSync('git', ['log', '-1', '--no-merges', '--format=%s', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.trim();
-  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, newestOwn || undefined));
+  const tipIsMerge = spawnSync('git', ['rev-list', '--parents', '-n', '1', args.branch], { encoding: 'utf8' }).stdout.trim().split(' ').length > 2;
+  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, newestOwn || undefined, tipIsMerge));
   if (delMsg) {
     console.error(`merge:queue: ${delMsg}`);
     return EXIT_DELETED_TESTS;
