@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { dirtyRefusal, dirtyWorktreeNote, parseArgs } from '../../tools/ci/e2e-route';
 import { deletedTestsMessage } from '../../tools/ci/merge-queue-pure';
@@ -31,7 +30,7 @@ describe('mq-add ran-on line', () => {
     expect(lastRanOnLine('nothing')).toBeUndefined();
   });
   it('reads .scratch logs, else the result json, else says none found', () => {
-    const d = mkdtempSync(join(tmpdir(), 'mqran-'));
+    const d = (mkdirSync(resolve('.scratch'), { recursive: true }), mkdtempSync(join(resolve('.scratch'), 'mqran-')));
     expect(ranOnReport(d)).toBe(NO_RAN_ON);
     mkdirSync(join(d, '.scratch'));
     writeFileSync(join(d, '.scratch', 'e2e-result.json'), JSON.stringify({ code: 0, machine: 'pc', lane: 'short', runSha: 'abcdef0123456' }));
