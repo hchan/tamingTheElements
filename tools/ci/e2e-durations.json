@@ -33,7 +33,7 @@
     "arcade-rounds.spec.ts": { "sec": 40, "tests": 5, "srcTests": 6 },
     "arcade-stage-floors.spec.ts": { "sec": 96, "tests": 4, "srcTests": 1 },
     "arcade-super.spec.ts": { "sec": 22, "tests": 4, "srcTests": 5 },
-    "arcade-tag.spec.ts": { "sec": 78, "tests": 8, "srcTests": 9 },
+    "arcade-tag.spec.ts": { "sec": 78, "tests": 8, "srcTests": 10 },
     "arcade-terrain.spec.ts": { "sec": 14, "tests": 2, "srcTests": 2 },
     "arcade-trap.spec.ts": { "sec": 14, "tests": 2, "srcTests": 2 },
     "arcade-weather.spec.ts": { "sec": 37, "tests": 3, "srcTests": 3 },
