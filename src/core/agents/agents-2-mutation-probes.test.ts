@@ -30,10 +30,10 @@ describe('Hard ease helpers with the flag off (Hard ease went live at SIM_VERSIO
     vi.doUnmock('./scripted-ai/arcade-ai-knobs');
     vi.resetModules();
   });
-  it('follow the plain knob rows and floors, as fatigueScale does', async () => {
+  it('follow the plain knob rows and floors, as fatigueScale does', () => {
     vi.resetModules();
     vi.doMock('./scripted-ai/arcade-ai-knobs', (orig) => orig<typeof import('./scripted-ai/arcade-ai-knobs')>().then((k) => ({ ...k, ARCADE_AI_HARD_EASE_ON: false })));
-    const ease = await import('./scripted-ai/arcade-ai-ease');
+    return import('./scripted-ai/arcade-ai-ease').then((ease) => {
     for (const lvl of [AI_EASY, AI_NORMAL, AI_HARD] as const) {
       expect(ease.knobsFor(lvl)).toEqual(ARCADE_AI_KNOBS[lvl]);
       expect(ease.fatigueFloor(lvl)).toBe(ARCADE_AI_FATIGUE_FLOOR_PM[lvl]);
@@ -41,6 +41,7 @@ describe('Hard ease helpers with the flag off (Hard ease went live at SIM_VERSIO
     }
     expect(ease.easedFatigueScale(AI_NORMAL, 2)).toBe(760);
     expect(ease.easedFatigueScale(AI_HARD, 20)).toBe(400);
+    });
   });
 });
 

@@ -12,24 +12,22 @@ afterEach(() => {
 describe('arcade-ai-ease (ease flag mocked off; live since SIM_VERSION 172)', () => {
   const levels: ArcadeAiLevel[] = [AI_EASY, AI_NORMAL, AI_HARD];
 
-  const load = async (): Promise<typeof import('./arcade-ai-ease')> => {
+  const load = (): Promise<typeof import('./arcade-ai-ease')> => {
     vi.resetModules();
     vi.doMock('./arcade-ai-knobs', (orig) => orig<typeof import('./arcade-ai-knobs')>().then((k) => ({ ...k, ARCADE_AI_HARD_EASE_ON: false })));
     return import('./arcade-ai-ease');
   };
 
-  it('knobsFor and fatigueFloor return each level own row, Hard included', async () => {
-    const { knobsFor, fatigueFloor } = await load();
+  it('knobsFor and fatigueFloor return each level own row, Hard included', () => load().then(({ knobsFor, fatigueFloor }) => {
     for (const l of levels) {
       expect(knobsFor(l)).toEqual(ARCADE_AI_KNOBS[l]);
       expect(fatigueFloor(l)).toBe(ARCADE_AI_FATIGUE_FLOOR_PM[l]);
     }
     expect(knobsFor(AI_HARD)).not.toBe(ARCADE_AI_HARD_EASED_KNOBS);
     expect(fatigueFloor(AI_HARD)).toBe(400);
-  });
+  }));
 
-  it('easedFatigueScale drops 120 pm per threat and stops exactly at the level floor', async () => {
-    const { easedFatigueScale } = await load();
+  it('easedFatigueScale drops 120 pm per threat and stops exactly at the level floor', () => load().then(({ easedFatigueScale }) => {
     expect(ARCADE_AI_FATIGUE_STEP_PM).toBe(120);
     expect(easedFatigueScale(AI_NORMAL, 0)).toBe(1000);
     expect(easedFatigueScale(AI_NORMAL, 1)).toBe(880);
@@ -39,7 +37,7 @@ describe('arcade-ai-ease (ease flag mocked off; live since SIM_VERSION 172)', ()
     expect(easedFatigueScale(AI_HARD, 5)).toBe(400);
     expect(easedFatigueScale(AI_HARD, 50)).toBe(400);
     expect(easedFatigueScale(AI_EASY, 50)).toBe(1000);
-  });
+  }));
 });
 
 describe('arcade-ai-ease (ease flag on)', () => {
