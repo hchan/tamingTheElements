@@ -10,6 +10,8 @@ import { waitForArena } from './support/wait';
 const shotDir = process.env['SHOT_DIR'];
 const SUPER = 1 << 13;
 const INTRO = 91;
+// Ticks stepped per sampled frame pair in the main cut checks (the band is chosen from the swept spans, so it is stable across a few ticks).
+const STRIDE = 3;
 
 interface Rect {
   x0: number;
@@ -46,8 +48,10 @@ const superFx = (page: Page): Promise<Fx | undefined> => page.evaluate<Fx | unde
 const meets = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 async function shot(page: Page, testInfo: TestInfo, file: string): Promise<void> {
+  // Screenshots only when SHOT_DIR is set (each one costs a swiftshader readback; the checks do not read them).
+  if (!shotDir) return;
   await page.screenshot({ path: testInfo.outputPath(file) });
-  if (shotDir) await page.screenshot({ path: `${shotDir}/${file}` });
+  await page.screenshot({ path: `${shotDir}/${file}` });
 }
 
 async function openDesktop(page: Page): Promise<void> {
@@ -86,14 +90,14 @@ function run(page: Page, budget: number, stepFirst: boolean, stopAtShot: boolean
     const a = window.__TTE__.arena;
     const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const samples = [];
-    if (${String(stepFirst)}) a.step(1);
+    if (${String(stepFirst)}) a.step(${String(STRIDE)});
     for (let i = 0; i < ${String(budget)}; i++) {
       await frames();
       const fx = await a.superFx();
       if (!fx) return { samples, stopped: false };
       samples.push(fx);
       if (${String(stopAtShot)} && (${String(reduced)} ? fx.nameAlpha === 1 : fx.zoom >= 1.14)) return { samples, stopped: true };
-      a.step(1);
+      a.step(${String(STRIDE)});
     }
     return { samples, stopped: false };
   })()`);
@@ -106,8 +110,8 @@ async function watch(page: Page, testInfo: TestInfo, p: Place, label: string, op
   let used = 0;
   let again = true;
   while (again && used < 40) {
-    const r = await run(page, 40 - used, shotTaken, !shotTaken, opts.reduced === true);
-    used += r.samples.length;
+    const r = await run(page, Math.ceil((40 - used) / STRIDE), shotTaken, !shotTaken, opts.reduced === true);
+    used += r.samples.length * STRIDE;
     again = r.stopped;
     for (const fx of r.samples) {
       first ??= fx;
@@ -190,25 +194,44 @@ test.describe('desktop 1280x720', () => {
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setWeatherCharge(0, 1000); a.step(1, [1 << 14, 0]); a.step(60); })()`);
     }
     await cast(page, { name: 'air', me: [560, 360, 0], foe: [680, 360, 4], clear: true }, false);
-    let peak = false;
-    let held = false;
-    for (let i = 0; i < 40; i++) {
-      await frames(page);
-      const fx = await superFx(page);
-      if (!fx) break;
-      if (!peak && fx.zoom >= 1.14) {
-        peak = true;
-        await shot(page, testInfo, 'super-air-peak.png');
-      }
-      if (fx.bandAlpha < 0.4) expect(fx.nameAlpha, 'faded band hides the title').toBe(0);
-      else expect(fx.nameAlpha).toBe(1);
-      if (fx.bandAlpha >= 0.4 && fx.bandAlpha < 1) {
-        held = true;
-        expect(fx.nameAlpha).toBe(1);
-        await shot(page, testInfo, 'super-air-fade.png');
-      }
-      await page.evaluate(`window.__TTE__.arena.step(1)`);
+    // One in-page loop per leg: it stops at the peak and at the held tick only when shots are wanted (SHOT_DIR), else it runs through.
+    const air = (stopAtEvents: boolean): Promise<{ peak: boolean; held: boolean; bad: string[]; stopped: boolean }> =>
+      page.evaluate<{ peak: boolean; held: boolean; bad: string[]; stopped: boolean }>(`(async () => {
+        const a = window.__TTE__.arena;
+        const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const st = window.__airSt ??= { peak: false, held: false, i: 0, skip: false };
+        const bad = [];
+        while (st.i < 40) {
+          if (st.skip) { a.step(1); st.skip = false; }
+          st.i++;
+          await frames();
+          const fx = await a.superFx();
+          if (!fx) { st.i = 40; break; }
+          let event = false;
+          if (!st.peak && fx.zoom >= 1.14) { st.peak = true; event = true; }
+          if (fx.bandAlpha < 0.4) { if (fx.nameAlpha !== 0) bad.push('faded band shows the title ' + JSON.stringify(fx)); }
+          else if (fx.nameAlpha !== 1) bad.push('title missing ' + JSON.stringify(fx));
+          if (fx.bandAlpha >= 0.4 && fx.bandAlpha < 1) {
+            st.held = true;
+            if (fx.nameAlpha !== 1) bad.push('held title missing');
+            event = true;
+          }
+          st.skip = true;
+          if (event && ${String(stopAtEvents)}) return { peak: st.peak, held: st.held, bad, stopped: true };
+        }
+        return { peak: st.peak, held: st.held, bad, stopped: false };
+      })()`);
+    let r = await air(Boolean(shotDir));
+    let peak = r.peak;
+    let held = r.held;
+    while (r.stopped) {
+      expect(r.bad).toEqual([]);
+      await shot(page, testInfo, r.held ? 'super-air-fade.png' : 'super-air-peak.png');
+      r = await air(true);
+      peak ||= r.peak;
+      held ||= r.held;
     }
+    expect(r.bad).toEqual([]);
     expect(peak, 'peak shot').toBe(true);
     expect(held, 'held last tick shot').toBe(true);
   });
