@@ -47,9 +47,9 @@ describe('the Arcade AI in a match (WP-arcade-ai-personalities)', () => {
 
   it('a Hard Turtle guards and parries the shots it observes; a Hard Rushdown dodges through them', () => {
     const turtle = defence(TURTLE);
-    expect(turtle.guarded).toBe(12);
+    expect(turtle.guarded).toBe(10); // 12 before the eased Hard row (SIM_VERSION 172)
     expect(turtle.parried).toBe(7);
-    expect(defence(RUSHDOWN).perfectDodge).toBe(16);
+    expect(defence(RUSHDOWN).perfectDodge).toBe(12); // 16 before the eased Hard row (SIM_VERSION 172)
   });
 });
 
@@ -125,7 +125,7 @@ describe('the Arcade AI tags (WP-arcade-tag)', () => {
         if (e.kind === SimEventKind.matchEnded) ended = true;
       }
     }
-    expect(tags).toBe(10); // was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
+    expect(tags).toBe(7); // 10 before Hard ease A2 (SIM_VERSION 172); was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
     expect(ended).toBe(true);
   });
 });
