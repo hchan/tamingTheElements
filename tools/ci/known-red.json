@@ -89,7 +89,7 @@
       "titleIncludes": "Opponent gone after the stall timeout",
       "tier": "P2",
       "firstSeen": "2026-12-22",
-      "idea": "ideas/done/online-peer-gone-sweep-1222.md",
+      "idea": "ideas/brainstorm/online-peer-gone-flake-watch-1222.md",
       "note": "nightly 70721eb: relay peer-gone 0 events after one sweep(); PC rerun --repeat-each 3 of the spec on main 594e9ce passed 18/18 (raw-20261222-151925-short-a1f5e1); no relay-level repro (sweep guards read as correct: live record, disc recorded, grace passed); suspected single-sweep timing race, keep watching",
       "status": "open"
     }
