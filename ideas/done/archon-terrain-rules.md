@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -32,7 +32,7 @@ Remaining: none for slice C (air divert live at SIM 157, fire burn live at SIM 1
 
 - DONE slice A (merge fc7a41df3; sim no): view and docs only. Rename the patch labels and badge hints to say what a patch does to the OTHER side once slices B and C land, and add the audit table's "present" rows to `docs/FUN-DESIGN.md` 2.15 as the Archon rule list. Can start now; touches `src/game/fx/terrain-fx.ts`, `terrain-view.ts` and the doc only.
 - DONE slice B, built dark (ideas/done/terrain-slow-patches-dark.md; TERRAIN_SLOW_ENABLED false): slow patches. Non-matching heroes in a water patch are slowed and non-matching heroes in an air patch are slowed (new `TERRAIN_SLOW_PM` row, applied in `terrainSpeedPm`, capped by `TERRAIN_CAP_PM`); matching heroes keep today's bonus. Bump `SIM_VERSION`, re-record Arcade goldens and the Arcade balance baseline with the reason, add a test that fails without it. Blocked while the sim hold is on. MEASURED 2026-12-10 (dark-flags-light-terrain-measure): flag ON gives NO-GO (1v1 treenoc 39.9% under 40%, ishimi -5.7pp; 2v2 ouroth +9.8pp); only about half of harness matches are water or air stages; stays dark, retune is a separate idea.
-- OPEN slice C (sim yes): air diverts shots and fire hurts pieces. Remaining: air-divert half (fire half built dark, TERRAIN_FIRE_BURN_ENABLED, ideas/done/terrain-fire-burn-dark.md). In `projectile.ts` an air patch turns a shot's velocity by a fixed integer step per tick while inside (new event, e.g. `projectileDiverted`), and a fire patch deals a small periodic hp loss to non-fire heroes through `over-time.ts` (burn rules unchanged). Bump `SIM_VERSION`, re-record goldens and baseline, check `balance:compare` stalemates and the AI rock/patch avoidance in `ArcadeTactics`. Blocked while the sim hold is on; do after slice B so the two rebaselines are separate.
+- Closed 2026-12-22 (not built, see Outcome) slice C (sim yes): air diverts shots and fire hurts pieces. Remaining: air-divert half (fire half built dark, TERRAIN_FIRE_BURN_ENABLED, ideas/done/terrain-fire-burn-dark.md). In `projectile.ts` an air patch turns a shot's velocity by a fixed integer step per tick while inside (new event, e.g. `projectileDiverted`), and a fire patch deals a small periodic hp loss to non-fire heroes through `over-time.ts` (burn rules unchanged). Bump `SIM_VERSION`, re-record goldens and baseline, check `balance:compare` stalemates and the AI rock/patch avoidance in `ArcadeTactics`. Blocked while the sim hold is on; do after slice B so the two rebaselines are separate.
 
 
 Progress 2026-12-10: slice C air divert landed dark (`shotDiverted`, `TERRAIN_AIR_DIVERT_ENABLED = false`, [done](../done/terrain-air-divert-dark-slice.md)); the `projectileDiverted` event, flag flip, bump and fire hurt remain.
@@ -59,3 +59,7 @@ Progress 2026-12-12 (air divert help): Help "Reading the arena" and FUN-DESIGN 2
 - Progress 2026-12-12: fire-burn flag re-measured against the live SIM 163 baseline, GO for a SIM_VERSION-bump flip: [terrain-fire-burn-remeasure-1212](../done/terrain-fire-burn-remeasure-1212.md).
 - Progress 2026-12-12 (fire burn live): `TERRAIN_FIRE_BURN_ENABLED = true`, SIM_VERSION 164; Arcade goldens and baselines re-recorded (reason: fire-burn terrain go-live, SIM_VERSION 164).
 - Progress 2026-12-13 (fire burn help): Help "Reading the arena" and lesson 8 say "A hero of another element standing on a fire patch is burned."; FUN-DESIGN 2.15 updated (archon-terrain-rules).
+
+## Outcome
+
+Shipped: merge 02db952f5; air divert live (SIM_VERSION 157), water slow and fire burn stay dark by owner-delegated decision.

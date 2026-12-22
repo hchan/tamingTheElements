@@ -5,7 +5,7 @@ added: 2026-12-10
 
 # Tour backdrop scrim coverage
 
-Parent: [splash-and-montage-art](../in-progress/splash-and-montage-art.md) (follow-up of tour-splash-vs-backdrop). The scrims on
+Parent: [splash-and-montage-art](../brainstorm/splash-and-montage-art.md) (follow-up of tour-splash-vs-backdrop). The scrims on
 `#tourSplash[data-splash='vs']`, `#tourEnding[data-splash='win']` and `#tourOver[data-splash='lose']` painted only the card box, so the
 page's bright dragon art showed below it and a margin framed the panel.
 

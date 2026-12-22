@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 priority: medium
 ---
@@ -23,7 +23,7 @@ Shipped: pure adapter `src/game/hud/bench-support-events.ts` (+ test): `toBenchS
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: mapping real sim events onto BenchSupportEvent once the sim slices land.
+- Closed 2026-12-22 (not built, see Outcome) slice: mapping real sim events onto BenchSupportEvent once the sim slices land.
 
 ## Remaining
 
@@ -32,3 +32,7 @@ Open: Phaser drawing on the bench chips in hud-portraits.ts, wiring the event ma
 ## Closed 2026-12-10
 
 Closed 2026-12-10: all slices shipped on main. Drawing and numbers: `HudPortraits.benchMarkers` in src/game/hud/hud-portraits.ts (tests hud-portraits-support.test.ts, bench-marker-shapes.test.ts); heal, boost and cleanse markers via [wiring](../done/support-bench-hud-wiring-slice.md) and [events](../done/support-bench-hud-events-slice.md); sim-driven real-game screenshot via [e2e slice](../done/support-bench-hud-e2e-slice.md) (tests/e2e/bench-support-real-sim.spec.ts, PC run passed). No leftover.
+
+## Outcome
+
+Shipped: closed 2026-12-10, merge 2f631694c.

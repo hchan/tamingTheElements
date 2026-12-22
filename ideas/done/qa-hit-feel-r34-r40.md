@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 triaged: owner-look (renderer side done and verified against main 2026-11-29; only a human real-time look remains)
 added: 2026-11-14
 priority: medium
@@ -141,4 +141,8 @@ Only open item: an owner look at real-time plain-hit feel in a live headless-fre
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: owner look at real-time plain-hit feel (renderer side is done).
+- Closed 2026-12-22 (not built, see Outcome) slice: owner look at real-time plain-hit feel (renderer side is done).
+
+## Outcome
+
+Shipped: all buildable items on main, closed in merge 6f4536025; only an owner playtest remains.

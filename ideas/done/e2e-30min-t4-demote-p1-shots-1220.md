@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: low
 ---
@@ -22,3 +22,7 @@ Also: touched-specs.json maps the two new specs, e2e-durations.json has estimate
 Not run: e2e (PC only). Do next: confirm the three new P2 files pass on the next nightly.
 
 2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.
+
+## Outcome
+
+Shipped: merge 021fc31cf.

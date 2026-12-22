@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-14
 priority: medium
 ---
@@ -47,7 +47,7 @@ IA8 flame tongues were already on main. IA9 earth halo ported onto main: `src/ga
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: per-hero idle motion beyond the element aura (needs rigs) and the owner look review of earth and water.
+- Closed 2026-12-22 (not built, see Outcome) slice: per-hero idle motion beyond the element aura (needs rigs) and the owner look review of earth and water.
 
 ## Progress (2026-12-01, idle-element-auras fire slice)
 
@@ -56,3 +56,7 @@ Fire slice re-verified, no code change needed: `idle-aura.ts` already draws the 
 ## Closed 2026-12-10
 
 Element auras are built and wired (see the idle-aura-* done ideas). Per-hero idle motion (dragon smoke, tree sway, Wispera pulse) needs rigs and per-sprite flags; it is post-release and tracked by hero-rigs.
+
+## Outcome
+
+Shipped: aura slices on main, closed 2026-12-10 (6db5cf14aa, merge d82b8fff8f); per-hero idle motion belongs to hero-rigs.

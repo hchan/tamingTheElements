@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: low
 ---
@@ -17,3 +17,7 @@ Estimate of saving: about 250-330 s of the 3655 s (estimate). Re-record e2e-dura
 Outcome: pending PC run.
 
 2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.
+
+## Outcome
+
+Shipped: 0c8ec76a9.

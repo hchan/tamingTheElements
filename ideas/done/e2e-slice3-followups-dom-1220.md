@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: high
 class: process
@@ -17,3 +17,7 @@ Owner: shrink the nightly e2e tier; DOM-only checks belong in vitest. Removed fr
 Estimated seconds saved per full nightly run (estimate, from e2e-durations.json): tutorial-hero-drill 25, tester-mode 10, tour-card-portraits 4, tour-map-regions about 1; total about 40 s. Left alone (need real layout or a fight): tour-tile-name-size, tour-splash-bench-layout, tour-stage-fits-viewport, tour-result-screens-fit-viewport, tour.spec, tour-win, tour-windup, tour-challenges-*.
 
 Guard files updated: tests/repo/fixtures/e2e-raw-waits.json tester-mode floor 75 to 70 (five expects moved to dom), e2e-durations.json, test-tiers.json. Remaining red in the repo guards belongs to the other trimming builder's specs (first-run-hint, match-end, weather-particles, roster24-shot) and was red before this change.
+
+## Outcome
+
+Shipped: 773f56640.
