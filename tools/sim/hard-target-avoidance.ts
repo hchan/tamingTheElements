@@ -1,4 +1,4 @@
-// How does a target avoid shots? (ideas/done/hard-ai-target-avoidance-by-plan.md; parent ideas/brainstorm/hard-ai-spread.md)
+// How does a target avoid shots? (ideas/done/hard-ai-target-avoidance-by-plan.md; parent ideas/done/hard-ai-spread.md)
 //   tsx tools/sim/hard-target-avoidance.ts [--levels 3:3,3:5] [--seeds 8] [--seed 3001] [--roster legacy|released|full] [--out .scratch/hard-target-avoidance.json]
 // Each level pair A:B is a run: side A shoots at side B (the tracked target), every ordered race pairing, Arcade ruleset.
 // On every tick where an enemy projectile with non-zero velocity is in flight toward the target, the target's command is

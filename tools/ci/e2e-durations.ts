@@ -160,6 +160,15 @@ export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number
     .filter((r) => r.recorded !== r.actual);
 }
 
+/** Whole days between `recordedAt` and `nowMs` (NaN when the stamp is unreadable). */
+export const durationsAgeDays = (d: Pick<Durations, 'recordedAt'>, nowMs: number): number => Math.floor((nowMs - Date.parse(d.recordedAt)) / 86_400_000);
+
+/** Recorded rankings older than this are stale: a scout ranking from them wasted two builders (2026-12-21). */
+export const STALE_AFTER_DAYS = 7;
+
+/** True when the file is older than `STALE_AFTER_DAYS` or its stamp is unreadable. */
+export const durationsStale = (d: Pick<Durations, 'recordedAt'>, nowMs: number): boolean => !(durationsAgeDays(d, nowMs) <= STALE_AFTER_DAYS);
+
 /** Specs under tests/e2e that this branch changed against main (paths relative to tests/e2e). */
 export function branchSpecs(): string[] {
   const out = execFileSync('git', ['diff', '--name-only', 'main...HEAD', '--', 'tests/e2e'], { encoding: 'utf8' });
@@ -168,9 +177,9 @@ export function branchSpecs(): string[] {
 
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write] [--only <a.spec.ts,...> | --branch]';
+  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write] [--only <a.spec.ts,...> | --branch] | --age';
   const VALUE_FLAGS = ['--from', '--sha', '--upper-bound', '--only'];
-  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--branch', '--write', '--force', '--full', '--orphans'];
+  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--branch', '--age', '--write', '--force', '--full', '--orphans'];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (VALUE_FLAGS.includes(a)) {
@@ -197,6 +206,13 @@ function main(argv: string[]): number {
       return undefined;
     }
   };
+  if (args.includes('--age')) {
+    const cur = readJson<Durations>(durationsPath);
+    if (!cur) return 1;
+    const stale = durationsStale(cur, Date.now());
+    console.log(`e2e-durations.json recorded ${cur.recordedAt} (${durationsAgeDays(cur, Date.now())} days old, sha ${cur.sha})${stale ? `: STALE (over ${STALE_AFTER_DAYS} days); re-record from the newest nightly: e2e:durations -- --from <results.json> --write` : ''}`);
+    return stale ? 3 : 0;
+  }
   if (args.includes('--sync-src')) {
     const cur = readJson<Durations>(durationsPath);
     if (!cur) return 1;

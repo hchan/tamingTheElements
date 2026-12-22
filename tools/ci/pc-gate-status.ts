@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
 import { readRows, markOrphaned } from './builder-gate-ledger';
-import { orphanReason } from './pc-gate-orphan';
+import { jobIdSubmittedAt, orphanReason } from './pc-gate-orphan';
 import type { Deps } from './pc-gate';
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
@@ -111,7 +111,9 @@ export async function builderJobLines(d: Deps): Promise<string[]> {
   const out: string[] = [];
   const alive = d.pidAlive ?? defaultPidAlive;
   for (const r of rows) {
-    const ageMin = r.submittedAt === undefined ? 0 : Math.round((d.now().getTime() - r.submittedAt) / 60_000);
+    // No recorded submit time: use the timestamp in the job id so the age rule can still fire.
+    const submittedAt = r.submittedAt ?? jobIdSubmittedAt(r.jobId);
+    const ageMin = submittedAt === undefined ? 0 : Math.round((d.now().getTime() - submittedAt) / 60_000);
     // A recorded dead waiter is decided before the PC probe; a pid-less row needs the probed state too.
     let state = 'unknown';
     if (r.waiterPid === undefined || alive(r.waiterPid)) {
@@ -125,7 +127,7 @@ export async function builderJobLines(d: Deps): Promise<string[]> {
       try { markOrphaned(d.dir, r.jobId); } catch { /* ledger busy: printed again next tick */ }
       continue;
     }
-    const age = r.submittedAt === undefined ? 'unknown age' : `${String(ageMin)} min old`;
+    const age = submittedAt === undefined ? 'unknown age' : `${String(ageMin)} min old`;
     out.push(`pc-gate: builder job ${r.branch} ${r.jobId} ${state} (${age})`);
   }
   return out;

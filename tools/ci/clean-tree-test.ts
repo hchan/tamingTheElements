@@ -1,11 +1,11 @@
 /**
- * `pnpm test:clean-tree [--base <ref>]`: runs the repo tests related to a tools/ci or tests/repo diff inside a throw-away
- * `git worktree` of HEAD (under .scratch/, never /tmp), so a test cannot lean on untracked files, ignored files or other state of the
+ * `pnpm test:clean-tree [--base <ref>]`: runs the repo tests related to a tools/ci or tests/repo diff inside a persistent
+ * detached `git worktree` of HEAD, moved to HEAD per run (checkout + clean, not a fresh checkout of every file) (under .scratch/, never /tmp), so a test cannot lean on untracked files, ignored files or other state of the
  * builder's own tree. Env: TZ=UTC, a temp HOME, TTE_PLATFORM=linux (run-ledger.ts reads it), mimicking the Linux PC gate.
- * The work must be committed first: the clean tree is HEAD. Only the temp worktree is removed afterwards.
+ * The work must be committed first: the clean tree is HEAD. The worktree is kept for the next run.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseBase } from './changed-files';
 import { usageExit } from './flag-arg';
@@ -31,21 +31,55 @@ export function cleanEnv(home: string, base: NodeJS.ProcessEnv = process.env): N
   return { ...base, TZ: 'UTC', HOME: home, TTE_PLATFORM: 'linux' };
 }
 
-/** Adds a detached worktree of HEAD under `<root>/.scratch/clean-tree/`, runs `fn(dir, home)`, then force-removes that worktree only. */
-export function withCleanWorktree<T>(root: string, fn: (dir: string, home: string) => T): T {
+/** Git calls the clean-tree step makes; injectable so tests can check which ones run. Each throws on failure. */
+export interface TreeGit {
+  /** True when `dir` is a live worktree of `root` (exists, git can resolve it, and its toplevel is `dir`). */
+  valid: (root: string, dir: string) => boolean;
+  run: (cwd: string, args: string[]) => void;
+}
+
+const realTreeGit: TreeGit = {
+  valid: (root, dir) => {
+    if (!existsSync(dir)) return false;
+    try {
+      const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }).trim();
+      return realpathSync(top) === realpathSync(dir) && execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: root, encoding: 'utf8', stdio: 'pipe' }).includes(`worktree ${top}\n`);
+    } catch { return false; }
+  },
+  run: (cwd, args) => { execFileSync('git', args, { cwd, stdio: 'pipe' }); },
+};
+
+/**
+ * Puts the persistent detached worktree `dir` on HEAD of `root`. An existing valid worktree is moved with `checkout --detach --force`
+ * plus `clean -fdx -e node_modules` (only changed files are written, nothing untracked or ignored survives, so the tree is exactly
+ * the committed HEAD); a missing or broken one is removed and added fresh.
+ */
+export function syncCleanTree(root: string, dir: string, sha: string, g: TreeGit = realTreeGit): 'reused' | 'added' {
+  if (g.valid(root, dir)) {
+    try {
+      g.run(dir, ['checkout', '--detach', '--force', sha]);
+      g.run(dir, ['clean', '-fdx', '-e', 'node_modules']);
+      return 'reused';
+    } catch { /* broken: fall through to a fresh add */ }
+  }
+  try { g.run(root, ['worktree', 'remove', '--force', dir]); } catch { /* not registered */ }
+  rmSync(dir, { recursive: true, force: true });
+  g.run(root, ['worktree', 'prune']);
+  g.run(root, ['worktree', 'add', '--detach', dir, sha]);
+  return 'added';
+}
+
+/** Runs `fn(dir, home)` in the persistent detached worktree of HEAD under `<root>/.scratch/clean-tree/` (kept between runs, see syncCleanTree); `home` is wiped each run. */
+export function withCleanWorktree<T>(root: string, fn: (dir: string, home: string) => T, g?: TreeGit): T {
   const parent = join(root, '.scratch', 'clean-tree');
   mkdirSync(parent, { recursive: true });
-  const holder = mkdtempSync(join(parent, 'run-'));
-  const dir = join(holder, 'tree');
-  const home = join(holder, 'home');
+  const dir = join(parent, 'tree');
+  const home = join(parent, 'home');
+  rmSync(home, { recursive: true, force: true });
   mkdirSync(home);
-  execFileSync('git', ['worktree', 'add', '--detach', dir, 'HEAD'], { cwd: root, stdio: 'pipe' });
-  try {
-    return fn(dir, home);
-  } finally {
-    try { execFileSync('git', ['worktree', 'remove', '--force', dir], { cwd: root, stdio: 'pipe' }); } catch { /* already gone */ }
-    rmSync(holder, { recursive: true, force: true });
-  }
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+  syncCleanTree(root, dir, sha, g);
+  return fn(dir, home);
 }
 
 const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
@@ -68,8 +102,9 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   if (!needsCleanTree(changed)) { console.log('test:clean-tree: no tools/ci or tests/repo change; skipped'); return 0; }
   const args = vitestArgs(changed, (p) => existsSync(join(root, p)));
   return withCleanWorktree(root, (dir, home) => {
-    // The temp tree has no node_modules of its own; link the builder's (removed with the worktree).
-    symlinkSync(join(root, 'node_modules'), join(dir, 'node_modules'));
+    // The tree has no node_modules of its own; link the builder's (kept across runs: clean excludes it).
+    const nm = join(dir, 'node_modules');
+    try { lstatSync(nm); } catch { symlinkSync(join(root, 'node_modules'), nm); }
     console.log(`test:clean-tree: vitest ${args.join(' ')} in a clean worktree (TZ=UTC, TTE_PLATFORM=linux)`);
     const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', ...args], { cwd: dir, stdio: 'inherit', env: cleanEnv(home) });
     return r.status ?? 1;

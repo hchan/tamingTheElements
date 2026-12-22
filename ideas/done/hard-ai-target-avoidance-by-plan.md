@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Hard AI: target avoidance split by reaction (hard-ai-target-avoidance-by-plan)
 
-Follow-up of [hard-ai-dash-avoid-flag](hard-ai-dash-avoid-flag.md) (its "Next measurement"); parent [hard-ai-spread](../brainstorm/hard-ai-spread.md). Measurement only, nothing under `src/` changed.
+Follow-up of [hard-ai-dash-avoid-flag](hard-ai-dash-avoid-flag.md) (its "Next measurement"); parent [hard-ai-spread](hard-ai-spread.md). Measurement only, nothing under `src/` changed.
 
 New `tools/sim/hard-target-avoidance.ts` (loop copied from `ability-usage.ts`, commands only read). On each tick where an enemy projectile with non-zero velocity heads at the tracked target (positive dot product, line within the summed half-extents of the target centre) the target's command is bucketed guard > dash > move only > none. A shot takes the strongest reaction seen while it threatened; outcome is hit (`hitConfirmed`), blocked (`guarded`/`parried`) or miss. Pure classifier (`reactionOf`, `strongest`, `threatens`, `classifyTick`) and argument parsing (`parseLevels`, `parseSeedStart`) are tested in `tests/repo/hard-target-avoidance.test.ts`.
 
