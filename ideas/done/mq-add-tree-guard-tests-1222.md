@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 priority: medium
 size: S
@@ -13,3 +13,6 @@ On 2026-12-22 two rows reached the front of a 27-row queue and were reverted by 
 ## Files
 - tools/ci/mq-add-guard.ts
 - tests/repo/mq-add-guard.test.ts
+
+## Outcome
+Added `treeGuardTests` and `TREE_GUARD_TESTS` in tools/ci/mq-add-guard.ts; `checks` runs the three guards when a test file changed and refuses (78) naming the failing guard. Test: tests/repo/mq-add-guard.test.ts (describe `treeGuardTests`).

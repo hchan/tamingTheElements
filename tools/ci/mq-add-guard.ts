@@ -111,6 +111,14 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** Fast whole-tree guard tests that a changed test file can break without touching them. */
+export const TREE_GUARD_TESTS = ['tests/repo/no-tmpdir-in-tests.test.ts', 'tests/repo/no-low-test-timeouts.test.ts', 'tests/repo/test-timeout-floor.test.ts'];
+
+/** The tree guards to run when any changed path is a test file or under tests/, else []. `exists` filters to guards present in the tree. */
+export function treeGuardTests(changed: string[], exists: (f: string) => boolean = () => true): string[] {
+  return changed.some((f) => /\.test\.ts$/.test(f) || f.startsWith('tests/')) ? TREE_GUARD_TESTS.filter(exists) : [];
+}
+
 /** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
 export function queuedPosition(queueText: string, branch: string): number {
   const rows = queueText.split('\n').filter((l) => l !== '');
@@ -174,6 +182,9 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000 }).status ?? 1;
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
+        for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
+          if (run(['vitest', 'run', g]) !== 0) { console.error(`mq-add: REFUSED ${branch}: tree guard test failed: ${g}`); process.exit(CHECKS_REFUSED); }
+        }
       }
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
