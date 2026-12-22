@@ -9,7 +9,7 @@ describe('merge-time reverted-sha check (mq-premerge-reverted-check-1220)', () =
   it('refuses a branch queued before its tip was recorded as reverted', () => {
     mkdirSync('.scratch', { recursive: true });
     const repo = mkdtempSync(join(resolve('.scratch'), 'mq-premerge-'));
-    const git = (...a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: 'pipe' }).trim();
+    const git = (...a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: 'pipe', timeout: 60_000 }).trim();
     git('init', '-q', '-b', 'main');
     git('config', 'user.email', 't@example.com');
     git('config', 'user.name', 't');
