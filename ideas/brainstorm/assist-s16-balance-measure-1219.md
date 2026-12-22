@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-12-19
 priority: medium
 sim: no

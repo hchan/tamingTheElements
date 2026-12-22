@@ -6,7 +6,7 @@ priority: medium
 
 # Sindarosa slot 3: Ashen Maw (trap, fire)
 
-Part of [action-bar-rethink-hero-kits](../in-progress/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A buried maw of ash: on touch it snaps shut (18 damage, root 60 ticks, burning). A bite, not a blast.

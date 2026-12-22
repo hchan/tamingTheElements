@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: high
 ---
@@ -30,3 +30,7 @@ reserved `gate:commit`; the router's `shortHold` holds a short submit up to 600 
   needs a ctl.py change (ensure() only sets parallel for new groups) and a `pnpm gpu:setup` deploy.
 - `pc:probe` reports slot a only; add unit-b to the lane view.
 - Measure: queue seconds of check:pc jobs before/after (status.json `queueSec`).
+
+## Outcome
+
+Shipped: merge 3b93bc1be; follow-ups (run pc-setup on the PC, ctl.py parallel 2) are PC-side, not tracked here.

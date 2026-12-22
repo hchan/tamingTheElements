@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: medium
 class: process
@@ -19,3 +19,7 @@ The runner already drops every red row on its first failure; `keepsRow` keeps on
 
 ## Progress
 - 2026-12-20: filed; building. pool:check claim exit 11 (docs/REPO-MAP.md held by archon-spells-dead-code-retire-1220), the archon branch then merged, the claim was re-taken (exit 0) and the REPO-MAP bullet added.
+
+## Outcome
+
+Shipped: merge 3abe257ca (tools/ci/mq-drop.sh).

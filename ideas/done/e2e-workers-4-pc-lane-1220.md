@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: high
 class: process
@@ -29,3 +29,7 @@ Verified by reading the router: `--workers N` is parsed in `tools/ci/e2e-route-a
 - `corepack pnpm e2e -- --full --pc-detach` (default, 4 workers), then `corepack pnpm e2e:remote -- --pc-attach <id>` to follow.
 - `corepack pnpm e2e -- --full --pc-detach --workers 1` (baseline), then attach likewise.
 Compare `runSec` in each job's status.json / report line, plus failures and flaky counts.
+
+## Outcome
+
+Shipped: 92e6eeed9, pinned by f583bcf2b.

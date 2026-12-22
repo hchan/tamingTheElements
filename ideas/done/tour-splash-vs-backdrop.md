@@ -6,7 +6,7 @@ priority: medium
 
 # Tour splash vs backdrop
 
-Parent: [splash-and-montage-art](../in-progress/splash-and-montage-art.md) (S6). The `vs` group in splash.json had no user.
+Parent: [splash-and-montage-art](../brainstorm/splash-and-montage-art.md) (S6). The `vs` group in splash.json had no user.
 
 Done: `'vs'` added to `SplashSlot` (src/game/platform/splash-art.ts); `splashView` in src/game/app/tour-cards.ts calls
 `applyBackdrop(view, 'vs', stage.location)` on `#tourSplash`; a `#tourSplash[data-splash='vs']` scrim rule in
