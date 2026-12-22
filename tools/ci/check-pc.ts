@@ -19,6 +19,7 @@ import { planSource } from './pc-snapshot';
 import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
 import { isDocsOnly } from './gate-docs-only';
 import { redact } from './redact';
+import { withStatusFile } from './pc-checks-status';
 import { runPreflight, type PreflightResult } from './check-pc-preflight';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -176,7 +177,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     changed: () => changedFiles(base),
     dir: join(repo, '.scratch'),
     newId: () => newId('unit'),
-    out: (s) => process.stdout.write(redact(s)),
+    out: withStatusFile((s) => process.stdout.write(redact(s)), process.cwd()),
     prepare: (id, jobDir, command) => {
       const source = planSource(repo, id, { outDir: jobDir });
       const spec: JobSpec = {

@@ -90,6 +90,7 @@
     "gate:fast": "tsx tools/ci/gate-fast-entry.ts",
     "gate:builder-lite": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/builder-lite.ts",
     "check:quick": "tsx tools/ci/check-quick.ts",
+    "pc:checks": "tsx tools/ci/pc-checks-status.ts",
     "check:pc":"tsx tools/ci/check-pc.ts",
     "check:builder": "sh tools/ci/ensure-deps.sh && tsx tools/ci/cpu-slot.ts -- tsx tools/ci/check-builder.ts",
     "cpu:slot": "tsx tools/ci/cpu-slot.ts --",
