@@ -161,7 +161,7 @@ function mirrored(x: string, y: string): boolean {
   return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
 }
 
-test('both pages end a short match and the relay records it agreed', async ({ browser }) => {
+test('both pages end a short match and the relay records it agreed, and Play again starts a second agreed match', async ({ browser }) => {
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser);
 
@@ -180,20 +180,9 @@ test('both pages end a short match and the relay records it agreed', async ({ br
   expect(rig.events.some((e) => e.kind === 'desync')).toBe(false);
   expect(results(rig)).toHaveLength(1);
 
-  // Back (the ended view has Play again and Back) goes to the menu.
-  await a.locator('#quickBack').click();
-  await expect(a).toHaveURL(/#main$/);
-  await a.evaluate('window.__TTE__?.settled()');
-});
-
-// Fixed client bug online-again-stray-batch: Play again sends QUEUE_JOIN while the finished arena is still being destroyed (Phaser finishes a frame later), and one more BATCH used to leave
-// after it; the relay answered bad-frame and closed 4001, so the second match never started. The transport now drops match frames after `endMatch` (OnlineClient.leaveMatch).
-test('Play again starts a second agreed match', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
-  for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBe(1);
-  // Both queue, are matched anew, and a second arena runs.
+  // Fixed client bug online-again-stray-batch: Play again sends QUEUE_JOIN while the finished arena is still being destroyed (Phaser finishes a frame later), and one more BATCH used to leave
+  // after it; the relay answered bad-frame and closed 4001, so the second match never started. The transport now drops match frames after `endMatch` (OnlineClient.leaveMatch).
+  // Both queue, are matched anew, and a second arena runs (same pages: the second match is the Play again test, folded in to save one two-page setup).
   await a.locator('#quickAgain').click();
   await b.locator('#quickAgain').click();
   await pickAndReady([a, b]);
@@ -202,8 +191,10 @@ test('Play again starts a second agreed match', async ({ browser }) => {
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBe(2);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
 
+  // Back (the ended view has Play again and Back) goes to the menu.
   await a.locator('#quickBack').click();
   await expect(a).toHaveURL(/#main$/);
+  await a.evaluate('window.__TTE__?.settled()');
 });
 
 test('a dropped socket mid-match resumes the same match, with no second game', async ({ browser }) => {
@@ -293,7 +284,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
-  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 1500 });
+  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 800 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
   await openDock(a);
   await openDock(b);
