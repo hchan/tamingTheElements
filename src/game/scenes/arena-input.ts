@@ -142,9 +142,10 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
     );
   }
   const live = createLiveRegion();
-  const hook = window.__TTE__; // only installed in dev/test builds
+  const devOrTest = import.meta.env.DEV || import.meta.env.MODE === 'test';
+  const hook = devOrTest ? window.__TTE__ : undefined; // only installed in dev/test builds
   if (hook) hook.announcerLog = [];
-  const announcer = new Announcer(withHistory((text, assertive) => { live.speak(text, assertive); }, hook?.announcerLog), () => performance.now(), announcerOptionsFor(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'));
+  const announcer = new Announcer(withHistory((text, assertive) => { live.speak(text, assertive); }, hook?.announcerLog), () => performance.now(), announcerOptionsFor(window.location.search, devOrTest));
   cleanups.push(() => { pauseDialog.destroy(); live.destroy(); });
   announcer.say(MATCH_START);
   let second: KeyboardAgent | undefined;
