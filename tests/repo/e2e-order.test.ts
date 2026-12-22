@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { orderLongestFirst, splitHead } from '../../tools/ci/e2e-order';
 import { parseArgs } from '../../tools/ci/e2e-route-args';
-import { buildSpec, ORDERED_CONFIG } from '../../tools/ci/e2e-route-remote';
+import { buildSpec, ORDERED_CONFIG, snapshotHasFile } from '../../tools/ci/e2e-route-remote';
+import { execFileSync } from 'node:child_process';
 
 const durations = { specs: { 'a.spec.ts': { sec: 10 }, 'b.spec.ts': { sec: 500 }, 'c.spec.ts': { sec: 100 }, 'd.spec.ts': { sec: 100 } } };
 
@@ -20,5 +21,16 @@ describe('e2e longest-first order', () => {
     const p = parseArgs(['run']);
     expect(buildSpec(p, 'id', 'full', src).command).toEqual(expect.arrayContaining(['--config', ORDERED_CONFIG]));
     expect(buildSpec(p, 'id', 'short', src).command).not.toContain(ORDERED_CONFIG);
+  });
+  it('a full run on a commit without the ordered config uses the default config (job 20261222-120930 failed in 9 s)', () => {
+    const src = { sha: 'abc' } as never;
+    const cmd = buildSpec(parseArgs(['run']), 'id', 'full', src, false, '', false).command;
+    expect(cmd).not.toContain(ORDERED_CONFIG);
+    expect(cmd).not.toContain('--config');
+  });
+  it('snapshotHasFile reads the snapshot commit, not the working tree', () => {
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
+    expect(snapshotHasFile(process.cwd(), head, 'package.json')).toBe(true);
+    expect(snapshotHasFile(process.cwd(), head, 'no-such-file.config.ts')).toBe(false);
   });
 });
