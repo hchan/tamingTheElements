@@ -7,7 +7,9 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 const SCRIPT = join(ROOT, 'tools/ci/builder-worktree-prep.sh');
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/wt-prep-'));
-afterAll(() => rmSync(scratch, { recursive: true, force: true }));
+afterAll(() => {
+  rmSync(scratch, { recursive: true, force: true });
+});
 
 function git(cwd: string, ...args: string[]): string {
   const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', timeout: 60_000 });
