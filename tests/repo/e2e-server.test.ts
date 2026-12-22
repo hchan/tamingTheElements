@@ -151,6 +151,13 @@ describe('e2e-server supervisor (fake vite)', () => {
     expect(pidsStarted(s).length).toBe(2);
   });
 
+  it('H2: when the internal preview port is taken the preview and the front move to a new port and the public port answers', async () => {
+    const s = await launch({ FAKE_MODE: 'busy-port' });
+    await waitFor(() => answers(s.port), 'port answers via the front after the internal port moved');
+    expect(logText(s)).toContain('moved the preview to internal port');
+    expect(logText(s)).not.toContain('gave up');
+  });
+
   it('B: a SIGTERM to the process group (Playwright gracefulShutdown) stops cleanly, no restart', async () => {
     const s = await launch();
     await waitFor(() => answers(s.port), 'port answers');

@@ -5,6 +5,7 @@
 //   preview answers 200 on localhost:<port>; EADDRINUSE on stderr + exit 1 when the port is taken;
 //           FAKE_MODE=slow-first: the first instance (counted in FAKE_STATE_DIR) waits FAKE_SLOW_MS before it listens, like a
 //           preview start on a starved machine
+//           FAKE_MODE=busy-port: the port of the first instance (kept in FAKE_STATE_DIR) is "taken" for every later start, so only a new port works
 //           FAKE_MODE=hang-first: the first instance (counted in FAKE_STATE_DIR) accepts connections and never answers
 const fs = require('node:fs');
 const http = require('node:http');
@@ -35,6 +36,19 @@ if (cmd === 'preview') {
     if (n === 0) {
       if (process.env.FAKE_MODE === 'hang-first') hang = true;
       else slowMs = Number(process.env.FAKE_SLOW_MS ?? 0);
+    }
+  }
+  if (process.env.FAKE_MODE === 'busy-port' && process.env.FAKE_STATE_DIR) {
+    const bad = path.join(process.env.FAKE_STATE_DIR, 'badport');
+    const port = String(flag('--port'));
+    if (!fs.existsSync(bad)) {
+      fs.writeFileSync(bad, port);
+      process.stderr.write(`Error: listen EADDRINUSE: address already in use localhost:${port}\n`);
+      process.exit(1);
+    }
+    if (fs.readFileSync(bad, 'utf8') === port) {
+      process.stderr.write(`Error: listen EADDRINUSE: address already in use localhost:${port}\n`);
+      process.exit(1);
     }
   }
   const server = http.createServer((req, res) => {
