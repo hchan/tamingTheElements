@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 sim: yes (needs SIM_VERSION bump)
 size: M
@@ -14,3 +14,7 @@ Why: optional leftover of [game-modes-survival-daily-ladder](../done/game-modes-
 
 - Files: src/core (rules/modifier), src/game/app/daily-twist.ts, tests.
 - Player-facing names must avoid Classic, Arcade, ruleset and Capture.
+
+## Outcome
+
+Won't do (wrap-up 2026-12-22): optional sim-changing leftover (SIM_VERSION bump and golden re-record) for low value.
