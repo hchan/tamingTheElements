@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { collectBuilderGates, ledgerFile, realMqAdd } from './builder-gate-ledger';
+import { collectBuilderGates, ledgerFile, realHead, realMqAdd } from './builder-gate-ledger';
 import { UNIT_LANE } from './gate-pc';
 import { ownerId } from '../gpu-queue/client';
 import { realQueue } from './pc-gate-real';
@@ -18,6 +18,7 @@ export interface CollectMainDeps {
   repo?: string;
   makeQueue?: typeof realQueue;
   mqAdd?: typeof realMqAdd;
+  head?: typeof realHead;
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2), deps: CollectMainDeps = {}): Promise<number> {
@@ -39,6 +40,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2), deps
     /** `worktree-<name>` branches ran in `<repo>/.claude/worktrees/<name>` (ownerId falls back to the path when that is gone). */
     ownerFromBranch: (b) => (b.startsWith('worktree-') ? ownerId(process.env, join(repo, '.claude', 'worktrees', b.slice('worktree-'.length))) : undefined),
     mqAdd: deps.mqAdd ?? realMqAdd,
+    head: deps.head ?? realHead,
     out: (l) => { console.log(redact(l)); },
     log: async (id) => {
       const dest = join(repo, '.scratch', 'builder-gate', id.replace(/[^\w.-]/g, '_'));

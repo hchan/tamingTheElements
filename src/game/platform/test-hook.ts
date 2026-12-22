@@ -257,6 +257,9 @@ export interface TestHook {
   /** Name of the active game scene, set by scenes in test builds. */
   scene?: string;
   arena?: ArenaProbe;
+  /** Every line the Announcer spoke in the running battle, in order (test builds only; reset when a battle starts). Read via `announcer.history()`. */
+  announcerLog?: string[];
+  announcer: { history(): string[] };
   /** Every `playSfx` request as `kind:element`, in order (test builds only; asserts wiring without an audio device). */
   sfxLog?: string[];
   /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
@@ -305,6 +308,7 @@ export function installTestHook(version: number, loadSave: (json: string) => Pro
       ready: true,
       version,
       sfxLog: [],
+      announcer: { history: () => [...(hook.announcerLog ?? [])] },
       state: () => ({
         route: window.location.hash,
         mountedRoute: document.getElementById('menu')?.dataset.mountedRoute ?? '',

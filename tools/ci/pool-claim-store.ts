@@ -98,6 +98,16 @@ export function releaseMergedClaims(root: string, isMerged: (slug: string) => bo
 export const staleProbe = (common: string, gitRaw: (a: string[]) => string): StaleClaimProbe => ({
   exists: existsSync,
   mainCheckout: resolve(common, '..'),
+  hasIdea: (slug, wt) => {
+    if (!slug) return true;
+    const rel = ['brainstorm', 'in-progress', 'done'].map((d) => `ideas/${d}/${slug}.md`);
+    if (rel.some((r) => existsSync(join(wt, r)))) return true;
+    try {
+      const files = (b: string): string[] => gitRaw(['ls-tree', '--name-only', b, 'ideas/brainstorm/', 'ideas/in-progress/', 'ideas/done/']).split('\n');
+      const refs = ['main', ...gitRaw(['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n').filter(Boolean)];
+      return refs.some((b) => files(b).some((f) => rel.includes(f)));
+    } catch { return true; } // fail open: an unreadable git never releases a claim
+  },
   mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
 });
 

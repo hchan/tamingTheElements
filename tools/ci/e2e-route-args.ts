@@ -3,6 +3,9 @@ import type { LaneName } from './pc-job';
 import type { Policy } from './pc-decide';
 
 export type Kind = 'run' | 'smoke' | 'pages' | 'flake' | 'vitest-browser';
+/** Upper clamp for the router `--workers` flag. */
+export const WORKERS_MAX = 6;
+
 export interface Parsed {
   kind: Kind;
   mode: 'auto' | 'pc' | 'local';
@@ -69,9 +72,9 @@ export function parseArgs(argv: readonly string[]): Parsed {
     else if (a === '--pc-cancel') p.cancel = val(i++, a);
     else if (a === '--workers' && p.kind !== 'flake') {
       const raw = val(i++, a);
-      const n = /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
-      if (!Number.isSafeInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
-      p.workers = n;
+      const n = /^(0|[1-9]\d*)$/.test(raw) ? Number(raw) : -1;
+      if (!Number.isSafeInteger(n) || n < 0) throw new UsageError('--workers needs a non-negative integer');
+      p.workers = Math.min(WORKERS_MAX, Math.max(1, n)); // clamped 1..6; the PC has 12 cores
     } else {
       if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
       p.rest.push(a);
