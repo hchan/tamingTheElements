@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits } from '../../tools/ci/mq-add-guard';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits, TREE_GUARD_TESTS, treeGuardTests } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
 
@@ -185,5 +185,16 @@ describe('mq-add own checks', () => {
     expect(r.stderr).toContain('src/other.ts');
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
     expect(run(repo, ['feat'], { MQ_ADD_SKIP_CHECKS: '1' }).status).toBe(0);
+  });
+});
+
+describe('treeGuardTests', () => {
+  it('lists the whole-tree guards when a test file or tests/ path changed', () => {
+    expect(treeGuardTests(['src/a.ts', 'tests/repo/x.test.ts'])).toEqual(TREE_GUARD_TESTS);
+    expect(treeGuardTests(['tests/helpers/h.ts'])).toEqual(TREE_GUARD_TESTS);
+  });
+  it('is empty for docs-only or non-test changes, and drops guards missing from the tree', () => {
+    expect(treeGuardTests(['docs/a.md', 'ideas/brainstorm/x.md', 'tools/ci/y.ts'])).toEqual([]);
+    expect(treeGuardTests(['a.test.ts'], (f) => f.endsWith('floor.test.ts'))).toEqual(['tests/repo/test-timeout-floor.test.ts']);
   });
 });
