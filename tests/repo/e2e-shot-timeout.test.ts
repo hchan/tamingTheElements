@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { specWithSupportSources } from './helpers/spec-support-sources';
 
 // Nightly 2026-12-15: three shot specs hit the 60 s default (playwright.config.ts `timeout: 60_000`, no global value above 60 s).
 // A spec that takes fixed-tick shots, or recorded 30 s or more per test (tools/ci/e2e-durations.json), needs its own
@@ -33,7 +34,7 @@ describe('e2e specs that take shots or run long set their own timeout', () => {
 
   it('no fixed-tick or slow spec relies on the 60 s default', () => {
     const specs: Record<string, string> = {};
-    for (const f of readdirSync(E2E).filter((n) => n.endsWith('.spec.ts'))) specs[f] = readFileSync(join(E2E, f), 'utf8');
+    for (const f of readdirSync(E2E).filter((n) => n.endsWith('.spec.ts'))) specs[f] = specWithSupportSources(join(E2E, f)).join('\n');
     const durations = (JSON.parse(readFileSync(join(ROOT, 'tools', 'ci', 'e2e-durations.json'), 'utf8')) as { specs: Durations }).specs;
     const bad = shotTimeoutOffenders(specs, durations).filter((f) => ALLOWLIST[f] === undefined);
     expect(bad, 'add test.setTimeout(180_000) or test.slow()').toEqual([]);
@@ -49,5 +50,22 @@ describe('e2e specs that take shots or run long set their own timeout', () => {
     };
     const dur = { 'b.spec.ts': { sec: 72, tests: 2 }, 'd.spec.ts': { sec: 90, tests: 1 } };
     expect(shotTimeoutOffenders(specs, dur)).toEqual(['a.spec.ts', 'b.spec.ts']);
+  });
+
+  it('accepts a timeout that lives only in a support helper the spec imports', () => {
+    const files: Record<string, string> = {
+      '/e/a.spec.ts': "import { setup } from './support/h'; import { fixedTick } from './x';",
+      '/e/support/h.ts': "import { inner } from './inner'; export const setup = inner;",
+      '/e/support/inner.ts': 'test.setTimeout(180_000);',
+      '/e/b.spec.ts': "import { fixedTick } from './x';",
+    };
+    const read = (p: string): string => {
+      const s = files[p];
+      if (s === undefined) throw new Error(p);
+      return s;
+    };
+    const join2 = (f: string): string => specWithSupportSources(f, { read }).join('\n');
+    const specs = { 'a.spec.ts': join2('/e/a.spec.ts'), 'b.spec.ts': join2('/e/b.spec.ts') };
+    expect(shotTimeoutOffenders(specs, {})).toEqual(['b.spec.ts']);
   });
 });

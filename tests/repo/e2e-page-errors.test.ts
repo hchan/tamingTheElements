@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { specWithSupportSources } from './helpers/spec-support-sources';
 
 /**
  * Ratchet on page-error coverage in tests/e2e: a spec is covered when it references `collectErrors` (tests/e2e/parity/helpers.ts)
@@ -29,23 +30,10 @@ export function isCovered(source: string): boolean {
   return COVERED.test(source);
 }
 
-const SUPPORT_IMPORT = /from\s+['"](\.{1,2}\/(?:[\w-]+\/)*support\/[\w-]+)['"]/g;
-
 /** Covered directly, or through an imported tests/e2e support helper that collects page errors. */
 export function specCovered(file: string): boolean {
-  const src = readFileSync(file, 'utf8');
-  if (isCovered(src)) return true;
-  for (const m of src.matchAll(SUPPORT_IMPORT)) {
-    const rel = m[1] ?? '';
-    if (rel.endsWith('/support/test')) continue; // records pageerror for attachments only, never fails a test
-    const helper = join(dirname(file), `${rel}.ts`);
-    try {
-      if (isCovered(readFileSync(helper, 'utf8'))) return true;
-    } catch {
-      /* not a .ts helper */
-    }
-  }
-  return false;
+  // support/test records pageerror for attachments only, never fails a test
+  return specWithSupportSources(file, { skip: (rel) => rel.endsWith('/support/test') }).some(isCovered);
 }
 
 const specs = listSpecs(ROOT).map((f) => relative(ROOT, f)).sort();

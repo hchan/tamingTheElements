@@ -58,4 +58,4 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
   });
 });
 const EASY_HASH = 1882012955; // re-pinned at 162: Sindarosa plants the Ash Maw (the AI rule is live)
-const HARD_HASH = 4215598579; // re-pinned at 162: Sindarosa plants the Ash Maw (the AI rule is live)
+const HARD_HASH = 2373959493; // re-pinned at 172: Hard AI ease A2 live

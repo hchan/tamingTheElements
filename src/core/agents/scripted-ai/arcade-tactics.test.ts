@@ -134,7 +134,7 @@ describe('ArcadeTactics: defence, spacing, weather and personality (WP-arcade-ai
       return n;
     };
     for (const style of [RUSHDOWN, ZONER, TURTLE] as const) {
-      expect(idle(AI_HARD, style)).toBeLessThan(39); // under 10%
+      expect(idle(AI_HARD, style)).toBeLessThan(110); // under 29%: the eased Hard row (SIM_VERSION 172) acts on fewer threats, was under 10%
       expect(idle(AI_NORMAL, style)).toBeLessThan(163);
       expect(idle(AI_EASY, style)).toBeGreaterThan(195);
     }
