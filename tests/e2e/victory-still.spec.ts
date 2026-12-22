@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
@@ -8,30 +8,87 @@ import { waitFor, waitForArena } from './support/wait';
 // the screen shows. SHOT_DIR=<dir> saves a headless screenshot. Long gate (no @smoke): a real two-round fight, about 20 s.
 // Arena wait for these two-round specs: the test budget is 120 s and the fight takes about 20 s, so allow 90 s (the shared 55 s default timed out nykra on the PC full lane, 2026-12-18, under load).
 const ARENA_WAIT_LONG_MS = 90_000;
+// Concurrency of the shared fight prelude (12-core PC; the fights are main-thread bound, one renderer process each).
+const PRELUDE_POOL = 5;
 const SUPER = 1 << 13;
 const SHOT_DIR = process.env['SHOT_DIR'];
 const ROUND = 90 + 30 + 120 + 60 + 71;
 
-// Quake supers (umbrel, durrok, quarrak) are rings out to 480 px, so those heroes start close.
-const CLOSE = new Set(['umbrel', 'durrok', 'quarrak']);
-for (const hero of ['glimmaw', 'umbrel']) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async ({ page }) => {
-  test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
+const PLAIN_FACE = new Set(['fiara', 'cyclonius', 'wispera', 'echo', 'ishimi']);
+
+// Every spec below needs the same real two-round fight (about 5-20 s of main-thread stepping each). The fights are independent, so beforeAll runs them
+// concurrently, each in its own page, up to the results screen (e2e-30min-trim-victory-still-1221); the tests then assert on their own finished page.
+interface Fight {
+  mine: string;
+  ai: string;
+  /** Request path fragment to count (the still under test), or undefined. */
+  reqs?: string;
+  /** Where the AI hero starts (px); the quake supers are rings out to 480 px, so those start close. */
+  x?: number;
+  /** 1280x720 + reduced motion (the results-fit specs). */
+  small?: boolean;
+}
+interface Fought {
+  page: Page;
+  errors: string[];
+  requests: string[];
+  /** Requests seen before the first round (must be empty: the still is fetched only when the results screen shows). */
+  requestsBefore: string[];
+}
+
+const FIGHTS: Record<string, Fight> = {
+  'glimmaw-win': { mine: 'glimmaw', ai: 'fiara', reqs: '/assets/img/victory/', x: 900 },
+  'umbrel-win': { mine: 'umbrel', ai: 'fiara', reqs: '/assets/img/victory/' },
+  'umbrel-ko': { mine: 'fiara', ai: 'umbrel', reqs: '/assets/img/ko/' },
+  'nykra-ko': { mine: 'fiara', ai: 'nykra', reqs: '/assets/img/ko/' },
+  'hyalia-win': { mine: 'hyalia', ai: 'fiara', small: true },
+  'hyalia-lose': { mine: 'fiara', ai: 'hyalia', small: true },
+  'fiara-collapse': { mine: 'glimmaw', ai: 'fiara' },
+  'rokcore-collapse': { mine: 'fiara', ai: 'rokcore' },
+  'curomo-victory': { mine: 'curomo', ai: 'fiara', reqs: '/assets/img/victory/' },
+  'sindarosa-ko': { mine: 'fiara', ai: 'sindarosa', reqs: '/assets/img/ko/' },
+};
+
+async function fight(browser: Browser, baseURL: string, f: Fight): Promise<Fought> {
+  const context = await browser.newContext({ baseURL, ...(f.small ? { viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' as const } : {}) });
+  const page = await context.newPage();
   const errors = collectErrors(page);
-  const stillRequests: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('/assets/img/victory/')) stillRequests.push(r.url()); });
+  const requests: string[] = [];
+  if (f.reqs) page.on('request', (r) => { if (r.url().includes(f.reqs ?? '')) requests.push(r.url()); });
   await page.goto(`${START}&ff=arcade,roster24#arcade`);
-  await page.getByLabel('Your race').selectOption(hero);
-  await page.getByLabel('AI race').selectOption('fiara');
+  await page.getByLabel('Your race').selectOption(f.mine);
+  await page.getByLabel('AI race').selectOption(f.ai);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
-  expect(stillRequests).toEqual([]);
-  for (let round = 0; round < 2; round++) {
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, ${CLOSE.has(hero) ? '540' : '900'}, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
-  }
+  const requestsBefore = [...requests];
+  await page.evaluate(`(() => { for (let round = 0; round < 2; round++) { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, ${String(f.x ?? 540)}, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); } })()`);
   await waitFor(page, 'results screen', `!!document.querySelector('#arcadeResults')`);
+  return { page, errors, requests, requestsBefore };
+}
+
+const fought = new Map<string, Promise<Fought>>();
+test.describe.configure({ mode: 'serial' });
+test.beforeAll(({ browser }, info) => {
+  const baseURL = String(info.project.use.baseURL);
+  const lanes: Promise<unknown>[] = Array.from({ length: PRELUDE_POOL }, () => Promise.resolve());
+  Object.entries(FIGHTS).forEach(([id, f], i) => {
+    const p = (lanes[i % PRELUDE_POOL] as Promise<unknown>).then(() => fight(browser, baseURL, f));
+    lanes[i % PRELUDE_POOL] = Promise.allSettled([p]);
+    fought.set(id, p);
+  });
+});
+test.afterAll(async () => {
+  for (const p of fought.values()) await p.then((f) => f.page.context().close(), () => undefined);
+  fought.clear();
+});
+const result = (id: string): Promise<Fought> => fought.get(id) as Promise<Fought>;
+
+for (const [id, hero] of [['glimmaw-win', 'glimmaw'], ['umbrel-win', 'umbrel']] as const) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async () => {
+  const { page, errors, requests, requestsBefore } = await result(id);
+  expect(requestsBefore).toEqual([]);
   await expect(page.locator('#arcadeResults .matchEndStill')).toHaveAttribute('data-hero', hero);
-  expect(stillRequests.length).toBe(1);
+  expect(requests.length).toBe(1);
   if (SHOT_DIR) {
     mkdirSync(SHOT_DIR, { recursive: true });
     await page.screenshot({ path: `${SHOT_DIR}/${hero}-victory.png` });
@@ -40,24 +97,11 @@ for (const hero of ['glimmaw', 'umbrel']) test(`${hero} wins the match: the vict
 });
 
 // Roster24 KO still (src/game/fx/ko-still.ts): the AI hero loses and its still replaces the side card face.
-for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async ({ page }) => {
-  test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
-  const errors = collectErrors(page);
-  const koRequests: string[] = [];
-  page.on('request', (r) => { if (r.url().includes('/assets/img/ko/')) koRequests.push(r.url()); });
-  await page.goto(`${START}&ff=arcade,roster24#arcade`);
-  await page.getByLabel('Your race').selectOption('fiara');
-  await page.getByLabel('AI race').selectOption(hero);
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  expect(koRequests).toEqual([]);
-  for (let round = 0; round < 2; round++) {
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
-  }
-  await waitFor(page, 'results screen', `!!document.querySelector('#arcadeResults')`);
+for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async () => {
+  const { page, errors, requests, requestsBefore } = await result(`${hero}-ko`);
+  expect(requestsBefore).toEqual([]);
   await expect(page.locator('#arcadeResults .matchEndKoStill')).toHaveAttribute('data-hero', hero);
-  expect(koRequests.length).toBe(1);
+  expect(requests.length).toBe(1);
   if (SHOT_DIR) {
     mkdirSync(SHOT_DIR, { recursive: true });
     await page.screenshot({ path: `${SHOT_DIR}/${hero}-ko.png` });
@@ -65,21 +109,9 @@ for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO st
   expect(errors).toEqual([]);
 });
 
-// Results fit (QA rerun 2): a tall hero's still must not push the buttons below a 1280x720 fold. Long gate: a real two-round fight, about 20 s each.
-for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results buttons stay inside 1280x720`, async ({ page }) => {
-  test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(`${START}&ff=arcade,roster24#arcade`);
-  await page.getByLabel('Your race').selectOption(side === 'win' ? 'hyalia' : 'fiara');
-  await page.getByLabel('AI race').selectOption(side === 'win' ? 'fiara' : 'hyalia');
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  for (let round = 0; round < 2; round++) {
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
-  }
-  await waitFor(page, 'results screen', `!!document.querySelector('#arcadeResults')`);
+// Results fit (QA rerun 2): a tall hero's still must not push the buttons below a 1280x720 fold.
+for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results buttons stay inside 1280x720`, async () => {
+  const { page } = await result(`hyalia-${side}`);
   await expect(page.locator(side === 'win' ? '#arcadeResults .matchEndStill' : '#arcadeResults .matchEndKoStill')).toHaveAttribute('data-hero', 'hyalia');
   await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
   for (const sel of ['#arcadeRematch', '#arcadeChange', 'a.menuButton']) {
@@ -92,22 +124,9 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
   await test.info().attach(`hyalia-${side}-720p`, { body: await page.screenshot(), contentType: 'image/png' });
 });
 
-// Procedural KO collapse (src/game/fx/ko-collapse.ts): Fiara, Cyclonius, Lavax, Morblass and Rokcore lose and the Large portrait collapses at its base; Wispera, Echo and Ishimi fell back to the plain loser face (no collapse element).
-// Long gate: a real two-round fight, about 20 s each. SHOT_DIR saves the headless screenshot.
-const PLAIN_FACE = new Set(['fiara', 'cyclonius', 'wispera', 'echo', 'ishimi']);
-for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async ({ page }) => {
-  test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
-  const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade,roster24#arcade`);
-  await page.getByLabel('Your race').selectOption(hero === 'fiara' ? 'glimmaw' : 'fiara');
-  await page.getByLabel('AI race').selectOption(hero);
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  for (let round = 0; round < 2; round++) {
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
-  }
-  await waitFor(page, 'results screen', `!!document.querySelector('#arcadeResults')`);
+// Procedural KO collapse (src/game/fx/ko-collapse.ts): Rokcore loses and the Large portrait collapses at its base; Fiara falls back to the plain loser face (no collapse element). SHOT_DIR saves the headless screenshot.
+for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async () => {
+  const { page, errors } = await result(`${hero}-collapse`);
   if (PLAIN_FACE.has(hero)) {
     await expect(page.locator('#arcadeResults .matchEndFace').first()).toBeVisible();
     await expect(page.locator('#arcadeResults .matchEndKoCollapse')).toHaveCount(0);
@@ -124,24 +143,10 @@ for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_
   expect(errors).toEqual([]);
 });
 
-// Originals' stills (victory: curomo, wispera; KO: sindarosa, curomo): released heroes, the flag is kept for parity with the loops above.
-// Long gate (no @smoke): a real two-round fight, about 20 s each.
+// Originals' stills (victory: curomo; KO: sindarosa): released heroes, the flag is kept for parity with the loops above.
 const ORIGINALS: Array<['victory' | 'ko', string]> = [['victory', 'curomo'], ['ko', 'sindarosa']];
-for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins' : 'loses'} the match: its original ${kind} still shows on the results screen`, async ({ page }) => {
-  test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
-  const errors = collectErrors(page);
-  const requests: string[] = [];
-  page.on('request', (r) => { if (r.url().includes(`/assets/img/${kind}/`)) requests.push(r.url()); });
-  await page.goto(`${START}&ff=arcade,roster24#arcade`);
-  await page.getByLabel('Your race').selectOption(kind === 'victory' ? hero : 'fiara');
-  await page.getByLabel('AI race').selectOption(kind === 'victory' ? 'fiara' : hero);
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  for (let round = 0; round < 2; round++) {
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
-  }
-  await waitFor(page, 'results screen', `!!document.querySelector('#arcadeResults')`);
+for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins' : 'loses'} the match: its original ${kind} still shows on the results screen`, async () => {
+  const { page, errors, requests } = await result(`${hero}-${kind}`);
   await expect(page.locator(`#arcadeResults ${kind === 'victory' ? '.matchEndStill' : '.matchEndKoStill'}`)).toHaveAttribute('data-hero', hero);
   expect(requests.length).toBe(1);
   // the still fades in over 400 ms: capture only at full opacity

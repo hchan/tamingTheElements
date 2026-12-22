@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-22
 priority: medium
 ---
@@ -34,8 +34,7 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - DONE slice: item 1 hero-portrait-shot cheaper (5c5309da5)
-- DONE slice: callout-pop-lanes (S5b moved to src/game/fx/pop-lanes-callout.test.ts; spec keeps the one S4 screenshot test)
-- OPEN slice: combo-anchor (the M moves, second half); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
+- Was open (closed 2026-12-20): the M moves only, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
 
 ## Progress (settings-sections slice, 2026-12-01)
 
@@ -101,3 +100,9 @@ Every M move on the last "still open" list is done: callout-pop-lanes ([done twi
 - `a window resize mid-battle keeps the match state and leaks no listeners`: needs a real viewport resize driving the Phaser ScaleManager re-fit and re-centre while a real match runs (hash and tick unchanged).
 
 Nothing else on the list is left, so the idea is closed.
+
+Closed 2026-12-20: verified the four done records exist in `ideas/done/` (callout-pop-lanes, combo-anchor, idle-aura, move-backward, each `test-pyramid-shift-e2e-down-*`), plus the sprite-sheets and tester-mode twins and `tests/e2e/responsive.spec.ts`.
+
+## Outcome
+
+Shipped: the cheap-to-move checks now run as unit/dom tests; the e2e specs left need a real browser. Pinned by `src/game/fx/hit-mark.test.ts` and `src/ui/menu-keys.test.ts`; e2e kept in `tests/e2e/responsive.spec.ts`.

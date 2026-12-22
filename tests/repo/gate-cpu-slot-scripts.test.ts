@@ -5,7 +5,7 @@ const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: 
 
 describe('heavy builder gates take a cpu-slot', () => {
   it.each(['gate:commit', 'check:builder'])('%s runs through cpu-slot (TTE_CPU_SLOTS, default 2)', (name) => {
-    expect(scripts[name]).toMatch(/^tsx tools\/ci\/cpu-slot\.ts -- /);
+    expect(scripts[name]).toMatch(/^(sh tools\/ci\/ensure-deps\.sh && )?tsx tools\/ci\/cpu-slot\.ts -- /);
   });
   // gate:fast checks the no-laptop-gates skip first, then takes the slot itself
   // (tools/ci/gate-fast-entry.ts; tests/repo/gate-fast-skip-before-slot.test.ts).

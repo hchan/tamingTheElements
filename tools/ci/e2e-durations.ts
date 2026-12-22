@@ -4,6 +4,7 @@
  * `--from` rewrites only the entries of specs the run executed (other rows stay byte-identical, so a short run dirties nothing else); `--full` replaces the whole file.
  * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
  * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
+ * `--only a.spec.ts,b.spec.ts` (or `--branch`: the specs changed vs main) restricts that to those entries, so branches stop conflicting on the json.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
@@ -11,7 +12,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
 import { buildTestsIn, durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
 
-type PwSpec = { title: string; tags?: string[]; file: string; tests: { results: { duration: number }[] }[] };
+type PwResult = { duration: number; startTime?: string };
+type PwSpec = { title: string; tags?: string[]; file: string; tests: { results: PwResult[] }[] };
 type PwSuite = { title?: string; file?: string; specs?: PwSpec[]; suites?: PwSuite[] };
 export type PwResults = { suites: PwSuite[]; config?: { rootDir?: string } };
 
@@ -21,17 +23,57 @@ const norm = (file: string, rootDir?: string): string => {
   return f.replace(/^tests\/e2e\//, '');
 };
 
-/** Sum `results[0].duration` per spec file (paths relative to tests/e2e), count tests, and aggregate `@smoke`. */
+const span = (r: PwResult | undefined): [number, number] | undefined => {
+  const a = r?.startTime ? Date.parse(r.startTime) : NaN;
+  return r && Number.isFinite(a) ? [a, a + r.duration] : undefined;
+};
+
+/**
+ * Wall-clock share of one attempt: its interval divided, at each instant, by the number of attempts running then (processor sharing).
+ * A full run uses several workers on a shared software GPU, so a test's own duration is inflated by its neighbours (keyboard.spec.ts:
+ * 142 s in a 4-worker run, 20 s alone) and raw durations sum to far more than the run took. The shares sum to the run's busy wall time,
+ * which is the cost of dropping a spec. With one worker (or no `startTime`) the share equals `duration`.
+ */
+function wallSharer(all: [number, number][]): (iv: [number, number]) => number {
+  const pts = [...new Set(all.flatMap(([a, b]) => [a, b]))].sort((x, y) => x - y);
+  const idx = new Map(pts.map((p, i) => [p, i] as const));
+  const diff = new Array<number>(pts.length + 1).fill(0);
+  for (const [a, b] of all) {
+    diff[idx.get(a) as number] = (diff[idx.get(a) as number] as number) + 1;
+    diff[idx.get(b) as number] = (diff[idx.get(b) as number] as number) - 1;
+  }
+  const conc: number[] = [];
+  let run = 0;
+  for (let i = 0; i < pts.length; i++) conc.push((run += diff[i] as number));
+  return ([a, b]) => {
+    let sum = 0;
+    for (let i = idx.get(a) as number; i < (idx.get(b) as number); i++) sum += ((pts[i + 1] as number) - (pts[i] as number)) / Math.max(conc[i] as number, 1);
+    return sum;
+  };
+}
+
+/** Wall-share seconds per spec file (paths relative to tests/e2e; first attempt of each test, see wallSharer), count tests, and aggregate `@smoke`. */
 export function summarize(res: PwResults, meta: { source: string; sha: string; recordedAt: string }, upperBound: string[] = [], srcTestsOf?: (spec: string) => number): Durations {
   const ms: Record<string, number> = {};
   const n: Record<string, number> = {};
   let smokeMs = 0;
   let smokeN = 0;
+  const all: [number, number][] = [];
+  const collect = (s: PwSuite): void => {
+    for (const sp of s.specs ?? []) for (const tt of sp.tests) for (const r of tt.results) { const iv = span(r); if (iv && iv[1] > iv[0]) all.push(iv); }
+    for (const c of s.suites ?? []) collect(c);
+  };
+  for (const s of res.suites) collect(s);
+  const sharer = wallSharer(all);
+  const shareOf = (r: PwResult | undefined): number => {
+    const iv = span(r);
+    return iv && iv[1] > iv[0] ? sharer(iv) : (r?.duration ?? 0);
+  };
   const walk = (s: PwSuite, titles: string[]): void => {
     const t = s.title ? [...titles, s.title] : titles;
     for (const sp of s.specs ?? []) {
       const f = norm(sp.file, res.config?.rootDir);
-      const d = sp.tests.reduce((a, tt) => a + (tt.results[0]?.duration ?? 0), 0);
+      const d = sp.tests.reduce((a, tt) => a + shareOf(tt.results[0]), 0);
       ms[f] = (ms[f] ?? 0) + d;
       n[f] = (n[f] ?? 0) + sp.tests.length;
       if ((sp.tags ?? []).includes('smoke') || [...t, sp.title].join(' ').includes('@smoke')) {
@@ -94,10 +136,11 @@ export function mergeDurations(oldD: Durations, next: Durations): Durations {
 }
 
 /** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
-export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = []): Durations {
+export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = [], only?: string[]): Durations {
   const specs: Durations['specs'] = {};
-  for (const [k, v] of Object.entries(d.specs)) specs[k] = { ...v, srcTests: srcTestsOf(k) };
-  const missing = missingSpecs(d, allSpecs);
+  const mine = only ? new Set(only) : undefined;
+  for (const [k, v] of Object.entries(d.specs)) specs[k] = !mine || mine.has(k) ? { ...v, srcTests: srcTestsOf(k) } : v;
+  const missing = missingSpecs(d, allSpecs).filter((s) => !mine || mine.has(s));
   if (missing.length) {
     const secs = Object.values(d.specs).map((v) => v.sec).sort((a, b) => a - b);
     const sec = secs.length ? (secs[Math.floor(secs.length / 2)] as number) : 10;
@@ -110,8 +153,9 @@ export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number,
 export const missingSpecs = (d: Durations, allSpecs: string[]): string[] => allSpecs.filter((s) => !d.specs[s]);
 
 /** Specs whose recorded `srcTests` differs from the current static count (or is absent). */
-export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number): { spec: string; recorded: number | undefined; actual: number }[] {
+export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number, only?: string[]): { spec: string; recorded: number | undefined; actual: number }[] {
   return Object.entries(d.specs)
+    .filter(([spec]) => !only || only.includes(spec))
     .map(([spec, v]) => ({ spec, recorded: v.srcTests, actual: srcTestsOf(spec) }))
     .filter((r) => r.recorded !== r.actual);
 }
@@ -125,11 +169,17 @@ export const STALE_AFTER_DAYS = 7;
 /** True when the file is older than `STALE_AFTER_DAYS` or its stamp is unreadable. */
 export const durationsStale = (d: Pick<Durations, 'recordedAt'>, nowMs: number): boolean => !(durationsAgeDays(d, nowMs) <= STALE_AFTER_DAYS);
 
+/** Specs under tests/e2e that this branch changed against main (paths relative to tests/e2e). */
+export function branchSpecs(): string[] {
+  const out = execFileSync('git', ['diff', '--name-only', 'main...HEAD', '--', 'tests/e2e'], { encoding: 'utf8' });
+  return out.split('\n').map((l) => l.trim()).filter((l) => l.endsWith('.spec.ts')).map((l) => l.replace(/^tests\/e2e\//, ''));
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write] | --age';
-  const VALUE_FLAGS = ['--from', '--sha', '--upper-bound'];
-  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--age', '--write', '--force', '--full', '--orphans'];
+  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write] [--only <a.spec.ts,...> | --branch] | --age';
+  const VALUE_FLAGS = ['--from', '--sha', '--upper-bound', '--only'];
+  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--branch', '--age', '--write', '--force', '--full', '--orphans'];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (VALUE_FLAGS.includes(a)) {
@@ -167,9 +217,10 @@ function main(argv: string[]): number {
     const cur = readJson<Durations>(durationsPath);
     if (!cur) return 1;
     const all = listSpecs();
-    const next = syncSrcTests(cur, buildTestsIn(), all);
-    for (const a of missingSpecs(cur, all)) console.log(`added ${a} (sec estimated)`);
-    for (const r of staleSrcTests(cur, buildTestsIn())) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
+    const only = args.includes('--branch') ? branchSpecs() : val('--only')?.split(',').filter(Boolean);
+    const next = syncSrcTests(cur, buildTestsIn(), all, only);
+    for (const a of missingSpecs(cur, all).filter((s) => !only || only.includes(s))) console.log(`added ${a} (sec estimated)`);
+    for (const r of staleSrcTests(cur, buildTestsIn(), only)) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
     if (args.includes('--write')) {
       writeFileSync(durationsPath, renderDurations(next));
       console.log(`wrote ${durationsPath}`);

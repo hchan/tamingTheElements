@@ -80,12 +80,12 @@ describe('builder-gate-collect main', () => {
     const mq: string[] = [];
     const { makeQueue, owners } = fakeQueues({ 'agent-p': { jp: { state: 'final', raw: 'done', rc: 0 } } });
     const mqAdd = (b: string, s: string): { ok: boolean; line: string } => { mq.push(`${b}|${s}`); return { ok: true, line: 'mq ok' }; };
-    expect(await main([], { repo, makeQueue, mqAdd })).toBe(0);
+    expect(await main([], { repo, makeQueue, mqAdd, head: () => 'a' })).toBe(0);
     expect(lines).toEqual(['PASS bp', 'mq ok']);
     expect(mq).toEqual(['bp|Merge p (wp-p)']);
     expect(owners).toContain('agent-p');
     expect(readRows(dir)[0]?.collected).toBe(true);
-    await main([], { repo, makeQueue, mqAdd });
+    await main([], { repo, makeQueue, mqAdd, head: () => 'a' });
     expect(lines).toHaveLength(2);
     expect(mq).toHaveLength(1);
   });
@@ -96,7 +96,7 @@ describe('builder-gate-collect main', () => {
     const { lines } = capture();
     const { makeQueue } = fakeQueues({ o: { jf: { state: 'final', raw: 'done', rc: 1 } } });
     const mqAdd = vi.fn(() => ({ ok: true, line: 'no' }));
-    expect(await main([], { repo, makeQueue, mqAdd })).toBe(0);
+    expect(await main([], { repo, makeQueue, mqAdd, head: () => 'a' })).toBe(0);
     expect(lines).toEqual(['FAIL bf (exit 1, job jf: see gpu:log)']);
     expect(mqAdd).not.toHaveBeenCalled();
     expect(readRows(dir)[0]?.collected).toBe(true);
@@ -124,6 +124,33 @@ describe('builder-gate-collect main', () => {
     const rows = readRows(dir);
     expect(rows.find((r) => r.jobId === 'old')?.collected).toBe(true);
     expect(rows.find((r) => r.jobId === 'new')?.collected).toBeFalsy();
+  });
+
+  it('a passed job whose branch head moved since the gate is not mq-added: one MOVED line, row collected', async () => {
+    const { repo, dir } = gitRepo();
+    appendRow(dir, { jobId: 'jm', branch: 'bm', sha: 'abcdef1234', subject: 'Merge m (wp-m)', owner: 'o' });
+    const { lines } = capture();
+    const { makeQueue } = fakeQueues({ o: { jm: { state: 'final', raw: 'done', rc: 0 } } });
+    const mqAdd = vi.fn(() => ({ ok: true, line: 'no' }));
+    const head = (): string => '1234567890';
+    await main([], { repo, makeQueue, mqAdd, head });
+    await main([], { repo, makeQueue, mqAdd, head });
+    expect(mqAdd).not.toHaveBeenCalled();
+    expect(lines.filter((l) => l.startsWith('MOVED'))).toEqual(['MOVED bm gated abcdef1 head 1234567: rerun check:builder']);
+    expect(readRows(dir)[0]?.collected).toBe(true);
+  });
+
+  it('a passed job whose branch is gone prints GONE once and is not mq-added', async () => {
+    const { repo, dir } = gitRepo();
+    appendRow(dir, { jobId: 'jg', branch: 'bgone', sha: 'abcdef1234', subject: 'Merge g (wp-g)', owner: 'o' });
+    const { lines } = capture();
+    const { makeQueue } = fakeQueues({ o: { jg: { state: 'final', raw: 'done', rc: 0 } } });
+    const mqAdd = vi.fn(() => ({ ok: true, line: 'no' }));
+    await main([], { repo, makeQueue, mqAdd, head: () => undefined });
+    await main([], { repo, makeQueue, mqAdd, head: () => undefined });
+    expect(mqAdd).not.toHaveBeenCalled();
+    expect(lines.filter((l) => l.startsWith('GONE'))).toEqual(['GONE bgone']);
+    expect(readRows(dir)[0]?.collected).toBe(true);
   });
 
   it('a running job prints nothing and stays uncollected', async () => {
