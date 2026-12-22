@@ -35,3 +35,4 @@ Split from archon-adept-summons slice C (added 2026-11-30, sim yes, size S, medi
 
 - 2026-12-12: trap painters ticked off the kind 6 list (see above); remaining open items unchanged.
 - 2026-12-18: Slice C first part landed dark (archon-minion-strike-dark, ideas/done): `MinionRow.damage` and `strikeEvery`, pure `minionStrikeDue` in `trap-minion.ts`, not wired into `stepMinion`, no SIM_VERSION bump. Upkeep rhythm and wiring the strike stay open.
+- 2026-12-22: Slice C strike wired dark: `stepMinion` now calls `minionStrikeDue` and a foe in reach (minion box plus TRAP_TRIGGER_PX) takes `MinionRow.damage` via `applyArcadeHit` every `strikeEvery` ticks after arming (test in trap-minion.test.ts). `MINIONS_ENABLED` still false, no SIM_VERSION bump, goldens untouched. Upkeep rhythm still open.
