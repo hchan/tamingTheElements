@@ -16,8 +16,8 @@ const write = (repo: string, f: string, lines: string[]): void => {
   writeFileSync(join(repo, f), `${lines.join('\n')}\n`);
 };
 // Built from pieces so this file's own scans (spawn-timeout-guard, no-low-test-timeouts) do not match the samples.
-const LOW = `  }, ${'60_000'});`;
-const BARE = `spawn${'Sync'}('git', ['status']);`;
+const LOW = ['  }, ', '60_000', ');'].join('');
+const BARE = ['spawn', 'Sync', "('git', ['status']);"].join('');
 
 /** A fixture repo on `main` (with a vitest.config.ts) plus a branch `b` that adds one test file. Returns the guard's exit and stderr. */
 function runChecks(body: string[]): { rc: number | null; err: string } {
