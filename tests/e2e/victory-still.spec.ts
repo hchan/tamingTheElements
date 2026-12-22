@@ -74,7 +74,7 @@ test.beforeAll(({ browser }, info) => {
   const lanes: Promise<unknown>[] = Array.from({ length: PRELUDE_POOL }, () => Promise.resolve());
   Object.entries(FIGHTS).forEach(([id, f], i) => {
     const p = (lanes[i % PRELUDE_POOL] as Promise<unknown>).then(() => fight(browser, baseURL, f));
-    lanes[i % PRELUDE_POOL] = p.catch(() => undefined);
+    lanes[i % PRELUDE_POOL] = Promise.allSettled([p]);
     fought.set(id, p);
   });
 });
