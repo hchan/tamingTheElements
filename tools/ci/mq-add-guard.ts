@@ -8,10 +8,11 @@
  *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
@@ -116,6 +117,18 @@ export function queuedPosition(queueText: string, branch: string): number {
   return rows.findIndex((l) => l.split('\t')[0] === branch) + 1;
 }
 
+/** Queue text with the branch's non-fix row rewritten in place as a `--fix` row (subject kept unless one is given) and its 1-based position; undefined when not queued or already a fix row. */
+export function upgradeQueuedRow(queueText: string, branch: string, subject: string | undefined): { text: string; pos: number } | undefined {
+  const pos = queuedPosition(queueText, branch);
+  if (pos === 0) return undefined;
+  const lines = queueText.split('\n').filter((l) => l !== '');
+  const up = upgradeToFix(lines, branch, subject ?? parseQueueLine(lines[pos - 1] as string).subject);
+  return up ? { text: up.map((l) => `${l}\n`).join(''), pos } : undefined;
+}
+
+/** Internal exit code of `dup --fix` meaning the queued row was upgraded (mq-add.sh maps it to exit 0). */
+export const MQ_ADD_UPGRADED = 100;
+
 /** Exit code of the already-queued refusal. */
 export const MQ_ADD_ALREADY_QUEUED = 4;
 
@@ -164,7 +177,12 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       }
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
-      const pos = existsSync(queueFile) ? queuedPosition(readFileSync(queueFile, 'utf8'), branch) : 0;
+      const text = existsSync(queueFile) ? readFileSync(queueFile, 'utf8') : '';
+      const pos = queuedPosition(text, branch);
+      if (process.argv[4] === '--fix') {
+        const up = upgradeQueuedRow(text, branch, process.argv[5] || undefined);
+        if (up) { writeFileSync(queueFile, up.text); console.log(`mq-add: ${branch} upgraded to --fix (row ${up.pos} of ${up.text.split('\n').filter(Boolean).length}, runs first)`); process.exit(MQ_ADD_UPGRADED); }
+      }
       if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Announcer, FAST_ANNOUNCE_GAP_MS, LowHealthWatch, announcerOptionsFor, type Announcement } from './announcer';
+import { ANNOUNCER_HISTORY_CAP, Announcer, FAST_ANNOUNCE_GAP_MS, LowHealthWatch, announcerOptionsFor, withHistory, type Announcement } from './announcer';
 
 const line = (key: string, extra: Partial<Announcement> = {}): Announcement => ({ key, text: key, important: false, ...extra });
 
@@ -85,5 +85,30 @@ describe('?ff=fastAnnounce (test hook for the line gap)', () => {
     at(FAST_ANNOUNCE_GAP_MS);
     a.flush();
     expect(said).toEqual(['a', 'b']);
+  });
+});
+
+describe('withHistory (test-hook record of spoken lines)', () => {
+  it('is a no-op without a log, records in order with one, and caps the log', () => {
+    const speak = (): void => undefined;
+    expect(withHistory(speak, undefined)).toBe(speak);
+    const log: string[] = [];
+    const h = withHistory(speak, log);
+    h('placed', false);
+    h('armed', true);
+    expect(log).toEqual(['placed', 'armed']);
+    for (let i = 0; i < ANNOUNCER_HISTORY_CAP + 5; i++) h(`l${String(i)}`, false);
+    expect(log).toHaveLength(ANNOUNCER_HISTORY_CAP);
+    expect(log.at(-1)).toBe(`l${String(ANNOUNCER_HISTORY_CAP + 4)}`);
+  });
+  it('keeps every line an Announcer spoke, in order', () => {
+    const log: string[] = [];
+    let t = 0;
+    const a = new Announcer(withHistory(() => undefined, log), () => t, { minGapMs: 100 });
+    a.say(line('p'));
+    a.say(line('q'));
+    t = 100;
+    a.flush();
+    expect(log).toEqual(['p', 'q']);
   });
 });

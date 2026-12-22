@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CcKind, QUICK_RISE_WINDOW_TICKS, TRAP_BOX_PX, TrapKind, arcadePlayfield } from '../data/arcade';
 import { ASSIST_COOLDOWN_TICKS } from '../data/arcade-assist';
 import { characterId } from '../data/ids';
@@ -13,7 +13,6 @@ import type { ArcadeView, ObservationView } from './agent';
 import { assistObservation } from './observation-assist';
 import { RandomBot } from './random-bot';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_FATIGUE_FLOOR_PM, ARCADE_AI_KNOBS, fatigueScale } from './scripted-ai/arcade-ai-knobs';
-import { easedFatigueScale, fatigueFloor, knobsFor } from './scripted-ai/arcade-ai-ease';
 import { ccEscape } from './scripted-ai/arcade-ai-cc';
 import { CHIME_RING2_HALF_PX, chimeEscape } from './scripted-ai/arcade-chime';
 import { footsieStep, FOOTSIE_JITTER_MIN_PX, FOOTSIE_PUNISH_PX, FOOTSIE_RANGED_IN_PX, type FootsieCtx } from './scripted-ai/arcade-footsies';
@@ -26,15 +25,23 @@ import { FREE, fighter, view } from './scripted-ai/arcade-test-kit';
 
 // Probes added after hand-mutating helpers (flip a condition or constant) and finding the sibling tests still green.
 
-describe('Hard ease helpers with the flag off (the default)', () => {
+describe('Hard ease helpers with the flag off (Hard ease went live at SIM_VERSION 172, so the flag is mocked off)', () => {
+  afterEach(() => {
+    vi.doUnmock('./scripted-ai/arcade-ai-knobs');
+    vi.resetModules();
+  });
   it('follow the plain knob rows and floors, as fatigueScale does', () => {
+    vi.resetModules();
+    vi.doMock('./scripted-ai/arcade-ai-knobs', (orig) => orig<typeof import('./scripted-ai/arcade-ai-knobs')>().then((k) => ({ ...k, ARCADE_AI_HARD_EASE_ON: false })));
+    return import('./scripted-ai/arcade-ai-ease').then((ease) => {
     for (const lvl of [AI_EASY, AI_NORMAL, AI_HARD] as const) {
-      expect(knobsFor(lvl)).toBe(ARCADE_AI_KNOBS[lvl]);
-      expect(fatigueFloor(lvl)).toBe(ARCADE_AI_FATIGUE_FLOOR_PM[lvl]);
-      for (const n of [0, 1, 2, 3, 10]) expect(easedFatigueScale(lvl, n)).toBe(fatigueScale(lvl, n));
+      expect(ease.knobsFor(lvl)).toEqual(ARCADE_AI_KNOBS[lvl]);
+      expect(ease.fatigueFloor(lvl)).toBe(ARCADE_AI_FATIGUE_FLOOR_PM[lvl]);
+      for (const n of [0, 1, 2, 3, 10]) expect(ease.easedFatigueScale(lvl, n)).toBe(fatigueScale(lvl, n));
     }
-    expect(easedFatigueScale(AI_NORMAL, 2)).toBe(760);
-    expect(easedFatigueScale(AI_HARD, 20)).toBe(400);
+    expect(ease.easedFatigueScale(AI_NORMAL, 2)).toBe(760);
+    expect(ease.easedFatigueScale(AI_HARD, 20)).toBe(400);
+    });
   });
 });
 

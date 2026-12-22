@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
 import { readRows, markOrphaned } from './builder-gate-ledger';
+import { orphanReason } from './pc-gate-orphan';
 import type { Deps } from './pc-gate';
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
@@ -110,16 +111,21 @@ export async function builderJobLines(d: Deps): Promise<string[]> {
   const out: string[] = [];
   const alive = d.pidAlive ?? defaultPidAlive;
   for (const r of rows) {
-    if (r.waiterPid !== undefined && !alive(r.waiterPid)) {
-      out.push(`pc-gate: builder job ${r.branch} ${r.jobId} orphaned (local waiter pid ${String(r.waiterPid)} gone; not listed again)`);
+    const ageMin = r.submittedAt === undefined ? 0 : Math.round((d.now().getTime() - r.submittedAt) / 60_000);
+    // A recorded dead waiter is decided before the PC probe; a pid-less row needs the probed state too.
+    let state = 'unknown';
+    if (r.waiterPid === undefined || alive(r.waiterPid)) {
+      try {
+        state = (await withTimeout(d.queue.rawState?.(r.jobId) ?? Promise.resolve(undefined), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS)) ?? 'unknown';
+      } catch { /* PC unreachable: state stays unknown */ }
+    }
+    const why = orphanReason(r, state, ageMin, alive);
+    if (why !== null) {
+      out.push(`pc-gate: builder job ${r.branch} ${r.jobId} orphaned (${why === 'waiter' ? `local waiter pid ${String(r.waiterPid)} gone` : `no waiter pid, still unknown after ${String(ageMin)} min`}; not listed again)`);
       try { markOrphaned(d.dir, r.jobId); } catch { /* ledger busy: printed again next tick */ }
       continue;
     }
-    let state = 'unknown';
-    try {
-      state = (await withTimeout(d.queue.rawState?.(r.jobId) ?? Promise.resolve(undefined), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS)) ?? 'unknown';
-    } catch { /* PC unreachable: state stays unknown */ }
-    const age = r.submittedAt === undefined ? 'unknown age' : `${String(Math.round((d.now().getTime() - r.submittedAt) / 60_000))} min old`;
+    const age = r.submittedAt === undefined ? 'unknown age' : `${String(ageMin)} min old`;
     out.push(`pc-gate: builder job ${r.branch} ${r.jobId} ${state} (${age})`);
   }
   return out;

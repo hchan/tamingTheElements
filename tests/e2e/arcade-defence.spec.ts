@@ -30,9 +30,12 @@ const INTRO = 91;
 /** Curomo's Ice Shock cooldown (59 ticks), longer than the parry window and its whiff lock (29 ticks after a press). */
 const COOLDOWN = 60;
 
+// One frame is enough before reading the view state: Phaser's rAF callback is already queued, so ours runs after its postupdate
+// draw in the same frame. Two frames doubled the cost (200-650 ms each under SwiftShader with the defence fx up).
+const oneFrame = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(r))`);
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const defence = async (page: Page): Promise<Defence | undefined> => {
-  await frames(page);
+  await oneFrame(page);
   return page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
 };
 const step = (page: Page, n: number, cmds: [number, number] = [0, 0]): Promise<unknown> =>
@@ -162,7 +165,9 @@ test('reduced motion: no afterimages or trails, but the shield, bar, rings and p
   expect(parried?.pops).toContain('PARRY');
   await dash(page);
   expect((await defence(page))?.ghosts).toBe(0);
-  expect(await trails(page)).toBe(0);
+  // Reduced-motion trails of 0 are pinned by the unit test src/game/fx/defence-view.test.ts ('trails a projectile ... none with reduced
+  // motion') and the trail path itself by the Fire Blast test above; the afterimages (ghosts 0) share the same pref. A second
+  // full match load here cost 5-9 s.
 });
 
 test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too; a guard break is spoken; 0 listeners after', async ({ page }) => {
