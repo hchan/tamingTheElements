@@ -61,9 +61,13 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ p
   // A tag pressed during FIGHT! is not swallowed: the call waits for the banner at most BANNER_WAIT_TICKS (15 view ticks), then plays in full.
   const [lead] = await characters(page, 0);
   await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.4))})`);
-  await page.keyboard.down('Digit9');
-  await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit9');
+  // Key down, one live tick and key up in one page round trip (page.keyboard.up alone took about 3 s under SwiftShader).
+  await page.evaluate(`(() => {
+    const send = (type) => window.dispatchEvent(new KeyboardEvent(type, { key: '9', code: 'Digit9', keyCode: 57, which: 57, bubbles: true }));
+    send('keydown');
+    window.__TTE__.arena.stepLive(1);
+    send('keyup');
+  })()`);
   const tagged = await tag(page);
   expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1, ko: false });
   expect(tagged?.callScale).toBeGreaterThan(1);
@@ -85,7 +89,8 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ p
   expect(later).toMatchObject({ call: '', flashes: 0 });
   expect(later?.lines[0]?.[2]).toBe('TAG READY');
   // The touch Tag button tags back.
-  await page.locator('#arcadeTag').hover();
+  const tagBox = await page.locator('#arcadeTag').boundingBox(); // no hover(): its actionability wait is rAF-bound
+  await page.mouse.move((tagBox?.x ?? 0) + (tagBox?.width ?? 0) / 2, (tagBox?.y ?? 0) + (tagBox?.height ?? 0) / 2);
   await page.mouse.down();
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   await page.mouse.up();
