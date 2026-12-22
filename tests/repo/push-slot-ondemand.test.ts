@@ -1,6 +1,5 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { nightKey, onDemandGateDecision, readOnDemandNight, recordOnDemandNight } from '../../tools/ci/push-slot-ondemand';
 
@@ -26,7 +25,9 @@ describe('onDemandGateDecision', () => {
     expect(onDemandGateDecision({ blockers: [], rows: [], isAncestor: never, night, recordedNight: undefined }).action).toBe('none');
   });
   it('records the night marker and keys nights by local date', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ondemand-'));
+    const scratch = resolve(import.meta.dirname, '../../.scratch');
+    mkdirSync(scratch, { recursive: true });
+    const dir = mkdtempSync(join(scratch, 'ondemand-'));
     try {
       expect(readOnDemandNight(dir)).toBeUndefined();
       recordOnDemandNight(dir, night);
