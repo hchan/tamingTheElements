@@ -27,3 +27,14 @@ Findings from a lap-instrumented run (job raw-20261221-171206-short-e4f742):
 - Sim ticks are nearly free: step(160) took 37 ms, the whole 2-round loop 2.9 s. Wall time is boot (about 2.4 s per fight2v2), `rAF` waits (each `tag()` frame wait 0.7-1.7 s under SwiftShader), `keyboard.up` (3.0 s), the live-region polls (1.7-1.9 s) and the final `page.goto` (8.3 s).
 - Tests 1-3 fell from 41.6 s to 34.1 s (-18%), but untouched test 4 rose 5.9 s to 12.6 s: the removed `goto` had been warming something (probably lazy chunks and assets) that test 4 now pays for. Net wall change is -1%, so the cut is below the 15% bar and the spec was reverted.
 - Next: the cold cost moves, it does not vanish, so the lever is page boot and asset preload (other builder), plus the unexplained 3.0 s `keyboard.up(Digit9)` and 1.5 s `hover()` on `#arcadeTag` (probably rAF-bound actionability waits).
+
+## Trial 2 (2026-12-21): key and hover shortcuts, no gain, spec reverted
+
+Change: Digit9 down/tick/up as one in-page `KeyboardEvent` dispatch; `hover()` on `#arcadeTag` replaced by `boundingBox()` + `mouse.move`. PC short lane, 1 worker.
+
+| run | sha | total | t1 | t2 | t3 | t4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| before | 9ed5474 (raw-20261222-060614-short-e508e1) | 75 s wall (54.5 s of tests) | 8.7 | 15.8 | 24.4 | 5.6 |
+| after | fc5b75c (raw-20261222-062249-short-1a2f49) | 93 s wall (74.2 s of tests) | 7.9 | 24.2 | 34.2 | 7.9 |
+
+The after run was slower in every test including untouched t3 and t4, so the PC load (not the change) dominates; run-to-run noise (about 30%) is larger than the 15% bar. A single run per side cannot resolve it; a quiet-PC pair of runs or in-page lap timing is needed before judging these shortcuts.
