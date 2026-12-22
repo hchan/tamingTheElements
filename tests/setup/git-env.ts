@@ -13,6 +13,10 @@ export function stripAmbientGitEnv(env: NodeJS.ProcessEnv, realOriginUrl: string
   // No user/system git config (a global pushurl or insteadOf could re-point a fixture remote); fixtures set their own identity.
   env['GIT_CONFIG_GLOBAL'] = '/dev/null';
   env['GIT_CONFIG_NOSYSTEM'] = '1';
+  // With no global config git auto-detects an identity: fine on a Mac (hostname has a domain), "Committer identity
+  // unknown" on the Linux PC, so code under test that commits (merge-queue worktree merges) was red only there (2026-12-22).
+  for (const k of ['GIT_AUTHOR_NAME', 'GIT_COMMITTER_NAME']) env[k] = 'tte-test';
+  for (const k of ['GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_EMAIL']) env[k] = 'tte-test@example.invalid';
   if (!realOriginUrl) return;
   const n = 0;
   env[`GIT_CONFIG_KEY_${String(n)}`] = 'url.file:///tte-test-push-blocked/.pushInsteadOf';
