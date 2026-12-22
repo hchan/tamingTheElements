@@ -43,6 +43,8 @@ export interface ForkFreshDeps {
   hasWorktree?: () => boolean;
   /** Worktree-less refresh: merges main into the branch with merge-tree + commit-tree + atomic update-ref; reports conflicting files. */
   refresh?: () => RefreshResult;
+  /** Fallback for a branch WITH a worktree whose rebase failed: `git merge main --no-edit` in that worktree, aborted (branch untouched) on conflicts. */
+  mergeInWorktree?: () => RefreshResult;
 }
 export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
 
@@ -57,6 +59,9 @@ export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_F
     if (deps.refresh && deps.hasWorktree && !deps.hasWorktree()) {
       const r = deps.refresh();
       if (!r.ok) return { ok: false, message: `${first} (no worktree to rebase in; merging main into it conflicts in: ${r.conflicts.join(', ') || 'unknown files'}; resolve by hand)` };
+    } else if (deps.mergeInWorktree && deps.hasWorktree?.()) {
+      const r = deps.mergeInWorktree();
+      if (!r.ok) return { ok: false, message: `${first} (auto-rebase failed and merging main in its worktree conflicts in: ${r.conflicts.join(', ') || 'unknown files'}; resolve by hand)` };
     } else {
       return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
     }
