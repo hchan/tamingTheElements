@@ -26,6 +26,7 @@ import { freemem, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { PcError } from './pc-remote';
 import { flagFileFor, flagVerdict } from './pc-flag';
 import { cacheFile, probe as realProbe, keyOf, noteExit, readCache, writeCache } from './pc-probe';
@@ -262,7 +263,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (r === 'busy') queueBusy = true;
     else if (r !== 'direct') return r;
   }
-  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly };
+  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly, besideFull: !lanesSerial(env, cwd) };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
   let waited = queueBusy ? limits.pcBusyWaitSec : 0;
@@ -356,6 +357,12 @@ export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
   return dirty ? 'worktree has uncommitted changes: the run tests a snapshot, not HEAD; commit first for proof' : undefined;
 }
 
+/** Refusal text when the worktree is dirty, the run is not the full lane and `--allow-dirty` is absent; else undefined. */
+export function dirtyRefusal(dirtyNote: string | undefined, p: Pick<Parsed, 'full' | 'lane' | 'allowDirty'>): string | undefined {
+  if (!dirtyNote || p.allowDirty || p.full || p.lane === 'full') return undefined;
+  return 'refusing to queue: the worktree has uncommitted tracked changes, so the run is NOT proof for HEAD; commit first, or pass --allow-dirty to run the snapshot anyway';
+}
+
 /** Local hour after which a PC run collides with the 23:00 nightly full e2e. */
 export const LATE_SUBMIT_HOUR = 23;
 /** Estimated PC minutes for a full or flake lane run (estimate, not measured). */
@@ -384,7 +391,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       return code;
     }
     const remote = defaultRemote(alias as string, env);
-    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
+    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: (spec) => renderJob(spec, { concurrent: !lanesSerial(process.env, cwd) }), count: realCount, out: process.stdout, err: process.stderr };
     if (queueEnabled(env) || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {
@@ -398,7 +405,9 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     if (p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status) return await runPc(p, env, cwd, d, ctl.signal);
     const dirty = dirtyWorktreeNote(spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' }).stdout ?? '');
-    if (dirty) process.stderr.write(`${dirty}\n`);
+    const dirtyStop = dirtyRefusal(dirty, p);
+    if (dirty) process.stderr.write(`NOT proof for HEAD: ${dirty}\n`);
+    if (dirtyStop) throw new UsageError(dirtyStop);
     const file = cacheFile(cwd);
     const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
     if (flag) {

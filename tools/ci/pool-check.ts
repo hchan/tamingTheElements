@@ -3,6 +3,7 @@
  * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out: under pacing it records the claim anyway (the builder is already running) and still returns 19): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--claim-batch slug1,slug2,...`: coordinator claim before launching N builders (pool-claim-batch.ts): launch pacing once for the batch (exit 19 claims nothing), then every slug is claimed on its own (`--claim --no-wait --launched`), so a refused slug (11/12/13...) never drops the others; one JSON line per slug plus a summary line; exit 0 only when all were recorded, else the first refusal's code; empty list is a no-op.
+ * `--branch <name>` (with `--claim`): also read the idea via `git show <name>:ideas/...`, so an idea filed only on a builder's local branch claims from the main checkout (else exit 13).
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
@@ -32,6 +33,7 @@ import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_STALE_WORKTREE_BASE, staleBaseVerdict } from './pool-stale-base';
 import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
+import { branchFromArgv, branchReader } from './pool-check-branch';
 import { isValidSlug, scaffoldIdea, TODO_WARNING } from './pool-scaffold-idea';
 import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
@@ -39,6 +41,8 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
+import { cachedNext, pcQueueDepth, pcQueueLine, deferDeepQueue, needsPc, hidePcBound } from './pool-next-fast';
+export { needsPc, hidePcBound };
 import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -51,6 +55,7 @@ import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } fro
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim } from './pool-lock-verdict';
+import { readQueuedClaimSlugs } from './pool-queued-slugs';
 import { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims } from './pool-claim-store';
 export { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim };
 export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims };
@@ -116,21 +121,6 @@ export function nextOutput(ready: string | undefined, candidates: readonly (stri
   return candidates.length ? [...candidates.filter((c) => !nb(c)), ...candidates.filter(nb)].map(line).join('\n') : 'none';
 }
 
-/** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
-export const needsPc = (text: string): boolean => /\be2e\b|screenshot|playwright/i.test(text);
-
-/**
- * `--next` with the PC not usable (probe `busy`, `down` or `broken`): drops candidates whose idea text needs the PC and counts them.
- * `state` undefined (no fresh probe) hides nothing. `ideaText` and the probe are injected so tests never touch ssh.
- */
-export function hidePcBound<T extends { slug: string }>(
-  cands: readonly T[], state: string | undefined, ideaText: (slug: string) => string,
-): { shown: T[]; hidden: number } {
-  if (state === undefined || state === 'up') return { shown: [...cands], hidden: 0 };
-  const shown = cands.filter((c) => !needsPc(ideaText(c.slug)));
-  return { shown, hidden: cands.length - shown.length };
-}
-
 /** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
 export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean): string[] {
   return classedCandidates(top, claims, simHold).map((c) => c.slug);
@@ -160,19 +150,15 @@ export function ideaFiles(text: string): string[] {
   return sentence.split(/,|\s+and\s+/).map((t) => t.replace(/[`*]/g, '').trim()).filter((t) => /^[\w.@/-]+$/.test(t) && (t.includes('/') || /\.\w+$/.test(t)));
 }
 
-const readOnMain =(rel: string): string | undefined => {
-  try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
-};
-const readOnHead = (rel: string): string | undefined => {
-  try { return execFileSync('git', ['show', `HEAD:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
-};
+const readOnMain = branchReader('main');
+const readOnHead = branchReader('HEAD');
 const readInTree = (rel: string): string | undefined => (existsSync(rel) ? readFileSync(rel, 'utf8') : undefined);
 /** Idea text from main, else the claiming worktree's own branch, else its working tree (a new idea filed on the builder's branch counts). */
-const readIdea = firstReader(readOnMain, readOnHead, readInTree);
+const readIdea = firstReader(readOnMain, readOnHead, readInTree, (rel) => branchReader(branchFromArgv(process.argv))(rel));
 const doneOnMain = (slug: string): boolean => readOnMain(`ideas/done/${slug}.md`) !== undefined;
 const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'done'].some((d) => readOnMain(`ideas/${d}/${slug}.md`) !== undefined);
 
-export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; launched?: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; launched?: boolean; force: boolean; filesGiven?: boolean; scaffold?: string; branch?: string }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   /** Values of a list flag: one comma list, or several space-separated values up to the next `--flag`. */
@@ -183,7 +169,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     return { vals: list(raw.join(',')), next: j - 1 };
   };
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined, branch: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -198,11 +184,12 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else if (a === '--launched') o.launched = true;
     else if (a === '--force') o.force = true;
     else if (a === '--scaffold-idea') { const v = argv[++i]; if (v === undefined || v.startsWith('--')) return undefined; o.scaffold = v; }
+    else if (a === '--branch') { const v = argv[++i]; if (v === undefined || v.startsWith('--')) return undefined; o.branch = v; }
     else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !isValidSlug(slug)) return undefined;
-  return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
+  return { branch: o.branch, scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
@@ -289,6 +276,9 @@ function main(seams: PoolCheckSeams = {}): number {
     return 0;
   }
   if (process.argv[2] === '--next') {
+    return cachedNext(process.argv.slice(2), common, gitRaw, nextRun);
+  }
+  function nextRun(): number {
     const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)
     const releasedStale = releaseStaleClaims(lockRootFor(common), staleProbe(common, gitRaw), Date.now());
     for (const l of releasedStale) console.log(l);
@@ -342,13 +332,18 @@ function main(seams: PoolCheckSeams = {}): number {
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''),
       (slug) => isClaudeOnly(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
-    try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
+    let pcDepth: number | undefined;
+    try { const pr = readCache(cacheFile(top), Date.now(), 600); pcState = pr?.state; pcDepth = pcQueueDepth(pr as { queued?: Record<string, unknown> } | undefined); } catch { /* no probe: hide nothing */ }
     const gatesUp = runningGates(join(common, 'tte-gate'));
     const gateWait = part.shown.map((c) => ({ c, why: runningGateReason(readTop(`ideas/brainstorm/${c.slug}.md`) ?? '', gatesUp) }));
     for (const w of gateWait) if (w.why) console.log(`${w.c.slug}: skipped, ${w.why}`);
     part.shown = gateWait.filter((w) => !w.why).map((w) => w.c);
+    const deferred = deferDeepQueue(part.shown, pcDepth, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
+    for (const l of deferred.lines) console.log(l);
+    part.shown = deferred.shown;
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     const out = { candidates: nextOutput(undefined, pcPart.shown), blocked: [] as string[], summary: [] as string[], rest: [] as string[] };
+    out.summary.push(pcQueueLine(pcDepth));
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.filter((c) => !c.notBuilder).map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden, claims.get('sim')?.slug) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
@@ -451,7 +446,7 @@ function main(seams: PoolCheckSeams = {}): number {
     if (orphan && lock.busy) lock.busy = `${lock.busy}: ${orphan}`;
     const held = lock.code === 0 && p.claim && heldByWorktree(p.brief.slug, readClaims(root, Date.now()), process.cwd());
     if (held) return { code: 0, busy: 'already held by you' };
-    const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
+    const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now(), readQueuedClaimSlugs()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
     const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;

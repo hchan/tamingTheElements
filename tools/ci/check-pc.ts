@@ -14,10 +14,12 @@ import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
 import { renderJob, shellQuote, type JobSpec } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { planSource } from './pc-snapshot';
 import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
 import { isDocsOnly } from './gate-docs-only';
 import { redact } from './redact';
+import { runPreflight, type PreflightResult } from './check-pc-preflight';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -77,6 +79,8 @@ export interface CheckDeps {
   newId: () => string;
   out: (s: string) => void;
   now?: () => number;
+  /** Fast local guards run before the PC submit; a red refuses the submit. Default: the real vitest preflight. */
+  preflight?: (changed: readonly string[]) => PreflightResult;
 }
 
 /** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
@@ -95,6 +99,8 @@ async function runInner(d: CheckDeps, setWhere: (w: string) => void): Promise<nu
   const out = (s: string): void => d.out(`${s}\n`);
   const changed = d.changed();
   if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); setWhere('nowhere (docs-only diff)'); return 0; }
+  const pre = (d.preflight ?? ((c) => runPreflight(c)))(changed);
+  if (!pre.ok) { out(`check:pc preflight FAILED: ${pre.first ?? 'unknown'}`); setWhere('nowhere (preflight failed, not submitted)'); return 1; }
   const command = buildCheckCommand(changed);
   if (!(await d.queue.ready())) { out('check:pc: PC or job server not usable (not a verdict; no Mac fallback)'); return 94; }
   const id = d.newId();
@@ -177,7 +183,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
-      const { jobSh, startSh } = renderJob(spec);
+      const { jobSh, startSh } = renderJob(spec, { concurrent: !lanesSerial(process.env, repo) });
       writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate' })}\n`);

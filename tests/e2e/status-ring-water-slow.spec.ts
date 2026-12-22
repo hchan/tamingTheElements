@@ -49,11 +49,6 @@ async function crop(page: Page, name: string, hero: number): Promise<Buffer> {
   return body;
 }
 
-// The status view is a lazy chunk: statusFx() is undefined until it mounts, so wait for it before the first step (same fix as status-ring.spec.ts, 9fbcd9d77).
-async function statusViewMounted(page: Page): Promise<void> {
-  await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
-}
-
 test('slow ring draws on the water floor', async ({ page }) => {
   test.setTimeout(240_000); // many 640 px captures on SwiftShader
     const errors = collectErrors(page);
@@ -63,7 +58,8 @@ test('slow ring draws on the water floor', async ({ page }) => {
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-  await statusViewMounted(page);
+  // The status view is a lazy chunk: statusFx() is undefined until it mounts, so wait before the first step (as status-ring.spec.ts).
+  await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
   await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
@@ -114,7 +110,8 @@ for (const [race, name] of [['fiara', 'fire'], ['rokcore', 'earth']] as const) {
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
     await waitForArena(page);
-    await statusViewMounted(page);
+    // The status view is a lazy chunk: statusFx() is undefined until it mounts, so wait before the first step (as status-ring.spec.ts).
+    await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
     const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
     await frames(page);
@@ -144,7 +141,8 @@ test.describe('2x and reduced motion', () => {
       await page.getByLabel('AI race').selectOption('pax');
       await page.getByRole('button', { name: 'Fight!' }).click();
       await waitForArena(page);
-      await statusViewMounted(page);
+      // The status view is a lazy chunk: statusFx() is undefined until it mounts, so wait before the first step (as status-ring.spec.ts).
+      await expect.poll(async () => (await page.evaluate<unknown>(`window.__TTE__.arena.statusFx()`)) !== undefined, { message: 'status view mounted', timeout: 60_000 }).toBe(true);
       await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
       await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
       await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
