@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-21
 priority: high
 size: S
@@ -17,3 +17,7 @@ Each merge:queue row does a fresh checkout of about 16,000 files (about 5 min pe
 - ~/claudetmp/mq-runner.log (121,290 lines): 6,727 merge:queue invocations, 542 "Preparing worktree" lines, i.e. about 8% of rows check out at all. Checkout is 16,135 files.
 - Timed here, idle machine: `git worktree add --detach` of HEAD = 3.8 s wall, `worktree remove --force` = 2.0 s (16,140 tracked files). Not the claimed 5 min per row; under heavy load it may be several times slower, but it cannot explain 1016 min of waiting for the oldest of 60 rows.
 - Conclusion: the checkout is not the dominant per-row cost, so no persistent-worktree change was built. The log has no per-row timestamps, so the real per-row time is unknown; next step is to add start/end timestamps per row to mq-runner.ts (rc=21-hint branch also edits it, so sequence after that) and find the real cost (the `tsc -b` cheap check, `pnpm install`/test steps, lock waits, or runner idle between rows).
+
+## Outcome
+
+Closed without a build (2026-12-22): the measurement above (commit 4ec6f9034) shows the merge-worktree checkout runs on about 8% of rows and takes about 4 s idle, so it is not the dominant per-row cost. Per-row timings are tracked by mq-runner-row-timings-1221.
