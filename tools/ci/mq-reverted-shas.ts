@@ -53,3 +53,9 @@ export function revertedRefusal(repo: string, branch: string, text: string): str
   if (hits.length === 0) return undefined;
   return `mq-add: REFUSED ${branch}: contains merge-queue-reverted commit(s) not on main (rc=21):\n${hits.map((e) => `  ${e.sha.slice(0, 9)} (branch ${e.branch})`).join('\n')}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` onto fresh main (MQ_ADD_ALLOW_REVERTED=1 overrides).`;
 }
+
+/** Merge-time twin of `revertedRefusal`: the same rules, worded for merge:queue (EXIT_REVERTED_SHA). MQ_ADD_ALLOW_REVERTED=1 overrides, as at mq-add. */
+export function premergeRevertedRefusal(repo: string, branch: string, text: string, env: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (env.MQ_ADD_ALLOW_REVERTED === '1') return undefined;
+  return revertedRefusal(repo, branch, text)?.replace(/^mq-add: REFUSED/, 'merge:queue: REFUSED (queued before the revert)');
+}
