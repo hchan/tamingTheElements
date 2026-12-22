@@ -1,6 +1,6 @@
 ---
 title: Trim tests/e2e/keyboard.spec.ts runtime by 30% without dropping assertions
-status: brainstorm
+status: idea
 priority: low
 ---
 
