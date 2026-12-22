@@ -17,7 +17,7 @@
       "titleIncludes": "reduced motion: no afterimages or trails",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: e2e:flake --repeat 20 whole spec, 100 passed 0 failed (raw-20261221-173432-short-030fdd): load flake, keep watching",
       "status": "open",
       "tier": "P2"
     },
@@ -26,7 +26,7 @@
       "titleIncludes": "the KO punches the camera in past the pan framing",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); stress 2026-12-21: e2e:flake --repeat 20 whole spec, 100 passed 0 failed (raw-20261221-180157-short-10c83d): load flake, keep watching",
       "status": "open",
       "tier": "P1"
     },

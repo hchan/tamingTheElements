@@ -25,17 +25,27 @@ import { tagTargets, teamMembers } from '../swap';
 import { endAssist } from './assist-phase';
 import { isFree } from './stun';
 
+/** The game tick at which `team`'s next assist call is allowed (`AssistT.readyAt`); 0 when the assist block is absent (flag yAssist off). Pure. */
+export function assistReadyAt(world: SimWorld, team: number): number {
+  return world.state.assist[ASSIST_TEAM_BASE + team * ASSIST_T + AssistT.readyAt] ?? 0;
+}
+
+/** Game ticks left on `team`'s assist cooldown (0 when ready). The cooldown is an absolute `readyAt` tick, so it needs no per-tick decrement. Pure. */
+export function assistCooldownLeft(world: SimWorld, team: number): number {
+  return Math.max(0, assistReadyAt(world, team) - now(world.state));
+}
+
 /**
  * Who may call an assist (docs/FUN-DESIGN.md 2.31, idea `mvc-assists-and-tag`): `team`'s active hero is free (`isFree`), no
  * super freeze holds the clock (`isFrozen`; hit-stop does not block), a living benched hero exists (`tagTargets`; the
  * active hero is the one in play, so a benched hero is never the one entering), and `now >= cooldownReadyAt`. The cooldown is an
- * argument (`assistStep` passes `AssistT.readyAt`). `enabled` defaults to ASSIST_ENABLED (false); `assistStep` passes true, since
+ * optional argument (default: the team's `AssistT.readyAt`, via `assistReadyAt`; `assistStep` passes it explicitly). `enabled` defaults to ASSIST_ENABLED (false); `assistStep` passes true, since
  * it runs only with the flag yAssist. Pure: reads state only.
  */
 export function assistCallAllowed(
   world: SimWorld,
   team: number,
-  cooldownReadyAt: number,
+  cooldownReadyAt: number = assistReadyAt(world, team),
   enabled: boolean = ASSIST_ENABLED,
 ): boolean {
   if (!enabled) return false;

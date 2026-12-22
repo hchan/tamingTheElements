@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -43,7 +43,7 @@ Progress (2026-11-28, ideas hygiene): 70d86fe09 shipped size slice 2 (Ishimi 150
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: bigger baked art, 3v3 team-size budget, turn rate and swap-in time.
+- Was open (closed 2026-12-20, not built by decision): bigger baked art, 3v3 team-size budget, turn rate and swap-in time.
 
 ## Closed (2026-12-09, giant-heroes-size-for-speed audit)
 
@@ -56,3 +56,9 @@ Not built (each needs a SIM bump and golden re-record, or art approval; not wort
 - Bigger baked art for giants (sprites scale the baked frame with the box); art-director gated.
 
 Follow-up, only if revived: file one new idea per item above.
+
+Closed 2026-12-20: `src/core/data/size.ts` exists on main and commit 70d86fe09 (size slice 2, SIM 45) is in history; the not-built items above stay un-built by decision.
+
+## Outcome
+
+Shipped per-character size trading speed for strength (SIM 41 and 45). Pinned by `src/core/data/size.test.ts` (3x and 4x curves, Snag root scaling).

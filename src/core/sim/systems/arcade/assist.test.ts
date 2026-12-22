@@ -5,9 +5,9 @@ import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
-import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityFlag, World as W } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ASSIST_T, ASSIST_TEAM_BASE, AssistT, ArcadeE, ArcadeW, EntityFlag, World as W } from '../../state';
 import type { SimWorld } from '../../world';
-import { assistCallAllowed, assistRowFor } from './assist';
+import { assistCallAllowed, assistCooldownLeft, assistReadyAt, assistRowFor } from './assist';
 import { skipIntro } from './round-testkit';
 
 /** Team 1: Pax (entity 2, active) and Curomo (3, bench). */
@@ -52,6 +52,34 @@ describe('assistCallAllowed', () => {
     const w = duel();
     expect(ok(w, now(w.state) + 1)).toBe(false);
     expect(ok(w, now(w.state))).toBe(true);
+  });
+});
+
+describe('assist cooldown state', () => {
+  it('reads zero from a missing assist block and leaves the hash alone', () => {
+    const w = duel();
+    expect(w.state.assist.length).toBe(0);
+    const h = hash(w.state);
+    expect(assistReadyAt(w, 1)).toBe(0);
+    expect(assistCooldownLeft(w, 1)).toBe(0);
+    expect(hash(w.state)).toBe(h);
+  });
+  it('defaults the cooldown argument to the team readyAt in state', () => {
+    const w = createMatch({
+      simVersion: 18, seed: 4, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, yAssist: true }, chapter: 1, difficulty: 1,
+      p1: ['sindarosa', 'cyclonius'].map((c) => ({ character: characterId(c), xp: 1 })),
+      p2: ['pax', 'curomo'].map((c) => ({ character: characterId(c), xp: 1 })),
+    });
+    skipIntro(w);
+    const at = ASSIST_TEAM_BASE + 1 * ASSIST_T + AssistT.readyAt;
+    expect(assistCallAllowed(w, 1, undefined, true)).toBe(true);
+    w.state.assist[at] = now(w.state) + 30;
+    expect(assistReadyAt(w, 1)).toBe(now(w.state) + 30);
+    expect(assistCooldownLeft(w, 1)).toBe(30);
+    expect(assistCooldownLeft(w, 0)).toBe(0);
+    expect(assistCallAllowed(w, 1, undefined, true)).toBe(false);
+    w.state.assist[at] = now(w.state);
+    expect(assistCallAllowed(w, 1, undefined, true)).toBe(true);
   });
 });
 
