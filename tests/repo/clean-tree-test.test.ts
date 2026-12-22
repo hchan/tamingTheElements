@@ -43,7 +43,7 @@ describe('clean worktree', () => {
     const tree = join(ROOT, '.scratch/clean-tree/tree');
     writeFileSync(join(tree, 'stray.txt'), 'x');
     expect(withCleanWorktree(ROOT, (dir) => existsSync(join(dir, 'stray.txt')))).toBe(false);
-  }, 120_000);
+  });
 
   it('contains tracked files of HEAD', () => {
     expect(withCleanWorktree(ROOT, (dir) => existsSync(join(dir, 'tools/ci/run-ledger.ts')))).toBe(true);
