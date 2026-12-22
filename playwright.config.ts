@@ -6,6 +6,10 @@ assertBrowserSlot();
 // E2E_PORT overrides the per-checkout default port (tools/ci/e2e-port.ts), so worktrees run side by side.
 const PORT = e2ePort(process.cwd());
 
+// Opt-in small viewport (ideas/brainstorm/e2e-30min-small-viewport-1221.md): SwiftShader renders on the CPU, so cost scales with pixel count.
+// Only specs that never read or depend on the page size belong here; everything else keeps Playwright's default 1280x720.
+const SMALL_VIEWPORT_SPECS = [/arcade\.spec\.ts$/, /arcade-super\.spec\.ts$/, /tester-mode\.spec\.ts$/];
+
 export default defineConfig({
   testDir: 'tests/e2e',
   // Default 1 everywhere; the PC full lane sets TTE_E2E_WORKERS=4 (tools/ci/pc-job.ts LANES, docs/TESTING.md).
@@ -27,7 +31,10 @@ export default defineConfig({
       args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     },
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: SMALL_VIEWPORT_SPECS },
+    { name: 'chromium-small', use: { browserName: 'chromium', viewport: { width: 640, height: 360 } }, testMatch: SMALL_VIEWPORT_SPECS },
+  ],
   webServer: {
     // tools/ci/e2e-server.ts builds with `--mode test` (compiles in window.__TTE__; production builds never contain it), then runs
     // `vite preview` supervised: a dead server is logged to .scratch/e2e-server.log and restarted (ideas/done/e2e-webserver-health.md).

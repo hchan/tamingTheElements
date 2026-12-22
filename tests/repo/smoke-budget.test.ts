@@ -40,7 +40,7 @@ describe('@smoke set', () => {
   });
 
   it('runs in chromium only', () => {
-    for (const s of specs) expect(s.tests.map((t) => t.projectName), s.title).toEqual(['chromium']);
+    for (const s of specs) expect(s.tests.map((t) => t.projectName), s.title).toEqual([expect.stringMatching(/^chromium(-small)?$/)]);
   });
 
   it('covers the core path: boot, menu, versus, desktop viewports (online has no @smoke spec: the quick-match spec builds its own bundle and takes minutes)', () => {
