@@ -1,6 +1,10 @@
 ---
 title: Trim tests/e2e/victory-still.spec.ts by 30% without dropping assertions
 status: done
+added: 2026-12-21
+size: S
+sim: no
+class: process
 priority: high
 ---
 
