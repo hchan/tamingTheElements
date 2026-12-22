@@ -89,12 +89,21 @@ export async function goToHash(page: Page, hash: string): Promise<void> {
   await waitForRoute(page, hash);
 }
 
-/** Selects the first `count` garrison rows, presses the mode button and waits for the paused arena. */
+/**
+ * Selects the first `count` garrison rows, presses the mode button and waits for the paused arena.
+ * `flags` are extra `?ff=` flags (e.g. `fastAnnounce`) merged into the URL without a reload before the battle starts; default none.
+ */
 export async function startBattle(
   page: Page,
   mode: 'enterBattlegroundContainer' | 'enterPracticeContainer' | 'enterPortalContainer',
   count = 1,
+  flags: readonly string[] = [],
 ): Promise<void> {
+  if (flags.length > 0) {
+    await page.evaluate(
+      `(() => { const u = new URL(window.location.href); const have = (u.searchParams.get('ff') ?? '').split(',').filter(Boolean); u.searchParams.set('ff', [...have, ...${JSON.stringify(flags)}].join(',')); history.replaceState(null, '', u); })()`,
+    );
+  }
   await goToHash(page, '#garrison');
   const rows = page.locator('#garrisonTable .garrisonRow');
   for (let i = 0; i < count; i++) await rows.nth(i).click();
