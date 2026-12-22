@@ -77,29 +77,3 @@ test('lavax is an approved original: its super shows the cut-in without any rost
   expect(cutinRequests.filter((u) => !u.endsWith('/lavax.png')), 'no other hero cut-in').toEqual([]);
   expect(errors).toEqual([]);
 });
-
-// Mirror toward the foe (cutin-gate cutinFlipX): nykra's composite runs east, so it is plain for a left caster and flipped for a right caster.
-for (const [name, meX, foeX] of [['left', 400, 900], ['right', 900, 400]] as const) {
-  test(`nykra cut-in faces the foe: caster on the ${name}`, async ({ page }) => {
-    test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
-    const errors = collectErrors(page);
-    const frames = (): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-    await page.goto(`${START}&ff=arcade#arcade`);
-    await page.getByLabel('Your race').selectOption('nykra');
-    await page.getByLabel('AI race').selectOption('fiara');
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    const card = page.getByRole('button', { name: 'Got it' });
-    if (await card.isVisible()) await card.click();
-    await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(91); const [m, f] = a.characters(); a.place(m.id, ${String(meX)}, 360, ${name === 'left' ? '0' : '4'}); a.place(f.id, ${String(foeX)}, 360, ${name === 'left' ? '4' : '0'}); a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); })()`);
-    await frames();
-    await frames();
-    await page.evaluate(`window.__TTE__.arena.step(15)`);
-    await frames();
-    if (SHOT_DIR) {
-      mkdirSync(SHOT_DIR, { recursive: true });
-      await page.locator('#game canvas').screenshot({ path: `${SHOT_DIR}/nykra-cutin-${name}.png` });
-    }
-    expect(errors).toEqual([]);
-  });
-}

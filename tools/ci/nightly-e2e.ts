@@ -38,7 +38,7 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -309,6 +309,7 @@ export function collect(d: Deps): number {
   if (died.length > 0) {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
+  if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`));
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
   if (isJobLost(next)) submitRetryOn(d, tierOf(next));

@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { SPEC_RE, grepFor, matches, parsePositive, stemOf, stemSpecs } from './touched-specs-match';
 
-export { globToRegExp, grepFor, maxOrphans, orphanMessage, orphanSpecs, parsePositive } from './touched-specs-match';
+export { globToRegExp, grepFor, maxOrphans, mentionsDir, orphanMessage, orphanSpecs, parsePositive } from './touched-specs-match';
 
 export type Area = { area: string; globs: string[]; specs: string[]; narrow?: 'stem' };
 export type Rules = {

@@ -1,4 +1,5 @@
 import { SIM_VERSION } from '@core/index';
+import { getUiFlags, type UiFlags } from '../platform/flags';
 import { guestTokenStore } from '../platform/guest-token-store';
 import { onlineConfig } from '../net/ws/config';
 import type { LobbyDeps } from './online-lobby';
@@ -22,6 +23,8 @@ export interface QuickDeps {
   readonly liveLobby?: { readonly name: () => string };
   /** Where the editable display name is saved; absent = no name field on the screen. */
   readonly nameStorage?: NameStorage;
+  /** Dev flag `?ff=vsMontage` (default off): plays the match-end montage on the result heading. */
+  readonly flags?: Pick<UiFlags, 'vsMontage'>;
 }
 
 export function browserDeps(): QuickDeps {
@@ -49,6 +52,7 @@ export function browserDeps(): QuickDeps {
     },
     storage: safeStorage(),
     nameStorage: safeStorage(),
+    flags: getUiFlags(window.location.search),
     liveLobby: { name: () => ensureDisplayName(safeStorage(), (n) => Math.floor(Math.random() * n)) },
   };
 }
