@@ -58,11 +58,11 @@ export function filesOverlap(a: string, b: string): boolean {
   return false;
 }
 
-/** Pure: one line per other live claim whose recorded files/globs overlap `b.files` (exit 23); empty without --files. */
-export function overlapHolders(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
+/** Pure: one line per other live claim whose recorded files/globs overlap `b.files` (exit 23); empty without --files. A holder whose branch is already in the merge queue (`queued`) is done and is skipped; shared files and the sim slot stay held until it lands. */
+export function overlapHolders(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number, queued: ReadonlySet<string> = new Set()): string[] {
   const out: string[] = [];
   for (const o of others) {
-    if (o.slug === b.slug || now - o.since > CLAIM_STALE_MS) continue;
+    if (o.slug === b.slug || queued.has(o.slug) || now - o.since > CLAIM_STALE_MS) continue;
     const hit = b.files.filter((f) => o.files.some((g) => filesOverlap(f, g)));
     if (hit.length) out.push(`files overlap with running claim ${o.slug}: ${hit.map(normFile).join(', ')}`);
   }

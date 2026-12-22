@@ -31,6 +31,19 @@ export function healDeletedTests(branch: string, d: HealDeps): boolean {
   return d.restore(wt, deleted);
 }
 
+export interface RetryDeps {
+  worktreeOf: (branch: string) => string | undefined;
+  mergeMain: (wt: string) => boolean;
+}
+
+/** rc 20 (silent revert): merge main into the branch once and requeue. True when the row should be re-run; a second rc 20 for the same branch returns false. */
+export function retrySilentRevert(branch: string, retried: Set<string>, d: RetryDeps): boolean {
+  if (retried.has(branch)) return false;
+  retried.add(branch);
+  const wt = d.worktreeOf(branch);
+  return wt !== undefined && d.mergeMain(wt);
+}
+
 const git = (args: string[], cwd?: string): { ok: boolean; out: string } => {
   const r = spawnSync('git', args, { encoding: 'utf8', cwd });
   return { ok: r.status === 0, out: r.stdout ?? '' };

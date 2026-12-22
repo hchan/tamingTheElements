@@ -51,10 +51,11 @@ const shotPath = (name: string, fallback: string): string => {
   return out ? `${out}/${name}.png` : fallback;
 };
 
+// Reduced motion is sampled once (fire): the mark/burst element routing is sim-level and runs per element in full motion.
 for (const reduced of [false, true]) {
   test.describe(reduced ? 'reduced motion' : 'full motion', () => {
     test.use({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    for (const [element, hero] of CASES) {
+    for (const [element, hero] of reduced ? CASES.slice(0, 1) : CASES) {
       test(`${element}: plain hit and super burst render per element`, async ({ page }, info) => {
         const errors = collectErrors(page);
         await open(page, hero);

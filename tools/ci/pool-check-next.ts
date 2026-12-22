@@ -152,10 +152,11 @@ export function partitionNext(
 }
 
 /** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h owner, i relay` (zero reasons omitted; `hidden 0` when none). */
-export function hiddenLine(h: Record<HideReason, number>): string {
+export function hiddenLine(h: Record<HideReason, number>, simHolder?: string): string {
   const keys = Object.keys(h) as HideReason[];
   const total = keys.reduce((n, k) => n + h[k], 0);
-  const parts = keys.filter((k) => h[k] > 0).map((k) => `${String(h[k])} ${k}`);
+  // While the single sim slot is held, name the holder on the sim-yes part and say how many hidden briefs unblock when it frees.
+  const parts = keys.filter((k) => h[k] > 0).map((k) => (k === 'sim-yes' && simHolder ? `${String(h[k])} sim-yes (sim slot held by ${simHolder}; ${String(h[k])} unblock when it frees)` : `${String(h[k])} ${k}`));
   return total ? `hidden ${String(total)}: ${parts.join(', ')}` : 'hidden 0';
 }
 

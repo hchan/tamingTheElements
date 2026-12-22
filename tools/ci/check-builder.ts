@@ -15,6 +15,7 @@ import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
 import { dataFileTests } from './data-file-tests';
 import { domAffectedTests, loadUiSources } from './dom-affected-tests';
+import { precheckSteps, precheckThenSubmit } from './check-builder-precheck';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { queueLength, runWithRc124Requeue } from './rc124-requeue';
@@ -22,6 +23,7 @@ import { cacheFile, readCache } from './pc-probe';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
+import { runWithResultFile } from './check-builder-result';
 import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -119,16 +121,24 @@ export function cachedQueueLength(root: string): number | undefined {
   try { return queueLength(readCache(cacheFile(root), Date.now(), 120)?.queued); } catch { return undefined; }
 }
 
-/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed); undefined when fresh or unknown. */
-export function staleBaseLine(behind: number, allow = false): string | undefined {
-  if (!(behind > 0) || allow) return undefined;
+/** One-line refusal when HEAD lacks commits of main (a stale base shows reds main already fixed) or the count could not be measured (undefined); undefined when fresh or allowed. */
+export function staleBaseLine(behind: number | undefined, allow = false): string | undefined {
+  if (allow) return undefined;
+  if (behind === undefined) return 'check:builder: could not measure commits behind main (git failed); merge main and retry, or set TTE_GATE_ALLOW_STALE=1.';
+  if (!(behind > 0)) return undefined;
   return `check:builder: branch is ${String(behind)} commit(s) behind main; run git merge main first (TTE_GATE_ALLOW_STALE=1 to skip).`;
 }
 
-function behindMain(): number {
+/** Commits HEAD lacks from main; undefined when git throws or prints a non-number. */
+export function parseBehind(out: string): number | undefined {
+  const n = Number(out.trim());
+  return out.trim() !== '' && Number.isFinite(n) ? n : undefined;
+}
+
+function behindMain(): number | undefined {
   try {
-    return Number(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-  } catch { return 0; }
+    return parseBehind(execFileSync('git', ['rev-list', '--count', 'HEAD..main'], { encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] }));
+  } catch { return undefined; }
 }
 
 /** --pc-only: record the submitted job in the tte-gate ledger so coord:tick can collect the verdict after this wrapper dies (builder-gate-ledger.ts). Best effort. */
@@ -143,7 +153,7 @@ export function ledgerDeps(d: ReturnType<typeof realPcDeps>, subject: string | u
         const repo = repoRoot();
         const git = (a: string[]): string => execFileSync('git', a, { cwd: repo, encoding: 'utf8', timeout: 30_000 }).trim();
         const dir = resolve(git(['rev-parse', '--path-format=absolute', '--git-common-dir']), 'tte-gate');
-        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, owner: ownerId(process.env, repo), submittedAt: Date.now(), ...(subject !== undefined ? { subject } : {}) });
+        appendRow(dir, { jobId: id, branch: git(['rev-parse', '--abbrev-ref', 'HEAD']), sha: d.sha, owner: ownerId(process.env, repo), submittedAt: Date.now(), waiterPid: process.pid, ...(subject !== undefined ? { subject } : {}) });
       } catch { /* the ledger is an extra; the wrapper still waits */ }
     },
   };
@@ -189,6 +199,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
   if (pcOnly && !plan.risky) { console.log('check:builder: not a risk row; use check:pc'); return 2; }
   if (plan.risky) {
+    // Local eslint of changed files plus the affected repo tests (gate:fast's selector) before any PC round (risk-gate-local-precheck-1220).
+    const local = precheckThenSubmit(precheckSteps(changed, base, (live) => repoGuardTests(live)), (st) => spawnSync('corepack', ['pnpm', ...st.args], { stdio: 'inherit', env: loadEnv(), timeout: 300_000 }).status ?? 1, () => 0);
+    if (!local.submit) { console.log(`check:builder FAIL: local precheck step ${local.failed ?? '?'} (failing file:line or test names above); nothing submitted`); return local.status || 1; }
     const pre = preflightGuards(changed, realGuardRun);
     if (!pre.submit) { console.log(`check:builder FAIL: repo guards before the PC submit (${pre.guards.join(' ')}); nothing submitted`); return pre.status || 1; }
   }
@@ -220,4 +233,4 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   return 0;
 }
 
-if (process.argv[1]?.endsWith('check-builder.ts')) void main().then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('check-builder.ts')) void runWithResultFile(() => main()).then((c) => process.exit(c));

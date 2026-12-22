@@ -8,6 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { HANG_EXIT, HANG_IDLE_SEC } from './vitest-hang-detect';
+import { BESIDE_MAX_LOAD, FULL_HOLDER, SLOT_B, VIEW_SH } from './pc-lane-concurrency';
 
 /** Header of health.csv (sampled every 30 s by job.sh; cores is nproc, constant per run). */
 export const HEALTH_HEADER = 'ts,load1,memavail_mb,gpu_temp,gpu_util,cores';
@@ -43,10 +44,15 @@ export interface Lane {
   hardSec: number;
 }
 
+/** Full-lane Playwright workers and retries (owner 2026-12-20: nightly e2e to 30 min; 4 workers plus 1 retry on the PC).
+ * Measured 2026-12-20: the important tier took 10.9 min on 4 workers on the Mac, against 1.5-2.3 h on the PC's 1 worker. */
+export const FULL_LANE_WORKERS = 4;
+export const FULL_LANE_RETRIES = 1;
+
 export const LANES: Record<LaneName, Lane> = {
   short: { clone: 'lanes/short/tamingTheElements', lock: 'locks/short.lock', port: 7970, tmp: 'tmp/short', workers: 1, waitSec: 45 * 60, hardSec: 40 * 60 },
   unit: { clone: 'lanes/unit/tamingTheElements', lock: 'locks/unit.lock', port: 7980, tmp: 'tmp/unit', workers: 1, waitSec: 10 * 60, hardSec: 25 * 60 },
-  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: 1, waitSec: 3 * 3600, hardSec: 7 * 3600 },
+  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: FULL_LANE_WORKERS, waitSec: 3 * 3600, hardSec: 7 * 3600 },
 };
 
 /** 'e2e' (default): the command runs under browser-slot with the Playwright env. 'gate': the unit-lane gate, no browser. */
@@ -143,7 +149,7 @@ export E2E_PORT=${lane.port} E2E_PAGES_PORT=${lane.port + 1}
 rm -rf "$TMPDIR"; mkdir -p "$TMPDIR"
 export TTE_RESULTS=$OUT
 export PLAYWRIGHT_HTML_OPEN=never
-export PLAYWRIGHT_JSON_OUTPUT_FILE=$OUT/results.json
+${laneName === 'full' ? `export TTE_E2E_RETRIES=${FULL_LANE_RETRIES}\n` : ''}export PLAYWRIGHT_JSON_OUTPUT_FILE=$OUT/results.json
 export PLAYWRIGHT_HTML_OUTPUT_DIR=$OUT/report PLAYWRIGHT_HTML_REPORT=$OUT/report
 export TTE_JOB_ID=${shellQuote(id)} TTE_LANE=${shellQuote(laneName)} TTE_JOB_SHA=${shellQuote(source.sha)}
 # The custom reporter only exists in newer checkouts; an older sha still runs with the stock ones.
@@ -237,7 +243,30 @@ export function jobKey(spec: JobSpec, runLine: string, workers: number): string 
   return createHash('sha256').update(JSON.stringify([spec.kind ?? 'e2e', spec.lane, spec.tree ?? spec.source.sha, line, env, workers])).digest('hex');
 }
 
-export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
+/** Render options. `concurrent` (pc-lane-concurrency-1220; callers pass `!lanesSerial()`): short/unit jobs run beside a full job and unit jobs may use slot b. Default: the old serial job.sh. */
+export interface RenderOpts { concurrent?: boolean }
+
+/** Concurrent unit lane (non-reserved): slot a unless the gate's pending marker reserves it, else slot b when tte_admit allows; polls every 15 s. */
+function unitSlotLoop(id: string, waitSec: number): string {
+  return `# Lock: unit slot a, or slot b (${SLOT_B.clone}) beside a busy slot a when tte_admit allows (pc-lane-concurrency-1220).
+while :; do
+  if [ -z "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)" ] && tte_try unit-a >/dev/null; then
+    exec 9>"$LOCK"; flock -n 9 && break
+  fi
+  if why=$(tte_try unit-b); then
+    exec 9>"$BASE/${SLOT_B.lock}"
+    if flock -n 9; then LOCK=$BASE/${SLOT_B.lock}; CLONE=$BASE/${SLOT_B.clone}; export TMPDIR=$BASE/${SLOT_B.tmp}; mkdir -p "$TMPDIR"; echo "unit slot b (beside $(cat "$BASE/locks/unit.lock.holder" 2>/dev/null || echo unknown))"; break; fi
+  fi
+  exec 9>&-
+  echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown) (slot b: \${why:-n/a})"
+  [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
+  sleep 15
+done
+HOLDING=1
+echo ${id} > "$LOCK.holder"`;
+}
+
+export function renderJob(spec: JobSpec, opts: RenderOpts = {}): { jobSh: string; startSh: string } {
   const { id, lane: laneName, source } = spec;
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   for (const k of Object.keys(spec.env)) if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)) throw new Error(`bad env key: ${k}`);
@@ -248,7 +277,8 @@ export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
   const workers = spec.workers ?? lane.workers;
   const words = spec.command.map(shellQuote);
   if (spec.direct) {
-    words.push('"--reporter=$R"', shellQuote('--trace=retain-on-failure'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
+    const flakeHunt = spec.command.some((w) => w.startsWith('--repeat-each')); // flake hunts keep a trace of every failing attempt
+    words.push('"--reporter=$R"', shellQuote(flakeHunt ? '--trace=retain-on-failure' : '--trace=on-first-retry'), `"${OUT_FLAG}"`, shellQuote(`--workers=${workers}`));
   }
   const cmdLine = words.join(' ');
   const envLines = Object.entries(spec.env).map(([k, v]) => `export ${k}=${shellQuote(v)}`);
@@ -259,6 +289,10 @@ export function renderJob(spec: JobSpec): { jobSh: string; startSh: string } {
 
   const reserved = spec.reserved === true;
   if (reserved && laneName !== 'unit') throw new Error('reserved jobs run in the unit lane');
+  // Concurrent: short/unit jobs (never full, never the reserved gate) admit at BESIDE_MAX_LOAD and check the short/unit cap.
+  const beside = opts.concurrent === true && !reserved && laneName !== 'full';
+  const maxLoad = beside ? BESIDE_MAX_LOAD : 10;
+  const unitSlots = beside && laneName === 'unit';
   const fetchSource = fetchSourceLines(source);
   const key = jobKey(spec, gate ? (spec.checkCommand ?? (spec.fast ? gateFastCommand(spec.fastBase) : GATE_COMMAND)) : cmdLine, workers);
 
@@ -303,7 +337,7 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   # Last line of the job log: a run that dies without a summary still says its exit, elapsed time, free RAM and disk.
   echo "job end rc=$rc after $((SECONDS - T0))s MemAvailable=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)MB disk_free=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')GB"
   [ "$PENDING_MINE" = 1 ] && rm -f "$PENDING"
-  # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
+${reserved ? `  [ "$HOLDING" = 1 ] && [ "$(cat "$BASE/${FULL_HOLDER}" 2>/dev/null)" = ${shellQuote(id)} ] && rm -f "$BASE/${FULL_HOLDER}"\n` : ''}  # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
   [ "$HOLDING" = 1 ] && pkill -f -- "--user-data-dir=$TMPDIR" 2>/dev/null
   status done "$rc" "$res"
   kill -TERM -- "-$PGID" 2>/dev/null
@@ -313,7 +347,7 @@ fail() { finish "$1"; }
 trap 'fail 143' TERM INT
 trap 'finish $?' EXIT
 status queued 0 pending
-
+${beside ? `${VIEW_SH}\n` : ''}
 # 1. Queue: the RAM${reserved ? '' : ', load'} guard${reserved ? '' : 's'} first (no lane lock held while waiting), then the lane lock, then disk.
 mkdir -p "$(dirname "$LOCK")" "$TMPDIR"
 GW=$SECONDS
@@ -327,17 +361,17 @@ done
 touch "$PENDING"; PENDING_MINE=1` : `while :; do
   load=$(cut -d. -f1 /proc/loadavg)
   mem=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
-  if [ "$load" -le 10 ] && [ "$mem" -ge ${minMemKb} ]; then break; fi
+  if [ "$load" -le ${maxLoad} ] && [ "$mem" -ge ${minMemKb} ]${beside && laneName === 'short' ? ' && tte_try short >/dev/null' : ''}; then break; fi
   [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: load $load, MemAvailable $mem kB"; fail 95; }
   sleep 15
 done
-${laneName === 'unit' ? `# A fresh gate-pending marker means the reserved gate job waits for this lane: do not take the lock ahead of it.
+${unitSlots ? unitSlotLoop(id, waitSec) : laneName === 'unit' ? `# A fresh gate-pending marker means the reserved gate job waits for this lane: do not take the lock ahead of it.
 while [ -n "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)" ]; do
   echo "unit lane reserved for the gate job"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: gate job has the lane reserved"; fail 95; }
   sleep 15
 done` : ':'}`}
-exec 9>"$LOCK"
+${unitSlots ? '' : `exec 9>"$LOCK"
 until flock -w ${Math.min(60, waitSec)} 9; do
   echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown)"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
@@ -345,7 +379,7 @@ until flock -w ${Math.min(60, waitSec)} 9; do
 done
 HOLDING=1
 echo ${id} > "$LOCK.holder"
-${reserved ? 'rm -f "$PENDING"; PENDING_MINE=0\n' : ''}[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
+`}${reserved ? `rm -f "$PENDING"; PENDING_MINE=0\necho ${id} > "$BASE/${FULL_HOLDER}"\n` : ''}[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
 TQ=$((SECONDS - T0)); T1=$SECONDS; status syncing 0 pending
 
 # 2. Sync the source into the lane clone.

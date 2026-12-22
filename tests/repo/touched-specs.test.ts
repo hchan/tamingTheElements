@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redBlock } from '../../tools/ci/gate-red';
 import { diffDurations, renderDurations, staleSrcTests, summarize, type PwResults } from '../../tools/ci/e2e-durations';
-import { buildImporters, buildTestsIn, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
+import { buildImporters, buildTestsIn, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, mentionsDir, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
 
 const rules = loadRules();
 const durations = loadDurations();
@@ -225,12 +225,19 @@ describe('touched-specs.json', () => {
     });
     for (const f of listSpecs()) {
       const src = readFileSync(`tests/e2e/${f}`, 'utf8');
-      for (const d of dirs) expect(src.includes(d), `${f} mentions ${d}`).toBe(false);
+      for (const d of dirs) expect(mentionsDir(src, d), `${f} mentions ${d}`).toBe(false);
     }
     // fixtures/legacy and tools/assets/png-lite.ts are used by e2e, so they must not be noE2e-only.
     const helpers = readFileSync('tests/e2e/parity/helpers.ts', 'utf8');
     expect(helpers).toContain('fixtures/legacy');
     expect(rules.noE2e.some((g) => /fixtures\/\{[^}]*legacy/.test(g) || g === 'tests/fixtures/legacy/**')).toBe(false);
+  });
+  it('mentionsDir ignores comments and still flags real uses', () => {
+    expect(mentionsDir("// see tests/repo/a.test.ts\ntest('x', () => {});", 'tests/repo')).toBe(false);
+    expect(mentionsDir('/* tests/repo/a.test.ts\n tests/repo/b */ const a = 1;', 'tests/repo')).toBe(false);
+    expect(mentionsDir("const a = 1; // tests/repo/a", 'tests/repo')).toBe(false);
+    expect(mentionsDir("import x from '../repo/x'; readFileSync('tests/repo/a.json');", 'tests/repo')).toBe(true);
+    expect(mentionsDir("const u = 'http://x'; readFileSync('tests/repo/a.json');", 'tests/repo')).toBe(true);
   });
   it('keeps the transport files out of the infra list', () => {
     for (const f of ['tools/ci/e2e-route.ts', 'tools/ci/gate.ts', 'tools/ci/pc-job.ts']) expect(rules.infra.some((g) => globToRegExp(g).test(f))).toBe(false);

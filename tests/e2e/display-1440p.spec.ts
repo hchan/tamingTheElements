@@ -1,14 +1,11 @@
-import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Long-gate (no @smoke tag), headless via the router: the game at 2560x1440 (Display Size Smallest and Largest) and 1920x1080
 // renders the backing store at the 1440p cap (1x DPR) or 1080p, keeps the canvas inside the window and the menu un-clipped.
-// Screenshots go to .scratch/display-1440p for a human look.
+// Batch 5: the 2560 Smallest case and the screenshots are gone (same code path as 2560 Largest; no assertion read the shots).
 
-const SHOTS = join(process.env['SHOT_DIR'] ?? join(process.cwd(), '.scratch'), 'display-1440p'); // SHOT_DIR: the router copies it back from the PC
 // Display Size Smallest (1) and Largest (1.6) as the settings screen applies them (`applyUiScale`): --canvas-fraction = scale / 1.6, min 0.625.
 const SIZES = [['smallest', 0.625], ['largest', 1]] as const;
 
@@ -22,20 +19,18 @@ async function menuIsInside(page: Page): Promise<void> {
 }
 
 const CASES = [
-  { w: 2560, h: 1440, backing: [2560, 1440], sizes: SIZES },
+  { w: 2560, h: 1440, backing: [2560, 1440], sizes: [SIZES[1]] },
   { w: 1920, h: 1080, backing: [1920, 1080], sizes: [SIZES[1]] },
 ] as const;
 
 for (const c of CASES) {
   for (const [name, fraction] of c.sizes) {
     test(`${String(c.w)}x${String(c.h)} display size ${name}: menu and match fit, backing ${String(c.backing[0])}x${String(c.backing[1])}`, async ({ page }) => {
-      mkdirSync(SHOTS, { recursive: true });
       const errors = collectErrors(page);
       await page.setViewportSize({ width: c.w, height: c.h });
       await page.goto(`${START}#arcade`);
       await setFraction(page, fraction);
       await menuIsInside(page);
-      await page.screenshot({ path: join(SHOTS, `menu-${String(c.w)}-${name}.png`) });
       await page.getByLabel('Your race').selectOption('fiara');
       await page.getByLabel('AI race').selectOption('sindarosa');
       await page.getByRole('button', { name: 'Fight!' }).click();
@@ -60,7 +55,6 @@ for (const c of CASES) {
         expect(r.x + r.size).toBeLessThanOrEqual(1281);
         expect(r.y + r.size).toBeLessThanOrEqual(721);
       }
-      await page.screenshot({ path: join(SHOTS, `match-${String(c.w)}-${name}.png`) });
       expect(errors).toEqual([]);
     });
   }

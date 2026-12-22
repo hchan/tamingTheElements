@@ -26,6 +26,7 @@ import { freemem, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { PcError } from './pc-remote';
 import { flagFileFor, flagVerdict } from './pc-flag';
 import { cacheFile, probe as realProbe, keyOf, noteExit, readCache, writeCache } from './pc-probe';
@@ -38,7 +39,7 @@ import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from 
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
-import { headMismatchTag, headWarn, ranOnTail, shaMismatch } from './e2e-run-sha';
+import { headMismatchTag, headWarnAtSubmit, ranOnTail, shaMismatch } from './e2e-run-sha';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { appendE2eRed } from './e2e-red-inbox';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
@@ -61,6 +62,8 @@ export interface RunInfo {
   badSha?: boolean;
   /** The sha the PC job tested, kept only when it is not HEAD nor a same-tree snapshot (badSha): the result file and red inbox name it, never HEAD. */
   badRanSha?: string | undefined;
+  /** HEAD captured when the run started (before any submit): the proof sha is judged against this, not the HEAD at the end of the run. */
+  submitHead?: string | undefined;
 }
 export const RESULT_FILE = '.scratch/e2e-result.json';
 
@@ -68,7 +71,7 @@ export const RESULT_FILE = '.scratch/e2e-result.json';
 export function writeE2eResult(cwd: string, code: number, info: RunInfo): void {
   try {
     const g = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
-    const head = g.status === 0 ? g.stdout.trim() : 'unknown';
+    const head = info.submitHead ?? (g.status === 0 ? g.stdout.trim() : 'unknown');
     const ran = info.badRanSha ?? /ran ([0-9a-f]{7,40})/.exec(info.shaMismatch ?? '')?.[1];
     const r = e2eResult(ran && ran !== head ? RUN_SHA_MISMATCH : code, { runSha: ran ?? head, headSha: head, machine: info.machine, lane: info.lane });
     mkdirSync(resolve(cwd, '.scratch'), { recursive: true });
@@ -124,20 +127,20 @@ const headOf = (cwd: string): string | undefined => git1(cwd, 'rev-parse', 'HEAD
 const baseOf = (d: Deps, cwd: string, ran: string | undefined): string | undefined => (ran ? (d.parentOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^`)))(ran, cwd) : undefined);
 
 /** Prints the WARN when the tested sha is not the worktree HEAD (a snapshot of the same tree is fine). */
-function warnHead(d: Deps, cwd: string, ran: string | undefined): boolean {
-  const head = headOf(cwd);
+function warnHead(d: Deps, cwd: string, ran: string | undefined, submitHead: string | undefined): boolean {
+  const head = submitHead ?? headOf(cwd);
   const treeRan = ran ? (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd) : undefined;
-  const w = headWarn(ran, head, treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}'), baseOf(d, cwd, ran));
+  const w = headWarnAtSubmit(ran, head, headOf(cwd), treeRan !== undefined && head !== undefined && treeRan === git1(cwd, 'rev-parse', `${head}^{tree}`), baseOf(d, cwd, ran));
   if (w) d.err.write(`${w}\n`);
   return w !== undefined;
 }
 
 /** The worktree HEAD when the tested sha is a different commit with the same tree (a snapshot of the worktree), else undefined; feeds the `= snapshot of HEAD` note on the `e2e ran on:` line. */
-function snapshotHead(d: Deps, cwd: string, ran: string | undefined): string | undefined {
-  const head = headOf(cwd);
+function snapshotHead(d: Deps, cwd: string, ran: string | undefined, submitHead: string | undefined): string | undefined {
+  const head = submitHead ?? headOf(cwd);
   if (!ran || !head || !shaMismatch(head, ran)) return undefined;
   const treeRan = (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd);
-  return treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}') ? head : undefined;
+  return treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', `${head}^{tree}`) ? head : undefined;
 }
 
 /** A green PC run that tested another sha than the worktree HEAD is exit 99 (RUN_SHA_MISMATCH), never a pass (idea remote-e2e-tests-worktree-head). Non-zero codes stay. */
@@ -206,11 +209,11 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
   }
   if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
   if (note.id && info) {
-    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, code);
+    info.badSha = warnHead(d, cwd, note.ran, info?.submitHead) || !!note.shaMismatch || unknownSha(note, code);
     if (info.badSha) info.badRanSha = note.ran;
     code = shaGate(code, info.badSha);
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -220,6 +223,7 @@ const abortCode = (view: PcView | undefined): number => (view?.state === 'down' 
 /** The decide loop for a run (not admin): probe, decide, then run on the PC, run on the Mac or wait, until a final exit. */
 export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, signal?: AbortSignal): Promise<number> {
   const info: RunInfo = { machine: 'pc', lane: p.lane ?? (p.full ? 'full' : 'short') };
+  info.submitHead = headOf(cwd);
   const code = await runRoutedCore(p, env, cwd, d, io, signal, info);
   writeE2eResult(cwd, code, info);
   return code;
@@ -259,7 +263,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (r === 'busy') queueBusy = true;
     else if (r !== 'direct') return r;
   }
-  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly };
+  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly, besideFull: !lanesSerial(env, cwd) };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
   let waited = queueBusy ? limits.pcBusyWaitSec : 0;
@@ -333,10 +337,10 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.machine = 'pc';
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
-    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, x);
+    info.badSha = warnHead(d, cwd, note.ran, info?.submitHead) || !!note.shaMismatch || unknownSha(note, x);
     info.badRanSha = info.badSha ? note.ran : undefined;
     // This attempt's job only: a reattach runs the earlier job (lastId); a submit that never happened must not name a previous attempt's job.
-    ranOn = `PC (job ${note.id ?? (step.attach ? lastId : undefined) ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, headOf(cwd), baseOf(d, cwd, note.ran)) : ''}`;
+    ranOn = `PC (job ${note.id ?? (step.attach ? lastId : undefined) ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
@@ -351,6 +355,12 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
 export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
   const dirty = statusPorcelain.split('\n').some((l) => l.trim() !== '' && !l.startsWith('??') && !l.includes('.scratch/'));
   return dirty ? 'worktree has uncommitted changes: the run tests a snapshot, not HEAD; commit first for proof' : undefined;
+}
+
+/** Refusal text when the worktree is dirty, the run is not the full lane and `--allow-dirty` is absent; else undefined. */
+export function dirtyRefusal(dirtyNote: string | undefined, p: Pick<Parsed, 'full' | 'lane' | 'allowDirty'>): string | undefined {
+  if (!dirtyNote || p.allowDirty || p.full || p.lane === 'full') return undefined;
+  return 'refusing to queue: the worktree has uncommitted tracked changes, so the run is NOT proof for HEAD; commit first, or pass --allow-dirty to run the snapshot anyway';
 }
 
 /** Local hour after which a PC run collides with the 23:00 nightly full e2e. */
@@ -381,7 +391,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       return code;
     }
     const remote = defaultRemote(alias as string, env);
-    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
+    const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: (spec) => renderJob(spec, { concurrent: !lanesSerial(process.env, cwd) }), count: realCount, out: process.stdout, err: process.stderr };
     if (queueEnabled(env) || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {
@@ -395,7 +405,9 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     if (p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status) return await runPc(p, env, cwd, d, ctl.signal);
     const dirty = dirtyWorktreeNote(spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' }).stdout ?? '');
-    if (dirty) process.stderr.write(`${dirty}\n`);
+    const dirtyStop = dirtyRefusal(dirty, p);
+    if (dirty) process.stderr.write(`NOT proof for HEAD: ${dirty}\n`);
+    if (dirtyStop) throw new UsageError(dirtyStop);
     const file = cacheFile(cwd);
     const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
     if (flag) {

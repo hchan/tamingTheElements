@@ -5,6 +5,7 @@
  * (<= testLimit tests incl. repeats; run/smoke/pages; not --pc, not --pc-detach) unless TTE_ALLOW_MAC_E2E=1 (`allowMac`).
  * A `fail` step also carries finished runs (exit 0/1/...): `code` is then the final exit code of the call.
  */
+import { BESIDE_MAX_LOAD } from './pc-lane-concurrency';
 import type { LaneName } from './pc-job';
 
 export type { LaneName };
@@ -33,6 +34,8 @@ export interface Ask {
   allowMac: boolean;
   /** TTE_E2E_PC_ONLY=1 or --pc-only: never the Mac; a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set (the router sets pcWaitMaxSec from it), and a stop while down gives 94, not 130. */
   pcOnly?: boolean;
+  /** Lanes run concurrently (pc-lane-concurrency-1220; false under the `.claude/pc-lanes-serial.on` switch): a busy full lane alone does not hold a short job while probe load1 <= BESIDE_MAX_LOAD. */
+  besideFull?: boolean;
 }
 
 export interface LastRun {
@@ -115,6 +118,7 @@ export function shortHold(ask: Ask, view: PcView, waitedSec: number): Step | und
   if (ask.pc || ask.detach || !isLive(view) || ask.lane !== 'short' || waitedSec >= PC_SHORT_HOLD_MAX_SEC) return undefined;
   const hot = view.load1 !== undefined && view.load1 > PC_SHORT_MAX_LOAD;
   if (!hot && view.lanes.full !== 'busy') return undefined;
+  if (!hot && ask.besideFull === true && view.load1 !== undefined && view.load1 <= BESIDE_MAX_LOAD) return undefined;
   const why = hot ? `PC load ${String(view.load1)}/${String(PC_SHORT_MAX_LOAD)}, holding short job` : 'full run holds the PC, holding short job';
   return { do: 'wait', sec: Math.min(BUSY_POLL_SEC, PC_SHORT_HOLD_MAX_SEC - waitedSec), why };
 }
