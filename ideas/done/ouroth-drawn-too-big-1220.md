@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-20
 priority: high
 size: S
@@ -16,4 +16,4 @@ Test: `src/game/views/ouroth-drawn-size.test.ts` (fails on the old main: drawn 4
 
 ## Outcome
 
-Fixed draw-side; test above; row in docs/QA-REGRESSIONS.md.
+Fixed draw-side; test src/game/views/ouroth-drawn-size.test.ts; row in docs/QA-REGRESSIONS.md.
