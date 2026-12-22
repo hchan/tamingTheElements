@@ -5,6 +5,7 @@ priority: low
 size: S
 sim: no
 class: process
+blocked-by: worktree-agent-a70de1c2ea749b7ee (mq-row-timings, queued)
 ---
 
 # mq-time end line for rows that wait or retry
