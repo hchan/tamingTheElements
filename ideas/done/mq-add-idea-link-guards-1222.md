@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 priority: high
 class: process
@@ -13,3 +13,6 @@ Goal: three merges were reverted after the post-merge check for broken idea link
 
 ## Files
 tools/ci/mq-add-guard.ts, tests/repo/mq-add-guard.test.ts
+
+## Outcome
+mq-add checks now run the five idea-link repo tests in one vitest invocation when ideas/, tools/ci/known-red.json, tests/e2e/ or docs/ change (ideaLinkTests, tests/repo/mq-add-guard.test.ts).
