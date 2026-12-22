@@ -38,6 +38,7 @@ vi.mock('../input/keyboard-agent', () => ({
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: (o: PauseOpts) => { pauses.push(o); return { destroy: () => undefined }; } }));
 vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
+  withHistory: <T>(fn: T): T => fn,
   createLiveRegion: () => ({ speak: () => undefined, destroy: () => undefined }),
   Announcer: class { say(): void { /* none */ } },
   announcerOptionsFor: () => ({}),
