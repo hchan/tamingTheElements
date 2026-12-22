@@ -1,0 +1,10 @@
+---
+status: idea
+added: 2026-12-22
+priority: high
+class: process
+---
+
+# Scope the merge-queue repo-tests step for ideas/docs/.claude changes
+
+The post-merge `repo-tests` step of `merge:queue` took 811-827 s per merge (merge-queue runner log, 2026-12-22, measurement) against 5 s for the cheap check, because `repoTestSelection` returned the whole `tests/repo` project whenever any changed path was under ideas/, docs/ or .claude/, and nearly every branch moves an idea file. Select the tests that read those trees instead (data-driven from test source, plus a small explicit list covering the 2026-12-17 and 2026-12-22 reds), keep the full project for config, selector, lockfile and tests/setup changes and for a throwing selection, and prove it with a repo test.
