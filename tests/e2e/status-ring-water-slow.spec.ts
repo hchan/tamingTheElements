@@ -2,13 +2,13 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
+import { framesOnTick as frames } from './support/frames-tick';
 
 // Slow ring (status 6) on the water floor: slow.png drawn desaturated amber/brass with a wider dark outline (plateStyle in src/game/fx/status-ring-art.ts).
 // The stage is forced the way arcade-stage-floors.spec.ts does (Curomo calls its weather). SHOT_DIR=<dir> saves the crops (never needed to pass).
 const WEATHER = 1 << 14;
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
-const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 
 /** Pixels within `tol` (sum of channel differences) of the slow tick colour 0xc8bc8a, counted in the page (string form: the e2e tsconfig has no DOM lib). */
 function tickPixels(page: Page, png: Buffer): Promise<number> {

@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
+import { framesOnTick as frames } from './support/frames-tick';
 
 // Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/done/status-effect-ring-art.md).
 // SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
@@ -15,7 +16,6 @@ const INTRO = 91;
 // Reduced motion: the smallest of the five 5-tick tide windows must stay under this (the timer arc drains a little; the sprite idle frame change is a one-window spike, so the minimum of five skips it). The old bound was the worst idle-noise window + 600, and idle noise measured 0 on the PC, so the bound was 600 in practice; the idle sweep (7 shots) is dropped to keep the test short.
 const HOLD_PX = 600;
 const SHOT_DIR = process.env['SHOT_DIR'];
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const rings = (page: Page): Promise<readonly Ring[] | undefined> => page.evaluate<readonly Ring[] | undefined>(`window.__TTE__.arena.statusFx().then((s) => s && s.rings)`);
 
 async function start(page: Page): Promise<readonly [number, number]> {
