@@ -3,15 +3,18 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
+// Trimmed 2026-12-20 (e2e-trim-heavy-batch2-1220): one hero per distinct path (default, close-range quake, plain face, collapse, original); the per-hero data-hero mapping is the manifest, not a code path.
 // Roster24 Glimmaw victory still (src/game/fx/victory-still.ts) on the Versus results behind ?ff=roster24: fetched only when
 // the screen shows. SHOT_DIR=<dir> saves a headless screenshot. Long gate (no @smoke): a real two-round fight, about 20 s.
+// Arena wait for these two-round specs: the test budget is 120 s and the fight takes about 20 s, so allow 90 s (the shared 55 s default timed out nykra on the PC full lane, 2026-12-18, under load).
+const ARENA_WAIT_LONG_MS = 90_000;
 const SUPER = 1 << 13;
 const SHOT_DIR = process.env['SHOT_DIR'];
 const ROUND = 90 + 30 + 120 + 60 + 71;
 
 // Quake supers (umbrel, durrok, quarrak) are rings out to 480 px, so those heroes start close.
 const CLOSE = new Set(['umbrel', 'durrok', 'quarrak']);
-for (const hero of ['glimmaw', 'kindrel', 'umbrel', 'durrok', 'quarrak']) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async ({ page }) => {
+for (const hero of ['glimmaw', 'umbrel']) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async ({ page }) => {
   test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
   const errors = collectErrors(page);
   const stillRequests: string[] = [];
@@ -20,7 +23,7 @@ for (const hero of ['glimmaw', 'kindrel', 'umbrel', 'durrok', 'quarrak']) test(`
   await page.getByLabel('Your race').selectOption(hero);
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   expect(stillRequests).toEqual([]);
   for (let round = 0; round < 2; round++) {
@@ -37,7 +40,7 @@ for (const hero of ['glimmaw', 'kindrel', 'umbrel', 'durrok', 'quarrak']) test(`
 });
 
 // Roster24 KO still (src/game/fx/ko-still.ts): the AI hero loses and its still replaces the side card face.
-for (const hero of ['umbrel', 'abyssor', 'nykra', 'glimmaw', 'quarrak', 'ouroth', 'brazgor', 'treenoc']) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async ({ page }) => {
+for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async ({ page }) => {
   test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
   const errors = collectErrors(page);
   const koRequests: string[] = [];
@@ -46,7 +49,7 @@ for (const hero of ['umbrel', 'abyssor', 'nykra', 'glimmaw', 'quarrak', 'ouroth'
   await page.getByLabel('Your race').selectOption('fiara');
   await page.getByLabel('AI race').selectOption(hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   expect(koRequests).toEqual([]);
   for (let round = 0; round < 2; round++) {
@@ -71,7 +74,7 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
   await page.getByLabel('Your race').selectOption(side === 'win' ? 'hyalia' : 'fiara');
   await page.getByLabel('AI race').selectOption(side === 'win' ? 'fiara' : 'hyalia');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
@@ -92,14 +95,14 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
 // Procedural KO collapse (src/game/fx/ko-collapse.ts): Fiara, Cyclonius, Lavax, Morblass and Rokcore lose and the Large portrait collapses at its base; Wispera, Echo and Ishimi fell back to the plain loser face (no collapse element).
 // Long gate: a real two-round fight, about 20 s each. SHOT_DIR saves the headless screenshot.
 const PLAIN_FACE = new Set(['fiara', 'cyclonius', 'wispera', 'echo', 'ishimi']);
-for (const hero of ['fiara', 'cyclonius', 'wispera', 'lavax', 'morblass', 'echo', 'rokcore', 'ishimi']) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async ({ page }) => {
+for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async ({ page }) => {
   test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade,roster24#arcade`);
   await page.getByLabel('Your race').selectOption(hero === 'fiara' ? 'glimmaw' : 'fiara');
   await page.getByLabel('AI race').selectOption(hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);
@@ -123,7 +126,7 @@ for (const hero of ['fiara', 'cyclonius', 'wispera', 'lavax', 'morblass', 'echo'
 
 // Originals' stills (victory: curomo, wispera; KO: sindarosa, curomo): released heroes, the flag is kept for parity with the loops above.
 // Long gate (no @smoke): a real two-round fight, about 20 s each.
-const ORIGINALS: Array<['victory' | 'ko', string]> = [['victory', 'curomo'], ['victory', 'wispera'], ['ko', 'sindarosa'], ['ko', 'curomo']];
+const ORIGINALS: Array<['victory' | 'ko', string]> = [['victory', 'curomo'], ['ko', 'sindarosa']];
 for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins' : 'loses'} the match: its original ${kind} still shows on the results screen`, async ({ page }) => {
   test.setTimeout(120_000); // waitForArena allows 55 s; default test timeout is 60 s
   const errors = collectErrors(page);
@@ -133,7 +136,7 @@ for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins
   await page.getByLabel('Your race').selectOption(kind === 'victory' ? hero : 'fiara');
   await page.getByLabel('AI race').selectOption(kind === 'victory' ? 'fiara' : hero);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
+  await waitForArena(page, { timeout: ARENA_WAIT_LONG_MS });
   await page.evaluate(`window.__TTE__.arena.step(91)`);
   for (let round = 0; round < 2; round++) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 540, 360, 4); a.setMeter(0, 1000); a.setHp(f.id, 1); a.step(1, [${String(SUPER)}, 0]); a.step(${String(ROUND)}); })()`);

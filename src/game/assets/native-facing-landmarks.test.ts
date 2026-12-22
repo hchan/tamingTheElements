@@ -19,6 +19,7 @@ const NO_LANDMARK: Record<string, string> = {
   fiara: 'original hand-painted hero, no portrait-rig spec',
   treenoc: 'original hand-painted hero, no portrait-rig spec',
   wispera: 'orb with a single core glow and no head bone; no face side to measure',
+  umbrel: 'judged by how it reads, not by the rig: the head bone is only -10 from the feet (reads front) but the curled tendrils, the sheet\'s only head-like feature, sit on the left, so it reads LEFT (owner report 2026-12-20, third on this hero); NATIVE_FACING declares west',
 };
 
 const RIG = '../../../tools/assets/portrait-rig';
@@ -55,6 +56,12 @@ describe('NATIVE_FACING agrees with rig landmarks', () => {
       else expect(facing, `${hero} face is ${String(dx)} from its feet`).not.toBe('west');
     });
   }
+
+  it('umbrel: the rig says front (within the threshold) but it is declared west by how it reads', () => {
+    const dx = faceDx(readJson('umbrel'));
+    expect(Math.abs(dx ?? 999)).toBeLessThanOrEqual(THRESHOLD);
+    expect(NATIVE_FACING.umbrel).toBe('west');
+  });
 
   it('ouroth: head bone is borderline west (-35) but the eye decides', () => {
     const spec = readJson('ouroth');

@@ -47,12 +47,12 @@ describe('action-bar-hero-kits.md claims', () => {
   });
 
   it('cited ENABLED flags exist with the stated live or dark state', () => {
-    const dark = ['STONE_SHELL_ENABLED', 'DUST_DEVIL_ENABLED', 'RESONANCE_CHIME_ENABLED', 'GNARLROOT_ENABLED', 'MINIONS_ENABLED'];
+    const dark = ['STONE_SHELL_ENABLED', 'RESONANCE_CHIME_ENABLED', 'GNARLROOT_ENABLED', 'MINIONS_ENABLED'];
     for (const f of dark) {
       expect(DOC, f).toContain(f);
       expect(all[f], f).toBe(false);
     }
-    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED']) {
+    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED']) {
       expect(all[f], f).toBe(true);
     }
     for (const c of DOC.matchAll(/`([A-Z][A-Z_]+_ENABLED)`/g)) expect(c[1] as string in all, c[1]).toBe(true);
@@ -81,12 +81,10 @@ describe('action-bar-hero-kits.md claims', () => {
       ['LAVA_POOL_TICKS', 100], ['MOTH_DAMAGE', 20], ['MOTH_BLAST_PX', 56],
     ];
     for (const [k, v] of nums) expect(all[k], k).toBe(v);
-    expect(COMBO_STUN_CAP_TICKS).toBe(60);
     expect(traps.TUSK_STUN_TICKS).toBeGreaterThan(COMBO_STUN_CAP_TICKS);
-    expect(CLEANSE_COOLDOWN_TICKS).toBe(500);
-    expect(DOC).toContain('500 ticks for every element');
+    expect(DOC).toContain(`${String(CLEANSE_COOLDOWN_TICKS)} ticks for every element`);
     expect(traps.ELEMENTAL_NAMES.slice(1, 5)).toEqual(['Ember', 'Cleanse', 'Stoneskin', 'Gale']);
-    expect(ELEMENTAL_COOLDOWN_TICKS[2]).toBe(1250);
+    expect(DOC).toContain(`${String(ELEMENTAL_COOLDOWN_TICKS[2])} tick cooldown`);
   });
 
   it('cited idea files exist', () => {

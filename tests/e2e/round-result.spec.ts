@@ -32,7 +32,7 @@ const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
 
 async function versus(page: Page): Promise<void> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   await expect.poll(async () => (await rounds(page))?.main, { message: 'round banner reads ROUND 1' }).toBe('ROUND 1');

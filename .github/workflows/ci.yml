@@ -25,11 +25,12 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # tests/repo reads the legacy-crafty-1.0 tag (docs/legacy/ARCHIVE.md)
       # corepack must be enabled before setup-node so `cache: pnpm` finds pnpm
       - name: Enable corepack (pnpm from packageManager field)
         run: corepack enable

@@ -12,7 +12,11 @@ import { acquireLease, releaseLease } from './lease';
 import { basename, dirname, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
 import { parseWorktrees, unfinishedText } from './coord-worktrees';
-import { markMergedNotes } from './coord-ready-notes';
+import { waitingPcJobsText } from './coord-pc-jobs';
+import { waitingOnGateText } from './coord-waiting-gate';
+import { readRuns } from './run-ledger';
+import { dropSeenNotes, markMergedNotes } from './coord-ready-notes';
+import { branchGateText } from './coord-branch-gate';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
@@ -323,11 +327,30 @@ function mergedIntoMain(common: string, branch: string): boolean {
   try { execFileSync('git', ['merge-base', '--is-ancestor', branch, 'main'], { cwd: common, stdio: 'ignore' }); return true; } catch { return false; }
 }
 
-export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH, unfinished: (cwd: string) => string = unfinishedText, isAncestor: (branch: string) => boolean = (b) => mergedIntoMain(common, b)): string {
+/** Gitignored state file of rejection notes already printed (`all` ignores it and shows every note). */
+export interface RejectionSeen { file: string; all: boolean }
+export const rejectionSeenFile = (common: string): string => join(dirname(common), '.scratch', 'coord-rejections-seen.json');
+function readSeenKeys(file: string): Set<string> {
+  try { const j = JSON.parse(readFileSync(file, 'utf8')) as unknown; return new Set(Array.isArray(j) ? j.filter((x): x is string => typeof x === 'string') : []); } catch { return new Set(); }
+}
+function writeSeenKeys(file: string, keys: readonly string[]): void {
+  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, JSON.stringify(keys.slice(-500))); } catch { /* advisory */ }
+}
+
+export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH, unfinished: (cwd: string) => string = unfinishedText, isAncestor: (branch: string) => boolean = (b) => mergedIntoMain(common, b), rejections?: RejectionSeen): string {
   const dir = coordDir(common);
   const parts = COORD_FILES.map((n) => {
-    const body = readCoord(dir, n).trimEnd();
-    return `== ${n} ==\n${(n === 'ready.md' ? markMergedNotes(body, isAncestor) : body) || '(empty)'}`;
+    let body = readCoord(dir, n).trimEnd();
+    if (n === 'ready.md') {
+      body = markMergedNotes(body, isAncestor);
+      if (rejections && !rejections.all) {
+        const seen = readSeenKeys(rejections.file);
+        const r = dropSeenNotes(body, seen);
+        body = r.text + (r.hidden ? `\n(${String(r.hidden)} rejection note(s) already shown; --all shows them again)` : '');
+        if (r.fresh.length) writeSeenKeys(rejections.file, [...seen, ...r.fresh]);
+      }
+    }
+    return `== ${n} ==\n${body || '(empty)'}`;
   });
   const pc = join(common, 'tte-gate', 'pc-gate-status.json');
   let status = '(none)';
@@ -351,11 +374,27 @@ function queueReadyBlock(): string {
   try { return queueReadyText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), realQueueReadyIo((c, a) => git(c, ...a))); } catch { return '(unavailable)'; }
 }
 
+function waitingPcJobsBlock(common: string): string {
+  try { return waitingPcJobsText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), readRuns(join(common, 'tte-gate'))); } catch { return '(unavailable)'; }
+}
+
+function waitingOnGateBlock(): string {
+  try { return waitingOnGateText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain'))); } catch { return '(unavailable)'; }
+}
+
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
+    const unknownArgs = process.argv.slice(2).filter((a) => a !== '--all');
+    if (unknownArgs.length) {
+      console.error(`usage: coord-state.ts [--all] (unknown flag: ${unknownArgs.join(' ')})`);
+      process.exit(2);
+    }
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
-    process.stdout.write(showCoord(common));
+    process.stdout.write(showCoord(common, Date.now(), LEDGER_PATH, unfinishedText, (b) => mergedIntoMain(common, b), { file: rejectionSeenFile(common), all: process.argv.includes('--all') }));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
+    process.stdout.write(`\n== waiting on gate ==\n${waitingOnGateBlock()}\n`);
+    process.stdout.write(`\n== waiting pc jobs ==\n${waitingPcJobsBlock(common)}\n`);
+    process.stdout.write(`\n== branch gates ==\n${branchGateText('.')}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
   } catch { /* never fail a session start */ }
 }

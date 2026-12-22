@@ -266,6 +266,24 @@ def write_meta(meta):
         atomic_json(os.path.join(d, "meta.json"), meta)
 
 
+@contextlib.contextmanager
+def sigterm_deferred():
+    """Hold SIGTERM pending while the main thread is inside write_meta. The run-raw handler also calls write_meta; run
+    inside the main path's write_meta it would flock a second open file description of the same meta.lock and block on
+    itself forever (gate hang, 2026-12-19/20). Unmasking delivers the pending signal once the lock is released."""
+    old = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, old)
+
+
+def write_meta_main(meta):
+    """write_meta for run-raw's main path (the SIGTERM handler uses plain write_meta, outside any held lock)."""
+    with sigterm_deferred():
+        write_meta(meta)
+
+
 def write_meta_if_unchanged(snap, meta):
     """Compare-and-swap for reconcile: write only when the record on disk still equals `snap` (what reconcile read). A newer
     write by the runner (final result) wins; reconcile's stale decision is dropped. Returns True when written."""
@@ -951,12 +969,12 @@ def cmd_run_raw(args):
         raise Exit(1, "no such job")
     if m["state"] in ("cancelling", "cancelled"):
         m["state"] = "cancelled"
-        write_meta(m)
+        write_meta_main(m)
         return 143
     d = offload_dir(args.id)
     os.makedirs(os.path.join(d, "out"), exist_ok=True)
     m.update(state="running", attempts=m.get("attempts", 0) + 1, started=time.time())
-    write_meta(m)
+    write_meta_main(m)
     env = dict(os.environ, TTE_JOB_LEADER="1")
     kill_at = []
     sids = []  # filled once job.sh is spawned; a SIGTERM before that is replayed below
@@ -986,7 +1004,7 @@ def cmd_run_raw(args):
     time.sleep(float(os.environ.get("TTE_JOBS_RAW_SPAWN_DELAY", "0")))
     m = read_meta(mid) or m  # keep a reason the handler may already have written
     m["sid"] = sid
-    write_meta(m)
+    write_meta_main(m)
     if kill_at:  # SIGTERM arrived before the session existed
         kill_session(sid, signal.SIGTERM)
     while True:
@@ -1012,7 +1030,7 @@ def cmd_run_raw(args):
         m["state"] = "done"
     else:
         m.update(state="failed", reason=m.get("reason") or f"job rc {rc}")
-    write_meta(m)
+    write_meta_main(m)
     return rc
 
 

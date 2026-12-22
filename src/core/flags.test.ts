@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compareStrings } from './math/compare';
 import {
   DEFAULT_SIM_FLAGS,
   FLAG_NAMES,
@@ -7,6 +8,7 @@ import {
   flagBit,
   flagBits,
   flagsFromBits,
+  type SimFlagName,
 } from './flags';
 
 describe('sim flags', () => {
@@ -79,5 +81,39 @@ describe('sim flags', () => {
       expect(flagBits(flagsFromBits(bits))).toBe(bits);
       expect(flagBits(flagsFromBits(bits | (1 << 16)))).toBe(bits);
     }
+  });
+});
+
+describe('sim flag wire bits (net handshake flagBits)', () => {
+  /** Literal pins: the handshake sends flagBits next to simVersion, so any shift is a wire-format change. */
+  const PINNED_BITS: Record<SimFlagName, number> = {
+    elementalAdvantage: 1,
+    experimentalPathing: 2,
+    experimentalSpawnCurve: 4,
+    rulesetArcade: 8,
+    testerCapture: 16,
+    walkAboveActionBar: 32,
+    walkSwapInPlace: 64,
+    withCrowdControl: 128,
+    withMagic: 256,
+    withOverTime: 512,
+    withSummons: 1024,
+    withWeather: 2048,
+    xTrainingHitStun: 4096,
+    yAssist: 8192,
+  };
+  const HINT =
+    'An inserted, removed or reordered sim flag changes the net handshake and replay wire format: bump SIM_VERSION and update this table deliberately.';
+
+  it('pins the exact bit of every flag', () => {
+    for (const name of FLAG_NAMES) {
+      expect(PINNED_BITS[name], `${name} is not pinned. ${HINT}`).toBeDefined();
+      expect(flagBit(name), `${name} bit moved. ${HINT}`).toBe(PINNED_BITS[name]);
+      expect(flagBits({ ...DEFAULT_SIM_FLAGS, [name]: true }), `${name} flagBits moved. ${HINT}`).toBe(PINNED_BITS[name]);
+    }
+  });
+
+  it('the table covers exactly the flags in FLAG_NAMES', () => {
+    expect(Object.keys(PINNED_BITS).sort(compareStrings), HINT).toEqual([...FLAG_NAMES].sort(compareStrings));
   });
 });

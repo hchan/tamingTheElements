@@ -1,68 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
-import { START, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { test } from '@playwright/test';
+import { stageHazardCase } from './support/stage-hazard-cases';
 
-// The stage hazard telegraph (stage-selection-hazards), in game on every element stage: the hero of that element calls its
-// weather to swap the stage, then the sim steps until the hazard warns. A shot of the warning and of the strike goes to the
-// test output dir (HAZARD_OUT keeps them elsewhere) for the grim-look review. Timing, label, direction and chevron counts are Node tests.
-const WEATHER = 1 << 14;
-const INTRO = 91;
-const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1], ['water', 'curomo', 2], ['earth', 'rokcore', 3], ['air', 'echo', 4]];
+// Fixed-tick hazard shots run about 50 s per stage; keep them off the 60 s default (the e2e-shot-timeout guard).
+test.setTimeout(180_000);
 
-interface Marker { kind: number; phase: 'warn' | 'active'; w: number; h: number; dir: number; alpha: number; chevrons: number; label: string }
-
-const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
-const hazard = async (page: Page): Promise<Marker | undefined> => {
-  await frames(page);
-  return (await page.evaluate<readonly Marker[] | undefined>('window.__TTE__.arena.hazard()'))?.[0];
-};
-
-/** Starts `hero` against an idle Pax, swaps to the hero's element stage, then steps until that stage's hazard warns. */
-async function toWarning(page: Page, hero: string, stage: number): Promise<Marker> {
-  await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByLabel('Your race').selectOption(hero);
-  await page.getByLabel('AI race').selectOption('pax');
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
-  await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
-  await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
-  await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
-  await frames(page);
-  expect(await page.evaluate<{ stage: number } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage });
-  for (let i = 0; i < 160; i++) {
-    const m = await hazard(page);
-    if (m?.kind === stage && m.phase === 'warn') return m;
-    await page.evaluate('window.__TTE__.arena.step(10, [0, 0])');
-  }
-  throw new Error(`no ${String(stage)} hazard warning`);
-}
+// P1 keeps one stage (fire); water, earth and air run in stage-hazards-rest.spec.ts (P2, e2e-30min-t4-demote-p1-shots-1220).
+const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sindarosa', 1]];
 
 for (const [element, hero, stage] of CASES) {
-  test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }, info) => {
-    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
-    const errors = collectErrors(page);
-    const out = process.env.HAZARD_OUT;
-    const snap = async (name: string): Promise<void> => {
-      await frames(page);
-      const path = out ? `${out}/hazard-${element}-${name}.png` : info.outputPath(`hazard-${element}-${name}.png`);
-      expect((await page.locator('#game canvas').screenshot({ path })).length).toBeGreaterThan(2000);
-    };
-    const warn = await toWarning(page, hero, stage);
-    // Label, direction, chevron counts and box size are pinned in Node (hazard-view.test.ts, hazard-marks.test.ts, hazard.test.ts).
-    expect(warn.kind).toBe(stage);
-    // Half way into the warning, so the outline has firmed up for the shot.
-    await page.evaluate(`window.__TTE__.arena.step(${String(stage === 3 ? 50 : 25)}, [0, 0])`); // the earth warning is 100 ticks, the rest 50
-    await snap('warn');
-    let active: Marker | undefined;
-    for (let i = 0; i < 12 && active?.phase !== 'active'; i++) {
-      await page.evaluate('window.__TTE__.arena.step(5, [0, 0])');
-      active = await hazard(page);
-    }
-    expect(active).toMatchObject({ kind: stage, phase: 'active', label: '' });
-    await snap('strike');
-    // The screen-reader twin of the warning (r20): the throttled announcer's polite region names the hazard.
-    await expect(page.locator('#liveRegion')).toHaveText(/ (warning|shift)$/);
-    expect(errors).toEqual([]);
+  test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }) => {
+    await stageHazardCase(page, element, hero, stage);
   });
 }

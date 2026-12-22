@@ -1,0 +1,105 @@
+import { describe, expect, it } from 'vitest';
+import type Phaser from 'phaser';
+import { MagicOrbsView, ORB_Y, orbRect, orbY, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
+import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
+import { slimBar } from './slim-hud';
+import { magicSeen, needsOrbsNote } from './magic-orbs';
+import { bar, arc } from './action-bar-testkit';
+import { buildSlots, DEFAULT_KEY_LABELS } from './action-bar';
+
+describe('action bar dims what the pool cannot pay', () => {
+  const el = { name: 'Ember', kind: 1, readyTick: 0, cooldownTicks: 100, activeUntil: 0 };
+  const pick = (magic: number | undefined, kind: string) =>
+    buildSlots(bar({ elemental: el }), DEFAULT_KEY_LABELS, arc(magic === undefined ? {} : { magic })).find((s) => s.kind === kind);
+  it('1 orb: Cleanse ready, Element dimmed with a Needs note', () => {
+    expect(pick(1000, 'cleanse')?.disabled).toBe(false);
+    expect(pick(1000, 'elemental')).toMatchObject({ disabled: true, note: 'Needs 2 orbs' });
+  });
+  it('0 orbs dims Cleanse; flag off (no magic field) dims nothing', () => {
+    expect(pick(0, 'cleanse')).toMatchObject({ disabled: true, note: 'Needs 1 orb' });
+    expect(pick(undefined, 'cleanse')?.disabled).toBe(false);
+    expect(pick(undefined, 'elemental')?.disabled).toBe(false);
+    expect(pick(2000, 'elemental')?.disabled).toBe(false);
+  });
+});
+
+describe('magic orbs wiring', () => {
+  it('needs note only when the pool cannot pay', () => {
+    expect(needsOrbsNote(2, 1999)).toBe('Needs 2 orbs');
+    expect(needsOrbsNote(2, 2000)).toBeUndefined();
+    expect(needsOrbsNote(1, 0)).toBe('Needs 1 orb');
+  });
+  it('flag off (magic stays 0,0) is never shown; once seen it latches', () => {
+    expect(magicSeen(false, [0, 0])).toBe(false);
+    expect(magicSeen(false, [0, 5])).toBe(true);
+    expect(magicSeen(true, [0, 0])).toBe(true);
+  });
+  it('orbs grow away from each bar end and have a count word', () => {
+    expect(orbX(0, 1) - orbX(0, 0)).toBe(ORB_GAP);
+    expect(orbX(1, 0) - orbX(1, 1)).toBe(ORB_GAP);
+    expect(orbsWord(1)).toBe('1 orb');
+    expect(orbsWord(3)).toBe('3 orbs');
+  });
+});
+
+interface Counts { gfx: number; text: number; destroyed: number }
+function stubScene(c: Counts): Phaser.Scene {
+  const chain = (): unknown => {
+    const o: Record<string, unknown> = { text: '' };
+    for (const m of ['setDepth', 'setOrigin', 'setColor', 'setVisible', 'setPosition', 'clear', 'fillStyle', 'fillCircle', 'lineStyle', 'strokeCircle']) o[m] = () => o;
+    o['setText'] = (t: string) => { o['text'] = t; return o; };
+    o['destroy'] = () => { c.destroyed++; };
+    return o;
+  };
+  return {
+    scale: { width: 1280, height: 720 }, registry: { get: () => undefined },
+    add: { graphics: () => { c.gfx++; return chain(); }, text: () => { c.text++; return chain(); } },
+  } as unknown as Phaser.Scene;
+}
+
+describe('MagicOrbsView', () => {
+  it('creates nothing while magic stays 0, creates once, reuses, and destroy clears the latch', () => {
+    const c: Counts = { gfx: 0, text: 0, destroyed: 0 };
+    const v = new MagicOrbsView(stubScene(c));
+    for (let i = 0; i < 5; i++) v.draw([0, 0], false);
+    v.draw(undefined, false);
+    expect(c).toEqual({ gfx: 0, text: 0, destroyed: 0 });
+    v.draw([1000, 1000], false);
+    v.draw([1500, 3000], false);
+    expect(c).toEqual({ gfx: 1, text: 2, destroyed: 0 });
+    v.destroy();
+    expect(c.destroyed).toBe(3);
+    v.draw([0, 0], false);
+    expect(c).toMatchObject({ gfx: 1, text: 2 });
+  });
+});
+
+describe('orb rect clears the status-chip rows', () => {
+  const hit = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }): boolean =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  it('does not intersect the worst-case chip block (CHIP_MAX chips, 16 px text boost) for either team', () => {
+    const k = 16 / CHIP_FONT;
+    const w = Math.round(CHIP_W * k);
+    const h = Math.round(16 * k);
+    const gap = Math.round(CHIP_GAP * k);
+    const bar = (t: number) => slimBar(t);
+    const perRow = Math.max(1, Math.floor((460 + gap) / (w + gap)));
+    const rows = Math.ceil(CHIP_MAX / perRow);
+    for (const team of [0, 1]) {
+      const chips = { x: bar(team).minX, y: CHIP_Y, w: 460, h: rows * (h + gap) };
+      expect(hit(orbRect(team), chips), `team ${String(team)}`).toBe(false);
+    }
+  });
+  it('wrapped label (3 chip rows): the orbs sit below the live chip block, and the rest state is unchanged', () => {
+    const h = 16;
+    const gap = 3;
+    const chips = [0, 1, 2].map((r) => ({ y: CHIP_Y + 40 + r * (h + gap), h }));
+    const bottom = Math.max(...chips.map((c) => c.y + c.h));
+    expect(orbY()).toBe(ORB_Y);
+    expect(orbY(chips)).toBeGreaterThan(ORB_Y);
+    for (const team of [0, 1]) {
+      const r = orbRect(team, chips);
+      expect(r.y, `team ${String(team)}`).toBeGreaterThanOrEqual(bottom);
+    }
+  });
+});

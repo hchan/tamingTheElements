@@ -37,7 +37,7 @@ const RULES: Rule[] = [
   { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted'), live: true, gap: 110 }, // live since SIM_VERSION 163
   { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted'), live: true }, // live since SIM_VERSION 156
   { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted'), live: true }, // live since SIM_VERSION 161,
-  { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted') },
+  { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted'), live: true, gap: 160 }, // live since SIM_VERSION 169
   { name: 'minion', owner: 'fiara', spy: on(minion, 'minionPlantWanted') },
 ];
 const TICKS = 60;

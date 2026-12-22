@@ -9,8 +9,11 @@ const CORE = ['data/arcade.ts', 'data/arcade-traps.ts'].map((f) => readFileSync(
 describe('CC-ANIMATION-AUDIT "dark by default" flags are really off in src/core', () => {
   const flags = [...DOC.matchAll(/dark by default: `(\w+)`/g)].map((m) => m[1] as string);
 
-  it('the doc names at least one dark flag', () => {
-    expect(flags.length).toBeGreaterThan(0);
+  it('the doc names static as live since SIM_VERSION 170, and STATIC_ENABLED is true in src/core', () => {
+    expect(DOC).toMatch(/\| 22 \| static \(live since SIM_VERSION 170: `STATIC_ENABLED`\)/);
+    const m = /export const STATIC_ENABLED\s*(?::\s*boolean)?\s*=\s*(true|false)/.exec(CORE);
+    expect(m, 'STATIC_ENABLED declaration').not.toBeNull();
+    expect(m?.[1]).toBe('true');
   });
 
   for (const flag of new Set(flags)) {

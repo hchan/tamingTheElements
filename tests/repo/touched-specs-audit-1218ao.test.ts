@@ -16,7 +16,7 @@ describe('touched-specs guard audit', () => {
     expect(orphanMessage(at)).toBe('');
     expect(orphanMessage([...at, 'extra.spec.ts'])).toContain('extra.spec.ts');
   });
-  it.fails('parsePositive rejects an integer too large to be exact', () => {
+  it('parsePositive rejects an integer too large to be exact', () => {
     expect(() => parsePositive('--budget', '99999999999999999999')).toThrow(/--budget/);
   });
 });

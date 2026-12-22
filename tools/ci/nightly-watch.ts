@@ -68,6 +68,23 @@ export function releaseWatchLock(d: WatchDeps): void {
   rmSync(p, { force: true });
 }
 
+/** True when the job list says the job is failed or done: a plain red run makes gpu:wait exit with the job's own rc. Any doubt is false. */
+function jobEnded(d: WatchDeps, rawId: string): boolean {
+  const l = d.run('corepack', ['pnpm', 'gpu:list', '--all'], d.repo, d.env, 120_000);
+  if (l.code !== 0) return false;
+  for (const line of l.stdout.split('\n')) {
+    const cols = line.trim().split(/\s+/);
+    if (cols[0] === rawId) return cols[2] === 'failed' || cols[2] === 'done';
+  }
+  return false;
+}
+
+/** gpu:wait prints `job <id>: failed (rc N)` or `job <id>: done` when the job reached a final state. */
+export function waitSaysEnded(r: RunResult, rawId: string): boolean {
+  const esc = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^job ${esc}: (failed|done)\\b`, 'm').test(`${r.stderr}\n${r.stdout}`);
+}
+
 export function watch(d: WatchDeps): number {
   const prev = readStatus(d.statusDir);
   if (!prev || prev.state !== 'pending' || !prev.rawId) {
@@ -84,9 +101,18 @@ export function watch(d: WatchDeps): number {
     let otherFails = 0;
     for (;;) {
       const r: RunResult = d.run('corepack', ['pnpm', 'gpu:wait', prev.rawId], d.repo, d.env, MAX_RUN_H * 3_600_000);
+      if (r.code !== 0 && r.code !== UNREACHABLE && r.code !== LOST && r.code !== TIMED_OUT && waitSaysEnded(r, prev.rawId)) {
+        // gpu:wait exits with the job's own rc when the job failed (jobs.ts): a red run, not a client error.
+        d.out(`nightly:watch: ${prev.rawId} ended red (gpu:wait exit ${String(r.code)}); collecting once\n`);
+        break;
+      }
       if (r.code !== 0 && r.code !== UNREACHABLE && r.code !== LOST && r.code !== TIMED_OUT) {
         // Unexpected exit (spawn error, usage error): the job may still run, so never collect on it.
         if (++otherFails > WATCH_OTHER_RETRIES) {
+          if (jobEnded(d, prev.rawId)) {
+            d.out(`nightly:watch: ${prev.rawId} ended red (gpu:wait exit ${String(r.code)}); collecting once\n`);
+            break;
+          }
           d.err(`nightly:watch: gpu:wait failed with exit ${String(r.code)}; not collecting\n`);
           return r.code;
         }

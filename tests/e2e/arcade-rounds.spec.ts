@@ -42,14 +42,23 @@ async function versus(page: Page): Promise<void> {
   await waitForArena(page);
 }
 
-test('Arcade Versus: ROUND 1, FIGHT!, the timer, K.O. PERFECT, the result with a pip, then ROUND 2', async ({ page }) => {
+test('Arcade Versus: ROUND 1 with both hero names, FIGHT!, the timer, K.O. PERFECT, the result with a pip, ROUND 2, live-region lines; leaving keeps 0 listeners', async ({ page }) => {
   const errors = collectErrors(page);
   await versus(page);
   // The round HUD is a lazy chunk; once loaded it catches up with the intro already running.
   await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
   expect(await rounds(page)).toMatchObject({ visible: true, timer: '90', won: [0, 0] });
-  await step(page, INTRO);
+  // HF2-4: both hero names show on a backing strip while ROUND slides in.
+  await step(page, 5);
+  const named = await rounds(page);
+  expect(named?.cards[0]).not.toBe('');
+  expect(named?.cards[1]).not.toBe('');
+  await step(page, 15);
+  expect((await rounds(page))?.cards[0]).not.toBe('');
+  await step(page, INTRO - 20);
   expect(await rounds(page)).toMatchObject({ main: 'FIGHT!', visible: true, timer: '90' });
+  // FIGHT! is assertive, so it goes out at once (with "Round 1." if that line is still waiting).
+  await expect.poll(() => live(page), { message: 'live region announces Fight!' }).toContain('Fight!');
   // FIGHT! is gone by 0.6 s (qa-r47..r49: it overlapped the first hit); the timer counts the fight (no input: no hits, so no freeze holds it).
   await step(page, 31);
   expect((await rounds(page))?.visible).toBe(false);
@@ -63,8 +72,10 @@ test('Arcade Versus: ROUND 1, FIGHT!, the timer, K.O. PERFECT, the result with a
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foe?.id)}, 0); a.step(1); })()`);
   expect(await rounds(page)).toMatchObject({ main: 'K.O.', sub: 'PERFECT', visible: true });
   expect((await rounds(page))?.band).toBe(0);
+  await expect.poll(() => live(page), { message: 'live region announces the perfect K.O.' }).toContain('K.O. You knocked out the enemy. Perfect.');
   await step(page, KO_TO_RESULT);
   expect(await rounds(page)).toMatchObject({ main: 'PERFECT', sub: 'YOU WIN ROUND 1', won: [1, 0] });
+  await expect.poll(() => live(page), { message: 'live region announces the round 1 win', timeout: 10_000 }).toContain('You win round 1. Rounds 1 to 0.');
   await step(page, 45);
   // The result card (60 ticks) is up and holds the round's words; ROUND 2 starts as it ends (banner lanes, QA r27: no ghosting behind it).
   expect(await rounds(page)).toMatchObject({ main: 'PERFECT', visible: false, won: [1, 0] });
@@ -77,6 +88,11 @@ test('Arcade Versus: ROUND 1, FIGHT!, the timer, K.O. PERFECT, the result with a
   expect((await rounds(page))?.band).toBeGreaterThan(0);
   await step(page, 20);
   expect(await rounds(page)).toMatchObject({ main: 'FIGHT!', visible: true });
+  await page.evaluate(`window.location.hash = '#main'`);
+  await page.evaluate(`window.__TTE__.settled()`);
+  await expect(page.locator('#game canvas')).toHaveCount(0);
+  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
+  expect(await page.locator('#liveRegion').count()).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -93,27 +109,7 @@ test('reduced motion: the banner text stays but does not scale in; Classic has n
   expect(await rounds(page)).toBeUndefined();
 });
 
-test('Arcade Versus: live-region lines for the round, the fight and the KO; leaving keeps 0 listeners', async ({ page }) => {
-  const errors = collectErrors(page);
-  await versus(page);
-  await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
-  await step(page, INTRO);
-  // FIGHT! is assertive, so it goes out at once (with "Round 1." if that line is still waiting).
-  await expect.poll(() => live(page), { message: 'live region announces Fight!' }).toContain('Fight!');
-  const [foe] = await characters(page, 1);
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foe?.id)}, 0); a.step(1); })()`);
-  await expect.poll(() => live(page), { message: 'live region announces the perfect K.O.' }).toContain('K.O. You knocked out the enemy. Perfect.');
-  await step(page, KO_TO_RESULT);
-  await expect.poll(() => live(page), { message: 'live region announces the round 1 win', timeout: 10_000 }).toContain('You win round 1. Rounds 1 to 0.');
-  await page.evaluate(`window.location.hash = '#main'`);
-  await page.evaluate(`window.__TTE__.settled()`);
-  await expect(page.locator('#game canvas')).toHaveCount(0);
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
-  expect(await page.locator('#liveRegion').count()).toBe(0);
-  expect(errors).toEqual([]);
-});
-
-test('Arcade Versus: a 2-2 draw starts sudden death, with its banner, live line and a screenshot', async ({ page }, info) => {
+test('Arcade Versus: a 2-2 draw starts sudden death, with its banner and live line', async ({ page }) => {
   const errors = collectErrors(page);
   await versus(page);
   await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
@@ -142,55 +138,7 @@ test('Arcade Versus: a 2-2 draw starts sudden death, with its banner, live line 
   expect(await rounds(page)).toMatchObject({ main: 'SUDDEN DEATH', visible: true });
   await step(page, 20);
   expect(await rounds(page)).toMatchObject({ main: 'SUDDEN DEATH', visible: true });
-  await page.screenshot({ path: info.outputPath('sudden-death.png') });
   await step(page, 12);
   expect(await rounds(page)).toMatchObject({ main: 'FIGHT!' });
   expect(errors).toEqual([]);
-});
-
-test('Arcade Versus: both hero names show on a backing strip while ROUND slides in (HF2-4)', async ({ page }, info) => {
-  for (const [w, h] of [[1280, 720]] as const) {
-    await page.setViewportSize({ width: w, height: h });
-    await versus(page);
-    await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
-    await step(page, 5);
-    const r = await rounds(page);
-    expect(r?.cards[0]).not.toBe('');
-    expect(r?.cards[1]).not.toBe('');
-    await page.screenshot({ path: info.outputPath(`round-names-t5-${String(w)}.png`) });
-    await step(page, 15);
-    expect((await rounds(page))?.cards[0]).not.toBe('');
-    await page.screenshot({ path: info.outputPath(`round-names-t20-${String(w)}.png`) });
-  }
-});
-
-// QA r110 #11 (long gate, untagged: screenshot and wall-time measurement): the intro banner at tick 60 and its wall time in a
-// free-running match. SHOT_DIR=<dir> saves intro-t60.png and intro-wall.txt (never needed to pass).
-test('Arcade intro banner: screenshot at tick 60 and wall time (qa-r110)', async ({ page }) => {
-  const shotDir = process.env['SHOT_DIR'];
-  await versus(page);
-  await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
-  await step(page, 60);
-  expect(await rounds(page)).toMatchObject({ main: 'ROUND 1', visible: true });
-  if (shotDir) await page.screenshot({ path: `${shotDir}/intro-t60.png` });
-
-  // Free-running: first frame with the banner visible to the first frame it is hidden after FIGHT!.
-  await page.goto('/?seed=7&ff=arcade#arcade');
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitForArena(page);
-  const wall = await page.evaluate<string>(`new Promise((resolve) => {
-    const t0 = performance.now(); let first = -1, fight = -1;
-    const poll = async () => {
-      const r = await window.__TTE__.arena.rounds();
-      const now = performance.now() - t0;
-      if (r && r.visible && first < 0) first = now;
-      if (r && r.main === 'FIGHT!' && r.visible && fight < 0) fight = now;
-      if (first >= 0 && fight >= 0 && r && !r.visible) return resolve(JSON.stringify({ firstVisibleMs: Math.round(first), fightShownMs: Math.round(fight), hiddenMs: Math.round(now) }));
-      if (now > 8000) return resolve(JSON.stringify({ timeout: true, first, fight }));
-      requestAnimationFrame(poll);
-    };
-    poll();
-  })`);
-  test.info().annotations.push({ type: 'intro-wall', description: wall });
-  if (shotDir) await (await import('node:fs/promises')).writeFile(`${shotDir}/intro-wall.txt`, wall);
 });

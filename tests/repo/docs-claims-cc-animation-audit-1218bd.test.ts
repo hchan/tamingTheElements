@@ -24,7 +24,7 @@ describe('docs/CC-ANIMATION-AUDIT.md claims', () => {
       'src/core/sim/systems/arcade/over-time.ts',
       'src/core/sim/systems/arcade/trap.ts',
       'src/core/sim/systems/arcade/snag.ts',
-      'ideas/in-progress/crowd-control-animations.md',
+      'ideas/done/crowd-control-animations.md',
     ]) {
       expect(existsSync(p), p).toBe(true);
     }
@@ -50,12 +50,12 @@ describe('docs/CC-ANIMATION-AUDIT.md claims', () => {
     }
   });
 
-  it('bleed is live and static is dark, as the doc says', () => {
+  it('bleed is live and static is live, as the doc says', () => {
     const arcade = read('src/core/data/arcade.ts');
     expect(arcade).toContain('BLEED_ENABLED: boolean = true');
-    expect(arcade).toContain('STATIC_ENABLED: boolean = false');
+    expect(arcade).toContain('STATIC_ENABLED: boolean = true');
     expect(doc).toContain('`BLEED_ENABLED = true` since SIM_VERSION 166');
-    expect(doc).toContain('dark by default: `STATIC_ENABLED`');
+    expect(doc).toContain('live since SIM_VERSION 170: `STATIC_ENABLED`');
     // Drift: the doc stops at id 22; the code now also defines id 23 (blinded).
     expect(read('src/core/sim/systems/status.ts')).toMatch(/\bblinded: 23\b/);
   });

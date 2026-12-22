@@ -120,8 +120,8 @@ describe('PERFORMANCE.md', () => {
 
 describe('TESTING.md', () => {
   const doc = read('docs/TESTING.md');
-  it('Playwright runs 1 worker and the Vitest projects it names exist', () => {
-    expect(read('playwright.config.ts')).toContain('workers: 1');
+  it('Playwright defaults to 1 worker (TTE_E2E_WORKERS overrides) and the Vitest projects it names exist', () => {
+    expect(read('playwright.config.ts')).toContain("process.env['TTE_E2E_WORKERS'] ?? 1");
     const cfg = read('vitest.config.ts');
     for (const p of ['core', 'dom', 'legacy', 'oracle', 'repo', 'browser']) expect(cfg, p).toContain(`name: '${p}'`);
   });

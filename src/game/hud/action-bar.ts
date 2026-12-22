@@ -12,7 +12,9 @@ import { ceilSecs, stunWord } from './stun-secs';
 import { fillPercent } from './meter-math';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
 import { elementalNote, trapNote } from './action-bar-tips';
+import { CLEANSE_ORBS, elementalOrbs, needsOrbsNote } from './magic-orbs';
 
+import type { SlotKind } from './action-bar-types';
 export { type ActionSlot, type SlotKind, type TouchName } from './action-bar-types';
 export * from './action-bar-tips';
 export * from './action-bar-strike';
@@ -159,6 +161,8 @@ export interface ArcadeBar {
   readonly stunTicks?: number;
   /** The active hero's id (for its signature trap name); absent when the view does not know it, which keeps the element's trap name. */
   readonly hero?: string;
+  /** The team's magic pool; absent while magic is off (nothing dims and no "Needs N orbs" note shows). */
+  readonly magic?: number;
 }
 
 /** Why a Run press does nothing besides its cooldown: a Snag root or a stun. */
@@ -167,7 +171,7 @@ type RunBlock = 'rooted' | 'stunned';
 const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run: rooted", stunned: "Can't run: stunned" };
 
 /** Reads one team's `ArcadeBar` off the render view's Arcade read-outs (a team with no active hero reads as full and idle). */
-export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0): ArcadeBar {
+export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0, magicShown = false): ArcadeBar {
   const id = ar.active(team);
   // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned; frozen and busy show no word (swap-notice.ts).
   const bits = ar.swapBlock(team);
@@ -184,6 +188,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
     chargeIn: id < 0 ? -1 : ar.chargeIn(id),
     cleanseIn: id < 0 ? 0 : cleanseIn(id),
     keepCharge,
+    ...(magicShown ? { magic: ar.magic[team] } : {}),
     ...(id >= 0 ? { hero: ar.heroId(id) } : {}),
   };
 }
@@ -300,21 +305,38 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
   }
   if (bar.elemental) {
     const e = bar.elemental;
+    const need = arcade?.magic === undefined ? undefined : needsOrbsNote(elementalOrbs(e.kind), arcade.magic);
     add({
       kind: 'elemental', cmd: Cmd.elemental, sprite: '', icon: elementIcon(e.kind), touch: arcade ? 'Element' : '', highlight: bar.tick < e.activeUntil,
-      disabled: false, element: e.kind, progress: cooldownProgress(bar.tick, e.readyTick, e.cooldownTicks), note: elementalNote(bar.tick, { ...e, name: elementalShown(e.name) }),
+      disabled: need !== undefined, element: e.kind, progress: cooldownProgress(bar.tick, e.readyTick, e.cooldownTicks), note: need ?? elementalNote(bar.tick, { ...e, name: elementalShown(e.name) }),
     }, ELEMENTAL_LABEL);
   }
   if (arcade) for (const [s, at] of arcadeTailSlots(arcade, bar)) add(s, at);
-  return arcade ? centreRows(out) : out;
+  return arcade ? centreRows(keyOrder(out, kk)) : out;
+}
+
+/** Arcade bar order, left to right, so the number-key labels ascend: 1, 2, C, then Trap 3, Weather 4, Super 5, Guard 6, Dash 7, Charge 8, Tag 9, Tag2 0, Element -, Cleanse =, Run `. */
+const KEY_ORDER: readonly SlotKind[] = ['ability', 'capture', 'trap', 'weather', 'super', 'guard', 'dash', 'charge', 'swap', 'elemental', 'cleanse', 'run'];
+
+/** The slots re-sorted by KEY_ORDER (stable: the swaps keep their order) and laid out again in that order. */
+export function keyOrder(slots: ActionSlot[], k?: number): ActionSlot[] {
+  const rank = (s: ActionSlot): number => KEY_ORDER.indexOf(s.kind);
+  return slots
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }, i) => {
+      const { x, y, size } = slotLayout(i, k);
+      return { ...s, x, y, size };
+    });
 }
 
 /** The Arcade boxes after Trap and Element: the common Cleanse, then Run (when the hero has it). Each is a box and its key-label id. */
 export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotInit, number][] {
   // The common Cleanse (every hero; cmd 0: the key and the touch overlay do the input, like the other Arcade boxes).
+  const need = arcade.magic === undefined ? undefined : needsOrbsNote(CLEANSE_ORBS, arcade.magic);
   const out: [SlotInit, number][] = [[{
-    kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: false,
-    progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / CLEANSE_COOLDOWN), note: leftNote('Cleanse', arcade.cleanseIn),
+    kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: need !== undefined,
+    progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / CLEANSE_COOLDOWN), note: need ?? leftNote('Cleanse', arcade.cleanseIn),
   }, CLEANSE_LABEL]];
   // Run Away (ranged hero) or Run Towards (melee): drains while the run lasts, then fills over its cooldown. Last, so no other box shifts.
   if (bar.run) {

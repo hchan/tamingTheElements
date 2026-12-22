@@ -89,6 +89,14 @@ export function orphanMessage(orphans: string[], max = maxOrphans): string {
 /** Strict positive integer for a CLI flag; throws a usage error naming the flag. */
 export function parsePositive(flag: string, raw: string | number | undefined): number {
   const text = String(raw);
-  if (!/^\d+$/.test(text) || Number(text) <= 0) throw new Error(`usage: ${flag} needs a positive integer, got ${JSON.stringify(text)}`);
+  if (!/^\d+$/.test(text) || Number(text) <= 0 || Number(text) > Number.MAX_SAFE_INTEGER) throw new Error(`usage: ${flag} needs a positive integer, got ${JSON.stringify(text)}`);
   return Number(text);
 }
+
+/** Source text without block comments and `//` line comments (a `//` right after `:` is a URL and stays). */
+export function stripComments(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
+
+/** Does the code of `src` (comments ignored) mention `dir`? A spec may name a directory in a comment. */
+export const mentionsDir = (src: string, dir: string): boolean => stripComments(src).includes(dir);

@@ -7,6 +7,7 @@ import { defaultRemote } from './e2e-route-remote';
 import { remoteAlias } from './redact';
 import { withTimeout } from './pc-gate-fallbacks';
 import { renderJob, type JobSpec } from './pc-job';
+import { lanesSerial } from './pc-lane-concurrency';
 import { planSource } from './pc-snapshot';
 
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
@@ -42,7 +43,7 @@ export function realPrepare(repo: string, opts: { reserved?: boolean } = {}): Pr
         id, lane: 'unit', kind: 'gate', tree: source.tree, ...(opts.reserved ? { reserved: true, waitSec: GATE_LOCK_WAIT_SEC } : {}), ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
-      const { jobSh, startSh } = renderJob(spec);
+      const { jobSh, startSh } = renderJob(spec, { concurrent: !lanesSerial(process.env, repo) });
       writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate', ...(fast ? { fast: true } : {}) })}\n`);
@@ -75,6 +76,8 @@ export interface GateQueue {
   ahead?(rawId: string): Promise<number>;
   /** The server's own state for the job; preferred over `queued` when present. */
   state?(rawId: string): Promise<'queued' | 'running' | 'final' | 'missing'>;
+  /** The server's exact state string (done, failed, cancelled, lost, ...), undefined when no row. */
+  rawState?(rawId: string): Promise<string | undefined>;
 }
 
 /** The real queue: the cpu-short lane through the job server client. poll() never blocks longer than POLL_TIMEOUT_MS. */
@@ -94,6 +97,7 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
     fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
     cancel: async (rawId, reason) => abortAfter(q().cancelRaw(rawId, reason), CALL_TIMEOUT_MS),
     state: async (rawId) => abortAfter(q().jobState?.(rawId) ?? Promise.reject(new CtlError('job state unsupported', NOT_RUN_UNREACHABLE)), CALL_TIMEOUT_MS),
+    rawState: async (rawId) => abortAfter(q().jobRawState?.(rawId) ?? Promise.resolve(undefined), CALL_TIMEOUT_MS),
     queued: async (rawId) => (await abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS)) > 0,
     ahead: async (rawId) => abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS),
   };

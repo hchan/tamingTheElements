@@ -28,9 +28,19 @@ export function parseQueueLine(line: string): { branch: string; subject: string;
   return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
 }
 export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
-/** Next row to run: the head when not frozen; while the PC gate is frozen only a `--fix` row can land, so the first fix row (undefined when none, the runner then sleeps). */
-export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
-  return frozen ? lines.find((l) => parseQueueLine(l).fix) : lines[0];
+/** True when every changed path is a `*.md` file under docs/ or ideas/ (and at least one path changed): such a row cannot break code gates, so it may jump the queue. */
+export const isDocsOnlyPaths = (paths: readonly string[]): boolean => paths.length > 0 && paths.every((p) => /^(docs|ideas)\/.+\.md$/.test(p));
+/** `git diff` argv listing the paths a branch changes against main. */
+export const changedPathsArgs = (branch: string): string[] => ['diff', '--name-only', `main...${branch}`];
+/**
+ * Next row to run, in order: the first `--fix` row (a fix row queued behind non-fix rows starved for hours), then, when not frozen, the first docs-only row
+ * (`docsOnly(branch)` is the only I/O, called lazily; omitted = no docs lane), then the head. While the PC gate is frozen only fix rows run (the runner sleeps).
+ * Called only between merges: the row being merged is removed before the next pick, so reordering never moves it.
+ */
+export function nextRow(lines: readonly string[], frozen: boolean, docsOnly?: (branch: string) => boolean): string | undefined {
+  const fix = lines.find((l) => parseQueueLine(l).fix);
+  if (fix !== undefined || frozen) return fix;
+  return (docsOnly ? lines.find((l) => docsOnly(queueBranch(l))) : undefined) ?? lines[0];
 }
 /** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
 export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
@@ -42,6 +52,16 @@ export function upgradeToFix(lines: readonly string[], branch: string, subject: 
 export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolean }): string[] => ['pnpm', 'merge:queue', ...(r.fix ? [FIX_FIELD] : []), r.branch, r.subject];
 /** rc 6 (merge lock held), rc 13 (PC gate frozen, non-fix row) and rc 17 (main checkout dirty: global, not the branch's fault) keep the row queued and wait; every other rc drops it. */
 export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN || rc === EXIT_DIRTY_MAIN;
+/** Inverse of {@link keepsRow}: every other rc (red rows, `--fix` rows too) drops the row after its result line is logged. */
+export const dropsRow = (rc: number): boolean => !keepsRow(rc);
+
+/** Queue text with every row for `branch` removed (`--fix` rows too) and blank lines dropped, applied to the text as it is now so rows appended meanwhile (other branches) stay. */
+export const removeBranchRows = (raw: string, branch: string): string =>
+  raw
+    .split('\n')
+    .filter((l) => l.trim() && queueBranch(l) !== branch)
+    .map((l) => `${l}\n`)
+    .join('');
 
 /** Drops blank lines and later lines for a branch already queued (first position wins); the kept row becomes the `--fix` variant when any duplicate is `--fix`. */
 export function dedupeQueue(lines: readonly string[]): string[] {
@@ -143,4 +163,10 @@ export function runnerArgsError(argv: readonly string[]): string | undefined {
   if (flag !== undefined) return `mq-runner: unknown flag ${flag}\n${MQ_RUNNER_USAGE}`;
   if (argv.length > 1) return `mq-runner: takes at most one queue file, got ${String(argv.length)} arguments\n${MQ_RUNNER_USAGE}`;
   return undefined;
+}
+
+/** Print a runner line and also append it to the log only when stdout is not that log already (the usual launch redirects stdout into it, which printed every `mq:` line twice). */
+export function emitRunnerLine(line: string, stdoutIsLog: boolean, print: (l: string) => void, append: (l: string) => void): void {
+  print(line);
+  if (!stdoutIsLog) append(`${line}\n`);
 }

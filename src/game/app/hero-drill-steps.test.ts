@@ -105,6 +105,17 @@ describe('hero drill steps', () => {
     expect(advanceDrill(p, hero, steps, SUPER, slugAt)).toBe(p);
   });
 
+  it('curomo: one Snag hit completes only the Snag step, Super stays pending', () => {
+    const hero = characterId('curomo');
+    const steps = heroDrillSteps(hero);
+    const slugAt = slugs(getCharacter(hero).abilities);
+    let p = advanceDrill(initialProgress(), hero, steps, hit(0), slugAt);
+    expect(steps[p.index]?.title).toContain('Drill 2: Snag');
+    p = advanceDrill(p, hero, steps, hit(99), slugAt);
+    expect(steps[p.index]?.title).toMatch(/^Drill 3: Super/);
+    expect(steps[p.index]?.title).not.toContain('Drill 4');
+  });
+
   it('completes a Snag box on a rope hit', () => {
     const hero = characterId('wispera');
     const steps = heroDrillSteps(hero);

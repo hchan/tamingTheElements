@@ -26,7 +26,8 @@ import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPe
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
-import { readNightly, readNightlyStart } from './pc-gate-nightly';
+import { resubmitNote } from './pc-gate-resubmit';
+import { readNightly,readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 
 /** Short local zone name (e.g. MST) for the nightly-window resume line; empty when ICU has none. */
@@ -60,6 +61,8 @@ export interface Deps {
   /** The shared pc:probe verdict (cache or one probe): a line when the PC is measured down, else undefined. Absent in tests that do not care. */
   pcDown?: () => Promise<string | undefined>;
   newId: () => string;
+  /** Liveness of a local pid (default: signal 0); injected in tests. */
+  pidAlive?: (pid: number) => boolean;
   out: (s: string) => void;
   /** True when commit `a` is an ancestor of (or equal to) `b`. Absent in tests that do not care: no "already passes" line. */
   isAncestor?: (a: string, b: string) => boolean;
@@ -96,7 +99,7 @@ export { emitNotices, emitMissedAlarm, missedUnknownLine, emitSloBreaches, emitS
 import { failedFromSummary, collect, submitJob, recordRun, recordNotRunEvidence, noJobId } from './pc-gate-collect';
 export { failedFromSummary };
 import { statusFile, readStored, writeStored, errText } from './pc-gate-store';
-import { unreadableLine, describe, detailLines, passesOnMain, downLine, status } from './pc-gate-status';
+import { unreadableLine, describe, detailLines, passesOnMain, downLine, status, builderJobLines } from './pc-gate-status';
 export { unreadableLine, describe, detailLines, passesOnMain, status };
 import { emitNotices, emitMissedAlarm, emitSloBreaches, emitStalledAlarms } from './pc-gate-alarms';
 
@@ -127,6 +130,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   emitMissedAlarm(d);
   emitSloBreaches(d);
   emitStalledAlarms(d);
+  for (const l of await builderJobLines(d)) d.out(`${l}\n`);
   const load = d.load1?.();
   // Under load a due submit still runs (gateDue); otherwise only the cheap collect step runs, never a submit or cancel.
   const collectOnly = load !== undefined && load >= LOAD_SKIP && !gateDue(d);
@@ -158,6 +162,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       if (dec.action === 'skip' && !force) {
         const reason = dec.reason === 'nightly window 22:30-07:00' ? nightlyWindowSkipReason(d.now(), tzAbbrev(d.now()), d.localOffsetMin?.() ?? 0) : dec.reason;
         d.out(`pc-gate: skip (${reason})${nextSlotSuffix(dec.reason, d.now(), d.localOffsetMin?.() ?? 0)}\n`);
+        const rn = dec.reason.startsWith('nightly window') ? resubmitNote(d.now(), s.resubmitDueAt, d.localOffsetMin?.() ?? 0) : null;
+        if (rn) {
+          if (rn.line) d.out(rn.line);
+          if (s.resubmitDueAt !== rn.dueAt) writeStored(d.dir, { ...s, resubmitDueAt: rn.dueAt });
+        }
         break;
       }
       if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {
