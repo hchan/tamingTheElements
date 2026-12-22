@@ -26,7 +26,7 @@ import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq
 import { mqDir } from './mq-dir';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
-import { branchHasWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
+import { branchHasWorktree, mergeMainInWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { worktreeBusy };
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
@@ -193,7 +193,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
     return 0;
   }
   if (!args.allowStale) {
-    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch), hasWorktree: () => branchHasWorktree(args.branch), refresh: () => refreshWithoutWorktree(args.branch) });
+    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch), hasWorktree: () => branchHasWorktree(args.branch), refresh: () => refreshWithoutWorktree(args.branch), mergeInWorktree: () => mergeMainInWorktree(args.branch) });
     if (!fresh.ok) {
       console.error(`merge:queue: ${fresh.message}`);
       return EXIT_STALE_FORK;

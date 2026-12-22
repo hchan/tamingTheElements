@@ -107,6 +107,6 @@ describe('Ember Moth AI use (dark, withSummons)', () => {
   it('with the flag off plants no moth and the command stream is the pre-change one', () => {
     const r = play(false);
     expect(r.maxMoths).toBe(0);
-    expect(digest(r.cmds)).toBe(3413283599);
+    expect(digest(r.cmds)).toBe(3064167781); // re-pinned at 172: Hard AI ease A2 live
   });
 });

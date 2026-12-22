@@ -91,8 +91,9 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.locator('#game canvas').screenshot({ path: `${SHOT_DIR}/idle-${name}.png` });
 }
 
+// One boot per race: setup() draws ~100 SwiftShader frames, so the probe, pixel-visibility and (fire only) calm-hero checks share it.
 for (const [race, element] of RACES) {
-  test(`${race}: a ${element} aura rides each hero and ages with the match`, async ({ page }) => {
+  test(`${race}: a ${element} aura rides each hero, ages with the match and is clearly visible in pixels`, async ({ page }) => {
     const errors = collectErrors(page);
     await setup(page, race);
     const a = await probe(page);
@@ -105,17 +106,17 @@ for (const [race, element] of RACES) {
     expect(a.parts + a.segs).toBeGreaterThan(0);
     expect(a.reduced).toBe(false);
     expect(a.highContrast).toBe(false);
+    if (race === 'sindarosa') {
+      // An undisturbed hero is not dimmed and carries a front layer.
+      expect(a.heroes.every((h) => h.dim === 1)).toBe(true);
+      expect(a.front).toBeGreaterThan(0);
+    }
     await step(page, 20);
     const b = await probe(page);
     expect(b.heroes[0]?.age ?? 0).toBeGreaterThan(a.heroes[0]?.age ?? 0);
     await shot(page, element);
-    expect(errors).toEqual([]);
-  });
-}
 
-for (const [race, element] of RACES) {
-  test(`${race}: the ${element} aura is clearly visible in pixels (shown vs hidden, same frame)`, async ({ page }) => {
-    await setup(page, race);
+    // Pixel visibility, same frame shown vs hidden.
     await hide(page, true);
     await settle(page);
     const off1 = await dataUrl(page);
@@ -133,12 +134,6 @@ for (const [race, element] of RACES) {
     // Two heroes of ~160x160 px: the aura must change at least ~2500 px of the band and add real light, beyond shot noise.
     expect(d.n, `${element} changed pixels (noise ${String(noise.n)})`).toBeGreaterThan(Math.max(2500, noise.n * 3));
     expect(d.sum / Math.max(1, d.n), `${element} mean change`).toBeGreaterThan(40);
+    expect(errors).toEqual([]);
   });
 }
-
-test('an undisturbed hero is not dimmed and carries a front layer', async ({ page }) => {
-  await setup(page, 'sindarosa');
-  const calm = await probe(page);
-  expect(calm.heroes.every((h) => h.dim === 1)).toBe(true);
-  expect(calm.front).toBeGreaterThan(0);
-});

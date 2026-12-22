@@ -224,6 +224,19 @@ export function announcerOptionsFor(search: string, devOrTest: boolean): Announc
   return devOrTest && ffSet(search).has('fastAnnounce') ? { minGapMs: FAST_ANNOUNCE_GAP_MS } : {};
 }
 
+/** Most spoken lines kept in the test history. */
+export const ANNOUNCER_HISTORY_CAP = 200;
+
+/** Wraps a speak callback so every spoken line is also appended to `log` (oldest dropped past the cap). With no log (production: no test hook) it returns `speak` unchanged. */
+export function withHistory(speak: (text: string, assertive: boolean) => void, log: string[] | undefined): (text: string, assertive: boolean) => void {
+  if (log === undefined) return speak;
+  return (text, assertive) => {
+    log.push(text);
+    if (log.length > ANNOUNCER_HISTORY_CAP) log.shift();
+    speak(text, assertive);
+  };
+}
+
 /**
  * Throttle in front of a live region: no flood, no repeats of the same line, important lines
  * (match start/end) go out at once, carrying any lines still waiting. Time is injected.
