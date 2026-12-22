@@ -1,7 +1,7 @@
 ---
 status: in-progress
 added: 2026-12-20
-priority: high
+priority: low
 ---
 
 # E2E trim batch 4 (nightly important tier to 15-30 min)
@@ -20,3 +20,5 @@ Continues e2e-30min-integ-1220 (batches 1-3, loop-trim, slice 3). Deletions are 
 Estimated total: ~160 s off the important tier.
 
 Ledger notes: the deleted layout checks (banner over controls, checkbox in viewport) are pixel-box assertions with no jsdom equivalent, so no dom vitest replacement was written; the data assertions they sat beside stay in the specs. Guard fixtures updated: tests/repo/fixtures/e2e-raw-waits.json expects floors (arcade-pan, arcade-tag, tester-mode, plus first-run-hint and match-end already lowered by the integ branch), e2e-durations.json srcTests resynced and the deleted roster24-shot entry removed.
+
+2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.

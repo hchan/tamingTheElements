@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Locator, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { START, collectErrors } from './parity/helpers';
@@ -13,7 +13,8 @@ import { type PreviewServer, startPreview } from './support/preview-server';
 
 const ONLINE_URL = 'https://relay.example.invalid';
 const OUT_DIR = 'node_modules/.tte-e2e-min-text-shots';
-const SHOT_DIR = '.scratch/min-text-shots';
+// Screenshots are written only when SHOT_DIR is set (nothing asserts them); the Run line above shows the usual value.
+const SHOT_DIR = process.env.SHOT_DIR;
 const MIN_PX = 14;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
@@ -25,7 +26,7 @@ const opened: BrowserContext[] = [];
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
-  mkdirSync(SHOT_DIR, { recursive: true });
+  if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
   server = await startPreview(OUT_DIR, { ...process.env, VITE_ONLINE_URL: ONLINE_URL });
   origin = server.origin;
 });
@@ -82,14 +83,19 @@ function makeRelay(): { core: RelayCore; sender: RouteSender; ctx: RelayCtx } {
   return { core, sender, ctx };
 }
 
-async function player(browser: Browser, name: string, relay: ReturnType<typeof makeRelay>, query: string): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+async function player(browser: Browser, name: string, relay: ReturnType<typeof makeRelay>, query: string, viewport = { width: 1280, height: 720 }): Promise<Page> {
+  const context = await browser.newContext({ viewport });
   opened.push(context);
   const page = await context.newPage();
   await serve(page, name, relay.core, relay.sender, relay.ctx);
   await page.goto(`${origin}/${query}#online`);
   await expect(page.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
   return page;
+}
+
+/** Screenshot to SHOT_DIR/name, only when SHOT_DIR is set. */
+async function shot(target: Page | Locator, name: string): Promise<void> {
+  if (SHOT_DIR) await target.screenshot({ path: `${SHOT_DIR}/${name}` });
 }
 
 interface SubLabel {
@@ -139,10 +145,10 @@ test('a) main menu sub-labels are at least 14px and inside their buttons at 1280
   await page.locator('#menu .mainMenuList li button').first().waitFor();
   await page.evaluate(`window.__TTE__.settled()`);
   expectSubLabelsOk(await subLabels(page, '#menu .mainMenuList li button'), 3);
-  await page.screenshot({ path: `${SHOT_DIR}/a-main-menu-1280x720.png` });
+  await shot(page, 'a-main-menu-1280x720.png');
   await setSmallest(page);
   expectSubLabelsOk(await subLabels(page, '#menu .mainMenuList li button'), 3);
-  await page.screenshot({ path: `${SHOT_DIR}/a-main-menu-960x540-smallest.png` });
+  await shot(page, 'a-main-menu-960x540-smallest.png');
   expect(errors).toEqual([]);
 });
 
@@ -150,10 +156,10 @@ test('b) Online screen big-button sub-labels are at least 14px and inside their 
   const page = await player(browser, 'a', makeRelay(), '?seed=7');
   await page.evaluate(`window.__TTE__.settled()`);
   expectSubLabelsOk(await subLabels(page, '#menu .onlineScreen button.onlineBig'), 1);
-  await page.screenshot({ path: `${SHOT_DIR}/b-online-screen-1280x720.png` });
+  await shot(page, 'b-online-screen-1280x720.png');
   await setSmallest(page);
   expectSubLabelsOk(await subLabels(page, '#menu .onlineScreen button.onlineBig'), 1);
-  await page.screenshot({ path: `${SHOT_DIR}/b-online-screen-960x540-smallest.png` });
+  await shot(page, 'b-online-screen-960x540-smallest.png');
 });
 
 test('c) first-run hint at 900x500 is at least 14px and overlaps no visible control', async ({ page }) => {
@@ -185,7 +191,7 @@ test('c) first-run hint at 900x500 is at least 14px and overlaps no visible cont
     return { fontSize, hits };
   })()`);
   await page.evaluate(`window.__TTE__.settled()`);
-  await page.screenshot({ path: `${SHOT_DIR}/c-first-run-hint-900x500.png` });
+  await shot(page, 'c-first-run-hint-900x500.png');
   expect(r.fontSize, 'first-run hint font size').toBeGreaterThanOrEqual(MIN_PX);
   expect(r.hits, 'controls the hint overlaps').toEqual([]);
   expect(errors).toEqual([]);
@@ -194,8 +200,7 @@ test('c) first-run hint at 900x500 is at least 14px and overlaps no visible cont
 test('d) chat dock closed with an unread message: the badge is at least 14px and its text fits', async ({ browser }) => {
   test.setTimeout(300_000);
   const relay = makeRelay();
-  const a = await player(browser, 'a', relay, '?matchticks=1500&ff=netbot');
-  const b = await player(browser, 'b', relay, '?matchticks=1500&ff=netbot');
+  const [a, b] = await Promise.all([player(browser, 'a', relay, '?matchticks=1500&ff=netbot', SMALL), player(browser, 'b', relay, '?matchticks=1500&ff=netbot', SMALL)]);
   await a.locator('#quickFind').click();
   await expect(a.locator('#quickStatus')).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
@@ -222,8 +227,8 @@ test('d) chat dock closed with an unread message: the badge is at least 14px and
     const e = document.getElementById('chatUnread');
     return { fontSize: parseFloat(getComputedStyle(e).fontSize), fits: e.scrollWidth <= e.clientWidth, text: e.textContent };
   })()`);
-  await b.screenshot({ path: `${SHOT_DIR}/d-chat-unread-closed.png` });
-  await b.locator('#chatDock').screenshot({ path: `${SHOT_DIR}/d-chat-unread-closed-dock.png` });
+  await shot(b, 'd-chat-unread-closed.png');
+  await shot(b.locator('#chatDock'), 'd-chat-unread-closed-dock.png');
   expect(badge.fontSize, 'unread badge font size').toBeGreaterThanOrEqual(MIN_PX);
   expect(badge.fits, `unread badge "${badge.text}" fits its box`).toBe(true);
 
@@ -238,5 +243,5 @@ test('d) chat dock closed with an unread message: the badge is at least 14px and
   expect(lines.count.fits, 'chat count fits').toBe(true);
   expect(lines.note.fontSize, 'chat note font size').toBeGreaterThanOrEqual(MIN_PX);
   expect(lines.note.fits, `chat note "${lines.note.text}" fits`).toBe(true);
-  await a.locator('#chatDock').screenshot({ path: `${SHOT_DIR}/d-chat-count-note-open-dock.png` });
+  await shot(a.locator('#chatDock'), 'd-chat-count-note-open-dock.png');
 });

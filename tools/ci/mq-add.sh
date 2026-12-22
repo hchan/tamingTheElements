@@ -102,9 +102,10 @@ if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
 fi
-# Hint (not a refusal) when the branch deletes test files and the tip subject lacks split/delete/remove/drop/move: the runner would give rc=9.
+# Refuse (exit 9, the runner's rc) when the branch deletes test files and the tip subject lacks split/delete/remove/drop/move: the runner would drop the row with rc=9.
 tipsub=$(git log -1 --format=%s "$branch" --)
-git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.test\.ts$' | (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-test-delete-hint.ts "$branch" "$tipsub") || true
+git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.test\.ts$' | (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-test-delete-hint.ts "$branch" "$tipsub")
+[ "$?" = 0 ] || exit 9
 # Refuse a branch whose tests/repo test runs git init without the identity helper (rc=21 after merge otherwise).
 if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-identity-precheck.ts" "$branch") || exit 3; fi
 if ! printf '%s\t%s%s\n' "$branch" "$subject" "$fixfield" >> "$queue"; then
@@ -117,6 +118,8 @@ if [ -z "$rowinfo" ]; then
   rowinfo="row $pos of $pos, oldest ?m"
 fi
 echo "mq-add: queued $branch ($rowinfo, subject: $subject)"
+# Latest recorded `e2e ran on:` line (tools/ci/mq-add-ran-on.ts); best effort, never fails the add.
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-ran-on.ts "$mq_cwd" 2>/dev/null) || echo "mq-add: no ran-on line found"
 # Freeze note (tools/ci/mq-freeze-note.ts): said at queue time under a PC gate freeze only (no clock window); best effort.
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-freeze-note.ts 2>/dev/null)
 # Result grep line and requeue warning (tools/ci/mq-add-report.ts); best effort, never fails the add.

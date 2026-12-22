@@ -1,7 +1,7 @@
 ---
 status: in-progress
 added: 2026-12-20
-priority: high
+priority: low
 ---
 
 # E2E trim, batch 3 (nightly important tier to 15-30 min)
@@ -19,3 +19,5 @@ Not taken: online-result (online flow, keep), arcade-tag, tester-mode, online-p2
 
 Estimate of saving: about 100 s of the 3655 s tier (estimate). Re-record e2e-durations.json after the next PC full run.
 Outcome: pending PC run.
+
+2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.

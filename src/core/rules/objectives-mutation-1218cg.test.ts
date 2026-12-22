@@ -65,10 +65,10 @@ describe('progress mutation probes (1218cg)', () => {
   });
   it('chapter 2 shows garrison size and level 10 line with thresholds at 3', () => {
     expect(texts(save(2, [20]))).toEqual([
-      'Garrison size: 1 - you need to capture 2 more characters',
+      'Garrison size: 1 - you need to snag 2 more characters',
       'Number of Level 10 Characters: 1 - you need to level 2 more characters to Level 10',
     ]);
-    expect(texts(save(2, [20, 1]))[0]).toBe('Garrison size: 2 - you need to capture 1 more characters');
+    expect(texts(save(2, [20, 1]))[0]).toBe('Garrison size: 2 - you need to snag 1 more characters');
     expect(texts(save(2, [20, 21, 22]))).toEqual([
       'Garrison size: 3 - objective complete',
       'Number of Level 10 Characters: 3 - objective complete',
@@ -77,7 +77,7 @@ describe('progress mutation probes (1218cg)', () => {
       'Garrison size: 4 - objective complete',
       'Number of Level 10 Characters: 2 - you need to level 1 more characters to Level 10',
     ]);
-    expect(texts(save(2, []))[0]).toBe('Garrison size: 0 - you need to capture 3 more characters');
+    expect(texts(save(2, []))[0]).toBe('Garrison size: 0 - you need to snag 3 more characters');
   });
   it('chapter 3 shows only the level 15 line', () => {
     expect(texts(save(3, [50, 51]))).toEqual([

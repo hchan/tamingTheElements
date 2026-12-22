@@ -1,7 +1,7 @@
 ---
 status: in-progress
 added: 2026-12-20
-priority: high
+priority: low
 ---
 
 # Trim the big per-hero/per-ability e2e loops (e2e trim, owner top priority)
@@ -14,3 +14,5 @@ Goal: nightly e2e 15-30 min. Trim four specs to one representative hero or abili
 - `roster24-pick.spec.ts` (50 s): 4 heroes, one per element (kindrel, nykra, quarrak, zephra).
 
 Outcome: see the commit "trim ..." for measured seconds before and after.
+
+2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.

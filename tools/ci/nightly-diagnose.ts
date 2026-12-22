@@ -172,13 +172,16 @@ export function diagnose(i: DiagInput): Diagnosis {
   // pushedSha means "reached origin/main" only in the fix status; the push status writes it on every run.
   // A later slot overwrites the status file, so origin/main moving at or after tonight's 02:00 slot also proves the night pushed.
   const originMovedTonight = !!i.originMovedAt && i.originMovedAt.getTime() >= slotOf(i.now, off).getTime();
-  const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed || originMovedTonight;
+  // ...unless a pushed:false status with blockers finished after that move while main is still ahead: an older green sha was pushed, the tip was not.
+  const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
+  const hasUnpushed = (s: StatusLite): boolean => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0;
+  const refusedAfterMove = !i.nothingToPush && !!i.originMovedAt && red.some((s) => hasUnpushed(s) && Date.parse(s.finishedAt) > (i.originMovedAt as Date).getTime());
+  const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed || (originMovedTonight && !refusedAfterMove);
   const lines: string[] = [];
   let superseded: string | undefined;
   const greenOf = (b: string): string | undefined => (i.gateRows && i.isAncestor ? supersedingGreen(b, i.gateRows, i.isAncestor) : undefined);
   let cause = '';
   let note = '';
-  const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
   // A collected red e2e night (nightly-status.json) that nothing classified or pushed after it finished is NOT PUSHED, whatever an older push at/after
   // 02:00 says (origin/main moving earlier tonight pushed an older sha) and at any hour (no 05:00 wait).
   const nf = i.nightly ? Date.parse(i.nightly.finishedAt) : Number.NaN;
@@ -193,7 +196,7 @@ export function diagnose(i: DiagInput): Diagnosis {
     cause = '';
   } else if (red.length > 0) {
     // A pushed:false status is judged by its own fields: blockers or untested local commits mean unpushed work.
-    const unpushed = red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0);
+    const unpushed = red.some(hasUnpushed);
     if (unpushed && i.nothingToPush) {
       note = `a nightly status for ${night} has pushed:false but main has 0 commits ahead of origin/main, so nothing was missed: ${red.flatMap((s) => (s.blockers ?? []).map((b) => redact(b))).join(' | ')}`;
     } else if (unpushed) {

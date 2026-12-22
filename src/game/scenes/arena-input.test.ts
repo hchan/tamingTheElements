@@ -24,6 +24,7 @@ vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
   createLiveRegion: () => ({ speak: () => undefined, destroy: () => { order.push('live'); } }),
   Announcer: class { say(): void { /* none */ } },
+  announcerOptionsFor: () => ({}),
 }));
 vi.mock('../platform/input/bindings', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../platform/input/bindings')>();
