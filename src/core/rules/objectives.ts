@@ -73,7 +73,7 @@ export function progress(save: ObjectivesSave | null): readonly ProgressLine[] {
         {
           text:
             size < 3
-              ? `${base} - you need to capture ${String(3 - size)} more characters`
+              ? `${base} - you need to snag ${String(3 - size)} more characters`
               : `${base} - objective complete`,
         },
         levelLine(save, 10),

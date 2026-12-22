@@ -9,6 +9,8 @@ import { join, relative, resolve } from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
 import { classify, errorLinesOf, renderMarkdown, verdict } from './e2e-report';
 import type { IdeaText, KnownEntry, Outcome, RunRow } from './e2e-report';
+import { renderWallGap, wallGap } from './e2e-wall-gap';
+import type { Attempt } from './e2e-wall-gap';
 import { loadKnownRed } from './known-red';
 import { loadTiers, tierOf } from './test-tiers';
 import type { TierData } from './test-tiers';
@@ -75,6 +77,7 @@ export default class E2eReporter implements Reporter {
   private retries = 0;
   private tiers: TierData | undefined;
   private suite: Suite | undefined;
+  private attempts: Attempt[] = [];
 
   printsToStdio(): boolean {
     return false;
@@ -128,6 +131,7 @@ export default class E2eReporter implements Reporter {
         lastStep: lastStepOf(result.steps ?? []),
         attachments: attach,
       };
+      this.attempts.push({ file, startMs: result.startTime?.getTime() ?? Date.now(), durationMs: result.duration, retry: result.retry, status: result.status });
       appendFileSync(join(this.dir(), 'results.jsonl'), `${JSON.stringify(line)}\n`);
     } catch (e) {
       warn('onTestEnd', e);
@@ -160,7 +164,8 @@ export default class E2eReporter implements Reporter {
         },
         v,
       );
-      writeFileSync(join(dir, 'report.md'), md);
+      const gap = renderWallGap(wallGap(this.attempts, { slots: this.workers, wallMs: result.duration })).join('\n');
+      writeFileSync(join(dir, 'report.md'), `${md}\n${gap}`);
     } catch (e) {
       warn('onEnd', e);
     }

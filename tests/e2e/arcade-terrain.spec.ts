@@ -48,7 +48,7 @@ test('Classic never loads the terrain view and has no terrain probe', async ({ p
 
 test('Arcade Versus: patches drawn, Sunshine turns the stage to fire, the buff badge shows in a fire patch; 0 listeners after', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('cyclonius');
   await page.getByRole('button', { name: 'Fight!' }).click();
