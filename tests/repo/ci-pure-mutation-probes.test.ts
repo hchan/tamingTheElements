@@ -26,8 +26,9 @@ describe('mq-wait-pure probes', () => {
   it('rcMeaning of an unknown code is "not merged"', () => {
     expect(rcMeaning(999)).toBe('not merged');
   });
-  it('a result line needs the whole rc (trailing junk is not a result)', () => {
-    expect(findResult('mq: b rc=0 extra', 'b')).toBeUndefined();
+  it('a result line needs the whole rc (glued junk is not a result; space-separated fields are)', () => {
+    expect(findResult('mq: b rc=0x', 'b')).toBeUndefined();
+    expect(findResult('mq: b rc=0 markers=0 why: x', 'b')?.rc).toBe(0);
     expect(findResult('mq: b rc=0  ', 'b')?.rc).toBe(0);
   });
   it('queue match is the exact branch, not a substring', () => {
