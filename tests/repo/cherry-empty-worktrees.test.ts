@@ -49,5 +49,5 @@ describe('cherryEmptyWorktrees', () => {
     });
     expect(anc).toContain('anc');
     rmSync(root, { recursive: true, force: true });
-  }, 60_000);
+  });
 });
