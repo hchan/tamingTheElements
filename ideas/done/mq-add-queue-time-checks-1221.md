@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-21
 priority: high
 sim: no
@@ -18,3 +18,7 @@ Goal: mq-add refuses with the merge queue's own rc (19, 7) and a hint, and `--re
 tools/ci/mq-add-queue-checks.ts, tools/ci/mq-add.sh, tests/repo/mq-add-queue-checks.test.ts
 
 Test: tests/repo/mq-add-queue-checks.test.ts (temp git repo and queue file).
+
+## Outcome
+
+Done. tools/ci/mq-add-queue-checks.ts (modes `ideas` and `replace`) is called from tools/ci/mq-add.sh: rc=19 when the subject (slug) idea is still in ideas/brainstorm/ on the branch, rc=7 when a changed ideas/done file has status other than done, and `--replace` rewrites a queued row subject in place (atomic rename, refuses the in-flight head row). Tests: tests/repo/mq-add-queue-checks.test.ts (with tests/repo/mq-add-codes-contiguous.test.ts still green; no RC_TABLE change).

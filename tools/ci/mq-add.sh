@@ -1,6 +1,7 @@
 #!/bin/sh
 # usage: mq-add.sh <branch> ["<subject>"]
 #        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
+#        mq-add.sh --replace <branch> "<subject>"    rewrites the subject of the branch's queued row in place (keeps its position; refused when that row is being merged)
 #        mq-add.sh --status <branch>                 prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # A red row is dropped by the runner on its first failure (every rc except 6, 13, 17); mq-drop.sh <branch> removes a row by hand.
@@ -50,7 +51,11 @@ case "$1" in
 esac
 
 fixfield=""
-if [ "$1" = "--fix" ]; then fixfield="$(printf '\t--fix')"; shift; fi
+replace=""
+while [ "$1" = "--fix" ] || [ "$1" = "--replace" ]; do
+  if [ "$1" = "--fix" ]; then fixfield="$(printf '\t--fix')"; else replace=1; fi
+  shift
+done
 branch="$1"
 subject="$2"
 mq_cwd="$PWD"
@@ -66,9 +71,11 @@ if ! command -v corepack >/dev/null 2>&1; then
   exit 70
 fi
 # Refuse a branch that already has a row in the queue (exit 4): guard "dup" mode, after the runner checks so a missing corepack still exits 70.
-(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch")
-drc=$?
-[ "$drc" = 0 ] || exit "$drc"
+if [ -z "$replace" ]; then
+  (cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch")
+  drc=$?
+  [ "$drc" = 0 ] || exit "$drc"
+fi
 ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
 if [ "$ahead" = 0 ]; then
   echo "mq-add: $branch is 0 commits ahead of main (or missing); commit first" >&2
@@ -101,6 +108,18 @@ fi
 if [ -z "$subject" ]; then
   tip=$(git log -1 --format=%s "$branch" --) || exit 1
   subject="Merge $tip"
+fi
+# Queue-time idea checks (tools/ci/mq-add-queue-checks.ts): exit 19 when the subject's (slug) idea is still in ideas/brainstorm/ on the branch, exit 7 when an ideas/done file has status other than done.
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-queue-checks.ts ideas "$branch" "$repo" "$subject")
+irc=$?
+if [ "$irc" != 0 ]; then
+  echo "mq-add: $branch is NOT queued (queue-time idea check, rc=$irc)" >&2
+  exit "$irc"
+fi
+# --replace: rewrite the already-queued row's subject in place (same position), print old and new, queue nothing new.
+if [ -n "$replace" ]; then
+  (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-queue-checks.ts" replace "$branch" "$subject")
+  exit $?
 fi
 # Refuse (exit 9, the runner's rc) when the branch deletes test files and the tip subject lacks split/delete/remove/drop/move: the runner would drop the row with rc=9.
 tipsub=$(git log -1 --format=%s "$branch" --)
