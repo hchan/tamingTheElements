@@ -41,6 +41,8 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
+import { cachedNext, pcQueueDepth, pcQueueLine, deferDeepQueue, needsPc, hidePcBound } from './pool-next-fast';
+export { needsPc, hidePcBound };
 import { everyIdeaLines } from './pool-check-unlisted';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -117,21 +119,6 @@ export function nextOutput(ready: string | undefined, candidates: readonly (stri
   const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag; notBuilder?: string }): string => (typeof c === 'string' ? `candidate ${c}` : `${c.notBuilder ? 'not-builder' : 'candidate'} ${c.slug}${c.notBuilder ? ` (${c.notBuilder})` : ''} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}${c.sim ? ` sim=${c.sim}` : ''}`);
   const nb = (c: string | { notBuilder?: string }): boolean => typeof c !== 'string' && c.notBuilder !== undefined;
   return candidates.length ? [...candidates.filter((c) => !nb(c)), ...candidates.filter(nb)].map(line).join('\n') : 'none';
-}
-
-/** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
-export const needsPc = (text: string): boolean => /\be2e\b|screenshot|playwright/i.test(text);
-
-/**
- * `--next` with the PC not usable (probe `busy`, `down` or `broken`): drops candidates whose idea text needs the PC and counts them.
- * `state` undefined (no fresh probe) hides nothing. `ideaText` and the probe are injected so tests never touch ssh.
- */
-export function hidePcBound<T extends { slug: string }>(
-  cands: readonly T[], state: string | undefined, ideaText: (slug: string) => string,
-): { shown: T[]; hidden: number } {
-  if (state === undefined || state === 'up') return { shown: [...cands], hidden: 0 };
-  const shown = cands.filter((c) => !needsPc(ideaText(c.slug)));
-  return { shown, hidden: cands.length - shown.length };
 }
 
 /** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
@@ -289,6 +276,9 @@ function main(seams: PoolCheckSeams = {}): number {
     return 0;
   }
   if (process.argv[2] === '--next') {
+    return cachedNext(process.argv.slice(2), common, gitRaw, nextRun);
+  }
+  function nextRun(): number {
     const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)
     const releasedStale = releaseStaleClaims(lockRootFor(common), staleProbe(common, gitRaw), Date.now());
     for (const l of releasedStale) console.log(l);
@@ -342,13 +332,18 @@ function main(seams: PoolCheckSeams = {}): number {
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''),
       (slug) => isClaudeOnly(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
-    try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
+    let pcDepth: number | undefined;
+    try { const pr = readCache(cacheFile(top), Date.now(), 600); pcState = pr?.state; pcDepth = pcQueueDepth(pr as { queued?: Record<string, unknown> } | undefined); } catch { /* no probe: hide nothing */ }
     const gatesUp = runningGates(join(common, 'tte-gate'));
     const gateWait = part.shown.map((c) => ({ c, why: runningGateReason(readTop(`ideas/brainstorm/${c.slug}.md`) ?? '', gatesUp) }));
     for (const w of gateWait) if (w.why) console.log(`${w.c.slug}: skipped, ${w.why}`);
     part.shown = gateWait.filter((w) => !w.why).map((w) => w.c);
+    const deferred = deferDeepQueue(part.shown, pcDepth, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
+    for (const l of deferred.lines) console.log(l);
+    part.shown = deferred.shown;
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     const out = { candidates: nextOutput(undefined, pcPart.shown), blocked: [] as string[], summary: [] as string[], rest: [] as string[] };
+    out.summary.push(pcQueueLine(pcDepth));
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.filter((c) => !c.notBuilder).map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden, claims.get('sim')?.slug) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
