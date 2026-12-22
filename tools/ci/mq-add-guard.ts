@@ -119,6 +119,14 @@ export function treeGuardTests(changed: string[], exists: (f: string) => boolean
   return changed.some((f) => /\.test\.ts$/.test(f) || f.startsWith('tests/')) ? TREE_GUARD_TESTS.filter(exists) : [];
 }
 
+/** Fast idea-link tests: a broken idea path or known-red entry got three merges reverted after the post-merge check. */
+export const IDEA_LINK_TESTS = ['tests/repo/known-red-ideas-exist.test.ts', 'tests/repo/e2e-idea-paths.test.ts', 'tests/repo/docs-idea-paths.test.ts', 'tests/repo/ideas-links.test.ts', 'tests/repo/done-ideas-no-open-slice.test.ts'];
+
+/** The idea-link tests to run when any changed path is under ideas/, tests/e2e/ or docs/, or is tools/ci/known-red.json, else []. */
+export function ideaLinkTests(changed: string[], exists: (f: string) => boolean = () => true): string[] {
+  return changed.some((f) => /^(ideas\/|tests\/e2e\/|docs\/)/.test(f) || f === 'tools/ci/known-red.json') ? IDEA_LINK_TESTS.filter(exists) : [];
+}
+
 /** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
 export function queuedPosition(queueText: string, branch: string): number {
   const rows = queueText.split('\n').filter((l) => l !== '');
@@ -185,6 +193,8 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
           if (run(['vitest', 'run', g]) !== 0) { console.error(`mq-add: REFUSED ${branch}: tree guard test failed: ${g}`); process.exit(CHECKS_REFUSED); }
         }
+        const links = ideaLinkTests(changed, (f) => existsSync(join(repo, f)));
+        if (links.length > 0 && run(['vitest', 'run', ...links]) !== 0) { console.error(`mq-add: REFUSED ${branch}: idea-link test failed (one of: ${links.join(', ')})`); process.exit(CHECKS_REFUSED); }
       }
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
