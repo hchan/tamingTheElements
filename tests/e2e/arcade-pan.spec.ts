@@ -36,8 +36,13 @@ async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> 
   const drawn = (w: number, h: number): number => (Math.max(1.25, Math.min(2, 200 / h)) * w) / 2;
   const margin = MARGIN + Math.max(0, Math.max(drawn(wMe, hMe), drawn(wFoe, hFoe)) - 40);
   const zoom = Math.min(1, Math.max(ZOOM_MIN, VIEW / (Math.abs(x1 + wMe / 2 - x2 - wFoe / 2) + 2 * margin)));
-  const half = VIEW / zoom / 2;
-  const centerX = Math.min(WORLD - half, Math.max(half, mid));
+  // The camera clamps its centre with its CURRENT zoom, so while the zoom is still within tolerance of the target the clamped centre
+  // sits up to ~1440 x dz px off the target-zoom clamp (1.8 px at dz 0.0012, reds 2026-12-20 at 4 workers): clamp with the seen zoom.
+  const centerFor = (z: number): number => {
+    const half = VIEW / z / 2;
+    return Math.min(WORLD - half, Math.max(half, mid));
+  };
+  const centerX = centerFor(zoom);
   // The camera eases on real frames; poll the hook (waitForFunction would treat its promise as truthy at once).
   // 30 s: on a busy PC (load 12-19) the SwiftShader frame rate drops and the zoom ease overran 10 s (reds 2026-12-14; green in 12 s on an idle PC).
   let seen = '';
@@ -45,7 +50,7 @@ async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> 
     .poll(async () => {
       const c = await camera(page);
       seen = `camera ${JSON.stringify(c)} target centerX ${String(centerX)} zoom ${String(zoom)} (x1 ${String(x1)}, x2 ${String(x2)}, w ${String(wMe)}/${String(wFoe)}, h ${String(hMe)}/${String(hFoe)})`;
-      return Math.abs(c.centerX - centerX) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004; // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
+      return Math.abs(c.centerX - centerFor(c.camZoom)) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004; // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
     }, { message: 'camera settles on the framing target', timeout: 30_000 })
     .toBe(true)
     .catch((e: unknown) => {

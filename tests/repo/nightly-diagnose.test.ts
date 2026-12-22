@@ -20,7 +20,8 @@ describe('nightly:diagnose', () => {
   it('origin/main moving after the 02:00 slot means the night pushed, even when the 05:00 status overwrote it with pushed:false', () => {
     const push = red(5, 0);
     expect(diagnose({ ...base, now: at(13, 30), push }).needsFix).toBe(true);
-    expect(diagnose({ ...base, now: at(13, 30), push, originMovedAt: at(2, 53) }).needsFix).toBe(false);
+    // Fine only when the push left nothing ahead; main still ahead means the tip was not pushed (nightly-diagnose-new-red-not-pushed.test.ts).
+    expect(diagnose({ ...base, mainAhead: false, nothingToPush: true, now: at(13, 30), push, originMovedAt: at(2, 53) }).needsFix).toBe(false);
   });
 
   it('exit codes: 0 fine, 20 needs fix, 21 marked, --mark 21', () => {

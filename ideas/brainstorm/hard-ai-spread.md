@@ -167,3 +167,21 @@ Measured ([hard-ai-no-sidestep-dark](../done/hard-ai-no-sidestep-dark.md)): dark
 ## Slice A outcome (2026-12-20, dark switch built)
 
 Added `ARCADE_AI_HARD_MOVE_OFF = 0` (arcade-ai-knobs.ts), a bitmask of Hard-only movement pieces: `HARD_MOVE_FOOTSIES` 1, `HARD_MOVE_WALL_HOLD_STEP` 2, `HARD_MOVE_STEP_APART` 4, `HARD_MOVE_BACK_OFF` 8 (the swept rock slide is not a bit). `ArcadeTactics` takes it as a last optional constructor argument (`hardMoveOff`), threaded into `footsies` and `wallHoldStep` in the `zoned` chain, and into the stepApart and ranged back-off branches of `decide`. One unit test per bit in `arcade-hard-move-off.test.ts`. No gameplay change at 0; no SIM_VERSION, golden or baseline change. Note for slice B: the `zone` rule (not a bit) also backs a ranged hero off, so measure back-off with tag-team or zone interplay in mind. Slice B (measure with bits set, needs the sim slot) is the coordinator's.
+
+## Measurement 2026-12-21 (slice B, coordinator-run)
+
+Arcade, full roster, AI level 5 (Hard), `sim:match --tournament`, 8 seeds per stream (run-match hashes `base:index`, so streams are independent). Candidates edit `arcade-ai-knobs.ts` locally only (script `.scratch/hard-batch.sh` in the measuring worktree; nothing committed in src/core). sd is the standard deviation of per-hero win rate in percentage points; mvr is the melee-vs-ranged win rate.
+
+| Cand | Change | 1v1 pooled 1001+1009 (4416 matches) sd / outside 25-75 / mvr | 1v1 seed 2001 sd / outside / mvr | 2v2 seed 1001 sd / outside / mvr |
+| --- | --- | --- | --- | --- |
+| A0 | current Hard | 24.34 / 13 / 0.918 | 23.58 / 11 / 0.906 | 17.20 / 2 / 0.652 |
+| A1 | ease on, row `[10,9,1100,1100,1100,6,50,30]` | 13.08 / 3 / 0.485 | 13.48 / 2 / 0.468 | 11.34 / 0 / 0.429 |
+| A2 | ease on, row `[10,9,800,900,900,6,50,30]`, fatigue floor 500 | 12.36 / 2 / 0.451 | 12.46 / 2 / 0.449 | 12.10 / 0 / 0.445 |
+| A3 | A2 plus move-off 1 (footsies) | 13.31 / 2 / 0.433 | - | - |
+| A4 | move-off 15 only | 24.02 / 12 / 0.924 | - | - |
+
+No stalemates or timeouts in any run. Move-off bits alone (A4) do nothing; the eased knob row is the lever.
+
+Decision (coordinator, balance delegated by the owner): ship A2 in slice C. It misses the strict go bars (1v1 sd 12, 2v2 sd 10) by about 0.5 and 2 points, but halves the 1v1 spread on three independent streams and moves melee-vs-ranged from 0.91 into the 0.35-0.65 band. Remaining outliers are per-hero (vortigal and durrok at 18-21 percent in 1v1), not AI knobs: a follow-up, not part of slice C.
+
+Slice C (one sim builder, risk row): set the A2 values (`ARCADE_AI_HARD_EASE_ON = true`, `ARCADE_AI_HARD_EASED_KNOBS = [10, 9, 800, 900, 900, 6, 50, 30]`, `ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 500`), SIM_VERSION bump, `golden:record` with the reason, `balance:record --ruleset arcade --roster full --ai-level hard`, a pin test on the A2 row, and update `arcade-ai-ease-audit-1218an.test.ts`; `check:builder --pc-only` before queueing.
