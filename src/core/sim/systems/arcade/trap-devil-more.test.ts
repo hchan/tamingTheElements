@@ -3,6 +3,7 @@ import {
   DEVIL_HP, DEVIL_LIFE_TICKS, DEVIL_SHOVE_TICKS, DEVIL_STEP_PX, DEVIL_SWAY_PX, HitStrength, KNOCKBACK_Q4, RoundPhase, TRAP_ARM_TICKS, TRAP_BOX_PX,
   TrapKind, TrapReason,
 } from '../../../data/arcade';
+import { DUST_DEVIL_ENABLED } from '../../../data/arcade-traps';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { advanceGameClock, now } from '../../clock';
@@ -63,7 +64,7 @@ describe('isDevil', () => {
     const s = duel().state;
     expect(isDevil(s, 0, TrapKind.gust, true)).toBe(true);
     expect(isDevil(s, 0, TrapKind.gust, false)).toBe(false);
-    expect(isDevil(s, 0, TrapKind.gust)).toBe(false);
+    expect(isDevil(s, 0, TrapKind.gust)).toBe(DUST_DEVIL_ENABLED);
     expect(isDevil(s, 0, TrapKind.spike, true)).toBe(false);
     expect(isDevil(s, 1, TrapKind.gust, true)).toBe(false);
   });
@@ -518,9 +519,9 @@ describe('devilMeleeHit', () => {
     const s = w.state;
     const id = melee(w, 3, 4);
     const saved = s.arcade;
-    s.arcade = new Int32Array(0);
+    (s as { arcade: Int32Array }).arcade = new Int32Array(0);
     expect(() => { devilMeleeHit(s, new EventSink(0), id, true); }).not.toThrow();
-    s.arcade = saved;
+    (s as { arcade: Int32Array }).arcade = saved;
     expect(A(w, TrapF.armAt)).toBe(-DEVIL_HP);
   });
 
