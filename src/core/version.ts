@@ -503,5 +503,7 @@
  * 169: Arcade only (Classic hashes unchanged). Dust Devil goes live (signature-slot3-cyclonius): `DUST_DEVIL_ENABLED` and `ARCADE_AI_DEVIL_ON` flip to true, so Cyclonius's slot-3 Gust becomes a drifting Dust Devil (light shove every 40 ticks, no damage, 200 ticks) and the scripted AI plants it. Balance GO at 64 seeds. No state layout change.
  * 170: Arcade only (Classic hashes unchanged). Static (air shock) goes live (pax-2v2-hot-dot-retune): `STATIC_ENABLED` true and the static OT_SPECS row is period 30, duration 40 (was 20 and 60), so Zephra's static-mote shocks. No state layout change.
  *    Re-record reason: pax static round 2 marginal PASS, pooled pax +3.1 pp over 64 seeds; Arcade goldens and the Arcade baselines change on purpose, Classic goldens only in the simVersion header.
+ * 171: Arcade only (Classic hashes unchanged). Homing gem fix (morblass-sindarosa-fireball-damage-87k-1220): a vertical homing shot no longer has its main axis eased to a crawl once its cross speed leaves 0 (the axis is now the faster one), so a Fireball under Homing can no longer hover for 1800 ticks and grow its uncapped 2%/tick damage to 22M (KNOWN-BUG:fireball-damage-cap-typo stays replicated). No state layout change.
+ *    Re-record reason: homing shots on a vertical line fly differently, so Arcade runs with the Homing gem change; Classic goldens only in the simVersion header.
  */
-export const SIM_VERSION = 170;
+export const SIM_VERSION = 171;

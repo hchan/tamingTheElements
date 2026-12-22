@@ -9,20 +9,22 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
+import { isEvidenceOnly } from './merge-queue-evidence-only';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { sleep } from '../sleep';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, depcruiseNeeded, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
+import { alreadyMerged, dirtyMainMessage, resetRefusal, postMergeSteps, depcruiseNeeded, runSteps, firstErrorLines, deletedTestsMessage, deleteCheckSubject, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync, mergeLockBusy } from './merge-queue-pure';
 import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
 import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
+import { premergeRevertedRefusal, recordRevertedMerge, revertedFile } from './mq-reverted-shas';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
-import { repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
-import { writeRepoRed } from './mq-repo-red-note';
+import { mergedPathsNoRenames, repoTestSelection, repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
+import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
-import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { branchHasWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
@@ -201,7 +203,9 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
-  const delMsg = deletedTestsMessage(args.branch, deleted, tipSubject);
+  const ownMsgs = spawnSync('git', ['log', '--no-merges', '--format=%B%x00', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.split('\0').map((m) => m.trim()).filter(Boolean);
+  const tipIsMerge = spawnSync('git', ['rev-list', '--parents', '-n', '1', args.branch], { encoding: 'utf8' }).stdout.trim().split(' ').length > 2;
+  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, ownMsgs, tipIsMerge));
   if (delMsg) {
     console.error(`merge:queue: ${delMsg}`);
     return EXIT_DELETED_TESTS;
@@ -215,10 +219,16 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
     console.error(`merge:queue: ${twinMsg}`);
     return EXIT_DONE_TWIN;
   }
-  const notMoved = ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
+  const notMoved = isEvidenceOnly(changed) ? undefined : ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
   if (notMoved) {
     console.error(notMoved);
     return EXIT_IDEA_NOT_MOVED;
+  }
+  const revertedText = existsSync(revertedFile()) ? readFileSync(revertedFile(), 'utf8') : '';
+  const revertedMsg = revertedText ? premergeRevertedRefusal(process.cwd(), args.branch, revertedText) : undefined;
+  if (revertedMsg) {
+    console.error(revertedMsg);
+    return EXIT_REVERTED_SHA;
   }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const dirty0 = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no'])); // before any gate wait: a dirty main never waits
@@ -286,6 +296,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
       }
     }
     if (plan.action !== 'additive') {
+      writeConflicts(mqDir(), conflictEntries(git(['status', '--porcelain'])));
       spawnSync('git', ['merge', '--abort']);
       console.error(`merge:queue: merge aborted; conflicts in: ${files.join(', ') || '(none listed)'}\n${m.stderr}`);
       return plan.action === 'abort' ? plan.rc : EXIT_CONFLICT; // ideas-union or ledger here means not resolvable
@@ -375,9 +386,9 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
     if (recent.warn) console.error(recent.warn);
   }
-  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s)) : undefined;
+  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json'])) : undefined;
   for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
-  if (repoRed?.fresh.length) { if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); return EXIT_NEW_REPO_RED; }
+  if (repoRed?.fresh.length) { recordRevertedMerge(process.cwd(), mergeSha, args.branch); if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();

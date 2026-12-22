@@ -2,7 +2,7 @@
 import type { LaneName } from './pc-job';
 import type { Policy } from './pc-decide';
 
-export type Kind = 'run' | 'smoke' | 'pages' | 'flake';
+export type Kind = 'run' | 'smoke' | 'pages' | 'flake' | 'vitest-browser';
 export interface Parsed {
   kind: Kind;
   mode: 'auto' | 'pc' | 'local';
@@ -18,11 +18,13 @@ export interface Parsed {
   status: boolean;
   fallback?: Policy;
   pcOnly?: boolean;
+  /** Queue a run from a worktree with uncommitted tracked changes (the result is NOT proof for HEAD). */
+  allowDirty?: boolean;
   rest: string[];
 }
 export type Env = Readonly<Record<string, string | undefined>>;
 
-const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake'];
+const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake', 'vitest-browser'];
 export class UsageError extends Error {}
 /** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
 export class LineFilterError extends UsageError {}
@@ -49,6 +51,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
     else if (a === '--pc-only') p.pcOnly = true;
+    else if (a === '--allow-dirty') p.allowDirty = true;
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;

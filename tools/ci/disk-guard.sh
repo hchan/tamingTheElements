@@ -97,7 +97,7 @@ run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled on
       fi
       break
     fi
-    sleep 1; t=$((t+1))
+    sleep "${DISK_GUARD_POLL_SEC:-1}"; t=$((t+1))  # poll interval in s; tests set it small, the stall limits count polls
   done
   wait "$pid" 2>/dev/null
   [ "$fn" = tier1 ] && removed=$(wc -c < "$RMF" 2>/dev/null | tr -d ' ')

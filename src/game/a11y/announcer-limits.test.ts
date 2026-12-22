@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Announcer, LowHealthWatch, type Announcement } from './announcer';
+import { Announcer, FAST_ANNOUNCE_GAP_MS, LowHealthWatch, announcerOptionsFor, type Announcement } from './announcer';
 
 const line = (key: string, extra: Partial<Announcement> = {}): Announcement => ({ key, text: key, important: false, ...extra });
 
@@ -67,5 +67,23 @@ describe('LowHealthWatch thresholds', () => {
     expect(w.update(0.2)).toBe(false);
     w.update(0.41);
     expect(w.update(0.2)).toBe(true);
+  });
+});
+
+describe('?ff=fastAnnounce (test hook for the line gap)', () => {
+  it('shrinks the gap in dev or test builds only; production and no flag keep the 1500 ms default', () => {
+    expect(announcerOptionsFor('?ff=fastAnnounce', true)).toEqual({ minGapMs: FAST_ANNOUNCE_GAP_MS });
+    expect(announcerOptionsFor('?ff=arcade,fastAnnounce', true)).toEqual({ minGapMs: FAST_ANNOUNCE_GAP_MS });
+    expect(announcerOptionsFor('?ff=fastAnnounce', false)).toEqual({});
+    expect(announcerOptionsFor('?ff=arcade', true)).toEqual({});
+    expect(announcerOptionsFor('', true)).toEqual({});
+  });
+  it('speaks the next line after the small gap', () => {
+    const { a, said, at } = rig(announcerOptionsFor('?ff=fastAnnounce', true));
+    a.say(line('a'));
+    a.say(line('b'));
+    at(FAST_ANNOUNCE_GAP_MS);
+    a.flush();
+    expect(said).toEqual(['a', 'b']);
   });
 });

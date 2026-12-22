@@ -14,6 +14,7 @@ import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types
 import { elementalNote, trapNote } from './action-bar-tips';
 import { CLEANSE_ORBS, elementalOrbs, needsOrbsNote } from './magic-orbs';
 
+import type { SlotKind } from './action-bar-types';
 export { type ActionSlot, type SlotKind, type TouchName } from './action-bar-types';
 export * from './action-bar-tips';
 export * from './action-bar-strike';
@@ -311,7 +312,22 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
     }, ELEMENTAL_LABEL);
   }
   if (arcade) for (const [s, at] of arcadeTailSlots(arcade, bar)) add(s, at);
-  return arcade ? centreRows(out) : out;
+  return arcade ? centreRows(keyOrder(out, kk)) : out;
+}
+
+/** Arcade bar order, left to right, so the number-key labels ascend: 1, 2, C, then Trap 3, Weather 4, Super 5, Guard 6, Dash 7, Charge 8, Tag 9, Tag2 0, Element -, Cleanse =, Run `. */
+const KEY_ORDER: readonly SlotKind[] = ['ability', 'capture', 'trap', 'weather', 'super', 'guard', 'dash', 'charge', 'swap', 'elemental', 'cleanse', 'run'];
+
+/** The slots re-sorted by KEY_ORDER (stable: the swaps keep their order) and laid out again in that order. */
+export function keyOrder(slots: ActionSlot[], k?: number): ActionSlot[] {
+  const rank = (s: ActionSlot): number => KEY_ORDER.indexOf(s.kind);
+  return slots
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => rank(a.s) - rank(b.s) || a.i - b.i)
+    .map(({ s }, i) => {
+      const { x, y, size } = slotLayout(i, k);
+      return { ...s, x, y, size };
+    });
 }
 
 /** The Arcade boxes after Trap and Element: the common Cleanse, then Run (when the hero has it). Each is a box and its key-label id. */

@@ -30,7 +30,7 @@ describe('check-builder repo guards', () => {
     expect(planBuilder(['src/game/a.ts'], all).steps.some((s) => s.includes('tests/repo/touched-specs.test.ts'))).toBe(false);
   });
   it('adds nothing for unrelated changes and deleted files', () => {
-    expect(planBuilder(['src/game/a.ts', 'tests/unit/a.test.ts'], all).steps.some((s) => s.includes('--project'))).toBe(false);
+    expect(planBuilder(['src/game/a.ts', 'tests/unit/a.test.ts'], all, undefined, () => []).steps.some((s) => s.includes('--project'))).toBe(false);
     expect(planBuilder(['ideas/done/x.md'], () => false).steps).toEqual([['typecheck']]);
   });
   it('keeps the risky verdict unchanged', () => {
@@ -49,7 +49,7 @@ describe('check-builder planner', () => {
   });
 
   it('uses vitest related, typecheck and eslint for safe changes, never a full project run', () => {
-    const p = planBuilder(['src/game/app/foo.ts', 'src/ui/bar.tsx'], all);
+    const p = planBuilder(['src/game/app/foo.ts', 'src/ui/bar.tsx'], all, undefined, () => []);
     expect(p.risky).toBe(false);
     expect(p.steps[0]).toEqual(['exec', 'vitest', 'related', '--run', '--passWithNoTests', 'src/game/app/foo.ts', 'src/ui/bar.tsx']);
     expect(p.steps[1]).toEqual(['typecheck']);
@@ -87,18 +87,25 @@ describe('check-builder guard preflight', () => {
   it('maps ideas/ changes to the idea-path guards and skips missing files', () => {
     expect(repoGuardTests(['ideas/done/x.md'], all)).toEqual(expect.arrayContaining(IDEA_GUARDS));
     expect(repoGuardTests(['ideas/done/x.md'], (p) => !p.endsWith('ideas-links.test.ts'))).not.toContain('tests/repo/ideas-links.test.ts');
-    expect(repoGuardTests(['src/a.ts'], all)).toEqual([]);
+    expect(repoGuardTests(['src/a.ts'], all, () => [])).toEqual([]);
+  });
+  it('adds the docs-claims and *-doc pins for src/ or tools/ changes only', () => {
+    const files = () => ['docs-claims-batch-12-1218.test.ts', 'delayed-hyper-doc.test.ts', 'links.test.ts', 'docs-claims-x.test.ts.bak'];
+    const want = ['tests/repo/delayed-hyper-doc.test.ts', 'tests/repo/docs-claims-batch-12-1218.test.ts'];
+    expect(repoGuardTests(['src/core/sim/systems/arcade/super.ts'], all, files)).toEqual(want);
+    expect(repoGuardTests(['tools/ci/x.ts', 'src/a.ts'], all, files)).toEqual(want);
+    expect(repoGuardTests(['tests/e2e/a.spec.ts'], all, files)).not.toContain(want[0]);
   });
   it('runs the guards before a submit and stops on a red', () => {
     const calls: string[][] = [];
-    const red = preflightGuards(['tools/ci/x.ts', 'ideas/done/x.md'], (g) => { calls.push(g); return 1; }, all);
+    const red = preflightGuards(['tools/ci/x.ts', 'ideas/done/x.md'], (g) => { calls.push(g); return 1; }, all, () => []);
     expect(red.submit).toBe(false);
     expect(red.status).toBe(1);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toEqual(expect.arrayContaining(IDEA_GUARDS));
     expect(preflightGuards(['ideas/done/x.md'], () => 0, all).submit).toBe(true);
     const none: string[][] = [];
-    expect(preflightGuards(['tools/ci/x.ts'], (g) => { none.push(g); return 1; }, all).submit).toBe(true);
+    expect(preflightGuards(['tools/ci/x.ts'], (g) => { none.push(g); return 1; }, all, () => []).submit).toBe(true);
     expect(none).toHaveLength(0);
   });
 });

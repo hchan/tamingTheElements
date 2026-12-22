@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, strayCommits } from '../../tools/ci/mq-add-guard';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
 
@@ -40,6 +40,9 @@ describe('mq-add-guard pure helpers', () => {
     expect(strayCommits([c('Do it (x-1)'), c('Other work (y-2)')]).map((s) => s.subject)).toEqual(['Other work (y-2)']);
     expect(strayCommits([c('untagged'), c('another')]).map((s) => s.subject)).toEqual(['another']);
     expect(strayCommits([])).toEqual([]);
+    // a fix-up tip with another tag does not make the branch's earlier commits stray
+    expect(strayCommits([c('Fix lint of x-1 (x-fix)'), c('Do it (x-1)')])).toEqual([]);
+    expect(strayCommits([c('Fix (a-fix)'), c('Do it (a)'), c('More (a)')])).toEqual([]);
   });
 
   it('pins the row text format: line number, depth, oldest age', () => {
@@ -75,15 +78,28 @@ describe('mq-add.sh guard wiring', () => {
 
   it('refuses a branch carrying a stray commit and queues nothing', () => {
     const { repo, git } = tempRepo('mq-guard-stray-');
-    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    git('checkout', '-q', 'main');
+    git('reset', '-q', '--hard', 'main~1'); // main dropped the commit the branch was cut on
+    git('checkout', '-q', 'feat');
     const r = run(repo, ['feat']);
     expect(r.status).toBe(79);
     expect(r.stderr).toContain('REFUSED feat');
     expect(r.stderr).toContain('Somebody else work (other-9)');
     expect(r.stdout).toBe('');
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+  });
+
+  it('does not refuse the branch\'s own later commits that carry a different WP id', () => {
+    const { repo, git } = tempRepo('mq-guard-own-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Earlier own work (wp-a)');
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-b)');
+    const r = run(repo, ['feat']);
+    expect(r.status).toBe(0);
+    expect(r.stderr).not.toContain('stray');
   });
 
   it('passes a clean branch (wip-marker plus tip) and pins the output format', () => {
@@ -100,10 +116,40 @@ describe('mq-add.sh guard wiring', () => {
 
   it('MQ_ADD_ALLOW_STRAY=1 lets a stray-commit branch through', () => {
     const { repo, git } = tempRepo('mq-guard-allow-');
-    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Somebody else work (other-9)');
+    git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-2)');
+    git('checkout', '-q', 'main');
+    git('reset', '-q', '--hard', 'main~1');
+    git('checkout', '-q', 'feat');
     expect(run(repo, ['feat'], { MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
+  });
+});
+
+describe('mq-add stale ancestor refusal', () => {
+  it('staleAncestors flags a deny-listed sha with another slug, not the tip own work', () => {
+    const c = (sha: string, subject: string) => ({ sha, subject });
+    const deny = '# bad\nb27579e66  # mutation audit\n';
+    const bad = c('b27579e66cb522f93f72a7f68f8f395352fc20d4', 'Mutation-audit ranking (mut-1)');
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (wp-1)'), bad], deny)).toEqual([bad]);
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (mut-1)'), bad], deny)).toEqual([]);
+    expect(staleAncestors([c('1'.repeat(40), 'Add it (wp-1)')], deny)).toEqual([]);
+  });
+
+  it('mq-add.sh refuses a deny-listed ancestor with the rebuild advice, and ALLOW_STRAY skips it', () => {
+    const { repo, git } = tempRepo('mq-guard-stale-');
+    git('checkout', '-q', '-b', 'feat');
+    git('commit', '-q', '--allow-empty', '-m', 'Mutation-audit ranking (mut-1)');
+    const sha = git('rev-parse', 'HEAD').trim();
+    git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-5)');
+    const denyFile = join(repo, 'deny.txt');
+    writeFileSync(denyFile, `${sha.slice(0, 9)}\n`);
+    const r = run(repo, ['feat'], { MQ_STALE_ANCESTORS_FILE: denyFile });
+    expect(r.status).toBe(79);
+    expect(r.stderr).toContain('git log --no-merges main..feat');
+    expect(r.stderr).toContain('cherry-picking');
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+    expect(run(repo, ['feat'], { MQ_STALE_ANCESTORS_FILE: denyFile, MQ_ADD_ALLOW_STRAY: '1' }).status).toBe(0);
   });
 });
 

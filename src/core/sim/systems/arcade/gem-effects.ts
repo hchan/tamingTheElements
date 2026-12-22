@@ -89,10 +89,12 @@ export function gemHoming(world: SimWorld, bullet: number): void {
   const dy = (s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (s.y[bullet] ?? 0) - (s.h[bullet] ?? 0) / 2;
   const cap = s.speed[bullet] ?? 0;
   // Sign-step toward the slope that meets the foe: below it speed up toward the foe, above it ease off (no overshoot).
-  if (vx !== 0 && sign(dx) === sign(vx)) {
+  // The main axis is the faster one (a vertical shot stays vertical once its cross speed leaves 0; before SIM_VERSION 171 it was
+  // read as horizontal after one step and its main axis eased to a crawl).
+  if (vx !== 0 && Math.abs(vx) >= Math.abs(vy) && sign(dx) === sign(vx)) {
     const need = (dy * Math.abs(vx)) / Math.max(Math.abs(dx), 1);
     s.vy[bullet] = Math.max(-cap, Math.min(cap, vy + sign(need - vy) * GEM_HOMING_STEP_PX));
-  } else if (vx === 0 && vy !== 0 && sign(dy) === sign(vy)) {
+  } else if (vy !== 0 && Math.abs(vy) > Math.abs(vx) && sign(dy) === sign(vy)) {
     const need = (dx * Math.abs(vy)) / Math.max(Math.abs(dy), 1);
     s.vx[bullet] = Math.max(-cap, Math.min(cap, vx + sign(need - vx) * GEM_HOMING_STEP_PX));
   }
