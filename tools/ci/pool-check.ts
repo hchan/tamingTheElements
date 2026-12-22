@@ -139,7 +139,9 @@ export function classedCandidates(
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
   const doneSlugs = new Set(names(join(top, 'ideas/done')));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: inferSim(text.get(slug) ?? '') }));
+  // High first, then medium, then low/unset; the sort is stable, so slugs stay alphabetical within a priority.
+  const rank = (slug: string): number => ({ high: 0, medium: 1 } as Record<string, number>)[/^priority:\s*(\w+)/im.exec(text.get(slug) ?? '')?.[1]?.toLowerCase() ?? ''] ?? 2;
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).sort((a, b) => rank(a) - rank(b)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: inferSim(text.get(slug) ?? '') }));
 }
 
 /** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */

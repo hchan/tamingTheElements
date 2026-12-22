@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: yes
 blocked-by: none
@@ -34,7 +34,7 @@ Kindrel's own table gives a field range of 27.7 to 82.1 on 2v2 Hard. Standard er
 ## Proposal
 
 1. [x] (done 2026-12-10, see Measured 2026-12-10 all-24 below) S: measure 1v1 and 2v2 Hard for all 24 heroes on two seed sets (16 seeds each, `tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5`), report spread (sd, min, max) and which heroes the AI over- or under-plays. No sim change.
-2. M: AI pass on level 5 (hero-specific ability use, not hero stats), bump SIM_VERSION, re-record goldens and baselines with a stated reason, re-measure. Owner-gated where it touches released heroes.
+2. [x] (done 2026-12-21, slice C, see [hard-ai-spread-slice-c-1221](../done/hard-ai-spread-slice-c-1221.md), merge 3c1e4a559, SIM_VERSION 172) M: AI pass on level 5 (hero-specific ability use, not hero stats), bump SIM_VERSION, re-record goldens and baselines with a stated reason, re-measure. Owner-gated where it touches released heroes.
 
 Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is settled.
 
@@ -185,3 +185,14 @@ No stalemates or timeouts in any run. Move-off bits alone (A4) do nothing; the e
 Decision (coordinator, balance delegated by the owner): ship A2 in slice C. It misses the strict go bars (1v1 sd 12, 2v2 sd 10) by about 0.5 and 2 points, but halves the 1v1 spread on three independent streams and moves melee-vs-ranged from 0.91 into the 0.35-0.65 band. Remaining outliers are per-hero (vortigal and durrok at 18-21 percent in 1v1), not AI knobs: a follow-up, not part of slice C.
 
 Slice C (one sim builder, risk row): set the A2 values (`ARCADE_AI_HARD_EASE_ON = true`, `ARCADE_AI_HARD_EASED_KNOBS = [10, 9, 800, 900, 900, 6, 50, 30]`, `ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 500`), SIM_VERSION bump, `golden:record` with the reason, `balance:record --ruleset arcade --roster full --ai-level hard`, a pin test on the A2 row, and update `arcade-ai-ease-audit-1218an.test.ts`; `check:builder --pc-only` before queueing.
+
+## Outcome (2026-12-22, closed)
+
+Step 2 shipped as slice C (Hard ease row A2 live, SIM_VERSION 172). Re-measured on main at SIM 172 with the step 1 command (`sim:match --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5 --seeds 16 --seed {1001,2001}`, reported with `tools/sim/hard-spread.ts`; measurement, no sim change in this pass). sd over 24 heroes, pp:
+
+| Mode | Before (step 1, SIM 171) sd / min / max | After (SIM 172) sd / min / max | Heroes outside 25-75 (avg of two sets) |
+|---|---|---|---|
+| 1v1 | 24.39 / 12.3 quarrak / 86.2 echo | 12.26 / 20.6 durrok / 72.1 echo (sets 12.63, 12.16) | durrok 20.6, vortigal 22.8 |
+| 2v2 | 17.71 / 28.1 lavax / 80.4 curomo | 10.97 / 30.3 treenoc / 69.3 umbrel (sets 11.67, 10.47) | none |
+
+Both sd values dropped by about half. 2v2 sd is under 15. Remaining outliers are per-hero (1v1 durrok and vortigal, nykra 26.9 just inside), not the AI knobs: follow-up [hard-ai-1v1-outliers-durrok-vortigal](../brainstorm/hard-ai-1v1-outliers-durrok-vortigal.md).

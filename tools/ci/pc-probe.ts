@@ -136,9 +136,10 @@ probe_main() {
   v=$(ps -o etimes= -p 1 2>/dev/null | tr -d ' ')
   case "$v" in ''|*[!0-9]*) v= ;; esac
   echo "pid1_age=$v"
-  echo "load1=$(cut -d' ' -f1 /proc/loadavg 2>/dev/null)"
+  PROC=$TTE_PROBE_PROC; [ -n "$PROC" ] || PROC=/proc
+  echo "load1=$(cut -d' ' -f1 "$PROC/loadavg" 2>/dev/null)"
   echo "nproc=$(nproc 2>/dev/null)"
-  echo "mem_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo 2>/dev/null)"
+  echo "mem_kb=$(awk '/MemAvailable/ {print $2}' "$PROC/meminfo" 2>/dev/null)"
   echo "disk_kb=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print $4}')"
   echo "gpu=$(nvidia-smi --query-gpu=temperature.gpu --format=csv,noheader,nounits 2>/dev/null </dev/null | head -n 1 | tr -d ' ')"
   echo "gpu_apps=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null </dev/null | grep -c .)"

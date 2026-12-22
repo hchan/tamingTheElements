@@ -4,6 +4,7 @@
  * `--from` rewrites only the entries of specs the run executed (other rows stay byte-identical, so a short run dirties nothing else); `--full` replaces the whole file.
  * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
  * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
+ * `--only a.spec.ts,b.spec.ts` (or `--branch`: the specs changed vs main) restricts that to those entries, so branches stop conflicting on the json.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
@@ -135,10 +136,11 @@ export function mergeDurations(oldD: Durations, next: Durations): Durations {
 }
 
 /** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
-export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = []): Durations {
+export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = [], only?: string[]): Durations {
   const specs: Durations['specs'] = {};
-  for (const [k, v] of Object.entries(d.specs)) specs[k] = { ...v, srcTests: srcTestsOf(k) };
-  const missing = missingSpecs(d, allSpecs);
+  const mine = only ? new Set(only) : undefined;
+  for (const [k, v] of Object.entries(d.specs)) specs[k] = !mine || mine.has(k) ? { ...v, srcTests: srcTestsOf(k) } : v;
+  const missing = missingSpecs(d, allSpecs).filter((s) => !mine || mine.has(s));
   if (missing.length) {
     const secs = Object.values(d.specs).map((v) => v.sec).sort((a, b) => a - b);
     const sec = secs.length ? (secs[Math.floor(secs.length / 2)] as number) : 10;
@@ -151,17 +153,24 @@ export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number,
 export const missingSpecs = (d: Durations, allSpecs: string[]): string[] => allSpecs.filter((s) => !d.specs[s]);
 
 /** Specs whose recorded `srcTests` differs from the current static count (or is absent). */
-export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number): { spec: string; recorded: number | undefined; actual: number }[] {
+export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number, only?: string[]): { spec: string; recorded: number | undefined; actual: number }[] {
   return Object.entries(d.specs)
+    .filter(([spec]) => !only || only.includes(spec))
     .map(([spec, v]) => ({ spec, recorded: v.srcTests, actual: srcTestsOf(spec) }))
     .filter((r) => r.recorded !== r.actual);
 }
 
+/** Specs under tests/e2e that this branch changed against main (paths relative to tests/e2e). */
+export function branchSpecs(): string[] {
+  const out = execFileSync('git', ['diff', '--name-only', 'main...HEAD', '--', 'tests/e2e'], { encoding: 'utf8' });
+  return out.split('\n').map((l) => l.trim()).filter((l) => l.endsWith('.spec.ts')).map((l) => l.replace(/^tests\/e2e\//, ''));
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
-  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write]';
-  const VALUE_FLAGS = ['--from', '--sha', '--upper-bound'];
-  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--write', '--force', '--full', '--orphans'];
+  const usage = 'usage: e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>] | --sync-src [--write] [--only <a.spec.ts,...> | --branch]';
+  const VALUE_FLAGS = ['--from', '--sha', '--upper-bound', '--only'];
+  const KNOWN = [...VALUE_FLAGS, '--sync-src', '--branch', '--write', '--force', '--full', '--orphans'];
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
     if (VALUE_FLAGS.includes(a)) {
@@ -192,9 +201,10 @@ function main(argv: string[]): number {
     const cur = readJson<Durations>(durationsPath);
     if (!cur) return 1;
     const all = listSpecs();
-    const next = syncSrcTests(cur, buildTestsIn(), all);
-    for (const a of missingSpecs(cur, all)) console.log(`added ${a} (sec estimated)`);
-    for (const r of staleSrcTests(cur, buildTestsIn())) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
+    const only = args.includes('--branch') ? branchSpecs() : val('--only')?.split(',').filter(Boolean);
+    const next = syncSrcTests(cur, buildTestsIn(), all, only);
+    for (const a of missingSpecs(cur, all).filter((s) => !only || only.includes(s))) console.log(`added ${a} (sec estimated)`);
+    for (const r of staleSrcTests(cur, buildTestsIn(), only)) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
     if (args.includes('--write')) {
       writeFileSync(durationsPath, renderDurations(next));
       console.log(`wrote ${durationsPath}`);

@@ -13,3 +13,12 @@ export function orphanReason(
   if (row.waiterPid !== undefined) return pidAlive(row.waiterPid) ? null : 'waiter';
   return state === 'unknown' && ageMin >= ORPHAN_AGE_MIN ? 'age' : null;
 }
+
+/** Submit time (epoch ms, UTC) encoded in a PC job id `raw-YYYYMMDD-HHMMSS-...`; undefined when the id has no such stamp. Pure. */
+export function jobIdSubmittedAt(jobId: string): number | undefined {
+  const m = /^raw-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-|$)/.exec(jobId);
+  if (m === null) return undefined;
+  const [y, mo, d, h, mi, s] = m.slice(1).map(Number) as [number, number, number, number, number, number];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 59) return undefined;
+  return Date.UTC(y, mo - 1, d, h, mi, s);
+}

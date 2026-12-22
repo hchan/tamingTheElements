@@ -88,6 +88,7 @@
     "gate:push": "tsx tools/ci/gate.ts push",
     "base:check": "sh tools/ci/base-check.sh",
     "gate:fast": "tsx tools/ci/gate-fast-entry.ts",
+    "gate:builder-lite": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/builder-lite.ts",
     "check:quick": "tsx tools/ci/check-quick.ts",
     "pc:checks": "tsx tools/ci/pc-checks-status.ts",
     "check:pc":"tsx tools/ci/check-pc.ts",

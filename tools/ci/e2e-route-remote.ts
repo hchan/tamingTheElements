@@ -49,11 +49,25 @@ export interface Deps {
 export const defaultRemote = (alias: string, env: Env): Remote => ({ alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' });
 /** Config that runs the costliest specs first (tools/ci/e2e-order.ts). */
 export const ORDERED_CONFIG = 'playwright.ordered.config.ts';
+/** True when `file` exists in commit `sha` (the snapshot under test, which may predate the router's own tree); true too when git cannot answer, keeping the old behaviour. */
+export function snapshotHasFile(cwd: string, sha: string, file: string): boolean {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd, stdio: 'ignore' });
+  } catch {
+    return true;
+  }
+  try {
+    execFileSync('git', ['cat-file', '-e', `${sha}:${file}`], { cwd, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
 /** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = ''): JobSpec {
+export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = '', orderedAvailable = true): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
   if (p.kind === 'vitest-browser') {
@@ -69,8 +83,8 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
       preflight: false,
     };
   }
-  // Full lane: costliest specs first via the ordered config (Playwright ignores CLI file order; tools/ci/e2e-order.ts).
-  const ordered = lane === 'full' && p.kind === 'run' && !base.some((a) => a === '--config' || a.startsWith('--config='));
+  // Full lane: costliest specs first via the ordered config (Playwright ignores CLI file order; tools/ci/e2e-order.ts), when the tested commit has it.
+  const ordered = orderedAvailable && lane === 'full' && p.kind === 'run' && !base.some((a) => a === '--config' || a.startsWith('--config='));
   const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : ordered ? ['--config', ORDERED_CONFIG, ...base] : base;
   const spec: JobSpec = {
     id,
@@ -79,7 +93,7 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short and full lanes: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...((lane === 'short' || lane === 'full') && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(!flake ? { TTE_E2E_WORKERS: String(p.workers ?? LANES[lane].workers) } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
+    env: { ...((lane === 'short' || lane === 'full') && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(!flake ? { TTE_E2E_WORKERS: String(p.workers ?? LANES[lane].workers) } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}), ...(p.fresh ? { TTE_E2E_FRESH: p.fresh } : {}) },
     fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
     preflight: true,
     direct: !flake,
@@ -212,7 +226,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec({ ...p, fetch: [...p.fetch, ...specScratchDirs(p.rest, cwd)] }, id, lane, source, shots, shotTag);
+  const spec = buildSpec({ ...p, fetch: [...p.fetch, ...specScratchDirs(p.rest, cwd)] }, id, lane, source, shots, shotTag, lane !== 'full' || snapshotHasFile(cwd, source.sha, ORDERED_CONFIG));
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);

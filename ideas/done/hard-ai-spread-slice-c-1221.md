@@ -9,7 +9,7 @@ class: balance
 
 # Hard AI spread slice C: ship candidate A2
 
-Parent: ideas/brainstorm/hard-ai-spread.md ("Measurement 2026-12-21" section: A2 halves the Hard 1v1 spread, sd 24.3 to 12.4, and moves melee-vs-ranged from 0.91 to 0.45).
+Parent: ideas/done/hard-ai-spread.md ("Measurement 2026-12-21" section: A2 halves the Hard 1v1 spread, sd 24.3 to 12.4, and moves melee-vs-ranged from 0.91 to 0.45).
 
 Set in src/core/agents/scripted-ai/arcade-ai-knobs.ts: `ARCADE_AI_HARD_EASE_ON = true`, `ARCADE_AI_HARD_EASED_KNOBS = [10, 9, 800, 900, 900, 6, 50, 30]`, `ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 500`. Bump SIM_VERSION 171 to 172, `golden:record` (reason in the commit), `balance:record --ruleset arcade --roster full --ai-level hard`.
 

@@ -39,7 +39,8 @@ async function crop(page: Page, name: string, hero: number): Promise<Buffer> {
     const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
     clip = { x: Math.max(0, Math.min(1280 - 640, cx - 320)), y: Math.max(0, Math.min(720 - 400, cy - 250)), width: 640, height: 400 };
   }
-  const body = clip ? await page.screenshot({ clip }) : await page.locator('#game canvas').screenshot();
+  // 90 s: under SwiftShader load on the PC the default 30 s timed out in 1 of 12 runs (2026-12-20).
+  const body = clip ? await page.screenshot({ clip, timeout: 90_000 }) : await page.locator('#game canvas').screenshot({ timeout: 90_000 });
   await test.info().attach(name, { body, contentType: 'image/png' });
   if (SHOT_DIR) {
     mkdirSync(SHOT_DIR, { recursive: true });

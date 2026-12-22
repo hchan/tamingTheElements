@@ -6,6 +6,7 @@
  * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on), then, when the diff touches tests/, docs/, ideas/, tools/ci or src/**\/*.test.ts and that check is green, the whole `tests/repo` project (tools/ci/merge-queue-repo-guard.ts): a test failing now but not on the pre-merge main resets main and exits 21; reds also on the parent are warn-only.
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
+import { timedStep } from './mq-row-timings';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
@@ -251,7 +252,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   }
   const pre = git(['rev-parse', 'HEAD']).trim();
   mergeStarting();
-  const m = spawnSync('git', ['-c', 'merge.conflictstyle=diff3', 'merge', '--no-ff', args.branch, '-m', mergeMessage(args.subject)], { encoding: 'utf8' });
+  const m = timedStep(args.branch, 'merge', () => spawnSync('git', ['-c', 'merge.conflictstyle=diff3', 'merge', '--no-ff', args.branch, '-m', mergeMessage(args.subject)], { encoding: 'utf8' }));
   if (m.status !== 0) {
     const files = git(['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean);
     if (isIdeasOnly(files)) {
@@ -371,7 +372,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep, log: (l) => console.error(l) });
   if (plan.mode === 'optimistic' && !depcruiseNeeded(changed)) console.log('merge-queue: depcruise skipped (no code in diff)');
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
-  const res = runSteps(cmds, (c) => {
+  const res = timedStep(args.branch, 'cheap-check', () => runSteps(cmds, (c) => {
     const tStep = Date.now();
     const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
     const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
@@ -379,14 +380,14 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     process.stdout.write(r.stdout ?? '');
     process.stderr.write(r.stderr ?? '');
     return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
-  });
+  }));
   const { status, failedCmd, out } = res;
   if (plan.mode === 'optimistic') {
     const recent = runRecentTests(existsSync); // warn only: the merge is done
     console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
     if (recent.warn) console.error(recent.warn);
   }
-  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json'])) : undefined;
+  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? timedStep(args.branch, 'repo-tests', () => repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json']))) : undefined;
   for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
   if (repoRed?.fresh.length) { recordRevertedMerge(process.cwd(), mergeSha, args.branch); if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
   let note = '';
@@ -411,7 +412,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
         }
       }
       if (v.action === 'revert') {
-        if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED;
+        if (!timedStep(args.branch, 'revert', () => resetIfOurs(pre, mergeSha))) return EXIT_HEAD_MOVED;
         console.error(`merge:queue: reverted; new red: ${name}\n${plan.mode === 'skip' ? firstErrorLines(out).join('\n') : tail(out)}`);
         return EXIT_NEW_RED;
       }
