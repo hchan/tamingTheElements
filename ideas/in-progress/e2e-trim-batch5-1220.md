@@ -1,7 +1,7 @@
 ---
 status: in-progress
 added: 2026-12-20
-priority: high
+priority: low
 ---
 
 # E2E trim batch 5 (nightly important tier to 15-30 min)
@@ -19,3 +19,5 @@ Continues batch 4 on specs no earlier batch touched (all heavier ones were alrea
 | arcade-local.spec.ts (41) | Dropped smallest-1280x720 HUD-hint case (same code as the other two sizes) and 3 screenshot attaches | ~8 |
 
 Total ESTIMATE: ~70 s. Kept: all match-through-KO, online, snag and super flows. e2e-durations.json srcTests synced (arcade-rounds 6 to 5, cutin 4 to 3). No e2e run (coordinator's job).
+
+2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.

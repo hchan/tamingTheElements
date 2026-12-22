@@ -122,7 +122,7 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(tagged[0]?.[0]).toBe('IN Curomo');
   expect(tagged[1]?.[0]).toBe('IN Echo');
   // Player 2's Tag 2 (Comma) reaches their other bench hero once the tag cooldown is over.
-  await stepLive(page, 300);
+  await stepLive(page, 155); // TAG_COOLDOWN_TICKS is 150
   await page.keyboard.down('Comma');
   await stepLive(page, 1);
   await page.keyboard.up('Comma');
@@ -130,7 +130,7 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(errors).toEqual([]);
 });
 
-test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the hint fades', async ({ page }) => {
+test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the hint is visible', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page);
   const hint = page.locator('#arcadeKeysHint');
@@ -155,7 +155,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   const look = await page.evaluate<{ size: number; bg: string }>(`(() => { const s = getComputedStyle(document.getElementById('arcadeKeysHint')); return { size: parseFloat(s.fontSize), bg: s.backgroundColor }; })()`);
   expect(look.size, 'hint font-size px').toBeGreaterThanOrEqual(14);
   expect(look.bg, 'hint backing plate').not.toBe('rgba(0, 0, 0, 0)');
-  await expect.poll(() => page.evaluate<string>(`getComputedStyle(document.getElementById('arcadeKeysHint')).opacity`), { timeout: 15_000, message: 'the arcade keys hint fades out' }).toBe('0');
+  // The 8 s wall-clock fade is not waited for here: arcade-keys-hint.dom.test.ts (fade after fadeMs) and arcade-versus-hint-mount.dom.test.ts (mounted hint hides under the banner and fades) cover it.
   expect(errors).toEqual([]);
 });
 

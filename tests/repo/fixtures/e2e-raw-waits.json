@@ -69,7 +69,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 45
+    "expects": 42
   },
   "arcade-stage-floors.spec.ts": {
     "poll": 0,
@@ -357,7 +357,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 11
+    "expects": 8
   },
   "own-element-fx.spec.ts": {
     "poll": 0,

@@ -16,9 +16,9 @@ import { type PreviewServer, startPreview } from './support/preview-server';
 const ONLINE_URL = 'https://relay.example.invalid';
 const OUT_DIR = 'node_modules/.tte-e2e-online-result';
 const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
-const MATCH_TICKS = 300; // 6 s of sim at 50 Hz.
+const MATCH_TICKS = 100; // 2 s of sim at 50 Hz; measured 2026-12-21: two SwiftShader pages run the lockstep sim at about 13 Hz, so a match costs ticks/13 s of wall time and setup is only about 1 s. Every tick above what a test needs is wall time.
 
-// The rig's lockstep stall timeout (session ticks; production default 250, about 5 s). Two SwiftShader pages on a loaded PC can freeze one side for 5 s and end a healthy match with "Connection lost" (about 1 in 10, red-online-result-agreed). The peer-gone test passes stallTicks: 250 to keep the default.
+// The rig's lockstep stall timeout (session ticks; production default 250, about 5 s). Two SwiftShader pages on a loaded PC can freeze one side for 5 s and end a healthy match with "Connection lost" (about 1 in 10, red-online-result-agreed). The peer-gone test passes stallTicks: 120 (about 9 s at the measured 13 Hz) so the stall fires soon; it needs a timeout, not its production length.
 const RIG_STALL_TICKS = 1500;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
@@ -103,18 +103,20 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   const ctx: RelayCtx = { now: () => Date.now() + clock.skew, randomInt: (n) => Math.floor(Math.random() * n) };
   const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
   const rig: Rig = { core, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
-  const pages: Page[] = [];
-  for (const name of ['a', 'b']) {
-    const context = await browser.newContext();
-    opened.push(context);
-    const page = await context.newPage();
-    pageErrors.push(collectErrors(page));
-    await serve(page, name, rig);
-    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(opts.stallTicks ?? RIG_STALL_TICKS)}&ff=netbot#online`);
-    pages.push(page);
-  }
-  const [a, b] = pages as [Page, Page];
-  for (const p of pages) await expect(p.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
+  // Both peers boot in parallel (two SwiftShader page loads are the bulk of a test's setup).
+  const [a, b] = (await Promise.all(
+    ['a', 'b'].map(async (name) => {
+      const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
+      opened.push(context);
+      const page = await context.newPage();
+      pageErrors.push(collectErrors(page));
+      await serve(page, name, rig);
+      await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(opts.stallTicks ?? RIG_STALL_TICKS)}&ff=netbot#online`);
+      await expect(page.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
+      return page;
+    }),
+  )) as [Page, Page];
+  const pages = [a, b];
   await a.locator('#quickFind').click();
   await expect(a.locator('#quickStatus')).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
@@ -130,13 +132,12 @@ async function runTicks(p: Page, n: number): Promise<void> {
 }
 
 async function pickAndReady(pages: Page[]): Promise<void> {
-  for (const p of pages) {
+  await Promise.all(pages.map(async (p) => {
     await expect(p.locator('#quickStatus')).toContainText('Opponent found', { timeout: 20_000 });
     await expect(p.locator('#quickReady')).toBeVisible();
-  }
-  await pages[0]?.locator('#quickReady').click();
-  await pages[1]?.locator('#quickReady').click();
-  for (const p of pages) {
+  }));
+  await Promise.all(pages.map((p) => p.locator('#quickReady').click()));
+  await Promise.all(pages.map(async (p) => {
     await expect(p.locator('#quickMenu')).toBeVisible({ timeout: 30_000 });
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Layout (user report: too much black margin): in a match the arena fills the viewport as in Play; the controls are folded into the round menu icon.
@@ -150,7 +151,7 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     expect(top, why).toBeLessThanOrEqual(2);
     // The menu icon fold is not clicked here: the match is short (MATCH_TICKS) and the icon hides when it ends (guard: e2e-online-result-no-menu-click.test.ts).
     await expect(p.locator('#quickLeave')).toBeHidden();
-  }
+  }));
 }
 
 const results = (rig: Rig): Extract<RelayEvent, { kind: 'result' }>[] => rig.events.filter((e): e is Extract<RelayEvent, { kind: 'result' }> => e.kind === 'result');
@@ -161,7 +162,7 @@ function mirrored(x: string, y: string): boolean {
   return x.includes('You won') ? y.includes('opponent won') : y.includes('You won');
 }
 
-test('both pages end a short match and the relay records it agreed', async ({ browser }) => {
+test('both pages end a short match and the relay records it agreed, and Play again starts a second agreed match', async ({ browser }) => {
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser);
 
@@ -180,20 +181,9 @@ test('both pages end a short match and the relay records it agreed', async ({ br
   expect(rig.events.some((e) => e.kind === 'desync')).toBe(false);
   expect(results(rig)).toHaveLength(1);
 
-  // Back (the ended view has Play again and Back) goes to the menu.
-  await a.locator('#quickBack').click();
-  await expect(a).toHaveURL(/#main$/);
-  await a.evaluate('window.__TTE__?.settled()');
-});
-
-// Fixed client bug online-again-stray-batch: Play again sends QUEUE_JOIN while the finished arena is still being destroyed (Phaser finishes a frame later), and one more BATCH used to leave
-// after it; the relay answered bad-frame and closed 4001, so the second match never started. The transport now drops match frames after `endMatch` (OnlineClient.leaveMatch).
-test('Play again starts a second agreed match', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
-  for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBe(1);
-  // Both queue, are matched anew, and a second arena runs.
+  // Fixed client bug online-again-stray-batch: Play again sends QUEUE_JOIN while the finished arena is still being destroyed (Phaser finishes a frame later), and one more BATCH used to leave
+  // after it; the relay answered bad-frame and closed 4001, so the second match never started. The transport now drops match frames after `endMatch` (OnlineClient.leaveMatch).
+  // Both queue, are matched anew, and a second arena runs (same pages: the second match is the Play again test, folded in to save one two-page setup).
   await a.locator('#quickAgain').click();
   await b.locator('#quickAgain').click();
   await pickAndReady([a, b]);
@@ -202,8 +192,10 @@ test('Play again starts a second agreed match', async ({ browser }) => {
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBe(2);
   expect(results(rig).every((r) => r.agreed)).toBe(true);
 
+  // Back (the ended view has Play again and Back) goes to the menu.
   await a.locator('#quickBack').click();
   await expect(a).toHaveURL(/#main$/);
+  await a.evaluate('window.__TTE__?.settled()');
 });
 
 test('a dropped socket mid-match resumes the same match, with no second game', async ({ browser }) => {
@@ -211,7 +203,7 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   const { rig, a, b } = await startMatch(browser);
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
-  await runTicks(a, 75); // let the match run before the drop
+  await runTicks(a, 40); // let the match run before the drop
   const route = rig.sender.routes.get('a');
   expect(route).toBeDefined();
   await route?.close({ code: 1006 });
@@ -240,12 +232,12 @@ test('a match with binary relay frames ends agreed on both pages', async ({ brow
 // tests/e2e/pause-reasons.spec.ts does). Arena then calls session.setHidden, so the hidden side keeps the peer informed; the match must still end agreed with no failure banner.
 test('a tab hidden for a few seconds mid-match still ends agreed on both pages', async ({ browser }) => {
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
+  const { rig, a, b } = await startMatch(browser, { ticks: 150 });
   const setHidden = (hidden: boolean): Promise<unknown> =>
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
-  await runTicks(a, 50);
+  await runTicks(a, 20);
   await setHidden(true);
-  await runTicks(a, 75); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
+  await runTicks(a, 40); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
@@ -262,7 +254,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 // The "Your opponent left" line is only reachable when gone arrives during a live match (a paused match), which this rig does not produce.
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser, { stallTicks: 250 });
+  const { rig, a, b } = await startMatch(browser, { stallTicks: 120 });
   await runTicks(a, 30); // just past the first lockstep exchange so the drop is mid-match (75 starved to 21 ticks in 30 s at 4 workers; the test needs the stall timeout, not match length)
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
@@ -293,7 +285,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
   test.setTimeout(300_000);
-  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 1500 });
+  const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 300 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();
   await openDock(a);
   await openDock(b);
