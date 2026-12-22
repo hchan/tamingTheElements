@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { IDEA_TESTS, finalLine, liteSteps } from '../../tools/ci/builder-lite';
+import { skipVerdict } from '../../tools/ci/gate-fast';
+
+describe('gate:builder-lite', () => {
+  it('picks the step list for a fixture diff', () => {
+    const steps = liteSteps(['src/a.ts', 'tests/repo/x.test.ts', 'docs/a.md']);
+    expect(steps.map((s) => s.name)).toEqual(['typecheck', 'depcruise', 'eslint', 'vitest']);
+    expect(steps[2]!.args.slice(-2)).toEqual(['src/a.ts', 'tests/repo/x.test.ts']);
+    expect(steps[3]!.args.slice(-1)).toEqual(['tests/repo/x.test.ts']);
+  });
+  it('always runs typecheck and depcruise, skips eslint/vitest with nothing to run', () => {
+    expect(liteSteps(['docs/a.md']).map((s) => s.name)).toEqual(['typecheck', 'depcruise']);
+  });
+  it('adds idea tests when ideas/ changed', () => {
+    const v = liteSteps(['ideas/done/x.md']).find((s) => s.name === 'vitest')!;
+    expect(v.args).toEqual(expect.arrayContaining(IDEA_TESTS));
+  });
+  it('prints the NOT FULL GATE line and the exit-3 message names the command', () => {
+    expect(finalLine(true)).toBe('NOT FULL GATE: builder-lite pass');
+    expect(finalLine(false)).toBe('NOT FULL GATE: builder-lite fail');
+    expect(skipVerdict().line).toContain('gate:builder-lite');
+    expect(skipVerdict().code).toBe(3);
+  });
+});
