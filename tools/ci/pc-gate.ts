@@ -61,6 +61,8 @@ export interface Deps {
   /** The shared pc:probe verdict (cache or one probe): a line when the PC is measured down, else undefined. Absent in tests that do not care. */
   pcDown?: () => Promise<string | undefined>;
   newId: () => string;
+  /** Liveness of a local pid (default: signal 0); injected in tests. */
+  pidAlive?: (pid: number) => boolean;
   out: (s: string) => void;
   /** True when commit `a` is an ancestor of (or equal to) `b`. Absent in tests that do not care: no "already passes" line. */
   isAncestor?: (a: string, b: string) => boolean;

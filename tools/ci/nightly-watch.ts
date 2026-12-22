@@ -79,6 +79,12 @@ function jobEnded(d: WatchDeps, rawId: string): boolean {
   return false;
 }
 
+/** gpu:wait prints `job <id>: failed (rc N)` or `job <id>: done` when the job reached a final state. */
+export function waitSaysEnded(r: RunResult, rawId: string): boolean {
+  const esc = rawId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`^job ${esc}: (failed|done)\\b`, 'm').test(`${r.stderr}\n${r.stdout}`);
+}
+
 export function watch(d: WatchDeps): number {
   const prev = readStatus(d.statusDir);
   if (!prev || prev.state !== 'pending' || !prev.rawId) {
@@ -95,6 +101,11 @@ export function watch(d: WatchDeps): number {
     let otherFails = 0;
     for (;;) {
       const r: RunResult = d.run('corepack', ['pnpm', 'gpu:wait', prev.rawId], d.repo, d.env, MAX_RUN_H * 3_600_000);
+      if (r.code !== 0 && r.code !== UNREACHABLE && r.code !== LOST && r.code !== TIMED_OUT && waitSaysEnded(r, prev.rawId)) {
+        // gpu:wait exits with the job's own rc when the job failed (jobs.ts): a red run, not a client error.
+        d.out(`nightly:watch: ${prev.rawId} ended red (gpu:wait exit ${String(r.code)}); collecting once\n`);
+        break;
+      }
       if (r.code !== 0 && r.code !== UNREACHABLE && r.code !== LOST && r.code !== TIMED_OUT) {
         // Unexpected exit (spawn error, usage error): the job may still run, so never collect on it.
         if (++otherFails > WATCH_OTHER_RETRIES) {

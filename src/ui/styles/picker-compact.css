@@ -70,6 +70,10 @@
   #menu #arcadePick .pickScroll {
     padding-block: 4px 6px;
   }
+  /* e2e-4w-reds-1220: the fieldset's own 17 px top and 25 px bottom padding left the 2v2 partner slot 3 px under the Fight bar at 1280x720. */
+  #menu #arcadePick .vsFieldset {
+    padding-block: 8px 12px;
+  }
   #arcadePick .vsControl > label {
     font-size: 0.85em;
   }

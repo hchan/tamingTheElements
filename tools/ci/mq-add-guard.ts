@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -49,6 +50,18 @@ export function baseShas(branch: string, repo: string): Set<string> | undefined 
 export function strayMessage(branch: string, stray: Commit[]): string {
   const list = stray.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits):\n${list}\nRebase the branch onto main or set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
+}
+
+/** Deny-listed shas (tools/ci/mq-stale-ancestors.txt: one sha or prefix per line, `#` comments) found in the branch with a subject slug other than the tip's. */
+export function staleAncestors(commits: Commit[], denyText: string): Commit[] {
+  const deny = denyText.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter((l) => l.length >= 7);
+  const tag = commits[0] ? slugTag(commits[0].subject) : undefined;
+  return commits.filter((c) => deny.some((d) => c.sha.startsWith(d)) && (slugTag(c.subject) === undefined || slugTag(c.subject) !== tag));
+}
+
+export function staleMessage(branch: string, stale: Commit[]): string {
+  const list = stale.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
+  return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt):\n${list}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main.`;
 }
 
 /** Minutes between two epoch-second values, floored, never negative. */
@@ -97,6 +110,15 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
+export function queuedPosition(queueText: string, branch: string): number {
+  const rows = queueText.split('\n').filter((l) => l !== '');
+  return rows.findIndex((l) => l.split('\t')[0] === branch) + 1;
+}
+
+/** Exit code of the already-queued refusal. */
+export const MQ_ADD_ALREADY_QUEUED = 4;
+
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 }
@@ -105,9 +127,17 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
   const [mode, branch, repo] = process.argv.slice(2);
   try {
     if (mode === 'guard' && branch && repo) {
+      if (process.env.MQ_ADD_ALLOW_REVERTED !== '1') {
+        const f = revertedFile();
+        const refusal = existsSync(f) ? revertedRefusal(repo, branch, readFileSync(f, 'utf8')) : undefined;
+        if (refusal) { console.error(refusal); process.exit(MQ_ADD_STRAY_COMMITS); }
+      }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
+      const denyFile = process.env.MQ_STALE_ANCESTORS_FILE || join(import.meta.dirname, 'mq-stale-ancestors.txt');
+      const stale = staleAncestors(commits, existsSync(denyFile) ? readFileSync(denyFile, 'utf8') : '');
+      if (stale.length > 0) { console.error(staleMessage(branch, stale)); process.exit(MQ_ADD_STRAY_COMMITS); }
       const stray = strayCommits(commits, baseShas(branch, repo));
       if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(MQ_ADD_STRAY_COMMITS); }
     } else if (mode === 'checks' && branch && repo) {
@@ -132,6 +162,10 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
       }
+    } else if (mode === 'dup' && branch) {
+      const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
+      const pos = existsSync(queueFile) ? queuedPosition(readFileSync(queueFile, 'utf8'), branch) : 0;
+      if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();
       const queueFile = process.env.MQ_QUEUE_FILE || join(dir, 'mq.queue');

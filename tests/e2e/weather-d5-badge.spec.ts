@@ -7,6 +7,7 @@ import { framesN, waitForArena } from './support/wait';
 
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
+const AMBIENT_SETTLED = 1700 - INTRO;
 type Ambient = { state: string };
 type Sky = { skyBadge: string; skyAlpha: number };
 const frames = (page: Page, n = 3): Promise<unknown> => framesN(page, n);
@@ -23,15 +24,13 @@ test('a non-clear sky draws the SKY badge; a cast weather replaces it', async ({
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await step(page, INTRO);
-  let a: Ambient = { state: 'clear' };
-  for (let i = 0; i < 200 && a.state === 'clear'; i++) {
-    await step(page, 25);
-    await frames(page);
-    a = await page.evaluate<Ambient>(`window.__TTE__.arena.ambientWeather()`);
-  }
+  // The ambient schedule is a pure function of (stage, seed, tick) (ambient-weather.ts, unit-tested): the first change
+  // starts by tick 1500 and has finished crossfading by 1650, so one jump replaces the old 25-tick search loop.
+  await step(page, AMBIENT_SETTLED);
+  await frames(page);
+  const a = await page.evaluate<Ambient>(`window.__TTE__.arena.ambientWeather()`);
   expect(a.state).not.toBe('clear');
   await step(page, 200);
-  await frames(page, 10);
   const s = await sky(page);
   expect(s.skyBadge).toMatch(/^SKY [A-Z ]+$/);
   expect(s.skyAlpha).toBeGreaterThan(0);
@@ -53,10 +52,12 @@ async function intoCrossfade(page: Page): Promise<Sample> {
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await step(page, INTRO);
+  await step(page, 750 - INTRO); // the first change cannot start before tick 750 (AMBIENT_FIRST_MIN_TICKS)
+  await frames(page);
   let a: Sample = { state: 'clear', prev: 'clear', blend: 1000 };
   for (let i = 0; i < 400 && (a.state === 'clear' || a.blend >= 1000 || a.blend < 500); i++) {
     await step(page, a.state === 'clear' ? 25 : 5);
-    await frames(page);
+    await frames(page, 1);
     a = await page.evaluate<Sample>(`window.__TTE__.arena.ambientWeather()`);
     if (a.state !== 'clear' && a.blend >= 1000) break;
   }

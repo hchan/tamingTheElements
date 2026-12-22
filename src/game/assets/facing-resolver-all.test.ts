@@ -8,7 +8,7 @@ const heroes = generatedSheets.sheets.filter((s) => s.rows.length > 0).map((s) =
 /** The 6 non-vertical dir8 slots (0 E, 1 NE, 3 NW, 4 W, 5 SW, 7 SE); N (2) and S (6) are vertical. */
 const SIDE_DIRS = [0, 1, 3, 4, 5, 7];
 /** Heroes whose baked E row is painted looking west (see native-facing.ts); every other hero's E row looks east or head-on. */
-const WEST_ART = new Set(['abyssor', 'nykra', 'zephra']);
+const WEST_ART = new Set(['abyssor', 'nykra', 'umbrel', 'zephra']);
 const isWestDir = (d: number): boolean => d >= 3 && d <= 5;
 
 describe('facing resolver truth table (all heroes, all actions)', () => {

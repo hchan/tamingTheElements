@@ -34,7 +34,8 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - DONE slice: item 1 hero-portrait-shot cheaper (5c5309da5)
-- OPEN slice: the M moves only, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
+- DONE slice: callout-pop-lanes (S5b moved to src/game/fx/pop-lanes-callout.test.ts; spec keeps the one S4 screenshot test)
+- OPEN slice: combo-anchor (the M moves, second half); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
 
 ## Progress (settings-sections slice, 2026-12-01)
 

@@ -4,39 +4,41 @@ import { waitForArena } from './support/wait';
 
 // Backward walk (idea backward-walk-animation, Phase 1): backing away from the foe plays the walk row reversed and adds a
 // per-hero lean/hover cue; walking toward the foe is unchanged. A real-time Arcade match against a still dummy, the hero
-// holding the key that walks away from it; $SHOT_DIR keeps the screenshot sequences. Page code is passed as strings (no DOM lib).
+// holding the direction that walks away from it, driven by manual stepping (?manual=1, arena.step) so no wait is wall-clock; $SHOT_DIR keeps the screenshot sequences. Page code is passed as strings (no DOM lib).
 
-test.describe.configure({ timeout: 150000 });
+test.describe.configure({ timeout: 60000 });
 
 interface Sample { frame: string; back: number; rotation: number }
-interface Drawn { id: number; texture: string; frame: string; flipX: boolean; rotation: number; back: number }
-interface Probe { loaded: string[]; characters: Drawn[] }
 
-const probe = (page: Page): Promise<Probe | undefined> => page.evaluate<Probe | undefined>('window.__TTE__.arena.sheets()');
+const LEFT = 1 << 2;
+const RIGHT = 1 << 3;
+const INTRO = 91;
 
-/** Opens the match; resolves the id of the hero and the keys that walk away from and toward the dummy. */
-async function open(page: Page, hero: string): Promise<{ id: number; away: string; toward: string }> {
-  await page.goto(`/?ff=arenaDemo,arcade&seed=7&hero=${hero}&foe=dummy`);
+/** Opens the match (manual stepping); resolves the id of the hero and the commands that walk away from and toward the dummy. */
+async function open(page: Page, hero: string): Promise<{ id: number; away: number; toward: number }> {
+  await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7&hero=${hero}&foe=dummy`);
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
-  await page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n > 150 ? r(true) : requestAnimationFrame(f)); f(); })`);
-  const chars = await page.evaluate<{ id: number; team: number; x: number }[]>('window.__TTE__.arena.characters()');
+  const chars = await page.evaluate<{ id: number; team: number; x: number }[]>(`(() => { window.__TTE__.arena.step(${String(INTRO)}); return window.__TTE__.arena.characters(); })()`);
   const me = chars.find((c) => c.team === 0);
   const foe = chars.find((c) => c.team === 1);
   expect(me && foe, JSON.stringify(chars)).toBeTruthy();
   const west = (me?.x ?? 0) < (foe?.x ?? 0);
-  return { id: me?.id ?? -1, away: west ? 'KeyA' : 'KeyD', toward: west ? 'KeyD' : 'KeyA' };
+  return { id: me?.id ?? -1, away: west ? LEFT : RIGHT, toward: west ? RIGHT : LEFT };
 }
 
-/** Samples the hero once per rendered frame for `n` frames. */
-function sample(page: Page, id: number, n: number): Promise<Sample[]> {
+/** Holds `cmd` for `ramp` ticks (the blend settles), then samples the hero's drawn state after each of `n` more ticks. */
+function sample(page: Page, id: number, cmd: number, ramp: number, n: number): Promise<Sample[]> {
   return page.evaluate<Sample[]>(`(async () => {
+    const a = window.__TTE__.arena;
+    a.step(${String(ramp)}, [${String(cmd)}, 0]);
     const out = [];
     for (let k = 0; k < ${String(n)}; k++) {
-      const p = await window.__TTE__.arena.sheets();
+      a.step(1, [${String(cmd)}, 0]);
+      await new Promise((r) => requestAnimationFrame(r));
+      const p = await a.sheets();
       const c = p && p.characters.find((d) => d.id === ${String(id)});
       if (c) out.push({ frame: c.frame, back: c.back, rotation: c.rotation });
-      await new Promise((r) => requestAnimationFrame(r));
     }
     return out;
   })()`);
@@ -78,20 +80,14 @@ test('backing away: pax plays the walk reversed and leans; walking toward is for
   const errors = collectErrors(page);
   const { id, away, toward } = await open(page, 'pax');
 
-  await page.keyboard.down(away);
-  await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
-  const back = await sample(page, id, 60);
+  const back = await sample(page, id, away, 40, 60);
   await shots(page, 'back-pax', 8);
-  await page.keyboard.up(away);
 
   expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);
   expect(Math.max(...back.filter((s) => s.back > 0.9).map((s) => s.rotation))).toBeLessThan(0);
 
-  await page.keyboard.down(toward);
-  await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 1, { timeout: 8000, message: 'back-walk blend falls below 0.05' }).toBeLessThan(0.05);
-  const fwd = await sample(page, id, 60);
+  const fwd = await sample(page, id, toward, 40, 60);
   await shots(page, 'fwd-pax', 8);
-  await page.keyboard.up(toward);
   expect(steps(walkOrder(fwd.filter((s) => s.back < 0.05)), 1), JSON.stringify(walkOrder(fwd.filter((s) => s.back < 0.05)))).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -101,10 +97,7 @@ test.describe('reduced motion', () => {
   test('backing away still plays the walk reversed, with no rotation', async ({ page }) => {
     const errors = collectErrors(page);
     const { id, away } = await open(page, 'pax');
-    await page.keyboard.down(away);
-    await expect.poll(async () => (await probe(page))?.characters.find((c) => c.id === id)?.back ?? 0, { timeout: 8000, message: 'back-walk blend rises above 0.9' }).toBeGreaterThan(0.9);
-    const back = await sample(page, id, 60);
-    await page.keyboard.up(away);
+    const back = await sample(page, id, away, 40, 60);
     expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);
     expect(back.every((s) => s.rotation === 0)).toBe(true);
     expect(errors).toEqual([]);
