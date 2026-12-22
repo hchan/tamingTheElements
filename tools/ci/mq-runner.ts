@@ -14,7 +14,7 @@ import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
 import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
-import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merge-main';
+import { gitHealDeps, healDeletedTests, healRc21, retrySilentRevert } from './mq-auto-merge-main';
 import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT } from './mq-rc';
 import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
@@ -34,6 +34,7 @@ async function main(): Promise<void> {
   const io: QueueIo = { read: () => readFileSync(q, 'utf8'), size: () => statSync(q).size, writeTmp: (t) => writeFileSync(tmp, t), commit: () => renameSync(tmp, q) };
   const emit = (l: string): void => emitRunnerLine(l, stdoutIsFile(join(mqDir(), RUNNER_LOG)), (x) => console.log(x), (x) => appendFileSync(join(mqDir(), RUNNER_LOG), x));
   const healed = new Set<string>(); // rc 9 auto-heal runs once per branch
+  const healed21 = new Set<string>(); // rc 21 known-fix heal runs once per branch
   const retried20 = new Set<string>(); // rc 20 merge-main retry runs once per branch
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
@@ -78,6 +79,10 @@ async function main(): Promise<void> {
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
     const reds = takeRepoRed(mqDir());
+    if (rc === EXIT_NEW_REPO_RED && healRc21(branch, reds, healed21, { worktreeOf: gitHealDeps.worktreeOf, cwd: process.cwd(), base: 'main', today: new Date().toISOString().slice(0, 10) })) {
+      console.log(`mq: ${branch} rc=21 auto-healed (known fix committed on the branch); requeued once`);
+      continue;
+    }
     const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, reds)}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
     emit(done);
     if (rc === EXIT_NEW_REPO_RED) {
