@@ -13,4 +13,4 @@ Of 83 unqueued branches checked on 2026-12-21, 22 were already merged equivalent
 
 ## Outcome
 
-Shipped tools/ci/cherry-empty-worktrees.ts plus one report-only line in coord:show (count and names; clean, idle by progress.log mtime over 2 h, empty git cherry). Test: tests/repo/cherry-empty-worktrees.test.ts. Real repo count on 2026-12-21: 115.
+Shipped tools/ci/cherry-empty-worktrees.ts as its own command `corepack pnpm exec tsx tools/ci/cherry-empty-worktrees.ts` (count on line 1, one branch per line; clean, idle by progress.log mtime over 2 h, tip an ancestor of main or empty git cherry). Not in coord:show (too slow per tick). Test: tests/repo/cherry-empty-worktrees.test.ts.

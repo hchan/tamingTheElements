@@ -35,6 +35,19 @@ describe('cherryEmptyWorktrees', () => {
     writeFileSync(join(root, 'empty', '.scratch', 'progress.log'), 'x\n');
     expect(cherryEmptyWorktrees(main, Date.now())).toEqual([]);
     expect(cherryEmptyWorktrees(main, Date.now() + 3 * 3_600_000)).toEqual(['empty']);
+    // ancestor shortcut: a branch whose tip is already in main is listed without a cherry walk
+    git(main, 'worktree', 'add', '-b', 'anc', join(root, 'anc'));
+    const calls: string[] = [];
+    const spy = (cwd: string, args: string[]): string => {
+      calls.push(args[0] ?? '');
+      return git(cwd, ...args);
+    };
+    expect(cherryEmptyWorktrees(main, Date.now() + 3 * 3_600_000, spy)).toContain('anc');
+    const anc = cherryEmptyWorktrees(main, Date.now() + 3 * 3_600_000, (cwd, args) => {
+      if (args[0] === 'cherry' && cwd.endsWith('anc')) throw new Error('cherry must not run for ancestor');
+      return git(cwd, ...args);
+    });
+    expect(anc).toContain('anc');
     rmSync(root, { recursive: true, force: true });
   }, 60_000);
 });

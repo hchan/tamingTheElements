@@ -32,7 +32,6 @@ import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 import { parseRedmainStatus } from './redmain-fix-logic';
 import { unqueuedText } from './unqueued-branches';
-import { cherryEmptyText } from './cherry-empty-worktrees';
 import { blockingSleep } from '../sleep';
 
 const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -399,6 +398,5 @@ if (process.argv[1]?.endsWith('coord-state.ts')) {
     process.stdout.write(`\n== branch gates ==\n${branchGateText('.')}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
     process.stdout.write(`\n${unqueuedText()}\n`);
-    process.stdout.write(`\n${cherryEmptyText('.')}\n`);
   } catch { /* never fail a session start */ }
 }
