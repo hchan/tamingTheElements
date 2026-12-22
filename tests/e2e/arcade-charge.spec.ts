@@ -27,7 +27,7 @@ async function place(page: Page): Promise<void> {
 
 /** Pax (melee) against Sindarosa, past the intro, Pax far to the left of her. */
 async function start(page: Page): Promise<void> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();

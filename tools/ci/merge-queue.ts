@@ -19,11 +19,12 @@ import { addHeld, heldLine, readHeld, retryHeld, writeHeld } from './merge-held-
 import { runRecentTests } from './merge-queue-recent';
 import { ideaShipsNoteInRepo } from './merge-queue-idea-note';
 import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
+import { premergeRevertedRefusal, recordRevertedMerge, revertedFile } from './mq-reverted-shas';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { mergedPathsNoRenames, repoTestSelection, repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
 import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
-import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { branchHasWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
@@ -202,9 +203,9 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
-  const newestOwn = spawnSync('git', ['log', '-1', '--no-merges', '--format=%s', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.trim();
+  const ownMsgs = spawnSync('git', ['log', '--no-merges', '--format=%B%x00', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.split('\0').map((m) => m.trim()).filter(Boolean);
   const tipIsMerge = spawnSync('git', ['rev-list', '--parents', '-n', '1', args.branch], { encoding: 'utf8' }).stdout.trim().split(' ').length > 2;
-  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, newestOwn || undefined, tipIsMerge));
+  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, ownMsgs, tipIsMerge));
   if (delMsg) {
     console.error(`merge:queue: ${delMsg}`);
     return EXIT_DELETED_TESTS;
@@ -222,6 +223,12 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   if (notMoved) {
     console.error(notMoved);
     return EXIT_IDEA_NOT_MOVED;
+  }
+  const revertedText = existsSync(revertedFile()) ? readFileSync(revertedFile(), 'utf8') : '';
+  const revertedMsg = revertedText ? premergeRevertedRefusal(process.cwd(), args.branch, revertedText) : undefined;
+  if (revertedMsg) {
+    console.error(revertedMsg);
+    return EXIT_REVERTED_SHA;
   }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const dirty0 = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no'])); // before any gate wait: a dirty main never waits
@@ -381,7 +388,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json'])) : undefined;
   for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
-  if (repoRed?.fresh.length) { if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
+  if (repoRed?.fresh.length) { recordRevertedMerge(process.cwd(), mergeSha, args.branch); if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();

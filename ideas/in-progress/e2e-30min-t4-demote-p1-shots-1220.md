@@ -1,7 +1,7 @@
 ---
 status: in-progress
 added: 2026-12-20
-priority: high
+priority: low
 ---
 
 # E2E 30 min goal, slice t4: demote screenshot-heavy P1 specs to P2 (e2e-30min-t4-demote-p1-shots-1220)
@@ -20,3 +20,5 @@ Also: touched-specs.json maps the two new specs, e2e-durations.json has estimate
 `importantFiles(loadInputs())`: 92 files / 3235 s (durations sum) before, 91 files / 2956 s after (the P1 durations are estimates, the split files are cheaper than the wall times above because the P1 rows still hold only part of each file).
 
 Not run: e2e (PC only). Do next: confirm the three new P2 files pass on the next nightly.
+
+2026-12-21 (owner): full e2e accepted at under 45 min (measured 38.3 min); 30 min is a soft target. Priority lowered to low; resume only if a measured full run exceeds 45 min.
