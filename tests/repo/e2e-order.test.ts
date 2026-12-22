@@ -29,7 +29,7 @@ describe('e2e longest-first order', () => {
     expect(cmd).not.toContain('--config');
   });
   it('snapshotHasFile reads the snapshot commit, not the working tree', () => {
-    const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 30_000 }).trim();
     expect(snapshotHasFile(process.cwd(), head, 'package.json')).toBe(true);
     expect(snapshotHasFile(process.cwd(), head, 'no-such-file.config.ts')).toBe(false);
   });
