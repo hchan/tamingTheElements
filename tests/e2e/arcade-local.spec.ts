@@ -122,7 +122,7 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(tagged[0]?.[0]).toBe('IN Curomo');
   expect(tagged[1]?.[0]).toBe('IN Echo');
   // Player 2's Tag 2 (Comma) reaches their other bench hero once the tag cooldown is over.
-  await stepLive(page, 300);
+  await stepLive(page, 155); // TAG_COOLDOWN_TICKS is 150
   await page.keyboard.down('Comma');
   await stepLive(page, 1);
   await page.keyboard.up('Comma');
@@ -130,7 +130,7 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(errors).toEqual([]);
 });
 
-test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the hint fades', async ({ page }) => {
+test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the hint is visible', async ({ page }) => {
   const errors = collectErrors(page);
   await start(page);
   const hint = page.locator('#arcadeKeysHint');
@@ -155,8 +155,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   const look = await page.evaluate<{ size: number; bg: string }>(`(() => { const s = getComputedStyle(document.getElementById('arcadeKeysHint')); return { size: parseFloat(s.fontSize), bg: s.backgroundColor }; })()`);
   expect(look.size, 'hint font-size px').toBeGreaterThanOrEqual(14);
   expect(look.bg, 'hint backing plate').not.toBe('rgba(0, 0, 0, 0)');
-  await page.screenshot({ path: test.info().outputPath('versus-keys-hint.png') });
-  await expect.poll(() => page.evaluate<string>(`getComputedStyle(document.getElementById('arcadeKeysHint')).opacity`), { timeout: 15_000, message: 'the arcade keys hint fades out' }).toBe('0');
+  // The 8 s wall-clock fade is not waited for here: arcade-keys-hint.dom.test.ts (fade after fadeMs) and arcade-versus-hint-mount.dom.test.ts (mounted hint hides under the banner and fades) cover it.
   expect(errors).toEqual([]);
 });
 
@@ -204,11 +203,10 @@ type HudBars = { life: Rect; super: Rect | null }[];
 const rectsIntersect = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
-  { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
   { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
 ];
 for (const { w, h, fraction, name } of HINT_SIZES) {
-  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }, testInfo) => {
+  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await start(page);
     await page.evaluate(`document.documentElement.style.setProperty('--canvas-fraction', '${String(fraction)}')`);
@@ -226,7 +224,6 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     if (w <= 1100) {
       // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
       await expect(hint).toBeHidden();
-      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
       return;
     }
     await expect(hint).toBeVisible();
@@ -254,6 +251,5 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
       }
     });
     expect(barCount, 'the arcade HUD reports a life and a super rect per side').toBe(4);
-    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }

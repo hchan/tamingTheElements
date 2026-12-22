@@ -1,0 +1,2 @@
+# Known-bad commits never to queue (tools/ci/mq-add-guard.ts). One sha or prefix per line.
+b27579e66  # Mutation-audit ranking: tools/ci/mutation-audit-rank.ts without a doc reference (rc=21)

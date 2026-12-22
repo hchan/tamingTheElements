@@ -7,8 +7,10 @@ const PAST_BANNER = 'window.__TTE__.arena.step(160)';
 
 // The Tour has no in-fight card (its stage card names the controls); the card is shown in Versus. The first battle shows a short "First blood" card; Got it removes it and the choice is remembered.
 // QA r49/r50: a super cut-in removes the card on the spot, so it never sits over the cut-in band.
-test('first-run hint shows, dismisses and is remembered', async ({ page }) => {
+// QA r18: at 720p the card is a slim strip clear of the action bar. Its self-fade timer is pinned in first-run-hint-card.dom.test.ts.
+test('first-run hint is a slim strip above the bar, dismisses and is remembered', async ({ page }) => {
   const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
   const fight = async (): Promise<void> => {
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByRole('button', { name: /^Fight/ }).click();
@@ -18,28 +20,14 @@ test('first-run hint shows, dismisses and is remembered', async ({ page }) => {
   await fight();
   const card = page.locator('#firstRunHint');
   await expect(card).toBeVisible({ timeout: 15_000 });
-  // The banned-words check on the card text lives in src/game/app/first-run-hint-*.dom.test.ts.
-  await page.getByRole('button', { name: 'Got it' }).click();
-  await expect(card).toHaveCount(0);
-  expect(await page.evaluate(`localStorage.getItem('tte.firstRunHint')`)).toBe('1');
-  expect(errors).toEqual([]);
-});
-
-// QA r18: at 720p the card is a slim strip clear of the action bar, and it fades by itself soon.
-test('first-run hint at 1280x720 is a slim strip above the bar and fades on its own', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByRole('button', { name: /^Fight/ }).click();
-  await waitForArena(page);
-  await page.evaluate(PAST_BANNER);
-  const card = page.locator('#firstRunHint');
-  await expect(card).toBeVisible({ timeout: 15_000 });
   const box = await card.boundingBox();
   expect(box).not.toBeNull();
   expect(box?.height ?? 999).toBeLessThan(100);
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(720 * 0.92);
-  await expect(page.locator('#firstRunHint:not(.firstRunFade)')).toHaveCount(0, { timeout: 15_000 }); // faded, or already removed (PHONE-2)
+  // The banned-words check on the card text lives in src/game/app/first-run-hint-*.dom.test.ts.
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(card).toHaveCount(0);
+  expect(await page.evaluate(`localStorage.getItem('tte.firstRunHint')`)).toBe('1');
   expect(errors).toEqual([]);
 });
 

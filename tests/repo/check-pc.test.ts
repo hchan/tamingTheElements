@@ -29,7 +29,7 @@ function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string 
     },
     cancel: () => Promise.resolve(),
   };
-  return { d: { queue, prepare: (_i, _j, c) => { cmds.push(c); }, changed: () => ['src/a.ts'], dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines, cmds };
+  return { d: { queue, prepare: (_i, _j, c) => { cmds.push(c); }, changed: () => ['src/a.ts'], preflight: () => ({ ok: true }), dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines, cmds };
 }
 
 describe('check:pc', () => {

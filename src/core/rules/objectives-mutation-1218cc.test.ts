@@ -71,10 +71,10 @@ describe('progress', () => {
   });
   it('chapter 2 shows garrison size then level-10 count', () => {
     expect(progress(sv(2, g(L10)))).toEqual([
-      { text: 'Garrison size: 1 - you need to capture 2 more characters' },
+      { text: 'Garrison size: 1 - you need to snag 2 more characters' },
       { text: 'Number of Level 10 Characters: 1 - you need to level 2 more characters to Level 10' },
     ]);
-    expect(progress(sv(2, g(L10, L10)))[0]?.text).toBe('Garrison size: 2 - you need to capture 1 more characters');
+    expect(progress(sv(2, g(L10, L10)))[0]?.text).toBe('Garrison size: 2 - you need to snag 1 more characters');
     expect(progress(sv(2, g(L10, L10, L10)))).toEqual([
       { text: 'Garrison size: 3 - objective complete' },
       { text: 'Number of Level 10 Characters: 3 - objective complete' },

@@ -387,6 +387,16 @@ export function deletedTestsMessage(branch: string, deleted: readonly string[], 
   return `${branch} deletes test file(s) (${tests.slice(0, 5).join(', ')}) but its tip subject "${tipSubject}" does not say split, delete, remove, drop or move; refusing. Reword the tip commit if the deletion is intended.`;
 }
 
+/** Subject the test-delete rule reads: the tip, unless any non-merge commit on main..branch (subject or body, `own`) says split, delete,
+ * remove, drop or move, then that one, so a merge tip (main, a sibling branch) cannot hide an earlier "Drop ..." commit. With none saying it, the newest own commit stands in for a merge tip. */
+export function deleteCheckSubject(tip: string, own: string | readonly string[] | undefined, tipIsMerge = false): string {
+  const msgs = (typeof own === 'string' ? [own] : [...(own ?? [])]).filter((m) => m.trim());
+  if (DELETE_OK.test(tip)) return tip;
+  const hit = msgs.find((m) => DELETE_OK.test(m));
+  if (hit) return hit;
+  return (tipIsMerge || /^Merge (branch|remote-tracking branch) '(origin\/)?main'/.test(tip)) && msgs[0] ? msgs[0] : tip;
+}
+
 /** Subject markers of a PC-gate red fix: `redmain-fix`, `red-fix`, `fix red`, `pc-gate red`. */
 const RED_FIX_RE = /\b(red-?main[- ]?fix|red[- ]fix|fix(?:es|ed)? (?:the )?(?:pc[- ]gate )?reds?|pc[- ]gate red)\b/i;
 

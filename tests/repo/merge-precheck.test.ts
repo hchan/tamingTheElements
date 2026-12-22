@@ -17,6 +17,11 @@ describe('merge-precheck', () => {
     const r = precheck('b', 'Do it (x-y)', fold('brainstorm', 'brainstorm'));
     expect(r.warnings.map((w) => w.code)).toEqual([19]);
   });
+  it('evidence-only change list -> no exit 19; a src file keeps it', () => {
+    const f = fold('brainstorm', 'brainstorm');
+    expect(precheck('b', 'Do it (x-y)', f, ['ideas/in-progress/x.md']).warnings).toEqual([]);
+    expect(precheck('b', 'Do it (x-y)', f, ['ideas/in-progress/x.md', 'src/a.ts']).warnings.map((w) => w.code)).toEqual([19]);
+  });
   it('done on main with an open stub on the branch -> exit 18', () => {
     const r = precheck('b', 'Do it (x-y)', fold('in-progress', 'done'));
     expect(r.warnings.map((w) => w.code)).toEqual([18]);
