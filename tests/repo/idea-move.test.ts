@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadIdeaFiles, planMove, rewriteDocPaths, suggestRepoint } from '../../tools/ci/idea-move';
+import { loadIdeaFiles, planMove, rewriteDocPaths, rewriteIdeaPaths, selectRewriteFiles, suggestRepoint } from '../../tools/ci/idea-move';
 
 const files = {
   'brainstorm/a.md': '---\nstatus: idea\n---\nsee [b](b.md) and [self](a.md#x)\n```\n[k](a.md)\n```\n',
@@ -85,5 +85,19 @@ describe('idea:move loadIdeaFiles', () => {
       expect(p.from).toBe('brainstorm/x.md');
       expect(() => planMove(loaded, 'e', 'done')).toThrow(/not found/);
     } finally { rmSync(tmp, { recursive: true, force: true }); }
+  });
+});
+
+describe('idea:move tree-wide path rewrite', () => {
+  it('rewrites absolute, ./ and ../ citations of the exact slug, keeps fragments, skips other slugs and folders', () => {
+    const t = "'ideas/brainstorm/a.md' ../ideas/brainstorm/a.md#x ideas/brainstorm/ab.md ideas/done/a.md ideas/brainstorm/a.mdx";
+    expect(rewriteIdeaPaths(t, 'a', 'brainstorm', 'in-progress')).toBe(
+      "'ideas/in-progress/a.md' ../ideas/in-progress/a.md#x ideas/brainstorm/ab.md ideas/done/a.md ideas/brainstorm/a.mdx");
+  });
+  it('selects docs, tests, tools, src/game, src/ui, ideas and .claude but only reports src/core', () => {
+    const cited = ['docs/A.md', 'tests/e2e/x.spec.ts', 'tools/ci/k.json', 'src/game/g.ts', 'src/ui/u.ts', 'ideas/done/z.md', '.claude/r.md', 'src/core/c.ts', 'README.md'];
+    const sel = selectRewriteFiles(cited);
+    expect(sel.rewrite).toEqual(['docs/A.md', 'tests/e2e/x.spec.ts', 'tools/ci/k.json', 'src/game/g.ts', 'src/ui/u.ts', 'ideas/done/z.md', '.claude/r.md']);
+    expect(sel.core).toEqual(['src/core/c.ts']);
   });
 });

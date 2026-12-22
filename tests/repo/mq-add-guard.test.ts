@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits, IDEA_LINK_TESTS, ideaLinkTests, TREE_GUARD_TESTS, treeGuardTests } from '../../tools/ci/mq-add-guard';
+import { ageMinutes, briefPaths, multiCommitWarning, oldestAdded, outsideBrief, rowText, slugTag, staleAncestors, strayCommits, ideaLinkTests, listIdeaTests, TREE_GUARD_TESTS, treeGuardTests } from '../../tools/ci/mq-add-guard';
 
 const script = resolve('tools/ci/mq-add.sh');
 
@@ -200,11 +200,15 @@ describe('treeGuardTests', () => {
 });
 
 describe('ideaLinkTests', () => {
-  it('selects the idea-link tests when ideas/, known-red.json, tests/e2e/ or docs/ changed', () => {
-    for (const f of ['ideas/done/x.md', 'tools/ci/known-red.json', 'tests/e2e/a.spec.ts', 'docs/A.md']) expect(ideaLinkTests([f])).toEqual(IDEA_LINK_TESTS);
+  const list = (): string[] => ['tests/repo/a-idea.test.ts', 'tests/repo/src-idea-paths.test.ts'];
+  it('selects every idea test when ideas/, docs/, tests/e2e/, src/game/, src/ui/ or known-red.json changed', () => {
+    for (const f of ['ideas/done/x.md', 'tools/ci/known-red.json', 'tests/e2e/a.spec.ts', 'docs/A.md', 'src/game/g.ts', 'src/ui/u.ts']) expect(ideaLinkTests([f], list)).toEqual(list());
   });
-  it('selects none for a src-only change and filters files missing from the tree', () => {
-    expect(ideaLinkTests(['src/a.ts', 'tools/ci/y.ts', 'tests/repo/x.test.ts'])).toEqual([]);
-    expect(ideaLinkTests(['docs/A.md'], (f) => f.includes('ideas-links'))).toEqual(['tests/repo/ideas-links.test.ts']);
+  it('selects none for a core-only or unrelated change', () => {
+    expect(ideaLinkTests(['src/core/a.ts', 'tools/ci/y.ts', 'tests/repo/x.test.ts'], list)).toEqual([]);
+  });
+  it('listIdeaTests globs the real tree and includes src-idea-paths', () => {
+    expect(listIdeaTests()).toContain('tests/repo/src-idea-paths.test.ts');
+    expect(listIdeaTests().every((f) => /idea.*\.test\.ts$/.test(f))).toBe(true);
   });
 });
