@@ -44,9 +44,9 @@ export interface Lane {
   hardSec: number;
 }
 
-/** Full-lane Playwright workers and retries (owner 2026-12-20: nightly e2e to 30 min; 4 workers plus 1 retry on the PC).
+/** Full-lane Playwright workers and retries (owner 2026-12-20: nightly e2e to 30 min; 3 workers plus 1 retry on the PC; measured 2026-12-22 on the important tier: 15m36s on 3 workers against 17m56s on 4).
  * Measured 2026-12-20: the important tier took 10.9 min on 4 workers on the Mac, against 1.5-2.3 h on the PC's 1 worker. */
-export const FULL_LANE_WORKERS = 4;
+export const FULL_LANE_WORKERS = 3;
 export const FULL_LANE_RETRIES = 1;
 
 export const LANES: Record<LaneName, Lane> = {

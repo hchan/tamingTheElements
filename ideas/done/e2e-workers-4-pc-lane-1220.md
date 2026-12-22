@@ -33,3 +33,5 @@ Compare `runSec` in each job's status.json / report line, plus failures and flak
 ## Outcome
 
 Shipped: 92e6eeed9, pinned by f583bcf2b.
+
+Done 2026-12-22: superseded by the 3-vs-4 measurement (ideas/done/e2e-full-3-vs-4-workers-measure-1221.md): 3 workers 15m36s against 4 workers 17m56s, so this branch sets `FULL_LANE_WORKERS` to 3 in tools/ci/pc-job.ts (pinned by tests/repo/e2e-workers-pc-lane.test.ts).
