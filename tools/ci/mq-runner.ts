@@ -18,6 +18,7 @@ import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merg
 import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT } from './mq-rc';
 import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
+import { endLine, startLine } from './mq-row-timings';
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
@@ -54,6 +55,8 @@ async function main(): Promise<void> {
       drop();
       continue;
     }
+    const rowStart = Date.now();
+    emit(startLine(branch, rowStart));
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
     const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
@@ -89,6 +92,7 @@ async function main(): Promise<void> {
       mkdirSync(dir, { recursive: true });
       appendFileSync(join(dir, 'ready.md'), brief);
     }
+    emit(endLine(branch, Date.now(), rowStart));
     drop();
   }
 }
