@@ -6,7 +6,7 @@ added: 2026-12-08
 
 # Hard AI spread measure slice
 
-Step 1 of [hard-ai-spread](../brainstorm/hard-ai-spread.md): measurement only, no sim change. All 24 heroes, Arcade, 16 seeds, seed sets 1001 and 2001.
+Step 1 of [hard-ai-spread](hard-ai-spread.md): measurement only, no sim change. All 24 heroes, Arcade, 16 seeds, seed sets 1001 and 2001.
 
 Commands (measurement, 4 runs, 4416 matches each): `corepack pnpm exec tsx tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5 --seeds 16 --seed {1001,2001}`.
 
