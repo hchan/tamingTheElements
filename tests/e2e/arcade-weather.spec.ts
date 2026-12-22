@@ -50,18 +50,18 @@ const listen = (page: Page): Promise<unknown> =>
 const heard = (page: Page): Promise<string> => page.evaluate<string>(`(window.__heard || []).join(' | ')`);
 
 async function demo(page: Page, ff: string): Promise<void> {
-  await page.goto(`/?ff=${ff}&manual=1&seed=7`);
+  await page.goto(`/?ff=${ff},fastAnnounce&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await waitFor(page, `arena ready after demo() with flags ff=${ff}&manual=1&seed=7`, ARENA_READY);
+  await waitFor(page, `arena ready after demo() with flags ff=${ff},fastAnnounce&manual=1&seed=7`, ARENA_READY);
   await step(page, INTRO);
 }
 
 async function versus(page: Page, player: string, enemy: string): Promise<void> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption(player);
   await page.getByLabel('AI race').selectOption(enemy);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await waitFor(page, `arena ready after versus() ${player} vs ${enemy} (START flags + ff=arcade#arcade)`, ARENA_READY);
+  await waitFor(page, `arena ready after versus() ${player} vs ${enemy} (START flags + ff=arcade,fastAnnounce#arcade)`, ARENA_READY);
   await step(page, INTRO);
 }
 
