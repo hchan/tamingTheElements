@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Idle element auras (ideas/in-progress/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
+// Idle element auras (ideas/done/idle-element-auras.md, IA2): every active hero carries a faint element look (fire embers
 // and heat, air wisps and a rare spark, earth grit and pebbles, water motes and a sheen) that scales with its tier, stops
 // moving under reduced motion, thins to a crisp few parts under high contrast, and never flashes more than three times a second.
 // SHOT_DIR=<dir> saves a screenshot per element (headless). Reduced motion and high contrast are pinned by src/game/fx/idle-aura.test.ts.
