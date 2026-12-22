@@ -23,15 +23,32 @@ async function demo(page: Page): Promise<void> {
   await step(page, INTRO);
 }
 
-/** Steps until the ambient state is non-clear and mid-crossfade (blend 350..650). */
-async function toMidCrossfade(page: Page): Promise<Ambient> {
-  for (let i = 0; i < 200; i++) {
-    const a = await ambient(page);
-    if (a.state !== 'clear' && a.blend >= 350 && a.blend <= 650 && a.duck === 1000) return a;
-    await step(page, a.state === 'clear' || a.blend === 1000 ? 25 : 5);
-  }
-  throw new Error('no mid-crossfade reached');
+/**
+ * ONE in-page loop (no per-step round trips): lets two frames render, reads the ambient state, and steps until `cond`
+ * (a JS expression over `a`) holds. `fine` is the small step used while a crossfade is in flight (0 = always `big`).
+ * Fails with the last state after MAX_ITERS iterations.
+ */
+const MAX_ITERS = 200;
+async function seek(page: Page, what: string, cond: string, big: number, fine: number): Promise<Ambient> {
+  const r = await page.evaluate<{ ok: boolean; a: Ambient }>(`(async () => {
+    const t = window.__TTE__.arena;
+    const frames = () => new Promise((res) => { let n = 2; const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+    let a;
+    for (let i = 0; i < ${String(MAX_ITERS)}; i++) {
+      await frames();
+      a = await t.ambientWeather();
+      if (${cond}) return { ok: true, a };
+      t.step(a.state === 'clear' || a.blend === 1000 || ${String(fine)} === 0 ? ${String(big)} : ${String(fine)}, [0, 0]);
+    }
+    return { ok: false, a };
+  })()`);
+  if (!r.ok) throw new Error(`${what}: not reached in ${String(MAX_ITERS)} iterations; last ambient ${JSON.stringify(r.a)}`);
+  return r.a;
 }
+
+/** Steps until the ambient state is non-clear and mid-crossfade (blend 350..650). */
+const toMidCrossfade = (page: Page): Promise<Ambient> =>
+  seek(page, 'no mid-crossfade', `a.state !== 'clear' && a.blend >= 350 && a.blend <= 650 && a.duck === 1000`, 25, 5);
 
 const shot = async (page: Page, name: string): Promise<void> => {
   if (!SHOT_DIR) return;
@@ -63,11 +80,7 @@ test('the schedule drives the per-state overlay layers, and a cast weather clear
   await demo(page);
   const overlay = (): Promise<{ state: string; emitters: number }> =>
     page.evaluate(`window.__TTE__.arena.ambientOverlay()`);
-  let a = await ambient(page);
-  for (let i = 0; i < 200 && !(a.state !== 'clear' && a.blend === 1000); i++) {
-    await step(page, 25);
-    a = await ambient(page);
-  }
+  const a = await seek(page, 'no settled non-clear state', `a.state !== 'clear' && a.blend === 1000`, 25, 0);
   await framesN(page, 5);
   const o = await overlay();
   expect(o.state).toBe(a.state);
@@ -86,11 +99,7 @@ test('reduced motion: the state shows as a still tint with no emitters and no cr
   const errors = collectErrors(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await demo(page);
-  let a = await ambient(page);
-  for (let i = 0; i < 200 && a.state === 'clear'; i++) {
-    await step(page, 25);
-    a = await ambient(page);
-  }
+  const a = await seek(page, 'no non-clear state', `a.state !== 'clear'`, 25, 0);
   expect(a.state).not.toBe('clear');
   expect(a.tint).toBeGreaterThan(0);
   expect(a.emitters).toBe(0);
