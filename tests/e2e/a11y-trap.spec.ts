@@ -14,8 +14,10 @@ const TRAP_NAME_ALTERNATION = [...TRAP_NAMES.filter((n) => n !== ''), ...Object.
 
 const polite = (page: Page): Promise<string> => page.evaluate<string>(`document.getElementById('liveRegion')?.textContent ?? ''`);
 
+const history = (page: Page): Promise<string[]> => page.evaluate<string[]>(`window.__TTE__.announcer.history()`);
+
 async function start(page: Page): Promise<void> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
@@ -32,11 +34,19 @@ test('laying a trap is spoken politely in words; no listener left behind', async
   await page.keyboard.up('KeyZ');
   await page.evaluate(`window.__TTE__.arena.stepLive(4)`);
   await frames(page);
-  await expect.poll(() => polite(page), { message: 'polite live region announces the placed trap', timeout: 5000 }).toMatch(new RegExp(`^Your (${TRAP_NAME_ALTERNATION}) placed\\.$`));
+  // With ?ff=fastAnnounce the "armed" line can replace "placed" in the live region before a poll sees it, so the order is asserted on the spoken history.
+  await expect.poll(() => history(page), { message: 'announcer spoke the placed trap line', timeout: 5000 }).toContainEqual(expect.stringMatching(new RegExp(`^Your (${TRAP_NAME_ALTERNATION}) placed\\.$`)));
   await expect(page.locator('#liveRegion')).toHaveAttribute('aria-live', 'polite');
   // The arming tick follows (TRAP_ARM_TICKS); it is spoken after the throttle gap.
   await page.evaluate(`window.__TTE__.arena.stepLive(40)`);
-  await expect.poll(async () => { await frames(page); return polite(page); }, { message: 'polite live region announces the trap armed', timeout: 8000 }).toMatch(/armed\.$/);
+  await expect.poll(async () => { await frames(page); return history(page); }, { message: 'announcer spoke the trap armed line after placed', timeout: 8000 }).toContainEqual(expect.stringMatching(/ armed\.$/));
+  const spoken = await history(page);
+  const placedAt = spoken.findIndex((l) => / placed\.$/.test(l));
+  const armedAt = spoken.findIndex((l) => / armed\.$/.test(l));
+  expect(placedAt, 'placed line spoken').toBeGreaterThanOrEqual(0);
+  expect(armedAt, 'armed line spoken after placed').toBeGreaterThan(placedAt);
+  // The live region itself is used: it holds a spoken line (the latest one; later chatter such as a gem line may have replaced the trap line).
+  await expect.poll(() => polite(page), { message: 'polite live region shows a spoken line' }).toMatch(/\.$/);
 
   await page.keyboard.press('Shift+P');
   await waitFor(page, 'arena unpaused after Shift+P', `window.__TTE__.arena.paused === false`);

@@ -189,12 +189,11 @@ export const ARCADE_AI_COUNTER_SWAP_ON: boolean = false;
 /**
  * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against
  * projectile-less explosion-melee heroes, a 47-53pp 1v1 spread. With this on, `knobsFor` and `fatigueFloor`
- * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Owner-gated: leave off.
- * The row (guard reflex 600, was 900) and the floor (250, was 400) are tuning estimates, not measurements.
+ * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Live since SIM_VERSION 172 (candidate A2, ideas/done/hard-ai-spread-slice-c-1221.md: Hard 1v1 sd 24.3 to 12.4).
  */
-export const ARCADE_AI_HARD_EASE_ON: boolean = false;
-export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [4, 3, 1100, 1100, 1100, 6, 50, 600];
-export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 250;
+export const ARCADE_AI_HARD_EASE_ON: boolean = true;
+export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [10, 9, 800, 900, 900, 6, 50, 30];
+export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 500;
 
 /** Normal calls the Apocalypse only in the last 3 s (150 ticks) of the window; Hard from the window start; Easy never (flag APOCALYPSE_ENABLED, default off). */
 export const ARCADE_AI_APOCALYPSE_NORMAL_TICKS = 150;

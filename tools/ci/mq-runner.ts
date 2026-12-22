@@ -15,8 +15,10 @@ import { coordDir, readCoord } from './coord-state';
 import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merge-main';
-import { EXIT_DELETED_TESTS, EXIT_SILENT_REVERT } from './mq-rc';
+import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT } from './mq-rc';
+import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
+import { endLine, startLine } from './mq-row-timings';
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
@@ -53,6 +55,8 @@ async function main(): Promise<void> {
       drop();
       continue;
     }
+    const rowStart = Date.now();
+    emit(startLine(branch, rowStart));
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
     const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
@@ -73,8 +77,14 @@ async function main(): Promise<void> {
     }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
-    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
+    const reds = takeRepoRed(mqDir());
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, reds)}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
     emit(done);
+    if (rc === EXIT_NEW_REPO_RED) {
+      try {
+        for (const h of rc21Hints(reds, gatherRc21Facts(process.cwd(), 'main', branch))) emit(`mq-hint: ${branch} ${h}`);
+      } catch { /* hints are best effort */ }
+    }
     if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
@@ -82,6 +92,7 @@ async function main(): Promise<void> {
       mkdirSync(dir, { recursive: true });
       appendFileSync(join(dir, 'ready.md'), brief);
     }
+    emit(endLine(branch, Date.now(), rowStart));
     drop();
   }
 }
