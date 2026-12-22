@@ -5,6 +5,7 @@ priority: high
 size: S
 sim: no
 class: process
+blocked-by: mq-add-queue-checks branch (tools/ci/mq-add-queue-checks.ts not on main)
 ---
 
 # mq-add: run idea:lint and the idea tests on the branch tip before queueing
