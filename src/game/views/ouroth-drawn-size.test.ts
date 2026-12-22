@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTER_BOX, CHARACTER_SIZE } from '../../core/data/size';
-import { CHARACTER_WIDTH } from '../../core/data/chapters';
+import { boxOfSlug } from '../../core';
 import { arcadeHeroScale } from './hero-scale';
 import { displayScaleOf } from './display-scale';
 
 /** Drawn visual-box width of `name` in world px: sim box x size x the view's hero scale x its display scale (character-view.ts). */
 function drawnW(name: string): { sim: number; drawn: number } {
-  const [bw, bh] = CHARACTER_BOX[name] ?? [CHARACTER_WIDTH, CHARACTER_WIDTH];
-  const pct = (CHARACTER_SIZE[name] ?? 100) / 100;
-  const sim = bw * pct;
-  return { sim, drawn: sim * arcadeHeroScale(bh * pct) * displayScaleOf(name) };
+  const [sim, h] = boxOfSlug(name);
+  return { sim, drawn: sim * arcadeHeroScale(h) * displayScaleOf(name) };
 }
 
 /**
@@ -30,7 +27,7 @@ describe('ouroth drawn size (QA 2026-12-20)', () => {
   it('leaves the roster norm (2x the box) for the other normal-box heroes', () => {
     for (const n of ['treenoc', 'fiara', 'durrok', 'kindrel']) {
       const r = drawnW(n);
-      expect(r.drawn / r.sim).toBeCloseTo(arcadeHeroScale(80 * ((CHARACTER_SIZE[n] ?? 100) / 100)) * displayScaleOf(n), 5);
+      expect(r.drawn / r.sim).toBeCloseTo(arcadeHeroScale(boxOfSlug(n)[1]) * displayScaleOf(n), 5);
     }
     expect(drawnW('treenoc').drawn).toBe(160);
   });
