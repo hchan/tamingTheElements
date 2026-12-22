@@ -1,9 +1,13 @@
 ---
-title: Red main - objectives tests still expect "capture"
 status: done
+added: 2026-12-21
+size: S
 priority: high
+sim: no
 class: bug
 ---
+
+# Red main - objectives tests still expect "capture"
 
 The 6c8c76f merge (objectives-view-says-snag-1217) changed the chapter 2 objective line to "you need to snag",
 but three older audit/mutation tests still asserted "you need to capture". The PC gate went red on b411108 and froze the merge queue.

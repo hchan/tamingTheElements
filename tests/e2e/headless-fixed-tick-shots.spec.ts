@@ -7,7 +7,10 @@ import { waitForArena } from './support/wait';
 // exact tick. Shots go to .scratch/headless-shots/ (or $SHOT_DIR); long gate (visual, about 5 s per case, no @smoke).
 const SUPER = 1 << 13;
 const LIGHT = 32;
-const FLOORS: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['water', 'curomo'], ['air', 'echo'], ['earth', 'rokcore']];
+// Two floors for the banner and super (fire and earth, the two ends of the roster); the other floors differ only in art, which the shots
+// assert nothing about (each asserts a non-trivial PNG and no page error). One mirror-foe cue, on water (the cue is hero-independent).
+const FLOORS: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['earth', 'rokcore']];
+const MIRROR: readonly [string, string] = ['water', 'curomo'];
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
 
 const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
@@ -40,13 +43,13 @@ for (const [element, hero] of FLOORS) {
     await shot(page, info, `super-${element}`);
     expect(errors).toEqual([]);
   });
-
-  test(`fixed-tick shot of the ${element} mirror foe cue`, async ({ page }, info) => {
-    await open(page, hero, hero);
-    await page.evaluate('window.__TTE__.arena.step(140)');
-    await shot(page, info, `mirror-foe-${element}`);
-  });
 }
+
+test(`fixed-tick shot of the ${MIRROR[0]} mirror foe cue`, async ({ page }, info) => {
+  await open(page, MIRROR[1], MIRROR[1]);
+  await page.evaluate('window.__TTE__.arena.step(140)');
+  await shot(page, info, `mirror-foe-${MIRROR[0]}`);
+});
 
 
 // Hit bursts: a super lands at melee range (manual=1 holds the sim, so the view stays on the landing tick). The streak fan and the shake run on
@@ -90,7 +93,7 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   throw new Error('the blow never landed');
 }
 
-test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
+test('fixed-tick shot of the hit streak fan and camera shake', async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -100,6 +103,11 @@ test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
   const sx = (hit.foeX - cam.scrollX) * cam.camZoom;
   expect(sx).toBeGreaterThan(100);
   expect(sx).toBeLessThan(1180);
+  // Shake on: a super shakes the camera, and the draw offsets the scroll by a nonzero amount on at least one of the first frames.
+  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
+  let on = 0;
+  for (let i = 0; i < 6 && on === 0; i++) on = await shakeOffset(page);
+  expect(on).not.toBe(0);
   await shot(page, info, 'streak-fan-landing');
   const fan = await hitFx(page);
   await page.evaluate('window.__TTE__.arena.ageFx(true)');
@@ -107,8 +115,12 @@ test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
   const thin = await hitFx(page);
   await shot(page, info, 'streak-fan-aged-2');
   const gone = await hitFx(page);
+  // Shake off: the effect aged out with the fan, and the draw is at the framing centre exactly.
+  for (let i = 0; i < 40 && (await page.evaluate<boolean>('window.__TTE__.arena.shaking()')); i++) await frames(page);
+  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
+  expect(await shakeOffset(page)).toBe(0);
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
-  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone }), contentType: 'application/json' });
+  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone, on }), contentType: 'application/json' });
   // The fan (9 streaks, 260 ms) shows at the landing; on aged frames it has thinned to a few faded darts and then none.
   expect(fan.streaks).toBeGreaterThanOrEqual(9);
   expect(thin.streaks).toBeLessThan(fan.streaks);
@@ -136,29 +148,7 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
   expect(resumed).toBe(true);
 });
 
-// Two tests (was one, 36 s of two shots plus a wait on the PC): each lands its own hit and stays well under the 60 s default.
-test('fixed-tick shot of the camera shake, on', async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
-  await landHit(page);
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
-  // Shake on: the draw offsets the scroll by a nonzero amount on at least one of the first frames.
-  let on = 0;
-  for (let i = 0; i < 6 && on === 0; i++) on = await shakeOffset(page);
-  await shot(page, info, 'shake-on');
-  await info.attach('shake-offsets.json', { body: JSON.stringify({ on }), contentType: 'application/json' });
-  expect(on).not.toBe(0);
-});
-
-test('fixed-tick shot of the camera shake, off', async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
-  await landHit(page);
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
-  // Shake off: wait the effect out, then the draw is at the framing centre exactly.
-  for (let i = 0; i < 40 && (await page.evaluate<boolean>('window.__TTE__.arena.shaking()')); i++) await frames(page);
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
-  expect(await shakeOffset(page)).toBe(0);
-  await shot(page, info, 'shake-off');
-});
+// The camera-shake on and off checks live in the streak-fan test (one landHit instead of three; each cost 23-41 s on the PC).
 
 test('fixed-tick light hit: streak count, hit-stop and no shake via the probes', async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)

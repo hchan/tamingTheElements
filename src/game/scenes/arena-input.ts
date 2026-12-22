@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
-import { Announcer, MATCH_START, createLiveRegion } from '../a11y/announcer';
+import { Announcer, MATCH_START, announcerOptionsFor, createLiveRegion } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { groupSlots, wantsGroupedBar } from '../hud/bar-groups';
 import { ActionBarView } from '../hud/action-bar-view';
@@ -142,7 +142,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
     );
   }
   const live = createLiveRegion();
-  const announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
+  const announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now(), announcerOptionsFor(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'));
   cleanups.push(() => { pauseDialog.destroy(); live.destroy(); });
   announcer.say(MATCH_START);
   let second: KeyboardAgent | undefined;
