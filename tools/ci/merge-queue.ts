@@ -203,9 +203,9 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
-  const newestOwn = spawnSync('git', ['log', '-1', '--no-merges', '--format=%s', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.trim();
+  const ownMsgs = spawnSync('git', ['log', '--no-merges', '--format=%B%x00', `HEAD..${args.branch}`], { encoding: 'utf8' }).stdout.split('\0').map((m) => m.trim()).filter(Boolean);
   const tipIsMerge = spawnSync('git', ['rev-list', '--parents', '-n', '1', args.branch], { encoding: 'utf8' }).stdout.trim().split(' ').length > 2;
-  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, newestOwn || undefined, tipIsMerge));
+  const delMsg = deletedTestsMessage(args.branch, deleted, deleteCheckSubject(tipSubject, ownMsgs, tipIsMerge));
   if (delMsg) {
     console.error(`merge:queue: ${delMsg}`);
     return EXIT_DELETED_TESTS;
