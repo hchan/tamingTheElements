@@ -88,6 +88,9 @@ export function healRc21(branch: string, reds: readonly string[], healed21: Set<
   return git(['commit', '-m', 'Fix known rc21 red (mq rc21 auto-heal)', '-m', 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>'], wt).ok;
 }
 
+/** rc 8 (stale fork: main moved past the fork limit while the row waited): same once-per-branch merge-main retry as rc 20. mergeMain aborts on conflict, so a conflicting branch falls through to the normal drop. */
+export const retryStaleFork = retrySilentRevert;
+
 const git = (args: string[], cwd?: string): { ok: boolean; out: string } => {
   const r = spawnSync('git', args, { encoding: 'utf8', cwd });
   return { ok: r.status === 0, out: r.stdout ?? '' };
