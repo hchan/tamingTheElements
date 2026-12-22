@@ -50,9 +50,23 @@ case "$1" in
 esac
 
 fixfield=""
-if [ "$1" = "--fix" ]; then fixfield="$(printf '\t--fix')"; shift; fi
-branch="$1"
-subject="$2"
+# --fix is accepted in any position; any other flag or a third positional argument exits 2 (it used to be dropped silently).
+branch=""
+subject=""
+npos=0
+for a in "$@"; do
+  case "$a" in
+    --fix) fixfield="$(printf '\t--fix')" ;;
+    --*) echo "mq-add: unknown argument '$a' (only --fix is accepted); nothing queued" >&2; exit 2 ;;
+    *)
+      npos=$((npos + 1))
+      case "$npos" in
+        1) branch="$a" ;;
+        2) subject="$a" ;;
+        *) echo "mq-add: unexpected extra argument '$a' (usage: mq-add.sh [--fix] <branch> [subject] [--fix]); nothing queued" >&2; exit 2 ;;
+      esac ;;
+  esac
+done
 mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
 repo="$PWD"
