@@ -232,6 +232,7 @@ test.describe('desktop 1280x720', () => {
       held ||= r.held;
     }
     expect(r.bad).toEqual([]);
+    expect(r.stopped, 'the Air leg ran through to the end').toBe(false);
     expect(peak, 'peak shot').toBe(true);
     expect(held, 'held last tick shot').toBe(true);
   });
