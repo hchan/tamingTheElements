@@ -95,7 +95,7 @@ async function dash(page: Page): Promise<void> {
  * (after checking that the shot flies).
  */
 async function trails(page: Page): Promise<number> {
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
@@ -167,7 +167,7 @@ test('reduced motion: no afterimages or trails, but the shield, bar, rings and p
 
 test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too; a guard break is spoken; 0 listeners after', async ({ page }) => {
   const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,fastAnnounce#arcade`);
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();

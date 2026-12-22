@@ -66,8 +66,10 @@ if ! command -v corepack >/dev/null 2>&1; then
   exit 70
 fi
 # Refuse a branch that already has a row in the queue (exit 4): guard "dup" mode, after the runner checks so a missing corepack still exits 70.
-(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch")
+(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch" ${fixfield:+--fix "$subject"})
 drc=$?
+# 100 = the queued row was upgraded to --fix in place (guard dup --fix): done, nothing more to queue.
+[ "$drc" = 100 ] && exit 0
 [ "$drc" = 0 ] || exit "$drc"
 ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
 if [ "$ahead" = 0 ]; then

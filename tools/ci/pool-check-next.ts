@@ -296,13 +296,18 @@ export interface StaleClaimProbe {
   /** True when the worktree HEAD is an ancestor of main (nothing ahead of main). */
   mergedIntoMain: (worktree: string) => boolean;
   mainCheckout: string;
+  hasIdea?: (slug: string, worktree: string) => boolean;
 }
 
+/** Orphan claim (no idea file anywhere) age threshold; probe.hasIdea is optional, omitted means the rule is off. */
+export const ORPHAN_CLAIM_MIN_MS = 2 * 3_600_000;
+
 /** Why a claim is stale (worktree gone, branch merged with nothing ahead, or old main-checkout claim), or undefined when live. */
-export function staleClaimReason(c: { worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
+export function staleClaimReason(c: { slug?: string; worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
   if (!Number.isFinite(c.since)) return 'corrupt claim record (unparsable since)';
   if (!probe.exists(c.worktree)) return 'worktree path missing';
   const age = now - c.since;
+  if (probe.hasIdea && age > ORPHAN_CLAIM_MIN_MS && !probe.hasIdea((c as { slug?: string }).slug ?? '', c.worktree)) return 'orphan claim: no idea file on main, any local branch or the worktree';
   if (c.worktree === probe.mainCheckout) return age > MAIN_CHECKOUT_CLAIM_MAX_MS ? `held from the main checkout for over ${String(MAIN_CHECKOUT_CLAIM_MAX_MS / 3_600_000)} h` : undefined;
   if (age > MERGED_CLAIM_GRACE_MS && probe.mergedIntoMain(c.worktree)) return 'branch merged into main, no commits ahead';
   return undefined;

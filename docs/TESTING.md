@@ -260,6 +260,7 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?ff=cc` | Arcade matches play with crowd control on (never Online) | `src/game/platform/flags.ts` |
 | `?ff=summons` | The `arenaDemo` Arcade match plants the Ember Moth (demo only) | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
 | `?ff=vsMontage` | The Versus loading heading plays the vs montage steps | `src/game/platform/flags.ts`, `src/game/app/vs-montage-wire.ts` |
+| `?ff=fastAnnounce` | The Announcer gap between spoken lines shrinks from 1500 ms so e2e specs need not wait real time | `src/game/a11y/announcer.ts` |
 | `?ff=lockstep` | Online matches use plain lockstep instead of rollback | `src/game/platform/flags.ts` |
 | `?ff=netbot` | An online match's local side is played by the Arcade scripted AI | `src/game/platform/flags.ts`, `src/game/app/online-arena.ts` |
 | `?ff=cinematicDemo` | Play path starts the intro cinematic after Preload | `src/game/platform/flags.ts`, `src/game/app/main.ts` |

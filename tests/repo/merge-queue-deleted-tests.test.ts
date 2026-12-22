@@ -25,8 +25,16 @@ describe('deleteCheckSubject (a merge-of-main tip does not hide the Drop commit)
   it('reads the newest own commit when the tip merges any branch (a sibling e2e branch merged in)', () => {
     expect(deleteCheckSubject('Merge e2e-30min-integ-1220 into batch6', 'Drop and move demoted e2e specs, batch 6', true)).toBe('Drop and move demoted e2e specs, batch 6');
   });
+  it('accepts a Drop commit anywhere below a merge tip, in its body too', () => {
+    const own = ['Tidy docs', 'Drop dead spec\n\nbody', 'Add thing'];
+    expect(deletedTestsMessage('b', ['a.test.ts'], deleteCheckSubject("Merge branch 'main' into b", own, true))).toBeUndefined();
+    expect(deletedTestsMessage('b', ['a.test.ts'], deleteCheckSubject('Tidy things', ['Tidy', 'Body.\n\nWe remove a.test.ts']))).toBeUndefined();
+  });
+  it('still refuses when no commit on the branch says why', () => {
+    expect(deletedTestsMessage('b', ['a.test.ts'], deleteCheckSubject("Merge branch 'main' into b", ['Tidy docs', 'Add thing'], true))).toContain('a.test.ts');
+  });
   it('keeps the tip otherwise', () => {
-    expect(deleteCheckSubject('Tidy things', 'Drop x')).toBe('Tidy things');
+    expect(deleteCheckSubject('Tidy things', 'Tidy x')).toBe('Tidy things');
     expect(deleteCheckSubject("Merge branch 'main' into b", undefined)).toBe("Merge branch 'main' into b");
   });
 });

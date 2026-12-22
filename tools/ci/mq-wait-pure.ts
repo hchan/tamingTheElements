@@ -15,14 +15,15 @@ export const EXIT_WAIT_SKIPPED = EXIT_NOT_RUN;
 
 export interface WaitResult { rc: number; line: string }
 
-/** Result line for `branch` in log text: `mq: <branch> rc=<n>` or the skip line; undefined when not there yet. */
+/** Newest result line for `branch` in log text: `mq: <branch> rc=<n>[ trailing fields]` or the skip line; undefined when not there yet. */
 export function findResult(log: string, branch: string): WaitResult | undefined {
+  let last: WaitResult | undefined;
   for (const line of log.split('\n')) {
-    const m = /^mq: (\S+) rc=(\d+)\s*$/.exec(line);
-    if (m && m[1] === branch) return { rc: Number(m[2]), line };
-    if (line === `mq: skip ${branch} (0 ahead or missing)`) return { rc: EXIT_WAIT_SKIPPED, line };
+    const m = /^mq: (\S+) rc=(\d+)(?:\s.*)?$/.exec(line);
+    if (m && m[1] === branch) last = { rc: Number(m[2]), line };
+    else if (line === `mq: skip ${branch} (0 ahead or missing)`) last = { rc: EXIT_WAIT_SKIPPED, line };
   }
-  return undefined;
+  return last;
 }
 
 /** Plain meaning of a runner rc. */
