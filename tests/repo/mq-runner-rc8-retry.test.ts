@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { gitHealDeps, retryStaleFork } from '../../tools/ci/mq-auto-merge-main';
 
@@ -21,7 +20,7 @@ describe('mq-runner rc 8 (stale fork) retry', () => {
     expect(retryStaleFork('y', new Set(), { worktreeOf: () => undefined, mergeMain: () => true })).toBe(false);
   });
   it('a conflicting merge is aborted, leaving the worktree clean', () => {
-    const d = mkdtempSync(join(tmpdir(), 'rc8-'));
+    const d = mkdtempSync(join(resolve('.scratch'), 'rc8-'));
     sh(d, 'init', '-q', '-b', 'main');
     writeFileSync(join(d, 'f'), 'a\n');
     sh(d, 'add', '.');
