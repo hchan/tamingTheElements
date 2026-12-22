@@ -1,6 +1,6 @@
 """unittest for ctl.py with a fake pueue, fake nvidia-smi and fake gpu-queue.py. No network, no GPU, no real pueue.
 Run: python3 -m unittest discover -s tools/gpu-queue"""
-import io, json, os, shutil, subprocess, sys, tarfile, tempfile, time, unittest
+import io, json, os, shutil, signal, subprocess, sys, tarfile, tempfile, time, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from unittest import mock
 
@@ -932,6 +932,34 @@ class RawJobs(Base):
         m = self.meta()
         self.assertIn("killed: SIGTERM to run-raw", m["reason"])
         self.assertIn("no cancel requested", m["reason"])
+
+    def test_sigterm_inside_main_write_meta_does_not_self_deadlock(self):
+        # Deterministic form of the PC-gate hang: SIGTERM lands while the main path holds the meta flock. The handler
+        # must wait until the lock is released (old code: it blocked on its own lock forever).
+        self.raw(script='sleep 5\n')
+        real = ctl.atomic_json
+        fired = []
+
+        def fire(path, obj):
+            if "sid" in obj and not fired:
+                fired.append(1)
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(0.2)  # give an unmasked handler its chance to run inside the lock
+            return real(path, obj)
+
+        def timeout(*_):
+            raise AssertionError("SIGTERM handler deadlocked on the meta flock")
+
+        old = signal.signal(signal.SIGALRM, timeout)
+        signal.alarm(20)
+        try:
+            with mock.patch.object(ctl, "atomic_json", fire):
+                self.run_raw()
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old)
+        self.assertTrue(fired)
+        self.assertIn("killed: SIGTERM to run-raw", self.meta()["reason"])
 
     def test_sigterm_right_after_spawn_still_records_the_reason(self):
         # The job signals run-raw immediately, inside the spawn-to-bookkeeping window (forced wide by the hook):

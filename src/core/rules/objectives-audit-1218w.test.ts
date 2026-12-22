@@ -37,7 +37,7 @@ describe("objectives boundaries (audit 1218w)", () => {
     expect(advanceChapter(sv(2, [], null))).toBe(3);
   });
   it("progress text flips at exactly three", () => {
-    expect(progress(sv(2, [20, 20]))[0]?.text).toBe("Garrison size: 2 - you need to capture 1 more characters");
+    expect(progress(sv(2, [20, 20]))[0]?.text).toBe("Garrison size: 2 - you need to snag 1 more characters");
     expect(progress(sv(2, [20, 20, 20]))[0]?.text).toBe("Garrison size: 3 - objective complete");
     expect(progress(sv(3, [50, 50]))[0]?.text).toBe("Number of Level 15 Characters: 2 - you need to level 1 more characters to Level 15");
     expect(progress(sv(3, [50, 50, 50]))[0]?.text).toBe("Number of Level 15 Characters: 3 - objective complete");

@@ -46,23 +46,13 @@ async function shots(page: Page, name: string, command: number): Promise<void> {
   }
 }
 
+// Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one cast per element or distinct code path (16 casts took about 120 s); the buff, snag, heal and
+// super tests below keep their own assertions. Trimmed again 2026-12-21 (e2e-30min-trim-ability-fx-1221): Crimson Fire (crimson-fire-cue-shot.spec.ts)
+// and Curomo's Ice Shock (ice-shock-fx.spec.ts, cast-tint.spec.ts) are cast and checked for page errors in their own specs.
 const CASES = [
   { name: 'rock-pellet', me: 'rokcore', gap: 600, cmd: SECONDARY },
-  { name: 'rock-armour', me: 'rokcore', gap: 800, cmd: PRIMARY },
-  { name: 'adrenaline', me: 'pax', gap: 800, cmd: PRIMARY },
   { name: 'strangling-branches', me: 'treenoc', gap: 150, cmd: SECONDARY },
-  { name: 'fire-heal', me: 'fiara', gap: 800, cmd: PRIMARY },
-  { name: 'fire-dance', me: 'lavax', gap: 800, cmd: SECONDARY },
-  { name: 'snag-treenoc', me: 'treenoc', gap: 500, cmd: PRIMARY },
-  { name: 'snag-curomo', me: 'curomo', gap: 500, cmd: SECONDARY },
-  { name: 'snag-echo', me: 'echo', gap: 500, cmd: PRIMARY },
-  { name: 'ishimi-circus', me: 'ishimi', gap: 500, cmd: PRIMARY },
   { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
-  { name: 'crimson-fire', me: 'lavax', gap: 600, cmd: PRIMARY },
-  { name: 'curomo-primary', me: 'curomo', gap: 160, cmd: PRIMARY },
-  { name: 'curomo-secondary', me: 'curomo', gap: 160, cmd: SECONDARY },
-  { name: 'curomo-secondary-far', me: 'curomo', gap: 600, cmd: SECONDARY },
-  { name: 'curomo-primary-far', me: 'curomo', gap: 600, cmd: PRIMARY },
 ] as const;
 
 for (const c of CASES) {
@@ -139,13 +129,13 @@ for (const v of SNAG_VIEWS) {
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
       let seen = 0;
+      const canvas = await page.locator('#game canvas').boundingBox();
+      const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
       for (let i = 0; i < 6; i++) {
         await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
         await frames(page);
         const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
         const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
-        const canvas = await page.locator('#game canvas').boundingBox();
-        const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;
@@ -182,7 +172,8 @@ for (const e of ELEMENT_SHAPES) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); a.step(10); })()`);
     const read = (): Promise<{ element: string; shape: string; age: number; paths: number } | undefined> =>
       page.evaluate(`window.__TTE__.arena.superBurst()`);
-    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape' }).toBe(e.shape);
+    await frames(page); // the burst is drawn by a render; poll fast after it instead of on the default 100-1000 ms back-off
+    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
     expect((await read())?.element).toBe(e.element);
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });

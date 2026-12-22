@@ -11,7 +11,8 @@ const addChapter = rules.addChapter as Record<string, number>;
 
 /** Re-render structured lines the way legacy HTML did. */
 function legacyText(chapter: number, lines: readonly { text: string }[]): string {
-  const texts = lines.map((l) => l.text);
+  // Player-facing text says Snag; the legacy fixture still says capture.
+  const texts = lines.map((l) => l.text.replace('you need to snag', 'you need to capture'));
   return chapter === 2 || chapter === 3 ? texts.map((t) => `${t}<br/>`).join('') : texts.join('<br/>');
 }
 
@@ -61,4 +62,14 @@ describe('advanceChapter', () => {
       expect(advanceChapter(save)).toBe(expected);
     });
   }
+});
+
+describe('objectives player-facing words', () => {
+  it('chapter 2 says snag, never capture', () => {
+    const text = progress({ chapter: 2, garrison: [{ experience: 0 }] })
+      .map((l) => l.text)
+      .join(' ');
+    expect(text).toContain('you need to snag 2 more characters');
+    expect(text).not.toMatch(/capture/i);
+  });
 });
