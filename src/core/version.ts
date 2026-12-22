@@ -505,5 +505,7 @@
  *    Re-record reason: pax static round 2 marginal PASS, pooled pax +3.1 pp over 64 seeds; Arcade goldens and the Arcade baselines change on purpose, Classic goldens only in the simVersion header.
  * 171: Arcade only (Classic hashes unchanged). Homing gem fix (morblass-sindarosa-fireball-damage-87k-1220): a vertical homing shot no longer has its main axis eased to a crawl once its cross speed leaves 0 (the axis is now the faster one), so a Fireball under Homing can no longer hover for 1800 ticks and grow its uncapped 2%/tick damage to 22M (KNOWN-BUG:fireball-damage-cap-typo stays replicated). No state layout change.
  *    Re-record reason: homing shots on a vertical line fly differently, so Arcade runs with the Homing gem change; Classic goldens only in the simVersion header.
+ * 172: Arcade only (Classic hashes unchanged). Hard AI ease goes live (hard-ai-spread-slice-c-1221, candidate A2): `ARCADE_AI_HARD_EASE_ON` true, Hard row [10, 9, 800, 900, 900, 6, 50, 30], Hard fatigue floor 500 (was 400). Easy and Normal unchanged. No state layout change.
+ *    Re-record reason: Hard AI A2 knobs per hard-ai-spread measurement 2026-12-21 (Hard 1v1 spread sd 24.3 to 12.4); Arcade goldens and the Arcade Hard baseline change on purpose, Classic goldens only in the simVersion header.
  */
-export const SIM_VERSION = 171;
+export const SIM_VERSION = 172;
