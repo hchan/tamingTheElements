@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
-import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { sweepPastGrace } from './helpers/peer-gone-sweep';
 import { collectErrors } from './parity/helpers';
 import { type RotatingCase, runsToday } from './support/online-result-rotation';
 import { type PreviewServer, startPreview } from './support/preview-server';
@@ -62,6 +62,7 @@ class RouteSender implements Sender {
 
 interface Rig {
   readonly core: RelayCore;
+  readonly store: InMemoryStore;
   readonly sender: RouteSender;
   readonly ctx: RelayCtx;
   readonly events: RelayEvent[];
@@ -102,8 +103,9 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   sender.binary = opts.binary === true;
   const clock = { skew: 0 };
   const ctx: RelayCtx = { now: () => Date.now() + clock.skew, randomInt: (n) => Math.floor(Math.random() * n) };
-  const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
-  const rig: Rig = { core, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
+  const store = new InMemoryStore(() => ctx.now());
+  const core = new RelayCore(store, sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
+  const rig: Rig = { core, store, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
   // Both peers boot in parallel (two SwiftShader page loads are the bulk of a test's setup).
   const [a, b] = (await Promise.all(
     ['a', 'b'].map(async (name) => {
@@ -256,9 +258,18 @@ test('Opponent gone after the stall timeout: the remaining page stays ended on t
   await rig.core.handleClose('a', rig.ctx);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner', { timeout: 60_000 }); // estimate: the stall timeout is about 15 s of session ticks, slower on a loaded PC (one 30 s miss seen)
 
-  rig.skewMs += DISCONNECT_GRACE_MS + 1000;
-  await rig.core.sweep(rig.ctx);
-  await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
+  // Sweep like the production timer (skew and sweep again until peer-gone shows) instead of once: a close recorded after the skew restarts the grace (tests/repo/online-peer-gone-sweep.test.ts).
+  const dump = async (): Promise<string> => JSON.stringify(await Promise.all((await rig.store.keys('match:')).map(async (k) => (await rig.store.get(k))?.value ?? null)));
+  // Measured 2026-12-23 (PC, 2 of 18 runs, relay match record dumped): the match record was live:false with both RESULTs (winner none, 0 ticks) recorded and the relay events were [match-start, result]. Under load page a's own
+  // stall timeout fires before a.close(), so a submits its no-winner RESULT too; the relay then completes the match on the two agreed results and sweep() never reports a peer gone from a finished record. That is the
+  // relay working as designed, not a lost sweep, so the peer-gone event is only asserted when the match was still open at the drop.
+  try {
+    await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8);
+  } catch (e) {
+    if (results(rig).length !== 1) throw e;
+    test.info().annotations.push({ type: 'match-completed-before-drop', description: 'both pages stalled and submitted RESULT before page a closed; the relay finished the match, so no peer-gone is due' });
+  }
+  if (results(rig).length === 0) await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner');
   await expect(b.locator('#quickFailure')).toBeHidden();
   expect(rig.events.filter((e) => e.kind === 'match-start')).toHaveLength(1);
