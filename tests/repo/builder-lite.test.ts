@@ -28,3 +28,11 @@ describe('gate:builder-lite', () => {
     expect(skipVerdict().code).toBe(3);
   });
 });
+
+describe('gate:builder-lite scan guards', () => {
+  const guards = (changed: string[]): string[] => liteSteps(changed, []).find((s) => s.name === 'repo-guards')?.args ?? [];
+  it('adds dark-flags-ledger for a src/core diff only', () => {
+    expect(guards(['src/core/flags.ts'])).toContain('tests/repo/dark-flags-ledger.test.ts');
+    expect(guards(['tools/ci/x.ts', 'src/game/a.ts'])).not.toContain('tests/repo/dark-flags-ledger.test.ts');
+  });
+});
