@@ -104,6 +104,7 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
   expect(errors).toEqual([]);
+  await page.close();
 });
 
 test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async () => {
@@ -128,6 +129,7 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   expect(await superFx(page)).toBeUndefined();
   expect(await visible()).toBe(false);
   expect(errors).toEqual([]);
+  await page.close();
 });
 
 test('Classic: the super bit does nothing and no cinematic shows', async () => {
@@ -138,4 +140,5 @@ test('Classic: the super bit does nothing and no cinematic shows', async () => {
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
   expect(errors).toEqual([]);
+  await page.close();
 });
