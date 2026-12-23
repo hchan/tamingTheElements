@@ -371,7 +371,8 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let loadNote: string | undefined;
   try {
     const runGate = (): typeof g => d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1', TTE_SLO_DIR: sloDir }, capped());
-    if (ready.code === 0) ({ g, loadNote } = gateWithLoadRetry(runGate, load1, () => deadlineReached(startMs, d.now()), d.out));
+    const runFiles = (files: string[]): typeof g => d.run('corepack', ['pnpm', 'exec', 'vitest', 'run', ...files], wt, gateEnv, capped());
+    if (ready.code === 0) ({ g, loadNote } = gateWithLoadRetry(runGate, load1, () => deadlineReached(startMs, d.now()), d.out, runFiles));
   } finally {
     if (sloDir) rmSync(sloDir, { recursive: true, force: true });
   }

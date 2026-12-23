@@ -35,18 +35,31 @@ export function loadTimeoutNote(loadStart: number, loadEnd: number, retryOk: boo
     : `${LOAD_TIMEOUT_LABEL}: gate:commit red was only test timeouts (${l}); the one re-run was red too or did not fit before the hard stop`;
 }
 
+/** Distinct test files named by the ` FAIL <project> <file>.test.ts > ...` lines of a (ANSI-stripped) vitest output. */
+export function failedTestFiles(output: string): string[] {
+  const files = new Set<string>();
+  for (const l of output.replace(ANSI, '').split('\n')) {
+    const m = /\bFAIL\b\s+\S+\s+(\S+\.test\.tsx?)\b/.exec(l);
+    if (m?.[1]) files.add(m[1]);
+  }
+  return [...files];
+}
+
 interface GateRun { code: number; stdout: string; stderr: string }
 
 /**
  * Run the gate; a timeout-only red at high load is re-run once (never after the hard stop). A red re-run keeps the first output in front
- * of its own, so the status tail still names the failing tests. `note` is set whenever a re-run was considered.
+ * of its own, so the status tail still names the failing tests. With `runFiles` the re-run is only `vitest run <timed-out files>` (2026-12-23:
+ * two files take 13 s alone, the whole gate took 2255 s under load). `note` is set whenever a re-run was considered.
  */
-export function gateWithLoadRetry<R extends GateRun>(runGate: () => R, load1: () => number, stopped: () => boolean, out: (s: string) => void): { g: R; loadNote?: string } {
+export function gateWithLoadRetry<R extends GateRun>(runGate: () => R, load1: () => number, stopped: () => boolean, out: (s: string) => void, runFiles?: (files: string[]) => R): { g: R; loadNote?: string } {
   const loadStart = load1();
   const first = runGate();
   const loadEnd = load1();
   if (first.code === 0 || !loadInducedTimeout(`${first.stdout}\n${first.stderr}`, loadStart, loadEnd)) return { g: first };
-  const g = stopped() ? first : runGate();
+  const files = failedTestFiles(`${first.stdout}\n${first.stderr}`);
+  // Targeted rerun: only the timed-out files (the first red was timeouts alone, so nothing else failed); whole gate when no runner is given.
+  const g = stopped() ? first : runFiles && files.length > 0 ? runFiles(files) : runGate();
   const loadNote = loadTimeoutNote(loadStart, loadEnd, g.code === 0);
   out(`nightly push: ${loadNote}\n`);
   return { g: g.code !== 0 && g !== first ? { ...g, stdout: `${first.stdout}\n${g.stdout}` } : g, loadNote };
