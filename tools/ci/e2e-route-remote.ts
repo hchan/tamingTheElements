@@ -5,7 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
-import { queueLine, recordQueueStatus } from './pc-queue-status';
+import { holdOverridden, waitForFull, type LaneRows } from './e2e-route-hold';
+import { queueLine,recordQueueStatus } from './pc-queue-status';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { formatQueueWait } from './e2e-queue-eta';
 import { redact } from './redact';
@@ -34,6 +35,8 @@ export interface Deps {
   queue?: QueueClient & {
     /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
     ahead?(rawId: string): Promise<number>;
+    /** Optional: per-lane running and queued jobs (the real queueClient provides it); the short lane holds while cpu-full is busy. */
+    laneStatus?(): Promise<LaneRows>;
   };
   /** Direct-path result fetch (default pc.fetchResults); tests inject a failing one. */
   fetchResults?: typeof pc.fetchResults;
@@ -343,6 +346,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   if (o.lane === 'short' && q.hasCap && !(await q.hasCap('raw-dedupe'))) throw new QueueUnavailable('job server lacks raw-dedupe');
   const lane: LaneName = o.lane ?? 'full';
   const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
+  if (lane === 'short' && q.laneStatus && !holdOverridden(env)) await waitForFull(q.laneStatus.bind(q), (l) => d.err.write(`${l}\n`), o.sleep ?? ((s) => sharedSleep(s * 1000)), o.maxWaitSec === undefined ? {} : { maxSec: o.maxWaitSec });
   const id = newId(lane);
   note.lane = lane;
   const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim(), env['SHOT_TAG']);
