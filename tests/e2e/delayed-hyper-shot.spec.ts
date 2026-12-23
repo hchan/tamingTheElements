@@ -10,9 +10,11 @@ const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
 const SUPER = 1 << 13;
 const INTRO = 91;
 /** Past the 16-tick super freeze, so the next press is a fresh rising edge in the chain window (50 ticks). */
-const AFTER_FREEZE = 20;
+const AFTER_FREEZE = 30;
 
 const step = (page: Page, n: number, cmds = [0, 0]): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`);
+/** One Super press, then idle ticks: a hit-stop may hold the press in the buffer before the chain fires. */
+const press = async (page: Page): Promise<void> => { await step(page, 1, [SUPER, 0]); await step(page, 4); };
 const cutName = async (page: Page): Promise<string | undefined> => (await page.evaluate<{ name: string } | undefined>('window.__TTE__.arena.superFx()'))?.name;
 const heroOf = async (page: Page): Promise<number> => (await characters(page, 0))[0]?.id ?? -1;
 
@@ -41,13 +43,13 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(first)}, 300, 360, 0); a.setMeter(0, 3000); })()`);
 
   // Link 1: the plain super.
-  await step(page, 1, [SUPER, 0]);
+  await press(page);
   await expect.poll(() => cutName(page), { message: 'link 1 cut-in shows' }).toBeTruthy();
   const cut1 = await cutName(page);
   await step(page, AFTER_FREEZE);
 
   // Link 2: a fresh press chains the next teammate in at the caster's spot with their own cut-in.
-  await step(page, 1, [SUPER, 0]);
+  await press(page);
   const second = await heroOf(page);
   expect(second, 'the partner swapped in').not.toBe(first);
   expect(Math.abs(((await characters(page, 0))[0]?.x ?? 0) - 300), 'at the caster spot').toBeLessThan(80);
@@ -56,7 +58,7 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   await step(page, AFTER_FREEZE);
 
   // Link 3: the third hero completes the team chain; the shot is taken in its cut-in.
-  await step(page, 1, [SUPER, 0]);
+  await press(page);
   const third = await heroOf(page);
   expect(new Set([first, second, third]).size, 'three distinct heroes in the chain').toBe(3);
   await expect.poll(async () => { const n = await cutName(page); return n !== undefined && n !== cut2; }, { message: 'link 3 shows its own cut-in' }).toBe(true);
