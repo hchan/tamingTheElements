@@ -18,7 +18,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join } from 'node:path';
-import { loadInducedTimeout, loadTimeoutNote } from './nightly-gate-load';
+import { gateWithLoadRetry } from './nightly-gate-load';
 import { ALLOW_STALE_ENV } from './gate-stale-base';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { exemptRedShas, pcGateNote, pcGateRedBlockers, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
@@ -367,20 +367,10 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   }
   let g = ready;
   const load1 = d.load1 ?? ((): number => loadavg()[0] ?? 0);
-  const loadStart = load1();
   let loadNote: string | undefined;
   try {
     const runGate = (): typeof g => d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1', TTE_SLO_DIR: sloDir }, capped());
-    if (ready.code === 0) g = runGate();
-    // 2026-12-23: a red of only "Test timed out" at load1 ~129 was not a code verdict. Label it and re-run once (never after the hard stop).
-    const loadEnd = load1();
-    if (ready.code === 0 && g.code !== 0 && loadInducedTimeout(`${g.stdout}\n${g.stderr}`, loadStart, loadEnd)) {
-      const first = g;
-      if (!deadlineReached(startMs, d.now())) g = runGate();
-      loadNote = loadTimeoutNote(loadStart, loadEnd, g.code === 0);
-      d.out(`nightly push: ${loadNote}\n`);
-      if (g.code !== 0) g = { ...g, stdout: `${first.stdout}\n${g.stdout}` };
-    }
+    if (ready.code === 0) ({ g, loadNote } = gateWithLoadRetry(runGate, load1, () => deadlineReached(startMs, d.now()), d.out));
   } finally {
     if (sloDir) rmSync(sloDir, { recursive: true, force: true });
   }
