@@ -29,7 +29,7 @@
     "arcade-gems-view.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "arcade-juice.spec.ts": { "sec": 43, "tests": 5, "srcTests": 4 },
     "arcade-local.spec.ts": { "sec": 111, "tests": 9, "srcTests": 6 },
-    "arcade-pan.spec.ts": { "sec": 86, "tests": 7, "srcTests": 5 },
+    "arcade-pan.spec.ts": { "sec": 86, "tests": 7, "srcTests": 4 },
     "arcade-rounds.spec.ts": { "sec": 83, "tests": 6, "srcTests": 3 },
     "arcade-stage-floors-rest.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "arcade-stage-floors.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
