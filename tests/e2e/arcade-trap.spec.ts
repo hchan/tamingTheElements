@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitFor, waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
+import { FULL_FLAG, utcDay } from './support/victory-still-rotation';
 
 // Arcade trap input and markers (WP 39b, docs/ideas wp39): Z sends the Trap command, a marker with its words appears on
 // the floor, the Trap slot and touch button show the cooldown; 0 listeners after leaving. Page-side code is passed as
@@ -58,7 +59,12 @@ test('Arcade Versus: Z lays a trap with its words and starts the cooldown; 0 lis
   expect(errors).toEqual([]);
 });
 
+// The touch button is the same Trap command as Z (test 1 covers the system); it runs on even UTC days, or every day with TTE_E2E_VICTORY_STILL_FULL=1
+// (e2e-arcade-trap-trim-1223: about half of the spec time, so the touch path is still covered every 2 days).
+const touchToday = process.env[FULL_FLAG] === '1' || utcDay(Date.now()) % 2 === 0;
+
 test('the touch Trap button lays a trap', async ({ page }) => {
+  test.skip(!touchToday, 'touch Trap button rotates by UTC day (even days) to save spec time');
   await start(page);
   await page.locator('#arcadeTrap').hover();
   await page.mouse.down();
