@@ -9,6 +9,7 @@ import type { Deps } from './nightly-e2e';
 import type { NightlyStatus } from './nightly-status';
 import { shiftLocal } from './pc-gate-logic';
 
+export { restShard } from './nightly-rest-shard';
 export const REST_SUBDIR = 'rest';
 
 /** Deps for a rest-tier run: its own status dir, and no result watcher (the watcher collects the nightly's pending run and then pushes). */
