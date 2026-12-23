@@ -49,6 +49,8 @@ export interface FixStatus {
   readonly mergedBranch?: string;
   /** Last lines of a failed gate:commit on the merge commit. */
   readonly gateTail?: readonly string[];
+  /** Every failing vitest test line and location of that failed gate:commit (the tail keeps only the last lines); see nightly-gate-fails.ts. */
+  readonly gateFails?: readonly string[];
   /** Last redacted output lines of a failed claude auth preflight (stdout and stderr). */
   readonly preflightTail?: readonly string[];
 }
