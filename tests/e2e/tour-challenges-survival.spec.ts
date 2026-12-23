@@ -4,6 +4,8 @@ import { ARENA_READY, waitFor } from './support/wait';
 
 // World Tour Challenges card (slice tour-challenges-survival): Survival chains foes on the lead hero. A forced win starts the next fight
 // at once; a forced loss ends the run and the card shows the share line ("Survival: 1 win") once, with the local best, within 1280x720.
+// Screenshots are saved only for a SHOT_DIR run (never needed to pass).
+const SHOT_DIR = process.env['SHOT_DIR'];
 const INTRO = 91;
 const KO_TO_RESULT = 30 + 120 + 60;
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
@@ -36,7 +38,7 @@ test('World Tour Survival: a win chains the next foe, the first loss shows the s
   await expect(page.getByRole('heading', { name: 'Challenges' })).toBeVisible();
   await expect(page.locator('#tourDaily')).toBeEnabled();
   await expect(page.locator('#tourSurvival')).toBeEnabled();
-  await page.screenshot({ path: '.scratch/tour-challenges-two-buttons.png' });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/tour-challenges-two-buttons.png` });
 
   await page.locator('#tourSurvival').click();
   await fight(page, true);
@@ -47,7 +49,7 @@ test('World Tour Survival: a win chains the next foe, the first loss shows the s
   await expect(page.locator('.dailyResultLine')).toHaveText('Survival: 1 win');
   await expect(page.locator('#tourChallengesCard')).toContainText('New best!');
   expect(await page.locator('#tourChallengesCard').innerText()).toContain('Best: 1 win');
-  await page.screenshot({ path: '.scratch/tour-challenges-survival-result.png' });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/tour-challenges-survival-result.png` });
 
   const box = await page.locator('#dailyResultRow').boundingBox();
   expect(box).not.toBeNull();
