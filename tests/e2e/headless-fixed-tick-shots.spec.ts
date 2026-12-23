@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { pickCases, utcDayNumber, wantsAll, type TickCase } from './support/headless-tick-pick';
 import { waitForArena } from './support/wait';
 
 // Fixed-tick captures for the real-time bursts a SwiftShader frame (about 500 ms) outlasts (ideas/done/headless-screenshot-followups.md):
@@ -12,6 +13,20 @@ const LIGHT = 32;
 const FLOORS: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['earth', 'rokcore']];
 const MIRROR: readonly [string, string] = ['water', 'curomo'];
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
+
+// Day rotation (e2e-headless-fixed-tick-rotate-1223): each case costs a page load plus SwiftShader shots (about 30 s), so a day runs
+// about two of the five and every case runs at least once in three UTC days. No case is cited in docs/QA-REGRESSIONS.md or
+// tools/ci/known-red.json, so none is pinned (add `pinned: true` when one is). TTE_E2E_HEADLESS_TICK_FULL=1 or a SHOT_DIR run runs all.
+const names = {
+  fire: 'fixed-tick shots on the fire floor: banner and super',
+  earth: 'fixed-tick shots on the earth floor: banner and super',
+  mirror: 'fixed-tick shot of the water mirror foe cue',
+  fan: 'fixed-tick shot of the hit streak fan, camera shake and hit-stop hold',
+  light: 'fixed-tick light hit: streak count, hit-stop and no shake via the probes',
+};
+const ORDER: readonly TickCase[] = [{ name: names.fire }, { name: names.earth }, { name: names.mirror }, { name: names.fan }, { name: names.light }];
+const today = new Set(pickCases(ORDER, utcDayNumber(new Date()), wantsAll(process.env)));
+const when = (name: string): boolean => today.has(name);
 
 const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
 async function open(page: Page, hero: string, foe: string): Promise<void> {
@@ -30,7 +45,7 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<Buffer> {
 }
 
 for (const [element, hero] of FLOORS) {
-  test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
+  if (when(`fixed-tick shots on the ${element} floor: banner and super`)) test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -45,7 +60,7 @@ for (const [element, hero] of FLOORS) {
   });
 }
 
-test(`fixed-tick shot of the ${MIRROR[0]} mirror foe cue`, async ({ page }, info) => {
+if (when(names.mirror)) test(names.mirror, async ({ page }, info) => {
   await open(page, MIRROR[1], MIRROR[1]);
   await page.evaluate('window.__TTE__.arena.step(140)');
   await shot(page, info, `mirror-foe-${MIRROR[0]}`);
@@ -93,7 +108,7 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   throw new Error('the blow never landed');
 }
 
-test('fixed-tick shot of the hit streak fan, camera shake and hit-stop hold', async ({ page }, info) => {
+if (when(names.fan)) test(names.fan, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -144,7 +159,7 @@ test('fixed-tick shot of the hit streak fan, camera shake and hit-stop hold', as
 
 // The camera-shake on and off checks live in the streak-fan test (one landHit instead of three; each cost 23-41 s on the PC).
 
-test('fixed-tick light hit: streak count, hit-stop and no shake via the probes', async ({ page }, info) => {
+if (when(names.light)) test(names.light, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
