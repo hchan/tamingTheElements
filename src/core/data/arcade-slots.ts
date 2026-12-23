@@ -1,7 +1,7 @@
 /**
  * Frozen bar-slot table (slice S3a of ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-hero-kits.md): every
- * action-bar box kind with its group and its hero slot(s). Built dark: nothing reads it yet (not exported from the core index).
- * `src/game/hud/bar-groups.ts` `groupOf` is pinned to this table by a parity test.
+ * action-bar box kind with its group and its hero slot(s). Exported from the core index; `src/game/hud/bar-groups.ts` reads it for
+ * `groupOf` and the group order (S3b). input.ts and action-bar.ts do not read it yet.
  */
 export type SlotTableKind =
   | 'ability' | 'capture' | 'swap' | 'trap' | 'elemental' | 'super' | 'guard' | 'dash' | 'weather' | 'charge' | 'cleanse' | 'run';

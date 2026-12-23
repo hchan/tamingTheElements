@@ -62,7 +62,7 @@ module.exports = {
       name: 'core-only-via-index',
       severity: 'error',
       comment: 'game and ui reach core only through @core/index (or @core/menu-index for the menu entry graph, @core/lazy-index for lazily loaded chunks).',
-      from: { path: '^src/(game|ui)/', pathNot: '^src/game/(net/relay|hud/bar-groups)\\.test\\.ts$' }, // drift tests: relay pins the room-code mirror; bar-groups pins groupOf to the dark slot table (src/core/data/arcade-slots.ts)
+      from: { path: '^src/(game|ui)/', pathNot: '^src/game/net/relay\\.test\\.ts$' }, // drift test: relay pins the room-code mirror
       to: { path: '^src/core/', pathNot: '^src/core/(index|menu-index|lazy-index)\\.ts$' },
     },
     {
