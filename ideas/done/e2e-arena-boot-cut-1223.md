@@ -24,4 +24,4 @@ Click-to-arena-ready (4 boots, median): before 2068 ms and 2025 ms (two identica
 the ~700 ms first-GL-context cost only moves from the probe to Phaser's own context. The round intro is not in the arena-ready window
 (manual stepping), and lazy view chunks load at 939-1051 ms, before the asset packs. Remaining time is the image/snd packs and their
 texture upload (load-list.ts and Preload.ts, owned by queued branches) and the first GL context (hardware ANGLE A/B idea).
-Follow-up filed: ideas/brainstorm/e2e-arena-map-pack-lazy-1223.md.
+Follow-up filed: ideas/in-progress/e2e-arena-map-pack-lazy-1223.md.
