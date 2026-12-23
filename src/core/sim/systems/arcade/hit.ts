@@ -25,6 +25,7 @@ import { breakRootOnHit } from './snag';
 import { applyStun, chargeTick, forcedHitStun, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
 import { lightCycleDamage } from './light-cycle';
+import { LUMINANCE_SIM_ON, luminanceDamage } from './luminance';
 import { weatherDamage } from './weather';
 
 /** Strength tier per ability def index (set A then set B: the ABILITY_DEFS order of projectile.ts and melee.ts). */
@@ -104,6 +105,8 @@ export function arcadeHitAmount(
   let charted = weatherDamage(s, computeDamage(input), attEl);
   // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
   charted = lightCycleDamage(charted, now(s), attEl);
+  // Luminance (dark flag, archon-luminance-sim-slot): never entered while the flag is false.
+  if (LUMINANCE_SIM_ON) charted = luminanceDamage(charted, now(s), attEl, computeDamage({ ...input, attEl: 'void', defEl: 'void' }), true);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
   const tpm = terrainDamagePm(s, attacker);
   if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
