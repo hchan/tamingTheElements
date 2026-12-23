@@ -29,7 +29,7 @@ describe('pc-gate follows the pc:probe verdict', () => {
     const lines: string[] = [];
     expect(await tick(mk(calls, lines))).toBe(0);
     expect(calls).toEqual([]);
-    expect(lines.join('')).toContain('pc-gate: PC down');
+    expect(lines.join('')).toContain('pc-gate: skip (pc down, probe age unknown)');
     expect(lines.join('').trim().split('\n')).toHaveLength(1);
   });
   it('status says down, never up, when the probe says down', async () => {
