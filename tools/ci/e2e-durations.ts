@@ -3,13 +3,14 @@
  *   corepack pnpm e2e:durations -- --from <results.json> [--write [--force]] [--full] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
  * `--from` rewrites only the entries of specs the run executed (other rows stay byte-identical, so a short run dirties nothing else); `--full` replaces the whole file.
  * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
+ * and rescales sec and tests of a trimmed, loop-free spec whose recorded tests exceed its static count (rescaleTrimmed),
  * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
  * `--only a.spec.ts,b.spec.ts` (or `--branch`: the specs changed vs main) restricts that to those entries, so branches stop conflicting on the json.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { buildTestsIn, durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
 
 type PwResult = { duration: number; startTime?: string };
@@ -149,6 +150,24 @@ export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number,
   return { ...d, specs };
 }
 
+/** True when the source declares tests inside a loop (`for (` / `.forEach(`), so a run's test count can exceed the static `test(` count. */
+export const hasLoopTests = (src: string): boolean => /\bfor\s*\(|\.forEach\(/.test(src);
+
+/**
+ * Specs trimmed after the run that recorded them keep their old `sec` and `tests` (restamp is merge-only: only specs that ran change), so a trimmed spec
+ * ranks as slow. For a spec with no loop-generated tests whose recorded `tests` exceeds its static count, scale `sec` by srcTests/tests and set `tests` to
+ * the static count (an estimate until the next run restamps it). Loop specs are left alone.
+ */
+export function rescaleTrimmed(d: Durations, srcTestsOf: (spec: string) => number, loopy: (spec: string) => boolean, only?: string[]): Durations {
+  const specs: Durations['specs'] = {};
+  for (const [k, v] of Object.entries(d.specs)) {
+    const n = srcTestsOf(k);
+    const hit = (!only || only.includes(k)) && n > 0 && v.tests > n && !loopy(k);
+    specs[k] = hit ? { ...v, sec: Math.max(1, Math.round((v.sec * n) / v.tests)), tests: n } : v;
+  }
+  return { ...d, specs };
+}
+
 /** Specs on disk with no entry in the durations file; `--sync-src` adds them with an estimated `sec` (the median). */
 export const missingSpecs = (d: Durations, allSpecs: string[]): string[] => allSpecs.filter((s) => !d.specs[s]);
 
@@ -218,7 +237,8 @@ function main(argv: string[]): number {
     if (!cur) return 1;
     const all = listSpecs();
     const only = args.includes('--branch') ? branchSpecs() : val('--only')?.split(',').filter(Boolean);
-    const next = syncSrcTests(cur, buildTestsIn(), all, only);
+    const loopy = (spec: string): boolean => { try { return hasLoopTests(readFileSync(join('tests/e2e', spec), 'utf8')); } catch { return true; } };
+    const next = rescaleTrimmed(syncSrcTests(cur, buildTestsIn(), all, only), buildTestsIn(), loopy, only);
     for (const a of missingSpecs(cur, all).filter((s) => !only || only.includes(s))) console.log(`added ${a} (sec estimated)`);
     for (const r of staleSrcTests(cur, buildTestsIn(), only)) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
     if (args.includes('--write')) {
