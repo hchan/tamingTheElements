@@ -48,6 +48,8 @@ test('Arcade Versus: ROUND 1 with both hero names, FIGHT!, the timer, K.O. PERFE
   // The round HUD is a lazy chunk; once loaded it catches up with the intro already running.
   await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
   expect(await rounds(page)).toMatchObject({ visible: true, timer: '90', won: [0, 0] });
+  // Tick 0: the banner has just appeared, so it is still scaling in (normal motion).
+  expect((await rounds(page))?.scale).toBeGreaterThan(1);
   // HF2-4: both hero names show on a backing strip while ROUND slides in.
   await step(page, 5);
   const named = await rounds(page);
@@ -96,23 +98,17 @@ test('Arcade Versus: ROUND 1 with both hero names, FIGHT!, the timer, K.O. PERFE
   expect(errors).toEqual([]);
 });
 
-test('reduced motion: the banner text stays but does not scale in; Classic has no round HUD', async ({ page }) => {
-  await demo(page, 'arenaDemo,arcade');
-  await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
-  // Tick 0: the banner has just appeared, so it is still scaling in.
-  expect((await rounds(page))?.scale).toBeGreaterThan(1);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await demo(page, 'arenaDemo,arcade');
-  await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
-  expect(await rounds(page)).toMatchObject({ visible: true, scale: 1 });
+test('Classic has no round HUD', async ({ page }) => {
   await demo(page, 'arenaDemo');
   expect(await rounds(page)).toBeUndefined();
 });
 
-test('Arcade Versus: a 2-2 draw starts sudden death, with its banner and live line', async ({ page }) => {
+test('Arcade Versus: a 2-2 draw starts sudden death, with its banner and live line; reduced motion keeps the banner text without scaling in', async ({ page }) => {
   const errors = collectErrors(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await versus(page);
   await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 banner is shown' }).toBe('ROUND 1');
+  expect(await rounds(page)).toMatchObject({ visible: true, scale: 1 });
   // The first key press unlocks audio (browsers start a context suspended), so the sudden-death sting can be counted.
   await page.keyboard.press('Shift');
   await waitFor(page, 'audio unlocked', `window.__TTE__.arena.audio().unlocked === true`);
