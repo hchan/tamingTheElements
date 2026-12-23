@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 size: S
 priority: medium
@@ -21,3 +21,7 @@ priority: medium
 ## Outcome (slice 2)
 
 - Already landed on main before this slice started (commit 1fc646fe1, status-ring-water-slow-guard-gap-1220): `status-ring-water-slow.spec.ts` awaits the `statusFx() !== undefined` mount before each first `arena.step(` (three tests) and `KNOWN_UNGUARDED` in `tests/repo/e2e-status-view-wait-guard.test.ts` is empty. This slice made no code change; it only records that. Idea stays open until a nightly shows status-ring green.
+
+## Close (2026-12-22)
+
+The on-demand full e2e on 4607d32 (contains 9fbcd9d77) listed 2 failures, online-result.spec.ts:255 and arcade-defence.spec.ts:173; status-ring.spec.ts was green. Guard: tests/repo/e2e-status-view-wait-guard.test.ts.
