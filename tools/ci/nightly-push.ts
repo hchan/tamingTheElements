@@ -333,7 +333,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     d.out('nightly push: precheck red but the PC gate passed this sha; one guarded gate:commit re-run on the Mac\n');
   }
   if (pre && preRed && !caseA) {
-    gateTail = [...(pre.tail ?? [])];
+    gateTail = [...(pre.tail ?? [])]; gateFailNames = gateFails(gateTail.join('\n'));
     mac = 'red';
     return finish(false, ['the 23:00 precheck gate:commit failed on the tested commit; not re-run']);
   }
