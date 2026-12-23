@@ -105,7 +105,7 @@ export const EXIT_PC_BUSY = 95;
 /** Bounded pause before the one busy retry: wait-until.sh with a probe that never succeeds, so it ends at its timeout (124). No bare sleep loop. */
 export const BUSY_RETRY_WAIT_SEC = 60;
 export function realBusyPause(): void {
-  spawnSync('sh', [resolve(repoRoot(), 'tools/ci/wait-until.sh'), '--timeout', String(BUSY_RETRY_WAIT_SEC), '--interval', String(BUSY_RETRY_WAIT_SEC), '--', 'false'], { stdio: 'inherit' });
+  spawnSync('sh', [resolve(repoRoot(), 'tools/ci/wait-until.sh'), '--timeout', String(BUSY_RETRY_WAIT_SEC), '--interval', String(BUSY_RETRY_WAIT_SEC), '--', 'false'], { stdio: 'inherit', env: { ...process.env, TTE_WAIT_UNTIL_OK: '1' } });
 }
 
 /** --pc-only: the router exits 95 when the PC is busy; retry once after a bounded pause and report 95 only if the retry is busy too. Never the Mac. */

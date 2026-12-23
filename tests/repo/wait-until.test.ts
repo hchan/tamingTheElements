@@ -14,8 +14,10 @@ afterAll(() => {
 });
 
 /** Runs the helper under a hard spawnSync timeout so a regression fails instead of hanging the suite. */
-function run(args: string[]): { status: number | null; stderr: string; hung: boolean } {
-  const r = spawnSync('sh', [HELPER, ...args], { encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL' });
+function run(args: string[], opts: { cwd?: string; optIn?: boolean } = {}): { status: number | null; stderr: string; hung: boolean } {
+  // Builders run this suite inside an agent worktree, where the helper refuses unless opted in.
+  const env = { ...process.env, TTE_WAIT_UNTIL_OK: opts.optIn === false ? '' : '1' };
+  const r = spawnSync('sh', [HELPER, ...args], { encoding: 'utf8', timeout: 15000, killSignal: 'SIGKILL', env, cwd: opts.cwd });
   return { status: r.status, stderr: r.stderr, hung: r.signal !== null };
 }
 
@@ -72,6 +74,26 @@ describe('tools/ci/wait-until.sh', () => {
       if (left) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     }
     expect(left, 'leftover (pid ppid pgid stat comm args)').toBeUndefined();
+  });
+
+  describe('agent-worktree guard', () => {
+    const fake = join(scratch, '.claude/worktrees/agent-x');
+    mkdirSync(fake, { recursive: true });
+
+    it('refuses with exit 3 and one stderr line inside an agent worktree', () => {
+      const r = run(['--timeout', '5', '--', 'true'], { cwd: fake, optIn: false });
+      expect(r.status).toBe(3);
+      expect(r.stderr.trim().split('\n')).toHaveLength(1);
+      expect(r.stderr).toContain('TTE_WAIT_UNTIL_OK=1');
+    });
+
+    it('runs inside an agent worktree when TTE_WAIT_UNTIL_OK=1', () => {
+      expect(run(['--timeout', '5', '--', 'true'], { cwd: fake }).status).toBe(0);
+    });
+
+    it('runs normally outside any agent worktree without the opt-in', () => {
+      expect(run(['--timeout', '5', '--', 'true'], { cwd: '/', optIn: false }).status).toBe(0);
+    });
   });
 
   it('accepts leading-zero numbers', () => {
