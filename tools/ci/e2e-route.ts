@@ -35,6 +35,7 @@ import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
 import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
+import { missingLineSpecs } from './e2e-route-spec-line';
 import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
@@ -381,6 +382,8 @@ export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin:
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
   try {
     const p = parseArgs(argv);
+    const gone = missingLineSpecs(p.rest, cwd);
+    if (gone.length) throw new LineFilterError(`spec file not found for ${gone.join(' ')} (a :LINE suffix needs an existing spec file; exit ${String(LINE_FILTER_EXIT)})`);
     const jobEnv = glJobEnv(env);
     if (Object.keys(jobEnv).length > 0) p.jobEnv = jobEnv;
     if (p.fresh && !p.rest.includes('--list')) process.stderr.write('e2e fresh: yes (reuse disabled)\n');
