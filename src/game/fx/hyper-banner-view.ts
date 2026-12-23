@@ -4,14 +4,14 @@ import { viewOfCamera } from '../hud/arcade-hud';
 import { SERIF_FONT } from './fx-font';
 
 /**
- * The hyper-chain counter (HYPER x2, HYPER x3, TEAM HYPER): one pooled centre-top text above the super cut-in band, which sits
- * at mid screen. It pops in, holds and fades; reduced motion keeps it static and unscaled until it ends. Paused holds its age.
+ * The hyper-chain counter (HYPER x2, HYPER x3, TEAM HYPER): one pooled low-centre text below the super cut-in title stack and band.
+ * It pops in, holds and fades; reduced motion keeps it static and unscaled until it ends. Paused holds its age.
  */
 export const HYPER_BANNER_MS = 1400;
 const POP_MS = 160;
 const FADE_MS = 300;
-/** Share of the camera view height the text centre sits at (clear of the cut-in band, which is centred). */
-const TOP_SHARE = 0.16;
+/** Share of the camera view height the text centre sits at: low, above the action bar (the cut-in title stack fills the upper third under the top HUD). */
+const LOW_SHARE = 0.8;
 /** Above the cut-in's title and portrait (super-view-parts SUPER_TOP_DEPTH = 8); a literal so the sink does not load the cut-in module. */
 const DEPTH = 9;
 
@@ -49,7 +49,7 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
     if (!live) return;
     const f = hyperBannerFrame(age, reducedNow);
     const v = viewOfCamera(scene.cameras.main, view);
-    text.setPosition(v.x + v.w / 2, v.y + v.h * TOP_SHARE).setAlpha(f.alpha).setScale(f.scale);
+    text.setPosition(v.x + v.w / 2, v.y + v.h * LOW_SHARE).setAlpha(f.alpha).setScale(f.scale);
   };
   const detach = (): void => {
     if (!attached) return;

@@ -39,7 +39,7 @@ const sinkOf = (scene: Phaser.Scene, paused = false, reduced = false) =>
   createPhaserFxSink(scene, () => undefined, () => undefined, () => paused, () => 0, undefined, () => false, () => undefined, () => reduced);
 
 describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
-  it('exposes banner and draws the label centre-top, then clears it after its life', () => {
+  it('exposes banner and draws the label low-centre, then clears it after its life', () => {
     const { scene, handlers, texts } = fakeScene();
     const sink = sinkOf(scene);
     expect(typeof sink.banner).toBe('function');
@@ -48,7 +48,7 @@ describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
     expect(texts[0]?.text).toBe('TEAM HYPER');
     expect(texts[0]?.visible).toBe(true);
     expect(texts[0]?.x).toBe(640);
-    expect(texts[0]?.y).toBeLessThan(360);
+    expect(texts[0]?.y).toBeGreaterThan(360);
     expect(hyperBannerText(scene)).toBe('TEAM HYPER');
     handlers.get('update')?.[0]?.(0, HYPER_BANNER_MS + 1);
     expect(hyperBannerText(scene)).toBe('');
