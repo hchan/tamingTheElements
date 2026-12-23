@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { busyGuardCause, FAILURE_DETAIL_MAX, logTail, parseFailureDetail } from '../../tools/ci/pc-gate-failure';
+import { busyGuardCause, FAILURE_DETAIL_MAX, logTail, parseFailureDetail, vitestFailures } from '../../tools/ci/pc-gate-failure';
 import * as logic from '../../tools/ci/pc-gate-logic';
 
 const redact = (s: string): string => s.replace(/secret-\w+/g, '<redacted>');
@@ -68,5 +68,33 @@ describe('busyGuardCause', () => {
 
   it('strips ANSI colours before matching', () => {
     expect(busyGuardCause(`\u001b[31m${lock}\u001b[0m\njob end rc=95 after 7s`, 95)).toBe('never started: PC busy (lock wait timed out), gave up after 7 s; no stage ran');
+  });
+});
+
+describe('vitestFailures / analyzeFailure with several failing tests', () => {
+  const log = [
+    '\u001b[31m FAIL \u001b[39m  tests/repo/a.test.ts > suite one > does the first thing',
+    'AssertionError: x',
+    ' \u001b[31m❯\u001b[39m tests/repo/a.test.ts:12:7',
+    ' FAIL  tests/repo/b.test.ts > the second thing which has a long name ' + 'z'.repeat(150),
+    ' ❯ tests/repo/b.test.ts:40:3',
+    ' Test Files  2 failed (2)',
+  ].join('\n');
+
+  it('lists every failing test as FAIL file:line > name, untruncated to 160', () => {
+    const out = vitestFailures(log, redact);
+    expect(out).toHaveLength(2);
+    expect(out[0]).toBe('FAIL tests/repo/a.test.ts:12 > suite one > does the first thing');
+    expect(out[1]?.startsWith('FAIL tests/repo/b.test.ts:40 > the second thing')).toBe(true);
+    expect(out[1]?.length).toBeGreaterThan(160);
+  });
+
+  it('caps at 20 with +N more and reaches the status detail', () => {
+    const many = Array.from({ length: 23 }, (_, i) => ` FAIL  t/f${String(i)}.test.ts > n${String(i)}\n ❯ t/f${String(i)}.test.ts:${String(i + 1)}:1`).join('\n');
+    const out = vitestFailures(many, redact);
+    expect(out).toHaveLength(21);
+    expect(out[20]).toBe('+3 more');
+    const info = logic.analyzeFailure(log, 1, 'test', null, redact);
+    expect(logic.failureLines(info)).toContain('  FAIL tests/repo/a.test.ts:12 > suite one > does the first thing');
   });
 });
