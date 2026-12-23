@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-23
 priority: medium
 size: M
@@ -18,3 +18,7 @@ Normal and Hard call an assist (Cmd.assist, bit 17) under fixed conditions; Easy
 - Wired in `ArcadeTactics` behind the knob; ledger row in docs/design/dark-flags.md.
 
 acceptance: `git diff --exit-code tests/fixtures`; classic-hash-pins and dark-flags ledger green; new tests fail without the change.
+
+## Outcome
+
+Built dark. Tests: `src/core/agents/scripted-ai/arcade-assist-call.test.ts` (knob off, Easy never, Normal/Hard press, one-failing-condition table, pipeline), `src/core/agents/observation-assist-view.test.ts` (view key present only with yAssist Arcade), `tests/repo/arcade-assist-ai-dark.test.ts` (full 2v2 yAssist match with the knob mocked on, shipped streams equal the yAssist-off run, goldens re-record byte for byte). Follow-up: `assist-s12b-kind-trigger-1223`.

@@ -24,3 +24,4 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 
 - 2026-12-17: blocked-by cleared (owner removed the NOT PUSHED sim hold, 29aef5aaf); stale-night-hold-blockers-1217.
 - 2026-12-19 S15 Progress: done, nothing left to build (assist-s15-hud-view-1219). Chip view `src/game/hud/assist-indicator.ts:43`, slot model `src/game/hud/assist-slot.ts:27`, fed from `Arena.ts:404` and drawn at `Hud.ts:266`, behind `?ff=assist`; unit tests `assist-indicator*.test.ts`, `assist-slot.test.ts`; real-game spec `tests/e2e/assist-hud-shot.spec.ts` re-run on the PC, 1 passed (shot: both chips "ASSIST ok" under the bars, no overlap).
+- 2026-12-23 S12 Progress: built dark (assist-s12-ai-rules-1223). `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` false, `ArcadeView.assist`; tests `arcade-assist-call.test.ts`, `observation-assist-view.test.ts`, `tests/repo/arcade-assist-ai-dark.test.ts`. Per-kind trigger left to assist-s12b-kind-trigger-1223.
