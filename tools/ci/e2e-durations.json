@@ -179,7 +179,7 @@
     "status-dot-hot.spec.ts": { "sec": 12, "tests": 2, "srcTests": 1 },
     "status-fx.spec.ts": { "sec": 18, "tests": 3, "srcTests": 3 },
     "status-ring-water-slow.spec.ts": { "sec": 60, "tests": 1, "srcTests": 3 },
-    "status-ring.spec.ts": { "sec": 458, "tests": 12, "srcTests": 2 },
+    "status-ring.spec.ts": { "sec": 150, "tests": 12, "srcTests": 0 },
     "storage-guards.spec.ts": { "sec": 8, "tests": 2, "srcTests": 2 },
     "super-band.spec.ts": { "sec": 139, "tests": 3, "srcTests": 3, "upperBound": true },
     "super-impact-shot.spec.ts": { "sec": 29, "tests": 2, "srcTests": 2 },
