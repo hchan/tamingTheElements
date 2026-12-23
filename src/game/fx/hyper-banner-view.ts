@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { resolutionOf } from '../boot/viewport';
 import { viewOfCamera } from '../hud/arcade-hud';
+import { cutUp } from '../hud/banner-lanes';
 import { SERIF_FONT } from './fx-font';
 
 /**
@@ -65,7 +66,8 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
     banners.delete(scene);
   }
   function tick(_time: number, delta: number): void {
-    if (!paused()) age += delta;
+    // The counter is cast with the cut-in: its clock starts when the cut-in clears, so the whole chain link shows it at full strength.
+    if (!paused() && !cutUp((scene as { registry?: Phaser.Data.DataManager }).registry)) age += delta;
     draw();
     if (age >= HYPER_BANNER_MS) detach();
   }

@@ -67,6 +67,18 @@ describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
     expect(hyperBannerText(scene)).toBe('HYPER x3');
   });
 
+  it('holds its age while the super cut-in is up and runs after it clears', () => {
+    const { scene, handlers } = fakeScene();
+    const reg = new Map<string, unknown>([['tte.cut', true]]);
+    (scene as unknown as { registry: unknown }).registry = reg;
+    sinkOf(scene).banner?.('HYPER x2');
+    handlers.get('update')?.[0]?.(0, 10_000);
+    expect(hyperBannerText(scene)).toBe('HYPER x2');
+    reg.set('tte.cut', false);
+    handlers.get('update')?.[0]?.(0, HYPER_BANNER_MS + 1);
+    expect(hyperBannerText(scene)).toBe('');
+  });
+
   it('reduced motion draws it static: full alpha, no scale pop', () => {
     const { scene, texts } = fakeScene();
     sinkOf(scene, false, true).banner?.('HYPER x2');
