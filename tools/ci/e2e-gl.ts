@@ -8,8 +8,5 @@ export function glLaunchArgs(env: Env): string[] {
   return gpuArgs(env['TTE_E2E_GL_ANGLE'] === 'vulkan' ? 'vulkan' : 'gl');
 }
 /** Env that reaches the PC job (it is part of the job key, so gpu and default runs never dedupe). Empty by default. */
-export const glJobEnv = (env: Env): Record<string, string> => ({
-  ...(env['TTE_E2E_GL'] === 'gpu' ? { TTE_E2E_GL: 'gpu', ...(env['TTE_E2E_GL_ANGLE'] === 'vulkan' ? { TTE_E2E_GL_ANGLE: 'vulkan' } : {}) } : {}),
-  // HTTP/2 over a throwaway self-signed cert (tools/ci/e2e-server.ts); part of the job key too.
-  ...(env['TTE_E2E_HTTP2'] === '1' ? { TTE_E2E_HTTP2: '1' } : {}),
-});
+export const glJobEnv = (env: Env): Record<string, string> =>
+  env['TTE_E2E_GL'] === 'gpu' ? { TTE_E2E_GL: 'gpu', ...(env['TTE_E2E_GL_ANGLE'] === 'vulkan' ? { TTE_E2E_GL_ANGLE: 'vulkan' } : {}) } : {};

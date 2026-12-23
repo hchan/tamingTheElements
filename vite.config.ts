@@ -46,10 +46,6 @@ export default defineConfig({
       '@fixtures': src('./tests/fixtures'),
     },
   },
-  // e2e only (tools/ci/e2e-server.ts, TTE_E2E_HTTP2=1): vite preview serves HTTP/2 over TLS with a throwaway cert it was handed.
-  preview: process.env.TTE_E2E_TLS_KEY && process.env.TTE_E2E_TLS_CERT
-    ? { https: { key: readFileSync(process.env.TTE_E2E_TLS_KEY), cert: readFileSync(process.env.TTE_E2E_TLS_CERT) } }
-    : {},
   build: {
     target: 'es2022',
     rolldownOptions: {
