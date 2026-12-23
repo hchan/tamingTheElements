@@ -1,0 +1,40 @@
+/**
+ * mq-add add-time idea checks (called from mq-add-guard.ts `checks`): `idea:lint` plus the three cheap idea tests, run on the
+ * branch tip merged with main (the worktree tree the guard already checks). Refuses with the failing line, exit MQ_ADD_CHECKS_REFUSED (78).
+ * Pure core with injected runners; `realRunners` spawns with a timeout.
+ */
+import { spawnSync } from 'node:child_process';
+
+export const IDEA_CHECK_TESTS = ['tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/e2e-idea-paths.test.ts'] as const;
+
+export interface RunResult { status: number; output: string }
+export interface IdeaCheckRunners { lint: () => RunResult; vitest: (files: readonly string[]) => RunResult }
+
+/** Paths whose change can break an idea check (same trigger family as the guard's idea-link tests). */
+export function touchesIdeas(changed: string[]): boolean {
+  return changed.some((f) => /^(ideas\/|tests\/e2e\/|docs\/)/.test(f) || f === 'tools/ci/known-red.json');
+}
+
+/** The first line that names the failure: a vitest FAIL/AssertionError/Error line, else the first non-empty line. */
+export function failingLine(output: string): string {
+  const lines = output.split('\n').map((l) => l.trim()).filter(Boolean);
+  return lines.find((l) => /^(FAIL|AssertionError|Error)\b|^× |^✗ /.test(l)) ?? lines[0] ?? '(no output)';
+}
+
+/** A refusal message, or undefined when clean or when no changed path can affect the idea checks. */
+export function ideaChecks(branch: string, changed: string[], run: IdeaCheckRunners): string | undefined {
+  if (!touchesIdeas(changed)) return undefined;
+  const lint = run.lint();
+  if (lint.status !== 0) return `mq-add: REFUSED ${branch}: idea:lint failed: ${failingLine(lint.output)}\nFix the idea front matter (corepack pnpm idea:lint) or set MQ_ADD_SKIP_CHECKS=1 if intended.`;
+  const t = run.vitest(IDEA_CHECK_TESTS);
+  if (t.status !== 0) return `mq-add: REFUSED ${branch}: idea test failed (${IDEA_CHECK_TESTS.join(', ')}): ${failingLine(t.output)}`;
+  return undefined;
+}
+
+export function realRunners(repo: string): IdeaCheckRunners {
+  const go = (args: string[]): RunResult => {
+    const r = spawnSync('corepack', ['pnpm', '-s', ...args], { cwd: repo, encoding: 'utf8', timeout: 300_000 });
+    return { status: r.status ?? 1, output: `${r.stderr ?? ''}\n${r.stdout ?? ''}` };
+  };
+  return { lint: () => go(['idea:lint']), vitest: (files) => go(['exec', 'vitest', 'run', ...files]) };
+}

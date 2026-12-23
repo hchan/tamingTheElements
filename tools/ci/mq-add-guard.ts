@@ -14,6 +14,7 @@ import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
+import { ideaChecks, realRunners } from './mq-add-idea-checks';
 import { timeoutGuardViolations } from './timeout-guard-scan';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
@@ -209,6 +210,8 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
           if (run(['vitest', 'run', g]) !== 0) { console.error(`mq-add: REFUSED ${branch}: tree guard test failed: ${g}`); process.exit(CHECKS_REFUSED); }
         }
+        const ideaRefusal = ideaChecks(branch, changed, realRunners(repo));
+        if (ideaRefusal) { console.error(ideaRefusal); process.exit(CHECKS_REFUSED); }
         const links = ideaLinkTests(changed, () => listIdeaTests(repo));
         if (links.length > 0 && run(['vitest', 'run', ...links]) !== 0) { console.error(`mq-add: REFUSED ${branch}: idea-link test failed (one of: ${links.join(', ')})`); process.exit(CHECKS_REFUSED); }
       }
