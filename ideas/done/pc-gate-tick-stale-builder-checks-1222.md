@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 size: S
 priority: low
@@ -14,3 +14,7 @@ class: process
 
 Fix: a pure `isStaleCheck(job, now, mtime)` (job id timestamp, else file mtime); older than 24 h prints once as `STALE (>24h, not collected)`.
 Read-only; other worktrees' files are never touched. Test: tests/repo/pc-gate-stale-builder-check.test.ts.
+
+## Outcome
+
+Done: `isStaleCheck` and the STALE label in tools/ci/pc-gate-worktree-checks.ts; test tests/repo/pc-gate-stale-builder-check.test.ts.
