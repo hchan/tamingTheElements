@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { glLaunchArgs } from './tools/ci/e2e-gl';
 import { assertBrowserSlot, e2ePort, reuseServer } from './tools/ci/e2e-port';
 
 assertBrowserSlot();
@@ -12,7 +13,7 @@ const SMALL_VIEWPORT_SPECS = [/arcade\.spec\.ts$/, /arcade-super\.spec\.ts$/, /t
 
 export default defineConfig({
   testDir: 'tests/e2e',
-  // Default 1 everywhere; the PC full lane sets TTE_E2E_WORKERS=4 (tools/ci/pc-job.ts LANES, docs/TESTING.md).
+  // Default 1 everywhere; the PC full lane sets TTE_E2E_WORKERS=3 (tools/ci/pc-job.ts LANES, docs/TESTING.md).
   workers: Number(process.env['TTE_E2E_WORKERS'] ?? 1),
   forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   timeout: 60_000, // software-rendered CI runners are slower than a local GPU
@@ -27,8 +28,8 @@ export default defineConfig({
     navigationTimeout: 30_000,
     trace: 'on-first-retry',
     launchOptions: {
-      // SwiftShader software WebGL; never --disable-gpu.
-      args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+      // SwiftShader software WebGL by default; TTE_E2E_GL=gpu swaps in hardware ANGLE (tools/ci/e2e-gl.ts). Never --disable-gpu.
+      args: glLaunchArgs(process.env),
     },
   },
   projects: [

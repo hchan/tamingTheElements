@@ -42,6 +42,7 @@ import { registerBgjob } from './e2e-bgjob';
 import { headMismatchTag, headWarnAtSubmit, ranOnTail, shaMismatch } from './e2e-run-sha';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { appendE2eRed } from './e2e-red-inbox';
+import { glJobEnv } from './e2e-gl';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
@@ -380,6 +381,8 @@ export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin:
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
   try {
     const p = parseArgs(argv);
+    const jobEnv = glJobEnv(env);
+    if (Object.keys(jobEnv).length > 0) p.jobEnv = jobEnv;
     if (p.fresh && !p.rest.includes('--list')) process.stderr.write('e2e fresh: yes (reuse disabled)\n');
     const alias = remoteAlias(env, cwd);
     const r = route(p, env, alias);
