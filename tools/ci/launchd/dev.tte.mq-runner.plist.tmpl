@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template with double-brace placeholders (installed by `pnpm nightly:install` as dev.tte.mq-runner). Keeps the serial merge runner alive: starts at login and restarts after a reboot or crash. tools/ci/mq-runner.sh holds a single-instance lock, so a hand-started copy and this one never run together. Never commit a rendered copy. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>{{REPO}}/tools/ci/mq-runner.sh</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{REPO}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>{{PATH}}</string>
+    <key>HOME</key>
+    <string>{{HOME}}</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>{{HOME}}/claudetmp/mq-runner.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{HOME}}/claudetmp/mq-runner.log</string>
+</dict>
+</plist>
