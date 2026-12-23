@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: medium
 size: S
@@ -18,3 +18,7 @@ tools/ci/mq-add-orphan-precheck-pure.ts, tools/ci/mq-add-orphan-precheck.ts, too
 ## Plan
 
 mq-add.sh runs a precheck that reuses `orphanSpecs` on the branch tree and on main; when the branch adds a spec that is an orphan there and the branch total exceeds `maxOrphans`, it exits 82 (MQ_ADD_ORPHAN_SPEC) naming the spec(s) and tools/ci/touched-specs.json. Orphans already on main never block.
+
+## Outcome
+
+mq-add.sh refuses (exit 82, MQ_ADD_ORPHAN_SPEC) a branch that adds an e2e spec no touched-specs.json rule reaches while the orphan total exceeds the limit; orphans already on main never block. Test: tests/repo/mq-add-orphan-precheck.test.ts (code: tools/ci/mq-add-orphan-precheck-pure.ts, tools/ci/mq-add-orphan-precheck.ts).
