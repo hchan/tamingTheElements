@@ -1,4 +1,5 @@
 import { DELAYED_HYPER_ENABLED, delayedHyperAllowed } from '../../data/arcade-delayed-hyper';
+import { AssistPhase } from '../../sim/state';
 import { Cmd, type Command } from '../../sim/commands';
 import type { ArcadeView } from '../agent';
 import { AI_NORMAL, type ArcadeAiLevel } from './arcade-ai-knobs';
@@ -26,7 +27,7 @@ export function hyperChain(level: ArcadeAiLevel, a: ArcadeView, cmd: Command, ai
     superActive: a.superActive,
     ticksSinceLinkStart: 0,
     hasLivingBench: a.partnerPm > 0,
-    duringAssist: false,
+    duringAssist: a.assist !== undefined && a.assist.own.phase !== AssistPhase.none,
   });
   return ok ? cmd | Cmd.super : cmd;
 }
