@@ -155,6 +155,11 @@ export function paramDiffKeys(a: object, b: object): string[] {
   return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k])).sort();
 }
 
+/** Where `--record` writes: the `--out` path when given, else the baseline path (never the baseline when `--out` is set). */
+export function recordTargetPath(out: string | undefined, baselinePath: string): string {
+  return out ?? baselinePath;
+}
+
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({
@@ -191,9 +196,10 @@ export function main(argv: readonly string[]): number {
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), withForcedFlags(params));
     if (values.record === true) {
       if (process.env[SIM_FLAGS_ENV]?.trim()) throw new Error(`balance:record refuses ${SIM_FLAGS_ENV}: a baseline is recorded with the default flags only`);
-      mkdirSync(dirname(baselinePath), { recursive: true });
-      writeAtomic(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
-      console.log(`recorded ${baselinePath} (${String(current.matches)} matches)`);
+      const target = recordTargetPath(values.out, baselinePath);
+      mkdirSync(dirname(target), { recursive: true });
+      writeAtomic(target, `${JSON.stringify(current, null, 2)}\n`);
+      console.log(`recorded ${target} (${String(current.matches)} matches)`);
       return 0;
     }
     const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
