@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-23
 priority: medium
 size: S
@@ -14,3 +14,6 @@ The "carries N commits of its own" warning fired on every builder branch (idea, 
 
 ## Files
 tools/ci/mq-add-guard.ts, tests/repo/mq-add-multi-commit-warn.test.ts, tests/repo/mq-add-guard.test.ts
+
+## Outcome
+Warning now lists only commits foreign to the WP; tested in tests/repo/mq-add-multi-commit-warn.test.ts (and tests/repo/mq-add-guard.test.ts).

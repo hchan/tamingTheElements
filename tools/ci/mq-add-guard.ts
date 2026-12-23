@@ -94,11 +94,19 @@ export function oldestAdded(queueText: string, added: string, nowSec: number): n
   return oldest;
 }
 
-/** Own commits beyond the first (wip-marker excluded): the builder is told to make ONE commit. */
-export function multiCommitWarning(branch: string, commits: Commit[]): string | undefined {
+/** True when the commit belongs to the WP: its subject names the WP id, or it touches only that WP's idea file (ideas/**) or tools/ci/e2e-durations.json. */
+export function belongsToWp(c: Commit, wpId: string, files: string[]): boolean {
+  if (c.subject.includes(wpId)) return true;
+  return files.length > 0 && files.every((f) => f === 'tools/ci/e2e-durations.json' || (f.startsWith('ideas/') && f.endsWith(`/${wpId}.md`)));
+}
+
+/** Warns about commits that do not belong to the branch's WP (`wpId` from the mq-add subject, else the tip's slug); wip-marker excluded. Without a WP id it falls back to "more than one commit". `filesOf` lists a commit's paths. */
+export function multiCommitWarning(branch: string, commits: Commit[], wpId?: string, filesOf: (sha: string) => string[] = () => []): string | undefined {
   const own = commits.filter((c) => c.subject !== 'wip-marker');
-  if (own.length <= 1) return undefined;
-  return `mq-add: WARNING ${branch} carries ${own.length} commits of its own (expected one); extra commits slip into the queue unreviewed:\n${own.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n')}`;
+  const wp = wpId ?? (commits[0] ? slugTag(commits[0].subject) : undefined);
+  const foreign = wp === undefined ? own.slice(1) : own.filter((c) => !belongsToWp(c, wp, filesOf(c.sha)));
+  if (foreign.length === 0) return undefined;
+  return `mq-add: WARNING ${branch} carries ${foreign.length} commit(s) that do not belong to ${wp ?? 'its first commit'}; extra commits slip into the queue unreviewed:\n${foreign.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n')}`;
 }
 
 /** Path-like tokens of an idea's `## Files` section. */
@@ -182,7 +190,7 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
-      const warn = multiCommitWarning(branch, commits);
+      const warn = multiCommitWarning(branch, commits, slugTag(process.argv[5] ?? ''), (sha) => git(repo, 'show', '--no-renames', '--name-only', '--format=', sha, '--').split('\n').filter(Boolean));
       if (warn) console.error(warn);
       const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
       const slug = commits[0] ? slugTag(commits[0].subject) : undefined;
