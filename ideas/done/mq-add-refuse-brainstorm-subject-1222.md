@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 size: S
 priority: medium
@@ -16,3 +16,6 @@ merge:queue refuses a row with rc=19 (`ideaNotMovedMessage`) when the subject's 
 - tools/ci/mq-add-guard.ts
 - tools/ci/mq-add.sh
 - tests/repo/mq-add-idea-checks.test.ts
+
+## Outcome
+Done: `brainstormSubjectRefusal` in tools/ci/mq-add-idea-checks.ts, wired into the guard `checks` mode (exit 78; mq-add.sh passes the row subject). Test: tests/repo/mq-add-idea-checks.test.ts ("mq-add brainstorm subject refusal").
