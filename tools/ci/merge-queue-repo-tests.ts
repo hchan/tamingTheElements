@@ -82,3 +82,34 @@ export function treeReaderTestsOnDisk(changed: readonly string[], root = fileURL
   for (const f of readdirSync(dir)) if (f.endsWith('.test.ts')) tests.set(`tests/repo/${f}`, readFileSync(join(dir, f), 'utf8'));
   return treeReaderTests(changed, tests);
 }
+
+/** A Playwright spec file; editing one never changes how vitest selects or runs tests/repo, only what the spec-scanning guards see. */
+export const isSpecPath = (p: string): boolean => /^tests\/(?:e2e|e2e-pages|visual|browser)\/.*\.spec\.ts$/.test(p);
+
+/**
+ * Selection for spec-only edits (mq-row-time-cut-1223): the tests that read files AND reference the spec trees or `.spec.ts`
+ * (raw-wait, timeout, shot-name, tier, touched-spec and duration guards), plus the TREE_EXTRA_TESTS list. Tests that merely mention the
+ * changed path are added by `mentionedRepoTests`.
+ */
+export function specReaderTests(changed: readonly string[], tests: ReadonlyMap<string, string>): string[] {
+  if (!changed.some(isSpecPath)) return [];
+  const ref = /tests\/(?:e2e|e2e-pages|visual|browser)|\.spec\.ts|['"`]tests['"`]/;
+  const out = new Set<string>([...TREE_EXTRA_TESTS, ...SPEC_EXTRA_TESTS].filter((t) => tests.has(t)));
+  for (const [path, text] of tests) if (FS_READ.test(text) && ref.test(text)) out.add(path);
+  return [...out].sort();
+}
+
+/** Spec guards that read specs through a helper module (no direct fs call in the test source). */
+export const SPEC_EXTRA_TESTS = [
+  'tests/repo/e2e-nightly-set.test.ts', 'tests/repo/spawn-timeout-guard.test.ts', 'tests/repo/e2e-durations-sync-src-tests.test.ts',
+  'tests/repo/touched-specs.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/e2e-shot-timeout.test.ts',
+] as const;
+
+/** Reads tests/repo under `root` and applies `specReaderTests`. */
+export function specReaderTestsOnDisk(changed: readonly string[], root = fileURLToPath(new URL('../..', import.meta.url))): string[] {
+  if (!changed.some(isSpecPath)) return [];
+  const dir = join(root, 'tests/repo');
+  const tests = new Map<string, string>();
+  for (const f of readdirSync(dir)) if (f.endsWith('.test.ts')) tests.set(`tests/repo/${f}`, readFileSync(join(dir, f), 'utf8'));
+  return specReaderTests(changed, tests);
+}
