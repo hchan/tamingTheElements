@@ -209,7 +209,7 @@ if [ -z "$rowinfo" ]; then
 fi
 echo "mq-add: queued $branch ($rowinfo, subject: $subject)"
 # Latest recorded `e2e ran on:` line (tools/ci/mq-add-ran-on.ts); best effort, never fails the add.
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-ran-on.ts "$mq_cwd" 2>/dev/null) || echo "mq-add: no ran-on line found"
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-ran-on.ts "$mq_cwd" 2>/dev/null) || true
 # Freeze note (tools/ci/mq-freeze-note.ts): said at queue time under a PC gate freeze only (no clock window); best effort.
 (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-freeze-note.ts 2>/dev/null)
 # Result grep line and requeue warning (tools/ci/mq-add-report.ts); best effort, never fails the add.

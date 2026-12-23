@@ -1,12 +1,18 @@
 /**
  * mq-add.sh step: print the branch's latest `e2e ran on:` line (best effort). Looks at the newest `e2e ran on:` line in the
- * worktree's `.scratch/*.log|txt|out` files, else rebuilds one from `.scratch/e2e-result.json`; else "no ran-on line found".
+ * worktree's `.scratch/*.log|txt|out` files, else rebuilds one from `.scratch/e2e-result.json`; else "no ran-on line found" only when the diff touches e2e specs, src/game or src/ui (otherwise nothing).
  * `tsx tools/ci/mq-add-ran-on.ts <worktree dir>`; never fails the add.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
-export const NO_RAN_ON = 'mq-add: no ran-on line found';
+export const NO_RAN_ON = 'mq-add: no ran-on line found (expected `e2e ran on:` in .scratch/*.log|txt|out or .scratch/e2e-result.json; this diff touches e2e specs, src/game or src/ui)';
+
+/** True when the changed files are ones an `e2e ran on:` line is expected for: e2e specs, src/game, src/ui. */
+export function e2eOwed(files: readonly string[]): boolean {
+  return files.some((f) => f.startsWith('tests/e2e/') || f.startsWith('src/game/') || f.startsWith('src/ui/'));
+}
 
 /** Last `e2e ran on:` line in the text, trimmed; undefined when none. */
 export function lastRanOnLine(text: string): string | undefined {
@@ -31,7 +37,8 @@ export function lineFromResult(json: string): string | undefined {
 }
 
 /** The line mq-add prints for the worktree dir. */
-export function ranOnReport(dir: string): string {
+/** `owed` false (no e2e spec, src/game or src/ui change) turns the not-found case into an empty string (print nothing). */
+export function ranOnReport(dir: string, owed = true): string {
   const scratch = join(dir, '.scratch');
   try {
     const files = readdirSync(scratch)
@@ -50,7 +57,7 @@ export function ranOnReport(dir: string): string {
   } catch {
     /* best effort */
   }
-  return NO_RAN_ON;
+  return owed ? NO_RAN_ON : '';
 }
 
 if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) {
@@ -59,5 +66,14 @@ if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) {
     console.error('usage: tsx tools/ci/mq-add-ran-on.ts [worktree dir] (unknown flag or extra argument)');
     process.exit(2);
   }
-  console.log(ranOnReport(args[0] ?? process.cwd()));
+  const dir = args[0] ?? process.cwd();
+  let owed = true;
+  try {
+    const out = execFileSync('git', ['diff', '--name-only', 'refs/heads/main...HEAD'], { cwd: dir, encoding: 'utf8', timeout: 30_000, stdio: ['ignore', 'pipe', 'ignore'] });
+    owed = e2eOwed(out.split('\n').filter(Boolean));
+  } catch {
+    /* unknown diff: keep the message */
+  }
+  const line = ranOnReport(dir, owed);
+  if (line) console.log(line);
 }
