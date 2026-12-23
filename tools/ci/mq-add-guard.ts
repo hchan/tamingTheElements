@@ -20,6 +20,7 @@ import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea
 import { rolledBackRefusal } from './rolled-back-merges';
 import { timeoutGuardViolations } from './timeout-guard-scan';
 import { treeGuardTests } from './mq-add-tree-guards';
+import { recoveryHint } from './mq-add-guard-hint';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -54,7 +55,8 @@ export function baseShas(branch: string, repo: string): Set<string> | undefined 
   } catch { return undefined; }
 }
 
-export function strayMessage(branch: string, stray: Commit[]): string {
+export function strayMessage(branch: string, stray: Commit[], all?: Commit[], sources?: ReadonlyMap<string, string[]>): string {
+  if (all) return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits).\n${recoveryHint(all, stray, sources)}\nOr set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
   const list = stray.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits):\n${list}\nRebase the branch onto main or set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
 }
@@ -66,7 +68,8 @@ export function staleAncestors(commits: Commit[], denyText: string): Commit[] {
   return commits.filter((c) => deny.some((d) => c.sha.startsWith(d)) && (slugTag(c.subject) === undefined || slugTag(c.subject) !== tag));
 }
 
-export function staleMessage(branch: string, stale: Commit[]): string {
+export function staleMessage(branch: string, stale: Commit[], all?: Commit[], sources?: ReadonlyMap<string, string[]>): string {
+  if (all) return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt).\n${recoveryHint(all, stale, sources)}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main (the command above does exactly that).`;
   const list = stale.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt):\n${list}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main.`;
 }
@@ -170,6 +173,15 @@ export function alreadyQueuedRefusal(queueText: string, branch: string): string 
 export const MQ_ADD_UPGRADED = 100;
 
 
+/** Other local branches containing each stray sha (best effort; empty on any git failure). */
+function sourceBranches(repo: string, branch: string, stray: Commit[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const c of stray) {
+    try { m.set(c.sha, git(repo, 'branch', '--format=%(refname:short)', '--contains', c.sha).split('\n').map((l) => l.trim()).filter((b) => b && b !== branch && b !== 'main')); } catch { /* skip */ }
+  }
+  return m;
+}
+
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 }
@@ -198,9 +210,9 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
       const denyFile = process.env.MQ_STALE_ANCESTORS_FILE || join(import.meta.dirname, 'mq-stale-ancestors.txt');
       const stale = staleAncestors(commits, existsSync(denyFile) ? readFileSync(denyFile, 'utf8') : '');
-      if (stale.length > 0) { console.error(staleMessage(branch, stale)); process.exit(MQ_ADD_STRAY_COMMITS); }
+      if (stale.length > 0) { console.error(staleMessage(branch, stale, commits, sourceBranches(repo, branch, stale))); process.exit(MQ_ADD_STRAY_COMMITS); }
       const stray = strayCommits(commits, baseShas(branch, repo));
-      if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(MQ_ADD_STRAY_COMMITS); }
+      if (stray.length > 0) { console.error(strayMessage(branch, stray, commits, sourceBranches(repo, branch, stray))); process.exit(MQ_ADD_STRAY_COMMITS); }
     } else if (mode === 'checks' && branch && repo) {
       if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
