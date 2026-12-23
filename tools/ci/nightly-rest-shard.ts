@@ -47,3 +47,16 @@ export function readRestShard(dir: string): RestShardState | undefined {
 export function writeRestShard(dir: string, s: RestShardState): void {
   writeFileSync(join(dir, REST_SHARD_FILE), `${JSON.stringify(s)}\n`);
 }
+
+/** One rest submit's shard: router args, the pending-status note, and `commit()` to run once the router accepted the job (a failed submit leaves the rotation where it was). Other tiers: no args, no note, a no-op commit. */
+export function restShard(dir: string, tier: string): { readonly args: string[]; readonly note: string | undefined; readonly commit: () => void } {
+  if (tier !== 'rest') return { args: [], note: undefined, commit: () => undefined };
+  const shard = nextShard(readRestShard(dir));
+  return {
+    args: shardArgs(tier, shard),
+    note: `submitted, not collected yet (shard ${String(shard)}/${String(REST_SHARDS)})`,
+    commit: () => {
+      try { writeRestShard(dir, { shard, of: REST_SHARDS }); } catch { /* advisory: the next run then restarts at shard 1 */ }
+    },
+  };
+}
