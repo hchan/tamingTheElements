@@ -15,9 +15,9 @@ export function unlistedLines(slugs: readonly string[], lines: readonly string[]
  */
 export function everyIdeaLines(
   slugs: readonly string[], out: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[] }, extra: readonly string[],
-  part: { shown: readonly { slug: string }[]; why: ReadonlyMap<string, string> }, pcShown: readonly { slug: string }[], pcState: string | undefined,
+  part: { shown: readonly { slug: string }[]; why: ReadonlyMap<string, string> }, pcShown: readonly { slug: string }[], pcState: string | undefined, preWhy: ReadonlyMap<string, string> = new Map(),
 ): string[] {
-  const why = new Map(part.why);
+  const why = new Map([...preWhy, ...part.why]);
   const pcSlugs = new Set(pcShown.map((c) => c.slug));
   for (const c of part.shown) if (!pcSlugs.has(c.slug)) why.set(c.slug, `pc-bound (PC ${pcState ?? '?'})`);
   return unlistedLines(slugs, [...out.candidates.split('\n'), ...out.blocked, ...out.summary, ...out.rest, ...extra], why, pcSlugs);

@@ -20,19 +20,19 @@ export function hasOwnOpenIdea(slug: string, exists: (rel: string) => boolean): 
 
 export const DRY_THRESHOLD = 5;
 /** Owner-gated (ideas/README.md "Owner-gated, do not queue"): never launchable by the pool. */
-const HELD_SLUG = /^roster24/;
-const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
+export const HELD_SLUG = /^roster24/;
+export const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
 /** Front matter `status: done` (a finished idea still filed under brainstorm). */
-const DONE_STATUS = /^status:\s*done\b/m;
-const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
+export const DONE_STATUS = /^status:\s*done\b/m;
+export const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
 
 export interface IdeaFile { slug: string; text: string }
 
 /** Plan-only ideas need a builder brief, not a launch. */
-const PLAN_SECTION = /^## Plan\b/m;
+export const PLAN_SECTION = /^## Plan\b/m;
 /** Needs the GPU PC, the art session or the backend session: a coordinator builder cannot run it. */
-const BLOCKED_ON = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\b(PC|GPU|art session|art-gpu|backend)\b|^status:\s*blocked/im;
-const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
+export const BLOCKED_ON = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\b(PC|GPU|art session|art-gpu|backend)\b|^status:\s*blocked/im;
+export const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
 /** Sim hold marker (gitignored `.claude/*.on`) or env `TTE_SIM_HOLD=1`: no sim-touching idea is launchable. */
 export const simHoldActive = (top: string, env: NodeJS.ProcessEnv = process.env): boolean =>
   env.TTE_SIM_HOLD === '1' || existsSync(join(top, '.claude', 'sim-hold.on'));

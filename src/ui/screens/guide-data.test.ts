@@ -1,4 +1,4 @@
-import { BEATS, DELAYED_HYPER_ENABLED, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
+import { ASSIST_COOLDOWN_TICKS, BEATS, DELAYED_HYPER_ENABLED, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
 import { ELEMENTAL_NAMES, WEATHER_PM } from '@core/lazy-index';
 import { elementalShown } from '../../game/platform/cleanse-info';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +41,16 @@ describe('guide data', () => {
     expect(ICON_NAMES).toContain(card?.icon);
     expect([card?.name, card?.effect, card?.cooldown].join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
     expect(card?.cooldown).toContain('1 meter bar');
+  });
+
+  it('lists the Assist card only when its flag is on, with the passed key and derived cooldown', () => {
+    const cards = (on: boolean) => commonAbilities(DEFAULT_BINDINGS, undefined, false, on, 'V');
+    expect(cards(false).map((c) => c.id)).not.toContain('assist');
+    const card = cards(true).find((c) => c.id === 'assist');
+    expect(card?.key).toBe('V');
+    expect(card?.cooldown).toContain(`${String(ASSIST_COOLDOWN_TICKS / 50)} s`);
+    expect(ICON_NAMES).toContain(card?.icon);
+    expect([card?.name, card?.effect, card?.cooldown].join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
   it('Snag wears the bound key (C by default), not a vague "Hero attack"', () => {
