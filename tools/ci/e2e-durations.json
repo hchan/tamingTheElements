@@ -191,7 +191,7 @@
     "team-reveal-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "team-stack-text-size.spec.ts": { "sec": 6, "tests": 2, "srcTests": 1 },
     "terrain-chips-water.spec.ts": { "sec": 72, "tests": 2, "srcTests": 2 },
-    "tester-mode.spec.ts": { "sec": 69, "tests": 8, "srcTests": 6 },
+    "tester-mode.spec.ts": { "sec": 69, "tests": 8, "srcTests": 4 },
     "tour-boss-splash-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tour-challenges-daily.spec.ts": { "sec": 12, "tests": 1, "srcTests": 1 },
     "tour-challenges-ladder.spec.ts": { "sec": 16, "tests": 1, "srcTests": 1 },
