@@ -29,3 +29,5 @@ Three of the last four nightly runs failed on the same `relay peer-gone` expecta
 PC rerun on 426c056 (= main 7826ca4): `pnpm e2e -- tests/e2e/online-result.spec.ts --repeat-each 3` 9 passed, 0 failed, 6 skipped (rotated cases). `e2e ran on: PC (queue job raw-20261223-173334-short-38b3fa, short lane)`. It still does not reproduce on the short lane, but it fails in the full nightly (the spec runs after other online specs, so load differs).
 
 Next: a builder captures the relay sweep timing under the full-nightly ordering (run the spec after the preceding online specs in the ordered config) and fixes the race. Priority raised to medium.
+
+Fix 2026-12-23: [online-peer-gone-sweep-race-1223](../done/online-peer-gone-sweep-race-1223.md) (cause: both pages stalled and sent RESULT before page a closed, so the relay finished the match and sweep() correctly emits no peer-gone; the spec now accepts that). Kept open until the next nightlies are green.
