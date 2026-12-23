@@ -8,7 +8,8 @@
  */
 import { appendFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { explainPush, readEvidence } from './evidence';
+import { explainPush } from './evidence';
+import { readEvidenceReclassified } from './evidence-reclassify';
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
 import { pushArgsFor } from './push-args';
 import { redact } from './redact';
@@ -152,7 +153,7 @@ export function shadowJudge(d: PusherDeps, sha: string, resolved?: ResolvedTree)
   try {
     tree = treeOrThrow(resolved ?? resolveTree(d, sha));
     if (tree === '') return { line: 'evidence (shadow): tree unknown, not judged', verdict: 'unknown', reasons: [], tree };
-    const why = explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
+    const why = explainPush({ sha, tree }, readEvidenceReclassified(d.evidencePath, d.repo), true);
     if (why.length === 0) return { line: 'evidence (shadow): would allow this push', verdict: 'allow', reasons: [], tree };
     return { line: `evidence (shadow): would refuse: ${why.join('; ')}`, verdict: 'refuse', reasons: why, tree };
   } catch (e) {
@@ -181,7 +182,7 @@ export function bindingReasons(d: PusherDeps, sha: string, resolved?: ResolvedTr
   if (d.evidencePath === undefined) return ['evidence binding: evidencePath missing, cannot judge'];
   try {
     const tree = treeOrThrow(resolved ?? resolveTree(d, sha));
-    return tree === '' ? ['evidence binding: tree unknown, cannot judge'] : explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
+    return tree === '' ? ['evidence binding: tree unknown, cannot judge'] : explainPush({ sha, tree }, readEvidenceReclassified(d.evidencePath, d.repo), true);
   } catch (e) {
     return [`evidence binding: ledger read failed (${(e as Error).message})`];
   }
