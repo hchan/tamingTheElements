@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-13
 priority: medium
+sim: yes
 ---
 
 # Rokcore slot 3: Stone Husk (minion, earth)
@@ -30,3 +31,10 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [stone-husk-paint.ts](../../src/game/fx/stone-husk-paint.ts); hook-up is done, `husk` branch), AI plant ([rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md), match tests [ai-shell-chime-match-tests](../done/ai-shell-chime-match-tests.md)), balance GO ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)). Stale: AI rule, view painter, balance pass, ability-usage coverage. Open: Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit); Help (`enabledSignatureHeroes` in src/ui/screens/signature-traps.ts has no shell flag, so rokcore is left out; blocked by [trap-flags-core-export](../done/trap-flags-core-export.md)).
 
 - Remaining (verified 2026-12-15): flip the flag with a SIM_VERSION bump (SIM_VERSION is now 166, src/core/version.ts:499; rechecked 2026-12-16) and re-recorded goldens/baselines (reason stated in the commit); core flag still false (src/core/data/arcade-traps.ts:267 STONE_SHELL_ENABLED, ARCADE_AI_SHELL_ON false at arcade-shell.ts:7) is the flag flip, held by the sim hold.
+
+- 2026-12-23 progress: Husk retune measured, arm A (SHELL_LIFE_TICKS 300 -> 150) keeps rokcore +1.6pp 1v1 and +1.7pp 2v2 (the unretuned flip was +7.8pp, NO-GO); re-measure at 64 seeds before the flip, see [rokcore-husk-retune-measure-1223](../done/rokcore-husk-retune-measure-1223.md).
+- 2026-12-23 progress: go-live attempt NO-GO at SIM_VERSION 174: 1v1 16 seeds rokcore 46.5% -> 54.3% (+7.8 pp, bar 5 pp), flip reverted, see [signature-slot3-rokcore-flip-1223](../done/signature-slot3-rokcore-flip-1223.md). Next: 1v1 re-measure at higher seeds, then a Husk retune.
+Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signature-slot3-rokcore-dark](../done/signature-slot3-rokcore-dark.md), AI plant [rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md), painter hooked in `paintTrap`, Guide text, balance GO in 1v1 and 2v2 64 seeds [rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)). Verified on main: `STONE_SHELL_ENABLED = false` (src/core/data/arcade-traps.ts:267), SIM_VERSION 174.
+## Remaining (sim yes)
+- Flip `STONE_SHELL_ENABLED` and `ARCADE_AI_SHELL_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
+- Help: `enabledSignatureHeroes` (src/ui/screens/signature-traps.ts) has no shell flag, so rokcore is left out until the flag is read there.

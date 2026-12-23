@@ -8,7 +8,7 @@
  */
 import { timedStep } from './mq-row-timings';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir, loadavg } from 'node:os';
 import { isEvidenceOnly } from './merge-queue-evidence-only';
 import { resolve } from 'node:path';
@@ -27,7 +27,7 @@ import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq
 import { mqDir } from './mq-dir';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
-import { branchHasWorktree, mergeMainInWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy } from './merge-queue-worktree';
+import { branchHasWorktree, mergeMainInWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy, prepareParentTree } from './merge-queue-worktree';
 import { parseArgs, headNotMainMessage, mergeMessage, TRAILER, type Args } from './merge-queue-args';
 export { worktreeBusy };
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
@@ -314,19 +314,12 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   return afterMerge(args, changed, pre);
 }
 
-/** Re-runs one failing step on a throwaway worktree of the pre-merge parent; `passed` is true when it passes there, `out` is its output. */
+/** Re-runs one failing step on the persistent scratch worktree of the pre-merge parent (reset to `parent` per call, see prepareParentTree); `passed` is true when it passes there, `out` is its output. */
 function runOnParent(parent: string, step: string[]): { passed: boolean; out: string } {
   const dir = resolve('.scratch', 'merge-queue-parent');
-  spawnSync('git', ['worktree', 'remove', '--force', dir]);
-  mkdirSync(resolve('.scratch'), { recursive: true });
-  try {
-    git(['worktree', 'add', '--detach', dir, parent]);
-    if (!existsSync(resolve(dir, 'node_modules'))) symlinkSync(resolve('node_modules'), resolve(dir, 'node_modules'));
-    const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
-    return { passed: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(dir).join(process.cwd()) };
-  } finally {
-    spawnSync('git', ['worktree', 'remove', '--force', dir]);
-  }
+  prepareParentTree(process.cwd(), dir, parent);
+  const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+  return { passed: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(dir).join(process.cwd()) };
 }
 
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {

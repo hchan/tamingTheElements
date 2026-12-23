@@ -1858,7 +1858,7 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
   (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
   tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
   runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
-- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls.
+- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls. Built dark (S12, `assist-s12-ai-rules-1223`): `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` false; the call also needs the bench partner at 400 permille or more and no shot due within the lookahead (ESTIMATES); per-kind trigger is `assist-s12b-kind-trigger-1223`.
 - **Training mode** (`mvc-training-mode-assists`; its real blocker was `delayed-hyper-core-export`, done) records the assist as an ordinary command bit; the clip model needs no change
   beyond showing the cooldown.
 - **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION

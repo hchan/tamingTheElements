@@ -379,7 +379,7 @@ const aliasOf = (env: NodeJS.ProcessEnv, cwd: string): string | undefined => {
 /** Exit code for a probe: 0 up/busy, 94 down, 96 frames, 97 disk/clone. */
 export const probeExit = (p: Probe): number => (p.state === 'down' ? 94 : p.state === 'broken' ? (p.why === 'frames' ? 96 : 97) : 0);
 
-export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, cwd = process.cwd(), out: { write(s: string): unknown } = process.stdout): Promise<number> {
+export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = process.env, cwd = process.cwd(), out: { write(s: string): unknown } = process.stdout, probeOpts: Pick<ProbeOpts, 'sleep'> = {}): Promise<number> {
   const frames = argv.includes('--frames');
   const json = argv.includes('--json');
   const bad = argv.find((a) => a !== '--frames' && a !== '--json');
@@ -397,7 +397,7 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   const now = Date.now();
   const hit = frames ? undefined : readCache(file, now, ttl, keyOf(alias));
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
-  const p = hit ?? (await probe(remote, { frames }));
+  const p = hit ?? (await probe(remote, { frames, ...probeOpts }));
   if (!hit) {
     writeCache(file, p);
     writeFlag(flagFileFor(file), { reachable: p.state !== 'down', at: p.at, key: keyOf(alias) });

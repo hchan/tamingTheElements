@@ -262,7 +262,7 @@ export interface RenderView {
   readonly tick: number;
   /** Action bar of the team's active character, or undefined when the team has none. */
   actionBar(team: number): RenderActionBar | undefined;
-  /** Visits the active statuses of one entity in slot order. Hidden bookkeeping (ccWard, kindled) is skipped; `withKindled` also yields the Ember prime (15) while it is active, for the caster-side cue only (chips and buffs keep calling without it). */
+  /** Visits the active statuses of one entity in slot order. Hidden bookkeeping (ccWard, gnarlMark, kindled) is skipped; `withKindled` also yields the Ember prime (15) while it is active, for the caster-side cue only (chips and buffs keep calling without it). */
   forEachStatus(id: number, visit: (st: RenderStatus) => void, withKindled?: boolean): void;
   /** Visits every live projectile entity, or with `melee` every live melee box (Ice Shock, Ground Shock, ...: the same shape, so the renderer can draw its sprite). */
   forEachProjectile(visit: (p: RenderProjectile) => void, melee?: boolean): void;
@@ -496,7 +496,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     },
     forEachStatus(id, visit, withKindled = false): void {
       for (const st of listStatuses(s, id)) {
-        if (st.id === StatusId.ccWard || (st.id === StatusId.kindled && !withKindled)) continue; // hidden bookkeeping, never a HUD word
+        if (st.id === StatusId.ccWard || st.id === StatusId.gnarlMark || (st.id === StatusId.kindled && !withKindled)) continue; // hidden bookkeeping, never a HUD word
         status.id = st.id;
         status.startTick = st.startTick;
         status.expireTick = st.expireTick;

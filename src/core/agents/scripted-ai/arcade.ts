@@ -9,6 +9,7 @@ import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
 import { aiWantsApocalypse } from './arcade-ai-knobs';
+import { ARCADE_AI_ASSIST_ON, assistCall } from './arcade-assist-call';
 import { gnarlKiteDir } from './arcade-gnarl';
 import { flutterPlantWanted } from './arcade-flutter';
 import { lavaPlantWanted } from './arcade-lava';
@@ -135,6 +136,8 @@ export class ArcadeTactics {
     private readonly noStillDodge: boolean = ARCADE_AI_HARD_NO_STILL_DODGE_ON,
     /** Hard-only movement pieces switched off, a bitmask (default `ARCADE_AI_HARD_MOVE_OFF`, 0: none; idea hard-ai-spread). */
     private readonly hardMoveOff: number = ARCADE_AI_HARD_MOVE_OFF,
+    /** Whether Normal and Hard call an assist (default `ARCADE_AI_ASSIST_ON`, dark; assist-s12-ai-rules-1223). */
+    private readonly assistCallOn: boolean = ARCADE_AI_ASSIST_ON,
   ) {}
 
   /**
@@ -154,7 +157,7 @@ export class ArcadeTactics {
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot), this.level));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff))))))));
+    const zoned = assistCall(this.level, view, a, gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff)))))))), this.assistCallOn);
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;

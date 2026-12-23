@@ -3,6 +3,7 @@ import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Send
 import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { collectErrors } from './parity/helpers';
+import { type RotatingCase, runsToday } from './support/online-result-rotation';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
@@ -154,6 +155,9 @@ async function pickAndReady(pages: Page[]): Promise<void> {
   }));
 }
 
+/** Heavy non-pinned cases take turns by UTC day (support/online-result-rotation.ts); TTE_E2E_ONLINE_RESULT_FULL=1 runs all. The core and peer-gone (known-red) cases run daily. */
+const skipToday = (name: RotatingCase): boolean => !runsToday(name, Date.now(), process.env.TTE_E2E_ONLINE_RESULT_FULL === '1');
+
 const results = (rig: Rig): Extract<RelayEvent, { kind: 'result' }>[] => rig.events.filter((e): e is Extract<RelayEvent, { kind: 'result' }> => e.kind === 'result');
 
 /** The result lines of both pages describe the same outcome from the two sides. */
@@ -198,9 +202,11 @@ test('both pages end a short match and the relay records it agreed, and Play aga
   await a.evaluate('window.__TTE__?.settled()');
 });
 
-test('a dropped socket mid-match resumes the same match, with no second game', async ({ browser }) => {
+// Binary relay frames (the real browser path of inbound.ts: binaryType arraybuffer, synchronous decode, not the unit-test fake) are folded into this case: the match is carried as binary WebSocket messages (ASCII text inside), so one two-page match covers both.
+test('a dropped socket mid-match resumes the same match, with no second game, over binary relay frames', async ({ browser }) => {
+  test.skip(skipToday('drop-binary'), 'rotation: not today (TTE_E2E_ONLINE_RESULT_FULL=1 runs all)');
   test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser);
+  const { rig, a, b } = await startMatch(browser, { binary: true });
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
   await runTicks(a, 40); // let the match run before the drop
@@ -216,21 +222,10 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   for (const p of [a, b]) await expect(p.locator('#quickFailure')).toBeHidden();
 });
 
-// Long gate (two pages, about 40 s, estimate). Same match with every relay frame sent as a binary WebSocket message (ASCII text inside): the real browser path of
-// inbound.ts (binaryType arraybuffer, synchronous decode) rather than the unit-test fake.
-test('a match with binary relay frames ends agreed on both pages', async ({ browser }) => {
-  test.setTimeout(240_000);
-  const { rig, a, b } = await startMatch(browser, { binary: true });
-  for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
-  await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
-  expect(results(rig).every((r) => r.agreed)).toBe(true);
-  expect(rig.events.some((e) => e.kind === 'desync')).toBe(false);
-  for (const p of [a, b]) await expect(p.locator('#quickFailure')).toBeHidden();
-});
-
 // Long gate (two pages, about 40 s on the PC, measurement). Page b is reported hidden for 3 s (headless has no real tab switch, so document.hidden is overridden and visibilitychange fired, as
 // tests/e2e/pause-reasons.spec.ts does). Arena then calls session.setHidden, so the hidden side keeps the peer informed; the match must still end agreed with no failure banner.
 test('a tab hidden for a few seconds mid-match still ends agreed on both pages', async ({ browser }) => {
+  test.skip(skipToday('hidden'), 'rotation: not today (TTE_E2E_ONLINE_RESULT_FULL=1 runs all)');
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser, { ticks: 150 });
   const setHidden = (hidden: boolean): Promise<unknown> =>
@@ -284,6 +279,7 @@ const hasLine = (p: Page, cls: string, text: string) => p.locator(`.chat-line.${
 // Long gate (two pages, about 60 s, estimate; not @smoke: two browsers and over 20 s). Relay chat on: a line goes both ways, an unread badge shows while the
 // dock is collapsed, a quick burst shows the client rate note, the relay's chat events carry counts only, and chat still works on the result screen.
 test('chat: lines both ways, unread badge, rate note, counts-only events, and chat on the result screen', async ({ browser }) => {
+  test.skip(skipToday('chat'), 'rotation: not today (TTE_E2E_ONLINE_RESULT_FULL=1 runs all)');
   test.setTimeout(300_000);
   const { rig, a, b } = await startMatch(browser, { relay: { chat: true }, ticks: 300 });
   for (const p of [a, b]) await expect(p.locator('#chatDock')).toBeVisible();

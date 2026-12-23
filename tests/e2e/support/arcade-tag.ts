@@ -18,10 +18,12 @@ export const INTRO = 91;
 export const KO_TO_ROUND_END = 30 + 120 + 60;
 export const MENU = ['World Tour', 'Versus', 'Online', 'Settings', 'Help'];
 
-export const tag = async (page: Page): Promise<Tag | undefined> => {
-  await frames(page);
-  return page.evaluate<Tag | undefined>(`window.__TTE__.arena.tag()`);
-};
+/**
+ * The tag view's last frame. One page-side evaluate: a single rAF (the game loop's callback, registered earlier, has run
+ * its render by the time ours fires) then the read; it was two rAFs plus a second round trip per call.
+ */
+export const tag = (page: Page): Promise<Tag | undefined> =>
+  page.evaluate<Tag | undefined>(`new Promise((r) => requestAnimationFrame(() => r(window.__TTE__.arena.tag())))`);
 export const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 export const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);

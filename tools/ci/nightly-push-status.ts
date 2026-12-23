@@ -22,6 +22,8 @@ export interface PushStatus {
   readonly untestedLocal?: number;
   /** Last lines of the failed `gate:commit` output (what went red), so a blocked night explains itself. */
   readonly gateTail?: readonly string[];
+  /** Every failing vitest test line and location of the failed gate:commit (the tail keeps only the last lines); see nightly-gate-fails.ts. */
+  readonly gateFails?: readonly string[];
   readonly finishedAt: string;
   /** One line saying why the night ended as it did ('pushed' or the first blocker); written on every exit path, early ones included. */
   readonly reason?: string;
@@ -91,9 +93,11 @@ export function describePush(s: PushStatus | undefined): string[] {
   const kept = s.untestedLocal ? [`  - ${s.untestedLocal} untested commit(s) on main stayed local`] : [];
   const gt = s.gateTail ?? [];
   const tail = gt.length ? [`  gate:commit failed on the tested commit; last ${String(gt.length)} output lines:`, ...gt.map((l) => `    | ${l}`)] : [];
+  const gf = s.gateFails ?? [];
+  const fails = gf.length ? [`  ${String(gf.length)} failing test line(s) in the gate output:`, ...gf.map((l) => `    ! ${l}`)] : [];
   const pc = describePcGate(s.pcGate);
   const rs = s.readSource ? [`  push source: mode ${s.readSource.mode}${s.readSource.fallback ? ` (${s.readSource.fallback})` : ''}`, ...s.readSource.diff.map((l) => `  ${l}`)] : [];
-  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc, ...rs];
+  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...fails, ...tail, ...kept, ...pc, ...rs];
 }
 
 export function readPushStatus(dir: string): PushStatus | undefined {

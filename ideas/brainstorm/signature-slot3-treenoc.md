@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-13
 priority: medium
+sim: yes
 ---
 
 # Treenoc slot 3: Gnarlroot (minion, earth)
@@ -24,3 +25,10 @@ Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bu
 - Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [gnarlroot-paint.ts](../../src/game/fx/gnarlroot-paint.ts), `gnarl` branch), AI kite ([treenoc-gnarl-ai-kite](../done/treenoc-gnarl-ai-kite.md), match test [ai-gnarl-match-test](../done/ai-gnarl-match-test.md)), balance GO ([treenoc-gnarl-kite-balance-measure](../done/treenoc-gnarl-kite-balance-measure.md), 2v2 +2.9pp in [treenoc-gnarl-balance-measure](../done/treenoc-gnarl-balance-measure.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)). Stale: painter, AI rule, balance pass. Open: Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit); Help (no gnarl flag in `enabledSignatureHeroes`, blocked by [trap-flags-core-export](../done/trap-flags-core-export.md)); the true "lingers" memory (src/core/data/arcade-traps.ts says "Not built").
 
 - Remaining (verified 2026-12-15): flip the flag with a SIM_VERSION bump (SIM_VERSION is now 166, src/core/version.ts:499; rechecked 2026-12-16) and re-recorded goldens/baselines (reason stated in the commit); core flag still false (src/core/data/arcade-traps.ts:318 GNARLROOT_ENABLED, ARCADE_AI_GNARL_ON false at arcade-gnarl.ts:7) is the flag flip, held by the sim hold; plus the true "lingers" memory (arcade-traps.ts:315 says Not built).
+
+- **Progress (2026-12-23):** the true "lingers" rule is built dark ([treenoc-gnarl-lingers-dark](../done/treenoc-gnarl-lingers-dark.md)): a hidden `StatusId.gnarlMark` (25) on the foe; a whip roots only when the same foe was in reach at the previous whip. The flip brief must re-measure balance: the GO (+2.7 pp 1v1, +2.9 pp 2v2) was measured on the old "any whip after the first" approximation, which roots more often.
+Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signature-slot3-treenoc-dark](../done/signature-slot3-treenoc-dark.md), AI kite [treenoc-gnarl-ai-kite](../done/treenoc-gnarl-ai-kite.md), painter hooked in `paintTrap`, Guide text, balance GO [treenoc-gnarl-balance-measure](../done/treenoc-gnarl-balance-measure.md)). Verified on main: `GNARLROOT_ENABLED = false` (src/core/data/arcade-traps.ts:318), SIM_VERSION 174.
+## Remaining (sim yes)
+- Flip `GNARLROOT_ENABLED` and `ARCADE_AI_GNARL_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
+- The true "lingers" memory (src/core/data/arcade-traps.ts says "Not built").
+- Help: no gnarl flag in `enabledSignatureHeroes` (src/ui/screens/signature-traps.ts).

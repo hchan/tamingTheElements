@@ -249,8 +249,26 @@ export function buildTestsIn(root = '.'): (spec: string) => number {
   return (spec) => {
     const p = join(root, 'tests/e2e', spec);
     if (!existsSync(p)) return 0;
-    return [...readFileSync(p, 'utf8').matchAll(/^\s*test\(/gm)].length;
+    return countTests(readFileSync(p, 'utf8'));
   };
+}
+
+// A test call at statement start, or after `if (...)`, `else`, `&&`, `||`, `??` (day-rotation specs gate a test on a condition).
+const TEST_CALL_RE = /(?:^\s*|\)\s*|\belse\s+|&&\s*|\|\|\s*|\?\?\s*)test\(/g;
+// `test.skip('title', fn)` declares a skipped test; `test.skip(cond, 'why')` inside a body does not (first argument is not a string).
+const SKIP_TITLE_RE = /(?:^\s*|\)\s*|\belse\s+|&&\s*|\|\|\s*|\?\?\s*)test\.skip\(\s*['"`]/g;
+const TERNARY_RE = /\(\s*[^()?]*\?\s*test\s*:\s*test\.skip\s*\)\s*\(/g;
+
+/** Static count of declared tests (not describe, hooks, step, use or configure; not comment lines). */
+export function countTests(src: string): number {
+  let n = 0;
+  for (const raw of src.split('\n')) {
+    if (/^\s*(\/\/|\/\*|\*)/.test(raw)) continue;
+    // blank string contents (a quoted `if (a) test(x)` is not a test), then drop a trailing line comment
+    const line = raw.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, (m) => (m[0] as string) + (m[0] as string)).replace(/\s\/\/.*$/, '');
+    n += [...line.matchAll(TEST_CALL_RE)].length + [...line.matchAll(SKIP_TITLE_RE)].length + [...line.matchAll(TERNARY_RE)].length;
+  }
+  return n;
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

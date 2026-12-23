@@ -8,7 +8,7 @@ size: S
 
 # Burning mild arm (1 dmg, cap 3) in 1v1: measured, GO vs flag-off (no sim change)
 
-Parent: [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Follows [hot-dot-glimmaw-mild-arm](hot-dot-glimmaw-mild-arm.md), which hit glimmaw 52.9 in 2v2 but never ran 1v1. Measurement only: flag stays dark, no source change, no SIM_VERSION bump, no golden or baseline change.
+Parent: [hot-dot-abilities](hot-dot-abilities.md). Follows [hot-dot-glimmaw-mild-arm](hot-dot-glimmaw-mild-arm.md), which hit glimmaw 52.9 in 2v2 but never ran 1v1. Measurement only: flag stays dark, no source change, no SIM_VERSION bump, no golden or baseline change.
 
 ## Method
 

@@ -15,6 +15,7 @@ import type { PrepCtx } from './nightly-fix-prep';
 import { hhmm, NO_BLOCK, pcRetryEnv, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
 import type { FixRun, Ref } from './nightly-fix-types';
 import { precheckNote, readPrecheckChecked } from './nightly-precheck';
+import { gateFails } from './nightly-gate-fails';
 import { GATE_TAIL_LINES } from './nightly-push';
 import { parseRawId, parseResults, type Results } from './nightly-status';
 import { redact } from './redact';
@@ -233,6 +234,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   const rounds: VerifyRound[] = [];
   let forced: FixState | undefined;
   let gateTail: string[] = [];
+  let gateFailNames: string[] = [];
   let verified: { M: string; changed: string[] } | undefined;
   let queue: readonly Failure[] = todo;
   let lastStopped = '';
@@ -316,6 +318,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     if (g.code !== 0) {
       rounds.push(entry('red'));
       gateTail = redact(`${g.stdout}\n${g.stderr}`).split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
+      gateFailNames = gateFails(redact(`${g.stdout}\n${g.stderr}`));
       blockers.push(...landBlockers({ ...NO_BLOCK, gateCommitOk: false }));
       forced = 'needs-human';
       break;
@@ -357,7 +360,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   }
 
   life.keep = ahead() > 0;
-  const extra: Partial<FixStatus> = { ...(rounds.length ? { rounds } : {}), ...(gateTail.length ? { gateTail } : {}) };
+  const extra: Partial<FixStatus> = { ...(rounds.length ? { rounds } : {}), ...(gateTail.length ? { gateTail } : {}), ...(gateFailNames.length ? { gateFails: gateFailNames } : {}) };
   if (!verified) {
     if (!life.keep) return done(false, blockers.length ? blockers : ['no fix commits to push'], forced, extra);
     for (const r of results) if (r.outcome === 'fixed') results[results.indexOf(r)] = { ...r, outcome: 'unfixed', reason: `not verified on the merged commit; ${r.reason}`.slice(0, 300) };
