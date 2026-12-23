@@ -31,7 +31,7 @@ export const Cmd = {
    */
   elemental: 1 << 10,
   /**
-   * Arcade's name for bit 9 (ideas/in-progress/elemental-cleanse.md): the common Cleanse slot, the same for every hero. An Arcade
+   * Arcade's name for bit 9 (ideas/done/elemental-cleanse.md): the common Cleanse slot, the same for every hero. An Arcade
    * team has at most three heroes, so the third swap never exists there and swapSystem ignores the bit in Arcade; Classic
    * never reads it as Cleanse. The mask, packet and replay formats are unchanged.
    */
