@@ -10,7 +10,7 @@
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
  * `--release-stale`: removes the claims `--next` lists as stale (splitStaleClaims rules), one `released stale claim` line each; `--next` does it automatically.
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
- * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
+ * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0. `--live`: read-only per-worktree active|idle-unmerged|merged lines plus `live builders: N` (pool-live-builders.ts).
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
  * `--next` also prints `parallel cap: N` (independent shared-file groups among the shown candidates; pool-parallel-cap.ts).
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
@@ -24,7 +24,7 @@
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch';
+import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch'; import { runLive } from './pool-live-builders';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -218,6 +218,7 @@ function main(seams: PoolCheckSeams = {}): number {
     console.log(JSON.stringify(bv));
     return bv.low ? EXIT_BATTERY_LOW : 0;
   }
+  if (process.argv[2] === '--live') return runLive(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()); // read-only, pool-live-builders.ts
   if (process.argv[2] === '--pacing') {
     // Read-only: exit 19 while launch pacing would refuse a `--claim` now (any slug), else 0. Used by the Stop hook to stay silent.
     const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
