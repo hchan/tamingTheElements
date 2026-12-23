@@ -3,11 +3,11 @@
  * Pure logic; git and file reads sit behind `UnqueuedDeps`. Never throws.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseWorktrees } from './coord-worktrees';
-import { classCountsText, classifyFailed, failedListText, gitClassifyDeps, type ClassifiedRow, type ClassifyDeps } from './unqueued-classify';
+import { classCountsText, classifyFailed, failedListText, gitClassifyDeps, queuedWpMap, type ClassifiedRow, type ClassifyDeps } from './unqueued-classify';
 
 export interface UnqueuedDeps {
   /** Worktree branch names (linked worktrees, not main). */
@@ -60,6 +60,12 @@ export function unqueuedLine(r: UnqueuedReport): string {
 
 const read = (p: string): string => (existsSync(p) ? readFileSync(p, 'utf8') : '');
 
+/** Every `~/claudetmp/mq.queue*` file (live queue plus backups): the subjects branches were queued with. */
+const queueHistory = (): string => {
+  const dir = join(homedir(), 'claudetmp');
+  return existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith('mq.queue')).map((f) => read(join(dir, f))).join('\n') : '';
+};
+
 export function realUnqueuedDeps(): UnqueuedDeps {
   const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 });
   return {
@@ -67,7 +73,7 @@ export function realUnqueuedDeps(): UnqueuedDeps {
     aheadOfMain: (b) => Number(git('rev-list', '--count', `main..${b}`).trim()) || 0,
     queueText: () => read(join(homedir(), 'claudetmp', 'mq.queue')),
     logText: () => read(join(homedir(), 'claudetmp', 'mq-runner.log')),
-    classify: gitClassifyDeps(git),
+    classify: { ...gitClassifyDeps(git), queuedWp: (b) => queuedWpMap(queueHistory()).get(b) },
   };
 }
 

@@ -8,7 +8,7 @@ size: S
 
 # hot-dot M1: measure static, bleed, melee mending and all-on arms (measurement only)
 
-Step M1 of [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (plan: arms S static, BA/BB bleed, H melee mending, C all, against the current baseline; 1v1 16 seeds x 2 sets, 2v2 64 seeds). Pass = no hero moves more than 5 pp, stalemates do not rise. Flags stay off; no baseline or golden change; results go in this file when done.
+Step M1 of [hot-dot-abilities](hot-dot-abilities.md) (plan: arms S static, BA/BB bleed, H melee mending, C all, against the current baseline; 1v1 16 seeds x 2 sets, 2v2 64 seeds). Pass = no hero moves more than 5 pp, stalemates do not rise. Flags stay off; no baseline or golden change; results go in this file when done.
 
 ## Method (measurement)
 

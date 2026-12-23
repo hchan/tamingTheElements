@@ -8,7 +8,7 @@ size: S
 
 # Partner mending retune: 3 candidates, 2v2, 64 seeds (measurement only)
 
-Feeds [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Slice of that idea (pool:check exit 13, no own idea file). No src/core, tools, golden or baseline change; both flags stay false.
+Feeds [hot-dot-abilities](hot-dot-abilities.md). Slice of that idea (pool:check exit 13, no own idea file). No src/core, tools, golden or baseline change; both flags stay false.
 
 ## Method (measurement)
 

@@ -14,6 +14,7 @@ import {
 } from '@core/index';
 import { readHitFx } from '../fx/fx-probe';
 import { shockSeek, shockState } from '../fx/shock-view';
+import { hyperBannerText } from '../fx/hyper-banner-view';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { FixedStepDriver } from '../loop/fixed-step-driver';
 import type { ArenaProbe, ProbeCharacter } from '../platform/test-hook';
@@ -131,6 +132,7 @@ function fxProbe(c: ArenaProbeContext): ArenaProbe['fx'] {
     });
     return {
       tints,
+      banner: hyperBannerText(scene),
       numbers: hud?.numbers.filter((n) => n.live).map((n) => numberLabel(n.amount, n.counter)) ?? [],
       numberBoxes: hudOf(scene)?.numberBoxes() ?? [],
       popBoxes: hudOf(scene)?.popBoxes() ?? [],

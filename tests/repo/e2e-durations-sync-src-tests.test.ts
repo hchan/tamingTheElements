@@ -61,3 +61,43 @@ describe('syncSrcTests', () => {
     expect(out.specs['new.spec.ts']).toBeUndefined();
   });
 });
+
+describe('buildTestsIn conditional forms', () => {
+  const croot = join(process.cwd(), '.scratch/e2e-durations-sync-src-tests-test/cond');
+  const count = (src: string): number => {
+    mkdirSync(join(croot, 'tests/e2e'), { recursive: true });
+    writeFileSync(join(croot, 'tests/e2e/c.spec.ts'), src);
+    return buildTestsIn(croot)('c.spec.ts');
+  };
+  afterAll(() => {
+    rmSync(croot, { recursive: true, force: true });
+  });
+
+  it('counts a test gated by if, else, && and a ternary', () => {
+    expect(count("if (a) test('x', async () => {});\n")).toBe(1);
+    expect(count("  if (runSlot(1)) test(`y ${n}`, async () => {});\n")).toBe(1);
+    expect(count("if (a) {\n  x();\n} else test('z', () => {});\n")).toBe(1);
+    expect(count("cond && test('w', () => {});\n")).toBe(1);
+    expect(count("(cond ? test : test.skip)('t', () => {});\n")).toBe(1);
+    expect(count("test('a', () => {});\nif (b) test('b', () => {});\ntest.skip('c', () => {});\n")).toBe(3);
+  });
+
+  it('does not count describe, hooks, step, use, configure, an inline skip, comments or strings', () => {
+    const src = [
+      "test.describe('d', () => {",
+      '  test.use({ locale: "en" });',
+      '  test.describe.configure({ mode: "serial" });',
+      '  test.beforeAll(async () => {});',
+      "  test('real', async () => {",
+      "    await test.step('s', async () => {});",
+      "    test.skip(isMobile, 'desktop only');",
+      "    const note = 'if (a) test(x)';",
+      '  });',
+      '  // test(commented out)',
+      '  /* if (a) test(commented) */',
+      "  foo(); // trailing test('c')",
+      '});',
+    ].join('\n');
+    expect(count(src)).toBe(1);
+  });
+});

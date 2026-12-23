@@ -24,6 +24,7 @@ import { freezeTarget } from '../sim/systems/arcade/spell-freeze';
 import { removeTarget } from '../sim/systems/arcade/spell-remove';
 import { hasSlow } from '../sim/systems/debuffs';
 import { arcadeLeft, hazardField, trapField } from '../sim/arcade-read';
+import { assistObservation, type AssistObservation } from './observation-assist';
 
 /** Read-only snapshot of one fighter; plain numbers, never aliases sim arrays. */
 export interface FighterView {
@@ -199,6 +200,8 @@ export interface ArcadeView {
    * of the untaken gems when this side's hero is of the stage element and its team has a power kind left to take, else none.
    */
   readonly gems?: readonly GemView[];
+  /** Assist block view (flag yAssist; absent otherwise, so a flag-off input is unchanged). */
+  readonly assist?: AssistObservation;
 }
 
 /** One walkable gem as `ArcadeView.gems` lists it: its centre. */
@@ -421,6 +424,7 @@ function arcadeViewOf(
     oppSuperActive: team(1 - side, ArcadeT.superState) !== 0,
     hazard: hazardOf(s, g),
     ...(s.gems.length > 0 && { gems: gemsOf(s, side, self) }),
+    ...(s.assist.length > 0 && { assist: assistObservation(s, side === 0 ? 0 : 1) }),
     ...(ccOn(s) && {
       selfCc: ccOf(s, self, g),
       foeCc: ccOf(s, opp, g),

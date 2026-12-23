@@ -45,6 +45,8 @@ export interface Deps {
   repo: string;
   /** The shared tte-gate dir. */
   dir: string;
+  /** Builder worktrees root for `status` check lines; absent means `<dir>/../../.claude/worktrees` (tests inject a temp dir so the real worktrees never leak in). */
+  worktreesDir?: string;
   now: () => Date;
   /** OS-minus-Node local shift in minutes (real deps: from `date +%H%M`); absent means 0. */
   localOffsetMin?: () => number;

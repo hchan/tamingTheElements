@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
 
@@ -20,6 +20,16 @@ interface SuperFx {
   camZoom: number;
   fighters: unknown[];
 }
+
+// Leaving an arena page by navigation costs 8-11 s on the PC (Phaser/WebGL teardown in unload), while closing the page is
+// instant: every test opens its own page in one shared context and all of them close together after the last test.
+let context: BrowserContext;
+test.beforeAll(async ({ browser }) => {
+  context = await browser.newContext();
+});
+test.afterAll(async () => {
+  await context.close();
+});
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const superFx = (page: Page): Promise<SuperFx | undefined> => page.evaluate<SuperFx | undefined>(`window.__TTE__.arena.superFx()`);
@@ -45,7 +55,9 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
   })()`);
 }
 
-test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async ({ page }) => {
+test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async () => {
+  const page = await context.newPage();
+  await page.bringToFront();
   // One arena boot serves three checks: the full cinematic, then the same page with the OS reduced-motion preference
   // (re-read live, as in move-backward), and the listener count across both casts.
   const errors = collectErrors(page);
@@ -92,9 +104,12 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
   expect(errors).toEqual([]);
+  await page.close();
 });
 
-test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async ({ page }) => {
+test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async () => {
+  const page = await context.newPage();
+  await page.bringToFront();
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
@@ -114,12 +129,16 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   expect(await superFx(page)).toBeUndefined();
   expect(await visible()).toBe(false);
   expect(errors).toEqual([]);
+  await page.close();
 });
 
-test('Classic: the super bit does nothing and no cinematic shows', async ({ page }) => {
+test('Classic: the super bit does nothing and no cinematic shows', async () => {
+  const page = await context.newPage();
+  await page.bringToFront();
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo', 5);
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
   expect(errors).toEqual([]);
+  await page.close();
 });
