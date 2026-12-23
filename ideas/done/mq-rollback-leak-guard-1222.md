@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 priority: high
 size: S
@@ -14,3 +14,7 @@ When merge:queue rolls back an rc21 merge on local main (reflog `reset: moving t
 Fix: mq-add.sh and `check:builder` refuse a branch that contains a commit no longer reachable from main but still reachable from the main reflog as a merge `merge-queue` made. The refusal prints the bad merge and the fix (`git checkout main -- <files>`, or rebuild the branch from main).
 
 Test: a tests/repo test that builds a temporary repo, merges, rolls back, merges into a feature branch and expects the refusal. Use mkdtemp under the repo `.scratch/`, not tmpdir(), and give the spawn a timeout.
+
+## Outcome
+
+New tools/ci/rolled-back-merges.ts (main reflog merges not on main but on the branch) is wired into mq-add-guard.ts as exit 80 (MQ_ADD_ROLLED_BACK_MERGE, mq-rc.ts); MQ_ADD_ALLOW_ROLLED_BACK=1 overrides. The exit-79 reverted-sha guard is unchanged. Test: tests/repo/mq-rolled-back-merge-guard.test.ts.
