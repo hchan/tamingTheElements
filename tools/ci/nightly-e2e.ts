@@ -38,7 +38,7 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecEnv, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -137,7 +137,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
     }
   }
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
-  const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
+  const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], tierSpecEnv(tier));
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) {
     // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
