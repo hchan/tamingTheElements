@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDEA_TESTS, finalLine, liteSteps } from '../../tools/ci/builder-lite';
+import { ALWAYS_GUARDS } from '../../tools/ci/mq-add-guards-precheck-pure';
 import { skipVerdict } from '../../tools/ci/gate-fast';
 
 describe('gate:builder-lite', () => {
@@ -15,6 +16,10 @@ describe('gate:builder-lite', () => {
   it('adds idea tests when ideas/ changed', () => {
     const v = liteSteps(['ideas/done/x.md']).find((s) => s.name === 'vitest');
     expect(v?.args).toEqual(expect.arrayContaining(IDEA_TESTS));
+  });
+  it('runs the mq-add pre-queue guard set (rc 85 causes) as a repo-guards step', () => {
+    const g = liteSteps(['tools/ci/x.ts'], ['tests/repo/file-size.test.ts']).find((s) => s.name === 'repo-guards');
+    expect(g?.args).toEqual(expect.arrayContaining(['--project', 'repo', 'tests/repo/file-size.test.ts', ...ALWAYS_GUARDS]));
   });
   it('prints the NOT FULL GATE line and the exit-3 message names the command', () => {
     expect(finalLine(true)).toBe('NOT FULL GATE: builder-lite pass');
