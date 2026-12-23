@@ -114,9 +114,13 @@ export function fatigueScale(level: ArcadeAiLevel, n: number): number {
 /**
  * Kit use (C1, SIM_VERSION 81): what an ability slot does for the Arcade layer. `omni` rings press only with the foe inside
  * ARCADE_AI_KIT_OMNI_PX, `heal` only below ARCADE_AI_KIT_HEAL_BELOW_PM and with no shot on the way, a backward `hop` (Skitter)
- * only to leave a close foe or a wall, a damage-`hide` (Molten Hide) only against a foe inside ARCADE_AI_KIT_HIDE_PX.
+ * only to leave a close foe or a wall, a damage-`hide` (Molten Hide) only against a foe inside ARCADE_AI_KIT_HIDE_PX, a forward `lunge` (Tusk Gore, Stoop; SIM_VERSION 173) is pressed on Hard
+ * only with the edge gap in ARCADE_AI_KIT_LUNGE_MIN_PX..MAX_PX and the foe within ARCADE_AI_KIT_LUNGE_BAND_PX of the lane (`lungeLane`).
  */
-export type KitKind = 'none' | 'omni' | 'heal' | 'hop' | 'hide';
+export type KitKind = 'none' | 'omni' | 'heal' | 'hop' | 'hide' | 'lunge';
+export const ARCADE_AI_KIT_LUNGE_MIN_PX = 50;
+export const ARCADE_AI_KIT_LUNGE_MAX_PX = 200;
+export const ARCADE_AI_KIT_LUNGE_BAND_PX = 50;
 export const ARCADE_AI_KIT_OMNI_PX = 160;
 export const ARCADE_AI_KIT_HEAL_BELOW_PM = 550;
 export const ARCADE_AI_KIT_HOP_PX = 140;

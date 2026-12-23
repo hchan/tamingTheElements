@@ -64,6 +64,7 @@ export function kitKindOf(def: AbilityDef | undefined): KitKind {
   if (def.kind === 'heal') return 'heal';
   if (def.id === 'skitter') return 'hop';
   if (def.id === 'molten-hide') return 'hide';
+  if (def.kind === 'melee' && ((def as AbilityDefB).lungePx ?? 0) > 0) return 'lunge';
   return 'none';
 }
 
