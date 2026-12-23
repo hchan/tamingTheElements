@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { cinematicKeyAction } from '../cinematics/keys';
 import { CinematicRunner, type CinematicScript, type CinematicSink, type Rect, type TweenTarget } from '../cinematics/runner';
 import { INTRO_SCRIPT } from '../cinematics/scripts';
+import { LAZY_CINEMATIC_SPRITES, spriteEntry } from '../assets/load-list';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, crisp, fitScene, phoneBoost } from '../boot/viewport';
 import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -44,6 +45,14 @@ export class Cinematic extends Phaser.Scene {
   init(data?: CinematicLaunch): void {
     this.launch = data ?? { script: INTRO_SCRIPT };
     this.finished = false;
+  }
+
+  /** Test builds skip some boot art (`deferUnusedArt`); the cinematic fetches the pieces it draws, so it still shows real art. */
+  preload(): void {
+    for (const id of LAZY_CINEMATIC_SPRITES) {
+      const e = spriteEntry(import.meta.env.BASE_URL, id);
+      if (e && !this.textures.exists(e.key)) this.load.image(e.key, e.url);
+    }
   }
 
   create(): void {
