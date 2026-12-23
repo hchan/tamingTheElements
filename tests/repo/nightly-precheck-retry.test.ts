@@ -12,6 +12,9 @@ describe('nightly precheck retry decision', () => {
   it('retries when main moved since the failed sha', () => {
     expect(decidePrecheckRetry(base).action).toBe('retry');
   });
+  it('retries a stale-target skip once main moved (2026-12-22: the 23:00 nightly skipped, no retry followed)', () => {
+    expect(decidePrecheckRetry({ ...base, status: { ...failed, reason: 'stale target aaaaaaa 81 behind main' } }).action).toBe('retry');
+  });
   it('skips when main is unchanged, and logs it', () => {
     expect(decidePrecheckRetry({ ...base, mainSha: A })).toEqual({ action: 'skip', line: 'precheck retry: main unchanged, skip' });
   });

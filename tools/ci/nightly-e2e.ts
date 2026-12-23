@@ -105,7 +105,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   const tin = targetInput(d, tip, tier);
   let target = chooseTarget(tin);
   const inWindow = tier !== 'rest' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
-  const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
+  const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run' && !readStatus(d.statusDir)?.reason.startsWith('stale target'); // PC gate frozen in the window: resubmit on the newest green
   const stale = opts.allowStale || resume ? undefined : staleTarget(target, tin.commitsBehind, inWindow);
   if (stale?.action === 'skip') { d.out(`nightly: skipped: ${stale.line}; wait for the PC gate on main (--allow-stale overrides)\n`); return fail(target.sha, null, stale.reason); }
   if (stale) { target = chooseTarget({ ...tin, mode: 'tip' }); d.out(`nightly: ${stale.line}; window fallback to tip ${target.sha.slice(0, 7)} (PC gate frozen 22:30-07:00)\n`); }
