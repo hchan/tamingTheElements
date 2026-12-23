@@ -2,7 +2,7 @@ import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from './chapters';
 import { CHARACTERS } from './characters';
 
 /**
- * Giant heroes (ideas/in-progress/giant-heroes-size-for-speed.md): a per-character integer size in percent (100 = 1x).
+ * Giant heroes (ideas/done/giant-heroes-size-for-speed.md): a per-character integer size in percent (100 = 1x).
  * Arcade only: Classic ignores it, so Classic hashes are untouched. A bigger hero has a larger hitbox and hurtbox, more
  * life, harder hits and more knockback weight, and walks and dashes slower. Sim data (changing a value bumps SIM_VERSION).
  * Integer maths only: every curve below is linear in `size - 100`, in per mille, so no `pow`/`exp` is needed.

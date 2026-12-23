@@ -21,6 +21,7 @@ import { isDocsOnly } from './gate-docs-only';
 import { redact } from './redact';
 import { withStatusFile } from './pc-checks-status';
 import { runPreflight, type PreflightResult } from './check-pc-preflight';
+import { CHECK_PC_STALE_SRCTESTS, realStaleSrcTestsLines } from './check-pc-srctests';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -82,9 +83,11 @@ export interface CheckDeps {
   now?: () => number;
   /** Fast local guards run before the PC submit; a red refuses the submit. Default: the real vitest preflight. */
   preflight?: (changed: readonly string[]) => PreflightResult;
+  /** Stale e2e srcTests lines for the changed specs (empty = in sync); a non-empty result exits 84 before any submit. Default: the real working-tree check. */
+  srcTestsCheck?: (changed: readonly string[]) => string[];
 }
 
-/** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
+/** 0 green, 1 red (first failure printed), 84 stale e2e srcTests (not submitted), 94 PC not usable or job not run. */
 export async function runCheckPc(d: CheckDeps): Promise<number> {
   let where = 'nowhere (PC job not run)';
   const code = await runInner(d, (w) => { where = w; });
@@ -100,6 +103,8 @@ async function runInner(d: CheckDeps, setWhere: (w: string) => void): Promise<nu
   const out = (s: string): void => d.out(`${s}\n`);
   const changed = d.changed();
   if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); setWhere('nowhere (docs-only diff)'); return 0; }
+  const staleSrc = (d.srcTestsCheck ?? realStaleSrcTestsLines)(changed);
+  if (staleSrc.length) { for (const l of staleSrc) out(l); setWhere('nowhere (stale e2e srcTests, not submitted)'); return CHECK_PC_STALE_SRCTESTS; }
   const pre = (d.preflight ?? ((c) => runPreflight(c)))(changed);
   if (!pre.ok) { out(`check:pc preflight FAILED: ${pre.first ?? 'unknown'}`); setWhere('nowhere (preflight failed, not submitted)'); return 1; }
   const command = buildCheckCommand(changed);

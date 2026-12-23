@@ -6,6 +6,9 @@ import { DEFAULT_SIM_FLAGS } from '@core/flags';
 import { Cmd } from '@core/sim/commands';
 import { SimEventKind } from '@core/sim/events';
 import { createMatch, type MatchSetup } from '@core/sim/match';
+import { flagBit } from '@core/flags';
+import { hash } from '@core/sim/hash';
+import { World as W, type SimState } from '@core/sim/state';
 import { step } from '@core/sim/step';
 import { SIM_VERSION } from '@core/version';
 import { buildOutputs } from '../../tools/gen/record-golden';
@@ -49,6 +52,36 @@ function run(yAssist: boolean, aiLevel: number): { cmds: number[]; calls: number
   return { cmds, calls };
 }
 
+const SEEDS = [0x24b1, 1, 2, 3, 0xbeef, 0x1234, 0x7777, 0xc0de, 0x51ed];
+const HASH_TICKS = 1500;
+const HASH_EVERY = 50;
+const NO_ASSIST = new Int32Array(0);
+
+/**
+ * Hash of every state array except the assist block (only allocated with yAssist on) and with the yAssist flag bit
+ * cleared in the world flags word (the flag itself is the one intended difference); all else must match.
+ */
+function hashIgnoringKnob(s: SimState): number {
+  const world = s.world.slice();
+  world[W.flags] = (world[W.flags] as number) & ~flagBit('yAssist');
+  return hash({ ...s, assist: NO_ASSIST, world });
+}
+
+/** Full-state hashes every HASH_EVERY ticks of a 1v1 (team 1) or 2v2 (team 2) match. */
+function hashes(yAssist: boolean, seed: number, team: number, aiLevel: number): number[] {
+  const s = setup(yAssist);
+  const p1 = s.p1.slice(0, team);
+  const p2 = s.p2.slice(0, team);
+  const world = createMatch({ ...s, seed, p1, p2 });
+  const agents = [makeAgent('scripted', 'kindrel', 'nykra', aiLevel), makeAgent('scripted', 'nykra', 'kindrel', aiLevel)] as const;
+  const out: number[] = [];
+  for (let t = 1; t <= HASH_TICKS; t++) {
+    step(world, collectCommands(world, agents));
+    if (t % HASH_EVERY === 0) out.push(hashIgnoringKnob(world.state));
+  }
+  return out;
+}
+
 beforeEach(() => { knob.on = false; });
 
 describe('assist AI rules (S12, dark)', () => {
@@ -65,6 +98,17 @@ describe('assist AI rules (S12, dark)', () => {
       expect(on.cmds.some((c) => (c & Cmd.assist) !== 0)).toBe(false);
       expect(on.calls).toBe(0);
       expect(on.cmds).toEqual(run(false, lvl).cmds);
+    }
+  }, 240_000);
+
+  it(`knob as shipped: full-state hash every ${String(HASH_EVERY)} ticks equals the yAssist-off run on ${String(SEEDS.length)} seeds, 1v1 and 2v2`, () => {
+    for (const seed of SEEDS) {
+      for (const team of [1, 2]) {
+        const lvl = seed % 2 === 0 ? NORMAL : HARD;
+        const on = hashes(true, seed, team, lvl);
+        expect(on.length).toBe(HASH_TICKS / HASH_EVERY);
+        expect(on, `seed ${String(seed)} ${String(team)}v${String(team)}`).toEqual(hashes(false, seed, team, lvl));
+      }
     }
   }, 240_000);
 
