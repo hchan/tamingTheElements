@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, readStatus, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
@@ -85,5 +85,22 @@ describe('weekly rest submit', () => {
     main(['submit', '--tier', 'important', '--allow-stale'], deps());
     expect(calls[0]?.some((a) => a.startsWith('--shard'))).toBe(false);
     expect(readRestShard(join(dir, 'gate'))).toBeUndefined();
+  });
+});
+
+// idea weekly-rest-lost-shard-repeat-1223
+describe('weekly rest lost job', () => {
+  it('a resubmit after a lost PC job repeats the lost shard; the next collected run advances', () => {
+    main(['submit', '--tier', 'rest', '--allow-stale'], deps());
+    main(['submit', '--tier', 'rest', '--allow-stale'], deps());
+    expect(readRestShard(restDir())?.shard).toBe(2);
+    const st = readStatus(restDir());
+    writeFileSync(join(restDir(), 'nightly-status.json'), JSON.stringify({ ...st, state: 'not-run', exit: 93, reason: 'PC job lost' }));
+    calls = [];
+    main(['submit', '--tier', 'rest', '--allow-stale'], deps());
+    expect(calls[0]?.find((a) => a.startsWith('--shard='))).toBe('--shard=2/3');
+    expect(readRestShard(restDir())?.shard).toBe(2);
+    main(['submit', '--tier', 'rest', '--allow-stale'], deps());
+    expect(calls[1]?.find((a) => a.startsWith('--shard='))).toBe('--shard=3/3');
   });
 });

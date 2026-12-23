@@ -4,6 +4,8 @@ import { waitForArena } from './support/wait';
 
 // World Tour Challenges card (slice tour-challenges-daily): the picker's Challenges button opens the card, the Daily Challenge runs one
 // 1v1 fight on the lead hero (a forced KO win, manual stepping), and the card comes back with the share line and a result row that fit 1280x720.
+// Screenshots are saved only for a SHOT_DIR run (never needed to pass).
+const SHOT_DIR = process.env['SHOT_DIR'];
 const INTRO = 91;
 const KO_TO_RESULT = 30 + 120 + 60;
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
@@ -34,7 +36,7 @@ test('World Tour Challenges: a Daily Challenge win shows its share line, and the
   await page.locator('#tourChallenges').click();
   await expect(page.getByRole('heading', { name: 'Challenges' })).toBeVisible();
   await expect(page.locator('#tourChallengesCard')).toContainText('Twist: ');
-  await page.screenshot({ path: '.scratch/tour-challenges-card.png' });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/tour-challenges-card.png` });
 
   await page.locator('#tourDaily').click();
   await waitForArena(page);
@@ -49,7 +51,7 @@ test('World Tour Challenges: a Daily Challenge win shows its share line, and the
   await expect(page.locator('.dailyResultLine')).toHaveText(/^Daily Challenge \d{4}-\d{2}-\d{2}: Victory in \d+s$/);
   await inside(page, '#dailyResultRow');
   await inside(page, '#tourChallengesBack');
-  await page.screenshot({ path: '.scratch/tour-challenges-result.png' });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/tour-challenges-result.png` });
 
   await page.locator('#tourChallengesBack').click();
   await expect(page.locator('#tourStart')).toBeVisible();

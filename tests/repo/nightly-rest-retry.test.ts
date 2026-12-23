@@ -28,3 +28,10 @@ describe('weekly rest submit retry decision', () => {
     expect(WEEKLY_REST_RETRY_JOB.weekday).toBe(0);
   });
 });
+
+describe('weekly rest retry on Mon and Tue', () => {
+  it('has default 11:30 rest submit-retry jobs for weekdays 0, 1 and 2', () => {
+    const days = plannedJobs([]).filter((j) => j.subcommand === 'submit-retry' && j.args?.join(' ') === '--tier rest').map((j) => j.weekday).sort();
+    expect(days).toEqual([0, 1, 2]);
+  });
+});

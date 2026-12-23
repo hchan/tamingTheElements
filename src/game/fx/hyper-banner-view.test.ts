@@ -79,6 +79,23 @@ describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
     expect(hyperBannerText(scene)).toBe('');
   });
 
+  it('waits for the round banner lane: hidden and not aging while a round banner is up, then runs', () => {
+    const { scene, handlers, texts } = fakeScene();
+    const reg = new Map<string, unknown>([['tte.banner', true]]);
+    (scene as unknown as { registry: unknown }).registry = reg;
+    sinkOf(scene).banner?.('TEAM HYPER');
+    handlers.get('update')?.[0]?.(0, 20);
+    expect(texts[0]?.visible).toBe(false);
+    handlers.get('update')?.[0]?.(0, 1000);
+    expect(hyperBannerText(scene)).toBe('');
+    reg.set('tte.banner', false);
+    handlers.get('update')?.[0]?.(0, 20);
+    expect(texts[0]?.visible).toBe(true);
+    expect(hyperBannerText(scene)).toBe('TEAM HYPER');
+    handlers.get('update')?.[0]?.(0, HYPER_BANNER_MS + 1);
+    expect(hyperBannerText(scene)).toBe('');
+  });
+
   it('reduced motion draws it static: full alpha, no scale pop', () => {
     const { scene, texts } = fakeScene();
     sinkOf(scene, false, true).banner?.('HYPER x2');

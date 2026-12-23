@@ -120,6 +120,10 @@ function hudOf(scene: Phaser.Scene): Hud | undefined {
   return scene.scene.get(HUD_SCENE) as Hud | undefined;
 }
 
+/**
+ * The arena fx probe (`__TTE__.arena.fx()`). `banner` is the live hyper-chain counter text ("HYPER x2", "HYPER x3", "TEAM HYPER"),
+ * '' when none is showing; it is also '' while a round banner holds the counter back (hyper-banner-view lane wait).
+ */
 function fxProbe(c: ArenaProbeContext): ArenaProbe['fx'] {
   const { scene, view } = c;
   return () => {
