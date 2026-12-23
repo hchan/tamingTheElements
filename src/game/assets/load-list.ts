@@ -43,8 +43,31 @@ export const arenaPacksOnly = (testBuild: boolean, search: string): boolean => {
   return ff.has('arenaDemo') || ff.has('play') || q.has('hero') || q.has('foe');
 };
 
-/** Pure: flatten the manifest into an ordered, deduplicated load list (ogg only for now); `audio: false` leaves the sounds out, `arenaOnly` the map portraits. */
-export function manifestToLoadList(base: string, m: ManifestShape = manifest, audio = true, arenaOnly = false): LoadEntry[] {
+/**
+ * Test-build arena boots skip these `sprite:*` images: the 2.4 MB `victory`, the 1 MB cinematic-only `pria` and the four element corner
+ * art, none of which a match draws (the results screens are DOM and fetch their own victory still on demand; cinematics are not an
+ * arena-only boot, see `arenaPacksOnly`).
+ */
+export const ARENA_SKIPPED_SPRITES: ReadonlySet<string> = new Set(['victory', 'pria', 'airCorner', 'earthCorner', 'fireCorner', 'waterCorner']);
+
+/**
+ * Dev and test builds only: every boot (menu click or straight-to-match URL) leaves out the art no Phaser scene draws at boot: the `map:*Large`
+ * portraits (DOM screens fetch them by URL) and `ARENA_SKIPPED_SPRITES`. The Cinematic scene loads its own `pria` on demand (`lazyCinematicSprites`),
+ * so every screen still renders real art. `?ff=allpacks` and production keep the full list.
+ */
+export const deferUnusedArt = (testBuild: boolean, search: string): boolean => testBuild && !ffSet(search).has('allpacks');
+
+/** The deferred sprites the Cinematic scene still draws (`scripts/*` use `pria`); it loads them on demand when they are missing. */
+export const LAZY_CINEMATIC_SPRITES: readonly string[] = ['pria'];
+
+/** Pure: the `[key, url]` of a deferred manifest sprite, for an on-demand `load.image`. */
+export function spriteEntry(base: string, id: string, m: ManifestShape = manifest): { readonly key: string; readonly url: string } | undefined {
+  const v = m.sprites[id];
+  return v ? { key: `sprite:${id}`, url: join(base, v.url) } : undefined;
+}
+
+/** Pure: flatten the manifest into an ordered, deduplicated load list (ogg only for now); `audio: false` leaves the sounds out, `arenaOnly` or `deferArt` the map portraits and `ARENA_SKIPPED_SPRITES`. */
+export function manifestToLoadList(base: string, m: ManifestShape = manifest, audio = true, arenaOnly = false, deferArt = false): LoadEntry[] {
   const out: LoadEntry[] = [];
   const seen = new Set<string>();
   const add = (kind: LoadKind, key: string, url: string): void => {
@@ -52,8 +75,8 @@ export function manifestToLoadList(base: string, m: ManifestShape = manifest, au
     seen.add(key);
     out.push({ kind, key, url: join(base, url) });
   };
-  for (const [k, v] of Object.entries(m.sprites)) add('image', `sprite:${k}`, v.url);
-  for (const [k, v] of Object.entries(m.mapSprites)) if (!(arenaOnly && k.endsWith('Large'))) add('image', `map:${k}`, v.url);
+  for (const [k, v] of Object.entries(m.sprites)) if (!((arenaOnly || deferArt) && ARENA_SKIPPED_SPRITES.has(k))) add('image', `sprite:${k}`, v.url);
+  for (const [k, v] of Object.entries(m.mapSprites)) if (!((arenaOnly || deferArt) && k.endsWith('Large'))) add('image', `map:${k}`, v.url);
   for (const [k, v] of Object.entries(m.backgrounds)) add('image', `bg:${k}`, v.url);
   if (audio) for (const s of m.sounds) add('audio', `snd:${s.id}`, s.url);
   return out;
