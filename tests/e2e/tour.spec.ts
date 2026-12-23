@@ -70,18 +70,16 @@ test('World Tour: pick a team, fight stage 1 to a win, land on the stage 2 card,
   expect(errors).toEqual([]);
 });
 
-test('World Tour: the versus splash is skipped by Enter and by a click', async ({ page }) => {
+test('World Tour: the versus splash is skipped by a click and leaving mid-splash starts no battle', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade,holdSplash#tour`);
   await page.getByRole('button', { name: 'Start tour' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
   await expect(page.locator('#tourSplash svg')).toHaveCount(2);
-  await page.keyboard.press('Enter');
-  await waitForArena(page);
-  await expect(page.locator('#tourSplash')).toHaveCount(0);
 
-  // Leaving mid-splash never starts a battle; a click skips it.
+  // Leaving mid-splash never starts a battle; a click skips it. (Enter skipping is covered by the next test, which saves one arena load here.)
   await page.goto(`${START}&ff=arcade,holdSplash#main`);
+  await expect(page.locator('#game canvas')).toHaveCount(0);
   await page.goto(`${START}&ff=arcade,holdSplash#tour`);
   await page.getByRole('button', { name: 'Resume' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
