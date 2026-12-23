@@ -46,7 +46,9 @@ async function resize(width: number, height: number): Promise<void> {
 /** Leaves the picker and enters it again, so the screen is freshly mounted. */
 async function enter(hash: '#arcade' | '#tour'): Promise<void> {
   await goToHash(page, '#main');
-  await goToHash(page, hash);
+  // #arcade and #tour are aliases of other routes, so wait for the picker itself rather than the route name.
+  await page.evaluate(`window.location.hash = ${JSON.stringify(hash)}`);
+  await expect(page.locator(hash === '#arcade' ? '#arcadePick' : '#tourPick')).toBeVisible();
 }
 
 const VIEWPORTS: ReadonlyArray<readonly [string, number, number]> = [
