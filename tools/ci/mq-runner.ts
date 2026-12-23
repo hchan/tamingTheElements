@@ -1,7 +1,7 @@
 /**
  * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Next-row order: `--fix` rows, then docs-only rows (branch diff touches only docs/ or ideas/ `*.md`), then queue order. Queue lines are
  * `branch<TAB>subject` (default ~/claudetmp/mq.queue). Each pass dedupes the queue by branch, skips branches with nothing
- * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 6, 13 and 17 keep the row and wait, every other rc drops it after logging `mq: <branch> rc=N`; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
+ * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 8 and rc 20 first merge main into a clean branch worktree and requeue once per branch; rc 6, 13 and 17 keep the row and wait, every other rc drops it after logging `mq: <branch> rc=N`; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, fstatSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -14,9 +14,11 @@ import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
 import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
-import { gitHealDeps, healDeletedTests, retrySilentRevert } from './mq-auto-merge-main';
-import { EXIT_DELETED_TESTS, EXIT_SILENT_REVERT } from './mq-rc';
+import { gitHealDeps, healDeletedTests, retrySilentRevert, retryStaleFork } from './mq-auto-merge-main';
+import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_STALE_FORK } from './mq-rc';
+import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
+import { endLine, startLine } from './mq-row-timings';
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
@@ -33,6 +35,7 @@ async function main(): Promise<void> {
   const emit = (l: string): void => emitRunnerLine(l, stdoutIsFile(join(mqDir(), RUNNER_LOG)), (x) => console.log(x), (x) => appendFileSync(join(mqDir(), RUNNER_LOG), x));
   const healed = new Set<string>(); // rc 9 auto-heal runs once per branch
   const retried20 = new Set<string>(); // rc 20 merge-main retry runs once per branch
+  const retried8 = new Set<string>(); // rc 8 merge-main retry runs once per branch
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
@@ -53,6 +56,8 @@ async function main(): Promise<void> {
       drop();
       continue;
     }
+    const rowStart = Date.now();
+    emit(startLine(branch, rowStart));
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
     const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
@@ -71,10 +76,20 @@ async function main(): Promise<void> {
       console.log(`mq: ${branch} rc=20 merged main into the branch; requeued once`);
       continue;
     }
+    if (mergeRc === EXIT_STALE_FORK && retryStaleFork(branch, retried8, gitHealDeps)) {
+      console.log(`mq: ${branch} rc=8 merged main into the branch; requeued once`);
+      continue;
+    }
     const scan = scanMarkers();
     const rc = rcWithMarkers(mergeRc, scan);
-    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, takeRepoRed(mqDir()))}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
+    const reds = takeRepoRed(mqDir());
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}${repoRedSuffix(rc, reds)}${conflictSuffix(rc, takeConflicts(mqDir()))}${refusalSuffix(rc)}`;
     emit(done);
+    if (rc === EXIT_NEW_REPO_RED) {
+      try {
+        for (const h of rc21Hints(reds, gatherRc21Facts(process.cwd(), 'main', branch))) emit(`mq-hint: ${branch} ${h}`);
+      } catch { /* hints are best effort */ }
+    }
     if (rc === 0) for (const slug of claimSlugsFor(branch, subject)) releaseClaims(lockRootFor(common), slug); // landed: free its pool claims even if isMerged missed it
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
@@ -82,6 +97,7 @@ async function main(): Promise<void> {
       mkdirSync(dir, { recursive: true });
       appendFileSync(join(dir, 'ready.md'), brief);
     }
+    emit(endLine(branch, Date.now(), rowStart));
     drop();
   }
 }

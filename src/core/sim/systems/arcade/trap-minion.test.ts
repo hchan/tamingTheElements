@@ -111,6 +111,37 @@ describe('minion step (dark kind 6)', () => {
   });
 });
 
+describe('minion strike (dark)', () => {
+  /** Steps `n` ticks with the foe parked on the minion (or far away); returns the ticks (offset from arming) on which its hp dropped. */
+  function strikes(near: boolean, n: number): { ticks: number[]; drops: number[] } {
+    const w = armed();
+    const armTick = A(w, TrapF.endAt) - ROW.life;
+    const ticks: number[] = [];
+    const drops: number[] = [];
+    for (let i = 0; i < n; i++) {
+      w.state.x[1] = near ? A(w, TrapF.x) : 99_000;
+      w.state.y[1] = near ? A(w, TrapF.y) : 99_000;
+      const before = w.state.hp[1] ?? 0;
+      run(w);
+      const lost = before - (w.state.hp[1] ?? 0);
+      if (lost > 0) { ticks.push(now(w.state) - armTick); drops.push(lost); }
+      advanceGameClock(w.state);
+    }
+    return { ticks, drops };
+  }
+
+  it('hurts the foe in reach every strikeEvery ticks after arming', () => {
+    const { ticks, drops } = strikes(true, ROW.strikeEvery * 3 + 5);
+    expect(ticks).toEqual([ROW.strikeEvery, ROW.strikeEvery * 2, ROW.strikeEvery * 3]);
+    expect(new Set(drops).size).toBe(1);
+    expect(drops[0]).toBeGreaterThan(0);
+  });
+
+  it('never strikes a foe out of reach', () => {
+    expect(strikes(false, ROW.strikeEvery * 3 + 5).ticks).toEqual([]);
+  });
+});
+
 describe('minion cast wiring (dark)', () => {
   it('a row plants kind 6 with row life, cooldown and tithe', () => {
     const w = duel();

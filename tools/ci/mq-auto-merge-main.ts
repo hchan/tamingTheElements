@@ -44,6 +44,9 @@ export function retrySilentRevert(branch: string, retried: Set<string>, d: Retry
   return wt !== undefined && d.mergeMain(wt);
 }
 
+/** rc 8 (stale fork: main moved past the fork limit while the row waited): same once-per-branch merge-main retry as rc 20. mergeMain aborts on conflict, so a conflicting branch falls through to the normal drop. */
+export const retryStaleFork = retrySilentRevert;
+
 const git = (args: string[], cwd?: string): { ok: boolean; out: string } => {
   const r = spawnSync('git', args, { encoding: 'utf8', cwd });
   return { ok: r.status === 0, out: r.stdout ?? '' };

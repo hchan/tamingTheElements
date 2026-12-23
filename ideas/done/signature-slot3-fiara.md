@@ -6,7 +6,7 @@ priority: medium
 
 # Fiara slot 3: Ember Moth (minion, fire)
 
-Part of [action-bar-rethink-hero-kits](../in-progress/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A glowing moth flutters at the foe and bursts on contact (20 damage, 56 px blast) or after 200 ticks.

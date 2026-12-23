@@ -52,15 +52,24 @@ esac
 
 fixfield=""
 front=""
-while :; do
-  case "$1" in
-    --fix) fixfield="$(printf '\t--fix')"; shift ;;
-    --front) front=1; shift ;;
-    *) break ;;
+# --fix and --front are accepted in any position; any other flag or a third positional argument exits 2 (it used to be dropped silently).
+branch=""
+subject=""
+npos=0
+for a in "$@"; do
+  case "$a" in
+    --fix) fixfield="$(printf '	--fix')" ;;
+    --front) front=1 ;;
+    --*) echo "mq-add: unknown argument '$a' (only --fix and --front are accepted); nothing queued" >&2; exit 2 ;;
+    *)
+      npos=$((npos + 1))
+      case "$npos" in
+        1) branch="$a" ;;
+        2) subject="$a" ;;
+        *) echo "mq-add: unexpected extra argument '$a' (usage: mq-add.sh [--fix] [--front] <branch> [subject]); nothing queued" >&2; exit 2 ;;
+      esac ;;
   esac
 done
-branch="$1"
-subject="$2"
 mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
 repo="$PWD"
@@ -74,8 +83,10 @@ if ! command -v corepack >/dev/null 2>&1; then
   exit 70
 fi
 # Refuse a branch that already has a row in the queue (exit 4): guard "dup" mode, after the runner checks so a missing corepack still exits 70.
-(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch")
+(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch" ${fixfield:+--fix "$subject"})
 drc=$?
+# 100 = the queued row was upgraded to --fix in place (guard dup --fix): done, nothing more to queue.
+[ "$drc" = 100 ] && exit 0
 [ "$drc" = 0 ] || exit "$drc"
 ahead=$(git rev-list --count "main..$branch" -- 2>/dev/null || echo 0)
 if [ "$ahead" = 0 ]; then

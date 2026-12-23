@@ -8,9 +8,6 @@ import { execFileSync } from 'node:child_process';
 import { join, posix } from 'node:path';
 import { localDate } from './local-date';
 
-const walkMd = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
-
 export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done'] as const;
 /** Folders whose files get their links repointed (epics link to ideas but are never move targets). */
 export const IDEA_SCAN_FOLDERS = [...IDEA_FOLDERS, 'epics'] as const;
@@ -118,6 +115,23 @@ export function suggestRepoint(files: string[], fromFile: string, href: string):
   return hit ? posix.relative(posix.dirname(fromFile), hit) : null;
 }
 
+/** Roots whose tracked text files get cited idea paths rewritten. src/core is excluded on purpose (sim risk area: touching it makes the branch a risk row). */
+export const REWRITE_ROOTS = ['docs/', 'tests/', 'tools/', 'src/game/', 'src/ui/', 'ideas/', '.claude/'];
+
+/** Repoint `ideas/<from>/<slug>.md` to `ideas/<to>/<slug>.md` in any text (also matches inside `../ideas/...` and `./ideas/...`). */
+export function rewriteIdeaPaths(text: string, slug: string, from: string, to: string): string {
+  const esc = `ideas/${from}/${slug}.md`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`(?<![A-Za-z0-9_-])${esc}(?![A-Za-z0-9_-])`, 'g'), `ideas/${to}/${slug}.md`);
+}
+
+/** Split files citing the old path into those to rewrite and src/core ones that are only reported. */
+export function selectRewriteFiles(cited: string[]): { rewrite: string[]; core: string[] } {
+  return {
+    rewrite: cited.filter((f) => REWRITE_ROOTS.some((r) => f.startsWith(r))),
+    core: cited.filter((f) => f.startsWith('src/core/')),
+  };
+}
+
 if (process.argv[1]?.endsWith('idea-move.ts')) {
   const args = process.argv.slice(2);
   const force = args.includes('--force');
@@ -131,12 +145,17 @@ if (process.argv[1]?.endsWith('idea-move.ts')) {
     if (plan.from !== plan.to) git('mv', join(ideas, plan.from), join(ideas, plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
     if (plan.from !== plan.to) {
-      const docs = join(ideas, '..', 'docs');
-      if (existsSync(docs)) for (const f of walkMd(docs)) {
-        const t = readFileSync(f, 'utf8');
-        const n = rewriteDocPaths(t, plan.from, plan.to);
-        if (n !== t) writeFileSync(f, n);
+      const root = join(ideas, '..');
+      const [fromFolder = '', toFolder = ''] = [plan.from.split('/')[0], plan.to.split('/')[0]];
+      let cited: string[] = [];
+      try { cited = execFileSync('git', ['grep', '-I', '-l', '-F', `ideas/${fromFolder}/${slug}.md`], { cwd: root, encoding: 'utf8', timeout: 60_000 }).split('\n').filter(Boolean); } catch { /* exit 1: no match */ }
+      const sel = selectRewriteFiles(cited);
+      for (const f of sel.rewrite) {
+        const t = readFileSync(join(root, f), 'utf8');
+        const n = rewriteIdeaPaths(t, slug, fromFolder, toFolder);
+        if (n !== t) writeFileSync(join(root, f), n);
       }
+      if (sel.core.length > 0) console.log(`note: src/core still cites ideas/${fromFolder}/${slug}.md (not rewritten, sim risk area): ${sel.core.join(' ')}`);
     }
     console.log(`${plan.from} -> ${plan.to}`);
   } catch (e) { console.error((e as Error).message); process.exit(2); }

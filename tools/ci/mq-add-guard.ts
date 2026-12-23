@@ -8,11 +8,13 @@
  *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
+import { timeoutGuardViolations } from './timeout-guard-scan';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -110,11 +112,47 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** file:line + rule lines of the three cheap timeout guards (no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard) for the changed test files; `read` returns a file's content on the branch. */
+export function timeoutGuardRefusals(changed: string[], read: (f: string) => string, globalMs: number): string[] {
+  return changed.filter((f) => /\.test\.ts$/.test(f)).flatMap((f) => timeoutGuardViolations(f, read(f), globalMs));
+}
+
+/** Fast whole-tree guard tests that a changed test file can break without touching them. */
+export const TREE_GUARD_TESTS = ['tests/repo/no-tmpdir-in-tests.test.ts', 'tests/repo/no-low-test-timeouts.test.ts', 'tests/repo/test-timeout-floor.test.ts'];
+
+/** The tree guards to run when any changed path is a test file or under tests/, else []. `exists` filters to guards present in the tree. */
+export function treeGuardTests(changed: string[], exists: (f: string) => boolean = () => true): string[] {
+  return changed.some((f) => /\.test\.ts$/.test(f) || f.startsWith('tests/')) ? TREE_GUARD_TESTS.filter(exists) : [];
+}
+
+/** Every `tests/repo/*idea*.test.ts` in the tree (a hand-picked list missed src-idea-paths and got a branch reverted three times). */
+export function listIdeaTests(repo = '.'): string[] {
+  const dir = join(repo, 'tests/repo');
+  return existsSync(dir) ? readdirSync(dir).filter((n) => /idea.*\.test\.ts$/.test(n)).sort().map((n) => `tests/repo/${n}`) : [];
+}
+
+/** The idea tests to run (one vitest call) when any changed path is under ideas/, docs/, tests/e2e/, src/game/ or src/ui/, or is tools/ci/known-red.json, else []. `list` is injectable for tests. */
+export function ideaLinkTests(changed: string[], list: () => string[] = () => listIdeaTests()): string[] {
+  return changed.some((f) => /^(ideas\/|tests\/e2e\/|docs\/|src\/game\/|src\/ui\/)/.test(f) || f === 'tools/ci/known-red.json') ? list() : [];
+}
+
 /** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
 export function queuedPosition(queueText: string, branch: string): number {
   const rows = queueText.split('\n').filter((l) => l !== '');
   return rows.findIndex((l) => l.split('\t')[0] === branch) + 1;
 }
+
+/** Queue text with the branch's non-fix row rewritten in place as a `--fix` row (subject kept unless one is given) and its 1-based position; undefined when not queued or already a fix row. */
+export function upgradeQueuedRow(queueText: string, branch: string, subject: string | undefined): { text: string; pos: number } | undefined {
+  const pos = queuedPosition(queueText, branch);
+  if (pos === 0) return undefined;
+  const lines = queueText.split('\n').filter((l) => l !== '');
+  const up = upgradeToFix(lines, branch, subject ?? parseQueueLine(lines[pos - 1] as string).subject);
+  return up ? { text: up.map((l) => `${l}\n`).join(''), pos } : undefined;
+}
+
+/** Internal exit code of `dup --fix` meaning the queued row was upgraded (mq-add.sh maps it to exit 0). */
+export const MQ_ADD_UPGRADED = 100;
 
 /** Exit code of the already-queued refusal. */
 export const MQ_ADD_ALREADY_QUEUED = 4;
@@ -154,6 +192,13 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const bad = outsideBrief(changed, briefPaths(text));
         if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: files outside the brief (${idea}):\n${bad.map((f) => `  ${f}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
       }
+      const tests0 = changed.filter((f) => /\.test\.ts$/.test(f));
+      if (tests0.length > 0) {
+        let ms = 240_000;
+        try { ms = Number(/const TEST_TIMEOUT_MS = ([\d_]+);/.exec(git(repo, 'show', `${branch}:vitest.config.ts`))?.[1]?.replaceAll('_', '')) || ms; } catch { /* no config on the branch: default */ }
+        const bad = timeoutGuardRefusals(tests0, (f) => git(repo, 'show', `${branch}:${f}`), ms);
+        if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: cheap test-timeout guards would fail post-merge (tests/repo/no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard):\n${bad.map((b) => `  ${b}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
+      }
       // eslint and vitest run only in the branch's own worktree (cwd = repo = this checkout).
       if (git(repo, 'rev-parse', '--show-toplevel').trim() === resolve(process.cwd()) && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) {
         const ts = changed.filter((f) => /\.(ts|tsx)$/.test(f) && existsSync(join(repo, f)));
@@ -161,10 +206,20 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000 }).status ?? 1;
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
+        for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
+          if (run(['vitest', 'run', g]) !== 0) { console.error(`mq-add: REFUSED ${branch}: tree guard test failed: ${g}`); process.exit(CHECKS_REFUSED); }
+        }
+        const links = ideaLinkTests(changed, () => listIdeaTests(repo));
+        if (links.length > 0 && run(['vitest', 'run', ...links]) !== 0) { console.error(`mq-add: REFUSED ${branch}: idea-link test failed (one of: ${links.join(', ')})`); process.exit(CHECKS_REFUSED); }
       }
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
-      const pos = existsSync(queueFile) ? queuedPosition(readFileSync(queueFile, 'utf8'), branch) : 0;
+      const text = existsSync(queueFile) ? readFileSync(queueFile, 'utf8') : '';
+      const pos = queuedPosition(text, branch);
+      if (process.argv[4] === '--fix') {
+        const up = upgradeQueuedRow(text, branch, process.argv[5] || undefined);
+        if (up) { writeFileSync(queueFile, up.text); console.log(`mq-add: ${branch} upgraded to --fix (row ${up.pos} of ${up.text.split('\n').filter(Boolean).length}, runs first)`); process.exit(MQ_ADD_UPGRADED); }
+      }
       if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();

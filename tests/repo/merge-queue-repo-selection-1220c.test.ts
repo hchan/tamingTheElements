@@ -22,14 +22,14 @@ describe('merge:queue runs only the repo tests affected by the merged diff (coor
     expect(repoTestSelection(['docs/a.md'], () => { throw new Error('boom'); })).toBeUndefined();
     expect(repoTestsStep('o.json')).toEqual(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', '--reporter=json', '--outputFile=o.json']);
   });
-  it('directory-walking tests: docs, ideas, .claude, tests/sim, tests/lint, helpers, setup and tsconfig changes run the whole project; a changed repo test selects itself', () => {
-    for (const p of ['docs/ARCHITECTURE.md', 'ideas/brainstorm/x.md', '.claude/rules/a.md', 'tests/sim/a.test.ts', 'tests/lint/a.test.ts', 'tests/repo/helpers/h.ts', 'tests/setup/s.ts', 'tsconfig.json'])
+  it('non-repo test dirs, helpers, setup and tsconfig changes run the whole project (docs, ideas and .claude select their readers, see merge-queue-repo-tests-scope-1222); a changed repo test selects itself', () => {
+    for (const p of ['tests/sim/a.test.ts', 'tests/lint/a.test.ts', 'tests/repo/helpers/h.ts', 'tests/setup/s.ts', 'tsconfig.json'])
       expect(repoTestSelection([p], () => [])).toBeUndefined();
     expect(repoTestSelection(['tools/ci/foo-new.ts'], () => [])).toBeDefined();
     expect(repoTestSelection(['src/game/a.ts'], () => [])).toBeDefined();
     expect(repoTestSelection(['tests/repo/a.test.ts'], (c) => [...c])).toContain('tests/repo/a.test.ts');
   });
-  it('a rename lists the old path too (--no-renames) and a renamed docs file falls back to the whole project', () => {
+  it('a rename lists the old path too (--no-renames) and a renamed docs file selects the tree readers, not the whole project', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     const dir = mkdtempSync(resolve('.scratch', 'mq-ren-'));
     const git = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8', timeout: 30_000 });
@@ -45,7 +45,7 @@ describe('merge:queue runs only the repo tests affected by the merged diff (coor
     git('commit', '-qam', 'b');
     const paths = mergedPathsNoRenames(dir, pre, 'HEAD') ?? [];
     expect(paths.sort()).toEqual(['docs/a.md', 'docs/b.md']);
-    expect(repoTestSelection(paths, () => [])).toBeUndefined();
+    expect(repoTestSelection(paths, () => [])).toBeDefined();
   });
   it('merge-queue.ts passes the selection to the guard', () => {
     expect(readFileSync('tools/ci/merge-queue.ts', 'utf8')).toMatch(/repoTestsGuard\([^\n]*repoTestSelection\(mergedPathsNoRenames\(process/);

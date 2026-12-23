@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -52,5 +52,24 @@ describe('tools/ci/mq-add.sh', () => {
     const two = setup();
     writeFileSync(two.queue, 'a\tMerge a (a)\n');
     expect(run(two.repo, two.queue, '--front', '--fix', 'feat', 'Merge custom (x)')).toBe('a\tMerge a (a)\nfeat\tMerge custom (x)\t--fix\n');
+  });
+
+  it('--fix is accepted after the branch and subject (trailing position)', () => {
+    const { repo, queue } = setup();
+    expect(run(repo, queue, 'feat', 'Merge custom (x)', '--fix')).toBe('feat\tMerge custom (x)\t--fix\n');
+  });
+
+  it('exits 2 and queues nothing on an unknown trailing argument', () => {
+    const { repo, queue } = setup();
+    for (const extra of ['--bogus', 'extra']) {
+      let status = 0;
+      try {
+        run(repo, queue, 'feat', 'Merge custom (x)', extra);
+      } catch (e) {
+        status = (e as { status: number }).status;
+      }
+      expect(status, extra).toBe(2);
+    }
+    expect(existsSync(queue)).toBe(false);
   });
 });

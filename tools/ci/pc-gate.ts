@@ -26,6 +26,7 @@ import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPe
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
+import { tickBudgetMs, budgetSpent, budgetLine } from './pc-gate-budget';
 import { resubmitNote } from './pc-gate-resubmit';
 import { readNightly,readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
@@ -108,6 +109,8 @@ export { NIGHTLY_CORRUPT_MAX_AGE_MS, readNightly, readNightlyStart, type Nightly
 
 export interface TickOpts {
   force?: boolean;
+  /** Soft budget (ms) from tick start; checked between steps (main passes it for `tick`, not `submit`). */
+  budgetMs?: number;
 }
 
 /** Mac load1 at or above which tick skips the PC calls (they stalled past 120 s at load 59). */
@@ -127,6 +130,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
     return 0;
   }
+  const t0 = Date.now();
+  const spent = (): boolean => o.budgetMs !== undefined && budgetSpent(t0, Date.now(), o.budgetMs);
   emitMissedAlarm(d);
   emitSloBreaches(d);
   emitStalledAlarms(d);
@@ -135,6 +140,10 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   // Under load a due submit still runs (gateDue); otherwise only the cheap collect step runs, never a submit or cancel.
   const collectOnly = load !== undefined && load >= LOAD_SKIP && !gateDue(d);
   if (collectOnly) d.out(`pc-gate: Mac load1 ${load.toFixed(1)} >= ${String(LOAD_SKIP)}: collect-only (no submit, no cancel)\n`);
+  if (spent()) {
+    d.out(`${budgetLine('pc probe')}\n`);
+    return 0;
+  }
   const down = await downLine(d);
   if (down) {
     d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
@@ -158,6 +167,10 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
       const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true });
+      if (spent()) {
+        d.out(`${budgetLine(dec.action)}\n`);
+        break;
+      }
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         const reason = dec.reason === 'nightly window 22:30-07:00' ? nightlyWindowSkipReason(d.now(), tzAbbrev(d.now()), d.localOffsetMin?.() ?? 0) : dec.reason;
@@ -199,7 +212,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
               recordNotRunEvidence(d, s, noJobId(s));
               d.out(`pc-gate: ${dec.reason}: server reports the job as lost (${errText(e)}), recorded not-run\n`);
               writeStored(d.dir, s);
-              o = { force: false };
+              o = { ...o, force: false };
               continue;
             }
             d.out(`pc-gate: superseded check failed, job stays pending (${errText(e)})\n`);
@@ -208,7 +221,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           if (rc !== undefined) {
             s = await collect(d, s);
             writeStored(d.dir, s);
-            o = { force: false };
+            o = { ...o, force: false };
             continue;
           }
           // Trust the server state: only `queued` is cancelled at once; `running` counts its cap from its first sighting; a job the server no longer lists is not cancelled, just recorded not-run.
@@ -223,7 +236,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           if (srv === 'final') {
             s = await collect(d, s);
             writeStored(d.dir, s);
-            o = { force: false };
+            o = { ...o, force: false };
             continue;
           }
           if (srv === 'missing') {
@@ -232,7 +245,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
             recordNotRunEvidence(d, s, noJobId(s));
             d.out(`pc-gate: ${dec.reason}: server no longer lists the job, recorded not-run\n`);
             writeStored(d.dir, s);
-            o = { force: false };
+            o = { ...o, force: false };
             continue;
           }
           if (collectOnly) {
@@ -272,7 +285,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         writeStored(d.dir, s);
         break;
       }
-      o = { force: false };
+      o = { ...o, force: false };
     }
     emitNotices(d, s);
     return 0;
@@ -293,7 +306,7 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
     }, ms);
     timer.unref();
     try {
-      return cmd === 'tick' ? await tick(d) : await tick(d, { force: args.includes('--force') });
+      return cmd === 'tick' ? await tick(d, { budgetMs: tickBudgetMs(d.env) }) : await tick(d, { force: args.includes('--force') });
     } finally {
       clearTimeout(timer);
     }

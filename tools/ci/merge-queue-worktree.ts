@@ -28,12 +28,33 @@ export function refreshWithoutWorktree(branch: string, cwd?: string, into = 'HEA
   return run(['update-ref', `refs/heads/${branch}`, c, old]).status === 0 ? { ok: true } : { ok: false, conflicts: [] };
 }
 
+const gitIn = (args: string[], cwd?: string): string => execFileSync('git', args, { encoding: 'utf8', cwd });
+
+/** Path of the worktree that has `branch` checked out, if any. */
+function worktreePath(branch: string, cwd?: string): string | undefined {
+  const wt = gitIn(['worktree', 'list', '--porcelain'], cwd).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
+  return wt?.match(/^worktree (.+)$/m)?.[1];
+}
+
+/**
+ * Fallback when the rebase fails (it replays every branch commit, so merge commits or add-then-revert pairs conflict where one merge does not):
+ * `git merge <main HEAD> --no-edit` inside the branch's worktree. On conflicts the files are listed and the merge is aborted, leaving the branch untouched.
+ */
+export function mergeMainInWorktree(branch: string, cwd?: string): RefreshResult {
+  const path = worktreePath(branch, cwd);
+  if (!path) return { ok: false, conflicts: [] };
+  const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+  if (run(['merge', gitIn(['rev-parse', 'HEAD'], cwd).trim(), '--no-edit']).status === 0) return { ok: true };
+  const conflicts = run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean);
+  run(['merge', '--abort']);
+  return { ok: false, conflicts };
+}
+
 /** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
-export function rebaseInWorktree(branch: string): boolean {
-  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
-  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+export function rebaseInWorktree(branch: string, cwd?: string): boolean {
+  const path = worktreePath(branch, cwd);
   if (!path) return false;
-  const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
+  const r = spawnSync('git', ['rebase', gitIn(['rev-parse', 'HEAD'], cwd).trim()], { cwd: path, encoding: 'utf8' });
   if (r.status === 0) return true;
   const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
   for (let i = 0; i < 50; i++) {

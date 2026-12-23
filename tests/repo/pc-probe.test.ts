@@ -29,6 +29,11 @@ beforeEach(() => {
   mkdirSync(bin);
   writeFileSync(join(bin, 'df'), '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "fake 999999999 1 ${FAKE_DF_KB:-200000000} 1% /"\n', { mode: 0o755 });
   process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
+  // Hermetic load/RAM: point the probe at a calm fake proc dir so the host load never decides the state.
+  mkdirSync(join(root, 'calm'));
+  writeFileSync(join(root, 'calm', 'loadavg'), '0.10 0.10 0.10 1/100 1\n');
+  writeFileSync(join(root, 'calm', 'meminfo'), 'MemAvailable:   16000000 kB\n');
+  process.env['TTE_PROBE_PROC'] = join(root, 'calm');
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
   process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k) && !/^(TTE_PC_PROBE_|TTE_REMOTE|TTE_SSH)/.test(k)));
@@ -76,9 +81,9 @@ describe('parseProbe', () => {
     [{ load1: '10.5' }, 'busy', 'load'],
     [{ load1: '10' }, 'up', undefined],
     [{ mem_kb: '3000000' }, 'busy', 'ram'],
-    // RAM floor = 2048 MB + 1536 MB per worker of the widest lane (pc-probe.ts); the full lane runs 4 workers.
+    // RAM floor = 2048 MB + 1536 MB per worker of the widest lane (pc-probe.ts); the full lane runs 3 workers.
     [{ mem_kb: String((2048 + 1536 * Math.max(...Object.values(LANES).map((l) => l.workers))) * 1024) }, 'up', undefined],
-    [{ mem_kb: '8000000' }, 'busy', 'ram'],
+    [{ mem_kb: String((2048 + 1536 * Math.max(...Object.values(LANES).map((l) => l.workers)) - 1) * 1024) }, 'busy', 'ram'],
     [{ disk_kb: '9000000' }, 'broken', 'disk'],
     [{ clone_full: '0' }, 'broken', 'clone'],
     [{ frames_stall_age: '30', frames_ok_age: '100' }, 'broken', 'frames'],
@@ -118,6 +123,17 @@ describe('probeScript', () => {
     for (const k of ['v=1', 'lane_short=idle', 'queued_short=0', 'clone_short=0', 'clone_full=0', 'frames=skipped', 'frames_ok_age=', 'frames_stall_age=']) expect(out).toContain(k);
     expect(out.split('\n').filter((l) => l !== '' && !/^[a-z0-9_]+=.*$/.test(l))).toEqual([]);
     expect(parseProbe(out, 0, 1)).toMatchObject({ state: 'broken', why: 'clone' });
+  });
+  it('load and RAM come from an injected proc dir, never the live host', () => {
+    mkClones();
+    const proc = join(root, 'proc');
+    mkdirSync(proc);
+    writeFileSync(join(proc, 'meminfo'), 'MemAvailable:   16000000 kB\n');
+    process.env['TTE_PROBE_PROC'] = proc;
+    writeFileSync(join(proc, 'loadavg'), '50.00 40.00 30.00 1/100 1\n');
+    expect(parseProbe(run(), 0, 1)).toMatchObject({ state: 'busy', why: 'load', load1: 50 });
+    writeFileSync(join(proc, 'loadavg'), '0.10 0.10 0.10 1/100 1\n');
+    expect(parseProbe(run(), 0, 1)).toMatchObject({ state: 'up', load1: 0.1 });
   });
   it('reads the free disk from df, independent of the host (injected)', () => {
     mkClones();

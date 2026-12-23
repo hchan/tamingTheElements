@@ -238,6 +238,17 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
       log(`same failure again (${how}${cls ? `, ${cls}` : ''}); further identical exits are not logged one by one`);
     }
     if (stopping) return;
+    // The internal port was free when picked but another process (or a self-connected retry socket of the front) took it before
+    // the preview bound it: restarting on the same port can never succeed, so move the preview and the front to a fresh port.
+    if (front && cls === 'port in use' && decision.action === 'restart') {
+      try {
+        previewPort = String(await freePort());
+        front.setUpstream(Number(previewPort));
+        log(`internal preview port was taken; moved the preview to internal port ${previewPort}`);
+      } catch (e: unknown) {
+        log(`could not pick a new internal port: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     if (decision.action === 'give up') {
       log(`gave up: ${decision.why} (${String(restarts)} restarts; ${[...seen].map(([k, v]) => `${String(v)}x ${k}`).join('; ')})`);
       process.exit(1);

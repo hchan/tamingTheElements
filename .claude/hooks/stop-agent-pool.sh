@@ -127,7 +127,7 @@ for d in "$root"/*/"$sid"/tasks; do
       # A general-purpose agent is a builder only when it has its own worktree (read-only planners and scouts have none).
       # Hand-made worktrees (.claude/worktrees/<slug>, claudetmp/wt-*) set no meta flag: also accept a first prompt line (first .jsonl line) that names one.
       if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null \
-        && ! head -n 1 "$lt" 2>/dev/null | grep -q '\.claude/worktrees/\|claudetmp/wt-'; then np=$((np+1)); continue; fi
+        && ! head -n 3 "$lt" 2>/dev/null | grep -qi '\.claude/worktrees/\|claudetmp/wt-\|existing worktree'; then np=$((np+1)); continue; fi
     fi
     n=$((n+1)); livef="$livef $f"
   done

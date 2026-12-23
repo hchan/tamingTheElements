@@ -1,7 +1,7 @@
 # Action bar and hero kits: slot layout, per-hero table and sliced build order (WP1)
 
 Status: design, written 2026-12-17 against SIM_VERSION 166. This is the single brief source for the rest of
-[ideas/in-progress/action-bar-rethink-hero-kits.md](../../ideas/in-progress/action-bar-rethink-hero-kits.md). It restates and updates
+[ideas/brainstorm/action-bar-rethink-hero-kits.md](../../ideas/brainstorm/action-bar-rethink-hero-kits.md). It restates and updates
 [action-bar-kits.md](action-bar-kits.md) (bar model, hotkeys, Charge/Dash use cases) and [signature-traps.md](signature-traps.md)
 (durations and sim hooks), and does not replace them: when a number differs, the sim data (`src/core/data/arcade-traps.ts`,
 `arcade-minions.ts`) wins. Related done ideas: [bomb-traps](../../ideas/done/bomb-traps.md),
