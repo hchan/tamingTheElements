@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describe as describeStatus, detailLines, downLine, passesOnMain, queuePlaceText, status, unreadableLine } from '../../tools/ci/pc-gate-status';
@@ -23,7 +23,7 @@ function deps(over: Partial<Deps> = {}): { d: Deps; lines: string[]; fb: string[
   const lines: string[] = [];
   const fb: string[] = [];
   const d = {
-    dir, now: () => NOON, mainSha: () => A, out: (s: string) => { lines.push(s); },
+    dir, worktreesDir: join(dir, 'worktrees'), now: () => NOON, mainSha: () => A, out: (s: string) => { lines.push(s); },
     queue: { ready: () => Promise.resolve(true) },
     fallback: (e: { id: string }) => { fb.push(e.id); },
     ...over,
@@ -111,6 +111,13 @@ describe('downLine', () => {
 });
 
 describe('status', () => {
+  it('reads builder checks only from the injected worktreesDir (never the real .claude/worktrees)', async () => {
+    mkdirSync(join(dir, 'worktrees', 'wt-a', '.scratch'), { recursive: true });
+    writeFileSync(join(dir, 'worktrees', 'wt-a', '.scratch', 'cb.log'), 'gate: submitted raw-20261212-115000-unit-aa for abc1234\nrc=0\n');
+    const { d, lines } = deps();
+    expect(await status(d)).toBe(0);
+    expect(lines.filter((l) => l.includes('worktree '))).toEqual(['pc-gate: worktree wt-a: check DONE 0 job raw-20261212-115000-unit-aa for abc1234\n']);
+  });
   it('missing file: never run, exit 0, no UNREADABLE line', async () => {
     const { d, lines } = deps();
     expect(await status(d)).toBe(0);
