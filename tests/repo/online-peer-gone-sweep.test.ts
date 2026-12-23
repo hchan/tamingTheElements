@@ -42,7 +42,7 @@ describe('sweepPastGrace', () => {
       get skewMs() { return rig.skewMs; },
       set skewMs(v: number) { rig.skewMs = v; },
     };
-    expect(await sweepPastGrace(late, 5, 0)).toBe(2);
+    expect(await sweepPastGrace(late, 5)).toBe(2);
     expect(gone(h)).toBe(1);
   });
 
@@ -51,12 +51,12 @@ describe('sweepPastGrace', () => {
     await h.start();
     const rig = rigOf(h);
     await h.core.handleClose('a', h.ctx);
-    expect(await sweepPastGrace(rig, 5, 0)).toBe(1);
+    expect(await sweepPastGrace(rig, 5)).toBe(1);
   });
 
   it('throws when nobody disconnected', async () => {
     const h = harness();
     await h.start();
-    await expect(sweepPastGrace(rigOf(h), 2, 0)).rejects.toThrow('no peer-gone');
+    await expect(sweepPastGrace(rigOf(h), 2)).rejects.toThrow('no peer-gone');
   });
 });

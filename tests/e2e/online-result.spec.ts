@@ -264,7 +264,7 @@ test('Opponent gone after the stall timeout: the remaining page stays ended on t
   // stall timeout fires before a.close(), so a submits its no-winner RESULT too; the relay then completes the match on the two agreed results and sweep() never reports a peer gone from a finished record. That is the
   // relay working as designed, not a lost sweep, so the peer-gone event is only asserted when the match was still open at the drop.
   try {
-    await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
+    await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8);
   } catch (e) {
     if (results(rig).length !== 1) throw e;
     test.info().annotations.push({ type: 'match-completed-before-drop', description: 'both pages stalled and submitted RESULT before page a closed; the relay finished the match, so no peer-gone is due' });
