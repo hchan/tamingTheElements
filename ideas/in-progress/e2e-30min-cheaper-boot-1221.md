@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-21
 size: M
 priority: high
@@ -29,3 +29,5 @@ Follow-up 2026-12-22 (e2e-defence-prefetch-1222): tried `if (flags.arcade) void 
 - arcade-defence.spec.ts before 47.8 s (earlier baseline 54.2 s), after 57.3 s. Before: `e2e ran on: PC (queue job raw-20261222-232112-short-491f2e ... sha 71602ee = snapshot of HEAD bd56eaf) -> exit 0`; after: `e2e ran on: PC (queue job raw-20261222-233855-short-fc7ced ... sha d541585 = snapshot of HEAD a8fdfd7) -> exit 0`.
 - arcade-rounds.spec.ts before 54.3 s, after 37.7 s. Before: `raw-20261222-232254-short-ef071d`, after: `raw-20261222-234825-short-71c9c2`, both exit 0.
 The two specs moved in opposite directions by 10 to 17 s (PC load 9-12 and other jobs running), far above the 0.9 s per boot the change could save (about 1.5-3% of a 48 s spec). No gain demonstrable above run-to-run noise, under the 5% bar, so the src change was NOT committed. A real measurement needs per-phase laps (as above) over several repeats, not spec wall time.
+
+Progress 2026-12-23: S1 measure in progress (tests/e2e/boot-profile.spec.ts, P2).
