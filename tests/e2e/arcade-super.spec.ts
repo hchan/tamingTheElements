@@ -58,30 +58,14 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
 test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async () => {
   const page = await context.newPage();
   await page.bringToFront();
-  // One arena boot serves three checks: the reduced-motion cinematic, then the full one on the same page, and the listener count across both casts.
+  // One arena boot serves three checks: the full cinematic, then the same page with the OS reduced-motion preference
+  // (re-read live, as in move-backward), and the listener count across both casts.
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   const listeners = await page.evaluate<number>(`window.__TTE__.listeners()`);
-  // Reduced motion first (the OS preference is re-read live, as in move-backward): no slide or punch-in, but the dim, band and name stay.
-  // It runs before the full cast so no earlier shake has to run out in real time (the full cast's shake is not asserted).
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await cast(page, 10);
-  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows (reduced motion)' }).toBe('GLACIER CRASH');
-  await frames(page);
-  const r = await superFx(page);
-  expect(r?.slide).toBe(0);
-  expect(r?.zoom).toBe(1);
-  expect(r?.camZoom).toBe(1);
-  expect(r?.dim).toBeCloseTo(0.2, 2);
-  expect(r?.bandAlpha).toBe(1);
-  expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
-  // Back to the full motion; the reduced cast's freeze is stepped out so the second press lands on an idle arena.
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.evaluate(`window.__TTE__.arena.step(40)`);
-  await cast(page, 5, false);
+  await cast(page, 5);
   // The cinematic code loads on the first super, then follows the view tick.
   await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await frames(page);
@@ -102,6 +86,22 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   const cam = await page.evaluate<{ zoom: number; camZoom: number }>(`window.__TTE__.arena.camera()`);
   expect(cam.camZoom).toBeCloseTo(cam.zoom, 3);
   expect(cam.zoom).toBeLessThanOrEqual(1);
+  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
+
+  // Reduced motion: no slide or punch-in, but the dim, band and name stay.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The first cast's shake is a real-time effect; let it run out so the check below sees only the second cast.
+  await expect.poll(() => page.evaluate<boolean>(`window.__TTE__.arena.shaking()`), { message: 'first cast shake ends' }).toBe(false);
+  await cast(page, 10, false);
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows (reduced motion)' }).toBe('GLACIER CRASH');
+  await frames(page);
+  const r = await superFx(page);
+  expect(r?.slide).toBe(0);
+  expect(r?.zoom).toBe(1);
+  expect(r?.camZoom).toBe(1);
+  expect(r?.dim).toBeCloseTo(0.2, 2);
+  expect(r?.bandAlpha).toBe(1);
+  expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
   expect(errors).toEqual([]);
   await page.close();
