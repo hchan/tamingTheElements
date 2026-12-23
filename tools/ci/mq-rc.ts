@@ -123,6 +123,7 @@ export const MQ_ADD_SIM_DARK_BREACH = 81;
 export const MQ_ADD_ORPHAN_SPEC = 82;
 export const MQ_ADD_ROLLED_BACK_CARRY = 83;
 // 84 is check:pc's (not mq-add's): a changed e2e spec has a stale `srcTests` row in e2e-durations.json (tools/ci/check-pc-srctests.ts, CHECK_PC_STALE_SRCTESTS); keep 84 free here.
+export const MQ_ADD_TOUCHED_GUARDS = 85;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
@@ -130,4 +131,5 @@ export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning:
   { code: MQ_ADD_SIM_DARK_BREACH, name: 'MQ_ADD_SIM_DARK_BREACH', meaning: 'branch claimed with `pool:check --sim dark` touches goldens, balance baselines or SIM_VERSION (tools/ci/mq-add-sim-dark.ts)' },
   { code: MQ_ADD_ORPHAN_SPEC, name: 'MQ_ADD_ORPHAN_SPEC', meaning: 'branch adds an e2e spec no tools/ci/touched-specs.json rule reaches (tools/ci/mq-add-orphan-precheck.ts)' },
   { code: MQ_ADD_ROLLED_BACK_CARRY, name: 'MQ_ADD_ROLLED_BACK_CARRY', meaning: 'branch diff carries file content of a merge that merge:queue rolled back (tools/ci/mq-add-rolled-back-carry.ts)' },
+  { code: MQ_ADD_TOUCHED_GUARDS, name: 'MQ_ADD_TOUCHED_GUARDS', meaning: 'a tests/repo guard mapped to the branch changed files is red (tools/ci/mq-add-guards-precheck.ts)' },
 ];
