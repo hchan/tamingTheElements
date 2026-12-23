@@ -8,4 +8,4 @@ Prefer a background-job notification (coordinator-loop rules 2 and 7: no polling
 
 It exits 0 when the command succeeds and 124 on timeout (default 1200 s, max 3600 s; interval max 300 s; a hanging probe is killed at the timeout). Treat 124 as a result to report, not something to retry in a new loop. Never write a bare shell `until` or `while` loop that sleeps; `tests/repo/wait-until.test.ts` fails on one in `.claude/` or `docs/`.
 
-Inside a `.claude/worktrees/agent-*` worktree the helper refuses (exit 3, one stderr line) unless `TTE_WAIT_UNTIL_OK=1` is set; builders do not start helpers (a leftover one pings the coordinator), and the coordinator's paths are unaffected.
+Inside an agent's own worktree (directory name starting `agent-`) the helper refuses (exit 3, one stderr line) unless `TTE_WAIT_UNTIL_OK=1` is set; builders do not start helpers (a leftover one pings the coordinator), and the coordinator's paths are unaffected.
