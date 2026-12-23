@@ -2,31 +2,16 @@
 status: idea
 added: 2026-11-13
 priority: medium
+sim: yes
 ---
 
 # Rokcore slot 3: Stone Husk (minion, earth)
 
 Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
-Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
-- **Behaviour:** A hunched rock-crab walks in front of Rokcore and blocks shots; it does not attack. Shell of 40 hp.
-- **Builds on:** Spike (static blocker). Cooldown 650 ticks, duration 300 ticks after arming.
-- **Counterplay:** Fire and air go around; the shell breaks at 40 damage; Charge shoves it
-- **Sim hook:** Trap entity with `follow owner` and a projectile-block test (reuse `shotBlocked` terrain rule); no damage.
-- **View:** reuse the Spike painter in `src/game/fx/trap-paint.ts`, then a dedicated painter with cast, idle, trigger, death and a reduced-motion static pose; one Web Audio synth cue.
-- **Done when:** data row, sim rules plus tests, AI usage rule and an ability-usage coverage test, Help/Guide text, balance pass.
+Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signature-slot3-rokcore-dark](../done/signature-slot3-rokcore-dark.md), AI plant [rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md), painter hooked in `paintTrap`, Guide text, balance GO in 1v1 and 2v2 64 seeds [rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)). Verified on main: `STONE_SHELL_ENABLED = false` (src/core/data/arcade-traps.ts:267), SIM_VERSION 174.
 
-- **Remaining (2026-12-10):** dark sim done behind `STONE_SHELL_ENABLED = false` (see [signature-slot3-rokcore-dark](../done/signature-slot3-rokcore-dark.md)); still to do: flip the flag with SIM_VERSION bump and re-recorded goldens, AI usage rule, view painter, Help text, balance pass.
-- **Progress (2026-12-10):** the announcer now has a broken-trap line, see [announcer-trap-broken-line](../done/announcer-trap-broken-line.md).
-- **Progress (2026-12-10):** AI plant on an incoming shot is in, dark behind `ARCADE_AI_SHELL_ON = false`, see [rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md); still open: flag flip, ability-usage coverage test, view, Help, balance.
-- **Progress (2026-12-10):** Help text text and helper landed, see [signature-trap-guide-text](../done/signature-trap-guide-text.md).
-- **Progress (2026-12-10):** HUD trap names for the five remaining owners landed, see [kit-names-signature-trap-remaining-five](../done/kit-names-signature-trap-remaining-five.md).
-- **Progress (2026-12-10):** balance measured with both flags flipped locally: GO against the 5pp gate in 1v1 and 2v2 (rokcore +3.6pp 1v1, the biggest move), see [rokcore-stone-shell-balance-measure](../done/rokcore-stone-shell-balance-measure.md); still open: flag flip with SIM bump and goldens, ability-usage coverage test, view.
+## Remaining (sim yes)
 
-- 2026-12-11: Stone Shell 2v2 at 64 seeds: GO, largest move rokcore +1.7pp, stalemates 0, timeouts 0 ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)).
-- 2026-12-11 progress: Guide text is built (`SIGNATURE_TRAP_TEXT` in src/core/data/text-ids.ts, src/ui/screens/guide-data.ts, done idea [signature-trap-guide-text](../done/signature-trap-guide-text.md)); of the Help text item only counterplay wording ([signature-trap-guide-counterplay](../done/signature-trap-guide-counterplay.md)) and the flag exports ([trap-flags-core-export](../done/trap-flags-core-export.md)) remain.
-- 2026-12-11 progress: standalone Stone Husk painter `src/game/fx/stone-husk-paint.ts` (poses cast/idle/trigger/death, death fade, static reduced-motion pose) landed unhooked (work package rokcore-trap-painter); hook into `paintTrap` is done (the `husk` branch, tested in src/game/fx/trap-paint-moth.test.ts); only the flag flip remains.
-
-- Refresh 2026-12-12: verified shipped, dark: painter (painter hooked in `paintTrap` (src/game/fx/trap-paint.ts) with [stone-husk-paint.ts](../../src/game/fx/stone-husk-paint.ts); hook-up is done, `husk` branch), AI plant ([rokcore-shell-ai-plant](../done/rokcore-shell-ai-plant.md), match tests [ai-shell-chime-match-tests](../done/ai-shell-chime-match-tests.md)), balance GO ([rokcore-stone-shell-2v2-64seed](../done/rokcore-stone-shell-2v2-64seed.md)), Guide text in `SIGNATURE_TRAP_TEXT` (src/core/data/text-ids.ts, [signature-trap-guide-text](../done/signature-trap-guide-text.md)). Stale: AI rule, view painter, balance pass, ability-usage coverage. Open: Open: flip the flag with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit); Help (`enabledSignatureHeroes` in src/ui/screens/signature-traps.ts has no shell flag, so rokcore is left out; blocked by [trap-flags-core-export](../done/trap-flags-core-export.md)).
-
-- Remaining (verified 2026-12-15): flip the flag with a SIM_VERSION bump (SIM_VERSION is now 166, src/core/version.ts:499; rechecked 2026-12-16) and re-recorded goldens/baselines (reason stated in the commit); core flag still false (src/core/data/arcade-traps.ts:267 STONE_SHELL_ENABLED, ARCADE_AI_SHELL_ON false at arcade-shell.ts:7) is the flag flip, held by the sim hold.
+- Flip `STONE_SHELL_ENABLED` and `ARCADE_AI_SHELL_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
+- Help: `enabledSignatureHeroes` (src/ui/screens/signature-traps.ts) has no shell flag, so rokcore is left out until the flag is read there.

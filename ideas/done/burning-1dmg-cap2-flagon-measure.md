@@ -6,7 +6,7 @@ priority: medium
 
 # Burning 1 dmg / stack cap 2 vs flag-on control, 2v2 (measurement only, no sim change)
 
-Closes the owed "1 dmg cap-2 mix + 16-seed flag-on 2v2 control" from [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (Progress 2026-12-10). Tree at fdc1d06f3: burning is `OT_SPECS[0]` in `src/core/data/arcade.ts` (amount 2 per pulse, 25-tick period, 100 ticks, `maxStacks` 3, stack refresh); `withOverTime` is not enabled by `tools/sim/run-match-sim.ts`, so both arms below force it on.
+Closes the owed "1 dmg cap-2 mix + 16-seed flag-on 2v2 control" from [hot-dot-abilities](hot-dot-abilities.md) (Progress 2026-12-10). Tree at fdc1d06f3: burning is `OT_SPECS[0]` in `src/core/data/arcade.ts` (amount 2 per pulse, 25-tick period, 100 ticks, `maxStacks` 3, stack refresh); `withOverTime` is not enabled by `tools/sim/run-match-sim.ts`, so both arms below force it on.
 
 ## What was compared
 
