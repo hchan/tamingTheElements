@@ -1,7 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { E2E_FULL_FLAGS, tierSpecEnv } from '../../tools/ci/nightly-e2e-flags';
+import { e2eFullFlags, tierSpecEnv } from '../../tools/ci/nightly-e2e-flags';
 import { passthroughEnv } from '../../tools/ci/e2e-route-env';
 
 // idea nightly-e2e-full-flags-1222: rotating specs run every case only under TTE_E2E_*_FULL; the weekly rest run sets them, the nightly does not.
@@ -9,7 +9,7 @@ const dir = join(__dirname, '..', 'e2e');
 const used = new Set<string>();
 for (const f of readdirSync(dir)) {
   if (!f.endsWith('.spec.ts')) continue;
-  for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/TTE_E2E_[A-Z0-9]+_FULL/g)) used.add(m[0]);
+  for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/\bTTE_E2E_[A-Z0-9_]+_FULL\b/g)) used.add(m[0]);
 }
 
 describe('nightly e2e full flags', () => {
@@ -28,7 +28,19 @@ describe('nightly e2e full flags', () => {
   it('the submit hands tierSpecEnv(tier) to the router call', () => {
     expect(readFileSync(join(__dirname, '..', '..', 'tools', 'ci', 'nightly-e2e.ts'), 'utf8')).toContain('tierSpecEnv(tier));');
   });
-  it('the constant lists only well-formed flag names', () => {
-    for (const f of E2E_FULL_FLAGS) expect(f).toMatch(/^TTE_E2E_[A-Z0-9]+_FULL$/);
+  it('derives only well-formed flag names, sorted', () => {
+    const flags = e2eFullFlags();
+    for (const f of flags) expect(f).toMatch(/^TTE_E2E_[A-Z0-9_]+_FULL$/);
+    expect(flags).toEqual([...flags].sort());
+  });
+  it('a new flag in a spec or support file is picked up with no list edit (idea nightly-e2e-full-flags-auto-1223)', () => {
+    const root = join(__dirname, '..', '..', '.scratch', 'nightly-e2e-full-flags-auto-1223', 'fixture');
+    mkdirSync(join(root, 'tests', 'e2e', 'support'), { recursive: true });
+    writeFileSync(join(root, 'tests', 'e2e', 'a.spec.ts'), 'if (process.env.TTE_E2E_NEW_THING_FULL) {}\nTTE_E2E_NEW_THING_FULL;\n');
+    writeFileSync(join(root, 'tests', 'e2e', 'support', 'h.ts'), "const x = 'TTE_E2E_AAA_FULL';\n");
+    expect(e2eFullFlags(root)).toEqual(['TTE_E2E_AAA_FULL', 'TTE_E2E_NEW_THING_FULL']);
+    expect(tierSpecEnv('rest', root)).toEqual({ TTE_E2E_AAA_FULL: '1', TTE_E2E_NEW_THING_FULL: '1' });
+    expect(tierSpecEnv('important', root)).toEqual({});
+    expect(tierSpecEnv('full', root)).toEqual({});
   });
 });
