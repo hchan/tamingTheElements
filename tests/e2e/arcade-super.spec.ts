@@ -21,6 +21,16 @@ interface SuperFx {
   fighters: unknown[];
 }
 
+// One page serves all three tests (a new context and cold chunk cache per test cost more than the checks): each test navigates
+// afresh, so every arena is new; the reduced-motion emulation of the first test is reset at its end.
+let page: Page;
+test.beforeAll(async ({ browser }) => {
+  page = await browser.newPage();
+});
+test.afterAll(async () => {
+  await page.close();
+});
+
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const superFx = (page: Page): Promise<SuperFx | undefined> => page.evaluate<SuperFx | undefined>(`window.__TTE__.arena.superFx()`);
 
@@ -45,7 +55,7 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
   })()`);
 }
 
-test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async ({ page }) => {
+test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async () => {
   // One arena boot serves three checks: the full cinematic, then the same page with the OS reduced-motion preference
   // (re-read live, as in move-backward), and the listener count across both casts.
   const errors = collectErrors(page);
@@ -91,10 +101,11 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   expect(r?.bandAlpha).toBe(1);
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(errors).toEqual([]);
 });
 
-test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async ({ page }) => {
+test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async () => {
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
@@ -116,7 +127,7 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   expect(errors).toEqual([]);
 });
 
-test('Classic: the super bit does nothing and no cinematic shows', async ({ page }) => {
+test('Classic: the super bit does nothing and no cinematic shows', async () => {
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo', 5);
   await frames(page);
