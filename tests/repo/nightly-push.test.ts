@@ -340,19 +340,27 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
             const g = gates[Math.min(i++, gates.length - 1)] ?? { code: 0, stdout: '' };
             return { ...g, stderr: '' };
           }
+          if (`${cmd} ${args.join(' ')}`.startsWith('corepack pnpm exec vitest run ')) {
+            calls.push(`rerun ${args.slice(4).join(' ')}`);
+            const g = gates[Math.min(i++, gates.length - 1)] ?? { code: 0, stdout: '' };
+            return { ...g, stderr: '' };
+          }
           return base(cmd, args, cwd, env, t);
         },
       };
     };
-    it('a timeout-only red at high load re-runs the gate once; a green re-run pushes', () => {
+    const reruns = (): string[] => calls.filter((c) => c.startsWith('rerun '));
+    it('a timeout-only red at high load reruns only the timed-out files; a green re-run pushes', () => {
       main(['collect-and-fix'], withGates([{ code: 1, stdout: TIMEOUT_OUT }, { code: 0, stdout: '' }], 129));
-      expect(gates()).toHaveLength(2);
+      expect(gates()).toHaveLength(1);
+      expect(reruns()).toEqual(['rerun src/core/a.test.ts']);
       expect(pushStatus()).toMatchObject({ pushed: true });
       expect(out).toContain('load-induced timeout');
     });
-    it('still red after the one re-run: not pushed, labelled load-induced timeout, exactly two gates', () => {
+    it('still red after the one re-run: not pushed, labelled load-induced timeout, one gate and one targeted rerun', () => {
       main(['collect-and-fix'], withGates([{ code: 1, stdout: TIMEOUT_OUT }], 129));
-      expect(gates()).toHaveLength(2);
+      expect(gates()).toHaveLength(1);
+      expect(reruns()).toHaveLength(1);
       expect(pushStatus().pushed).toBe(false);
       expect(pushStatus().blockers.join('\n')).toContain('load-induced timeout');
     });
