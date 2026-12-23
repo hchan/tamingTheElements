@@ -20,7 +20,13 @@ async function canvasShot(page: Page, path: string): Promise<Buffer> {
 }
 const FRAMES = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';
 
-for (const [element, hero, stage] of CASES) {
+// Cost (e2e-floor-contrast-rotate-1222): each element case boots the arcade and takes SwiftShader shots (about 80 s each). By default
+// only ONE of the four runs per night, rotating by UTC day as hero-portrait-shot.spec.ts does, so every element is checked at least
+// once every 4 nights (the earth case keeps the trap-telegraph shots). TTE_E2E_FLOOR_FULL=1 or SHOT_DIR runs all four.
+const FULL = process.env['TTE_E2E_FLOOR_FULL'] === '1' || process.env['SHOT_DIR'] !== undefined;
+const SLOT = Number(process.env['TTE_E2E_FLOOR_SLOT'] ?? Math.floor(Date.now() / 86_400_000) % CASES.length);
+CASES.forEach(([element, hero, stage], i) => {
+  if (!FULL && i !== SLOT) return;
   test(`floor contrast shots on the arcade ${element} stage`, async ({ page }, info) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
@@ -73,7 +79,7 @@ for (const [element, hero, stage] of CASES) {
     }
     expect(errors).toEqual([]);
   });
-}
+});
 
 // Border / veil tuning shots (ideas/done/terrain-border-and-veil-tuning-shots.md): the same idle tick per stage with the
 // patch border on and off, and the air stage with the veil at 0 / 0.32 / 0.5 (dev/test-only window.__TTE_TERRAIN_TUNE__).
