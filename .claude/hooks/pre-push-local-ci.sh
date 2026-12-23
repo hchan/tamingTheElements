@@ -77,9 +77,14 @@ fi
 BUDGET="${TTE_PUSH_HOOK_BUDGET_SEC:-840}"
 gpid=""
 wpid=""
+# kill_tree <pid>: TERM the process group when the pid leads one, else the pid itself (a failed group kill must never be the only path)
+kill_tree() {
+  kill -TERM -- "-$1" 2>/dev/null || kill -TERM "$1" 2>/dev/null
+  return 0
+}
 cleanup() {
-  [ -n "$wpid" ] && kill -TERM -- "-$wpid" 2>/dev/null
-  [ -n "$gpid" ] && kill -TERM -- "-$gpid" 2>/dev/null
+  [ -n "$wpid" ] && kill -TERM "$wpid" 2>/dev/null
+  [ -n "$gpid" ] && kill_tree "$gpid"
   return 0
 }
 trap cleanup EXIT
@@ -98,11 +103,22 @@ run_step() {
     ( cd "$top" && exec "${PN[@]}" run --silent "$@" ) </dev/null >>"$log" 2>&1 &
   fi
   gpid=$!
-  ( sleep "$left"; kill -TERM -- "-$gpid" 2>/dev/null; sleep 5; kill -KILL -- "-$gpid" 2>/dev/null ) >/dev/null 2>&1 &
+  # Watchdog: it owns its sleep and ends it on TERM, so stopping it needs only its pid (no process-group semantics: a missed
+  # group kill left `wait` blocked for the whole budget and the harness TERM turned the hook into exit 143, prepush-hook-143-flake-1222).
+  (
+    sp=""
+    trap '[ -n "$sp" ] && kill "$sp" 2>/dev/null; exit 0' TERM
+    sleep "$left" & sp=$!
+    wait "$sp" || exit 0
+    kill -TERM -- "-$gpid" 2>/dev/null || kill -TERM "$gpid" 2>/dev/null
+    sleep 5 & sp=$!
+    wait "$sp" || exit 0
+    kill -KILL -- "-$gpid" 2>/dev/null || kill -KILL "$gpid" 2>/dev/null
+  ) >/dev/null 2>&1 &
   wpid=$!
   wait "$gpid"
   local rc=$?
-  kill -TERM -- "-$wpid" 2>/dev/null
+  kill -TERM "$wpid" 2>/dev/null
   wait "$wpid" 2>/dev/null
   gpid=""
   wpid=""
