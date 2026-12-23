@@ -35,6 +35,7 @@ import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
 import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
+import { missingLineSpecs } from './e2e-route-spec-line';
 import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
@@ -42,6 +43,7 @@ import { registerBgjob } from './e2e-bgjob';
 import { headMismatchTag, headWarnAtSubmit, ranOnTail, shaMismatch } from './e2e-run-sha';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { appendE2eRed } from './e2e-red-inbox';
+import { callerJobEnv } from './e2e-route-env';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
@@ -213,7 +215,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     if (info.badSha) info.badRanSha = note.ran;
     code = shaGate(code, info.badSha);
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.submitted ? `raw-${note.submitted}` : 'unknown'}${note.id && note.submitted && note.id.replace(/^raw-/, '') !== note.submitted ? ` [server reused ${note.id}: sha and time are that run's]` : ''}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -380,6 +382,11 @@ export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin:
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
   try {
     const p = parseArgs(argv);
+    const gone = missingLineSpecs(p.rest, cwd);
+    if (gone.length) throw new LineFilterError(`spec file not found for ${gone.join(' ')} (a :LINE suffix needs an existing spec file; exit ${String(LINE_FILTER_EXIT)})`);
+    const jobEnv = callerJobEnv(env);
+    if (Object.keys(jobEnv).length > 0) p.jobEnv = jobEnv;
+    if (p.fresh && !p.rest.includes('--list')) process.stderr.write('e2e fresh: yes (reuse disabled)\n');
     const alias = remoteAlias(env, cwd);
     const r = route(p, env, alias);
     if (r.where === 'refuse') throw new UsageError(r.why);

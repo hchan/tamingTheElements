@@ -8,7 +8,7 @@ size: S
 
 # hard-spread-report-tool
 
-Goal: hard-ai-spread step 2 prep: a tool that reads two or more `run-match.ts --tournament --json` outputs (one per seed set) and prints per-hero win rate per set and average, the sd/min/max per set and averaged, and over-played (above 65 on every set) / under-played (below 35 on every set) lists, so the hand-built tables in ideas/brainstorm/hard-ai-spread.md are reproducible after the level-5 AI pass.
+Goal: hard-ai-spread step 2 prep: a tool that reads two or more `run-match.ts --tournament --json` outputs (one per seed set) and prints per-hero win rate per set and average, the sd/min/max per set and averaged, and over-played (above 65 on every set) / under-played (below 35 on every set) lists, so the hand-built tables in ideas/done/hard-ai-spread.md are reproducible after the level-5 AI pass.
 
 Files: tools/sim/hard-spread.ts (new), tools/sim/hard-spread.test.ts (new)
 

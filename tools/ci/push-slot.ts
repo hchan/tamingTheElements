@@ -29,6 +29,8 @@ import { readPrecheckChecked, type PrecheckCorrupt, type PrecheckStatus } from '
 import { appendPushRun, dispatchPages, describePush, nightVerdict, pushCleanNight, pushLastGreen, pushOutcomeBlocker, pushOutcomeOk, pushReason, pushRoute, pushStatusPath, pushThroughPusher, readPushStatus, type PushDeps, type PushSlot, type PushStatus } from './nightly-push';
 import type { NightVerdict } from './nightly-push-history';
 import type { NightlyStatus } from './nightly-status';
+import { onDemandGateDecision, nightKey, readOnDemandNight, recordOnDemandNight } from './push-slot-ondemand';
+import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 
 export const PUSH_SLOT_WT_REL = join('.scratch', 'push-slot-wt');
 /** Slot 23 waits at most this long for tonight's precheck. */
@@ -77,6 +79,24 @@ export interface SlotDeps {
   waitForPrecheck: (maxMs: number) => boolean;
   /** Evidence reasons against pushing `sha` (tools/ci/evidence.ts explain); [] means it counts, a red-spec re-verify included. Absent: no re-verify push. */
   explain?: (sha: string) => readonly string[];
+  /** Submits one on-demand PC gate:commit (pc:gate submit --force). Absent: never submits. */
+  submitGate?: () => void;
+}
+
+/** A refusal caused only by an open PC red with no descendant green: submit one on-demand gate per night (recorded) so the next slot can push. */
+export function maybeSubmitOnDemandGate(d: SlotDeps): void {
+  const p = d.push;
+  const s = readPushStatus(p.statusDir);
+  if (!d.submitGate || !s || s.pushed) return;
+  const git = (...a: string[]): boolean => p.run('git', a, p.repo, p.env).code === 0;
+  let rows: ReturnType<typeof readLedger> = [];
+  try { rows = readLedger(join(p.statusDir, LEDGER_FILE)); } catch { /* no ledger */ }
+  const night = nightKey(nightStartMs(p.now().getTime()));
+  const dec = onDemandGateDecision({ blockers: s.blockers, rows, isAncestor: (a, b) => git('merge-base', '--is-ancestor', a, b), night, recordedNight: readOnDemandNight(p.statusDir) });
+  if (dec.action !== 'submit') return;
+  recordOnDemandNight(p.statusDir, night);
+  p.out('push slot: refused on an open PC gate red only; submitting one on-demand PC gate (pc:gate submit --force)\n');
+  try { d.submitGate(); } catch { /* best effort */ }
 }
 
 function record(d: PushDeps, slot: PushSlot, verdict: NightVerdict, sha: string, pushed: boolean, blockers: string[], untestedLocal = 0): void {
@@ -162,6 +182,12 @@ function attempt23(d: SlotDeps): number {
 
 /** One push attempt for `slot`. Returns 0 (the outcome is in the slot-tagged status and ledger row). */
 export function pushSlot(d: SlotDeps, slot: PushSlot, startMs: number): number {
+  const rc = pushSlotInner(d, slot, startMs);
+  if (slot !== '05') maybeSubmitOnDemandGate(d);
+  return rc;
+}
+
+function pushSlotInner(d: SlotDeps, slot: PushSlot, startMs: number): number {
   const p = d.push;
   // A PC-green candidate ends the wait too: waiting for a precheck that the PC freeze never produces cost the 23:00 slot.
   const precheckDone = (): boolean => precheckIsTonight(readPrecheckOnly(p.statusDir), p.now().getTime()) || precheckCorrupt(p.statusDir) !== undefined || (slot === '23' && 'sha' in pick23(p));
@@ -229,6 +255,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
       const tree = push.run('git', ['rev-parse', `${sha}^{tree}`], repo, process.env).stdout.trim();
       return explainEvidence({ sha, tree }, readEvidence(defaultEvidencePath(common)));
     },
+    submitGate: () => void spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pc-gate.ts', 'submit', '--force'], { cwd: repo, stdio: 'inherit' }),
     waitForPrecheck: (maxMs) => spawnSync('sh', ['tools/ci/wait-until.sh', '--timeout', String(Math.floor(maxMs / 1000)), '--interval', String(PRECHECK_WAIT_INTERVAL_S), '--', 'corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/push-slot.ts', '--slot', slot, '--probe'], { cwd: repo, stdio: 'inherit' }).status === 0,
   };
   return pushSlot(deps, slot, Date.now());

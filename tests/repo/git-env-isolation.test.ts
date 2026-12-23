@@ -30,6 +30,20 @@ describe('git env isolation for repo tests', () => {
     expect(Object.keys(env).filter((k) => k.startsWith('GIT_CONFIG_KEY_'))).toEqual(['GIT_CONFIG_KEY_0']);
   });
 
+  it('a commit with no -c identity works even where git cannot auto-detect one (the Linux PC; Mac hostnames hide it)', () => {
+    mkdirSync('.scratch', { recursive: true });
+    const d = mkdtempSync(join(process.cwd(), '.scratch', 'ident-'));
+    try {
+      const env = { ...process.env, GIT_CONFIG_PARAMETERS: "'user.useConfigOnly=true'" };
+      const git = (...a: string[]): string => execFileSync('git', a, { cwd: d, env, encoding: 'utf8', timeout: 60_000 });
+      git('init', '-q', '-b', 'main');
+      git('commit', '-q', '--allow-empty', '--no-gpg-sign', '-m', 'x');
+      expect(git('log', '-1', '--format=%ae')).toBe('tte-test@example.invalid\n');
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
   it('a git push to the real origin URL is rewritten to a dead path, never sent', () => {
     const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8', timeout: 60_000 }).trim();
     const out = execFileSync('git', ['ls-remote', '--get-url', 'origin'], { encoding: 'utf8', timeout: 60_000 }).trim();

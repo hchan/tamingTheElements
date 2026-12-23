@@ -65,6 +65,7 @@ import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested'; import { applyOverlap } from './pool-next-queued'; import { chainSuccessorOf } from './pool-claim-chain';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, movableUnmoved, heldDoneLine, type SimFlag, blockerKind, type BlockerKind, classifyIdea, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 import { blockingSleep } from '../sleep';
+import { strandedHint } from './pool-check-mq-next';
 import { claimDoneReason, doneReason, mergedOnMain, mergedUnmoved, readyDoneReason, shippedReason, staleLocation } from './pool-check-done-reason';
 
 export const EXIT_DONE = 10;
@@ -139,7 +140,9 @@ export function classedCandidates(
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
   const doneSlugs = new Set(names(join(top, 'ideas/done')));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: inferSim(text.get(slug) ?? '') }));
+  // High first, then medium, then low/unset; the sort is stable, so slugs stay alphabetical within a priority.
+  const rank = (slug: string): number => ({ high: 0, medium: 1 } as Record<string, number>)[/^priority:\s*(\w+)/im.exec(text.get(slug) ?? '')?.[1]?.toLowerCase() ?? ''] ?? 2;
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).sort((a, b) => rank(a) - rank(b)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: inferSim(text.get(slug) ?? '') }));
 }
 
 /** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */
@@ -479,6 +482,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
   if (v.code === EXIT_PACING && p.claim && p.wait) console.error(`launch pacing: still refused after waiting ${String(Math.round(((v as { waitedMs?: number }).waitedMs ?? 0) / 1000))} s (cap ${String(WAIT_CAP_MS / 1000)} s); claim NOT recorded, exit 19`);
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief) || isSimBlocked(ideaText), reason: done ?? v.busy ?? 'launchable' }));
+  const hint = strandedHint(done, p.brief.slug, (b, f) => git(['show', `${b}:${f}`])); if (hint) console.error(hint);
   return v.code;
 }
 

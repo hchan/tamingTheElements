@@ -1,8 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { cleanEnv, needsCleanTree, vitestArgs, withCleanWorktree } from '../../tools/ci/clean-tree-test';
+import { cleanEnv, needsCleanTree, vitestArgs, syncCleanTree, withCleanWorktree, type TreeGit } from '../../tools/ci/clean-tree-test';
 import { appendRun, readRuns, type RunRow } from '../../tools/ci/run-ledger';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
@@ -33,21 +32,55 @@ describe('clean-tree-test planning', () => {
 });
 
 describe('clean worktree', () => {
-  it('hides an untracked file that exists in place, and removes the temp worktree afterwards', () => {
+  it('hides an untracked file that exists in place, and leaves a reusable worktree', () => {
     const untracked = join(scratch, 'untracked-fixture.txt');
     writeFileSync(untracked, 'only here');
     // A fixture test that reads a file by repo-relative path: passes in place, fails in the clean tree.
     const rel = `.scratch/${scratch.split('/').pop() ?? ''}/untracked-fixture.txt`;
     expect(existsSync(join(ROOT, rel))).toBe(true);
-    let tree = '';
-    const seen = withCleanWorktree(ROOT, (dir) => { tree = dir; return existsSync(join(dir, rel)); });
-    expect(seen).toBe(false);
-    expect(existsSync(tree)).toBe(false);
-    expect(execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 })).not.toContain(tree);
+    expect(withCleanWorktree(ROOT, (dir) => existsSync(join(dir, rel)))).toBe(false);
+    // Second run reuses the dir, and a stray file written into it last time is gone.
+    const tree = join(ROOT, '.scratch/clean-tree/tree');
+    writeFileSync(join(tree, 'stray.txt'), 'x');
+    expect(withCleanWorktree(ROOT, (dir) => existsSync(join(dir, 'stray.txt')))).toBe(false);
   });
 
   it('contains tracked files of HEAD', () => {
     expect(withCleanWorktree(ROOT, (dir) => existsSync(join(dir, 'tools/ci/run-ledger.ts')))).toBe(true);
+  });
+});
+
+describe('syncCleanTree', () => {
+  const fake = (valid: boolean, failCheckout = false): { g: TreeGit; calls: string[] } => {
+    const calls: string[] = [];
+    const g: TreeGit = {
+      valid: () => valid,
+      run: (cwd, args) => {
+        calls.push(args.join(' '));
+        if (failCheckout && args[0] === 'checkout') throw new Error('broken');
+      },
+    };
+    return { g, calls };
+  };
+  const dir = join(scratch, 'fake-tree');
+
+  it('uses checkout and clean (no add) when the dir is a valid worktree', () => {
+    const { g, calls } = fake(true);
+    expect(syncCleanTree('/r', dir, 'abc', g)).toBe('reused');
+    expect(calls).toEqual(['checkout --detach --force abc', 'clean -fdx -e node_modules']);
+  });
+
+  it('adds a fresh worktree when the dir is missing or invalid', () => {
+    const { g, calls } = fake(false);
+    expect(syncCleanTree('/r', dir, 'abc', g)).toBe('added');
+    expect(calls).toContain(`worktree add --detach ${dir} abc`);
+    expect(calls.some((c) => c.startsWith('checkout'))).toBe(false);
+  });
+
+  it('falls back to remove + add when checkout fails', () => {
+    const { g, calls } = fake(true, true);
+    expect(syncCleanTree('/r', dir, 'abc', g)).toBe('added');
+    expect(calls).toEqual(['checkout --detach --force abc', `worktree remove --force ${dir}`, 'worktree prune', `worktree add --detach ${dir} abc`]);
   });
 });
 

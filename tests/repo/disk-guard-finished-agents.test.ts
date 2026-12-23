@@ -54,8 +54,11 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
       }
       const env = {
         ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), T1_GB: '999', DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        // Hermetic on any host and under PC gate load: a fake `df -k` (no macOS-only path) and tier budgets past the poll count a loaded run needs.
+        DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_TIER_SEC: '110', DISK_GUARD_TIER1_SEC: '110',
       };
       writeFileSync(join(dir, 'free.txt'), '10\n');
+      writeFileSync(join(dir, 'df.txt'), 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/disk3s5 900000000 890000000 10000000 99% /System/Volumes/Data\n');
       const out = execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env, timeout: 120_000 });
       expect(out).toContain('five largest worktrees:');
       for (const n of ['agent-merged', 'agent-zero']) expect(existsSync(join(wt, n)), n).toBe(false);

@@ -140,7 +140,7 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
 export const EXIT_NOT_VERIFIED = 3;
 /** Pure: what a builder-worktree skip (no-laptop-gates) prints and exits with; a skip must never look green. */
 export const skipVerdict = (): { line: string; code: number } => ({
-  line: 'NOT VERIFIED: gate:fast skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check',
+  line: 'NOT VERIFIED: gate:fast skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check; run `corepack pnpm gate:builder-lite` instead (typecheck, depcruise, eslint and vitest of changed files)',
   code: EXIT_NOT_VERIFIED,
 });
 

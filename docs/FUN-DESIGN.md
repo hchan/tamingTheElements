@@ -1294,7 +1294,7 @@ own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/system
   guarding hero may cast. A cast with nothing to clear still spends the cooldown. State `ArcadeE.cleanseReadyAt`, per character, reset each round.
 - **Event:** `cleanse {element, team, cleared}` (element: the hero's kind 1 fire, 2 water, 3 earth, 4 air, 5 void) for the later view and audio (`playSfx('cleanse', element)`).
 - **AI:** Normal and Hard press it when rooted or slowed (`cleanseSensible`); water's elemental Cleanse defers to it while it is ready.
-- **Slot:** a common slot beside Trap and Tag, not a hero-kit slot (see `ideas/in-progress/action-bar-rethink-hero-kits.md`). No key, HUD box or animation yet (view WP).
+- **Slot:** a common slot beside Trap and Tag, not a hero-kit slot (see `ideas/brainstorm/action-bar-rethink-hero-kits.md`). No key, HUD box or animation yet (view WP).
 - **Overlap:** water's elemental (2.24) is also called Cleanse; a later WP renames it.
 
 ### 2.25 Giant heroes (Arcade, sim, SIM_VERSION 41)

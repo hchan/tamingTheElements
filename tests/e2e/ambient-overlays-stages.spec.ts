@@ -27,12 +27,17 @@ for (const [element, hero, stage] of CASES) {
       await waitFor(page, 'ambient overlay view mounted', `window.__TTE__.arena.ambientOverlay().then((s) => s !== undefined)`);
       await step(page, 91);
       const terrain = (): Promise<{ stage: number; backdrop: string } | undefined> => page.evaluate('window.__TTE__.arena.terrain()');
-      for (let i = 0; i < 4 && (await terrain())?.stage !== stage; i++) {
+      // The terrain view repaints on the next frame, not inside step(): read it only after a frame has drawn.
+      const seen = async (): Promise<{ stage: number; backdrop: string } | undefined> => {
+        await framesN(page, 3);
+        return terrain();
+      };
+      for (let i = 0; i < 4 && (await seen())?.stage !== stage; i++) {
         await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
         await step(page, 1, WEATHER);
         await step(page, 150);
       }
-      expect(await terrain()).toMatchObject({ stage, backdrop: element });
+      await expect.poll(seen, { message: `${element} stage settles` }).toMatchObject({ stage, backdrop: element });
       for (const state of STATES) {
         await overlay(page, state);
         await step(page, 20);

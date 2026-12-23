@@ -341,7 +341,8 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       }),
     jobRawState: (rawId) =>
       guarded(async () => {
-        const r = await ask(c, ['list', '--owner', c.owner]);
+        // `--all`: the owner comes from the caller's checkout, so a tick in the main checkout never sees jobs a builder worktree submitted under its own owner (printed "unknown"). Read-only; job ids are unique.
+        const r = await ask(c, ['list', '--all']);
         const rows = Array.isArray(r['jobs']) ? (r['jobs'] as Record<string, unknown>[]) : [];
         const st = rows.find((j) => j['id'] === rawName(rawId))?.['state'];
         return typeof st === 'string' ? st : undefined;

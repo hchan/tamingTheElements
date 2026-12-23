@@ -3,12 +3,17 @@ import type { LaneName } from './pc-job';
 import type { Policy } from './pc-decide';
 
 export type Kind = 'run' | 'smoke' | 'pages' | 'flake' | 'vitest-browser';
+/** Upper clamp for the router `--workers` flag. */
+export const WORKERS_MAX = 6;
+
 export interface Parsed {
   kind: Kind;
   mode: 'auto' | 'pc' | 'local';
   full: boolean;
   lane?: LaneName;
   workers?: number;
+  /** Overrides the PC lane's TTE_E2E_RETRIES (0-3) for this run. */
+  retries?: number;
   include: string[];
   fetch: string[];
   detach: boolean;
@@ -18,6 +23,10 @@ export interface Parsed {
   status: boolean;
   fallback?: Policy;
   pcOnly?: boolean;
+  /** `--fresh`: a nonce that enters the job env, hence the job key, so the server cannot dedupe or reuse an earlier green. */
+  fresh?: string;
+  /** Extra job env (TTE_E2E_GL*), set by the router from its own env. */
+  jobEnv?: Record<string, string>;
   /** Queue a run from a worktree with uncommitted tracked changes (the result is NOT proof for HEAD). */
   allowDirty?: boolean;
   rest: string[];
@@ -26,10 +35,13 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake', 'vitest-browser'];
 export class UsageError extends Error {}
-/** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
+/** A `file.spec.ts:LINE` argument whose spec file does not exist (exit LINE_FILTER_EXIT). */
 export class LineFilterError extends UsageError {}
 export const LINE_FILTER_EXIT = 98;
-const LINE_FILTER = /\.(spec|test)\.[cm]?[jt]sx?:\d+(:\d+)?$/;
+
+let freshSeq = 0;
+/** Unique per call (clock plus a process counter), so two `--fresh` runs never share a job key. */
+export const freshNonce = (): string => `${Date.now().toString(36)}-${(freshSeq++).toString(36)}`;
 
 /** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -51,7 +63,13 @@ export function parseArgs(argv: readonly string[]): Parsed {
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
     else if (a === '--pc-only') p.pcOnly = true;
+    else if (a === '--fresh') p.fresh = freshNonce();
     else if (a === '--allow-dirty') p.allowDirty = true;
+    else if (a === '--retries') {
+      const r = val(i++, a);
+      if (!/^[0-3]$/.test(r)) throw new UsageError('--retries is 0 to 3');
+      p.retries = Number(r);
+    }
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
@@ -69,11 +87,10 @@ export function parseArgs(argv: readonly string[]): Parsed {
     else if (a === '--pc-cancel') p.cancel = val(i++, a);
     else if (a === '--workers' && p.kind !== 'flake') {
       const raw = val(i++, a);
-      const n = /^[1-9]\d*$/.test(raw) ? Number(raw) : 0;
-      if (!Number.isSafeInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
-      p.workers = n;
+      const n = /^(0|[1-9]\d*)$/.test(raw) ? Number(raw) : -1;
+      if (!Number.isSafeInteger(n) || n < 0) throw new UsageError('--workers needs a non-negative integer');
+      p.workers = Math.min(WORKERS_MAX, Math.max(1, n)); // clamped 1..6; the PC has 12 cores
     } else {
-      if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
       p.rest.push(a);
     }
   }

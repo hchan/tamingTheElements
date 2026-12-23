@@ -21,6 +21,8 @@ export interface HoldFront {
   port: number;
   /** Connections currently waiting for the upstream. */
   held(): number;
+  /** Points new (and retrying) connections at another upstream port, e.g. after the preview lost its port. */
+  setUpstream(port: number): void;
   close(): Promise<void>;
 }
 
@@ -33,6 +35,7 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
   const retryMs = opts.retryMs ?? DEFAULT_RETRY_MS;
   const sockets = new Set<net.Socket>();
   let held = 0;
+  let upstreamPort = opts.upstreamPort;
 
   const server = net.createServer((client) => {
     sockets.add(client);
@@ -53,7 +56,7 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
 
     const attempt = (): void => {
       if (client.destroyed) return;
-      const up = net.connect({ host, port: opts.upstreamPort });
+      const up = net.connect({ host, port: upstreamPort });
       sockets.add(up);
       up.on('close', () => sockets.delete(up));
       up.once('connect', () => {
@@ -91,6 +94,9 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
   return {
     port,
     held: () => held,
+    setUpstream: (p) => {
+      upstreamPort = p;
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve());

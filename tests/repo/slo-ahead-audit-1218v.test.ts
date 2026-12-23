@@ -26,3 +26,15 @@ describe('slo-ahead boundaries (audit 1218v)', () => {
     expect(aheadBreachIn('SLO BREACH ahead')).toBe(false);
   });
 });
+
+describe('AHEAD_NEXT wording (rule 11 flow)', () => {
+  it('names submit --force, nightly:submit (only when none pending), then push:main <sha>, in order', () => {
+    const a = AHEAD_NEXT.indexOf('pnpm pc:gate submit --force');
+    const b = AHEAD_NEXT.indexOf('pnpm nightly:submit');
+    const c = AHEAD_NEXT.indexOf('pnpm push:main <sha>');
+    expect(a).toBeGreaterThanOrEqual(0);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(b);
+    expect(AHEAD_NEXT).toContain('only when none is pending');
+  });
+});

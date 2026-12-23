@@ -505,5 +505,11 @@
  *    Re-record reason: pax static round 2 marginal PASS, pooled pax +3.1 pp over 64 seeds; Arcade goldens and the Arcade baselines change on purpose, Classic goldens only in the simVersion header.
  * 171: Arcade only (Classic hashes unchanged). Homing gem fix (morblass-sindarosa-fireball-damage-87k-1220): a vertical homing shot no longer has its main axis eased to a crawl once its cross speed leaves 0 (the axis is now the faster one), so a Fireball under Homing can no longer hover for 1800 ticks and grow its uncapped 2%/tick damage to 22M (KNOWN-BUG:fireball-damage-cap-typo stays replicated). No state layout change.
  *    Re-record reason: homing shots on a vertical line fly differently, so Arcade runs with the Homing gem change; Classic goldens only in the simVersion header.
+ * 172: Arcade only (Classic hashes unchanged). Hard AI ease goes live (hard-ai-spread-slice-c-1221, candidate A2): `ARCADE_AI_HARD_EASE_ON` true, Hard row [10, 9, 800, 900, 900, 6, 50, 30], Hard fatigue floor 500 (was 400). Easy and Normal unchanged. No state layout change.
+ *    Re-record reason: Hard AI A2 knobs per hard-ai-spread measurement 2026-12-21 (Hard 1v1 spread sd 24.3 to 12.4); Arcade goldens and the Arcade Hard baseline change on purpose, Classic goldens only in the simVersion header.
+ * 173: Arcade only (Classic hashes unchanged). Hard lunge press (hard-ai-1v1-outliers-durrok-vortigal); Easy/Normal unchanged; no state layout change.
+ *    Re-record reason: Hard 1v1 durrok 20.6 / vortigal 22.8 below 25; goldens change only in the simVersion header (they run Normal AI), the Arcade Hard baseline changes on purpose.
+ * 174: Arcade only (Classic hashes unchanged). Delayed hyper goes live (delayed-hyper-s7-flip-1222): `DELAYED_HYPER_ENABLED` true, so a fresh Super press inside the window of a running team super chains the next living teammate's super for one bar (docs/design/delayed-hyper.md). The AI knob `ARCADE_AI_HYPER_CHAIN_ON` stays off. No state layout change.
+ *    Re-record reason: delayed hyper go-live, SIM_VERSION 174; goldens that never chain change only in the simVersion header.
  */
-export const SIM_VERSION = 171;
+export const SIM_VERSION = 174;

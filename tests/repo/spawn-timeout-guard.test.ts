@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { timeoutsAtOrAbove, unboundedSpawns } from '../../tools/ci/timeout-guard-scan';
 import { TEST_TIMEOUT_MS } from '../../vitest.config';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -10,37 +11,8 @@ const root = resolve(import.meta.dirname, '../..');
 // hangs (hook-hardening took 845 s on the PC gate and only then reported the 240 s test timeout). Every spawn call must pass
 // `timeout: <ms>` below TEST_TIMEOUT_MS, so a hung child fails fast and names itself. A call whose options are built elsewhere
 // can carry a `spawn-timeout-ok: <why>` comment inside the call. Async spawn/execFile calls are covered too (long-lived servers killed in afterEach carry `spawn-timeout-ok`). Sync offenders: none; async offenders are in ASYNC_OFFENDERS (file -> unbounded calls, measured 2026-12-14): do not add to it, add a timeout.
-const SPAWN = /\b(spawnSync|execFileSync|execSync|spawn|execFile)\(/g;
-
 const ASYNC_OFFENDERS: Record<string, number> = {
 };
-
-/** Returns the source text of each spawn call that has no `timeout` in its argument list. */
-export function unboundedSpawns(text: string): string[] {
-  const bad: string[] = [];
-  for (const m of text.matchAll(SPAWN)) {
-    let depth = 1;
-    let i = m.index + m[0].length;
-    const start = i;
-    while (i < text.length && depth > 0) {
-      const c = text[i];
-      if (c === '(') depth++;
-      else if (c === ')') depth--;
-      i++;
-    }
-    const args = text.slice(start, i - 1);
-    if (!/\btimeout\b/.test(args) && !/spawn-timeout-ok/.test(args)) bad.push(`${m[1] ?? 'spawn'}(${args.slice(0, 60).replace(/\s+/g, ' ')}`);
-  }
-  return bad;
-}
-
-/** Timeouts given as numeric literals must stay below the global test timeout. */
-export function timeoutsAtOrAbove(text: string, limitMs: number): string[] {
-  return [...text.matchAll(/\btimeout: ?([0-9_]+)\b/g)]
-    .map((m) => Number((m[1] ?? '').replaceAll('_', '')))
-    .filter((ms) => ms >= limitMs)
-    .map(String);
-}
 
 describe('spawn timeout guard', () => {
   it('flags a bare spawnSync fixture', () => {

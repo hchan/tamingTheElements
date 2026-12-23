@@ -1,7 +1,16 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
+import { runsOnDay, utcDay } from './support/day-subset';
 import { waitForArena } from './support/wait';
+
+// Cost (e2e-status-ring-rotate-1223): 458 s for the whole file on the PC. By default only a third of the CASES run per night, rotating by UTC day
+// (every case runs within RING_PARTS days). TTE_E2E_STATUS_RING_FULL=1 (weekly lane, or any SHOT_DIR screenshot run) runs all of them.
+const RING_CASES = ['state', 'tiles-left', 'tiles-right', 'tiles-tide', 'tiles-tide-motion', 'plates-lazy', 'water-slow'] as const;
+const RING_PARTS = 3;
+const RING_FULL = process.env['TTE_E2E_STATUS_RING_FULL'] === '1' || process.env['SHOT_DIR'] !== undefined;
+const RING_DAY = Number(process.env['TTE_E2E_STATUS_RING_DAY'] ?? utcDay(Date.now()));
+const runCase = (name: (typeof RING_CASES)[number]): boolean => runsOnDay(RING_CASES.indexOf(name), RING_DAY, RING_PARTS, RING_FULL);
 
 // Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/done/status-effect-ring-art.md).
 // SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
@@ -80,7 +89,7 @@ const grant = (page: Page, id: number, status: number, ticks: number): Promise<u
 
 for (const reduced of [false, true]) {
   // Trim 2026-12-20 (e2e-trim-heavy-batch2-1220): the reduced-motion pass keeps only the one test that asserts something reduced motion changes (tide-motion); the state and tile tests run once.
-  if (!reduced) test(`status rings draw, stack and clear`, async ({ page }) => {
+  if (!reduced && runCase('state')) test(`status rings draw, stack and clear`, async ({ page }) => {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
@@ -110,7 +119,7 @@ for (const reduced of [false, true]) {
   });
 
   // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide. The tide test then still timed out in the nightly at de63fb7 with 14 shots (after the sweep went reduced-only and five windows), so the tide half is split a last time (2026-12-16): 'tide' draws the tile (2 shots) and 'tide-motion' holds the ring still over six windows (6 shots). The status-ring-shots repo test guards the split.
-  for (const side of ['left', 'right', 'tide', 'tide-motion'] as const) if (reduced === (side === 'tide-motion')) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
+  for (const side of ['left', 'right', 'tide', 'tide-motion'] as const) if (reduced === (side === 'tide-motion') && runCase(`tiles-${side}`)) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
     if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -185,7 +194,7 @@ for (const reduced of [false, true]) {
 }
 
 // Long gate (no @smoke): real arena fight, about 20 s. The freeze and daze plates load lazily on first use, with no console errors.
-test('freeze and daze plates load lazily and the rings keep drawing', async ({ page }) => {
+if (runCase('plates-lazy')) test('freeze and daze plates load lazily and the rings keep drawing', async ({ page }) => {
   const errors = collectErrors(page);
   const plateUrls: string[] = [];
   page.on('response', (r) => {
@@ -237,7 +246,7 @@ async function waterFrame(page: Page, withSlow: boolean): Promise<Buffer> {
   return shot(page, withSlow ? 'water-slow' : 'water-none', me);
 }
 
-test('slow ring on the water floor draws (shot)', async ({ page }) => {
+if (runCase('water-slow')) test('slow ring on the water floor draws (shot)', async ({ page }) => {
   const errors = collectErrors(page);
   test.setTimeout(240_000);
   const bare = await waterFrame(page, false);

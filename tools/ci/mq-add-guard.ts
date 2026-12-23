@@ -1,6 +1,6 @@
 /**
  * Guard and row printer for `mq-add.sh` (run through `corepack pnpm exec tsx`, never bare `tsx`).
- *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 1 on any other failure
+ *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 80 rolled-back merge, 1 on any other failure
  *   tsx mq-add-guard.ts row <branch>               after the append: prints "row L of D, oldest Xm"
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
  * `(<slug>)` as the branch tip, and that was already on the branch at creation (reflog; later commits are its own work): a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
@@ -8,11 +8,16 @@
  *                                                  `## Files` brief, eslint errors and red touched tests. `MQ_ADD_SKIP_CHECKS=1` skips.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
-import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
+import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea-checks';
+import { rolledBackRefusal } from './rolled-back-merges';
+import { timeoutGuardViolations } from './timeout-guard-scan';
+import { treeGuardTests } from './mq-add-tree-guards';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -110,11 +115,41 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** file:line + rule lines of the three cheap timeout guards (no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard) for the changed test files; `read` returns a file's content on the branch. */
+export function timeoutGuardRefusals(changed: string[], read: (f: string) => string, globalMs: number): string[] {
+  return changed.filter((f) => /\.test\.ts$/.test(f)).flatMap((f) => timeoutGuardViolations(f, read(f), globalMs));
+}
+
+export { SOURCE_GUARD_TESTS, TREE_GUARD_TESTS, treeGuardTests } from './mq-add-tree-guards';
+
+/** Every `tests/repo/*idea*.test.ts` in the tree (a hand-picked list missed src-idea-paths and got a branch reverted three times). */
+export function listIdeaTests(repo = '.'): string[] {
+  const dir = join(repo, 'tests/repo');
+  return existsSync(dir) ? readdirSync(dir).filter((n) => /idea.*\.test\.ts$/.test(n)).sort().map((n) => `tests/repo/${n}`) : [];
+}
+
+/** The idea tests to run (one vitest call) when any changed path is under ideas/, docs/, tests/e2e/, src/game/ or src/ui/, or is tools/ci/known-red.json, else []. `list` is injectable for tests. */
+export function ideaLinkTests(changed: string[], list: () => string[] = () => listIdeaTests()): string[] {
+  return changed.some((f) => /^(ideas\/|tests\/e2e\/|docs\/|src\/game\/|src\/ui\/)/.test(f) || f === 'tools/ci/known-red.json') ? list() : [];
+}
+
 /** 1-based row of `branch` in the queue text (first TAB field), or 0 when it is not queued. */
 export function queuedPosition(queueText: string, branch: string): number {
   const rows = queueText.split('\n').filter((l) => l !== '');
   return rows.findIndex((l) => l.split('\t')[0] === branch) + 1;
 }
+
+/** Queue text with the branch's non-fix row rewritten in place as a `--fix` row (subject kept unless one is given) and its 1-based position; undefined when not queued or already a fix row. */
+export function upgradeQueuedRow(queueText: string, branch: string, subject: string | undefined): { text: string; pos: number } | undefined {
+  const pos = queuedPosition(queueText, branch);
+  if (pos === 0) return undefined;
+  const lines = queueText.split('\n').filter((l) => l !== '');
+  const up = upgradeToFix(lines, branch, subject ?? parseQueueLine(lines[pos - 1] as string).subject);
+  return up ? { text: up.map((l) => `${l}\n`).join(''), pos } : undefined;
+}
+
+/** Internal exit code of `dup --fix` meaning the queued row was upgraded (mq-add.sh maps it to exit 0). */
+export const MQ_ADD_UPGRADED = 100;
 
 /** Exit code of the already-queued refusal. */
 export const MQ_ADD_ALREADY_QUEUED = 4;
@@ -132,6 +167,9 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const refusal = existsSync(f) ? revertedRefusal(repo, branch, readFileSync(f, 'utf8')) : undefined;
         if (refusal) { console.error(refusal); process.exit(MQ_ADD_STRAY_COMMITS); }
       }
+      // MQ_ADD_ALLOW_REVERTED=1 is the one deliberate re-entry override: it skips both the recorded-revert and the rolled-back-merge checks.
+      const rolledBack = process.env.MQ_ADD_ALLOW_REVERTED === '1' ? undefined : rolledBackRefusal(repo, branch);
+      if (rolledBack) { console.error(rolledBack); process.exit(MQ_ADD_ROLLED_BACK_MERGE); }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
@@ -148,11 +186,21 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (warn) console.error(warn);
       const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
       const slug = commits[0] ? slugTag(commits[0].subject) : undefined;
+      const rowSubject = process.argv[5] || (commits[0] ? `Merge ${commits[0].subject}` : '');
+      const brainstormRefusal = brainstormSubjectRefusal(branch, rowSubject, changed, (s) => spawnSync('git', ['cat-file', '-e', `${branch}:ideas/brainstorm/${s}.md`], { cwd: repo, timeout: 30_000 }).status === 0);
+      if (brainstormRefusal) { console.error(brainstormRefusal); process.exit(CHECKS_REFUSED); }
       const idea = slug ? changed.find((f) => /^ideas\/[^/]+\//.test(f) && f.endsWith(`/${slug}.md`)) : undefined;
       if (idea) {
         const text = git(repo, 'show', `${branch}:${idea}`);
         const bad = outsideBrief(changed, briefPaths(text));
         if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: files outside the brief (${idea}):\n${bad.map((f) => `  ${f}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
+      }
+      const tests0 = changed.filter((f) => /\.test\.ts$/.test(f));
+      if (tests0.length > 0) {
+        let ms = 240_000;
+        try { ms = Number(/const TEST_TIMEOUT_MS = ([\d_]+);/.exec(git(repo, 'show', `${branch}:vitest.config.ts`))?.[1]?.replaceAll('_', '')) || ms; } catch { /* no config on the branch: default */ }
+        const bad = timeoutGuardRefusals(tests0, (f) => git(repo, 'show', `${branch}:${f}`), ms);
+        if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: cheap test-timeout guards would fail post-merge (tests/repo/no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard):\n${bad.map((b) => `  ${b}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
       }
       // eslint and vitest run only in the branch's own worktree (cwd = repo = this checkout).
       if (git(repo, 'rev-parse', '--show-toplevel').trim() === resolve(process.cwd()) && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) {
@@ -161,10 +209,22 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const run = (cmd: string[]): number => spawnSync('corepack', ['pnpm', '-s', 'exec', ...cmd], { cwd: repo, stdio: 'inherit', timeout: 600_000 }).status ?? 1;
         if (ts.length > 0 && run(['eslint', ...ts]) !== 0) { console.error(`mq-add: REFUSED ${branch}: eslint failed on changed files`); process.exit(CHECKS_REFUSED); }
         if (tests.length > 0 && run(['vitest', 'run', ...tests]) !== 0) { console.error(`mq-add: REFUSED ${branch}: touched tests failed`); process.exit(CHECKS_REFUSED); }
+        for (const g of treeGuardTests(changed, (f) => existsSync(join(repo, f)))) {
+          if (run(['vitest', 'run', g]) !== 0) { console.error(`mq-add: REFUSED ${branch}: tree guard test failed: ${g}`); process.exit(CHECKS_REFUSED); }
+        }
+        const ideaRefusal = ideaChecks(branch, changed, realRunners(repo));
+        if (ideaRefusal) { console.error(ideaRefusal); process.exit(CHECKS_REFUSED); }
+        const links = ideaLinkTests(changed, () => listIdeaTests(repo));
+        if (links.length > 0 && run(['vitest', 'run', ...links]) !== 0) { console.error(`mq-add: REFUSED ${branch}: idea-link test failed (one of: ${links.join(', ')})`); process.exit(CHECKS_REFUSED); }
       }
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
-      const pos = existsSync(queueFile) ? queuedPosition(readFileSync(queueFile, 'utf8'), branch) : 0;
+      const text = existsSync(queueFile) ? readFileSync(queueFile, 'utf8') : '';
+      const pos = queuedPosition(text, branch);
+      if (process.argv[4] === '--fix') {
+        const up = upgradeQueuedRow(text, branch, process.argv[5] || undefined);
+        if (up) { writeFileSync(queueFile, up.text); console.log(`mq-add: ${branch} upgraded to --fix (row ${up.pos} of ${up.text.split('\n').filter(Boolean).length}, runs first)`); process.exit(MQ_ADD_UPGRADED); }
+      }
       if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();

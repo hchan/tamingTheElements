@@ -31,6 +31,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 import { parseRedmainStatus } from './redmain-fix-logic';
+import { failedListing, unqueuedText } from './unqueued-branches';
 import { blockingSleep } from '../sleep';
 
 const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -384,10 +385,14 @@ function waitingOnGateBlock(): string {
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
-    const unknownArgs = process.argv.slice(2).filter((a) => a !== '--all');
+    const unknownArgs = process.argv.slice(2).filter((a) => a !== '--all' && a !== '--failed');
     if (unknownArgs.length) {
-      console.error(`usage: coord-state.ts [--all] (unknown flag: ${unknownArgs.join(' ')})`);
+      console.error(`usage: coord-state.ts [--all] [--failed] (unknown flag: ${unknownArgs.join(' ')})`);
       process.exit(2);
+    }
+    if (process.argv.includes('--failed')) {
+      process.stdout.write(`${failedListing()}\n`);
+      process.exit(0);
     }
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common, Date.now(), LEDGER_PATH, unfinishedText, (b) => mergedIntoMain(common, b), { file: rejectionSeenFile(common), all: process.argv.includes('--all') }));
@@ -396,5 +401,6 @@ if (process.argv[1]?.endsWith('coord-state.ts')) {
     process.stdout.write(`\n== waiting pc jobs ==\n${waitingPcJobsBlock(common)}\n`);
     process.stdout.write(`\n== branch gates ==\n${branchGateText('.')}\n`);
     process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
+    process.stdout.write(`\n${unqueuedText()}\n`);
   } catch { /* never fail a session start */ }
 }

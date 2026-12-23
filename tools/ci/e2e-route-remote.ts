@@ -2,25 +2,27 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { buildSpec } from './e2e-route-spec';
 import { basename, join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
-import { queueLine, recordQueueStatus } from './pc-queue-status';
+import { holdOverridden, waitForFull, type LaneRows } from './e2e-route-hold';
+import { queueLine,recordQueueStatus } from './pc-queue-status';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { formatQueueWait } from './e2e-queue-eta';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
-import { dropStaleShots, type SourcePlan } from './pc-snapshot';
+import type { SourcePlan } from './pc-snapshot';
 import { specScratchDirs } from './e2e-route-fetch-dirs';
 import { priorityFor } from './pc-priority';
 import { redSpecs } from './pc-priority-red';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { ranShaOf, shaLine, shaMismatch, shaReasonOf } from './e2e-run-sha';
-import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
+import { pickLane, type Counter } from './e2e-route-lanes';
 import { sleep as sharedSleep } from '../sleep';
 import { SSH_RETRIES, SSH_RETRY_DELAY_MS } from './ssh-retry';
-import { resultLines, fetchPlan, freeBytesOf, pcShotDir, printServerTrouble, summarize, FLAKE_SUMMARY } from './e2e-route-summary';
+import { resultLines, fetchPlan, freeBytesOf, pcShotDir, printServerTrouble, summarize } from './e2e-route-summary';
 export * from './e2e-route-summary';
 export interface Deps {
   remote: Remote;
@@ -34,6 +36,8 @@ export interface Deps {
   queue?: QueueClient & {
     /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
     ahead?(rawId: string): Promise<number>;
+    /** Optional: per-lane running and queued jobs (the real queueClient provides it); the short lane holds while cpu-full is busy. */
+    laneStatus?(): Promise<LaneRows>;
   };
   /** Direct-path result fetch (default pc.fetchResults); tests inject a failing one. */
   fetchResults?: typeof pc.fetchResults;
@@ -47,41 +51,26 @@ export interface Deps {
   rawCapMb?: number;
 }
 export const defaultRemote = (alias: string, env: Env): Remote => ({ alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' });
+import { ORDERED_CONFIG } from './e2e-route-spec';
+export { ORDERED_CONFIG };
+/** True when `file` exists in commit `sha` (the snapshot under test, which may predate the router's own tree); true too when git cannot answer, keeping the old behaviour. */
+export function snapshotHasFile(cwd: string, sha: string, file: string): boolean {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${sha}^{commit}`], { cwd, stdio: 'ignore' });
+  } catch {
+    return true;
+  }
+  try {
+    execFileSync('git', ['cat-file', '-e', `${sha}:${file}`], { cwd, stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
-/** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = ''): JobSpec {
-  const base = kindArgs(p);
-  const flake = p.kind === 'flake';
-  if (p.kind === 'vitest-browser') {
-    // `pnpm test:browser` on the PC: vitest browser project (chromium, firefox, webkit); no Playwright flags, retries or frame check.
-    return {
-      id,
-      lane,
-      ...(source.tree ? { tree: source.tree } : {}),
-      source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
-      command: ['corepack', 'pnpm', 'exec', 'vitest', 'run', '--project', 'browser', ...p.rest],
-      env: {},
-      fetch: [...dropStaleShots(p.fetch)],
-      preflight: false,
-    };
-  }
-  const args =flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
-  const spec: JobSpec = {
-    id,
-    lane,
-    ...(source.tree ? { tree: source.tree } : {}),
-    source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
-    command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
-    // Short and full lanes: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...((lane === 'short' || lane === 'full') && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(!flake ? { TTE_E2E_WORKERS: String(p.workers ?? LANES[lane].workers) } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
-    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
-    preflight: true,
-    direct: !flake,
-  };
-  if (p.workers !== undefined) spec.workers = p.workers;
-  return spec;
-}
+export { buildSpec } from './e2e-route-spec';
 
 /** Copy screenshots THIS job saved (fetched under fetch/<PC_SHOT_DIR>/<job id>; the job dir's name is the id) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
 export function copyShots(dir: string, env: Env): number {
@@ -151,6 +140,8 @@ function report(id: string, sha: string | undefined, lane: LaneName, workers: nu
 /** Run one job on the PC end to end; returns the process exit code. `signal` aborts (and cancels the job). */
 export interface Note {
   id?: string;
+  /** This invocation's own job id (queue path); `id` is the server's, which a dedupe makes an earlier job's. */
+  submitted?: string;
   lane?: LaneName;
   stage?: 'upload' | 'fetch' | 'memory';
   /** Git tree of the requested source; a reused job that ran the same tree under another sha is not a mismatch. */
@@ -207,7 +198,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec({ ...p, fetch: [...p.fetch, ...specScratchDirs(p.rest, cwd)] }, id, lane, source, shots, shotTag);
+  const spec = buildSpec({ ...p, fetch: [...p.fetch, ...specScratchDirs(p.rest, cwd)] }, id, lane, source, shots, shotTag, lane !== 'full' || snapshotHasFile(cwd, source.sha, ORDERED_CONFIG));
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);
@@ -324,6 +315,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   if (o.lane === 'short' && q.hasCap && !(await q.hasCap('raw-dedupe'))) throw new QueueUnavailable('job server lacks raw-dedupe');
   const lane: LaneName = o.lane ?? 'full';
   const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
+  if (lane === 'short' && q.laneStatus && !holdOverridden(env)) await waitForFull(q.laneStatus.bind(q), (l) => d.err.write(`${l}\n`), o.sleep ?? ((s) => sharedSleep(s * 1000)), o.maxWaitSec === undefined ? {} : { maxSec: o.maxWaitSec });
   const id = newId(lane);
   note.lane = lane;
   const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim(), env['SHOT_TAG']);
@@ -341,6 +333,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   });
   delete note.stage;
   note.id = rawId;
+  note.submitted = id;
   rmSync(jobDir, { recursive: true, force: true });
   d.err.write(`queued ${rawId} in ${rawLane}\n`);
   const qs = await recordQueueStatus(cwd, q, rawId, rawLane);

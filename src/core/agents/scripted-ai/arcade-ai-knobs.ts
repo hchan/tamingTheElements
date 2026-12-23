@@ -114,9 +114,13 @@ export function fatigueScale(level: ArcadeAiLevel, n: number): number {
 /**
  * Kit use (C1, SIM_VERSION 81): what an ability slot does for the Arcade layer. `omni` rings press only with the foe inside
  * ARCADE_AI_KIT_OMNI_PX, `heal` only below ARCADE_AI_KIT_HEAL_BELOW_PM and with no shot on the way, a backward `hop` (Skitter)
- * only to leave a close foe or a wall, a damage-`hide` (Molten Hide) only against a foe inside ARCADE_AI_KIT_HIDE_PX.
+ * only to leave a close foe or a wall, a damage-`hide` (Molten Hide) only against a foe inside ARCADE_AI_KIT_HIDE_PX, a forward `lunge` (Tusk Gore, Stoop; SIM_VERSION 173) is pressed on Hard
+ * only with the edge gap in ARCADE_AI_KIT_LUNGE_MIN_PX..MAX_PX and the foe within ARCADE_AI_KIT_LUNGE_BAND_PX of the lane (`lungeLane`).
  */
-export type KitKind = 'none' | 'omni' | 'heal' | 'hop' | 'hide';
+export type KitKind = 'none' | 'omni' | 'heal' | 'hop' | 'hide' | 'lunge';
+export const ARCADE_AI_KIT_LUNGE_MIN_PX = 50;
+export const ARCADE_AI_KIT_LUNGE_MAX_PX = 200;
+export const ARCADE_AI_KIT_LUNGE_BAND_PX = 50;
 export const ARCADE_AI_KIT_OMNI_PX = 160;
 export const ARCADE_AI_KIT_HEAL_BELOW_PM = 550;
 export const ARCADE_AI_KIT_HOP_PX = 140;
@@ -189,12 +193,11 @@ export const ARCADE_AI_COUNTER_SWAP_ON: boolean = false;
 /**
  * Hard ease (hard-ai-ease-flag-slice, DARK): Hard parries, dodges and guards nearly every ranged shot yet never defends against
  * projectile-less explosion-melee heroes, a 47-53pp 1v1 spread. With this on, `knobsFor` and `fatigueFloor`
- * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Owner-gated: leave off.
- * The row (guard reflex 600, was 900) and the floor (250, was 400) are tuning estimates, not measurements.
+ * (arcade-ai-ease.ts) give Hard the eased row and floor below; Easy and Normal never change. Live since SIM_VERSION 172 (candidate A2, ideas/done/hard-ai-spread-slice-c-1221.md: Hard 1v1 sd 24.3 to 12.4).
  */
-export const ARCADE_AI_HARD_EASE_ON: boolean = false;
-export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [4, 3, 1100, 1100, 1100, 6, 50, 600];
-export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 250;
+export const ARCADE_AI_HARD_EASE_ON: boolean = true;
+export const ARCADE_AI_HARD_EASED_KNOBS: Knobs = [10, 9, 800, 900, 900, 6, 50, 30];
+export const ARCADE_AI_HARD_EASED_FATIGUE_FLOOR_PM = 500;
 
 /** Normal calls the Apocalypse only in the last 3 s (150 ticks) of the window; Hard from the window start; Easy never (flag APOCALYPSE_ENABLED, default off). */
 export const ARCADE_AI_APOCALYPSE_NORMAL_TICKS = 150;

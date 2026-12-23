@@ -247,6 +247,8 @@ export interface TrapView {
    * but its owner is not Echo): game ticks until ring 2. Absent on every other trap, so a flag-off view is unchanged.
    */
   readonly ringIn?: number;
+  /** Set only for an armed Minion (kind 6; its `armAt` holds -hp): its hit points left. Absent on every other trap and while it is still arming. */
+  readonly minionHp?: number;
 }
 
 /** One rock as `ArcadeView.rocks` lists it; plain numbers. */
@@ -479,6 +481,7 @@ function trapsOf(s: SimState, side: number, g: number): TrapView[] {
       own: trapField(s, slot, TrapF.team) === side,
       armIn: Math.max(0, armAt - g),
       left: Math.max(0, trapField(s, slot, TrapF.endAt) - g),
+      ...(kind === TrapKind.minion && armAt < 0 && { minionHp: -armAt }),
       ...(ring && { ringIn: Math.max(0, trapField(s, slot, TrapF.endAt) - g) }),
     });
   }

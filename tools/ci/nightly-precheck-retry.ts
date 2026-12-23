@@ -36,7 +36,8 @@ export interface RetryDecision {
 
 export function decidePrecheckRetry(i: RetryInput): RetryDecision {
   const s = i.status;
-  if (!s || s.state !== 'not-run' || !s.reason.startsWith('precheck failed')) return { action: 'skip', line: 'precheck retry: no failed precheck recorded, skip' };
+  // A stale-target skip (2026-12-22: the 23:00 nightly skipped, main 81 past the last green) is cured the same way: main moved, retry on it.
+  if (!s || s.state !== 'not-run' || !(s.reason.startsWith('precheck failed') || s.reason.startsWith('stale target'))) return { action: 'skip', line: 'precheck retry: no failed precheck or stale-target skip recorded, skip' };
   const age = i.now.getTime() - Date.parse(s.finishedAt);
   if (!Number.isFinite(age) || age > PRECHECK_RETRY_MAX_AGE_MS) return { action: 'stop', line: 'precheck retry: failed record is stale, stop' };
   const hour = shiftLocal(i.now, i.localOffsetMin ?? 0).getHours();
@@ -86,4 +87,13 @@ function corrupt(path: string, reason: string): void {
 
 export function writeRetryState(dir: string, s: RetryState): void {
   writeFileSync(file(dir), `${JSON.stringify(s)}\n`);
+}
+
+/** One submit-retry log line: local OS time and the status it read (`status <state> <sha7> "<reason>"` or `status none`), so a line in a night-after-night log can be placed (idea nightly-retry-log-context-1223). */
+export function retryLogLine(now: Date, localOffsetMin: number, status: { readonly state: string; readonly sha: string; readonly reason: string } | undefined, text: string): string {
+  const l = shiftLocal(now, localOffsetMin);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  const time = `${String(l.getFullYear())}-${p(l.getMonth() + 1)}-${p(l.getDate())} ${p(l.getHours())}:${p(l.getMinutes())}`;
+  const st = status ? `status ${status.state} ${status.sha.slice(0, 7)} "${status.reason}"` : 'status none';
+  return `nightly: ${time} ${st}: ${text}\n`;
 }

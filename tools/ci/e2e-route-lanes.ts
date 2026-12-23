@@ -48,8 +48,8 @@ export function testsOf(p: Parsed, count: Counter): number | undefined {
   const n = count(p.kind === 'flake' ? dropFlags(base, ['--repeat', '--summary-json']) : dropFlags(base, ['--repeat-each']));
   return n === undefined ? undefined : n * repeatOf(base);
 }
-/** An argv token naming one spec file (not a :LINE filter). */
-export const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
+/** An argv token naming one spec file, with an optional `:LINE[:COL]` suffix. */
+export const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?(:\d+){0,2}$/;
 export function pickLane(p: Parsed, count: Counter): LaneName {
   if (p.kind === 'vitest-browser') return 'short';
   if (p.lane) return p.lane;

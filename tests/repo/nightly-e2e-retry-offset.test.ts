@@ -46,6 +46,19 @@ describe('nightly submit-retry uses the OS clock offset', () => {
   });
 });
 
+describe('nightly submit-retry log lines carry time and status (nightly-retry-log-context-1223)', () => {
+  it('a skip line starts with the local time (OS offset applied) and names the status sha and reason', () => {
+    writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(dir, 'gate', 'nightly-status.json'), 'utf8')) as object, state: 'pass', reason: 'all green' }));
+    submitRetry(deps(() => 60));
+    expect(out).toBe('nightly: 2026-12-01 02:30 status pass aaaaaaa "all green": precheck retry: no failed precheck or stale-target skip recorded, skip\n');
+  });
+  it('says status none when no status file exists', () => {
+    rmSync(join(dir, 'gate', 'nightly-status.json'));
+    submitRetry(deps(() => 0));
+    expect(out).toContain('nightly: 2026-12-01 01:30 status none: ');
+  });
+});
+
 describe('nightly submit-retry with a corrupt retry-state file', () => {
   const stateFile = (): string => join(dir, 'gate', 'nightly-precheck-retry.json');
   const count = (): number => (JSON.parse(readFileSync(stateFile(), 'utf8')) as { count: number }).count;

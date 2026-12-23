@@ -13,7 +13,7 @@ const scripts = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as
  */
 describe('pool:check exit propagation', () => {
   it('the pool:check script is a bare tsx call with no exit-swallowing operator', () => {
-    expect(scripts['pool:check']).toMatch(/^tsx tools\/ci\/pool-check\.ts$/);
+    expect(scripts['pool:check']).toMatch(/^(sh tools\/ci\/ensure-deps\.sh && )?tsx tools\/ci\/pool-check\.ts$/);
   });
 
   it('no pool:* or merge:* script swallows its exit code', () => {

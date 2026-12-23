@@ -64,38 +64,8 @@ for (const c of CASES) {
   });
 }
 
-const BUFFS = [
-  { name: 'rock-armour', me: 'rokcore', cmd: PRIMARY, kind: 'rockArmour', shape: 'plates' },
-  { name: 'adrenaline', me: 'pax', cmd: PRIMARY, kind: 'adrenaline', shape: 'chevrons' },
-  { name: 'fire-dance', me: 'lavax', cmd: SECONDARY, kind: 'fireDance', shape: 'flames' },
-] as const;
-
-for (const b of BUFFS) {
-  test(`${b.name}: aura of its own shape while the buff runs, gone after`, async ({ page }) => {
-    await start(page, b.me, 'sindarosa', 900);
-    await shots(page, `aura-${b.name}`, b.cmd);
-    const live = await probe(page);
-    expect(live?.auras.map((a) => [a.kind, a.shape])).toContainEqual([b.kind, b.shape]);
-    await page.evaluate(`window.__TTE__.arena.step(400)`);
-    await frames(page);
-    expect((await probe(page))?.auras.some((a) => a.kind === b.kind)).toBe(false);
-  });
-}
-
-test('fire heal: a HEAL word pops over the caster even at full HP', async ({ page }) => {
-  await start(page, 'fiara', 'sindarosa', 900);
-  await shots(page, 'aura-fire-heal', PRIMARY);
-  expect((await probe(page))?.pops.map((p) => p.word)).toContain('HEAL');
-});
-
-test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test('the Rock Armour aura is still drawn, static', async ({ page }) => {
-    await start(page, 'rokcore', 'sindarosa', 900);
-    await shots(page, 'aura-reduced', PRIMARY);
-    expect((await probe(page))?.auras.map((a) => a.kind)).toContain('rockArmour');
-  });
-});
+// Buff auras (Rock Armour, Adrenaline, Fire Dance), the Fire Heal HEAL pop and the reduced-motion aura moved to unit tests
+// (ideas/done/e2e-ability-fx-unit-pinned-1222.md): ability-aura-view.test.ts, ability-aura-view.cast.test.ts, sim abilities.test.ts.
 
 test('snag: a rope lash and a SNAG word show on the cast, before any hit', async ({ page }) => {
   const errors = collectErrors(page);
@@ -129,13 +99,13 @@ for (const v of SNAG_VIEWS) {
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
       let seen = 0;
-      const canvas = await page.locator('#game canvas').boundingBox();
-      const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
       for (let i = 0; i < 6; i++) {
         await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
         await frames(page);
         const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
         const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
+        const canvas = await page.locator('#game canvas').boundingBox();
+        const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;

@@ -15,7 +15,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 18
+    "expects": 14
   },
   "action-bar-groups.spec.ts": {
     "poll": 0,
@@ -357,7 +357,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 8
+    "expects": 7
   },
   "own-element-fx.spec.ts": {
     "poll": 0,

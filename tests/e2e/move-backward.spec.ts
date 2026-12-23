@@ -76,7 +76,7 @@ async function shots(page: Page, tag: string, n: number): Promise<void> {
 }
 
 // One pax smoke: walkTimeBack, per-hero BACK_GAIT and backingAway are pinned for every hero in src/game/views/locomotion.test.ts.
-test('backing away: pax plays the walk reversed and leans; walking toward is forward', async ({ page }) => {
+test('backing away: pax plays the walk reversed and leans; walking toward is forward; reduced motion drops the lean', async ({ page }) => {
   const errors = collectErrors(page);
   const { id, away, toward } = await open(page, 'pax');
 
@@ -89,17 +89,12 @@ test('backing away: pax plays the walk reversed and leans; walking toward is for
   const fwd = await sample(page, id, toward, 40, 60);
   await shots(page, 'fwd-pax', 8);
   expect(steps(walkOrder(fwd.filter((s) => s.back < 0.05)), 1), JSON.stringify(walkOrder(fwd.filter((s) => s.back < 0.05)))).toBe(true);
+
+  // Reduced motion, on the same page (the OS preference is re-read live by getPrefs, so no second arena boot): still reversed, no rotation.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const calm = await sample(page, id, away, 40, 60);
+  expect(steps(walkOrder(calm.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(calm.filter((s) => s.back > 0.9)))).toBe(true);
+  expect(calm.every((s) => s.rotation === 0)).toBe(true);
   expect(errors).toEqual([]);
 });
 
-test.describe('reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test('backing away still plays the walk reversed, with no rotation', async ({ page }) => {
-    const errors = collectErrors(page);
-    const { id, away } = await open(page, 'pax');
-    const back = await sample(page, id, away, 40, 60);
-    expect(steps(walkOrder(back.filter((s) => s.back > 0.9)), -1), JSON.stringify(walkOrder(back.filter((s) => s.back > 0.9)))).toBe(true);
-    expect(back.every((s) => s.rotation === 0)).toBe(true);
-    expect(errors).toEqual([]);
-  });
-});

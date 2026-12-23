@@ -5,7 +5,7 @@ added: 2026-12-10
 ---
 # Super jump at Hard: balance measurement
 
-Goal: measure the super jump (sim `SUPER_JUMP_ENABLED` and AI `ARCADE_AI_SUPER_JUMP_ON`, both forced true locally, reverted; no retune, no baseline recorded, no SIM_VERSION bump) against the flags-off Hard baseline `tests/fixtures/balance/arcade-hard-baseline.json`, using `pnpm balance:compare --ruleset arcade --roster full --ai-level hard` (1v1 full roster). Parent: [mvc-dash-roll-cancel](../in-progress/mvc-dash-roll-cancel.md).
+Goal: measure the super jump (sim `SUPER_JUMP_ENABLED` and AI `ARCADE_AI_SUPER_JUMP_ON`, both forced true locally, reverted; no retune, no baseline recorded, no SIM_VERSION bump) against the flags-off Hard baseline `tests/fixtures/balance/arcade-hard-baseline.json`, using `pnpm balance:compare --ruleset arcade --roster full --ai-level hard` (1v1 full roster). Parent: [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md).
 
 Judging note: heroes inside 40-60% is not achievable at Hard (baseline spans 9.5% to 85.1%), so the verdict is judged on delta versus the flags-off Hard baseline (5.0 pp tolerance), not on the 40-60% band.
 

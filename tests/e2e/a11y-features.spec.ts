@@ -204,7 +204,7 @@ test.describe('screen reader announcements', () => {
   test('match start, low health, capture and win are announced', async ({ page }) => {
     const errors = collectErrors(page);
     await seedViaGameMaster(page, fixture('v0-ch3'));
-    await startBattle(page, 'enterPracticeContainer');
+    await startBattle(page, 'enterPracticeContainer', 1, ['fastAnnounce']);
     const assertive = page.locator('#liveRegionAssertive');
     const polite = page.locator('#liveRegion');
     // The region roles and aria-live values are asserted in src/game/a11y/live-region.dom.test.ts.
@@ -221,7 +221,7 @@ test.describe('screen reader announcements', () => {
 
   test('a capture is announced together with the result', async ({ page }) => {
     await seedViaGameMaster(page, fixture('v0-ch2'));
-    await startBattle(page, 'enterBattlegroundContainer');
+    await startBattle(page, 'enterBattlegroundContainer', 1, ['fastAnnounce']);
     const [hero] = await characters(page, 0);
     const [enemy] = await characters(page, 1);
     await page.evaluate(
@@ -245,7 +245,7 @@ test.describe('screen reader announcements', () => {
 
   test('defeat is announced', async ({ page }) => {
     await seedViaGameMaster(page, fixture('v0-ch3'));
-    await startBattle(page, 'enterPracticeContainer');
+    await startBattle(page, 'enterPracticeContainer', 1, ['fastAnnounce']);
     const [hero] = await characters(page, 0);
     await page.evaluate(`window.__TTE__.arena.setHp(${String(hero?.id)}, 0); window.__TTE__.arena.step(1)`);
     await expect(page.locator('#liveRegionAssertive')).toContainText('Defeat');

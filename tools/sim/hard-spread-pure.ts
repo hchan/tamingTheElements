@@ -129,7 +129,7 @@ export function buildReport(
 const statLine = (s: SetStats): string =>
   `${s.label}: sd ${s.sd.toFixed(2)} min ${s.min.toFixed(1)} (${s.minHero}) max ${s.max.toFixed(1)} (${s.maxHero})`;
 
-/** Same layout as the tables in ideas/brainstorm/hard-ai-spread.md. */
+/** Same layout as the tables in ideas/done/hard-ai-spread.md. */
 export function formatReport(r: SpreadReport, title: string): string {
   const out = [`## ${title}`, ...r.sets.map(statLine), statLine(r.avg)];
   out.push(

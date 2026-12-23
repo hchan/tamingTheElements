@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MODULE_GUARD_TESTS, PIN_TESTS, moduleGuardNeeded } from './gate-fast';
-import { mentionedRepoTestsOnDisk } from './merge-queue-repo-tests';
+import { mentionedRepoTestsOnDisk, specReaderTestsOnDisk, treeReaderTestsOnDisk } from './merge-queue-repo-tests';
 
 /** Paths whose change can break a tests/repo test the cheap check does not name: tests, docs, ideas, tools/ci, unit test files. */
 const REPO_TEST_TRIGGER = /^(tests|docs|ideas)\/|^tools\/ci\/|^src\/.*\.test\.ts$/;
@@ -20,15 +20,17 @@ export function repoTestsShouldRun(changed: readonly string[]): boolean {
 }
 
 /** Changes that can alter which tests are selected or how vitest runs them: these (and an unusable selection) fall back to the whole repo project. */
-const FULL_FALLBACK_DIRS = /^(docs|ideas|\.claude)\/|^tsconfig[^/]*\.json$|^tests\/setup\/|^tests\/(?!repo\/[^/]+\.test\.ts$)/;
+const FULL_FALLBACK_DIRS = /^tsconfig[^/]*\.json$|^tests\/setup\/|^tests\/(?!repo\/[^/]+\.test\.ts$|(?:e2e|e2e-pages|visual|browser)\/.*\.spec\.ts$)/;
 const FULL_FALLBACK = /^(vitest[^/]*\.config\.|package\.json$|pnpm-lock\.yaml$|tools\/ci\/(gate-fast|merge-queue-repo-guard|merge-queue-repo-tests)\.ts$)/;
 
 /**
  * Repo tests to run for the merged diff, reusing the per-merge selection: gate:fast's always-run pin tests (PIN_TESTS, MODULE_GUARD_TESTS)
  * plus the tests whose source mentions a changed path (the cheap check's selector). Undefined means the whole project (config, selector
- * or lockfile changed, or the selection threw). The full project still runs in the hourly PC gate:commit.
+ * or lockfile changed, or the selection threw). Changes under ideas/, docs/ and .claude/ select the tests that read those trees (treeReaderTests) instead of the whole project
+ * (measured 2026-12-22: the whole project took 811-827 s per merge, and nearly every branch moves an idea file). Edits of `*.spec.ts` files
+ * under tests/e2e, e2e-pages, visual and browser select the spec readers (specReaderTests) instead (measured 2026-12-23: 920-951 s per e2e-spec row). The full project still runs in the hourly PC gate:commit.
  */
-export function repoTestSelection(changed: readonly string[], mentioned: (c: readonly string[]) => string[] = (c) => mentionedRepoTestsOnDisk(c)): string[] | undefined {
+export function repoTestSelection(changed: readonly string[], mentioned: (c: readonly string[]) => string[] = (c) => [...mentionedRepoTestsOnDisk(c), ...treeReaderTestsOnDisk(c), ...specReaderTestsOnDisk(c)]): string[] | undefined {
   if (changed.some((p) => FULL_FALLBACK.test(p) || FULL_FALLBACK_DIRS.test(p))) return undefined;
   try {
     return [...new Set<string>([...PIN_TESTS, ...(moduleGuardNeeded(changed) ? MODULE_GUARD_TESTS : []), ...mentioned(changed)])].sort();

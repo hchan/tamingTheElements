@@ -306,3 +306,5 @@ SIM_VERSION 132 (Arcade only; Classic bit-identical): 10 integer rows of `ARCADE
 float change: `arcadeLifePm` is unchanged). 1v1 `hpPm` and damage are untouched; 3v3 life reads the same table, so it moves for those 10
 heroes. Arcade goldens with a 2v2 or 3v3 roster of a moved hero and the Arcade 2v2 baseline were re-recorded because Arcade behaviour
 changed on purpose.
+
+SIM_VERSION 174 (Arcade only; Classic bit-identical): delayed hyper goes live (`DELAYED_HYPER_ENABLED` true, `data/arcade-delayed-hyper.ts`). A fresh Super press inside the 50-tick window of a running team super cuts it (no after-effects), tags the next living teammate in without an entrance attack and starts that hero's super for one bar (`superStarted` with `chained` 1). Integer meter and tick arithmetic only; no new state, no RNG. The AI knob `ARCADE_AI_HYPER_CHAIN_ON` stays off, so scripted matches never chain. All 16 golden fixtures changed only in the simVersion header; the sim property check gained "a chained superStarted comes only in a tick with its team's superEnded".

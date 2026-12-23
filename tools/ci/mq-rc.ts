@@ -118,7 +118,9 @@ export const GATE_CODES: readonly { code: number; name: string }[] = [
  */
 export const MQ_ADD_CHECKS_REFUSED = 78;
 export const MQ_ADD_STRAY_COMMITS = 79;
+export const MQ_ADD_ROLLED_BACK_MERGE = 80;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
+  { code: MQ_ADD_ROLLED_BACK_MERGE, name: 'MQ_ADD_ROLLED_BACK_MERGE', meaning: 'branch carries a merge that merge:queue rolled back on main (tools/ci/rolled-back-merges.ts)' },
 ];

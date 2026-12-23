@@ -2,19 +2,41 @@ import { arcadePlayfield } from '../../data/arcade';
 import { Cmd, type Command } from '../../sim/commands';
 import { RoundPhase } from '../../data/arcade';
 import { EntityFlag } from '../../sim/state';
-import type { ArcadeView, ObservationView } from '../agent';
-import { ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_BENCH_HEAL_SKIP, benchHealSensible, ARCADE_AI_KIT_CORNER_FOE_PX, ARCADE_AI_KIT_CORNER_PX, ARCADE_AI_KIT_HEAL_BELOW_PM, ARCADE_AI_KIT_HIDE_PX, ARCADE_AI_KIT_HOP_PX, ARCADE_AI_KIT_OMNI_PX, ARCADE_AI_LOOKAHEAD, centreDist, cleanseSensible, elementalSensible, soonestShot, type ArcadeAiLevel, type KitKind } from './arcade-ai';
+import type { ArcadeView, FighterView, ObservationView } from '../agent';
+import { ARCADE_AI_BENCH_HEAL_ON, ARCADE_AI_BENCH_HEAL_SKIP, benchHealSensible, ARCADE_AI_KIT_CORNER_FOE_PX, ARCADE_AI_KIT_CORNER_PX, ARCADE_AI_KIT_HEAL_BELOW_PM, ARCADE_AI_KIT_HIDE_PX, ARCADE_AI_KIT_HOP_PX, ARCADE_AI_KIT_LUNGE_BAND_PX, ARCADE_AI_KIT_LUNGE_MAX_PX, ARCADE_AI_KIT_LUNGE_MIN_PX, ARCADE_AI_KIT_OMNI_PX, ARCADE_AI_LOOKAHEAD, AI_HARD, AI_NORMAL, centreDist, cleanseSensible, elementalSensible, soonestShot, type ArcadeAiLevel, type KitKind } from './arcade-ai';
 import { Mem, type Memory } from './arcade-memory';
 import { ARCADE_AI_STALE_TICKS } from './arcade-steer';
 
 /** Kit, elemental and Cleanse presses of the Arcade scripted AI (split from arcade.ts, no logic change). */
+
+const MOVE = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
+
+/**
+ * A lunge lane (SIM_VERSION 173): the foe is on the near-horizontal or near-vertical line (within ARCADE_AI_KIT_LUNGE_BAND_PX of the
+ * foe's own extent) and the edge gap along it is ARCADE_AI_KIT_LUNGE_MIN_PX..MAX_PX. Doubled centre coordinates, integers only.
+ */
+export function lungeLane(self: FighterView, opp: FighterView): boolean {
+  const dx2 = Math.abs(2 * opp.x + opp.w - 2 * self.x - self.w);
+  const dy2 = Math.abs(2 * opp.y + opp.h - 2 * self.y - self.h);
+  const lo = 2 * ARCADE_AI_KIT_LUNGE_MIN_PX;
+  const hi = 2 * ARCADE_AI_KIT_LUNGE_MAX_PX;
+  if (2 * dy2 <= dx2) {
+    const g2 = dx2 - (self.w + opp.w);
+    return dy2 < ARCADE_AI_KIT_LUNGE_BAND_PX + opp.h && g2 >= lo && g2 <= hi;
+  }
+  if (2 * dx2 <= dy2) {
+    const g2 = dy2 - (self.h + opp.h);
+    return dx2 < ARCADE_AI_KIT_LUNGE_BAND_PX + opp.w && g2 >= lo && g2 <= hi;
+  }
+  return false;
+}
 
 /**
  * Kit use (C1): the Classic AI presses every ready secondary and never a non-attack primary, so a ring, a heal, a hop or an armour
  * went off at random. Here each is gated on its moment (see KitKind) and, for the ones that need the foe near, pressed when
  * it is; no draw, no memory. Dash, guard, super, charge and trap commands, the Snag slot and a stunned or frozen hero are left alone.
  */
-export function kitUse(kit: readonly [KitKind, KitKind], mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command): Command {
+export function kitUse(kit: readonly [KitKind, KitKind], mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command, level: ArcadeAiLevel = AI_NORMAL): Command {
   const self = view.self;
   const opp = view.opponent;
   if (self === undefined || opp === undefined || (kit[0] === 'none' && kit[1] === 'none')) return cmd;
@@ -33,6 +55,10 @@ export function kitUse(kit: readonly [KitKind, KitKind], mem: Memory, view: Obse
     const kind = kit[slot];
     if (kind === undefined || kind === 'none' || slot === a.snagSlot) continue;
     const bit = slot === 0 ? Cmd.primary : Cmd.secondary;
+    if (kind === 'lunge') {
+      if (level >= AI_HARD && can && (view.cooldowns[slot] ?? 1) === 0 && lungeLane(self, opp)) out = (out & ~MOVE) | bit;
+      continue;
+    }
     const want =
       kind === 'omni' ? far < ARCADE_AI_KIT_OMNI_PX
       : kind === 'heal' ? self.hp * 1000 < ARCADE_AI_KIT_HEAL_BELOW_PM * self.maxHp && !threat

@@ -25,4 +25,4 @@ Progress: 2026-12-17 daily-twist-inputs: pure `dailyTwist(date)` in src/game/app
 
 ## Outcome
 
-Daily Challenge, Survival and Ladder ship in the World Tour Challenges card (src/ui/screens/tour-challenges.ts, tested in src/ui/screens/tour-challenges.dom.test.ts); the daily twist over AI level and handicap is pinned by src/game/app/daily-twist.test.ts. The optional sim twist moved to [daily-twist-sim](../brainstorm/daily-twist-sim.md).
+Daily Challenge, Survival and Ladder ship in the World Tour Challenges card (src/ui/screens/tour-challenges.ts, tested in src/ui/screens/tour-challenges.dom.test.ts); the daily twist over AI level and handicap is pinned by src/game/app/daily-twist.test.ts. The optional sim twist moved to [daily-twist-sim](daily-twist-sim.md).

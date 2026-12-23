@@ -133,6 +133,8 @@ export interface CollectDeps {
   /** Fetches the job log text; may throw. */
   log: (jobId: string) => Promise<string>;
   mqAdd: (branch: string, subject: string) => MqResult;
+  /** Current head sha of a branch (`undefined` when it is gone); when omitted the moved/gone check is skipped. */
+  head?: (branch: string) => string | undefined;
   out: (line: string) => void;
 }
 
@@ -173,6 +175,14 @@ export async function collectBuilderGates(d: CollectDeps): Promise<void> {
         if (!row || row.collected) return;
         if (rc === 0) {
           if (!row.reported) { d.out(`PASS ${row.branch}`); row.reported = true; writeRows(d.dir, rows); }
+          if (row.subject !== undefined && !row.mqAdded && d.head) {
+            const now = d.head(row.branch);
+            if (now === undefined) { d.out(`GONE ${row.branch}`); row.collected = true; writeRows(d.dir, rows); return; }
+            if (now !== row.sha) {
+              d.out(`MOVED ${row.branch} gated ${row.sha.slice(0, 7)} head ${now.slice(0, 7)}: rerun check:builder`);
+              row.collected = true; writeRows(d.dir, rows); return;
+            }
+          }
           if (row.subject !== undefined && !row.mqAdded) {
             const res = d.mqAdd(row.branch, row.subject);
             d.out(res.line);
@@ -203,6 +213,12 @@ function reportMissing(d: CollectDeps, jobId: string): void {
     row.collected = true;
     writeRows(d.dir, rows);
   });
+}
+
+/** Real head lookup: `git rev-parse --verify <branch>` in the cwd repo, `undefined` when the branch does not exist. */
+export function realHead(branch: string): string | undefined {
+  const r = spawnSync('git', ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}^{commit}`], { encoding: 'utf8', timeout: 30_000 });
+  return r.status === 0 ? r.stdout.trim() : undefined;
 }
 
 /** Real mq-add: `~/claudetmp/mq-add.sh <branch> <subject>`; returns ok plus its one-line proof, or a failure note. */
