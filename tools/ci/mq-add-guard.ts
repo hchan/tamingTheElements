@@ -17,6 +17,7 @@ import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea-checks';
 import { rolledBackRefusal } from './rolled-back-merges';
 import { timeoutGuardViolations } from './timeout-guard-scan';
+import { treeGuardTests } from './mq-add-tree-guards';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -119,13 +120,7 @@ export function timeoutGuardRefusals(changed: string[], read: (f: string) => str
   return changed.filter((f) => /\.test\.ts$/.test(f)).flatMap((f) => timeoutGuardViolations(f, read(f), globalMs));
 }
 
-/** Fast whole-tree guard tests that a changed test file can break without touching them. */
-export const TREE_GUARD_TESTS = ['tests/repo/no-tmpdir-in-tests.test.ts', 'tests/repo/no-low-test-timeouts.test.ts', 'tests/repo/test-timeout-floor.test.ts'];
-
-/** The tree guards to run when any changed path is a test file or under tests/, else []. `exists` filters to guards present in the tree. */
-export function treeGuardTests(changed: string[], exists: (f: string) => boolean = () => true): string[] {
-  return changed.some((f) => /\.test\.ts$/.test(f) || f.startsWith('tests/')) ? TREE_GUARD_TESTS.filter(exists) : [];
-}
+export { SOURCE_GUARD_TESTS, TREE_GUARD_TESTS, treeGuardTests } from './mq-add-tree-guards';
 
 /** Every `tests/repo/*idea*.test.ts` in the tree (a hand-picked list missed src-idea-paths and got a branch reverted three times). */
 export function listIdeaTests(repo = '.'): string[] {
