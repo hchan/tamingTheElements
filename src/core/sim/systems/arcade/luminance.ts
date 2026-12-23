@@ -3,7 +3,7 @@ import type { Element } from '../../../data/elements';
 import { capDamage } from './terrain';
 
 /**
- * Luminance damage (slice 1 of archon-luminance-sim-slot, ideas/brainstorm/archon-luminance-dark-phase-1223.md), built DARK:
+ * Luminance damage (slice 1 of archon-luminance-sim-slot, ideas/done/archon-luminance-dark-phase-1223.md), built DARK:
  * `arcadeHitAmount` only calls it behind this flag, so with the flag false the code is never entered and damage, goldens
  * and SIM_VERSION stay as they are. Flip it only together with the phase-change event, an ArcadeW slot, a SIM_VERSION
  * bump and a re-record. Integers and the LUT in data/arcade-luminance.ts only: no trig, no Date, no Math.random.

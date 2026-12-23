@@ -18,7 +18,7 @@ import { applyFreeze, freezeTarget } from './spell-freeze';
 import { applyRemove, removeTarget } from './spell-remove';
 
 /**
- * The elemental ability (FUN-DESIGN 2.24, ideas/in-progress/elemental-ability.md): `Cmd.elemental` (bit 10, buffered)
+ * The elemental ability (FUN-DESIGN 2.24, ideas/done/elemental-ability.md): `Cmd.elemental` (bit 10, buffered)
  * fires the controlled hero's element ability, with no meter, on a per-character cooldown by element
  * (ELEMENTAL_COOLDOWN_TICKS, game ticks, reset each round with the rest of the Arcade entity block). Fire (Ember), air
  * (Gale) and earth (Stoneskin) start a ELEMENTAL_TICKS buff (`elemUntil`, read by arcade/elemental-buff.ts); water

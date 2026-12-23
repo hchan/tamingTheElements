@@ -27,3 +27,20 @@ Per spec, of those 5 runs: clean pass / passed on retry (flaky) / failed.
 | perf | 5 | 0 | 0 |
 
 Counting only nightly slots, every spec has 2 runs, under the 5 needed. No spec failed on an idle PC, so nothing to fix yet. All entries stay open; re-count after 3 more nightly slots.
+
+## Progress 2026-12-23 (evening recount)
+
+Source: `.git/tte-gate/nightly-history.jsonl` (completed full runs since 2026-12-22, important tier, all PC). Six runs; only e11fccc (12-22 06:00) and 52f2ba7 (12-23 07:15 retry) are nightly slots, the rest on-demand. C clean, F flaky (passed on retry), X failed.
+
+| run | arcade | arcade-defence | arcade-pan | arcade-tag | arcade-trap | pause-menu | perf |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| e11fccc 12-22 06:18 (nightly) | C | F | F | C | C | C | C |
+| fed2406 12-22 14:04 | C | F | C | F | C | C | C |
+| 70721eb 12-22 15:09 | F | F | F | C | C | C | C |
+| 4607d32 12-23 01:38 | C | X | F | F | C | C | C |
+| 52f2ba7 12-23 07:48 (nightly) | C | C | C | C | C | C | C |
+| 1692962 12-23 15:08 | F | F | X | C | C | C | C |
+
+Totals (6 runs), clean/flaky/failed: arcade 4/2/0, arcade-defence 1/4/1, arcade-pan 1/4/1, arcade-tag 4/2/0, arcade-trap 6/0/0, pause-menu 6/0/0, perf 6/0/0.
+
+Newest run 1692962 failed arcade-pan (KO camera punch test). Idle-PC check: `pnpm e2e -- tests/e2e/arcade-pan.spec.ts tests/e2e/arcade-defence.spec.ts --repeat-each 3` on the PC (queue 0, load 0.5): 26 passed, 1 flaky (arcade-pan KO punch, passed on retry #1; first try 47.4 s). So arcade-pan flakes on an idle PC; it is not only load. Close criterion not met. Kept open; arcade-trap, pause-menu and perf are 6 of 6 clean. Follow-ups: [arcade-pan-ko-punch-flake-1223](arcade-pan-ko-punch-flake-1223.md), [arcade-defence-guard-break-flake-1223](arcade-defence-guard-break-flake-1223.md).

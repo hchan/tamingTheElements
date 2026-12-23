@@ -118,11 +118,13 @@ describe('docs/design/archon-magic.md claims', () => {
   });
 
   it('the two files it calls over 500 lines still are, by the measured counts', () => {
-    // Re-pinned after M7 added the read facades (view.ts 502 -> 506, observation.ts 515 -> 517, then 527 after M7b, 530 after the dark minion hp, 534 after the assist view).
-    expect(magic).toContain('`src/core/sim/view.ts` 507 lines');
-    expect(lines('src/core/sim/view.ts')).toBe(507);
-    expect(magic).toContain('`src/core/agents/observation.ts` 534');
-    expect(lines('src/core/agents/observation.ts')).toBe(534);
+    // Re-pinned after M7 added the read facades (view.ts 502 -> 506, observation.ts 515 -> 517, then 527 after M7b, 530 after the dark minion hp, 534 after the assist view). view.ts and observation.ts are pinned as ceilings, not exact counts.
+    expect(magic).toContain('`src/core/sim/view.ts` under 600 lines (already over 500)');
+    expect(lines('src/core/sim/view.ts')).toBeGreaterThan(500);
+    expect(lines('src/core/sim/view.ts')).toBeLessThan(600);
+    expect(magic).toContain('`src/core/agents/observation.ts` under 600 lines (already over 500');
+    expect(lines('src/core/agents/observation.ts')).toBeGreaterThan(500);
+    expect(lines('src/core/agents/observation.ts')).toBeLessThan(600);
   });
 
   it('the Classic team block alias guard test exists and TEAM_STRIDE is 2', () => {

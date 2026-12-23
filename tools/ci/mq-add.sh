@@ -3,7 +3,8 @@
 #        mq-add.sh --fix <branch> ["<subject>"]      queues a third field "--fix": the runner runs `merge:queue --fix` (lands during the PC-gate freeze)
 #        mq-add.sh --front [--fix] <branch> ["<subject>"]   inserts the row as row 2 (row 1 is in progress; an empty or one-row queue appends), via mq-queue-front.ts (atomic temp file + rename, line count must grow by exactly 1)
 #        mq-add.sh --replace <branch> "<subject>"    rewrites the subject of the branch's queued row in place (keeps its position; refused when that row is being merged)
-#        mq-add.sh --status <branch>                prints queued | rc=N | unknown (exit 0)
+#        mq-add.sh --detach <branch> ["<subject>"]   runs the add as a background job writing $mqdir/mqadd-<branch>.log ("/" -> "_"); prints one line naming the log, exit 0
+#        mq-add.sh --status <branch>              prints queued | rc=N | unknown (exit 0)
 #        mq-add.sh --wait <branch> [--timeout SEC]   waits (wait-until.sh) for rc=N; exit 0 if rc=0, 1 if rc!=0, 124 on timeout
 # A red row is dropped by the runner on its first failure (every rc except 6, 13, 17); mq-drop.sh <branch> removes a row by hand.
 # Appends "<branch><TAB><subject>" to the merge queue ($MQ_QUEUE_FILE, else $TTE_MQ_DIR/mq.queue, default dir ~/claudetmp).
@@ -15,6 +16,7 @@
 # commits behind main, naming the branch, the distance, the limit and the fix (git -C <worktree> merge main); no auto-merge.
 # Refuses (exit 83, MQ_ADD_ROLLED_BACK_CARRY, tools/ci/mq-add-rolled-back-carry.ts) a branch whose diff carries file content of a merge the queue rolled back.
 # Refuses (exit 82, MQ_ADD_ORPHAN_SPEC, tools/ci/mq-add-orphan-precheck.ts) a branch adding a tests/e2e spec that no touched-specs.json rule reaches (naming the spec and the file to edit).
+# Refuses (exit 85, MQ_ADD_TOUCHED_GUARDS, tools/ci/mq-add-guards-precheck.ts) a branch whose touched tests/repo guards (plus four always-run ones) are red; 60 s cap; MQ_ADD_SKIP_GUARDS=1 skips.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
 mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"
@@ -56,6 +58,7 @@ esac
 fixfield=""
 front=""
 replace=""
+detach=""
 # --fix and --front are accepted in any position; any other flag or a third positional argument exits 2 (it used to be dropped silently).
 branch=""
 subject=""
@@ -65,7 +68,8 @@ for a in "$@"; do
     --fix) fixfield="$(printf '	--fix')" ;;
     --front) front=1 ;;
     --replace) replace=1 ;;
-    --*) echo "mq-add: unknown argument '$a' (only --fix, --front and --replace are accepted); nothing queued" >&2; exit 2 ;;
+    --detach) detach=1 ;;
+    --*) echo "mq-add: unknown argument '$a' (only --fix, --front, --replace and --detach are accepted); nothing queued" >&2; exit 2 ;;
     *)
       npos=$((npos + 1))
       case "$npos" in
@@ -77,6 +81,17 @@ for a in "$@"; do
 done
 mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
+# --detach: re-run this script without the flag as a background job; all output goes to $mqdir/mqadd-<branch>.log (a "/" becomes "_"), so the result is a grep
+# for "queued|REFUSED|NOT queued|KILLED" in that log. Prints ONE line naming the log and returns at once (exit 0).
+if [ -n "$detach" ]; then
+  dlog="$mqdir/mqadd-$(printf '%s' "$branch" | tr '/' '_').log"
+  mkdir -p "$mqdir" || exit 1
+  : > "$dlog" || exit 1
+  set -- ${fixfield:+--fix} ${front:+--front} ${replace:+--replace} "$branch" ${subject:+"$subject"}
+  nohup sh "$0" "$@" > "$dlog" 2>&1 < /dev/null &
+  echo "mq-add: detached $branch (log $dlog; grep -E 'queued|REFUSED|NOT queued' it)"
+  exit 0
+fi
 # A caller's `timeout N` kills a slow run silently; say so (stderr and the runner log) until the row is written. Slow steps run through mq_bg
 # (background + wait) because sh defers a trap while a foreground child runs.
 echo "mq-add: start $branch" >&2
@@ -167,6 +182,8 @@ if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$ro
 if [ -f "$root/tools/ci/mq-add-orphan-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-orphan-precheck.ts" "$branch") || exit $?; fi
 # Refuse (exit 83, MQ_ADD_ROLLED_BACK_CARRY, tools/ci/mq-add-rolled-back-carry.ts) a branch whose diff still holds file content from a merge the queue rolled back (MQ_ADD_ALLOW_ROLLED_BACK_CARRY=1 overrides).
 if [ -f "$root/tools/ci/mq-add-rolled-back-carry.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-rolled-back-carry.ts" "$branch") || exit $?; fi
+# Refuse (exit 85, MQ_ADD_TOUCHED_GUARDS, tools/ci/mq-add-guards-precheck.ts) when a tests/repo guard mapped to the changed files is red (rc=7 after hours in the queue otherwise).
+if [ -f "$root/tools/ci/mq-add-guards-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-guards-precheck.ts" "$branch") || exit $?; fi
 # Queue write below: clear the trap just before it, so a signal during the write cannot claim "NOT queued" for a row that may exist.
 trap - TERM INT HUP
 if [ -n "$front" ]; then

@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, fixture, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { pickDaySubset, utcDay } from './support/day-subset';
 import { waitFor, waitForArena } from './support/wait';
+
+// e2e-keyboard-trim-1223: each case re-seeds and reloads the menu (about 6 s on the nightly PC). Settings and keyBindings (the
+// lazy chunk) stay pinned every night; the other no-trap routes and the sticky-bar check rotate over 3 UTC days
+// (each at least every 3 days). TTE_E2E_KEYBOARD_FULL=1 (weekly rest run) runs every case.
+const FULL = process.env['TTE_E2E_KEYBOARD_FULL'] === '1';
+const DAY = utcDay(Date.now());
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const ACTIVE_TEXT = `(() => {
@@ -89,7 +96,7 @@ test.describe('keyboard-only menu navigation', () => {
     await expect(page).toHaveTitle('About - Taming the Elements');
   });
 
-  for (const route of ['settings', 'help', 'keyBindings', 'about', 'wiki', 'garrison', 'race_fiara', 'currentObjectives']) {
+  for (const route of pickDaySubset(['settings', 'keyBindings', 'help', 'about', 'wiki', 'garrison', 'race_fiara', 'currentObjectives'], { day: DAY, slots: 3, full: FULL, pinned: [0, 1] })) {
     test(`no keyboard trap on #${route}: Tab reaches Back and Enter leaves`, async ({ page }) => {
       await seededMenu(page);
       await page.evaluate(`window.location.hash = '#${route}'`);
@@ -106,7 +113,8 @@ test.describe('keyboard-only menu navigation', () => {
     });
   }
 
-  for (const route of ['keyBindings', 'settings']) {
+  // keyBindings runs every night (pinned); settings rotates, its Escape and Space cases below cover that screen daily.
+  for (const route of pickDaySubset(['keyBindings', 'settings'], { day: DAY, slots: 2, full: FULL, pinned: [0] })) {
     test(`#${route}: Shift+Tab upward never leaves the focused control behind the sticky bar (WCAG 2.4.11)`, async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 720 });
       await seededMenu(page);

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: medium
 class: process
@@ -17,3 +17,6 @@ Seen 2026-12-23: builder briefs say "Do NOT start wait-until helpers", but build
 ## Acceptance
 - The test fails without the change.
 - `.claude/rules/wait-loops.md` names the opt-in in one line.
+
+## Outcome
+`tools/ci/wait-until.sh` exits 3 with one stderr line inside a `.claude/worktrees/agent-*` worktree (cwd or git toplevel) unless `TTE_WAIT_UNTIL_OK=1`. Test: tests/repo/wait-until.test.ts ("agent-worktree guard": refusal, opt-in, normal path); fails without the script change. `tools/ci/check-builder.ts` (runs from agent worktrees on purpose) sets the opt-in for its busy-retry pause. Rule line added to .claude/rules/wait-loops.md.

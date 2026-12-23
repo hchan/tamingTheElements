@@ -1,10 +1,19 @@
 #!/bin/sh
 # Bounded wait loop. Usage: wait-until.sh [--timeout SEC] [--interval SEC] -- <test command...>
 # Exit 0 when the command succeeds, 124 on timeout (one-line message with the last probe exit code),
-# 2 on bad usage. Default timeout 1200 s, max 3600 s (larger values clamp; 0 is rejected). Default
+# 2 on bad usage, 3 when refused: inside a `.claude/worktrees/agent-*` worktree (cwd or git toplevel) a
+# builder's helper outlives the builder and pings the coordinator, so it refuses with one stderr line
+# unless TTE_WAIT_UNTIL_OK=1 is set (coordinator paths and the main checkout are unaffected). Default timeout 1200 s, max 3600 s (larger values clamp; 0 is rejected). Default
 # interval 5 s, max 300 s. Each probe runs in its own process group under a watchdog for the time
 # remaining, so a hanging probe (and its children) cannot outlive the timeout, and a probe the
 # watchdog killed always yields 124. TERM/INT/HUP/ALRM stop the probe group and the sleep.
+case "$PWD:$(pwd -P):$(git rev-parse --show-toplevel 2>/dev/null)" in
+  *"/.claude/worktrees/agent-"*)
+    if [ "${TTE_WAIT_UNTIL_OK:-}" != 1 ]; then
+      echo "wait-until: refused inside an agent worktree (set TTE_WAIT_UNTIL_OK=1 to opt in; see .claude/rules/wait-loops.md)" >&2
+      exit 3
+    fi ;;
+esac
 timeout=1200
 interval=5
 usage() { echo "wait-until: usage: wait-until.sh --timeout SEC --interval SEC -- <command>" >&2; exit 2; }

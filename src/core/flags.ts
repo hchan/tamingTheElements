@@ -33,7 +33,7 @@ export interface SimFlags {
    */
   readonly walkSwapInPlace: boolean;
   /**
-   * Arcade only: crowd control (ideas/brainstorm/crowd-control-animations.md): the dazed, iced, downed and silenced statuses
+   * Arcade only: crowd control (ideas/done/crowd-control-animations.md): the dazed, iced, downed and silenced statuses
    * (ids 10-13) with per-category diminishing returns (ward status 14). Off in real play until CB5; with it off no CC path
    * touches state, so hashes are unchanged. Sorts last ("wi" after "wa"), so no existing flag bit moves.
    */
@@ -45,13 +45,13 @@ export interface SimFlags {
    */
   readonly withMagic: boolean;
   /**
-   * Arcade only (ideas/brainstorm/hot-dot-abilities.md): over-time statuses burning 18, venom 19 and mending 20 with a pulse
+   * Arcade only (ideas/done/hot-dot-abilities.md): over-time statuses burning 18, venom 19 and mending 20 with a pulse
    * system (systems/arcade/over-time.ts). Live in Arcade matches since SIM_VERSION 159 (burning only; the other riders are dark); with it off no over-time path touches state, so hashes are
    * unchanged. Sorts after withCrowdControl ("wiO" > "wiC"), so no existing flag bit moves.
    */
   readonly withOverTime: boolean;
   /**
-   * Arcade only (ideas/brainstorm/summon-temporary-minions.md): the Ember Moth summon (TrapKind.moth). Dark: no system reads it yet,
+   * Arcade only (ideas/done/summon-temporary-minions.md): the Ember Moth summon (TrapKind.moth). Dark: no system reads it yet,
    * so hashes are unchanged. Sorts last ("withS" > "withO"), so no existing flag bit moves.
    */
   readonly withSummons: boolean;

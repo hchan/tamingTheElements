@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-20
 size: S
 priority: medium
@@ -25,4 +25,4 @@ Done: a dead recorded waiter pid was already marked orphaned (earlier slice). Ad
 
 ## Outcome (item 3)
 
-Done: router flag `--retries <0-3>` (parsed in tools/ci/e2e-route-args.ts, applied in tools/ci/e2e-route-remote.ts buildSpec) overrides the PC short and full lane `TTE_E2E_RETRIES` for one run; default stays 1. Test: tests/repo/e2e-route-retries-flag.test.ts. Documented in docs/TESTING.md. Item 4 remains open.
+Done: router flag `--retries <0-3>` (parsed in tools/ci/e2e-route-args.ts, applied in tools/ci/e2e-route-remote.ts buildSpec) overrides the PC short and full lane `TTE_E2E_RETRIES` for one run; default stays 1. Test: tests/repo/e2e-route-retries-flag.test.ts. Documented in docs/TESTING.md. Item 4 done: the wp-implementer agent file runs the four e2e guards before editing (also from an integration branch) and names inherited reds; its wait-until wording now matches the Long runs line. Test: tests/repo/wp-implementer-inherited-red.test.ts.
