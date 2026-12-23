@@ -136,6 +136,8 @@ when the cheap check is green and the diff touches `tests/`, `docs/`, `ideas/`, 
 (`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). If every conflicted path is under `ideas/`, the bodies are unioned
 (one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
 
+Restarting the serial merge runner (`tools/ci/mq-runner.ts`): `sh tools/ci/mq-runner-stop.sh` touches `<mqDir>/mq-runner.stop`; the runner checks it at the top of a pass (never mid-merge), deletes it, logs `mq: runner stopped by stop file` and exits 0, so no in-flight merge loses its `mq: <branch> rc=N` line (SIGTERM is ignored during a merge).
+
 `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
 merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `typecheck`, `depcruise` and eslint
 of the changed files instead of `gate:fast`, for every merge: risky paths, `--fix` and PC-freeze merges included (owner 2026-11-28: gate:fast under load held the merge lock for minutes and starved branches). Without the switch it runs the full `gate:fast`. The PC gate and the nightly `gate:commit` on main are the proof
