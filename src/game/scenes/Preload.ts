@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { loadAudioFor, manifestToLoadList } from '../assets/load-list';
+import { arenaPacksOnly, loadAudioFor, manifestToLoadList } from '../assets/load-list';
 import { ACTION_SHEET } from '../hud/action-bar';
 import { AI_ICON_SLOTS, aiIconKey, aiIconUrl } from '../hud/ability-icon-art';
 import { PAINT_TEXTURE, PAINT_URL, STAGE_TEXTURE, STAGE_URL, TILE_TEXTURE, TILE_URL } from './launch';
@@ -38,7 +38,9 @@ export class Preload extends Phaser.Scene {
       art.setScale(Math.max(width / art.width, height / art.height));
     });
 
-    for (const e of manifestToLoadList(import.meta.env.BASE_URL, undefined, loadAudioFor(import.meta.env.DEV || import.meta.env.MODE === 'test', window.location.search))) {
+    const testBuild = import.meta.env.DEV || import.meta.env.MODE === 'test';
+    const search = window.location.search;
+    for (const e of manifestToLoadList(import.meta.env.BASE_URL, undefined, loadAudioFor(testBuild, search), arenaPacksOnly(testBuild, search))) {
       if (e.kind === 'image') this.load.image(e.key, e.url);
       else this.load.audio(e.key, [e.url]);
     }
