@@ -27,6 +27,7 @@ import type { AmbientState } from '../fx/ambient-weather';
 import type { EntityViewPool } from '../views/entity-view-pool';
 import { floorElementNow, type CharacterView } from '../views/character-view';
 import type { KeyboardAgent } from '../input/keyboard-agent';
+import { guardShake } from '../views/pose-shake';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
 import { HUD_SCENE } from './Hud';
@@ -111,7 +112,7 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
     cheat: (ch) => {
       c.cheat(ch);
     },
-    shaking: () => scene.cameras.main.shakeEffect.isRunning,
+    shaking: () => guardShake(scene.cameras.main.shakeEffect, performance.now()),
   };
 }
 
