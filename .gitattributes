@@ -27,3 +27,6 @@
 /imgWorkArea/** -text
 /tools/** -text
 /visio/** -text
+
+# Generated table: two branches each adding a row merge by keeping both lines; the generator re-sorts (tools/docs/qa-regressions-table.ts)
+/docs/QA-REGRESSIONS.md merge=union
