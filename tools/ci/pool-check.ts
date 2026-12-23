@@ -44,7 +44,7 @@ import { lockRootFor } from './merge-queue-pure';
 import { writeNextCache } from './pool-next-cache';
 import { cachedNext, pcQueueDepth, pcQueueLine, deferDeepQueue, needsPc, hidePcBound } from './pool-next-fast';
 export { needsPc, hidePcBound };
-import { everyIdeaLines } from './pool-check-unlisted';
+import { everyIdeaLines } from './pool-check-unlisted'; import { doneTwinOf, preFilterWhy } from './pool-check-prefilter';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
@@ -309,16 +309,16 @@ function main(seams: PoolCheckSeams = {}): number {
     const mainIdeas = mainIdeaLookup(git, existsSync(bsAll) ? readdirSync(bsAll).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(bsAll, f), 'utf8')) : [], (rel) => readOnMain(rel) !== undefined);
     // Done twins (same slug or whole-segment prefix variant) on main or an unmerged branch, not only in this checkout's ideas/done; fail-open on git errors.
     let doneElsewhere: Set<string> | undefined;
-    const twinElsewhere = (slug: string): boolean => {
+    const twinElsewhere = (slug: string): string | undefined => {
       if (!doneElsewhere) {
         const set = new Set<string>();
         try { for (const f of git(['ls-tree', '--name-only', 'main', 'ideas/done/']).split('\n')) if (f.endsWith('.md')) set.add(basename(f, '.md')); } catch { /* no done dir on main */ }
         try { for (const s of queuedDoneIndex(git(['branch', '--show-current']).trim(), git).keys()) set.add(s); } catch { /* unknown: claim time fails closed */ }
         doneElsewhere = set;
       }
-      return hasDoneTwin(slug, doneElsewhere);
+      return doneTwinOf(slug, doneElsewhere);
     };
-    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined || twinElsewhere(slug));
+    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined || twinElsewhere(slug) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const linkers = ['ideas/done', 'docs/design'].flatMap((d) => (existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(top, d, f), 'utf8')) : []));
@@ -377,7 +377,7 @@ function main(seams: PoolCheckSeams = {}): number {
       const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
       return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
     });
-    applyOverlap(out, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '', top); out.blocked.push(...everyIdeaLines(ideas.map((i) => i.slug), out, [heldDoneLine(held) ?? '', ...gateWait.filter((w) => w.why).map((w) => w.c.slug)], part, pcPart.shown, pcState));
+    applyOverlap(out, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '', top); out.blocked.push(...everyIdeaLines(ideas.map((i) => i.slug), out, [heldDoneLine(held) ?? '', ...gateWait.filter((w) => w.why).map((w) => w.c.slug)], part, pcPart.shown, pcState, preFilterWhy(top, new Set(all.map((c) => c.slug)), claims, (slug) => ideaGate(slug, false, hold, readTop)?.reason, twinElsewhere)));
     for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     writeNextCache(process.env.TTE_LOCK_ROOT || lockRootFor(common), pcPart.shown.filter((c) => !c.notBuilder).length, Date.now());
     return part.shown.some((c) => !c.notBuilder) ? 0 : 1;
