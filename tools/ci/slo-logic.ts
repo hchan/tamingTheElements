@@ -44,7 +44,7 @@ export interface SloFacts {
   /** Red detector (tte-gate/detect-runs.json): newest run time (undefined = file missing or unreadable) and the age past which it is stale; undefined = not checked. */
   detect?: { lastRunMs: number | undefined; maxAgeMs: number } | undefined;
 }
-export interface Ack { missed: number; note: string; at: string }
+export interface Ack { missed: number; note: string; at: string; /** origin/main sha when acked (ahead stage only) */ origin?: string }
 export interface Finding { stage: string; missed: number; level: Level; cause: string; next: string; acked: boolean }
 
 export const levelFor = (missed: number, r: Pick<SloRow, 'warn' | 'breach' | 'escalate'>): Level =>
@@ -194,8 +194,11 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
 
 /** An ack covers the count it was made at; a higher count un-acks. */
 export const isAcked = (missed: number, ack: Ack | undefined): boolean => ack !== undefined && missed > 0 && missed <= ack.missed;
-export const applyAcks = (fs: readonly Finding[], acks: Readonly<Record<string, Ack>>): Finding[] =>
-  fs.map((x) => ({ ...x, acked: isAcked(x.missed, acks[x.stage]) }));
+/** The `ahead` stage counts commits, so a blocked push grows it on every merge: its ack holds while origin/main is unchanged since the ack, and expires when origin/main moves. Other stages keep the count rule; a push-slot breach is its own stage and is not covered by an ahead ack. */
+export const isAckedAt = (stage: string, missed: number, ack: Ack | undefined, originSha?: string): boolean =>
+  stage === 'ahead' && ack?.origin !== undefined ? missed > 0 && originSha === ack.origin : isAcked(missed, ack);
+export const applyAcks = (fs: readonly Finding[], acks: Readonly<Record<string, Ack>>, originSha?: string): Finding[] =>
+  fs.map((x) => ({ ...x, acked: isAckedAt(x.stage, x.missed, acks[x.stage], originSha) }));
 
 /** Exit code of the worst finding nobody has acked. */
 export function exitCodeFor(fs: readonly Finding[]): number {
