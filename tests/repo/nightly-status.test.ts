@@ -177,6 +177,7 @@ describe('duration and counts', () => {
     const s = finishStatus(prev, 0, { passed: 10, failed: [], flaky: [], skipped: 0 }, [], '2026-11-19T23:00:00Z', 'PC', 20);
     expect(describeStatus(s, Date.parse('2026-11-19T23:30:00Z')).join('\n')).toContain('fewer than the previous run (20)');
     expect(describeStatus(s, Date.parse('2026-11-19T23:30:00Z')).join('\n')).toContain('closed known-red entry also drops its file');
+    expect(describeStatus(s, Date.parse('2026-11-19T23:30:00Z')).join('\n')).toContain('a trim merged tests inside a spec (legit): diff `playwright test --list');
   });
   it('formats durations and reads the previous total from history', () => {
     expect(formatDuration(72 * 60_000)).toBe('1h12m');
