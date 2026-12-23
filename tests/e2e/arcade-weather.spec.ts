@@ -65,7 +65,7 @@ async function versus(page: Page, player: string, enemy: string): Promise<void> 
   await step(page, INTRO);
 }
 
-test('Arcade demo: Curomo calls Rain, then Pax replaces it with a Sandstorm; Eclipse through the probe; all expire; reduced motion; Classic has no view', async ({ page }) => {
+test('Arcade demo: Curomo calls Rain, then Pax replaces it with a Sandstorm; Eclipse through the probe; all expire', async ({ page }) => {
   const errors = collectErrors(page);
   await demo(page, 'arenaDemo,arcade');
   await listen(page);
@@ -107,17 +107,10 @@ test('Arcade demo: Curomo calls Rain, then Pax replaces it with a Sandstorm; Ecl
   await step(page, 500);
   expect(await weather(page), 'after 500 ticks the Eclipse expires: no badge, tint, particles or line').toMatchObject({ kind: 0, label: '', tint: 0, particles: 0, call: '' });
   await expect.poll(() => heard(page), { timeout: 5000, message: 'live region speaks the Eclipse end line' }).toContain('The Eclipse is over.');
-  // Reduced motion: the view re-reads the prefs every 50 ticks, so the same arena shows the reduced look on the next cast.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await step(page, 50); // the view re-reads the prefs every 50 ticks
-  await charge(page, 0);
-  await step(page, 1, [WEATHER, 0]);
-  await step(page, 1);
-  const w = await weather(page);
-  expect(w, 'reduced motion: Rain badge and line at full size (callScale 1), no particles').toMatchObject({ kind: 2, label: 'RAIN 10', call: 'Rain!', callScale: 1, particles: 0 });
-  // Steady at once: no fade-in.
-  expect(w?.tint, 'reduced motion: tint is steady at 0.2 at once, no fade-in').toBeCloseTo(0.2, 5);
-  // Classic never loads the view (fresh page load; the requests are counted from here).
+  expect(errors, 'no page errors or console errors during the test').toEqual([]);
+});
+
+test('reduced motion: badge, steady tint and line at full size, no particles; Classic never loads the view', async ({ page }) => {
   const requested: string[] = [];
   page.on('request', (r) => requested.push(r.url()));
   await demo(page, 'arenaDemo');
@@ -125,7 +118,17 @@ test('Arcade demo: Curomo calls Rain, then Pax replaces it with a Sandstorm; Ecl
   await frames(page);
   expect(requested.filter((u) => u.includes('weather-view')), 'Classic demo must not request the weather-view chunk').toEqual([]);
   expect(await page.evaluate(`window.__TTE__.arena.weather()`), 'Classic demo has no weather view (probe returns undefined)').toBeUndefined();
-  expect(errors, 'no page errors or console errors during the test').toEqual([]);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await demo(page, 'arenaDemo,arcade');
+  await expect.poll(async () => weather(page), { message: 'reduced-motion demo starts with no weather (kind 0)' }).toMatchObject({ kind: 0 });
+  await charge(page, 0);
+  await step(page, 1, [WEATHER, 0]);
+  await step(page, 1);
+  const w = await weather(page);
+  expect(w, 'reduced motion: Rain badge and line at full size (callScale 1), no particles').toMatchObject({ kind: 2, label: 'RAIN 10', call: 'Rain!', callScale: 1, particles: 0 });
+  // Steady at once: no fade-in.
+  expect(w?.tint, 'reduced motion: tint is steady at 0.2 at once, no fade-in').toBeCloseTo(0.2, 5);
 });
 
 test('Arcade Versus: the AI calls Gale, R calls Sunshine, the touch Weather button too; 0 listeners after', async ({ page }) => {
