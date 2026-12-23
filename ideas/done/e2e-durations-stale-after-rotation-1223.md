@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-23
 ---
@@ -17,3 +17,7 @@ Find why the restamp kept the old numbers (the run sha 1692962 contains the rota
 ## Test
 
 A tests/repo test comparing per-spec `tests` to a static count of `test(` calls where a loop is absent.
+
+## Outcome
+
+Cause: the nightly restamp is merge-only (only specs that ran change) and `--sync-src` stamped only `srcTests`, so specs trimmed or rotated after run 1692962 kept their pre-trim `sec` and `tests`. Fixed: `rescaleTrimmed` (tools/ci/e2e-durations.ts, run by `--sync-src`) scales sec and tests of loop-free specs whose recorded tests exceed the static count; six rows rescaled, hero-facing-sweep (1021 s to 45 s) and ability-fx (426 s to 50 s) set by hand from the 2026-12-23 PC measurements (loop/rotation specs, estimate until the next full run). Test: tests/repo/e2e-durations-counts.test.ts (fails on the old file with six rows).
