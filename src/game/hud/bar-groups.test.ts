@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { RenderActionBar } from '@core/index';
+import { ARCADE_SLOT_TABLE, type RenderActionBar } from '@core/index';
 import { buildSlots } from './action-bar';
-import { ARCADE_SLOT_TABLE } from '../../core/data/arcade-slots';
-import { groupOf, groupSlots, wantsGroupedBar } from './bar-groups';
+import { GROUP_ORDER, GROUP_TITLE, groupOf, groupSlots, wantsGroupedBar } from './bar-groups';
 
 const slot = { sprite: 'x', readyTick: 0, cooldownTicks: 10 };
 const bar: RenderActionBar = {
@@ -57,5 +56,26 @@ describe('grouped action bar prototype', () => {
 describe('bar slot table parity', () => {
   it('groupOf matches the frozen slot table for every kind', () => {
     for (const row of ARCADE_SLOT_TABLE) expect(groupOf(row.kind), row.kind).toBe(row.group);
+  });
+});
+
+describe('bar groups read the slot table', () => {
+  /** The literal grouping the bar carried before it read ARCADE_SLOT_TABLE (S3b). */
+  const OLD_ORDER = ['hero', 'common', 'team'];
+  const OLD_GROUP: Record<string, string> = {
+    ability: 'hero', trap: 'hero', guard: 'common', elemental: 'common', cleanse: 'common', weather: 'common',
+    capture: 'team', swap: 'team', charge: 'team', dash: 'team', super: 'team', run: 'team',
+  };
+
+  it('derives exactly the previous literal groups and order', () => {
+    expect([...GROUP_ORDER]).toEqual(OLD_ORDER);
+    expect(Object.fromEntries(ARCADE_SLOT_TABLE.map((r) => [r.kind, groupOf(r.kind)]))).toEqual(OLD_GROUP);
+    expect(GROUP_TITLE).toEqual({ hero: 'HERO', common: 'COMMON', team: 'TEAM' });
+  });
+
+  it('lays out the same boxes as the previous literal grouping', () => {
+    const flat = buildSlots(bar, undefined, arcade);
+    const expected = OLD_ORDER.flatMap((g) => flat.map((s) => s.kind).filter((k) => OLD_GROUP[k] === g));
+    expect(groupSlots(flat).slots.map((s) => s.kind)).toEqual(expected);
   });
 });
