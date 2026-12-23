@@ -33,10 +33,9 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake', 'vitest-browser'];
 export class UsageError extends Error {}
-/** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
+/** A `file.spec.ts:LINE` argument whose spec file does not exist (exit LINE_FILTER_EXIT). */
 export class LineFilterError extends UsageError {}
 export const LINE_FILTER_EXIT = 98;
-const LINE_FILTER = /\.(spec|test)\.[cm]?[jt]sx?:\d+(:\d+)?$/;
 
 let freshSeq = 0;
 /** Unique per call (clock plus a process counter), so two `--fresh` runs never share a job key. */
@@ -85,7 +84,6 @@ export function parseArgs(argv: readonly string[]): Parsed {
       if (!Number.isSafeInteger(n) || n < 0) throw new UsageError('--workers needs a non-negative integer');
       p.workers = Math.min(WORKERS_MAX, Math.max(1, n)); // clamped 1..6; the PC has 12 cores
     } else {
-      if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
       p.rest.push(a);
     }
   }

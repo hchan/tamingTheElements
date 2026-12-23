@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LINE_FILTER_EXIT, LineFilterError, main, buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
+import { LINE_FILTER_EXIT, main, buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
 import { ciSet } from '../../tools/ci/e2e-route-args';
 import { renderJob } from '../../tools/ci/pc-job';
 import { P } from './e2e-route-testkit';
@@ -23,8 +23,8 @@ describe('parseArgs', () => {
 
 describe('spec :LINE filters', () => {
   it('parseArgs rejects x.spec.ts:12 and x.spec.ts:12:3 but not plain paths or -g titles', () => {
-    expect(() => P('run', '--', 'tests/e2e/a.spec.ts:12')).toThrow(LineFilterError);
-    expect(() => P('run', 'tests/e2e/a.spec.ts:12:3')).toThrow(/:LINE suffix/);
+    expect(P('run', '--', 'tests/e2e/a.spec.ts:12').rest).toEqual(['tests/e2e/a.spec.ts:12']);
+    expect(P('run', 'tests/e2e/a.spec.ts:12:3').rest).toEqual(['tests/e2e/a.spec.ts:12:3']);
     expect(P('run', 'tests/e2e/a.spec.ts', '-g', 'x:12').rest).toEqual(['tests/e2e/a.spec.ts', '-g', 'x:12']);
   });
   it('main exits with its own code before any routing', async () => {
