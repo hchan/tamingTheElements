@@ -34,7 +34,7 @@
     "arcade-stage-floors-rest.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "arcade-stage-floors.spec.ts": { "sec": 173, "tests": 4, "srcTests": 1 },
     "arcade-super.spec.ts": { "sec": 41, "tests": 5, "srcTests": 3 },
-    "arcade-tag-rest.spec.ts": { "sec": 20, "tests": 3, "srcTests": 4 },
+    "arcade-tag-rest.spec.ts": { "sec": 20, "tests": 3, "srcTests": 3 },
     "arcade-tag.spec.ts": { "sec": 145, "tests": 9, "srcTests": 4 },
     "arcade-terrain.spec.ts": { "sec": 13, "tests": 2, "srcTests": 2 },
     "arcade-trap.spec.ts": { "sec": 22, "tests": 2, "srcTests": 2 },
