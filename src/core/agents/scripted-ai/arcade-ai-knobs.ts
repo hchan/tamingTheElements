@@ -18,6 +18,14 @@ export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
 export const ARCADE_AI_TRANSLUCENT_BLIND_ON = false;
 
 /**
+ * Ishimi slime vs ranged (idea ishimi-slime-vs-ranged-dark-1223), built dark: when on, Ishimi's AI also plants Bloat Slime while the foe
+ * stands beyond the 112 px splash square but within ARCADE_AI_SLIME_RANGED_PX, so she uses her kit against zoners. Off: byte-identical.
+ */
+export const ARCADE_AI_SLIME_RANGED_ON = false;
+/** Outer edge of the ranged slime band, px (centre to centre). Estimate; the flip needs a balance measure. */
+export const ARCADE_AI_SLIME_RANGED_PX = 300;
+
+/**
  * Hard AI no sidestep (idea hard-ai-no-sidestep-dark), built dark: when on, a Hard AI's dodge dash goes toward the foe
  * instead of the `sidestepBit` side step. Measurement only; never committed on.
  */
