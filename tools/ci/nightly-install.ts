@@ -30,7 +30,7 @@ export const JOBS: readonly Job[] = [
 /** Weekly run of the rest tier (owner 2026-12-01: nightly = important tier, about 3200 s; rest, about 4500 s, weekly). Sunday 10:00, not 03:00: 03:00 sits inside the 02:00 collect retry window (until 04:30) and 05:00 is the diagnose slot, and both read the one nightly status file; 10:00 follows the 09:00 report and is outside the 22:30-07:00 PC lane reserved for the nightly. Not in JOBS (which pins the nightly slots). */
 export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
 
-/** Second and third weekly rest shards (idea weekly-rest-shards-same-week-1223): Monday and Tuesday 10:00, so all `--shard=k/3` parts run inside one week. The rotation state makes each submit take the next shard. The 11:30 retry stays Sunday only (Minor: a Mon/Tue precheck failure is not retried). */
+/** Second and third weekly rest shards (idea weekly-rest-shards-same-week-1223): Monday and Tuesday 10:00, so all `--shard=k/3` parts run inside one week. The rotation state makes each submit take the next shard. Their 11:30 retries are WEEKLY_REST_EXTRA_RETRY_JOBS. */
 export const WEEKLY_REST_EXTRA_JOBS: readonly Job[] = [1, 2].map((weekday) => ({ label: `dev.tte.nightly-e2e-weekly-rest-d${String(weekday)}`, script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday, args: ['--tier', 'rest'] }));
 /** Collects of the extra rest shards, 14:00 the same day. */
 export const WEEKLY_REST_EXTRA_COLLECT_JOBS: readonly Job[] = [1, 2].map((weekday) => ({ label: `dev.tte.nightly-e2e-weekly-rest-collect-d${String(weekday)}`, script: 'tools/ci/nightly-e2e.ts', subcommand: 'collect', hour: 14, minute: 0, weekday, args: ['--tier', 'rest'] }));
@@ -46,6 +46,9 @@ export const PRECHECK_RETRY_JOBS: readonly Job[] = [
 
 /** Retry of a failed weekly rest precheck, Sunday 11:30 (nightly-rest.ts decideRestRetry): a no-op unless this week's rest status is `not-run` with a failed precheck, so it never resubmits after a real submit. 11:30 leaves the 14:00 rest collect time to see the run. Installed by default, not in JOBS or PRECHECK_RETRY_JOBS (those pin the nightly slots and the important tier). */
 export const WEEKLY_REST_RETRY_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest-retry', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 11, minute: 30, weekday: 0, args: ['--tier', 'rest'] };
+
+/** Mon and Tue 11:30 retries of a failed rest precheck (the Sunday retry above only covers Sunday), so the weekday shard submits are retried too. */
+export const WEEKLY_REST_EXTRA_RETRY_JOBS: readonly Job[] = [1, 2].map((weekday) => ({ label: `dev.tte.nightly-e2e-weekly-rest-retry-d${String(weekday)}`, script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 11, minute: 30, weekday, args: ['--tier', 'rest'] }));
 
 /** Push-and-deploy slots (push-slot.ts --slot HH; owner 2026-12-11: main is pushed and Pages deployed at 23:00, 02:00 and 05:00). Only the 23:00 slot is a LaunchAgent of its own; the 02:00 and 05:00 slots ride the collect and diagnose jobs. Installed by default, not in JOBS (which pins the nightly slots). Own template, no AbandonProcessGroup. */
 export const PUSH_SLOT_JOBS: readonly Job[] = [
@@ -132,7 +135,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
   if (argv.includes('--mq-runner-only')) return [MQ_RUNNER_JOB];
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, ...WEEKLY_REST_EXTRA_JOBS, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, ...WEEKLY_REST_EXTRA_COLLECT_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, MQ_RUNNER_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, ...WEEKLY_REST_EXTRA_JOBS, WEEKLY_REST_RETRY_JOB, ...WEEKLY_REST_EXTRA_RETRY_JOBS, WEEKLY_REST_COLLECT_JOB, ...WEEKLY_REST_EXTRA_COLLECT_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, MQ_RUNNER_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
