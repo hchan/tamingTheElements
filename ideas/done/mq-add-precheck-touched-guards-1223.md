@@ -12,4 +12,4 @@ Four rows rolled back on 2026-12-23 for guards that run in seconds (touched-spec
 
 ## Outcome
 
-mq-add runs the touched tests/repo guards plus four always-run ones (60 s cap, rc 84, MQ_ADD_SKIP_GUARDS=1 skips). Pure part pinned by tests/repo/mq-add-guards-precheck.test.ts.
+mq-add runs the touched tests/repo guards plus four always-run ones (60 s cap, rc 85, MQ_ADD_SKIP_GUARDS=1 skips). Pure part pinned by tests/repo/mq-add-guards-precheck.test.ts.

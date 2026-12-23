@@ -1,4 +1,4 @@
-/** CLI for mq-add.sh: `tsx mq-add-guards-precheck.ts <branch>` (cwd = the branch worktree). Exit 84 (MQ_ADD_TOUCHED_GUARDS) when a touched tests/repo guard is red; MQ_ADD_SKIP_GUARDS=1 skips; capped at 60 s. */
+/** CLI for mq-add.sh: `tsx mq-add-guards-precheck.ts <branch>` (cwd = the branch worktree). Exit 85 (MQ_ADD_TOUCHED_GUARDS) when a touched tests/repo guard is red; MQ_ADD_SKIP_GUARDS=1 skips; capped at 60 s. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -24,6 +24,6 @@ describe('mq-add touched-guards precheck (pure part)', () => {
   it('mq-add.sh wires the runner and the runner exits with the registered code', () => {
     expect(readFileSync('tools/ci/mq-add.sh', 'utf8')).toContain('mq-add-guards-precheck.ts');
     expect(readFileSync('tools/ci/mq-add-guards-precheck.ts', 'utf8')).toContain('process.exit(MQ_ADD_TOUCHED_GUARDS)');
-    expect(MQ_ADD_TOUCHED_GUARDS).toBe(84);
+    expect(MQ_ADD_TOUCHED_GUARDS).toBe(85);
   });
 });
