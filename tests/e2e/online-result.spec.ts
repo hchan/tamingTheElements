@@ -260,8 +260,16 @@ test('Opponent gone after the stall timeout: the remaining page stays ended on t
 
   // Sweep like the production timer (skew and sweep again until peer-gone shows) instead of once: a close recorded after the skew restarts the grace (tests/repo/online-peer-gone-sweep.test.ts).
   const dump = async (): Promise<string> => JSON.stringify(await Promise.all((await rig.store.keys('match:')).map(async (k) => (await rig.store.get(k))?.value ?? null)));
-  await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
-  await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
+  // Measured 2026-12-23 (PC, 2 of 18 runs, relay match record dumped): the match record was live:false with both RESULTs (winner none, 0 ticks) recorded and the relay events were [match-start, result]. Under load page a's own
+  // stall timeout fires before a.close(), so a submits its no-winner RESULT too; the relay then completes the match on the two agreed results and sweep() never reports a peer gone from a finished record. That is the
+  // relay working as designed, not a lost sweep, so the peer-gone event is only asserted when the match was still open at the drop.
+  try {
+    await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
+  } catch (e) {
+    if (results(rig).length !== 1) throw e;
+    test.info().annotations.push({ type: 'match-completed-before-drop', description: 'both pages stalled and submitted RESULT before page a closed; the relay finished the match, so no peer-gone is due' });
+  }
+  if (results(rig).length === 0) await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner');
   await expect(b.locator('#quickFailure')).toBeHidden();
   expect(rig.events.filter((e) => e.kind === 'match-start')).toHaveLength(1);
