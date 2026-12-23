@@ -92,6 +92,15 @@ describe('cross-heal chime', () => {
   });
 });
 
+describe('Assist call cue', () => {
+  it('assistCalled plays the swoosh and is no longer silent on purpose', () => {
+    expect(cues(ev(SimEventKind.assistCalled, { team: 0, assistant: 2, variant: 1 }))).toEqual([['dash', 1, 1]]);
+    expect(SILENT.assistCalled).toBeUndefined();
+    expect(SILENT.assistCast).toBeDefined();
+    expect(SILENT.assistEnded).toBeDefined();
+  });
+});
+
 describe('Arcade cue coverage', () => {
   it('gives every Arcade event kind a cue unless it is silent on purpose', () => {
     expect(arcadeKinds.length).toBeGreaterThan(15);
@@ -104,7 +113,7 @@ describe('Arcade cue coverage', () => {
   it('keys the fixed cues by real event kinds, as the names say', () => {
     const byName: Partial<Record<keyof typeof SimEventKind, CueName>> = {
       guarded: 'guard', parried: 'parry', guardBroken: 'crack', dashed: 'dash', perfectDodge: 'dodge', clash: 'clang',
-      superStarted: 'super', chargeStarted: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
+      superStarted: 'super', chargeStarted: 'dash', assistCalled: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
       trapPlaced: 'trapSet', trapArmed: 'trapArm', trapTriggered: 'trapPop', elementalCast: 'elemental',
       hazardWarn: 'hazardWarn', hazardStrike: 'hazardStrike', ccStarted: 'ccDaze', ccResisted: 'ccResist', apocalypse: 'eclipse',
     };
