@@ -162,14 +162,11 @@ const SIZES = [
   { w: 1024, h: 768 },
   { w: 1280, h: 720 },
 ];
-test('local Versus HUD at 1024x768 and 1280x720: touch buttons sit over the P1 boxes only', async ({ page }) => {
-  // One boot; the viewport is resized between the two sizes (a boot per size cost ~7 s each).
-  await page.setViewportSize({ width: SIZES[0]?.w ?? 1024, height: SIZES[0]?.h ?? 768 });
-  await start(page);
-  for (const { w, h } of SIZES) {
+// One boot per size: the touch layout is built at boot and does not follow a mid-test resize (tried and red 2026-12-23).
+for (const { w, h } of SIZES) {
+  test(`local Versus HUD at ${String(w)}x${String(h)}: touch buttons sit over the P1 boxes only`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
-    await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
-    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    await start(page);
     const canvas = await page.locator('#game canvas').boundingBox();
     if (!canvas) throw new Error('canvas must be laid out');
     // A wide view widens the canvas past 16:9; the 1280x720 HUD box stays centred and scales with the height.
@@ -192,8 +189,8 @@ test('local Versus HUD at 1024x768 and 1280x720: touch buttons sit over the P1 b
         expect(hit, `touch button ${JSON.stringify(b)} covers P2 slot ${JSON.stringify(r)}`).toBe(false);
       }
     }
-  }
-});
+  });
+}
 
 // The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
 // (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
