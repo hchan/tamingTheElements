@@ -3,7 +3,7 @@
 Idea `mvc-delayed-hyper` (merged into `ideas/brainstorm/mvc-team-meter-and-dhc.md`). Source: Marvel vs Capcom, where a second
 super is chained from the partner while the first still runs. Follows Tag rule 6 in FUN-DESIGN 2.31. All numbers are ESTIMATES.
 
-Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = false`.
+Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = true` (live since SIM_VERSION 174, S7).
 
 - **Cost.** `DELAYED_HYPER_COST` = 1 bar (`SUPER_COST`) per link (D2; S1 landed 2026-12-17, replacing the 1/2/3-bar level table).
 - **Window.** `DELAYED_HYPER_WINDOW_TICKS` = 50 (about 1 s at 50 Hz) after the first super starts. ESTIMATE.

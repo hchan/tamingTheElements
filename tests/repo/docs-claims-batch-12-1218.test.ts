@@ -97,9 +97,9 @@ describe('docs/design claims', () => {
     expect(read('docs/design/delayed-hyper.md')).toContain('METER_BAR = 1000, METER_BARS = 3, METER_MAX = 3000');
   });
 
-  it('delayed-hyper: dark flag is off; the data file has a flat cost (doc still says 1/2/3 bars)', () => {
-    expect(DELAYED_HYPER_ENABLED).toBe(false);
-    expect(read('docs/design/delayed-hyper.md')).toContain('`DELAYED_HYPER_ENABLED = false`');
+  it('delayed-hyper: flag is on (S7); the data file has a flat cost (doc still says 1/2/3 bars)', () => {
+    expect(DELAYED_HYPER_ENABLED).toBe(true);
+    expect(read('docs/design/delayed-hyper.md')).toContain('`DELAYED_HYPER_ENABLED = true`');
     expect(DELAYED_HYPER_COST).toBe(SUPER_COST);
   });
 
