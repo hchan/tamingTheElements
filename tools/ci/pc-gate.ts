@@ -10,7 +10,7 @@
  * launchd template: tools/ci/launchd/dev.tte.pc-gate.plist.tmpl (StartInterval 300, not installed by this file).
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { isUnknownStateError } from '../gpu-queue/client-pure';
@@ -21,6 +21,8 @@ import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMM
 import { logFallback, type FallbackEntry } from './fallback-log';
 import { realRerun, type Rerun } from './pc-gate-fallbacks';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
+import { cacheFile } from './pc-probe';
+import { flagFileFor } from './pc-flag';
 import { nextSlotSuffix } from './pc-gate-next-slot';
 import { nightlyWindowSkipReason, behindMainNote, RUNNING_CANCEL_MS, mayCancelPending, decide, expireStale, isUnreachableError, markUnreachable, osOffsetMin, type Decision } from './pc-gate-logic';
 import { ledgerVerdicts,readMainLogChecked, type GateMissFacts } from './gate-miss';
@@ -63,6 +65,8 @@ export interface Deps {
   load1?: () => number;
   /** The shared pc:probe verdict (cache or one probe): a line when the PC is measured down, else undefined. Absent in tests that do not care. */
   pcDown?: () => Promise<string | undefined>;
+  /** Epoch ms of the cached pc:probe (or down flag) behind `pcDown`, ignoring its TTL; absent or undefined = age unknown. */
+  pcProbeAt?: () => number | undefined;
   newId: () => string;
   /** Liveness of a local pid (default: signal 0); injected in tests. */
   pidAlive?: (pid: number) => boolean;
@@ -127,6 +131,14 @@ function gateDue(d: Deps): boolean {
   } catch { return false; }
 }
 
+/** Age of the cached probe behind a down verdict, e.g. `12s ago`; `age unknown` without a cache entry. */
+export function probeAgeText(d: Deps): string {
+  const at = d.pcProbeAt?.();
+  if (at === undefined) return 'age unknown';
+  const s = Math.max(0, Math.round((d.now().getTime() - at) / 1000));
+  return s < 120 ? `${String(s)}s ago` : `${String(Math.round(s / 60))} min ago`;
+}
+
 export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   if (!d.optIn()) {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
@@ -148,7 +160,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   }
   const down = await downLine(d);
   if (down) {
-    d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
+    d.out(`pc-gate: skip (pc down, probe ${probeAgeText(d)})\n`);
     return 0;
   }
   const held = acquireTickLease(join(d.dir, 'locks'), LOCK, { ttlHard: TICK_LEASE_TTL_MS, heartbeatMs: TICK_LEASE_TTL_MS / 3, log: (l) => d.out(`pc-gate: ${l}\n`) });
@@ -346,6 +358,16 @@ export function realDeps(repoOverride?: string): Deps {
     pcDown: async () => {
       const dd = realDownDeps(repo);
       return dd ? (await checkPcDown(dd))?.line : undefined;
+    },
+    pcProbeAt: () => {
+      try {
+        const f = cacheFile(repo);
+        for (const file of [f, flagFileFor(f)]) {
+          const at = (JSON.parse(readFileSync(file, 'utf8')) as { at?: unknown }).at;
+          if (typeof at === 'number') return at;
+        }
+      } catch { /* unknown */ }
+      return undefined;
     },
     newId: () => newId('unit'),
     fallback: (e) => { logFallback(process.env, e); },

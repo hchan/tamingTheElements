@@ -89,7 +89,7 @@ export async function status(d: Deps): Promise<number> {
     if (!down && st.state === 'pending' && st.rawId && d.queue.ahead) {
       try { ahead = await withTimeout(d.queue.ahead(st.rawId), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS); } catch { ahead = undefined; }
     }
-    d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${queuePlaceText(st.queuePlace, ahead)}\n`);
+    d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${down ? 'pc down' : queuePlaceText(st.queuePlace, ahead)}\n`);
   }
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const ok = passesOnMain(st, head, d.isAncestor);
