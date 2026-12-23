@@ -63,6 +63,7 @@ async function main(): Promise<void> {
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
     const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
     if (!dropsRow(mergeRc)) {
+      emit(endLine(branch, Date.now(), rowStart, mergeRc));
       await sleep(30000);
       continue;
     }
@@ -70,15 +71,18 @@ async function main(): Promise<void> {
       healed.add(branch);
       if (healDeletedTests(branch, gitHealDeps)) {
         console.log(`mq: ${branch} rc=9 auto-healed (merged main, restored deleted test files); requeued once`);
+        emit(endLine(branch, Date.now(), rowStart, mergeRc));
         continue; // the row stays; the next pass re-runs merge:queue
       }
     }
     if (mergeRc === EXIT_SILENT_REVERT && retrySilentRevert(branch, retried20, gitHealDeps)) {
       console.log(`mq: ${branch} rc=20 merged main into the branch; requeued once`);
+      emit(endLine(branch, Date.now(), rowStart, mergeRc));
       continue;
     }
     if (mergeRc === EXIT_STALE_FORK && retryStaleFork(branch, retried8, gitHealDeps)) {
       console.log(`mq: ${branch} rc=8 merged main into the branch; requeued once`);
+      emit(endLine(branch, Date.now(), rowStart, mergeRc));
       continue;
     }
     const scan = scanMarkers();
@@ -102,7 +106,7 @@ async function main(): Promise<void> {
       mkdirSync(dir, { recursive: true });
       appendFileSync(join(dir, 'ready.md'), brief);
     }
-    emit(endLine(branch, Date.now(), rowStart));
+    emit(endLine(branch, Date.now(), rowStart, rc));
     drop();
   }
 }
