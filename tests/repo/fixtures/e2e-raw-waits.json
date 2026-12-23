@@ -63,7 +63,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 35
+    "expects": 34
   },
   "arcade-rounds.spec.ts": {
     "poll": 0,
