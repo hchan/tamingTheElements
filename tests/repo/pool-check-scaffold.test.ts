@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseArgs } from '../../tools/ci/pool-check';
-import { ideaTemplate, isValidSlug, scaffoldIdea, TODO_WARNING } from '../../tools/ci/pool-scaffold-idea';
+import { ideaTemplate, isValidSlug, scaffoldIdea } from '../../tools/ci/pool-scaffold-idea';
 
 const scratch = resolve(__dirname, '../../.scratch');
 let top: string;
@@ -18,9 +18,11 @@ describe('pool-check --scaffold-idea', () => {
     for (const h of ['## Problem', '## Proposed fix', '## Test']) expect(t).toContain(h);
   });
 
-  it('warns that the TODO stub bodies must be filled before commit', () => {
-    expect(ideaTemplate('T', '2026-12-17')).toContain('\nTODO\n');
-    for (const h of ['Problem', 'Proposed fix', 'Test', 'fill them in']) expect(TODO_WARNING).toContain(h);
+  it('a scaffolded idea has no bare TODO body line and carries the description', () => {
+    const t = ideaTemplate('  Fix the  thing ', '2026-12-23');
+    expect(t.split('\n').filter((l) => l.trim() === 'TODO')).toEqual([]);
+    expect(t).toContain('## Problem\n\nFix the thing\n');
+    expect(t).toContain('## Test\n\nBuilder fills this in');
   });
 
   it('writes ideas/brainstorm/<slug>.md and returns its path', () => {
