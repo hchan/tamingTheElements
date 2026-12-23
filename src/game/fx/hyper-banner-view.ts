@@ -1,18 +1,20 @@
 import type Phaser from 'phaser';
 import { resolutionOf } from '../boot/viewport';
 import { viewOfCamera } from '../hud/arcade-hud';
-import { cutUp } from '../hud/banner-lanes';
+import { BANNER_KEY, cutUp, LaneWait } from '../hud/banner-lanes';
 import { SERIF_FONT } from './fx-font';
 
 /**
  * The hyper-chain counter (HYPER x2, HYPER x3, TEAM HYPER): one pooled low-centre text below the super cut-in title stack and band.
- * It pops in, holds and fades; reduced motion keeps it static and unscaled until it ends. Paused holds its age.
+ * It waits for the round banner lane (hidden and clock held while a round banner is up), pops in, holds and fades; reduced motion keeps it static and unscaled until it ends. Paused holds its age.
  */
 export const HYPER_BANNER_MS = 1400;
 const POP_MS = 160;
 const FADE_MS = 300;
 /** Share of the camera view height the text centre sits at: low, above the action bar (the cut-in title stack fills the upper third under the top HUD). */
 const LOW_SHARE = 0.8;
+/** View ticks are 50 Hz: 20 ms each (the lane wait counts in them). */
+const TICK_MS = 20;
 /** Above the cut-in's title (super-view-parts SUPER_TOP_DEPTH = 8) and hero portrait (cutin-view DEPTH = 20), which would wash it out; a literal so the sink does not load those modules. */
 const DEPTH = 21;
 
@@ -42,10 +44,13 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
   let age = HYPER_BANNER_MS;
   let reducedNow = false;
   let attached = false;
+  /** Waits for the round banner lane (a held K.O. banner cannot swallow the counter: LaneWait caps it). */
+  const lane = new LaneWait();
+  let held = false;
   const view = { x: 0, y: 0, w: 0, h: 0 };
   const draw = (): void => {
     if (!text) return;
-    const live = age < HYPER_BANNER_MS;
+    const live = age < HYPER_BANNER_MS && !held;
     text.setVisible(live);
     if (!live) return;
     const f = hyperBannerFrame(age, reducedNow);
@@ -61,13 +66,21 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
   };
   function shutdown(): void {
     age = HYPER_BANNER_MS;
+    held = false;
     text = undefined;
     detach();
     banners.delete(scene);
   }
   function tick(_time: number, delta: number): void {
     // The counter is cast with the cut-in: its clock starts when the cut-in clears, so the whole chain link shows it at full strength.
-    if (!paused() && !cutUp((scene as { registry?: Phaser.Data.DataManager }).registry)) age += delta;
+    // Decision (delayed-hyper-banner-minors-1223): the clock starts after the cut-in, so the counter reads at full strength over it and keeps its ~1.4 s tail.
+    // A round banner owns the centre: the counter neither draws nor ages until it clears (or the lane wait cap runs out).
+    const reg = (scene as { registry?: Phaser.Data.DataManager }).registry;
+    if (!paused()) {
+      held = lane.hold(reg?.get(BANNER_KEY) === true, delta / TICK_MS);
+      if (!held) lane.reset();
+      if (!held && !cutUp(reg)) age += delta;
+    }
     draw();
     if (age >= HYPER_BANNER_MS) detach();
   }
@@ -79,6 +92,8 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
         .setDepth(DEPTH);
       text.setText(label);
       age = 0;
+      lane.reset();
+      held = false;
       reducedNow = reduced;
       draw();
       if (!attached) {
@@ -88,7 +103,7 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
         scene.events.once('destroy', shutdown);
       }
     },
-    text: () => (age < HYPER_BANNER_MS && text ? text.text : ''),
+    text: () => (age < HYPER_BANNER_MS && !held && text ? text.text : ''),
   };
   banners.set(scene, banner);
   return banner;
