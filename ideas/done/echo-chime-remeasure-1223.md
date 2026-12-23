@@ -19,4 +19,4 @@ Measurement (2026-12-23, SIM_VERSION 174, main 0a67d713c): `tools/sim/balance.ts
 | 9 / 800 | 1v1, 2v2 | not run: Mac load over 100, cpu-slot wait timed out (rc 75), run stopped by the coordinator | open, see follow-up |
 | 8 / 700 | 1v1, 2v2 | not run, same reason | open, see follow-up |
 
-Verdict: 9/700 is NO-GO at the current main (Echo +5.7 pp, 1.1 pp worse than the 2026-12-12 headroom run's +4.4; 1v1 at 16 seeds is noisy, 1 to 2 pp). Do not flip the flags with 9/700. Raw reports were scratch-only (`.scratch/echo-chime-remeasure-1223`). Follow-up: [echo-chime-remeasure-9-800-8-700](../brainstorm/echo-chime-remeasure-9-800-8-700.md).
+Verdict: 9/700 is NO-GO at the current main (Echo +5.7 pp, 1.1 pp worse than the 2026-12-12 headroom run's +4.4; 1v1 at 16 seeds is noisy, 1 to 2 pp). Do not flip the flags with 9/700. Raw reports were scratch-only (`.scratch/echo-chime-remeasure-1223`). Follow-up: [echo-chime-remeasure-9-800-8-700](echo-chime-remeasure-9-800-8-700.md).
