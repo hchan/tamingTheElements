@@ -85,7 +85,9 @@ describe('cpu-slot', () => {
     expect(got).toBe('cpu-slot-1');
     expect(polls).toBe(PRIORITY_MAX_DEFER_MS / 60_000);
     releaseLock({ root }, 'cpu-slot-1');
-    // A high waiter does not defer and drops its ticket when done.
+    // A high waiter does not defer to a younger high waiter (FIFO within high) and drops its ticket when done.
+    releaseLock({ root }, `cpu-high-${String(process.ppid)}`, process.ppid);
+    acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', t + 60_000), pid: process.ppid });
     expect(await acquireSlot(wait({ priority: 'high' }), 'high')).toBe('cpu-slot-1');
     expect(lockHolder({ root }, `cpu-high-${String(process.pid)}`)).toBeUndefined();
   });

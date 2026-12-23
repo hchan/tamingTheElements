@@ -51,7 +51,7 @@ export function recentMergeFiles(n: number, cwd?: string): string[][] {
 export function runRecentTests(exists: (p: string) => boolean, env: NodeJS.ProcessEnv = process.env, cwd?: string): { files: string[]; warn?: string } {
   const files = recentTestFiles(recentMergeFiles(recentMergeCount(env), cwd), exists);
   if (!files.length) return { files };
-  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...files], { encoding: 'utf8', cwd, maxBuffer: 1 << 28, timeout: RECENT_TIMEOUT_MS, env: { ...env, TTE_CPU_SLOT_QUEUE: '1' } });
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...files], { encoding: 'utf8', cwd, maxBuffer: 1 << 28, timeout: RECENT_TIMEOUT_MS, env: { ...env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } });
   const out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
   if (r.error || r.signal) return { files, warn: `merge:queue: WARN recent merged tests did not finish within ${String(RECENT_TIMEOUT_MS / 1000)} s (merge kept): ${String(files.length)} files` };
   return r.status === 0 ? { files } : { files, warn: recentRedLine(files, out) };
