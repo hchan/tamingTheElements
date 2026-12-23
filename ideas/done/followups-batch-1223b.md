@@ -1,11 +1,11 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: medium
 ---
 # Follow-ups batch 1223b
 
-Follow-ups from finished builders on 2026-12-23. Item 5 (freeze rider NO-GO) was already filed: [archon-freeze-heal-remove](archon-freeze-heal-remove.md) slice B carries the NO-GO re-measure (Nykra +6.9 pp 1v1), so it is not repeated here.
+Follow-ups from finished builders on 2026-12-23. Item 5 (freeze rider NO-GO) was already filed: [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md) slice B carries the NO-GO re-measure (Nykra +6.9 pp 1v1), so it is not repeated here.
 
 - [x] **PC-back owed checks (minion AI dark rule, luminance chip).** Evidence: `src/core/agents/scripted-ai/arcade-minion-strike.ts` merged without `check:builder --pc-only` because the 4060 was off; `src/game/hud/luminance-chip-view.ts` merged without a real-game screenshot or a failing-without-change proof. When the PC returns: run `check:builder --pc-only` on main for the minion rule; take a real-game screenshot of the luminance chip (under `.scratch/shots/` or docs/qa/) and revert the view by checkout to see its test fail. Test idea: none new, these are owed runs. Done 2026-12-23: minion rule: `check:builder --pc-only` refuses on a non-risk diff, so `check:pc` ran on main (tsc, eslint, vitest related): "check:pc ran on: PC (job raw-20261223-211920-unit-7339fb, cpu-unit lane) -> exit 0". Chip: real-game screenshot .scratch/shots/luminance-chip.png (PC e2e job raw-20261223-211959-short-1d941c, 1 passed, LUMINANCE_SIM_ON forced true locally, not committed); failing-without-change proof: stubbing mountLuminanceChip made `src/game/hud/luminance-chip-view.test.ts` fail 1 of 3 (expected shown true), restored.
 - [x] **Pool undercounts builders whose background sim still runs.** Done: tests/repo/pool-live.test.ts. Evidence: the Stop hook and ListAgents show builders as "completed" while their own background sim is still running (echo chime, freeze tuning, magic Fiara builders on 2026-12-23), so the pool looks short. Proposal: `pool:check` counts a builder live while its worktree has a running cpu-slot holder or waiter. Test idea: a tools/ci unit test feeding a fake slot table with a holder in worktree W and asserting the live count includes W's builder.
