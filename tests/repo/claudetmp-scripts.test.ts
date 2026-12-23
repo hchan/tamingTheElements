@@ -77,8 +77,13 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
       writeFileSync(join(d, 'mq-runner.log'), 'mq: ok-b rc=0 \nmq: bad-b rc=4 \nmq: bad-b rc=7 \nmq: skip empty-b (0 ahead or missing)\n');
       return d;
     };
+    // `--wait` runs tools/ci/wait-until.sh, which refuses inside agent- worktrees unless opted in: set it for this child only.
     const mq = (d: string, ...a: string[]) =>
-      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '' }, encoding: 'utf8', timeout: 60_000 });
+      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], {
+        env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '', ...(a[0] === '--wait' ? { TTE_WAIT_UNTIL_OK: '1' } : {}) },
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
     it('--status prints unknown, queued, rc=0, the latest rc!=0 and the skip rc', () => {
       const d = dir();
       expect(mq(d, '--status', 'nope').stdout.trim()).toBe('unknown');
