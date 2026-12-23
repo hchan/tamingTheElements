@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { buildSpec } from './e2e-route-spec';
 import { basename, join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
@@ -11,17 +12,17 @@ import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { formatQueueWait } from './e2e-queue-eta';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
-import { dropStaleShots, type SourcePlan } from './pc-snapshot';
+import type { SourcePlan } from './pc-snapshot';
 import { specScratchDirs } from './e2e-route-fetch-dirs';
 import { priorityFor } from './pc-priority';
 import { redSpecs } from './pc-priority-red';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { ranShaOf, shaLine, shaMismatch, shaReasonOf } from './e2e-run-sha';
-import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
+import { pickLane, type Counter } from './e2e-route-lanes';
 import { sleep as sharedSleep } from '../sleep';
 import { SSH_RETRIES, SSH_RETRY_DELAY_MS } from './ssh-retry';
-import { resultLines, fetchPlan, freeBytesOf, pcShotDir, printServerTrouble, summarize, FLAKE_SUMMARY } from './e2e-route-summary';
+import { resultLines, fetchPlan, freeBytesOf, pcShotDir, printServerTrouble, summarize } from './e2e-route-summary';
 export * from './e2e-route-summary';
 export interface Deps {
   remote: Remote;
@@ -50,8 +51,8 @@ export interface Deps {
   rawCapMb?: number;
 }
 export const defaultRemote = (alias: string, env: Env): Remote => ({ alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' });
-/** Config that runs the costliest specs first (tools/ci/e2e-order.ts). */
-export const ORDERED_CONFIG = 'playwright.ordered.config.ts';
+import { ORDERED_CONFIG } from './e2e-route-spec';
+export { ORDERED_CONFIG };
 /** True when `file` exists in commit `sha` (the snapshot under test, which may predate the router's own tree); true too when git cannot answer, keeping the old behaviour. */
 export function snapshotHasFile(cwd: string, sha: string, file: string): boolean {
   try {
@@ -69,41 +70,7 @@ export function snapshotHasFile(cwd: string, sha: string, file: string): boolean
 
 export const newId = (lane: LaneName, now = new Date()): string => `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
-/** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = '', orderedAvailable = true): JobSpec {
-  const base = kindArgs(p);
-  const flake = p.kind === 'flake';
-  if (p.kind === 'vitest-browser') {
-    // `pnpm test:browser` on the PC: vitest browser project (chromium, firefox, webkit); no Playwright flags, retries or frame check.
-    return {
-      id,
-      lane,
-      ...(source.tree ? { tree: source.tree } : {}),
-      source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
-      command: ['corepack', 'pnpm', 'exec', 'vitest', 'run', '--project', 'browser', ...p.rest],
-      env: {},
-      fetch: [...dropStaleShots(p.fetch)],
-      preflight: false,
-    };
-  }
-  // Full lane: costliest specs first via the ordered config (Playwright ignores CLI file order; tools/ci/e2e-order.ts), when the tested commit has it.
-  const ordered = orderedAvailable && lane === 'full' && p.kind === 'run' && !base.some((a) => a === '--config' || a.startsWith('--config='));
-  const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : ordered ? ['--config', ORDERED_CONFIG, ...base] : base;
-  const spec: JobSpec = {
-    id,
-    lane,
-    ...(source.tree ? { tree: source.tree } : {}),
-    source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
-    command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
-    // Short and full lanes: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...((lane === 'short' || lane === 'full') && !flake ? { TTE_E2E_RETRIES: String(p.retries ?? 1) } : {}), ...(!flake ? { TTE_E2E_WORKERS: String(p.workers ?? LANES[lane].workers) } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}), ...(p.fresh ? { TTE_E2E_FRESH: p.fresh } : {}), ...(p.jobEnv ?? {}) },
-    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
-    preflight: true,
-    direct: !flake,
-  };
-  if (p.workers !== undefined) spec.workers = p.workers;
-  return spec;
-}
+export { buildSpec } from './e2e-route-spec';
 
 /** Copy screenshots THIS job saved (fetched under fetch/<PC_SHOT_DIR>/<job id>; the job dir's name is the id) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
 export function copyShots(dir: string, env: Env): number {
