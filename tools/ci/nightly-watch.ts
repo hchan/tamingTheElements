@@ -144,6 +144,14 @@ export function watch(d: WatchDeps): number {
   }
 }
 
+/** Real runner: stdout and stderr are captured (stderr is still echoed), so `waitSaysEnded` can read gpu:wait's `job <id>: failed (rc N)` line. */
+export const spawnRun: WatchDeps['run'] = (cmd, args, cwd, env, timeoutMs) => {
+  const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], ...(timeoutMs ? { timeout: timeoutMs } : {}) });
+  const stderr = r.stderr ?? '';
+  if (stderr) process.stderr.write(stderr);
+  return { code: r.status ?? ((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? TIMED_OUT : 1), stdout: r.stdout ?? '', stderr };
+};
+
 export function main(argv: readonly string[], d: WatchDeps): number {
   if (argv.filter((a) => a !== '--')[0] === 'watch') return watch(d);
   d.err('usage: nightly-watch.ts watch\n');
@@ -152,10 +160,7 @@ export function main(argv: readonly string[], d: WatchDeps): number {
 
 if (process.argv[1]?.endsWith('nightly-watch.ts')) {
   const repo = resolve(import.meta.dirname, '../..');
-  const run = (cmd: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>, timeoutMs?: number): RunResult => {
-    const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], ...(timeoutMs ? { timeout: timeoutMs } : {}) });
-    return { code: r.status ?? ((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? TIMED_OUT : 1), stdout: r.stdout ?? '', stderr: '' };
-  };
+  const run = spawnRun;
   const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], repo, process.env).stdout.trim();
   const alive = (pid: number): boolean => {
     try {
