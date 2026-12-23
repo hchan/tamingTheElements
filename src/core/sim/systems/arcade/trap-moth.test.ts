@@ -85,3 +85,19 @@ describe('Ember Moth chase and burst (dark, withSummons)', () => {
     expect(hash(w2.state)).toBe(h);
   });
 });
+
+describe('trapKindOf never answers the minion kind (dark, kind 6)', () => {
+  it('a minion is placed by castTrap from a row, so the element helper stays a plain kind with every flag and stage', () => {
+    for (const summons of [false, true]) {
+      for (const stage of [0, 1, 2, 3, 4, 6]) {
+        const w = duel(summons);
+        w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] = stage;
+        for (const id of [0, 1]) {
+          const k = trapKindOf(w.state, id);
+          expect(k).not.toBe(TrapKind.minion);
+          expect(k).toBeGreaterThanOrEqual(TrapKind.fireBomb);
+        }
+      }
+    }
+  });
+});
