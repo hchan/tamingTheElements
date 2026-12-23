@@ -17,6 +17,7 @@ Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and gol
 - Slice C: upkeep rhythm (a minion costs only the one-off tithe today).
 - Snag hold on minions (T2, owner choice).
 - AI attacking foe minions.
+  - Progress 2026-12-23 ([minion-ai-strike-foe-minion-dark-1223](../done/minion-ai-strike-foe-minion-dark-1223.md)): dark rule `minionStrike` built behind a SEPARATE flag `ARCADE_AI_STRIKE_MINION_ON` (coordinator decision, owner may overrule; also needs `MINIONS_ENABLED`); test `src/core/agents/scripted-ai/arcade-minion-strike.test.ts`. Go-live flip still open.
 - Charge shove and area-attack kills of minions.
 - Per-hero rows, one element family per batch (`docs/design/action-bar-kits.md:120`); board-form summoning stays in epic AR-2.
 - Still ignoring kind 6 before go-live: `trapToDouse` (`src/core/agents/scripted-ai/arcade-ai-trap.ts`) and `trapKindOf` (`src/core/sim/systems/arcade/trap.ts`).

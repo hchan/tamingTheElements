@@ -7,6 +7,7 @@
 # A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
 # gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree whose branch is not merged into main also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree.
+# A builder whose worktree still owns a live cpu-slot holder or waiter (its own background sim) also counts (tools/ci/pool-live.ts).
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Under 10 GB free and falling (disk-guard trend log) it prints the GB and trend and does not block.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
@@ -149,6 +150,20 @@ if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
       cs=$(sed -n 's/.*"since" *: *\([0-9][0-9]*\).*/\1/p' "$c" | head -n 1)
       [ "$cw" = "$jw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] && { n=$((n+1)); seen="$seen $jw"; break; }
     done
+  done
+fi
+# Sim builders (idea pool-count-sim-waiters-1223): a builder that ended its turn while its own background sim or gate still holds or waits for a cpu-slot
+# (owner.json cwd under .claude/worktrees/<slug>, pid alive; tools/ci/pool-live.ts) counts, unless already counted or a running output names that worktree. Fail-open: any error adds nothing.
+csr="${TTE_CPU_LOCK_ROOT:-}"
+if [ -z "$csr" ]; then cgc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$cgc" ] && csr="$cgc/tte-cpu-slots"; fi
+lh="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+if [ -n "$csr" ] && [ -d "$csr" ] && [ -n "$lh" ] && [ -x "$lh/node_modules/.bin/tsx" ]; then
+  for lw in $(cd "$lh" && TTE_CPU_LOCK_ROOT="$csr" tl node_modules/.bin/tsx tools/ci/pool-live.ts 2>/dev/null); do
+    case " $seen " in *" $lw "*) continue;; esac
+    named=0
+    for f in $livef; do tail -c 300000 "$f" 2>/dev/null | grep -qF "worktrees/${lw##*/}" && { named=1; break; }; done
+    [ "$named" -eq 1 ] && continue
+    n=$((n+1)); seen="$seen $lw"
   done
 fi
 # Interim builders: a fresh claim whose worktree is .claude/worktrees/<slug> (dir exists), whose branch is not yet merged into main, and that no still-running

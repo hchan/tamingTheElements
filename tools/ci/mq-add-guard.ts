@@ -11,7 +11,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
-import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { MQ_ADD_ALREADY_QUEUED, MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
 import { isSimDarkClaim, simDarkBreaches, simDarkMessage } from './mq-add-sim-dark';
 import { lockRootFor } from './merge-queue-pure';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
@@ -20,6 +20,7 @@ import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea
 import { rolledBackRefusal } from './rolled-back-merges';
 import { timeoutGuardViolations } from './timeout-guard-scan';
 import { treeGuardTests } from './mq-add-tree-guards';
+import { recoveryHint } from './mq-add-guard-hint';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -54,7 +55,8 @@ export function baseShas(branch: string, repo: string): Set<string> | undefined 
   } catch { return undefined; }
 }
 
-export function strayMessage(branch: string, stray: Commit[]): string {
+export function strayMessage(branch: string, stray: Commit[], all?: Commit[], sources?: ReadonlyMap<string, string[]>): string {
+  if (all) return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits).\n${recoveryHint(all, stray, sources)}\nOr set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
   const list = stray.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: ${stray.length} commit(s) not in main and not this branch's own work (stray base commits):\n${list}\nRebase the branch onto main or set MQ_ADD_ALLOW_STRAY=1 if they are intended.`;
 }
@@ -66,7 +68,8 @@ export function staleAncestors(commits: Commit[], denyText: string): Commit[] {
   return commits.filter((c) => deny.some((d) => c.sha.startsWith(d)) && (slugTag(c.subject) === undefined || slugTag(c.subject) !== tag));
 }
 
-export function staleMessage(branch: string, stale: Commit[]): string {
+export function staleMessage(branch: string, stale: Commit[], all?: Commit[], sources?: ReadonlyMap<string, string[]>): string {
+  if (all) return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt).\n${recoveryHint(all, stale, sources)}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main (the command above does exactly that).`;
   const list = stale.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n');
   return `mq-add: REFUSED ${branch}: known-bad stale ancestor commit(s) (tools/ci/mq-stale-ancestors.txt):\n${list}\nRebuild by cherry-picking \`git log --no-merges main..${branch}\` minus ${stale.length === 1 ? 'that sha' : 'those shas'} onto fresh main.`;
 }
@@ -158,11 +161,26 @@ export function upgradeQueuedRow(queueText: string, branch: string, subject: str
   return up ? { text: up.map((l) => `${l}\n`).join(''), pos } : undefined;
 }
 
+/** The one-line refusal (exit MQ_ADD_ALREADY_QUEUED = 87) when `branch` already has a row in the queue text, else undefined. */
+export function alreadyQueuedRefusal(queueText: string, branch: string): string | undefined {
+  const pos = queuedPosition(queueText, branch);
+  if (pos === 0) return undefined;
+  const subject = parseQueueLine(queueText.split('\n').filter((l) => l !== '')[pos - 1] as string).subject;
+  return `mq-add: ${branch} is already queued (row ${pos}, subject: ${subject})`;
+}
+
 /** Internal exit code of `dup --fix` meaning the queued row was upgraded (mq-add.sh maps it to exit 0). */
 export const MQ_ADD_UPGRADED = 100;
 
-/** Exit code of the already-queued refusal. */
-export const MQ_ADD_ALREADY_QUEUED = 4;
+
+/** Other local branches containing each stray sha (best effort; empty on any git failure). */
+function sourceBranches(repo: string, branch: string, stray: Commit[]): Map<string, string[]> {
+  const m = new Map<string, string[]>();
+  for (const c of stray) {
+    try { m.set(c.sha, git(repo, 'branch', '--format=%(refname:short)', '--contains', c.sha).split('\n').map((l) => l.trim()).filter((b) => b && b !== branch && b !== 'main')); } catch { /* skip */ }
+  }
+  return m;
+}
 
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
@@ -192,9 +210,9 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
       const denyFile = process.env.MQ_STALE_ANCESTORS_FILE || join(import.meta.dirname, 'mq-stale-ancestors.txt');
       const stale = staleAncestors(commits, existsSync(denyFile) ? readFileSync(denyFile, 'utf8') : '');
-      if (stale.length > 0) { console.error(staleMessage(branch, stale)); process.exit(MQ_ADD_STRAY_COMMITS); }
+      if (stale.length > 0) { console.error(staleMessage(branch, stale, commits, sourceBranches(repo, branch, stale))); process.exit(MQ_ADD_STRAY_COMMITS); }
       const stray = strayCommits(commits, baseShas(branch, repo));
-      if (stray.length > 0) { console.error(strayMessage(branch, stray)); process.exit(MQ_ADD_STRAY_COMMITS); }
+      if (stray.length > 0) { console.error(strayMessage(branch, stray, commits, sourceBranches(repo, branch, stray))); process.exit(MQ_ADD_STRAY_COMMITS); }
     } else if (mode === 'checks' && branch && repo) {
       if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
@@ -237,12 +255,12 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
       const text = existsSync(queueFile) ? readFileSync(queueFile, 'utf8') : '';
-      const pos = queuedPosition(text, branch);
       if (process.argv[4] === '--fix') {
         const up = upgradeQueuedRow(text, branch, process.argv[5] || undefined);
         if (up) { writeFileSync(queueFile, up.text); console.log(`mq-add: ${branch} upgraded to --fix (row ${up.pos} of ${up.text.split('\n').filter(Boolean).length}, runs first)`); process.exit(MQ_ADD_UPGRADED); }
       }
-      if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
+      const refusal = alreadyQueuedRefusal(text, branch);
+      if (refusal) { console.error(refusal); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();
       const queueFile = process.env.MQ_QUEUE_FILE || join(dir, 'mq.queue');

@@ -65,6 +65,11 @@ export function loadKnownRedResult(root: string): { list: KnownRedEntry[]; warni
   }
 }
 
+/** The open (non-fixed) record whose `idea` link (`ideas/<folder>/<slug>.md`) names `slug`, or undefined. An idea:move to done of such a slug fails tests/repo/known-red-ideas-exist.test.ts. */
+export function openKnownRedLinking(entries: readonly KnownRedEntry[], slug: string): KnownRedEntry | undefined {
+  return entries.find((e) => e.status !== 'fixed' && /^ideas\/(?:brainstorm|in-progress|done)\/([^/]+)\.md$/.exec(e.idea ?? '')?.[1] === slug);
+}
+
 /** Is a failing unit/repo test recorded? Unit entries match the repo-relative path exactly (slashes normalised) and the title by substring; e2e entries never match. */
 export function isKnownUnitRed(entries: readonly KnownRedEntry[], file: string, title: string): boolean {
   const norm = (f: string): string => f.replace(/\\/g, '/').replace(/^\.\//, '');

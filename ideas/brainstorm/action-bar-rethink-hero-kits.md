@@ -60,3 +60,6 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 
 ## Progress (WP1 consolidated design doc)
 - 2026-12-17: WP1 restated as one sliced build order in [docs/design/action-bar-hero-kits.md](../../docs/design/action-bar-hero-kits.md) (common-slot layout and hotkeys, 12-hero table with live or dark status, slices S1 to S9 with files and sim impact). Docs only; each later slice is briefed from that doc one at a time.
+
+## Progress (S3a slot table)
+- 2026-12-23: S3a slot table built dark (arcade-slot-table-dark-1223): `src/core/data/arcade-slots.ts`, unread, parity-tested against `groupOf`.

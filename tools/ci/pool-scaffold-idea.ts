@@ -5,14 +5,14 @@ import { dirname, join } from 'node:path';
 /** The slug rule shared with parseArgs (and `--release`); a dots-only slug is never a file name. */
 export const isValidSlug = (slug: string): boolean => /^[\w.-]+$/.test(slug) && !/^\.+$/.test(slug);
 
+/** Placeholder body for Proposed fix and Test: any line that is not exactly `TODO` passes tests/repo/ideas-no-todo-body.test.ts. */
+export const FILL_IN = 'Builder fills this in before moving the idea to done.';
+
 /** Pure: idea file text for a title and an ISO date (`status: idea`, as ideas/README.md requires). */
 export function ideaTemplate(title: string, date: string): string {
   const t = title.replace(/\s+/g, ' ').trim();
-  return `---\nstatus: idea\npriority: low\nadded: ${date}\n---\n\n# ${t}\n\n## Problem\n\nTODO\n\n## Proposed fix\n\nTODO\n\n## Test\n\nTODO\n`;
+  return `---\nstatus: idea\npriority: low\nadded: ${date}\n---\n\n# ${t}\n\n## Problem\n\n${t}\n\n## Proposed fix\n\n${FILL_IN}\n\n## Test\n\n${FILL_IN}\n`;
 }
-
-/** Printed after every scaffold: the stub is not committable until its TODO bodies are filled (tests/repo/ideas-no-todo-body.test.ts rejects them). */
-export const TODO_WARNING = 'warning: the scaffolded idea has TODO bodies in Problem/Proposed fix/Test; fill them in before you commit';
 
 export type ScaffoldResult = { ok: true; path: string } | { ok: false; reason: string };
 

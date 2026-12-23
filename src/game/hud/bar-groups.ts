@@ -1,3 +1,4 @@
+import { ARCADE_SLOT_TABLE } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { BAR_Y, LOGICAL_HEIGHT, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
@@ -9,7 +10,8 @@ import { BAR_Y, LOGICAL_HEIGHT, slotSide, type ActionSlot, type BarGroup, type G
  * (Guard, the element's ability, Weather: the same for every hero) and TEAM (Tag, Snag, Charge, Dash, Super). Cleanse joins COMMON when
  * the sim has it. Nothing here touches the sim.
  */
-export const GROUP_ORDER: readonly BarGroup[] = ['hero', 'common', 'team'];
+/** Group order = first appearance in the slot table (hero, common, team). */
+export const GROUP_ORDER: readonly BarGroup[] = [...new Set(ARCADE_SLOT_TABLE.map((r) => r.group))];
 export const GROUP_TITLE: Readonly<Record<BarGroup, string>> = { hero: 'HERO', common: 'COMMON', team: 'TEAM' };
 /** Space between groups and the height of the title strip above the boxes (logical px). */
 export const GROUP_GAP = 14;
@@ -21,20 +23,11 @@ export function wantsGroupedBar(search: string, devOrTest: boolean): boolean {
   return ffSet(search).has('barGroups');
 }
 
-/** Which group a box belongs to. */
+const GROUP_BY_KIND: ReadonlyMap<string, BarGroup> = new Map(ARCADE_SLOT_TABLE.map((r) => [r.kind, r.group]));
+
+/** Which group a box belongs to (read from ARCADE_SLOT_TABLE; a kind the table lacks falls to TEAM). */
 export function groupOf(kind: ActionSlot['kind']): BarGroup {
-  switch (kind) {
-    case 'ability':
-    case 'trap':
-      return 'hero';
-    case 'guard':
-    case 'elemental':
-    case 'cleanse':
-    case 'weather':
-      return 'common';
-    default:
-      return 'team';
-  }
+  return GROUP_BY_KIND.get(kind) ?? 'team';
 }
 
 /**

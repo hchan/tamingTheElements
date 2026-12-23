@@ -35,7 +35,7 @@ import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_STALE_WORKTREE_BASE, staleBaseVerdict } from './pool-stale-base';
 import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
 import { branchFromArgv, branchReader } from './pool-check-branch';
-import { isValidSlug, scaffoldIdea, TODO_WARNING } from './pool-scaffold-idea';
+import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
 import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
@@ -353,7 +353,7 @@ function main(seams: PoolCheckSeams = {}): number {
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
     const staleSlugs: string[] = [];
     // One action (the stale-ideas summary plus one fix line) instead of a hint per slug; slugs whose move would fail here are left out.
-    staleSlugs.push(...movableUnmoved(all.map((c) => c.slug).filter((s) => unmoved(s) !== undefined), (s) => existsSync(join(top, `ideas/brainstorm/${s}.md`)), (s) => existsSync(join(top, `ideas/done/${s}.md`))));
+    staleSlugs.push(...movableUnmoved(all.map((c) => c.slug).filter((s) => unmoved(s) !== undefined), (s) => existsSync(join(top, `ideas/brainstorm/${s}.md`)), (s) => existsSync(join(top, `ideas/done/${s}.md`)), top));
     const staleFix = staleFixLine(staleSlugs);
     if (staleFix) out.rest.push(staleFix);
     for (const l of inflightLines(claims)) out.summary.push(l);
@@ -420,7 +420,6 @@ function main(seams: PoolCheckSeams = {}): number {
     const sc = scaffoldIdea(resolve(git(['rev-parse', '--show-toplevel']).trim()), p.brief.slug, p.scaffold, localDate());
     if (!sc.ok) { console.log(JSON.stringify({ slug: p.brief.slug, code: 2, sim: isSimBrief(p.brief), reason: sc.reason })); return 2; }
     console.error(`scaffolded ${sc.path}`);
-    console.error(TODO_WARNING);
   }
   const claimText = p.claim && !p.force ? readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));

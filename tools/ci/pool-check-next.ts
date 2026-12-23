@@ -4,6 +4,7 @@
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { loadKnownRedResult, openKnownRedLinking } from './known-red';
 import type { ReadyRow } from './coord-state';
 import { frozenPath } from './pool-frozen';
 
@@ -394,8 +395,8 @@ export function staleIdeasLine(slugs: readonly string[]): string | undefined {
  * "already exists" there, so a hint would fail in a builder worktree). `--next` prints the stale-ideas summary and one fix line from these slugs,
  * not one hint per slug.
  */
-export function movableUnmoved(slugs: readonly string[], hasBrainstorm: (slug: string) => boolean, hasDone: (slug: string) => boolean): string[] {
-  return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s));
+export function movableUnmoved(slugs: readonly string[], hasBrainstorm: (slug: string) => boolean, hasDone: (slug: string) => boolean, root?: string): string[] {
+  const red = root === undefined ? [] : loadKnownRedResult(root).list; return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s) && !openKnownRedLinking(red, s));
 }
 
 /** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */

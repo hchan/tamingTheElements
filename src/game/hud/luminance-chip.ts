@@ -1,6 +1,6 @@
 import { LUMINANCE_FAVOURS, LUMINANCE_SIM_ON, luminancePhaseAt, type Element, type LuminancePhase } from '@core/index';
 
-/** Pure view-model of the arena luminance chip. Not wired into a scene yet; hidden while the sim flag is off. */
+/** Pure view-model of the arena luminance chip. Mounted by luminance-chip-view.ts; hidden while the sim flag is off. */
 export interface LuminanceChipView {
   readonly visible: boolean;
   readonly label: string;

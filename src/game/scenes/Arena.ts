@@ -66,6 +66,7 @@ import { announceEarlyTag, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
+import { mountLuminanceChip, type LuminanceChipHook } from '../hud/luminance-chip-view';
 import type { ArenaLaunch } from './launch';
 import { playSceneWipe, playStageFadeIn, playStageFadeOut } from './scene-wipe';
 
@@ -115,6 +116,7 @@ export class Arena extends Phaser.Scene {
   private clicks: number[] = [];
   /** Arcade: the line shown when a swap press is refused (swap-feedback.ts); view only. */
   private swapNotice: SwapFeedback | undefined;
+  private lumChip: LuminanceChipHook | undefined;
   private pauseText: Phaser.GameObjects.Text | undefined;
   private playbackCtl: ArenaPlayback | undefined;
   private keyboard: KeyboardAgent | undefined;
@@ -412,6 +414,7 @@ export class Arena extends Phaser.Scene {
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
     this.swapNotice?.update(this.time.now);
     this.music?.tick();
+    this.lumChip?.update(tick);
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
     this.playbackCtl?.report();
@@ -437,6 +440,7 @@ export class Arena extends Phaser.Scene {
   private music: StageMusic | undefined;
 
   private readonly shutdownHandler = (): void => {
+    this.lumChip = mountLuminanceChip(this);
     this.onShutdown();
   };
 
@@ -450,7 +454,8 @@ export class Arena extends Phaser.Scene {
     destroyArenaParts({ actionBars: [this.actionBar, this.actionBar2], backdrop: this.backdrop, ambient: this.ambient, pool: this.pool, projPool: this.projPool, motion: this.motion });
     this.actionBar = this.actionBar2 = undefined;
     this.lowLife = this.backdrop = this.ambient = this.pool = this.projPool = undefined;
-    this.motion = this.fx = undefined;
+    this.lumChip?.destroy();
+    this.lumChip = this.motion = this.fx = undefined;
     this.arcadeHud = undefined;
     this.rounds = undefined;
     this.terrain = undefined;

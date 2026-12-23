@@ -60,8 +60,8 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
     expect(ok.status).toBe(0);
     // the freeze note (tools/ci/mq-freeze-note.ts) appears only under a PC gate freeze; this test must not depend on the clock
-    // the ran-on line (tools/ci/mq-add-ran-on.ts) is checked separately: exactly one, after the queued line
-    expect(ok.stdout.split('\n').filter((l) => /^mq-add: (latest e2e ran on:|no ran-on line found)/.test(l))).toHaveLength(1);
+    // the ran-on line (tools/ci/mq-add-ran-on.ts) is checked separately: at most one (none when no e2e was owed), after the queued line
+    expect(ok.stdout.split('\n').filter((l) => /^mq-add: (latest e2e ran on:|no ran-on line found)/.test(l)).length).toBeLessThanOrEqual(1);
     expect(ok.stdout.split('\n').filter((l) => !l.startsWith('mq-add: merges frozen') && !/^mq-add: (latest e2e ran on:|no ran-on line found)/.test(l)).join('\n')).toBe("mq-add: queued feat (row 2 of 2, oldest 0m, subject: Merge Add it (wp-1))\nmq-add: result: grep 'mq: feat ' ~/claudetmp/mq-runner.log\n");
     const bad = run('empty');
     expect(bad.status).toBe(69);
@@ -77,8 +77,13 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
       writeFileSync(join(d, 'mq-runner.log'), 'mq: ok-b rc=0 \nmq: bad-b rc=4 \nmq: bad-b rc=7 \nmq: skip empty-b (0 ahead or missing)\n');
       return d;
     };
+    // `--wait` runs tools/ci/wait-until.sh, which refuses inside agent- worktrees unless opted in: set it for this child only.
     const mq = (d: string, ...a: string[]) =>
-      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '' }, encoding: 'utf8', timeout: 60_000 });
+      spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], {
+        env: { ...process.env, TTE_MQ_DIR: d, MQ_QUEUE_FILE: '', ...(a[0] === '--wait' ? { TTE_WAIT_UNTIL_OK: '1' } : {}) },
+        encoding: 'utf8',
+        timeout: 60_000,
+      });
     it('--status prints unknown, queued, rc=0, the latest rc!=0 and the skip rc', () => {
       const d = dir();
       expect(mq(d, '--status', 'nope').stdout.trim()).toBe('unknown');
