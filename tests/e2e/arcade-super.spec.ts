@@ -78,6 +78,8 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
 
   // Reduced motion: no slide or punch-in, but the dim, band and name stay.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // The first cast's shake is a real-time effect; let it run out so the check below sees only the second cast.
+  await expect.poll(() => page.evaluate<boolean>(`window.__TTE__.arena.shaking()`), { message: 'first cast shake ends' }).toBe(false);
   await cast(page, 10, false);
   await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows (reduced motion)' }).toBe('GLACIER CRASH');
   await frames(page);
