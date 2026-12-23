@@ -58,7 +58,7 @@ const depthOf = (page: Page, id: number): Promise<number> =>
 const shadedOf = (page: Page, id: number): Promise<boolean> =>
   page.evaluate<boolean>(`window.__TTE__.arena.sheets().then((p) => p?.characters.find((c) => c.id === ${String(id)})?.shaded ?? false)`);
 
-test('a super lights the hero up, then a mid-turn flip darkens it', async ({ page }) => {
+test('a super lights the hero up', async ({ page }) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors = collectErrors(page);
   const ids = await arcade(page, 'fiara', 'pax');
@@ -79,15 +79,21 @@ test('a super lights the hero up, then a mid-turn flip darkens it', async ({ pag
   // Back at rest (depth 0) the shade filter is switched off: this shot is the hero unshaded again, to compare with the first.
   // The filter stays on until the brightness is within 1e-4 of 1, a little after the 2 dp depth reads 0: wait for the probe itself.
   let on = true;
-  for (let i = 0; i < 100 && on; i++) {
-    await stepFrame(page); // 4 ticks per sampled frame: the fade is monotone, only its end is read
-    await step(page, 3);
+  for (let i = 0; i < 400 && on; i++) {
+    await stepFrame(page);
     on = await shadedOf(page, ids.me);
   }
   await step(page, 60);
   expect(await shadedOf(page, ids.me), 'the shade filter is off again at rest').toBe(false);
   await shot(page, ids.me, 'p3d-hero-rest-after');
-  // Same arena boot (fiara vs pax) reused for the turn flip below (was its own test).
+  expect(errors).toEqual([]);
+  await page.evaluate(`window.__TTE__.settled()`);
+});
+
+test('a mid-turn flip darkens the hero', async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
+  const errors = collectErrors(page);
+  const ids = await arcade(page, 'fiara', 'pax');
   await place(page, ids, 700, 1100);
   await step(page, 30);
   await frames(page);
