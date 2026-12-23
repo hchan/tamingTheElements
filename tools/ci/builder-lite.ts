@@ -5,6 +5,8 @@
  * Run through cpu-slot (package.json), so TTE_CPU_SLOTS is respected, never raised.
  */
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { guardList, guardsRefusal } from './mq-add-guards-precheck-pure';
 
 export type LiteStep = { name: string; args: string[] };
 
@@ -19,7 +21,7 @@ export const IDEA_TESTS = [
 ];
 
 /** Pure: changed files (repo-relative, existing) in, the pnpm steps out. */
-export function liteSteps(changed: readonly string[]): LiteStep[] {
+export function liteSteps(changed: readonly string[], mappedGuards?: readonly string[]): LiteStep[] {
   const steps: LiteStep[] = [
     { name: 'typecheck', args: ['typecheck'] },
     { name: 'depcruise', args: ['depcruise'] },
@@ -29,7 +31,14 @@ export function liteSteps(changed: readonly string[]): LiteStep[] {
   const tests = changed.filter((p) => TEST_FILE.test(p));
   if (changed.some((p) => p.startsWith('ideas/'))) for (const t of IDEA_TESTS) if (!tests.includes(t)) tests.push(t);
   if (tests.length) steps.push({ name: 'vitest', args: ['exec', 'vitest', 'run', ...tests] });
+  // The same guard set mq-add runs before queueing (rc 85), so a file-size or ideas guard is red here, not at queue time.
+  if (mappedGuards) steps.push({ name: 'repo-guards', args: ['exec', 'vitest', 'run', '--project', 'repo', ...guardList(mappedGuards)] });
   return steps;
+}
+
+function mappedGuards(changed: readonly string[]): string[] {
+  const r = spawnSync('corepack', ['pnpm', '-s', 'exec', 'tsx', 'tools/ci/guards-for-files.ts', 'main', ...changed], { encoding: 'utf8', timeout: 60_000 });
+  return r.status === 0 ? r.stdout.split('\n').filter(Boolean) : [];
 }
 
 export const finalLine = (ok: boolean): string => `NOT FULL GATE: builder-lite ${ok ? 'pass' : 'fail'}`;
@@ -42,8 +51,16 @@ function changedVsMain(): string[] {
 
 function main(): number {
   let ok = true;
-  for (const s of liteSteps(changedVsMain())) {
+  const changed = changedVsMain();
+  for (const s of liteSteps(changed, mappedGuards(changed))) {
     console.log(`builder-lite: ${s.name}`);
+    if (s.name === 'repo-guards') {
+      const args = s.args.filter((a) => !a.startsWith('tests/repo/') || existsSync(a));
+      const g = spawnSync('corepack', ['pnpm', '-s', ...args], { encoding: 'utf8', timeout: 300_000, maxBuffer: 64 * 1024 * 1024 });
+      const msg = guardsRefusal('this branch', { timedOut: g.status === null, exitCode: g.status ?? 1, output: `${g.stdout}\n${g.stderr}` });
+      if (msg) { ok = false; console.log(`${msg}\nbuilder-lite: ${s.name} FAILED`); }
+      continue;
+    }
     const r = spawnSync('corepack', ['pnpm', '-s', ...s.args], { stdio: 'inherit' });
     if (r.status !== 0) {
       ok = false;
