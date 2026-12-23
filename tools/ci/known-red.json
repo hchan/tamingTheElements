@@ -22,6 +22,15 @@
       "tier": "P2"
     },
     {
+      "file": "tests/e2e/arcade-defence.spec.ts",
+      "titleIncludes": "a guard break is spoken",
+      "firstSeen": "2026-12-22",
+      "idea": "ideas/brainstorm/e2e-load-flakes-stress-1221.md",
+      "note": "load flake on on-demand full e2e 4607d32 (raw-20261223-005819-full-a6210a; GPU A/B and builder short runs overlapped it): 60 s timeout waiting on the guard-break announcement; solo rerun --repeat-each 3 whole spec 15/15 green on 01541c6 at load1 avg 8.1 (raw-20261223-013848-short-00d89d): load flake, keep watching",
+      "status": "open",
+      "tier": "P2"
+    },
+    {
       "file": "tests/e2e/arcade-pan.spec.ts",
       "titleIncludes": "the KO punches the camera in past the pan framing",
       "firstSeen": "2026-12-21",
