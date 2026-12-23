@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TrapKind } from '../../data/arcade';
 import { SLIME_OWNER } from '../../data/arcade-traps';
+import { ARCADE_AI_SLIME_RANGED_ON } from './arcade-ai-knobs';
 import { ARCADE_AI_SLIME_ON, ARCADE_AI_SLIME_RANGE_PX, slimePlantWanted } from './arcade-slime';
 
 const puddle = { kind: TrapKind.puddle, x: 0, y: 0, own: true, armIn: 0, left: 50 };
@@ -26,5 +27,13 @@ describe('slimePlantWanted', () => {
     expect(want(60, true)).toBe(false);
     expect(want(60, false, [puddle])).toBe(false);
     expect(want(60, false, [{ ...puddle, own: false }])).toBe(true);
+  });
+  it('ranged knob (dark): a foe at ~250 px is planted on only with the knob injected on', () => {
+    const at = (ranged: boolean, d: number) => slimePlantWanted(SLIME_OWNER, d, false, [], true, true, ranged);
+    expect(ARCADE_AI_SLIME_RANGED_ON).toBe(false);
+    expect(at(true, 250)).toBe(true);
+    expect(at(false, 250)).toBe(false);
+    expect(at(true, 301)).toBe(false);
+    expect(at(true, 60)).toBe(at(false, 60));
   });
 });
