@@ -16,4 +16,4 @@ Result (win rate off -> on, pp delta):
 
 Verdict: GO against the 5pp gate (max move 1.1pp, no hero near 5pp; with 64 seeds the noise is below the 1v1 16-seed figure). Combined with the 1v1 GO, enabling both flags is balance-safe. Whether to enable is a design call: the kite gives Treenoc about +0.2pp (2v2) and +0.3pp (1v1), so it is a behaviour change, not a strength change.
 
-Parent: [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md).
+Parent: [signature-slot3-treenoc](signature-slot3-treenoc.md).
