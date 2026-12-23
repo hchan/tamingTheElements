@@ -28,7 +28,7 @@ All numbers are estimates until the M10 measurement.
   withSummons, withWeather, xTrainingHitStun, yAssist (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
-- File sizes: `src/core/sim/view.ts` 507 lines, `src/core/agents/observation.ts` under 600 lines (already over 500: add reads
+- File sizes: `src/core/sim/view.ts` under 600 lines (already over 500), `src/core/agents/observation.ts` under 600 lines (already over 500: add reads
   through a helper, net growth at most 3 lines each). No source line-cap test exists (only CSS, 800).
 
 ## Decisions (1 to 15)
