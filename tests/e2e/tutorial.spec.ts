@@ -42,8 +42,10 @@ async function toLesson8(page: Page, title: Locator): Promise<void> {
   await page.keyboard.up('KeyQ');
 }
 
-// Split in two (lessons 1-8, then 9-11 with their stage restarts): one test with four arena builds outran the 60 s timeout at 4 workers (red 2026-12-20).
-test('practice shows lesson 1 with a ring and walks lessons 2 to 8', async ({ page }) => {
+// One walk of lessons 1-11 (was two tests, each with its own arena boot; the 60 s timeout it was split for was at 4 workers: test.slow() covers that).
+// The patch lessons restart the fight on their own stage, but the lesson logic only listens to `tte:sim-event`, so the next event is dispatched blind and only the last restart is awaited.
+test('practice shows lesson 1 with a ring, walks lessons 2 to 11 and finishes', async ({ page }) => {
+  test.slow();
   const errors = collectErrors(page);
   await open(page);
   const title = page.locator('#tutorialTitle');
@@ -51,31 +53,18 @@ test('practice shows lesson 1 with a ring and walks lessons 2 to 8', async ({ pa
   await expect(page.locator('#tutorialRing')).toBeVisible();
   expect(await page.locator('#tutorialCard').innerText()).not.toMatch(BANNED);
   await toLesson8(page, title);
-  await expect(page.locator('#tutorialCard')).toContainText(/double damage/);
+  const card = page.locator('#tutorialCard');
+  await expect(card).toContainText(/double damage/);
   await sim(page, { kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 8');
-  expect(errors).toEqual([]);
-});
-
-test('practice walks the patch lessons 9 to 11 and finishes', async ({ page }) => {
-  const errors = collectErrors(page);
-  await open(page);
-  const title = page.locator('#tutorialTitle');
-  await toLesson8(page, title);
-  const card = page.locator('#tutorialCard');
-  await sim(page, { kind: 'hit', ability: 3 });
   await sim(page, { kind: 'patch', stage: 1 });
   await sim(page, { kind: 'hit', ability: 3 });
   // Each new patch lesson restarts the fight on its own stage.
   await expect(title).toContainText('Lesson 9');
   await expect(card).toContainText('heals');
-  await waitForArena(page);
-  await page.evaluate(PAST_BANNER);
   await sim(page, { kind: 'patch', stage: 2 });
   await expect(title).toContainText('Lesson 10');
   await expect(card).toContainText('faster');
-  await waitForArena(page);
-  await page.evaluate(PAST_BANNER);
   await sim(page, { kind: 'patch', stage: 4 });
   await expect(title).toContainText('Lesson 11');
   await expect(card).toContainText('rocks block');
@@ -92,32 +81,23 @@ test('practice walks the patch lessons 9 to 11 and finishes', async ({ page }) =
   expect(errors).toEqual([]);
 });
 
-test('Skip leaves practice for Help', async ({ page }) => {
+// The three ways out of practice, one page: leave, come back through the hash, leave another way.
+test('Skip, Skip from the keyboard and Escape each leave practice for Help; Escape does not mark it done', async ({ page }) => {
   const errors = collectErrors(page);
+  const leaveOk = async (): Promise<void> => {
+    await expect(page).toHaveURL(/#help$/);
+    await page.evaluate('window.__TTE__.settled()');
+  };
   await open(page);
   await page.locator('#tutorialSkip').click();
-  await expect(page).toHaveURL(/#help$/);
-  await page.evaluate('window.__TTE__.settled()');
-  expect(errors).toEqual([]);
-});
-
-test('Skip works from the keyboard (focus, Enter)', async ({ page }) => {
-  const errors = collectErrors(page);
+  await leaveOk();
   await open(page);
   await page.locator('#tutorialSkip').focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/#help$/);
-  await page.evaluate('window.__TTE__.settled()');
-  expect(errors).toEqual([]);
-});
-
-// Long gate (default, untagged): one more practice boot, not core-path.
-test('Escape leaves practice for Help without marking it done', async ({ page }) => {
-  const errors = collectErrors(page);
+  await leaveOk();
   await open(page);
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/#help$/);
-  await page.evaluate('window.__TTE__.settled()');
+  await leaveOk();
   expect(await page.evaluate("localStorage.getItem('tte.tutorialDone')")).not.toBe('1');
   expect(errors).toEqual([]);
 });
