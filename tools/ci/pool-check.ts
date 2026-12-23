@@ -353,7 +353,7 @@ function main(seams: PoolCheckSeams = {}): number {
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
     const staleSlugs: string[] = [];
     // One action (the stale-ideas summary plus one fix line) instead of a hint per slug; slugs whose move would fail here are left out.
-    staleSlugs.push(...movableUnmoved(all.map((c) => c.slug).filter((s) => unmoved(s) !== undefined), (s) => existsSync(join(top, `ideas/brainstorm/${s}.md`)), (s) => existsSync(join(top, `ideas/done/${s}.md`))));
+    staleSlugs.push(...movableUnmoved(all.map((c) => c.slug).filter((s) => unmoved(s) !== undefined), (s) => existsSync(join(top, `ideas/brainstorm/${s}.md`)), (s) => existsSync(join(top, `ideas/done/${s}.md`)), top));
     const staleFix = staleFixLine(staleSlugs);
     if (staleFix) out.rest.push(staleFix);
     for (const l of inflightLines(claims)) out.summary.push(l);

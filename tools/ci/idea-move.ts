@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, posix } from 'node:path';
 import { localDate } from './local-date';
+import { loadKnownRed, openKnownRedLinking, type KnownRedEntry } from './known-red';
 
 export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done'] as const;
 /** Folders whose files get their links repointed (epics link to ideas but are never move targets). */
@@ -80,7 +81,7 @@ export function withStatus(text: string, status: string, today = localDate()): s
 }
 
 /** Pure plan: `files` is every ideas md keyed `folder/name.md`. Returns the new file map (moved file under its new key). */
-export function planMove(files: Record<string, string>, slug: string, folder: string, opts: { force?: boolean } = {}): MovePlan {
+export function planMove(files: Record<string, string>, slug: string, folder: string, opts: { force?: boolean; knownRed?: readonly KnownRedEntry[] } = {}): MovePlan {
   if (!(IDEA_FOLDERS as readonly string[]).includes(folder)) throw new Error(`bad folder: ${folder}`);
   const from = Object.keys(files).find((k) => k.endsWith(`/${slug}.md`) && !k.startsWith('epics/'));
   if (!from) throw new Error(`${slug}: not found in ideas/`);
@@ -90,6 +91,10 @@ export function planMove(files: Record<string, string>, slug: string, folder: st
   if (folder === 'done' && !opts.force) {
     const open = findOpenSlice(files[from] ?? '');
     if (open) throw new Error(`${from}:${open.line}: still has an OPEN slice bullet (${open.text}); finish or reword it, or pass --force`);
+  }
+  if (folder === 'done') {
+    const red = openKnownRedLinking(opts.knownRed ?? [], slug);
+    if (red) throw new Error(`${slug}: tools/ci/known-red.json record ${red.file} :: ${red.titleIncludes} links this idea; close the record first (known-red-ideas-exist would fail)`);
   }
   const moved = (p: string): string | null => (p === from ? to : files[p] !== undefined ? p : null);
   const out: Record<string, string> = {};
@@ -141,7 +146,7 @@ if (process.argv[1]?.endsWith('idea-move.ts')) {
   const ideas = join(git('rev-parse', '--show-toplevel'), 'ideas');
   const files = loadIdeaFiles(ideas);
   try {
-    const plan = planMove(files, slug, folder, { force });
+    const plan = planMove(files, slug, folder, { force, knownRed: loadKnownRed(join(ideas, '..')) });
     if (plan.from !== plan.to) git('mv', join(ideas, plan.from), join(ideas, plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
     if (plan.from !== plan.to) {
