@@ -65,7 +65,7 @@ import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested'; import { applyOverlap } from './pool-next-queued'; import { chainSuccessorOf } from './pool-claim-chain';
 import { hasOwnOpenIdea, orderNextLines, staleIdeasLine, staleFixLine, movableUnmoved, heldDoneLine, type SimFlag, blockerKind, type BlockerKind, classifyIdea, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, isClaudeOnly, inflightLines, simMismatch, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 import { blockingSleep } from '../sleep';
-import { mqAddNextLine, readQueueText, stranded } from './pool-check-mq-next';
+import { strandedHint } from './pool-check-mq-next';
 import { claimDoneReason, doneReason, mergedOnMain, mergedUnmoved, readyDoneReason, shippedReason, staleLocation } from './pool-check-done-reason';
 
 export const EXIT_DONE = 10;
@@ -482,12 +482,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
   if (v.code === EXIT_PACING && p.claim && p.wait) console.error(`launch pacing: still refused after waiting ${String(Math.round(((v as { waitedMs?: number }).waitedMs ?? 0) / 1000))} s (cap ${String(WAIT_CAP_MS / 1000)} s); claim NOT recorded, exit 19`);
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief) || isSimBlocked(ideaText), reason: done ?? v.busy ?? 'launchable' }));
-  const strandedBranch = stranded(done);
-  if (strandedBranch) {
-    let doneText: string | undefined;
-    try { doneText = git(['show', `${strandedBranch}:ideas/done/${p.brief.slug}.md`]); } catch { /* title falls back to the slug */ }
-    console.error(mqAddNextLine(strandedBranch, p.brief.slug, doneText, readQueueText()));
-  }
+  const hint = strandedHint(done, p.brief.slug, (b, f) => git(['show', `${b}:${f}`])); if (hint) console.error(hint);
   return v.code;
 }
 

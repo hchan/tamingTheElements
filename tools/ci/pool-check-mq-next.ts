@@ -19,3 +19,12 @@ export function mqAddNextLine(branch: string, slug: string, ideaText: string | u
 export function readQueueText(env: NodeJS.ProcessEnv = process.env): string | undefined {
   try { const p = queuePath(env); return existsSync(p) ? readFileSync(p, 'utf8') : undefined; } catch { return undefined; }
 }
+
+/** The hint for a stranded slug (title read from the branch's done idea via `show(branch, path)`), or undefined when not stranded. */
+export function strandedHint(reason: string | undefined, slug: string, show: (branch: string, path: string) => string): string | undefined {
+  const branch = stranded(reason);
+  if (!branch) return undefined;
+  let doneText: string | undefined;
+  try { doneText = show(branch, `ideas/done/${slug}.md`); } catch { /* title falls back to the slug */ }
+  return mqAddNextLine(branch, slug, doneText, readQueueText());
+}
