@@ -19,6 +19,7 @@ import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_STALE_F
 import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
 import { endLine, startLine } from './mq-row-timings';
+import { createHeldLog } from './mq-held-log';
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
   const healed21 = new Set<string>(); // rc 21 known-fix heal runs once per branch
   const retried20 = new Set<string>(); // rc 20 merge-main retry runs once per branch
   const retried8 = new Set<string>(); // rc 8 merge-main retry runs once per branch
+  const heldLog = createHeldLog(); // rc 6/13/17 passes log once per state change plus a 30 min heartbeat
   for (;;) {
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
@@ -58,15 +60,16 @@ async function main(): Promise<void> {
       continue;
     }
     const rowStart = Date.now();
-    emit(startLine(branch, rowStart));
+    if (!heldLog.quiet(branch)) emit(startLine(branch, rowStart));
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
     const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', mergeQueueArgs(row), { stdio: 'inherit' }).status ?? 1);
     if (!dropsRow(mergeRc)) {
-      emit(endLine(branch, Date.now(), rowStart, mergeRc));
+      for (const l of heldLog.held(branch, mergeRc, Date.now(), rowStart, lines.length)) emit(l);
       await sleep(30000);
       continue;
     }
+    heldLog.clear(branch);
     if (mergeRc === EXIT_DELETED_TESTS && !healed.has(branch)) {
       healed.add(branch);
       if (healDeletedTests(branch, gitHealDeps)) {

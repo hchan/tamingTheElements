@@ -9,6 +9,7 @@ import type { Deps } from './nightly-e2e';
 import type { NightlyStatus } from './nightly-status';
 import { shiftLocal } from './pc-gate-logic';
 
+export { restShard } from './nightly-rest-shard';
 export const REST_SUBDIR = 'rest';
 
 /** Deps for a rest-tier run: its own status dir, and no result watcher (the watcher collects the nightly's pending run and then pushes). */
@@ -20,9 +21,10 @@ export function restDeps(d: Deps): Deps {
 
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 200);
 
-/** Monitor line (grep RED|MISSED) for a collected rest run that is not green; undefined for pass, known-red-only and pending. */
+/** Monitor line (grep RED|MISSED) for a collected rest run that is not green; undefined for pass, known-red-only and pending; a partial run (soft deadline hit) always alarms. */
 export function restAlarmLine(at: Date, st: NightlyStatus): string | undefined {
   if (st.state === 'not-run') return `${at.toISOString()} nightly RED stage=rest not-run: ${oneLine(st.reason)}`;
+  if (st.partial) return `${at.toISOString()} nightly RED stage=rest partial: ${oneLine(st.reason)}${st.unrecorded.length > 0 ? `; ${String(st.unrecorded.length)} unrecorded red(s)` : ''}`; // not whole: ran to the soft deadline only
   if (st.state === 'red' && st.unrecorded.length > 0) return `${at.toISOString()} nightly RED stage=rest ${String(st.unrecorded.length)} unrecorded red(s): ${oneLine(st.unrecorded.map((t) => t.title).join('; '))}`;
   return undefined;
 }

@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { splitStaleClaims, type StaleClaimProbe } from './pool-check-next';
-import { CLAIM_STALE_MS, SHARED_FILES, neededKeys, type Brief, type Claim } from './pool-lock-verdict';
+import { CLAIM_STALE_MS, SHARED_FILES, neededKeys, simDarkKey, type Brief, type Claim } from './pool-lock-verdict';
 
 const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
 const claimsDir = (root: string): string => join(root, 'claims');
@@ -59,7 +59,7 @@ export function writeClaims(root: string, b: Brief, worktree: string, now: numbe
     writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
   }
   // Every claim records the slug itself (key `slug:<slug>`): it never blocks anyone, but --next and coord:show see the builder.
-  for (const k of [`slug:${b.slug}`, ...neededKeys(b)]) {
+  for (const k of [`slug:${b.slug}`, ...(b.dark ? [simDarkKey(b.slug)] : []), ...neededKeys(b)]) {
     writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
   }
 }

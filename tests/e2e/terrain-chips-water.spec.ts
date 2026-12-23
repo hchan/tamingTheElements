@@ -126,7 +126,10 @@ test('water stage: chips clear of the fighters read at full alpha 140 ticks afte
     ticks += 5;
   }
   expect(t.chips.some((c) => c.alpha > 0), 'chips show after the banners').toBe(true);
-  for (let i = 0; i < 28; i++) t = await chunk(); // 140 ticks after the words first show: still inside the 200-tick hint
+  // 140 ticks after the words first show: still inside the 200-tick hint. Nothing is read in between (the settle loop below eases
+  // the frames), so one stepLive replaces 28 chunks of a 2 frame wait each.
+  await page.evaluate(`window.__TTE__.arena.stepLive(${String(28 * 5)})`);
+  t = await terrain(page);
   // Let the per-frame ease settle (frames do not age the hint, only ticks do).
   for (let i = 0; i < 20 && t.chips.some((c) => c.alpha > 0 && c.alpha < 0.9 && !t.bodies.some((b) => meets(c, b))); i++) t = await terrain(page);
   const pa = (await page.evaluate<{ alpha: number }>(`window.__TTE__.arena.terrain()`)).alpha;

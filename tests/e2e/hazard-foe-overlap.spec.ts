@@ -29,10 +29,12 @@ for (const [element, hero, stage] of CASES) {
     await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
     await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+    // The first hazard warns 400 ticks into the fight (hazard.test.ts): step the first 240 blind, then poll every half warning (25).
+    await page.evaluate('window.__TTE__.arena.step(240, [0, 0])');
     let m: Marker | undefined;
-    for (let i = 0; i < 160 && !(m?.kind === stage && m.phase === 'warn'); i++) {
+    for (let i = 0; i < 40 && !(m?.kind === stage && m.phase === 'warn'); i++) {
       m = await hazard(page);
-      if (!(m?.kind === stage && m.phase === 'warn')) await page.evaluate('window.__TTE__.arena.step(10, [0, 0])');
+      if (!(m?.kind === stage && m.phase === 'warn')) await page.evaluate('window.__TTE__.arena.step(25, [0, 0])');
     }
     if (m?.phase !== 'warn') throw new Error('no hazard warning');
     await page.evaluate('window.__TTE__.arena.step(25, [0, 0])');
