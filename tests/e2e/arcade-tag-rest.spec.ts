@@ -108,8 +108,14 @@ test.describe.serial('arcade tag rest', () => {
     expect(tagged?.lines[0]?.slice(0, 3)).toEqual(['IN Curomo', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] 100%$/), expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/)]);
     // All three AI heroes down twice (two KO entrances, then the KO): 2-0, and the results name all six heroes.
     for (let round = 0; round < 2; round++) {
+      // Each KO must hit a NEW, living foe (the previous one's KO entrance has brought the next in): a setHp on a missing or
+      // already-KO'd id is a silent no-op, the round would then never end and the results would never mount (the nightly flake).
+      let prev = -1;
       for (let k = 0; k < 3; k++) {
         const [foe] = await characters(page, 1);
+        expect(foe, `round ${String(round)} KO ${String(k)}: an active foe`).toBeDefined();
+        expect(foe?.id, `round ${String(round)} KO ${String(k)}: a new foe`).not.toBe(prev);
+        prev = foe?.id ?? -1;
         await page.evaluate(`window.__TTE__.arena.setHp(${String(foe?.id)}, 0)`);
         await step(page, 1);
       }
