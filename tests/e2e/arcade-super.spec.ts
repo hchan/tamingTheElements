@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
 
@@ -21,14 +21,14 @@ interface SuperFx {
   fighters: unknown[];
 }
 
-// One page serves all three tests (a new context and cold chunk cache per test cost more than the checks): each test navigates
-// afresh, so every arena is new; the reduced-motion emulation of the first test is reset at its end.
-let page: Page;
+// Leaving an arena page by navigation costs 8-11 s on the PC (Phaser/WebGL teardown in unload), while closing the page is
+// instant: every test opens its own page in one shared context and all of them close together after the last test.
+let context: BrowserContext;
 test.beforeAll(async ({ browser }) => {
-  page = await browser.newPage();
+  context = await browser.newContext();
 });
 test.afterAll(async () => {
-  await page.close();
+  await context.close();
 });
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
@@ -36,12 +36,7 @@ const superFx = (page: Page): Promise<SuperFx | undefined> => page.evaluate<Supe
 
 /** Demo arena (Curomo vs Pax) with a full bar for Curomo, who presses the super and holds `ticks` more into the freeze. */
 async function castSuper(page: Page, ff: string, ticks: number): Promise<void> {
-  const t0 = Date.now();
-  await page.goto('about:blank');
-  console.log('TIMING blank ' + String(Date.now() - t0));
-  const t1 = Date.now();
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
-  console.log('TIMING goto ' + String(Date.now() - t1));
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await cast(page, ticks, ff.includes('arcade'));
@@ -61,6 +56,7 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
 }
 
 test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async () => {
+  const page = await context.newPage();
   // One arena boot serves three checks: the full cinematic, then the same page with the OS reduced-motion preference
   // (re-read live, as in move-backward), and the listener count across both casts.
   const errors = collectErrors(page);
@@ -106,20 +102,15 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   expect(r?.bandAlpha).toBe(1);
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
   expect(errors).toEqual([]);
 });
 
 test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async () => {
+  const page = await context.newPage();
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
-  const t0 = Date.now();
-  await page.goto('about:blank');
-  console.log('TIMING blank2 ' + String(Date.now() - t0));
-  const t1 = Date.now();
   await page.goto(`${START}&ff=arcade#arcade`);
-  console.log('TIMING goto2 ' + String(Date.now() - t1));
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
@@ -138,6 +129,7 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
 });
 
 test('Classic: the super bit does nothing and no cinematic shows', async () => {
+  const page = await context.newPage();
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo', 5);
   await frames(page);
