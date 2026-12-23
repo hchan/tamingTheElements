@@ -13,7 +13,7 @@ function fakeArena(): { arena: Phaser.Scene; emit: (e: string) => void } {
   events['once'] = add;
   events['off'] = (e: string, f: Handler): unknown => { handlers.set(e, (handlers.get(e) ?? []).filter((h) => h !== f)); return events; };
   const gfx: unknown = new Proxy({}, { get: () => () => gfx });
-  const arena = { events, cameras: { main: { worldView: { x: 0, y: 0, width: 1000, height: 600, right: 1000, bottom: 600 } } }, scale: { width: 1280, height: 720 }, add: { graphics: () => gfx, text: () => gfx }, registry: { get: () => undefined, set: () => undefined } } as unknown as Phaser.Scene;
+  const arena = { events, cameras: { main: { shake: () => undefined, worldView: { x: 0, y: 0, width: 1000, height: 600, right: 1000, bottom: 600 } } }, scale: { width: 1280, height: 720 }, add: { graphics: () => gfx, text: () => gfx }, registry: { get: () => undefined, set: () => undefined } } as unknown as Phaser.Scene;
   return { arena, emit: (e) => { for (const f of [...(handlers.get(e) ?? [])]) f(); } };
 }
 
@@ -47,6 +47,21 @@ describe('hazardState reader', () => {
       emit(ev);
       expect(hazardState(arena)).toBeUndefined();
     }
+  });
+});
+
+// Was stage-hazards.spec.ts: the probe reads kind and phase 'warn' with the countdown chip label, then phase 'active' with an empty label.
+describe('hazardState markers (warn then active)', () => {
+  it.each([[1, 'LAVA'], [2, 'TIDE'], [3, 'ROCKFALL'], [4, 'GUST']] as const)('hazard %i reads warn with its chip label, then active with none', (kind, word) => {
+    const { arena, emit } = fakeArena();
+    let hazard = [kind, 400, 200, 120, 120, 0, 50, 70];
+    const view = { arcade: () => ({ hazard }), tick: 0, forEachCharacter: () => undefined } as unknown as RenderView;
+    mountHazardView(arena, view, () => false, () => undefined);
+    emit('postupdate');
+    expect(hazardState(arena)).toMatchObject([{ kind, phase: 'warn', label: `${word} 1s` }]);
+    hazard = [kind, 400, 200, 120, 120, 0, 0, 20];
+    emit('postupdate');
+    expect(hazardState(arena)).toMatchObject([{ kind, phase: 'active', label: '' }]);
   });
 });
 
