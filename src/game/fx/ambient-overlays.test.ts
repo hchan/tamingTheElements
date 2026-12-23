@@ -81,6 +81,10 @@ describe('lightning', () => {
     expect(flashAlpha(FLASH_TICKS)).toBe(0);
     expect(flashAlpha(-1)).toBe(0);
   });
+  it('a flash lasts 6 ticks: the storm e2e polls every 6 ticks (ambient-overlays.spec.ts) and cannot step over one', () => {
+    expect(FLASH_TICKS).toBe(6);
+    expect(flashAlpha(FLASH_TICKS - 1)).toBeGreaterThan(0);
+  });
 });
 
 describe('overlayStateFor', () => {
