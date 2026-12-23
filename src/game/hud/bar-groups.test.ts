@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RenderActionBar } from '@core/index';
 import { buildSlots } from './action-bar';
+import { ARCADE_SLOT_TABLE } from '../../core/data/arcade-slots';
 import { groupOf, groupSlots, wantsGroupedBar } from './bar-groups';
 
 const slot = { sprite: 'x', readyTick: 0, cooldownTicks: 10 };
@@ -50,5 +51,11 @@ describe('grouped action bar prototype', () => {
       }
       expect(g.top).toBeLessThan(640);
     }
+  });
+});
+
+describe('bar slot table parity', () => {
+  it('groupOf matches the frozen slot table for every kind', () => {
+    for (const row of ARCADE_SLOT_TABLE) expect(groupOf(row.kind), row.kind).toBe(row.group);
   });
 });
