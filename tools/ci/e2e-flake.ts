@@ -185,6 +185,14 @@ export function noReportLine(message: string, r: { error?: Error | undefined; st
   return `e2e-flake: ${message}; playwright exited with status ${String(r.status)}, signal ${String(r.signal)}, spawn error: ${r.error?.message ?? 'none'}; stdout head: ${head}`;
 }
 
+/**
+ * Env that points Playwright's JSON reporter at `out`. PLAYWRIGHT_JSON_OUTPUT_FILE beats ..._OUTPUT_NAME in Playwright, and the PC job
+ * exports it (results.json), so setting only the NAME sent the report elsewhere and a green 100-pass PC run ended "no JSON report" exit 2.
+ */
+export function reportEnv(env: NodeJS.ProcessEnv, out: string): NodeJS.ProcessEnv {
+  return { ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: out, PLAYWRIGHT_JSON_OUTPUT_NAME: out };
+}
+
 function main(): void {
   let parsed: FlakeArgs;
   try {
@@ -200,7 +208,7 @@ function main(): void {
   const r = spawnSync(
     'corepack',
     ['pnpm', 'exec', 'playwright', 'test', `--repeat-each=${String(repeat)}`, '--retries=0', '--reporter=json', ...pass],
-    { stdio: ['inherit', 'pipe', 'inherit'], env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: out }, maxBuffer: 1 << 28 },
+    { stdio: ['inherit', 'pipe', 'inherit'], env: reportEnv(process.env, out), maxBuffer: 1 << 28 },
   );
   let report: PwReport;
   try {

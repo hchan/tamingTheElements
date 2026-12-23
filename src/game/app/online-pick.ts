@@ -82,5 +82,8 @@ export function onlineSetup(host: OnlinePick, join: OnlinePick): MatchSetup {
       enemyBench: (join.bench ?? []).slice(0, n),
     },
     host.seed,
+    false,
+    // Online never sets yAssist in v1 (FUN-DESIGN 2.31b): not the ASSIST_ENABLED default, so a go-live flip cannot desync it.
+    false,
   );
 }
