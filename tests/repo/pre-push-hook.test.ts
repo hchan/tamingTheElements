@@ -172,4 +172,19 @@ describe('pre-push-local-ci.sh', () => {
     expect(r.code).toBe(2);
     expect(r.err).toContain('passed the hook budget');
   });
+
+  it('does not depend on process-group kills: a failed gate returns at once and a later run is not killed (prepush-hook-143-flake-1222)', () => {
+    // BASH_ENV makes every group kill (`kill -- -PID`) fail, as when a background job is not a group leader.
+    const benv = join(base, 'no-group-kill.sh');
+    writeFileSync(benv, 'kill() { case "$*" in *"-- -"*) return 1 ;; esac; builtin kill "$@"; }\n');
+    const t0 = Date.now();
+    const first = run('git push', { BASH_ENV: benv, FAKE_RC: '2', TTE_PUSH_HOOK_BUDGET_SEC: '60' });
+    expect(first.code).toBe(2);
+    expect(first.err).toContain('blocked by gate:commit (rc 2)');
+    expect(Date.now() - t0).toBeLessThan(30_000);
+    const budget = run('git push', { BASH_ENV: benv, TTE_PUSH_HOOK_BUDGET_SEC: '1', FAKE_SLEEP: '30' });
+    expect(budget.code).toBe(2);
+    expect(budget.err).toContain('passed the hook budget');
+    expect(run('git push', { BASH_ENV: benv }).code).toBe(0);
+  });
 });
