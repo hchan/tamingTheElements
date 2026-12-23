@@ -173,6 +173,8 @@ function report(id: string, sha: string | undefined, lane: LaneName, workers: nu
 /** Run one job on the PC end to end; returns the process exit code. `signal` aborts (and cancels the job). */
 export interface Note {
   id?: string;
+  /** This invocation's own job id (queue path); `id` is the server's, which a dedupe makes an earlier job's. */
+  submitted?: string;
   lane?: LaneName;
   stage?: 'upload' | 'fetch' | 'memory';
   /** Git tree of the requested source; a reused job that ran the same tree under another sha is not a mismatch. */
@@ -364,6 +366,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   });
   delete note.stage;
   note.id = rawId;
+  note.submitted = id;
   rmSync(jobDir, { recursive: true, force: true });
   d.err.write(`queued ${rawId} in ${rawLane}\n`);
   const qs = await recordQueueStatus(cwd, q, rawId, rawLane);

@@ -215,7 +215,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     if (info.badSha) info.badRanSha = note.ran;
     code = shaGate(code, info.badSha);
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.submitted ? `raw-${note.submitted}` : 'unknown'}${note.id && note.submitted && note.id.replace(/^raw-/, '') !== note.submitted ? ` [server reused ${note.id}: sha and time are that run's]` : ''}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran, info?.submitHead))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : info?.badRanSha ? headMismatchTag(note.ran, info?.submitHead ?? headOf(cwd), baseOf(d, cwd, note.ran)) : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
