@@ -20,6 +20,14 @@ export const IDEA_TESTS = [
   'tests/repo/docs-idea-paths.test.ts',
 ];
 
+/** Guards that scan a source tree (not mapped by guards-for-files): tests/repo/dark-flags-ledger.test.ts reads every file under src/core. */
+export const SCAN_GUARDS: readonly { root: string; guard: string }[] = [{ root: 'src/core/', guard: 'tests/repo/dark-flags-ledger.test.ts' }];
+
+/** Pure: extra scan guards for a diff; empty (no slowdown) when nothing under their root changed. */
+export function scanGuards(changed: readonly string[]): string[] {
+  return SCAN_GUARDS.filter((g) => changed.some((p) => p.startsWith(g.root))).map((g) => g.guard);
+}
+
 /** Pure: changed files (repo-relative, existing) in, the pnpm steps out. */
 export function liteSteps(changed: readonly string[], mappedGuards?: readonly string[]): LiteStep[] {
   const steps: LiteStep[] = [
@@ -32,7 +40,7 @@ export function liteSteps(changed: readonly string[], mappedGuards?: readonly st
   if (changed.some((p) => p.startsWith('ideas/'))) for (const t of IDEA_TESTS) if (!tests.includes(t)) tests.push(t);
   if (tests.length) steps.push({ name: 'vitest', args: ['exec', 'vitest', 'run', ...tests] });
   // The same guard set mq-add runs before queueing (rc 85), so a file-size or ideas guard is red here, not at queue time.
-  if (mappedGuards) steps.push({ name: 'repo-guards', args: ['exec', 'vitest', 'run', '--project', 'repo', ...guardList(mappedGuards)] });
+  if (mappedGuards) steps.push({ name: 'repo-guards', args: ['exec', 'vitest', 'run', '--project', 'repo', ...guardList([...mappedGuards, ...scanGuards(changed)])] });
   return steps;
 }
 
