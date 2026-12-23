@@ -107,8 +107,9 @@ test('Arcade demo: Curomo calls Rain, then Pax replaces it with a Sandstorm; Ecl
   await step(page, 500);
   expect(await weather(page), 'after 500 ticks the Eclipse expires: no badge, tint, particles or line').toMatchObject({ kind: 0, label: '', tint: 0, particles: 0, call: '' });
   await expect.poll(() => heard(page), { timeout: 5000, message: 'live region speaks the Eclipse end line' }).toContain('The Eclipse is over.');
-  // Reduced motion: the prefs are re-read on weather events, so the same arena shows the reduced look on the next cast.
+  // Reduced motion: the view re-reads the prefs every 50 ticks, so the same arena shows the reduced look on the next cast.
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await step(page, 50); // the view re-reads the prefs every 50 ticks
   await charge(page, 0);
   await step(page, 1, [WEATHER, 0]);
   await step(page, 1);
