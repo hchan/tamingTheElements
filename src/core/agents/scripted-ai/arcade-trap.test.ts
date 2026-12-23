@@ -259,6 +259,12 @@ describe('trap counter (WP 39c, Hard)', () => {
     expect(trapToDouse(ME, opp, [foe(TrapKind.puddle, 400, 500)])).toBe(false); // another direction
   });
 
+  it('trapToDouse: a foe minion (kind 6) is a live body, never a thing to douse (design 3: only plant and web things burn)', () => {
+    const opp = fighter(700, 300);
+    expect(trapToDouse(ME, opp, [foe(TrapKind.minion, 400, 312)])).toBe(false);
+    expect(trapToDouse(ME, opp, [foe(TrapKind.minion, 400, 312), foe(TrapKind.puddle, 400, 312)])).toBe(true); // a minion does not mask a Puddle
+  });
+
   it('a Hard fire hero shoots a foe Puddle between the two; Normal, a non-fire hero or no ready shot do not', () => {
     const traps = [foe(TrapKind.puddle, 400, 312)];
     expect(new ArcadeTactics(AI_HARD, ZONER).apply(view({ traps, fireShot: true }), Cmd.left, Cmd.primary)).toBe(Cmd.primary);
