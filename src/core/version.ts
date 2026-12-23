@@ -507,5 +507,7 @@
  *    Re-record reason: homing shots on a vertical line fly differently, so Arcade runs with the Homing gem change; Classic goldens only in the simVersion header.
  * 172: Arcade only (Classic hashes unchanged). Hard AI ease goes live (hard-ai-spread-slice-c-1221, candidate A2): `ARCADE_AI_HARD_EASE_ON` true, Hard row [10, 9, 800, 900, 900, 6, 50, 30], Hard fatigue floor 500 (was 400). Easy and Normal unchanged. No state layout change.
  *    Re-record reason: Hard AI A2 knobs per hard-ai-spread measurement 2026-12-21 (Hard 1v1 spread sd 24.3 to 12.4); Arcade goldens and the Arcade Hard baseline change on purpose, Classic goldens only in the simVersion header.
+ * 173: Arcade only (Classic hashes unchanged). Hard lunge press (hard-ai-1v1-outliers-durrok-vortigal); Easy/Normal unchanged; no state layout change.
+ *    Re-record reason: Hard 1v1 durrok 20.6 / vortigal 22.8 below 25; goldens change only in the simVersion header (they run Normal AI), the Arcade Hard baseline changes on purpose.
  */
-export const SIM_VERSION = 172;
+export const SIM_VERSION = 173;

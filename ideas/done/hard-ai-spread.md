@@ -195,4 +195,4 @@ Step 2 shipped as slice C (Hard ease row A2 live, SIM_VERSION 172). Re-measured 
 | 1v1 | 24.39 / 12.3 quarrak / 86.2 echo | 12.26 / 20.6 durrok / 72.1 echo (sets 12.63, 12.16) | durrok 20.6, vortigal 22.8 |
 | 2v2 | 17.71 / 28.1 lavax / 80.4 curomo | 10.97 / 30.3 treenoc / 69.3 umbrel (sets 11.67, 10.47) | none |
 
-Both sd values dropped by about half. 2v2 sd is under 15. Remaining outliers are per-hero (1v1 durrok and vortigal, nykra 26.9 just inside), not the AI knobs: follow-up [hard-ai-1v1-outliers-durrok-vortigal](../brainstorm/hard-ai-1v1-outliers-durrok-vortigal.md).
+Both sd values dropped by about half. 2v2 sd is under 15. Remaining outliers are per-hero (1v1 durrok and vortigal, nykra 26.9 just inside), not the AI knobs: follow-up [hard-ai-1v1-outliers-durrok-vortigal](hard-ai-1v1-outliers-durrok-vortigal.md).
