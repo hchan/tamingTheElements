@@ -7,8 +7,9 @@ export function startLine(branch: string, nowMs: number): string {
   return `mq-time: ${branch} start=${new Date(nowMs).toISOString()}`;
 }
 
-export function endLine(branch: string, nowMs: number, startMs: number): string {
-  return `mq-time: ${branch} end=${new Date(nowMs).toISOString()} total=${secs(nowMs - startMs)}s`;
+/** `rc` is the merge:queue exit of this pass; passes that keep the row (wait, auto-heal retry) end with it too. */
+export function endLine(branch: string, nowMs: number, startMs: number, rc?: number): string {
+  return `mq-time: ${branch} end=${new Date(nowMs).toISOString()} total=${secs(nowMs - startMs)}s${rc === undefined ? '' : ` rc=${String(rc)}`}`;
 }
 
 export function stepLine(branch: string, step: string, durationMs: number): string {

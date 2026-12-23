@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { endLine, startLine, stepLine, timedStep } from '../../tools/ci/mq-row-timings';
 
@@ -21,5 +22,18 @@ describe('mq row timings', () => {
     const out: string[] = [];
     expect(() => timedStep('b3', 'revert', () => { throw new Error('x'); }, (l) => out.push(l), () => times.shift() as number)).toThrow('x');
     expect(out).toEqual(['mq-step: b3 revert 2.0s']);
+  });
+
+  it('a waiting row (rc 6) prints a start line and a matching end line with its rc', () => {
+    const out: string[] = [];
+    out.push(startLine('b4', 0));
+    out.push(endLine('b4', 30_000, 0, 6));
+    expect(out[1]).toBe('mq-time: b4 end=1970-01-01T00:00:30.000Z total=30.0s rc=6');
+    expect(out[0]?.split(' ')[1]).toBe(out[1]?.split(' ')[1]);
+  });
+
+  it('every pass of the runner that follows a start line emits an end line with the rc', () => {
+    const src = readFileSync('tools/ci/mq-runner.ts', 'utf8');
+    expect(src.match(/emit\(endLine\(branch, Date\.now\(\), rowStart, (mergeRc|rc)\)\)/g)).toHaveLength(5);
   });
 });
