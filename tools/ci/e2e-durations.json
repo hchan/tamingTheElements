@@ -213,7 +213,7 @@
     "turn-flip-shots.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tutorial-hero-drill.spec.ts": { "sec": 40, "tests": 4, "srcTests": 1 },
     "tutorial-hint-contrast-shot.spec.ts": { "sec": 23, "tests": 2, "srcTests": 1 },
-    "tutorial.spec.ts": { "sec": 89, "tests": 6, "srcTests": 7 },
+    "tutorial.spec.ts": { "sec": 89, "tests": 6, "srcTests": 4 },
     "ui-css-screens-shots.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "versus-desktop-grid.spec.ts": { "sec": 8, "tests": 2, "srcTests": 1 },
     "versus-hero-pick.spec.ts": { "sec": 18, "tests": 4, "srcTests": 4 },
