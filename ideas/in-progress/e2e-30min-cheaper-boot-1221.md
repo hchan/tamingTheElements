@@ -66,3 +66,5 @@ Caveats: single PC job under load 12.9; the e2e server is not the production bun
 - S5 "fewer, larger requests for the e2e server" (files: `playwright.config.ts` webServer or the vite config for the e2e server, no src). Approach: serve the production bundle (about 6 scripts, not 41) and, if the server supports it, HTTP/2 or higher per-host concurrency. Expected saving 0.1-0.25 s of script cost plus a shorter asset queue. Risk: low for players (none), medium for test config (risk row; every spec boots through it, needs a full gate:commit).
 
 S2 and S3 together cover the 20% bar (0.45-0.8 s); S5 is the cheapest to try. Nothing here is implemented.
+
+Progress 2026-12-23 (e2e-boot-s5-bundle-server-1223): S5 moot, the e2e webServer already runs tools/ci/e2e-server.ts = `vite build --mode test` + `vite preview`; the 41 scripts are its rollup chunks, not unbundled modules. No config change, no PC run.
