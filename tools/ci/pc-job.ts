@@ -355,8 +355,8 @@ GW=$SECONDS
 ${reserved ? `# Reserved (the hourly gate): no load wait, only the RAM floor.
 while :; do
   mem=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
-  if [ "$mem" -ge ${minMemKb} ]; then break; fi
-  [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: MemAvailable $mem kB"; fail 95; }
+  if [ "$mem" -ge ${minMemKb} ] && flock -n "$BASE/locks/full.lock" true 2>/dev/null; then break; fi
+  [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: MemAvailable $mem kB or full lane held"; fail 95; }
   sleep 15
 done
 touch "$PENDING"; PENDING_MINE=1` : `while :; do

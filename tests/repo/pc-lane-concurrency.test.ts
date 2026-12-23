@@ -9,7 +9,7 @@ import {
 } from '../../tools/ci/pc-lane-concurrency';
 
 // pc-lane-concurrency-1220: short/unit jobs run beside a full job when the PC has room; `.claude/pc-lanes-serial.on` restores serial.
-const idle: LaneView = { load: 12, memMb: 14_000, slotBReady: true, unitA: false, unitAFull: false, unitB: false, short: false };
+const idle: LaneView = { load: 12, memMb: 14_000, slotBReady: true, unitA: false, unitAFull: false, unitB: false, short: false, full: false };
 const scratch = (prefix: string): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   return mkdtempSync(join(process.cwd(), '.scratch', prefix));
@@ -28,6 +28,10 @@ describe('admit (pure queue decision)', () => {
     expect(admit('unit-a', v({ unitB: true, short: true })).ok).toBe(false);
     expect(admit('short', v({ unitA: true, unitAFull: true, unitB: true })).ok).toBe(true);
   });
+  it('refuses every short and unit job while the full lane is held, even when idle and unreserved (full-lane-exclusive-1223)', () => {
+    for (const slot of ['unit-a', 'unit-b', 'short'] as Slot[]) expect(admit(slot, v({ full: true, load: 1 }))).toEqual({ ok: false, why: 'full lane held' });
+    expect(admit('short', v({ full: false })).ok).toBe(true);
+  });
   it('refuses above BESIDE_MAX_LOAD, below the slot-b RAM floor, without the clone, or when b is busy', () => {
     expect(admit('short', v({ load: BESIDE_MAX_LOAD + 1 })).ok).toBe(false);
     expect(admit('short', v({ load: BESIDE_MAX_LOAD })).ok).toBe(true);
@@ -45,10 +49,10 @@ describe('ADMIT_SH mirrors admit', () => {
     for (const slot of ['unit-a', 'unit-b', 'short'] as Slot[])
       for (const load of [3, BESIDE_MAX_LOAD, BESIDE_MAX_LOAD + 1])
         for (const memMb of [SLOT_B_MIN_MEM_MB - 1, SLOT_B_MIN_MEM_MB])
-          for (const slotBReady of bits) for (const unitA of bits) for (const unitAFull of bits) for (const unitB of bits) for (const short of bits)
-            cases.push([slot, { load, memMb, slotBReady, unitA, unitAFull, unitB, short }]);
+          for (const slotBReady of bits) for (const unitA of bits) for (const unitAFull of bits) for (const unitB of bits) for (const short of bits) for (const full of bits)
+            cases.push([slot, { load, memMb, slotBReady, unitA, unitAFull, unitB, short, full }]);
     const f = (b: boolean): string => (b ? '1' : '0');
-    const lines = cases.map(([s, x]) => `tte_admit ${s} ${String(x.load)} ${String(x.memMb)} ${f(x.slotBReady)} ${f(x.unitA)} ${f(x.unitAFull)} ${f(x.unitB)} ${f(x.short)}; echo "rc=$?"`);
+    const lines = cases.map(([s, x]) => `tte_admit ${s} ${String(x.load)} ${String(x.memMb)} ${f(x.slotBReady)} ${f(x.unitA)} ${f(x.unitAFull)} ${f(x.unitB)} ${f(x.short)} ${f(x.full)}; echo "rc=$?"`);
     const r = spawnSync('bash', ['-c', `${ADMIT_SH}\n${lines.join('\n')}`], { encoding: 'utf8', timeout: 60_000 });
     expect(r.status).toBe(0);
     const out = r.stdout.trim().split('\n');
@@ -83,6 +87,9 @@ describe('renderJob concurrent vs serial', () => {
     expect(sh(short, false)).not.toContain('tte_try');
     expect(sh(full, true)).toBe(sh(full, false));
     expect(sh(gate, true)).toBe(sh(gate, false));
+  });
+  it('the reserved gate also waits while the full lane lock is held', () => {
+    expect(sh(gate, true)).toContain('flock -n "$BASE/locks/full.lock" true');
   });
   it('the reserved gate marks itself as the full holder of slot a and clears the mark on exit', () => {
     const g = sh(gate, true);
