@@ -34,6 +34,6 @@ describe('mq row timings', () => {
 
   it('every pass of the runner that follows a start line emits an end line with the rc', () => {
     const src = readFileSync('tools/ci/mq-runner.ts', 'utf8');
-    expect(src.match(/emit\(endLine\(branch, Date\.now\(\), rowStart, (mergeRc|rc)\)\)/g)).toHaveLength(5);
+    expect(src.match(/emit\(endLine\(branch, Date\.now\(\), rowStart, (mergeRc|rc)\)\)/g)).toHaveLength(4); // the held (kept-row) pass ends through heldLog.held (mq-held-log.ts)
   });
 });
