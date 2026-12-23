@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { pickDaySubset, utcDay } from './support/day-subset';
 import { compareAxeModerate, type AxeCounts } from './helpers/axe-ratchet';
 import {
   collectErrors,
@@ -16,6 +17,9 @@ import {
 } from './parity/helpers';
 
 const MODERATE: AxeCounts = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/axe-moderate.json', import.meta.url)), 'utf8')) as AxeCounts;
+
+/** Screens in the chapter-3 test run in 3 UTC-day slots (settings is pinned); TTE_E2E_A11Y_FULL=1 (weekly rest run) runs all of them. */
+const FULL = process.env['TTE_E2E_A11Y_FULL'] === '1';
 
 /** Runs axe over the current page: zero serious or critical violations, and moderate findings may not rise (ratchet). */
 async function audit(page: Page, name: string): Promise<void> {
@@ -59,7 +63,7 @@ test.describe('axe-core audit of every DOM screen', () => {
     await goToHash(page, '#main');
     await page.locator('#menu .mainMenuList').waitFor();
     await audit(page, 'main menu');
-    for (const [hash, name] of [
+    const screens = [
       ['#garrison', 'garrison'],
       ['#settings', 'settings'],
       ['#currentObjectives', 'objectives'],
@@ -69,7 +73,8 @@ test.describe('axe-core audit of every DOM screen', () => {
       ['#race_fiara', 'race details'],
       ['#defeat', 'defeat'],
       ['#gameMaster', 'game master'],
-    ] as const) {
+    ] as const;
+    for (const [hash, name] of pickDaySubset(screens, { day: utcDay(Date.now()), slots: 3, full: FULL, pinned: [1] })) {
       await show(page, hash);
       await audit(page, name);
     }
