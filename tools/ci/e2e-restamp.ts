@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mergeDurations, renderDurations, summarize, type PwResults } from './e2e-durations';
 import type { Durations } from './touched-specs';
+import { TRAILER } from './merge-queue-args';
 
 /** Full/important e2e target (owner 2026-12-20: 15-30 min; the upper end in seconds). */
 export const E2E_TARGET_SEC = 1800;
@@ -71,7 +72,7 @@ export function publishRestamp(repo: string, proposalPath: string, sha: string, 
   if (readFileSync(join(repo, 'tools/ci/e2e-durations.json'), 'utf8') === proposal) return undefined;
   if (run('git', ['worktree', 'add', '-b', branch, wt, 'main'], repo).code !== 0) return undefined;
   writeFileSync(join(wt, 'tools/ci/e2e-durations.json'), proposal);
-  const msg = `Refresh e2e-durations sec from the nightly full run (${sha.slice(0, 7)})\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`;
+  const msg = `Refresh e2e-durations sec from the nightly full run (${sha.slice(0, 7)})\n\n${TRAILER}`;
   if (run('git', ['add', 'tools/ci/e2e-durations.json'], wt).code !== 0) return undefined;
   if (run('git', ['-c', 'commit.gpgsign=false', 'commit', '-q', '-m', msg], wt).code !== 0) return undefined;
   return `e2e-durations: refreshed sec on branch ${branch}; queue it with: corepack pnpm exec tsx tools/ci/mq-add.ts ${branch} "Merge e2e-durations refresh (${sha.slice(0, 7)})"`;
