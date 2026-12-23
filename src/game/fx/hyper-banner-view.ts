@@ -13,8 +13,8 @@ const POP_MS = 160;
 const FADE_MS = 300;
 /** Share of the camera view height the text centre sits at: low, above the action bar (the cut-in title stack fills the upper third under the top HUD). */
 const LOW_SHARE = 0.8;
-/** Above the cut-in's title and portrait (super-view-parts SUPER_TOP_DEPTH = 8); a literal so the sink does not load the cut-in module. */
-const DEPTH = 9;
+/** Above the cut-in's title (super-view-parts SUPER_TOP_DEPTH = 8) and hero portrait (cutin-view DEPTH = 20), which would wash it out; a literal so the sink does not load those modules. */
+const DEPTH = 21;
 
 interface Banner {
   /** Shows `text` (restarting the clock). */
