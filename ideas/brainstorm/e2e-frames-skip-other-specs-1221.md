@@ -18,3 +18,5 @@ Same three specs on the PC, `--fresh`, all 16 pass both times:
 - before (sha 4c5c0e4): 9m35s, PC load1 avg 9.9; `e2e ran on: PC (queue job raw-20261222-230425-short-0623bc, short lane, sha 4c5c0e4 ...) -> exit 0`
 - after (sha 69e718f): 11m25s, PC load1 avg 15.1; `e2e ran on: PC (queue job raw-20261222-233534-short-6ac608, short lane, sha 69e718f ...) -> exit 0`
 No speedup shown (the PC was busier during the after run, so it proves nothing either way). Needs a quiet PC (after 07:00, two runs each) before judging; left in brainstorm.
+
+- 2026-12-22 (coordinator): the helper and spec changes are NOT merged (no measured gain, extra complexity). They are kept on local branch `frames-skip-code-1222` (tip ac2d93c26) for a two-run quiet-PC comparison after 07:00; merge only if that shows at least 15% less wall time.
