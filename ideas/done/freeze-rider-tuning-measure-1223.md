@@ -21,7 +21,7 @@ Measure `CC_FREEZE_TICKS` 22 (about 75 percent) and 15 (50 percent) against a fl
 
 Per-variant win-rate tables from the balance JSON; bar: no hero moves more than 5 pp, stalemates and timeouts not up.
 
-## Outcome (measurement, 2026-12-23; partial: t15 2v2 was still running at commit time)
+## Outcome (measurement, 2026-12-23)
 
 Method: scratch copies of src, tools, tests/fixtures under `.scratch/ftm/{ref,t22,t15}`; `TTE_SIM_FLAGS=withCrowdControl`; Arcade, aiLevel 3, seed 1; 1v1 `--roster full` 16 seeds (4416 matches), 2v2 16 seeds; one `cpu-slot` run at a time. t22 and t15 set `FREEZE_RIDER_ENABLED = true` and `CC_FREEZE_TICKS` 22 / 15 (shipped value 30); ref is flags off (cc only). Shipped src, SIM_VERSION, goldens and baselines untouched. Deltas are percentage points vs ref.
 
@@ -29,6 +29,6 @@ Method: scratch copies of src, tools, tests/fixtures under `.scratch/ftm/{ref,t2
 | --- | --- | --- | --- | --- | --- | --- |
 | ref (cc only) | 0 | 0 | 1 / 0 | 0 | 0 | 0 / 0 |
 | t22 (22 ticks) | +6.5 (FAIL) | pax -1.6 | 1 / 0 | +1.6 | cyclonius +4.9 (thin) | 0 / 0 |
-| t15 (15 ticks) | -1.1 | morblass +1.6 | 1 / 0 | not finished | not finished | not finished |
+| t15 (15 ticks) | -1.1 | morblass +1.6 | 1 / 0 | -1.9 | kindrel -2.2 | 0 / 0 |
 
-Verdict: 22 ticks is NO-GO (Nykra +6.5 pp 1v1, over the 5 pp bar, no better than 30). 15 ticks passes 1v1 (max move 1.6 pp, stalemates and timeouts unchanged) but Nykra is -1.1 pp, i.e. the rider has no measurable effect at that length; so it is safe to ship but also pointless as a Nykra buff. Recommendation: if the rider must go live, ship `CC_FREEZE_TICKS` 15, after t15 2v2 is confirmed (raw JSON in the builder worktree `.scratch/ftm/t15-2v2.json` while it exists); otherwise leave `FREEZE_RIDER_ENABLED` off. Between 15 and 22 (for example 18) is untested. Go-live still needs SIM_VERSION bump, goldens and baselines.
+Verdict: 22 ticks is NO-GO (Nykra +6.5 pp 1v1, over the 5 pp bar, no better than 30). 15 ticks passes 1v1 (max move 1.6 pp, stalemates and timeouts unchanged) but Nykra is -1.1 pp, i.e. the rider has no measurable effect at that length; so it is safe to ship but also pointless as a Nykra buff. Recommendation: if the rider must go live, ship `CC_FREEZE_TICKS` 15; t15 2v2 confirmed it (max move 2.2 pp, Nykra -1.9 pp, stalemates and timeouts 0 / 0). Coordinator decision 2026-12-23: keep `FREEZE_RIDER_ENABLED` off, since 15 ticks gives Nykra nothing (raw JSON in the builder worktree `.scratch/ftm/t15-2v2.json` while it exists); otherwise leave `FREEZE_RIDER_ENABLED` off. Between 15 and 22 (for example 18) is untested. Go-live still needs SIM_VERSION bump, goldens and baselines.
