@@ -31,8 +31,8 @@ export function e2eEnd(dir: string, s: NightlyStatus): void {
 }
 
 /** A submit that failed or was blocked: an end row with verdict not-run and the reason. */
-export function e2eNotRun(dir: string, sha: string, startedAt: string, endedAt: string, exit: number | null, reason: string): void {
-  appendRunSafe(dir, { v: 1, runId: e2eRunId('', startedAt), event: 'end', kind: 'e2e', lane: 'full', machine: 'pc', sha, startedAt, endedAt, verdict: 'not-run', ...(exit !== null ? { code: exit } : {}), reason });
+export function e2eNotRun(dir: string, sha: string, startedAt: string, endedAt: string, exit: number | null, reason: string, rawId = ''): void {
+  appendRunSafe(dir, { v: 1, runId: e2eRunId(rawId, startedAt), event: 'end', kind: 'e2e', lane: 'full', machine: 'pc', sha, startedAt, endedAt, verdict: 'not-run', ...(exit !== null ? { code: exit } : {}), reason, ...(rawId !== '' ? { rawId } : {}) });
 }
 
 export function precheckRow(dir: string, event: 'start' | 'end', sha: string, startedAt: string, end?: { endedAt: string; pass: boolean; code?: number; reason?: string }): void {

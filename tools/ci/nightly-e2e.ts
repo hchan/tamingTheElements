@@ -90,10 +90,10 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   }
   const started = d.now().toISOString();
   const git = (...a: string[]): RunResult => d.run('git', a, d.repo, d.env);
-  const fail = (sha: string, exit: number | null, reason: string): number => {
+  const fail = (sha: string, exit: number | null, reason: string, rawId = ''): number => {
     const ended = d.now().toISOString();
     writeStatus(d.statusDir, notRunStatus(sha, started, ended, exit, reason, '', tier === 'full' ? undefined : tier));
-    e2eNotRun(d.statusDir, sha, started, ended, exit, reason);
+    e2eNotRun(d.statusDir, sha, started, ended, exit, reason, rawId);
     d.err(`nightly: not-run (${reason})\n`);
     return 0;
   };
@@ -122,32 +122,52 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
+  // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
+  const sh = restShard(d.statusDir, tier);
+  /** Queue the PC job (detached); '' after recording the not-run when the router gave no job id. */
+  const queue = (at: string): string => {
+    const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? []), ...sh.args], tierSpecEnv(tier));
+    const id = parseRawId(`${r.stdout}\n${r.stderr}`);
+    if (r.code === 0 && id) return id;
+    // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
+    const tail = routerTail(`${r.stdout}\n${r.stderr}`);
+    const why = `${id ? 'submit failed' : 'no job id from the router'} (exit ${String(r.code)})`;
+    if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
+    fail(at, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
+    return '';
+  };
+  // Submit first: the Mac precheck then runs while the PC job is already queued; a red gate cancels that job (the PC may spend time on a sha that later fails).
+  const record = (id: string): void => {
+    writeStatus(d.statusDir, pendingStatus(sha, id, started, sh.note, tier === 'full' ? undefined : tier));
+    e2eStart(d.statusDir, sha, id, started);
+  };
+  let rawId = queue(sha);
+  if (!rawId) return 0;
+  record(rawId);
+  const cancelJob = (): void => { routerCmd(d, wt, ['--pc-cancel', rawId], {}); };
   // The PC gate already ran gate:commit on a last-green target: the Mac precheck is redundant for it.
   if (target.precheck && precheck(d, wt, sha) === 'fail') {
     // A red gate on a sha main has since left (a fix merged during the 10+ min gate) is stale: retest the new tip once.
     const now = git('rev-parse', 'main').stdout.trim();
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
+    const old = sha;
     if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') {
+      cancelJob();
       const saved = readPrecheckChecked(d.statusDir);
       const base = precheckReason(sha, saved && !('kind' in saved) && saved.sha === sha ? (saved.failing ?? []) : []);
       const reason = saved && 'kind' in saved ? `${base} (precheck result unreadable: ${saved.file}: ${saved.why})` : base;
       d.alarm?.(notRunAlarm(d.now(), reason));
-      return fail(sha, null, reason);
+      return fail(sha, null, reason, rawId);
     }
+    // The retest passed on the new tip: the job queued for the old sha is replaced.
+    cancelJob();
+    e2eNotRun(d.statusDir, old, started, d.now().toISOString(), null, 'superseded: precheck retested on a newer tip', rawId);
+    rawId = queue(sha);
+    if (!rawId) return 0;
+    record(rawId);
   }
-  // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
-  const sh = restShard(d.statusDir, tier), r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? []), ...sh.args], tierSpecEnv(tier));
-  const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
-  if (r.code !== 0 || !rawId) {
-    // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
-    const tail = routerTail(`${r.stdout}\n${r.stderr}`);
-    const why = `${rawId ? 'submit failed' : 'no job id from the router'} (exit ${String(r.code)})`;
-    if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
-    return fail(sha, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
-  }
-  writeStatus(d.statusDir, pendingStatus(sha, rawId, started, sh.note, tier === 'full' ? undefined : tier));
-  sh.commit(); e2eStart(d.statusDir, sha, rawId, started);
+  sh.commit();
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
   startWatcher(d);
   return 0;
