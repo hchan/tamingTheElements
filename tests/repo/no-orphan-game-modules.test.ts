@@ -55,6 +55,8 @@ const ALLOWED: Record<string, string> = {
     'dark helper, not wired yet (parked by ideas/done/sf-light-medium-heavy.md)',
   'src/game/hud/stun-bar-geometry.ts':
     'dark helper, not wired yet (parked by ideas/done/stun-bar-hud-geometry.md)',
+  'src/game/hud/luminance-chip.ts':
+    'dark helper, not wired yet (parked by ideas/brainstorm/luminance-arena-chip-wiring-1223.md)',
   'src/game/app/main.ts': 'entry point, loaded by index.html',
   'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/aria-idrefs-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
