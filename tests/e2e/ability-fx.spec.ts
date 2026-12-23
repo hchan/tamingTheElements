@@ -113,7 +113,7 @@ for (const v of SNAG_VIEWS) {
         // The cast tick and the first sample tick are one blind step; each sample then reads the probe and the HUD texts in one evaluate.
         await page.evaluate(i === 0 ? `(() => { const a = window.__TTE__.arena; a.step(1, [${String(PRIMARY)}, 0]); a.step(1); })()` : `window.__TTE__.arena.step(8)`);
         await frames(page);
-        const read = await page.evaluate<{ fx: AuraProbe | undefined; texts: Box[] }>(`({ fx: window.__TTE__.arena.abilityFx(), texts: window.__TTE__.arena.hudTextSizes() })`);
+        const read = await page.evaluate<{ fx: AuraProbe | undefined; texts: Box[] }>(`(async () => ({ fx: await window.__TTE__.arena.abilityFx(), texts: await window.__TTE__.arena.hudTextSizes() }))()`);
         const pops = read.fx?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
         const texts = read.texts;
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
