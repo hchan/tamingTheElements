@@ -26,10 +26,25 @@ const deps = (branch: string, porcelain: string, calls: string[][]): PusherDeps 
 describe('push:main CLI', () => {
   it('requires exactly one full hex sha', () => {
     expect(parseArgs([]).error).toMatch(/^usage: push:main/);
-    expect(parseArgs(['HEAD']).error).toBe('refusing "HEAD": not a full hex sha');
-    expect(parseArgs(['abc123']).error).toBe('refusing "abc123": not a full hex sha');
+    expect(parseArgs(['--force']).error).toBe('refusing "--force": not a commit-ish');
     expect(parseArgs([SHA, SHA]).error).toMatch(/^usage: push:main/);
     expect(parseArgs([SHA]).sha).toBe(SHA);
+  });
+  it('resolves an abbreviated sha to the full sha before pushing, and refuses an unknown one', async () => {
+    const calls: string[][] = [];
+    const d = deps('main', '', calls);
+    const base = d.run;
+    const run: PusherDeps['run'] = (c, a, w, e, t) =>
+      a[0] === 'rev-parse' && a[2] === '--quiet' ? (a[3] === `${SHA.slice(0, 8)}^{commit}` ? { ...ok, stdout: `${SHA}\n` } : { ...ok, code: 1 }) : base(c, a, w, e, t);
+    const r = await runCli([SHA.slice(0, 8)], { ...d, run });
+    expect(r.code).toBe(0);
+    expect(calls).toContainEqual(['push', 'origin', `${SHA}:main`]);
+    const c2: string[][] = [];
+    const d2 = deps('main', '', c2);
+    const r2 = await runCli(['deadbeef'], { ...d2, run: (c, a, w, e, t) => (a[0] === 'rev-parse' ? { ...ok, code: 1 } : d2.run(c, a, w, e, t)) });
+    expect(r2.code).toBe(EXIT_USAGE);
+    expect(r2.line).toMatch(/unknown or ambiguous/);
+    expect(c2.some((a) => a[0] === 'push')).toBe(false);
   });
   it('maps every outcome kind to an exit code; only pushed and already-on-origin are 0', () => {
     expect(EXIT_BY_KIND).toEqual({ pushed: 0, 'already-on-origin': 0, blocked: 4, 'lease-held': 5, 'push-failed': 6 });
