@@ -16,7 +16,9 @@
  * Tests: tests/repo/nightly-push.test.ts.
  */
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join } from 'node:path';
+import { gateWithLoadRetry } from './nightly-gate-load';
 import { ALLOW_STALE_ENV } from './gate-stale-base';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { exemptRedShas, pcGateNote, pcGateRedBlockers, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
@@ -43,6 +45,8 @@ export interface PushDeps {
   sleepSync?: (ms: number) => void;
   /** Test hook: forces the history read mode (default from TTE_PUSH_READ_LEGACY). */
   readMode?: PushReadMode;
+  /** Test hook: Mac load1 reader for the load-induced-timeout retry (default os.loadavg). */
+  load1?: () => number;
 }
 
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
@@ -362,8 +366,11 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     sloDir = mkdtempSync(join(d.repo, '.scratch', 'push-gate-slo-'));
   }
   let g = ready;
+  const load1 = d.load1 ?? ((): number => loadavg()[0] ?? 0);
+  let loadNote: string | undefined;
   try {
-    if (ready.code === 0) g = d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1', TTE_SLO_DIR: sloDir }, capped());
+    const runGate = (): typeof g => d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, { ...gateEnv, [ALLOW_STALE_ENV]: '1', TTE_SLO_DIR: sloDir }, capped());
+    if (ready.code === 0) ({ g, loadNote } = gateWithLoadRetry(runGate, load1, () => deadlineReached(startMs, d.now()), d.out));
   } finally {
     if (sloDir) rmSync(sloDir, { recursive: true, force: true });
   }
@@ -399,13 +406,13 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     }
   }
   mac = gateOk ? 'green' : 'red';
-  if (!gateOk && staleBlocker) return finish(false, ['gate:commit failed on the tested commit', staleBlocker]);
+  if (!gateOk && staleBlocker) return finish(false, ['gate:commit failed on the tested commit', staleBlocker, ...(loadNote ? [loadNote] : [])]);
   if (!gateOk) {
     gateTail = tailOf(g);
   }
   // Re-check ancestry so nothing that changed meanwhile is pushed.
   const after = cleanPushBlockers({ ...cheap, ...cheapOver, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
-  if (after.length) return finish(false, after);
+  if (after.length) return finish(false, loadNote && !gateOk ? [...after, loadNote] : after);
   pcNote();
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached after gate:commit; nothing pushed']);
   // The push goes through the single pusher (lease `push-main`, fetch + fast-forward re-check, plain push, never forced).
