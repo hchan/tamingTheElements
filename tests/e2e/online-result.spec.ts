@@ -62,6 +62,7 @@ class RouteSender implements Sender {
 
 interface Rig {
   readonly core: RelayCore;
+  readonly store: InMemoryStore;
   readonly sender: RouteSender;
   readonly ctx: RelayCtx;
   readonly events: RelayEvent[];
@@ -102,8 +103,9 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   sender.binary = opts.binary === true;
   const clock = { skew: 0 };
   const ctx: RelayCtx = { now: () => Date.now() + clock.skew, randomInt: (n) => Math.floor(Math.random() * n) };
-  const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
-  const rig: Rig = { core, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
+  const store = new InMemoryStore(() => ctx.now());
+  const core = new RelayCore(store, sender, { ...opts.relay, onEvent: (e) => { events.push(e); } });
+  const rig: Rig = { core, store, sender, ctx, events, get skewMs() { return clock.skew; }, set skewMs(v: number) { clock.skew = v; } };
   // Both peers boot in parallel (two SwiftShader page loads are the bulk of a test's setup).
   const [a, b] = (await Promise.all(
     ['a', 'b'].map(async (name) => {
@@ -257,7 +259,8 @@ test('Opponent gone after the stall timeout: the remaining page stays ended on t
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner', { timeout: 60_000 }); // estimate: the stall timeout is about 15 s of session ticks, slower on a loaded PC (one 30 s miss seen)
 
   // Sweep like the production timer (skew and sweep again until peer-gone shows) instead of once: a close recorded after the skew restarts the grace (tests/repo/online-peer-gone-sweep.test.ts).
-  await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
+  const dump = async (): Promise<string> => JSON.stringify(await Promise.all((await rig.store.keys('match:')).map(async (k) => (await rig.store.get(k))?.value ?? null)));
+  await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, dump, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
   await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner');
   await expect(b.locator('#quickFailure')).toBeHidden();

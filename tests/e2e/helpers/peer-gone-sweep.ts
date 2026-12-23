@@ -5,6 +5,8 @@ import { DISCONNECT_GRACE_MS } from '../../../src/core/relay/constants';
 export interface SweepRig {
   readonly sweep: () => Promise<void>;
   readonly events: readonly RelayEvent[];
+  /** Optional: the match records as JSON (live, disc, gone, results), named in the failure so the next red shows which guard skipped the sweep. */
+  readonly dump?: () => Promise<string>;
   /** Added to the relay's clock (ms). */
   skewMs: number;
 }
@@ -24,5 +26,7 @@ export async function sweepPastGrace(rig: SweepRig, rounds = 5, pauseMs = 200): 
     if (goneCount(rig) > 0) return i;
     await new Promise((r) => setTimeout(r, pauseMs));
   }
-  throw new Error(`no peer-gone event after ${String(rounds)} sweeps past the grace`);
+  const kinds = rig.events.map((e) => e.kind).join(',');
+  const rec = rig.dump === undefined ? 'n/a' : await rig.dump();
+  throw new Error(`no peer-gone event after ${String(rounds)} sweeps past the grace; relay events [${kinds}]; match records ${rec}`);
 }
