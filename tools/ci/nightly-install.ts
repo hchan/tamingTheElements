@@ -1,7 +1,7 @@
 /**
  * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00 with --tier important; weekly rest tier Sunday 10:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
- * `pnpm nightly:install --check` is read-only: it prints `RED nightly-install: <label> not loaded|stale` per job (stale = installed plist differs from the rendered template) and exits 3 if any (2 = corepack not found, 1 = bootstrap failed). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
+ * `pnpm nightly:install --check` is read-only: it prints `RED nightly-install: <label> not loaded|stale` per job (stale = installed plist differs from the rendered template) and exits 3 if any (2 = corepack not found, 1 = bootstrap failed). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics] [--mq-runner-only]`. launchd runs a missed calendar job once on wake.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -80,6 +80,10 @@ export const DETECT_JOB: Job = { label: 'dev.tte.detect-tick', script: 'tools/ci
 export const DETECT_INTERVAL_SEC = 300;
 export const DETECT_TMPL = 'tools/ci/launchd/dev.tte.detect-tick.plist.tmpl';
 
+/** Serial merge runner kept alive by launchd (RunAtLoad + KeepAlive, own template, no interval; hour/minute are unused placeholders, minute 1 keeps it out of the interval-job set). `--mq-runner-only` installs or checks just this agent. */
+export const MQ_RUNNER_JOB: Job = { label: 'dev.tte.mq-runner', script: 'tools/ci/mq-runner.sh', subcommand: 'run', hour: 0, minute: 1 };
+export const MQ_RUNNER_TMPL = 'tools/ci/launchd/dev.tte.mq-runner.plist.tmpl';
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
@@ -122,7 +126,8 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  if (argv.includes('--mq-runner-only')) return [MQ_RUNNER_JOB];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, MQ_RUNNER_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
@@ -131,8 +136,8 @@ export function parseLaunchctlList(out: string): Set<string> {
 }
 
 /** Template text for a job (each job kind has its own template). */
-export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string; push?: string }): string {
-  return PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB || job === PUSH_DEADLINE_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string; push?: string; mq?: string }): string {
+  return job === MQ_RUNNER_JOB && t.mq !== undefined ? t.mq : PUSH_SLOT_JOBS.includes(job) && t.push !== undefined ? t.push : job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB || job === PUSH_DEADLINE_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
 }
 
 const CHECK_RED_EXIT = 3;
@@ -172,7 +177,7 @@ function runCheck(argv: readonly string[]): number {
   const repo = resolve(import.meta.dirname, '../..');
   const home = homedir();
   const rd = (f: string): string => readFileSync(join(repo, f), 'utf8');
-  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL), push: rd(PUSH_SLOT_TMPL) };
+  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL), push: rd(PUSH_SLOT_TMPL), mq: rd(MQ_RUNNER_TMPL) };
   const corepack = sh('command -v corepack');
   const jobs = plannedJobs(argv);
   const byLabel = new Map(jobs.map((j) => [j.label, j]));
@@ -196,8 +201,8 @@ function runCheck(argv: readonly string[]): number {
   );
 }
 
-const USAGE = 'tsx tools/ci/nightly-install.ts [--check | [--dry-run] [--uninstall]] [--with-flake] [--with-metrics]';
-const KNOWN_FLAGS = new Set(['--check', '--dry-run', '--uninstall', '--with-flake', '--with-metrics']);
+const USAGE = 'tsx tools/ci/nightly-install.ts [--check | [--dry-run] [--uninstall]] [--with-flake] [--with-metrics] [--mq-runner-only]';
+const KNOWN_FLAGS = new Set(['--check', '--dry-run', '--uninstall', '--with-flake', '--with-metrics', '--mq-runner-only']);
 
 export function main(argv: readonly string[]): number {
   const bad = argv.find((a) => !KNOWN_FLAGS.has(a));
@@ -224,6 +229,7 @@ export function main(argv: readonly string[]): number {
   const diskTmpl = readFileSync(join(repo, DISK_GUARD_TMPL), 'utf8');
   const detectTmpl = readFileSync(join(repo, DETECT_TMPL), 'utf8');
   const pushTmpl = readFileSync(join(repo, PUSH_SLOT_TMPL), 'utf8');
+  const mqTmpl = readFileSync(join(repo, MQ_RUNNER_TMPL), 'utf8');
   const jobs = plannedJobs(argv);
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
@@ -236,13 +242,14 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl, push: pushTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl, push: pushTmpl, mq: mqTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
     }
     mkdirSync(agents, { recursive: true });
     mkdirSync(logs, { recursive: true });
+    mkdirSync(join(home, 'claudetmp'), { recursive: true });
     writeFileSync(file, text);
     spawnSync('launchctl', ['bootout', target], { stdio: 'ignore' });
     const r = spawnSync('launchctl', ['bootstrap', `gui/${uid}`, file], { encoding: 'utf8' });
