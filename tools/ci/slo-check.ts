@@ -190,6 +190,8 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
   if (!reds) raw.push({ stage: 'launchd', missed: 1, level: 'warn', cause: 'launchd: job state unknown (nightly:install --check could not run)', next: 'run pnpm nightly:install --check', acked: false });
   else if (reds.length > 0) raw.push({ stage: 'launchd', missed: reds.length, level: 'warn', cause: `launchd: ${reds.join(', ')}`, next: 'run pnpm nightly:install, then pnpm slo:check', acked: false });
 
+  let originSha: string | undefined;
+  try { originSha = git(repo, ['rev-parse', 'origin/main']).trim(); } catch { /* no origin/main */ }
   const a = argv.indexOf('--ack');
   if (a >= 0) {
     const stage = argv[a + 1];
@@ -198,10 +200,10 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
     if (stage?.startsWith('--') || note?.startsWith('--')) { console.error('usage: slo:check --ack <stage> "<what you did>" (a flag is not a stage or note)'); return 2; }
     if (!stage || !note) { console.error('usage: slo:check --ack <stage> "<what you did>"'); return 2; }
     if (!f) { console.error(`slo:check: no stage "${stage}"`); return 2; }
-    acks[stage] = { missed: f.missed, note, at: now.toISOString() };
+    acks[stage] = { missed: f.missed, note, at: now.toISOString(), ...(stage === 'ahead' && originSha ? { origin: originSha } : {}) };
     writeAtomic(join(dir, ACKS_FILE), `${JSON.stringify(acks, null, 2)}\n`);
   }
-  const findings = applyAcks(raw, acks);
+  const findings = applyAcks(raw, acks, originSha);
   const status = { at: now.toISOString(), findings };
   writeAtomic(join(dir, STATUS_FILE), `${JSON.stringify(status, null, 2)}\n`);
   if (argv.includes('--json')) console.log(JSON.stringify(status, null, 2));
