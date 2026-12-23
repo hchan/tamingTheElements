@@ -29,6 +29,22 @@ export function holdFrontOn(env: Env): boolean {
   return env['TTE_E2E_HOLD_FRONT'] !== '0';
 }
 
+/** HTTP/2 mode (TLS, throwaway self-signed cert) is opt-in: TTE_E2E_HTTP2=1. */
+export function http2On(env: Env): boolean {
+  return env['TTE_E2E_HTTP2'] === '1';
+}
+
+/** Generates a self-signed localhost cert into the gitignored `.scratch/e2e-tls/` (never committed); returns key and cert paths. */
+function makeTlsCert(): { key: string; cert: string } {
+  const dir = resolve(process.cwd(), '.scratch', 'e2e-tls');
+  mkdirSync(dir, { recursive: true });
+  const key = join(dir, 'key.pem');
+  const cert = join(dir, 'cert.pem');
+  const r = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', cert, '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'ignore', timeout: 30_000 });
+  if (r.status !== 0) throw new Error('e2e-server: openssl could not generate the throwaway TLS cert');
+  return { key, cert };
+}
+
 /** vite's CLI script: TTE_E2E_SERVER_VITE_BIN (tests), else the `bin.vite` entry of the installed package. */
 export function viteBinPath(env: Env): string {
   const override = env['TTE_E2E_SERVER_VITE_BIN'];
@@ -191,6 +207,9 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   }
   log(`build ok in ${((Date.now() - started) / 1000).toFixed(1)} s (mode ${mode}, outDir ${outDir}, base ${base})`);
 
+  const tls = http2On(env) ? makeTlsCert() : undefined;
+  const scheme = tls ? 'https' : 'http';
+  if (tls) process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0'; // the health probe talks to our own throwaway cert
   let front: HoldFront | undefined;
   let previewPort = port;
   if (holdFrontOn(env)) {
@@ -201,6 +220,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
 
   const start = (): void => {
     const c = spawn(process.execPath, [viteBin, 'preview', '--outDir', outDir, '--base', base, '--port', previewPort, '--strictPort'], {
+      env: tls ? { ...process.env, TTE_E2E_TLS_KEY: tls.key, TTE_E2E_TLS_CERT: tls.cert } : process.env,
       stdio: ['pipe', 'inherit', 'pipe'], // stdin stays an open pipe: `ignore` would show a future vite an instant EOF
     });
     child = c;
@@ -263,7 +283,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   // Health probe: one request in flight, chained with setTimeout so a slow probe never overlaps the next.
   const probe = async (): Promise<ProbeOutcome> => {
     try {
-      const res = await fetch(`http://localhost:${port}${base}`, { signal: AbortSignal.timeout(timing.probeTimeoutMs) });
+      const res = await fetch(`${scheme}://localhost:${port}${base}`, { signal: AbortSignal.timeout(timing.probeTimeoutMs) });
       await res.body?.cancel(); // drain: an unread body keeps the socket and the memory
       return res.ok ? 'ok' : { status: res.status };
     } catch (e: unknown) {
