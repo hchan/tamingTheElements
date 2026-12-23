@@ -52,7 +52,8 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   await press(page);
   const second = await heroOf(page);
   expect(second, 'the partner swapped in').not.toBe(first);
-  expect(Math.abs(((await characters(page, 0))[0]?.x ?? 0) - 300), 'at the caster spot').toBeLessThan(80);
+  const at = await page.evaluate<number>('window.__TTE__.arena.characters().find((c) => c.team === 0).x');
+  expect(Math.abs(at - 300), 'at the caster spot').toBeLessThan(80);
   await expect.poll(async () => { const n = await cutName(page); return n !== undefined && n !== cut1; }, { message: 'link 2 shows its own cut-in' }).toBe(true);
   const cut2 = await cutName(page);
   await step(page, AFTER_FREEZE);
