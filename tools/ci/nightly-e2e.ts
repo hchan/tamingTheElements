@@ -326,7 +326,7 @@ export function collectRest(d: Deps): number {
     const line = restAlarmLine(d.now(), st);
     if (line) {
       d.alarm?.(line);
-      const failed = st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : [`rest e2e not-run: ${st.reason}`];
+      const failed = [...(st.partial ? [`rest e2e partial: ${st.reason}`] : []), ...(st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : st.partial ? [] : [`rest e2e not-run: ${st.reason}`])];
       try { addNotice(d.statusDir, { at: d.now(), sha: st.sha, failed, redmain: false }); } catch { /* a notice must never break collect */ }
     }
   }

@@ -1,3 +1,4 @@
+// Env flags the weekly rest run adds to the router call: every TTE_E2E_*_FULL switch found in tests/e2e.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
