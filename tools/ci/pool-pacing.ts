@@ -1,4 +1,5 @@
 /** Launch pacing for `pool:check --claim` (pacingVerdict and its PACING_* constants), split out of pool-check.ts. */
+import { loadavg } from 'node:os';
 import type { Claim } from './pool-check';
 
 /** `--claim` refused by launch pacing (peak-load guard): wait and retry; 15 is `--disk`, 18 the battery floor. */
@@ -38,4 +39,11 @@ export const heldByWorktree = (slug: string, claims: ReadonlyMap<string, Claim>,
 export function recentOwnClaim(slug: string, claims: ReadonlyMap<string, Claim>, now: number): Claim | undefined {
   const c = claims.get(`slug:${slug}`);
   return c && slug !== '' && now - c.since < PACING_WINDOW_MS ? c : undefined;
+}
+
+/** Host load1 for pacing; `TTE_POOL_LOAD1` (a number) overrides it so tests do not depend on the machine's live load. */
+export function pacingLoad1(env: NodeJS.ProcessEnv = process.env, live: () => number | undefined = () => loadavg()[0]): number | undefined {
+  const raw = env['TTE_POOL_LOAD1'];
+  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(n) ? n : live();
 }
