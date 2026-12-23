@@ -221,6 +221,7 @@ test.describe.serial('?ff=arcade without a save, one shared page', () => {
 
   test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker, the touch Super button, results Main Menu', async () => {
     // The arena from the previous test is still up: the touch Super plays it out to the results.
+    // Let the Fire Blast's after-effects from the previous test run out (a super fired right after it did not start).
     await page.evaluate(`window.__TTE__.arena.step(150)`);
     const [foe] = await characters(page, 1);
     await primeSuper(page, foe?.id ?? -1);
@@ -231,8 +232,6 @@ test.describe.serial('?ff=arcade without a save, one shared page', () => {
     await page.mouse.down();
     await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
     await page.mouse.up();
-    const dbg = JSON.stringify({ c: await characters(page, 0), f: await characters(page, 1), r: await page.evaluate(`window.__TTE__.arena.rounds()`), sn: await superName(page) });
-    expect(dbg).toBe('');
     await finishOnResults(page);
     // Escape on the results screen is Back to the main menu (QA r120 N2); the Main Menu link is covered in arcade-tag.spec.
     await page.keyboard.press('Escape');
