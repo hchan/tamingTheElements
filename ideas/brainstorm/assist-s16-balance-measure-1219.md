@@ -59,3 +59,5 @@ TTE_SIM_FLAGS=yAssist TTE_AI_KNOBS=assist corepack pnpm exec tsx tools/sim/run-m
 ```
 
 (the "off" run is unchanged; `balance:compare` prints a WARN line and records `aiKnobs` in params for the on run; `balance:record` refuses the variable). Next: run the four commands above with `--seeds 64` on the PC (`gpu:submit`, 2v2 and 3v3, on and off, the on runs with both variables) and judge the 5.0 pp bar. Until then the `ASSIST_ENABLED` row in docs/design/dark-flags.md stays "Not measured".
+
+Progress (2026-12-23, assist-s16-progress-1223): gpu:submit takes only art queue.json (no tsx sim job), so the 64-seed runs go on the Mac via cpu-slot. 2-seed smoke 2v2: on-run JSON differs from off (assist used). 64-seed runs in progress.
