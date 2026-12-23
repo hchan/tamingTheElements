@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 import { INTRO, KO_TO_ROUND_END, MENU, fight2v2, focusedId, live, liveLog, recordLive, step, tag } from './support/arcade-tag';
@@ -48,111 +48,76 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   expect(errors).toEqual([]);
 });
 
-test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ page }) => {
-  const errors = collectErrors(page);
-  await fight2v2(page);
-  await expect(page.locator('#arcadeTag')).toBeVisible();
-  const start = await tag(page);
-  expect(start).not.toHaveProperty('caption');
-  expect(start?.lines[0]).toEqual(['IN Sindarosa', expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/), 'TAG READY']);
-  expect(start?.lines[1]?.[0]).toBe('IN Fiara');
-  expect(start?.lines[1]?.[1]).toMatch(/^BENCH \S+ [▲≈■●◆] 100%$/);
-  // Red life: Sindarosa hurt, then benched by a tag on the 3 key (live ticks: the keyboard agent plays the player).
-  // A tag pressed during FIGHT! is not swallowed: the call waits for the banner at most BANNER_WAIT_TICKS (15 view ticks), then plays in full.
-  const [lead] = await characters(page, 0);
-  await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.4))})`);
-  await page.keyboard.down('Digit9');
-  await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.keyboard.up('Digit9');
-  const tagged = await tag(page);
-  expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1, ko: false });
-  expect(tagged?.callScale).toBeGreaterThan(1);
-  // WP-HF1: the call sits over the drawn head (never on it) and under the top bar's chips.
-  const box = tagged?.callBox;
-  expect(box?.w).toBeGreaterThan(0);
-  expect((box?.y ?? 0)).toBeGreaterThanOrEqual(130);
-  expect((box?.y ?? 0) + (box?.h ?? 0)).toBeLessThanOrEqual(Math.max(box?.headY ?? 0, 144 + (box?.h ?? 0)));
-  expect(tagged?.lines[0]?.[0]).toBe('IN Pax');
-  expect(tagged?.lines[0]?.[1]).toMatch(/^BENCH Sindarosa [▲≈■●◆] 4\d% \+\d+% red$/);
-  expect(tagged?.lines[0]?.[2]).toMatch(/^TAG \d\.\ds$/);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the tag-in' }).toContain('Tag! Pax is in, Sindarosa rests.');
-  // Past the short banner wait the call is still up (its 60 ticks start when it is released).
-  await step(page, 20);
-  expect(await tag(page)).toMatchObject({ call: 'TAG!' });
-  // The flash and call go; the cooldown (150 game ticks) runs out; the bench heals toward its red life.
-  await step(page, 160);
-  const later = await tag(page);
-  expect(later).toMatchObject({ call: '', flashes: 0 });
-  expect(later?.lines[0]?.[2]).toBe('TAG READY');
-  // The touch Tag button tags back.
-  await page.locator('#arcadeTag').hover();
-  await page.mouse.down();
-  await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-  await page.mouse.up();
-  expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
-  // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
-  const [active] = await characters(page, 0);
-  await recordLive(page);
-  await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
-  await step(page, 1);
-  const ko = await tag(page);
-  expect(ko).toMatchObject({ call: 'PAX IN!', ko: true });
-  expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
-  expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
-  expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
-  await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
-  expect(errors).toEqual([]);
-});
-
-// Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
-test('2v2: two rounds won, results with both heroes; 0 listeners after', async ({ page }) => {
-  const errors = collectErrors(page);
-  await fight2v2(page);
-  // Both AI heroes down twice: 2-0 and the results name every hero.
-  for (let round = 0; round < 2; round++) {
-    for (let k = 0; k < 2; k++) {
-      const [foe] = await characters(page, 1);
-      await page.evaluate(`window.__TTE__.arena.setHp(${String(foe?.id)}, 0)`);
-      await step(page, 1);
-    }
-    await step(page, KO_TO_ROUND_END + (round === 0 ? INTRO : 0));
-  }
-  await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 10_000 });
-  const summary = await page.locator('#arcadeResults .matchEndSummary').innerText();
-  expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left\. AI \(Normal\): Fiara \(fire\) knocked out, .+ knocked out\.$/);
-  const shotDir = process.env['SHOT_DIR'];
-  if (shotDir) await page.screenshot({ path: `${shotDir}/results-2v2.png` });
-  // The Phaser canvas is removed a frame after the results mount; measured earlier it still pushes the buttons ~560 px down (nightly flake).
-  await expect(page.locator('#game canvas')).toHaveCount(0);
-  // QA r120 N1: the action buttons fit the 720 px desktop viewport without scrolling (12 px bottom padding).
-  const height = page.viewportSize()?.height ?? 720;
-  for (const sel of ['#arcadeRematch', '#arcadeChange', 'a.menuButton']) {
-    const box = await page.locator(`#arcadeResults ${sel}`).boundingBox();
-    expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} bottom`).toBeLessThanOrEqual(height - 12);
-  }
-  await page.getByRole('link', { name: 'Main Menu' }).click();
-  await waitFor(page, 'return to #main', `window.location.hash === '#main'`);
-  await page.evaluate(`window.__TTE__.settled()`);
-  await expect(page.locator('#game canvas')).toHaveCount(0);
-  await expect(page.locator('#arcadeTag')).toHaveCount(0);
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
-  // Arcade is on by default: the menu leads with it.
-  await page.goto(START);
-  await expect(page.locator('#menu .mainMenuList li button')).toHaveText(MENU);
-  expect(errors).toEqual([]);
-});
-
-// WP-HF2 (HF2-1): the KO entrance call is smaller, capped at 360 px, pops from 1.25x at most, stays on screen and off the live damage numbers.
-for (const [w, h] of [[1280, 720]] as const) {
-  test(`KO entrance call stays small and clear of damage numbers at ${String(w)}x${String(h)}`, async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.setViewportSize({ width: w, height: h });
+// One shared page and arena for the two 2v2 tests (each used to open its own: about 5 s of picker, load and intro apiece).
+test.describe.serial('2v2 arena', () => {
+  let page: Page;
+  let errors: string[];
+  test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage();
+    errors = collectErrors(page);
     await fight2v2(page);
+  });
+  test.afterAll(async () => {
+    await page.close();
+  });
+
+  test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async () => {
+    await expect(page.locator('#arcadeTag')).toBeVisible();
+    const start = await tag(page);
+    expect(start).not.toHaveProperty('caption');
+    expect(start?.lines[0]).toEqual(['IN Sindarosa', expect.stringMatching(/^BENCH Pax [▲≈■●◆] 100%$/), 'TAG READY']);
+    expect(start?.lines[1]?.[0]).toBe('IN Fiara');
+    expect(start?.lines[1]?.[1]).toMatch(/^BENCH \S+ [▲≈■●◆] 100%$/);
+    // Red life: Sindarosa hurt, then benched by a tag on the 3 key (live ticks: the keyboard agent plays the player).
+    // A tag pressed during FIGHT! is not swallowed: the call waits for the banner at most BANNER_WAIT_TICKS (15 view ticks), then plays in full.
+    const [lead] = await characters(page, 0);
+    await page.evaluate(`window.__TTE__.arena.setHp(${String(lead?.id)}, ${String(Math.round((lead?.maxHp ?? 0) * 0.4))})`);
+    await page.keyboard.down('Digit9');
+    await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
+    await page.keyboard.up('Digit9');
+    const tagged = await tag(page);
+    expect(tagged).toMatchObject({ call: 'TAG!', flashes: 1, ko: false });
+    expect(tagged?.callScale).toBeGreaterThan(1);
+    // WP-HF1: the call sits over the drawn head (never on it) and under the top bar's chips.
+    const box = tagged?.callBox;
+    expect(box?.w).toBeGreaterThan(0);
+    expect((box?.y ?? 0)).toBeGreaterThanOrEqual(130);
+    expect((box?.y ?? 0) + (box?.h ?? 0)).toBeLessThanOrEqual(Math.max(box?.headY ?? 0, 144 + (box?.h ?? 0)));
+    expect(tagged?.lines[0]?.[0]).toBe('IN Pax');
+    expect(tagged?.lines[0]?.[1]).toMatch(/^BENCH Sindarosa [▲≈■●◆] 4\d% \+\d+% red$/);
+    expect(tagged?.lines[0]?.[2]).toMatch(/^TAG \d\.\ds$/);
+    await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the tag-in' }).toContain('Tag! Pax is in, Sindarosa rests.');
+    // Past the short banner wait the call is still up (its 60 ticks start when it is released).
+    await step(page, 20);
+    expect(await tag(page)).toMatchObject({ call: 'TAG!' });
+    // The flash and call go; the cooldown (150 game ticks) runs out; the bench heals toward its red life.
+    await step(page, 160);
+    const later = await tag(page);
+    expect(later).toMatchObject({ call: '', flashes: 0 });
+    expect(later?.lines[0]?.[2]).toBe('TAG READY');
+    // The touch Tag button tags back.
+    await page.locator('#arcadeTag').hover();
+    await page.mouse.down();
+    await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
+    await page.mouse.up();
+    expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
+    // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
     const [active] = await characters(page, 0);
+    await recordLive(page);
     await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
-    let done = 0;
-    for (const n of [1, 2, 5, 12]) {
-      await step(page, n);
+    await step(page, 1);
+    const ko = await tag(page);
+    expect(ko).toMatchObject({ call: 'PAX IN!', ko: true });
+    expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
+    expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
+    expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
+    await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+    // WP-HF2 (HF2-1, merged here from its own test): the KO entrance call is smaller, capped at 360 px, pops from 1.25x at most, stays on screen and off the live damage numbers.
+    const [w, h] = [1280, 720];
+    expect(page.viewportSize()).toEqual({ width: w, height: h });
+    let done = 1;
+    for (const n of [0, 2, 5, 12]) {
+      if (n) await step(page, n);
       done += n;
       const t = await tag(page);
       const b = t?.callBox;
@@ -170,4 +135,40 @@ for (const [w, h] of [[1280, 720]] as const) {
     }
     expect(errors).toEqual([]);
   });
-}
+
+  // Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
+  test('2v2: two rounds won, results with both heroes; 0 listeners after', async () => {
+    // Both AI heroes down twice: 2-0 and the results name every hero.
+    for (let round = 0; round < 2; round++) {
+      for (let k = 0; k < 2; k++) {
+        const [foe] = await characters(page, 1);
+        await page.evaluate(`window.__TTE__.arena.setHp(${String(foe?.id)}, 0)`);
+        await step(page, 1);
+      }
+      await step(page, KO_TO_ROUND_END + (round === 0 ? INTRO : 0));
+    }
+    await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 10_000 });
+    const summary = await page.locator('#arcadeResults .matchEndSummary').innerText();
+    expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left\. AI \(Normal\): Fiara \(fire\) knocked out, .+ knocked out\.$/);
+    const shotDir = process.env['SHOT_DIR'];
+    if (shotDir) await page.screenshot({ path: `${shotDir}/results-2v2.png` });
+    // The Phaser canvas is removed a frame after the results mount; measured earlier it still pushes the buttons ~560 px down (nightly flake).
+    await expect(page.locator('#game canvas')).toHaveCount(0);
+    // QA r120 N1: the action buttons fit the 720 px desktop viewport without scrolling (12 px bottom padding).
+    const height = page.viewportSize()?.height ?? 720;
+    for (const sel of ['#arcadeRematch', '#arcadeChange', 'a.menuButton']) {
+      const box = await page.locator(`#arcadeResults ${sel}`).boundingBox();
+      expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} bottom`).toBeLessThanOrEqual(height - 12);
+    }
+    await page.getByRole('link', { name: 'Main Menu' }).click();
+    await waitFor(page, 'return to #main', `window.location.hash === '#main'`);
+    await page.evaluate(`window.__TTE__.settled()`);
+    await expect(page.locator('#game canvas')).toHaveCount(0);
+    await expect(page.locator('#arcadeTag')).toHaveCount(0);
+    expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(0);
+    // Arcade is on by default: the menu leads with it.
+    await page.goto(START);
+    await expect(page.locator('#menu .mainMenuList li button')).toHaveText(MENU);
+    expect(errors).toEqual([]);
+  });
+});
