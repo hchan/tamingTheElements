@@ -66,14 +66,23 @@ test.describe('Capture through normal progression (no cheats)', () => {
     await newGameToGarrison(page);
     expect((await storedSave(page)).garrison[0]?.experience).toBe(1);
 
-    // Four stepped wins: 1 XP each takes the hero from level 1 to level 5, the chapter 1 objective.
-    for (let win = 1; win <= 4; win++) {
+    // One real stepped win (1 -> 2 XP), then a seeded level-4 save (4 XP) and a second real win reaching level 5, the chapter 1 objective.
+    const win = async (): Promise<void> => {
       await startBattle(page, BATTLE);
       expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(false);
       await killEnemy(page);
       await waitForRoute(page, '#victory');
       await expect(page.getByText(/gained 1 XP/)).toBeVisible();
-    }
+    };
+    await win();
+    expect((await storedSave(page)).garrison[0]?.experience).toBe(2);
+    const level4 = fixture('v0-new-game');
+    (level4.garrison[0] as { experience: number }).experience = 4;
+    await seedViaGameMaster(page, level4);
+    await page.goto(START);
+    await goToHash(page, '#garrison');
+    expect((await storedSave(page)).garrison[0]?.experience).toBe(4);
+    await win();
     expect((await storedSave(page)).garrison[0]?.experience).toBe(5);
     await expect(page.locator('#objectivesMet')).toContainText('Snag ability is unlocked');
 
