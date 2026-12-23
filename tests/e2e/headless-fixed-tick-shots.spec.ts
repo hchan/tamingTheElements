@@ -36,9 +36,9 @@ for (const [element, hero] of FLOORS) {
     page.on('pageerror', (e) => errors.push(e.message));
     await open(page, hero, 'fiara');
     await page.evaluate('window.__TTE__.arena.step(30)');
-    await shot(page, info, `banner-round-${element}`);
+    if (element === FLOORS[0]?.[0]) await shot(page, info, `banner-round-${element}`); // the banner is hero-independent: one floor shoots it
     await page.evaluate('window.__TTE__.arena.step(55)');
-    await shot(page, info, `banner-fight-${element}`);
+    if (element === FLOORS[0]?.[0]) await shot(page, info, `banner-fight-${element}`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(10); const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); a.step(15); })()`);
     await shot(page, info, `super-${element}`);
     expect(errors).toEqual([]);
@@ -93,7 +93,7 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   throw new Error('the blow never landed');
 }
 
-test('fixed-tick shot of the hit streak fan and camera shake', async ({ page }, info) => {
+test('fixed-tick shot of the hit streak fan, camera shake and hit-stop hold', async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -113,30 +113,18 @@ test('fixed-tick shot of the hit streak fan and camera shake', async ({ page }, 
   await page.evaluate('window.__TTE__.arena.ageFx(true)');
   await shot(page, info, 'streak-fan-aged');
   const thin = await hitFx(page);
-  await shot(page, info, 'streak-fan-aged-2');
+  await frames(page); // a second aged frame: the fan is gone by now (counts below), no second PNG needed
   const gone = await hitFx(page);
   // Shake off: the effect aged out with the fan, and the draw is at the framing centre exactly.
   for (let i = 0; i < 40 && (await page.evaluate<boolean>('window.__TTE__.arena.shaking()')); i++) await frames(page);
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
   expect(await shakeOffset(page)).toBe(0);
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
-  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone, on }), contentType: 'application/json' });
-  // The fan (9 streaks, 260 ms) shows at the landing; on aged frames it has thinned to a few faded darts and then none.
-  expect(fan.streaks).toBeGreaterThanOrEqual(9);
-  expect(thin.streaks).toBeLessThan(fan.streaks);
-  expect(gone.streaks).toBe(0);
-  expect(errors).toEqual([]);
-});
-
-test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
-  const hit = await landHit(page);
+  // The hit-stop hold, on the same landing (one boot instead of two): sweeps step the sim one tick each.
   const sweep = (): Promise<{ x: number; frozen: boolean }[]> => page.evaluate<{ x: number; frozen: boolean }[]>(`window.__TTE__.arena.sweepDrawn(${String(hit.hero)}, 1, [0, 0], 1)`);
   const tick = await page.evaluate<number>('window.__TTE__.arena.tick');
-  await shot(page, info, 'hit-stop-landing');
   const first = await sweep();
   const second = await sweep();
-  await shot(page, info, 'hit-stop-plus2');
   // The game clock stands still through the hit-stop: the view reports it frozen and the drawn body does not move while the ticks run on.
   expect(await page.evaluate<number>('window.__TTE__.arena.tick')).toBe(tick + 2);
   expect(first[0]?.frozen).toBe(true);
@@ -146,6 +134,12 @@ test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
   let resumed = false;
   for (let i = 0; i < 50 && !resumed; i++) resumed = (await sweep())[0]?.frozen === false;
   expect(resumed).toBe(true);
+  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone, on }), contentType: 'application/json' });
+  // The fan (9 streaks, 260 ms) shows at the landing; on aged frames it has thinned to a few faded darts and then none.
+  expect(fan.streaks).toBeGreaterThanOrEqual(9);
+  expect(thin.streaks).toBeLessThan(fan.streaks);
+  expect(gone.streaks).toBe(0);
+  expect(errors).toEqual([]);
 });
 
 // The camera-shake on and off checks live in the streak-fan test (one landHit instead of three; each cost 23-41 s on the PC).
@@ -166,7 +160,7 @@ test('fixed-tick light hit: streak count, hit-stop and no shake via the probes',
   expect(await shakeOffset(page)).toBe(0);
   await page.evaluate('window.__TTE__.arena.ageFx(true)');
   await shot(page, info, 'light-hit-aged');
-  await shot(page, info, 'light-hit-aged-2');
+  await frames(page); // second aged frame, no second PNG
   const gone = await hitFx(page);
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
   expect(gone.streaks).toBe(0);
