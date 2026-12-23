@@ -4,7 +4,7 @@ import { isHostile } from './buffs';
 import { collectStatusChips } from './status-icons';
 
 /** Ids that are deliberately never a chip (none, and the two hidden CC bookkeeping statuses; see the StatusId comment in core). */
-const HIDDEN: readonly number[] = [StatusId.none, StatusId.ccWard, StatusId.kindled];
+const HIDDEN: readonly number[] = [StatusId.none, StatusId.ccWard, StatusId.kindled, StatusId.gnarlMark];
 const viewWith = (statusId: number): RenderView =>
   ({
     tick: 0,
