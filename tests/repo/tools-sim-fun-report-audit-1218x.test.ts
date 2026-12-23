@@ -6,20 +6,20 @@ describe("fun-report exact arcade 1v1 sample (audit 1218x)", () => {
 
   it("overall counters", () => {
     const o = r.overall;
-    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 63, 5, 204, 652]); // was supers 203, dashes 632 before SIM_VERSION 169 (Dust Devil live)
-    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([265, 143, 130, 563, 43, 218, 0]); // re-recorded at SIM_VERSION 169; // was 303, 147, 114, 608, 44, 213 (trapsPlaced 213) before SIM_VERSION 167
+    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 64, 5, 205, 597]); // re-recorded at SIM_VERSION 175 (Gnarlroot live); was 63, 5, 204, 652; was supers 203, dashes 632 before SIM_VERSION 169 (Dust Devil live)
+    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([264, 148, 129, 563, 39, 214, 0]); // re-recorded at SIM_VERSION 175, was 265, 143, 130, 563, 43, 218; re-recorded at SIM_VERSION 169; // was 303, 147, 114, 608, 44, 213 (trapsPlaced 213) before SIM_VERSION 167
     expect([o.stalemateRate, o.timeoutRate, o.timeOverRate, o.maxComboHits, o.medianComboHits]).toEqual([0, 0, 0, 13, 1]);
   });
 
   it("timing metrics", () => {
     expect(r.overall.medianSeconds).toBeCloseTo(107.12, 2);
-    expect(r.overall.medianRoundSeconds).toBeCloseTo(32.96, 2); // was 32.96 before SIM_VERSION 167
-    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.34, 2); // was 1.48 before SIM_VERSION 167
-    expect(r.overall.hitsPerMinute).toBeCloseTo(68.066, 3); // was 66.587 before SIM_VERSION 167
+    expect(r.overall.medianRoundSeconds).toBeCloseTo(33.44, 2); // SIM_VERSION 175 (was 32.96 before SIM_VERSION 167
+    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.48, 2); // was 1.48 before SIM_VERSION 167
+    expect(r.overall.hitsPerMinute).toBeCloseTo(66.73, 3); // was 66.587 before SIM_VERSION 167
   });
 
   it("per-race win rates", () => {
-    expect(raceWinRates(r)).toEqual({ curomo: 0.25, cyclonius: 1, echo: 0.25, fiara: 0.25, ishimi: 1, lavax: 0, morblass: 0.5, pax: 0.75, rokcore: 0.5, sindarosa: 0.5, treenoc: 0.25, wispera: 0.75 });
+    expect(raceWinRates(r)).toEqual({ curomo: 0.25, cyclonius: 1, echo: 0.25, fiara: 0.25, ishimi: 1, lavax: 0, morblass: 0.5, pax: 0.75, rokcore: 0.5, sindarosa: 0.75, treenoc: 0, wispera: 0.75 });
   });
 
   it("band limits and verdicts", () => {

@@ -511,5 +511,7 @@
  *    Re-record reason: Hard 1v1 durrok 20.6 / vortigal 22.8 below 25; goldens change only in the simVersion header (they run Normal AI), the Arcade Hard baseline changes on purpose.
  * 174: Arcade only (Classic hashes unchanged). Delayed hyper goes live (delayed-hyper-s7-flip-1222): `DELAYED_HYPER_ENABLED` true, so a fresh Super press inside the window of a running team super chains the next living teammate's super for one bar (docs/design/delayed-hyper.md). The AI knob `ARCADE_AI_HYPER_CHAIN_ON` stays off. No state layout change.
  *    Re-record reason: delayed hyper go-live, SIM_VERSION 174; goldens that never chain change only in the simVersion header.
+ * 175: Arcade only (Classic hashes unchanged). Gnarlroot goes live (signature-slot3-treenoc): `GNARLROOT_ENABLED` and `ARCADE_AI_GNARL_ON` flip to true, so Treenoc's slot-3 Spike becomes a rooted thorn sapling (whips foes within 140 px every 50 ticks, roots a foe in reach at two successive whips: the gnarlMark lingers rule) and the scripted AI kites back toward it. No state layout change.
+ *    Re-record reason: Gnarlroot go-live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (1v1 16 seeds max move 2.2 pp treenoc, 2v2 8 seeds max 3.2 pp brazgor, stalemates and timeouts unchanged, ideas/done/signature-slot3-treenoc.md); Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 174;
+export const SIM_VERSION = 175;

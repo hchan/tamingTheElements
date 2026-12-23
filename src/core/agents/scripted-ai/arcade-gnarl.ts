@@ -4,7 +4,7 @@ import { GNARLROOT_ENABLED, GNARL_OWNER, GNARL_REACH_PX, TRAP_BOX_PX } from '../
 import type { TrapView } from '../observation';
 
 /** Dark (AI usage rule for Gnarlroot, signature-slot3-treenoc): Treenoc's AI kites the foe back toward its own sapling. */
-export const ARCADE_AI_GNARL_ON = false;
+export const ARCADE_AI_GNARL_ON = true;
 
 /** Treenoc steps back toward its sapling when it stands farther than this from it: half the whip square (GNARL_REACH_PX / 2 = 70 px). Estimate. */
 export const ARCADE_AI_GNARL_HOME_PX = GNARL_REACH_PX / 2;
