@@ -5,18 +5,16 @@
  * Tests: tests/repo/nightly-gate-load.test.ts.
  */
 import { CPU_ADAPTIVE_LOAD1 } from './cpu-slot';
+import { stripAnsi } from './e2e-report';
 
 /** Mac load1 at or above this makes a timeout-only red "load-induced" (the same bar cpu-slot uses for its adaptive slot). */
 export const LOAD_TIMEOUT_LOAD1 = CPU_ADAPTIVE_LOAD1;
 
 export const LOAD_TIMEOUT_LABEL = 'load-induced timeout';
 
-// eslint-disable-next-line no-control-regex -- ANSI colour escapes in vitest output
-const ANSI = /\x1b\[[0-9;]*m/g;
-
 /** True when the gate output has at least one failing test, every failing test timed out, and no other gate step (lint, typecheck, ...) failed. */
 export function timeoutOnlyRed(output: string): boolean {
-  const text = output.replace(ANSI, '');
+  const text = stripAnsi(output);
   const fails = text.split('\n').filter((l) => /\bFAIL\b\s+\S+\s+\S+\.test\.tsx?\b/.test(l)).length;
   const timeouts = (text.match(/Test timed out in \d+ms/g) ?? []).length;
   const otherStep = /^\s*(?:\|\s*)?FAIL\s+(?:lint|typecheck|depcruise|dom|build|legacy)\b/m.test(text);
@@ -38,7 +36,7 @@ export function loadTimeoutNote(loadStart: number, loadEnd: number, retryOk: boo
 /** Distinct test files named by the ` FAIL <project> <file>.test.ts > ...` lines of a (ANSI-stripped) vitest output. */
 export function failedTestFiles(output: string): string[] {
   const files = new Set<string>();
-  for (const l of output.replace(ANSI, '').split('\n')) {
+  for (const l of stripAnsi(output).split('\n')) {
     const m = /\bFAIL\b\s+\S+\s+(\S+\.test\.tsx?)\b/.exec(l);
     if (m?.[1]) files.add(m[1]);
   }
