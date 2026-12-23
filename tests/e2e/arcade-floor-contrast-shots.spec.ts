@@ -112,12 +112,17 @@ async function tuningShots(page: Page, info: TestInfo, element: string, hero: st
   }
   expect(errors).toEqual([]);
 }
-for (const [element, hero, stage] of CASES) {
+// Cost (e2e-floor-border-rotate-1222): the four border cases (30-52 s each) rotate by the same UTC-day SLOT as the floor cases above, so
+// each element's border on/off pair runs once every 4 nights. Kept daily: the veil test (it sets border: true on the air stage, so the
+// tuning hook stays exercised), the gale test (the only coverage of the GALE_WARN outline shot), and arcade-stage-floors.spec.ts
+// (the stage swap per element). TTE_E2E_FLOOR_FULL=1 or SHOT_DIR runs all four.
+CASES.forEach(([element, hero, stage], i) => {
   test(`border tuning shots on the arcade ${element} stage`, async ({ page }, info) => {
+    if (!FULL && i !== SLOT) test.skip(true, `rotated: runs on UTC-day slot ${String(i)} (TTE_E2E_FLOOR_FULL=1 runs all)`);
     test.setTimeout(180_000);
     await tuningShots(page, info, element, hero, stage, [['border-on', { border: true }], ['border-off', { border: false }]]);
   });
-}
+});
 test('veil tuning shots on the arcade air stage', async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-16)
   await tuningShots(page, info, 'air', 'echo', 4, VEILS.map((v): Tune => [`veil-${String(v)}`, { border: true, veil: v }]));
