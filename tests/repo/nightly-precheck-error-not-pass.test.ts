@@ -21,7 +21,7 @@ const deps = (run: (cmd: string, args: readonly string[]) => RunResult): Deps =>
   out: () => undefined,
   err: () => undefined,
 });
-const routerCalled = (): boolean => calls.some((c) => c.args.includes('--pc-detach'));
+const cancelled = (): boolean => calls.some((c) => c.args.includes('--pc-cancel'));
 
 beforeEach(() => {
   mkdirSync(resolve('.scratch'), { recursive: true });
@@ -37,14 +37,15 @@ afterEach(() => {
 });
 
 describe('a precheck that throws after a red gate:commit still blocks the submit', () => {
-  it('ends not-run and never calls the router', () => {
+  it('ends not-run and cancels the already queued job', () => {
     const run = (cmd: string, args: readonly string[]): RunResult => {
       if (cmd === 'git' && args[0] === 'rev-parse') return ok(`${SHA}\n`);
       if (cmd === 'corepack' && args.includes('gate:commit')) return { code: 1, stdout: ' FAIL  tests/repo/x.test.ts > a\n', stderr: '' };
+      if (cmd === 'corepack' && args.includes('tsx')) return ok('detached: pnpm e2e:remote -- --pc-attach raw-9 | --pc-cancel raw-9\n');
       return ok();
     };
     expect(submit(deps(run))).toBe(0);
     expect(readStatus(join(dir, 'gate'))?.state).toBe('not-run');
-    expect(routerCalled()).toBe(false);
+    expect(cancelled()).toBe(true);
   });
 });
