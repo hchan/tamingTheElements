@@ -1,4 +1,4 @@
-import { SimEventKind, type Element, type SimEvent } from '@core/index';
+import { AssistEnd, SimEventKind, type Element, type SimEvent } from '@core/index';
 import type { FxSink } from './fx-sink';
 import { ELEMENT_COLORS } from './element-colors';
 import { lessonBridge, simEventBridge } from './sim-event-bridge';
@@ -155,7 +155,7 @@ export class EventFx {
   private assistFx(e: SimEvent): void {
     const assistant = e['assistant'];
     if (e.kind === SimEventKind.assistCalled) this.sink.banner?.('ASSIST');
-    else if (e['reason'] !== ASSIST_END_HIT) return;
+    else if (e['reason'] !== AssistEnd.hit) return;
     if (assistant !== undefined) this.sink.flash(assistant, ASSIST_TINT, this.opts.reducedMotion() ? 0 : 3);
   }
 
@@ -307,8 +307,6 @@ const SPIN_PULSE_SPARKS = 3;
 const FROST = 0xdff4ff;
 const FROST_SPARKS = 6;
 const ASSIST_TINT = 0xffffff;
-/** `assistEnded.reason` hit (AssistEnd.hit in src/core/data/arcade.ts, not exported from the core index). */
-const ASSIST_END_HIT = 1;
 
 export { createPhaserFxSink, SPARK_POOL, type FxTarget, type FxPoint } from './phaser-fx-sink';
 export type { FxSink } from './fx-sink';

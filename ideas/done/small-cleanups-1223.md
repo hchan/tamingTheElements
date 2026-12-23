@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: low
 class: process
@@ -16,3 +16,6 @@ Follow-ups from finished builders' reports, filed together (owner: no micro-idea
 ## Acceptance
 - `git grep -n 'ASSIST_END_HIT = 1' src/game` is empty and event-fx imports `AssistEnd` via `@core`.
 - `tests/repo/repo-map.test.ts` passes with the new tool listed.
+
+## Outcome
+`AssistEnd` is exported from `src/core/index.ts`; `src/game/fx/event-fx.ts` imports it via `@core` and the local `ASSIST_END_HIT` mirror is gone. `docs/REPO-MAP.md` lists `tools/ci/pgrep-capped.ts`. Tests: `tests/repo/repo-map.test.ts`, `tests/repo/pgrep-capped.test.ts`, event-fx tests under `src/game/fx/`.
