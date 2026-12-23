@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-19
 priority: medium
 sim: no
+blocked-by: mvc-assist-sim-chain S12 (AI never sets the assist input; measured 0.0 pp delta 2026-12-22)
 ---
 
 # Assist S16: balance measure of yAssist, 2v2 and 3v3, 64 seeds
