@@ -8,7 +8,7 @@ import { registerBgjob } from './e2e-bgjob';
 import { redDetail, withGateResult } from './gate-result';
 import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, statfsSync, writeFileSync } from 'node:fs';
 import { freemem, loadavg } from 'node:os';
 import { overlapGates } from './gate-overlap';
 import { join } from 'node:path';
@@ -75,12 +75,14 @@ type StepRow = { name: string; sec: number; code: number };
 /** Runs the concurrent pair, then the remaining T1 steps; fail-fast unless `--keep-going`. */
 /** Per-stage full logs live in `<tte-gate>/gate-logs/<step>.log` (fetched with the job); appended as output arrives, so a killed run keeps them. */
 export const GATE_LOGS_DIR = 'gate-logs';
-function stepLogger(cwd: string, live: boolean): (step: string, chunk: string) => void {
+export function stepLogger(cwd: string, live: boolean): (step: string, chunk: string) => void {
   let dir = '';
   try { dir = join(stampDir(cwd), GATE_LOGS_DIR); mkdirSync(dir, { recursive: true }); } catch { dir = ''; }
   const partial: Record<string, string> = {};
+  const started = new Set<string>();
   return (step, chunk) => {
-    if (dir) try { appendFileSync(join(dir, `${step}.log`), chunk); } catch { /* evidence only */ }
+    // The first chunk of a step truncates: the lane clone is reused, so appending would carry every earlier job's output (and reds) into the fetched log.
+    if (dir) try { (started.has(step) ? appendFileSync : writeFileSync)(join(dir, `${step}.log`), chunk); started.add(step); } catch { /* evidence only */ }
     if (!live) return;
     const lines = `${partial[step] ?? ''}${chunk}`.split('\n');
     partial[step] = lines.pop() ?? '';
