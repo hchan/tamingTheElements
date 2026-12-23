@@ -2,10 +2,10 @@ import { SUPER_COST } from './arcade';
 
 /**
  * Delayed hyper (FUN-DESIGN 2.31 Tag rule 6, idea `mvc-delayed-hyper`; design in docs/design/delayed-hyper.md, decisions D2 and D4):
- * chain the next hero's super from the team while the current link runs. Dark data slice: nothing in the sim pipeline imports this
- * file, so no SIM_VERSION bump and goldens are unchanged. The flag stays false until the wiring lands behind a SIM_VERSION bump.
+ * chain the next hero's super from the team while the current link runs. Live since
+ * SIM_VERSION 174 (delayed-hyper-s7-flip-1222).
  */
-export const DELAYED_HYPER_ENABLED = false;
+export const DELAYED_HYPER_ENABLED = true;
 
 /** Meter cost of every link in a chain (D2): one bar, the plain super cost. The chain length is bounded by the meter (3 bars). */
 export const DELAYED_HYPER_COST = SUPER_COST;

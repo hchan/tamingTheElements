@@ -52,6 +52,35 @@ export function parseFailureDetail(log: string, redactFn: (s: string) => string,
   return out;
 }
 
+export const VITEST_FAIL_MAX = 20;
+const VITEST_NAME_MAX = 160;
+
+/**
+ * Pure: one `FAIL <file>:<line> > <test name>` line per failing vitest test (a ` FAIL ` line plus the next `❯ file:line`
+ * location in the same file), ANSI and `[stage] ` prefixes stripped, redacted, de-duplicated, capped at `max` with a final `+N more`.
+ */
+export function vitestFailures(log: string, redactFn: (s: string) => string, max = VITEST_FAIL_MAX): string[] {
+  const found: { file: string; name: string; line: string }[] = [];
+  let open: { file: string; name: string; line: string } | null = null;
+  for (const raw of log.split('\n')) {
+    const l = clean(raw).replace(/^\[[\w-]+\] /, '');
+    const f = /^\s*FAIL\s+(\S+?)(?: > (.+))?$/.exec(l);
+    if (f) {
+      open = { file: f[1] ?? '', name: (f[2] ?? '').trim(), line: '' };
+      found.push(open);
+      continue;
+    }
+    const loc = /^\s*❯\s+(\S+?):(\d+)(?::\d+)?\s*$/.exec(l);
+    if (loc && open && !open.line && open.file === loc[1]) open.line = loc[2] ?? '';
+  }
+  const lines: string[] = [];
+  for (const t of found) {
+    const text = redactFn(`FAIL ${t.file}${t.line ? `:${t.line}` : ''}${t.name ? ` > ${t.name.slice(0, VITEST_NAME_MAX)}` : ''}`);
+    if (!lines.includes(text)) lines.push(text);
+  }
+  return lines.length > max ? [...lines.slice(0, max), `+${String(lines.length - max)} more`] : lines;
+}
+
 /** The last `n` non-empty log lines, ANSI stripped and redacted. */
 export function logTail(log: string, redactFn: (s: string) => string, n = LOG_TAIL_LINES): string[] {
   return log.split('\n').map(clean).filter((l) => l.trim() !== '').slice(-n).map((l) => redactFn(l).slice(0, DETAIL_LINE_MAX));
@@ -145,7 +174,9 @@ const stageLine = (s: StageInfo): string => (s.exit === SKIPPED_EXIT && !s.ok ? 
 
 /** Everything the status stores about a red job: parsed detail, last 40 log lines, a named cause, the stage, exit code and raw job id. */
 export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string, summary: SummaryInfo | null = null): FailureInfo {
-  const detail = parseFailureDetail(log, redactFn);
+  let detail = parseFailureDetail(log, redactFn);
+  const vt = vitestFailures(log, redactFn);
+  if (vt.length > 0) detail = [...detail.filter((d) => !/^(?:FAIL|×|✗)\s/.test(d)), ...vt];
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
   info.stageTail = stageOutputTail(log, stage, redactFn);

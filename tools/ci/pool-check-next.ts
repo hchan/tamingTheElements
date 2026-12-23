@@ -283,7 +283,7 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
     e.keys.push(key);
     by.set(c.slug, e);
   }
-  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).map((k) => (k.startsWith('sim-dark:') ? 'sim-dark' : k)).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
 /** A claim held from the main checkout is stale after this long (owner brief 2026-12-01). */

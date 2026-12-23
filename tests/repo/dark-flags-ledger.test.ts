@@ -50,7 +50,7 @@ describe('dark flags ledger', () => {
   });
 
   it('finds a plausible number of dark flags in src/core', () => {
-    expect(dark.size).toBeGreaterThan(36);
+    expect(dark.size).toBeGreaterThan(35);
   });
 
   it('lists every false flag', () => {

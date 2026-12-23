@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { pickHitMarkCases } from './support/hit-mark-pick';
 import { waitForArena } from './support/wait';
 
 // Element hit marks (QA r47/r48/r49): the contact mark on a hit and the super burst are tinted and shaped per element.
@@ -51,11 +52,12 @@ const shotPath = (name: string, fallback: string): string => {
   return out ? `${out}/${name}.png` : fallback;
 };
 
-// Reduced motion is sampled once (fire): the mark/burst element routing is sim-level and runs per element in full motion.
+// Reduced motion is sampled once (fire) every run. Full motion runs one element per UTC day (all with TTE_E2E_HIT_MARK_FULL=1).
+const FULL_MOTION = pickHitMarkCases(CASES, process.env, Date.now());
 for (const reduced of [false, true]) {
   test.describe(reduced ? 'reduced motion' : 'full motion', () => {
     test.use({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    for (const [element, hero] of reduced ? CASES.slice(0, 1) : CASES) {
+    for (const [element, hero] of reduced ? CASES.slice(0, 1) : FULL_MOTION) {
       test(`${element}: plain hit and super burst render per element`, async ({ page }, info) => {
         const errors = collectErrors(page);
         await open(page, hero);

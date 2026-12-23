@@ -36,11 +36,11 @@ const press = (w: SimWorld, age: number): void => {
 };
 
 describe('delayedHyperReady', () => {
-  it('is refused when the flag is off (default) and leaves the state untouched', () => {
+  it('is refused when the flag is passed off and leaves the state untouched', () => {
     const w = chain(METER_MAX);
     const h = hash(w.state);
-    expect(delayedHyperReady(w, 0)).toBe(false);
-    expect(delayedHyperReady(w, 0, true)).toBe(true);
+    expect(delayedHyperReady(w, 0, false)).toBe(false);
+    expect(delayedHyperReady(w, 0)).toBe(true);
     expect(hash(w.state)).toBe(h);
   });
   it('is refused with no super running', () => {

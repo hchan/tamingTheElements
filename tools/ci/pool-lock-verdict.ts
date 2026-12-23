@@ -14,9 +14,13 @@ export const SHARED_FILES: readonly string[] = [
 const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
 
 export interface Claim { slug: string; worktree: string; since: number; key?: string }
-export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean }
+/** `dark`: a flag-off sim slice (`--sim dark`): no sim slot, claim key sim-dark:<slug>; mq-add refuses it when it touches goldens, balance baselines or SIM_VERSION. */
+export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean; dark?: boolean }
 
-export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boolean => b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
+export const isSimBrief = (b: { files: readonly string[]; sim: boolean; dark?: boolean }): boolean => !b.dark && (b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, '')))));
+
+/** Claim key of a dark sim slice (never blocks anyone: lockVerdict reads only neededKeys). */
+export const simDarkKey = (slug: string): string => `sim-dark:${slug}`;
 
 
 /** Keys a brief needs: its shared files (explicit plus any SHARED_FILES in `files`) and `sim`. */
