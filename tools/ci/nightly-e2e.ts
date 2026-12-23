@@ -104,7 +104,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   if (tipRes.code !== 0 || !SHA_RE.test(tip)) return fail('', tipRes.code, 'git rev-parse main failed');
   const tin = targetInput(d, tip, tier);
   let target = chooseTarget(tin);
-  const inWindow = tier === 'full' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
+  const inWindow = tier !== 'rest' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
   const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
   const stale = opts.allowStale || resume ? undefined : staleTarget(target, tin.commitsBehind, inWindow);
   if (stale?.action === 'skip') { d.out(`nightly: skipped: ${stale.line}; wait for the PC gate on main (--allow-stale overrides)\n`); return fail(target.sha, null, stale.reason); }
