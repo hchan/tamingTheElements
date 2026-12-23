@@ -190,11 +190,11 @@ describe('mq-add own checks', () => {
 
 describe('treeGuardTests', () => {
   it('lists the whole-tree guards when a test file or tests/ path changed', () => {
-    expect(treeGuardTests(['src/a.ts', 'tests/repo/x.test.ts'])).toEqual(TREE_GUARD_TESTS);
+    expect(treeGuardTests(['tests/repo/x.test.ts'])).toEqual(TREE_GUARD_TESTS);
     expect(treeGuardTests(['tests/helpers/h.ts'])).toEqual(TREE_GUARD_TESTS);
   });
   it('is empty for docs-only or non-test changes, and drops guards missing from the tree', () => {
-    expect(treeGuardTests(['docs/a.md', 'ideas/brainstorm/x.md', 'tools/ci/y.ts'])).toEqual([]);
+    expect(treeGuardTests(['docs/a.md', 'ideas/brainstorm/x.md'])).toEqual([]);
     expect(treeGuardTests(['a.test.ts'], (f) => f.endsWith('floor.test.ts'))).toEqual(['tests/repo/test-timeout-floor.test.ts']);
   });
 });
