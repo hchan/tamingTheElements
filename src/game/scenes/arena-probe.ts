@@ -32,7 +32,6 @@ import { HUD_SCENE } from './Hud';
 import type { Hud } from './Hud';
 import { setterProbe } from './arena-probe-setters';
 import { mountGpuLayerProbe } from './gpu-layer-probe';
-import { releaseGame, type ReleaseMode } from './arena-release';
 
 /** What the test probe reads from the Arena: the scene, the sim, and getters for state that is created later (test builds only). */
 export interface ArenaProbeContext {
@@ -291,6 +290,5 @@ export function installArenaProbe(sceneKey: string, c: ArenaProbeContext): void 
   if (new URLSearchParams(window.location.search).has('manual')) c.driver.pause();
   hook.scene = sceneKey;
   hook.gpuLayer = (count) => mountGpuLayerProbe(c.scene, count);
-  hook.release = (mode?: ReleaseMode) => releaseGame(c.scene.game, mode);
   hook.arena = createArenaProbe(c);
 }

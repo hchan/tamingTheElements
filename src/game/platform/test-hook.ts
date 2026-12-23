@@ -288,8 +288,6 @@ export interface TestHook {
   loadSave(json: string): Promise<boolean>;
   /** Number of window/document listeners currently held by a battle (0 after exit-to-menu). */
   listeners(): number;
-  /** Frees the running game cheaply before the page is left (stops the loop, destroys Phaser); test builds only, set while an Arena runs. */
-  release?: (mode?: 'destroy' | 'lose' | 'lose-only') => Promise<void>;
   /** Resolves once any in-flight game teardown has completed. */
   settled(): Promise<void>;
 }
