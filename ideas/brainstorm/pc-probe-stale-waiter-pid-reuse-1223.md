@@ -1,4 +1,6 @@
 ---
+status: idea
+added: 2026-12-23
 priority: medium
 class: bug
 size: S
