@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
-import { INTRO, KO_TO_ROUND_END, fight2v2, step, tag } from './support/arcade-tag';
+import { INTRO, KO_TO_ROUND_END, fight2v2, step, tag, type Tag } from './support/arcade-tag';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
 // (keyboard order, the partner disabled in 1v1), a 2v2 Arcade Versus match with the team HUD (who is in, the bench with
@@ -40,6 +40,8 @@ test.describe.serial('arcade tag rest', () => {
   test('swap press (reduced motion keeps the call at full size): one tag per press (a held key does not chain), and a press in the cooldown says when it is ready', async () => {
     const errors = collectErrors(page);
     await fight2v2(page);
+    // Blind read (no two-rAF wait): the retry loop below steps known ticks and only reads state, so it needs no painted frame.
+    const tagNow = (): Promise<Tag | undefined> => page.evaluate<Tag | undefined>(`window.__TTE__.arena.tag()`);
     const notice = (): Promise<string> => page.evaluate<string>(`window.__TTE__.arena.swapNotice()`);
     const press = async (): Promise<void> => {
       await page.keyboard.down('Digit9');
@@ -49,8 +51,9 @@ test.describe.serial('arcade tag rest', () => {
     expect(await notice()).toBe('');
     await page.keyboard.down('Digit9');
     await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
-    expect(await tag(page)).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 }); // reduced motion keeps the call at full size
-    expect((await tag(page))?.lines[0]?.[0]).toBe('IN Pax');
+    const first = await tag(page);
+    expect(first).toMatchObject({ call: 'TAG!', callScale: 1, flashes: 1 }); // reduced motion keeps the call at full size
+    expect(first?.lines[0]?.[0]).toBe('IN Pax');
     expect(await notice()).toBe(''); // the tag went through: no refusal
     // Still held through the cooldown and past it: no second tag.
     await page.evaluate(`window.__TTE__.arena.stepLive(200)`);
@@ -65,8 +68,7 @@ test.describe.serial('arcade tag rest', () => {
         await page.evaluate(`window.__TTE__.arena.stepLive(5)`);
       }
     };
-    await pressUntil(async () => (await tag(page))?.lines[0]?.[0] === 'IN Sindarosa');
-    expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
+    await pressUntil(async () => (await tagNow())?.lines[0]?.[0] === 'IN Sindarosa');
     await pressUntil(async () => /^Swap ready/.test(await notice()));
     expect(await notice()).toMatch(/^Swap ready in \d\.\ds$/);
     // QA r37: the refused-swap line must read as bone on the floor (not dim grey); $SHOT_DIR keeps a real screenshot of it.
