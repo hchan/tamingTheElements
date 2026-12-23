@@ -51,6 +51,11 @@ const RACES: readonly [string, string][] = [
   ['rokcore', 'earth'],
   ['curomo', 'water'],
 ];
+// Cost (e2e-idle-aura-rotate-1223): each race boots the arcade and draws ~150 SwiftShader frames (about 60 s each). By default only
+// ONE of the four runs per night, rotating by UTC day as hero-portrait-shot.spec.ts does, so every race is checked at least once every
+// 4 nights. TTE_E2E_IDLE_AURA_FULL=1 or SHOT_DIR runs all four; TTE_E2E_IDLE_AURA_SLOT=<0-3> pins one.
+const FULL = process.env['TTE_E2E_IDLE_AURA_FULL'] === '1' || SHOT_DIR !== undefined;
+const SLOT = Number(process.env['TTE_E2E_IDLE_AURA_SLOT'] ?? Math.floor(Date.now() / 86_400_000) % RACES.length);
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 /** Several frames: a toggle only shows once Phaser has drawn it, and under load (parallel agents) two rAFs can pass before that. */
@@ -96,7 +101,8 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 // One boot per race: setup() draws ~100 SwiftShader frames, so the probe, pixel-visibility and (fire only) calm-hero checks share it.
-for (const [race, element] of RACES) {
+RACES.forEach(([race, element], i) => {
+  if (!FULL && i !== SLOT) return;
   test(`${race}: a ${element} aura rides each hero, ages with the match and is clearly visible in pixels`, async ({ page }) => {
     const errors = collectErrors(page);
     await setup(page, race);
@@ -140,4 +146,4 @@ for (const [race, element] of RACES) {
     expect(d.sum / Math.max(1, d.n), `${element} mean change`).toBeGreaterThan(40);
     expect(errors).toEqual([]);
   });
-}
+});
