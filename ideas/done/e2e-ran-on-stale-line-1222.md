@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-22
 priority: medium
 class: bug
@@ -16,3 +16,7 @@ The queue path printed `note.id`, the id the server's `submit-raw` returned. The
 ## Plan
 
 Record this invocation's own id (`note.submitted`) and print it; when the server answered with another job, add `[server reused <id>: sha and time are that run's]`; with no submit id, print `unknown`.
+
+## Outcome
+
+Fixed in tools/ci/e2e-route.ts and tools/ci/e2e-route-remote.ts. Pinned by `tests/repo/e2e-route-ran-on-reused-job.test.ts` (fails on old main: the second run's line named the first run's job). No QA-REGRESSIONS row: that ledger is for owner-reported defects.
