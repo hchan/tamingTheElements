@@ -88,3 +88,12 @@ function corrupt(path: string, reason: string): void {
 export function writeRetryState(dir: string, s: RetryState): void {
   writeFileSync(file(dir), `${JSON.stringify(s)}\n`);
 }
+
+/** One submit-retry log line: local OS time and the status it read (`status <state> <sha7> "<reason>"` or `status none`), so a line in a night-after-night log can be placed (idea nightly-retry-log-context-1223). */
+export function retryLogLine(now: Date, localOffsetMin: number, status: { readonly state: string; readonly sha: string; readonly reason: string } | undefined, text: string): string {
+  const l = shiftLocal(now, localOffsetMin);
+  const p = (n: number): string => String(n).padStart(2, '0');
+  const time = `${String(l.getFullYear())}-${p(l.getMonth() + 1)}-${p(l.getDate())} ${p(l.getHours())}:${p(l.getMinutes())}`;
+  const st = status ? `status ${status.state} ${status.sha.slice(0, 7)} "${status.reason}"` : 'status none';
+  return `nightly: ${time} ${st}: ${text}\n`;
+}

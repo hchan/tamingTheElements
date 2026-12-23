@@ -32,13 +32,13 @@ import { lastCleanRun, readPushStatus } from './nightly-push';
 import { dropSupersededRedBlockers } from './nightly-pc-gate';
 import { loadLedger, pcRows } from './nightly-push-source';
 import { describePrecheck, recordEvidence, precheckReason, readPrecheckChecked } from './nightly-precheck';
-import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
+import { decidePrecheckRetry, retryLogLine, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -164,16 +164,16 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
-  // A lost PC job (exit 93) is resubmitted once when the PC is back (nightly-resubmit.ts); probe only for a lost job.
+  const log = (t: string): void => { d.out(retryLogLine(d.now(), d.localOffsetMin?.() ?? 0, prev, t)); }; // a lost PC job (exit 93) is resubmitted once (nightly-resubmit.ts), probed only then
   if (isJobLost(prev) || isSubmitFailed(prev)) {
     const rs = decideResubmit({ status: prev, probeUp: pcProbeUp(d), priorResubmits: readResubmitCount(d.statusDir, prev), now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
-    d.out(`nightly: ${rs.reason}\n`);
+    log(rs.reason);
     if (rs.resubmit && prev) { bumpResubmitCount(d.statusDir, prev); return submit(d, tierOf(prev)); }
     return 0;
   }
   if (tier === 'rest') {
     const dec = decideRestRetry({ status: prev, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0 });
-    d.out(`nightly: ${dec.line}\n`);
+    log(dec.line);
     return dec.action === 'retry' ? submit(d, 'rest') : 0;
   }
   const read = readRetryStateChecked(d.statusDir);
@@ -182,9 +182,9 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const same = st && prev && st.failedSha === prev.sha;
   const mainRes = d.run('git', ['rev-parse', 'main'], d.repo, d.env);
   const mainSha = mainRes.stdout.trim();
-  if (mainRes.code !== 0 || !SHA_RE.test(mainSha)) { d.out('nightly: git rev-parse main failed; no retry, retry state untouched\n'); return 0; }
+  if (mainRes.code !== 0 || !SHA_RE.test(mainSha)) { log('git rev-parse main failed; no retry, retry state untouched'); return 0; }
   const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same && st.lastStartMs !== undefined ? { lastStartMs: st.lastStartMs } : {}) });
-  d.out(`nightly: ${dec.line}\n`);
+  log(dec.line);
   if (dec.action !== 'retry' || !prev) return 0;
   mkdirSync(d.statusDir, { recursive: true });
   // Keyed by the failed sha the retry started from; a failed retry records a new sha, so the count is carried over.
@@ -192,7 +192,7 @@ function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const code = submit(d, tier ?? tierOf(prev)); // no explicit --tier: inherit the failed row's tier, never silently the full suite
   const after = readStatus(d.statusDir);
   const ok = after?.state === 'pending';
-  d.out(`nightly: precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}\n`);
+  log(`precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}`);
   if (!ok && after) {
     const cur = readRetryState(d.statusDir);
     if (cur) writeRetryState(d.statusDir, { ...cur, failedSha: after.sha });
@@ -309,7 +309,7 @@ export function collect(d: Deps): number {
   if (died.length > 0) {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
-  if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`));
+  if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`), spawnRun);
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
   if (isJobLost(next)) submitRetryOn(d, tierOf(next));

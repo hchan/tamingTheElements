@@ -10,8 +10,8 @@ import {
 const ok = { meter: METER_BAR, superActive: true, ticksSinceLinkStart: 10, hasLivingBench: true, duringAssist: false };
 
 describe('delayed hyper data', () => {
-  it('is dark: the flag is off', () => {
-    expect(DELAYED_HYPER_ENABLED).toBe(false);
+  it('is live: the flag is on (SIM_VERSION 174)', () => {
+    expect(DELAYED_HYPER_ENABLED).toBe(true);
   });
 
   it('charges a flat one bar per link (D2) and uses a whole-tick window', () => {

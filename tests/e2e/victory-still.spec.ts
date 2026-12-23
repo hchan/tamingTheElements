@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
+import { FULL_FLAG, fightsFor, utcDay } from './support/victory-still-rotation';
 
 // Trimmed 2026-12-20 (e2e-trim-heavy-batch2-1220): one hero per distinct path (default, close-range quake, plain face, collapse, original); the per-hero data-hero mapping is the manifest, not a code path.
 // Roster24 Glimmaw victory still (src/game/fx/victory-still.ts) on the Versus results behind ?ff=roster24: fetched only when
@@ -67,12 +68,17 @@ async function fight(browser: Browser, baseURL: string, f: Fight): Promise<Fough
   return { page, errors, requests, requestsBefore };
 }
 
+// Cost (e2e-victory-still-rotate-1223): each fight is a real two-round match. By default only a UTC-day subset of the fights runs (the pinned regression
+// cases always); TTE_E2E_VICTORY_STILL_FULL=1 (weekly rest run) or SHOT_DIR runs all of them.
+const RUN = new Set(fightsFor(Object.keys(FIGHTS), utcDay(Date.now()), process.env[FULL_FLAG] === '1' || SHOT_DIR !== undefined));
+const runs = (id: string): boolean => RUN.has(id);
+
 const fought = new Map<string, Promise<Fought>>();
 test.describe.configure({ mode: 'serial' });
 test.beforeAll(({ browser }, info) => {
   const baseURL = String(info.project.use.baseURL);
   const lanes: Promise<unknown>[] = Array.from({ length: PRELUDE_POOL }, () => Promise.resolve());
-  Object.entries(FIGHTS).forEach(([id, f], i) => {
+  Object.entries(FIGHTS).filter(([id]) => runs(id)).forEach(([id, f], i) => {
     const p = (lanes[i % PRELUDE_POOL] as Promise<unknown>).then(() => fight(browser, baseURL, f));
     lanes[i % PRELUDE_POOL] = Promise.allSettled([p]);
     fought.set(id, p);
@@ -84,7 +90,7 @@ test.afterAll(async () => {
 });
 const result = (id: string): Promise<Fought> => fought.get(id) as Promise<Fought>;
 
-for (const [id, hero] of [['glimmaw-win', 'glimmaw'], ['umbrel-win', 'umbrel']] as const) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async () => {
+for (const [id, hero] of [['glimmaw-win', 'glimmaw'], ['umbrel-win', 'umbrel']] as const) if (runs(id)) test(`${hero} wins the match: the victory still replaces the portrait on the results screen`, async () => {
   const { page, errors, requests, requestsBefore } = await result(id);
   expect(requestsBefore).toEqual([]);
   await expect(page.locator('#arcadeResults .matchEndStill')).toHaveAttribute('data-hero', hero);
@@ -97,7 +103,7 @@ for (const [id, hero] of [['glimmaw-win', 'glimmaw'], ['umbrel-win', 'umbrel']] 
 });
 
 // Roster24 KO still (src/game/fx/ko-still.ts): the AI hero loses and its still replaces the side card face.
-for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async () => {
+for (const hero of ['umbrel', 'nykra']) if (runs(`${hero}-ko`)) test(`${hero} loses the match: its KO still replaces the portrait on the results screen`, async () => {
   const { page, errors, requests, requestsBefore } = await result(`${hero}-ko`);
   expect(requestsBefore).toEqual([]);
   await expect(page.locator('#arcadeResults .matchEndKoStill')).toHaveAttribute('data-hero', hero);
@@ -110,7 +116,7 @@ for (const hero of ['umbrel', 'nykra']) test(`${hero} loses the match: its KO st
 });
 
 // Results fit (QA rerun 2): a tall hero's still must not push the buttons below a 1280x720 fold.
-for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results buttons stay inside 1280x720`, async () => {
+for (const side of ['win', 'lose'] as const) if (runs(`hyalia-${side === 'win' ? 'win' : 'lose'}`)) test(`hyalia ${side}: results buttons stay inside 1280x720`, async () => {
   const { page } = await result(`hyalia-${side}`);
   await expect(page.locator(side === 'win' ? '#arcadeResults .matchEndStill' : '#arcadeResults .matchEndKoStill')).toHaveAttribute('data-hero', 'hyalia');
   await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
@@ -125,7 +131,7 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
 });
 
 // Procedural KO collapse (src/game/fx/ko-collapse.ts): Rokcore loses and the Large portrait collapses at its base; Fiara falls back to the plain loser face (no collapse element). SHOT_DIR saves the headless screenshot.
-for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async () => {
+for (const hero of ['fiara', 'rokcore']) if (runs(`${hero}-collapse`)) test(`${hero} loses the match: ${PLAIN_FACE.has(hero) ? 'the plain loser face stays' : 'its portrait collapses'} on the results screen`, async () => {
   const { page, errors } = await result(`${hero}-collapse`);
   if (PLAIN_FACE.has(hero)) {
     await expect(page.locator('#arcadeResults .matchEndFace').first()).toBeVisible();
@@ -145,7 +151,7 @@ for (const hero of ['fiara', 'rokcore']) test(`${hero} loses the match: ${PLAIN_
 
 // Originals' stills (victory: curomo; KO: sindarosa): released heroes, the flag is kept for parity with the loops above.
 const ORIGINALS: Array<['victory' | 'ko', string]> = [['victory', 'curomo'], ['ko', 'sindarosa']];
-for (const [kind, hero] of ORIGINALS) test(`${hero} ${kind === 'victory' ? 'wins' : 'loses'} the match: its original ${kind} still shows on the results screen`, async () => {
+for (const [kind, hero] of ORIGINALS) if (runs(`${hero}-${kind}`)) test(`${hero} ${kind === 'victory' ? 'wins' : 'loses'} the match: its original ${kind} still shows on the results screen`, async () => {
   const { page, errors, requests } = await result(`${hero}-${kind}`);
   await expect(page.locator(`#arcadeResults ${kind === 'victory' ? '.matchEndStill' : '.matchEndKoStill'}`)).toHaveAttribute('data-hero', hero);
   expect(requests.length).toBe(1);

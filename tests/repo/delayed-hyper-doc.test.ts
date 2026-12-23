@@ -13,8 +13,8 @@ describe('docs/design/delayed-hyper.md dark claims', () => {
     expect(doc).not.toMatch(/version\.ts:\d+/);
   });
 
-  it('the enable flag is false', () => {
-    expect(data).toMatch(/export const DELAYED_HYPER_ENABLED = false;/);
+  it('the enable flag is true (S7, SIM_VERSION 174)', () => {
+    expect(data).toMatch(/export const DELAYED_HYPER_ENABLED = true;/);
   });
 
   it('the window is 50 ticks', () => {

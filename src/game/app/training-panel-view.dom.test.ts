@@ -166,9 +166,9 @@ describe('trainingPanel team hyper row', () => {
     p.setTeamHyperFrameData(teamHyperFrameData({ enabled: true, windowTicks: 50 }));
     expect(p.root.querySelector('[data-row=frameDataTeamHyper]')?.textContent).toBe('Team hyper: Startup n/a / Active 50f / Recovery 0f (total 50f)');
   });
-  it('has no Team hyper row with the default rules (feature off)', () => {
+  it('has no Team hyper row when the feature is off', () => {
     const { p } = make();
-    p.setTeamHyperFrameData(teamHyperFrameData());
+    p.setTeamHyperFrameData(teamHyperFrameData({ enabled: false, windowTicks: 50 }));
     expect(p.root.querySelector('[data-row=frameDataTeamHyper]')).toBeNull();
   });
 });
