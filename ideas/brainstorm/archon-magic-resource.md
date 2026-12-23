@@ -21,9 +21,25 @@ pax -5.8, curomo +5.0, rokcore +4.3, fiara -3.8, cyclonius -3.6, morblass +2.7, 
 Verdict: NO GO for M11 (bar: no hero beyond 5.0 pp). Only pax breaks the bar; curomo sits on it. The 64-seed off-vs-off noise floor was 3.3 pp, so at 256 seeds about 1.7 pp: the pax drop is real.
 Next: re-run magic on vs off after the pax static retune (pax-2v2-hot-dot-retune) lands, since pax is being retuned separately; if pax still drops more than 5 pp, tune the spell that hurts pax most (Gale and Cyclonius were the suspects). No flag flip.
 
+## Fiara diagnosis (2026-12-23, magic-fiara-drop-diagnosis-1223)
+
+Measurement (not a tuning change). 2v2 arcade scripted, SIM 174, fiara-only pairings (fiara vs each of the 11 other races, 128 seeds each = 1408 games per variant, seeds from 5000, sides swapped on odd seeds). Variants mutate `MAGIC_SPELLS` in a scratch wrapper (`.scratch/f/fiara.ts`, no sim code touched) with `withMagic` on; "off" is `withMagic=false`. Cost 0 plus the magic-off lock reverts a spell to its old pace.
+
+| variant | seeds/pair | fiara win% | delta vs off |
+|---|---|---|---|
+| magic off | 128 | 48.8 | - |
+| magic on (as shipped: Ember 2000/lock 750) | 128 | 43.6 | -5.2 (reproduces the -5.1/-5.5) |
+| on, Ember cost 0, lock 1750 (old pace) | 128 | 50.8 | +2.0 |
+| on, Ember cost 0, lock 750 | 128 | 52.2 | +3.4 |
+| on, Ember cost 2000, lock 1750 | 128 | 43.3 | -5.5 |
+| on, Ember cost 1000, lock 1750 | 128 | 46.3 | -2.5 |
+| on, Ember cost 1000, lock 750 | 128 | 48.7 | -0.1 |
+| on, Cleanse cost 0, lock 500 (old pace) | 128 | 44.6 | -4.2 |
+
+Cause: Ember's COST (2000 = two thirds of the shared 3000 pool), not its lock. Making Ember free removes the whole drop (and gains), the lock change alone (2000/1750) does not help, and each 1000 off the cost recovers about 2.5 to 3 pp. Cleanse is a minor contributor at most (free Cleanse recovers about 1 pp, within noise: one variant, single run, SE about 1.3 pp per arm, paired seeds). Not run for lack of a flag: Gale, Stoneskin, Freeze, Remove isolated (no per-spell knob; they do not act for a fire hero, though the foe's Freeze/Remove still apply in every variant).
+Caveat: only fiara's games were measured; a fire-cost change also moves other fire heroes (lavax, others) and the 66-pairing tournament must be re-run.
+Next: retune Ember to cost 1000 (lock stays 750), `MAGIC_SPELLS[Ember]` in `src/core/data/arcade-magic.ts` (SIM_VERSION bump, Arcade goldens re-recorded), then re-run the 256-seed 2v2 magic on vs off tournament and check max |d| <= 5.0 pp for every hero; if a fire hero then gains over 5 pp, use cost 1000 with lock 1000.
 ## M10c re-measure after the pax Static retune (2026-12-23, magic-remeasure-after-static-1223)
-
 2v2 arcade scripted vs scripted, 256 seeds (seed 5000, run as 32 chunks of 8 seeds so each fits a foreground call; per-race games and scores summed), SIM 174, `withMagic` on minus off, win-rate pp: fiara -5.1, sindarosa -2.5, cyclonius -1.9, pax -1.7, wispera -1.4, ishimi -0.5, morblass +1.4, echo +1.5, treenoc +2.2, curomo +2.2, lavax +2.5, rokcore +3.4. Max |d| 5.1 (fiara). Raw: worktree `.scratch/m/` (agg.cjs).
-
 Verdict: pax is fixed (-1.7, was -5.8). Bar (no hero beyond 5.0 pp) missed by 0.1 pp, by fiara alone; the 1220 re-measure had fiara at -5.5, so the fiara drop is stable across two builds, about 3 noise widths (noise about 1.7 pp). Technically NO GO, but only marginally.
 Next: fiara-specific look (which spell hurts fiara; Ember/Cleanse lock are the candidates) or a second seed block (seed 6000) to confirm before any retune. No flag flip.
