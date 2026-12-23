@@ -369,7 +369,9 @@ export function status(d: Deps): number {
     /* no fix report yet */
   }
   // The same one-screen text as nightly-morning-report.md.
-  const st = readStatus(d.statusDir, loadKnownRed(d.repo));
+  let known: ReturnType<typeof loadKnownRed> | undefined;
+  try { known = loadKnownRed(d.repo); } catch { /* unreadable known-red.json: keep the stored classification */ }
+  const st = readStatus(d.statusDir, known);
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   const fixedBy = st?.state === 'red' ? makeFixedBy(readDoneIdeas(d.run, d.repo, d.env, st), st.finishedAt, SHA_RE.test(st.sha)) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
