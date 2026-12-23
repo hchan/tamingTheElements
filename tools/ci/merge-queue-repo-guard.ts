@@ -83,7 +83,7 @@ export function repoTestsGuard(
   parentDir: string,
   runOnParent: (step: string[]) => unknown,
   runOnMerged?: (step: string[]) => unknown,
-  runInRoot: (step: string[]) => { status: number | null } = (step) => spawnSync('corepack', step, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } }),
+  runInRoot: (step: string[]) => { status: number | null } = (step) => spawnSync('corepack', step, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
   files?: readonly string[],
 ): { fresh: string[]; log: string[] } {
   const merged = resolve(root, '.scratch', 'mq-repo-merged.json');

@@ -367,7 +367,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
   const res = timedStep(args.branch, 'cheap-check', () => runSteps(cmds, (c) => {
     const tStep = Date.now();
-    const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
+    const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } });
     const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
     if (slow) console.error(slow);
     process.stdout.write(r.stdout ?? '');

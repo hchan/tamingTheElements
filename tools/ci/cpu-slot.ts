@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and exits 75 at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) exits 75 with `cpu-slot: wait timed out after N s, command NOT run` and runs nothing else (no fallback; tools/ci/cpu-fallback.ts stays a manual tool). While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and exits 75 at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) exits 75 with `cpu-slot: wait timed out after N s, command NOT run` and runs nothing else (no fallback; tools/ci/cpu-fallback.ts stays a manual tool). While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). merge-queue.ts sets TTE_CPU_SLOT_PRIORITY=high on its checks (FIFO among high waiters: shouldDefer). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { SLOT_ENV } from './cpu-slot-release';
 import { sleep } from '../sleep';
@@ -113,15 +113,31 @@ export const WAIT_LOG_MS = 60_000;
 export const PRIORITY_MAX_DEFER_MS = 10 * 60_000;
 const HIGH_PREFIX = 'cpu-high-';
 
-/** True when another live high-priority waiter holds a `cpu-high-<pid>` ticket. */
-export function highWaiterPresent(root: string, selfPid: number): boolean {
+/** Live high-priority tickets (`cpu-high-<pid>`) other than `selfPid`, with their start times. */
+export function highWaiters(root: string, selfPid: number): { pid: number; at: number }[] {
+  const out: { pid: number; at: number }[] = [];
   for (const f of readdirSync(root)) {
     const m = /^cpu-high-(\d+)\.lock$/.exec(f);
     if (!m || Number(m[1]) === selfPid) continue;
     const o = lockHolder({ root }, f.replace(/\.lock$/, ''));
-    if (o && alive(o.pid)) return true;
+    if (o && alive(o.pid)) out.push({ pid: o.pid, at: o.startedAt });
   }
-  return false;
+  return out;
+}
+
+/** True when another live high-priority waiter holds a `cpu-high-<pid>` ticket. */
+export function highWaiterPresent(root: string, selfPid: number): boolean {
+  return highWaiters(root, selfPid).length > 0;
+}
+
+/**
+ * Pure ordering: must this waiter hold back from the free slot? A normal waiter yields to any live high waiter for at most
+ * PRIORITY_MAX_DEFER_MS; a high waiter yields only to older high waiters (FIFO by start time, then pid), so the oldest high waiter
+ * takes the next free slot. Never preempts a holder and never changes the slot count.
+ */
+export function shouldDefer(self: { pid: number; at: number; high: boolean }, highs: readonly { pid: number; at: number }[], waitedMs: number): boolean {
+  if (self.high) return highs.some((h) => h.at < self.at || (h.at === self.at && h.pid < self.pid));
+  return waitedMs < PRIORITY_MAX_DEFER_MS && highs.length > 0;
 }
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
@@ -189,7 +205,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   try {
     for (;;) {
       if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
-      const deferring = !w.queue && w.priority !== 'high' && w.now() - start < PRIORITY_MAX_DEFER_MS && highWaiterPresent(w.root, process.pid);
+      const deferring = (w.priority === 'high' || !w.queue) && shouldDefer({ pid: process.pid, at: start, high: w.priority === 'high' }, highWaiters(w.root, process.pid), w.now() - start);
       if (!deferring && !shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= (w.long ? Math.max(1, w.slots - 1) : w.slots); i++) {
           const name = `cpu-slot-${String(i)}`;
