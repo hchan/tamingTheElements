@@ -32,3 +32,13 @@ export function queueFrontFile(path: string, branch: string, subject: string): n
   renameSync(tmp, path);
   return next.findIndex((l) => l.startsWith(`${branch}\t`)) + 1;
 }
+
+// CLI for mq-add.sh --front: `tsx mq-queue-front.ts <queue-file> <branch> <subject-and-fields>`; prints the 1-based row.
+if (import.meta.url === `file://${process.argv[1] ?? ''}`) {
+  const [file, branch, subject] = process.argv.slice(2);
+  if (file === undefined || branch === undefined || subject === undefined) {
+    process.stderr.write('usage: mq-queue-front.ts <queue-file> <branch> <subject>\n');
+    process.exit(64);
+  }
+  process.stdout.write(`${String(queueFrontFile(file, branch, subject))}\n`);
+}

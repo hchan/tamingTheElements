@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -38,6 +38,20 @@ describe('tools/ci/mq-add.sh', () => {
   it('--fix appends the third field the runner reads as a fix row', () => {
     const { repo, queue } = setup();
     expect(run(repo, queue, '--fix', 'feat', 'Merge custom (x)')).toBe('feat\tMerge custom (x)\t--fix\n');
+  });
+
+  it('--front lands at row 2 and the line count grows by exactly 1', () => {
+    const { repo, queue } = setup();
+    writeFileSync(queue, 'a\tMerge a (a)\nb\tMerge b (b)\nc\tMerge c (c)\n');
+    expect(run(repo, queue, '--front', 'feat', 'Merge custom (x)')).toBe('a\tMerge a (a)\nfeat\tMerge custom (x)\nb\tMerge b (b)\nc\tMerge c (c)\n');
+  });
+
+  it('--front appends on an empty or one-row queue and keeps --fix', () => {
+    const { repo, queue } = setup();
+    expect(run(repo, queue, '--front', 'feat', 'Merge custom (x)')).toBe('feat\tMerge custom (x)\n');
+    const two = setup();
+    writeFileSync(two.queue, 'a\tMerge a (a)\n');
+    expect(run(two.repo, two.queue, '--front', '--fix', 'feat', 'Merge custom (x)')).toBe('a\tMerge a (a)\nfeat\tMerge custom (x)\t--fix\n');
   });
 
   it('--fix is accepted after the branch and subject (trailing position)', () => {
