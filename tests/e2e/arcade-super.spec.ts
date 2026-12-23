@@ -27,19 +27,8 @@ let context: BrowserContext;
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
 });
-async function timedClose(page: Page, label: string, variant: number): Promise<void> {
-  const t0 = Date.now();
-  if (variant === 1) await page.evaluate(`window.__TTE__.release('destroy')`);
-  if (variant === 2) await page.evaluate(`window.__TTE__.release('lose')`);
-  console.log(`MEASURE ${label} variant=${String(variant)} release ${String(Date.now() - t0)} ms`);
-  const t1 = Date.now();
-  await page.close();
-  console.log(`MEASURE ${label} variant=${String(variant)} page.close ${String(Date.now() - t1)} ms`);
-}
 test.afterAll(async () => {
-  const t = Date.now();
   await context.close();
-  console.log(`MEASURE context.close ${String(Date.now() - t)} ms`);
 });
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
@@ -115,7 +104,7 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
   expect(errors).toEqual([]);
-  await timedClose(page, 't1', 1);
+  await page.close();
 });
 
 test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async () => {
@@ -140,7 +129,7 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   expect(await superFx(page)).toBeUndefined();
   expect(await visible()).toBe(false);
   expect(errors).toEqual([]);
-  await timedClose(page, 't2', 2);
+  await page.close();
 });
 
 test('Classic: the super bit does nothing and no cinematic shows', async () => {
@@ -151,5 +140,5 @@ test('Classic: the super bit does nothing and no cinematic shows', async () => {
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
   expect(errors).toEqual([]);
-  await timedClose(page, 't3', 0);
+  await page.close();
 });
