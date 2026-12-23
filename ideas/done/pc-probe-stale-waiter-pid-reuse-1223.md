@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: medium
 class: bug
@@ -12,3 +12,7 @@ size: S
 Fix: a ticket counts as live only when its pid is alive AND the process started before the ticket was written (`ps -o lstart= -p <pid>`), or when the ticket is younger than a cap (for example 24 h). Have cpu-slot sweep the tickets that fail this check, removing only dead or reused-pid tickets and never a live one.
 
 Test: a fixture ticket that is older than its pid's process start time is reported as stale, and a fresh ticket with a live pid is still counted.
+
+## Outcome
+
+Fixed: `tools/ci/pid-reuse.ts` (`ticketLive`: pid alive AND started before the ticket, via `ps -o etime=`; `sweepStaleTickets`) is used by `readMacSide` and swept by `acquireSlot` in cpu-slot. Test: `tests/repo/pc-probe-stale-waiter.test.ts`. `pc:probe` Mac waiters 2 (552 h, 562 h) before, 0 after.

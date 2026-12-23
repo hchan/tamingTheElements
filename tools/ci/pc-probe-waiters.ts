@@ -6,6 +6,7 @@ import { basename } from 'node:path';
 import { pidAlive, type Owner } from './browser-slot';
 import { lockHolder } from './gate-locks';
 import type { QueueStatus } from './pc-probe-queue';
+import { pidStartMs, ticketLive } from './pid-reuse';
 
 export interface MacWaiter { pid: number; where: string; ageSec: number }
 export interface MacSide { waiters: MacWaiter[]; holder?: { id: string; ageSec: number } }
@@ -22,7 +23,7 @@ function whereOf(cwd: string): string {
 }
 
 /** Live `cpu-wait-<pid>` tickets (Mac-side waiters) and the oldest live slot holder under `root`; empty when the dir is missing. */
-export function readMacSide(root: string, now: number, where: (cwd: string) => string = whereOf): MacSide | undefined {
+export function readMacSide(root: string, now: number, where: (cwd: string) => string = whereOf, startOf: (pid: number) => number | undefined = pidStartMs): MacSide | undefined {
   if (!existsSync(root)) return undefined;
   const waiters: MacWaiter[] = [];
   let holder: MacSide['holder'];
@@ -32,7 +33,7 @@ export function readMacSide(root: string, now: number, where: (cwd: string) => s
       const m = /^(cpu-wait-\d+|cpu-slot-(?:\d+|q))\.lock$/.exec(f);
       const name = m?.[1];
       const o = name ? lockHolder({ root }, name) : undefined;
-      if (!name || !o || !pidAlive(o.pid)) continue;
+      if (!name || !o || !ticketLive(o, pidAlive, startOf)) continue;
       const a = ageSec(o, now);
       if (name.startsWith('cpu-wait-')) waiters.push({ pid: o.pid, where: where(o.cwd), ageSec: a });
       else if (a > hAge) { hAge = a; holder = { id: `${name} pid ${String(o.pid)}`, ageSec: a }; }
