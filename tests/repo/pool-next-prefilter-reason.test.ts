@@ -45,12 +45,12 @@ describe('pool:check --next in a temp repo', () => {
     g('init', '-q', '-b', 'main');
     put('.claude/agent-pool.on', '');
     put('ideas/brainstorm/plain-one.md', '---\nstatus: idea\nsim: no\npriority: high\n---\n# plain\n\nDo it.\n');
-    put('ideas/brainstorm/combo-polish-playtest.md', '---\nstatus: idea\nsim: no\npriority: high\n---\n# playtest\n\nDo it.\n');
-    put('ideas/done/combo-polish-playtest-slice.md', '---\nstatus: done\n---\n# slice\n');
+    put('ideas/brainstorm/combo-polish-playtest-slice.md', '---\nstatus: idea\nsim: no\npriority: high\n---\n# playtest\n\nDo it.\n');
+    put('ideas/done/combo-polish-playtest.md', '---\nstatus: done\n---\n# slice\n');
     g('add', '-A'); g('commit', '-q', '-m', 'base');
     const out = spawnSync(join(process.cwd(), 'node_modules/.bin/tsx'), [join(process.cwd(), 'tools/ci/pool-check.ts'), '--next'], { cwd: repo, encoding: 'utf8', env, timeout: 120_000 }).stdout;
     expect(out).toContain('candidate plain-one');
-    expect(out).toContain('hidden combo-polish-playtest: done twin combo-polish-playtest-slice');
+    expect(out).toContain('hidden combo-polish-playtest-slice: done twin combo-polish-playtest');
     expect(out).not.toContain('filtered before --next');
   });
 });

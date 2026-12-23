@@ -7,14 +7,13 @@ import { join } from 'node:path';
 import type { Claim } from './pool-lock-verdict';
 import { BLOCKED_ON, DONE_STATUS, HELD_SLUG, HELD_STATUS, OWNER_BLOCKED, PLAN_SECTION, TOUCHES_SIM, type IdeaFile } from './pool-check-next';
 
-/** The done slug `hasDoneTwin` matches (exact, or a whole-segment prefix variant with at least 3 segments); undefined when none. */
+/** The done slug `hasDoneTwin` matches (exact, or a whole-segment prefix of the idea slug with at least 3 segments; never a longer done slice); undefined when none. */
 export function doneTwinOf(slug: string, done: ReadonlySet<string>): string | undefined {
   if (done.has(slug)) return slug;
   const a = slug.split('-');
   for (const d of [...done].sort()) {
     const b = d.split('-');
-    const n = Math.min(a.length, b.length);
-    if (n >= 3 && a.slice(0, n).join('-') === b.slice(0, n).join('-')) return d;
+    if (b.length <= a.length && b.length >= 3 && a.slice(0, b.length).join('-') === d) return d;
   }
   return undefined;
 }

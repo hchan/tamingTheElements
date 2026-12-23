@@ -54,15 +54,14 @@ export function greenGateLiftsNotPushed(lastGreenSha: string | null | undefined,
 /** Sim hold for `--next`: only the explicit owner hold (`.claude/sim-hold.on` or TTE_SIM_HOLD=1) applies. A NOT PUSHED night no longer holds sim briefs (owner, 2026-12-17: "unlock forever"); the other arguments are kept so callers stay unchanged. */
 export const simHoldFor = (explicit: boolean, _nightly: string, _lifted: boolean): boolean => explicit;
 
-/** A done file shares the idea's slug, or one slug is a whole-segment prefix of the other with at least 3 segments (`x-y-z` vs `x-y-z-minus-320`). */
+/** A done file shares the idea's slug, or the done slug is a whole-segment prefix (3+ segments) of the idea's (`x-y-z` done, `x-y-z-minus-320` open). Never the reverse: a done slice `x-y-z-dark` does not hide its open parent `x-y-z`. */
 export function hasDoneTwin(slug: string, done: ReadonlySet<string>): boolean {
   if (done.has(slug)) return true;
   const seg = (s: string): string[] => s.split('-');
   const a = seg(slug);
   for (const d of done) {
     const b = seg(d);
-    const n = Math.min(a.length, b.length);
-    if (n >= 3 && a.slice(0, n).join('-') === b.slice(0, n).join('-')) return true;
+    if (b.length <= a.length && b.length >= 3 && a.slice(0, b.length).join('-') === d) return true;
   }
   return false;
 }
