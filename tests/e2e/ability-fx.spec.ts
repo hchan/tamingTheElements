@@ -34,8 +34,8 @@ async function start(page: Page, me: string, foe: string, gap: number): Promise<
   await page.getByLabel('AI race').selectOption(foe);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, ${String(700 + gap)}, 360, 4); })()`);
+  // One evaluate: the intro ticks (blind, nothing is read until the next render) and the placement.
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, ${String(700 + gap)}, 360, 4); })()`);
   // The aura view detects a cast by comparing the cooldown it saw on the previous render with this one. Make sure a render has
   // sampled the pre-cast state; on a loaded machine the first render could otherwise come after the cast and see no change.
   await frames(page);
@@ -104,18 +104,18 @@ for (const v of SNAG_VIEWS) {
       const errors = collectErrors(page);
       await start(page, 'treenoc', 'sindarosa', 900);
       // The caster stands near the top of the arena, so the rising word reaches the chip rows; both teams show chips.
-      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 60, 0); a.place(f.id, 1500, 360, 4); a.grantStatus(m.id, 1, 900); a.grantStatus(m.id, 3, 900); a.grantStatus(f.id, 10, 900); a.grantStatus(f.id, 11, 900); })()`);
-      await page.evaluate(`window.__TTE__.arena.step(2)`);
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 60, 0); a.place(f.id, 1500, 360, 4); a.grantStatus(m.id, 1, 900); a.grantStatus(m.id, 3, 900); a.grantStatus(f.id, 10, 900); a.grantStatus(f.id, 11, 900); a.step(2); })()`);
       await frames(page);
-      await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+      const canvas = await page.locator('#game canvas').boundingBox(); // fixed viewport: measured once, not per sample
+      const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
       let seen = 0;
       for (let i = 0; i < 6; i++) {
-        await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
+        // The cast tick and the first sample tick are one blind step; each sample then reads the probe and the HUD texts in one evaluate.
+        await page.evaluate(i === 0 ? `(() => { const a = window.__TTE__.arena; a.step(1, [${String(PRIMARY)}, 0]); a.step(1); })()` : `window.__TTE__.arena.step(8)`);
         await frames(page);
-        const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
-        const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
-        const canvas = await page.locator('#game canvas').boundingBox();
-        const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
+        const read = await page.evaluate<{ fx: AuraProbe | undefined; texts: Box[] }>(`({ fx: window.__TTE__.arena.abilityFx(), texts: window.__TTE__.arena.hudTextSizes() })`);
+        const pops = read.fx?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
+        const texts = read.texts;
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;
@@ -155,8 +155,9 @@ ELEMENT_SHAPES.forEach((e, j) => {
     const read = (): Promise<{ element: string; shape: string; age: number; paths: number } | undefined> =>
       page.evaluate(`window.__TTE__.arena.superBurst()`);
     await frames(page); // the burst is drawn by a render; poll fast after it instead of on the default 100-1000 ms back-off
-    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
-    expect((await read())?.element).toBe(e.element);
+    let burst: Awaited<ReturnType<typeof read>>;
+    await expect.poll(async () => (burst = await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
+    expect(burst?.element).toBe(e.element); // the same read that matched the shape: no second round trip
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
       await frames(page);
