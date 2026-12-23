@@ -114,12 +114,21 @@ async function comboTo(page: Page, foe: number, hits: number, at?: { x: number; 
   expect(n, `[${vp(page)}] the combo counter never reached ${String(hits)} hits within 300 ticks (last count ${String(n)})`).toBeGreaterThanOrEqual(hits);
 }
 
+// Cost (e2e-combo-anchor-view-rotate-1222): tests 1 and 6 each ran at both widths (about 396 s for the file). The 1280x720 copies always run;
+// the 1680x720 copies run one per night (test 1 or test 6), rotating by UTC day like hero-portrait-shot.spec.ts, so each is covered every
+// SLOTS (2) nights. TTE_E2E_COMBO_FULL=1 (or any SHOT_DIR screenshot run) runs both every time; TTE_E2E_COMBO_SLOT=<0|1> pins the slot.
+const SLOTS = 2;
+const FULL = process.env['TTE_E2E_COMBO_FULL'] === '1' || SHOT_DIR !== undefined;
+const SLOT = Number(process.env['TTE_E2E_COMBO_SLOT'] ?? Math.floor(Date.now() / 86_400_000) % SLOTS);
+const wideSkipped = (view: { name: string }, slot: number): boolean => view.name === '1680x720' && !FULL && slot !== SLOT;
+
 for (const view of VIEWS) {
   test.describe(`combo anchor, ${view.name}`, () => {
     test.use({ viewport: view.size, hasTouch: false });
     test.slow();
 
     test('1: the combo counter is anchored over the foe\'s head and tracks the camera projection', async ({ page }, info) => {
+      test.skip(wideSkipped(view, 0), 'the 1680x720 copy runs on its rotating slot (TTE_E2E_COMBO_FULL=1 runs every time)');
       const errors = collectErrors(page);
       const foe = await openDemo(page, view.size);
       await comboTo(page, foe, 2);
@@ -137,6 +146,7 @@ for (const view of VIEWS) {
       expect(errors, `[${vp(page)}] the page logged console or page errors during this case`).toEqual([]);
     });
     test('6: the combo counter in its frozen hold keeps its anchor while the foe moves away', async ({ page }) => {
+      test.skip(wideSkipped(view, 1), 'the 1680x720 copy runs on its rotating slot (TTE_E2E_COMBO_FULL=1 runs every time)');
       const errors = collectErrors(page);
       const foe = await openDemo(page, view.size);
       await comboTo(page, foe, 2);
