@@ -10,7 +10,9 @@ import { dirname, join, resolve } from 'node:path';
 import { NO_LAPTOP_GATES_FLAG } from './merge-queue-pure';
 import { parseArgs, type Parsed } from './pool-check';
 
-export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply@${'anthropic'}.com>`; // built so the host-literal scan does not read it as user@host
+import { TRAILER } from './merge-queue-args';
+
+export { TRAILER };
 
 /** Args for pool-check: the launch args plus --claim (never twice). */
 export function checkArgs(argv: readonly string[]): string[] {
