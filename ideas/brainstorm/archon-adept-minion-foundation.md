@@ -20,5 +20,5 @@ Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and gol
 - Charge shove and area-attack kills of minions.
 - Per-hero rows, one element family per batch (`docs/design/action-bar-kits.md:120`); board-form summoning stays in epic AR-2.
 - Still ignoring kind 6 before go-live: `trapToDouse` (`src/core/agents/scripted-ai/arcade-ai-trap.ts`) and `trapKindOf` (`src/core/sim/systems/arcade/trap.ts`).
-  - Progress 2026-12-23 ([minion-kind6-trap-helpers-1223](minion-kind6-trap-helpers-1223.md)): both already handle kind 6 correctly (no douse, never returned); pinned by unit tests, no source change.
+  - Progress 2026-12-23 ([minion-kind6-trap-helpers-1223](../done/minion-kind6-trap-helpers-1223.md)): both already handle kind 6 correctly (no douse, never returned); pinned by unit tests, no source change.
 - Owner decisions: tithe one-off vs drain; hero-to-row map vs a kind range; whether the six dark kinds move onto rows; benched owner in tag modes; the placeholder name ('Familiar'); the go-live SIM_VERSION flip; Snag damage-only, hold or destroy; shots blocked vs pass-through; AI gate map vs separate flag; AI hp floor and distance numbers.
