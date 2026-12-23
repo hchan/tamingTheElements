@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
+import { framesOnTick as frames } from './support/frames-tick';
 
 // Buff/debuff animation (ideas/done/buff-debuff-animation.md): every status gets an apply burst, a loop and an expiry fade on
 // the hero, and a chip with a shape icon on the HUD. SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
@@ -17,7 +18,6 @@ const INTRO = 91;
 const GRANTED = [2, 3, 4, 5, 6, 7, 8, 9];
 const granted = (xs: readonly { status: number }[] | undefined): number[] | undefined => xs?.map((x) => x.status).filter((st) => GRANTED.includes(st)).sort((a, b) => a - b);
 const SHOT_DIR = process.env['SHOT_DIR'];
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const probe = (page: Page): Promise<FxProbe | undefined> => page.evaluate<FxProbe | undefined>(`window.__TTE__.arena.statusFx()`);
 
 async function start(page: Page, race = 'fiara'): Promise<number> {

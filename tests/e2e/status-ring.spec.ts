@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { runsOnDay, utcDay } from './support/day-subset';
 import { waitForArena } from './support/wait';
+import { framesOnTick as frames } from './support/frames-tick';
 
 // Cost (e2e-status-ring-rotate-1223): 458 s for the whole file on the PC. By default only a third of the CASES run per night, rotating by UTC day
 // (every case runs within RING_PARTS days). TTE_E2E_STATUS_RING_FULL=1 (weekly lane, or any SHOT_DIR screenshot run) runs all of them.
@@ -24,7 +25,6 @@ const INTRO = 91;
 // Reduced motion: the smallest of the five 5-tick tide windows must stay under this (the timer arc drains a little; the sprite idle frame change is a one-window spike, so the minimum of five skips it). The old bound was the worst idle-noise window + 600, and idle noise measured 0 on the PC, so the bound was 600 in practice; the idle sweep (7 shots) is dropped to keep the test short.
 const HOLD_PX = 600;
 const SHOT_DIR = process.env['SHOT_DIR'];
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const rings = (page: Page): Promise<readonly Ring[] | undefined> => page.evaluate<readonly Ring[] | undefined>(`window.__TTE__.arena.statusFx().then((s) => s && s.rings)`);
 
 async function start(page: Page): Promise<readonly [number, number]> {
