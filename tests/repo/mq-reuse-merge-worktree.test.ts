@@ -9,7 +9,7 @@ mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = realpathSync(mkdtempSync(join(ROOT, '.scratch/mq-reuse-wt-')));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 
-const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: 'pipe' }).trim();
+const git = (cwd: string, ...a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: 'pipe', timeout: 60_000 }).trim();
 
 function makeRepo(): { root: string; c1: string; c2: string } {
   const root = join(scratch, `repo-${String(Math.random()).slice(2, 8)}`);
