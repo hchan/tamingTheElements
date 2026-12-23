@@ -138,6 +138,7 @@ export function pcBlockersBothViews(d: Pick<PushDeps, 'env' | 'statusDir' | 'rea
 }
 
 import type { PushRunOpts, PushSlot } from './nightly-push-status';
+import { gateFails } from './nightly-gate-fails';
 import { describePush, earlyExitStatus, gateRedNote, GATE_TAIL_LINES, needsEarlyReason, pendingBlocker, pushReason, pushStatusPath, readPushStatus, appendPushRun, type PushStatus } from './nightly-push-status';
 // Moved to nightly-push-status.ts; re-exported so importers keep their path.
 export { describePush, earlyExitStatus, gateRedNote, GATE_TAIL_LINES, needsEarlyReason, pendingBlocker, pushReason, pushStatusPath, readPushStatus, appendPushRun };
@@ -244,7 +245,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const git = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
   let verdict = nightVerdict(st);
   let untested = 0;
-  let gateTail: string[] = [];
+  let gateTail: string[] = []; let gateFailNames: string[] = [];
   let mac: MacVerdict = 'unknown';
   let pcGate: PcGateNote | undefined;
   let gateNote: string | undefined;
@@ -254,7 +255,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushed && reasonNote ? `pushed; ${reasonNote}` : pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), ...(opts.slot ? { slot: opts.slot } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushed && reasonNote ? `pushed; ${reasonNote}` : pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), ...(gateFailNames.length ? { gateFails: gateFailNames } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), ...(opts.slot ? { slot: opts.slot } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     appendPushRun(d.statusDir, s);
@@ -391,12 +392,12 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     const rule = failingRule(tailOf(g));
     const pick = pickGateGreen({ tested, pcGreen: readPcStatus(d.statusDir).lastGreenSha, anc: ancestor });
     staleBlocker = `stale-target: gate:commit failed on ${tested.slice(0, 7)} (${rule}) while main is ahead`;
-    gateTail = tailOf(g);
+    gateTail = tailOf(g); gateFailNames = gateFails(`${g.stdout}\n${g.stderr}`);
     if (pick) {
       d.out(`nightly push: ${staleBlocker}; using ${pick.rule}\n`);
       tested = pick.sha;
       gateOk = true;
-      gateTail = [];
+      gateTail = []; gateFailNames = [];
       cheapOver = { originIsAncestor: ancestor('origin/main', tested), testedBehindOrigin: ancestor(tested, 'origin/main'), hasCommits: num(git('rev-list', '--count', `origin/main..${tested}`)) > 0 };
       untested = Math.max(0, num(git('rev-list', '--count', `${st.sha}..${tested}`)) || 0);
       staleBlocker = undefined;
@@ -408,7 +409,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   mac = gateOk ? 'green' : 'red';
   if (!gateOk && staleBlocker) return finish(false, ['gate:commit failed on the tested commit', staleBlocker, ...(loadNote ? [loadNote] : [])]);
   if (!gateOk) {
-    gateTail = tailOf(g);
+    gateTail = tailOf(g); gateFailNames = gateFails(`${g.stdout}\n${g.stderr}`);
   }
   // Re-check ancestry so nothing that changed meanwhile is pushed.
   const after = cleanPushBlockers({ ...cheap, ...cheapOver, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
