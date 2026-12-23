@@ -40,8 +40,8 @@ const defence = async (page: Page): Promise<Defence | undefined> => {
 };
 const step = (page: Page, n: number, cmds: [number, number] = [0, 0]): Promise<unknown> =>
   page.evaluate(`window.__TTE__.arena.step(${String(n)}, [${String(cmds[0])}, ${String(cmds[1])}])`);
-const live = (page: Page): Promise<string> =>
-  page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
+// Spoken-line history (dev/test builds): a live-region snapshot can already hold a later line when the poll runs, the history cannot lose one.
+const spoken = (page: Page): Promise<string[]> => page.evaluate<string[]>(`window.__TTE__.announcer.history()`);
 
 /** Demo arena (Curomo vs Pax) past the intro, Curomo 80 px left of Pax, facing: Ice Shock lands the next tick. */
 async function demo(page: Page, ff: string, foeX = 180): Promise<void> {
@@ -226,7 +226,7 @@ test('Arcade Versus: Q guards and E dashes, the touch Guard and Dash buttons too
     return false;
   })()`);
   expect(broke).toBe(true);
-  await expect.poll(() => live(page), { message: 'live region announces the guard break', timeout: 5000 }).toContain('Your guard broke.');
+  await expect.poll(async () => { await oneFrame(page); return spoken(page); }, { message: 'announcer speaks the guard break', timeout: 10_000 }).toContain('Your guard broke.');
 
   await page.keyboard.press('Shift+P');
   await waitFor(page, 'arena unpaused', `window.__TTE__.arena.paused === false`);
