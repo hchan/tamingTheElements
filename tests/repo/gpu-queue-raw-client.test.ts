@@ -165,6 +165,7 @@ describe('raw-job queue client', () => {
     writeFileSync(join(home, 'tte-jobs', 'bin', 'ctl.py'), 'print(\'{"proto": 1}\')\n');
     expect(await q.caps()).toBe(false);
     process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = 'ssh: connect to host pc port 22: Connection refused'; // a refused connect is final: no 3 s + 8 s real backoff per call
     await expect(q.submitRaw('cpu-full', 'r7', jobDir('exit 0\n'))).rejects.toMatchObject({ code: 94 });
     await expect(q.caps()).rejects.toMatchObject({ code: 94 }); // ssh down: unreachable, never 'lacks raw-e2e'
     expect(err.text()).not.toContain(process.env['TTE_REMOTE'] as string);

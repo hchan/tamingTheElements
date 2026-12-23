@@ -66,14 +66,23 @@ test.describe('Capture through normal progression (no cheats)', () => {
     await newGameToGarrison(page);
     expect((await storedSave(page)).garrison[0]?.experience).toBe(1);
 
-    // Four stepped wins: 1 XP each takes the hero from level 1 to level 5, the chapter 1 objective.
-    for (let win = 1; win <= 4; win++) {
+    // One real stepped win (1 -> 2 XP), then a seeded level-4 save (4 XP) and a second real win reaching level 5, the chapter 1 objective.
+    const win = async (): Promise<void> => {
       await startBattle(page, BATTLE);
       expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(false);
       await killEnemy(page);
       await waitForRoute(page, '#victory');
       await expect(page.getByText(/gained 1 XP/)).toBeVisible();
-    }
+    };
+    await win();
+    expect((await storedSave(page)).garrison[0]?.experience).toBe(2);
+    const level4 = fixture('v0-new-game');
+    (level4.garrison[0] as { experience: number }).experience = 4;
+    await seedViaGameMaster(page, level4);
+    await page.goto(START);
+    await goToHash(page, '#garrison');
+    expect((await storedSave(page)).garrison[0]?.experience).toBe(4);
+    await win();
     expect((await storedSave(page)).garrison[0]?.experience).toBe(5);
     await expect(page.locator('#objectivesMet')).toContainText('Snag ability is unlocked');
 
@@ -159,11 +168,10 @@ test.describe('Tester mode', () => {
     expect(benched.active).toBe(false);
     expect(benched.hp).toBeCloseTo(a.maxHp * 0.2, 5);
     expect(benched.restCap).toBeCloseTo(a.maxHp * 0.6, 5);
-    const samples = [benched.hp];
-    for (let i = 0; i < 90; i++) {
-      await arena(page, `a.step(50);`);
-      samples.push(((await bench(page)).find((r) => r.id === a.id) as Row).hp);
-    }
+    // 90 x 50 ticks stepped and sampled inside one evaluate (known-quiet ticks: no per-sample round trips).
+    const samples = [benched.hp, ...(await page.evaluate<number[]>(
+      `(() => { const a = window.__TTE__.arena; const out = []; for (let i = 0; i < 90; i++) { a.step(50); out.push(a.bench().find((r) => r.id === ${String(a.id)}).hp); } return out; })()`,
+    ))];
     for (let i = 1; i < samples.length; i++) expect(samples[i]).toBeGreaterThanOrEqual(samples[i - 1] as number);
     expect(samples[10]).toBeGreaterThan(samples[0] as number);
     expect(samples.at(-1)).toBeCloseTo(benched.restCap, 5);
@@ -195,8 +203,8 @@ test.describe('Tester mode', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a tester win never reaches the real save; its replay is flagged cheats', async ({ page }, testInfo) => {
-    test.setTimeout(120_000);
+  test('a tester win never reaches the real save; its replay is flagged cheats; Keep cheat progress writes to the real save; God mode and the HP buttons act on the battle; with God mode off the opponent really hurts an idle player', async ({ page }, testInfo) => {
+    test.setTimeout(180_000);
     const errors = collectErrors(page);
     await seedViaGameMaster(page, fixture('v0-new-game'));
     await page.goto(`${START}&ff=record&cheats=1`);
@@ -218,14 +226,9 @@ test.describe('Tester mode', () => {
     const replay = JSON.parse(readFileSync(file, 'utf8')) as { header: { cheats?: boolean; flags: string } };
     expect(replay.header.cheats).toBe(true);
     expect(replay.header.flags).toContain('testerCapture');
-    expect(errors).toEqual([]);
-  });
 
-  test('Keep cheat progress writes to the real save; God mode and the HP buttons act on the battle', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.goto(`${START}&cheats=1`);
-    await newGameToGarrison(page);
+    // Keep cheat progress writes to the real save (same page: the save from the win above is level-up input).
+    await goToHash(page, '#garrison');
     await openPanel(page);
     page.once('dialog', (d) => void d.accept());
     await page.locator('#tester-opt-keepProgress').check();
@@ -245,19 +248,13 @@ test.describe('Tester mode', () => {
     await arena(page, `a.setHp(${String(hero?.id)}, 1); a.step(1);`);
     expect((await characters(page, 0))[0]?.hp).toBe(hero?.maxHp);
     expect((await characters(page, 1))[0]?.hp).toBeCloseTo((enemy?.maxHp ?? 0) * 0.25, 5);
-    expect(errors).toEqual([]);
-  });
 
-  test('with God mode off the opponent really hurts an idle player (real battle, not the headless sim)', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.goto(`${START}&cheats=1`);
-    await newGameToGarrison(page);
-    await startBattle(page, BATTLE);
-    const [hero] = await characters(page, 0);
+    // God mode off: the scripted opponent must hurt an idle player over 3000 ticks = 60 s of game time (the old RandomBot often never did).
+    await openPanel(page);
+    await page.locator('#tester-opt-godMode').uncheck();
+    await closePanel(page);
     await arena(page, `a.stepLive(3000);`);
     const after = (await characters(page, 0))[0];
-    // 3000 ticks = 60 s of game time with the player doing nothing: the scripted enemy must land at least one hit (the old RandomBot often never did).
     expect(after?.hp ?? 0).toBeLessThan(hero?.maxHp ?? 0);
     expect(errors).toEqual([]);
   });

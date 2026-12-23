@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { formatWaiters, readMacSide } from '../../tools/ci/pc-probe-waiters';
-import { main } from '../../tools/ci/pc-probe';
+import { cacheFile, main, writeCache } from '../../tools/ci/pc-probe';
 import { gitInit } from './helpers/git-fixture';
 
 const FAKE = resolve('tests/repo/fixtures/fake-ssh.sh');
@@ -35,6 +35,8 @@ describe('pc:probe Mac waiters line', () => {
     const repo = join(root, 'repo');
     mkdirSync(repo);
     gitInit(repo);
+    // A fresh cached probe: main answers from it, so no ssh and no detail script run (this test is about the waiters line, not the probe).
+    writeCache(cacheFile(repo), { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at: Date.now() });
     const env = { ...process.env, TTE_REMOTE: 'a', TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1', TTE_CPU_LOCK_ROOT: join(root, 'locks') };
     lock('cpu-slot-2', process.pid, 120, '/x/wt-one', Date.now());
     let text = '';

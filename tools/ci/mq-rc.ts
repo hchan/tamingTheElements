@@ -120,9 +120,11 @@ export const MQ_ADD_CHECKS_REFUSED = 78;
 export const MQ_ADD_STRAY_COMMITS = 79;
 export const MQ_ADD_ROLLED_BACK_MERGE = 80;
 export const MQ_ADD_SIM_DARK_BREACH = 81;
+export const MQ_ADD_ORPHAN_SPEC = 82;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
   { code: MQ_ADD_ROLLED_BACK_MERGE, name: 'MQ_ADD_ROLLED_BACK_MERGE', meaning: 'branch carries a merge that merge:queue rolled back on main (tools/ci/rolled-back-merges.ts)' },
   { code: MQ_ADD_SIM_DARK_BREACH, name: 'MQ_ADD_SIM_DARK_BREACH', meaning: 'branch claimed with `pool:check --sim dark` touches goldens, balance baselines or SIM_VERSION (tools/ci/mq-add-sim-dark.ts)' },
+  { code: MQ_ADD_ORPHAN_SPEC, name: 'MQ_ADD_ORPHAN_SPEC', meaning: 'branch adds an e2e spec no tools/ci/touched-specs.json rule reaches (tools/ci/mq-add-orphan-precheck.ts)' },
 ];

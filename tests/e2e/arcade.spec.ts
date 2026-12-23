@@ -170,68 +170,80 @@ test('Arcade Versus from the menu: a hit, a super with X, KO, round 2, results 2
   expect(errors).toEqual([]);
 });
 
-test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker, the touch Super button, results Main Menu', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade`);
-  await page.getByRole('button', { name: 'Versus', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Versus', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await waitForRoute(page, '#main');
+// The two no-save ?ff=arcade tests share ONE page and ONE arena (arcade-pan pattern): the 8-way aim test boots the arena and leaves
+// it running (round 1, tick ~150), the touch-Super test then plays that same arena out to the results and walks back to the picker.
+// Neither needs fresh cooldowns or HP: the foe is re-lined and set to 1 HP by primeSuper.
+test.describe.serial('?ff=arcade without a save, one shared page', () => {
+  test.describe.configure({ timeout: 180_000 });
+  let page: Page;
+  let errors: string[];
+  test.beforeAll(async ({ browser }, testInfo) => {
+    const use = testInfo.project.use;
+    page = await browser.newPage({ baseURL: use.baseURL, viewport: use.viewport ?? null });
+    errors = collectErrors(page);
+  });
+  test.afterAll(async () => {
+    await page.close();
+  });
 
-  await page.getByRole('button', { name: 'Versus', exact: true }).click();
-  await fight(page, 'fiara', 'curomo', 'easy');
-  const [foe] = await characters(page, 1);
-  await primeSuper(page, foe?.id ?? -1);
-  // A press on the Super button holds the bound super key while the finger (here the mouse) is down.
-  const button = page.locator('#arcadeSuper');
-  await expect(button).toBeVisible();
-  await button.hover();
-  await page.mouse.down();
-  await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
-  await page.mouse.up();
-  await finishOnResults(page);
-  // Escape on the results screen is Back to the main menu (QA r120 N2); the Main Menu link is covered in arcade-tag.spec.
-  await page.keyboard.press('Escape');
-  await waitForRoute(page, '#main');
-  await page.evaluate(`window.__TTE__.settled()`);
-  await expect(page.locator('#game canvas')).toHaveCount(0);
-  expect(await savedText(page)).toBeNull();
-  expect(errors).toEqual([]);
-});
+  test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async () => {
+    const UP = 1;
+    const RIGHT = 8;
+    await page.goto(`${START}&ff=arcade#arcade`);
+    await page.getByRole('button', { name: 'Fight!' }).waitFor();
+    await fight(page, 'sindarosa', 'pax');
+    const { foe } = await lineUp(page, 1000);
+    type Aim = { visible: boolean; x: number; y: number; angle: number } | undefined;
+    const aim = (): Promise<Aim> => page.evaluate<Aim>(`window.__TTE__.arena.aim()`);
+    // Before any input: the 4-way facing (east), right of the player.
+    expect(await aim()).toMatchObject({ visible: true, angle: 0 });
+    // Up + right held: north-east (Phaser reports 315 degrees as -45), up and right of the character's centre.
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(UP | RIGHT)}, 0])`);
+    const [me] = await page.evaluate<{ x: number; y: number }[]>(`window.__TTE__.arena.characters().filter((c) => c.team === 0)`);
+    const cx = (me?.x ?? 0) + 40;
+    const cy = me?.y ?? 0; // 2x hero, feet-anchored: the body centre is at the box top
+    const d = 64 * 2 * Math.SQRT1_2; // the ring scales with the hero
+    // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart). Polled (not a fixed two-frame wait)
+    // so a drawn frame is awaited only when the arrow has not caught up yet.
+    await expect
+      .poll(async () => {
+        const ne = await aim();
+        return ne?.visible === true && ne.angle === -45 && Math.abs(ne.x - (cx + d)) <= 8 && Math.abs(ne.y - (cy - d)) <= 8;
+      }, { message: 'the arrow points north-east, up and right of the character' })
+      .toBe(true);
+    // Released (auto-face, FUN-DESIGN 2.22): with no diagonal held the aim turns back to the foe, who is due east on the row, and the shot hits.
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+    await expect.poll(aim, { message: 'the aim turns back east to the foe' }).toMatchObject({ visible: true, angle: 0 });
+    const [before] = await characters(page, 1);
+    await page.evaluate(`window.__TTE__.arena.step(80)`);
+    expect((await characters(page, 1)).find((c) => c.id === foe)?.hp).toBeLessThan(before?.hp ?? 0);
+  });
 
-test('8-way aim: the arrow follows the held diagonal, turns back to the foe after release, and Fire Blast hits', async ({ page }) => {
-  const UP = 1;
-  const RIGHT = 8;
-  const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade#arcade`);
-  await page.getByRole('button', { name: 'Fight!' }).waitFor();
-  await fight(page, 'sindarosa', 'pax');
-  const { foe } = await lineUp(page, 1000);
-  type Aim = { visible: boolean; x: number; y: number; angle: number } | undefined;
-  const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
-  const aim = async (): Promise<Aim> => {
-    await page.evaluate(frames);
-    return page.evaluate<Aim>(`window.__TTE__.arena.aim()`);
-  };
-  // Before any input: the 4-way facing (east), right of the player.
-  const east = await aim();
-  expect(east).toMatchObject({ visible: true, angle: 0 });
-  // Up + right held: north-east (Phaser reports 315 degrees as -45), up and right of the character's centre.
-  await page.evaluate(`window.__TTE__.arena.step(1, [${String(UP | RIGHT)}, 0])`);
-  const ne = await aim();
-  const [me] = await page.evaluate<{ x: number; y: number }[]>(`window.__TTE__.arena.characters().filter((c) => c.team === 0)`);
-  expect(ne).toMatchObject({ visible: true, angle: -45 });
-  const cx = (me?.x ?? 0) + 40;
-  const cy = (me?.y ?? 0); // 2x hero, feet-anchored: the body centre is at the box top
-  const d = 64 * 2 * Math.SQRT1_2; // the ring scales with the hero
-  // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart).
-  expect(Math.abs((ne?.x ?? 0) - (cx + d))).toBeLessThanOrEqual(8);
-  expect(Math.abs((ne?.y ?? 0) - (cy - d))).toBeLessThanOrEqual(8);
-  // Released (auto-face, FUN-DESIGN 2.22): with no diagonal held the aim turns back to the foe, who is due east on the row, and the shot hits.
-  await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
-  expect(await aim()).toMatchObject({ visible: true, angle: 0 });
-  const [before] = await characters(page, 1);
-  await page.evaluate(`window.__TTE__.arena.step(80)`);
-  expect((await characters(page, 1)).find((c) => c.id === foe)?.hp).toBeLessThan(before?.hp ?? 0);
-  expect(errors).toEqual([]);
+  test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker, the touch Super button, results Main Menu', async () => {
+    // The arena from the previous test is still up: the touch Super plays it out to the results.
+    // Let the Fire Blast's after-effects from the previous test run out (a super fired right after it did not start).
+    await page.evaluate(`window.__TTE__.arena.step(150)`);
+    const [foe] = await characters(page, 1);
+    await primeSuper(page, foe?.id ?? -1);
+    // A press on the Super button holds the bound super key while the finger (here the mouse) is down.
+    const button = page.locator('#arcadeSuper');
+    await expect(button).toBeVisible();
+    await button.hover();
+    await page.mouse.down();
+    await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
+    await page.mouse.up();
+    await finishOnResults(page);
+    // Escape on the results screen is Back to the main menu (QA r120 N2); the Main Menu link is covered in arcade-tag.spec.
+    await page.keyboard.press('Escape');
+    await waitForRoute(page, '#main');
+    await page.evaluate(`window.__TTE__.settled()`);
+    await expect(page.locator('#game canvas')).toHaveCount(0);
+    // And Escape leaves the picker back to the main menu.
+    await page.getByRole('button', { name: 'Versus', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Versus', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await waitForRoute(page, '#main');
+    expect(await savedText(page)).toBeNull();
+    expect(errors).toEqual([]);
+  });
 });
