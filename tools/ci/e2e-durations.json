@@ -123,7 +123,7 @@
     "idle-motif.spec.ts": { "sec": 28, "tests": 4, "srcTests": 4 },
     "key-bindings-top.spec.ts": { "sec": 4, "tests": 1, "srcTests": 1 },
     "keyboard.spec.ts": { "sec": 22, "tests": 16, "srcTests": 8 },
-    "ko-fx-shot.spec.ts": { "sec": 56, "tests": 6, "srcTests": 6 },
+    "ko-fx-shot.spec.ts": { "sec": 56, "tests": 6, "srcTests": 4 },
     "life-readout.spec.ts": { "sec": 23, "tests": 2, "srcTests": 2 },
     "light-cycle.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "loading-splash-shot.spec.ts": { "sec": 2, "tests": 1, "srcTests": 1 },
