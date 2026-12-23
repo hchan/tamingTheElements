@@ -21,10 +21,18 @@ export const describe = (s: StoredStatus, mainSha?: string): string =>
   `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}` +
   `${mainSha && s.sha && s.sha !== mainSha ? ` STALE (main is ${mainSha.slice(0, 7)})` : ''}`;
 
-/** Queue place text at print time: live `ahead` (jobs waiting in front) gives 'queued N' (N = ahead + 1) or 'running'; no live reading keeps the stored value marked '(stale)'. */
+/** Queue place text at print time: live `ahead` (jobs waiting in front) gives 'queued N' (N = ahead + 1) or 'running'; no live reading keeps the stored value marked '(stale)' (the stored place is stale, not the job). */
 export function queuePlaceText(stored: StoredStatus['queuePlace'] | undefined, ahead: number | undefined): string {
   if (ahead === undefined) return stored ? `${stored} (stale)` : 'unknown';
   return ahead > 0 ? `queued ${String(ahead + 1)}` : 'running';
+}
+
+/** Queue place for a final status (red or pass): the job is done, never 'running'; the time is the status update in local time. */
+export function finalPlaceText(st: StoredStatus): string | null {
+  if (st.state !== 'red' && st.state !== 'pass') return null;
+  const at = new Date(st.updatedAt);
+  const when = Number.isNaN(at.getTime()) ? 'time unknown' : `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
+  return `done (${st.state}, collected ${when})`;
 }
 
 /** Detail block for `status`: the last non-green failure (red, not-run or a retry pending), never after a pass; stage, exit code, cause, parsed lines, then the gpu:log command. */
@@ -89,7 +97,7 @@ export async function status(d: Deps): Promise<number> {
     if (!down && st.state === 'pending' && st.rawId && d.queue.ahead) {
       try { ahead = await withTimeout(d.queue.ahead(st.rawId), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS); } catch { ahead = undefined; }
     }
-    d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${down ? 'pc down' : queuePlaceText(st.queuePlace, ahead)}\n`);
+    d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${down ? 'pc down' : (finalPlaceText(st) ?? queuePlaceText(st.queuePlace, ahead))}\n`);
   }
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const ok = passesOnMain(st, head, d.isAncestor);

@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { writeAtomic } from '../assets/write-atomic';
 import { ARCADE_MAX_TICKS, DEFAULT_MAX_TICKS, FULL_RACES, RACES, RELEASED_RACES, runTournament, type TournamentSummary } from './run-match';
+import { AI_KNOBS_ENV, aiKnobOverrideLabel } from './ai-knob-override';
 import { SIM_FLAGS_ENV, simFlagOverrideLabel } from './sim-flag-override';
 import { formatStyleDeltas, type StyleSummary, styleGateFindings } from './style-summary';
 
@@ -49,7 +50,7 @@ export type BalanceParams =
   | typeof FULL_PARAMS | typeof ARCADE_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
 
 /** Params as stored in a report: `simFlags` is present only when TTE_SIM_FLAGS forced flags for the run. */
-export type ReportParams = BalanceParams & { readonly simFlags?: string };
+export type ReportParams = BalanceParams & { readonly simFlags?: string; readonly aiKnobs?: string };
 
 /** The balance:compare WARN line for a forced-flag run. */
 export function forcedFlagsWarning(label: string): string {
@@ -57,8 +58,12 @@ export function forcedFlagsWarning(label: string): string {
 }
 
 /** The params with the forced flags recorded; the very same object when there is no override (byte-identical reports). */
-export function withForcedFlags<P extends BalanceParams>(params: P, label: string | undefined = simFlagOverrideLabel()): P | (P & { readonly simFlags: string }) {
-  return label === undefined ? params : { ...params, simFlags: label };
+export function withForcedFlags<P extends BalanceParams>(
+  params: P,
+  label: string | undefined = simFlagOverrideLabel(),
+  knobs: string | undefined = aiKnobOverrideLabel(),
+): P | (P & { readonly simFlags?: string; readonly aiKnobs?: string }) {
+  return label === undefined && knobs === undefined ? params : { ...params, ...(label === undefined ? {} : { simFlags: label }), ...(knobs === undefined ? {} : { aiKnobs: knobs }) };
 }
 
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
@@ -224,6 +229,7 @@ export function main(argv: readonly string[]): number {
     const tolerance = parseTolerance(values.tolerance);
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), withForcedFlags(params));
     if (values.record === true) {
+      if (process.env[AI_KNOBS_ENV]?.trim()) throw new Error(`balance:record refuses ${AI_KNOBS_ENV}: a baseline is recorded with the default AI only`);
       if (process.env[SIM_FLAGS_ENV]?.trim()) throw new Error(`balance:record refuses ${SIM_FLAGS_ENV}: a baseline is recorded with the default flags only`);
       const target = recordTargetPath(values.out, baselinePath);
       mkdirSync(dirname(target), { recursive: true });
@@ -236,6 +242,8 @@ export function main(argv: readonly string[]): number {
     const failed = rows.some((r) => r.exceeds);
     const forced = simFlagOverrideLabel();
     if (forced !== undefined) console.log(forcedFlagsWarning(forced));
+    const knobs = aiKnobOverrideLabel();
+    if (knobs !== undefined) console.log(`WARN: forced AI knobs (${AI_KNOBS_ENV}=${knobs}); the deltas below are not against the default AI`);
     const paramsMatch = JSON.stringify(base.params) === JSON.stringify(current.params);
     if (!paramsMatch) {
       console.error(`warning: baseline params differ from current params (keys: ${paramDiffKeys(base.params ?? {}, current.params).join(', ')}); the comparison is not like for like`);

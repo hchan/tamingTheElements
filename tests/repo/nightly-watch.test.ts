@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JOBS, render, varsFor, WATCH_INTERVAL_SEC, WATCH_JOB } from '../../tools/ci/nightly-install';
 import { submit, type RunResult } from '../../tools/ci/nightly-e2e';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { acquireWatchLock, MAX_RUN_H, releaseWatchLock, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
+import { acquireWatchLock, MAX_RUN_H, releaseWatchLock, spawnRun, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
 
 let dir: string;
 let calls: string[];
@@ -94,6 +94,21 @@ describe('nightly watcher', () => {
     expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(1);
     expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
     expect(out).toMatch(/lost/);
+  });
+  it('a real gpu:wait exit 1 with the failed line on stderr leads to exactly one collect-and-fix', () => {
+    setPending();
+    const d = deps([]);
+    const fake = [process.execPath, '-e', "process.stderr.write('job raw-9: failed (rc 1)\\n'); process.exit(1)"] as const;
+    const base = d.run;
+    d.run = (cmd, args, cwd, env, timeoutMs) => {
+      if (!args.join(' ').includes('gpu:wait')) return base(cmd, args, cwd, env, timeoutMs);
+      calls.push(`${cmd} ${args.join(' ')}`);
+      return spawnRun(fake[0], fake.slice(1), process.cwd(), process.env, 30_000);
+    };
+    expect(watch(d)).toBe(0);
+    expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
+    expect(out).toMatch(/ended red/);
   });
   it('does nothing without a pending run', () => {
     expect(watch(deps([0]))).toBe(0);

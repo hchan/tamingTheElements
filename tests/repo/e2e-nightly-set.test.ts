@@ -45,10 +45,18 @@ describe('nightly e2e set', () => {
   });
 
   it('includes an open cheap known-red file', () => {
-    expect(i.config.redMaxSec).toBe(120);
     const cheap = cheapOpenRed(i);
-    // No cheap open red may exist (all closed by a green nightly); the injected-input tests below cover the rule then.
     for (const f of cheap) expect(important).toContain(f);
+  });
+
+  it('pulls no P2 known-red spec into the important set (they run in the weekly rest run)', () => {
+    expect(i.config.redMaxSec).toBe(0);
+    expect(cheapOpenRed(i)).toEqual([]);
+    // perf.spec.ts stays: its "menu loads without Phaser" test is a P0 title override.
+    for (const f of ['arcade-defence.spec.ts', 'arcade-trap.spec.ts']) {
+      expect(important, f).not.toContain(f);
+      expect(rest, f).toContain(f);
+    }
   });
 
   describe('redMaxSec rule (injected inputs)', () => {

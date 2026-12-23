@@ -1,7 +1,8 @@
 /**
  * Read-only triage of failed-not-retried merge-queue branches (coord:show). Pure logic; git sits behind `ClassifyDeps`.
- * Classes: in-main (tip or patch already on main), superseded (a later row with the same WP id landed rc 0),
- * A failed row is also superseded when its WP id is a `(...)` suffix of a merge subject on main.
+ * Classes: in-main (tip or patch already on main, or its WP id is done on main: a `(...)` suffix of a merge subject
+ * on main or an ideas/done/<WP>.md file; the WP id is the queued one or a `(<WP>)` suffix of the branch's own commit subjects),
+ * superseded (a later row with the same WP id landed rc 0),
  * rebuild (rc 21/22, not superseded), conflict (rc 4), other.
  */
 import { deriveWpId } from './mq-wp-id-pure';
@@ -16,6 +17,10 @@ export interface ClassifyDeps {
   changedFiles(branch: string): string[];
   /** WP ids from the `(...)` suffix of `Merge <what> (<WP id>)` subjects on main (`git log main --merges --format=%s`). */
   landedWpIds?(): Set<string>;
+  /** Slugs of ideas/done/*.md on main (one directory listing per run). */
+  doneIdeaIds?(): Set<string>;
+  /** `(<WP id>)` suffixes of the branch's own commit subjects not on main. */
+  branchWpIds?(branch: string): string[];
   /** WP id from the subject the branch was queued with (mq.queue history), when known. */
   queuedWp?(branch: string): string | undefined;
 }
@@ -49,12 +54,14 @@ export function wpIdOf(deps: ClassifyDeps, branch: string): string {
 /** `passed`: every branch whose last `mq:` row is rc=0, with its log index. */
 export function classifyFailed(failed: FailedRow[], passed: { branch: string; at: number }[], deps: ClassifyDeps): ClassifiedRow[] {
   const landed = deps.landedWpIds?.() ?? new Set<string>();
+  const done = deps.doneIdeaIds?.() ?? new Set<string>();
+  const isDone = (id: string): boolean => landed.has(id) || done.has(id);
   const passedWp = passed.map((p) => ({ wp: wpIdOf(deps, p.branch), at: p.at, branch: p.branch }));
   return failed.map((f) => {
     const wp = wpIdOf(deps, f.branch);
     let cls: FailedClass = 'other';
     if (deps.inMain(f.branch)) cls = 'in-main';
-    else if (landed.has(wp)) cls = 'superseded';
+    else if (isDone(wp) || (deps.branchWpIds?.(f.branch) ?? []).some(isDone)) cls = 'in-main';
     else if (passedWp.some((p) => p.wp === wp && p.at > f.at && p.branch !== f.branch)) cls = 'superseded';
     else if (f.rc === 21 || f.rc === 22) cls = 'rebuild';
     else if (f.rc === 4) cls = 'conflict';
@@ -87,6 +94,12 @@ export function gitClassifyDeps(git: (...args: string[]) => string): ClassifyDep
     },
     landedWpIds: () => {
       try { return new Set(git('log', 'main', '--merges', '--format=%s').split('\n').flatMap((l) => wpFromSubject(l) ?? [])); } catch { return new Set<string>(); }
+    },
+    doneIdeaIds: () => {
+      try { return new Set(git('ls-tree', '--name-only', 'main', 'ideas/done/').split('\n').flatMap((l) => /^ideas\/done\/(.+)\.md$/.exec(l)?.[1] ?? [])); } catch { return new Set<string>(); }
+    },
+    branchWpIds: (b) => {
+      try { return git('log', `main..${b}`, '--format=%s').split('\n').flatMap((l) => /\(([^()\s]+)\)\s*$/.exec(l.trim())?.[1] ?? []); } catch { return []; }
     },
     changedFiles: (b) => { try { return git('diff', '--name-only', `main...${b}`).split('\n').filter(Boolean); } catch { return []; } },
   };

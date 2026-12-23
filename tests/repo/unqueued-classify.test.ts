@@ -53,8 +53,8 @@ describe('unqueued failed-row classes', () => {
   });
 });
 
-describe('superseded by a merge subject on main', () => {
-  it('classifies a failed row whose WP id only appears in a merge subject on main', () => {
+describe('WP done on main (in-main by WP)', () => {
+  it('classes in-main a failed row whose WP id only appears in a merge subject on main', () => {
     const { git, dir } = fixture();
     // The failed branch closes idea wp-landed; the work landed under another branch (now deleted) as a merge commit.
     git('checkout', '-q', '-b', 'b-landed-old', 'main');
@@ -76,7 +76,28 @@ describe('superseded by a merge subject on main', () => {
       logText: () => 'mq: b-landed-old rc=7',
       classify: gitClassifyDeps(git),
     });
-    expect(r.classified.map((c) => [c.branch, c.wp, c.cls])).toEqual([['b-landed-old', 'wp-landed', 'superseded']]);
+    expect(r.classified.map((c) => [c.branch, c.wp, c.cls])).toEqual([['b-landed-old', 'wp-landed', 'in-main']]);
+  });
+
+  it('classes in-main a failed row whose WP is ideas/done/<WP>.md on main or a commit-subject suffix', () => {
+    const { git, dir } = fixture();
+    mkdirSync(join(dir, 'ideas/done'), { recursive: true });
+    writeFileSync(join(dir, 'ideas/done/wp-filed.md'), 'done\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'file idea');
+    git('checkout', '-q', '-b', 'b-subj', 'main');
+    writeFileSync(join(dir, 'subj.txt'), 's\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'rebuilt thing (wp-filed)');
+    git('checkout', '-q', 'main');
+    const r = unqueuedReport({
+      branches: () => ['b-subj'],
+      aheadOfMain: (b) => Number(git('rev-list', '--count', `main..${b}`).trim()),
+      queueText: () => '',
+      logText: () => 'mq: b-subj rc=21',
+      classify: gitClassifyDeps(git),
+    });
+    expect(r.classified.map((c) => c.cls)).toEqual(['in-main']);
   });
 
   it('reads the WP id from the queued subject and parses merge subjects', () => {

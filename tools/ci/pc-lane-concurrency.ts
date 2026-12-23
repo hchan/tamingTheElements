@@ -6,6 +6,9 @@
  * 12-core PC (measured, health.csv of the 2026-12-12 full runs), so short/unit jobs waited up to 20 min and exited 95; builder
  * check:pc jobs also shared the single unit clone and lock with the hourly gate.
  *
+ * full-lane-exclusive-1223: while the full lane lock is held, admit refuses every short/unit job and the reserved gate waits too
+ * (builders may wait about 18 min); this partly reverses the beside-a-full-run part below.
+ *
  * Now (unless serial): short/unit jobs admit at load1 <= BESIDE_MAX_LOAD; a unit job may take a second unit slot
  * (lanes/unit-b clone, locks/unit-b.lock, tmp/unit-b) when slot a is busy, the clone exists, load and RAM allow, and fewer
  * than SHORT_UNIT_CAP other short/unit jobs run. The reserved gate always takes slot a and the full lane is unchanged, so two
@@ -41,6 +44,8 @@ export interface LaneView {
   unitAFull: boolean;
   unitB: boolean;
   short: boolean;
+  /** The full-lane lock (locks/full.lock) is held: a full e2e runs (full-lane-exclusive-1223). */
+  full: boolean;
 }
 
 /** Short/unit jobs running in slots other than `slot`. */
@@ -50,6 +55,8 @@ export function othersRunning(slot: Slot, v: LaneView): number {
 
 /** May a non-reserved job try to take `slot` now? Pure; the same checks, in the same order, as ADMIT_SH. */
 export function admit(slot: Slot, v: LaneView): { ok: boolean; why: string } {
+  // full-lane-exclusive-1223: a full e2e run holds the PC alone (partly reverses pc-lane-concurrency-1220).
+  if (v.full) return { ok: false, why: 'full lane held' };
   const n = othersRunning(slot, v);
   if (n >= SHORT_UNIT_CAP) return { ok: false, why: `cap: ${String(n)} short/unit jobs run` };
   if (v.load > BESIDE_MAX_LOAD) return { ok: false, why: `load ${String(v.load)}` };
@@ -61,9 +68,10 @@ export function admit(slot: Slot, v: LaneView): { ok: boolean; why: string } {
   return { ok: true, why: 'ok' };
 }
 
-/** Shell mirror of `admit`: `tte_admit SLOT LOAD MEM_MB READY A_HELD A_FULL B_HELD SHORT_HELD` (flags 0/1); exit 0 ok, 1 wait, prints why. */
+/** Shell mirror of `admit`: `tte_admit SLOT LOAD MEM_MB READY A_HELD A_FULL B_HELD SHORT_HELD FULL_HELD` (flags 0/1); exit 0 ok, 1 wait, prints why. */
 export const ADMIT_SH = `tte_admit() {
-  local s=$1 load=$2 mem=$3 ready=$4 a=$5 af=$6 b=$7 sh=$8 n=0
+  local s=$1 load=$2 mem=$3 ready=$4 a=$5 af=$6 b=$7 sh=$8 fl=$9 n=0
+  [ "$fl" = 1 ] && { echo "full lane held"; return 1; }
   [ "$a" = 1 ] && [ "$af" != 1 ] && [ "$s" != unit-a ] && n=$((n + 1))
   [ "$b" = 1 ] && [ "$s" != unit-b ] && n=$((n + 1))
   [ "$sh" = 1 ] && [ "$s" != short ] && n=$((n + 1))
@@ -86,11 +94,11 @@ export const FULL_HOLDER = 'locks/unit.full-holder';
 export const VIEW_SH = `tte_held() { if flock -n "$1" true 2>/dev/null; then echo 0; else echo 1; fi; }
 tte_view() {
   V_LOAD=$(cut -d. -f1 /proc/loadavg); V_MEM=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
-  V_A=$(tte_held "$BASE/locks/unit.lock"); V_B=$(tte_held "$BASE/${SLOT_B.lock}"); V_S=$(tte_held "$BASE/locks/short.lock")
+  V_A=$(tte_held "$BASE/locks/unit.lock"); V_B=$(tte_held "$BASE/${SLOT_B.lock}"); V_S=$(tte_held "$BASE/locks/short.lock"); V_F=$(tte_held "$BASE/locks/full.lock")
   V_AF=0; [ "$V_A" = 1 ] && [ -s "$BASE/${FULL_HOLDER}" ] && [ "$(cat "$BASE/${FULL_HOLDER}")" = "$(cat "$BASE/locks/unit.lock.holder" 2>/dev/null)" ] && V_AF=1
   V_READY=0; [ -d "$BASE/${SLOT_B.clone}/.git" ] && V_READY=1
 }
-tte_try() { tte_view; tte_admit "$1" "$V_LOAD" "$V_MEM" "$V_READY" "$V_A" "$V_AF" "$V_B" "$V_S"; }
+tte_try() { tte_view; tte_admit "$1" "$V_LOAD" "$V_MEM" "$V_READY" "$V_A" "$V_AF" "$V_B" "$V_S" "$V_F"; }
 ${ADMIT_SH}`;
 
 /** Serial when TTE_PC_LANES_SERIAL=1 or the switch file is present. Pure. */
