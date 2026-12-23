@@ -101,6 +101,8 @@ test('Arcade Versus: ROUND 1 with both hero names, FIGHT!, the timer, K.O. PERFE
 test('Classic has no round HUD', async ({ page }) => {
   await demo(page, 'arenaDemo');
   expect(await rounds(page)).toBeUndefined();
+  await expect(page.locator('#game canvas')).toHaveCount(1);
+  expect(await page.locator('#liveRegionAssertive').textContent()).not.toContain('Fight!');
 });
 
 test('Arcade Versus: a 2-2 draw starts sudden death, with its banner and live line; reduced motion keeps the banner text without scaling in', async ({ page }) => {
@@ -112,7 +114,9 @@ test('Arcade Versus: a 2-2 draw starts sudden death, with its banner and live li
   // The first key press unlocks audio (browsers start a context suspended), so the sudden-death sting can be counted.
   await page.keyboard.press('Shift');
   await waitFor(page, 'audio unlocked', `window.__TTE__.arena.audio().unlocked === true`);
-  await step(page, INTRO);
+  await step(page, 20);
+  expect((await rounds(page))?.scale).toBe(1);
+  await step(page, INTRO - 20);
   // Rounds are 1-1; a double KO is a draw that makes it 2-2, which needs one more round.
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setRoundsWon(1, 1); for (const c of a.characters()) a.setHp(c.id, 0); a.step(1); })()`);
   expect(await rounds(page)).toMatchObject({ main: 'DOUBLE K.O.' });
