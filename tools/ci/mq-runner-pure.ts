@@ -170,3 +170,9 @@ export function emitRunnerLine(line: string, stdoutIsLog: boolean, print: (l: st
   print(line);
   if (!stdoutIsLog) append(`${line}\n`);
 }
+
+/** Stop file name inside the queue runtime dir: `mq-runner-stop.sh` touches it; the runner checks it only at the top of a pass, never mid-merge. */
+export const STOP_FILE = 'mq-runner.stop';
+export const STOP_LINE = 'mq: runner stopped by stop file';
+/** True when the stop file exists; `exists` is the only I/O (the runner passes real fs, tests a fake). */
+export const stopRequested = (exists: (file: string) => boolean, dir: string): boolean => exists(`${dir}/${STOP_FILE}`);

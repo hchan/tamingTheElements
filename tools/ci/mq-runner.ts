@@ -4,7 +4,7 @@
  * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 (rc 8 and rc 20 first merge main into a clean branch worktree and requeue once per branch; rc 6, 13 and 17 keep the row and wait, every other rc drops it after logging `mq: <branch> rc=N`; a third field `--fix` makes the row run `merge:queue --fix`) appends a resolve-and-requeue brief to ready.md.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, fstatSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, unlinkSync, mkdirSync, readFileSync, fstatSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
 import { conflictSuffix, repoRedSuffix, takeConflicts, takeRepoRed } from './mq-repo-red-note';
 import { join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
 import { releaseClaims } from './pool-claim-store';
 import { coordDir, readCoord } from './coord-state';
-import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
+import { changedPathsArgs, isDocsOnlyPaths, EXIT_STALE_BASE, runnerArgsError, RUNNER_LOG, STOP_FILE, STOP_LINE, stopRequested, dedupeQueue, dedupeRaw, claimSlugsFor, refusalSuffix, rewriteQueue, emitRunnerLine, type QueueIo, skipLine, isStaleBase, staleBaseArgs, dropsRow, mergeQueueArgs, nextRow, parseQueueLine, queueBranch, removeRow, resolveBrief } from './mq-runner-pure';
 
 import { gitHealDeps, healDeletedTests, healRc21, retrySilentRevert, retryStaleFork } from './mq-auto-merge-main';
 import { EXIT_DELETED_TESTS, EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_STALE_FORK } from './mq-rc';
@@ -40,6 +40,12 @@ async function main(): Promise<void> {
   const retried8 = new Set<string>(); // rc 8 merge-main retry runs once per branch
   const heldLog = createHeldLog(); // rc 6/13/17 passes log once per state change plus a 30 min heartbeat
   for (;;) {
+    // Graceful stop (mq-runner-stop.sh): checked only here, between merges, so no in-flight merge loses its result line or row drop.
+    if (stopRequested(existsSync, mqDir())) {
+      unlinkSync(join(mqDir(), STOP_FILE));
+      emit(STOP_LINE);
+      process.exit(0);
+    }
     const raw = readFileSync(q, 'utf8').split('\n');
     const lines = dedupeQueue(raw);
     if (lines.length !== raw.filter(Boolean).length) rewriteQueue(io, dedupeRaw);

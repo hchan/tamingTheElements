@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 sim: yes
@@ -7,7 +7,7 @@ sim: yes
 
 # Treenoc slot 3: Gnarlroot (minion, earth)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A rooted thorn sapling that does not move: whips foes within 140 px (8 damage, light knockback every 50 ticks) and roots a foe that lingers.
@@ -32,3 +32,14 @@ Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signa
 - Flip `GNARLROOT_ENABLED` and `ARCADE_AI_GNARL_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
 - The true "lingers" memory (src/core/data/arcade-traps.ts says "Not built").
 - Help: no gnarl flag in `enabledSignatureHeroes` (src/ui/screens/signature-traps.ts).
+
+## Outcome
+
+GO, flip landed (2026-12-23, SIM_VERSION 174 -> 175). `GNARLROOT_ENABLED`, `ARCADE_AI_GNARL_ON` true; Help lists treenoc (`enabledSignatureHeroes` reads `flags.gnarl`, `REAL_SIGNATURE_FLAGS`). Measured with the true lingers rule (`StatusId.gnarlMark`), flag-off vs flag-on records of the same tree (`balance:compare --ruleset arcade`, scripted Normal AI):
+
+| Mode | Largest moves | Stalemates / timeouts |
+|---|---|---|
+| 1v1, 16 seeds (4416 matches) | treenoc 44.3% -> 42.1% (-2.2 pp), pax +1.4, lavax +0.8, nobody near 5 pp | 1 -> 1 / 0 -> 0 |
+| 2v2, 8 seeds (2208 matches) | brazgor +3.2 pp, quarrak +2.8, sindarosa -2.2, vortigal -2.2, treenoc +2.1 | 0 -> 0 / 0 -> 0 |
+
+Goldens re-recorded (`golden:record` and `golden:record --ruleset arcade`) and the Arcade 1v1 and 2v2 baselines (`balance:record --ruleset arcade`, `--team-size 2`); the Arcade full and hard baselines are band-checked only and were not re-recorded. Reason: Gnarlroot go-live. Tests: `src/core/sim/systems/arcade/trap-gnarl.test.ts` (live default equals explicit flag-on run), `src/core/agents/scripted-ai/arcade-gnarl.test.ts`, `src/core/agents/scripted-ai/arcade-kit-usage.test.ts` (treenoc now a LIVE row), `tests/repo/signature-traps-doc-flags.test.ts` (nine live), `tests/repo/dark-flags-ledger.test.ts` (rows removed). Not done: the 64-seed 2v2 re-measure with the lingers rule (the 2v2 run used 8 seeds); the dedicated Web Audio cue.

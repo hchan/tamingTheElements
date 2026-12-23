@@ -11,10 +11,9 @@ const far = box(900, 300);
 const kite = (self = box(700, 300), opp = far, traps = [sap], hero: string = GNARL_OWNER) => gnarlKiteDir(hero, self, opp, traps, true, true);
 
 describe('gnarlKiteDir', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_GNARL_ON).toBe(false);
-    expect(gnarlKiteDir(GNARL_OWNER, box(700, 300), far, [sap], true)).toBe(0);
-    expect(gnarlKiteDir(GNARL_OWNER, box(700, 300), far, [sap])).toBe(0);
+  it('is live by default (go-live at SIM_VERSION 175)', () => {
+    expect(ARCADE_AI_GNARL_ON).toBe(true);
+    expect(gnarlKiteDir(GNARL_OWNER, box(700, 300), far, [sap])).toBe(gnarlKiteDir(GNARL_OWNER, box(700, 300), far, [sap], true, true));
   });
   it('is 0 with either flag off', () => {
     expect(gnarlKiteDir(GNARL_OWNER, box(700, 300), far, [sap], false, true)).toBe(0);

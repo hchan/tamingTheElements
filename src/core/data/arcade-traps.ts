@@ -315,7 +315,7 @@ export const FLUTTER_COOLDOWN_TICKS = 500;
  * Life GNARL_LIFE_TICKS after arming, cooldown GNARL_COOLDOWN_TICKS, team cap TRAP_TEAM_MAX (2). Lingers rule: a landed whip roots only if the same foe was also in
  * reach at this sapling's previous whip (a hidden StatusId.gnarlMark on the foe, trap-gnarl.ts). Estimates.
  */
-export const GNARLROOT_ENABLED = false;
+export const GNARLROOT_ENABLED = true;
 export const GNARL_OWNER = 'treenoc';
 export const GNARL_REACH_PX = 140;
 export const GNARL_DAMAGE = 8;
