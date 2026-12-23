@@ -30,8 +30,8 @@ describe('mq-add refusal codes vs the runner rc table', () => {
 });
 
 describe('mq-add-guard codes (78 checks, 79 stray) are registered and collision-free', () => {
-  it('are exactly 78, 79, 80 and 81, clear of every other table and of cpu-slot 75-77', () => {
-    expect(MQ_ADD_GUARD_CODES.map((c) => c.code)).toEqual([78, 79, 80, 81]);
+  it('are exactly 78, 79, 80, 81 and 82, clear of every other table and of cpu-slot 75-77', () => {
+    expect(MQ_ADD_GUARD_CODES.map((c) => c.code)).toEqual([78, 79, 80, 81, 82]);
     const others = new Set([...RC_TABLE, ...MQ_ADD_CODES, ...GATE_CODES].map((e) => e.code));
     for (const c of MQ_ADD_GUARD_CODES) expect(others.has(c.code), `${c.name}=${String(c.code)}`).toBe(false);
   });

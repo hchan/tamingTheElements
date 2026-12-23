@@ -167,6 +167,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     main(['collect-and-fix'], deps({ gate: 1 }));
     expect(pushStatus().reason).toMatch(/^gate:commit failed on the tested commit/); // the clean-night status is never replaced by the early-exit one
     expect(pushStatus().gateTail).toContain('FAIL tests/repo/pin.test.ts');
+    expect(pushStatus().gateFails).toContain('FAIL tests/repo/pin.test.ts');
     expect(out).toContain('| FAIL tests/repo/pin.test.ts');
   });
   it('stale target: red gate:commit on an older sha with main ahead and no PC green names the rule, runs no laptop gate and pushes nothing', () => {
@@ -322,5 +323,55 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['report'], deps({}))).toBe(0);
     expect(readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8')).toMatch(/^# .*\n\nPUSHED [0-9a-f]{7} to origin\/main\n/);
     expect(readFileSync(join(dir, 'gate', 'nightly-morning-report.md'), 'utf8')).toContain('untested local commits on main: 0');
+  });
+  describe('load-induced timeout (night 2026-12-23: only "Test timed out" at load1 ~129)', () => {
+    const TIMEOUT_OUT = ' FAIL   core  src/core/a.test.ts > x\nError: Test timed out in 240000ms.\n  FAIL test         2253 s\n';
+    /** Gate answers in order; every other command goes to the shared fake runner. */
+    const withGates = (gates: Array<{ code: number; stdout: string }>, load: number): FixDeps & { load1: () => number } => {
+      const d = deps({});
+      const base = d.run;
+      let i = 0;
+      return {
+        ...d,
+        load1: () => load,
+        run: (cmd, args, cwd, env, t) => {
+          if (`${cmd} ${args.join(' ')}` === 'corepack pnpm gate:commit --full --force') {
+            calls.push('corepack pnpm gate:commit --full --force');
+            const g = gates[Math.min(i++, gates.length - 1)] ?? { code: 0, stdout: '' };
+            return { ...g, stderr: '' };
+          }
+          if (`${cmd} ${args.join(' ')}`.startsWith('corepack pnpm exec vitest run ')) {
+            calls.push(`rerun ${args.slice(4).join(' ')}`);
+            const g = gates[Math.min(i++, gates.length - 1)] ?? { code: 0, stdout: '' };
+            return { ...g, stderr: '' };
+          }
+          return base(cmd, args, cwd, env, t);
+        },
+      };
+    };
+    const reruns = (): string[] => calls.filter((c) => c.startsWith('rerun '));
+    it('a timeout-only red at high load reruns only the timed-out files; a green re-run pushes', () => {
+      main(['collect-and-fix'], withGates([{ code: 1, stdout: TIMEOUT_OUT }, { code: 0, stdout: '' }], 129));
+      expect(gates()).toHaveLength(1);
+      expect(reruns()).toEqual(['rerun src/core/a.test.ts']);
+      expect(pushStatus()).toMatchObject({ pushed: true });
+      expect(out).toContain('load-induced timeout');
+    });
+    it('still red after the one re-run: not pushed, labelled load-induced timeout, one gate and one targeted rerun', () => {
+      main(['collect-and-fix'], withGates([{ code: 1, stdout: TIMEOUT_OUT }], 129));
+      expect(gates()).toHaveLength(1);
+      expect(reruns()).toHaveLength(1);
+      expect(pushStatus().pushed).toBe(false);
+      expect(pushStatus().blockers.join('\n')).toContain('load-induced timeout');
+    });
+    it('the same red on an idle Mac is not retried', () => {
+      main(['collect-and-fix'], withGates([{ code: 1, stdout: TIMEOUT_OUT }], 2));
+      expect(gates()).toHaveLength(1);
+      expect(pushStatus().blockers.join('\n')).not.toContain('load-induced');
+    });
+    it('a real assertion red at high load is not retried', () => {
+      main(['collect-and-fix'], withGates([{ code: 1, stdout: ' FAIL   repo  tests/repo/a.test.ts > x\nAssertionError: no\n' }], 129));
+      expect(gates()).toHaveLength(1);
+    });
   });
 });
