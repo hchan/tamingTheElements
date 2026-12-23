@@ -45,7 +45,8 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<Buffer> {
 }
 
 for (const [element, hero] of FLOORS) {
-  if (when(`fixed-tick shots on the ${element} floor: banner and super`)) test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
+  if (when(`fixed-tick shots on the ${element} floor: banner and super`))
+  test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -60,7 +61,8 @@ for (const [element, hero] of FLOORS) {
   });
 }
 
-if (when(names.mirror)) test(names.mirror, async ({ page }, info) => {
+if (when(names.mirror))
+test(names.mirror, async ({ page }, info) => {
   await open(page, MIRROR[1], MIRROR[1]);
   await page.evaluate('window.__TTE__.arena.step(140)');
   await shot(page, info, `mirror-foe-${MIRROR[0]}`);
@@ -108,7 +110,8 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   throw new Error('the blow never landed');
 }
 
-if (when(names.fan)) test(names.fan, async ({ page }, info) => {
+if (when(names.fan))
+test(names.fan, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -159,7 +162,8 @@ if (when(names.fan)) test(names.fan, async ({ page }, info) => {
 
 // The camera-shake on and off checks live in the streak-fan test (one landHit instead of three; each cost 23-41 s on the PC).
 
-if (when(names.light)) test(names.light, async ({ page }, info) => {
+if (when(names.light))
+test(names.light, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

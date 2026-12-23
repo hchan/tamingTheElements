@@ -23,8 +23,9 @@ describe('headless-tick-pick', () => {
   it('is wired into the spec: every test is gated by the picker', () => {
     const src = readFileSync('tests/e2e/headless-fixed-tick-shots.spec.ts', 'utf8');
     expect(src).toContain("from './support/headless-tick-pick'");
-    expect(src.match(/^\s*if \(when\(.*\)\) test\(/gm)).toHaveLength(4);
-    expect(src.match(/^\s*test\(/gm)).toBeNull();
+    // Each `test(` line (the count tools/ci/e2e-durations.json srcTests records) follows its own `if (when(...))` line.
+    expect(src.match(/^\s*if \(when\(.*\)\)\n\s*test\(/gm)).toHaveLength(4);
+    expect(src.match(/^\s*test\(/gm)).toHaveLength(4);
   });
   it('derives the UTC day and the full-run switches', () => {
     expect(utcDayNumber(new Date('1970-01-02T23:59:59Z'))).toBe(1);
