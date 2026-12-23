@@ -36,7 +36,8 @@ export interface RetryDecision {
 
 export function decidePrecheckRetry(i: RetryInput): RetryDecision {
   const s = i.status;
-  if (!s || s.state !== 'not-run' || !s.reason.startsWith('precheck failed')) return { action: 'skip', line: 'precheck retry: no failed precheck recorded, skip' };
+  // A stale-target skip (2026-12-22: the 23:00 nightly skipped, main 81 past the last green) is cured the same way: main moved, retry on it.
+  if (!s || s.state !== 'not-run' || !(s.reason.startsWith('precheck failed') || s.reason.startsWith('stale target'))) return { action: 'skip', line: 'precheck retry: no failed precheck or stale-target skip recorded, skip' };
   const age = i.now.getTime() - Date.parse(s.finishedAt);
   if (!Number.isFinite(age) || age > PRECHECK_RETRY_MAX_AGE_MS) return { action: 'stop', line: 'precheck retry: failed record is stale, stop' };
   const hour = shiftLocal(i.now, i.localOffsetMin ?? 0).getHours();

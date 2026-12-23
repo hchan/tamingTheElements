@@ -105,5 +105,19 @@ describe('nightly:submit refuses a last-green target too far behind main', () =>
       expect(text).toContain(`target ${TIP.slice(0, 7)} (tip`);
       expect(text).not.toContain('skipped');
     });
+    it('the important tier (what the 23:00 nightly runs) also falls back to the tip in the window (missed night 2026-12-22)', () => {
+      behind = MAX_TARGET_BEHIND_COMMITS + 1;
+      putPrev('pass');
+      submit(at(23), 'important');
+      const text = outs.join('');
+      expect(text).toContain(`window fallback to tip ${TIP.slice(0, 7)}`);
+      expect(text).not.toContain('skipped');
+    });
+    it('a retry after a stale-target skip uses the tip, not the stale green again', () => {
+      behind = MAX_TARGET_BEHIND_COMMITS + 1;
+      writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify(notRunStatus(GREEN, '2026-12-16T06:00:00Z', '2026-12-16T06:00:10Z', null, `stale target ${GREEN.slice(0, 7)} 81 behind main`, '', 'important')));
+      submit(at(0), 'important');
+      expect(outs.join('')).toContain(`target ${TIP.slice(0, 7)} (tip`);
+    });
   });
 });

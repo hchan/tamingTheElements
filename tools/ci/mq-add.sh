@@ -72,6 +72,22 @@ for a in "$@"; do
 done
 mq_cwd="$PWD"
 if [ -z "$branch" ]; then echo "usage: mq-add.sh <branch> [subject]" >&2; exit 64; fi
+# A caller's `timeout N` kills a slow run silently; say so (stderr and the runner log) until the row is written. Slow steps run through mq_bg
+# (background + wait) because sh defers a trap while a foreground child runs.
+echo "mq-add: start $branch" >&2
+mq_child=""
+mq_killed() {
+  [ -n "$mq_child" ] && kill "$mq_child" 2>/dev/null
+  m="mq-add: KILLED $branch before queueing (signal $1); NOT queued"
+  echo "$m" >&2
+  mkdir -p "$mqdir" 2>/dev/null && echo "$m" >> "$runlog" 2>/dev/null
+  exit 143
+}
+trap 'mq_killed TERM' TERM
+trap 'mq_killed INT' INT
+trap 'mq_killed HUP' HUP
+mq_bg() { "$@" & mq_child=$!; wait "$mq_child"; mq_r=$?; mq_child=""; return "$mq_r"; }
+mq_root_tsx() { cd "$root" && corepack pnpm -s exec tsx "$@"; }
 repo="$PWD"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 if [ ! -f "$root/tools/ci/mq-add-guard.ts" ]; then
@@ -83,7 +99,7 @@ if ! command -v corepack >/dev/null 2>&1; then
   exit 70
 fi
 # Refuse a branch that already has a row in the queue (exit 4): guard "dup" mode, after the runner checks so a missing corepack still exits 70.
-(cd "$(dirname "$0")/../.." && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts dup "$branch" ${fixfield:+--fix "$subject"})
+mq_bg mq_root_tsx tools/ci/mq-add-guard.ts dup "$branch" ${fixfield:+--fix "$subject"}
 drc=$?
 # 100 = the queued row was upgraded to --fix in place (guard dup --fix): done, nothing more to queue.
 [ "$drc" = 100 ] && exit 0
@@ -97,21 +113,21 @@ fi
 # it must NOT fail open: a missing runner, missing file or crash exits non-zero and nothing is queued.
 # Merge main into a behind branch first (tools/ci/mq-add-merge-main.ts): a stale branch would fail the runner with rc=20.
 # A conflict or a dirty worktree aborts and queues nothing (exit 4). Never touches the main checkout.
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-merge-main.ts "$branch" "$mq_cwd")
+mq_bg mq_root_tsx tools/ci/mq-add-merge-main.ts "$branch" "$mq_cwd"
 mrc=$?
 [ "$mrc" = 0 ] || exit "$mrc"
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts guard "$branch" "$repo")
+mq_bg mq_root_tsx tools/ci/mq-add-guard.ts guard "$branch" "$repo"
 grc=$?
 if [ "$grc" != 0 ]; then
   echo "mq-add: guard failed (exit $grc) for $branch; it is NOT queued" >&2
   exit "$grc"
 fi
 # Stale-base check (after the guard so a missing runner still exits 70): rc 74 when the fork point is too far behind main.
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-stale-base.ts "$branch" "$repo")
+mq_bg mq_root_tsx tools/ci/mq-add-stale-base.ts "$branch" "$repo"
 src=$?
 [ "$src" = 0 ] || exit "$src"
 # Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 78 refuses).
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo" "$subject")
+mq_bg mq_root_tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo" "$subject"
 crc=$?
 if [ "$crc" != 0 ]; then
   echo "mq-add: checks failed (exit $crc) for $branch; it is NOT queued" >&2
@@ -127,6 +143,8 @@ git diff --diff-filter=D --name-only "main...$branch" -- 2>/dev/null | grep '\.t
 [ "$?" = 0 ] || exit 9
 # Refuse a branch whose tests/repo test runs git init without the identity helper (rc=21 after merge otherwise).
 if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-identity-precheck.ts" "$branch") || exit 3; fi
+# Queue write below: clear the trap just before it, so a signal during the write cannot claim "NOT queued" for a row that may exist.
+trap - TERM INT HUP
 if [ -n "$front" ]; then
   before=$([ -f "$queue" ] && grep -c . "$queue" || echo 0)
   if ! (cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-queue-front.ts "$queue" "$branch" "$subject$fixfield" >/dev/null); then

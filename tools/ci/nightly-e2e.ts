@@ -38,7 +38,7 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -104,8 +104,8 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
   if (tipRes.code !== 0 || !SHA_RE.test(tip)) return fail('', tipRes.code, 'git rev-parse main failed');
   const tin = targetInput(d, tip, tier);
   let target = chooseTarget(tin);
-  const inWindow = tier === 'full' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
-  const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run'; // PC gate frozen in the window: resubmit on the newest green
+  const inWindow = tier !== 'rest' && inNightlyWindow(d.now(), d.localOffsetMin?.() ?? 0);
+  const resume = inWindow && readStatus(d.statusDir)?.state === 'not-run' && !readStatus(d.statusDir)?.reason.startsWith('stale target'); // PC gate frozen in the window: resubmit on the newest green
   const stale = opts.allowStale || resume ? undefined : staleTarget(target, tin.commitsBehind, inWindow);
   if (stale?.action === 'skip') { d.out(`nightly: skipped: ${stale.line}; wait for the PC gate on main (--allow-stale overrides)\n`); return fail(target.sha, null, stale.reason); }
   if (stale) { target = chooseTarget({ ...tin, mode: 'tip' }); d.out(`nightly: ${stale.line}; window fallback to tip ${target.sha.slice(0, 7)} (PC gate frozen 22:30-07:00)\n`); }
@@ -309,7 +309,7 @@ export function collect(d: Deps): number {
   if (died.length > 0) {
     try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   }
-  if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`));
+  if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`), spawnRun);
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
   if (isJobLost(next)) submitRetryOn(d, tierOf(next));
