@@ -401,7 +401,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
-  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas`);
+  if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing; a closed known-red entry also drops its file from the important set, so compare \`tsx tools/ci/e2e-nightly-set.ts important\` at both shas; if the file sets match, a trim merged tests inside a spec (legit): diff \`playwright test --list <important files>\` at both shas (the 199 to 197 drop of 2026-12-23 was arcade-super merging 3 tests into 1)`);
   if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
   for (const t of s.flaky) if (t.excerpt) out.push(`    flaky ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${excerptLine(t)}`);
