@@ -11,7 +11,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pidAlive } from './browser-slot';
-import { defaultEvidencePath, explain as explainEvidence, readEvidence } from './evidence';
+import { defaultEvidencePath, explain as explainEvidence } from './evidence';
+import { readEvidenceReclassified } from './evidence-reclassify';
 import { gitCommonDirOrExit } from './git-common-dir';
 import { fileAlarmWriter, type AlarmWriter } from './nightly-alarm';
 import { readPcStatus } from './nightly-case-a';
@@ -177,7 +178,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
     },
     explain: (sha) => {
       const tree = git('rev-parse', `${sha}^{tree}`).stdout.trim();
-      return explainEvidence({ sha, tree }, readEvidence(defaultEvidencePath(common)));
+      return explainEvidence({ sha, tree }, readEvidenceReclassified(defaultEvidencePath(common), repo));
     },
     // Subprocess only: red-reverify-run.ts is owned by another work package; exit 0 = evidence recorded.
     reverify: (deadline) => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/red-reverify-run.ts', ...(deadline ? ['--deadline'] : [])], { cwd: repo, stdio: 'inherit', timeout: REVERIFY_TIMEOUT_MS, killSignal: 'SIGKILL' }).status === 0,

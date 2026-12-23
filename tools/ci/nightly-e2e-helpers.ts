@@ -7,11 +7,11 @@ export { collectRestamp } from './e2e-restamp';
 import { exitToResult } from './exit-result';
 import { redact } from './redact';
 import type { Verdict } from './result';
-import { appendHistory, parseResults, reconcileStatus, validateStatus, type NightlyStatus, type NightlyTier } from './nightly-status';
+import { appendHistory, parseResults, reclassifyStatus, reconcileStatus, validateStatus, type KnownRed, type NightlyStatus, type NightlyTier } from './nightly-status';
 
 export const statusPath = (dir: string): string => join(dir, 'nightly-status.json');
 export const historyPath = (dir: string): string => join(dir, 'nightly-history.jsonl');
-export function readStatus(dir: string): NightlyStatus | undefined {
+export function readStatus(dir: string, known?: readonly KnownRed[]): NightlyStatus | undefined {
   try {
     const st = validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
     if (!st) return undefined;
@@ -21,7 +21,8 @@ export function readStatus(dir: string): NightlyStatus | undefined {
     } catch {
       results = undefined;
     }
-    return reconcileStatus(st, results);
+    const rec = reconcileStatus(st, results);
+    return known ? reclassifyStatus(rec, known) : rec;
   } catch {
     return undefined;
   }

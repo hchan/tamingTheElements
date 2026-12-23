@@ -164,6 +164,19 @@ export function unrecordedFailures(failed: readonly TestRef[], known: readonly K
   return failed.filter((t) => !known.some((k) => same(t.file, k.file) && t.title.includes(k.titleIncludes)));
 }
 
+/**
+ * Read-time reclassification: re-match a red status's stored failures against the CURRENT known-red list (the stored file is not rewritten).
+ * `unrecorded` and `counts.knownRed` are recomputed from `failed`; a status whose listed failures do not add up to counts.failed is left alone.
+ */
+export function reclassifyStatus(s: NightlyStatus, known: readonly KnownRed[]): NightlyStatus {
+  if (s.state !== 'red') return s;
+  const listed = s.failed.reduce((n, t) => n + (t.times ?? 1), 0);
+  if (s.counts !== undefined && listed !== s.counts.failed) return s;
+  const unrecorded = unrecordedFailures(s.failed, known);
+  const unrecordedN = unrecorded.reduce((n, t) => n + (t.times ?? 1), 0);
+  return { ...s, unrecorded, ...(s.counts ? { counts: { ...s.counts, knownRed: s.counts.failed - unrecordedN } } : {}) };
+}
+
 /** One entry per file+title; collapsed repeats are kept as `times` so the list still adds up to the raw counts. */
 export function dedupeByTitle<T extends TestRef>(refs: readonly T[]): T[] {
   const byKey = new Map<string, { ref: T; n: number; others: string[] }>();
