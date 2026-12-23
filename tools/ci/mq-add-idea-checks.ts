@@ -4,6 +4,8 @@
  * Pure core with injected runners; `realRunners` spawns with a timeout.
  */
 import { spawnSync } from 'node:child_process';
+import { ideaNotMovedMessage } from './merge-queue-ideas';
+import { isEvidenceOnly } from './merge-queue-evidence-only';
 
 export const IDEA_CHECK_TESTS = ['tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/e2e-idea-paths.test.ts'] as const;
 

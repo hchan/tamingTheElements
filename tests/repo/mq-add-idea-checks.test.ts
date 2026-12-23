@@ -1,5 +1,9 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { IDEA_CHECK_TESTS, failingLine, ideaChecks, type IdeaCheckRunners } from '../../tools/ci/mq-add-idea-checks';
+import { gitInit } from './helpers/git-fixture';
+import { IDEA_CHECK_TESTS, brainstormSubjectRefusal, failingLine, ideaChecks, type IdeaCheckRunners } from '../../tools/ci/mq-add-idea-checks';
 
 const ok = { status: 0, output: '' };
 const mk = (lint = ok, vt = ok, calls: string[] = []): IdeaCheckRunners => ({
@@ -40,5 +44,30 @@ describe('mq-add idea checks', () => {
   });
   it('failingLine falls back to the first line', () => {
     expect(failingLine('a\nb')).toBe('a');
+  });
+});
+
+describe('mq-add brainstorm subject refusal', () => {
+  const repoDir = mkdtempSync(join(resolve('.scratch'), 'mq-bs-'));
+  const sh = (...a: string[]): void => { execFileSync('git', a, { cwd: repoDir, stdio: 'ignore', timeout: 30_000 }); };
+  const onTip = (slug: string): boolean => spawnSync('git', ['cat-file', '-e', `HEAD:ideas/brainstorm/${slug}.md`], { cwd: repoDir, timeout: 30_000 }).status === 0;
+  mkdirSync(join(repoDir, 'ideas/brainstorm'), { recursive: true });
+  mkdirSync(join(repoDir, 'ideas/done'), { recursive: true });
+  writeFileSync(join(repoDir, 'ideas/brainstorm/open-one.md'), 'x\n');
+  writeFileSync(join(repoDir, 'ideas/done/done-one.md'), 'x\n');
+  gitInit(repoDir);
+  sh('add', '-A'); sh('commit', '-qm', 'init');
+  const code = ['tools/ci/x.ts'];
+
+  it('refuses a subject naming a brainstorm idea on the tip, with the fix hint', () => {
+    const msg = brainstormSubjectRefusal('b', 'Merge Thing (open-one)', code, onTip);
+    expect(msg).toContain('REFUSED b');
+    expect(msg).toContain('ideas/brainstorm/open-one.md');
+    expect(msg).toContain('WP id of its own');
+  });
+  it('passes a done idea, an unknown slug, and an evidence-only branch', () => {
+    expect(brainstormSubjectRefusal('b', 'Merge Thing (done-one)', code, onTip)).toBeUndefined();
+    expect(brainstormSubjectRefusal('b', 'Merge Thing (no-such-idea)', code, onTip)).toBeUndefined();
+    expect(brainstormSubjectRefusal('b', 'Merge Thing (open-one)', ['ideas/done/open-one.md'], onTip)).toBeUndefined();
   });
 });
