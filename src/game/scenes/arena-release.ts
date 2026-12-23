@@ -23,7 +23,6 @@ export function releaseGame(game: Phaser.Game, mode: ReleaseMode = 'destroy'): P
     game.events.once('destroy', () => { resolve(); });
   });
   teardown.settled = Promise.all([teardown.settled, done]).then(() => undefined);
-  game.loop.sleep();
   if (mode === 'lose') lose();
   game.destroy(true);
   return done;
