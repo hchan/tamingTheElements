@@ -16,6 +16,7 @@ const step = (page: Page, n: number, cmds = [0, 0]): Promise<unknown> => page.ev
 /** One Super press, then idle ticks: a hit-stop may hold the press in the buffer before the chain fires. */
 const press = async (page: Page): Promise<void> => { await step(page, 1, [SUPER, 0]); await step(page, 4); };
 const cutName = async (page: Page): Promise<string | undefined> => (await page.evaluate<{ name: string } | undefined>('window.__TTE__.arena.superFx()'))?.name;
+const banner = async (page: Page): Promise<string> => (await page.evaluate<{ banner: string }>('window.__TTE__.arena.fx()')).banner;
 const heroOf = async (page: Page): Promise<number> => (await characters(page, 0))[0]?.id ?? -1;
 
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
@@ -55,6 +56,7 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   const at = await page.evaluate<number>('window.__TTE__.arena.characters().find((c) => c.team === 0).x');
   expect(Math.abs(at - 300), 'at the caster spot').toBeLessThan(80);
   await expect.poll(async () => { const n = await cutName(page); return n !== undefined && n !== cut1; }, { message: 'link 2 shows its own cut-in' }).toBe(true);
+  await expect.poll(() => banner(page), { message: 'link 2 shows the HYPER x2 counter' }).toBe('HYPER x2');
   const cut2 = await cutName(page);
   await step(page, AFTER_FREEZE);
 
@@ -63,6 +65,7 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   const third = await heroOf(page);
   expect(new Set([first, second, third]).size, 'three distinct heroes in the chain').toBe(3);
   await expect.poll(async () => { const n = await cutName(page); return n !== undefined && n !== cut2; }, { message: 'link 3 shows its own cut-in' }).toBe(true);
+  await expect.poll(() => banner(page), { message: 'link 3 shows the TEAM HYPER counter' }).toBe('TEAM HYPER');
   await shot(page, info, 'delayed-hyper-team-chain');
   // Three bars spent from a full 3000 (hits may have refilled a little): under one bar is left.
   expect((await page.evaluate<[number, number]>('window.__TTE__.arena.fx().meter'))[0]).toBeLessThan(1000);

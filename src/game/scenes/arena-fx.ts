@@ -42,6 +42,7 @@ export function createArenaFx(d: ArenaFxDeps): EventFx {
         view.forEachCharacter((c) => { if (c.id === id) sprite = c.sprite; });
         return sprite;
       },
+      () => getPrefs().reduceMotion,
     ),
     { reducedMotion: () => getPrefs().reduceMotion, arcade, elementOf: (id) => pool.peek(id)?.element, maxLifeOf: (id) => world.state.maxHp[id], sfx: playSfx },
   );
