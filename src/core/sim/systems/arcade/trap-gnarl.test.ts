@@ -8,6 +8,9 @@ import { advanceGameClock, now } from '../../clock';
 import { EventSink, SimEventKind } from '../../events';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
+import { StatusId } from '../status';
+import { createRenderView } from '../../view';
+import { restoreState, snapshotState } from '../../state';
 import { ARCADE_E, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
 import type { SimWorld } from '../../world';
 import { Press } from './buffer';
@@ -143,5 +146,78 @@ describe('Gnarlroot (Treenoc slot 3, dark flag)', () => {
     run(w, false);
     run(x, false);
     expect(hash(w.state)).toBe(hash(x.state));
+  });
+
+  /** Runs one whip window (GNARL_WHIP_TICKS ticks): the foe is in reach on the whip tick only when `inReach`; returns whether a root is active after it. */
+  function whipAt(w: SimWorld, inReach: boolean): boolean {
+    const s = w.state;
+    const hp = s.hp[1] ?? 0;
+    for (let i = 0; i < GNARL_WHIP_TICKS; i++) {
+      if (i === 0 && inReach) moveFoeIn(w, 40); else { s.x[1] = A(w, TrapF.x) + 600; s.y[1] = A(w, TrapF.y); }
+      run(w, true);
+      if (i === 0) whipHp = hp - (s.hp[1] ?? 0);
+      const rooted = (s.arcade[ARCADE_E + ArcadeE.rootUntil] ?? 0) > now(s);
+      if (i === 0) whipRoot = rooted;
+      advanceGameClock(s);
+    }
+    return whipRoot;
+  }
+  let whipHp = 0;
+  let whipRoot = false;
+
+  it('lingers (a): in at whip 0, out at 1, in at 2 -> whipped, not rooted', () => {
+    const w = armed();
+    whipAt(w, true);
+    whipAt(w, false);
+    whipAt(w, true);
+    expect(whipHp).toBeGreaterThan(0);
+    expect(whipRoot).toBe(false);
+  });
+
+  it('lingers (b): out at 0, in at 1 and 2 -> no root at 1, root at 2', () => {
+    const w = armed();
+    whipAt(w, false);
+    whipAt(w, true);
+    expect(whipHp).toBeGreaterThan(0);
+    expect(whipRoot).toBe(false);
+    whipAt(w, true);
+    expect(whipRoot).toBe(true);
+  });
+
+  it('lingers (d): snapshot after whip 1, restore, rerun -> same root tick and hash', () => {
+    const w = armed();
+    whipAt(w, true);
+    const snap = snapshotState(w.state);
+    const first = whipAt(w, true);
+    const h1 = hash(w.state);
+    restoreState(w.state, snap);
+    const second = whipAt(w, true);
+    expect(second).toBe(first);
+    expect(first).toBe(true);
+    expect(hash(w.state)).toBe(h1);
+  });
+
+  it('lingers (e): the mark is stored on the foe but never yielded by forEachStatus', () => {
+    const w = armed();
+    whipAt(w, true);
+    const marks = (): number => { let n = 0; for (let i = 0; i < 8; i++) if ((w.state.status[(1 * 8 + i) * 5] ?? 0) === StatusId.gnarlMark) n++; return n; };
+    expect(marks()).toBe(1);
+    const seen: number[] = [];
+    createRenderView(w).forEachStatus(1, (st) => seen.push(st.id), true);
+    expect(seen).not.toContain(StatusId.gnarlMark);
+  });
+
+  it('flag off: a foe in reach for 200 ticks hashes equal to the default run and never carries status 25', () => {
+    const w = duel(); plant(w, false);
+    const x = duel(); plant(x);
+    for (let i = 0; i < 200; i++) {
+      for (const q of [w, x]) { q.state.x[1] = A(q, TrapF.x) + 40; q.state.y[1] = A(q, TrapF.y); }
+      run(w, false);
+      stepTraps(x, new EventSink(now(x.state)));
+      advanceGameClock(w.state); advanceGameClock(x.state);
+      expect(hash(w.state)).toBe(hash(x.state));
+      for (let k = 0; k < 8; k++) expect(w.state.status[(8 + k) * 5]).not.toBe(StatusId.gnarlMark);
+    }
+    expect(GNARLROOT_ENABLED).toBe(false);
   });
 });

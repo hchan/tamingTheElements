@@ -127,7 +127,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 ## Optimistic merge
 
-`merge:queue` safety (2026-11-28): when the post-merge check fails, the failing step is re-run on the pre-merge parent (throwaway worktree
+`merge:queue` safety (2026-11-28): when the post-merge check fails, the failing step is re-run on the pre-merge parent (persistent worktree, reset per use, mq-reuse-merge-worktree-1223
 in `.scratch/merge-queue-parent`). Passes there: the merge introduced the red, so it is undone with `git reset --hard <pre>` (only if HEAD is
 still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is printed with the output tail, and the exit code is **7**.
 Fails there too: the merge stays and the message says pre-existing. Repo-test guard (2026-12-17, four cross-test reds landed that day):

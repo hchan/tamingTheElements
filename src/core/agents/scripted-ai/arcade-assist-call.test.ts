@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { AssistKind } from '../../data/arcade-assist';
 import { ASSIST_AI_RANGE_PX } from '../../data/arcade-assist';
 import { RoundPhase } from '../../data/arcade';
 import { Cmd } from '../../sim/commands';
@@ -57,5 +58,38 @@ describe('assistCall (dark)', () => {
     expect(on(AI_EASY)).toBe(0);
     expect(on(AI_NORMAL)).toBe(Cmd.assist);
     expect(on(AI_HARD)).toBe(Cmd.assist);
+  });
+});
+
+describe('assistCall per kind (S12b)', () => {
+  const at = (kind: AssistKind | undefined, oppX: number, oppY = 300, selfHp = 100): number => {
+    const v = view({ ...READY, assist: { ...obs(), ...(kind !== undefined && { kind }) } }, 0, { ...fighter(200, 300), hp: selfHp }, fighter(oppX, oppY));
+    return assistCall(AI_HARD, v, arc(v), 0, true);
+  };
+  const CLOSE = 300; // centre distance 100
+  const MID = 600; // centre distance 400
+  it('pressure: only up close', () => {
+    expect(at('pressure', CLOSE)).toBe(Cmd.assist);
+    expect(at('pressure', MID)).toBe(0);
+  });
+  it('projectile and trap: only at range, inside the call range', () => {
+    for (const k of ['projectile', 'trap'] as const) {
+      expect(at(k, MID), k).toBe(Cmd.assist);
+      expect(at(k, CLOSE), k).toBe(0);
+      expect(at(k, 200 + ASSIST_AI_RANGE_PX + 1), k).toBe(0);
+    }
+  });
+  it('antiAir: only when the foe is airborne', () => {
+    expect(at('antiAir', 400, 150)).toBe(Cmd.assist);
+    expect(at('antiAir', 400, 300)).toBe(0);
+  });
+  it('heal: only when the caller is low, at any distance', () => {
+    expect(at('heal', 2000, 300, 40)).toBe(Cmd.assist);
+    expect(at('heal', CLOSE, 300, 100)).toBe(0);
+    expect(at('heal', CLOSE, 300, 50)).toBe(0);
+  });
+  it('no kind in the view keeps the generic S12 rule', () => {
+    expect(at(undefined, CLOSE)).toBe(Cmd.assist);
+    expect(at(undefined, MID)).toBe(Cmd.assist);
   });
 });

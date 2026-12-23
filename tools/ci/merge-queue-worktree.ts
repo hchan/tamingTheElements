@@ -1,9 +1,10 @@
 /** Worktree helpers of `merge:queue` (moved out of merge-queue.ts, no behaviour change): stale-fork rebase with ledger/ideas auto-resolve, and post-merge worktree removal. */
 import { spawnSync, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, basename, resolve } from 'node:path';
 import { busyFromLsof, cleanupPlan, OWED_LEDGER, parseMergeTreeConflicts, resolveIdeasRebase, resolveLedgerConflict, type RefreshResult } from './merge-queue-pure';
 import type { Args } from './merge-queue-args';
+import { syncCleanTree, type TreeGit } from './clean-tree-test';
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
 
@@ -132,4 +133,18 @@ export function removeBranchWorktree(args: Args, common: string): string {
   if (rm.status !== 0) return `kept ${path} (git worktree remove failed: ${rm.stderr.trim()})`;
   const br = spawnSync('git', ['branch', '-d', args.branch], { encoding: 'utf8' });
   return `removed ${path} (${plan.reason}${archived}); branch ${br.status === 0 ? 'deleted (merged)' : 'kept'}`;
+}
+
+/**
+ * The persistent detached worktree `dir` that merge:queue re-runs baselines in (runOnParent): moved to `sha` by syncCleanTree
+ * (checkout --detach --force + clean -fdx -e node_modules when it exists, a fresh `worktree add` only when missing or broken) instead of
+ * adding and removing a 16k-file worktree per call. node_modules is symlinked to `root`'s. Safe without its own lock: merge:queue holds the merge lock.
+ */
+export function prepareParentTree(root: string, dir: string, sha: string, g?: TreeGit): 'reused' | 'added' {
+  mkdirSync(dirname(dir), { recursive: true });
+  const how = syncCleanTree(root, dir, sha, g);
+  const nm = resolve(dir, 'node_modules');
+  const present = ((): boolean => { try { lstatSync(nm); return true; } catch { return false; } })();
+  if (!present && existsSync(resolve(root, 'node_modules'))) symlinkSync(resolve(root, 'node_modules'), nm);
+  return how;
 }
