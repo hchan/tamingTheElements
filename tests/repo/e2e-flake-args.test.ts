@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { noReportLine, parseArgs } from '../../tools/ci/e2e-flake';
+import { noReportLine, parseArgs, reportEnv } from '../../tools/ci/e2e-flake';
+
+describe('e2e-flake reportEnv (e2e-result-fetch-exit2-1223)', () => {
+  it('overrides a PLAYWRIGHT_JSON_OUTPUT_FILE the PC job exported, so the report lands where loadReport reads', () => {
+    const env = reportEnv({ PLAYWRIGHT_JSON_OUTPUT_FILE: '/job/out/results.json', KEEP: '1' }, '/job/out/e2e-flake-1.json');
+    expect(env['PLAYWRIGHT_JSON_OUTPUT_FILE']).toBe('/job/out/e2e-flake-1.json');
+    expect(env['PLAYWRIGHT_JSON_OUTPUT_NAME']).toBe('/job/out/e2e-flake-1.json');
+    expect(env['KEEP']).toBe('1');
+  });
+});
 
 describe('e2e-flake parseArgs', () => {
   it('rejects --summary-json followed by a flag', () => {
