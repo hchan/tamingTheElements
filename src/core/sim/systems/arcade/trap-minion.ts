@@ -1,10 +1,13 @@
 import { MINIONS_DEFAULT, type MinionRow } from '../../../data/arcade-minions';
-import { TRAP_BOX_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
+import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
+import { dir8FromSigns } from '../../../math/dir8';
 import { controlledId } from '../movement';
+import { applyArcadeHit, TRAP_BOMB_DEF } from './hit';
+import { isInvulnerable } from './stun';
 import { minionRowOf } from './trap-minion-row';
 
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
@@ -12,7 +15,7 @@ const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot
 export { minionRowOf };
 
 /**
- * Pure strike rhythm (dark: stepMinion does not call it yet): true on every `row.strikeEvery`-th tick after `armTick`, never on the arming
+ * Pure strike rhythm (called by stepMinion): true on every `row.strikeEvery`-th tick after `armTick`, never on the arming
  * tick itself and never for a row with no strike interval or no damage.
  */
 export function minionStrikeDue(armTick: number, nowTick: number, row: MinionRow | undefined): boolean {
@@ -34,7 +37,7 @@ function end(s: SimState, sink: EventSink, slot: number, reason: number): void {
 /**
  * One minion tick (the caller routes only `TrapKind.minion` slots here). In order: the owner at 0 hp ends it (`doused`); on the arming
  * tick it emits `trapArmed`; before arming or outside the fight it stops; at `endAt` it ends (`timeout`); else, when its row's `chase`
- * is on, it steps up to `stepPx` per axis toward the foe's centre (integer maths, clamped to the arena). It deals no damage yet. On the arming tick `armAt` becomes -hp (row hp, 1 when the row is missing).
+ * is on, it steps up to `stepPx` per axis toward the foe's centre (integer maths, clamped to the arena). Then `strikeFoe` applies the touch strike. On the arming tick `armAt` becomes -hp (row hp, 1 when the row is missing).
  */
 export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): void {
   const s = world.state;
@@ -60,7 +63,16 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
   }
   const row = minionRowOf(s, owner, minions);
   const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
-  if (foe < 0 || !row || row.chase === 0) return;
+  if (foe < 0 || !row) return;
+  if (row.chase !== 0) chaseFoe(world, slot, row, foe);
+  strikeFoe(world, sink, slot, row, foe, owner);
+}
+
+/** Steps the minion in `slot` up to `row.stepPx` per axis toward `foe`'s centre (integer maths), clamped to the arena. */
+function chaseFoe(world: SimWorld, slot: number, row: MinionRow, foe: number): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
   const ar = world.arena;
   const x = a[b + TrapF.x] ?? 0;
   const y = a[b + TrapF.y] ?? 0;
@@ -68,6 +80,27 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
   const dy = Math.trunc((s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (y + TRAP_BOX_PX / 2));
   a[b + TrapF.x] = Math.min(Math.max(x + Math.min(Math.max(dx, -row.stepPx), row.stepPx), ar.x), ar.x + ar.w - TRAP_BOX_PX);
   a[b + TrapF.y] = Math.min(Math.max(y + Math.min(Math.max(dy, -row.stepPx), row.stepPx), ar.y), ar.y + ar.h - TRAP_BOX_PX);
+}
+
+/**
+ * Touch strike: on each `strikeEvery`-th tick after arming (the arming tick is `endAt - row.life`) a foe whose box overlaps the minion's
+ * box inflated by TRAP_TRIGGER_PX takes `row.damage` through the same hit path as the Ember Moth (invulnerable foes are skipped).
+ */
+function strikeFoe(world: SimWorld, sink: EventSink, slot: number, row: MinionRow, foe: number, owner: number): void {
+  const s = world.state;
+  const a = s.arcade;
+  const b = slotBase(slot);
+  if (!minionStrikeDue((a[b + TrapF.endAt] ?? 0) - row.life, now(s), row) || isInvulnerable(s, foe)) return;
+  const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
+  const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
+  const half = (TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX) / 2;
+  const fx = s.x[foe] ?? 0;
+  const fy = s.y[foe] ?? 0;
+  if (!(fx < cx + half && cx - half < fx + (s.w[foe] ?? 0) && fy < cy + half && cy - half < fy + (s.h[foe] ?? 0))) return;
+  const dx = fx + (s.w[foe] ?? 0) / 2 - cx;
+  const dy = fy + (s.h[foe] ?? 0) / 2 - cy;
+  const d = dir8FromSigns(Math.abs(dx) * 2 <= Math.abs(dy) ? 0 : dx, Math.abs(dy) * 2 <= Math.abs(dx) ? 0 : dy);
+  applyArcadeHit(world, sink, owner, owner, foe, row.damage, TRAP_BOMB_DEF, d >= 0 ? d : (a[b + TrapF.team] ?? 0) === 0 ? 0 : 4);
 }
 
 /** Takes `damage` (whole number, at least 1) off the armed minion in `slot`; ends it `broken` at 0. */
