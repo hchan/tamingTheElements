@@ -122,6 +122,7 @@ export const MQ_ADD_ROLLED_BACK_MERGE = 80;
 export const MQ_ADD_SIM_DARK_BREACH = 81;
 export const MQ_ADD_ORPHAN_SPEC = 82;
 export const MQ_ADD_ROLLED_BACK_CARRY = 83;
+// 84 is check:pc's (not mq-add's): a changed e2e spec has a stale `srcTests` row in e2e-durations.json (tools/ci/check-pc-srctests.ts, CHECK_PC_STALE_SRCTESTS); keep 84 free here.
 export const MQ_ADD_TOUCHED_GUARDS = 85;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
