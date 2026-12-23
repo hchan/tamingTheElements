@@ -142,7 +142,7 @@ describe('status', () => {
     await status(d);
     const text = lines.join('');
     expect(text).toContain('pc-gate: red sha aaaaaaa lastGreen - failed t.test.ts\n');
-    expect(text).toContain('last submit priority high, queue place queued');
+    expect(text).toContain('last submit priority high, queue place done (red, collected 12:00)');
     expect(text).toContain('failures from raw-9 on aaaaaaa');
     expect(text).toContain('  tests/x.test.ts:3 boom');
     expect(text).not.toContain('STALE');
@@ -158,6 +158,14 @@ describe('status', () => {
     const { d, lines } = deps({ queue: { ready: () => Promise.resolve(true), ahead: () => Promise.reject(new Error('x')) } as unknown as Deps['queue'] });
     await status(d);
     expect(lines.join('')).toContain('queue place running (stale)');
+  });
+  it('red collected status with stored running never says running', async () => {
+    write({ state: 'red', sha: A, rawId: 'raw-9', sentPriority: 'top', queuePlace: 'running', failure, updatedAt: NOON.toISOString() });
+    const { d, lines } = deps();
+    await status(d);
+    const line = lines.find((l) => l.includes('queue place')) ?? '';
+    expect(line).not.toContain('running');
+    expect(line).toContain('queue place done (red, collected 12:00)');
   });
   it('queuePlaceText formats live, stale and unknown', () => {
     expect(queuePlaceText('running', 0)).toBe('running');
