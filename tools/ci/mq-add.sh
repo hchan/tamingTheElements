@@ -15,6 +15,7 @@
 # commits behind main, naming the branch, the distance, the limit and the fix (git -C <worktree> merge main); no auto-merge.
 # Refuses (exit 83, MQ_ADD_ROLLED_BACK_CARRY, tools/ci/mq-add-rolled-back-carry.ts) a branch whose diff carries file content of a merge the queue rolled back.
 # Refuses (exit 82, MQ_ADD_ORPHAN_SPEC, tools/ci/mq-add-orphan-precheck.ts) a branch adding a tests/e2e spec that no touched-specs.json rule reaches (naming the spec and the file to edit).
+# Refuses (exit 84, MQ_ADD_TOUCHED_GUARDS, tools/ci/mq-add-guards-precheck.ts) a branch whose touched tests/repo guards (plus four always-run ones) are red; 60 s cap; MQ_ADD_SKIP_GUARDS=1 skips.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
 mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"
@@ -167,6 +168,8 @@ if [ -f "$root/tools/ci/mq-add-identity-precheck.ts" ]; then (cd "$repo" && "$ro
 if [ -f "$root/tools/ci/mq-add-orphan-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-orphan-precheck.ts" "$branch") || exit $?; fi
 # Refuse (exit 83, MQ_ADD_ROLLED_BACK_CARRY, tools/ci/mq-add-rolled-back-carry.ts) a branch whose diff still holds file content from a merge the queue rolled back (MQ_ADD_ALLOW_ROLLED_BACK_CARRY=1 overrides).
 if [ -f "$root/tools/ci/mq-add-rolled-back-carry.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-rolled-back-carry.ts" "$branch") || exit $?; fi
+# Refuse (exit 84, MQ_ADD_TOUCHED_GUARDS, tools/ci/mq-add-guards-precheck.ts) when a tests/repo guard mapped to the changed files is red (rc=7 after hours in the queue otherwise).
+if [ -f "$root/tools/ci/mq-add-guards-precheck.ts" ]; then (cd "$repo" && "$root/node_modules/.bin/tsx" "$root/tools/ci/mq-add-guards-precheck.ts" "$branch") || exit $?; fi
 # Queue write below: clear the trap just before it, so a signal during the write cannot claim "NOT queued" for a row that may exist.
 trap - TERM INT HUP
 if [ -n "$front" ]; then
