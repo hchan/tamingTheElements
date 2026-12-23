@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // e2e-30min-cheaper-boot-1221 S1: where does one page boot spend its time under SwiftShader? Measurement spec (P2, like
 // gpu-layer-cost): boots the menu and the arena demo 3 times each and prints a per-phase table (ms) as BOOT-PROFILE lines and
@@ -85,7 +86,7 @@ function summarise(s: Snap, readyKey: string): Row {
 async function boot(page: Page, url: string, ready: string, readyKey: string): Promise<Row> {
   await page.addInitScript(INIT);
   await page.goto(url);
-  await page.waitForFunction(ready);
+  await waitFor(page, `boot ready (${readyKey})`, ready);
   const s = await page.evaluate<Snap>(SNAP);
   return summarise(s, readyKey);
 }
