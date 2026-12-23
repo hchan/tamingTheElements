@@ -10,7 +10,6 @@ import { repoRoot as ROOT } from './helpers/repo-root';
  */
 const NOT_YET_MIGRATED: readonly string[] = [
   'ability-cue-shots.spec.ts',
-  'support/frames-tick.ts',
   'action-bar-groups.spec.ts',
   'arcade-blast-blocked-shot.spec.ts',
   'arcade-defence.spec.ts',
@@ -86,6 +85,9 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'stage-ambient.spec.ts',
   'stage-noise-shot.spec.ts',
   'status-dot-hot.spec.ts',
+  'status-fx.spec.ts',
+  'status-ring-water-slow.spec.ts',
+  'status-ring.spec.ts',
   'super-band.spec.ts',
   'tag-bench-cooldown-shot.spec.ts',
   'tag-dmg-number-shot.spec.ts',
