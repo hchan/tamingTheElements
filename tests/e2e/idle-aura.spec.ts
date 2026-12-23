@@ -55,8 +55,11 @@ const RACES: readonly [string, string][] = [
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 /** Several frames: a toggle only shows once Phaser has drawn it, and under load (parallel agents) two rAFs can pass before that. */
 const settle = async (page: Page): Promise<void> => {
-  for (let i = 0; i < 4; i++) await frames(page);
+  await page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n >= 6 ? r(undefined) : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 };
+/** N drawn frames in one round trip (one rAF each, not two per await). */
+const draw = (page: Page, n: number): Promise<unknown> =>
+  page.evaluate(`new Promise((r) => { let n = 0; const f = () => (++n >= ${String(n)} ? r(undefined) : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const probe = async (page: Page): Promise<IdleAuraProbe> => {
   await frames(page);
   const p = await page.evaluate<IdleAuraProbe | undefined>(`window.__TTE__.arena.idleAura()`);
@@ -82,7 +85,8 @@ async function setup(page: Page, race: string): Promise<void> {
   // The FIGHT! banner dims by an eased factor per drawn frame while a fighter sits under it (round-view / banner-clear.ts, 66a1708e;
   // fire and earth heroes do, air and water do not). Draw enough frames (about 25 settle it) that the shown and hidden shots see
   // the same banner; otherwise two hidden shots differ by ~40k px and the visibility check below drowns in "noise".
-  for (let i = 0; i < 8; i++) await settle(page);
+  // The eased factor (0.25 per drawn frame, 1 -> 0.3) lands within 0.01 of its target after 15 frames: draw 28 in one round trip.
+  await draw(page, 28);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
