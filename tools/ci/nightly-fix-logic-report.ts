@@ -40,6 +40,8 @@ export function describeFix(s: FixStatus | undefined, fixedBy?: FixedBy): string
     if (s.keptBranch) out.push(`  - fixes kept locally on branch ${s.keptBranch} (git log ${s.keptBranch})`);
   }
   for (const b of s.blockers) out.push(`  blocked: ${b}`);
+  const gf = s.gateFails ?? [];
+  if (gf.length) out.push(`  ${String(gf.length)} failing test line(s) in the gate output:`, ...gf.map((l) => `    ! ${l}`));
   return out;
 }
 

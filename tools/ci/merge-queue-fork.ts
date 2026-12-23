@@ -1,6 +1,7 @@
 /** Stale-fork helpers of merge:queue (split out of merge-queue-pure.ts, re-exported there): limit, distance, refusal text, auto-rebase and worktree-less refresh gate. */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { EXIT_STALE_FORK } from './mq-rc';
+import { onlyGeneratedConflicts, resolveDurationsInWorktree } from './merge-queue-durations';
 
 /** Most first-parent commits main may be ahead of a branch's fork point before merge:queue refuses it (override: --allow-stale). */
 export const MAX_FORK_BEHIND = 20;
@@ -45,6 +46,8 @@ export interface ForkFreshDeps {
   refresh?: () => RefreshResult;
   /** Fallback for a branch WITH a worktree whose rebase failed: `git merge main --no-edit` in that worktree, aborted (branch untouched) on conflicts. */
   mergeInWorktree?: () => RefreshResult;
+  /** Redoes the main merge when its only conflict is the generated e2e-durations.json (main's side, then the srcTests sync); default: real worktree runner. */
+  resolveGenerated?: () => RefreshResult;
 }
 export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
 
@@ -60,7 +63,8 @@ export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_F
       const r = deps.refresh();
       if (!r.ok) return { ok: false, message: `${first} (no worktree to rebase in; merging main into it conflicts in: ${r.conflicts.join(', ') || 'unknown files'}; resolve by hand)` };
     } else if (deps.mergeInWorktree && deps.hasWorktree?.()) {
-      const r = deps.mergeInWorktree();
+      let r = deps.mergeInWorktree();
+      if (!r.ok && onlyGeneratedConflicts(r.conflicts)) r = (deps.resolveGenerated ?? (() => resolveDurationsInWorktree(branch)))();
       if (!r.ok) return { ok: false, message: `${first} (auto-rebase failed and merging main in its worktree conflicts in: ${r.conflicts.join(', ') || 'unknown files'}; resolve by hand)` };
     } else {
       return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
