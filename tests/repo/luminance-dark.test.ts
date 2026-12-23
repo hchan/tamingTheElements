@@ -42,7 +42,7 @@ describe('luminance (dark)', () => {
     expect(luminanceDamage(100, noon, 'fire', 100, true)).toBeLessThanOrEqual((100 * TERRAIN_CAP_PM) / 1000);
   });
 
-  it('flag off: a seeded arcade match hashes as on main', { timeout: 240000 }, () => {
+  it('flag off: a seeded arcade match hashes as on main', () => {
     const world = skipIntro(createMatch({
       simVersion: 13, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
       p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
