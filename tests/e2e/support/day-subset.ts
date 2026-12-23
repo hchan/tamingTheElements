@@ -27,3 +27,8 @@ export function runsToday(index: number, o: DaySubsetOpts): boolean {
 export function pickDaySubset<T>(items: readonly T[], o: DaySubsetOpts): T[] {
   return items.filter((_, i) => runsToday(i, o));
 }
+
+/** True when the full set is asked for: TTE_E2E_RESPONSIVE_FULL=1 or a SHOT_DIR run (e2e-responsive-rotate-1223). */
+export function responsiveFull(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env['TTE_E2E_RESPONSIVE_FULL'] === '1' || (env['SHOT_DIR'] ?? '') !== '';
+}

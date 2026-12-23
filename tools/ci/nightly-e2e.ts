@@ -36,9 +36,9 @@ import { decidePrecheckRetry, retryLogLine, readRetryState, readRetryStateChecke
 import { bumpResubmitCount, decideResubmit, isJobLost, isSubmitFailed, pcProbeUp, readResubmitCount } from './nightly-resubmit';
 import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
+import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps, restShard } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecEnv, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -137,7 +137,7 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
     }
   }
   // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
-  const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
+  const sh = restShard(d.statusDir, tier), r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? []), ...sh.args], tierSpecEnv(tier));
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) {
     // Keep the router's last lines (redacted: no host, IP, user or key) so the not-run record says why, not only that it failed.
@@ -146,8 +146,8 @@ export function submit(d0: Deps, tier: NightlyTier = 'full', opts: { allowStale?
     if (tail.length > 0) d.err(`nightly: router output (last ${SUBMIT_TAIL_LINES} lines):\n${tail.map((l) => `  ${l}\n`).join('')}`);
     return fail(sha, r.code === 0 ? null : r.code, tail.length > 0 ? `${why}; router tail: ${tail.join(' | ')}` : why);
   }
-  writeStatus(d.statusDir, pendingStatus(sha, rawId, started, undefined, tier === 'full' ? undefined : tier));
-  e2eStart(d.statusDir, sha, rawId, started);
+  writeStatus(d.statusDir, pendingStatus(sha, rawId, started, sh.note, tier === 'full' ? undefined : tier));
+  sh.commit(); e2eStart(d.statusDir, sha, rawId, started);
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
   startWatcher(d);
   return 0;
@@ -326,7 +326,7 @@ export function collectRest(d: Deps): number {
     const line = restAlarmLine(d.now(), st);
     if (line) {
       d.alarm?.(line);
-      const failed = st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : [`rest e2e not-run: ${st.reason}`];
+      const failed = [...(st.partial ? [`rest e2e partial: ${st.reason}`] : []), ...(st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : st.partial ? [] : [`rest e2e not-run: ${st.reason}`])];
       try { addNotice(d.statusDir, { at: d.now(), sha: st.sha, failed, redmain: false }); } catch { /* a notice must never break collect */ }
     }
   }

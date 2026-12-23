@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { gitClassifyDeps, classCountsText } from '../../tools/ci/unqueued-classify';
+import { gitClassifyDeps, classCountsText, wpFromSubject, queuedWpMap } from '../../tools/ci/unqueued-classify';
 import { unqueuedLine, unqueuedReport } from '../../tools/ci/unqueued-branches';
 import { gitInit } from './helpers/git-fixture';
 import { scratchDir } from './helpers/scratch-root';
@@ -50,5 +50,38 @@ describe('unqueued failed-row classes', () => {
     expect(byBranch).toEqual({ 'b-inmain': 'in-main', 'b-sup-old': 'superseded', 'b-rebuild': 'rebuild', 'b-conflict': 'conflict' });
     expect(classCountsText(r.classified)).toBe('in-main 1, superseded 1, rebuild 1, conflict 1, other 0');
     expect(unqueuedLine(r)).toContain('[in-main 1, superseded 1, rebuild 1, conflict 1, other 0]');
+  });
+});
+
+describe('superseded by a merge subject on main', () => {
+  it('classifies a failed row whose WP id only appears in a merge subject on main', () => {
+    const { git, dir } = fixture();
+    // The failed branch closes idea wp-landed; the work landed under another branch (now deleted) as a merge commit.
+    git('checkout', '-q', '-b', 'b-landed-old', 'main');
+    mkdirSync(join(dir, 'ideas/done'), { recursive: true });
+    writeFileSync(join(dir, 'ideas/done/wp-landed.md'), 'first try\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'first try');
+    git('checkout', '-q', '-b', 'gone', 'main');
+    writeFileSync(join(dir, 'landed.txt'), 'second try\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'second try');
+    git('checkout', '-q', 'main');
+    git('merge', '--no-ff', '-q', '-m', 'Merge landed thing (wp-landed)', 'gone');
+    git('branch', '-D', 'gone');
+    const r = unqueuedReport({
+      branches: () => ['b-landed-old'],
+      aheadOfMain: (b) => Number(git('rev-list', '--count', `main..${b}`).trim()),
+      queueText: () => '',
+      logText: () => 'mq: b-landed-old rc=7',
+      classify: gitClassifyDeps(git),
+    });
+    expect(r.classified.map((c) => [c.branch, c.wp, c.cls])).toEqual([['b-landed-old', 'wp-landed', 'superseded']]);
+  });
+
+  it('reads the WP id from the queued subject and parses merge subjects', () => {
+    expect(wpFromSubject('Merge a (b) thing (wp-1222c)')).toBe('wp-1222c');
+    expect(wpFromSubject('Merge nothing')).toBeUndefined();
+    expect(queuedWpMap('br1\tMerge x (wp-a)\nbad\n').get('br1')).toBe('wp-a');
   });
 });

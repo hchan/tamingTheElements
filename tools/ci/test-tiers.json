@@ -11,6 +11,7 @@
     "headless-fixed-tick-shots.spec.ts": "P2",
     "cc-dr-chip-shot.spec.ts": "P2",
     "assist-hud-shot.spec.ts": "P2",
+    "delayed-hyper-shot.spec.ts": "P2",
     "hero-badges-shot.spec.ts": "P2",
     "board-power-points-shot.spec.ts": "P2",
     "hero-trap-row.spec.ts": "P2",

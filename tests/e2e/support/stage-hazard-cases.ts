@@ -7,6 +7,10 @@ import { frames, waitForArena } from './wait';
 // test output dir (HAZARD_OUT keeps them elsewhere) for the grim-look review. Timing, label, direction and chevron counts are Node tests.
 const WEATHER = 1 << 14;
 const INTRO = 91;
+// The first hazard warns HAZARD_FIRST_TICKS (400, pinned in hazard.test.ts) into the fight, so the first 240 of the ticks after the
+// 152 above step blind (a frame wait per poll costs about 1 s under SwiftShader); the warning is then polled every half warning
+// (25 ticks, earth 50: its warning is 100), which still lands inside it, and the shots are taken half way in as before.
+const BLIND = 240;
 
 interface Marker {
   kind: number;
@@ -39,10 +43,11 @@ async function toWarning(page: Page, hero: string, stage: number): Promise<Marke
   expect(
     await page.evaluate<{ stage: number } | undefined>('window.__TTE__.arena.terrain()'),
   ).toMatchObject({ stage });
-  for (let i = 0; i < 160; i++) {
+  await page.evaluate(`window.__TTE__.arena.step(${String(BLIND)}, [0, 0])`);
+  for (let i = 0; i < 40; i++) {
     const m = await hazard(page);
     if (m?.kind === stage && m.phase === 'warn') return m;
-    await page.evaluate('window.__TTE__.arena.step(10, [0, 0])');
+    await page.evaluate(`window.__TTE__.arena.step(${String(stage === 3 ? 50 : 25)}, [0, 0])`);
   }
   throw new Error(`no ${String(stage)} hazard warning`);
 }
