@@ -124,6 +124,8 @@ export const MQ_ADD_ORPHAN_SPEC = 82;
 export const MQ_ADD_ROLLED_BACK_CARRY = 83;
 // 84 is check:pc's (not mq-add's): a changed e2e spec has a stale `srcTests` row in e2e-durations.json (tools/ci/check-pc-srctests.ts, CHECK_PC_STALE_SRCTESTS); keep 84 free here.
 export const MQ_ADD_TOUCHED_GUARDS = 85;
+/** check:pc refuses before the PC submit when the branch carries rolled-back commits (tools/ci/base-contamination.ts). */
+export const CHECK_PC_BASE_CONTAMINATED = 86;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
