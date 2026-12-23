@@ -4,6 +4,8 @@
  * Pure core with injected runners; `realRunners` spawns with a timeout.
  */
 import { spawnSync } from 'node:child_process';
+import { ideaNotMovedMessage } from './merge-queue-ideas';
+import { isEvidenceOnly } from './merge-queue-evidence-only';
 
 export const IDEA_CHECK_TESTS = ['tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/e2e-idea-paths.test.ts'] as const;
 
@@ -37,4 +39,14 @@ export function realRunners(repo: string): IdeaCheckRunners {
     return { status: r.status ?? 1, output: `${r.stderr ?? ''}\n${r.stdout ?? ''}` };
   };
   return { lint: () => go(['idea:lint']), vitest: (files) => go(['exec', 'vitest', 'run', ...files]) };
+}
+
+/**
+ * Add-time twin of merge:queue's rc=19 refusal: the subject's trailing `(<slug>)` names an idea still in ideas/brainstorm on the branch tip.
+ * Evidence-only branches (only ideas/in-progress or ideas/done files changed) are exempt, as in merge:queue. `onTip` tests `ideas/brainstorm/<slug>.md`.
+ */
+export function brainstormSubjectRefusal(branch: string, subject: string, changed: string[], onTip: (slug: string) => boolean): string | undefined {
+  if (isEvidenceOnly(changed)) return undefined;
+  const msg = ideaNotMovedMessage(subject, onTip);
+  return msg ? `mq-add: REFUSED ${branch}: ${msg.replace('merge:queue: ', '').replace(/ Fix: .*$/, '')} Fix: move the idea to done (pnpm idea:move <slug> done, committed on the branch), or use a WP id of its own for a partial slice. Set MQ_ADD_SKIP_CHECKS=1 if intended.` : undefined;
 }
