@@ -21,7 +21,7 @@
     "app-flow.spec.ts": { "sec": 15, "tests": 2, "srcTests": 2 },
     "arcade-audio.spec.ts": { "sec": 18, "tests": 2, "srcTests": 2 },
     "arcade-blast-blocked-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
-    "arcade-charge.spec.ts": { "sec": 42, "tests": 4, "srcTests": 4 },
+    "arcade-charge.spec.ts": { "sec": 42, "tests": 4, "srcTests": 1 },
     "arcade-defence.spec.ts": { "sec": 64, "tests": 3, "srcTests": 5 },
     "arcade-floor-contrast-shots.spec.ts": { "sec": 142, "tests": 7, "srcTests": 4 },
     "arcade-gem-burst-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
