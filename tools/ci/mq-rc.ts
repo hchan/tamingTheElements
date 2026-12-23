@@ -122,6 +122,8 @@ export const MQ_ADD_ROLLED_BACK_MERGE = 80;
 export const MQ_ADD_SIM_DARK_BREACH = 81;
 export const MQ_ADD_ORPHAN_SPEC = 82;
 export const MQ_ADD_ROLLED_BACK_CARRY = 83;
+/** check:pc refuses before the PC submit when the branch carries rolled-back commits (tools/ci/base-contamination.ts). */
+export const CHECK_PC_BASE_CONTAMINATED = 86;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },

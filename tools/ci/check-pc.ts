@@ -8,6 +8,7 @@
 import { changedFiles, parseBase } from './changed-files';
 import { usageExit } from './flag-arg';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { newId } from './e2e-route-remote';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
@@ -20,6 +21,8 @@ import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
 import { isDocsOnly } from './gate-docs-only';
 import { redact } from './redact';
 import { withStatusFile } from './pc-checks-status';
+import { baseContaminationRefusal } from './base-contamination';
+import { CHECK_PC_BASE_CONTAMINATED } from './mq-rc';
 import { runPreflight, type PreflightResult } from './check-pc-preflight';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -82,6 +85,8 @@ export interface CheckDeps {
   now?: () => number;
   /** Fast local guards run before the PC submit; a red refuses the submit. Default: the real vitest preflight. */
   preflight?: (changed: readonly string[]) => PreflightResult;
+  /** Rolled-back-base precheck; returns a refusal text or undefined. Default: the real git check of HEAD. */
+  contamination?: () => string | undefined;
 }
 
 /** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
@@ -96,10 +101,20 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
 /** How often the waiting line repeats while the job is queued or running. */
 export const WAIT_LINE_MS = 60_000;
 
+function realContamination(): string | undefined {
+  try {
+    const repo = repoRoot();
+    const branch = execFileSync('git', ['branch', '--show-current'], { cwd: repo, encoding: 'utf8', timeout: 30_000 }).trim();
+    return branch ? baseContaminationRefusal(repo, branch) : undefined;
+  } catch { return undefined; }
+}
+
 async function runInner(d: CheckDeps, setWhere: (w: string) => void): Promise<number> {
   const out = (s: string): void => d.out(`${s}\n`);
   const changed = d.changed();
   if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); setWhere('nowhere (docs-only diff)'); return 0; }
+  const bad = (d.contamination ?? realContamination)();
+  if (bad) { out(bad); setWhere('nowhere (base contaminated, not submitted)'); return CHECK_PC_BASE_CONTAMINATED; }
   const pre = (d.preflight ?? ((c) => runPreflight(c)))(changed);
   if (!pre.ok) { out(`check:pc preflight FAILED: ${pre.first ?? 'unknown'}`); setWhere('nowhere (preflight failed, not submitted)'); return 1; }
   const command = buildCheckCommand(changed);
