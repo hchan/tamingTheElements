@@ -7,7 +7,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const TRAILER = ['Co-Authored-By: Claude Sonnet 5.5 <noreply', 'anthropic.com>'].join('@');
+import { TRAILER } from './merge-queue-args';
 
 export interface RankEntry {
   file: string;
