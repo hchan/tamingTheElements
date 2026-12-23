@@ -1,6 +1,6 @@
 /**
  * Guard and row printer for `mq-add.sh` (run through `corepack pnpm exec tsx`, never bare `tsx`).
- *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 80 rolled-back merge, 1 on any other failure
+ *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 80 rolled-back merge, 81 sim-dark claim touching goldens/baselines/SIM_VERSION, 1 on any other failure
  *   tsx mq-add-guard.ts row <branch>               after the append: prints "row L of D, oldest Xm"
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
  * `(<slug>)` as the branch tip, and that was already on the branch at creation (reflog; later commits are its own work): a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
@@ -11,7 +11,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
-import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { isSimDarkClaim, simDarkBreaches, simDarkMessage } from './mq-add-sim-dark';
+import { lockRootFor } from './merge-queue-pure';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea-checks';
@@ -178,6 +180,13 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       // MQ_ADD_ALLOW_REVERTED=1 is the one deliberate re-entry override: it skips both the recorded-revert and the rolled-back-merge checks.
       const rolledBack = process.env.MQ_ADD_ALLOW_REVERTED === '1' ? undefined : rolledBackRefusal(repo, branch);
       if (rolledBack) { console.error(rolledBack); process.exit(MQ_ADD_ROLLED_BACK_MERGE); }
+      // A `--sim dark` claim promises no golden, baseline or SIM_VERSION change (tools/ci/mq-add-sim-dark.ts); MQ_ADD_ALLOW_STRAY does not skip it.
+      const tipSubject = git(repo, 'log', '-1', '--format=%s', branch, '--').trim();
+      if (isSimDarkClaim(lockRootFor(resolve(git(repo, 'rev-parse', '--git-common-dir').trim())), [branch, slugTag(tipSubject)], Date.now())) {
+        const files = git(repo, 'diff', '--name-only', `main...${branch}`, '--').split('\n').filter(Boolean);
+        const breaches = simDarkBreaches(files, git(repo, 'diff', `main...${branch}`, '--', 'src/core/version.ts'));
+        if (breaches.length > 0) { console.error(simDarkMessage(branch, breaches)); process.exit(MQ_ADD_SIM_DARK_BREACH); }
+      }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
