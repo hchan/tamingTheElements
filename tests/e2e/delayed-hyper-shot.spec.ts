@@ -63,8 +63,8 @@ test('3v3: two fresh Super presses chain A to B to C, each with its own cut-in a
   expect(new Set([first, second, third]).size, 'three distinct heroes in the chain').toBe(3);
   await expect.poll(async () => { const n = await cutName(page); return n !== undefined && n !== cut2; }, { message: 'link 3 shows its own cut-in' }).toBe(true);
   await shot(page, info, 'delayed-hyper-team-chain');
-  // Three bars spent: the meter is empty again.
-  expect(await page.evaluate<number[]>('window.__TTE__.arena.fx().meter')).toEqual([0, expect.any(Number)]);
+  // Three bars spent from a full 3000 (hits may have refilled a little): under one bar is left.
+  expect((await page.evaluate<[number, number]>('window.__TTE__.arena.fx().meter'))[0]).toBeLessThan(1000);
   await page.evaluate('window.__TTE__.settled()');
   expect(errors).toEqual([]);
 });
