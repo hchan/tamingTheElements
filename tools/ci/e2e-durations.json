@@ -176,7 +176,7 @@
     "sprite-sheets.spec.ts": { "sec": 28, "tests": 3, "srcTests": 2 },
     "stage-ambient.spec.ts": { "sec": 27, "tests": 5, "srcTests": 2 },
     "stage-hazards-rest.spec.ts": { "sec": 150, "tests": 3, "srcTests": 1 },
-    "stage-hazards.spec.ts": { "sec": 274, "tests": 4, "srcTests": 1 },
+    "stage-hazards.spec.ts": { "sec": 21, "tests": 1, "srcTests": 1 },
     "stage-noise-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "status-dot-hot.spec.ts": { "sec": 12, "tests": 2, "srcTests": 1 },
     "status-fx.spec.ts": { "sec": 18, "tests": 3, "srcTests": 3 },
