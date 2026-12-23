@@ -23,12 +23,12 @@ describe('tools/ci/e2e-p0.ts', () => {
   it('matches @smoke titles', () => {
     expect(re.test('x.spec.ts › boots @smoke')).toBe(true);
   });
-  it('estimates 760-1140 s and fits the budget', () => {
+  it('estimates 470-710 s and fits the budget', () => {
     const sec = estimateSec(p0, loadDurations());
-    // re-pinned 2026-12-21 after the durations refresh from the 12-21 nightly (e7d792b); was 525-790 (12-01)
-    // (estimate 947 s, band about +-20 %)
-    expect(sec).toBeGreaterThanOrEqual(760);
-    expect(sec).toBeLessThanOrEqual(1140);
+    // re-pinned 2026-12-23 after the durations refresh 23e2ebb (raw-20261223-141947-full-68fff0); was 760-1140 (12-21), 525-790 (12-01)
+    // (estimate 589 s, band about +-20 %)
+    expect(sec).toBeGreaterThanOrEqual(470);
+    expect(sec).toBeLessThanOrEqual(710);
     expect(sec).toBeLessThan(BUDGET_SEC);
   });
 });
