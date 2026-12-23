@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 export { collectRestamp } from './e2e-restamp';
 import { exitToResult } from './exit-result';
+import { loadKnownRed } from './known-red';
 import { redact } from './redact';
 import type { Verdict } from './result';
 import { appendHistory, parseResults, reclassifyStatus, reconcileStatus, validateStatus, type KnownRed, type NightlyStatus, type NightlyTier } from './nightly-status';
@@ -85,5 +86,14 @@ export function freeResources(repo: string): { freeRamMb: number; freeDiskGb?: n
     return { freeRamMb, freeDiskGb: (f.bavail * f.bsize) / 1073741824 };
   } catch {
     return { freeRamMb };
+  }
+}
+
+/** The current known-red list, or undefined when known-red.json is unreadable (callers keep the stored classification). */
+export function knownRedOrUndefined(repo: string): KnownRed[] | undefined {
+  try {
+    return loadKnownRed(repo);
+  } catch {
+    return undefined;
   }
 }

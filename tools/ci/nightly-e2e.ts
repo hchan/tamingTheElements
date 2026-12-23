@@ -38,7 +38,7 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -369,9 +369,7 @@ export function status(d: Deps): number {
     /* no fix report yet */
   }
   // The same one-screen text as nightly-morning-report.md.
-  let known: ReturnType<typeof loadKnownRed> | undefined;
-  try { known = loadKnownRed(d.repo); } catch { /* unreadable known-red.json: keep the stored classification */ }
-  const st = readStatus(d.statusDir, known);
+  const st = readStatus(d.statusDir, knownRedOrUndefined(d.repo));
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   const fixedBy = st?.state === 'red' ? makeFixedBy(readDoneIdeas(d.run, d.repo, d.env, st), st.finishedAt, SHA_RE.test(st.sha)) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
