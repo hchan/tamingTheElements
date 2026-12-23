@@ -33,11 +33,12 @@ describe('ArcadeView.assist (S12)', () => {
     expect('assist' in (createObservationView(build(true, false), 0).arcade ?? {})).toBe(false);
     expect(createObservationView(build(false, true), 0).arcade).toBeUndefined();
   });
-  it('carries the own team called variant kind: p1 bench pax beta, p2 bench curomo alpha (S12b)', () => {
+  it('carries the own team called variant kind: p1 bench pax variant 2, p2 bench curomo alpha (S12b)', () => {
     const w = build(true, true);
     const a = createObservationView(w, 0).arcade;
     const b = createObservationView(w, 1).arcade;
-    expect(a?.assist?.kind).toBe(assistRowFor('pax', 2 - 1)?.kind ?? assistRowFor('pax', 0)?.kind);
+    expect(a?.assist?.kind).toBeDefined();
+    expect(a?.assist?.kind).toBe((assistRowFor('pax', 2) ?? assistRowFor('pax', 0))?.kind);
     expect(b?.assist?.kind).toBe(assistRowFor('curomo', 0)?.kind);
   });
   it('kind is absent when no hero sits on the bench (1v1)', () => {
