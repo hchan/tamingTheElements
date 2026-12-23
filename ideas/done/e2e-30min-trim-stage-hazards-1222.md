@@ -1,6 +1,6 @@
 ---
 title: Trim tests/e2e/stage-hazards.spec.ts wall time
-status: idea
+status: done
 added: 2026-12-22
 priority: high
 size: S
