@@ -105,5 +105,13 @@ describe('nightly:submit refuses a last-green target too far behind main', () =>
       expect(text).toContain(`target ${TIP.slice(0, 7)} (tip`);
       expect(text).not.toContain('skipped');
     });
+    it('the important tier (what the 23:00 nightly runs) also falls back to the tip in the window (missed night 2026-12-22)', () => {
+      behind = MAX_TARGET_BEHIND_COMMITS + 1;
+      putPrev('pass');
+      submit(at(23), 'important');
+      const text = outs.join('');
+      expect(text).toContain(`window fallback to tip ${TIP.slice(0, 7)}`);
+      expect(text).not.toContain('skipped');
+    });
   });
 });
