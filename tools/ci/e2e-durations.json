@@ -196,7 +196,7 @@
     "tester-mode.spec.ts": { "sec": 69, "tests": 8, "srcTests": 4 },
     "tour-boss-splash-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tour-challenges-daily.spec.ts": { "sec": 12, "tests": 1, "srcTests": 1 },
-    "tour-challenges-ladder.spec.ts": { "sec": 16, "tests": 1, "srcTests": 1 },
+    "tour-challenges-ladder.spec.ts": { "sec": 26, "tests": 1, "srcTests": 1 },
     "tour-challenges-survival.spec.ts": { "sec": 22, "tests": 1, "srcTests": 1 },
     "tour-fight-match.spec.ts": { "sec": 7, "tests": 1, "srcTests": 1 },
     "tour-map-regions.spec.ts": { "sec": 10, "tests": 1, "srcTests": 2 },
