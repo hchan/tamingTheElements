@@ -17,6 +17,7 @@
 # Refuses (exit 83, MQ_ADD_ROLLED_BACK_CARRY, tools/ci/mq-add-rolled-back-carry.ts) a branch whose diff carries file content of a merge the queue rolled back.
 # Refuses (exit 82, MQ_ADD_ORPHAN_SPEC, tools/ci/mq-add-orphan-precheck.ts) a branch adding a tests/e2e spec that no touched-specs.json rule reaches (naming the spec and the file to edit).
 # Refuses (exit 85, MQ_ADD_TOUCHED_GUARDS, tools/ci/mq-add-guards-precheck.ts) a branch whose touched tests/repo guards (plus four always-run ones) are red; 60 s cap; MQ_ADD_SKIP_GUARDS=1 skips.
+# Refuses (exit 87, MQ_ADD_ALREADY_QUEUED, tools/ci/mq-add-guard.ts dup) a branch that already has a row: "mq-add: <branch> is already queued (row N, subject: ...)"; nothing is added.
 # --status reads the queue file and the runner log (mq-runner.log in the same dir). A row stays queued until the
 # runner finishes it (the runner drops the row after writing the result line), so there is no separate "running" state.
 mqdir="${TTE_MQ_DIR:-$HOME/claudetmp}"

@@ -11,7 +11,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
-import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { MQ_ADD_ALREADY_QUEUED, MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
 import { isSimDarkClaim, simDarkBreaches, simDarkMessage } from './mq-add-sim-dark';
 import { lockRootFor } from './merge-queue-pure';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
@@ -158,11 +158,17 @@ export function upgradeQueuedRow(queueText: string, branch: string, subject: str
   return up ? { text: up.map((l) => `${l}\n`).join(''), pos } : undefined;
 }
 
+/** The one-line refusal (exit MQ_ADD_ALREADY_QUEUED = 87) when `branch` already has a row in the queue text, else undefined. */
+export function alreadyQueuedRefusal(queueText: string, branch: string): string | undefined {
+  const pos = queuedPosition(queueText, branch);
+  if (pos === 0) return undefined;
+  const subject = parseQueueLine(queueText.split('\n').filter((l) => l !== '')[pos - 1] as string).subject;
+  return `mq-add: ${branch} is already queued (row ${pos}, subject: ${subject})`;
+}
+
 /** Internal exit code of `dup --fix` meaning the queued row was upgraded (mq-add.sh maps it to exit 0). */
 export const MQ_ADD_UPGRADED = 100;
 
-/** Exit code of the already-queued refusal. */
-export const MQ_ADD_ALREADY_QUEUED = 4;
 
 function git(cwd: string, ...a: string[]): string {
   return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
@@ -237,12 +243,12 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
     } else if (mode === 'dup' && branch) {
       const queueFile = process.env.MQ_QUEUE_FILE || join(mqDir(), 'mq.queue');
       const text = existsSync(queueFile) ? readFileSync(queueFile, 'utf8') : '';
-      const pos = queuedPosition(text, branch);
       if (process.argv[4] === '--fix') {
         const up = upgradeQueuedRow(text, branch, process.argv[5] || undefined);
         if (up) { writeFileSync(queueFile, up.text); console.log(`mq-add: ${branch} upgraded to --fix (row ${up.pos} of ${up.text.split('\n').filter(Boolean).length}, runs first)`); process.exit(MQ_ADD_UPGRADED); }
       }
-      if (pos > 0) { console.error(`mq-add: NOT queued (already in queue at position ${pos})`); process.exit(MQ_ADD_ALREADY_QUEUED); }
+      const refusal = alreadyQueuedRefusal(text, branch);
+      if (refusal) { console.error(refusal); process.exit(MQ_ADD_ALREADY_QUEUED); }
     } else if (mode === 'row' && branch) {
       const dir = mqDir();
       const queueFile = process.env.MQ_QUEUE_FILE || join(dir, 'mq.queue');

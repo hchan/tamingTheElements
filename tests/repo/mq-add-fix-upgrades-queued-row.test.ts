@@ -33,12 +33,12 @@ describe('mq-add --fix on an already-queued row', () => {
     expect(r.status).toBe(0);
     expect(readFileSync(q, 'utf8')).toBe('other\tMerge o\nworktree-up-x\tMerge x\t--fix\n');
   });
-  it('without --fix the NOT queued refusal is unchanged', () => {
+  it('without --fix the already-queued refusal (87) is unchanged', () => {
     const body = 'worktree-up-y\tMerge y\n';
     const q = fresh('mq-fix-upgrade-plain', body);
     const r = run(q, ['worktree-up-y']);
-    expect(r.stderr).toContain('NOT queued (already in queue at position 1)');
-    expect(r.status).toBe(4);
+    expect(r.stderr).toContain('is already queued (row 1');
+    expect(r.status).toBe(87);
     expect(readFileSync(q, 'utf8')).toBe(body);
   });
 });
