@@ -24,18 +24,19 @@ export function defaultGit(repo: string): GitRunner {
   return (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
 }
 
-/** Merges made on main (per its reflog) that are not on main now but are contained in `branch`. */
+/**
+ * Merges made on main (per its reflog) that are not on main now but are contained in `branch`.
+ * A merge that is in `branch` and not in main is exactly a member of `main..branch`, so one `rev-list` replaces the
+ * per-merge cat-file and two merge-base calls (thousands of reflog entries took ~190 s); git calls stay constant.
+ */
 export function rolledBackMergesIn(git: GitRunner, branch: string): RolledBackMerge[] {
-  const isAncestor = (sha: string, ref: string): boolean => { try { git('merge-base', '--is-ancestor', sha, ref); return true; } catch { return false; } };
   let entries: ReflogEntry[];
   try { entries = parseReflog(git('reflog', 'show', '--format=%H%x09%gs', 'refs/heads/main', '--')); } catch { return []; }
-  const out: RolledBackMerge[] = [];
-  for (const sha of mergeMadeShas(entries)) {
-    try { git('cat-file', '-e', `${sha}^{commit}`); } catch { continue; }
-    if (isAncestor(sha, 'main') || !isAncestor(sha, branch)) continue;
-    out.push({ sha, subject: git('log', '-1', '--format=%s', sha, '--').trim() });
-  }
-  return out;
+  const merges = mergeMadeShas(entries);
+  if (merges.length === 0) return [];
+  let own: Set<string>;
+  try { own = new Set(git('rev-list', `main..${branch}`, '--').split('\n').filter(Boolean)); } catch { return []; }
+  return merges.filter((sha) => own.has(sha)).map((sha) => ({ sha, subject: git('log', '-1', '--format=%s', sha, '--').trim() }));
 }
 
 export function rolledBackMessage(branch: string, hits: RolledBackMerge[]): string {
