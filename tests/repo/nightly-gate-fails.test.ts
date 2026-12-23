@@ -40,7 +40,7 @@ describe('gateFails', () => {
 
 describe('describePush with gateFails', () => {
   it('prints every recorded failing test', () => {
-    const s: PushStatus = { schema: 1, verdict: 'new-red', sha: 'abcdef1234', pushed: false, blockers: ['b'], gateFails: ['FAIL a.test.ts > x', 'a.test.ts:9:1'], finishedAt: '2026-12-23T04:00:00.000Z' } as PushStatus;
+    const s: PushStatus = { schema: 1, verdict: 'new-red', sha: 'abcdef1234', pushed: false, blockers: ['b'], gateFails: ['FAIL a.test.ts > x', 'a.test.ts:9:1'], finishedAt: '2026-12-23T04:00:00.000Z' };
     const out = describePush(s).join('\n');
     expect(out).toContain('2 failing test line(s)');
     expect(out).toContain('FAIL a.test.ts > x');
