@@ -39,7 +39,7 @@ const at = async (page: Page, id: number): Promise<{ x: number; y: number; hp: n
   return c;
 };
 
-test('both players move with their own keys and the keys are listed on the battle screen', async ({ page }) => {
+test('both players move with their own keys, the keys are listed on the battle screen, and each hero hurts the other', async ({ page }) => {
   const errors = collectErrors(page);
   const { p1, p2 } = await start(page);
   await expect(page.locator('#arcadeKeysHint')).toContainText('Player 2: I J K L move');
@@ -55,11 +55,7 @@ test('both players move with their own keys and the keys are listed on the battl
   expect(after.a.y).toBe(before.a.y);
   expect(after.b.y).toBeLessThan(before.b.y);
   expect(after.b.x).toBe(before.b.x);
-  expect(errors).toEqual([]);
-});
-
-test('both players attack with their own keys: each hero hurts the other', async ({ page }) => {
-  const { p1, p2 } = await start(page);
+  // Same page and arena: the attack half of the case (one boot saved).
   const line = (): Promise<unknown> =>
     page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(p1)}, 500, 360, 0); a.place(${String(p2)}, 700, 360, 4); })()`);
   // Player 1 alone: Space fires; only Player 2's hero is hurt.
@@ -77,6 +73,7 @@ test('both players attack with their own keys: each hero hurts the other', async
   await page.keyboard.up('KeyU');
   await stepLive(page, 60);
   expect((await at(page, p1)).hp).toBeLessThan((await at(page, p1)).maxHp);
+  expect(errors).toEqual([]);
 });
 
 const tagLines = async (page: Page): Promise<string[][]> => {
@@ -165,10 +162,14 @@ const SIZES = [
   { w: 1024, h: 768 },
   { w: 1280, h: 720 },
 ];
-for (const { w, h } of SIZES) {
-  test(`local Versus HUD at ${String(w)}x${String(h)}: touch buttons sit over the P1 boxes only`, async ({ page }) => {
+test('local Versus HUD at 1024x768 and 1280x720: touch buttons sit over the P1 boxes only', async ({ page }) => {
+  // One boot; the viewport is resized between the two sizes (a boot per size cost ~7 s each).
+  await page.setViewportSize({ width: SIZES[0]?.w ?? 1024, height: SIZES[0]?.h ?? 768 });
+  await start(page);
+  for (const { w, h } of SIZES) {
     await page.setViewportSize({ width: w, height: h });
-    await start(page);
+    await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
     const canvas = await page.locator('#game canvas').boundingBox();
     if (!canvas) throw new Error('canvas must be laid out');
     // A wide view widens the canvas past 16:9; the 1280x720 HUD box stays centred and scales with the height.
@@ -191,8 +192,8 @@ for (const { w, h } of SIZES) {
         expect(hit, `touch button ${JSON.stringify(b)} covers P2 slot ${JSON.stringify(r)}`).toBe(false);
       }
     }
-  });
-}
+  }
+});
 
 // The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
 // (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
@@ -205,10 +206,12 @@ const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
   { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
 ];
-for (const { w, h, fraction, name } of HINT_SIZES) {
-  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }) => {
+test('local Versus HUD at 960x540 (smallest) and 1280x720 (full): the key hint covers no action bar and no HUD bar', async ({ page }) => {
+  // One boot, small size first (the hint stays hidden there), then the full size on the same arena (a boot per size cost ~7 s each).
+  await page.setViewportSize({ width: HINT_SIZES[0]?.w ?? 960, height: HINT_SIZES[0]?.h ?? 540 });
+  await start(page);
+  for (const { w, h, fraction } of HINT_SIZES) {
     await page.setViewportSize({ width: w, height: h });
-    await start(page);
     await page.evaluate(`document.documentElement.style.setProperty('--canvas-fraction', '${String(fraction)}')`);
     await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
     await page.evaluate(`window.__TTE__.arena.step(2)`);
@@ -224,7 +227,7 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     if (w <= 1100) {
       // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
       await expect(hint).toBeHidden();
-      return;
+      continue;
     }
     await expect(hint).toBeVisible();
     const box = await hint.boundingBox();
@@ -251,5 +254,5 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
       }
     });
     expect(barCount, 'the arcade HUD reports a life and a super rect per side').toBe(4);
-  });
-}
+  }
+});
