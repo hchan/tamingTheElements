@@ -7,4 +7,4 @@ priority: low
 
 ## Outcome
 
-Filed ideas/brainstorm/delayed-hyper-banner-minors-1223.md, assist-yassist-golden-1223.md and observation-ts-line-pin-1223.md. The stale hot-dot link idea was not filed: ideas/brainstorm/hot-dot-abilities.md has not moved (still in brainstorm), so a dated Note was appended there instead.
+Filed ideas/brainstorm/stale-hot-dot-idea-links-src-core-1223.md (blocked until brainstorm-done-twin-triage-1223 merges), delayed-hyper-banner-minors-1223.md, assist-yassist-golden-1223.md and observation-ts-line-pin-1223.md.
