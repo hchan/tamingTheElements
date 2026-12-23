@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 size: S
 sim: no
@@ -12,3 +12,6 @@ added: 2026-12-22
 
 ## Plan
 When the status state is red or pass, print "queue place done (<state>, collected <local time>)". Keep the stored-place fallback only for a pending job with no live reading; the "(stale)" there means the stored place.
+
+## Outcome
+`tools/ci/pc-gate-status.ts` `finalPlaceText`: a red or pass status prints `queue place done (red, collected HH:MM)`. Test: tests/repo/pc-gate-status.test.ts ("red collected status with stored running never says running"); fails on old main.

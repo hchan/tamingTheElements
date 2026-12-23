@@ -174,7 +174,7 @@ describe('status', () => {
     expect(queuePlaceText(undefined, undefined)).toBe('unknown');
   });
   it('priority line says unknown queue place when absent', async () => {
-    write({ state: 'pass', sha: A, sentPriority: 'low', updatedAt: NOON.toISOString() });
+    write({ state: 'pending', sha: A, sentPriority: 'low', updatedAt: NOON.toISOString() });
     const { d, lines } = deps();
     await status(d);
     expect(lines.join('')).toContain('queue place unknown');
