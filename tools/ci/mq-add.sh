@@ -111,7 +111,7 @@ fi
 src=$?
 [ "$src" = 0 ] || exit "$src"
 # Own checks (guard "checks"): multi-commit warning, files outside the brief, eslint and touched tests (exit 78 refuses).
-(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo")
+(cd "$root" && corepack pnpm -s exec tsx tools/ci/mq-add-guard.ts checks "$branch" "$repo" "$subject")
 crc=$?
 if [ "$crc" != 0 ]; then
   echo "mq-add: checks failed (exit $crc) for $branch; it is NOT queued" >&2

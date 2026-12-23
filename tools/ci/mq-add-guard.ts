@@ -14,7 +14,7 @@ import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
-import { ideaChecks, realRunners } from './mq-add-idea-checks';
+import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea-checks';
 import { timeoutGuardViolations } from './timeout-guard-scan';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
@@ -187,6 +187,9 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (warn) console.error(warn);
       const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
       const slug = commits[0] ? slugTag(commits[0].subject) : undefined;
+      const rowSubject = process.argv[5] || (commits[0] ? `Merge ${commits[0].subject}` : '');
+      const brainstormRefusal = brainstormSubjectRefusal(branch, rowSubject, changed, (s) => spawnSync('git', ['cat-file', '-e', `${branch}:ideas/brainstorm/${s}.md`], { cwd: repo, timeout: 30_000 }).status === 0);
+      if (brainstormRefusal) { console.error(brainstormRefusal); process.exit(CHECKS_REFUSED); }
       const idea = slug ? changed.find((f) => /^ideas\/[^/]+\//.test(f) && f.endsWith(`/${slug}.md`)) : undefined;
       if (idea) {
         const text = git(repo, 'show', `${branch}:${idea}`);

@@ -38,3 +38,13 @@ export function realRunners(repo: string): IdeaCheckRunners {
   };
   return { lint: () => go(['idea:lint']), vitest: (files) => go(['exec', 'vitest', 'run', ...files]) };
 }
+
+/**
+ * Add-time twin of merge:queue's rc=19 refusal: the subject's trailing `(<slug>)` names an idea still in ideas/brainstorm on the branch tip.
+ * Evidence-only branches (only ideas/in-progress or ideas/done files changed) are exempt, as in merge:queue. `onTip` tests `ideas/brainstorm/<slug>.md`.
+ */
+export function brainstormSubjectRefusal(branch: string, subject: string, changed: string[], onTip: (slug: string) => boolean): string | undefined {
+  if (isEvidenceOnly(changed)) return undefined;
+  const msg = ideaNotMovedMessage(subject, onTip);
+  return msg ? `mq-add: REFUSED ${branch}: ${msg.replace('merge:queue: ', '').replace(/ Fix: .*$/, '')} Fix: move the idea to done (pnpm idea:move <slug> done, committed on the branch), or use a WP id of its own for a partial slice. Set MQ_ADD_SKIP_CHECKS=1 if intended.` : undefined;
+}
