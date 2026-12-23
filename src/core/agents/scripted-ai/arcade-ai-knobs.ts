@@ -177,7 +177,7 @@ export const ARCADE_AI_SUPER_JUMP_MIN_LEVEL: ArcadeAiLevel = AI_HARD;
 export const ARCADE_AI_SUPER_JUMP_PERIOD_TICKS = 150;
 export const ARCADE_AI_SUPER_JUMP_WINDOW_TICKS = 25;
 /** Fire chance per qualifying tick, per mille (super-jump-global-ai-trigger-1223): one seeded draw from the AI stream; 1000 = always, no draw. */
-export const ARCADE_AI_SUPER_JUMP_CHANCE_PM = 20;
+export const ARCADE_AI_SUPER_JUMP_CHANCE_PM: number = 20;
 /**
  * Roll behind the foe (roll-ai-dark, DARK): the AI dashes toward a foe within the sim's ROLL_TRIGGER_PX only with this on AND the
  * sim's ROLL_ENABLED true; the dash is then a roll that lands behind the foe. The foe must also be within ARCADE_AI_ROLL_LANE_PX
