@@ -1,5 +1,5 @@
 import {
-  ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_COOLDOWN_TICKS, TRAP_TEAM_MAX,
+  ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_TEAM_MAX,
 } from '../data/arcade';
 import { CHIME_OWNER, LAVA_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
 import { createTrapMoments, TRAP_MOMENT_STRIDE } from './view-trap-moments';
@@ -13,7 +13,8 @@ import { arcadeE, hazardField, trapField } from './arcade-read';
 import { magicPool } from './magic-read';
 import { castDir } from './systems/arcade/aim';
 import { RANGED } from './systems/arcade/meter';
-import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump } from './systems/arcade/stun';
+import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump, trapCooldownTicks } from './systems/arcade/stun';
+import { MINIONS_DEFAULT } from '../data/arcade-minions';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runsAway } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
@@ -275,7 +276,7 @@ export interface RenderView {
   ambientWeather(): RenderAmbientWeather | undefined;
 }
 
-export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED): RenderView {
+export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTILE_FALLOFF_ENABLED, minions: Readonly<Record<string, number>> = MINIONS_DEFAULT): RenderView {
   const s = world.state;
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
   const trapMoments = createTrapMoments(s);
@@ -383,7 +384,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
         swapReadyTick: s.teams[base + TeamField.swapCooldownUntil] ?? 0,
         swapCooldownTicks: isArcade(s) ? TAG_COOLDOWN_TICKS : SWAP_COOLDOWN_TICKS,
         trap: isArcade(s)
-          ? { readyTick: arcadeE(s, cur, ArcadeE.trapReadyAt), cooldownTicks: TRAP_COOLDOWN_TICKS, count: trapCount(s, team), max: TRAP_TEAM_MAX }
+          ? { readyTick: arcadeE(s, cur, ArcadeE.trapReadyAt), cooldownTicks: trapCooldownTicks(s, cur, undefined, undefined, minions), count: trapCount(s, team), max: TRAP_TEAM_MAX }
           : undefined,
         run: isArcade(s)
           ? {
