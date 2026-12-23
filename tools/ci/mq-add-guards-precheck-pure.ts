@@ -21,7 +21,7 @@ export type GuardRun = { timedOut: boolean; exitCode: number; output: string };
 export function failingTests(output: string): string[] {
   const out = new Set<string>();
   for (const line of output.split('\n')) {
-    const m = /^\s*FAIL\s+(?:\S+\s+)?(.+?)\s*$/.exec(line);
+    const m = /^\s*FAIL\s+(?:(?!\S*\.test\.ts)\S+\s+)?(.+?)\s*$/.exec(line);
     if (m && /\.test\.ts/.test(m[1] ?? '')) out.add((m[1] ?? '').trim());
   }
   return [...out];
