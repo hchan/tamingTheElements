@@ -64,8 +64,9 @@ test.describe('ambient overlays', () => {
     await open(page, 'curomo');
     await overlay(page, 'storm');
     let seen: Overlay | undefined;
-    for (let i = 0; i < 400 && !(seen && seen.flash > 0); i++) {
-      await step(page, 2);
+    // A strike flashes for FLASH_TICKS (6, ambient-overlays.ts; pinned in ambient-overlays.test.ts), so a 6 tick stride cannot step over one.
+    for (let i = 0; i < 134 && !(seen && seen.flash > 0); i++) {
+      await step(page, 6);
       await framesN(page, 1);
       seen = await overlay(page);
     }
