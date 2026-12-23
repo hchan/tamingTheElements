@@ -24,6 +24,7 @@
     "board-move-to-fight.spec.ts": "P2",
     "icicles-fx-shot.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
+    "boot-profile.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
     "hazard-foe-overlap.spec.ts": "P2",
     "help-shot.spec.ts": "P2",
