@@ -3,7 +3,6 @@ status: idea
 added: 2026-12-19
 priority: medium
 sim: no
-blocked-by: mvc-assist-sim-chain S12 (AI never sets the assist input; measured 0.0 pp delta 2026-12-22)
 ---
 
 # Assist S16: balance measure of yAssist, 2v2 and 3v3, 64 seeds
@@ -53,4 +52,10 @@ Matches: 552 (2v2) and 276 (3v3) per side. Max hero delta: 0.0 pp in both (measu
 | wispera | 58.7 | 58.7 | +0.0 | 47.8 | 47.8 | +0.0 |
 | zephra | 69.6 | 69.6 | +0.0 | 60.9 | 60.9 | +0.0 |
 
-Next: land S12 (AI calls assist, Easy never), then re-run the same commands with `--seeds 64` on the PC (`gpu:submit`, 2v2 and 3v3, on and off) and judge the 5.0 pp bar. Until then the `ASSIST_ENABLED` row in docs/design/dark-flags.md stays "Not measured".
+Unblocked (2026-12-23, assist-ai-knob-override-1223): S12 is built, and the tools' ScriptedAI now passes `assistCallOn` when `TTE_AI_KNOBS=assist` is set (tools/sim/ai-knob-override.ts; unset, outputs are byte-identical). The "on" run needs both variables, so the AI actually calls and the flag is on:
+
+```
+TTE_SIM_FLAGS=yAssist TTE_AI_KNOBS=assist corepack pnpm exec tsx tools/sim/run-match.ts --tournament --ruleset arcade --team-size 2 --seeds 64 --roster released --json > .scratch/t2-on.json
+```
+
+(the "off" run is unchanged; `balance:compare` prints a WARN line and records `aiKnobs` in params for the on run; `balance:record` refuses the variable). Next: run the four commands above with `--seeds 64` on the PC (`gpu:submit`, 2v2 and 3v3, on and off, the on runs with both variables) and judge the 5.0 pp bar. Until then the `ASSIST_ENABLED` row in docs/design/dark-flags.md stays "Not measured".
