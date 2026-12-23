@@ -89,7 +89,7 @@ startSuper gains `chained` (payload field); endSuper stays private (no delayed-h
 - S4 AI (sim:yes dark; needs S3 for the match test): new src/core/agents/scripted-ai/arcade-hyper-chain.ts (knob inside, off), its test, one wire in arcade.ts pipeline (line 154, as counterSwap).
 - S7 flip (sim:yes RISK ROW; night pushed; gate:commit + check:builder --pc-only): data flag true, src/core/version.ts bump, docs/DETERMINISM.md note; goldens re-record (header).
 - S9 help (sim:no; after S7): src/ui/screens/guide-data.ts + its test.
-- S10 proof (DONE 2026-12-23): tests/e2e/delayed-hyper-shot.spec.ts (PC e2e) drives a 3v3 three-link chain (cut, partner swap, own cut-in per link); shot docs/qa/delayed-hyper-team-chain.png. Gap: the HYPER x2 / TEAM HYPER banner has no Phaser sink yet (ideas/in-progress/delayed-hyper-banner-sink-1223.md).
+- S10 proof (DONE 2026-12-23): tests/e2e/delayed-hyper-shot.spec.ts (PC e2e) drives a 3v3 three-link chain (cut, partner swap, own cut-in per link); shot docs/qa/delayed-hyper-team-chain.png. Gap: the HYPER x2 / TEAM HYPER banner has no Phaser sink yet (ideas/done/delayed-hyper-banner-sink-1223.md).
 - S8 AI flip (sim:yes balance; after S7 pushed): knob on, version.ts bump, balance:record + AI goldens with reason.
 
 ## Tests (per slice)
