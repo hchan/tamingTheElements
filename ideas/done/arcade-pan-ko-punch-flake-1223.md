@@ -12,7 +12,7 @@ tests/e2e/arcade-pan.spec.ts:161 "Arcade: the KO punches the camera in past the 
 
 Goal: find the cause (a timing assumption; wait on a condition, not a raw timeout) and fix it in the spec or the code under test, without editing tests/e2e/support.
 
-Acceptance: `corepack pnpm e2e:flake -- tests/e2e/arcade-pan.spec.ts --repeat 20` on the PC passes 20 of 20 with no retries, and the next 3 nightlies show it clean. Evidence and per-night table: [e2e-load-flakes-watch-1222](e2e-load-flakes-watch-1222.md).
+Acceptance: `corepack pnpm e2e:flake -- tests/e2e/arcade-pan.spec.ts --repeat 20` on the PC passes 20 of 20 with no retries, and the next 3 nightlies show it clean. Evidence and per-night table: [e2e-load-flakes-watch-1222](../brainstorm/e2e-load-flakes-watch-1222.md).
 
 ## Outcome
 
