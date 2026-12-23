@@ -19,8 +19,15 @@ interface Drawn { id: number; texture: string; flipX: boolean }
 // table for every hero is pinned by the native-facing repo test; this spec only proves the real draw path honours it.
 const HEROES = ['fiara', 'abyssor', 'zephra', 'quarrak', 'echo'] as const;
 const SIDES: readonly Side[] = ['left', 'right'];
+// Rotation (e2e-hero-facing-sweep-rotate-1223): every hero boots the game and loads big atlases (about 40 s each), so by default only the heroes
+// whose index is congruent to the UTC day mod SLOTS run; every hero is covered within SLOTS days. TTE_E2E_FACING_FULL=1 (weekly rest run, or a
+// SHOT_DIR screenshot run) runs all of them. TTE_E2E_FACING_SLOT overrides the day slot.
+const SLOTS = 4;
+const FULL = process.env['TTE_E2E_FACING_FULL'] === '1' || process.env['SHOT_DIR'] !== undefined;
+const SLOT = Number(process.env['TTE_E2E_FACING_SLOT'] ?? Math.floor(Date.now() / 86_400_000) % SLOTS);
+const RUN_HEROES = HEROES.filter((_, i) => FULL || i % SLOTS === SLOT);
 
-for (const hero of HEROES) {
+for (const hero of RUN_HEROES) {
   test(`facing sweep ${hero}`, async ({ page }) => {
     test.setTimeout(240_000);
     mkdirSync(OUT, { recursive: true });
@@ -56,8 +63,9 @@ for (const hero of HEROES) {
 }
 
 test('facing sweep contact sheet and table', async ({ page }) => {
+  expect(RUN_HEROES.length, 'the rotation picked no hero').toBeGreaterThan(0);
   const rows: Row[] = [];
-  for (const hero of HEROES) for (const side of SIDES) rows.push(JSON.parse(readFileSync(rowFile(hero, side), 'utf8')) as Row);
+  for (const hero of RUN_HEROES) for (const side of SIDES) rows.push(JSON.parse(readFileSync(rowFile(hero, side), 'utf8')) as Row);
   const table = ['| hero | side | foe | want | looks west | verdict |', '|---|---|---|---|---|---|',
     ...rows.map((r) => `| ${r.hero} | ${r.side} | ${r.foe} | ${r.want} | ${String(r.looksWest)} | ${r.verdict} |`)].join('\n');
   writeFileSync(`${OUT}/facing-sweep-table.md`, `${table}\n`);
