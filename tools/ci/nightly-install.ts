@@ -30,6 +30,11 @@ export const JOBS: readonly Job[] = [
 /** Weekly run of the rest tier (owner 2026-12-01: nightly = important tier, about 3200 s; rest, about 4500 s, weekly). Sunday 10:00, not 03:00: 03:00 sits inside the 02:00 collect retry window (until 04:30) and 05:00 is the diagnose slot, and both read the one nightly status file; 10:00 follows the 09:00 report and is outside the 22:30-07:00 PC lane reserved for the nightly. Not in JOBS (which pins the nightly slots). */
 export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
 
+/** Second and third weekly rest shards (idea weekly-rest-shards-same-week-1223): Monday and Tuesday 10:00, so all `--shard=k/3` parts run inside one week. The rotation state makes each submit take the next shard. The 11:30 retry stays Sunday only (Minor: a Mon/Tue precheck failure is not retried). */
+export const WEEKLY_REST_EXTRA_JOBS: readonly Job[] = [1, 2].map((weekday) => ({ label: `dev.tte.nightly-e2e-weekly-rest-d${String(weekday)}`, script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday, args: ['--tier', 'rest'] }));
+/** Collects of the extra rest shards, 14:00 the same day. */
+export const WEEKLY_REST_EXTRA_COLLECT_JOBS: readonly Job[] = [1, 2].map((weekday) => ({ label: `dev.tte.nightly-e2e-weekly-rest-collect-d${String(weekday)}`, script: 'tools/ci/nightly-e2e.ts', subcommand: 'collect', hour: 14, minute: 0, weekday, args: ['--tier', 'rest'] }));
+
 /** Collect of the weekly rest run, 4 h after its 10:00 submit (about 4500 s of e2e plus queue time; nightly-rest.ts). Collects into the rest status dir, files unrecorded reds as notices, never touches the nightly status or the push. An uncollected run shows as an SLO `rest` miss. */
 export const WEEKLY_REST_COLLECT_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest-collect', script: 'tools/ci/nightly-e2e.ts', subcommand: 'collect', hour: 14, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
 
@@ -122,7 +127,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, ...PUSH_SLOT_JOBS, WEEKLY_REST_JOB, ...WEEKLY_REST_EXTRA_JOBS, WEEKLY_REST_RETRY_JOB, WEEKLY_REST_COLLECT_JOB, ...WEEKLY_REST_EXTRA_COLLECT_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, PUSH_DEADLINE_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
