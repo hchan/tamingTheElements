@@ -22,7 +22,7 @@ describe('guide data', () => {
   });
 
   it('common abilities cover the nine actions, with icons', () => {
-    const cards = commonAbilities(DEFAULT_BINDINGS);
+    const cards = commonAbilities(DEFAULT_BINDINGS, undefined, false);
     expect(cards.map((c) => c.id)).toEqual(['dash', 'guard', 'charge', 'super', 'trap', 'cleanse', 'weather', 'tag', 'snag']);
     for (const c of cards) {
       expect(ICON_NAMES).toContain(c.icon);
@@ -140,7 +140,7 @@ describe('trapVariants', () => {
 
 describe('guide text is shared with the action-bar tooltips', () => {
   it('every card effect is the shared ability-text line', () => {
-    for (const c of commonAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]);
+    for (const c of commonAbilities(DEFAULT_BINDINGS, undefined, false)) expect(c.effect).toBe(COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]);
     for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(elementalEffect(c.element));
   });
 });

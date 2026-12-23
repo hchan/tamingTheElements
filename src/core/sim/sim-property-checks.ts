@@ -325,6 +325,14 @@ export function checkArcade(
   }
   for (const e of events) {
     if (e.kind === SimEventKind.superStarted && !isFrozen(s)) fail('super did not freeze');
+    // Delayed hyper (docs/design/delayed-hyper.md): a chained superStarted comes only in a tick with its team's superEnded.
+    if (e.kind === SimEventKind.superStarted && e['chained'] === 1) {
+      const team = s.team[e['caster'] ?? 0];
+      const ended = events.some(
+        (o) => o.kind === SimEventKind.superEnded && s.team[o['caster'] ?? 0] === team,
+      );
+      if (!ended) fail('chained super without a superEnded of its team');
+    }
   }
   // Input buffer (FUN-DESIGN 2.12): no press is stamped in the future; `pressUsed` holds press bits and CHORD_FLAG only.
   for (let t = 0; t < TEAM_COUNT; t++) {
