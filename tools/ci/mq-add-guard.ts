@@ -1,6 +1,6 @@
 /**
  * Guard and row printer for `mq-add.sh` (run through `corepack pnpm exec tsx`, never bare `tsx`).
- *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 80 rolled-back merge, 1 on any other failure
+ *   tsx mq-add-guard.ts guard <branch> <repoDir>   exit 0 clean, 79 stray base commits, 80 rolled-back merge, 81 sim-dark claim touching goldens/baselines/SIM_VERSION, 1 on any other failure
  *   tsx mq-add-guard.ts row <branch>               after the append: prints "row L of D, oldest Xm"
  * A stray commit is one in `main..branch` (merges excluded) that is neither a `wip-marker` nor tagged with the same
  * `(<slug>)` as the branch tip, and that was already on the branch at creation (reflog; later commits are its own work): a worktree cut from a stale base carries other work. `MQ_ADD_ALLOW_STRAY=1` skips the check.
@@ -11,7 +11,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { mqDir } from './mq-dir';
-import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_ROLLED_BACK_MERGE, MQ_ADD_SIM_DARK_BREACH, MQ_ADD_STRAY_COMMITS } from './mq-rc';
+import { isSimDarkClaim, simDarkBreaches, simDarkMessage } from './mq-add-sim-dark';
+import { lockRootFor } from './merge-queue-pure';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
 import { brainstormSubjectRefusal, ideaChecks, realRunners } from './mq-add-idea-checks';
@@ -94,11 +96,19 @@ export function oldestAdded(queueText: string, added: string, nowSec: number): n
   return oldest;
 }
 
-/** Own commits beyond the first (wip-marker excluded): the builder is told to make ONE commit. */
-export function multiCommitWarning(branch: string, commits: Commit[]): string | undefined {
+/** True when the commit belongs to the WP: its subject names the WP id, or it touches only that WP's idea file (ideas/**) or tools/ci/e2e-durations.json. */
+export function belongsToWp(c: Commit, wpId: string, files: string[]): boolean {
+  if (c.subject.includes(wpId)) return true;
+  return files.length > 0 && files.every((f) => f === 'tools/ci/e2e-durations.json' || (f.startsWith('ideas/') && f.endsWith(`/${wpId}.md`)));
+}
+
+/** Warns about commits that do not belong to the branch's WP (`wpId` from the mq-add subject, else the tip's slug); wip-marker excluded. Without a WP id it falls back to "more than one commit". `filesOf` lists a commit's paths. */
+export function multiCommitWarning(branch: string, commits: Commit[], wpId?: string, filesOf: (sha: string) => string[] = () => []): string | undefined {
   const own = commits.filter((c) => c.subject !== 'wip-marker');
-  if (own.length <= 1) return undefined;
-  return `mq-add: WARNING ${branch} carries ${own.length} commits of its own (expected one); extra commits slip into the queue unreviewed:\n${own.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n')}`;
+  const wp = wpId ?? (commits[0] ? slugTag(commits[0].subject) : undefined);
+  const foreign = wp === undefined ? own.slice(1) : own.filter((c) => !belongsToWp(c, wp, filesOf(c.sha)));
+  if (foreign.length === 0) return undefined;
+  return `mq-add: WARNING ${branch} carries ${foreign.length} commit(s) that do not belong to ${wp ?? 'its first commit'}; extra commits slip into the queue unreviewed:\n${foreign.map((c) => `  ${c.sha.slice(0, 9)} ${c.subject}`).join('\n')}`;
 }
 
 /** Path-like tokens of an idea's `## Files` section. */
@@ -170,6 +180,13 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       // MQ_ADD_ALLOW_REVERTED=1 is the one deliberate re-entry override: it skips both the recorded-revert and the rolled-back-merge checks.
       const rolledBack = process.env.MQ_ADD_ALLOW_REVERTED === '1' ? undefined : rolledBackRefusal(repo, branch);
       if (rolledBack) { console.error(rolledBack); process.exit(MQ_ADD_ROLLED_BACK_MERGE); }
+      // A `--sim dark` claim promises no golden, baseline or SIM_VERSION change (tools/ci/mq-add-sim-dark.ts); MQ_ADD_ALLOW_STRAY does not skip it.
+      const tipSubject = git(repo, 'log', '-1', '--format=%s', branch, '--').trim();
+      if (isSimDarkClaim(lockRootFor(resolve(git(repo, 'rev-parse', '--git-common-dir').trim())), [branch, slugTag(tipSubject)], Date.now())) {
+        const files = git(repo, 'diff', '--name-only', `main...${branch}`, '--').split('\n').filter(Boolean);
+        const breaches = simDarkBreaches(files, git(repo, 'diff', `main...${branch}`, '--', 'src/core/version.ts'));
+        if (breaches.length > 0) { console.error(simDarkMessage(branch, breaches)); process.exit(MQ_ADD_SIM_DARK_BREACH); }
+      }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
@@ -182,7 +199,7 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
       if (process.env.MQ_ADD_SKIP_CHECKS === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
       const commits = out.split('\n').filter(Boolean).map((l) => { const [sha = '', ...s] = l.split('\t'); return { sha, subject: s.join('\t') }; });
-      const warn = multiCommitWarning(branch, commits);
+      const warn = multiCommitWarning(branch, commits, slugTag(process.argv[5] ?? ''), (sha) => git(repo, 'show', '--no-renames', '--name-only', '--format=', sha, '--').split('\n').filter(Boolean));
       if (warn) console.error(warn);
       const changed = git(repo, 'diff', '--name-only', '--diff-filter=d', `main...${branch}`, '--').split('\n').filter(Boolean);
       const slug = commits[0] ? slugTag(commits[0].subject) : undefined;

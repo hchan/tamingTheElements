@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
+import { runsToday, utcDay } from './support/day-subset';
 import { frames, waitForArena } from './support/wait';
 
 // Presentation of the weak ability visuals the audit found (ideas/done/ability-graphics-audit-defects.md): Rock Armour,
@@ -17,6 +18,14 @@ const PRIMARY = 16;
 const SECONDARY = 32;
 const SHOT_DIR = process.env['SHOT_DIR'];
 
+// Cost (e2e-ability-fx-rotate-1223): each cast and super test boots the game. By default a UTC-day quarter of the cast and super loops
+// runs (every one within 4 days); the snag tests and the lavax super (the ability-graphics-audit burst fix) run every day.
+// TTE_E2E_ABILITY_FX_FULL=1 (or any SHOT_DIR screenshot run) runs them all.
+const FULL = process.env['TTE_E2E_ABILITY_FX_FULL'] === '1' || SHOT_DIR !== undefined;
+const SLOTS = 4;
+const day = process.env['TTE_E2E_ABILITY_FX_DAY'] === undefined ? utcDay(Date.now()) : Number(process.env['TTE_E2E_ABILITY_FX_DAY']);
+const runRotating = (i: number, pinned: readonly number[] = []): boolean => runsToday(i, { day, slots: SLOTS, full: FULL, pinned });
+
 const probe = (page: Page): Promise<AuraProbe | undefined> => page.evaluate<AuraProbe | undefined>(`window.__TTE__.arena.abilityFx()`);
 
 async function start(page: Page, me: string, foe: string, gap: number): Promise<void> {
@@ -25,8 +34,8 @@ async function start(page: Page, me: string, foe: string, gap: number): Promise<
   await page.getByLabel('AI race').selectOption(foe);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, ${String(700 + gap)}, 360, 4); })()`);
+  // One evaluate: the intro ticks (blind, nothing is read until the next render) and the placement.
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(INTRO)}); const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, ${String(700 + gap)}, 360, 4); })()`);
   // The aura view detects a cast by comparing the cooldown it saw on the previous render with this one. Make sure a render has
   // sampled the pre-cast state; on a loaded machine the first render could otherwise come after the cast and see no change.
   await frames(page);
@@ -55,14 +64,15 @@ const CASES = [
   { name: 'ishimi-blast', me: 'ishimi', gap: 500, cmd: SECONDARY },
 ] as const;
 
-for (const c of CASES) {
+CASES.forEach((c, i) => {
+  if (!runRotating(i)) return;
   test(`${c.name}: cast shots, no page errors`, async ({ page }) => {
     const errors = collectErrors(page);
     await start(page, c.me, 'sindarosa', c.gap);
     await shots(page, c.name, c.cmd);
     expect(errors).toEqual([]);
   });
-}
+});
 
 // Buff auras (Rock Armour, Adrenaline, Fire Dance), the Fire Heal HEAL pop and the reduced-motion aura moved to unit tests
 // (ideas/done/e2e-ability-fx-unit-pinned-1222.md): ability-aura-view.test.ts, ability-aura-view.cast.test.ts, sim abilities.test.ts.
@@ -94,18 +104,18 @@ for (const v of SNAG_VIEWS) {
       const errors = collectErrors(page);
       await start(page, 'treenoc', 'sindarosa', 900);
       // The caster stands near the top of the arena, so the rising word reaches the chip rows; both teams show chips.
-      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 60, 0); a.place(f.id, 1500, 360, 4); a.grantStatus(m.id, 1, 900); a.grantStatus(m.id, 3, 900); a.grantStatus(f.id, 10, 900); a.grantStatus(f.id, 11, 900); })()`);
-      await page.evaluate(`window.__TTE__.arena.step(2)`);
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 60, 0); a.place(f.id, 1500, 360, 4); a.grantStatus(m.id, 1, 900); a.grantStatus(m.id, 3, 900); a.grantStatus(f.id, 10, 900); a.grantStatus(f.id, 11, 900); a.step(2); })()`);
       await frames(page);
-      await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+      const canvas = await page.locator('#game canvas').boundingBox(); // fixed viewport: measured once, not per sample
+      const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
       let seen = 0;
       for (let i = 0; i < 6; i++) {
-        await page.evaluate(`window.__TTE__.arena.step(${i === 0 ? '1' : '8'})`);
+        // The cast tick and the first sample tick are one blind step; each sample then reads the probe and the HUD texts in one evaluate.
+        await page.evaluate(i === 0 ? `(() => { const a = window.__TTE__.arena; a.step(1, [${String(PRIMARY)}, 0]); a.step(1); })()` : `window.__TTE__.arena.step(8)`);
         await frames(page);
-        const pops = (await probe(page))?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
-        const texts = await page.evaluate<Box[]>(`window.__TTE__.arena.hudTextSizes()`);
-        const canvas = await page.locator('#game canvas').boundingBox();
-        const k = (canvas?.height ?? 720) / 720; // CSS px per HUD px (hudTextSizes is in CSS px from the 1280 box origin)
+        const read = await page.evaluate<{ fx: AuraProbe | undefined; texts: Box[] }>(`(async () => ({ fx: await window.__TTE__.arena.abilityFx(), texts: await window.__TTE__.arena.hudTextSizes() }))()`);
+        const pops = read.fx?.pops.filter((p) => p.word === 'SNAG' && p.ceil > 0) ?? []; // ceil 0: still held under a banner, not drawn yet
+        const texts = read.texts;
         const chips = texts.filter((t) => /SNAG|STUN|ROOT|DAZE|ICED|ARMOUR|ADREN|SPEED|\bTHAW/i.test(t.text) && t.y / k > 70);
         for (const p of pops) {
           seen++;
@@ -135,7 +145,9 @@ const ELEMENT_SHAPES = [
   { race: 'rokcore', element: 'earth', shape: 'squares' },
 ] as const;
 
-for (const e of ELEMENT_SHAPES) {
+// Rotation index continues after CASES; lavax (index 0 of the shapes) is the pinned one.
+ELEMENT_SHAPES.forEach((e, j) => {
+  if (!runRotating(CASES.length + j, [CASES.length])) return;
   test(`super (${e.race}): a ${e.shape} burst of its own shape shows and clears`, async ({ page }) => {
     const errors = collectErrors(page);
     await start(page, e.race, 'sindarosa', 500);
@@ -143,8 +155,9 @@ for (const e of ELEMENT_SHAPES) {
     const read = (): Promise<{ element: string; shape: string; age: number; paths: number } | undefined> =>
       page.evaluate(`window.__TTE__.arena.superBurst()`);
     await frames(page); // the burst is drawn by a render; poll fast after it instead of on the default 100-1000 ms back-off
-    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
-    expect((await read())?.element).toBe(e.element);
+    let burst: Awaited<ReturnType<typeof read>>;
+    await expect.poll(async () => (burst = await read())?.shape, { message: 'ability fx shape', intervals: [50] }).toBe(e.shape);
+    expect(burst?.element).toBe(e.element); // the same read that matched the shape: no second round trip
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
       await frames(page);
@@ -155,4 +168,4 @@ for (const e of ELEMENT_SHAPES) {
     expect(await read()).toBeUndefined();
     expect(errors).toEqual([]);
   });
-}
+});

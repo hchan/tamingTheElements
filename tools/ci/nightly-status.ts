@@ -1,5 +1,6 @@
 // Nightly full e2e on the PC: the recorded status and its pure logic. No fs, no git, no clock (callers inject them).
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
+import { hitSoftDeadline } from './soft-deadline';
 import { errorLinesOf, stripAnsi } from './e2e-report';
 import { redact } from './redact';
 import { ageText, briefLine, fixedText, otherErrorsNote, type FixedBy, type TouchedSince } from './nightly-status-lines';
@@ -55,6 +56,8 @@ export interface NightlyStatus {
   readonly schema: 1;
   /** Absent in rows written before tiers existed: those read as `full` (see tierOf). */
   readonly tier?: NightlyTier;
+  /** True when the run stopped at the soft deadline (soft-deadline.ts): counts cover only the specs that ran. */
+  readonly partial?: boolean;
   readonly state: NightlyState;
   readonly sha: string;
   readonly rawId: string;
@@ -100,6 +103,8 @@ export interface Results {
   readonly skipped?: number;
   /** Playwright `stats.duration` in ms, when the report has it. */
   readonly durationMs?: number;
+  /** Playwright `stats.interrupted` (tests cut off by the soft deadline), when the report has it. */
+  readonly interrupted?: number;
 }
 
 interface PwTest {
@@ -148,8 +153,9 @@ export function parseResults(json: unknown): Results {
   const un = (root.stats as { unexpected?: unknown } | undefined)?.unexpected;
   if (typeof un === 'number' && Number.isFinite(un) && un > failed.length) failed.push({ file: '', title: '<unlisted>', times: un - failed.length });
   const sk = root.stats?.skipped;
+  const it = (root.stats as { interrupted?: unknown } | undefined)?.interrupted;
   const du = (root.stats as { duration?: unknown } | undefined)?.duration;
-  return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0, ...(typeof du === 'number' && Number.isFinite(du) && du >= 0 ? { durationMs: Math.round(du) } : {}) };
+  return { passed, failed, flaky, ...(typeof it === 'number' && it > 0 ? { interrupted: it } : {}), skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0, ...(typeof du === 'number' && Number.isFinite(du) && du >= 0 ? { durationMs: Math.round(du) } : {}) };
 }
 
 /** Lines mentioning `preview EXITED` or `gave up` (written by tools/ci/e2e-server.ts) across the given log texts. */
@@ -243,6 +249,7 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (dbr !== undefined && !(Array.isArray(dbr) && dbr.every((l) => typeof l === 'string'))) return undefined;
   if (o['tier'] !== undefined && !NIGHTLY_TIERS.includes(o['tier'] as NightlyTier)) return undefined;
   for (const k of ['durationMs', 'playwrightMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
+  if (o['partial'] !== undefined && typeof o['partial'] !== 'boolean') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
   return o as unknown as NightlyStatus;
@@ -293,8 +300,11 @@ export function finishStatus(prev: NightlyStatus, exit: number, results: Results
     knownRed: results.failed.length - rawUnrecorded.length,
   };
   const state = stateFromExit(exit, true);
-  const reason = state === 'pass' ? '' : state === 'red' ? `${String(results.failed.length)} failed` : exitReason(exit);
-  return { ...base, ...(results.durationMs !== undefined ? { playwrightMs: results.durationMs } : {}), state, failed: dedupeByTitle(results.failed), flaky: dedupeByTitle(results.flaky), unrecorded, reason, counts, ...(prevTotal !== undefined ? { prevTotal } : {}) };
+  // A run that stopped at the soft deadline (soft-deadline.ts) is partial: its counts are real but not the whole tier.
+  const partial = hitSoftDeadline(results.durationMs, results.interrupted ?? 0);
+  const failedWhy = state === 'pass' ? '' : state === 'red' ? `${String(results.failed.length)} failed` : exitReason(exit);
+  const reason = partial ? `partial: stopped at the soft deadline, the tier did not finish${failedWhy ? `; ${failedWhy}` : ''}` : failedWhy;
+  return { ...base, ...(partial ? { partial: true } : {}), ...(results.durationMs !== undefined ? { playwrightMs: results.durationMs } : {}), state, failed: dedupeByTitle(results.failed), flaky: dedupeByTitle(results.flaky), unrecorded, reason, counts, ...(prevTotal !== undefined ? { prevTotal } : {}) };
 }
 
 /** `1h12m`, `45m`, `3m20s` style duration. */

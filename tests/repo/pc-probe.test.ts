@@ -275,7 +275,7 @@ describe('probe (fake ssh)', () => {
   it('a transient ssh reset on the first two tries does not make the PC down', async () => {
     mkClones();
     process.env['FAKE_SSH_FAIL_FIRST'] = '2';
-    const p = await probe(remote);
+    const p = await probe(remote, { sleep: () => Promise.resolve() });
     expect(p.state === 'up' || p.state === 'busy').toBe(true);
     expect(calls()).toBe(4); // 2 failed reach tries, the third reaches, then the detail script
   });
@@ -375,7 +375,7 @@ describe('pc:probe CLI', () => {
   it('--json prints the view without the alias hash; down exits 94', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     const o = sink();
-    expect(await main(['--json'], env(), repo, o)).toBe(94);
+    expect(await main(['--json'], env(), repo, o, { sleep: () => Promise.resolve() })).toBe(94);
     expect(JSON.parse(o.text())).toMatchObject({ state: 'down', why: 'unreachable' });
     expect(o.text()).not.toContain('"key"');
     expect(formatProbe(parseProbe('', 255, 1))).toBe('PC down (unreachable)');

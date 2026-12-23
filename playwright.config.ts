@@ -15,6 +15,8 @@ export default defineConfig({
   testDir: 'tests/e2e',
   // Default 1 everywhere; the PC full lane sets TTE_E2E_WORKERS=3 (tools/ci/pc-job.ts LANES, docs/TESTING.md).
   workers: Number(process.env['TTE_E2E_WORKERS'] ?? 1),
+  // Soft deadline below the PC wall-clock cap (tools/ci/pc-job.ts softDeadlineSec): at the deadline Playwright stops and the reporters still write results.json, so a too-long run is partial, not lost.
+  globalTimeout: Number(process.env['TTE_E2E_GLOBAL_TIMEOUT_SEC'] ?? 0) * 1000,
   forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   timeout: 60_000, // software-rendered CI runners are slower than a local GPU
   // CI only: one retry, with a trace. A pass-after-retry is reported as flaky by Playwright; never hide it (docs/TESTING.md).

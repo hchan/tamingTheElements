@@ -70,39 +70,103 @@ async function openArcade(page: Page): Promise<void> {
   await page.evaluate(`window.__TTE__.arena.step(91)`);
 }
 
-test('Arcade: far-apart fighters zoom out to the floor and the view stays inside the 1920 world', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openArcade(page);
-  const c = await placeAndSettle(page, 100, 1800);
-  expect(c.zoom).toBeCloseTo(ZOOM_MIN, 2);
-  expect(c.camZoom).toBeCloseTo(ZOOM_MIN, 2);
-  const [l, r] = span(c);
-  expect(l).toBeGreaterThanOrEqual(-EPS);
-  expect(r).toBeLessThanOrEqual(WORLD + EPS);
-  // Both fighters are inside the visible window (the clamp may shave the margin, never the fighter).
-  expect(l).toBeLessThanOrEqual(200);
-  expect(r).toBeGreaterThanOrEqual(1700 + HERO_W);
-  expect(errors).toEqual([]);
-});
+interface Rect {
+  x: number;
+  y: number;
+  size: number;
+}
+const barRects = (page: Page): Promise<Rect[]> => page.evaluate<Rect[]>(`window.__TTE__.arena.actionBarScreen()`);
 
-test('Arcade: close fighters at each wall pin the view to that wall at zoom 1; mid-field follows the midpoint', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openArcade(page);
-  const left = await placeAndSettle(page, 100, 300);
-  expect(left.zoom).toBeCloseTo(1, 2);
-  expect(span(left)[0]).toBeCloseTo(0, 0);
-  const mid = await placeAndSettle(page, 760, 960);
-  const [wMe = HERO_W, wFoe = HERO_W] = await page.evaluate<number[]>(`window.__TTE__.arena.characters().map((c) => c.w)`);
-  expect(mid.centerX).toBeCloseTo((760 + wMe / 2 + 960 + wFoe / 2) / 2, 0); // midpoint of the two box centres (900 when both are 80 wide)
-  expect(mid.zoom).toBeCloseTo(1, 2);
-  const right = await placeAndSettle(page, 1600, 1800);
-  expect(right.zoom).toBeCloseTo(1, 2);
-  expect(span(right)[1]).toBeCloseTo(WORLD, 0);
-  expect(right.scrollX).toBeGreaterThan(mid.scrollX);
-  expect(mid.scrollX).toBeGreaterThan(left.scrollX);
-  expect(left.scrollX).toBeGreaterThanOrEqual(-EPS);
-  expect(right.scrollX).toBeLessThanOrEqual(WORLD - VIEW + EPS);
-  expect(errors).toEqual([]);
+// One Arcade page serves every Arcade camera test (each places its fighters and settles, so none depends on another's state):
+// the menu route + Fight! + round intro ran once per test (4 times) and each settle is a real-frame ease.
+let arcade: Page;
+let arcadeErrors: string[];
+
+test.describe('Arcade camera', () => {
+  test.beforeAll(async ({ browser }) => {
+    arcade = await browser.newPage();
+    arcadeErrors = collectErrors(arcade);
+    await openArcade(arcade);
+  });
+
+  test.afterAll(async () => {
+    await arcade.close();
+  });
+
+  test('Arcade: far-apart fighters zoom out to the floor, close fighters pin each wall at zoom 1, mid-field follows the midpoint', async () => {
+    const page = arcade;
+    // Close at the left wall.
+    const left = await placeAndSettle(page, 100, 300);
+    expect(left.zoom).toBeCloseTo(1, 2);
+    expect(span(left)[0]).toBeCloseTo(0, 0);
+    // Mid-field follows the midpoint.
+    const mid = await placeAndSettle(page, 760, 960);
+    const [wMe = HERO_W, wFoe = HERO_W] = await page.evaluate<number[]>(`window.__TTE__.arena.characters().map((c) => c.w)`);
+    expect(mid.centerX).toBeCloseTo((760 + wMe / 2 + 960 + wFoe / 2) / 2, 0); // midpoint of the two box centres (900 when both are 80 wide)
+    expect(mid.zoom).toBeCloseTo(1, 2);
+    // Far apart: zoomed out to the floor, the view stays inside the 1920 world.
+    const far = await placeAndSettle(page, 100, 1800);
+    expect(far.zoom).toBeCloseTo(ZOOM_MIN, 2);
+    expect(far.camZoom).toBeCloseTo(ZOOM_MIN, 2);
+    const [l, r] = span(far);
+    expect(l).toBeGreaterThanOrEqual(-EPS);
+    expect(r).toBeLessThanOrEqual(WORLD + EPS);
+    // Both fighters are inside the visible window (the clamp may shave the margin, never the fighter).
+    expect(l).toBeLessThanOrEqual(200);
+    expect(r).toBeGreaterThanOrEqual(1700 + HERO_W);
+    // Close at the right wall.
+    const right = await placeAndSettle(page, 1600, 1800);
+    expect(right.zoom).toBeCloseTo(1, 2);
+    expect(span(right)[1]).toBeCloseTo(WORLD, 0);
+    expect(right.scrollX).toBeGreaterThan(mid.scrollX);
+    expect(mid.scrollX).toBeGreaterThan(left.scrollX);
+    expect(left.scrollX).toBeGreaterThanOrEqual(-EPS);
+    expect(right.scrollX).toBeLessThanOrEqual(WORLD - VIEW + EPS);
+    expect(arcadeErrors).toEqual([]);
+  });
+
+  test('Arcade: the action bar stays fixed on screen and clickable while the camera pans and zooms', async () => {
+    const page = arcade;
+    const home = await placeAndSettle(page, 100, 300);
+    expect(home.scrollX).toBeCloseTo(0, 1);
+    const base = await barRects(page);
+    expect(base).toHaveLength(11); // the one bar: two attacks, then Charge/Cleanse/Weather/Dash/Guard/Super, Trap, Element and Run boxes as they apply
+    const far = await placeAndSettle(page, 100, 1800);
+    expect(far.zoom).toBeCloseTo(ZOOM_MIN, 2);
+    const zoomed = await barRects(page);
+    const right = await placeAndSettle(page, 1600, 1800);
+    expect(right.scrollX).toBeGreaterThan(400);
+    const edge = await barRects(page);
+    await placeAndSettle(page, 100, 1800);
+    for (const rects of [zoomed, edge]) {
+      expect(rects).toHaveLength(base.length);
+      rects.forEach((r, i) => {
+        expect(r.x).toBeCloseTo(base[i]?.x ?? NaN, 1);
+        expect(r.y).toBeCloseTo(base[i]?.y ?? NaN, 1);
+        expect(r.size).toBeCloseTo(base[i]?.size ?? NaN, 1);
+      });
+    }
+    // A real pointer click on slot 2 (secondary) lands while zoomed out.
+    const slots = await page.evaluate<{ cmd: number }[]>(`window.__TTE__.arena.actionSlots()`);
+    const box = await page.locator('#game canvas').boundingBox();
+    const slot = zoomed[1];
+    if (!box || !slot) throw new Error('no canvas or slot');
+    const k = box.width / VIEW;
+    await page.mouse.click(box.x + (slot.x + slot.size / 2) * k, box.y + (slot.y + slot.size / 2) * k);
+    expect(await page.evaluate<number[]>(`window.__TTE__.arena.clicks()`)).toEqual([slots[1]?.cmd]);
+    expect(arcadeErrors).toEqual([]);
+  });
+
+  // Last: the KO leaves the round decided, so no test after it may reuse this page.
+  test('Arcade: the KO punches the camera in past the pan framing, then eases back to it', async () => {
+    const page = arcade;
+    const before = await placeAndSettle(page, 760, 960);
+    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
+    // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
+    await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 30_000 }).toBeGreaterThan(before.camZoom * 1.08);
+    await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeCloseTo(before.camZoom, 2);
+    expect(arcadeErrors).toEqual([]);
+  });
 });
 
 test('Classic: the camera never pans or zooms, wherever the fighters stand', async ({ page }) => {
@@ -115,56 +179,5 @@ test('Classic: the camera never pans or zooms, wherever the fighters stand', asy
   const c = await camera(page);
   expect(c).toMatchObject({ centerX: 640, zoom: 1, camZoom: 1 });
   expect(c.scrollX).toBeCloseTo(0, 1);
-  expect(errors).toEqual([]);
-});
-
-interface Rect {
-  x: number;
-  y: number;
-  size: number;
-}
-const barRects = (page: Page): Promise<Rect[]> => page.evaluate<Rect[]>(`window.__TTE__.arena.actionBarScreen()`);
-
-test('Arcade: the action bar stays fixed on screen and clickable while the camera pans and zooms', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openArcade(page);
-  const home = await placeAndSettle(page, 100, 300);
-  expect(home.scrollX).toBeCloseTo(0, 1);
-  const base = await barRects(page);
-  expect(base).toHaveLength(11); // the one bar: two attacks, then Charge/Cleanse/Weather/Dash/Guard/Super, Trap, Element and Run boxes as they apply
-  const far = await placeAndSettle(page, 100, 1800);
-  expect(far.zoom).toBeCloseTo(ZOOM_MIN, 2);
-  const zoomed = await barRects(page);
-  const right = await placeAndSettle(page, 1600, 1800);
-  expect(right.scrollX).toBeGreaterThan(400);
-  const edge = await barRects(page);
-  await placeAndSettle(page, 100, 1800);
-  for (const rects of [zoomed, edge]) {
-    expect(rects).toHaveLength(base.length);
-    rects.forEach((r, i) => {
-      expect(r.x).toBeCloseTo(base[i]?.x ?? NaN, 1);
-      expect(r.y).toBeCloseTo(base[i]?.y ?? NaN, 1);
-      expect(r.size).toBeCloseTo(base[i]?.size ?? NaN, 1);
-    });
-  }
-  // A real pointer click on slot 2 (secondary) lands while zoomed out.
-  const slots = await page.evaluate<{ cmd: number }[]>(`window.__TTE__.arena.actionSlots()`);
-  const box = await page.locator('#game canvas').boundingBox();
-  const slot = zoomed[1];
-  if (!box || !slot) throw new Error('no canvas or slot');
-  const k = box.width / VIEW;
-  await page.mouse.click(box.x + (slot.x + slot.size / 2) * k, box.y + (slot.y + slot.size / 2) * k);
-  expect(await page.evaluate<number[]>(`window.__TTE__.arena.clicks()`)).toEqual([slots[1]?.cmd]);
-  expect(errors).toEqual([]);
-});
-
-test('Arcade: the KO punches the camera in past the pan framing, then eases back to it', async ({ page }) => {
-  const errors = collectErrors(page);
-  await openArcade(page);
-  const before = await placeAndSettle(page, 760, 960);
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
-  // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
-  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 30_000 }).toBeGreaterThan(before.camZoom * 1.08);
-  await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeCloseTo(before.camZoom, 2);
   expect(errors).toEqual([]);
 });

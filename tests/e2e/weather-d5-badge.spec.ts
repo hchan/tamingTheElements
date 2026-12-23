@@ -56,7 +56,8 @@ async function intoCrossfade(page: Page): Promise<Sample> {
   await frames(page);
   let a: Sample = { state: 'clear', prev: 'clear', blend: 1000 };
   for (let i = 0; i < 400 && (a.state === 'clear' || a.blend >= 1000 || a.blend < 500); i++) {
-    await step(page, a.state === 'clear' ? 25 : 5);
+    // While clear, 50 ticks cannot reach blend 500: the crossfade is AMBIENT_CROSSFADE_TICKS (150, pinned in ambient-weather-more.test.ts), 6 blend per tick.
+    await step(page, a.state === 'clear' ? 50 : 5);
     await frames(page, 1);
     a = await page.evaluate<Sample>(`window.__TTE__.arena.ambientWeather()`);
     if (a.state !== 'clear' && a.blend >= 1000) break;
