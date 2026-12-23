@@ -74,6 +74,7 @@
     "damage-number-shot.spec.ts": { "sec": 15, "tests": 1, "srcTests": 1 },
     "damage-numbers-setting.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "danger-zone.spec.ts": { "sec": 14, "tests": 2, "srcTests": 2 },
+    "delayed-hyper-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "display-1440p.spec.ts": { "sec": 60, "tests": 3, "srcTests": 1 },
     "display-size.spec.ts": { "sec": 14, "tests": 1, "srcTests": 1 },
     "effect-sprites-shot.spec.ts": { "sec": 8, "tests": 1, "srcTests": 1 },
