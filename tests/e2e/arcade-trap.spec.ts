@@ -60,7 +60,10 @@ test('Arcade Versus: Z lays a trap with its words and starts the cooldown; 0 lis
 
 test('the touch Trap button lays a trap', async ({ page }) => {
   await start(page);
-  await page.locator('#arcadeTrap').hover();
+  // No hover(): its actionability wait (stable, receives events) cost seconds under SwiftShader; aim at the box centre directly.
+  const box = await page.locator('#arcadeTrap').boundingBox();
+  if (!box) throw new Error('#arcadeTrap has no box');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.evaluate(`window.__TTE__.arena.stepLive(1)`);
   await page.mouse.up();
