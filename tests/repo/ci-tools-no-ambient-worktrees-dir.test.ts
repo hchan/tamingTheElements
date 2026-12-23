@@ -42,7 +42,7 @@ describe('tools/ci worktrees dir is injectable', () => {
     for (const f of readdirSync(CI).filter((n) => n.endsWith('.ts'))) {
       for (const h of leakyLines(readFileSync(join(CI, f), 'utf8'))) {
         const allowed = Object.keys(ALLOW).some((k) => k.startsWith(`${f}:`) && h.text.includes(k.slice(f.length + 1)));
-        if (!allowed) bad.push(`tools/ci/${f}:${h.line}: ${h.text}`);
+        if (!allowed) bad.push(`tools/ci/${f}:${String(h.line)}:${h.text}`);
       }
     }
     expect(bad, 'inject the worktrees dir (dep with ?? default) or allowlist with a reason').toEqual([]);
