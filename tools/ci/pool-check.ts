@@ -1,10 +1,11 @@
 /**
- * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no|dark] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
  * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out: under pacing it records the claim anyway (the builder is already running) and still returns 19): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--claim-batch slug1,slug2,...`: coordinator claim before launching N builders (pool-claim-batch.ts): launch pacing once for the batch (exit 19 claims nothing), then every slug is claimed on its own (`--claim --no-wait --launched`), so a refused slug (11/12/13...) never drops the others; one JSON line per slug plus a summary line; exit 0 only when all were recorded, else the first refusal's code; empty list is a no-op.
  * `--branch <name>` (with `--claim`): also read the idea via `git show <name>:ideas/...`, so an idea filed only on a builder's local branch claims from the main checkout (else exit 13).
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
+ * `--sim dark` (flag-off sim slice: no SIM_VERSION bump, goldens and balance baselines byte-identical): takes and needs no sim slot (never exit 12), records the extra claim key `sim-dark:<slug>` (shown as `sim-dark` by --next/in-flight lists); shared-file (11) and files-overlap (23) refusals still hold. mq-add then refuses the branch with exit 81 (MQ_ADD_SIM_DARK_BREACH, mq-add-sim-dark.ts) when its diff touches tests/fixtures/replays/**, tests/fixtures/balance/** or the SIM_VERSION line.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
  * `--release-stale`: removes the claims `--next` lists as stale (splitStaleClaims rules), one `released stale claim` line each; `--next` does it automatically.
@@ -172,7 +173,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     return { vals: list(raw.join(',')), next: j - 1 };
   };
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined, branch: undefined as string | undefined };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, dark: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined, branch: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -180,7 +181,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     if (a === '--files') { const m = multi(i + 1); o.files = m.vals; i = m.next; o.filesGiven = true; }
     else if (a === '--shared') { const m = multi(i + 1); o.shared = m.vals; i = m.next; }
     else if (a === '--probe') o.probes = list(argv[++i]);
-    else if (a === '--sim') { const v = argv[++i]; if (v !== 'yes' && v !== 'no') return undefined; o.sim = v === 'yes'; o.simNo = v === 'no'; }
+    else if (a === '--sim') { const v = argv[++i]; if (v !== 'yes' && v !== 'no' && v !== 'dark') return undefined; o.sim = v === 'yes'; o.simNo = v === 'no'; o.dark = v === 'dark'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
     else if (a === '--no-wait') o.wait = false;
@@ -192,7 +193,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else return undefined;
   }
   if (!slug || !isValidSlug(slug)) return undefined;
-  return { branch: o.branch, scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
+  return { branch: o.branch, scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim, ...(o.dark ? { dark: true } : {}) }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
@@ -434,7 +435,7 @@ function main(seams: PoolCheckSeams = {}): number {
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
     : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
-    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
+    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief) || p.brief.dark === true, simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? (p.claim ? readIdea(`ideas/done/${p.brief.slug}.md`) : undefined) ?? '';
   const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, doneOnMain, isIdeaOnMain).join(', ') : '';
   const bbValue = blockedByValue(ideaText);

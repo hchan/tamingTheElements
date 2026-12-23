@@ -21,6 +21,6 @@ describe('unqueued branches', () => {
   });
   it('formats the coord:show line', () => {
     expect(unqueuedLine(unqueuedReport(deps()))).toBe('unqueued branches: 7 (failed not retried: 6; newest: b rc=5, h rc=3, g rc=2, f rc=1, e rc=19)');
-    expect(unqueuedLine({ unqueued: 0, failedNotRetried: 0, newest: [] })).toBe('unqueued branches: 0 (failed not retried: 0)');
+    expect(unqueuedLine({ unqueued: 0, failedNotRetried: 0, newest: [], classified: [] })).toBe('unqueued branches: 0 (failed not retried: 0)');
   });
 });

@@ -509,5 +509,7 @@
  *    Re-record reason: Hard AI A2 knobs per hard-ai-spread measurement 2026-12-21 (Hard 1v1 spread sd 24.3 to 12.4); Arcade goldens and the Arcade Hard baseline change on purpose, Classic goldens only in the simVersion header.
  * 173: Arcade only (Classic hashes unchanged). Hard lunge press (hard-ai-1v1-outliers-durrok-vortigal); Easy/Normal unchanged; no state layout change.
  *    Re-record reason: Hard 1v1 durrok 20.6 / vortigal 22.8 below 25; goldens change only in the simVersion header (they run Normal AI), the Arcade Hard baseline changes on purpose.
+ * 174: Arcade only (Classic hashes unchanged). Delayed hyper goes live (delayed-hyper-s7-flip-1222): `DELAYED_HYPER_ENABLED` true, so a fresh Super press inside the window of a running team super chains the next living teammate's super for one bar (docs/design/delayed-hyper.md). The AI knob `ARCADE_AI_HYPER_CHAIN_ON` stays off. No state layout change.
+ *    Re-record reason: delayed hyper go-live, SIM_VERSION 174; goldens that never chain change only in the simVersion header.
  */
-export const SIM_VERSION = 173;
+export const SIM_VERSION = 174;

@@ -18,7 +18,7 @@ const ok: DelayedHyperContext = {
 
 describe('delayed hyper mutation kills (1218bu)', () => {
   it('pins exact constants', () => {
-    expect(DELAYED_HYPER_ENABLED).toBe(false);
+    expect(DELAYED_HYPER_ENABLED).toBe(true);
     expect(DELAYED_HYPER_COST).toBe(1000);
     expect(DELAYED_HYPER_COST).toBe(SUPER_COST);
     expect(DELAYED_HYPER_WINDOW_TICKS).toBe(50);

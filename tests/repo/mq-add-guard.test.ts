@@ -154,11 +154,13 @@ describe('mq-add stale ancestor refusal', () => {
 });
 
 describe('mq-add own checks', () => {
-  it('multiCommitWarning warns on two own commits, not on one or wip-marker', () => {
+  it('multiCommitWarning warns only on commits foreign to the WP, not on one, wip-marker or same-WP commits', () => {
     const c = (subject: string) => ({ sha: 'b'.repeat(40), subject });
     expect(multiCommitWarning('f', [c('Do it (x-1)')])).toBeUndefined();
     expect(multiCommitWarning('f', [c('Do it (x-1)'), c('wip-marker')])).toBeUndefined();
-    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('more (x-1)')])).toContain('2 commits of its own');
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('more (x-1)')])).toBeUndefined();
+    expect(multiCommitWarning('f', [c('Do it (x-1)'), c('other (y-2)')])).toContain('1 commit(s) that do not belong to x-1');
+    expect(multiCommitWarning('f', [c('untagged'), c('another')])).toContain('another');
   });
 
   it('briefPaths and outsideBrief flag files outside the idea Files section', () => {
@@ -168,19 +170,20 @@ describe('mq-add own checks', () => {
     expect(outsideBrief(['src/x.ts'], [])).toEqual([]);
   });
 
-  it('mq-add.sh warns on a second own commit and refuses a file outside the brief', () => {
+  it('mq-add.sh warns on a foreign commit and refuses a file outside the brief', () => {
     const { repo, git } = tempRepo('mq-checks-');
     git('checkout', '-q', '-b', 'feat');
     mkdirSync(join(repo, 'ideas', 'done'), { recursive: true });
     mkdirSync(join(repo, 'src'));
     writeFileSync(join(repo, 'ideas', 'done', 'wp-4.md'), '# i\n\n## Files\ntools/ci/a.ts\n');
+    writeFileSync(join(repo, 'src', 'first.ts'), 'export const f = 1;\n');
     git('add', '-A');
-    git('commit', '-q', '-m', 'part one (wp-4)');
+    git('commit', '-q', '-m', 'part one (wp-9)');
     writeFileSync(join(repo, 'src', 'other.ts'), 'export const x = 1;\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Add it (wp-4)');
     const r = run(repo, ['feat']);
-    expect(r.stderr).toContain('2 commits of its own');
+    expect(r.stderr).toContain('1 commit(s) that do not belong to wp-4');
     expect(r.status).toBe(78);
     expect(r.stderr).toContain('src/other.ts');
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
