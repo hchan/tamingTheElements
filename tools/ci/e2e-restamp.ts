@@ -41,7 +41,7 @@ export function targetLine(tier: string, measuredSec: number, targetSec: number 
 }
 
 /** Collect step: write the re-stamp proposal into the status dir and print its line plus the target line. Never throws (no results or unreadable durations: skipped). */
-export function collectRestamp(repo: string, statusDir: string, resultsPath: string, sha: string, tier: string, now: Date, out: (line: string) => void): void {
+export function collectRestamp(repo: string, statusDir: string, resultsPath: string, sha: string, tier: string, now: Date, out: (line: string) => void, publish?: RefreshRun): void {
   try {
     const raw = JSON.parse(readFileSync(resultsPath, 'utf8')) as PwResults;
     const old = JSON.parse(readFileSync(join(repo, 'tools/ci/e2e-durations.json'), 'utf8')) as Durations;
@@ -50,11 +50,13 @@ export function collectRestamp(repo: string, statusDir: string, resultsPath: str
     writeFileSync(proposal, rs.text);
     out(`${rs.line}; proposal: ${proposal}`);
     out(targetLine(tier, rs.measuredSec));
-    const real: RefreshRun = (c, a, cwd) => { const r = spawnSync(c, a, { cwd, encoding: 'utf8', timeout: 60_000 }); return { code: r.status ?? 1, stdout: r.stdout }; };
-    const queued = publishRestamp(repo, proposal, sha, real, now);
+    const queued = publish ? publishRestamp(repo, proposal, sha, publish, now) : undefined;
     if (queued) out(queued);
   } catch { /* advisory */ }
 }
+
+/** Real git runner for the nightly collect (60 s timeout per call). */
+export const spawnRun: RefreshRun = (c, a, cwd) => { const r = spawnSync(c, a, { cwd, encoding: 'utf8', timeout: 60_000 }); return { code: r.status ?? 1, stdout: r.stdout }; };
 
 export type RefreshRun = (cmd: string, args: string[], cwd: string) => { code: number; stdout: string };
 

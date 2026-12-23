@@ -15,7 +15,7 @@ describe('e2e-durations auto refresh', () => {
   });
   it('nightly collect is wired to publish the proposal as a branch', () => {
     expect(readFileSync(resolve('tools/ci/e2e-restamp.ts'), 'utf8')).toContain('publishRestamp(repo, proposal');
-    expect(readFileSync(resolve('tools/ci/nightly-e2e.ts'), 'utf8')).toContain('collectRestamp(');
+    expect(readFileSync(resolve('tools/ci/nightly-e2e.ts'), 'utf8')).toContain('d.now(), (l) => d.out(`${l}\\n`), spawnRun)');
   });
   it('publishRestamp publishes nothing when the proposal equals the file', () => {
     const calls: string[][] = [];
