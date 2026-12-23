@@ -164,6 +164,17 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
+## Merge runner: one start path (tools/ci/mq-runner.sh)
+
+The only supported serial merge runner is `tools/ci/mq-runner.sh` (launcher for `tools/ci/mq-runner.ts`: `--fix` rows first, passes `--fix` to `merge:queue`, single-instance lock `~/claudetmp/mq-runner.lock`). It runs as LaunchAgent `dev.tte.mq-runner` (RunAtLoad, KeepAlive), installed by `pnpm nightly:install --mq-runner-only`. Never start `~/claudetmp/mq-runner.sh` or any other copy: the old claudetmp loop calls `merge:queue` with branch and subject only, so a `--fix` row is held by the PC-gate freeze (rc 13) and the loop retries the head row every 120 s, which starves every fix row behind it (measured 2026-12-23). `pnpm slo:check` reports `launchd: dev.tte.mq-runner not loaded` while the LaunchAgent is missing.
+
+One-time switch (coordinator only, between rows, so no merge is mid-flight):
+
+1. `tail -n 5 ~/claudetmp/mq-runner.log` and `pgrep -fl merge-queue`: confirm the last row finished and no `merge:queue` child is running.
+2. Stop the old runner process (`pgrep -fl mq-runner.sh`, then `kill <pid>` of that one pid only). The old loop holds no lock, so two runners would race if both ran.
+3. `corepack pnpm nightly:install --mq-runner-only`, then `corepack pnpm nightly:install --check --mq-runner-only` (expects no RED line) and `launchctl list | grep dev.tte.mq-runner`.
+4. `tail -f ~/claudetmp/mq-runner.log`: the next `mq: <branch> start` line proves the new runner took over; a second copy exits 75 on the lock.
+
 ## Fresh coordinator session daily
 
 Start a fresh coordinator session once a day, suggested at 07:00 after the night. A long-lived session pays for compaction summaries that re-inject big skill bodies on every later turn. State lives in files, not in the session, so the new session runs `pnpm coord:tick` and `pnpm coord:show` and resumes from them. It also runs `pnpm slo:check` and acts on any warn, breach or escalate ([SLO](#slo)). Avoid invoking big skills inside the coordinator; delegate them to builder or planner agents.
