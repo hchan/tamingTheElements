@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-21
 size: S
 priority: high
@@ -38,3 +38,7 @@ Change: Digit9 down/tick/up as one in-page `KeyboardEvent` dispatch; `hover()` o
 | after | fc5b75c (raw-20261222-062249-short-1a2f49) | 93 s wall (74.2 s of tests) | 7.9 | 24.2 | 34.2 | 7.9 |
 
 The after run was slower in every test including untouched t3 and t4, so the PC load (not the change) dominates; run-to-run noise (about 30%) is larger than the 15% bar. A single run per side cannot resolve it; a quiet-PC pair of runs or in-page lap timing is needed before judging these shortcuts.
+
+## Outcome (2026-12-23): stopped, spec already under 60 s
+
+Baseline only, no spec change. PC short lane, 1 worker, router (job raw-20261223-015318-short-fb460b, sha 77f86ea, load1 avg 8.3, max 8.26, 22 GB free): 4 passed, 57 s wall, tests 5.0 + 17.4 + 17.6 + 5.2 = 45.2 s. Line 108 (two rounds) passed in 17.6 s at this load; its earlier 60 s timeout looks load-driven (PC load1 above 40), as the comment at the test already says. Trials 1 and 2 above showed the remaining cost is boot, rAF waits and cold-cache moves, with run noise (about 30%) above the 15% bar, so no safe cut was made. Coverage unchanged; nothing dropped.
