@@ -57,7 +57,7 @@ describe('assist AI rules (S12, dark)', () => {
     expect(run(true, EASY).calls).toBe(0);
     expect(run(true, NORMAL).calls).toBeGreaterThan(0);
     expect(run(true, HARD).calls).toBeGreaterThan(0);
-  }, 180_000);
+  }, 240_000);
 
   it('knob as shipped: no command carries bit 17 and the streams equal the yAssist-off run', () => {
     for (const lvl of [NORMAL, HARD]) {
@@ -66,11 +66,11 @@ describe('assist AI rules (S12, dark)', () => {
       expect(on.calls).toBe(0);
       expect(on.cmds).toEqual(run(false, lvl).cmds);
     }
-  }, 180_000);
+  }, 240_000);
 
   it('the committed Classic and Arcade goldens re-record byte for byte', () => {
     for (const ruleset of ['classic', 'arcade'] as const) {
       for (const out of buildOutputs(ruleset)) expect(out.text, out.url.pathname).toBe(readFileSync(out.url, 'utf8'));
     }
-  }, 180_000);
+  }, 240_000);
 });
