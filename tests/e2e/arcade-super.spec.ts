@@ -45,9 +45,15 @@ async function cast(page: Page, ticks: number, arcade = true): Promise<void> {
   })()`);
 }
 
-test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in', async ({ page }) => {
+test('Arcade: a super dims the arena, slides in the element cut-in and punches the camera in; reduced motion keeps the information; no listeners added', async ({ page }) => {
+  // One arena boot serves three checks: the full cinematic, then the same page with the OS reduced-motion preference
+  // (re-read live, as in move-backward), and the listener count across both casts.
   const errors = collectErrors(page);
-  await castSuper(page, 'arenaDemo,arcade', 5);
+  await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
+  await page.locator('#game canvas').waitFor();
+  await waitForArena(page);
+  const listeners = await page.evaluate<number>(`window.__TTE__.listeners()`);
+  await cast(page, 5);
   // The cinematic code loads on the first super, then follows the view tick.
   await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await frames(page);
@@ -68,22 +74,21 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   const cam = await page.evaluate<{ zoom: number; camZoom: number }>(`window.__TTE__.arena.camera()`);
   expect(cam.camZoom).toBeCloseTo(cam.zoom, 3);
   expect(cam.zoom).toBeLessThanOrEqual(1);
-  expect(errors).toEqual([]);
-});
+  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
 
-test('Arcade with reduced motion: no slide or punch-in, but the dim, band and name stay', async ({ page }) => {
+  // Reduced motion: no slide or punch-in, but the dim, band and name stay.
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const errors = collectErrors(page);
-  await castSuper(page, 'arenaDemo,arcade', 10);
-  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
+  await cast(page, 10, false);
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows (reduced motion)' }).toBe('GLACIER CRASH');
   await frames(page);
-  const f = await superFx(page);
-  expect(f?.slide).toBe(0);
-  expect(f?.zoom).toBe(1);
-  expect(f?.camZoom).toBe(1);
-  expect(f?.dim).toBeCloseTo(0.2, 2);
-  expect(f?.bandAlpha).toBe(1);
+  const r = await superFx(page);
+  expect(r?.slide).toBe(0);
+  expect(r?.zoom).toBe(1);
+  expect(r?.camZoom).toBe(1);
+  expect(r?.dim).toBeCloseTo(0.2, 2);
+  expect(r?.bandAlpha).toBe(1);
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
+  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(listeners);
   expect(errors).toEqual([]);
 });
 
@@ -114,21 +119,5 @@ test('Classic: the super bit does nothing and no cinematic shows', async ({ page
   await castSuper(page, 'arenaDemo', 5);
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
-  expect(errors).toEqual([]);
-});
-
-test('Arcade: the super adds no window or document listeners (the arena teardown count is unchanged)', async ({ page }) => {
-  // The Arcade arena is only reachable through the demo until WP-arcade-entry, which has no exit route; the cinematic
-  // only uses scene events (dropped with the scene), so the counted listeners must not move.
-  const errors = collectErrors(page);
-  await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
-  await waitForArena(page);
-  const before = await page.evaluate<number>(`window.__TTE__.listeners()`);
-  await cast(page, 5);
-  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
-  await page.evaluate(`window.__TTE__.arena.step(45)`);
-  await frames(page);
-  expect(await superFx(page)).toBeUndefined();
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`)).toBe(before);
   expect(errors).toEqual([]);
 });
