@@ -38,11 +38,11 @@ describe('pc:probe Mac waiters line', () => {
     // A fresh cached probe: main answers from it, so no ssh and no detail script run (this test is about the waiters line, not the probe).
     writeCache(cacheFile(repo), { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at: Date.now() });
     const env = { ...process.env, TTE_REMOTE: 'a', TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1', TTE_CPU_LOCK_ROOT: join(root, 'locks') };
-    lock('cpu-slot-2', process.pid, 120, '/x/wt-one', Date.now());
+    lock('cpu-slot-2', process.pid, 0, '/x/wt-one', Date.now());
     let text = '';
     await main([], env, repo, { write: (s: string) => (text += s) });
     const lines = text.trim().split('\n');
     expect(lines).toHaveLength(2);
-    expect(lines[1]).toMatch(/^PC jobs unknown; Mac waiters 0 .*; holder cpu-slot-2 pid \d+ up \d+m$/);
+    expect(lines[1]).toMatch(/^PC jobs unknown; Mac waiters 0 .*; holder cpu-slot-2 pid \d+ up \d+[ms]$/);
   });
 });

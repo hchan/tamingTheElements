@@ -13,6 +13,7 @@ import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand, pidAlive } from './browser-slot';
 import { positiveMs } from './browser-slot-args';
+import { sweepStaleTickets } from './pid-reuse';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
@@ -179,6 +180,7 @@ export const SLOT_MAX_AGE_MS = 4 * 3600_000;
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
   const opts = { root: w.root, maxAgeMs: SLOT_MAX_AGE_MS, clock: { now: w.now, isAlive: pidAlive }, log: w.reclaimLog };
   const start = w.now();
+  sweepStaleTickets(w.root, alive);
   const ticket = `cpu-wait-${String(process.pid)}`;
   let ticketed = false;
   const highTicket = `${HIGH_PREFIX}${String(process.pid)}`;
