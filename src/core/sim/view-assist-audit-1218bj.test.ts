@@ -37,7 +37,7 @@ describe('view-assist mutation audit (1218bj)', () => {
     s.assist[at(0, AssistT.readyAt)] = g + 7;
     s.assist[at(1, AssistT.phase)] = 2;
     s.assist[at(1, AssistT.assistant)] = 0;
-    s.assist[at(1, AssistT.pressTick)] = 3;
+    s.assist[at(1, AssistT.pressTick)] = g + 1;
     const v = assistView(s);
     expect(v).toHaveLength(2);
     expect(v[0]).toEqual({ phase: 1, readyIn: 7, assistant: 3, pressPending: false });

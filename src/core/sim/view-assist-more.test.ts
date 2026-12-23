@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BUFFER_TICKS } from '../data/arcade';
 import { DEFAULT_SIM_FLAGS } from '../flags';
 import { characterId } from '../data/ids';
 import { now } from './clock';
@@ -27,7 +28,7 @@ describe('assistView field mapping', () => {
     s.assist[base(0) + AssistT.phase] = 2;
     s.assist[base(0) + AssistT.readyAt] = g + 40;
     s.assist[base(0) + AssistT.assistant] = 6;
-    s.assist[base(0) + AssistT.pressTick] = 9;
+    s.assist[base(0) + AssistT.pressTick] = g + 1;
     s.assist[base(1) + AssistT.phase] = 1;
     s.assist[base(1) + AssistT.readyAt] = g + 7;
     s.assist[base(1) + AssistT.assistant] = 3;
@@ -62,5 +63,20 @@ describe('assistView field mapping', () => {
     expect(a).toHaveLength(0);
     expect(assistView(s)).toBe(a);
     expect(Object.isFrozen(a)).toBe(true);
+  });
+});
+
+describe('assistView pressPending age rule', () => {
+  it('a press older than BUFFER_TICKS is not pending; a fresh one is (the sim ages it out the same way)', () => {
+    const s = world().state;
+    const g = now(s);
+    s.assist.fill(0, ASSIST_TEAM_BASE);
+    const at = ASSIST_TEAM_BASE + AssistT.pressTick;
+    s.assist[at] = g + 1; // pressed this tick
+    expect(assistView(s)[0]?.pressPending).toBe(true);
+    s.assist[at] = g + 1 - BUFFER_TICKS; // exactly BUFFER_TICKS old
+    expect(assistView(s)[0]?.pressPending).toBe(true);
+    s.assist[at] = g - BUFFER_TICKS; // BUFFER_TICKS + 1 old
+    expect(assistView(s)[0]?.pressPending).toBe(false);
   });
 });

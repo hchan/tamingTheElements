@@ -13,9 +13,9 @@ import { SETUP } from './arcade-test-kit';
 const TICKS = 3000;
 
 /** Stepped 2v2 Arcade match with yAssist on; side 0 is driven by ArcadeTactics (assist call knob `on`), side 1 by the same AI with the knob off. Returns side 0's assistCalled count. */
-function play(on: boolean): number {
+function play(on: boolean, seed = 2): number {
   const w = skipIntro(createMatch({
-    ...SETUP, seed: 2, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, yAssist: true },
+    ...SETUP, seed, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, yAssist: true },
     p1: [{ character: characterId('fiara'), xp: 1, assist: 1 }, { character: characterId('pax'), xp: 1, assist: 2 }],
     p2: [{ character: characterId('pax'), xp: 1 }, { character: characterId('fiara'), xp: 1 }],
   }));
@@ -36,5 +36,9 @@ describe('the Arcade AI assist call over a stepped 2v2 match (yAssist on)', () =
     const off = play(false);
     expect(on).toBe(5); // pinned seeded value (seed 2, Normal Rushdown, 3000 ticks)
     expect(off).toBe(0);
+  });
+
+  it('seed 11: a refused press ages out of the view, so the AI calls again (was 0 calls)', () => {
+    expect(play(true, 11)).toBeGreaterThanOrEqual(1);
   });
 });
