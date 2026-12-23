@@ -23,6 +23,7 @@ export function removeProbeHook(): void {
   if (!hook) return;
   delete hook.arena;
   delete hook.scene;
+  delete hook.release;
 }
 
 export function destroyArenaParts(p: ArenaTeardownParts): void {

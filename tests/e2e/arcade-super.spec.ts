@@ -27,12 +27,13 @@ let context: BrowserContext;
 test.beforeAll(async ({ browser }) => {
   context = await browser.newContext();
 });
-const lose = `(() => { const c = document.querySelector('#game canvas'); const g = c && (c.getContext('webgl2') || c.getContext('webgl')); const e = g && g.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); return !!e; })()`;
 async function timedClose(page: Page, label: string, variant: number): Promise<void> {
   const t0 = Date.now();
-  if (variant === 1) console.log(`MEASURE ${label} lose=${String(await page.evaluate(lose))} in ${String(Date.now() - t0)} ms`);
+  if (variant === 1) await page.evaluate(`window.__TTE__.release('destroy')`);
+  if (variant === 2) await page.evaluate(`window.__TTE__.release('lose')`);
+  console.log(`MEASURE ${label} variant=${String(variant)} release ${String(Date.now() - t0)} ms`);
   const t1 = Date.now();
-  await page.close(variant === 2 ? { runBeforeUnload: false } : undefined);
+  await page.close();
   console.log(`MEASURE ${label} variant=${String(variant)} page.close ${String(Date.now() - t1)} ms`);
 }
 test.afterAll(async () => {
