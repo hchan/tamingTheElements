@@ -9,6 +9,10 @@ import { step } from '../../sim/step';
 import { createObservationView } from '../agent';
 import { AI_NORMAL, ZONER } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
+import { Cmd } from '../../sim/commands';
+import { skipIntro } from '../../sim/systems/arcade/round-testkit';
+import { ArcadeTactics } from './arcade';
+import { SETUP } from './arcade-test-kit';
 
 /**
  * Slice S8 of docs/design/action-bar-hero-kits.md: with the live defaults, each live slot-3 hero's scripted Arcade AI plants its own
@@ -69,4 +73,31 @@ describe('every live slot-3 hero plants its own trap kind (scripted Arcade AI, l
     });
   }
   for (const [hero, reason] of DARK) it.skip(`${hero} plants its own thing (${reason})`, () => undefined);
+});
+
+/**
+ * Cause-specific proof (the generic trap rules in arcade.ts also plant the hero's kind, so the rows above stay green with the slime,
+ * tusks or flutter knob off). A crafted duel puts the foe at a gap only the hero's own rule answers on the very first tick (it has no
+ * random draw; a generic rule plants only on a seeded draw and a band reason). Verified failing with ARCADE_AI_SLIME_ON,
+ * ARCADE_AI_TUSKS_ON or ARCADE_AI_FLUTTER_ON set false (see ideas/done/kit-usage-cause-specific-1223.md).
+ */
+const OWN_RULE: ReadonlyArray<readonly [string, string, number]> = [
+  ['ishimi', 'pax', 60],
+  ['pax', 'rokcore', 110],
+  ['fiara', 'rokcore', 200],
+];
+
+describe('the per-hero trap rule itself plants on the first tick (not a generic rule)', () => {
+  for (const [hero, foe, gap] of OWN_RULE) {
+    it(`${hero} presses trap at once with the foe ${String(gap)} px away`, () => {
+      const w = skipIntro(createMatch({
+        ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
+        p1: [{ character: characterId(hero), xp: 1 }], p2: [{ character: characterId(foe), xp: 1 }],
+      }));
+      const s = w.state;
+      s.x[0] = 200; s.y[0] = 300; s.x[1] = 200 + gap; s.y[1] = 300; s.dir[1] = 4; s.hp[0] = 10_000; s.hp[1] = 10_000;
+      const cmd = new ArcadeTactics(AI_NORMAL, ZONER).apply(createObservationView(w, 0), 0);
+      expect(cmd & Cmd.trap).toBe(Cmd.trap);
+    });
+  }
 });
