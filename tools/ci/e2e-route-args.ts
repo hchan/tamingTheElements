@@ -23,6 +23,8 @@ export interface Parsed {
   pcOnly?: boolean;
   /** `--fresh`: a nonce that enters the job env, hence the job key, so the server cannot dedupe or reuse an earlier green. */
   fresh?: string;
+  /** Extra job env (TTE_E2E_GL*), set by the router from its own env. */
+  jobEnv?: Record<string, string>;
   /** Queue a run from a worktree with uncommitted tracked changes (the result is NOT proof for HEAD). */
   allowDirty?: boolean;
   rest: string[];
