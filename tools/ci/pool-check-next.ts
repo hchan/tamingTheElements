@@ -396,8 +396,7 @@ export function staleIdeasLine(slugs: readonly string[]): string | undefined {
  * not one hint per slug.
  */
 export function movableUnmoved(slugs: readonly string[], hasBrainstorm: (slug: string) => boolean, hasDone: (slug: string) => boolean, root?: string): string[] {
-  const red = root === undefined ? [] : loadKnownRedResult(root).list; // an open known-red link makes idea:move refuse
-  return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s) && !openKnownRedLinking(red, s));
+  const red = root === undefined ? [] : loadKnownRedResult(root).list; return slugs.filter((s) => hasBrainstorm(s) && !hasDone(s) && !openKnownRedLinking(red, s));
 }
 
 /** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
