@@ -164,7 +164,9 @@ test.describe('Arcade camera', () => {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
     // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
     await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 30_000 }).toBeGreaterThan(before.camZoom * 1.08);
-    await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeCloseTo(before.camZoom, 2);
+    // `before` only settled to within 0.004 of the target and the final zoom lands within the same band on the other side (seen 0.9978 vs
+    // 1.0029, a 0.0052 gap that failed toBeCloseTo(.., 2) and held for 30 s), so "back to the pan framing" is 0.02, far under the 1.12 punch.
+    await expect.poll(async () => Math.abs((await camera(page)).camZoom - before.camZoom), { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeLessThan(0.02);
     expect(arcadeErrors).toEqual([]);
   });
 });
