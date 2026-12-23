@@ -160,6 +160,18 @@ export function withSeedBase<P extends BalanceParams>(params: P, seed: number | 
   return seed === undefined ? params : { ...params, seed };
 }
 
+/** `--seeds` value: a positive integer seed count for report-only runs; undefined keeps the params' own seeds. */
+export function parseSeeds(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  if (!/^[1-9]\d{0,5}$/.test(raw)) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  return Number(raw);
+}
+
+/** The params with another seed count (recorded in the report params); the very same object when there is none. */
+export function withSeeds<P extends BalanceParams>(params: P, seeds: number | undefined): P {
+  return seeds === undefined ? params : ({ ...params, seeds } as P);
+}
+
 /** Keys whose values differ between two parameter sets (empty when they match). */
 export function paramDiffKeys(a: object, b: object): string[] {
   const x = a as Record<string, unknown>;
@@ -178,7 +190,7 @@ export function main(argv: readonly string[]): number {
       args: [...argv],
       options: {
         record: { type: 'boolean' }, out: { type: 'string' }, baseline: { type: 'string' }, tolerance: { type: 'string' },
-        ruleset: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' },
+        ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' },
       },
     });
     if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
@@ -203,7 +215,10 @@ export function main(argv: readonly string[]): number {
     if (values['seeds-2v2'] !== undefined && !tag) throw new Error('--seeds-2v2 needs --ruleset arcade --team-size 2');
     const seedBase = parseSeedBase(values.seed);
     if (seedBase !== undefined && values.record === true) throw new Error('--seed is report-only: balance:record refuses it (a baseline is recorded with the default seed base)');
-    const params = withSeedBase(hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? { ...ARCADE_2V2_PARAMS, seeds: seeds2v2 } : arcade ? ARCADE_PARAMS : FULL_PARAMS, seedBase);
+    const seedCount = parseSeeds(values.seeds);
+    if (seedCount !== undefined && values.record === true) throw new Error('--seeds is report-only: balance:record refuses it (a baseline is recorded with the default seed count)');
+    if (seedCount !== undefined && values['seeds-2v2'] !== undefined) throw new Error('--seeds and --seeds-2v2 are exclusive');
+    const params = withSeeds(withSeedBase(hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? { ...ARCADE_2V2_PARAMS, seeds: seeds2v2 } : arcade ? ARCADE_PARAMS : FULL_PARAMS, seedBase), seedCount);
     const baselinePath =
       values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
     const tolerance = parseTolerance(values.tolerance);
@@ -244,7 +259,7 @@ export function main(argv: readonly string[]): number {
     return failed ? 1 : 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
-    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--seeds-2v2 N] [--roster default|full] [--ai-level normal|hard] [--seed BASE] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
+    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--seeds-2v2 N] [--roster default|full] [--ai-level normal|hard] [--seed BASE] [--seeds N] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
     return 2;
   }
 }
