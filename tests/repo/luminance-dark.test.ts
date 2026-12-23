@@ -32,11 +32,13 @@ describe('luminance (dark)', () => {
     expect(luminanceElementPm(noon, 'void')).toBe(1000);
   });
 
-  it('flag off is an identity; on scales through capDamage (never below charted, capped against plain)', () => {
+  it('flag off is an identity; on: favoured scales up through capDamage, opposed scales down, floored to an integer', () => {
     const noon = 2 * LUMINANCE_PHASE_TICKS;
     expect(luminanceDamage(37, noon, 'fire', 30)).toBe(37);
-    expect(luminanceDamage(100, noon, 'fire', 100, true)).toBeCloseTo(110);
-    expect(luminanceDamage(100, noon, 'water', 100, true)).toBe(100);
+    expect(luminanceDamage(100, noon, 'fire', 100, true)).toBe(110);
+    expect(luminanceDamage(37, noon, 'fire', 37, true)).toBe(40); // 40.7 floored
+    expect(luminanceDamage(100, noon, 'water', 100, true)).toBe(95); // opposed penalty applies (not floored at charted)
+    expect(luminanceDamage(37, noon, 'water', 37, true)).toBe(35); // 35.15 floored
     expect(luminanceDamage(100, noon, 'earth', 100, true)).toBe(100);
     expect(luminanceDamage(100, noon, 'fire', 10, true)).toBe(100);
     expect(luminanceDamage(100, noon, 'fire', 100, true)).toBeLessThanOrEqual((100 * TERRAIN_CAP_PM) / 1000);

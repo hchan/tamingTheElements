@@ -22,11 +22,13 @@ export function luminanceElementPm(tick: number, el: Element): number {
 }
 
 /**
- * `charted` scaled by the luminance pm, clamped through the shared `capDamage` (never below `charted`, at most the terrain cap
- * of `plain`). `enabled` is a parameter so tests can exercise it while the flag is false.
+ * `charted` scaled by the luminance pm, floored to an integer. A boost (pm above 1000) goes through the shared `capDamage`
+ * (never below `charted`, at most the terrain cap of `plain`); a penalty (pm below 1000) scales down, since `capDamage` floors
+ * at `charted` and would cancel it. `enabled` is a parameter so tests can exercise it while the flag is false.
  */
 export function luminanceDamage(charted: number, tick: number, el: Element, plain: number, enabled: boolean = LUMINANCE_SIM_ON): number {
   if (!enabled) return charted;
   const pm = luminanceElementPm(tick, el);
-  return pm === 1000 ? charted : capDamage(charted, pm, plain);
+  if (pm === 1000) return charted;
+  return Math.floor(pm < 1000 ? (charted * pm) / 1000 : capDamage(charted, pm, plain));
 }
