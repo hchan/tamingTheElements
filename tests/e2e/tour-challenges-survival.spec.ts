@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
-import { ARENA_READY, waitFor } from './support/wait';
+import { ARENA_READY, ARENA_WAIT_MS, waitFor } from './support/wait';
 
 // World Tour Challenges card (slice tour-challenges-survival): Survival chains foes on the lead hero. A forced win starts the next fight
 // at once; a forced loss ends the run and the card shows the share line ("Survival: 1 win") once, with the local best, within 1280x720.
@@ -20,7 +20,9 @@ async function koRound(page: Page, team: 0 | 1): Promise<void> {
 /** One best-of-3 fight decided 2-0. */
 async function fight(page: Page, winner: boolean): Promise<void> {
   // The previous fight's arena can still be up for a moment: wait for a different, ready one.
-  await waitFor(page, 'a new ready arena', `(${ARENA_READY}) && window.__TTE__.arena !== window.__tteSeen`, { timeout: 30_000 });
+  // Each round boots a new game (scene build plus sheet loads on SwiftShader), so it gets the shared arena wait (55 s), not the bare 30 s
+  // that timed out in the 2026-12-22 nightly (load, not a missed signal: the predicate is polled and the new arena stays up).
+  await waitFor(page, 'a new ready arena', `(${ARENA_READY}) && window.__TTE__.arena !== window.__tteSeen`, { timeout: ARENA_WAIT_MS });
   await page.evaluate(`window.__tteSeen = window.__TTE__.arena`);
   await step(page, INTRO);
   await koRound(page, winner ? 1 : 0);
