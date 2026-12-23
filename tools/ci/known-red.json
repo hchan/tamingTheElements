@@ -80,7 +80,7 @@
       "titleIncludes": "Restart starts the fight again",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-watch-1222.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); classified 2026-12-22: --repeat-each 5 --retries 0 on idle PC, 5 passed (raw-20261223-041927-short-063c8c): load flake",
       "status": "open",
       "tier": "P0"
     },
@@ -89,7 +89,7 @@
       "titleIncludes": "stepped battle frame time under SwiftShader",
       "firstSeen": "2026-12-21",
       "idea": "ideas/brainstorm/e2e-load-flakes-watch-1222.md",
-      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065)",
+      "note": "load flake on nightly 12ca251 (builder short runs overlapped the full run); solo rerun 28/28 green on b411108 (raw-20261221-152610-short-fdf065); classified 2026-12-22: --repeat-each 5 --retries 0 on idle PC, 5 passed (raw-20261223-042107-short-37520c): load flake",
       "status": "open",
       "tier": "P2"
     },
