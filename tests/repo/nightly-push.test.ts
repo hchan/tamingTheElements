@@ -167,6 +167,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     main(['collect-and-fix'], deps({ gate: 1 }));
     expect(pushStatus().reason).toMatch(/^gate:commit failed on the tested commit/); // the clean-night status is never replaced by the early-exit one
     expect(pushStatus().gateTail).toContain('FAIL tests/repo/pin.test.ts');
+    expect(pushStatus().gateFails).toContain('FAIL tests/repo/pin.test.ts');
     expect(out).toContain('| FAIL tests/repo/pin.test.ts');
   });
   it('stale target: red gate:commit on an older sha with main ahead and no PC green names the rule, runs no laptop gate and pushes nothing', () => {
