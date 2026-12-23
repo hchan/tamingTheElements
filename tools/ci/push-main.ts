@@ -1,7 +1,7 @@
 /**
  * Manual push CLI (re-architecture slice 5e): `pnpm push:main <tested-sha>` puts one tested commit on origin/main through the single
  * pusher `pushToMain` (tools/ci/pusher.ts: shared `push-main` lease, ancestor re-check, plain fast-forward, never forced).
- * It refuses a checkout that is not a clean `main`, takes the sha explicitly (full hex; no default, so untested HEAD is never pushed
+ * It refuses a checkout that is not a clean `main`, takes the sha explicitly (full or abbreviated, resolved by git rev-parse; no default, so untested HEAD is never pushed
  * by accident), prints one outcome line `push:main <kind> lease=<held|bypassed|none>: <reason>` and exits per kind:
  *   0 pushed or already-on-origin, 2 usage or bad sha, 3 not a clean main checkout, 4 blocked, 5 lease-held, 6 push-failed.
  * Tags and the Pages dispatch stay with the caller (skill push-to-main-and-deploy-if-green). Tests: tests/repo/push-main.test.ts.
@@ -21,11 +21,13 @@ export const MANUAL_HARD_STOP_MS = 15 * 60_000;
 
 export interface Parsed { sha?: string; error?: string }
 
-/** Exactly one argument, a full 40 or 64 hex sha. */
+const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** Exactly one argument: a full sha, or any commit-ish that runCli resolves with `git rev-parse` (never an option). */
 export function parseArgs(argv: readonly string[]): Parsed {
-  if (argv.length !== 1) return { error: 'usage: push:main <tested-sha> (full 40 or 64 hex sha)' };
+  if (argv.length !== 1) return { error: 'usage: push:main <tested-sha> (full or abbreviated sha)' };
   const sha = argv[0] ?? '';
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) return { error: `refusing "${sha}": not a full hex sha` };
+  if (sha === '' || sha.startsWith('-')) return { error: `refusing "${sha}": not a commit-ish` };
   return { sha };
 }
 
@@ -43,9 +45,21 @@ export function checkoutProblem(run: Run, repo: string, env: PusherDeps['env']):
 
 export interface CliResult { code: number; line: string }
 
+/** Full shas pass through; anything else must resolve (unambiguously) to one commit, else a refusal reason. */
+export function resolveSha(run: Run, repo: string, env: PusherDeps['env'], x: string): { sha?: string; error?: string } {
+  if (FULL_SHA.test(x)) return { sha: x };
+  const r = run('git', ['rev-parse', '--verify', '--quiet', `${x}^{commit}`], repo, env);
+  const out = r.stdout.trim();
+  if (r.code !== 0 || !FULL_SHA.test(out)) return { error: `refusing "${x}": unknown or ambiguous commit` };
+  return { sha: out };
+}
+
 export async function runCli(argv: readonly string[], d: PusherDeps): Promise<CliResult> {
   const p = parseArgs(argv);
   if (p.error || !p.sha) return { code: EXIT_USAGE, line: `push:main: ${p.error ?? 'usage'}` };
+  const rs = resolveSha(d.run, d.repo, d.env, p.sha);
+  if (rs.error || !rs.sha) return { code: EXIT_USAGE, line: `push:main: ${rs.error ?? 'usage'}` };
+  p.sha = rs.sha;
   const bad = checkoutProblem(d.run, d.repo, d.env);
   if (bad) return { code: EXIT_NOT_CLEAN_MAIN, line: `push:main refused: ${bad}` };
   const o = await pushToMain(d, p.sha, MANUAL_WHY);
