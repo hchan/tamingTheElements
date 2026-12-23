@@ -22,7 +22,6 @@ const NOT_YET_MIGRATED: readonly string[] = [
   'arcade-terrain.spec.ts',
   'arcade-trap.spec.ts',
   'arcade-weather.spec.ts',
-  'arcade.spec.ts',
   'arena-hint-contrast-shots.spec.ts',
   'bench-chip-markers.spec.ts',
   'bench-heal-notice.spec.ts',
