@@ -2,7 +2,7 @@ import {
   DELAYED_HYPER_ENABLED, delayedHyperAllowed, type DelayedHyperContext,
 } from '../../../data/arcade-delayed-hyper';
 import { isFrozen, now } from '../../clock';
-import { ARCADE_T, ARCADE_TEAM_BASE, ArcadeT } from '../../state';
+import { ARCADE_T, ARCADE_TEAM_BASE, ASSIST_T, ASSIST_TEAM_BASE, ArcadeT, AssistPhase, AssistT } from '../../state';
 import type { SimWorld } from '../../world';
 import { teamMembers, tagTargets } from '../swap';
 import { CHORD_FLAG, Press, pending, pressAge } from './buffer';
@@ -57,8 +57,8 @@ export function delayedHyperContextOf(world: SimWorld, team: number): DelayedHyp
     // A frozen tick never counts: the next link waits in the buffer (D4).
     ticksSinceLinkStart: fx >= 0 && !isFrozen(s) ? now(s) - (s.spawnTick[fx] ?? 0) : -1,
     hasLivingBench: caster >= 0 && chainTarget(world, team, caster) >= 0,
-    // No assist state exists yet (D15); the assist work wires it.
-    duringAssist: false,
+    // An assist of this team is on screen (R10, Tag rule 6): read as swap.ts does; false without the assist block (flag yAssist off).
+    duringAssist: s.assist.length > 0 && (s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + AssistT.phase] ?? 0) !== AssistPhase.none,
   };
 }
 

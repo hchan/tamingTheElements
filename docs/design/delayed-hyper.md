@@ -110,4 +110,4 @@ startSuper gains `chained` (payload field); endSuper stays private (no delayed-h
 - R7 file-size.test.ts: observation.ts already 510 lines (do not grow); super.ts ~330 ok; arcade.ts 435 + 1 line.
 - R8 scheduling: S1-S4, S7, S8 are sim rows (one sim agent; hold while the night is NOT PUSHED); version.ts conflicts with other sim work.
 - R9 balance at S8 (more damage at full meter with a bench); owner pre-approved, report deltas.
-- R10 assists: when ASSIST ships it must feed duringAssist (rule 6) or chains can call an on-screen assist hero.
+- R10 assists (CLOSED, assist-chain-during-assist-1223): `delayedHyperContextOf` reads the team's `AssistT.phase` (not none means `duringAssist`), and the AI reads `a.assist.own.phase`, so no chain tags in the assistant on screen.

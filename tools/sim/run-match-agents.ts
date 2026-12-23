@@ -16,6 +16,7 @@ import { Cmd, type Command, NO_COMMAND } from '../../src/core/sim/commands';
 import { EntityFlag } from '../../src/core/sim/state';
 import { DEFAULT_ARENA } from '../../src/core/sim/world';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
+import { assistCallOverride } from './ai-knob-override';
 import type { AgentKind } from './run-match-types';
 
 /** `--no-traps`: the agent with the Trap command bit (Cmd.trap) cleared from every command it issues. */
@@ -115,7 +116,7 @@ export class ScriptedAI implements Agent {
     );
     this.melee = this.defs.some((d) => d?.kind === 'melee');
     const unfavourable = elementRelation(me.element, getCharacter(characterId(opponent)).element) === 'dis';
-    this.arcade = frozenV1 ? new ArcadeTacticsV1(arcadeLevel(aiLevel), personality, unfavourable) : new ArcadeTactics(arcadeLevel(aiLevel), personality, unfavourable, [kitKindOf(this.defs[0]), kitKindOf(this.defs[1])]);
+    this.arcade = frozenV1 ? new ArcadeTacticsV1(arcadeLevel(aiLevel), personality, unfavourable) : new ArcadeTactics(arcadeLevel(aiLevel), personality, unfavourable, [kitKindOf(this.defs[0]), kitKindOf(this.defs[1])], undefined, undefined, undefined, undefined, undefined, assistCallOverride() ? true : undefined);
   }
 
   /**

@@ -41,6 +41,10 @@ describe('guide data', () => {
     expect(ICON_NAMES).toContain(card?.icon);
     expect([card?.name, card?.effect, card?.cooldown].join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
     expect(card?.cooldown).toContain('1 meter bar');
+    // How to chain: press Super again during the team super, within a window, next teammate casts theirs.
+    expect(card?.effect).toMatch(/press Super again within \d+(\.\d+)? ?s/);
+    expect(card?.effect).toContain('next hero on your team');
+    expect(card?.key).toBe(on.find((c) => c.id === 'super')?.key);
   });
 
   it('lists the Assist card only when its flag is on, with the passed key and derived cooldown', () => {

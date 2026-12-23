@@ -30,9 +30,26 @@ export interface OrderedBuckets {
   rest: string[];
 }
 
-export function splitHead(durations: DurationsLike, files: readonly string[], headCount = HEAD_COUNT): OrderedBuckets {
+/** Env var the router sets on a full job that names spec files: comma-separated basenames of this run's files. */
+export const RUN_FILES_ENV = 'TTE_E2E_RUN_FILES';
+
+/** Basenames of the spec files named in an argv (`tests/e2e/a.spec.ts:12` gives `a.spec.ts`), de-duplicated and sorted; empty when none. */
+export function runFilesOf(args: readonly string[]): string[] {
+  const names = args.map((a) => /^(?:.*\/)?([A-Za-z0-9_.-]+\.spec\.ts)(?::\d+){0,2}$/.exec(a)?.[1]).filter((n): n is string => n !== undefined);
+  return [...new Set(names)].sort();
+}
+
+/** Parse the env value back into basenames; undefined (fall back to every spec) when unset or empty. */
+export function parseRunFiles(value: string | undefined): string[] | undefined {
+  const names = (value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return names.length > 0 ? names : undefined;
+}
+
+/** `runFiles`: head slots come only from this run's files (the nightly set), so none is wasted on specs the run skips. */
+export function splitHead(durations: DurationsLike, files: readonly string[], headCount = HEAD_COUNT, runFiles?: readonly string[]): OrderedBuckets {
   const ordered = orderLongestFirst(durations, files);
-  const head = ordered.filter((f) => durations.specs[f] !== undefined).slice(0, headCount);
+  const inRun = runFiles === undefined ? undefined : new Set(runFiles.map(base));
+  const head = ordered.filter((f) => durations.specs[f] !== undefined && (inRun === undefined || inRun.has(f))).slice(0, headCount);
   const inHead = new Set(head);
   return { head, rest: ordered.filter((f) => !inHead.has(f)).sort() };
 }
