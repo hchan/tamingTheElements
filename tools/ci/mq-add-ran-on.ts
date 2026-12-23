@@ -6,6 +6,36 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { cacheFile } from './pc-probe';
+import { flagFileFor } from './pc-flag';
+
+/** Last known PC state from the cached probe files (no fresh probe): `at` is the probe time in ms. */
+export interface PcDownState { down: boolean; at?: number }
+
+/** Pure: the e2e-owed notice when the PC is known down, else undefined. */
+export function pcDownNotice(s: PcDownState | undefined, now: number): string | undefined {
+  if (!s?.down) return undefined;
+  const sec = s.at === undefined ? undefined : Math.max(0, Math.round((now - s.at) / 1000));
+  const age = sec === undefined ? 'age unknown' : sec < 120 ? `${String(sec)}s ago` : `${String(Math.round(sec / 60))} min ago`;
+  return `mq-add: e2e owed (pc down, probe ${age}); rerun touched specs when the PC is back`;
+}
+
+/** Reads the cached probe and reachable flag (newest wins); undefined when neither file is readable. */
+export function readPcDownState(dir: string): PcDownState | undefined {
+  let best: { at: number; down: boolean } | undefined;
+  try {
+    const f = cacheFile(dir);
+    for (const file of [f, flagFileFor(f)]) {
+      try {
+        const j = JSON.parse(readFileSync(file, 'utf8')) as { at?: unknown; state?: unknown; reachable?: unknown };
+        if (typeof j.at !== 'number') continue;
+        const down = j.state === 'down' || j.reachable === false;
+        if (!best || j.at > best.at) best = { at: j.at, down };
+      } catch { /* missing file */ }
+    }
+  } catch { /* best effort */ }
+  return best ? { down: best.down, at: best.at } : undefined;
+}
 
 export const NO_RAN_ON = 'mq-add: no ran-on line found (expected `e2e ran on:` in .scratch/*.log|txt|out or .scratch/e2e-result.json; this diff touches e2e specs, src/game or src/ui)';
 
@@ -38,7 +68,7 @@ export function lineFromResult(json: string): string | undefined {
 
 /** The line mq-add prints for the worktree dir. */
 /** `owed` false (no e2e spec, src/game or src/ui change) turns the not-found case into an empty string (print nothing). */
-export function ranOnReport(dir: string, owed = true): string {
+export function ranOnReport(dir: string, owed = true, pc?: PcDownState, now = Date.now()): string {
   const scratch = join(dir, '.scratch');
   try {
     const files = readdirSync(scratch)
@@ -57,7 +87,8 @@ export function ranOnReport(dir: string, owed = true): string {
   } catch {
     /* best effort */
   }
-  return owed ? NO_RAN_ON : '';
+  if (!owed) return '';
+  return pcDownNotice(pc, now) ?? NO_RAN_ON;
 }
 
 if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) {
@@ -74,6 +105,6 @@ if (process.argv[1]?.endsWith('mq-add-ran-on.ts')) {
   } catch {
     /* unknown diff: keep the message */
   }
-  const line = ranOnReport(dir, owed);
+  const line = ranOnReport(dir, owed, readPcDownState(dir));
   if (line) console.log(line);
 }
