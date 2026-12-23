@@ -14,6 +14,7 @@ import { mqDir } from './mq-dir';
 import { MQ_ADD_CHECKS_REFUSED, MQ_ADD_STRAY_COMMITS } from './mq-rc';
 import { parseQueueLine, upgradeToFix } from './mq-runner-pure';
 import { revertedFile, revertedRefusal } from './mq-reverted-shas';
+import { timeoutGuardViolations } from './timeout-guard-scan';
 
 /** Exit code of the own-checks refusal (the stray-commit guard exits MQ_ADD_STRAY_COMMITS = 79; 75-77 are cpu-slot codes). */
 export const CHECKS_REFUSED = MQ_ADD_CHECKS_REFUSED;
@@ -111,6 +112,11 @@ export function outsideBrief(changed: string[], paths: string[]): string[] {
   return changed.filter((f) => !free(f) && !paths.some((p) => f === p || f.startsWith(p.endsWith('/') ? p : `${p}/`) || f.startsWith(`${p.replace(/\.\w+$/, '')}.`)));
 }
 
+/** file:line + rule lines of the three cheap timeout guards (no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard) for the changed test files; `read` returns a file's content on the branch. */
+export function timeoutGuardRefusals(changed: string[], read: (f: string) => string, globalMs: number): string[] {
+  return changed.filter((f) => /\.test\.ts$/.test(f)).flatMap((f) => timeoutGuardViolations(f, read(f), globalMs));
+}
+
 /** Fast whole-tree guard tests that a changed test file can break without touching them. */
 export const TREE_GUARD_TESTS = ['tests/repo/no-tmpdir-in-tests.test.ts', 'tests/repo/no-low-test-timeouts.test.ts', 'tests/repo/test-timeout-floor.test.ts'];
 
@@ -185,6 +191,13 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const text = git(repo, 'show', `${branch}:${idea}`);
         const bad = outsideBrief(changed, briefPaths(text));
         if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: files outside the brief (${idea}):\n${bad.map((f) => `  ${f}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
+      }
+      const tests0 = changed.filter((f) => /\.test\.ts$/.test(f));
+      if (tests0.length > 0) {
+        let ms = 240_000;
+        try { ms = Number(/const TEST_TIMEOUT_MS = ([\d_]+);/.exec(git(repo, 'show', `${branch}:vitest.config.ts`))?.[1]?.replaceAll('_', '')) || ms; } catch { /* no config on the branch: default */ }
+        const bad = timeoutGuardRefusals(tests0, (f) => git(repo, 'show', `${branch}:${f}`), ms);
+        if (bad.length > 0) { console.error(`mq-add: REFUSED ${branch}: cheap test-timeout guards would fail post-merge (tests/repo/no-low-test-timeouts, test-timeout-floor, spawn-timeout-guard):\n${bad.map((b) => `  ${b}`).join('\n')}\nSet MQ_ADD_SKIP_CHECKS=1 if intended.`); process.exit(CHECKS_REFUSED); }
       }
       // eslint and vitest run only in the branch's own worktree (cwd = repo = this checkout).
       if (git(repo, 'rev-parse', '--show-toplevel').trim() === resolve(process.cwd()) && git(repo, 'rev-parse', '--abbrev-ref', 'HEAD').trim() === branch) {
