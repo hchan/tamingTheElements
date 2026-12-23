@@ -88,7 +88,7 @@ describe('nightly-e2e submit', () => {
   });
 });
 
-describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)', () => {
+describe('nightly-e2e submit precheck (gate:commit runs after the PC job is queued; red cancels it)', () => {
   const gateRun = (gateCode: number, thrown = false) => (cmd: string, args: readonly string[]): RunResult => {
     if (cmd === 'corepack' && args.includes('gate:commit')) {
       if (thrown) throw new Error('spawn blew up');
@@ -96,10 +96,10 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     }
     return submitRun()(cmd, args);
   };
-  const order = (): string[] => calls.filter((c) => c.cmd === 'corepack').map((c) => (c.args.includes('gate:commit') ? 'gate' : c.args.includes('install') ? 'install' : 'router'));
-  it('runs gate:commit before the e2e is queued, without credentials, and records pass', () => {
+  const order = (): string[] => calls.filter((c) => c.cmd === 'corepack').map((c) => (c.args.includes('gate:commit') ? 'gate' : c.args.includes('install') ? 'install' : c.args.includes('--pc-cancel') ? 'cancel' : 'router'));
+  it('queues the e2e first, then runs gate:commit without credentials, and records pass', () => {
     expect(submit(deps(gateRun(0), { GITHUB_TOKEN: 'x', PATH: '/bin' }))).toBe(0);
-    expect(order()).toEqual(['install', 'gate', 'router']);
+    expect(order()).toEqual(['router', 'install', 'gate']);
     const g = calls.find((c) => c.args.includes('gate:commit'));
     expect(g?.env['GITHUB_TOKEN']).toBeUndefined();
     expect(g?.env['GIT_CONFIG_KEY_0']).toBe('remote.origin.pushurl');
@@ -110,9 +110,10 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     status(deps(() => ok()));
     expect(out).toContain('precheck gate:commit at bbbbbbb: pass');
   });
-  it('a red gate exits 0, does not submit, records not-run with the reason and the last 30 lines', () => {
+  it('a red gate exits 0, cancels the queued job exactly once, records not-run with the reason and the last 30 lines', () => {
     expect(submit(deps(gateRun(1)))).toBe(0);
-    expect(order()).toEqual(['install', 'gate']);
+    expect(order()).toEqual(['router', 'install', 'gate', 'cancel']);
+    expect(calls.filter((c) => c.args.includes('--pc-cancel') && c.args.includes('raw-9'))).toHaveLength(1);
     const st = readStatus(join(dir, 'gate'));
     expect(st?.state).toBe('not-run');
     expect(JSON.stringify(st)).toContain('precheck failed at bbbbbbb; not submitted');
@@ -146,13 +147,13 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
       return submitRun()(cmd, args);
     };
     expect(submit(deps(run))).toBe(0);
-    expect(order()).toEqual(['install', 'gate', 'install', 'gate', 'router']);
+    expect(order()).toEqual(['router', 'install', 'gate', 'install', 'gate', 'cancel', 'router']);
     expect(readStatus(join(dir, 'gate'))).toMatchObject({ state: 'pending', sha: NEW });
     expect(calls.some((c) => c.cmd === 'git' && c.args.join(' ') === `checkout --detach --force ${NEW}`)).toBe(true);
   });
   it('a red gate on an unchanged tip is not retested', () => {
     expect(submit(deps(gateRun(1)))).toBe(0);
-    expect(order()).toEqual(['install', 'gate']);
+    expect(order()).toEqual(['router', 'install', 'gate', 'cancel']);
   });
   it('a thrown gate run does not fail or block the submit', () => {
     expect(submit(deps(gateRun(0, true)))).toBe(0);
@@ -163,7 +164,7 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     const run = (cmd: string, args: readonly string[]): RunResult =>
       cmd === 'corepack' && args.includes('--full') ? { code: 94, stdout: '', stderr: 'PC unreachable\n' } : gateRun(0)(cmd, args);
     expect(submit(deps(run))).toBe(0);
-    expect(order()).toEqual(['install', 'gate', 'router']);
+    expect(order()).toEqual(['router']); // no job id: nothing to precheck or cancel
     expect(readStatus(join(dir, 'gate'))?.state).toBe('not-run');
   });
 });

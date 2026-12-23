@@ -66,6 +66,8 @@ describe('nightly-e2e reads the precheck result checked', () => {
         return ok(`${SHA}\n`);
       }
       if (cmd === 'corepack' && args.includes('gate:commit')) return { code: 1, stdout: ' FAIL  tests/repo/x.test.ts > a\n', stderr: '' };
+      // The router queues the PC job before the precheck runs; a red precheck then cancels it.
+      if (cmd === 'corepack' && args.includes('tsx')) return ok('detached: pnpm e2e:remote -- --pc-attach raw-9 | --pc-cancel raw-9\n');
       return ok();
     };
   };
