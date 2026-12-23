@@ -4,16 +4,20 @@ priority: low
 added: 2026-12-23
 ---
 
-# claudetmp-scripts '--wait returns the result exit' test fails in agent- worktrees because wait-until.sh refuses there; the test should set TTE_WAIT_UNTIL_OK=1 for its own child process
+# claudetmp-scripts '--wait returns the result exit' test fails in agent- worktrees
 
 ## Problem
 
-TODO
+mq-add.sh --wait runs tools/ci/wait-until.sh, which exits 3 inside agent- worktrees, so the test was red for builders.
 
 ## Proposed fix
 
-TODO
+Pass TTE_WAIT_UNTIL_OK=1 in the child env of the --wait calls only (not globally, not in wait-until.sh).
 
 ## Test
 
-TODO
+tests/repo/claudetmp-scripts.test.ts
+
+## Outcome
+
+Fixed in tests/repo/claudetmp-scripts.test.ts: red (exit 3) from an agent- worktree before, green after; tests/repo/wait-until.test.ts refusal test unchanged.
