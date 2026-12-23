@@ -3,13 +3,14 @@ import { CHARACTERS } from '../../../data/characters';
 import { dir8FromSigns } from '../../../math/dir8';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TRAP_STRIDE, TRAP_TABLE, TrapF, type SimState } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, STATUS_SLOTS, TRAP_STRIDE, TRAP_TABLE, TrapF, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { applyArcadeHit, TRAP_URCHIN_DEF } from './hit';
 import { setKnockback } from './knockback';
 import { snagHit } from './snag';
 import { isInvulnerable } from './stun';
+import { StatusField, StatusId, statusBase } from '../status';
 
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
 
@@ -24,10 +25,36 @@ export function burnGnarl(s: SimState, slot: number): void {
   s.arcade[b + TrapF.endAt] = Math.min(s.arcade[b + TrapF.endAt] ?? 0, now(s) + GNARL_BURN_TICKS);
 }
 
+/** Removes this sapling's mark from `foe`; true when it was left at the previous whip (start = g - GNARL_WHIP_TICKS). */
+function takeMark(s: SimState, foe: number, owner: number, slot: number, g: number): boolean {
+  let hit = false;
+  for (let i = 0; i < STATUS_SLOTS; i++) {
+    const b = statusBase(foe, i);
+    if ((s.status[b + StatusField.id] ?? 0) !== StatusId.gnarlMark || s.status[b + StatusField.source] !== owner || s.status[b + StatusField.mag] !== slot) continue;
+    hit = hit || s.status[b + StatusField.start] === g - GNARL_WHIP_TICKS;
+    s.status.fill(0, b, b + 5);
+  }
+  return hit;
+}
+
+/** Writes this sapling's mark on `foe` (lives one tick past the next whip); skipped when no status slot is free. */
+function markFoe(s: SimState, foe: number, owner: number, slot: number, g: number): void {
+  for (let i = 0; i < STATUS_SLOTS; i++) {
+    const b = statusBase(foe, i);
+    if ((s.status[b + StatusField.id] ?? 0) !== StatusId.none) continue;
+    s.status[b + StatusField.id] = StatusId.gnarlMark;
+    s.status[b + StatusField.source] = owner;
+    s.status[b + StatusField.start] = g;
+    s.status[b + StatusField.expire] = g + GNARL_WHIP_TICKS + 1;
+    s.status[b + StatusField.mag] = slot;
+    return;
+  }
+}
+
 /**
  * One Gnarlroot tick (the caller routes only gnarl slots here). Arming tick: emits `trapArmed`. Armed, in the fight: ends at `endAt`
- * (`timeout`); on every GNARL_WHIP_TICKS since arming whips a vulnerable foe in the GNARL_REACH_PX square (damage, light knockback, a root from
- * the second whip on). The sapling stays in its slot, so it never emits `trapTriggered` for a whip.
+ * (`timeout`); on every GNARL_WHIP_TICKS since arming whips a vulnerable foe in the GNARL_REACH_PX square (damage, light knockback, a root when the same
+ * foe was also in reach at the previous whip, see takeMark). The sapling stays in its slot, so it never emits `trapTriggered` for a whip.
  */
 export function stepGnarl(world: SimWorld, sink: EventSink, slot: number): void {
   const s = world.state;
@@ -59,9 +86,11 @@ export function stepGnarl(world: SimWorld, sink: EventSink, slot: number): void 
   const dy = fy + (s.h[foe] ?? 0) / 2 - cy;
   const d = dir8FromSigns(Math.abs(dx) * 2 <= Math.abs(dy) ? 0 : dx, Math.abs(dy) * 2 <= Math.abs(dx) ? 0 : dy);
   const dir = d >= 0 ? d : a[b + TrapF.team] === 0 ? 0 : 4;
+  const lingered = takeMark(s, foe, owner, slot, g);
+  markFoe(s, foe, owner, slot, g);
   if (applyArcadeHit(world, sink, owner, owner, foe, GNARL_DAMAGE, TRAP_URCHIN_DEF, dir) > 0) {
     setKnockback(s, foe, KNOCKBACK_Q4[HitStrength.light], dir);
     a[foe * ARCADE_E + ArcadeE.juggle] = (a[foe * ARCADE_E + ArcadeE.juggle] ?? 0) + 1;
-    if (n >= GNARL_WHIP_TICKS) snagHit(world, sink, owner, foe);
+    if (lingered) snagHit(world, sink, owner, foe);
   }
 }
