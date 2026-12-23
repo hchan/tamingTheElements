@@ -1,7 +1,8 @@
 import {
   DASH_ATTACK_CANCEL_FROM, DASH_CANCEL_TICKS, DASH_COOLDOWN_TICKS, DASH_CURVE_SUM_PM, DASH_RECOVERY_TICKS, DASH_SPEED_MULT,
-  DASH_TICKS, METER_PERFECT_DODGE, ROLL_COOLDOWN_TICKS, SUPER_JUMP_COOLDOWN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_SPEED_MULT_PM, ROLL_ENABLED, ROLL_LAND_PX, ROLL_MAX_PX, ROLL_TRIGGER_PX,
+  DASH_TICKS, METER_PERFECT_DODGE, ROLL_COOLDOWN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_SPEED_MULT_PM, ROLL_ENABLED, ROLL_LAND_PX, ROLL_MAX_PX, ROLL_TRIGGER_PX,
 } from '../../../data/arcade';
+import { superJumpCooldownTicks } from '../../../data/arcade-super-jump';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../../math/dir8';
 import { now } from '../../clock';
 import { Cmd, cmdAxisX, cmdAxisY, hasCmd, type Command } from '../../commands';
@@ -47,7 +48,7 @@ export function startDash(world: SimWorld, sink: EventSink, team: number, raw: C
   if (roll > 0) s.vx[id] = ((DIR8_X[dir] ?? 0) * roll * 1000) / DASH_CURVE_SUM_PM; // a roll covers `roll` px along x
   s.arcade[e + ArcadeE.dashUntil] = g + DASH_TICKS;
   s.arcade[e + ArcadeE.rollMark] = jump ? -(g + DASH_TICKS) : roll > 0 ? g + DASH_TICKS : 0; // negated end marks a super jump
-  s.arcade[e + ArcadeE.dashReadyAt] = g + (jump ? SUPER_JUMP_COOLDOWN_TICKS : roll > 0 ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS);
+  s.arcade[e + ArcadeE.dashReadyAt] = g + (jump ? superJumpCooldownTicks(s.defId[id] ?? 0) : roll > 0 ? ROLL_COOLDOWN_TICKS : DASH_COOLDOWN_TICKS);
   s.arcade[e + ArcadeE.dashDodged] = 0;
   usePress(s, team, Press.dash);
   sink.emit(id, SimEventKind.dashed, { dir });
