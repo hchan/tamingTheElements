@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './support/test';
-import { START, collectErrors } from './parity/helpers';
+import { START, collectErrors, goToHash } from './parity/helpers';
 
 // PB1: the Fight / Start bar takes its own space under one scroll region (.pickScroll), so at scroll 0 it never covers the
 // partner slot, a hero tile or a focused control. Page-side code is passed as strings (no DOM lib in tsconfig.node).
@@ -21,6 +21,34 @@ function need<T>(v: T | null | undefined): T {
 
 const BAR = '#arcadePick .vsActions, #tourPick .heroActions';
 
+// One page boot for the whole file (was one per test). Each test re-enters its screen in-app (#main, then the picker hash), which remounts it
+// (scroll, 2v2 mode and focus reset); a viewport change is followed by two animation frames so layout has settled.
+let page: Page;
+let errors: string[];
+
+test.beforeAll(async ({ browser }) => {
+  const baseURL = test.info().project.use.baseURL;
+  const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  page = await context.newPage();
+  errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#main`);
+});
+
+test.afterAll(async () => {
+  await page.context().close();
+});
+
+async function resize(width: number, height: number): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+}
+
+/** Leaves the picker and enters it again, so the screen is freshly mounted. */
+async function enter(hash: '#arcade' | '#tour'): Promise<void> {
+  await goToHash(page, '#main');
+  await goToHash(page, hash);
+}
+
 const VIEWPORTS: ReadonlyArray<readonly [string, number, number]> = [
   ['1280x720', 1280, 720],
   ['1920x1080', 1920, 1080],
@@ -30,15 +58,9 @@ const VIEWPORTS: ReadonlyArray<readonly [string, number, number]> = [
 
 for (const [name, width, height] of VIEWPORTS) {
   test.describe(`picker bar ${name}`, () => {
-    test.use({
-      viewport: { width, height },
-    });
-
-    test('Versus: the bar is below the scroll region, the page does not scroll sideways', async ({
-      page,
-    }) => {
-      const errors = collectErrors(page);
-      await page.goto(`${START}&ff=arcade#arcade`);
+    test('Versus: the bar is below the scroll region, the page does not scroll sideways', async () => {
+      await resize(width, height);
+      await enter('#arcade');
       await expect(page.getByRole('button', { name: 'Fight!' })).toBeVisible();
       const region = await rectOf(page, '.pickScroll');
       const bar = await rectOf(page, BAR);
@@ -51,10 +73,9 @@ for (const [name, width, height] of VIEWPORTS) {
       expect(errors).toEqual([]);
     });
 
-    test('Play: the three slots and the first tile row are above the bar at scroll 0', async ({
-      page,
-    }) => {
-      await page.goto(`${START}&ff=arcade#tour`);
+    test('Play: the three slots and the first tile row are above the bar at scroll 0', async () => {
+      await resize(width, height);
+      await enter('#tour');
       await expect(page.locator('#tourPick')).toBeVisible();
       const bar = await rectOf(page, BAR);
       const slot = await rectOf(page, '#tourSlot3');
@@ -83,10 +104,9 @@ for (const [name, width, height] of VIEWPORTS) {
 }
 
 test.describe('Versus 2v2 at 1280x720', () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
-
-  test('the partner slot is visible above the bar at scroll 0', async ({ page }) => {
-    await page.goto(`${START}&ff=arcade#arcade`);
+  test('the partner slot is visible above the bar at scroll 0', async () => {
+    await resize(1280, 720);
+    await enter('#arcade');
     await page.getByRole('radio', { name: /^✓?2v2 tag team$/ }).click();
     const partner = await rectOf(page, '#arcadePick #roster-partner');
     const bar = await rectOf(page, BAR);
@@ -94,8 +114,8 @@ test.describe('Versus 2v2 at 1280x720', () => {
     expect(need(partner).bottom).toBeLessThanOrEqual(need(bar).top + 1);
   });
 
-  test('a focused hero tile scrolls into the region, clear of the bar', async ({ page }) => {
-    await page.goto(`${START}&ff=arcade#arcade`);
+  test('a focused hero tile scrolls into the region, clear of the bar', async () => {
+    await enter('#arcade');
     const last = page.locator('#arcadePick .heroTile').last();
     await last.focus();
     const t = await last.boundingBox();
@@ -104,10 +124,8 @@ test.describe('Versus 2v2 at 1280x720', () => {
     expect(need(t).y + need(t).height).toBeLessThanOrEqual(need(bar).top + 1);
   });
 
-  test('the More below strip shows while the region continues and goes at its end', async ({
-    page,
-  }) => {
-    await page.goto(`${START}&ff=arcade#arcade`);
+  test('the More below strip shows while the region continues and goes at its end', async () => {
+    await enter('#arcade');
     const box = page.locator('.pickScroll');
     await expect(box).toHaveAttribute('data-more', '');
     await page.evaluate(
@@ -116,8 +134,8 @@ test.describe('Versus 2v2 at 1280x720', () => {
     await expect(box).not.toHaveAttribute('data-more', '');
   });
 
-  test('the More below pill sits inside the bar at the right, small, and covers no card or button (WP-HF1)', async ({ page }) => {
-    await page.goto(`${START}&ff=arcade#arcade`);
+  test('the More below pill sits inside the bar at the right, small, and covers no card or button (WP-HF1)', async () => {
+    await enter('#arcade');
     await expect(page.locator('.pickScroll')).toHaveAttribute('data-more', '');
     const tab = await page.evaluate<{ top: number; bottom: number; barTop: number; barBottom: number; right: number; width: number; barRight: number; content: string; hits: boolean[]; clash: boolean }>(`(() => {
       const bar = document.querySelector(${JSON.stringify(BAR)});
@@ -152,8 +170,8 @@ test.describe('Versus 2v2 at 1280x720', () => {
     expect(await page.evaluate(`getComputedStyle(document.querySelector(${JSON.stringify(BAR)}), '::before').content`)).toBe('none');
   });
 
-  test('picking from the select moves the detail pane (A8)', async ({ page }) => {
-    await page.goto(`${START}&ff=arcade#arcade`);
+  test('picking from the select moves the detail pane (A8)', async () => {
+    await enter('#arcade');
     await page.getByLabel('Your race').selectOption('lavax');
     await expect(page.locator('.heroPanel .heroName')).toHaveText('Lavax');
   });
