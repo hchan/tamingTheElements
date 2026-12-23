@@ -36,7 +36,12 @@ const superFx = (page: Page): Promise<SuperFx | undefined> => page.evaluate<Supe
 
 /** Demo arena (Curomo vs Pax) with a full bar for Curomo, who presses the super and holds `ticks` more into the freeze. */
 async function castSuper(page: Page, ff: string, ticks: number): Promise<void> {
-  await page.goto(`/?ff=${ff}&manual=1&seed=7`, { waitUntil: 'commit' });
+  const t0 = Date.now();
+  await page.goto('about:blank');
+  console.log('TIMING blank ' + String(Date.now() - t0));
+  const t1 = Date.now();
+  await page.goto(`/?ff=${ff}&manual=1&seed=7`);
+  console.log('TIMING goto ' + String(Date.now() - t1));
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await cast(page, ticks, ff.includes('arcade'));
@@ -109,7 +114,12 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
-  await page.goto(`${START}&ff=arcade#arcade`, { waitUntil: 'commit' });
+  const t0 = Date.now();
+  await page.goto('about:blank');
+  console.log('TIMING blank2 ' + String(Date.now() - t0));
+  const t1 = Date.now();
+  await page.goto(`${START}&ff=arcade#arcade`);
+  console.log('TIMING goto2 ' + String(Date.now() - t1));
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
