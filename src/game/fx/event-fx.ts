@@ -135,6 +135,7 @@ export class EventFx {
       const k = e.kind; lessonBridge(e);
       if (k === SimEventKind.apocalypse) { if (this.deduper.firstSeen(e)) this.apocalypse(); continue; }
       if (k === SimEventKind.roundStarted) this.hyper.reset();
+      if (k === SimEventKind.assistCalled || k === SimEventKind.assistEnded) { if (this.deduper.firstSeen(e)) this.assistFx(e); continue; }
       if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) { simEventBridge(e); this.hyperChain(e); } }
       if (k === SimEventKind.damage ? this.opts.arcade === true : k !== SimEventKind.hitConfirmed && k !== SimEventKind.hitStop) continue;
       if (!this.deduper.firstSeen(e)) continue;
@@ -148,6 +149,14 @@ export class EventFx {
   private hyperChain(e: SimEvent): void {
     const label = this.hyper.onSuperStarted(e, this.opts.teamOf?.(e['caster'] ?? e.sourceId) ?? 0);
     if (label !== undefined) this.sink.banner?.(label);
+  }
+
+  /** Assist (flag yAssist, dark): an ASSIST call-out plus a brief flash on the assistant when called; the flash again when it is hit out (`assistEnded` reason hit). The banner is text only, so reduced motion keeps it. */
+  private assistFx(e: SimEvent): void {
+    const assistant = e['assistant'];
+    if (e.kind === SimEventKind.assistCalled) this.sink.banner?.('ASSIST');
+    else if (e['reason'] !== ASSIST_END_HIT) return;
+    if (assistant !== undefined) this.sink.flash(assistant, ASSIST_TINT, this.opts.reducedMotion() ? 0 : 3);
   }
 
   /** The Apocalypse (kind 88): one heavy shake and the screen wash; reduced motion drops both (the sound still plays). */
@@ -297,6 +306,9 @@ const SPIN_PULSE_SPARKS = 3;
 /** Frost-white blue of the water hit's crystal burst and ring, and how many crystals it throws. */
 const FROST = 0xdff4ff;
 const FROST_SPARKS = 6;
+const ASSIST_TINT = 0xffffff;
+/** `assistEnded.reason` hit (AssistEnd.hit in src/core/data/arcade.ts, not exported from the core index). */
+const ASSIST_END_HIT = 1;
 
 export { createPhaserFxSink, SPARK_POOL, type FxTarget, type FxPoint } from './phaser-fx-sink';
 export type { FxSink } from './fx-sink';

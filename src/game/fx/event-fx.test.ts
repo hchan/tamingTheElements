@@ -321,3 +321,24 @@ describe('EventFx apocalypse (kind 88)', () => {
     expect(q.log).toEqual([]);
   });
 });
+
+describe('EventFx assist call-out (flag yAssist, dark)', () => {
+  const called = (extra: Record<string, number> = {}): SimEvent => ({ tick: 5, sourceId: 0, kind: SimEventKind.assistCalled, seq: 1, team: 0, assistant: 2, variant: 0, ...extra });
+  it('shows an ASSIST banner and flashes the assistant; reduced motion keeps the banner with no hold', () => {
+    for (const reduced of [false, true]) {
+      const { sink, log, holds } = recorder();
+      const banners: string[] = [];
+      sink.banner = (t) => banners.push(t);
+      arcadeFx(sink, reduced).consume([called()]);
+      expect(banners).toEqual(['ASSIST']);
+      expect(log).toEqual(['flash2:ffffff']);
+      expect(holds).toEqual([reduced ? 0 : 3]);
+    }
+  });
+  it('flashes again when the assistant is hit out, and not for other end reasons', () => {
+    const { sink, log } = recorder();
+    const ended = (seq: number, reason: number): SimEvent => ({ tick: 9, sourceId: 0, kind: SimEventKind.assistEnded, seq, team: 0, assistant: 2, reason });
+    arcadeFx(sink).consume([ended(1, 1), ended(2, 0)]);
+    expect(log).toEqual(['flash2:ffffff']);
+  });
+});

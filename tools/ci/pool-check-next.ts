@@ -20,19 +20,19 @@ export function hasOwnOpenIdea(slug: string, exists: (rel: string) => boolean): 
 
 export const DRY_THRESHOLD = 5;
 /** Owner-gated (ideas/README.md "Owner-gated, do not queue"): never launchable by the pool. */
-const HELD_SLUG = /^roster24/;
-const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
+export const HELD_SLUG = /^roster24/;
+export const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
 /** Front matter `status: done` (a finished idea still filed under brainstorm). */
-const DONE_STATUS = /^status:\s*done\b/m;
-const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
+export const DONE_STATUS = /^status:\s*done\b/m;
+export const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
 
 export interface IdeaFile { slug: string; text: string }
 
 /** Plan-only ideas need a builder brief, not a launch. */
-const PLAN_SECTION = /^## Plan\b/m;
+export const PLAN_SECTION = /^## Plan\b/m;
 /** Needs the GPU PC, the art session or the backend session: a coordinator builder cannot run it. */
-const BLOCKED_ON = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\b(PC|GPU|art session|art-gpu|backend)\b|^status:\s*blocked/im;
-const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
+export const BLOCKED_ON = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\b(PC|GPU|art session|art-gpu|backend)\b|^status:\s*blocked/im;
+export const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
 /** Sim hold marker (gitignored `.claude/*.on`) or env `TTE_SIM_HOLD=1`: no sim-touching idea is launchable. */
 export const simHoldActive = (top: string, env: NodeJS.ProcessEnv = process.env): boolean =>
   env.TTE_SIM_HOLD === '1' || existsSync(join(top, '.claude', 'sim-hold.on'));
@@ -54,15 +54,14 @@ export function greenGateLiftsNotPushed(lastGreenSha: string | null | undefined,
 /** Sim hold for `--next`: only the explicit owner hold (`.claude/sim-hold.on` or TTE_SIM_HOLD=1) applies. A NOT PUSHED night no longer holds sim briefs (owner, 2026-12-17: "unlock forever"); the other arguments are kept so callers stay unchanged. */
 export const simHoldFor = (explicit: boolean, _nightly: string, _lifted: boolean): boolean => explicit;
 
-/** A done file shares the idea's slug, or one slug is a whole-segment prefix of the other with at least 3 segments (`x-y-z` vs `x-y-z-minus-320`). */
+/** A done file shares the idea's slug, or the done slug is a whole-segment prefix (3+ segments) of the idea's (`x-y-z` done, `x-y-z-minus-320` open). Never the reverse: a done slice `x-y-z-dark` does not hide its open parent `x-y-z`. */
 export function hasDoneTwin(slug: string, done: ReadonlySet<string>): boolean {
   if (done.has(slug)) return true;
   const seg = (s: string): string[] => s.split('-');
   const a = seg(slug);
   for (const d of done) {
     const b = seg(d);
-    const n = Math.min(a.length, b.length);
-    if (n >= 3 && a.slice(0, n).join('-') === b.slice(0, n).join('-')) return true;
+    if (b.length <= a.length && b.length >= 3 && a.slice(0, b.length).join('-') === d) return true;
   }
   return false;
 }

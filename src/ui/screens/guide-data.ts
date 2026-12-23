@@ -8,6 +8,8 @@ import {
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
   DEFAULT_SIM_FLAGS,
+  ASSIST_COOLDOWN_TICKS,
+  ASSIST_ENABLED,
   DELAYED_HYPER_COST,
   DELAYED_HYPER_ENABLED,
   DELAYED_HYPER_WINDOW_TICKS,
@@ -115,6 +117,8 @@ export function commonAbilities(
   b: Bindings,
   flags: SignatureFlags = REAL_SIGNATURE_FLAGS,
   delayedHyper: boolean = DELAYED_HYPER_ENABLED,
+  assist: boolean = ASSIST_ENABLED,
+  assistKey: string = 'unbound',
 ): readonly AbilityCard[] {
   return [
     {
@@ -150,6 +154,7 @@ export function commonAbilities(
       icon: 'super',
     },
     ...(delayedHyper ? [delayedHyperCard(b)] : []),
+    ...(assist ? [assistCard(assistKey)] : []),
     {
       id: 'trap',
       name: 'Trap',
@@ -203,6 +208,18 @@ function delayedHyperCard(b: Bindings): AbilityCard {
     cooldown: `${String(DELAYED_HYPER_COST / METER_BAR)} meter bar per link`,
     effect: `While your Super is running, press Super again within ${secs(DELAYED_HYPER_WINDOW_TICKS)} and the next hero on your team tags in and casts theirs. It cuts the first Super short. A hero on screen as an assist cannot chain it.`,
     icon: 'super',
+  };
+}
+
+/** The Assist card (listed only while `ASSIST_ENABLED`): the key label is passed in (src/ui cannot import src/game/input). */
+function assistCard(key: string): AbilityCard {
+  return {
+    id: 'assist',
+    name: 'Assist',
+    key,
+    cooldown: `${secs(ASSIST_COOLDOWN_TICKS)} shared by the team`,
+    effect: 'Call your partner in for one quick move, then they step off again. While they are out they take extra damage.',
+    icon: 'tag',
   };
 }
 
