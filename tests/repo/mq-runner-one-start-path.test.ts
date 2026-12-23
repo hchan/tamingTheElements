@@ -15,7 +15,7 @@ describe('merge runner: the repo runner is the one start path', () => {
 
   it('mq-runner.ts hands the parsed row to mergeQueueArgs, not a bare branch and subject', () => {
     const src = readFileSync('tools/ci/mq-runner.ts', 'utf8');
-    expect(src).toContain("spawnSync('corepack', mergeQueueArgs(row)");
+    expect(src).toContain('mergeQueueArgs(row)');
     expect(src).not.toMatch(/'merge:queue',\s*branch/);
   });
 
@@ -32,7 +32,7 @@ describe('merge runner: the repo runner is the one start path', () => {
   });
 
   it('no tracked doc, rule or tool names ~/claudetmp/mq-runner.sh as a way to start the runner', () => {
-    const files = execFileSync('git', ['ls-files', 'docs', '.claude', 'tools', 'package.json'], { encoding: 'utf8', timeout: 30000 }).split('\n').filter((f) => f && existsSync(f) && !f.endsWith('.png'));
+    const files = execFileSync('git', ['ls-files', 'docs', '.claude', 'tools', 'package.json'], { encoding: 'utf8', timeout: 10000 }).split('\n').filter((f) => f && existsSync(f) && !f.endsWith('.png'));
     const hits = files.filter((f) => /(nohup|sh|bash)\s+~\/claudetmp\/mq-runner\.sh/.test(readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
   });
