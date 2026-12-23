@@ -194,7 +194,7 @@ export const CLASH_LOSER_DIV = 2;
 export const CLASH_FLOOR_DIV = 4;
 
 /**
- * Lavax clash-immune shot (ideas/brainstorm/lavax-clash-immune-shot.md; DARK: nothing uses it while this is false).
+ * Lavax clash-immune shot (ideas/done/lavax-clash-immune-shot.md; DARK: nothing uses it while this is false).
  * Flag on: a projectile owned by LAVAX_CLASH_OWNER never loses a clash against another race's projectile (it wins as if
  * advantaged, with `clashHp`); two Lavax projectiles cannot meet (same team) and a Lavax mirror falls back to the
  * elements. Softens the 0 of 51 shots Lavax wins against water.

@@ -18,7 +18,7 @@ import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
 import { kindOf } from './terrain';
 
 /**
- * The common Cleanse (ideas/in-progress/elemental-cleanse.md): `Cmd.cleanse` (bit 9, buffered) ends the controlled hero's
+ * The common Cleanse (ideas/done/elemental-cleanse.md): `Cmd.cleanse` (bit 9, buffered) ends the controlled hero's
  * debuffs, the same for all 12 heroes, on a CLEANSE_COOLDOWN_TICKS (10 s) cooldown held per character in
  * `ArcadeE.cleanseReadyAt`. Cleansable: the Snag root (the usual post-root immunity follows), the Puddle slow and the Ice
  * Blast and tidal slows; with the flags on also silence (withCrowdControl) and burning and venom (withOverTime). Stun is

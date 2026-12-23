@@ -46,7 +46,7 @@ function debuff(world: SimWorld): void {
   applyTimedStatus(world, 0, StatusId.superSlow, 1, 200, -1.5);
 }
 
-describe('common Cleanse (ideas/in-progress/elemental-cleanse.md)', () => {
+describe('common Cleanse (ideas/done/elemental-cleanse.md)', () => {
   it('has a 10 s cooldown and its own command bit (swap3 in Classic)', () => {
     expect(CLEANSE_COOLDOWN_TICKS).toBe(500);
     expect(Cmd.cleanse).toBe(Cmd.swap3);

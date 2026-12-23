@@ -13,7 +13,7 @@ import { dashTick, isInvulnerable } from './stun';
 import { stageOf } from './terrain';
 
 /**
- * Stage hazards (SIM_VERSION 54, ideas/brainstorm/stage-selection-hazards.md): one telegraphed hazard of the stage's element
+ * Stage hazards (SIM_VERSION 54, ideas/done/stage-selection-hazards.md): one telegraphed hazard of the stage's element
  * at a time, run at the end of the `traps` slot (so game ticks only: a freeze or a super pauses it). Times, sizes and
  * damage are in data/arcade.ts (HAZARD_*). Each draw uses its own stream, `hazard.<gen>` of the match seed, so the state
  * is just the counter. A live hazard ends quietly when the stage changes under it or the fight phase ends; the round

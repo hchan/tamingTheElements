@@ -175,7 +175,7 @@ export function elementalSensible(level: ArcadeAiLevel, a: ArcadeView, pm: numbe
 }
 
 /**
- * The common Cleanse (ideas/in-progress/elemental-cleanse.md), Normal and Hard (Easy never): ready and the hero is rooted
+ * The common Cleanse (ideas/done/elemental-cleanse.md), Normal and Hard (Easy never): ready and the hero is rooted
  * or slowed. With the over-time flag (the optional OT fields are set) also: burning on 2 or more stacks, or bleed on 2 or more stacks, or venom or static while own
  * HP (`hpPm`) is under AI_OT_HURT_PM. No draw.
  */
