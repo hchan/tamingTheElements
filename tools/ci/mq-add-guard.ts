@@ -172,7 +172,8 @@ if (process.argv[1]?.endsWith('mq-add-guard.ts')) {
         const refusal = existsSync(f) ? revertedRefusal(repo, branch, readFileSync(f, 'utf8')) : undefined;
         if (refusal) { console.error(refusal); process.exit(MQ_ADD_STRAY_COMMITS); }
       }
-      const rolledBack = rolledBackRefusal(repo, branch);
+      // MQ_ADD_ALLOW_REVERTED=1 is the one deliberate re-entry override: it skips both the recorded-revert and the rolled-back-merge checks.
+      const rolledBack = process.env.MQ_ADD_ALLOW_REVERTED === '1' ? undefined : rolledBackRefusal(repo, branch);
       if (rolledBack) { console.error(rolledBack); process.exit(MQ_ADD_ROLLED_BACK_MERGE); }
       if (process.env.MQ_ADD_ALLOW_STRAY === '1') process.exit(0);
       const out = git(repo, 'log', '--no-merges', '--format=%H%x09%s', `main..${branch}`, '--');
