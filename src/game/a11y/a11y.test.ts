@@ -17,7 +17,7 @@ describe('announcementsFor', () => {
     expect(announcementsFor([ev(SimEventKind.damage), ev(SimEventKind.moved), ev(SimEventKind.swapped)])).toEqual([]);
   });
   it('names a live signature trap as the bar does: Fiara\'s Fire Bomb kind reads Ember Flutter, a hero with no live one keeps the kind word', () => {
-    const heroOf = (id: number): string | undefined => (id === 7 ? 'fiara' : 'treenoc');
+    const heroOf = (id: number): string | undefined => (id === 7 ? 'fiara' : 'umbrel');
     const from = (id: number, e: SimEvent): SimEvent => ({ ...e, sourceId: id });
     const say = (e: SimEvent): string | undefined => announcementsFor([e], () => 0, () => undefined, heroOf)[0]?.text;
     expect(say(from(7, ev(SimEventKind.trapPlaced, { team: 0, trap: 1 })))).toBe('Your Ember Flutter placed.');
