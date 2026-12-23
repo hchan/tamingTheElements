@@ -85,7 +85,7 @@ export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
 
 /**
- * Grave Tusks (Pax slot 3, ideas/brainstorm/signature-slot3-pax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
+ * Grave Tusks (Pax slot 3, ideas/done/signature-slot3-pax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
  * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
  * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
  */
@@ -147,7 +147,7 @@ export const LAVA_POOL_DRIP_TICKS = 10;
 export const LAVA_POOL_DRIP_HP = 1;
 
 /**
- * Bloat Slime (Ishimi slot 3, ideas/brainstorm/signature-slot3-ishimi.md, docs/design/signature-traps.md; live since SIM_VERSION 158, Arcade only; was dark while
+ * Bloat Slime (Ishimi slot 3, ideas/done/signature-slot3-ishimi.md, docs/design/signature-traps.md; live since SIM_VERSION 158, Arcade only; was dark while
  * the flag was false). Flag on: Ishimi's Puddle (TrapKind.puddle, unchanged) has cooldown SLIME_COOLDOWN_TICKS and life SLIME_LIFE_TICKS after arming;
  * on touch it bursts: a foe in the SLIME_SPLASH_PX square is slowed SLIME_SLOW_TICKS (50%, the Puddle slow) and the slot becomes a sticky floor
  * (a puddle entry with armAt -1, endAt the floor end) that keeps a foe standing in it slowed for SLIME_LINGER_TICKS. Timeout just dries up. Estimates.
@@ -162,7 +162,7 @@ export const SLIME_LINGER_TICKS = 60;
 export const SLIME_SPLASH_PX = 112;
 
 /**
- * Ember Moth (TrapKind.moth 5, ideas/brainstorm/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
+ * Ember Moth (TrapKind.moth 5, ideas/done/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
  * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
  */
@@ -171,7 +171,7 @@ export const MOTH_DAMAGE = 20;
 export const MOTH_STEP_PX = 4;
 
 /**
- * Stage hazards (SIM_VERSION 54, ideas/brainstorm/stage-selection-hazards.md, systems/arcade/hazard.ts), game ticks and
+ * Stage hazards (SIM_VERSION 54, ideas/done/stage-selection-hazards.md, systems/arcade/hazard.ts), game ticks and
  * px. One telegraphed hazard of the stage's element at a time, the first HAZARD_FIRST_TICKS into each round's fight, then
  * HAZARD_PERIOD_TICKS plus up to HAZARD_JITTER_TICKS (seeded) after the last one ends. Each warns for HAZARD_WARN_TICKS,
  * then is active for HAZARD_ACTIVE_TICKS (by kind, 1 fire .. 4 air). Fire: a lava vent flares in one of HAZARD_LAVA_LANES
@@ -208,7 +208,7 @@ export const HAZARD_GUST_AIR_PX = 4;
 export const ELEMENTAL_TICKS = 250;
 /** By element kind (0 none, 1 fire, 2 water, 3 earth, 4 air, 5 void; 0 = no ability): the cooldown in game ticks. */
 export const ELEMENTAL_COOLDOWN_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750, 0];
-/** The common Cleanse slot (ideas/in-progress/elemental-cleanse.md): every hero, cooldown 10 s in game ticks. */
+/** The common Cleanse slot (ideas/done/elemental-cleanse.md): every hero, cooldown 10 s in game ticks. */
 export const CLEANSE_COOLDOWN_TICKS = 500;
 /** Support cast (partner Cleanse, support slice D): the caster is not `isFree` for this many ticks and so open to hits. */
 export const SUPPORT_CAST_TICKS = 20;

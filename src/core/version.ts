@@ -122,30 +122,30 @@
  * 33: Arcade only; Classic hashes unchanged. Traps (WP 39): command bit 6 is Trap in Arcade (Classic keeps it as capture);
  *    the `traps` system after `movement`; the Arcade block grows (entity trapReadyAt/trapSlowUntil, a trap press slot per
  *    team, a 4 x 7 world trap table), so every Arcade hash changes even with no trap cast.
- * 34: Arcade only; Classic hashes unchanged. Trap tuning (WP 39e, ideas/brainstorm/trap-balance-findings.md): lives after
+ * 34: Arcade only; Classic hashes unchanged. Trap tuning (WP 39e, ideas/done/trap-balance-findings.md): lives after
  *    arming bomb 150 -> 120, puddle 300 -> 250, spike 200 -> 160, gust 200 -> 150; Puddle slow 600 -> 500 pm and linger
  *    40 -> 60 ticks; Gust knockback 224 -> 288 Q4; a Fire Bomb or Spike hit is its base times the owner race's damagePm,
  *    floored at TRAP_HIT_FLOOR 20 before the element chart (Sindarosa, Rokcore and Lavax traps hit for 13 to 19 before).
- * 35: Arcade only; Classic hashes unchanged. AI trap follow-up (WP 39f, ideas/brainstorm/ai-trap-use.md): the Normal plant rate
+ * 35: Arcade only; Classic hashes unchanged. AI trap follow-up (WP 39f, ideas/done/ai-trap-use.md): the Normal plant rate
  *    80 -> 240 pm per tick, and Normal and Hard press a foe held by their Puddle or just shoved by their Gust (a Charge, else
  *    close in); the hash definition is unchanged, only scripted-AI commands differ.
  * 36: Arcade only (data); Classic hashes unchanged. Lavax's Arcade life hpPm 3500 -> 3900 (damagePm 870 unchanged): 24-seed Normal win rate
- *    40.5% -> 44.7%, no other race moves by more than 3.4 pp (ideas/brainstorm/arcade-low-races-analysis.md); Classic data untouched.
+ *    40.5% -> 44.7%, no other race moves by more than 3.4 pp (ideas/done/arcade-low-races-analysis.md); Classic data untouched.
  * 37: Arcade only (data); Classic hashes unchanged. Arcade life hpPm Cyclonius 4800 -> 5000, Rokcore 2470 -> 2600, Lavax 3900 -> 4000
  *    (damagePm unchanged; the 3v3 tag golden script fires 18 blasts, was 16): 24-seed Normal win rates 41.7/44.7/44.7% -> 47.7/47.0/45.1%, every race 45.1-54.9%
- *    (ideas/brainstorm/arcade-low-races-analysis.md); Classic data untouched.
+ *    (ideas/done/arcade-low-races-analysis.md); Classic data untouched.
  * 38: Arcade only (scripted AI); Classic hashes unchanged. The scripted Arcade AI's follow-up memory (press window [14], own Gust
  *    count [15]) is reset outside the `fight` phase, so the Gust count dropping to 0 at the round reset no longer opens a spurious
  *    45-tick press at the start of a round, and a leftover window from the last round is dropped
- *    (ideas/brainstorm/ai-round-reset-gust-window.md); the hash definition is unchanged, only scripted-AI commands differ.
- * 39: Arcade only; Classic hashes unchanged. Elemental ability (FUN-DESIGN 2.24, ideas/in-progress/elemental-ability.md): command
+ *    (ideas/done/ai-round-reset-gust-window.md); the hash definition is unchanged, only scripted-AI commands differ.
+ * 39: Arcade only; Classic hashes unchanged. Elemental ability (FUN-DESIGN 2.24, ideas/done/elemental-ability.md): command
  *    bit 10 (swap4, which Arcade never has) is the elemental press, buffered; Ember (fire: damage dealt x1.25), Gale (air: walk
  *    x1.3), Stoneskin (earth: damage taken x0.8) for 250 game ticks, Cleanse (water: ends its Snag root, Puddle slow, Ice Blast and
  *    tidal slows); cooldown 1750 ticks (water 1250), none for void heroes; the Arcade entity block gains elemReadyAt/elemUntil,
  *    the team block a ninth press tick (CHORD_FLAG moves to bit 9); `elementalCast`/`elementalEnded`; the scripted Arcade AI uses it.
  * 40: Arcade only (data); Classic hashes unchanged. Team life table: ARCADE_2V2_LIFE_PM lavax 537 -> 900, wispera 1050 -> 700 (2v2/3v3 balance probe:
  *    Lavax was the weakest team hero, Wispera the strongest; against the Normal AI 2v2 Lavax 55.9% / Wispera 55.7%) (WP 44).
- * 41: Arcade only; Classic hashes unchanged, and so is every 1x hero. Giant heroes (ideas/in-progress/giant-heroes-size-for-speed.md, data/size.ts):
+ * 41: Arcade only; Classic hashes unchanged, and so is every 1x hero. Giant heroes (ideas/done/giant-heroes-size-for-speed.md, data/size.ts):
  *    a per-character integer size in percent; Rokcore is 200 (2x): a 160 x 160 box spawned on the 1x centre, +45% life, +12% damage,
  *    knockback taken / 1.6 and walk and dash speed x0.72 (Classic ignores size).
  * 42: Arcade only; Classic hashes unchanged. Sudden death (ideas/done/sf-round-timer-draws.md): a draw round that leaves both
@@ -156,51 +156,51 @@
  * 44: Arcade only; AI only (Classic hashes unchanged). Zoning: a Normal or Hard ranged hero (primary ability ranged) loses its step towards the foe inside
  * 760 px (larger axis) and backs off inside 500 px when it has no attack press, whatever rule asked for the step (ideas/brainstorm/ranged-heroes-fight-at-melee-range).
  * Re-recorded: the Arcade goldens (AI-driven commands changed).
- * 45: Arcade only; Classic hashes unchanged. Giant heroes slice 2 (ideas/in-progress/giant-heroes-size-for-speed.md): Ishimi is a 1.5x mid-size (150: 120 x 120 box,
+ * 45: Arcade only; Classic hashes unchanged. Giant heroes slice 2 (ideas/done/giant-heroes-size-for-speed.md): Ishimi is a 1.5x mid-size (150: 120 x 120 box,
  *    life x1.225, damage x1.06, knockback / 1.3, speed x0.86; hpPm 6400 -> 4800, dmgPm 1550 -> 1420 to compensate), and a Snag root lasts
  *    less on a bigger hero (-250 pm per extra 1x, floor 400 pm; 2x root 45 ticks). Sizes up to 4x (3x curves) were already supported.
  *    Re-record reason: Ishimi stats and Snag duration change Arcade outcomes (goldens, Arcade baselines).
- * 46: Arcade only; Classic hashes unchanged. Balance retune after giant heroes slice 2 (ideas/brainstorm/balance-outliers.md): data-only
+ * 46: Arcade only; Classic hashes unchanged. Balance retune after giant heroes slice 2 (ideas/done/balance-outliers.md): data-only
  *    ARCADE_RACE_NUMBERS changes for pax, wispera, sindarosa, cyclonius, fiara, curomo, echo, morblass, treenoc and rokcore (Arcade 1v1
  *    tournament, was pax 63.6 percent and wispera 37.5, now every race 46.6-52.8). Re-record reason: Arcade numbers change Arcade
  *    outcomes (Arcade goldens, Arcade baselines).
- * 47: Arcade only; Classic hashes unchanged. Common Cleanse (ideas/in-progress/elemental-cleanse.md): `Cmd.cleanse` (bit 9, the swap3 bit, buffered as
+ * 47: Arcade only; Classic hashes unchanged. Common Cleanse (ideas/done/elemental-cleanse.md): `Cmd.cleanse` (bit 9, the swap3 bit, buffered as
  *    Press 9) ends the caster's Snag root, Puddle slow, Ice Blast and tidal slows for all 12 heroes, cooldown 500 ticks, new event
  *    `cleanse {element, team, cleared}`; Arcade entity block 24 -> 25 ints (`cleanseReadyAt`), team block 22 -> 23 (pressTick 9 -> 10 slots);
  *    Normal and Hard AI press it when rooted or slowed. Re-record reason: the Arcade state layout, the AI commands and the
  *    new press change Arcade hashes and outcomes (Arcade goldens, Arcade baselines).
- * 48: Arcade only; AI only (Classic hashes unchanged). 2v2 time-over fix (ideas/in-progress/2v2-time-over-regression.md): the SIM_VERSION 44 zoning clamp
+ * 48: Arcade only; AI only (Classic hashes unchanged). 2v2 time-over fix (ideas/done/2v2-time-over-regression.md): the SIM_VERSION 44 zoning clamp
  *    is off while the hero has a living partner to tag in (`partnerPm >= 0`), so team matches close in again. Two ranged heroes per side kept out of range
  *    and the 2v2 time-over rate went 2.3 percent (43) -> 13.4 (44); it is 3.5 now (Arcade 2v2, `fun:report --team-size 2 --all`). Re-record reason: the AI
  *    commands of every 2v2 or 3v3 Arcade match change (Arcade goldens, Arcade baselines).
- * 49: Arcade only; Classic hashes unchanged. 2v2 balance retune (ideas/in-progress/arcade-balance-after-cleanse.md): data-only `ARCADE_2V2_LIFE_PM` changes
+ * 49: Arcade only; Classic hashes unchanged. 2v2 balance retune (ideas/done/arcade-balance-after-cleanse.md): data-only `ARCADE_2V2_LIFE_PM` changes
  *    (the 2v2 tournament played fixed partner teams, curomo+morblass 70 percent and cyclonius+pax 27, race spread 26.1-70.5; now 42.0-58.0). The 1v1
  *    Arcade tournament is unchanged (43.8-53.4 percent). Re-record reason: 2v2 life changes Arcade 2v2 outcomes (Arcade 2v2 goldens and baseline).
- * 50: Arcade only; Classic hashes unchanged. Melee-useful Charge and Dash (ideas/in-progress/action-bar-rethink-hero-kits.md): a charging hero is armoured
+ * 50: Arcade only; Classic hashes unchanged. Melee-useful Charge and Dash (ideas/brainstorm/action-bar-rethink-hero-kits.md): a charging hero is armoured
  *    (hits deal damage but no knockback or hit-stun), the arrival hit is medium strength (CHARGE_DAMAGE 8 -> 12, CHARGE_STUN_TICKS 20 -> 26), and a
  *    melee swing through an invulnerable dasher is a perfect dodge (+meter) that readies the dash again at once. Re-record reason: Charge and
  *    Dash outcomes change Arcade hashes (Arcade goldens, Arcade baselines).
- * 51: Arcade only; Classic hashes unchanged. Shorter round intro (ideas/brainstorm/qa-r8-scorecard-and-status.md, passive first seconds):
+ * 51: Arcade only; Classic hashes unchanged. Shorter round intro (ideas/done/qa-r8-scorecard-and-status.md, passive first seconds):
  *    `ROUND_INTRO_TICKS` 90 -> 70 (1.4 s, ROUND n then FIGHT, as Street Fighter). Re-record reason: every Arcade round starts 20 ticks earlier, so Arcade
  *    hashes and outcomes change (Arcade goldens, Arcade baselines).
- * 52: Arcade only; Classic hashes unchanged. Super payoff (ideas/brainstorm/qa-r15-super-payoff-weak.md): every super's damage x3 (beam hit 12 -> 36, vortex
+ * 52: Arcade only; Classic hashes unchanged. Super payoff (ideas/done/qa-r15-super-payoff-weak.md): every super's damage x3 (beam hit 12 -> 36, vortex
  *    9 -> 27, quake ring 20 -> 60, tidal wave 50 -> 150) and the heal shares of Phoenix Rise 100 -> 35 pm and Siren Gale 150 -> 50 pm, so a full-meter super
  *    at point blank takes about 30 percent of the foe's life (was 10 percent; 144 race pairs, mean 10.2 -> 30.0, min 4 -> 13, max 33 -> 79 on a chart edge).
  *    Re-record reason: super damage changes Arcade outcomes (Arcade goldens, Arcade baselines).
  * 53: Arcade only; Classic hashes unchanged. Post-super balance retune (ideas/done/balance-post-super.md): data-only `ARCADE_RACE_NUMBERS` life changes (2v2 factors rescaled so 2v2 life is unchanged) after the x3 supers
  *    moved Arcade win rates (1v1 spread 39.2-58.0 percent; now 44.9-54.0, 16 seeds): hpPm curomo 5780 -> 5450, cyclonius 5090 -> 5600, echo 6330 -> 6500, fiara 5230 -> 4600, ishimi 4800 -> 5000, pax 5100 -> 4850, rokcore 2060 -> 1850, wispera 7550 -> 7850. Re-record reason: life changes
  *    every Arcade hash and outcome (Arcade goldens, Arcade baselines).
- * 54: Arcade only; Classic hashes unchanged. Stage hazards (ideas/brainstorm/stage-selection-hazards.md, systems/arcade/hazard.ts): one telegraphed hazard
+ * 54: Arcade only; Classic hashes unchanged. Stage hazards (ideas/done/stage-selection-hazards.md, systems/arcade/hazard.ts): one telegraphed hazard
  *    of the stage's element at a time, HAZARD_FIRST_TICKS into a fight and then every HAZARD_PERIOD_TICKS plus a seeded jitter, each with a
  *    HAZARD_WARN_TICKS (1 s) warning: a fire lava-vent lane (4 percent of max life), a water tide drifting both fighters 1 px per tick for 3 s, an earth
  *    rockfall on a fighter's spot (5 percent) and an air gust band (1 px per tick, 4 while dashing or knocked back). Hazard damage never KOs and skips
  *    invulnerable fighters. Ten new Arcade world ints (`HAZARD_BASE`) and three event kinds (76..78). Re-record reason: stage hazards add hashed
  *    Arcade world state and change Arcade outcomes (Arcade goldens, Arcade baselines).
- * 55: Arcade only; AI only (Classic hashes unchanged). Hazard dodge (ideas/brainstorm/stage-selection-hazards.md): `ArcadeView.hazard` shows the live
+ * 55: Arcade only; AI only (Classic hashes unchanged). Hazard dodge (ideas/done/stage-selection-hazards.md): `ArcadeView.hazard` shows the live
  *    hazard's box and game ticks to its strike, and the scripted AI walks out of a warned lava lane, rockfall square or gust band by the shortest way
  *    that fits the playfield once its level's reaction time (ARCADE_AI_KNOBS) has passed, and stops a step back in (Easy is blind half the time, as
  *    for traps; a tide has no way out). Re-record reason: the AI commands of every Arcade match with a hazard change (Arcade goldens, Arcade baselines).
- * 56: Arcade only (Classic hashes unchanged). Fairer earth rockfall (ideas/brainstorm/qa-r20-ai-hazard-dodge-not-observed.md): the rock is
+ * 56: Arcade only (Classic hashes unchanged). Fairer earth rockfall (ideas/done/qa-r20-ai-hazard-dodge-not-observed.md): the rock is
  *    HAZARD_ROCK_PX 112 (was 176) and the earth warning HAZARD_EARTH_WARN_TICKS 100 (2 s, was 50; other hazards keep 50; `hazardWarnTicks(kind)`,
  *    the AI reaction counts from the warning's start). Probe, 96 seeds: fighters inside at the strike Normal 41.2 to 21.0 percent, Hard 31.7 to 13.5.
  *    Re-record reason: earth strike box, timing and AI dodge change every Arcade earth-stage match (Arcade goldens, Arcade baselines).
@@ -215,22 +215,22 @@
  *    (Arcade goldens, Arcade baselines).
  * 59: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Curomo balance (2v2 win rate 42.0 percent, target >= 45): ARCADE_2V2_LIFE_PM curomo 732 to 800.
  *    Curomo 2v2 42.0 to 48.9 percent. Re-record reason: Curomo's tag-team life changes Arcade 2v2 outcomes (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 60: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance (ideas/brainstorm/balance-2v2-echo-pax-r37.md step 1): ARCADE_2V2_LIFE_PM
+ * 60: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance (ideas/done/balance-2v2-echo-pax-r37.md step 1): ARCADE_2V2_LIFE_PM
  *    curomo 800 to 768 (-4 percent), sindarosa 773 to 812 (+5 percent). Re-record reason: tag-team life of two races changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 61: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 2 (ideas/brainstorm/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
+ * 61: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 2 (ideas/done/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
  *    pax 612 to 594 (-3 percent), ishimi 633 to 671 (+6 percent). Re-record reason: tag-team life of two races changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 62: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 3 (ideas/brainstorm/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
+ * 62: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 3 (ideas/done/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
  *    treenoc 715 to 680 (-5 percent), wispera 600 to 640 (+7 percent). Re-record reason: tag-team life of two races changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 63: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 4 (ideas/brainstorm/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
+ * 63: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 4 (ideas/done/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
  *    curomo 768 to 736 (-4 percent), ishimi 671 to 720 (+7 percent). Re-record reason: tag-team life of two races changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 64: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 5 (ideas/brainstorm/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
+ * 64: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 5 (ideas/done/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
  *    cyclonius 788 to 843 (+7 percent), pax 594 to 575 (-3 percent). Re-record reason: tag-team life of two races changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
- * 65: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 6 (ideas/brainstorm/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
+ * 65: Arcade 2v2 only (Classic and Arcade 1v1 hashes unchanged). Random-partner balance step 6 (ideas/done/balance-2v2-echo-pax-r37.md): ARCADE_2V2_LIFE_PM
  *    sindarosa 812 to 845 (+4 percent). Re-record reason: tag-team life of one race changes Arcade 2v2 outcomes
  *    (Arcade 2v2 goldens, Arcade 2v2 baseline).
  * 66: Arcade only (Classic hashes unchanged). Movement feel (ideas/brainstorm/mvc-dash-roll-cancel.md, FUN-DESIGN 2.3a): walk ramps up (WALK_ACCEL_PM), brakes
@@ -245,7 +245,7 @@
  *    (SUPER_DEF 0x100, CHARGE_DEF 0x101, TRAP_BOMB_DEF 0x102, TRAP_SPIKE_DEF 0x103; they were 30..33, right after the abilities) so the
  *    roster can grow without shifting them; no behaviour change. Re-record reason: the super effect entity's hashed `defId` changes
  *    (Arcade goldens with a super); outcomes are identical.
- * 69: Arcade only (Classic hashes unchanged). Roster WP 0.4 style-align (owner-approved 2026-11-14, ideas/brainstorm/roster-24-heroes.md): the
+ * 69: Arcade only (Classic hashes unchanged). Roster WP 0.4 style-align (owner-approved 2026-11-14, ideas/done/roster-24-heroes.md): the
  *    Arcade RANGED flag follows HERO_STYLE instead of the primary ability's kind. Fiara, Morblass and Rokcore become ranged (no Charge; weather
  *    charge by casting), Wispera melee (Charge; weather charge by walking); the AI's spacing for the four flips with them. ARCADE_RACE_NUMBERS
  *    re-fit for wispera (was 57.4%) and ishimi (38.6% once the four moved); ARCADE_2V2_LIFE_PM nudged for fiara, morblass and rokcore.

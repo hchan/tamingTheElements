@@ -7,10 +7,10 @@ import { repoRoot as root } from './helpers/repo-root';
 import { walkFiles } from './helpers/walk-files';
 
 describe('src idea paths', () => {
-  it('every ideas/<folder>/<slug>.md path in src/game and src/ui exists', () => {
+  it('every ideas/<folder>/<slug>.md path anywhere in src (core, game, ui) exists', () => {
     const missing: string[] = [];
-    const files = [...walkFiles(join(root, 'src/game'), '.ts'), ...walkFiles(join(root, 'src/ui'), '.ts')];
-    expect(files.length).toBeGreaterThan(50);
+    const files = walkFiles(join(root, 'src'), '.ts');
+    expect(files.length).toBeGreaterThan(200);
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(/ideas\/(?:brainstorm|done|epics|in-progress)\/[A-Za-z0-9_-]+\.md/g)) {

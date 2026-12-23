@@ -16,7 +16,7 @@ import { MAGIC_REFUSED, magicOn, trySpell } from './magic';
 import { SupportResult, startSupport, supportReadyAt } from './support';
 
 /**
- * Bench heal (support slice B, ideas/brainstorm/support-bench-heal.md): the elemental press with `Cmd.down` held, while a
+ * Bench heal (support slice B, ideas/done/support-bench-heal.md): the elemental press with `Cmd.down` held, while a
  * living bench partner exists, heals the PARTNER instead of starting the caster's element ability. The instant heal is
  * SUPPORT_HEAL_PM per mille of the partner's max HP (halved above SUPPORT_HEAL_HALVE_ABOVE_PM of max HP, scaled by
  * `healFactorPm` so venom halves it), clamped so HP never passes the partner's `restCap`; with withOverTime on the partner

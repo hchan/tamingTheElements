@@ -65,7 +65,7 @@ describe('abilities-c tick values', () => {
     expect([pull?.hoverStopPx, pull?.pullPx]).toEqual([280, 120]);
   });
 
-  it('pins the Glimmaw kit: Lure Orb 14 damage at speed 6, 60 cooldown ticks, max 2, 28x28 box, hover 360 px for 80 ticks; Abyss Flash 6 damage, 300 cooldown ticks, 12 recovery ticks, centred 100x100 box (no other ability shares kind, box and damage; see ideas/in-progress/roster24-glimmaw.md)', () => {
+  it('pins the Glimmaw kit: Lure Orb 14 damage at speed 6, 60 cooldown ticks, max 2, 28x28 box, hover 360 px for 80 ticks; Abyss Flash 6 damage, 300 cooldown ticks, 12 recovery ticks, centred 100x100 box (no other ability shares kind, box and damage; see ideas/done/roster24-glimmaw.md)', () => {
     const orb = get('lure-orb');
     expect([orb?.damage, orb?.speed, orb?.cooldownTicks, orb?.maxActive]).toEqual([14, 6, 60, 2]);
     expect([orb?.w, orb?.h]).toEqual([28 / 80, 28 / 80]);

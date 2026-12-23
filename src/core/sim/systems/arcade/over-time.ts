@@ -10,7 +10,7 @@ import { ambientWeatherOf } from './ambient-weather-step';
 import { removeStatus, StatusField, StatusId, statusBase, statusSlot } from '../status';
 
 /**
- * Over-time statuses (flag withOverTime, Arcade only; ideas/brainstorm/hot-dot-abilities.md): burning 18, venom 19, bleed 21 and static 22 (riders off unless BLEED_ENABLED / STATIC_ENABLED) are
+ * Over-time statuses (flag withOverTime, Arcade only; ideas/done/hot-dot-abilities.md): burning 18, venom 19, bleed 21 and static 22 (riders off unless BLEED_ENABLED / STATIC_ENABLED) are
  * damage over time, mending 20 heals over time. All state lives in the existing status slots: source = applier, start = phase
  * anchor (kept on refresh), expire = end tick, mag = stacks. Every export returns first when the flag is off.
  */

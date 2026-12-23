@@ -375,7 +375,7 @@ describe('clash properties', () => {
   });
 });
 
-describe('Lavax clash-immune shot (dark flag, ideas/brainstorm/lavax-clash-immune-shot.md)', () => {
+describe('Lavax clash-immune shot (dark flag, ideas/done/lavax-clash-immune-shot.md)', () => {
   const run = (immune?: boolean) => {
     const world = duel('lavax', 'morblass');
     const a = bullet(world, 0, 'crimson-fire', 600, 200, 40);
