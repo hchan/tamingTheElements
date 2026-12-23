@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: high
 added: 2026-12-23
 ---
@@ -17,3 +17,7 @@ The router passes the run's file list in an env var (seen by worker processes to
 ## Test
 
 splitHead over the run's files; the ordered config keeps the small viewport for arcade and tester-mode specs. Acceptance: next full results.json shows several head projects and chromium-small.
+
+## Outcome
+
+Done. The router sets TTE_E2E_RUN_FILES (the named spec files) on an ordered full job; splitHead picks head slots only from it (unset: unchanged); the ordered config restores chromium-small (and head specs matching it keep 640x360). Test: tests/repo/e2e-order.test.ts.
