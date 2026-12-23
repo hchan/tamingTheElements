@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-12-23
 priority: medium
 size: M
