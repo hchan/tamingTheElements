@@ -106,6 +106,7 @@ export function arcadeHitAmount(
   // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
   charted = lightCycleDamage(charted, now(s), attEl);
   // Luminance (dark flag, archon-luminance-sim-slot): never entered while the flag is false.
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a dark flag is a literal false until it is flipped
   if (LUMINANCE_SIM_ON) charted = luminanceDamage(charted, now(s), attEl, computeDamage({ ...input, attEl: 'void', defEl: 'void' }), true);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
   const tpm = terrainDamagePm(s, attacker);
