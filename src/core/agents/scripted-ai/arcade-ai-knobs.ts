@@ -207,3 +207,9 @@ export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined
   if (left === undefined || level <= AI_EASY) return false;
   return level >= AI_HARD || left <= ARCADE_AI_APOCALYPSE_NORMAL_TICKS;
 }
+
+/**
+ * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223), built dark: a SEPARATE flag from the other AI knobs (coordinator
+ * decision, owner may overrule; also needs MINIONS_ENABLED). When on, the AI faces and attacks an armed foe minion in melee reach.
+ */
+export const ARCADE_AI_STRIKE_MINION_ON: boolean = false;
