@@ -8,7 +8,7 @@ size: S
 
 # Burning retune: milder arm aimed at glimmaw 52 to 55 (measured, no sim change)
 
-Source: burning-cap2-flagon-measure and [hot-dot-stackcap1-measure](hot-dot-stackcap1-measure.md). Feeds [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Measurement only: flag stays dark, no SIM_VERSION bump, no golden or baseline change, no source change (the temporary `TTE_MEASURE_OT` hook in `tools/sim/run-match-sim.ts` was reverted).
+Source: burning-cap2-flagon-measure and [hot-dot-stackcap1-measure](hot-dot-stackcap1-measure.md). Feeds [hot-dot-abilities](hot-dot-abilities.md). Measurement only: flag stays dark, no SIM_VERSION bump, no golden or baseline change, no source change (the temporary `TTE_MEASURE_OT` hook in `tools/sim/run-match-sim.ts` was reverted).
 
 ## Method
 

@@ -8,7 +8,7 @@ size: S
 
 # Burning 1 dmg / cap 2: 2v2 at 64 seeds, 1v1 at 16 seeds (measurement only)
 
-Feeds [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Follows `ideas/done/hot-dot-2v2-64-seeds-2026-12-12.md` (cap 3: lavax +5.1, NO-GO by 0.1 pp). No src/core, tools, golden or baseline change; flags stay off.
+Feeds [hot-dot-abilities](hot-dot-abilities.md). Follows `ideas/done/hot-dot-2v2-64-seeds-2026-12-12.md` (cap 3: lavax +5.1, NO-GO by 0.1 pp). No src/core, tools, golden or baseline change; flags stay off.
 
 ## Method (measurement)
 

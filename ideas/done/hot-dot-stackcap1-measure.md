@@ -6,7 +6,7 @@ priority: medium
 
 # Burning 1 dmg / stack cap 1, flag-on vs flag-off, 2v2 (measurement only, no sim change)
 
-Closes the never-measured "t2" (stack cap 1) of [burning-rider-retune-measure](burning-rider-retune-measure.md), against the reference of [burning-1dmg-cap2-flagon-measure](burning-1dmg-cap2-flagon-measure.md). Feeds [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Flag stays dark, no source change, no SIM_VERSION bump, no golden or baseline re-record.
+Closes the never-measured "t2" (stack cap 1) of [burning-rider-retune-measure](burning-rider-retune-measure.md), against the reference of [burning-1dmg-cap2-flagon-measure](burning-1dmg-cap2-flagon-measure.md). Feeds [hot-dot-abilities](hot-dot-abilities.md). Flag stays dark, no source change, no SIM_VERSION bump, no golden or baseline re-record.
 
 ## What was compared (all measurement)
 

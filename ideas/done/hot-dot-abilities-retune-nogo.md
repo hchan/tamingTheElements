@@ -6,7 +6,7 @@ priority: medium
 
 # Burning retune (withOverTime, Arcade 2v2): NO-GO, flag stays off
 
-Slice of [hot-dot-abilities](../brainstorm/hot-dot-abilities.md). Question: does a softer burning (stack cap 1, or cap 2 with 1 HP per pulse) bring the withOverTime flag inside the balance tolerance so it can go live?
+Slice of [hot-dot-abilities](hot-dot-abilities.md). Question: does a softer burning (stack cap 1, or cap 2 with 1 HP per pulse) bring the withOverTime flag inside the balance tolerance so it can go live?
 
 Verdict: **NO-GO.** No src change, no SIM_VERSION bump, no golden or baseline touched; the flag stays off.
 
