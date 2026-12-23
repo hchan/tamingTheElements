@@ -7,6 +7,8 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readStatus } from './nightly-e2e-helpers';
+import { isJobLost } from './nightly-resubmit';
 
 /**
  * n = 3: the unsharded run needs about 7 h (the cap) with the FULL flags, so n = 2 leaves about 3.5 h per run (50 % of the soft deadline)
@@ -51,7 +53,10 @@ export function writeRestShard(dir: string, s: RestShardState): void {
 /** One rest submit's shard: router args, the pending-status note, and `commit()` to run once the router accepted the job (a failed submit leaves the rotation where it was). Other tiers: no args, no note, a no-op commit. */
 export function restShard(dir: string, tier: string): { readonly args: string[]; readonly note: string | undefined; readonly commit: () => void } {
   if (tier !== 'rest') return { args: [], note: undefined, commit: () => undefined };
-  const shard = nextShard(readRestShard(dir));
+  const last = readRestShard(dir);
+  // A lost PC job (exit 93) never reported: its resubmit repeats that shard, so the rotation advances only past a shard whose run was collected.
+  const lost = last !== undefined && last.of === REST_SHARDS && last.shard >= 1 && last.shard <= REST_SHARDS && isJobLost(readStatus(dir));
+  const shard = lost && last ? last.shard : nextShard(last);
   return {
     args: shardArgs(tier, shard),
     note: `submitted, not collected yet (shard ${String(shard)}/${String(REST_SHARDS)})`,
