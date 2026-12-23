@@ -25,32 +25,31 @@ async function ko(page: Page, arm = ''): Promise<void> {
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foe?.id)}, 0); a.step(1); })()`);
 }
 
-test('Arcade: the KO drains the colour; the peak frame is captured', async ({ page }, info) => {
-  const errors = collectErrors(page);
-  await ko(page);
-  await expect.poll(async () => (await shock(page))?.washAge, { message: 'shockwave wash age starts at 0' }).toBe(0);
-  await page.evaluate(`window.__TTE__.arena.shockSeek(200)`);
-  expect((await shock(page))?.wash).toBeGreaterThan(0.3);
-  await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
-  const shot = await page.locator('#game canvas').screenshot({ path: info.outputPath('ko-peak.png') });
+// Canvas screenshots (viewing only; they assert nothing but a byte length) are taken only when SHOT_DIR is set.
+const SHOTS = (process.env['SHOT_DIR'] ?? '') !== '';
+const frame = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+async function snap(page: Page, path: string): Promise<void> {
+  if (!SHOTS) return;
+  await frame(page);
+  const shot = await page.locator('#game canvas').screenshot({ path });
   expect(shot.length).toBeGreaterThan(2000);
-  expect(errors).toEqual([]);
-});
+}
 
-test('Arcade: the KO splits red and blue for a beat (before/after frames captured)', async ({ page }, info) => {
+// shockSeek(ms) is absolute (it sets the ages), so one KO walks split peak (40), wash peak (200), split gone (400).
+test('Arcade: the KO splits red and blue for a beat, drains the colour, then clears', async ({ page }, info) => {
   const errors = collectErrors(page);
   await ko(page);
   await expect.poll(async () => (await shock(page))?.washAge, { message: 'shockwave wash age starts at 0' }).toBe(0);
-  const frame = (): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   // The filter module loads lazily: wait until it exists (the split is not driven while the sim is paused), then jump to the peak.
   await expect.poll(async () => { await page.evaluate(`window.__TTE__.arena.shockSeek(40)`); return (await shock(page))?.split; }, { message: 'shockwave split grows after seeking' }).toBeGreaterThan(0.002);
   expect((await shock(page))?.split).toBeGreaterThan(0.002);
-  await frame();
-  await page.locator('#game canvas').screenshot({ path: info.outputPath('ko-split-on.png') });
+  await snap(page, info.outputPath('ko-split-on.png'));
+  await page.evaluate(`window.__TTE__.arena.shockSeek(200)`);
+  expect((await shock(page))?.wash).toBeGreaterThan(0.3);
+  await snap(page, info.outputPath('ko-peak.png'));
   await page.evaluate(`window.__TTE__.arena.shockSeek(400)`);
   expect((await shock(page))?.split).toBe(0);
-  await frame();
-  await page.locator('#game canvas').screenshot({ path: info.outputPath('ko-split-off.png') });
+  await snap(page, info.outputPath('ko-split-off.png'));
   expect(errors).toEqual([]);
 });
 
@@ -81,18 +80,11 @@ test('Arcade: the KO punch-in zooms the camera past 1.05x at its peak', async ({
   expect(errors).toEqual([]);
 });
 
-test('reduced motion: the KO punch-in does not zoom', async ({ page }) => {
+test('reduced motion: the KO punch-in does not zoom, no wash, no split, no ring', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = collectErrors(page);
   await ko(page, ARM_PEAK);
   expect(await page.evaluate<number>(READ_PEAK)).toBeLessThan(1.001);
-  expect(errors).toEqual([]);
-});
-
-test('reduced motion: no KO wash and no ring', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const errors = collectErrors(page);
-  await ko(page);
   const s = await shock(page);
   expect(s?.washAge ?? -1).toBe(-1);
   expect(s?.split ?? 0).toBe(0);
@@ -123,9 +115,7 @@ test('Arcade: a heavy hit throws a shockwave ring (peak frame captured); none un
   await heavyHit(page);
   expect((await shock(page))?.rings).toBeGreaterThan(0);
   await page.evaluate(`window.__TTE__.arena.shockSeek(110)`);
-  await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
-  const shot = await page.locator('#game canvas').screenshot({ path: info.outputPath('ring-peak.png') });
-  expect(shot.length).toBeGreaterThan(2000);
+  await snap(page, info.outputPath('ring-peak.png'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await heavyHit(page);
   expect((await shock(page))?.rings).toBe(0);
