@@ -160,6 +160,22 @@ describe('slo table and acks', () => {
   });
 });
 
+describe('slo ahead ack', () => {
+  const ahead = (n: number): Finding => ({ stage: 'ahead', missed: n, level: 'breach', cause: 'c', next: 'n', acked: false });
+  const ack = { ahead: { missed: 318, note: 'blocked', at: 'x', origin: 'sha1' } };
+  it('holds while the count grows and origin/main is unchanged', () => {
+    expect(applyAcks([ahead(331)], ack, 'sha1')[0]?.acked).toBe(true);
+  });
+  it('expires when origin/main moves', () => {
+    expect(applyAcks([ahead(331)], ack, 'sha2')[0]?.acked).toBe(false);
+  });
+  it('keeps the count rule for other stages and for an ahead ack without origin', () => {
+    const g = { gate: { missed: 2, note: 'n', at: 'x', origin: 'sha1' } };
+    expect(applyAcks([{ ...ahead(3), stage: 'gate' }], g, 'sha1')[0]?.acked).toBe(false);
+    expect(applyAcks([ahead(331)], { ahead: { missed: 318, note: 'n', at: 'x' } }, 'sha1')[0]?.acked).toBe(false);
+  });
+});
+
 describe('slo detect stage', () => {
   const now = '2026-12-01T12:00';
   const detect = (d: SloFacts['detect']): Finding => pick(facts(now, { detect: d }), 'detect');
