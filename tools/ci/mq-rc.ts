@@ -126,6 +126,8 @@ export const MQ_ADD_ROLLED_BACK_CARRY = 83;
 export const MQ_ADD_TOUCHED_GUARDS = 85;
 /** check:pc refuses before the PC submit when the branch carries rolled-back commits (tools/ci/base-contamination.ts). */
 export const CHECK_PC_BASE_CONTAMINATED = 86;
+/** `mq-add.sh <branch>` for a branch that already has a row in the runner queue file (tools/ci/mq-add-guard.ts dup mode). */
+export const MQ_ADD_ALREADY_QUEUED = 87;
 export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning: string }[] = [
   { code: MQ_ADD_CHECKS_REFUSED, name: 'MQ_ADD_CHECKS_REFUSED', meaning: 'own checks refused (files outside the brief, lint or touched tests red)' },
   { code: MQ_ADD_STRAY_COMMITS, name: 'MQ_ADD_STRAY_COMMITS', meaning: 'stray commits from other work packages on the branch' },
@@ -134,4 +136,5 @@ export const MQ_ADD_GUARD_CODES: readonly { code: number; name: string; meaning:
   { code: MQ_ADD_ORPHAN_SPEC, name: 'MQ_ADD_ORPHAN_SPEC', meaning: 'branch adds an e2e spec no tools/ci/touched-specs.json rule reaches (tools/ci/mq-add-orphan-precheck.ts)' },
   { code: MQ_ADD_ROLLED_BACK_CARRY, name: 'MQ_ADD_ROLLED_BACK_CARRY', meaning: 'branch diff carries file content of a merge that merge:queue rolled back (tools/ci/mq-add-rolled-back-carry.ts)' },
   { code: MQ_ADD_TOUCHED_GUARDS, name: 'MQ_ADD_TOUCHED_GUARDS', meaning: 'a tests/repo guard mapped to the branch changed files is red (tools/ci/mq-add-guards-precheck.ts)' },
+  { code: MQ_ADD_ALREADY_QUEUED, name: 'MQ_ADD_ALREADY_QUEUED', meaning: 'branch already has a row in the queue file (tools/ci/mq-add-guard.ts dup)' },
 ];

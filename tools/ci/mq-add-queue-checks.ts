@@ -16,7 +16,7 @@ import { lockRootFor, mergeLockBusy } from './merge-queue-pure';
 import { EXIT_IDEA_NOT_MOVED, EXIT_NEW_RED, MQ_ADD_USAGE } from './mq-rc';
 import { parseQueueLine, queueBranch, queueLine } from './mq-runner-pure';
 
-/** Exit code when `--replace` cannot apply: the branch is not queued, or its row is the one being merged (same value as the already-queued refusal). */
+/** Exit code when `--replace` cannot apply: the branch is not queued, or its row is the one being merged. */
 export const REPLACE_REFUSED = 4;
 
 /** done/ files whose `status:` is not `done`. `read` returns the file text on the branch tip. */
