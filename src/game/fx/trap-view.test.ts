@@ -66,6 +66,19 @@ describe('trap view probe', () => {
     expect((mk?.drawnR ?? 0) - (mk?.drawnL ?? 0)).toBeGreaterThanOrEqual(TRAP_BOX_PX);
   });
 
+  // Was trap-art.spec.ts "a trap laid against the left/right wall is not cut off": the drawn extent (decal, ring, label) stays inside 0..1920 while arming and armed.
+  it.each([['left', 0], ['right', 1864]] as const)('a trap at the %s wall (x %i) keeps its decal, ring and label on screen, arming then armed', (_side, x) => {
+    for (const armLeft of [16, 0]) {
+      const m = mount(slot(TrapKind.spike, x, 560, 0, armLeft, 200));
+      m.frame();
+      const [mk] = trapState(m.scene) ?? [];
+      expect(mk?.x).toBe(x);
+      expect(mk?.label.includes('arming')).toBe(armLeft > 0);
+      expect(mk?.drawnL).toBeGreaterThanOrEqual(0);
+      expect(mk?.drawnR).toBeLessThanOrEqual(1920);
+    }
+  });
+
   it('an empty slot (kind 0) draws no marker', () => {
     const m = mount(slot(0, 300, 300, 0, 0, 0));
     m.frame();
