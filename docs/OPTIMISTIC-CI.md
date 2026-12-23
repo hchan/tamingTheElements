@@ -170,7 +170,7 @@ The only supported serial merge runner is `tools/ci/mq-runner.sh` (launcher for 
 
 One-time switch (coordinator only, between rows, so no merge is mid-flight):
 
-1. `tail -n 5 ~/claudetmp/mq-runner.log` and `pgrep -fl merge-queue`: confirm the last row finished and no `merge:queue` child is running.
+1. `tail -n 5 ~/claudetmp/mq-runner.log` and `corepack pnpm exec tsx tools/ci/pgrep-capped.ts merge-queue` (pid plus the first 120 characters per process; never a bare `pgrep -fl`, a vitest line is 31 KB): confirm the last row finished and no `merge:queue` child is running.
 2. Stop the old runner process (`pgrep -fl mq-runner.sh`, then `kill <pid>` of that one pid only). The old loop holds no lock, so two runners would race if both ran.
 3. `corepack pnpm nightly:install --mq-runner-only`, then `corepack pnpm nightly:install --check --mq-runner-only` (expects no RED line) and `launchctl list | grep dev.tte.mq-runner`.
 4. `tail -f ~/claudetmp/mq-runner.log`: the next `mq: <branch> start` line proves the new runner took over; a second copy exits 75 on the lock.
