@@ -30,7 +30,7 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
  */
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
-  55: 'ko', 57: 'roundEnd', 67: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
+  55: 'ko', 57: 'roundEnd', 67: 'dash', 90: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
   73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
@@ -97,7 +97,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
-  assistCalled: 'dark (flag yAssist); assistStep emits it when an assist is called; assist audio is a later slice',
   assistCast: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
   assistEnded: 'dark (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
 };
