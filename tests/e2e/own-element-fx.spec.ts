@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
+import { pickDaySubset, utcDay } from './support/day-subset';
 import { waitForArena } from './support/wait';
 
 // Own-element patch effects (ideas/done/own-element-tile-effects.md, WP 1): a hero standing on a stage patch of its own
@@ -17,10 +18,13 @@ const WEATHER = 1 << 14;
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
 // curomo (water) is covered by the heal-pulse test below and rokcore (earth) by the reduced-motion test; the loop keeps one hero per remaining path.
-const RACES: readonly [string, number][] = [
+// One of the two runs per night (UTC-day rotation, 2 slots); TTE_E2E_OWN_ELEMENT_FULL=1 or a SHOT_DIR run does both (e2e-own-element-fx-trim-1223b).
+const ALL_RACES: readonly [string, number][] = [
   ['sindarosa', 1],
   ['cyclonius', 4],
 ];
+const FULL = process.env['TTE_E2E_OWN_ELEMENT_FULL'] === '1' || SHOT_DIR !== undefined;
+const RACES = pickDaySubset(ALL_RACES, { day: utcDay(Date.now()), slots: 2, full: FULL });
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const probe = async (page: Page): Promise<Probe | undefined> => {
@@ -75,6 +79,10 @@ for (const [race, kind] of RACES) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const me = a.characters().find((c) => c.team === 0); a.place(me.id, 1, 205, 0); a.step(1); })()`);
     expect((await probe(page))?.active).toEqual([]);
     expect((await probe(page))?.parts).toBe(0);
+    // Both teams: put both fighters on the patch and each shows the effect (folded in from a separate boot).
+    const rects = (await page.evaluate<{ rects: number[] } | undefined>(`window.__TTE__.arena.terrain()`))?.rects ?? [];
+    await placeAt(page, rects, true);
+    expect((await probe(page))?.active.map((a) => a.team).sort()).toEqual([0, 1]);
     expect(errors).toEqual([]);
   });
 }
@@ -91,12 +99,6 @@ test('water: a heal tick on the patch shows the plus pulse', async ({ page }) =>
     pulsed = (await probe(page))?.active.some((a) => a.pulse) ?? false;
   }
   expect(pulsed).toBe(true);
-});
-
-test('both teams show the effect when both stand on their own patch', async ({ page }) => {
-  await setup(page, 'sindarosa', 1, true);
-  const on = await probe(page);
-  expect(on?.active.map((a) => a.team).sort()).toEqual([0, 1]);
 });
 
 test.describe('reduced motion', () => {
