@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
-import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { sweepPastGrace } from './helpers/peer-gone-sweep';
 import { collectErrors } from './parity/helpers';
 import { type RotatingCase, runsToday } from './support/online-result-rotation';
 import { type PreviewServer, startPreview } from './support/preview-server';
@@ -256,8 +256,8 @@ test('Opponent gone after the stall timeout: the remaining page stays ended on t
   await rig.core.handleClose('a', rig.ctx);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner', { timeout: 60_000 }); // estimate: the stall timeout is about 15 s of session ticks, slower on a loaded PC (one 30 s miss seen)
 
-  rig.skewMs += DISCONNECT_GRACE_MS + 1000;
-  await rig.core.sweep(rig.ctx);
+  // Sweep like the production timer (skew and sweep again until peer-gone shows) instead of once: a close recorded after the skew restarts the grace (tests/repo/online-peer-gone-sweep.test.ts).
+  await sweepPastGrace({ sweep: () => rig.core.sweep(rig.ctx), events: rig.events, get skewMs() { return rig.skewMs; }, set skewMs(v: number) { rig.skewMs = v; } }, 8, 500);
   await expect.poll(() => rig.events.filter((e) => e.kind === 'peer-gone').length, { timeout: 15_000, message: 'relay peer-gone' }).toBe(1);
   await expect(b.locator('#quickStatus')).toContainText('ended with no winner');
   await expect(b.locator('#quickFailure')).toBeHidden();
