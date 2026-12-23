@@ -17,4 +17,4 @@ Spec tests/e2e/delayed-hyper-shot.spec.ts (PC e2e green, job 20261223-105258-sho
 fresh press cuts the running super, swaps the next teammate in at the caster's spot and shows that hero's own cut-in; it asserts three
 distinct heroes, distinct cut-ins and the spent bars. Shot: docs/qa/delayed-hyper-team-chain.png (third link, Curomo's GLACIER CRASH cut-in, the
 other two heroes on the bench chips). Finding: the HYPER x2 / TEAM HYPER banner is not drawn, the Phaser sink has no `banner`; filed as
-ideas/brainstorm/delayed-hyper-banner-sink-1223.md.
+ideas/in-progress/delayed-hyper-banner-sink-1223.md.
