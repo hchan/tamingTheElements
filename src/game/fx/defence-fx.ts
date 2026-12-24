@@ -79,7 +79,7 @@ export interface DefenceSink {
 
 interface DefenceOptions {
   readonly reducedMotion: () => boolean;
-  /** Team of a fighter (0 is the player), for the live-region wording. */
+  /** Team of a fighter as the local player sees it (0 is theirs, so an online guest passes it mirrored), for the live-region wording. */
   readonly teamOf: (id: number) => number;
   /** Whether fighter `id`'s dash is a super jump (read at the `dashed` event; `RenderArcade.superJump`); absent: never. */
   readonly superJump?: (id: number) => boolean;

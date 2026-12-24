@@ -29,11 +29,10 @@ per-team pairs and event payloads. With nothing published the side is 0.
 
 Fixed: trap life marks and the swarm tag shape; "Foe" trap labels; all announcer lines; the match-end victory or defeat cue;
 round banner lines, the final-seconds "Super ready" and the result card; the aim arrow; foe tint and marks on fighters; the
-weather charge chip and "called" line; the patch buff badge and patch-entered line.
+weather charge chip and "called" line; the patch buff badge and patch-entered line; the parry, guard-break, charge and
+rooted lines and the heal chime (`defence-view`); the tag line (`tag-view`).
 
-Still wrong for side 1, not fixed here (file cap; mostly screen-reader lines):
-- `src/game/fx/defence-view.ts` and `src/game/fx/defence-fx.ts`: heal, charge, parry, guard-break and rooted lines.
-- `src/game/hud/tag-view.ts`: the tag line ("X is in" against "The enemy tagged in").
+Still wrong for side 1, not fixed here:
 - `src/game/app/touch-controls.ts`: action bar and weather charge of team 0 (phone work is parked).
 
 Left alone, screen position (left and right bars): `hud-math`, `slim-hud`, `hud-life-row`, `hud-bar-rects`, `hud-portraits`,
@@ -46,5 +45,5 @@ arena input and the online end text. Not reachable online: tutorial lessons, tou
 modules, arcade results, arcade cues.
 
 Tests: `src/game/platform/local-side.test.ts`, `src/game/a11y/announcer-side.test.ts`, and side-1 cases in the tests beside
-`trap-life-pips`, `trap-view`, `aim-view`, `weather-view`, `terrain-view-frame`, `character-view`, `round-view` and
+`trap-life-pips`, `trap-view`, `aim-view`, `defence-view`, `tag-view`, `weather-view`, `terrain-view-frame`, `character-view`, `round-view` and
 `arena-tick-pipeline`.

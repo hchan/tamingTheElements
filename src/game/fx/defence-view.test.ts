@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { EntityFlag, GUARD_MAX, SimEventKind, SnagEvent, type RenderCharacter } from '@core/index';
 import { CALLOUT_RECTS_KEY } from '../hud/arcade-hud';
 import { AFTERIMAGE_FADE, BREAK_WORD, FREED_WORD, LINES, PARRY_WORD, POP_TICKS, ROOTED_WORD } from './defence-fx';
-import { defenceState } from './defence-view';
-import { ev, fighter, mount, state } from './defence-view-rig';
+import { defenceState, mountDefenceView } from './defence-view';
+import { ev, fakeScene, fighter, mount, state, world } from './defence-view-rig';
+import type { Announcement } from '../a11y/announcer';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 
 
 describe('defence view: guard shield and guard bar', () => {
@@ -205,5 +207,34 @@ describe('defence view: a Freeze says no second "rooted"', () => {
     const off = mount();
     off.feed(100, freeze());
     expect(off.lines.map((l) => l.text)).toEqual(['Enemy rooted.']);
+  });
+});
+
+describe('defence view: an online guest (side 1)', () => {
+  it('words parry, guard break, charge and rooted from side 1, and marks only its own heal as its own', () => {
+    const w = world();
+    const s = fakeScene();
+    s.reg.set(LOCAL_SIDE_KEY, 1);
+    const healed: boolean[] = [];
+    (s.scene as unknown as { audio: unknown }).audio = { healed: (mine: boolean) => healed.push(mine) };
+    const lines: Announcement[] = [];
+    const consume = mountDefenceView(s.scene, w.view, (l) => lines.push(l), () => ({ reduceMotion: false, highContrast: false }), w.fighters);
+    consume([
+      ev(SimEventKind.parried, 100, 7, { target: 1, attacker: 0, reflected: 0 }),
+      ev(SimEventKind.guardBroken, 100, 9, { target: 1 }),
+      ev(SimEventKind.chargeStarted, 100, 1),
+      ev(SimEventKind.snag, 100, 0, { id: 1, reason: SnagEvent.rooted }),
+    ]);
+    expect(lines.map((l) => l.text)).toEqual(['You parried.', 'Your guard broke.', 'You charged.', 'You are rooted.']);
+
+    const hp = (a: number, b: number): void => {
+      w.chars[0] = { ...fighter(0, 0, 200), hp: a };
+      w.chars[1] = { ...fighter(1, 1, 800), hp: b };
+      s.events.emit('postupdate', 0, 16);
+    };
+    hp(50, 50);
+    hp(50, 60);
+    hp(60, 60);
+    expect(healed).toEqual([true, false]);
   });
 });
