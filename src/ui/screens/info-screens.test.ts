@@ -7,10 +7,10 @@ import { KEY_BINDINGS, bindingsFromSave, formatKeys, saveWithBindings } from './
 import { findRace, raceRows } from './race';
 
 describe('wiki', () => {
-  it('matches the legacy text for air', () => {
+  it('keeps the legacy wording for air, with 20% where the damage is divided', () => {
     expect(elementDescription('air')).toBe(
-      'Air elementals will do 25% more damage and take 25% less damage from Earth elementals.  ' +
-        'However, they will do 25% less damage and take 25% more damage from Fire elementals.',
+      'Air elementals will do 25% more damage and take 20% less damage from Earth elementals.  ' +
+        'However, they will do 20% less damage and take 25% more damage from Fire elementals.',
     );
   });
   it('has four lines and none for void', () => {
