@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { MINION_ROWS, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND, type MinionRow } from '../../../data/arcade-minions';
+import { MINION_HERO_ROWS, MINION_ROWS, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_ARM_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TrapKind, TrapReason } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { advanceGameClock, now } from '../../clock';
 import { EventSink, SimEventKind } from '../../events';
 import { createMatch, type MatchSetup } from '../../match';
-import { ARCADE_E, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
+import { ARCADE_E, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, EntityFlag, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
 import type { SimWorld } from '../../world';
 import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
@@ -19,10 +19,10 @@ const FIARA = { fiara: 1 };
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
 const A = (w: SimWorld, f: number, slot = 0): number => w.state.arcade[T(slot, f)] ?? 0;
 
-function duel(): SimWorld {
+function duel(p1 = 'fiara'): SimWorld {
   const setup: MatchSetup = {
     simVersion: 149, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
-    p1: [{ character: characterId('fiara'), xp: 1 }],
+    p1: [{ character: characterId(p1), xp: 1 }],
     p2: [{ character: characterId('cyclonius'), xp: 1 }],
   };
   const world = skipIntro(createMatch(setup));
@@ -213,43 +213,96 @@ describe('minionStrikeDue (dark strike rhythm)', () => {
   });
 });
 
-describe('minion upkeep drain (dark)', () => {
-  const UP = MINION_UPKEEP_PER_SECOND;
-  const toBoundary = (w: SimWorld, map: Readonly<Record<string, number>>): void => {
-    while (now(w.state) % MINION_UPKEEP_INTERVAL_TICKS !== 1) { run(w, undefined, map); advanceGameClock(w.state); }
-  };
+/** A duel planted with `map` and run through the arming tick. */
+function armedAs(hero: string, map: Readonly<Record<string, number>>): SimWorld {
+  const w = duel(hero);
+  plant(w, map);
+  for (let i = 0; i <= TRAP_ARM_TICKS; i++) { run(w, undefined, map); advanceGameClock(w.state); }
+  return w;
+}
 
-  it('drains the owner by the upkeep at each interval while a minion lives', () => {
-    const w = armed();
-    toBoundary(w, FIARA);
-    w.state.hp[0] = 100;
-    const seen: number[] = [];
-    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 2; i++) { advanceGameClock(w.state); run(w); seen.push(w.state.hp[0]); }
-    expect(seen.filter((h, i) => h !== (i === 0 ? 100 : seen[i - 1])).length).toBe(2);
-    expect(seen[seen.length - 1]).toBe(100 - 2 * UP);
+/** Runs the minion's whole life with the foe parked on it (or far away); returns what the pass emitted. */
+function wholeLife(w: SimWorld, map: Readonly<Record<string, number>>, near = true): EventSink {
+  const sink = new EventSink(now(w.state));
+  for (let i = 0; i < 1000 && A(w, TrapF.kind) !== 0; i++) {
+    w.state.x[1] = near ? A(w, TrapF.x) : 99_000;
+    w.state.y[1] = near ? A(w, TrapF.y) : 99_000;
+    run(w, sink, map);
+    advanceGameClock(w.state);
+  }
+  return sink;
+}
+
+describe('Mote Swarm (wispera row, dark)', () => {
+  const swarm = (): SimWorld => armedAs('wispera', MINION_HERO_ROWS);
+  const foeBlock = (w: SimWorld): number[] => Array.from(w.state.arcade.slice(ARCADE_E, 2 * ARCADE_E));
+
+  it('moves at most 10 hp from the foe to the owner over its life, with no hit and no stun', () => {
+    const w = swarm();
+    w.state.hp[0] = 50;
+    const before = foeBlock(w);
+    const sink = wholeLife(w, MINION_HERO_ROWS);
+    expect(w.state.hp[1]).toBe(10_000 - 10);
+    expect(w.state.hp[0]).toBe(60);
+    expect(foeBlock(w)).toEqual(before);
+    expect(sink.events.map((e) => [e.kind, e['reason']])).toEqual([[SimEventKind.trapTriggered, TrapReason.timeout]]);
   });
 
-  it('stops once the minion is gone', () => {
-    const w = armed();
-    w.state.arcade.fill(0, T(0, 0), T(0, 0) + TRAP_STRIDE);
-    w.state.hp[0] = 100;
-    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 2; i++) { advanceGameClock(w.state); run(w); }
-    expect(w.state.hp[0]).toBe(100);
+  it('never takes the foe below 1 and gives the owner only what it took', () => {
+    for (const [foeHp, moved] of [[3, 2], [1, 0]] as const) {
+      const w = swarm();
+      w.state.hp[0] = 50;
+      w.state.hp[1] = foeHp;
+      wholeLife(w, MINION_HERO_ROWS);
+      expect(w.state.hp[1]).toBe(1);
+      expect(w.state.hp[0]).toBe(50 + moved);
+    }
   });
 
-  it('floors at 1 hp', () => {
-    const w = armed();
-    toBoundary(w, FIARA);
-    w.state.hp[0] = 2;
-    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 3; i++) { advanceGameClock(w.state); run(w); }
-    expect(w.state.hp[0]).toBe(1);
+  it('never heals the owner past maxHp', () => {
+    const w = swarm();
+    w.state.hp[0] = (w.state.maxHp[0] ?? 0) - 3;
+    wholeLife(w, MINION_HERO_ROWS);
+    expect(w.state.hp[0]).toBe(w.state.maxHp[0]);
+    expect(w.state.hp[1]).toBe(10_000 - 10);
   });
 
-  it('flag off (shipped empty map): nothing plants, hp unchanged', () => {
-    const w = duel();
+  it('a benched owner keeps the swarm to its expiry and heals only up to restCap', () => {
+    const w = swarm();
+    w.state.flags[0] = (w.state.flags[0] ?? 0) | EntityFlag.benched;
+    w.state.restCap[0] = 55;
+    w.state.hp[0] = 50;
+    const sink = wholeLife(w, MINION_HERO_ROWS);
+    expect(w.state.hp[0]).toBe(55);
+    expect(w.state.hp[1]).toBe(10_000 - 10);
+    expect(sink.events.at(-1)?.['reason']).toBe(TrapReason.timeout);
+  });
+
+  it('takes nothing from a foe out of reach', () => {
+    const w = swarm();
+    w.state.hp[0] = 50;
+    wholeLife(w, MINION_HERO_ROWS, false);
+    expect(w.state.hp[1]).toBe(10_000);
+    expect(w.state.hp[0]).toBe(50);
+  });
+
+  it('flag off (shipped default map): wispera plants no swarm and pays nothing', () => {
+    const w = duel('wispera');
+    const hp = w.state.hp[0] ?? 0;
     plant(w);
-    w.state.hp[0] = 100;
-    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 3; i++) { run(w, undefined, {}); advanceGameClock(w.state); }
-    expect(w.state.hp[0]).toBe(100);
+    expect(A(w, TrapF.kind)).not.toBe(TrapKind.minion);
+    expect(w.state.hp[0]).toBe(hp);
+  });
+});
+
+describe('minion cost (no upkeep drain)', () => {
+  it.each([['fiara', FIARA], ['wispera', MINION_HERO_ROWS]] as const)('%s pays only the one-off tithe over a whole life', (hero, map) => {
+    const w = duel(hero);
+    const hp = w.state.hp[0] ?? 0;
+    plant(w, map);
+    const tithe = minionRowOf(w.state, 0, map)?.tithe ?? 0;
+    expect(tithe).toBeGreaterThan(0);
+    wholeLife(w, map, false);
+    expect(w.state.hp[0]).toBe(hp - tithe);
   });
 });
