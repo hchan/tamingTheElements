@@ -1,4 +1,4 @@
-import { Cmd, SwapBlock } from '@core/index';
+import { CHARACTERS, Cmd, createMatch, createRenderView, DEFAULT_SIM_FLAGS, SIM_VERSION, SwapBlock, type CharacterId } from '@core/index';
 import { MAGIC_SPELLS, MagicSpell } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { arcadeAvatar, AVATAR_SIZE, mainBar, sideOffset } from './bars';
@@ -117,21 +117,21 @@ describe('elementalNotice', () => {
     expect(elementalNotice(true, 100, undefined)).toBe('No element ability for this hero');
   });
 
-  // Kinds: 1 fire (Ember, 1 orb), 2 water (Freeze, 2), 3 earth (Stoneskin, 1), 4 air (Gale, 2).
+  // Kinds: 1 fire (Ember, 1 orb), 2 water (Freeze, 2), 3 earth (Stoneskin, 1), 4 air (Gale, 1).
   const ready = (name: string, kind: number) => ({ name, kind, readyTick: 0 });
 
   it('with magic on, says how many orbs a press short of them needs; water is Freeze', () => {
     expect(elementalNotice(true, 0, ready('Ember', 1), 999)).toBe('Ember needs 1 orb');
     expect(elementalNotice(true, 0, ready('Cleanse', 2), 1999)).toBe('Freeze needs 2 orbs');
     expect(elementalNotice(true, 0, ready('Stoneskin', 3), 0)).toBe('Stoneskin needs 1 orb');
-    expect(elementalNotice(true, 0, ready('Gale', 4), 1000)).toBe('Gale needs 2 orbs');
+    expect(elementalNotice(true, 0, ready('Gale', 4), 999)).toBe('Gale needs 1 orb');
   });
 
   it('with magic on, says nothing when the pool pays the cost', () => {
     expect(elementalNotice(true, 0, ready('Ember', 1), 1000)).toBeUndefined();
     expect(elementalNotice(true, 0, ready('Cleanse', 2), 2000)).toBeUndefined();
     expect(elementalNotice(true, 0, ready('Stoneskin', 3), 1000)).toBeUndefined();
-    expect(elementalNotice(true, 0, ready('Gale', 4), 3000)).toBeUndefined();
+    expect(elementalNotice(true, 0, ready('Gale', 4), 1000)).toBeUndefined();
   });
 
   it('names the cooldown before the orbs, as the sim checks them, and calls water Freeze only with magic on', () => {
@@ -145,6 +145,19 @@ describe('elementalNotice', () => {
   it('keeps the round and no-ability answers with magic on', () => {
     expect(elementalNotice(false, 0, ready('Gale', 4), 0)).toBeUndefined();
     expect(elementalNotice(true, 0, undefined, 0)).toBe('No element ability for this hero');
+  });
+
+  it.each([
+    [true, 1000, undefined],
+    [true, 0, 'Remove needs 1 orb'],
+    [false, undefined, 'No element ability for this hero'],
+  ] as const)('answers a void hero from the real view (magic on: %s, pool %s)', (withMagic, magic, line) => {
+    const hero = CHARACTERS.find((c) => c.element === 'void')?.id as CharacterId;
+    const view = createRenderView(createMatch({
+      simVersion: SIM_VERSION, seed: 4, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic }, chapter: 1, difficulty: 1,
+      p1: [{ character: hero, xp: 1 }], p2: [{ character: hero, xp: 1 }],
+    }));
+    expect(elementalNotice(true, 0, view.actionBar(0)?.elemental, magic)).toBe(line);
   });
 
   it('never shows a banned word', () => {
@@ -188,5 +201,12 @@ describe('cleanseNotice (orbs)', () => {
     expect(cleanseNotice({ ...free, lockLeft: 100 }, 0)).toBe('Cleanse ready in 2.0s');
     expect(cleanseNotice({ lockLeft: 50, partner: true, supportIn: 150 }, 0)).toBe('Cleanse ready in 3.0s');
     expect(cleanseNotice({ ...free, supportIn: 150 }, 0)).toBe('Cleanse needs 1 orb');
+  });
+  it('counts the wait down for a press the pool could pay', () => {
+    const paid = MAGIC_SPELLS[MagicSpell.Cleanse].cost;
+    expect(cleanseNotice({ ...free, lockLeft: 100 }, paid)).toBe('Cleanse ready in 2.0s');
+    expect(cleanseNotice({ lockLeft: 0, partner: true, supportIn: 150 }, paid)).toBe('Cleanse ready in 3.0s');
+    expect(cleanseNotice({ ...free, supportIn: 150 }, paid)).toBeUndefined(); // the support pool does not pace a self Cleanse
+    expect(cleanseNotice({ ...free, lockLeft: 100 }, undefined)).toBeUndefined();
   });
 });

@@ -108,6 +108,10 @@ describe('SwapFeedback Cleanse refusal', () => {
     press([0, 1000], { down: true });
     expect(show).toHaveBeenCalledWith('Cleanse ready in 3.0s', 0);
   });
+  it('counts the lock down when the pool could pay', () => {
+    press([3000, 1000], { lockedTo: 100 });
+    expect(show).toHaveBeenCalledWith('Cleanse ready in 2.0s', 0);
+  });
   it('says nothing with magic off', () => {
     press([0, 0], { lockedTo: 100 });
     expect(show).not.toHaveBeenCalled();
