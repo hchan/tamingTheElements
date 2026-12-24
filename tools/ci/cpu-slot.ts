@@ -78,15 +78,14 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
   return waitedMs >= limit ? 'run-manual-fallback' : 'wait';
 }
 
-/** The single line printed on a wait timeout (exit 75): the command did not run and no fallback ran. */
-export function timeoutLine(timeoutMs: number): string {
-  return `cpu-slot: wait timed out after ${String(Math.round(timeoutMs / 1000))} s, command NOT run`;
+/** The single line printed on a wait timeout (exit 75): the command did not run and no fallback ran. waitedMs is the measured wait. */
+export function timeoutLine(waitedMs: number): string {
+  return `cpu-slot: wait timed out after ${String(Math.round(waitedMs / 1000))} s, command NOT run`;
 }
 
-/** The single line printed when skipLoadWait gives up on load (exit 75); waitedMs is 0 unless load rose during a slot wait. */
-export function loadRefusalLine(load: number, cap: number, waitedMs: number): string {
-  const how = waitedMs > 0 ? `stopped waiting after ${String(Math.round(waitedMs / 1000))} s` : 'did not wait';
-  return `cpu-slot: load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}, ${how}, command NOT run`;
+/** The single line printed when skipLoadWait gives up on load at the first poll (exit 75). */
+export function loadRefusalLine(load: number, cap: number): string {
+  return `cpu-slot: load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}, did not wait, command NOT run`;
 }
 
 /** True for `check-builder.ts ... --pc-only`: it only submits to the PC and waits, so it takes no local cpu slot (check-builder-pc-only-no-cpu-slot-1219). */
@@ -98,7 +97,7 @@ export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; /** Told the load1 that made skipLoadWait give up, and the ms waited before it (0: never slept). */ onLoadRefusal?: (load: number, waitedMs: number) => void; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first poll: return at once instead of waiting. Later load rises do not drop the waiter. */ skipLoadWait?: boolean; /** Told the load1 that made skipLoadWait give up. */ onLoadRefusal?: (load: number) => void; /** Told the measured ms waited when the wait times out. */ onTimeout?: (waitedMs: number) => void; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
   /** Receives every lease reclaim decision (dead pid, stale heartbeat, past deadline) from gate-locks/lease.ts; main appends to cpu-slot-lease.log. */
@@ -208,13 +207,12 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   const highTicket = `${HIGH_PREFIX}${String(process.pid)}`;
   if (w.priority === 'high') acquireLock(opts, highTicket, makeOwner(cmd, start));
   let lastLog = -Infinity;
-  let slept = false;
   try {
+    if (w.skipLoadWait) {
+      const load = w.load();
+      if (shouldWaitForLoad(load, w.cap)) { w.onLoadRefusal?.(load); return undefined; }
+    }
     for (;;) {
-      if (w.skipLoadWait) {
-        const load = w.load();
-        if (shouldWaitForLoad(load, w.cap)) { w.onLoadRefusal?.(load, slept ? w.now() - start : 0); return undefined; }
-      }
       const deferring = (w.priority === 'high' || !w.queue) && shouldDefer({ pid: process.pid, at: start, high: w.priority === 'high' }, highWaiters(w.root, process.pid), w.now() - start);
       if (!deferring && !shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= (w.long ? Math.max(1, w.slots - 1) : w.slots); i++) {
@@ -225,7 +223,8 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
       }
       const why = w.cancel?.();
       if (why) { w.onCancel?.(why); return CANCELLED; }
-      if (decideWait(w.load(), w.cap, w.now() - start, w.loadTimeoutMs ?? CPU_LOAD_WAIT_MS, w.timeoutMs) === 'run-manual-fallback') return undefined;
+      const waited = w.now() - start;
+      if (decideWait(w.load(), w.cap, waited, w.loadTimeoutMs ?? CPU_LOAD_WAIT_MS, w.timeoutMs) === 'run-manual-fallback') { w.onTimeout?.(waited); return undefined; }
       if (w.log) {
         if (!ticketed) ticketed = acquireLock(opts, ticket, makeOwner(cmd, start));
         if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
@@ -237,7 +236,6 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         }
       }
       await w.sleep(w.pollMs);
-      slept = true;
     }
   } finally {
     if (ticketed) releaseLock(opts, ticket);
@@ -306,11 +304,13 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
   const cap = loadCapOf(env, cpus().length);
   let refusal: string | undefined;
+  let waitedMs = 0;
   const name = await acquireSlot({
     root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', long: isLongJob(cmd, env), priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
     ...slotWaitMs(env, cmd, process.cwd()),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
-    onLoadRefusal: (load, waitedMs) => { refusal = loadRefusalLine(load, cap, waitedMs); },
+    onLoadRefusal: (load) => { refusal = loadRefusalLine(load, cap); },
+    onTimeout: (ms) => { waitedMs = ms; },
     sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
@@ -322,7 +322,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   if (name === CANCELLED) return EXIT_CPU_SLOT_CANCELLED;
   if (!name) {
     // Timeout or load refusal: the wrapped command did NOT run and nothing else runs in its place (no fallback checks); never read this as a pass.
-    process.stderr.write((refusal ?? timeoutLine(slotWaitMs(env, cmd, process.cwd()).timeoutMs)) + '\n');
+    process.stderr.write((refusal ?? timeoutLine(waitedMs)) + '\n');
     return EXIT_CPU_SLOT_TIMEOUT;
   }
   const rel = (): void => { releaseLock({ root }, name); };

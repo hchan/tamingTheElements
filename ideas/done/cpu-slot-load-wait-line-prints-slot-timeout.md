@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: low
 ---
@@ -14,3 +14,6 @@ Print the measured wait in the timeout line (keep the `wait timed out after N s`
 
 ## Test
 A unit test with a fake clock: a 3 min load wait prints 180 s.
+
+## Outcome
+The timeout line now prints the measured wait (`onTimeout` in tools/ci/cpu-slot.ts), in the same form. `skipLoadWait` is now checked on the first poll only, as the field comment, the file header and [gate-commit-exit-75-skip-wait](gate-commit-exit-75-skip-wait.md) ("already exceeds the cap") intended: a waiter on a held slot is no longer dropped the moment load rises; the load-wait cap on its total wait still applies. The `stopped waiting after N s` refusal form is gone as unreachable. Tests in `tests/repo/cpu-slot.test.ts`: "a load-wait timeout prints the 180 s actually waited" and "skipLoadWait: checked on the first poll only"; both failed on the old source.
