@@ -26,7 +26,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch'; import { runLive } from './pool-live-builders';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
 import { orphanNote } from './pool-claim-orphan';
@@ -60,7 +59,7 @@ import { readQueuedClaimSlugs } from './pool-queued-slugs';
 import { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims } from './pool-claim-store';
 export { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim };
 export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims };
-import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
+import { EXIT_PACING, heldByWorktree, pacingLoad1, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested'; import { applyOverlap } from './pool-next-queued'; import { chainSuccessorOf } from './pool-claim-chain';
@@ -221,7 +220,7 @@ function main(seams: PoolCheckSeams = {}): number {
   if (process.argv[2] === '--live') return runLive(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()); // read-only, pool-live-builders.ts
   if (process.argv[2] === '--pacing') {
     // Read-only: exit 19 while launch pacing would refuse a `--claim` now (any slug), else 0. Used by the Stop hook to stay silent.
-    const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+    const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), pacingLoad1());
     console.log(JSON.stringify({ held: pv.code === EXIT_PACING, busy: pv.busy }));
     return pv.code === EXIT_PACING ? EXIT_PACING : 0;
   }
@@ -238,7 +237,7 @@ function main(seams: PoolCheckSeams = {}): number {
       try { reason = (JSON.parse(line) as { reason?: string }).reason; } catch { reason = r.stderr.trim().split('\n').pop(); }
       return { code: r.status ?? 1, reason };
     }, () => {
-      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), pacingLoad1());
       return { code: pv.code === EXIT_PACING ? EXIT_PACING : 0, reason: pv.busy };
     });
     for (const r of out.results) console.log(JSON.stringify(r));
@@ -453,7 +452,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now(), readQueuedClaimSlugs()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
-    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), pacingLoad1()) : lock;
     if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
     // `--no-wait` is the running builder's own claim (the coordinator waits): record it despite pacing, but keep exit 19 so the report shows it.
     const lateRecord = !p.wait && !p.launched && pv.code === EXIT_PACING;

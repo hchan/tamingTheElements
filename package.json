@@ -135,6 +135,7 @@
     "replay:verify": "tsx tools/replay-verify.ts",
     "balance:compare": "tsx tools/sim/balance.ts",
     "balance:record": "tsx tools/sim/balance.ts --record",
+    "balance:pc": "tsx tools/ci/balance-pc.ts",
     "assets:build": "tsx tools/assets/build-assets.ts",
     "assets:sheets": "tsx tools/assets/pack-sheets.ts",
     "assets:bake": "tsx tools/assets/bake-rig.ts",

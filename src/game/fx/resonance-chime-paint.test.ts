@@ -53,16 +53,16 @@ describe('Gust path switch (RESONANCE_CHIME_ENABLED)', () => {
   const draw = (kind: number, chime?: boolean, phase: TrapPhase = armed, owner: string = CHIME_OWNER, burst = false, ringIn = -1): string => {
     const u = recordGfx();
     const g = recordGfx();
-    if (chime === undefined) paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, AIR);
+    if (chime === undefined) paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, AIR, undefined, owner);
     else paintTrap(u.gfx, g.gfx, kind, 100, 200, phase, 1, AIR, undefined, owner, burst, undefined, undefined, undefined, chime, ringIn);
     return JSON.stringify([u.calls, g.calls]);
   };
   const cx = 100 + TRAP_BOX_PX / 2;
   const cy = 200 + TRAP_BOX_PX / 2;
-  it('is off in the shipped data, so the default Gust look is unchanged', () => {
-    expect(RESONANCE_CHIME_ENABLED).toBe(false);
-    expect(draw(TrapKind.gust)).toBe(draw(TrapKind.gust, false));
-    expect(draw(TrapKind.gust, undefined, armed, CHIME_OWNER)).toBe(draw(TrapKind.gust, false));
+  it('is on in the shipped data, so the default Echo Gust is the chime and others keep the plain Gust', () => {
+    expect(RESONANCE_CHIME_ENABLED).toBe(true);
+    expect(draw(TrapKind.gust, undefined, armed, CHIME_OWNER)).toBe(draw(TrapKind.gust, true));
+    expect(draw(TrapKind.gust, undefined, armed, 'zephra')).toBe(draw(TrapKind.gust, false, armed, 'zephra'));
   });
   it('flag on: an Echo Gust is the chime, drawn at the box centre', () => {
     expect(draw(TrapKind.gust, true)).not.toBe(draw(TrapKind.gust, false));

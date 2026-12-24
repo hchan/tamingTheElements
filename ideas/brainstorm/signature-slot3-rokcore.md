@@ -39,3 +39,5 @@ Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signa
 ## Remaining (sim yes)
 - Flip `STONE_SHELL_ENABLED` and `ARCADE_AI_SHELL_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit).
 - Help: done (2026-12-23 check): `enabledSignatureHeroes` reads the shell flag (`REAL_SIGNATURE_FLAGS.shell` at src/ui/screens/signature-traps.ts:16, `flags.shell` at :25), landed in ba27d35487; rokcore appears in Help once `STONE_SHELL_ENABLED` flips. Pinned by src/ui/screens/signature-traps-shell-flag-1223.test.ts.
+
+2026-12-23: 1v1 re-measure at 64 seeds gave rokcore +3.6 pp (under the 5 pp bar), see [rokcore-husk-remeasure-1223](../done/rokcore-husk-remeasure-1223.md); recommend GO pending the 2v2 measure.

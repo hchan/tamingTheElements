@@ -56,13 +56,13 @@ const LIVE: ReadonlyArray<readonly [string, number, string]> = [
   ['lavax', TrapKind.fireBomb, 'rokcore'],
   ['sindarosa', TrapKind.spike, 'rokcore'],
   ['pax', TrapKind.spike, 'rokcore'],
+  ['treenoc', TrapKind.spike, 'rokcore'],
+  ['echo', TrapKind.gust, 'rokcore'],
 ];
 
 /** Dark or not started (docs/design/action-bar-hero-kits.md section 3): nothing to plant under the default flags. */
 const DARK: ReadonlyArray<readonly [string, string]> = [
-  ['echo', 'Resonance Chime: RESONANCE_CHIME_ENABLED is false'],
   ['rokcore', 'Stone Husk: STONE_SHELL_ENABLED is false'],
-  ['treenoc', 'Gnarlroot: GNARLROOT_ENABLED is false'],
   ['wispera', 'Mote Swarm: not started, no flag'],
 ];
 
