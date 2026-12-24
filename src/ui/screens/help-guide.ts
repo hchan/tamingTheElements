@@ -1,4 +1,4 @@
-import { TICK_MS } from '@core/menu-index';
+import { MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell, TICK_MS } from '@core/menu-index';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -29,13 +29,22 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Venom, Bleed, Shock', text: 'VENOM, BLEED and SHOCK hurt over time, like BURN.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, it turns the fight; late on, hold it to hit all foes.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
-  { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
+  { title: 'Trap and Element', text: "Trap: some wait, some hunt, some shield. Element: your hero's own power." },
   {
     title: 'Repeat stuns',
     text: `Same stun again: half as long (HALF), then blocked (IMMUNE). Resets in about ${String(REPEAT_STUN_RESET_SECONDS)} s.`,
   },
   { title: 'Cleanse', text: 'Shake off roots and slows. About ten seconds to be ready again.' },
 ];
+
+/** `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data. */
+export function lessons(magicOn: boolean = MAGIC_ENABLED): readonly HelpLesson[] {
+  if (!magicOn) return LESSONS;
+  const { cost, lockTicks } = MAGIC_SPELLS[MagicSpell.Cleanse];
+  const orbs = cost / MAGIC_ORB;
+  const text = `Shake off roots and slows. It costs ${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'} and is ready again in ${String(lockTicks / TICKS_PER_SECOND)} s.`;
+  return LESSONS.map((l) => (l.title === 'Cleanse' ? { ...l, text } : l));
+}
 
 interface BarKey {
   readonly key: string;

@@ -1,4 +1,4 @@
-import { TICK_MS, TRAP_TEAM_MAX, type Element } from '@core/index';
+import { SIGNATURE_TRAP_TEXT, TICK_MS, TRAP_HERO_CAPS, TRAP_TEAM_MAX, type Element } from '@core/index';
 import {
   BLOCK_STUN_TICKS,
   DASH_INVULN_FROM,
@@ -24,12 +24,16 @@ const TPS = 1000 / TICK_MS;
 
 export const secs = (ticks: number): string => `${String(Math.round((ticks / TPS) * 10) / 10)} s`;
 
+/** The signature traps the sim allows only with no other trap of the team out, by name. */
+const ONE_ONLY = Object.keys(TRAP_HERO_CAPS).flatMap((hero) => SIGNATURE_TRAP_TEXT[hero]?.name ?? []);
+const ONE_ONLY_LINE = ONE_ONLY.length === 0 ? '' : ` ${new Intl.ListFormat('en-GB').format(ONE_ONLY)} can only be used when none is out.`;
+
 export const COMMON_EFFECT = {
   dash: `Burst of speed along your aim. Safe from hits on ticks ${String(DASH_INVULN_FROM)} to ${String(DASH_INVULN_TO)}: dodge a shot for meter.`,
   guard: `Blocks hits but ${String(GUARD_CHIP_PM / 10)}% still chips through and drains your guard. Press just before a hit (${String(PARRY_TICKS)} ticks) to parry; block-stun ${String(BLOCK_STUN_TICKS)} ticks.`,
   charge: 'Rush at the foe and stun them on touch. Not invulnerable: a foe who sees it coming can hit you.',
   super: 'Spends a bar of hyper meter. The hero unleashes a strike band across the stage. Meter fills as you deal and take damage. Late in a round, hold it with a full meter to hit every enemy.',
-  trap: `Plant a trap ahead of you (up to ${String(TRAP_TEAM_MAX)} per team). It fires when a foe steps near, or when it times out.`,
+  trap: `Use your hero's trap. Most are set just ahead and wait for a foe; some move, or follow you. A team can have up to ${String(TRAP_TEAM_MAX)} out at once.${ONE_ONLY_LINE}`,
   cleanse: 'Ends your own roots and slows. The same for every hero, and it plays out in your hero\'s element.',
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
   tag: 'Swap in a team-mate, who strikes on entry. Benched heroes slowly heal.',

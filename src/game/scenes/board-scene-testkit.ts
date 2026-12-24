@@ -48,7 +48,7 @@ export function make({ art = false } = {}) {
   };
   const images: ReturnType<typeof imageStub>[] = [];
   const addImage = vi.fn((_x: number, _y: number, key: string) => { const img = imageStub(key); images.push(img); return img; });
-  const textures = { exists: () => art, get: () => ({ has: () => false, add: vi.fn(), getSourceImage: () => ({ width: 1280, height: 720 }) }) };
+  const textures = { exists: () => art, getTextureKeys: (): string[] => [], remove: vi.fn(), get: () => ({ has: () => false, add: vi.fn(), getSourceImage: () => ({ width: 1280, height: 720 }) }) };
   const scene = new Board();
   const defaultRunner = scene.fightRunner;
   scene.fightRunner = () => new Promise<BoardFightResult>(() => undefined);

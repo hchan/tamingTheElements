@@ -5,7 +5,7 @@ import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import { HUD_FONT } from './hud-ctx';
-import { HUD_LABEL, HUD_NOTICE } from './hud-depths';
+import { HUD_LABEL, HUD_TIP } from './hud-depths';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
 import { castLockOf } from './cast-lock';
@@ -17,6 +17,7 @@ import { tagSlot } from './tag-slot';
 import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
 import { groupSlots, readoutTop } from './bar-groups';
+import { publishBar } from './bar-spot';
 import { twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
@@ -156,6 +157,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.slots = this.mirror ? mirrorSlots(built, readoutTop(extras ? k : undefined)) : grouped ? grouped.slots : built;
     const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
     this.panelTop = top;
+    if (!this.mirror) publishBar(this.scene, this.slots);
     // QA r105 P3: landscape phones name the ability on the Strike circles too (CSS shows the third line only on coarse pointers).
     if (!this.mirror && extras && bar && this.frame % 10 === 1) showStrikeCues(strikeCues(bar.abilities));
     const g = this.gfx;
@@ -303,6 +305,7 @@ export class ActionBarView extends ActionBarSlotArt {
   destroy(): void {
     if (this.mirror) twoPlayerScenes.delete(this.scene);
     else {
+      publishBar(this.scene, []);
       this.scene.input.off('pointerdown', this.onPointer);
       this.scene.input.off('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -385,7 +388,7 @@ export class ActionBarView extends ActionBarSlotArt {
         fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
-    ).setDepth(HUD_NOTICE);
+    ).setDepth(HUD_TIP);
     const line = `${tip.title}\n${tip.text}`;
     if (this.tipText.text !== line) this.tipText.setText(line);
     const sc = this.box.scale;

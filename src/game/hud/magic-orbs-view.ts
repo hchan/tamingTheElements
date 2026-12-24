@@ -21,6 +21,8 @@ const TEXT_GAP = 12;
 const FULL = 0xe6c86a;
 const EDGE = 0x1a1410;
 const EMPTY = 0x2c2620;
+/** The filling orb's pie starts at twelve o'clock and runs clockwise. */
+const PIE_FROM = -Math.PI / 2;
 
 /** Centre x of orb `i` (0 nearest the bar's outer end) for `team`: team 0 grows right from its bar start, team 1 grows left from its bar end. */
 export function orbX(team: number, i: number): number {
@@ -70,7 +72,7 @@ export class MagicOrbsView {
         const x = orbX(team, i);
         g.fillStyle(EMPTY, 1).fillCircle(x, oy, ORB_RADIUS);
         if (i < whole) g.fillStyle(FULL, 1).fillCircle(x, oy, ORB_RADIUS);
-        else if (i === whole && partial > 0) g.fillStyle(FULL, 1).fillCircle(x, oy, Math.max(1, ORB_RADIUS * partial));
+        else if (i === whole && partial > 0) g.fillStyle(FULL, 1).slice(x, oy, ORB_RADIUS, PIE_FROM, PIE_FROM + partial * 2 * Math.PI, false).fillPath();
         g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : EDGE, 1).strokeCircle(x, oy, ORB_RADIUS);
       }
       let t = this.texts[team];

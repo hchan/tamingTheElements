@@ -30,9 +30,9 @@ describe('trapLabel', () => {
     expect(TRAP_WORDS.length).toBe(Object.keys(TrapKind).length);
     expect(TRAP_COLORS.length).toBe(Object.keys(TrapKind).length);
   });
-  it('kind 6 is the Familiar', () => {
-    expect(TRAP_WORDS[TrapKind.minion]).toBe('Familiar');
-    expect(trapLabel(TrapKind.minion, 1, 0)).toBe('Foe Familiar');
+  it('kind 6 is the Mote Swarm', () => {
+    expect(TRAP_WORDS[TrapKind.minion]).toBe('Mote Swarm');
+    expect(trapLabel(TrapKind.minion, 1, 0)).toBe('Foe Mote Swarm');
   });
 });
 
