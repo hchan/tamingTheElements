@@ -11,7 +11,7 @@ afterEach(() => {
 const RACES = ['sindarosa', 'rokcore', 'lavax'] as CharacterId[];
 const LEVELS = [{ value: '1', label: 'Level 1' }];
 // Mirrors BOARD_MENU_OPTION (src/game/app/board-menu-option.ts, covered by its own test); ui may not import game/app.
-const SPEC = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight', subOn: 'Heroes are drawn for you; you face the computer' };
+const SPEC = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight', subOn: 'Random heroes; you face the computer' };
 
 const versus = (spec: typeof SPEC | null, onStart: (v: PickValues) => void = vi.fn(), board?: boolean): HTMLElement => {
   const page = arcadePickView({

@@ -13,5 +13,5 @@ export const BOARD_MENU_OPTION: BoardMenuOption = {
   id: 'boardToggle',
   label: 'Board',
   sub: 'Move heroes on a board; each clash is a fight',
-  subOn: 'Heroes are drawn for you; you face the computer',
+  subOn: 'Random heroes; you face the computer',
 };

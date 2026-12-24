@@ -44,7 +44,7 @@ test('Versus with Board ticked opens the Board scene, the result card shows boar
   await expect(page.getByRole('radio', { name: '2v2 tag team' })).toBeDisabled();
   await expect(page.locator('#arcadeRandom')).toBeDisabled();
   await expect(page.locator('.vsStage .heroGrid')).toHaveAttribute('inert', '');
-  await expect(page.locator('#boardToggleSub')).toHaveText('Heroes are drawn for you; you face the computer');
+  await expect(page.locator('#boardToggleSub')).toHaveText('Random heroes; you face the computer');
   expect((await page.locator('#boardToggleSub').boundingBox())?.height, 'one line').toBeLessThan(30);
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
