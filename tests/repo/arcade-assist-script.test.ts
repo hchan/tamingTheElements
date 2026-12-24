@@ -68,6 +68,10 @@ describe('arcade assist script (S17a golden input, dark)', () => {
     expect(run.tagIns).toBe(1);
   });
 
+  it('a foe strike that misses the caller ends an assist by hitting the assistant (AssistEnd.hit)', () => {
+    expect(play(assistScript()).ended).toContain(AssistEnd.hit);
+  });
+
   it('without the assist presses the phase never starts (the check has teeth)', () => {
     const run = play(withoutAssist(assistScript()));
     expect(run.called).toBe(0);
