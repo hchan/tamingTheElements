@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHARGE_TICKS, Cmd, ChargeEnd, DASH_TICKS, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, SnagEvent, characterId, createMatch, step, type SimEvent,
+  CHARGE_TICKS, Cmd, ChargeEnd, DASH_TICKS, DEFAULT_SIM_FLAGS, ROUND_INTRO_TICKS, SIM_VERSION, SimEventKind, SnagEvent, characterId, createMatch, step, type SimEvent,
 } from '@core/index';
+import { announcementsFor } from '../a11y/announcer';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
   FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
-  popRise, progress, ringRadius, ROOTED_WORD, ROLL_COLOR, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
+  FREEZE_WORD, ICE_COLOR, popRise, progress, ringRadius, ROOTED_WORD, ROLL_COLOR, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
 } from './defence-fx';
 
 const hex = (c: number): string => c.toString(16);
@@ -238,4 +239,35 @@ describe('feedback coverage: every defence event of a real Arcade duel gets an e
       });
     }
   }
+});
+
+describe('DefenceFx: a Freeze is announced once', () => {
+  /** The events of a real Freeze cast: the water hero (entity 0) roots its foe (entity 1). */
+  function freezeEvents(): readonly SimEvent[] {
+    const world = createMatch({
+      simVersion: SIM_VERSION, seed: 4, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('curomo'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
+    });
+    for (let i = 0; i < ROUND_INTRO_TICKS + 600; i++) step(world, [0, 0]); // the magic pool refills to a Freeze
+    world.state.x[0] = 300; world.state.y[0] = 300; world.state.x[1] = 500; world.state.y[1] = 300;
+    return step(world, [Cmd.elemental, 0]);
+  }
+  const run = (events: readonly SimEvent[], magic: boolean): string[] => {
+    const { sink, log } = recorder();
+    new DefenceFx(sink, { reducedMotion: () => false, teamOf: (id) => id, magic: () => magic }).consume(events);
+    return log;
+  };
+  const rope = [`ring1:${hex(ROPE_COLOR)}`, `pop1:${ROOTED_WORD}:${hex(ROPE_COLOR)}`];
+
+  it('gives an icy ring and word but says no "rooted" of its own; the announcer line is the only one', () => {
+    const events = freezeEvents();
+    expect(run(events, true)).toEqual([`ring1:${hex(ICE_COLOR)}`, `pop1:${FREEZE_WORD}:${hex(ICE_COLOR)}`]);
+    const spoken = announcementsFor(events, (id) => id, () => undefined, () => undefined, true).map((a) => a.text);
+    expect(spoken.filter((t) => /rooted/.test(t))).toEqual(['Your Freeze: foe rooted.']);
+  });
+
+  it('keeps the line for a rope root with magic on, and for every root with magic off', () => {
+    expect(run([ev(SimEventKind.snag, 100, 0, 0, { id: 1, reason: SnagEvent.rooted })], true)).toEqual([...rope, 'say:Enemy rooted.']);
+    expect(run(freezeEvents(), false)).toEqual([...rope, 'say:Enemy rooted.']);
+  });
 });

@@ -18,6 +18,7 @@ import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
 import { groupSlots } from './bar-groups';
 import { magicSeen } from './magic-orbs';
+import { barForMagic } from '../platform/cleanse-info';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
@@ -131,13 +132,14 @@ export class ActionBarView extends ActionBarSlotArt {
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     if (this.frame++ % 30 === 0) this.refreshReduced();
-    const bar = this.view.actionBar(this.team);
+    const raw = this.view.actionBar(this.team);
     const ar = this.view.arcade();
+    if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
+    const bar = raw && barForMagic(raw, this.magicSeen);
     const k = coreDisplayWidth(this.scene) / LOGICAL_W;
     const clock = cleanseClockOf(this.view);
     if (bar && ar) clock.sync(ar.round, bar.tick);
-    if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
-    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen) : undefined;
+    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen, (id) => clock.totalOf(id)) : undefined;
     const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
     const grouped = !this.mirror && extras ? groupSlots(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : built;
@@ -351,7 +353,7 @@ export class ActionBarView extends ActionBarSlotArt {
       this.tipText?.setVisible(false);
       return;
     }
-    const tip = slotTip(s);
+    const tip = slotTip(s, this.magicSeen);
     this.tipText ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, {

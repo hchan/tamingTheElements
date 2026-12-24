@@ -13,6 +13,9 @@ import {
   DELAYED_HYPER_COST,
   DELAYED_HYPER_ENABLED,
   DELAYED_HYPER_WINDOW_TICKS,
+  MAGIC_ENABLED,
+  MAGIC_SPELLS,
+  MagicSpell,
   computeDamage,
   type Element,
 } from '@core/index';
@@ -35,6 +38,7 @@ import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
 import { CLEANSE_COOLDOWN } from '../../game/platform/cleanse-info';
 import { elementalShown } from '../../game/platform/cleanse-info';
+import { orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
 export const WHEEL_ORDER: readonly Element[] = ['fire', 'air', 'earth', 'water'];
@@ -119,6 +123,7 @@ export function commonAbilities(
   delayedHyper: boolean = DELAYED_HYPER_ENABLED,
   assist: boolean = ASSIST_ENABLED,
   assistKey: string = 'unbound',
+  magic: boolean = MAGIC_ENABLED,
 ): readonly AbilityCard[] {
   return [
     {
@@ -168,8 +173,8 @@ export function commonAbilities(
       id: 'cleanse',
       name: 'Cleanse',
       key: keyOf(b, 'cleanse'),
-      cooldown: secs(CLEANSE_COOLDOWN),
-      effect: COMMON_EFFECT.cleanse,
+      cooldown: secs(magic ? MAGIC_SPELLS[MagicSpell.Cleanse].lockTicks : CLEANSE_COOLDOWN),
+      effect: magic ? `${COMMON_EFFECT.cleanse} ${costLine(MagicSpell.Cleanse)}` : COMMON_EFFECT.cleanse,
       icon: 'cleanse',
     },
     {
@@ -199,6 +204,17 @@ export function commonAbilities(
   ];
 }
 
+/** The price sentence a card gains while magic is on. */
+const costLine = (spell: MagicSpell): string => `Costs ${orbsText(spell)} of magic.`;
+
+/** The spell each element's ability casts while magic is on (core `elementalSpell`; water's is Freeze, not its Cleanse). */
+const ELEMENT_SPELL: Readonly<Partial<Record<Element, MagicSpell>>> = {
+  fire: MagicSpell.Ember,
+  water: MagicSpell.Freeze,
+  earth: MagicSpell.Stoneskin,
+  air: MagicSpell.Gale,
+};
+
 /** The delayed hyper card (listed only while `DELAYED_HYPER_ENABLED`): numbers from the data file, plain words only. */
 function delayedHyperCard(b: Bindings): AbilityCard {
   return {
@@ -227,16 +243,19 @@ function assistCard(key: string): AbilityCard {
 const ELEMENTAL_KIND: Readonly<Partial<Record<Element, number>>> = { fire: 1, water: 2, earth: 3, air: 4 };
 
 /** The one elemental ability per element, from the Arcade tables (void heroes have none). */
-export function elementalAbilities(b: Bindings): readonly (AbilityCard & { readonly element: Element })[] {
+export function elementalAbilities(b: Bindings, magic: boolean = MAGIC_ENABLED): readonly (AbilityCard & { readonly element: Element })[] {
   return WHEEL_ORDER.map((element) => {
     const kind = ELEMENTAL_KIND[element] ?? 0;
+    const spell = magic ? ELEMENT_SPELL[element] : undefined;
+    const effect = elementalEffect(element, magic);
     return {
       element,
       id: `elemental-${element}`,
-      name: elementalShown(ELEMENTAL_NAMES[kind] ?? ''),
+      name: elementalShown(ELEMENTAL_NAMES[kind] ?? '', magic),
       key: keyOf(b, 'elemental'),
-      cooldown: secs(ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0),
-      effect: elementalEffect(element),
+      // With magic on the spell's own lock replaces the element cooldown.
+      cooldown: secs(spell === undefined ? (ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0) : MAGIC_SPELLS[spell].lockTicks),
+      effect: spell === undefined ? effect : `${effect} ${costLine(spell)}`,
       icon: `elemental-${element}`,
     };
   });
@@ -300,10 +319,10 @@ export interface StatusWordCard {
  * One plain sentence per chip word the Help page does not already explain (BURN, VENOM, BLEED, SHOCK and MEND live in its
  * lessons). Each line is backed by src/core: abilities-b/c numbers, debuffs.ts, status.ts and arcade/cc.ts.
  */
-export function statusWordCards(): readonly StatusWordCard[] {
+export function statusWordCards(magic: boolean = MAGIC_ENABLED): readonly StatusWordCard[] {
   return [
     { word: 'WOUND', hostile: true, text: 'A deep cut that hurts again and again for a short time. A new wound replaces the old one.' },
-    { word: 'FREEZE', hostile: true, text: 'Frozen in place by a Tornado hit. You cannot walk until it wears off.' },
+    { word: 'FREEZE', hostile: true, text: `Frozen in place by a Tornado hit${magic ? ' or a Freeze' : ''}. You cannot walk until it wears off.` },
     { word: 'SLOW', hostile: true, text: 'Chilled by an Ice Blast: you walk slower until it wears off.' },
     { word: 'TIDE', hostile: true, text: 'Slowed by a tidal wave or a water gem. You walk slower until it wears off.' },
     { word: 'DAZED', hostile: true, text: 'Stunned and unable to act. A hit after a moment breaks it.' },
@@ -320,7 +339,7 @@ export function statusWordCards(): readonly StatusWordCard[] {
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
     { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
-    { word: 'NO SNAG', hostile: false, text: 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
+    { word: 'NO SNAG', hostile: false, text: magic ? 'Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.' : 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
     { word: 'GUARD', hostile: false, text: 'You are holding your guard up, which stops a throw from grabbing you.' },
     { word: 'SAFE', hostile: false, text: 'Briefly untouchable: no damage lands on you until it ends.' },
