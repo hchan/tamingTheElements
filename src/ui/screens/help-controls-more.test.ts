@@ -160,12 +160,12 @@ describe('help gamepad rows (more)', () => {
     }
   });
 
-  it('shows the magic lines only with magic on (M8, dark)', () => {
+  it('shows the magic lines only with magic on', () => {
     const titles = (on?: boolean): string[] => controlSections(DEFAULT_BINDINGS, false, on).map((x) => x.title);
     expect(titles()).not.toContain('Magic');
     expect(titles(false)).not.toContain('Magic');
     const magic = controlSections(DEFAULT_BINDINGS, false, true).find((x) => x.title === 'Magic');
-    expect(magic?.rows.map((r) => r.action)).toEqual(['Magic orbs', 'Freeze', 'Remove']);
+    expect(magic?.rows.map((r) => r.action)).toEqual(['Magic orbs', 'Freeze', 'Ember', 'Gale', 'Stoneskin', 'Cleanse', 'Partner Cleanse', 'Bench Heal']);
     expect(magic?.rows[0]?.keys).toBe('Spells cost magic orbs. Orbs refill slowly during a fight.');
     expect(JSON.stringify(MAGIC_ROWS)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });

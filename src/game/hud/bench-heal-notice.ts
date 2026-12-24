@@ -1,4 +1,5 @@
-import { swapSeconds } from './swap-notice';
+import { MagicSpell } from '@core/lazy-index';
+import { orbsLine, swapSeconds } from './swap-notice';
 
 /**
  * View-only refusal line for the bench-heal chord (elemental press with Down held, support-bench-heal.md). The sim has no
@@ -13,6 +14,8 @@ interface BenchHealView {
   readonly full: boolean;
   /** Game ticks left on the shared support pool (0 ready). */
   readonly readyIn: number;
+  /** The team's magic pool in a match with magic on; undefined with it off. */
+  readonly magic?: number | undefined;
 }
 
 /** The refusal line for a bench-heal press, or undefined when it is not the chord or nothing would refuse it. */
@@ -21,5 +24,6 @@ export function benchHealNotice(v: BenchHealView): string | undefined {
   if (!v.hasPartner) return 'No partner to heal';
   if (v.readyIn > 0) return `Heal ready in ${swapSeconds(v.readyIn)}`;
   if (v.full) return 'Partner already at full rest health';
-  return undefined;
+  // Last: `castBenchHeal` asks for the magic only after the pool and the partner's health.
+  return v.magic === undefined ? undefined : orbsLine('Heal', MagicSpell.Heal, v.magic);
 }

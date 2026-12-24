@@ -1,4 +1,4 @@
-import { CHARACTERS, Cmd, EntityFlag, SimEventKind, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { CHARACTERS, Cmd, EntityFlag, SimEventKind, World, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { playSfx } from '../audio/sfx';
 import { heroName } from '../hud/tag-fx';
 import { cleanseClockOf } from '../hud/cleanse-clock';
@@ -73,7 +73,8 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     const sprite = CHARACTERS[defId?.[id] ?? -1]?.sprite;
     return sprite === undefined ? undefined : heroName(sprite);
   };
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id)) announcer.say(a);
+  const magic = ((world?.state.world[World.flags] ?? 0) & flagBit('withMagic')) !== 0;
+  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic)) announcer.say(a);
 }
 
 /** Low-health watch: polled every few frames rather than every 50 Hz tick; returns the (lazily made) vignette. */

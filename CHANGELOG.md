@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Player text: in a match with the `withMagic` sim flag on, water's Element reads Freeze (action box, tip, refusal line, screen reader) and says what the root does; unchanged with the flag off. No sim change.
+
 - Accessibility: hazard warning lines now go through the screen-reader announcer; super start and super ready are announced; a new Show damage numbers setting hides the floating damage numbers; the game canvas has an assistive-technology label. No sim change.
 
 - Sim: Arcade bleed (stack cap 2) and melee mending go live at SIM_VERSION 166 (`BLEED_ENABLED`, `MELEE_HOT_ENABLED`); static stays off (M1: pax +5.4 pp in 2v2). The four Arcade baselines and the Arcade goldens were re-recorded on purpose; Classic goldens changed only in the simVersion header. Docs: ABILITY-AUDIT note (hot-dot-d1-docs).
