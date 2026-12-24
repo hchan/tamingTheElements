@@ -24,4 +24,4 @@ No new unit test was needed: every removed assertion maps to an existing unit te
 - ambient-overlays.spec.ts: 6 tests to 1 (fire stage only). Twins: ambient-overlays.test.ts:11, ambient-overlays-view.test.ts:141,166,198, wiring test (every state, lightning gate, reduced).
 - headless-fixed-tick-shots.spec.ts: the light-hit test removed and the hit-stop block cut from the fan test. Twins: fixed-tick-hit-bursts.test.ts:68,79,85.
 - hit-mark-element.spec.ts: reduced-motion case and super-burst poll removed. Twins: hit-streak-view-elements.test.ts:51, super-runner-elements.test.ts:47.
-- Estimated saving (proportional to the recorded durations, not measured): about 296 s per full run.
+- Estimated saving (proportional to the recorded durations, not measured): about 240 s per full run (ambient-weather measured 90 s, ambient-overlays 33 s on the PC).
