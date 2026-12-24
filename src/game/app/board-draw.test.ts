@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, newBoard } from '../../core';
 import { moveCursor, newCursor, select } from './board-cursor';
-import { BAND_COLORS, boardDrawList, heldCounts, heldText, itemStyle } from './board-draw';
+import { BAND_COLORS, boardDrawList, heldCounts, heldText, itemStyle, tokenOutline } from './board-draw';
 import { layoutBoard } from './board-layout';
 
 describe('board draw list', () => {
@@ -78,9 +78,14 @@ describe('itemStyle', () => {
   it('insets and outlines power points and pieces so they stay visible on a same-colour band', () => {
     const pt = itemStyle({ kind: 'point', rect, color: 1, element: 'fire' });
     const pc = itemStyle({ kind: 'piece', rect, color: 1, text: 'x 1', pieceId: 1, side: 0 });
-    expect([pt.inset, pc.inset]).toEqual([0.28, 0.16]);
-    expect([pt.outline, pc.outline]).toEqual([0xffffff, 0x24202c]);
+    expect([pt.inset, pc.inset]).toEqual([0.28, 0.05]);
+    expect([pt.outline, pc.outline]).toEqual([0xffffff, 0x0a0806]);
     expect(pc.round).toBe(true);
+  });
+  it('tells the sides apart by token shape, not only colour', () => {
+    expect(itemStyle({ kind: 'piece', rect, color: 1, text: 'x 1', pieceId: 2, side: 1 }).round).toBe(false);
+    expect(tokenOutline(0)).toBeUndefined();
+    expect(tokenOutline(1)?.length).toBeGreaterThan(3);
   });
   it('fills cells and bands edge to edge', () => {
     expect(itemStyle({ kind: 'cell', rect, color: 1, cx: 0, cy: 0 })).toMatchObject({ inset: 0, outline: undefined });

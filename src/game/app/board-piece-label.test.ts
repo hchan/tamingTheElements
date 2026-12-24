@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_ROSTER, newBoard } from '../../core';
 import { BAND_COLORS, boardDrawList } from './board-draw';
 import { layoutBoard } from './board-layout';
-import { elementRingColor, heroAbbrev, labelColor, pieceLabels } from './board-piece-label';
+import { elementRingColor, heroAbbrev, heroPortrait, labelColor, pieceLabels, tokenText } from './board-piece-label';
 
 describe('board piece labels', () => {
   it('abbreviations are unique across the roster and 3 letters', () => {
@@ -33,5 +33,22 @@ describe('board piece labels', () => {
       expect(l.text).toBe(heroAbbrev(p?.hero.id ?? ''));
       expect(l.ring).toBe(BAND_COLORS[p?.hero.element ?? 'void']);
     }
+  });
+
+  it('every roster hero has a portrait key, and the three letters show only when its art is missing', () => {
+    const state = newBoard(7);
+    const base = state.pieces[0];
+    if (base === undefined) throw new Error('no piece');
+    const items = boardDrawList(layoutBoard(1280, 720), { pieces: [base] });
+    expect(BOARD_ROSTER).toHaveLength(24);
+    for (const hero of BOARD_ROSTER) {
+      const [label] = pieceLabels(items, [{ ...base, hero }]);
+      if (label === undefined) throw new Error('no label');
+      expect(label.portrait).toBe(`map:${hero.id}Large`);
+      expect(heroPortrait(hero.id)?.url).toBe(`img/map/${hero.id}Large.png`);
+      expect(tokenText(label, () => true)).toBe('');
+      expect(tokenText(label, () => false)).toBe(heroAbbrev(hero.id));
+    }
+    expect(heroPortrait('nobody')).toBeUndefined();
   });
 });

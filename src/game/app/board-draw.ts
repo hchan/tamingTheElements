@@ -7,7 +7,12 @@ export const BAND_COLORS: Readonly<Record<BoardBand, number>> = {
 };
 const REACH_COLOR = 0x6fd36f;
 const REACH_CONTEST_COLOR = 0xe04040;
-export const SIDE_COLORS: readonly [number, number] = [0xf2e6c8, 0x24202c];
+export const SIDE_COLORS: readonly [number, number] = [0xf2e6c8, 0xb83240];
+/** Token outline of side 1 (a pointed shield, as fractions of the diameter); side 0 is round. The sides differ by shape, not only colour. */
+const SHIELD: readonly (readonly [number, number])[] = [[-0.46, -0.46], [0.46, -0.46], [0.46, 0.1], [0, 0.5], [-0.46, 0.1]];
+export function tokenOutline(side: 0 | 1): typeof SHIELD | undefined {
+  return side === 1 ? SHIELD : undefined;
+}
 
 export type DrawItem =
   | { readonly kind: 'band'; readonly rect: Rect; readonly color: number; readonly label: string; readonly band: BoardBand }
@@ -66,6 +71,6 @@ export function heldText(points: readonly DrawPoint[] | undefined, pieces: Board
 interface ItemStyle { readonly inset: number; readonly round: boolean; readonly outline: number | undefined; readonly alpha: number }
 export function itemStyle(it: DrawItem): ItemStyle {
   if (it.kind === 'point') return { inset: 0.28, round: false, outline: 0xffffff, alpha: 1 };
-  if (it.kind === 'piece') return { inset: 0.16, round: true, outline: it.side === 0 ? 0x24202c : 0xf2e6c8, alpha: 1 };
+  if (it.kind === 'piece') return { inset: 0.05, round: tokenOutline(it.side) === undefined, outline: 0x0a0806, alpha: 1 };
   return { inset: 0, round: false, outline: undefined, alpha: it.kind === 'reach' ? 0.5 : 1 };
 }

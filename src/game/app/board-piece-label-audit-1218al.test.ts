@@ -18,7 +18,7 @@ describe('board-piece-label audit 1218al', () => {
     ] as unknown as DrawItem[];
     const pieces = [{ id: 2, hero: { id: 'treenoc', element: 'earth' } }] as never;
     expect(pieceLabels(items, pieces)).toEqual([
-      { pieceId: 2, cx: 60, cy: 45, text: 'TRE', color: '#f2e6c8', ring: 0x7a5a32, size: 50 * 0.68 },
+      { pieceId: 2, cx: 60, cy: 45, side: 1, text: 'TRE', portrait: 'map:treenocLarge', color: '#f2e6c8', ring: 0x7a5a32, size: 50 * 0.9 },
     ]);
   });
 });

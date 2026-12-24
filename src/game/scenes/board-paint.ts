@@ -1,54 +1,230 @@
-import Phaser from 'phaser';
-import { itemStyle, type DrawItem } from '../app/board-draw';
-import type { PieceLabel } from '../app/board-piece-label';
+import type Phaser from 'phaser';
+import type { BoardBand } from '../../core';
+import { BAND_COLORS, itemStyle, tokenOutline, type DrawItem } from '../app/board-draw';
+import { tokenText, type PieceLabel } from '../app/board-piece-label';
+import { elementMark } from '../hud/element-mark';
+import { HUD_FONT } from '../hud/hud-ctx';
+import { faceTexture } from './board-face';
 
-/** Paints the draw list into one Graphics (cleared first). View only. */
-export function paintItems(g: Phaser.GameObjects.Graphics, items: readonly DrawItem[]): void {
-  g.clear();
-  for (const it of items) {
-    const { x, y, w, h } = it.rect;
-    if (it.kind === 'cursor' || it.kind === 'target') {
-      g.lineStyle(3, it.kind === 'cursor' ? 0xffffff : it.color, 1);
-      g.strokeRect(x, y, w, h);
-    } else {
-      const st = itemStyle(it);
-      const dx = w * st.inset;
-      const dy = h * st.inset;
-      g.fillStyle(it.color, st.alpha);
-      if (st.round) g.fillEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
-      else g.fillRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
-      if (st.outline !== undefined) {
-        g.lineStyle(3, st.outline, 1);
-        if (st.round) g.strokeEllipse(x + w / 2, y + h / 2, w - 2 * dx, h - 2 * dy, 24);
-        else g.strokeRect(x + dx, y + dy, w - 2 * dx, h - 2 * dy);
-      }
+const INK = 0x0a0806;
+const BONE = 0xe0d8c6;
+const GOLD = 0xf2c14e;
+const CONTEST = 0xff6a3d;
+/** Share of the token diameter the portrait fills; the rest is the side-coloured ring. */
+const FACE = 0.86;
+
+type Graphics = Phaser.GameObjects.Graphics;
+type Item<K extends DrawItem['kind']> = Extract<DrawItem, { kind: K }>;
+type Outline = readonly (readonly [number, number])[];
+
+/** Traces a closed outline given as fractions of `d` round (cx, cy). */
+function trace(g: Graphics, pts: Outline, cx: number, cy: number, d: number): void {
+  g.beginPath();
+  pts.forEach(([px, py], i) => { if (i === 0) g.moveTo(cx + px * d, cy + py * d); else g.lineTo(cx + px * d, cy + py * d); });
+  g.closePath();
+}
+
+/** Fills or strokes a side's token shape. */
+export function token(g: Graphics, side: 0 | 1, cx: number, cy: number, d: number, how: 'fill' | 'stroke'): void {
+  const pts = tokenOutline(side);
+  if (pts === undefined) {
+    if (how === 'fill') g.fillEllipse(cx, cy, d, d, 32);
+    else g.strokeEllipse(cx, cy, d, d, 32);
+    return;
+  }
+  trace(g, pts, cx, cy, d);
+  if (how === 'fill') g.fillPath();
+  else g.strokePath();
+}
+
+const pairs = (flat: readonly number[]): Outline => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i] ?? 0, flat[2 * i + 1] ?? 0] as const);
+
+/** The element's silhouette (same shapes as the HUD chips), so a square never rests on colour alone. */
+function drawMark(g: Graphics, element: BoardBand, cx: number, cy: number, r: number, color: number, alpha: number): void {
+  const mark = elementMark(element, r);
+  g.fillStyle(color, alpha);
+  if (mark.kind === 'circle') { g.fillCircle(cx, cy, mark.r); return; }
+  if (mark.kind === 'poly') {
+    trace(g, pairs(mark.pts), cx, cy, 1);
+    g.fillPath();
+    if (mark.hole !== undefined) {
+      g.fillStyle(INK, alpha);
+      trace(g, pairs(mark.hole), cx, cy, 1);
+      g.fillPath();
+    }
+    return;
+  }
+  g.lineStyle(Math.max(1, r * 0.3), color, alpha);
+  for (const run of mark.runs) {
+    g.beginPath();
+    pairs(run).forEach(([x, y], i) => { if (i === 0) g.moveTo(cx + x, cy + y); else g.lineTo(cx + x, cy + y); });
+    g.strokePath();
+  }
+}
+
+function bandOfColor(color: number): BoardBand {
+  return (Object.keys(BAND_COLORS) as BoardBand[]).find((e) => BAND_COLORS[e] === color) ?? 'void';
+}
+
+/** A square: a tint over the floor art, an ink grid line and a small element mark in the corner. */
+function paintCell(g: Graphics, it: Item<'cell'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  g.fillStyle(it.color, 0.2);
+  g.fillRect(x, y, w, h);
+  g.lineStyle(Math.max(1, 1.5 * u), INK, 0.75);
+  g.strokeRect(x, y, w, h);
+  drawMark(g, bandOfColor(it.color), x + 12 * u, y + 12 * u, 7 * u, BONE, 0.75);
+}
+
+function paintPiece(g: Graphics, it: Item<'piece'>, u: number, selected: boolean): void {
+  const { x, y, w, h } = it.rect;
+  const st = itemStyle(it);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const d = w * (1 - 2 * st.inset);
+  if (selected) {
+    g.fillStyle(GOLD, 0.45);
+    g.fillRect(x, y, w, h);
+  }
+  g.fillStyle(INK, 0.55);
+  token(g, it.side, cx + 2 * u, cy + 4 * u, d, 'fill');
+  g.fillStyle(it.color, st.alpha);
+  token(g, it.side, cx, cy, d, 'fill');
+  g.lineStyle(Math.max(2, 2.5 * u), st.outline ?? INK, 1);
+  token(g, it.side, cx, cy, d, 'stroke');
+  if (selected) {
+    g.lineStyle(Math.max(2, 3 * u), GOLD, 1);
+    token(g, it.side, cx, cy, d * 1.08, 'stroke');
+  }
+}
+
+/** A power point: a gold diamond bearing its element. Its corner wedges (`paintWedges`) stay visible round a token. */
+function paintPoint(g: Graphics, it: Item<'point'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const d = w * (1 - 2 * itemStyle(it).inset);
+  const diamond: Outline = [[0, -0.6], [0.6, 0], [0, 0.6], [-0.6, 0]];
+  g.fillStyle(GOLD, 0.95);
+  trace(g, diamond, cx, cy, d);
+  g.fillPath();
+  g.lineStyle(Math.max(2, 2.5 * u), INK, 1);
+  trace(g, diamond, cx, cy, d);
+  g.strokePath();
+  drawMark(g, it.element, cx, cy, d * 0.24, it.color, 1);
+}
+
+function paintWedges(g: Graphics, it: Item<'point'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  const arm = 17 * u;
+  const near = 2 * u;
+  for (const [px, sx] of [[x + near, 1], [x + w - near, -1]] as const) {
+    for (const [py, sy] of [[y + near, 1], [y + h - near, -1]] as const) {
+      const wedge: Outline = [[px, py], [px + sx * arm, py], [px, py + sy * arm]];
+      g.fillStyle(GOLD, 1);
+      trace(g, wedge, 0, 0, 1);
+      g.fillPath();
+      g.lineStyle(Math.max(1, 1.5 * u), INK, 1);
+      trace(g, wedge, 0, 0, 1);
+      g.strokePath();
     }
   }
 }
 
-/** Pooled piece labels: Text objects are created once and reused each frame; extras are hidden, never destroyed until `destroy`. */
+/** Where the selected piece may go: a framed dot on an empty square, corner brackets on a square that starts a contest. */
+function paintTarget(g: Graphics, it: Item<'target'>, u: number, contest: boolean): void {
+  const { x, y, w, h } = it.rect;
+  if (!contest) {
+    g.lineStyle(Math.max(2, 3 * u), BONE, 0.95);
+    g.strokeRect(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u);
+    g.fillStyle(BONE, 0.9);
+    g.fillEllipse(x + w / 2, y + h / 2, 16 * u, 16 * u, 24);
+    return;
+  }
+  g.lineStyle(Math.max(3, 6 * u), CONTEST, 1);
+  const arm = 22 * u;
+  for (const [px, sx] of [[x + 3 * u, 1], [x + w - 3 * u, -1]] as const) {
+    for (const [py, sy] of [[y + 3 * u, 1], [y + h - 3 * u, -1]] as const) {
+      g.beginPath();
+      g.moveTo(px + sx * arm, py);
+      g.lineTo(px, py);
+      g.lineTo(px, py + sy * arm);
+      g.strokePath();
+    }
+  }
+}
+
+function paintCursor(g: Graphics, it: Item<'cursor'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  g.lineStyle(Math.max(2, 5 * u), 0xffffff, 1);
+  g.strokeRect(x, y, w, h);
+  g.lineStyle(Math.max(1, 2 * u), INK, 1);
+  g.strokeRect(x + 4 * u, y + 4 * u, w - 8 * u, h - 8 * u);
+}
+
+/** Paints the draw list into one Graphics (cleared first), over the floor art. `selected` is the picked piece id. View only. */
+export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -1): void {
+  g.clear();
+  const u = (items.find((i) => i.kind !== 'band')?.rect.w ?? 80) / 80;
+  const at = (i: DrawItem): string => `${String(i.rect.x)},${String(i.rect.y)}`;
+  const taken = new Set(items.filter((i) => i.kind === 'piece').map(at));
+  for (const it of items) if (it.kind === 'cell') paintCell(g, it, u);
+  for (const it of items) {
+    if (it.kind !== 'band') continue;
+    const d = 1.5 * u;
+    g.lineStyle(Math.max(1, 3 * u), it.color, 0.95);
+    g.strokeRect(it.rect.x + d, it.rect.y + d, it.rect.w - 2 * d, it.rect.h - 2 * d);
+  }
+  for (const it of items) {
+    if (it.kind === 'reach') {
+      g.fillStyle(it.color, itemStyle(it).alpha);
+      g.fillRect(it.rect.x, it.rect.y, it.rect.w, it.rect.h);
+    } else if (it.kind === 'point') paintPoint(g, it, u);
+    else if (it.kind === 'piece') paintPiece(g, it, u, it.pieceId === selected);
+    else if (it.kind === 'target') paintTarget(g, it, u, taken.has(at(it)));
+  }
+  for (const it of items) if (it.kind === 'point') paintWedges(g, it, u);
+  for (const it of items) if (it.kind === 'cursor') paintCursor(g, it, u);
+}
+
+/** Pooled token faces and fallback letters: objects are made once and reused each frame; extras are hidden until `destroy`. */
 export class PieceLabelPool {
-  private readonly texts: Phaser.GameObjects.Text[] = [];
+  private readonly texts: (Phaser.GameObjects.Text | undefined)[] = [];
+  private readonly faces: (Phaser.GameObjects.Image | undefined)[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
 
-  /** Positions one Text per label and strokes the thin element ring into `g` (call after `paintItems`). */
-  sync(g: Phaser.GameObjects.Graphics, labels: readonly PieceLabel[]): void {
+  /** Shows each label's portrait over its token; without the art, the letters and the thin element ring in `g` (call after `paintItems`). */
+  sync(g: Graphics, labels: readonly PieceLabel[]): void {
     labels.forEach((l, i) => {
-      let t = this.texts[i];
-      if (t === undefined) {
-        t = this.scene.add.text(0, 0, '', { fontSize: '13px', fontStyle: 'bold' }).setOrigin(0.5).setDepth(1);
-        this.texts.push(t);
+      const text = tokenText(l, (k) => this.scene.textures.exists(k));
+      if (text === '' && l.portrait !== undefined) {
+        this.showFace(i, l, l.portrait);
+        this.texts[i]?.setVisible(false);
+        return;
       }
-      t.setText(l.text).setColor(l.color).setPosition(l.cx, l.cy).setVisible(true);
+      this.faces[i]?.setVisible(false);
+      const t = (this.texts[i] ??= this.scene.add.text(0, 0, '', { fontFamily: HUD_FONT, fontSize: `${String(Math.round(l.size * 0.28))}px`, fontStyle: 'bold' }).setOrigin(0.5).setDepth(2));
+      t.setText(text).setColor(l.color).setPosition(l.cx, l.cy).setVisible(true);
       g.lineStyle(2, l.ring, 1);
-      g.strokeEllipse(l.cx, l.cy, l.size, l.size, 24);
+      g.strokeEllipse(l.cx, l.cy, l.size * 0.75, l.size * 0.75, 24);
     });
-    for (let i = labels.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
+    for (let i = labels.length; i < Math.max(this.texts.length, this.faces.length); i++) {
+      this.texts[i]?.setVisible(false);
+      this.faces[i]?.setVisible(false);
+    }
+  }
+
+  private showFace(i: number, l: PieceLabel, portrait: string): void {
+    const size = Math.round(l.size * FACE);
+    const key = faceTexture(this.scene.textures, portrait, l.side, l.ring, size) ?? portrait;
+    const face = (this.faces[i] ??= this.scene.add.image(0, 0, key).setDepth(1));
+    face.setTexture(key).setDisplaySize(size, size).setPosition(l.cx, l.cy).setVisible(true);
   }
 
   destroy(): void {
-    for (const t of this.texts) t.destroy();
+    for (const o of [...this.texts, ...this.faces]) o?.destroy();
     this.texts.length = 0;
+    this.faces.length = 0;
   }
 }
