@@ -6,8 +6,9 @@
  * run is red, so environmental reds (stub ideas, local out/ files) never block. Pure helpers are tested by tests/repo/merge-queue-repo-guard.test.ts.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { coordDir } from './coord-state';
 import { MODULE_GUARD_TESTS, PIN_TESTS, moduleGuardNeeded } from './gate-fast';
 import { mentionedRepoTestsOnDisk, specReaderTestsOnDisk, treeReaderTestsOnDisk } from './merge-queue-repo-tests';
 
@@ -79,7 +80,10 @@ export function failingFiles(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => id.split(' :: ')[0] as string))].sort();
 }
 
-/** Wall-clock cap of a whole-project (no file selection) run under the merge lock (measured 2026-12-23: a FULL_FALLBACK row held the lock 43 min, SLO 20; a normal full run takes 811-827 s). */
+/**
+ * Wall-clock cap of a whole-project (no file selection) run under the merge lock (measured 2026-12-23: a FULL_FALLBACK row held the lock 43 min, SLO 20; a normal full run takes 811-827 s).
+ * A timed-out run is retried once, so the worst case is two caps (30 min) plus the reruns of the failing files when the retry is red.
+ */
 export const FULL_RUN_CAP_MS = 900_000;
 
 /** Cap in ms for a run: none for a narrowed selection, FULL_RUN_CAP_MS for the whole project. */
@@ -88,9 +92,28 @@ export const repoRunCapMs = (files?: readonly string[]): number | undefined => (
 /** True when a spawnSync result was killed by its timeout. */
 export const runTimedOut = (r: { status: number | null; error?: Error; signal?: string | null }): boolean => (r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' || (r.status === null && r.signal === 'SIGTERM');
 
+/** Greppable start of the log line (and ready.md note) for a merge that was kept without any tests/repo verdict. */
+export const UNVERIFIED_MARKER = 'UNVERIFIED repo tests:';
+
+/** `<short sha> <subject>` of the merge checked out in `root`; `HEAD` when git cannot say. */
+function headName(root: string): string {
+  const r = spawnSync('git', ['log', '-1', '--format=%h %s'], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  return (r.status === 0 && r.stdout.trim()) || 'HEAD';
+}
+
+/** Leaves the line in the coordinator's ready.md, which `coord:show` prints; best effort (the log line is the record). */
+function noteReady(root: string, line: string): void {
+  try {
+    const dir = coordDir(resolve(root, '.git'));
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'ready.md'), `  note: ${line}\n`);
+  } catch { /* log only */ }
+}
+
 /**
  * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
  * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
+ * A timed-out run is retried once; `unverified` means it gave no verdict and the merge stays.
  */
 export function repoTestsGuard(
   root: string,
@@ -99,7 +122,8 @@ export function repoTestsGuard(
   runOnMerged?: (step: string[]) => unknown,
   runInRoot: (step: string[]) => { status: number | null; error?: Error; signal?: string | null } = (step) => spawnSync('corepack', step, { cwd: root, timeout: repoRunCapMs(files), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
   files?: readonly string[],
-): { fresh: string[]; log: string[] } {
+  mergeName: () => string = () => headName(root),
+): { fresh: string[]; log: string[]; unverified?: true } {
   const merged = resolve(root, '.scratch', 'mq-repo-merged.json');
   const parent = resolve(root, '.scratch', 'mq-repo-parent.json');
   mkdirSync(resolve(root, '.scratch'), { recursive: true });
@@ -110,17 +134,31 @@ export function repoTestsGuard(
       return '';
     }
   };
-  writeFileSync(merged, '');
-  const run = runInRoot(repoTestsStep(merged, files));
-  if (runTimedOut(run)) return { fresh: [], log: [`tests/repo whole-project run hit its ${String(FULL_RUN_CAP_MS / 1000)} s cap; merge kept, warn only (the hourly PC gate:commit is the full check)`] };
-  const reds = failedRepoTests(read(merged), root);
-  if (reds === undefined) return { fresh: [], log: [run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
-  if (!reds.length) return { fresh: [], log: ['tests/repo pass'] };
+  const name = mergeName(); // read before the run: the run can take many minutes
+  const log: string[] = [];
+  const cap = `${String(FULL_RUN_CAP_MS / 1000)} s cap`;
+  let report = merged;
+  writeFileSync(report, '');
+  let run = runInRoot(repoTestsStep(report, files));
+  if (!files && runTimedOut(run)) {
+    log.push(`tests/repo whole-project run hit its ${cap}; retrying once`);
+    report = resolve(root, '.scratch', 'mq-repo-merged-retry.json'); // its own file: an orphan of the killed run cannot write into it
+    writeFileSync(report, '');
+    run = runInRoot(repoTestsStep(report, files));
+  }
+  if (runTimedOut(run)) {
+    const why = files ? 'the selected run was killed' : `the whole-project run hit its ${cap} twice`;
+    const line = `${UNVERIFIED_MARKER} merge ${name} kept without a verdict, ${why}; run tests/repo on main`;
+    noteReady(root, line);
+    return { fresh: [], log: [...log, line], unverified: true };
+  }
+  const reds = failedRepoTests(read(report), root);
+  if (reds === undefined) return { fresh: [], log: [...log, run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
+  if (!reds.length) return { fresh: [], log: [...log, 'tests/repo pass'] };
   writeFileSync(parent, '');
   const redFiles = failingFiles(reds);
   runOnParent(repoTestsStep(parent, redFiles)); // baseline only when the merged run is red, and only on the files that failed
   let fresh = newRepoReds(reds, failedRepoTests(read(parent), root));
-  const log: string[] = [];
   if (fresh.length && runOnMerged) {
     // Like for like: the baseline ran in a clean worktree, the merged run in the main checkout (untracked files, local out/ dirs). A red that
     // also is red only in the main checkout is environmental; re-run the merged commit in a clean worktree and keep only reds that stay red there.
