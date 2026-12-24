@@ -120,10 +120,13 @@ describe('ticked Board locks the choices a board run ignores', () => {
     expect(start().textContent).toBe('Start');
     expect(status()).toBe(`Board on. ${SPEC.subOn}. The hero and match choices are off.`);
     for (const id of ['arcadeStageHint', 'arcadeTeamHint', 'arcadeFightHint']) expect(document.getElementById(id)?.hidden, id).toBe(true);
+    // The strip around the hints goes too, or an empty bar is left under the grid.
+    expect(document.querySelector<HTMLElement>('.vsHints')?.hidden).toBe(true);
     tick();
     expect(document.getElementById('boardToggleSub')?.textContent).toBe(SPEC.sub);
     expect(start().textContent).toBe('Fight!');
     expect(status()).toBe('Board off. Your choices are back.');
+    expect(document.querySelector<HTMLElement>('.vsHints')?.hidden).toBe(false);
   });
 
   it('gives the earlier choices back when unticked', () => {

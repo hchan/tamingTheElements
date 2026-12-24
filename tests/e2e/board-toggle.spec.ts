@@ -48,6 +48,7 @@ test('Versus with Board ticked opens the Board scene, the result card shows boar
   expect((await page.locator('#boardToggleSub').boundingBox())?.height, 'one line').toBeLessThan(30);
   const axe = await new AxeBuilder({ page }).analyze();
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  await expect(page.locator('.vsHints')).toBeHidden();
   await expect(page.locator('#arcadeStart')).toHaveText('Start');
   await shot(page, 'versus-ticked');
   await page.locator('#arcadeStart').click();

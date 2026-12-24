@@ -352,6 +352,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     const local = !board && f['mode']?.value === 'local';
     hint.hidden = !local;
     intro.textContent = local ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
+    hints.hidden = board;
     teamHint.hidden = board || size === '1';
     stageHint.hidden = board;
     leadBackdrop(page, f['player']?.value ?? '');
