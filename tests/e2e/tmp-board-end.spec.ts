@@ -55,7 +55,7 @@ async function startBoard(page: Page, url: string, save?: string): Promise<void>
 
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 
-/** How a contest is settled. hook: the computer's health is zeroed in two rounds. idle: the real sim, no player input. giveup: the pause menu. */
+/** How a contest is settled. hook: the computer's health is zeroed in two rounds. idle: the real sim and computer AI, no player input. giveup: the pause menu. */
 type How = 'hook' | 'idle' | 'giveup';
 
 async function fight(page: Page, how: How): Promise<void> {
@@ -70,7 +70,7 @@ async function fight(page: Page, how: How): Promise<void> {
     }
   } else if (how === 'idle') {
     for (let i = 0; i < 80; i++) {
-      const left = await page.evaluate<boolean>(`(() => { try { if (window.__TTE__.board.cardShown()) return false; window.__TTE__.arena.step(250); return true; } catch { return false; } })()`);
+      const left = await page.evaluate<boolean>(`(() => { try { if (window.__TTE__.board.cardShown()) return false; window.__TTE__.arena.stepLive(250); return true; } catch { return false; } })()`);
       await frames(page);
       if (!left) break;
     }
@@ -112,6 +112,12 @@ async function playToEnd(page: Page, run: Run, style: 'hunt' | 'quiet', cur: Cur
       attackerWins = mine ? how === 'hook' : how === 'idle';
       console.log(`fight ${String(run.fights + 1)}: round ${String(run.state.round)}, ${mine ? 'player' : 'computer'} attacks, settled by ${how}`);
       await fight(page, how);
+      if (how === 'idle') {
+        // A fight left to the sim: read who is still on the board rather than assume it.
+        const now = JSON.parse((await saved(page)) ?? '{"pieces":[]}') as { pieces: number[][] };
+        attackerWins = now.pieces.some((p) => p[0] === m.pieceId);
+        console.log(`  real sim result: the ${mine ? 'player' : 'computer'} (attacker) ${attackerWins ? 'won' : 'lost'}`);
+      }
       playMove(run, m, attackerWins);
       await pause(page, 450);
       if (await cardShown(page)) await hold(page, 'Space');
