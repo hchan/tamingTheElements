@@ -6,8 +6,9 @@ import { NUMBER_H_MIN } from './combo-anchor';
 import { cutNumberFadeOf } from './cut-numbers';
 import { hudText, type HudFlags } from './hud-ctx';
 import { HUD_TEXT } from './hud-depths';
+import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 
-/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters and each other (DMGNUM-1). */
+/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs and each other (DMGNUM-1). */
 export class HudNumbers {
   /** Pooled texts, created on first use: one per damage-number slot. */
   private texts: (Phaser.GameObjects.Text | undefined)[] = [];
@@ -80,6 +81,7 @@ export class HudNumbers {
     if (call && callUp) avoid.push(call);
     model.callUp = callUp;
     const total = model.numbers.length;
+    const orbs = this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
     // Oldest first, so a newer number moves clear of an older one and an older number never jumps.
     for (let k = 0; k < total; k++) {
       const i = (model.nextSlot + k) % total;
@@ -108,9 +110,11 @@ export class HudNumbers {
       this.shift[i * 2] = moved.x - p.x;
       this.shift[i * 2 + 1] = moved.y - baseY;
       const at = clampNumber(moved.x, moved.y, halfW, h, frame, avoid);
-      t.setPosition(at.x, at.y).setAlpha(numberAlpha(n.age) * dim * cutNumberFadeOf(this.scene.registry, at.y - h, at.y)).setVisible(true);
+      // A number over an orb row is drawn under it, and under whatever already sits there.
+      const y = orbs ? at.y + orbDrop(orbs, at.x - halfW, at.y - h, halfW * 2, h, ORB_CLEAR_GAP, [...this.obstacles.slice(0, this.obstacleCount), ...avoid]) : at.y;
+      t.setPosition(at.x, y).setAlpha(numberAlpha(n.age) * dim * cutNumberFadeOf(this.scene.registry, y - h, y)).setVisible(true);
       const r = (this.obstacles[this.obstacleCount] ??= { x: 0, y: 0, w: 0, h: 0 });
-      bottomCentreRect(r, at.x, at.y, halfW, h);
+      bottomCentreRect(r, at.x, y, halfW, h);
       this.obstacleCount++;
     }
   }

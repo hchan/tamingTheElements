@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
-import { resolutionOf } from '../boot/viewport';
-import { POP_RECTS_KEY, viewOfCamera } from '../hud/arcade-hud';
+import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
+import { POP_RECTS_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { ORB_RECTS_KEY, dropTextsBelowOrbs } from '../hud/orb-clear';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
 import { popFrame } from './hit-feel';
 import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
@@ -41,6 +42,14 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     const half = (p.text.displayHeight / 2) * k;
     return cutNumberFadeOf(scene.registry, sy - half, sy + half);
   };
+  const frame = { x: 0, y: 0, w: 0, h: 0 };
+  /** The HUD draws the magic orbs over the arena, so a number crossing them is drawn under them (no orbs: nothing moves). */
+  const clearOrbs = (): void => {
+    const orbs = (scene as { registry?: Phaser.Data.DataManager }).registry?.get(ORB_RECTS_KEY) as HudRect[] | undefined;
+    if (!orbs) return;
+    const texts = [...nums, ...pops].filter((n) => n.live).map((n) => n.text);
+    if (texts.length > 0) dropTextsBelowOrbs(texts, orbs, viewOfCamera(scene.cameras.main, camView), hudFrame(viewWidth(scene), frame, viewHeight(scene)));
+  };
   const publish = (): void => {
     const registry = (scene as { registry?: Phaser.Data.DataManager }).registry;
     if (!registry) return;
@@ -54,6 +63,7 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     step(delta): boolean {
       const numsLive = stepNums(nums, delta);
       const popsLive = stepPops(pops, delta, popCutFade);
+      clearOrbs();
       publish();
       return numsLive || popsLive;
     },
