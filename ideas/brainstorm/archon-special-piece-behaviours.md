@@ -10,6 +10,7 @@ Source of the idea: Archon II. Chimeras switch ranged and melee, krakens' shots 
 
 ## Progress
 
+- 2026-12-23: Firebird abort for in-flight shots built dark (`abortShots`, window 6 ticks estimate, behind `CAST_ABORT_ENABLED`; see [firebird-abort-shots-dark-1223](../done/firebird-abort-shots-dark-1223.md)).
 - 2026-12-10: the three dark quirk flags are documented in FUN-DESIGN 2.33 and pinned by a test (see [archon-quirk-flags-doc](../done/archon-quirk-flags-doc.md)).
 - 2026-12-10: slice C view step done dark: `falloffAlphaPm` feeds `alphaPm` in the render view (see [projectile-falloff-view-alpha](../done/projectile-falloff-view-alpha.md)).
 
