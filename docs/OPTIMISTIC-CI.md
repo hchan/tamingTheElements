@@ -133,7 +133,7 @@ still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is 
 Fails there too: the merge stays and the message says pre-existing. Repo-test guard (2026-12-17, four cross-test reds landed that day):
 when the cheap check is green and the diff touches `tests/`, `docs/`, `ideas/`, `tools/ci` or `src/**/*.test.ts`, `merge:queue` also runs
 `vitest run --project repo --reporter=json`; on a failure it runs the same project on the pre-merge parent and resets main with exit **21**
-(`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). If every conflicted path is under `ideas/`, the bodies are unioned
+(`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). A whole-project run is capped at 900 s and retried once on timeout (worst case 30 min, plus the failing-file reruns); two timeouts keep the merge, log `UNVERIFIED repo tests: merge <sha> <subject> ...` and leave the same note in the coordinator's ready.md (`coord:show`). If every conflicted path is under `ideas/`, the bodies are unioned
 (one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
 
 Restarting the serial merge runner (`tools/ci/mq-runner.ts`): `sh tools/ci/mq-runner-stop.sh` touches `<mqDir>/mq-runner.stop`; the runner checks it at the top of a pass (never mid-merge), deletes it, logs `mq: runner stopped by stop file` and exits 0, so no in-flight merge loses its `mq: <branch> rc=N` line (SIGTERM is ignored during a merge).
