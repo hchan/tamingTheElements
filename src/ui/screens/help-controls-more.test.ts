@@ -19,6 +19,8 @@ describe('help controls (more)', () => {
       'Trap',
       'Element',
       'Cleanse',
+      'Bench Heal',
+      'Partner Cleanse',
       'Run Away / Run Towards',
       'Tag',
       'Tag 2',
@@ -29,7 +31,8 @@ describe('help controls (more)', () => {
     expect(rows[2]?.keys).toBe('2 or Enter');
     expect(rows[10]?.keys).toBe('V or -');
     expect(rows[11]?.keys).toBe('=');
-    expect(rows[14]?.keys).toBe('0');
+    expect(rows[12]?.keys).toBe('[');
+    expect(rows[16]?.keys).toBe('0');
   });
 
   it('names Tab beside the Run key only for Run', () => {
@@ -55,10 +58,11 @@ describe('help controls (more)', () => {
   });
 
   it('pins Player 2 keys', () => {
-    expect(P2_KEYS).toHaveLength(14);
+    expect(P2_KEYS).toHaveLength(16);
     expect(P2_KEYS[0]).toEqual({ action: 'Move', keys: 'I J K L' });
-    expect(P2_KEYS.slice(1).every((r) => r.chips?.length === 1 && r.chips[0] === r.keys)).toBe(true);
-    expect(P2_KEYS.map((r) => r.keys).join('')).toBe('I J K LUOYNTGBM;\'/.,');
+    const keyed = P2_KEYS.filter((r) => r.action !== 'Partner Cleanse');
+    expect(keyed.slice(1).every((r) => r.chips?.length === 1 && r.chips[0] === r.keys)).toBe(true);
+    expect(keyed.map((r) => r.keys).join('')).toBe('I J K LUOYNTGBM;\']/.,');
     expect(P2_KEYS.map((r) => r.action).slice(-3)).toEqual(['Run Away / Run Towards', 'Tag', 'Tag 2']);
   });
 
@@ -88,9 +92,9 @@ describe('help controls (more)', () => {
   it('appends Assist as the last row of each table when on, only when G is free', () => {
     const on = controlSections(DEFAULT_BINDINGS, true);
     expect(on[0]?.rows.at(-1)).toEqual({ action: 'Assist', keys: 'G', chips: ['G'] });
-    expect(on[0]?.rows.length).toBe(16);
+    expect(on[0]?.rows.length).toBe(18);
     expect(on[2]?.rows.at(-1)).toEqual({ action: 'Assist', keys: 'Flick the right stick' });
-    expect(on[2]?.rows.length).toBe(18);
+    expect(on[2]?.rows.length).toBe(19);
     // G taken by any action (here a movement action) hides the keyboard row but not the pad row.
     const taken = controlSections({ ...DEFAULT_BINDINGS, up: ['KeyG'] }, true);
     expect(taken[0]?.rows.some((r) => r.action === 'Assist')).toBe(false);
@@ -114,6 +118,7 @@ describe('help gamepad rows (more)', () => {
       'Element=Press the left stick',
       'Cleanse=Back',
       'Bench Heal=Button 17',
+      'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
       'Tag 2=Right bumper (with a partner this button is Dash)',
       'Run Away / Run Towards=Home (the guide button)',

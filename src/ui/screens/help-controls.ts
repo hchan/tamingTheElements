@@ -14,6 +14,9 @@ interface ControlSection {
   readonly rows: readonly ControlRow[];
 }
 
+/** The partner form of Cleanse (team games): the same button with Down held, on any input. */
+const PARTNER_CLEANSE_ROW: ControlRow = { action: 'Partner Cleanse', keys: 'With a partner, hold Down and press Cleanse' };
+
 /** Player 2's fixed keys (local two-player; not rebindable). Mirrors P2_BINDINGS in src/game/input/local-two.ts (a test pins it). */
 export const P2_KEYS: readonly ControlRow[] = [
   { action: 'Move', keys: 'I J K L' },
@@ -27,6 +30,8 @@ export const P2_KEYS: readonly ControlRow[] = [
   { action: 'Trap', keys: 'M', chips: ['M'] },
   { action: 'Element', keys: ';', chips: [';'] },
   { action: 'Cleanse', keys: "'", chips: ["'"] },
+  { action: 'Bench Heal', keys: ']', chips: [']'] },
+  PARTNER_CLEANSE_ROW,
   { action: 'Run Away / Run Towards', keys: '/', chips: ['/'] },
   { action: 'Tag', keys: '.', chips: ['.'] },
   { action: 'Tag 2', keys: ',', chips: [','] },
@@ -44,6 +49,7 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
   ['Trap', 'trap'],
   ['Element', 'elemental'],
   ['Cleanse', 'cleanse'],
+  ['Bench Heal', 'benchHeal'],
   ['Run Away / Run Towards', 'run'],
   ['Tag', 'slot3'],
   ['Tag 2', 'slot4'],
@@ -63,7 +69,8 @@ export function player1Rows(b: Bindings): readonly ControlRow[] {
     const keys = a === 'run' ? [...b[a].map(codeLabel), 'Tab'] : b[a].map(codeLabel);
     return { action, keys: keys.length > 0 ? keys.join(' or ') : 'unbound', chips: keys };
   });
-  return [{ action: 'Move (up, left, down, right)', keys: move }, ...rows];
+  const at = rows.findIndex((r) => r.action === 'Bench Heal') + 1;
+  return [{ action: 'Move (up, left, down, right)', keys: move }, ...rows.slice(0, at), PARTNER_CLEANSE_ROW, ...rows.slice(at)];
 }
 
 /** Player-facing words for a standard-mapping button (the Settings names are short codes such as LB or L3). */
@@ -115,13 +122,12 @@ export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly Contr
   const dirs = ['up', 'down', 'left', 'right'].map((id) => padButtonFor(o, id));
   const moved = dirs.some((b, i) => b !== 12 + i);
   const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
-  return [
-    { action: 'Move', keys: move },
-    ...PAD_HELP_ROWS.map(([action, id]) => ({
-      action,
-      keys: padWords(padButtonFor(o, id)) + (PAD_SHARED_NOTES[action] !== undefined ? ` (${PAD_SHARED_NOTES[action]})` : ''),
-    })),
-  ];
+  const rows: ControlRow[] = PAD_HELP_ROWS.map(([action, id]) => ({
+    action,
+    keys: padWords(padButtonFor(o, id)) + (PAD_SHARED_NOTES[action] !== undefined ? ` (${PAD_SHARED_NOTES[action]})` : ''),
+  }));
+  rows.splice(rows.findIndex((r) => r.action === 'Bench Heal') + 1, 0, PARTNER_CLEANSE_ROW);
+  return [{ action: 'Move', keys: move }, ...rows];
 }
 
 export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
