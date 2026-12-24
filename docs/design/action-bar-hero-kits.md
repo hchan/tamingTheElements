@@ -14,8 +14,7 @@ Player-facing words never include Classic, Arcade, ruleset or Capture; the third
   `?ff=barGroups` retired), the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
 - Live signature slot 3 (flag on): Ember Flutter (fiara), Bloat Slime (ishimi), Grave Tusks (pax), Ashen Maw (sindarosa), Rime Urchin
   (morblass), Brine Leech (curomo), Lava Crack (lavax, `LAVA_CRACK_ENABLED`).
-- Dark (flag off, sim written): Dust Devil (cyclonius), Stone Husk
-  (rokcore, `STONE_SHELL_ENABLED`). Live since SIM_VERSION 175: Gnarlroot (treenoc); live since SIM_VERSION 176: Resonance Chime (echo). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
+- Dark (flag off, sim written): none of the signature traps. Live since SIM_VERSION 175: Gnarlroot (treenoc); live since SIM_VERSION 176: Resonance Chime (echo); live since SIM_VERSION 177: Stone Husk (rokcore, `STONE_SHELL_ENABLED`). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
   (`TrapKind.minion`, `MINIONS_ENABLED = false`) is dark.
 - Not done: a sim slot model where Guard, Cleanse, Elemental and Weather are declared common slots, water's own common elemental,
   per-hero Charge/Dash, and the balance pass over the whole kit.
@@ -63,7 +62,7 @@ the live rows and first guesses (balance pass, S9) for dark rows.
 | lavax | fire | Lava Crack (Magma Vent): crack arms 30 ticks, erupts 22 in 112 px, lava pool 100 ticks | trap | 600, 1, none | Dash out, water or ice hardens it, Guard | live (`LAVA_CRACK_ENABLED`) |
 | sindarosa | fire | Ashen Maw: bite 18 damage, root 60 ticks, burning | trap | 550, 2, none | Cleanse removes the root, water douses, Dash before it closes | live |
 | pax | earth | Grave Tusks: 20 damage, stun clamped to the 60 tick combo cap | trap | 700, 1, none | Guard turns it to a stumble, Dash, soil heaves while arming | live |
-| rokcore | earth | Stone Husk: rock-crab blocks shots for 300 ticks, shell 40, no attack | minion | 650, 1, 6 hp | go around it, 40 damage breaks it, Charge shoves it | dark (`STONE_SHELL_ENABLED`) |
+| rokcore | earth | Stone Husk: rock-crab blocks shots for 300 ticks, shell 40, no attack | minion | 650, 1, 6 hp | go around it, 40 damage breaks it, Charge shoves it | live (`STONE_SHELL_ENABLED`, SIM_VERSION 177) |
 | treenoc | earth | Gnarlroot: rooted sapling whips within 140 px (8 every 50 ticks), roots a lingerer, 300 ticks | minion | 700, 2, 5 hp | fire burns it in 40 ticks, keep range, Cleanse frees the root | live (`GNARLROOT_ENABLED`, SIM_VERSION 175) |
 
 Rule for all rows: at most 2 live things per team, a visible countdown ring (`trap-life-pips.ts`), the thing dies on its owner's KO,

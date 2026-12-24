@@ -15,8 +15,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
-| `STONE_SHELL_ENABLED` | `src/core/data/arcade-traps.ts` | [signature-slot3-rokcore](../../ideas/brainstorm/signature-slot3-rokcore.md) | GO (64 seeds, max Rokcore +1.7 pp) | [rokcore-stone-shell-2v2-64seed](../../ideas/done/rokcore-stone-shell-2v2-64seed.md) | Flip with `ARCADE_AI_SHELL_ON`, SIM bump, goldens |
-| `ARCADE_AI_SHELL_ON` | `src/core/agents/scripted-ai/arcade-shell.ts` | [signature-slot3-rokcore](../../ideas/brainstorm/signature-slot3-rokcore.md) | GO (with `STONE_SHELL_ENABLED`) | [rokcore-stone-shell-balance-measure](../../ideas/done/rokcore-stone-shell-balance-measure.md) | Flipped live at SIM_VERSION 169 |
 | `ARCADE_AI_SLIME_RANGED_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [signature-slot3-ishimi](../../ideas/done/signature-slot3-ishimi.md) | not measured | [ishimi-slime-vs-ranged-dark-1223](../../ideas/done/ishimi-slime-vs-ranged-dark-1223.md) | Dark AI band (112-300 px); needs a balance measure, then flip, SIM bump, goldens |
 | `ARCADE_AI_STRIKE_MINION_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [archon-adept-minion-foundation](../../ideas/brainstorm/archon-adept-minion-foundation.md) | not measured | [minion-ai-strike-foe-minion-dark-1223](../../ideas/done/minion-ai-strike-foe-minion-dark-1223.md) | Dark minion AI rule; flips with `MINIONS_ENABLED` go-live, SIM bump, goldens |
 
