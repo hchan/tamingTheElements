@@ -115,6 +115,12 @@ export function twoPlayerSpot(team: 0 | 1, readoutTop: number): NoticeSpot {
   return team === 0 ? { x: NOTICE_INSET_X, y, originX: 0 } : { x: LOGICAL_WIDTH - NOTICE_INSET_X, y, originX: 1 };
 }
 
+/** A refusal line's height (24 px bold and its outline) with air. */
+const NOTICE_ROW = 38;
+
+/** Local two-player: the bottom edge of Player 1's centred stun/silence line, its own row above both refusal lines. */
+export const twoPlayerStunY = (readoutTop: number): number => readoutTop - NOTICE_GAP - NOTICE_ROW;
+
 /** A two-player line, which says whose it is. */
 export const playerLine = (team: 0 | 1, line: string): string => `Player ${String(team + 1)}: ${line}`;
 

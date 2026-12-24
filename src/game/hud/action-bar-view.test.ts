@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
+import { readoutTop } from './bar-groups';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { hudFrame } from './arcade-hud';
 import { elementalEffect } from '../platform/ability-text';
@@ -82,7 +83,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   const view = { tick: 100, actionBar: () => state.bar, arcade: () => opts.arcade, forEachStatus: (_id: number, f: (s: { id: number; startTick: number; expireTick: number }) => void) => { (opts.statuses ?? []).forEach(f); } } as unknown as RenderView;
   const v = new ActionBarView(scene, view, (c) => { emitted.push(c); }, 0, undefined, opts.styled ?? false, opts.place);
   return {
-    v, gfx, images, texts, emitted, frames, state,
+    v, gfx, images, texts, emitted, frames, state, scene, view,
     click: (x: number, y: number, world = { x, y }): void => { handler?.({ x, y, worldX: world.x, worldY: world.y }); },
     hover: (x: number, y: number): void => { mover?.({ x, y, worldX: x, worldY: y }); },
     hasHandler: (): boolean => handler !== undefined,
@@ -306,6 +307,20 @@ describe('silence banner (cast-lock)', () => {
     const r = rig({ bar: bar(), arcade: ar(), statuses: [{ id: StatusId.dazed, startTick: 80, expireTick: 130 }] });
     r.v.update();
     expect(banner(r)).toBeUndefined();
+  });
+  it('local two-player puts the line above Player 2\'s readout and the refusal lines; one player keeps it over the bar', () => {
+    const r = rig({ bar: bar(), arcade: ar(), statuses: silenced });
+    const y = (): number | undefined => {
+      r.v.update();
+      return r.texts.find((t) => t.visible && t.text.startsWith('SILENCED'))?.y;
+    };
+    const alone = y();
+    expect(alone).toBe(r.v.panelTop - 6);
+    const second = new ActionBarView(r.scene, r.view, () => undefined, 1, undefined, false, undefined, true);
+    // A refusal line is about 30 px high with its bottom 10 px above the readout.
+    expect(y()).toBeLessThanOrEqual(readoutTop(1) - 10 - 30);
+    second.destroy();
+    expect(y()).toBe(alone);
   });
   it('keeps the stun line when stunned and silenced', () => {
     const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });
