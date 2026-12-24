@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: low
 added: 2026-12-24
 ---
@@ -14,3 +14,6 @@ State in the go-live brief template that the flag-on and flag-off arms run the s
 
 ## Test
 A repo test over the brief template or measure tool that rejects unequal arm seed counts.
+
+## Outcome
+`balance:compare` (tools/sim/balance.ts `seedMismatchMessage`) refuses unequal seed counts or seed bases with exit 2 unless `--allow-seed-mismatch`; test: tests/repo/balance-gate.test.ts ('refuses unequal seed counts'). Sentence added to docs/BALANCE.md.
