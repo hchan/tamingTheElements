@@ -6,7 +6,7 @@ added: 2026-12-19
 
 # Delayed hyper S3: super.ts wiring (dark)
 
-Source: [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md), slice S3 of [docs/design/delayed-hyper.md](../../docs/design/delayed-hyper.md).
+Source: [mvc-team-meter-and-dhc](mvc-team-meter-and-dhc.md), slice S3 of [docs/design/delayed-hyper.md](../../docs/design/delayed-hyper.md).
 
 Wire the chain call site in `src/core/sim/systems/arcade/super.ts` behind `DELAYED_HYPER_ENABLED` (stays false). No SIM_VERSION bump;
 goldens and baselines byte-identical; flag-on path covered by unit tests only (`arcade/super-dhc.test.ts`).

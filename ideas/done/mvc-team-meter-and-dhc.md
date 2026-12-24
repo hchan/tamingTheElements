@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 sim: yes (team meter in SimState.teams; SIM_VERSION bump) | size: large | design decided 2026-12-14, see docs/design/delayed-hyper.md
 priority: medium
@@ -30,3 +30,7 @@ Progress (2026-12-23 (delayed-hyper-s9-s10-help-shot-1223)): S9 and S10 done: Gu
 Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): checked. Delayed hyper is live (S7 flip, SIM_VERSION 174) with S9 Guide card and S10 shot done. The AI chain rule exists (delayed-hyper-s4-ai-chain-1220) but `ARCADE_AI_HYPER_CHAIN_ON` is still false (`src/core/agents/scripted-ai/arcade-hyper-chain.ts:11`; AI hyper chain match test fc62245b6). Real next slice: S8 AI flip (flip `ARCADE_AI_HYPER_CHAIN_ON`, SIM_VERSION bump, goldens, balance:compare). The team hyper (three heroes at once) and the shared team meter levels have no slice and stay design-only.
 
 Decision 2026-12-23 (team-hyper-close-1224): no separate team hyper and no shared team meter levels will be built. D8 in docs/design/delayed-hyper.md already defines the team hyper as the three-link chained super, which is live with its banner. Heroes casting at the same time would need more than one super slot per team, for little gain: a full chain already spends all three bars, and the supers share one stun cap. Name rule: "team hyper" means the chain; simultaneous casting, if it returns, is the "all-out super". Reopen only if assists are live and playtests find the chain lacking. The unmerged data commit 2eaf453749 is not to be rescued. Only the AI flip is left: ai-hyper-chain-knob-override-1224, then ai-hyper-chain-flip-1224.
+
+## Outcome
+
+Closed 2026-12-24. The delayed hyper chain is live for players (SIM_VERSION 174) with its Guide card. No separate team hyper or team meter levels will be built. Only the AI flip is left, in ai-hyper-chain-flip-1224.
