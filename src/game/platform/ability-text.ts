@@ -31,10 +31,10 @@ const ONE_ONLY_LINE = ONE_ONLY.length === 0 ? '' : ` ${new Intl.ListFormat('en-G
 export const COMMON_EFFECT = {
   dash: `Burst of speed along your aim. Safe from hits on ticks ${String(DASH_INVULN_FROM)} to ${String(DASH_INVULN_TO)}: dodge a shot for meter.`,
   guard: `Blocks hits but ${String(GUARD_CHIP_PM / 10)}% still chips through and drains your guard. Press just before a hit (${String(PARRY_TICKS)} ticks) to parry; block-stun ${String(BLOCK_STUN_TICKS)} ticks.`,
-  charge: 'Rush at the foe and stun them on touch. Not invulnerable: a foe who sees it coming can hit you.',
-  super: 'Spends a bar of hyper meter. The hero unleashes a strike band across the stage. Meter fills as you deal and take damage. Late in a round, hold it with a full meter to hit every enemy.',
+  charge: 'Melee heroes only. Rush at the foe and stun them on touch. Not invulnerable: a foe who sees it coming can hit you.',
+  super: 'Spends a bar of hyper meter. Each hero has their own: a beam, a whirl around them, quake rings or a tidal wave. Meter fills as you deal and take damage. Late in a round, hold it with a full meter to hit every enemy.',
   trap: `Use your hero's trap. Most are set just ahead and wait for a foe; some move, or follow you. A team can have up to ${String(TRAP_TEAM_MAX)} out at once.${ONE_ONLY_LINE}`,
-  cleanse: 'Ends your own roots and slows. The same for every hero, and it plays out in your hero\'s element.',
+  cleanse: 'Ends your own roots, slows, burn, venom, bleed and shock. With a partner, hold Down to cleanse them instead.',
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
   tag: 'Swap in a team-mate, who strikes on entry. Benched heroes slowly heal.',
   snag: `Some heroes throw a rope that roots a foe for ${secs(SNAG_ROOT_TICKS)}. A guarding foe wastes it; fire and the Sun burn it away.`,
@@ -42,7 +42,7 @@ export const COMMON_EFFECT = {
 
 /** What the hero's own two attack boxes do (the exact moves differ per hero; the Guide lists them). */
 export const HERO_EFFECT = {
-  primary: 'Your hero\'s main attack. You turn to face the foe on their own; hold a direction to aim by hand.',
+  primary: 'Your hero\'s main attack. Your hero turns to face the foe; hold a direction to aim by hand.',
   secondary: 'Your hero\'s second attack, with its own cooldown. The shape differs per hero.',
 } as const;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, createMatch, step } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, characterId, createMatch, step } from '@core/index';
 import { P2_BINDINGS } from '../../game/input/local-two';
 import { DEFAULT_BINDINGS, codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
@@ -26,10 +26,10 @@ describe('help controls list every live key', () => {
       const row = rowsOf(title).find((r) => r.action === 'Partner Cleanse');
       expect(row?.keys, title).toMatch(/hold Down and press Cleanse/);
     }
-    const team = [{ character: 'fiara' as const, xp: 0 }, { character: 'treenoc' as const, xp: 0 }];
+    const [one, two] = [{ character: characterId('fiara'), xp: 0 }, { character: characterId('treenoc'), xp: 0 }];
     const w = createMatch({
       simVersion: SIM_VERSION, seed: 1, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
-      chapter: 1, difficulty: 1, p1: team, p2: team,
+      chapter: 1, difficulty: 1, p1: [one, two], p2: [one, two],
     });
     for (let i = 0; i < 100; i++) step(w, [0, 0]);
     const events = step(w, [(Cmd.cleanse | Cmd.down), 0]);

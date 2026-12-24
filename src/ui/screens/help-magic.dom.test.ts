@@ -70,12 +70,12 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
   });
 
   it('keeps the Cleanse lesson', () => {
-    expect(cleanseLesson()).toBe('Cleanse. Shake off roots and slows. About ten seconds to be ready again.');
+    expect(cleanseLesson()).toBe('Cleanse. Shake off roots, slows, burn, venom, bleed and shock. About ten seconds to be ready again.');
   });
 
   it('keeps the Element ability intro and the root words', () => {
     expect(elementIntro()).toBe("One extra button, set by the hero's element. Always ready on its own cooldown.");
-    expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit. You cannot walk until it wears off.');
+    expect(statusWordCards().map((c) => c.word)).not.toContain('FREEZE');
     expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
     expect(statusText('NO SNAG')).toBe('Rope-proof for a short while after being snagged, so you cannot be roped again yet.');
   });
@@ -111,7 +111,7 @@ describe('Help and Guide with the magic switch on', () => {
 
   it("says what Cleanse costs and how soon it is ready, from the spell's data", () => {
     const spell = MAGIC_SPELLS[MagicSpell.Cleanse];
-    expect(cleanseLesson()).toBe(`Cleanse. Shake off roots and slows. It costs ${String(orbsOf(MagicSpell.Cleanse))} orb and is ready again in ${secsOf(spell.lockTicks)}.`);
+    expect(cleanseLesson()).toBe(`Cleanse. Shake off roots, slows, burn, venom, bleed and shock. It costs ${String(orbsOf(MagicSpell.Cleanse))} orb and is ready again in ${secsOf(spell.lockTicks)}.`);
     expect(cleanseLesson()).not.toContain('ten seconds');
   });
 
@@ -120,7 +120,7 @@ describe('Help and Guide with the magic switch on', () => {
   });
 
   it('shows a Freeze root under FREEZE, not SNAGGED', () => {
-    expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit or a Freeze. You cannot walk until it wears off.');
+    expect(statusText('FREEZE')).toBe('Rooted by a Freeze. You cannot walk until it wears off.');
     expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
   });
 
