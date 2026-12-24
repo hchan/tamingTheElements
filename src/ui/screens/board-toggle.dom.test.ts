@@ -11,7 +11,7 @@ afterEach(() => {
 const RACES = ['sindarosa', 'rokcore', 'lavax'] as CharacterId[];
 const LEVELS = [{ value: '1', label: 'Level 1' }];
 // Mirrors BOARD_MENU_OPTION (src/game/app/board-menu-option.ts, covered by its own test); ui may not import game/app.
-const SPEC = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight' };
+const SPEC = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight', subOn: 'Heroes are drawn for you; you face the computer' };
 
 const versus = (spec: typeof SPEC | null, onStart: (v: PickValues) => void = vi.fn(), board?: boolean): HTMLElement => {
   const page = arcadePickView({
@@ -88,8 +88,106 @@ describe('Board toggle', () => {
   });
 });
 
+const CHOICE_ROWS = ['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage'];
+const value = (id: string): string => (document.getElementById(id) as HTMLSelectElement).value;
+const radios = (id: string): HTMLButtonElement[] => [...(document.getElementById(id)?.parentElement?.querySelectorAll<HTMLButtonElement>('button.vsSegment') ?? [])];
+const radio = (id: string, v: string): HTMLButtonElement => radios(id).find((b) => b.dataset['value'] === v) as HTMLButtonElement;
+const start = (): HTMLButtonElement => document.getElementById('arcadeStart') as HTMLButtonElement;
+const random = (): HTMLButtonElement => document.getElementById('arcadeRandom') as HTMLButtonElement;
+const tick = (): void => { (box() as HTMLInputElement).click(); };
+const inertParts = (): boolean[] => ['.vsSide1', '.heroGrid', '.vsSide2'].map((q) => document.querySelector(q)?.closest('[inert]') !== null);
+const status = (): string => document.querySelector('.vsStage [role="status"]')?.textContent ?? '';
+
+describe('ticked Board locks the choices a board run ignores', () => {
+  it('disables the option rows and Random, and takes the team stacks and hero grid out of reach', () => {
+    versus(SPEC);
+    tick();
+    for (const id of CHOICE_ROWS) {
+      expect(radios(id).length, id).toBeGreaterThan(0);
+      expect(radios(id).every((b) => b.disabled), id).toBe(true);
+    }
+    expect(random().disabled).toBe(true);
+    expect(inertParts()).toEqual([true, true, true]);
+    expect((box() as HTMLInputElement).disabled).toBe(false);
+    expect(start().disabled).toBe(false);
+    expect(document.querySelector('a[href="#main"]')?.closest('[inert]')).toBeNull();
+  });
+
+  it('says what happens, announces it and calls the button Start', () => {
+    versus(SPEC);
+    tick();
+    expect(document.getElementById('boardToggleSub')?.textContent).toBe(SPEC.subOn);
+    expect(start().textContent).toBe('Start');
+    expect(status()).toBe(`Board on. ${SPEC.subOn}. The hero and match choices are off.`);
+    for (const id of ['arcadeStageHint', 'arcadeTeamHint', 'arcadeFightHint']) expect(document.getElementById(id)?.hidden, id).toBe(true);
+    tick();
+    expect(document.getElementById('boardToggleSub')?.textContent).toBe(SPEC.sub);
+    expect(start().textContent).toBe('Fight!');
+    expect(status()).toBe('Board off. Your choices are back.');
+  });
+
+  it('gives the earlier choices back when unticked', () => {
+    versus(SPEC);
+    radio('arcadeSize', '2').click();
+    radio('arcadeStage', 'fire').click();
+    const before = CHOICE_ROWS.map(value);
+    const heroes = ['arcadePlayer', 'arcadePartner', 'arcadeEnemy'].map(value);
+    tick();
+    radio('arcadeSize', '3').click();
+    tick();
+    expect(CHOICE_ROWS.map(value)).toEqual(before);
+    expect(['arcadePlayer', 'arcadePartner', 'arcadeEnemy'].map(value)).toEqual(heroes);
+    expect(radio('arcadeSize', '2').getAttribute('aria-checked')).toBe('true');
+    for (const id of CHOICE_ROWS) expect(radios(id).some((b) => b.disabled), id).toBe(false);
+    expect(random().disabled).toBe(false);
+    expect(inertParts()).toEqual([false, false, false]);
+  });
+
+  it('ignores the picker keys while ticked', () => {
+    versus(SPEC);
+    tick();
+    const cursor = (): number => [...document.querySelectorAll('.heroTile')].findIndex((t) => t.classList.contains('vsCursor1'));
+    const before = cursor();
+    const heroes = value('arcadePlayer');
+    for (const code of ['KeyD', 'KeyE', 'KeyQ']) document.body.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+    expect(cursor()).toBe(before);
+    expect(value('arcadePlayer')).toBe(heroes);
+    tick();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', bubbles: true }));
+    expect(cursor()).not.toBe(before);
+  });
+
+  it('starts with an empty hero slot, which still blocks the fight when unticked', () => {
+    const onStart = vi.fn();
+    const page = versus(SPEC, onStart);
+    const player = document.getElementById('arcadePlayer') as HTMLSelectElement;
+    player.value = '';
+    player.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(start().disabled).toBe(true);
+    page.querySelector('form')?.requestSubmit();
+    expect(onStart).not.toHaveBeenCalled();
+    tick();
+    expect(start().disabled).toBe(false);
+    page.querySelector('form')?.requestSubmit();
+    expect(onStart.mock.calls[0]?.[0]).toMatchObject({ board: true });
+    tick();
+    expect(start().disabled).toBe(true);
+  });
+
+  it('describes the computer side and hides the two-player key sheet when two players were chosen', () => {
+    versus(SPEC);
+    radio('arcadeMode', 'local').click();
+    tick();
+    expect(document.getElementById('arcadeIntro')?.textContent).toMatch(/^Fight the computer\./);
+    expect(document.getElementById('arcadeLocalHelp')?.hidden).toBe(true);
+    tick();
+    expect(document.getElementById('arcadeIntro')?.textContent).toMatch(/^Two players, same screen\./);
+    expect(document.getElementById('arcadeLocalHelp')?.hidden).toBe(false);
+  });
+});
+
 describe('isBoardOn', () => {
-  const spec = { id: 'boardOnBox', label: 'Board', sub: 'sub' };
+  const spec = { id: 'boardOnBox', label: 'Board', sub: 'sub', subOn: 'on' };
   it('is undefined without a spec', () => {
     expect(isBoardOn(document, null)).toBeUndefined();
     expect(isBoardOn(document, undefined)).toBeUndefined();

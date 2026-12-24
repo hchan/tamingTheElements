@@ -54,6 +54,14 @@
 #menu #arcadePick .vsOptGrid .vsBoardBody input {
   flex: none;
 }
+/* Board ticked: the choices it ignores are off (their buttons disabled; the stacks, grid and panel inert) and dimmed. */
+#menu #arcadePick .vsOptGrid .vsControl[data-locked] > label,
+#menu #arcadePick .vsOptGrid .vsControl[data-locked] .vsSegment,
+#menu #arcadePick .vsStage > [inert],
+#menu #arcadePick .vsRandom:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 #menu #arcadePick .vsFieldset > .vsStage {
   order: 6;
 }

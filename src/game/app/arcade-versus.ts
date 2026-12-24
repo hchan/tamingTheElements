@@ -244,10 +244,11 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
 
   const showPick = (): void => {
     show(pickScreenView((v) => {
-      const route = routeForStart(v as { readonly board?: boolean });
-      if (!isCompletePick(v)) return;
-      lastPick = parsePick(v);
-      if (route === 'board') startBoard(); else startBattle();
+      // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
+      const complete = isCompletePick(v);
+      if (complete) lastPick = parsePick(v);
+      if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard();
+      else if (complete) startBattle();
     }));
     listenEscape();
   };

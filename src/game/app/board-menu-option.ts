@@ -5,6 +5,13 @@ export interface BoardMenuOption {
   readonly label: string;
   /** One plain-words line beside the checkbox. */
   readonly sub: string;
+  /** The line while ticked: a board run draws both teams and the computer plays the other side. */
+  readonly subOn: string;
 }
 
-export const BOARD_MENU_OPTION: BoardMenuOption = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight' };
+export const BOARD_MENU_OPTION: BoardMenuOption = {
+  id: 'boardToggle',
+  label: 'Board',
+  sub: 'Move heroes on a board; each clash is a fight',
+  subOn: 'Heroes are drawn for you; you face the computer',
+};

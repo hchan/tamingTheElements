@@ -5,6 +5,8 @@ export interface BoardToggleSpec {
   readonly id: string;
   readonly label: string;
   readonly sub: string;
+  /** Replaces `sub` while ticked. */
+  readonly subOn: string;
 }
 
 /**
@@ -19,19 +21,24 @@ export function boardToggleRow(spec: BoardToggleSpec, on: boolean): HTMLElement 
   box.type = 'checkbox';
   box.id = spec.id;
   box.checked = on;
-  // Keep the picker's own change handler (hero sync) from seeing this field.
-  box.addEventListener('change', (e) => {
-    e.stopPropagation();
-  });
   const lab = el('label', undefined, spec.label);
   lab.htmlFor = spec.id;
-  const sub = el('span', undefined, spec.sub);
+  const sub = el('span', undefined, on ? spec.subOn : spec.sub);
   sub.id = `${spec.id}Sub`;
+  // Runs before the form's change handler, which locks or unlocks the other choices.
+  box.addEventListener('change', () => {
+    sub.textContent = box.checked ? spec.subOn : spec.sub;
+  });
   box.setAttribute('aria-describedby', sub.id);
   const body = el('span', 'vsBoardBody');
   body.append(box, sub);
   row.append(lab, body);
   return row;
+}
+
+/** What a screen reader hears when the toggle flips. */
+export function boardAnnouncement(spec: BoardToggleSpec, on: boolean): string {
+  return on ? `Board on. ${spec.subOn}. The hero and match choices are off.` : 'Board off. Your choices are back.';
 }
 
 /** The toggle's current state, or undefined when the screen shows none. */

@@ -63,6 +63,18 @@ describe('Versus start routing', () => {
     expect(h.fights).toBe(0);
   });
 
+  it('ticked Board starts the Board with no hero picked', () => {
+    mountVersus();
+    const player = host.querySelector('#arcadePlayer') as HTMLSelectElement;
+    player.value = '';
+    player.dispatchEvent(new Event('change', { bubbles: true }));
+    submit();
+    expect(host.querySelector('#battle')).toBeNull();
+    tickBoard(true);
+    submit();
+    expect(h.boards).toEqual([7]);
+  });
+
   it('Escape on the Board goes back to the menu', () => {
     const navigate = vi.fn();
     arcadeVersusScreen({ flags: FLAGS, now: () => 1, navigate, replays: { add: vi.fn() } }).mount(host);

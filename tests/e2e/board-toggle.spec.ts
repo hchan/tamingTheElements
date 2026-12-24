@@ -1,9 +1,10 @@
 import { mkdirSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { waitFor } from './support/wait';
 
 // Long gate (visual, needs the Phaser chunk; ideas/done/board-run-browser-check.md): with no URL flag a player ticks Board on
-// Versus, starts, lands on the Board scene, sees a contest's result card carry the same health as the caption, and Escape
+// Versus (which switches off the choices a board run ignores), starts, lands on the Board scene, sees a contest's result card carry the same health as the caption, and Escape
 // returns to the menu. Seed 7 (computed offline from src/core/board): the hook's contest is Lavax onto Durrok at (0,8); the
 // defender wins with 82 board health and the computer then moves without a fight.
 // Shots go to .scratch/shots/board-go-live/ (or $SHOT_DIR).
@@ -38,6 +39,16 @@ test('Versus with Board ticked opens the Board scene, the result card shows boar
   await expect(page.locator('#boardToggleSub')).toBeInViewport({ ratio: 1 });
   await shot(page, 'versus-unticked');
   await toggle.check();
+  // The choices a board run ignores are off and dimmed; the description says what happens and still sits on one line.
+  await expect(page.getByRole('radio', { name: 'Two players, same screen' })).toBeDisabled();
+  await expect(page.getByRole('radio', { name: '2v2 tag team' })).toBeDisabled();
+  await expect(page.locator('#arcadeRandom')).toBeDisabled();
+  await expect(page.locator('.vsStage .heroGrid')).toHaveAttribute('inert', '');
+  await expect(page.locator('#boardToggleSub')).toHaveText('Heroes are drawn for you; you face the computer');
+  expect((await page.locator('#boardToggleSub').boundingBox())?.height, 'one line').toBeLessThan(30);
+  const axe = await new AxeBuilder({ page }).analyze();
+  expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  await expect(page.locator('#arcadeStart')).toHaveText('Start');
   await shot(page, 'versus-ticked');
   await page.locator('#arcadeStart').click();
 
