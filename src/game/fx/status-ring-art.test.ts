@@ -56,6 +56,20 @@ describe('ring art path choice', () => {
     expect(art.path(5)).toBe('texture');
   });
 
+  it('freeze and daze plates are fetched only when their ring first draws, each once (was the plates-lazy e2e)', () => {
+    const f = fakeScene();
+    const art = createRingArt(f.scene, '/base');
+    expect(f.queued).toEqual([]);
+    art.path(5);
+    art.path(10);
+    art.path(5);
+    art.path(10);
+    expect(f.queued).toEqual([`${FREEZE}=/base/assets/img/fx/status/freeze.png`, `${DAZE}=/base/assets/img/fx/status/daze.png`]);
+    f.finish(FREEZE);
+    f.finish(DAZE);
+    expect([art.path(5), art.path(10)]).toEqual(['texture', 'texture']);
+  });
+
   it('stays procedural after a load error and never retries', () => {
     const f = fakeScene();
     const art = createRingArt(f.scene, '/');
