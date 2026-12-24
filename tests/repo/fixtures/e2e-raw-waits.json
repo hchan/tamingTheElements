@@ -39,7 +39,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 18
+    "expects": 16
   },
   "arcade-defence.spec.ts": {
     "poll": 0,
@@ -99,7 +99,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 11
+    "expects": 10
   },
   "arcade-weather.spec.ts": {
     "poll": 0,
