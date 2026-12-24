@@ -165,7 +165,8 @@ export function tourStageChip(stage: number, total: number, continues: number): 
   chip.append(a, ' ', b);
   Object.assign(chip.style, {
     position: 'absolute',
-    left: '8px',
+    right: '8px', // the action bar fills the bottom-left (ability names were hidden under the chip); its right end stays clear
+    textAlign: 'right',
     bottom: '8px',
     margin: '0',
     zIndex: '4',

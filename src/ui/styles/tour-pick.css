@@ -152,3 +152,9 @@ html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] :is(.t
 html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] > .heading {
   filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 8px #000);
 }
+
+/* Last defeat: Continue is disabled but the menu button style hid that, so it looked like a live button that did nothing. */
+#tourLost button.menuButton:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
