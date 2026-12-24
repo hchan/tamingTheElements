@@ -10,7 +10,9 @@ import {
   bonusTierLabel,
   type BonusElement,
   type BonusStageState,
+  type BonusTier,
 } from './bonus-stage-model';
+import type { BonusRewards } from './bonus-stage-store';
 
 const THEME: Readonly<Record<BonusElement, { readonly name: string; readonly barrel: string; readonly crystal: string }>> = {
   ice: { name: 'Ice', barrel: 'Frost barrel', crystal: 'Ice crystal' },
@@ -79,6 +81,21 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     if (bonusStageDone(state)) finish();
   });
   return { view: page, stop: () => { finished = true; stopTimer(); } };
+}
+
+/**
+ * Adds the medal just earned and the saved totals to the Tour's result card, above its buttons, in words. The Continue button
+ * takes the focus and is described by the card's lines, so a screen reader reads them with it.
+ */
+export function withBonusRewards(card: HTMLElement, tier: BonusTier, totals: BonusRewards): HTMLElement {
+  const earned = tier === 'none' ? 'No medal this time.' : `${bonusTierLabel(tier)} medal earned.`;
+  const medals = el('p', 'bonusMedals', `${earned} Medals so far: ${String(totals.gold)} gold, ${String(totals.silver)} silver, ${String(totals.bronze)} bronze.`);
+  const button = card.querySelector('#bonusContinue');
+  button?.parentElement?.before(medals);
+  const lines = [...card.querySelectorAll(':scope > p')];
+  lines.forEach((p, i) => { p.id = `bonusResultLine${String(i)}`; });
+  button?.setAttribute('aria-describedby', lines.map((p) => p.id).join(' '));
+  return card;
 }
 
 /** The result card text: tier word and score. */

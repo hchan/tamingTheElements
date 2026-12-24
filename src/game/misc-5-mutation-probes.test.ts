@@ -95,8 +95,8 @@ describe('board-power-banner probes', () => {
     expect(powerBannerSide([...six, pt(6)], [...six, pt(6)].map((p) => piece(p.x, 0)))).toBeUndefined();
   });
   it('text names the side', () => {
-    expect(powerBannerText(0)).toMatch(/^Player one/);
-    expect(powerBannerText(1)).toMatch(/^Player two/);
+    expect(powerBannerText(0)).toMatch(/^You hold /);
+    expect(powerBannerText(1)).toMatch(/^The computer holds /);
   });
   it('holds full alpha, fades over the last half second, ends at the duration', () => {
     expect(powerBannerFrame(POWER_BANNER_MS - 500, 0, 80, 80, false)?.alpha).toBeCloseTo(0.9);

@@ -23,13 +23,13 @@ describe('boardLine audit 1218al', () => {
     expect(boardLine({ kind: 'selected', hero: 'x', targets: 2 })).toBe('X selected, 2 targets.');
     expect(boardLine({ kind: 'step', hero: 'x', band: 'void' })).toBe('X moves to the Nexus.');
     expect(boardLine({ kind: 'contest', attacker: 'a', defender: 'b', band: 'air' })).toBe('A attacks B on air square.');
-    expect(boardLine({ kind: 'concede', side: 0 })).toBe('Player one concedes, player two wins.');
-    expect(boardLine({ kind: 'concede', side: 1 })).toBe('Player two concedes, player one wins.');
+    expect(boardLine({ kind: 'concede', side: 0 })).toBe('You concede, the computer wins.');
+    expect(boardLine({ kind: 'concede', side: 1 })).toBe('The computer concedes, you win.');
   });
   it('win lines', () => {
-    expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 1 })).toBe('Player two wins by wiping out the other team.');
-    expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 0 })).toBe('Player one wins by holding the Nexus.');
-    expect(boardLine({ kind: 'win', endedBy: 'concede', winner: 0 })).toBe('Player one wins by concession.');
-    expect(boardLine({ kind: 'win', endedBy: 'rounds' as never, winner: 1 })).toBe('Player two wins at the round limit.');
+    expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 1 })).toBe('The computer wins by wiping out the other team.');
+    expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 0 })).toBe('You win by holding the Nexus.');
+    expect(boardLine({ kind: 'win', endedBy: 'concede', winner: 0 })).toBe('You win by concession.');
+    expect(boardLine({ kind: 'win', endedBy: 'rounds' as never, winner: 1 })).toBe('The computer wins at the round limit.');
   });
 });

@@ -1,4 +1,5 @@
 import { heldCounts, type DrawPoint } from './board-draw';
+import { sideDoes } from './board-lines';
 import type { BoardState } from '../../core';
 import type { Rect } from './board-layout';
 
@@ -26,7 +27,7 @@ export function powerBannerSide(points: readonly DrawPoint[] | undefined, pieces
 }
 
 export function powerBannerText(side: 0 | 1): string {
-  return `${side === 0 ? 'Player one' : 'Player two'} holds every power point`;
+  return `${sideDoes(side, 'hold')} every power point`;
 }
 
 /** Pure banner frame: a strip across the upper third, fading out over the last `POWER_BANNER_FADE_MS`. Reduced motion keeps it static (no fade) until it ends. Undefined before the start and once over. */
