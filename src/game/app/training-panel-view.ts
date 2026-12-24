@@ -13,6 +13,7 @@ import {
 import { comboText, type ComboReadout } from './training-combo';
 import { drillText, type DrillProgress } from './training-drills';
 import { el } from '@ui/dom';
+import { abilityNameOfSprite } from '../hud/kit-names';
 
 interface TrainingPanelHandle {
   readonly root: HTMLElement;
@@ -61,13 +62,14 @@ export function clipRowsFor(clip: ClipSlot, request?: (request: ClipRequest) => 
   p.dataset.row = 'clipStatus';
   p.setAttribute('role', 'status');
   const toggle = clip.phase === 'recording'
-    ? { id: 'clipStop', label: 'Stop recording', req: 'stop' as const }
-    : { id: 'clipRecord', label: 'Record dummy', req: 'record' as const };
-  const buttons = [toggle, ...(clip.phase === 'ready' ? [{ id: 'clipClear', label: 'Clear clip', req: 'clear' as const }] : [])].map((c) => {
+    ? { id: 'clipStop', label: 'Stop recording' }
+    : { id: 'clipRecord', label: 'Record dummy' };
+  const buttons = [toggle, ...(clip.phase === 'ready' ? [{ id: 'clipClear', label: 'Clear clip' }] : [])].map((c) => {
     const b = el('button', 'trainingRow', c.label);
     b.type = 'button';
     b.dataset.row = c.id;
-    b.addEventListener('click', () => { request(c.req); });
+    // Read at click time: patchRows keeps one element for Record and Stop.
+    b.addEventListener('click', () => { request(b.dataset.row === 'clipStop' ? 'stop' : b.dataset.row === 'clipClear' ? 'clear' : 'record'); });
     return b;
   });
   return [p, ...buttons];
@@ -95,14 +97,13 @@ function comboLine(combo: ComboReadout | undefined): HTMLElement {
 
 function cancelLine(text: string): HTMLElement {
   const p = el('div', 'trainingCombo', text);
-  p.dataset.row = 'cancel';
-  p.setAttribute('role', 'status');
+  p.dataset.row = 'cancel'; // a per-tick countdown: not a live region
   return p;
 }
 
 function frameLine(fd: (FrameData & { readonly label?: string }) | undefined, row: string, who: string): HTMLElement {
   const text = frameDataText(fd);
-  const p = el('div', 'trainingFrameData', fd?.label ? `${who}${fd.label}: ${text}` : `${who}${text}`);
+  const p = el('div', 'trainingFrameData', fd?.label ? `${who}${abilityNameOfSprite(fd.label) ?? fd.label}: ${text}` : `${who}${text}`);
   p.dataset.row = row;
   p.setAttribute('role', 'status');
   return p;
@@ -120,6 +121,33 @@ function teamHyperLine(fd: FrameData): HTMLElement {
   p.dataset.row = 'frameDataTeamHyper';
   p.setAttribute('role', 'status');
   return p;
+}
+
+const keyOf = (n: Element): string => {
+  const row = n.getAttribute('data-row') ?? '';
+  return row === 'clipStop' ? 'clipRecord' : row;
+};
+
+/**
+ * Shows `next`, keeping the elements already on screen for the same row: keyboard focus stays where it is and the status
+ * lines are announced when their text changes (a freshly inserted live region is not).
+ */
+function patchRows(root: HTMLElement, next: readonly HTMLElement[]): void {
+  const old = new Map([...root.children].map((c) => [keyOf(c), c]));
+  const rows = next.map((n) => {
+    const o = old.get(keyOf(n));
+    if (!o) return n;
+    for (const a of o.getAttributeNames()) if (!n.hasAttribute(a)) o.removeAttribute(a);
+    for (const a of n.getAttributeNames()) if (o.getAttribute(a) !== n.getAttribute(a)) o.setAttribute(a, n.getAttribute(a) ?? '');
+    if (o.textContent !== n.textContent) o.textContent = n.textContent;
+    return o;
+  });
+  const focused = root.contains(document.activeElement) ? document.activeElement : null;
+  for (const c of [...root.children]) if (!rows.includes(c)) c.remove();
+  // A row already in place is never moved: moving a focused element drops its focus.
+  rows.forEach((n, i) => { if (root.children[i] !== n) root.insertBefore(n, root.children[i] ?? null); });
+  // Only "Clear clip" can vanish under the focus: hand it to the Record button.
+  if (focused && !focused.isConnected) root.querySelector<HTMLElement>('[data-row=clipRecord]')?.focus();
 }
 
 export const TRAINING_PANEL_ID = 'trainingPanel';
@@ -141,9 +169,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let drill: DrillProgress = { drill: undefined, best: 0, clears: 0 };
 
   function render(): void {
-    const active = document.activeElement;
-    const focused = active instanceof HTMLElement && root.contains(active) ? active.dataset.row : undefined;
-    root.replaceChildren(
+    patchRows(root, [
       ...trainingPanelRows(state).map((row) => {
         const b = el('button', 'trainingRow', rowText(row));
         b.type = 'button';
@@ -154,7 +180,6 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
           if (row.note) b.title = row.note;
         }
         b.addEventListener('click', () => { dispatch(pressAction(row)); });
-        if (row.id === focused) queueMicrotask(() => { b.focus(); });
         return b;
       }),
       frameLine(frameData, 'frameData', ''),
@@ -165,7 +190,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       cancelLine(cancel),
       ...clipRowsFor(clip, o.onClipRequest),
       ...drillRowsFor(drill, o.onDrillCycle),
-    );
+    ]);
   }
 
   function dispatch(action: TrainingPanelAction): void {

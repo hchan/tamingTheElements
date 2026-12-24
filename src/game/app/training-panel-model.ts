@@ -93,6 +93,7 @@ export type TrainingPanelAction =
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode }
   | { readonly type: 'cycleGhost' }
+  | { readonly type: 'ghostOff' }
   | { readonly type: 'setGhostReplays'; readonly replays: readonly ReplayChoice[] }
   | { readonly type: 'setGhostAvailable'; readonly available: boolean };
 
@@ -115,7 +116,7 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       id: 'dummyMode',
       label: 'Dummy',
       value: state.dummyMode,
-      valueLabel: DUMMY_MODE_LABELS[state.dummyMode],
+      valueLabel: state.ghost === 'off' ? DUMMY_MODE_LABELS[state.dummyMode] : `${DUMMY_MODE_LABELS[state.dummyMode]} (the ghost replaces it)`,
     },
     { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
     { kind: 'toggle', id: 'showInputs', label: INPUT_DISPLAY_LABEL, on: state.showInputs },
@@ -163,6 +164,8 @@ export function applyTrainingPanelAction(
       if (!next) return { state: { ...state, ghost: 'off', ghostReplayId: undefined }, resetRequested: false };
       return { state: { ...state, ghost: next.side, ghostReplayId: next.id }, resetRequested: false };
     }
+    case 'ghostOff':
+      return { state: state.ghost === 'off' ? state : { ...state, ghost: 'off' }, resetRequested: false };
     case 'setGhostReplays': {
       const keep = state.ghostReplayId !== undefined && action.replays.some((r) => r.id === state.ghostReplayId);
       return {

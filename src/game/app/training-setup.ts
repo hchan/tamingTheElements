@@ -1,4 +1,4 @@
-import type { Agent, Command } from '../../core';
+import { ALL_ABILITIES, Cmd, getCharacter, type Agent, type CharacterId, type Command } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -24,14 +24,23 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   readonly forceHitStun?: boolean;
 }
 
+/** The Counter dummy's attack button: its first ability that is not a self-buff (a buff would never hit back). */
+function counterCommand(hero: CharacterId): Command {
+  const second = getCharacter(hero).abilities[1];
+  const first = ALL_ABILITIES.find((d) => d.id === getCharacter(hero).abilities[0]);
+  return first?.kind === 'buff' && second !== undefined ? Cmd.secondary : Cmd.primary;
+}
+
 /** The Versus launch with the foe swapped for a TrainingDummy; nothing is recorded and no store is reachable. */
 export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunchOptions): ArenaLaunch {
-  const base = arcadeLaunch(parsePick({ ...DEFAULT_PICK, ...pick, level: 'easy' }), seed, {
+  const picked = parsePick({ ...DEFAULT_PICK, ...pick, level: 'easy' });
+  // No "Give up" in the pause menu: there is nothing to lose, Restart and Quit cover it.
+  const { onConcede: _concede, ...base } = arcadeLaunch(picked, seed, {
     ...o,
     record: false,
     replays: { add: () => Promise.resolve() },
   });
-  const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE);
+  const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE, counterCommand(picked.enemy));
   if (o.clip) dummy.loadClip(o.clip);
   if (o.ghost) dummy.setGhost(o.ghost);
   o.onDummy?.(dummy);

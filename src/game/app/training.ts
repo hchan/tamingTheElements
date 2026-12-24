@@ -10,7 +10,7 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
-import { cycleDrill, DrillTracker } from './training-drills';
+import { cycleDrill, DrillTracker, type Drill } from './training-drills';
 import { assistFrameData, LastCastTracker, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData } from './training-panel-model';
@@ -102,6 +102,7 @@ function attachViewProbes(
   const combos = new ComboTracker();
   const cancels = new CancelWindowTracker();
   let lastHits = 0;
+  let inCombo = false;
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
@@ -110,9 +111,16 @@ function attachViewProbes(
     const fd = casts.poll(view);
     if (fd) panel.setFrameData(fd, 0);
     const foeFd = foeCasts.poll(view);
-    if (foeFd) panel.setFrameData(foeFd, 1);
+    if (foeFd) {
+      panel.setFrameData(foeFd, 1);
+      drills.countered();
+    }
     const ar = view.arcade();
-    if (ar) panel.setCancel(cancelWindowText(cancels.update(0, ar.gameTick, ar.comboHits[0])));
+    if (ar) {
+      panel.setCancel(cancelWindowText(cancels.update(0, ar.gameTick, ar.comboHits[0])));
+      if (ar.comboHits[0] > 0 && !inCombo) drills.comboStarted();
+      inCombo = ar.comboHits[0] > 0;
+    }
     const combo = combos.poll(view);
     if (combo) {
       panel.setCombo(combo);
@@ -179,6 +187,11 @@ export function createTrainingPage(
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
   const drills = new DrillTracker();
+  const selectDrill = (next: Drill | undefined): void => {
+    drills.select(next);
+    panel.setDrill(drills.progress());
+    session?.setForceHitStun(next?.forceHitStun === true);
+  };
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
@@ -191,14 +204,19 @@ export function createTrainingPage(
       }
       history.setVisible(s.showInputs);
       motion.hidden = !s.showInputs;
+      // A drill holds only while the dummy does what it asks for.
+      const drill = drills.progress().drill;
+      if (drill && (s.dummyMode !== drill.dummy || s.ghost !== 'off')) selectDrill(undefined);
     },
     onClipRequest: (req) => { clips.request(req); },
     onDrillCycle: () => {
       const next = cycleDrill(drills.progress().drill);
-      drills.select(next);
-      panel.setDrill(drills.progress());
-      session?.setForceHitStun(next?.forceHitStun === true);
-      if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+      drills.select(undefined); // the dummy is set up first, so the change does not end the new drill
+      if (next) {
+        panel.dispatch({ type: 'ghostOff' });
+        panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+      }
+      selectDrill(next);
     },
     onReset: () => { session?.reset(); },
   });

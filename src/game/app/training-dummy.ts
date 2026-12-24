@@ -48,7 +48,8 @@ export class TrainingDummy implements Agent {
   private clipStart = 0;
   private ghost: Agent | undefined;
 
-  constructor(mode: DummyMode = 'stand') {
+  /** `counterCommand` is the attack `counter` presses (the foe's first ability that hits). */
+  constructor(mode: DummyMode = 'stand', private readonly counterCommand: Command = Cmd.primary) {
     this.mode = mode;
   }
 
@@ -98,7 +99,7 @@ export class TrainingDummy implements Agent {
       case 'guardAfterHit':
         return this.hitSeen ? Cmd.guard : NO_COMMAND;
       case 'counter':
-        return recovered ? Cmd.primary : NO_COMMAND;
+        return recovered ? this.counterCommand : NO_COMMAND;
       case 'dashAway': {
         if (view.opponent === undefined || !free) return NO_COMMAND;
         const away = view.self.x < view.opponent.x ? Cmd.left : Cmd.right;
