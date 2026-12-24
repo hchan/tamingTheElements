@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TRAP_BOX_PX, TrapKind } from '@core/index';
+import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
 import { SWARM_MOTES, SWARM_RX, SWARM_RY, TAG_PIPS, moteAt, moteCount, paintMoteSwarm, paintSwarmTag, tagLit } from './mote-swarm-paint';
 import { paintTrap } from './trap-paint';
 import { trapPhase, type TrapPhase } from './trap-fx';
@@ -25,12 +25,34 @@ describe('Mote Swarm cloud', () => {
     }
   });
 
+  it('draws ragged darts, not round beads: no pale disc and no stick tail', () => {
+    const r = draw(at(10));
+    let colour = -1;
+    for (const c of [...r.under, ...r.glow]) {
+      if (c.fn === 'fillStyle') colour = c.args[0] as number;
+      if (c.fn === 'fillCircle' && colour !== 0x0a0604) expect(c.args[2] as number).toBeLessThanOrEqual(2);
+      if (c.fn === 'lineStyle') expect(c.args[0] as number).toBeLessThanOrEqual(2);
+    }
+    const motes = r.under.filter((c) => c.fn === 'fillCircle').length;
+    expect(r.under.filter((c) => c.fn === 'fillPath').length).toBe(motes * 4); // dark rim and body, two halves each
+  });
+
+  it('never shows a mote where the swarm cannot touch: the cloud stays inside the touch reach', () => {
+    const reach = TRAP_BOX_PX / 2 + TRAP_TRIGGER_PX;
+    for (let tick = 0; tick < 600; tick += 3) {
+      for (const [x, y] of heads(draw(at(tick)).under)) {
+        expect(Math.abs(x - 100 - TRAP_BOX_PX / 2)).toBeLessThanOrEqual(reach);
+        expect(Math.abs(y - 200 - TRAP_BOX_PX / 2)).toBeLessThanOrEqual(reach);
+      }
+    }
+  });
+
   it('splits the cloud by orbit depth: every mote is drawn once, behind or in front', () => {
     const near = recordGfx();
     paintMoteSwarm(near.gfx, near.gfx, 128, 228, at(10), 1, COL, true);
     const back = draw(at(10));
-    const behind = back.under.filter((c) => c.fn === 'fillCircle').length / 2;
-    const inFront = near.calls.filter((c) => c.fn === 'fillCircle').length / 4; // one graphics takes both layers
+    const behind = back.under.filter((c) => c.fn === 'fillCircle').length; // one haze per mote
+    const inFront = near.calls.filter((c) => c.fn === 'fillCircle').length / 2; // one graphics takes both layers: haze and pinprick
     expect(behind).toBeGreaterThan(0);
     expect(inFront).toBeGreaterThan(0);
     expect(behind + inFront).toBe(SWARM_MOTES);

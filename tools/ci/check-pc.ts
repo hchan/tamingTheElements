@@ -49,6 +49,7 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   const q = (xs: readonly string[]): string => xs.map(shellQuote).join(' ');
   const pnpm = 'corepack pnpm exec';
   const steps = ['corepack pnpm typecheck']; // the command merge:queue runs
+  if (changed.some((p) => p.startsWith('src/') || p === '.dependency-cruiser.cjs')) steps.push('corepack pnpm depcruise'); // merge:queue runs it too
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
   const tests = [...new Set([...live.filter((p) => TESTABLE.test(p)), ...mqAddTests(live, listTests)])];
