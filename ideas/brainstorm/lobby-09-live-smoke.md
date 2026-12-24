@@ -44,3 +44,7 @@ Merged 2026-12-10: lobby-live-match-join-flag-owner-run
 3. `pnpm online:live-match --lobby-join` runs one host/guest join (2 frames); it prints `lobby-join: OK`.
 4. Client-sent frames stay at or under 150/s total. Add `--trace` only for debugging (redacts tokens).
 5. Report both results back; then close this idea. The live run is shared with lobby-10b-live-screenshot-and-join-accept.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: no lobby or live-match commit on main since 2026-12-19. Offline runner and join variant are done; the live 12-run pass and the OPEN slices above are all blocked on `TTE_RELAY_URL` and the backend session. Next slice: none for a builder.

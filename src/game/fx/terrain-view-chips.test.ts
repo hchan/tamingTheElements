@@ -66,6 +66,18 @@ describe('terrain view (fake scenes)', () => {
     expect(m.hud.made.some((o) => o.kind === 'text' && o.text === 'FIRE x2' && o.visible)).toBe(true);
   });
 
+  // Unit twin of tests/e2e/arcade-terrain.spec.ts "backdrop = [fire, water, earth, air][stage - 1], one word label per patch" (e2e-trophy-move-arcade-view-1223).
+  it.each([[1, 'fire'], [2, 'water'], [3, 'earth'], [4, 'air']] as const)('stage %i draws the %s backdrop with one label per patch', (stage, backdrop) => {
+    const m = mount();
+    m.arcade.stage = stage;
+    m.feed(1);
+    m.frame();
+    const st = m.state();
+    expect(st).toMatchObject({ stage, backdrop, patches: 2 });
+    expect(st.labels).toHaveLength(2);
+    expect(st.labels.every((l) => l.length > 2)).toBe(true);
+  });
+
   it('chip plates and words draw under every fighter layer (lowest -0.6), word above its plate, on all four stages (qa-r40)', () => {
     for (const stage of [1, 2, 3, 4]) {
       const m = mount();
@@ -164,6 +176,15 @@ describe('terrain view (fake scenes)', () => {
       // The chip is centred on its patch whatever its width (the element icon widened it past 100).
       expect((plain.state().chips[1]?.x ?? 0) + (plain.state().chips[1]?.w ?? 0) / 2).toBe(1740);
       expect(plain.state().view).toMatchObject({ x: 0, w: 1920 });
+    });
+
+    it('at the right wall the chip stays at least CHIP_MARGIN inside the view (terrain-chips-water.spec edge-right)', () => {
+      const m = mount({ camera: cam(640, 1), patches: [0, 300, 80, 80, 1840, 500, 80, 80], y: 600, x: 900 });
+      m.frame();
+      const v = m.state().view;
+      const c = m.state().chips[1];
+      expect(v.x + v.w).toBe(1920);
+      expect((c?.x ?? 0) + (c?.w ?? 0)).toBeLessThanOrEqual(v.x + v.w - CHIP_MARGIN);
     });
 
     it('in the punch zoom (1.15) every shown chip is inside the narrower view', () => {

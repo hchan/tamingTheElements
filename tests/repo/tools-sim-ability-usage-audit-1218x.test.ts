@@ -9,21 +9,21 @@ describe("ability-usage exact real-run values (audit 1218x)", () => {
 
   it("per-slot casts, hits, damage and verdict for the first three races", () => {
     expect(rows.map((r) => [r.race, r.slot, r.ability, r.casts, r.hits, r.verdict])).toEqual([
-      ["curomo", 0, "ice-shock", 56, 53, "ok"],
-      ["curomo", 1, "entangling-vines", 16, 11, "ok"],
-      ["cyclonius", 0, "tornado", 15, 11, "ok"],
-      ["cyclonius", 1, "wind-cone", 185, 145, "overused"],
-      ["echo", 0, "entangling-vines", 19, 19, "ok"],
-      ["echo", 1, "hurricane", 21, 113, "ok"],
-    ]); // re-recorded at SIM_VERSION 169 (Dust Devil live)
-    expect(rows.map((r) => Math.round(r.damage * 100) / 100)).toEqual([1449.34, 443.01, 0, 2216.66, 1003.2, 898.33]);
+      ["curomo", 0, "ice-shock", 73, 69, "ok"],
+      ["curomo", 1, "entangling-vines", 20, 16, "ok"],
+      ["cyclonius", 0, "tornado", 14, 8, "ok"],
+      ["cyclonius", 1, "wind-cone", 171, 134, "overused"],
+      ["echo", 0, "entangling-vines", 24, 23, "ok"],
+      ["echo", 1, "hurricane", 27, 121, "ok"],
+    ]); // re-recorded at SIM_VERSION 176 (Resonance Chime live); was 169 (Dust Devil live)
+    expect(rows.map((r) => Math.round(r.damage * 100) / 100)).toEqual([1886.87, 648.1, 0, 2052.63, 1214.4, 1053.48]);
   });
 
   it("per-race move counters", () => {
     expect([...moves.values()].map((m) => [m.race, m.matches, m.ticks, m.dashes, m.parries, m.guards, m.weather, m.charges])).toEqual([
-      ["curomo", 2, 8153, 32, 6, 0, 0, 13],
-      ["cyclonius", 2, 8227, 28, 1, 1, 0, 0],
-      ["echo", 2, 10690, 48, 6, 2, 0, 20],
+      ["curomo", 2, 10589, 44, 6, 2, 0, 19],
+      ["cyclonius", 2, 7969, 17, 0, 0, 0, 0],
+      ["echo", 2, 12868, 67, 1, 2, 0, 29],
     ]);
   });
 });

@@ -14,4 +14,4 @@ Result (measurement, 2026-12-10): verdict GO for 1v1 (measured); 2v2 NOT measure
 - Style finding unchanged (report only).
 
 Gaps left: the 64-seed 2v2 on/off pair (rerun with flags on and off, same tree, SEEDS=64, then compare via --baseline); whether the kite is worth enabling given it adds about nothing in 1v1.
-Parent: [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md).
+Parent: [signature-slot3-treenoc](signature-slot3-treenoc.md).

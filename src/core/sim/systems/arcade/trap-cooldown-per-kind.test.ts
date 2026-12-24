@@ -32,7 +32,7 @@ describe('trapCooldownTicks per dark kind', () => {
     const thorn = hero === GNARL_OWNER; // Gnarlroot keeps its own positional flag
     expect(trapCooldownTicks(s, 0, thorn, { [hero]: true })).toBe(ticks);
     expect(trapCooldownTicks(s, 0, false, { [hero]: false })).toBe(TRAP_COOLDOWN_TICKS);
-    expect(trapCooldownTicks(s, 0)).toBe(hero === 'pax' || hero === 'lavax' || hero === 'sindarosa' || hero === 'morblass' || hero === 'curomo' || hero === 'cyclonius' ? ticks : TRAP_COOLDOWN_TICKS); // defaults: every dark flag is off (lavax lava since 167, pax tusks live since 161, sindarosa maw since 162, morblass urchin since 163, curomo leech since 165, cyclonius devil since 169)
+    expect(trapCooldownTicks(s, 0)).toBe(hero === 'pax' || hero === 'lavax' || hero === 'sindarosa' || hero === 'morblass' || hero === 'curomo' || hero === 'cyclonius' || hero === 'treenoc' || hero === 'echo' ? ticks : TRAP_COOLDOWN_TICKS); // defaults: every dark flag is off (lavax lava since 167, pax tusks live since 161, sindarosa maw since 162, morblass urchin since 163, curomo leech since 165, cyclonius devil since 169)
     // the lock window ends TRAP_CAST_TICKS after the cast, whatever the cooldown
     s.arcade[ArcadeE.trapReadyAt] = now(s) + ticks;
     expect(inTrapRecovery(s, 0, thorn, { [hero]: true })).toBe(true);

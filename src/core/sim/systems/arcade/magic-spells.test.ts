@@ -74,6 +74,10 @@ describe('magic spend gates (M3)', () => {
     }
   });
 
+  it('Ember costs 1000 with a 750-tick lock (retune magic-ember-retune-1223: 2000 cost fiara -6.4 pp with magic on)', () => {
+    expect(MAGIC_SPELLS[MagicSpell.Ember]).toEqual({ cost: 1000, lockTicks: 750 });
+  });
+
   it('Gale lock is 1750 ticks: with a full pool a second Gale is refused until then', () => {
     expect(MAGIC_SPELLS[MagicSpell.Gale].lockTicks).toBe(1750);
     const w = duel(['cyclonius'], true, 'pax');

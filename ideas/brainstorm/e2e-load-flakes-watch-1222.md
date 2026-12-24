@@ -48,3 +48,7 @@ Newest run 1692962 failed arcade-pan (KO camera punch test). Idle-PC check: `pnp
 ## Progress 2026-12-23 (records retired)
 
 arcade-trap and perf were clean in all 6 completed important runs (e11fccc..1692962), so their known-red records are closed (`status: fixed`, closedBy 1692962). arcade-defence stays open (flaky 4, failed 1 of 6) but no longer counts toward the important set (redMaxSec 0, see nightly-set-drop-p2-known-red-1223); it runs in the weekly rest run.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+The two follow-ups named above are done on main: the arcade-pan KO punch flake fix (f6fb5b628, arcade-pan-ko-punch-flake-1223) and the guard-break 20x stress (fabac058a, arcade-defence-guard-break-flake-1223; guard-break was also fixed earlier in c6511461b). The arcade-pan/arcade-defence counts above predate those fixes. Real next slice: recount only from nightly slots after f6fb5b628 (arcade-pan, arcade-defence, arcade-tag, arcade) and close their known-red entries when 5 slots are clean; no builder work until those nightly runs exist.

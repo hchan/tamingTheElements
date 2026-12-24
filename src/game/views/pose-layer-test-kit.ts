@@ -40,6 +40,11 @@ export class FakeImage {
   setBlendMode(): this { return this; }
   destroyed = false;
   destroy(): void { this.destroyed = true; }
+  /** The Phaser 4 filter surface HeroShade drives (only used when the rig reports a WebGL renderer). */
+  enableFilters(): this { return this; }
+  readonly colorMatrix = { reset: () => undefined, brightness: () => undefined };
+  readonly shadeFilter = { active: false, colorMatrix: this.colorMatrix };
+  readonly filters = { internal: { addColorMatrix: () => this.shadeFilter } };
 }
 
 export interface Rig {
@@ -51,7 +56,7 @@ export interface Rig {
   readonly loads: string[];
   readonly done: Map<string, () => void>;
 }
-export function rig(): Rig {
+export function rig(webgl = false): Rig {
   const missing = new Set<string>();
   const loads: string[] = [];
   const done = new Map<string, () => void>();
@@ -70,6 +75,7 @@ export function rig(): Rig {
       start: () => undefined,
     },
     cameras: { main: { shakeEffect: shake } },
+    sys: { game: { renderer: { type: webgl ? 2 : 1 } } },
   } as unknown as Phaser.Scene;
   return { images, scene, shake, missing, loads, done };
 }
@@ -103,10 +109,10 @@ export interface Harness {
 
 export function harness(
   opts: {
-    arcade?: boolean; reduced?: boolean; vx?: number; vy?: number; sheets?: SheetsManifest; missing?: string[]; sprite?: string; foeX?: number; outX?: number; heroX?: number;
+    arcade?: boolean; reduced?: boolean; vx?: number; vy?: number; sheets?: SheetsManifest; missing?: string[]; sprite?: string; foeX?: number; outX?: number; heroX?: number; webgl?: boolean;
   } = {},
 ): Harness {
-  const { scene, images, shake, missing, loads, done } = rig();
+  const { scene, images, shake, missing, loads, done } = rig(opts.webgl === true);
   for (const k of opts.missing ?? []) missing.add(k);
   const c = char({ ...(opts.sprite === undefined ? {} : { sprite: opts.sprite }), ...(opts.heroX === undefined ? {} : { x: opts.heroX, px: opts.heroX }) });
   const foe = opts.foeX === undefined ? undefined : char({ id: 2, team: 1, x: opts.foeX, px: opts.foeX });

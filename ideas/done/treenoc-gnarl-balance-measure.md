@@ -14,4 +14,4 @@ Result (measurement, 2026-12-10): verdict GO on balance. Flipping the flag moves
 - The 2v2 baseline is stale flag-off: flag off at 64 seeds already differs from arcade-2v2-baseline by 5.4pp for zephra (48.9 -> 54.3) and -4.5 for quarrak, -4.1 pax, -2.9 durrok. So 64-seed flag-on vs baseline shows zephra +5.9 and quarrak -5.1, both mostly baseline drift or 8-seed noise, not Gnarlroot. Re-record the 2v2 baseline (with a stated reason) before the flip.
 - Treenoc win rates: 1v1 41.3 -> 44.0 (+2.7pp), 2v2 8 seeds 48.4 -> 52.7, 2v2 64 seeds 47.8 -> 50.7 (flag-off to flag-on).
 - Note: a first attempt was killed by SIGTERM (exit 143, another session's process cleanup); rerun cleanly, results above are the rerun.
-Remaining: flag flip with SIM_VERSION bump, re-recorded goldens and baselines, true lingers memory, painter, AI rule, Help text. Parent: [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md).
+Remaining: flag flip with SIM_VERSION bump, re-recorded goldens and baselines, true lingers memory, painter, AI rule, Help text. Parent: [signature-slot3-treenoc](signature-slot3-treenoc.md).

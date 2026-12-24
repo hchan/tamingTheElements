@@ -17,3 +17,7 @@ Try a foe that dashes past the caller (dash ticks 2..7 are invulnerable), a foe 
 ## Test
 
 tests/repo/arcade-assist-script.test.ts: expect run.ended to contain AssistEnd.hit.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: filed today by assist-golden-script-1223 (09ed3ff98, merged 6755efc64); the hit case is still not reached and nothing on main since changes that. Next slice unchanged: try a dashing foe, a hitscan/piercing foe, or a Hyalia/3v3 layout in `tools/gen/arcade-assist.ts`.
