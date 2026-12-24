@@ -17,11 +17,15 @@ import { tagSlot } from './tag-slot';
 import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
 import { groupSlots, readoutTop } from './bar-groups';
+import { twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
+
+/** Scenes that also carry Player 2's readout (local two-player): Player 1's stun line goes above it there. */
+const twoPlayerScenes = new WeakSet<Phaser.Scene>();
 
 /** Phaser renderer for the bar. Call `update()` each frame; clicks go to `emit` as Commands. */
 export class ActionBarView extends ActionBarSlotArt {
@@ -61,7 +65,8 @@ export class ActionBarView extends ActionBarSlotArt {
     super(scene, styled, mirror);
     this.back = scene.add.graphics().setDepth(98);
     this.gfx = scene.add.graphics().setDepth(100);
-    if (!mirror) {
+    if (mirror) twoPlayerScenes.add(scene);
+    else {
       scene.input.on('pointerdown', this.onPointer);
       scene.input.on('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -296,7 +301,8 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   destroy(): void {
-    if (!this.mirror) {
+    if (this.mirror) twoPlayerScenes.delete(this.scene);
+    else {
       this.scene.input.off('pointerdown', this.onPointer);
       this.scene.input.off('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -399,7 +405,9 @@ export class ActionBarView extends ActionBarSlotArt {
       0, 0, '',
       crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
     ).setDepth(104).setOrigin(0.5, 1);
-    this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(this.panelTop - 6)).setScale(this.box.scale);
+    // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them.
+    const bottom = twoPlayerScenes.has(this.scene) ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) : this.panelTop - 6;
+    this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(bottom)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
   }
 

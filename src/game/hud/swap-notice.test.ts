@@ -1,7 +1,7 @@
 import { Cmd, SwapBlock } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { arcadeAvatar, AVATAR_SIZE, mainBar, sideOffset } from './bars';
-import { NOTICE_INSET_X, NOTICE_MS, NOTICE_SPOT, chargeNotice, elementalNotice, noticeAlpha, playerLine, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue, twoPlayerSpot } from './swap-notice';
+import { NOTICE_INSET_X, NOTICE_MS, NOTICE_SPOT, chargeNotice, elementalNotice, noticeAlpha, playerLine, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue, twoPlayerSpot, twoPlayerStunY } from './swap-notice';
 
 describe('notice spots', () => {
   it('a single player keeps the line where it was', () => {
@@ -13,6 +13,10 @@ describe('notice spots', () => {
     expect(twoPlayerSpot(1, 565)).toEqual({ x: 1280 - NOTICE_INSET_X, y: 555, originX: 1 });
     expect(playerLine(0, 'Hold Super')).toBe('Player 1: Hold Super');
     expect(playerLine(1, 'Hold Super')).toBe('Player 2: Hold Super');
+  });
+
+  it('local two-player gives the stun line its own row above the refusal lines', () => {
+    expect(twoPlayerStunY(565)).toBe(517);
   });
 });
 
