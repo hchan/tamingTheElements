@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import type Phaser from 'phaser';
-import { PieceLabelPool, paintItems } from './board-paint';
-import { itemStyle, type DrawItem } from '../app/board-draw';
+import { PieceLabelPool, paintItems, paintOverlay } from './board-paint';
+import type { DrawItem } from '../app/board-draw';
 import { labelColor, type PieceLabel } from '../app/board-piece-label';
 
 interface FakeText {
@@ -30,7 +30,20 @@ function fakeText(): FakeText {
 function fakeScene() {
   const made: FakeText[] = [];
   const text = vi.fn(() => { const t = fakeText(); made.push(t); return t; });
-  return { scene: { add: { text } } as unknown as Phaser.Scene, made, text };
+  const faces: ReturnType<typeof fakeImage>[] = [];
+  const image = vi.fn((_x: number, _y: number, key: string) => { const f = fakeImage(key); faces.push(f); return f; });
+  const installed = new Set<string>();
+  const textures = { exists: (k: string) => installed.has(k) };
+  return { scene: { add: { text, image }, textures } as unknown as Phaser.Scene, made, text, faces, image, installed };
+}
+
+function fakeImage(key: string) {
+  const f = {
+    key, size: 0, x: 0, y: 0, visible: true, destroyed: false,
+    setDepth: () => f, setTexture: (k: string) => { f.key = k; return f; }, setDisplaySize: (w: number) => { f.size = w; return f; },
+    setPosition: (x: number, y: number) => { f.x = x; f.y = y; return f; }, setVisible: (v: boolean) => { f.visible = v; return f; }, destroy: () => { f.destroyed = true; },
+  };
+  return f;
 }
 
 function fakeGfx() {
@@ -38,12 +51,13 @@ function fakeGfx() {
   const rec = (name: string) => vi.fn((...a: unknown[]) => { calls.push(`${name}(${a.join(',')})`); return g; });
   const g = {
     clear: rec('clear'), fillStyle: rec('fillStyle'), fillRect: rec('fillRect'), fillEllipse: rec('fillEllipse'),
-    lineStyle: rec('lineStyle'), strokeRect: rec('strokeRect'), strokeEllipse: rec('strokeEllipse'),
+    lineStyle: rec('lineStyle'), strokeRect: rec('strokeRect'), strokeEllipse: rec('strokeEllipse'), fillCircle: rec('fillCircle'),
+    beginPath: rec('beginPath'), moveTo: rec('moveTo'), lineTo: rec('lineTo'), closePath: rec('closePath'), fillPath: rec('fillPath'), strokePath: rec('strokePath'),
   };
   return { g: g as unknown as Phaser.GameObjects.Graphics, m: g, calls };
 }
 
-const label = (id: number, text: string, color: string): PieceLabel => ({ pieceId: id, cx: 10 * id, cy: 20 * id, text, color, ring: 0x112233, size: 40 });
+const label = (id: number, text: string, color: string): PieceLabel => ({ pieceId: id, cx: 10 * id, cy: 20 * id, text, color, side: 0, ring: 0x112233, size: 40 });
 
 describe('PieceLabelPool', () => {
   it('reuses Text objects across frames', () => {
@@ -92,7 +106,29 @@ describe('PieceLabelPool', () => {
     expect(made[1]).toMatchObject({ text: 'TID', color: labelColor(1), x: 20, y: 40 });
     expect(m.lineStyle).toHaveBeenCalledWith(2, 0x112233, 1);
     expect(m.strokeEllipse).toHaveBeenCalledTimes(2);
-    expect(m.strokeEllipse).toHaveBeenCalledWith(10, 20, 40, 40, 24);
+    expect(m.strokeEllipse).toHaveBeenCalledWith(10, 20, 30, 30, 24);
+  });
+
+  it('shows the installed portrait instead of the letters, and the letters again if the art is gone', () => {
+    const { scene, made, faces, image, installed } = fakeScene();
+    const pool = new PieceLabelPool(scene);
+    const { g } = fakeGfx();
+    const withArt: PieceLabel = { ...label(1, 'FIA', '#fff'), portrait: 'map:fiaraLarge' };
+    const face = 'board:face:map:fiaraLarge:0:34';
+    installed.add('map:fiaraLarge').add(face);
+    pool.sync(g, [withArt]);
+    pool.sync(g, [withArt]);
+    expect(image).toHaveBeenCalledTimes(1);
+    expect(made).toHaveLength(0);
+    expect(faces[0]).toMatchObject({ key: face, size: 34, x: 10, y: 20, visible: true });
+    installed.clear();
+    pool.sync(g, [withArt]);
+    expect(faces[0]?.visible).toBe(false);
+    expect(made[0]).toMatchObject({ text: 'FIA', visible: true });
+    pool.sync(g, []);
+    expect(made[0]?.visible).toBe(false);
+    pool.destroy();
+    expect(faces[0]?.destroyed).toBe(true);
   });
 
   it('destroy destroys every Text and empties the pool', () => {
@@ -112,37 +148,76 @@ describe('paintItems', () => {
   const point: DrawItem = { kind: 'point', rect, color: 0xaa0000, element: 'fire' };
   const piece: DrawItem = { kind: 'piece', rect, color: 0x00bb00, text: 'x 1', pieceId: 1, side: 0 };
 
-  it('clears first, then fills a point inset as a square with its outline', () => {
+  it('clears first, then draws a point as a diamond with its element mark and four corner wedges', () => {
     const { g, m, calls } = fakeGfx();
     paintItems(g, [point]);
-    const st = itemStyle(point);
-    const d = 50 * st.inset;
     expect(calls[0]).toBe('clear()');
-    expect(m.fillStyle).toHaveBeenCalledWith(0xaa0000, st.alpha);
-    expect(m.fillRect).toHaveBeenCalledWith(100 + d, 200 + d, 50 - 2 * d, 50 - 2 * d);
-    expect(m.fillEllipse).not.toHaveBeenCalled();
-    expect(m.lineStyle).toHaveBeenCalledWith(3, st.outline, 1);
-    expect(m.strokeRect).toHaveBeenCalledWith(100 + d, 200 + d, 50 - 2 * d, 50 - 2 * d);
-  });
-
-  it('fills a piece as an inset ellipse with the side outline', () => {
-    const { g, m } = fakeGfx();
-    paintItems(g, [piece]);
-    const st = itemStyle(piece);
-    const d = 50 * st.inset;
-    expect(m.fillStyle).toHaveBeenCalledWith(0x00bb00, 1);
-    expect(m.fillEllipse).toHaveBeenCalledWith(125, 225, 50 - 2 * d, 50 - 2 * d, 24);
-    expect(m.strokeEllipse).toHaveBeenCalledWith(125, 225, 50 - 2 * d, 50 - 2 * d, 24);
+    expect(m.fillPath).toHaveBeenCalledTimes(6);
     expect(m.fillRect).not.toHaveBeenCalled();
-    expect(m.lineStyle).toHaveBeenCalledWith(3, 0x24202c, 1);
+    expect(m.fillEllipse).not.toHaveBeenCalled();
   });
 
-  it('draws cursor white and target in its own colour as stroked rects only', () => {
+  it('draws side 0 as a round token and side 1 as a shield, each with an ink outline', () => {
+    const round = fakeGfx();
+    paintItems(round.g, [piece]);
+    expect(round.m.fillStyle).toHaveBeenCalledWith(0x00bb00, 1);
+    expect(round.m.fillEllipse).toHaveBeenCalledWith(125, 225, 45, 45, 32);
+    expect(round.m.strokeEllipse).toHaveBeenCalledWith(125, 225, 45, 45, 32);
+    expect(round.m.fillPath).not.toHaveBeenCalled();
+    const shield = fakeGfx();
+    paintItems(shield.g, [{ ...piece, side: 1 }]);
+    expect(shield.m.fillEllipse).not.toHaveBeenCalled();
+    expect(shield.m.fillPath).toHaveBeenCalledTimes(2);
+    expect(shield.m.strokePath).toHaveBeenCalledTimes(1);
+    expect(shield.m.moveTo).toHaveBeenCalledWith(125 - 0.46 * 45 * 1.07, 225 - 0.46 * 45 * 1.07);
+  });
+
+  it('grows the selected token and frames its square in gold, just outside it', () => {
+    const main = fakeGfx();
+    paintItems(main.g, [piece], 1);
+    expect(main.m.fillRect).toHaveBeenCalledWith(100, 200, 50, 50);
+    const [, , d] = main.m.strokeEllipse.mock.calls[0] ?? [];
+    expect(d).toBeCloseTo(45 * 1.08);
+    const over = fakeGfx();
+    paintOverlay(over.g, [piece], 1);
+    expect(over.m.lineStyle).toHaveBeenLastCalledWith(4.2 * 0.625, 0xf2c14e, 1);
+    expect(over.m.strokeRect).toHaveBeenLastCalledWith(97.1875, 197.1875, 55.625, 55.625);
+    paintOverlay(over.g, [piece]);
+    expect(over.calls.at(-1)).toBe('clear()');
+  });
+
+  const target: DrawItem = { kind: 'target', rect, color: 0x654321 };
+
+  it('draws a frame and dot on an empty target, and only the frame on a power point so its element shows', () => {
+    const empty = fakeGfx();
+    paintItems(empty.g, [target]);
+    expect(empty.m.fillEllipse).toHaveBeenCalledTimes(1);
+    expect(empty.m.strokeRect).toHaveBeenCalledTimes(1);
+    const held = fakeGfx();
+    paintItems(held.g, [point, target]);
+    expect(held.m.strokeRect).toHaveBeenCalledTimes(1);
+    expect(held.m.fillEllipse).not.toHaveBeenCalled();
+  });
+
+  it('badges a contest target with crossed swords in the overlay, not in the board graphics', () => {
+    const main = fakeGfx();
+    paintItems(main.g, [piece, target]);
+    expect(main.m.fillCircle).not.toHaveBeenCalled();
+    expect(main.m.strokeRect).not.toHaveBeenCalled();
+    const over = fakeGfx();
+    paintOverlay(over.g, [piece, target]);
+    expect(over.m.fillCircle).toHaveBeenCalledWith(150 - 19 * 0.625, 200 + 19 * 0.625, 17 * 0.625);
+    expect(over.m.strokePath).toHaveBeenCalledTimes(4);
+    const empty = fakeGfx();
+    paintOverlay(empty.g, [target]);
+    expect(empty.calls).toEqual(['clear()']);
+  });
+
+  it('draws the cursor as a white frame', () => {
     const { g, m } = fakeGfx();
-    paintItems(g, [{ kind: 'cursor', rect, color: 0x123456 }, { kind: 'target', rect, color: 0x654321 }]);
-    expect(m.lineStyle).toHaveBeenNthCalledWith(1, 3, 0xffffff, 1);
-    expect(m.lineStyle).toHaveBeenNthCalledWith(2, 3, 0x654321, 1);
-    expect(m.strokeRect).toHaveBeenCalledTimes(2);
+    paintItems(g, [{ kind: 'cursor', rect, color: 0x123456 }]);
+    expect(m.lineStyle).toHaveBeenNthCalledWith(1, 3.125, 0xffffff, 1);
+    expect(m.strokeRect).toHaveBeenCalledWith(100, 200, 50, 50);
     expect(m.fillStyle).not.toHaveBeenCalled();
   });
 

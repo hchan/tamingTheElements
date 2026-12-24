@@ -12,19 +12,24 @@ vi.mock('../a11y/announcer', async (orig) => ({
 
 import { Board } from './Board';
 import { newBoardRun } from '../app/board-run';
+import { gfxStub } from './board-scene-testkit';
 
 describe('Board scene announcer', () => {
   it('a board-line event sets the caption and speaks once; shutdown removes the listener and destroys the Text', () => {
     const handlers = new Map<string, (line: string) => void>();
-    const text = { setText: vi.fn(), destroy: vi.fn() };
-    const gfx = { clear: vi.fn(), destroy: vi.fn(), setDepth: () => gfx };
+    const textStub = () => {
+      const t = { setText: vi.fn(), destroy: vi.fn(), setFontSize: () => t, setPosition: () => t, setWordWrapWidth: () => t, setOrigin: () => t };
+      return t;
+    };
+    const text = textStub(); // the caption: the first Text the Board makes
+    let made = 0;
     const events = {
       once: vi.fn(),
       on: vi.fn((ev: string, fn: (line: string) => void) => { handlers.set(ev, fn); }),
       off: vi.fn((ev: string) => { handlers.delete(ev); }),
     };
     const scene = new Board();
-    Object.assign(scene, { add: { graphics: () => gfx, text: () => text }, input: { keyboard: { on: vi.fn(), off: vi.fn() } }, events, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
+    Object.assign(scene, { add: { graphics: gfxStub, text: () => (made++ === 0 ? text : textStub()) }, textures: { exists: () => false }, input: { keyboard: { on: vi.fn(), off: vi.fn() } }, events, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
     scene.create(newBoardRun(1));
 
     handlers.get('board-line')?.('Player one to move.');

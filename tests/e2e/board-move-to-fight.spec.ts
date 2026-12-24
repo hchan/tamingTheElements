@@ -10,8 +10,8 @@ import { waitFor, waitForArena } from './support/wait';
 // Wispera) is given up from the pause menu, which counts as a loss and returns to the board.
 // A direction counts only while the key is HELD across a frame (taps shorter than a frame are ignored by the scene), and a
 // key held past REPEAT_MS (250 ms) steps again, so each step is: down, two frames, up, two frames.
-// Shots go to .scratch/board-demo/ (or $SHOT_DIR).
-const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-demo';
+// Shots go to .scratch/shots/board-look/ (or $SHOT_DIR).
+const DIR = process.env['SHOT_DIR'] ?? '.scratch/shots/board-look';
 const raf2 = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';
 
 async function hold(page: Page, keys: string[]): Promise<void> {
@@ -53,6 +53,14 @@ async function backOnBoard(page: Page): Promise<void> {
   await expect(page.locator('#game canvas'), 'one canvas').toHaveCount(1);
 }
 
+/** Saves a shot of the canvas after two more frames, and attaches it to the report. */
+async function shot(page: Page, name: string): Promise<void> {
+  await page.evaluate(raf2);
+  mkdirSync(DIR, { recursive: true });
+  const body = await page.locator('#game canvas').screenshot({ path: `${DIR}/${name}.png` });
+  await test.info().attach(name, { body, contentType: 'image/png' });
+}
+
 /** The card stays at least 300 ms, then any key returns to the grid. */
 async function dismissCard(page: Page): Promise<void> {
   await page.evaluate('window.__cardAt = performance.now()');
@@ -72,10 +80,13 @@ test('board: move a piece into a contest, fight it in the Arena, the result card
   await page.evaluate('window.__TTE__.settled()');
   const live = page.locator('#liveRegion');
 
+  await shot(page, 'board-opening');
+
   // Side 0: cursor (4,4) to Fiara (0,0), select, two squares down, confirm.
   await walk(page, ['ArrowLeft', 'ArrowUp'], 4);
   await hold(page, ['Space']);
   await expect(live, 'Fiara is selected').toContainText('Fiara selected', { timeout: 5000 });
+  await shot(page, 'board-selected');
   await walk(page, ['ArrowDown'], 2);
   await hold(page, ['Space']);
   await expect(live, 'Fiara stepped').toContainText('Fiara moves to', { timeout: 5000 });
@@ -103,6 +114,7 @@ test('board: move a piece into a contest, fight it in the Arena, the result card
   await hold(page, ['Space']);
   await expect(live, 'Fiara is selected for the attack').toContainText('Fiara selected', { timeout: 8000 });
   await walk(page, ['ArrowDown'], 3);
+  await shot(page, 'board-selected-contest');
   // The Board's live region goes away with the flash when the Arena takes over, so keep every line it says.
   await page.evaluate(`window.__said = []; new MutationObserver(() => window.__said.push([...document.querySelectorAll('#liveRegion, #liveRegionAssertive')].map((n) => n.textContent).join(' '))).observe(document.body, { subtree: true, childList: true, characterData: true })`);
   await hold(page, ['Space']);
@@ -140,6 +152,7 @@ test('board: move a piece into a contest, fight it in the Arena, the result card
 
   // The contest ended side 0's turn: the computer moves again once the card is gone, then the cursor answers.
   await expect(live, 'the computer moved after the card').toContainText('Cyclonius moves to', { timeout: 8000 });
+  await shot(page, 'board-mid-game');
   const before = await line(page);
   await hold(page, ['ArrowDown']);
   await expect.poll(() => line(page), { timeout: 5000, message: 'the cursor moves after the card' }).not.toBe(before);
