@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { SimEventKind } from '@core/index';
-import { ev } from '../a11y/a11y-event-kit';
+import { SimEventKind, type SimEvent } from '@core/index';
 import { LOCAL_SIDE_KEY, eventsFor, localSideOf, teamFor } from './local-side';
+
+/** Built here, not with the a11y kit: src/game/platform (tests too) may import only core and itself. */
+const ev = (kind: SimEvent['kind'], fields: Partial<SimEvent> = {}): SimEvent => ({ kind, tick: 1, sourceId: 0, ...fields }) as SimEvent;
 
 const scene = (value: unknown) => ({ registry: { get: (k: string) => (k === LOCAL_SIDE_KEY ? value : undefined) } });
 
