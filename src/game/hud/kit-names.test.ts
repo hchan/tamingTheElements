@@ -107,9 +107,9 @@ describe('signatureTrapName, remaining five', () => {
       for (const h of heroes) expect(signatureTrapName(h, flags), `${flag} ${h}`).toBe(h === owner ? name : undefined);
     }
   });
-  it('default flags name only pax, sindarosa, fiara, ishimi, cyclonius morblass and treenoc (live); the six-flag object names nothing', () => {
+  it('default flags name only pax, sindarosa, fiara, ishimi, cyclonius, morblass, treenoc and echo (live); the six-flag object names nothing', () => {
     for (const h of heroes) {
-      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : h === 'cyclonius' ? 'Dust Devil' : h === 'treenoc' ? 'Gnarlroot' : undefined);
+      expect(signatureTrapName(h)).toBe(h === 'pax' ? 'Grave Tusks' : h === 'sindarosa' ? 'Ashen Maw' : h === 'fiara' ? 'Ember Flutter' : h === 'ishimi' ? 'Bloat Slime' : h === 'morblass' ? 'Rime Urchin' : h === 'cyclonius' ? 'Dust Devil' : h === 'treenoc' ? 'Gnarlroot' : h === 'echo' ? 'Resonance Chime' : undefined);
       expect(signatureTrapName(h, off)).toBeUndefined();
     }
   });

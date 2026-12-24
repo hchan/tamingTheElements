@@ -76,3 +76,7 @@ Verdict: NO-GO. Two heroes move 5.0 pp or more (win rate on minus off, measureme
 | vortigal | 46.3 | 43.8 | -2.5 |
 
 The other 17 heroes move under 2.4 pp. Totals: end reasons off ko 17663, stalemate 1, timeout 0; on ko 17664, stalemate 0, timeout 0. Mean match length 8253 ticks off, 8074 on. Fire-vs-water element cell 0.438 off, 0.402 on. Raw JSON: `.scratch/assist-s16-balance-measure-1219/t2-{off,on}.json` (gitignored, in the builder worktree). 3v3 was not run (WP was 2v2); `ASSIST_ENABLED` in docs/design/dark-flags.md stays "Not measured/NO-GO". Next: tune Zephra and Ishimi assist partners or the AI call rule, or accept that the 5 pp bar is within noise for 1472-game samples (a 128-seed repeat would tell), then 3v3.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+Stale: the "Unblocked ... Next: run the four commands with `--seeds 64` on the PC" line. The 2v2 64-seed run is done on the Mac (dbdb5366b, assist-s16-progress-1223): NO-GO, zephra +5.2 and ishimi +5.1. Only 3v3 was not run, and `gpu:submit` cannot run a tsx sim job, so the "on the PC" route does not exist (`pnpm balance:pc` from 898b4d518 covers balance:compare only). Real next slice: a 128-seed 2v2 repeat (to see if the two heroes are noise) or a tune of the assist AI call rule for zephra/ishimi; 3v3 afterwards. `ASSIST_ENABLED` stays flag off.

@@ -5,7 +5,7 @@ added: 2026-12-10
 ---
 # Echo Resonance Chime balance measurement
 
-Goal: first balance pass for Echo's slot-3 trap with `RESONANCE_CHIME_ENABLED = true`, `ARCADE_AI_CHIME_ON = true` and `ARCADE_AI_CHIME_ESCAPE_ON = true` (parent: [signature-slot3-echo](../brainstorm/signature-slot3-echo.md); method from [sindarosa-ash-maw-balance-measure](sindarosa-ash-maw-balance-measure.md) and [pax-tusks-2v2-64seed](pax-tusks-2v2-64seed.md)). Measurement only: no retune, no baseline re-record, no SIM bump. `git diff main -- src tools` is empty.
+Goal: first balance pass for Echo's slot-3 trap with `RESONANCE_CHIME_ENABLED = true`, `ARCADE_AI_CHIME_ON = true` and `ARCADE_AI_CHIME_ESCAPE_ON = true` (parent: [signature-slot3-echo](signature-slot3-echo.md); method from [sindarosa-ash-maw-balance-measure](sindarosa-ash-maw-balance-measure.md) and [pax-tusks-2v2-64seed](pax-tusks-2v2-64seed.md)). Measurement only: no retune, no baseline re-record, no SIM bump. `git diff main -- src tools` is empty.
 
 How: the flips were made in scratch copies of `src` and `tools` (`.scratch/v-off`, `v-on`, `v-noesc`, not committed), so the worktree source was never flipped (`arcade-chime.test.ts` was not run). Command per copy, from inside the copy: `tsx tools/sim/balance.ts --ruleset arcade --roster full --out X.json` (1v1, 24 heroes, 16 seeds, 4416 matches) and `tsx tools/sim/balance.ts --ruleset arcade --team-size 2 --seeds-2v2 64 --out X.json` (17664 matches). Variants: off (all three flags false), on (all three true), noesc (chime and chime AI on, escape AI off). The cpu-slot queue was 12 deep and timed out into a failing typecheck fallback, so the final runs used `TTE_CPU_SLOT_SKIP=1` on a loaded Mac (2v2 about 2.5 h each, 1v1 about 5 to 25 min).
 

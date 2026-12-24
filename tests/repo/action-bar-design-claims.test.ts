@@ -47,12 +47,12 @@ describe('action-bar-hero-kits.md claims', () => {
   });
 
   it('cited ENABLED flags exist with the stated live or dark state', () => {
-    const dark = ['STONE_SHELL_ENABLED', 'RESONANCE_CHIME_ENABLED', 'MINIONS_ENABLED'];
+    const dark = ['STONE_SHELL_ENABLED', 'MINIONS_ENABLED'];
     for (const f of dark) {
       expect(DOC, f).toContain(f);
       expect(all[f], f).toBe(false);
     }
-    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED']) {
+    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED', 'RESONANCE_CHIME_ENABLED']) {
       expect(all[f], f).toBe(true);
     }
     for (const c of DOC.matchAll(/`([A-Z][A-Z_]+_ENABLED)`/g)) expect(c[1] as string in all, c[1]).toBe(true);
@@ -69,7 +69,7 @@ describe('action-bar-hero-kits.md claims', () => {
   it('cooldowns and numbers match the sim data', () => {
     const cooldowns: Array<[string, number]> = [
       ['LEECH_COOLDOWN_TICKS', 600], ['SLIME_COOLDOWN_TICKS', 500], ['URCHIN_COOLDOWN_TICKS', 550], ['DEVIL_COOLDOWN_TICKS', 650],
-      ['CHIME_COOLDOWN_TICKS', 500], ['FLUTTER_COOLDOWN_TICKS', 500], ['LAVA_COOLDOWN_TICKS', 600], ['MAW_COOLDOWN_TICKS', 550],
+      ['CHIME_COOLDOWN_TICKS', 800], ['FLUTTER_COOLDOWN_TICKS', 500], ['LAVA_COOLDOWN_TICKS', 600], ['MAW_COOLDOWN_TICKS', 550],
       ['TUSK_COOLDOWN_TICKS', 700], ['SHELL_COOLDOWN_TICKS', 650], ['GNARL_COOLDOWN_TICKS', 700],
     ];
     for (const [k, v] of cooldowns) expect(all[k], k).toBe(v);
@@ -77,7 +77,7 @@ describe('action-bar-hero-kits.md claims', () => {
     expect(DOC).toMatch(/Ashen Maw: bite 18 damage, root 60 ticks/);
     const nums: Array<[string, number]> = [
       ['LEECH_TITHE_HP', 5], ['LEECH_LATCH_TICKS', 150], ['MAW_DAMAGE', 18], ['MAW_ROOT_TICKS', 60], ['URCHIN_DAMAGE', 12], ['URCHIN_STUN_TICKS', 36],
-      ['CHIME_DAMAGE', 14], ['CHIME_RING_GAP_TICKS', 50], ['DEVIL_HP', 10], ['SHELL_HP', 40], ['GNARL_REACH_PX', 140], ['GNARL_DAMAGE', 8],
+      ['CHIME_DAMAGE', 9], ['CHIME_RING_GAP_TICKS', 50], ['DEVIL_HP', 10], ['SHELL_HP', 40], ['GNARL_REACH_PX', 140], ['GNARL_DAMAGE', 8],
       ['LAVA_POOL_TICKS', 100], ['MOTH_DAMAGE', 20], ['MOTH_BLAST_PX', 56],
     ];
     for (const [k, v] of nums) expect(all[k], k).toBe(v);

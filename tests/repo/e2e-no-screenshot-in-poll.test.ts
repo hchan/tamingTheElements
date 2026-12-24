@@ -12,7 +12,6 @@ import { repoRoot as ROOT } from './helpers/repo-root';
 /** Files that may keep a known number of screenshots in a loop (`count` offenders exactly, so a new one fails), each with a one-line reason. */
 const ALLOW: Record<string, { count: number; why: string }> = {
   'tests/e2e/damage-number-shot.spec.ts': { count: 2, why: 'manual=1 stepping: the sim is frozen between steps, so a slow shot cannot skew the sampling' },
-  'tests/e2e/move-backward.spec.ts': { count: 1, why: 'SHOT_DIR-only documentation shots after the sampling; no assertion depends on them' },
 };
 
 const E2E = join(ROOT, 'tests/e2e');

@@ -5,7 +5,7 @@ added: 2026-12-12
 ---
 # Echo Resonance Chime retune sweep (measurement only)
 
-Parent: [signature-slot3-echo](../brainstorm/signature-slot3-echo.md). Follows [echo-resonance-chime-balance-measure](echo-resonance-chime-balance-measure.md) (NO-GO: Echo +6.2pp 1v1, +6.0pp 2v2, partner Quarrak +9.3pp). Measurement only: `git diff src/core` is empty, no baseline, golden or SIM change. Gate: 5.0pp per hero (docs/BALANCE.md).
+Parent: [signature-slot3-echo](signature-slot3-echo.md). Follows [echo-resonance-chime-balance-measure](echo-resonance-chime-balance-measure.md) (NO-GO: Echo +6.2pp 1v1, +6.0pp 2v2, partner Quarrak +9.3pp). Measurement only: `git diff src/core` is empty, no baseline, golden or SIM change. Gate: 5.0pp per hero (docs/BALANCE.md).
 
 Method: same as the earlier record. Scratch copies of `src` and `tools` (`.scratch/c1`, `c2`, `c3`, `off`, not committed) with `RESONANCE_CHIME_ENABLED`, `ARCADE_AI_CHIME_ON` and `ARCADE_AI_CHIME_ESCAPE_ON` all true in the candidates (all false in `off`). 1v1: `tsx tools/sim/balance.ts --ruleset arcade --roster full --out X.json` (24 heroes, 16 seeds, ~10.5 min each) against `arcade-full-baseline.json` (the earlier record showed flags-off equals that baseline). 2v2: `--ruleset arcade --team-size 2 --seeds-2v2 64` (17664 matches, 85 to 110 min). All through `tools/ci/cpu-slot.ts`.
 

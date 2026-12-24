@@ -31,3 +31,7 @@ PC rerun on 426c056 (= main 7826ca4): `pnpm e2e -- tests/e2e/online-result.spec.
 Next: a builder captures the relay sweep timing under the full-nightly ordering (run the spec after the preceding online specs in the ordered config) and fixes the race. Priority raised to medium.
 
 Fix 2026-12-23: [online-peer-gone-sweep-race-1223](../done/online-peer-gone-sweep-race-1223.md) (cause: both pages stalled and sent RESULT before page a closed, so the relay finished the match and sweep() correctly emits no peer-gone; the spec now accepts that). Kept open until the next nightlies are green.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+The "Next: a builder captures the relay sweep timing and fixes the race" line above is stale: the fix is on main (online-peer-gone-sweep-race-1223, noted in the Fix line). Real next slice: none to build; watch only. Close the known-red entry when the spec has 5 green nightlies after the fix, or reopen with the sweep timing if it fails again.
