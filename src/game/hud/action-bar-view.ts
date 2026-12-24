@@ -121,6 +121,9 @@ export class ActionBarView extends ActionBarSlotArt {
     return !this.mirror && typeof document !== 'undefined' && document.getElementById('arcadeCharge') !== null;
   }
 
+  /** How far the team's Super hold has run, 0..1, filled up its box (scenes/swap-feedback.ts sets it); undefined: no hold. */
+  holdFill: number | undefined;
+
   /** Top edge of the bar's panel in the bar's own 1280x720 box (last update); the camera frames the floor above it. */
   panelTop = BAR_Y;
 
@@ -159,6 +162,7 @@ export class ActionBarView extends ActionBarSlotArt {
       this.drawSlotFrame(g, s);
       this.drawCooldown(look, s);
       this.drawSuperGlow(g, s, now);
+      this.drawHoldFill(g, s);
       this.drawBadge(g, s);
       this.text(i, s);
     });
@@ -261,6 +265,15 @@ export class ActionBarView extends ActionBarSlotArt {
       g.lineStyle(3, 0xffd966, 0.95).strokeRect(s.x - 1, s.y - 1, s.size + 2, s.size + 2);
       g.fillStyle(0xffe28a, 0.2 * br).fillRect(s.x, s.y, s.size, s.size);
     }
+  }
+
+  /** The running hold: a level rising up the Super box with a bright top edge. It moves only with the hold, so reduced motion needs no other look. */
+  private drawHoldFill(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (s.kind !== 'super' || this.holdFill === undefined) return;
+    const h = s.size * Math.min(1, Math.max(0, this.holdFill));
+    const top = s.y + s.size - h;
+    g.fillStyle(0x4fc3ff, 0.6).fillRect(s.x, top, s.size, h);
+    g.fillStyle(0xffffff, 1).fillRect(s.x, top, s.size, 3);
   }
 
   private drawBadge(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {

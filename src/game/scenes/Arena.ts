@@ -289,6 +289,7 @@ export class Arena extends Phaser.Scene {
         announcer: () => this.announcer,
         inputDelay: () => this.session?.inputDelay ?? 0,
         side: () => this.localSide(),
+        bothPlayers: () => !!this.launch?.local2,
       });
       this.swapNotice = notice;
       this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
@@ -411,6 +412,7 @@ export class Arena extends Phaser.Scene {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
       this.draw.comboActive[1 - t] = arcade && combo?.live ? arcade.active(1 - t) : -1;
     }
+    this.swapNotice?.syncHold(driver.isPaused, this.actionBar, this.actionBar2);
     this.actionBar?.update();
     this.actionBar2?.update();
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);

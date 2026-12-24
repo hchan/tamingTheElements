@@ -17,6 +17,8 @@ export interface FakeNode {
   type: string;
   buffer: unknown;
   started?: number;
+  /** The latest scheduled stop time (Web Audio keeps the last `stop` call); 0 is "now". */
+  stopped?: number;
   connect(dest: unknown): void;
   disconnect(): void;
   start(t?: number): void;
@@ -44,7 +46,7 @@ export function fakeCtx() {
       connect(dest) { this.outs.add(dest); },
       disconnect() { this.outs.clear(); },
       start(t = 0) { this.started = t; },
-      stop() { /* scheduled */ },
+      stop(t = 0) { this.stopped = t; },
     };
     nodes.push(n);
     return n;

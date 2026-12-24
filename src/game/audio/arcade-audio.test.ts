@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
-import { addArcadeLayer, arcadeAudioState, mountArcadeAudio } from './arcade-audio';
+import { addArcadeLayer, arcadeAudioState, mountArcadeAudio, type RefusalAudio } from './arcade-audio';
 import { KO_CUT_MS, KO_DUCK_MS, MAX_VOICES } from './arcade-cues';
 import { OUT, SOUNDS, ev, fakeCtx, setup, synthSources, type FakeNode } from './arcade-audio-testkit';
 import type { ArenaAudio } from './arena-audio';
@@ -252,3 +252,58 @@ describe('mountArcadeAudio', () => {
   });
 });
 
+
+describe('the rising tone of a Super hold', () => {
+  const hold = (audio: unknown, p: number | undefined): void => { (audio as RefusalAudio).holdRise?.(p); };
+  const oscs = (nodes: readonly FakeNode[]): FakeNode[] => nodes.filter((n) => n.kind === 'osc');
+  const pitch = (o: FakeNode): number => o.frequency.events.at(-1)?.[1] ?? 0;
+
+  it('starts one tone, raises its pitch with the fill and stops it on undefined', () => {
+    const t = setup();
+    hold(t.audio, 0.1);
+    const [o] = oscs(t.nodes);
+    expect(o?.started).toBe(0);
+    const low = pitch(o as FakeNode);
+    t.ctx.currentTime = 0.1;
+    hold(t.audio, 0.6);
+    expect(oscs(t.nodes)).toHaveLength(1);
+    expect(pitch(o as FakeNode)).toBeGreaterThan(low);
+    hold(t.audio, undefined);
+    expect(o?.stopped).toBe(0);
+    expect(o?.outs.size).toBe(0);
+    t.dispose();
+  });
+
+  it('dies by itself when frames stop coming (a hidden tab): the stop is always scheduled just ahead', () => {
+    const t = setup();
+    hold(t.audio, 0.1);
+    t.ctx.currentTime = 0.1;
+    hold(t.audio, 0.2);
+    expect(oscs(t.nodes)[0]?.stopped).toBeCloseTo(0.3);
+    t.ctx.currentTime = 2;
+    hold(t.audio, 0.3);
+    expect(oscs(t.nodes)).toHaveLength(2);
+    t.dispose();
+  });
+
+  it('is silent once full, while muted, locked or hidden, and dispose stops a running one', () => {
+    for (const t of [setup({ muted: true }), setup({ unlock: false })]) {
+      hold(t.audio, 0.5);
+      expect(oscs(t.nodes)).toHaveLength(0);
+      t.dispose();
+    }
+    const t = setup();
+    t.hide(true);
+    hold(t.audio, 0.5);
+    t.hide(false);
+    hold(t.audio, 1);
+    expect(oscs(t.nodes)).toHaveLength(0);
+    const nodes = arcadeAudioState(t.audio).nodes;
+    hold(t.audio, 0.5);
+    t.dispose();
+    expect(oscs(t.nodes)[0]?.outs.size).toBe(0);
+    expect(oscs(t.nodes)[0]?.stopped).toBe(0);
+    expect((t.audio as RefusalAudio).holdRise).toBeUndefined();
+    expect(arcadeAudioState(t.audio).nodes).toBeLessThan(nodes);
+  });
+});

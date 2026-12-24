@@ -5,7 +5,7 @@ import {
 } from '../../core';
 import { ArcadeHudModel } from '../hud/arcade-hud';
 import { meterCaption } from '../hud/meter-math';
-import { syncSuperHold } from './arena-logic';
+import { SUPER_HOLD_TICKS, syncSuperHold } from './arena-logic';
 import { SwapFeedback } from './swap-feedback';
 
 vi.mock('phaser', () => ({ default: {} }));
@@ -23,8 +23,8 @@ const fakeText = (): unknown => {
 /** Ticks left that are well inside the late window; view-super-hold.test.ts in core pins its exact edge. */
 const LATE = 400;
 
-/** The real sim, view and feedback: `side` has a full meter in round 1's fight with `timer` ticks left. */
-function late(side: 0 | 1 = 0, timer = LATE) {
+/** The real sim, view and feedback: `side` has a full meter in round 1's fight with `timer` ticks left. `both`: local two-player. */
+function late(side: 0 | 1 = 0, timer = LATE, both = false) {
   const w = createMatch({
     simVersion: 8, seed: 3, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
     p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
@@ -39,10 +39,13 @@ function late(side: 0 | 1 = 0, timer = LATE) {
   w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.roundTimer] = timer;
   const view = createRenderView(w);
   const said: string[] = [];
+  /** Every value handed to the rising tone (undefined: stop). */
+  const tone: (number | undefined)[] = [];
   const fb = new SwapFeedback({
     scene: { add: { text: fakeText }, time: { now: 0 } } as never,
     view: () => view,
-    audio: () => undefined,
+    audio: () => ({ audio: { holdRise: (p: number | undefined) => { tone.push(p); } } }),
+    bothPlayers: () => both,
     announcer: () => ({ say: (l: { text: string }) => { said.push(l.text); } }) as never,
     inputDelay: () => 0,
     side: () => side,
@@ -59,7 +62,19 @@ function late(side: 0 | 1 = 0, timer = LATE) {
       fb.checkSuperHold();
     }
   };
-  return { w, view, run, said, meterAt, casts: () => casts };
+  /** One rendered frame: the fill on both Super boxes (Player 1's side, Player 2's) and the tone's latest value. */
+  const frame = (paused = false): { bar: number | undefined; bar2: number | undefined; tone: number | undefined } => {
+    const bar: { holdFill?: number | undefined } = {};
+    const bar2: { holdFill?: number | undefined } = {};
+    fb.syncHold(paused, bar, bar2);
+    return { bar: bar.holdFill, bar2: bar2.holdFill, tone: tone.at(-1) };
+  };
+  return { w, view, fb, run, frame, said, meterAt, casts: () => casts };
+}
+
+/** A hit-stop of `ticks` from now: the game clock stands still. */
+function hitStop(m: ReturnType<typeof late>, ticks: number): void {
+  m.w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.freezeUntil] = m.view.tick + ticks;
 }
 
 /** Ticks Super must be held for the cast, measured on the sim itself. */
@@ -149,5 +164,121 @@ describe('the ready text beside the meter', () => {
     expect(caption(m, 0, false, 1)).toBe('SUPER READY');
     expect(caption(m, 0, true, 1)).toBe('HOLD SUPER');
     expect(caption(m, 1)).toBe('HOLD SUPER');
+  });
+});
+
+describe('the hold cue: fill on the Super box and rising tone', () => {
+  const none = { bar: undefined, bar2: undefined, tone: undefined };
+
+  it('matches the sim: the box is full after SUPER_HOLD_TICKS and the next tick casts', () => {
+    expect(SUPER_HOLD_TICKS).toBe(castTicks - 1);
+  });
+
+  it('shows nothing before a hold, half at 15 ticks and full at 30', () => {
+    const m = late();
+    m.run(1, false);
+    expect(m.frame()).toEqual(none);
+    m.run(15, true);
+    expect(m.frame()).toEqual({ bar: 0.5, bar2: undefined, tone: 0.5 });
+    m.run(15, true);
+    expect(m.frame()).toEqual({ bar: 1, bar2: undefined, tone: 1 });
+    expect(m.casts()).toBe(0);
+  });
+
+  it('stops at once on release', () => {
+    const m = late();
+    m.run(10, true);
+    expect(m.frame().bar).toBeCloseTo(10 / 30);
+    m.run(1, false);
+    expect(m.frame()).toEqual(none);
+  });
+
+  it('stops at once on the cast, also with Super still held', () => {
+    const m = late();
+    m.run(castTicks, true);
+    expect(m.casts()).toBe(1);
+    expect(m.frame()).toEqual(none);
+  });
+
+  it('stops at once at round end', () => {
+    const m = late();
+    m.run(10, true);
+    m.w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.phase] = RoundPhase.ko;
+    m.w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.phaseUntil] = m.view.tick + 1000;
+    m.run(1, true);
+    expect(m.frame()).toEqual(none);
+  });
+
+  it('a button held across a round reset is no new hold, as in the sim; a new press is', () => {
+    const m = late();
+    m.run(5, true);
+    m.w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.round] = 2;
+    m.w.state.arcade.fill(0, ARCADE_TEAM_BASE + ArcadeT.pressTick, ARCADE_TEAM_BASE + ArcadeT.dirRise + 1);
+    m.run(40, true);
+    expect(m.casts()).toBe(0);
+    expect(m.frame()).toEqual(none);
+    m.run(1, false);
+    m.run(15, true);
+    expect(m.frame().bar).toBe(0.5);
+  });
+
+  it('counts a press made before the window, like the sim', () => {
+    const m = late(0, ROUND_TIMER_TICKS);
+    m.w.state.arcade[m.meterAt] = 0; // a full meter here would start a normal Super, and its freeze stops the clock
+    m.run(10, true);
+    expect(m.frame()).toEqual(none);
+    m.w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.roundTimer] = LATE;
+    m.w.state.arcade[m.meterAt] = METER_MAX;
+    m.run(5, true);
+    expect(m.frame().bar).toBe(0.5);
+  });
+
+  it('a hit-stop keeps the fill where it is, silences the tone and resumes both', () => {
+    const m = late();
+    m.run(10, true);
+    hitStop(m, 6);
+    m.run(3, true);
+    expect(m.view.arcade()?.frozen).toBe(true);
+    expect(m.frame()).toEqual({ bar: 10 / 30, bar2: undefined, tone: undefined });
+    m.run(8, true);
+    const after = m.frame();
+    expect(after.tone).toBe(after.bar);
+    expect(after.bar).toBeGreaterThan(10 / 30);
+  });
+
+  it('a pause silences the tone and keeps the fill', () => {
+    const m = late();
+    m.run(15, true);
+    expect(m.frame(true)).toEqual({ bar: 0.5, bar2: undefined, tone: undefined });
+    expect(m.frame().tone).toBe(0.5);
+  });
+
+  it('shows nothing for a CPU or online foe', () => {
+    const m = late(1);
+    const solo = new SwapFeedback({ scene: { add: { text: fakeText }, time: { now: 0 } } as never, view: () => m.view, audio: () => undefined, announcer: () => undefined, inputDelay: () => 0, side: () => 0 });
+    for (let i = 0; i < 15; i++) {
+      step(m.w, [0, Cmd.super]);
+      solo.checkSuperHold();
+    }
+    expect([solo.holdFill(0), solo.holdFill(1)]).toEqual([undefined, undefined]);
+  });
+
+  it('local two-player: Player 2 holding fills Player 2\'s box', () => {
+    const m = late(1, LATE, false);
+    const duo = new SwapFeedback({ scene: { add: { text: fakeText }, time: { now: 0 } } as never, view: () => m.view, audio: () => undefined, announcer: () => undefined, inputDelay: () => 0, side: () => 0, bothPlayers: () => true });
+    for (let i = 0; i < 15; i++) {
+      step(m.w, [0, Cmd.super]);
+      duo.checkSuperHold();
+    }
+    const bar: { holdFill?: number | undefined } = {};
+    const bar2: { holdFill?: number | undefined } = {};
+    duo.syncHold(false, bar, bar2);
+    expect([bar.holdFill, bar2.holdFill]).toEqual([undefined, 0.5]);
+  });
+
+  it('the online guest (side 1) gets the fill on its own box', () => {
+    const m = late(1);
+    m.run(15, true);
+    expect(m.frame().bar).toBe(0.5);
   });
 });
