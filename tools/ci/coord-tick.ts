@@ -12,6 +12,7 @@ import { topProcessesLine } from './coord-tick-top';
 import { pcJobLine } from './coord-tick-pcjob';
 import { freezeFirstLine, type FreezeInput } from './coord-tick-freeze';
 import { builderGatesLine, collectBuilderLogs } from './builder-gates-line';
+import { runAsync, streamSteps, type StreamStep } from './coord-tick-stream';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
@@ -19,6 +20,8 @@ export interface StepResult {
   out: string;
   /** True when the step was killed by its time limit (shell() sets it); code is then 1. */
   timedOut?: boolean;
+  /** The limit (ms) a timed-out step ran under; redLine falls back to STEP_TIMEOUT_MS. */
+  timeoutMs?: number;
 }
 /** Merge count since the last tick, or the stamp sha that could not be read. */
 export type MergeCount = number | { unknown: string };
@@ -93,7 +96,7 @@ export const STEP_TIMEOUT_MS = 600000;
 
 /** One RED detail line; a timed-out step is labelled TIMEOUT with its name and limit, not exit 1. */
 export function redLine(name: string, s: StepResult): string | undefined {
-  if (s.timedOut) return `RED ${name} TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`;
+  if (s.timedOut) return `RED ${name} TIMEOUT after ${String((s.timeoutMs ?? STEP_TIMEOUT_MS) / 1000)} s (killed)`;
   return s.code !== 0 ? `RED ${name} (exit ${String(s.code)}): ${last(s.out)}` : undefined;
 }
 
@@ -192,7 +195,7 @@ export function tick(deps: TickDeps): string[] {
   if (install.code === 3 && installRed.length > 0) for (const l of installRed) details.push(l.trim());
   else red('nightly:install --check', install);
   const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
-  if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`);
+  if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String((diag.timeoutMs ?? STEP_TIMEOUT_MS) / 1000)} s (killed)`);
   else if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
   const sloBad = slo.out.split('\n').filter((l) => /^SLO /.test(l.trim()) && !/ \(acked\)/.test(l));
   for (const l of sloBad) details.push(`ACTION ${l.trim()}`);
@@ -316,8 +319,28 @@ function realMerges(): MergeCount {
   return n;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, builderGates: () => shell('corepack pnpm exec tsx tools/ci/builder-gate-collect.ts').out, gateFreeze: realGateFreeze, resubmitLog: realResubmitLog, builderGatesLine: realBuilderGates });
+/** The slow steps tick() runs first, in its order; each streams one line and has its own limit (coord-tick-stream.ts). */
+export const STREAMED: StreamStep[] = [
+  { name: 'disk', cmd: STEPS.disk },
+  { name: 'probe', cmd: STEPS.probe },
+  { name: 'gate', cmd: STEPS.gate },
+  { name: 'show', cmd: STEPS.show },
+  { name: 'ledger', cmd: STEPS.ledger },
+  { name: 'diagnose', cmd: STEPS.diagnose },
+  { name: 'slo', cmd: (got) => `${STEPS.slo} ${String(got.get('diagnose')?.code ?? 1)}` },
+  { name: 'next', cmd: STEPS.next },
+  { name: 'install', cmd: STEPS.install },
+];
+
+async function main(): Promise<void> {
+  let run: Runner = shell;
+  if ((loadavg()[0] ?? 0) < HIGH_LOAD) {
+    const cached = await streamSteps(STREAMED, runAsync, (l) => { console.log(l); });
+    run = (cmd) => cached.get(cmd) ?? shell(cmd);
+  }
+  const lines = tick({ run, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, builderGates: () => shell('corepack pnpm exec tsx tools/ci/builder-gate-collect.ts').out, gateFreeze: realGateFreeze, resubmitLog: realResubmitLog, builderGatesLine: realBuilderGates });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) void main();
