@@ -1,6 +1,8 @@
 import { LUMINANCE_CYCLE_TICKS, LUMINANCE_PHASE_TICKS, LUMINANCE_PHASES, luminancePm } from '../../../data/arcade-luminance';
 import type { Element } from '../../../data/elements';
 import { SimEventKind, type EventSink } from '../../events';
+import { isArcade, now } from '../../clock';
+import type { SimWorld } from '../../world';
 import { capDamage } from './terrain';
 
 /**
@@ -45,4 +47,15 @@ export function emitLuminancePhase(sink: EventSink, tick: number, enabled: boole
   if (!enabled || !luminancePhaseChangedAt(tick)) return false;
   sink.emit(0, SimEventKind.luminancePhase, { phase: luminancePhaseIndexAt(tick) });
   return true;
+}
+
+/**
+ * The luminance step (slice 1 of archon-luminance-sim-slot, DARK): called once per game tick from `arcadeTrapSystem` (Arcade
+ * only; the traps slot does not run while the clock is held, so each game tick is seen once). Emits the phase event on the
+ * first game tick of a phase, derived from the tick alone: no state slot, so nothing is written and the world hash is
+ * unchanged. Does nothing with the flag off.
+ */
+export function stepLuminance(world: SimWorld, sink: EventSink, enabled: boolean = LUMINANCE_SIM_ON): void {
+  if (!enabled || !isArcade(world.state)) return;
+  emitLuminancePhase(sink, now(world.state), enabled);
 }

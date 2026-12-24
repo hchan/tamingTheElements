@@ -32,6 +32,7 @@ import { burnGnarl, isGnarl, stepGnarl } from './trap-gnarl';
 import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
 import { stepHazard } from './hazard';
+import { stepLuminance } from './luminance';
 import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_CHIME_DEF, TRAP_MAW_DEF, TRAP_SPIKE_DEF, TRAP_TUSK_DEF, TRAP_URCHIN_DEF } from './hit';
 import { applyOt, douseBurn } from './over-time';
 import { setKnockback } from './knockback';
@@ -546,4 +547,5 @@ export function arcadeTrapSystem(world: SimWorld, _cmds: readonly [Command, Comm
   stepHazard(world, sink);
   stepGems(world, sink);
   stepAmbientWeather(world.state);
+  stepLuminance(world, sink);
 }
