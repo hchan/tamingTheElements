@@ -1829,7 +1829,9 @@ acceptance of the rules. GO for `archon-board-ai` only after the layer exists (t
 Not verified: that real fights honour the weighted coin used here (a 50 Hz measurement is a later step), and whether people enjoy the
 board turns at all (needs a human paper game).
 
-### 2.31 Assist call (design only; flag `ASSIST_ENABLED` false; idea `mvc-assists-and-tag`)
+### 2.31 Assist call (built dark, flag `yAssist`; `ASSIST_ENABLED` false; idea `mvc-assists-and-tag`)
+
+Status: built dark (flag yAssist). Code: `src/core/sim/systems/arcade/assist.ts` (`assistStep`, called from `src/core/sim/step.ts`), `assist-phase.ts`, `assist-hit.ts`, data in `src/core/data/arcade-assist.ts`, AI call in `src/core/agents/scripted-ai/arcade-assist-call.ts`. Online keeps assists off. Not live: go-live is a flag flip, a SIM_VERSION bump and a new golden.
 
 Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the active hero stays in control. Data lives in
 `src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
@@ -1866,7 +1868,7 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
 
 ### 2.31b Variable assist (design; idea `mvc-variable-assist`; plan in `ideas/brainstorm/mvc-assist-sim-chain.md`)
 
-The variant layer on top of the unbuilt 2.31 call. All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
+The variant layer on top of the 2.31 call (built dark, flag yAssist). All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
 
 - **Variants (D1-D6).** Each hero has 2 or 3: alpha is today's `ASSIST_TABLE` row, unchanged and pinned by a test; beta is the other ability slot; gamma is a projectile fired up (anti-air), only for heroes with a non-anti-air projectile. A data test derives each row's kind from the ability's cast path. Trap rows are relabelled (trap assists are a follow-up).
 - **Choice (D7-D9, D19-D20).** Picked once at team select, not per press: one assist button. Stored as optional `assist?: 0|1|2` per roster member (absent = alpha) in MatchSetup and ReplayHeader, validated. 3v3 calls the first living benched hero. Easy AI uses alpha; Normal and Hard draw once from `seedSfc32(matchSeed, 'assist.pick')` in the match builder. Chip reads "Assist α Projectile", cycled left/right.
@@ -1877,7 +1879,9 @@ The variant layer on top of the unbuilt 2.31 call. All numbers are ESTIMATES. Ar
 - **AI (D18).** Easy never calls; Normal and Hard call on a free, ready tick with a per-kind trigger, as a pure function of the view (no RNG draw).
 - **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `yAssist` (not the data constant; it sorts last among the flags, so no existing flag bit moves and the Arcade goldens stay identical); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical, so the early slices re-record no golden.
 
-### 2.32 Snapback (data only, dark; idea `mvc-snapback`)
+### 2.32 Snapback (data plus an unwired helper, dark; idea `mvc-snapback`)
+
+Status: still planned for go-live. `forceSnapback` (`src/core/sim/systems/arcade/snapback.ts`) exists but nothing in `step.ts` calls it and no input triggers it; `SNAPBACK_ENABLED` is false.
 
 A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
 Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:

@@ -21,6 +21,6 @@ describe('design doc status lines match source flags', () => {
     const live = [...src.matchAll(/export const ([A-Z_]+)_ENABLED = true;/g)].map((m) => m[1] ?? '');
     const sig = live.filter((n) => ['GRAVE_TUSKS', 'BRINE_LEECH', 'ASH_MAW', 'BLOAT_SLIME', 'RIME_URCHIN', 'EMBER_FLUTTER', 'LAVA_CRACK', 'DUST_DEVIL'].includes(n));
     expect(sig).toHaveLength(8);
-    expect(statusLine(read('docs/design/signature-traps.md'))).toMatch(/eight of twelve are live/);
+    expect(statusLine(read('docs/design/signature-traps.md'))).toMatch(/nine of twelve are live/);
   });
 });

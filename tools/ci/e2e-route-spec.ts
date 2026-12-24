@@ -5,6 +5,7 @@ import type { Parsed } from './e2e-route-args';
 import { dropFlags, kindArgs } from './e2e-route-lanes';
 import { pcShotDir, FLAKE_SUMMARY } from './e2e-route-summary';
 import { e2eJobEnv } from './e2e-route-env';
+import { RUN_FILES_ENV, runFilesOf } from './e2e-order';
 
 /** Config that runs the costliest specs first (tools/ci/e2e-order.ts). */
 export const ORDERED_CONFIG = 'playwright.ordered.config.ts';
@@ -36,7 +37,7 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short and full lanes: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: e2eJobEnv({ lane, flake, workers: p.workers ?? LANES[lane].workers, ...(p.retries === undefined ? {} : { retries: p.retries }), ...(shots ? { shotDir: pcShotDir(id) } : {}), ...(shotTag ? { shotTag } : {}), ...(p.fresh ? { fresh: p.fresh } : {}), ...(p.jobEnv ? { extra: p.jobEnv } : {}) }),
+    env: e2eJobEnv({ lane, flake, workers: p.workers ?? LANES[lane].workers, ...(p.retries === undefined ? {} : { retries: p.retries }), ...(shots ? { shotDir: pcShotDir(id) } : {}), ...(shotTag ? { shotTag } : {}), ...(p.fresh ? { fresh: p.fresh } : {}), ...(p.jobEnv || ordered ? { extra: { ...(p.jobEnv ?? {}), ...(ordered && runFilesOf(p.rest).length > 0 ? { [RUN_FILES_ENV]: runFilesOf(p.rest).join(',') } : {}) } } : {}) }),
     fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
     preflight: true,
     direct: !flake,

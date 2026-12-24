@@ -194,6 +194,13 @@ describe('slo detect stage', () => {
 });
 
 describe('slo rest finding cause', () => {
+  it('a not-run rest status with a job id says the job was submitted and did not finish, never "submit did not run"', () => {
+    const f = facts('2026-12-23T03:30', { rest: { state: 'not-run', startedMs: ms('2026-12-20T10:00'), reason: 'router exit 124', rawId: 'raw-20261220-170007-full-1eadcc' } });
+    const r = pick(f, 'rest');
+    expect(r.missed).toBe(1);
+    expect(r.cause).toContain('submitted as raw-20261220-170007-full-1eadcc but the PC job did not finish (router exit 124');
+    expect(r.cause).not.toContain('submit did not run');
+  });
   it('a not-run rest status names the failed submit and its reason, not "not collected"', () => {
     const f = facts('2026-12-12T03:30', { rest: { state: 'not-run', startedMs: ms('2026-12-06T10:00'), reason: 'precheck failed at c7e7fa5; not submitted' } });
     const r = pick(f, 'rest');

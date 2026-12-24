@@ -142,7 +142,7 @@ describe('status', () => {
     await status(d);
     const text = lines.join('');
     expect(text).toContain('pc-gate: red sha aaaaaaa lastGreen - failed t.test.ts\n');
-    expect(text).toContain('last submit priority high, queue place queued');
+    expect(text).toContain('last submit priority high, queue place done (red, collected 12:00)');
     expect(text).toContain('failures from raw-9 on aaaaaaa');
     expect(text).toContain('  tests/x.test.ts:3 boom');
     expect(text).not.toContain('STALE');
@@ -159,6 +159,14 @@ describe('status', () => {
     await status(d);
     expect(lines.join('')).toContain('queue place running (stale)');
   });
+  it('red collected status with stored running never says running', async () => {
+    write({ state: 'red', sha: A, rawId: 'raw-9', sentPriority: 'top', queuePlace: 'running', failure, updatedAt: NOON.toISOString() });
+    const { d, lines } = deps();
+    await status(d);
+    const line = lines.find((l) => l.includes('queue place')) ?? '';
+    expect(line).not.toContain('running');
+    expect(line).toContain('queue place done (red, collected 12:00)');
+  });
   it('queuePlaceText formats live, stale and unknown', () => {
     expect(queuePlaceText('running', 0)).toBe('running');
     expect(queuePlaceText('running', 3)).toBe('queued 4');
@@ -166,7 +174,7 @@ describe('status', () => {
     expect(queuePlaceText(undefined, undefined)).toBe('unknown');
   });
   it('priority line says unknown queue place when absent', async () => {
-    write({ state: 'pass', sha: A, sentPriority: 'low', updatedAt: NOON.toISOString() });
+    write({ state: 'pending', sha: A, sentPriority: 'low', updatedAt: NOON.toISOString() });
     const { d, lines } = deps();
     await status(d);
     expect(lines.join('')).toContain('queue place unknown');

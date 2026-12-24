@@ -12,4 +12,16 @@ describe('isOpenParent (stale-ideas skip)', () => {
   it('a genuinely finished idea with no links and no open items is still stale', () => {
     expect(isOpenParent('a', '# a\n- [x] one', ['see brainstorm/other.md', 'brainstorm/a-b.md'])).toBe(false);
   });
+  it('3 clean nightlies in an Acceptance section is watched, not stale', () => {
+    expect(isOpenParent('a', '# a\n## Acceptance\n- 3 clean nightlies in a row\n', [])).toBe(true);
+  });
+  it('an acceptance: line naming five full runs is watched', () => {
+    expect(isOpenParent('a', '# a\nacceptance: five full runs green\n', [])).toBe(true);
+  });
+  it('a nightly count outside an acceptance section does not hold it open', () => {
+    expect(isOpenParent('a', '# a\n## Findings\n3 clean nightlies were seen\n', [])).toBe(false);
+  });
+  it('a plain merged idea with an ordinary acceptance is still stale', () => {
+    expect(isOpenParent('a', '# a\n## Acceptance\n- tests pass\n', [])).toBe(false);
+  });
 });

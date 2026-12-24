@@ -167,7 +167,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it.each([
-    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['treenoc', TrapKind.spike], ['echo', TrapKind.gust],
+    ['fiara', TrapKind.fireBomb], ['nykra', TrapKind.puddle], ['umbrel', TrapKind.spike], ['echo', TrapKind.gust],
   ] as const)('%s trap times out after arming + its life with no foe near', (hero, kind) => {
     const world = duel(hero);
     const hp = world.state.hp[1];
@@ -181,7 +181,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it('a Spike hurts, stuns and adds a juggle point', () => {
-    const world = duel('treenoc');
+    const world = duel('umbrel');
     const s = world.state;
     run(world, 1, [Cmd.trap, 0]);
     toArm(world);
@@ -205,15 +205,15 @@ describe('Trap fuse and triggers', () => {
     expect(bombHit('fiara') / sindarosa).toBeCloseTo((TRAP_FIRE_DAMAGE * 1470) / 1000 / TRAP_HIT_FLOOR, 9); // 30.2, above it
   });
 
-  it('a trap hit takes at most TRAP_PM_CAP of the owner damagePm: Umbrel Spike vs Treenoc Spike (v128)', () => {
+  it('a trap hit takes at most TRAP_PM_CAP of the owner damagePm: Umbrel Spike vs Rokcore Spike (v128)', () => {
     const spikeHit = (hero: string): number => {
       const world = duel(hero, 'pax', 420);
       const evs = run(world, 1, [Cmd.trap, 0]).concat(toArm(world), step(world, [0, 0]));
       return (of(evs, SimEventKind.hitConfirmed)[0]?.['amount'] ?? 0) / (world.state.dmgMult[0] ?? 1); // each hero's own size multiplier removed
     };
-    const pmT = arcadeRaceNumbers('treenoc')[1];
+    const pmT = arcadeRaceNumbers('rokcore')[1];
     expect(arcadeRaceNumbers('umbrel')[1]).toBeGreaterThan(TRAP_PM_CAP);
-    expect(spikeHit('umbrel') / spikeHit('treenoc')).toBeCloseTo((TRAP_SPIKE_DAMAGE * TRAP_PM_CAP) / Math.max(TRAP_SPIKE_DAMAGE * pmT, TRAP_HIT_FLOOR * 1000), 9);
+    expect(spikeHit('umbrel') / spikeHit('rokcore')).toBeCloseTo((TRAP_SPIKE_DAMAGE * TRAP_PM_CAP) / Math.max(TRAP_SPIKE_DAMAGE * pmT, TRAP_HIT_FLOOR * 1000), 9);
   });
 
   it('no fire or earth hero other than Umbrel has a damagePm above TRAP_PM_CAP (the cap moves only Umbrel)', () => {

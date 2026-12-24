@@ -36,7 +36,7 @@ export interface SloFacts {
   /** Exit code of `pnpm nightly:diagnose`; undefined = not checked. */
   diagnoseExit?: number | undefined;
   /** Weekly rest run (tte-gate/rest/nightly-status.json); undefined = no status file. */
-  rest?: { state: string; startedMs: number; reason?: string } | undefined;
+  rest?: { state: string; startedMs: number; reason?: string; rawId?: string } | undefined;
   /** Age in ms of a live merge lock; undefined = free. */
   mergeLockHeldMs?: number | undefined;
   /** Lane snapshot (tte-gate/lane-state.json, written by pc:probe); undefined = no snapshot yet. */
@@ -159,6 +159,7 @@ function restFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   const cause = served ? 'weekly rest run collected'
     : !r ? 'MISSED weekly rest run: no rest status (job not installed or never ran)'
       : r.startedMs < slot ? 'MISSED weekly rest run: last rest status is older than the latest slot'
+        : r.state === 'not-run' && r.rawId ? `MISSED weekly rest run: submitted as ${r.rawId} but the PC job did not finish (${r.reason ?? 'no reason recorded'}${r.reason === 'router exit 124' ? ': 124 = the wall-clock cap killed the run, the rest tier is too long for it' : ''}); that record is from the ${new Date(r.startedMs).toISOString().slice(0, 10)} slot, the next try is next week's slot`
         : r.state === 'not-run' ? `MISSED weekly rest run: not-run (submit did not run${r.reason ? `: ${r.reason}` : ''}); that record is from the ${new Date(r.startedMs).toISOString().slice(0, 10)} slot (a past week, not a fresh run on an old sha), the next try is next week's slot`
           : `MISSED weekly rest run: status ${r.state} ${String(p.restWaitH)} h after the slot (not collected)`;
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };

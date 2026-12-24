@@ -1,5 +1,6 @@
 import { LUMINANCE_CYCLE_TICKS, LUMINANCE_PHASE_TICKS, LUMINANCE_PHASES, luminancePm } from '../../../data/arcade-luminance';
 import type { Element } from '../../../data/elements';
+import { SimEventKind, type EventSink } from '../../events';
 import { capDamage } from './terrain';
 
 /**
@@ -31,4 +32,17 @@ export function luminanceDamage(charted: number, tick: number, el: Element, plai
   const pm = luminanceElementPm(tick, el);
   if (pm === 1000) return charted;
   return Math.floor(pm < 1000 ? (charted * pm) / 1000 : capDamage(charted, pm, plain));
+}
+
+/** True on the first tick of each luminance phase (tick 0, then every LUMINANCE_PHASE_TICKS, the cycle wrap included); false below 0. */
+export function luminancePhaseChangedAt(tick: number): boolean {
+  if (tick < 0) return false;
+  return Math.floor(tick) % LUMINANCE_PHASE_TICKS === 0;
+}
+
+/** Emits `luminancePhase` {phase} at a phase start; does nothing while the flag is off. Returns whether it emitted. */
+export function emitLuminancePhase(sink: EventSink, tick: number, enabled: boolean = LUMINANCE_SIM_ON): boolean {
+  if (!enabled || !luminancePhaseChangedAt(tick)) return false;
+  sink.emit(0, SimEventKind.luminancePhase, { phase: luminancePhaseIndexAt(tick) });
+  return true;
 }

@@ -138,7 +138,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   const fromLedger = ledgerVerdicts(readLedger(ledgerPath(common)));
   const verdicts = [...fromRuns, ...fromLedger];
   const ns = readJsonChecked<{ state?: string; startedAt?: string }>(join(dir, 'nightly-status.json'), bad);
-  const rs = readJsonChecked<{ state?: string; startedAt?: string; reason?: string }>(join(dir, 'rest', 'nightly-status.json'), bad);
+  const rs = readJsonChecked<{ state?: string; startedAt?: string; reason?: string; rawId?: string }>(join(dir, 'rest', 'nightly-status.json'), bad);
   let held: number | undefined;
   try {
     const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
@@ -153,7 +153,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     mainLog: mainLog ?? [],
     verdicts,
     nightly: ns?.state && ns.startedAt && startedOk(ns.startedAt, 'tte-gate/nightly-status.json', bad) ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
-    rest: rs?.state && rs.startedAt && startedOk(rs.startedAt, 'rest/nightly-status.json', bad) ? { state: rs.state, startedMs: Date.parse(rs.startedAt), ...(rs.reason ? { reason: rs.reason } : {}) } : undefined,
+    rest: rs?.state && rs.startedAt && startedOk(rs.startedAt, 'rest/nightly-status.json', bad) ? { state: rs.state, startedMs: Date.parse(rs.startedAt), ...(rs.reason ? { reason: rs.reason } : {}), ...(rs.rawId ? { rawId: rs.rawId } : {}) } : undefined,
     nightlyNotRunStreak: notRunStreak(folded),
     lastNightlyPassMs: lastNightlyPassMs(readLines(join(dir, 'nightly-history.jsonl'))),
     diagnoseExit: dx,

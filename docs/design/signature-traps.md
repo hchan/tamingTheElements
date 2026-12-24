@@ -1,6 +1,6 @@
 # Signature slot-3 traps and minions (design table)
 
-Status: design; eight of twelve are live (Dust Devil, Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin, Brine Leech, Lava Crack), the others dark. Not yet flagged (no *_ENABLED flag): Mote Swarm. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
+Status: design; nine of twelve are live (Gnarlroot, Dust Devil, Ember Flutter, Bloat Slime, Grave Tusks, Ashen Maw, Rime Urchin, Brine Leech, Lava Crack), the others dark. Not yet flagged (no *_ENABLED flag): Mote Swarm. Refines section 4 of [action-bar-kits.md](action-bar-kits.md) with a duration column and the sim hook for each, so each
 of the 12 can be built on the **existing trap system** (`src/core/sim/systems/arcade/trap.ts`: plant 72 px ahead, arm 30 ticks, trigger
 box 56 px plus 24 px, life by kind, team cap 2) with no new entity kind. A minion is a trap entity with a `chase` or `follow` flag, not a
 new world object. Follow-up files: one per hero in [ideas/brainstorm/](../../ideas/brainstorm/) (`signature-slot3-<hero>.md`).

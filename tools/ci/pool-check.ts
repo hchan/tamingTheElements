@@ -10,7 +10,7 @@
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
  * `--release-stale`: removes the claims `--next` lists as stale (splitStaleClaims rules), one `released stale claim` line each; `--next` does it automatically.
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
- * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
+ * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0. `--live`: read-only per-worktree active|idle-unmerged|merged lines plus `live builders: N` (pool-live-builders.ts).
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
  * `--next` also prints `parallel cap: N` (independent shared-file groups among the shown candidates; pool-parallel-cap.ts).
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
@@ -24,9 +24,8 @@
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch';
+import { parseBatchSlugs, runClaimBatch } from './pool-claim-batch'; import { runLive } from './pool-live-builders';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
 import { orphanNote } from './pool-claim-orphan';
@@ -60,7 +59,7 @@ import { readQueuedClaimSlugs } from './pool-queued-slugs';
 import { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims } from './pool-claim-store';
 export { CLAIM_STALE_MS, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, SHARED_FILES, SIM_CLAIM_MAX_MS, claimAgeText, isSimBrief, lockVerdict, neededKeys, overlapHolders, simNoViolations, filesOverlap, type Brief, type Claim };
 export { readBriefFiles, readClaims, releaseClaims, releaseMergedClaims, releaseStaleClaims, staleProbe, writeClaims };
-import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
+import { EXIT_PACING, heldByWorktree, pacingLoad1, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { untestedSkipSlugs } from './pool-untested'; import { applyOverlap } from './pool-next-queued'; import { chainSuccessorOf } from './pool-claim-chain';
@@ -218,9 +217,10 @@ function main(seams: PoolCheckSeams = {}): number {
     console.log(JSON.stringify(bv));
     return bv.low ? EXIT_BATTERY_LOW : 0;
   }
+  if (process.argv[2] === '--live') return runLive(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()); // read-only, pool-live-builders.ts
   if (process.argv[2] === '--pacing') {
     // Read-only: exit 19 while launch pacing would refuse a `--claim` now (any slug), else 0. Used by the Stop hook to stay silent.
-    const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+    const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), pacingLoad1());
     console.log(JSON.stringify({ held: pv.code === EXIT_PACING, busy: pv.busy }));
     return pv.code === EXIT_PACING ? EXIT_PACING : 0;
   }
@@ -237,7 +237,7 @@ function main(seams: PoolCheckSeams = {}): number {
       try { reason = (JSON.parse(line) as { reason?: string }).reason; } catch { reason = r.stderr.trim().split('\n').pop(); }
       return { code: r.status ?? 1, reason };
     }, () => {
-      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+      const pv = pacingVerdict('', readClaims(lockRootFor(common), Date.now()), Date.now(), pacingLoad1());
       return { code: pv.code === EXIT_PACING ? EXIT_PACING : 0, reason: pv.busy };
     });
     for (const r of out.results) console.log(JSON.stringify(r));
@@ -452,7 +452,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now(), readQueuedClaimSlugs()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
-    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), pacingLoad1()) : lock;
     if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
     // `--no-wait` is the running builder's own claim (the coordinator waits): record it despite pacing, but keep exit 19 so the report shows it.
     const lateRecord = !p.wait && !p.launched && pv.code === EXIT_PACING;
