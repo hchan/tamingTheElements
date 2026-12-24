@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, type RenderArcade, type RenderCharacter, type RenderView } from '@core/index';
 import type Phaser from 'phaser';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 import { AIM_DEPTH, AIM_NAME, AIM_RADIUS_PX, aimPose, insidePlayfield, mountAimIndicator } from './aim-view';
 
 const box = { x: 500, y: 300, px: 490, py: 300, w: 80, h: 80 };
@@ -84,6 +85,14 @@ describe('mountAimIndicator', () => {
     emit('shutdown');
     expect(count()).toBe(0);
     expect(g['destroyed']).toBe(true);
+  });
+
+  it("follows side 1's own character when side 1 is the player", () => {
+    const { scene, g, emit } = fakeScene();
+    (scene as unknown as { registry: unknown }).registry = { get: (k: string) => (k === LOCAL_SIDE_KEY ? 1 : undefined) };
+    mountAimIndicator(scene, fakeView([{ team: 0, x: 900 }, { id: 1, team: 1 }], 0), () => 1);
+    emit('postupdate');
+    expect(Math.round(g['x'] as number)).toBe(540 + 64 * 2);
   });
 
   it('hides without a player character in play', () => {

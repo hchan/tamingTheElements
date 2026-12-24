@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadeHeroScale } from '../views/hero-scale';
+import { localSideOf } from '../platform/local-side';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 
 /**
@@ -56,7 +57,7 @@ export function mountAimIndicator(scene: Phaser.Scene, view: RenderView, alpha: 
   g.fillTriangle(14, 0, -8, -11, -8, 11).strokeTriangle(14, 0, -8, -11, -8, 11);
   const pose: AimPose & { shown: boolean } = { x: 0, y: 0, angle: 0, shown: false };
   const visit = (c: RenderCharacter): void => {
-    if (pose.shown || c.team !== 0 || (c.flags & BENCHED_OR_DEAD) !== 0) return;
+    if (pose.shown || c.team !== localSideOf(scene) || (c.flags & BENCHED_OR_DEAD) !== 0) return;
     pose.shown = true;
     aimPose(c, view.arcade()?.aim(c.id) ?? c.dir, alpha(), pose, arcadeHeroScale(c.h));
   };

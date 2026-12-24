@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TrapKind, type RenderView } from '@core/index';
 import { publishBar } from '../hud/bar-spot';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 import { HEADER_H, groupSlots } from '../hud/bar-groups';
 import { MAX_SLOTS, type ActionSlot, type SlotKind } from '../hud/action-bar';
 import { TRAP_BLINK_TICKS } from './trap-fx';
@@ -135,7 +136,7 @@ describe('mountTrapLifePips', () => {
 
 describe('Mote Swarm tag and dot pip', () => {
   const swarm = (team: number, lifeLeft = 75): number[] => [TrapKind.minion, 400, 300, team, 0, lifeLeft];
-  function mount(traps: number[], tick = 0, reduced = false): { calls: Call[]; hudCalls: Call[]; depths: unknown[]; made: () => number; destroyed: () => boolean; emit: (e: string) => void } {
+  function mount(traps: number[], tick = 0, reduced = false, side?: 0 | 1): { calls: Call[]; hudCalls: Call[]; depths: unknown[]; made: () => number; destroyed: () => boolean; emit: (e: string) => void } {
     const s = fakeScenes();
     const calls: Call[] = [];
     const depths: unknown[] = [];
@@ -149,6 +150,7 @@ describe('Mote Swarm tag and dot pip', () => {
       },
     });
     (s.arena as unknown as { add: unknown }).add = { graphics: () => (made++, g) };
+    if (side !== undefined) (s.arena as unknown as { registry: unknown }).registry = { get: (k: string) => (k === LOCAL_SIDE_KEY ? side : undefined) };
     const view = { arcade: () => ({ traps, trapOwner: ['wispera'] }), tick } as unknown as RenderView;
     mountTrapLifePips(s.arena, s.hud, view, () => reduced);
     s.emit('postupdate');
@@ -172,6 +174,15 @@ describe('Mote Swarm tag and dot pip', () => {
     expect(own.hudCalls.filter((c) => c.fn === 'fillCircle').length).toBeGreaterThan(0);
     expect(fills(own.hudCalls)).toHaveLength(1); // the backing only
     expect(mount(swarm(1)).hudCalls.filter((c) => c.fn === 'fillCircle')).toHaveLength(0);
+  });
+  it('side 1 gets the HUD pip and the own tag shape for its swarm, the team 0 swarm is the foe', () => {
+    const own = mount(swarm(1), 0, false, 1);
+    const foe = mount(swarm(0), 0, false, 1);
+    expect(own.hudCalls.filter((c) => c.fn === 'fillCircle').length).toBeGreaterThan(0);
+    expect(foe.hudCalls.filter((c) => c.fn === 'fillCircle')).toHaveLength(0);
+    expect(own.calls.some((c) => c.fn === 'fillTriangle')).toBe(false);
+    expect(tagDots(own.calls)).toBeGreaterThan(0);
+    expect(foe.calls.some((c) => c.fn === 'fillTriangle')).toBe(true);
   });
   it('makes no arena graphics without a swarm, and destroys it on shutdown', () => {
     expect(mount(slot(TrapKind.gust, 0, 0, 50)).made()).toBe(0);

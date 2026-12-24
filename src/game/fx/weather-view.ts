@@ -4,6 +4,7 @@ import type { Announcement } from '../a11y/announcer';
 import { mountTagView, tagState, type TagFighters } from '../hud/tag-view';
 import { BAND_KEY } from '../hud/banner-lanes';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
+import { eventsFor, localSideOf } from '../platform/local-side';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
 import { hex } from './color-css';
@@ -40,7 +41,7 @@ interface WeatherState {
   readonly particles: number;
   /** Emitters of the textured particle layers running (0 with reduced motion or no weather, Eclipse). */
   readonly emitters: number;
-  /** The charge chip: team 0's charge (per mille), its text and the bar fill (px). */
+  /** The charge chip: the local side's charge (per mille), its text and the bar fill (px). */
   readonly charge: number;
   readonly chargeText: string;
   readonly chargeFill: number;
@@ -77,6 +78,7 @@ export function mountWeatherView(
 ): (events: readonly SimEvent[]) => void {
   // The tag-team view (WP-arcade-tag-view, its own chunk) rides on this one: it builds nothing in 1v1.
   then = mountTagView(arena, hud, view, say, prefs, then, fighters);
+  const side = localSideOf(arena);
   const flags = { reduced: prefs().reduceMotion, highContrast: prefs().highContrast };
   let parts: WeatherParts | undefined;
 
@@ -134,13 +136,13 @@ export function mountWeatherView(
     for (const o of [p.badge, p.label, p.call]) o.setAlpha(a);
     const ar = view.arcade();
     // An empty charge draws no chip: "WEATHER 0%" hung over the arena's top edge and read as a debug box (QA r77). It appears once the charge starts to fill.
-    const shown = (ar?.weatherCharge[0] ?? 0) > 0 ? a : 0;
+    const shown = (ar?.weatherCharge[side] ?? 0) > 0 ? a : 0;
     p.bar.setAlpha(shown);
     p.chip.setAlpha(shown);
     const kind = ar?.weather ?? 0;
     paint.drawSky(p, a, kind !== 0);
     publish(shown > 0, (kind !== 0 && a > 0) || sky.text !== '', p.chip.height);
-    paint.drawCharge(p, ar?.weatherCharge[0] ?? 0, clock);
+    paint.drawCharge(p, ar?.weatherCharge[side] ?? 0, clock);
     paint.drawCall(p, clock, a, Math.max(callFrom, bannerUntil), callReduced);
     if (kind !== 0) {
       paint.drawWeather(p, kind, clock, ar?.weatherLeft ?? 0, startedAt, sub);
@@ -182,7 +184,7 @@ export function mountWeatherView(
       if (e.kind === SimEventKind.roundStarted) bannerUntil = Number.POSITIVE_INFINITY;
       else if (e.kind === SimEventKind.fight) bannerUntil = view.tick + FIGHT_BANNER_TICKS;
     }
-    fx.consume(events);
+    fx.consume(eventsFor(events, side)); // "You" called it, or the enemy did
     then?.(events);
   };
 }

@@ -192,7 +192,7 @@ describe('frozen tint (CA1): only a Classic Tornado victim, never a casting mele
 
 describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
   interface Fake { x: number; y: number; [m: string]: unknown }
-  const make = (fit: boolean): { view: CharacterView; made: Fake[] } => {
+  const make = (fit: boolean): { view: CharacterView; made: Fake[]; scene: Phaser.Scene } => {
     const made: Fake[] = [];
     const scene = asScene({
       textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
@@ -206,7 +206,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
         },
       },
     });
-    return { view: new CharacterView(scene, 1, fit), made };
+    return { view: new CharacterView(scene, 1, fit), made, scene };
   };
   const at = (x: number): RenderCharacter => char({ sprite: 'echo', x, y: 380, px: x, py: 380, element: 'air' });
   for (const [x, centre] of [[0, 80], [1840, 1840], [800, 840]] as const) {
@@ -247,6 +247,15 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
       return made.length;
     };
     expect(count(1)).toBe(count(0) + 3);
+  });
+  it('for a side 1 player the foe marks go on team 0, not on their own hero', () => {
+    const count = (team: number): number => {
+      const { view, made, scene } = make(true);
+      (scene as unknown as { registry: unknown }).registry = { get: () => 1 };
+      view.apply({ ...at(800), team }, 0, 1);
+      return made.length;
+    };
+    expect(count(0)).toBe(count(1) + 3);
   });
   it('glow, halo and aura are centred on the drawn body in y (Arcade, 2x sprite spans 300..460)', () => {
     const { view, made } = make(true);
