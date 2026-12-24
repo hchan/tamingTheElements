@@ -239,6 +239,13 @@ describe('createLobbyView render', () => {
     expect(tabStops(v.root)).toEqual([]);
   });
 
+  it('a refused name points at the field on this screen, not at Settings', () => {
+    const v = createLobbyView(handlers());
+    v.render(live({ issue: 'name-rejected' }));
+    expect(v.root.textContent).toContain('Change it under Your name.');
+    expect(v.root.textContent).not.toContain('Settings');
+  });
+
   it('player-facing text never contains banned words across every state', () => {
     const issues: LobbyIssue[] = ['name-rejected', 'no-room', 'room-full', 'rate-limited', 'full', 'already-open'];
     const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false, private: false };

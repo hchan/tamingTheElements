@@ -38,6 +38,8 @@ export interface QuickView {
   readonly root: HTMLElement;
   show(state: QuickState): void;
   say(text: string): void;
+  /** Clears the status line only while it still reads `text` (another message since then stays). */
+  unsay(text: string): void;
   /** The failure box (role=alert); empty text hides it. */
   fail(text: string): void;
   link(text: string): void;
@@ -170,6 +172,22 @@ export function createQuickView(h: QuickHandlers): QuickView {
   root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
   for (const id of all) control(id).hidden = true;
   let first = true;
+  const pick = (): { race: CharacterId; bench: CharacterId[] } => {
+    const race = ARCADE_RACES.find((r) => r === sels[0]?.value) ?? DEFAULT_PICK.player;
+    const second = partnerFor(race, sels[1]?.value);
+    return { race, bench: [second, partner2For(race, second, sels[2]?.value)] };
+  };
+  // One hero cannot be picked twice: the selects show the team that will play, not the duplicate that was asked for.
+  for (const sel of sels) {
+    sel.addEventListener('change', () => {
+      pick().bench.forEach((hero, i) => { const other = sels[i + 1]; if (other) other.value = hero; });
+    });
+  }
+  const say = (text: string): void => {
+    status.textContent = text;
+    status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
+    if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+  };
 
   return {
     root,
@@ -193,10 +211,9 @@ export function createQuickView(h: QuickHandlers): QuickView {
         target?.focus();
       }
     },
-    say(text) {
-      status.textContent = text;
-      status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
-      if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+    say,
+    unsay(text) {
+      if (status.textContent === text) say('');
     },
     fail(text) {
       failBox.textContent = text;
@@ -209,11 +226,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
     reportButton(visible) {
       report.hidden = !visible;
     },
-    pick() {
-      const race = ARCADE_RACES.find((r) => r === sels[0]?.value) ?? DEFAULT_PICK.player;
-      const second = partnerFor(race, sels[1]?.value);
-      return { race, bench: [second, partner2For(race, second, sels[2]?.value)] };
-    },
+    pick,
     lockPick(locked) {
       for (const s of sels) s.disabled = locked;
       buttons.quickReady.disabled = locked;

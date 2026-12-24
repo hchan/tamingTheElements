@@ -41,7 +41,7 @@ export function pingWord(hint: number): string {
 }
 
 const ISSUES: Record<LobbyIssue, string> = {
-  'name-rejected': 'That name cannot be used. Change it in Settings.',
+  'name-rejected': 'That name cannot be used. Change it under Your name.',
   'no-room': 'That game is gone. Pick another.',
   'rate-limited': 'Slow down a moment, then try again.',
   full: 'No more open games can be listed right now.',
