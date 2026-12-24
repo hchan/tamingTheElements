@@ -57,7 +57,7 @@ describe('magic read facades (M7)', () => {
     setPool(poor, 0, 0);
     const p = createObservationView(poor, 0).arcade;
     expect(p?.cleanseIn).toBe(500);
-    expect(p?.elemIn).toBe(1000);
+    expect(p?.elemIn).toBe(500); // Ember cost 1000 at regen 2 per tick (was 1000 ticks at cost 2000)
   });
 
   it('elementalSpell maps each kind to the spell its cast charges (water casts Freeze, void Remove)', () => {
