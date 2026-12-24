@@ -41,7 +41,7 @@ export interface QuickHost {
   view: QuickView | undefined;
   store: ReturnType<typeof restStore>;
   rematch: ReturnType<typeof createQuickRematch>;
-  /** Cancels and clears the match-end montage on the heading (flag `vsMontage`). */
+  /** Cancels and clears the match-end montage on the heading. */
   offMontage: (() => void) | undefined;
   readonly deps: QuickDeps;
   readonly set: (s: QuickState, text?: string) => void;
@@ -52,14 +52,14 @@ export interface QuickHost {
   rank(g: number, m: MatchEvent, winner: number | null): void;
 }
 
-/** Plays the match-end montage on the result heading when `?ff=vsMontage` is on (no art); `h.offMontage` stops it and clears its marks. */
+/** Plays the match-end montage on the result heading (no art); `h.offMontage` stops it and clears its marks. */
 export function playEndMontage(h: QuickHost, winner: number, s: MatchSetup): void {
   h.offMontage?.();
   const node = h.view?.root.querySelector<HTMLElement>('h1');
   if (!node) return;
   const tone = winner < 0 ? 'draw' : winner === h.side ? 'win' : 'lose';
   const hero = winner < 0 ? undefined : (winner === 0 ? s.p1 : s.p2)[0]?.character;
-  const cancel = wireMatchEndMontage(node, tone, hero, { flags: h.deps.flags ?? { vsMontage: false } });
+  const cancel = wireMatchEndMontage(node, tone, hero);
   h.offMontage = () => {
     cancel();
     for (const c of Array.from(node.classList)) if (c.startsWith('montage-step-')) node.classList.remove(c);

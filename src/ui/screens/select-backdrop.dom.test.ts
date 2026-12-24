@@ -10,7 +10,7 @@ import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splas
 
 allowDisabledFileLoads();
 
-const index = { team: { earth: 'img/splash/team-earth.webp' } };
+const index = { team: { earth: 'img/splash/team-earth.webp' }, hero: { earth: 'img/splash/hero-earth.webp' } };
 const flush = (): Promise<void> => flushMicrotasks(6);
 
 afterEach(() => {
@@ -24,12 +24,12 @@ const stubIndex = (): void => {
 };
 
 describe('select-screen backdrops', () => {
-  it('Versus picker: lead element picks the team cell, falls back to the arena, follows the lead', async () => {
+  it('Versus picker: lead element picks the hero cell, falls back to the arena, follows the lead', async () => {
     stubIndex();
     const page = mount(undefined, { player: 'rokcore' });
     await flush();
-    expect(page.dataset['splash']).toBe('team');
-    expect(page.style.getPropertyValue('--splash-bg')).toContain('img/splash/team-earth.webp');
+    expect(page.dataset['splash']).toBe('hero');
+    expect(page.style.getPropertyValue('--splash-bg')).toContain('img/splash/hero-earth.webp');
     change(sel('arcadePlayer'), 'lavax');
     await flush();
     expect(page.style.getPropertyValue('--splash-bg')).toContain('img/arena-art/arena-fire.webp');

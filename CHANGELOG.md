@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Versus, World Tour and Online now play the versus and match-end montage on their headings, and the Versus hero select wears the lead hero's element splash art. Reduced motion shows a still; no added wait before a match. No sim change.
+
 - Player text: in a match with the `withMagic` sim flag on, water's Element reads Freeze (action box, tip, refusal line, screen reader) and says what the root does; unchanged with the flag off. No sim change.
 
 - Accessibility: hazard warning lines now go through the screen-reader announcer; super start and super ready are announced; a new Show damage numbers setting hides the floating damage numbers; the game canvas has an assistive-technology label. No sim change.

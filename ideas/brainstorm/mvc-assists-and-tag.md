@@ -21,3 +21,5 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. MvC-style: call the be
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 The "Remaining: sim wiring, input bit, the call, go-live, balance" lines above are stale: the sim chain (`assistStep`, bit 17, entry cast, hittable assistant), AI rules, input binding, HUD, Guide card, audio and fx are all built and on main behind `yAssist` / `ASSIST_ENABLED = false` (see mvc-assist-sim-chain.md and the done ideas assist-s12-ai-rules-1223, assist-s12b-kind-trigger-1223, assist-input-binding, assist-yassist-golden-1223). Balance is NO-GO at S16 (dbdb5366b). Real next slice: the S16 repeat and S17b go-live tracked in mvc-assist-sim-chain.md; the tag-cancel and team-super parts of the title are separate (delayed hyper is in mvc-team-meter-and-dhc.md). No new brief from this file.
+
+Note 2026-12-24: nothing is owed here any more (balance repeat and go-live are in mvc-assist-sim-chain). Close it with the next branch that edits `src/core/data/arcade-assist.ts`, whose header comment names this path.

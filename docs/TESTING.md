@@ -262,7 +262,6 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?ff=audio` | Test builds load the audio packs at boot (they are skipped by default; production always loads them) | `src/game/assets/load-list.ts` |
 | `?ff=allpacks` | A straight-to-match test boot keeps the full pack list instead of skipping unused packs | `src/game/assets/load-list.ts` |
 | `?ff=summons` | The `arenaDemo` Arcade match plants the Ember Moth (demo only) | `src/game/platform/flags.ts`, `src/game/scenes/Arena.ts` |
-| `?ff=vsMontage` | The Versus loading heading plays the vs montage steps | `src/game/platform/flags.ts`, `src/game/app/vs-montage-wire.ts` |
 | `?ff=fastAnnounce` | The Announcer gap between spoken lines shrinks from 1500 ms so e2e specs need not wait real time | `src/game/a11y/announcer.ts` |
 | `?ff=lockstep` | Online matches use plain lockstep instead of rollback | `src/game/platform/flags.ts` |
 | `?ff=netbot` | An online match's local side is played by the Arcade scripted AI | `src/game/platform/flags.ts`, `src/game/app/online-arena.ts` |

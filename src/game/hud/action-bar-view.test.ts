@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { hudFrame } from './arcade-hud';
 import { elementalEffect } from '../platform/ability-text';
+
+const motion = vi.hoisted(() => ({ reduced: false }));
+vi.mock('../platform/a11y/prefs', () => ({ getPrefs: () => ({ reduceMotion: motion.reduced }) }));
 
 /** A recording stand-in for a Phaser game object: setters keep state, drawing calls are logged by name. */
 interface Fake {
@@ -344,5 +347,40 @@ describe('gradedTexture', () => {
     expect(gradedTexture(none, 'abilities')).toBe('abilities');
     const have = asScene({ textures: { exists: (k: string) => k === 'abilities~grim' } });
     expect(gradedTexture(have, 'abilities')).toBe('abilities~grim');
+  });
+});
+
+describe('the Super hold fill', () => {
+  const arcade = {
+    meter: [3000, 3000], weatherCharge: [0, 0], magic: [0, 0], round: 1, active: () => -1, swapBlock: () => 0,
+  };
+
+  /** Draws one frame: the heights (shares of the side) of the rects filled up from the bottom edge of the Super box. */
+  function fills(holdFill: number | undefined, reduced = false): number[] {
+    motion.reduced = reduced;
+    const r = rig({ bar: bar(), arcade });
+    const seen: { x: number; y: number; w: number; h: number }[] = [];
+    const main = r.gfx[1] as unknown as Record<string, unknown>;
+    main['fillRect'] = (x: number, y: number, w: number, h: number): unknown => { seen.push({ x, y, w, h }); return main; };
+    r.v.holdFill = holdFill;
+    r.v.update();
+    motion.reduced = false;
+    const s = r.v.currentSlots.find((q) => q.kind === 'super');
+    if (!s) throw new Error('no Super box');
+    return seen.filter((q) => q.x === s.x && q.w === s.size && Math.abs(q.y + q.h - (s.y + s.size)) < 0.001).map((q) => q.h / s.size);
+  }
+
+  it('adds nothing without a hold; with one, a fill from the bottom of the Super box as tall as the progress', () => {
+    const base = fills(undefined);
+    const added = (p: number): number[] => fills(p).slice(base.length);
+    expect(added(0)).toEqual([0]);
+    expect(added(0.5)[0]).toBeCloseTo(0.5);
+    expect(added(0.5)).toHaveLength(1);
+    expect(added(1)[0]).toBeCloseTo(1);
+  });
+
+  it('keeps the same fill with reduced motion', () => {
+    expect(fills(0.5, true)).toEqual(fills(0.5));
+    expect(fills(0.5, true).at(-1)).toBeCloseTo(0.5);
   });
 });

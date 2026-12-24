@@ -73,6 +73,31 @@ export function syncSuperHold(meters: readonly { hold?: boolean }[], arcade: Pic
   meters.forEach((m, team) => { m.hold = (bothPlayers || team === side) && arcade.superHold(team).needed; });
 }
 
+/** Ticks Super is held before the late hit casts: a view copy of core's APOCALYPSE_HOLD_TICKS (super-hold-notice.test.ts pins it on the sim). */
+export const SUPER_HOLD_TICKS = 30;
+
+/**
+ * One player's Super hold, counted on the game clock from the button going down, as the sim counts it (a hit-stop does not
+ * count). Call once after every sim tick; returns the progress 0..1 while the hold is needed and running. View only.
+ */
+export class SuperHoldClock {
+  private from: number | undefined;
+  private held = false;
+  private last: number | undefined;
+  private round: number | undefined;
+
+  tick(arcade: Pick<RenderArcade, 'superHold' | 'gameTick' | 'round'>, team: 0 | 1): number | undefined {
+    const hold = arcade.superHold(team);
+    // A new round forgets the press, and a button still down is not a new one.
+    if (arcade.round !== this.round || !hold.held) this.from = undefined;
+    if (hold.held && !this.held) this.from = this.last ?? arcade.gameTick - 1;
+    this.held = hold.held;
+    this.round = arcade.round;
+    this.last = arcade.gameTick;
+    return hold.needed && this.from !== undefined ? Math.min(1, (arcade.gameTick - this.from) / SUPER_HOLD_TICKS) : undefined;
+  }
+}
+
 /**
  * The line for a Super, Weather, Charge, Elemental or Run press that does nothing yet, or undefined (no refusal). Only during the
  * fight and not in a hit-stop; the first set bit of that priority order wins. `charge` and `elemental` are read lazily.

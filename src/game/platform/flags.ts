@@ -15,8 +15,6 @@ export interface UiFlags {
   readonly assist: boolean;
   /** The `arenaDemo` Arcade match plants the Ember Moth (`?ff=summons`, dev and test builds; sim flag withSummons, default off; demo only, never Versus, Tour or Online). */
   readonly summons: boolean;
-  /** The Versus loading heading plays the vs montage steps (`?ff=vsMontage`, dev and test builds; no art yet). */
-  readonly vsMontage: boolean;
   /** Online matches use plain lockstep instead of the rollback default (`?ff=lockstep`, dev and test builds; docs/NETCODE.md). */
   readonly lockstep: boolean;
   /** An online match's local side is played by the Arcade scripted AI instead of the keyboard (`?ff=netbot`, dev and test builds; the two-context e2e proof). */
@@ -58,7 +56,6 @@ export const DEFAULT_UI_FLAGS: UiFlags = {
   cc: false,
   assist: false,
   summons: false,
-  vsMontage: false,
   lockstep: false,
   netbot: false,
   lobbyDemo: false,
@@ -106,7 +103,6 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
     cc: on.has('cc'),
     assist: on.has('assist'),
     summons: on.has('summons'),
-    vsMontage: on.has('vsMontage'),
     lockstep: on.has('lockstep'),
     netbot: on.has('netbot'),
     lobbyDemo: q.get('lobbyDemo') === '1',

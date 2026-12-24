@@ -121,6 +121,12 @@ export class ActionBarView extends ActionBarSlotArt {
     return !this.mirror && typeof document !== 'undefined' && document.getElementById('arcadeCharge') !== null;
   }
 
+  /** How far the team's Super hold has run, 0..1, filled up its box (scenes/swap-feedback.ts sets it); undefined: no hold. */
+  holdFill: number | undefined;
+
+  /** The share of the Super box the last redraw filled; undefined: it drew no fill. */
+  private drawnHold: number | undefined;
+
   /** Top edge of the bar's panel in the bar's own 1280x720 box (last update); the camera frames the floor above it. */
   panelTop = BAR_Y;
 
@@ -151,6 +157,7 @@ export class ActionBarView extends ActionBarSlotArt {
     g.clear();
     this.back.clear();
     this.drawPanel(g, top);
+    this.drawnHold = undefined;
     const now = performance.now();
     this.slots.forEach((s, i) => {
       this.drawSlotBack(s);
@@ -159,6 +166,7 @@ export class ActionBarView extends ActionBarSlotArt {
       this.drawSlotFrame(g, s);
       this.drawCooldown(look, s);
       this.drawSuperGlow(g, s, now);
+      this.drawHoldFill(g, s);
       this.drawBadge(g, s);
       this.text(i, s);
     });
@@ -263,6 +271,16 @@ export class ActionBarView extends ActionBarSlotArt {
     }
   }
 
+  /** The running hold: a level rising up the Super box with a bright top edge. It moves only with the hold, so reduced motion needs no other look. */
+  private drawHoldFill(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (s.kind !== 'super' || this.holdFill === undefined) return;
+    const h = s.size * Math.min(1, Math.max(0, this.holdFill));
+    const top = s.y + s.size - h;
+    g.fillStyle(0x4fc3ff, 0.6).fillRect(s.x, top, s.size, h);
+    g.fillStyle(0xffffff, 1).fillRect(s.x, top, s.size, 3);
+    this.drawnHold = h / s.size;
+  }
+
   private drawBadge(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
     if (this.dressed() && s.label !== '') {
       const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
@@ -298,7 +316,7 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   /** Slot rects as the player sees them, in logical screen px (world transform of the bar's graphics through the live camera), for tests. */
-  screenSlots(): { x: number; y: number; size: number }[] {
+  screenSlots(): { x: number; y: number; size: number; hold?: number }[] {
     const cam = this.scene.cameras.main;
     const res = resolutionOf(this.scene);
     const k = this.gfx.scaleX * cam.zoom / res;
@@ -306,7 +324,8 @@ export class ActionBarView extends ActionBarSlotArt {
     const sx = (this.gfx.x - (cam.scrollX + cam.width / 2 - cam.width / 2 / cam.zoom)) * cam.zoom / res - (viewWidth(this.scene) - LOGICAL_W) / 2;
     // Relative to the bottom-anchored 720 box: the tall view (portrait play) adds (viewHeight - 720) logical px above it.
     const sy = (this.gfx.y - (cam.scrollY + cam.height / 2 - cam.height / 2 / cam.zoom)) * cam.zoom / res - (viewHeight(this.scene) - LOGICAL_HEIGHT);
-    return this.slots.map((s) => ({ x: sx + s.x * k, y: sy + s.y * k, size: s.size * k }));
+    const hold = this.drawnHold;
+    return this.slots.map((s) => ({ x: sx + s.x * k, y: sy + s.y * k, size: s.size * k, ...(s.kind === 'super' && hold !== undefined ? { hold } : {}) }));
   }
 
   /** Current slots (logical coordinates), for tests and the click probe. */

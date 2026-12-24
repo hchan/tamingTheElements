@@ -96,7 +96,7 @@ describe('docs/design/archon-magic.md claims', () => {
 
   it('the related ideas exist', () => {
     for (const f of ['archon-magic-resource', 'archon-freeze-heal-remove', 'archon-adept-minion-foundation']) {
-      expect(existsSync(join(root, `ideas/brainstorm/${f}.md`)), f).toBe(true);
+      expect(['brainstorm', 'in-progress', 'done'].some((d) => existsSync(join(root, `ideas/${d}/${f}.md`))), f).toBe(true);
     }
   });
 
