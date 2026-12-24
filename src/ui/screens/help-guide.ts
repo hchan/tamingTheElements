@@ -11,17 +11,17 @@ interface HelpLesson {
 /** Sim ticks per second (from TICK_MS). */
 const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** What Cleanse ends (arcade/cleanse.ts), shared by both forms of its lesson. */
-const CLEANSE_ENDS = 'Shake off roots, slows, burn, venom, bleed and shock.';
+const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
   { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
   { title: 'Attack', text: 'Two attacks, the first two boxes on the bar. Mix them; each has a cooldown.' },
   { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
-  { title: 'Guard', text: 'Hold to take less harm. Blocked hits wear the guard down; empty, it breaks and stuns you.' },
+  { title: 'Guard', text: 'Hold to take less harm. Too many blocked hits break it.' },
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
-  { title: 'Weather', text: 'Fills as ranged heroes cast and melee heroes walk. Spend it to turn the sky on your enemy.' },
+  { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },
   { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, gale pushes shots. Watch the SKY badge.' },
   { title: 'Burn and Mend', text: 'BURN hurts over time; rain shortens it. MEND heals over time.' },
@@ -30,7 +30,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: some wait, some hunt, some shield. Element: your hero's own power." },
   { title: 'Repeat stuns', text: 'STUN: extra hits stun less; long combos end it. Then plain hits briefly cannot stun.' },
-  { title: 'Cleanse', text: `${CLEANSE_ENDS} About ten seconds to be ready again.` },
+  { title: 'Cleanse', text: `${CLEANSE_ENDS} Ready in ten seconds.` },
 ];
 
 /** `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data. */

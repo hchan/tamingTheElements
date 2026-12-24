@@ -70,7 +70,7 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
   });
 
   it('keeps the Cleanse lesson', () => {
-    expect(cleanseLesson()).toBe('Cleanse. Shake off roots, slows, burn, venom, bleed and shock. About ten seconds to be ready again.');
+    expect(cleanseLesson()).toBe('Cleanse. Ends roots, slows, burn, venom, bleed, shock. Ready in ten seconds.');
   });
 
   it('keeps the Element ability intro and the root words', () => {
@@ -111,7 +111,7 @@ describe('Help and Guide with the magic switch on', () => {
 
   it("says what Cleanse costs and how soon it is ready, from the spell's data", () => {
     const spell = MAGIC_SPELLS[MagicSpell.Cleanse];
-    expect(cleanseLesson()).toBe(`Cleanse. Shake off roots, slows, burn, venom, bleed and shock. It costs ${String(orbsOf(MagicSpell.Cleanse))} orb and is ready again in ${secsOf(spell.lockTicks)}.`);
+    expect(cleanseLesson()).toBe(`Cleanse. Ends roots, slows, burn, venom, bleed, shock. It costs ${String(orbsOf(MagicSpell.Cleanse))} orb and is ready again in ${secsOf(spell.lockTicks)}.`);
     expect(cleanseLesson()).not.toContain('ten seconds');
   });
 
