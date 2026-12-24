@@ -1,9 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RelayCore, encodeText, type RelayEvent } from '../../core/relay';
-import { InMemoryStore } from '../../core/relay/testing';
 import type { ArenaLaunch } from '../scenes/launch';
-import type { TestWs } from '../../testing/net/fake-online-service';
+import { attachRelayCore, type RelayEvent } from '../../testing/net/relay-core-service';
 import { resetRestMemory } from './online-quick-model';
 import { click, play, rig, run, say, shown, type Rig } from './online-quick-kit';
 
@@ -40,18 +38,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** Like src/testing/net/relay-core-service.ts attachRelayCore, but with the relay's chat switch as an option. */
+/** The real RelayCore behind the rig's in-memory sockets, with the relay's chat switch as an option. */
 function relayRig(chat: boolean): Rig & { events: RelayEvent[] } {
   const r = rig();
-  r.h.svc.relay = undefined;
-  const events: RelayEvent[] = [];
-  const core = new RelayCore(new InMemoryStore(() => r.h.clock.ms), {
-    send: (id, text) => { (r.h.svc.sockets[Number(id.slice(1))] as TestWs).emit('message', { data: text }); },
-    close: () => undefined,
-  }, { chat, onEvent: (e) => { events.push(e); } });
-  let lcg = 7;
-  const ctx = { now: () => r.h.clock.ms, randomInt: (n: number) => { lcg = (Math.imul(lcg, 1103515245) + 12345) >>> 0; return lcg % n; } };
-  r.h.svc.onFrame = (ws, b) => { void core.handle(`c${String(r.h.svc.sockets.indexOf(ws as TestWs))}`, encodeText(b), ctx); };
+  const { events } = attachRelayCore(r.h.svc, r.h.clock, { chat });
   return { ...r, events };
 }
 
