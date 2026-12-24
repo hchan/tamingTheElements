@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Cmd } from '@core/index';
 import { stepOnline, type OnlineStepDeps } from './arena-online-step';
 
 vi.mock('@core/index', async (orig) => ({
@@ -83,5 +84,26 @@ describe('stepOnline', () => {
     stepOnline(d);
     expect(m.update).toHaveBeenCalledTimes(1);
     expect(m.update).not.toHaveBeenCalledWith(CMD);
+  });
+});
+
+describe('stepOnline: an early Tag press', () => {
+  /** The guest (side 1) holds Tag at tick 100; only side 1's bench cooldown runs, until `ready`. */
+  function press(ready: number) {
+    const say = vi.fn();
+    const view = { actionBar: (team: number) => ({ tick: 100, swaps: [{}], swapReadyTick: team === 1 ? ready : 0 }) };
+    const m = make({ side: 1 });
+    const session = { ...m.deps.session, inputDelay: 10 };
+    const deps = { ...m.deps, session, view, announcer: { say }, agent: { observe: () => Cmd.swap1 } } as unknown as OnlineStepDeps;
+    stepOnline(deps);
+    return say;
+  }
+
+  it('tells the local side when it can tag, counting from when the delayed command lands', () => {
+    expect(press(305)).toHaveBeenCalledWith(expect.objectContaining({ key: 'tagNotReady', text: 'Tag ready in 4 seconds.' }));
+  });
+
+  it('says nothing when the cooldown ends before the command lands', () => {
+    expect(press(110)).not.toHaveBeenCalled();
   });
 });

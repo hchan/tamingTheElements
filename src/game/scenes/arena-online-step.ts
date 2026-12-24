@@ -1,8 +1,13 @@
-import { collectCommands, type Agent, type FramePacer, type LockstepSession, type SimEvent, type SimWorld } from '@core/index';
+import { collectCommands, type Agent, type FramePacer, type LockstepSession, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import type { Announcer } from '../a11y/announcer';
 import type { PlayOnce } from '../net/play-once';
+import { announceEarlyTag } from './early-tag';
 import type { ArenaLaunch } from './launch';
 
 export interface OnlineStepDeps {
+  /** Display only: the view and announcer an early Tag press is told through. */
+  readonly view?: RenderView | undefined;
+  readonly announcer?: Announcer | undefined;
   readonly world: SimWorld;
   readonly session: LockstepSession;
   readonly agent: Agent | undefined;
@@ -29,6 +34,7 @@ export function stepOnline(d: OnlineStepDeps): OnlineStepResult {
   const { session } = d;
   const side = session.side;
   const mine = collectCommands(d.world, side === 0 ? [d.agent, undefined] : [undefined, d.agent])[side];
+  announceEarlyTag(d.announcer, d.view, mine, side, session.inputDelay);
   // Frame-advantage pacing (lockstep only: with rollback the advantage is the prediction lead, not a stall signal): a peer that runs ahead of its own best case skips an update now and then (the sim is unaffected).
   if (d.pacing && d.pacer.shouldSkip(session.frameAdvantage())) return { events: undefined, stepped: undefined };
   const r = session.update(mine);
