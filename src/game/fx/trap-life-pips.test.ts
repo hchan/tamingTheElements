@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TrapKind, type RenderView } from '@core/index';
+import { publishBar } from '../hud/bar-spot';
+import { HEADER_H, groupSlots } from '../hud/bar-groups';
+import { MAX_SLOTS, type ActionSlot, type SlotKind } from '../hud/action-bar';
 import { TRAP_BLINK_TICKS } from './trap-fx';
 import { TAG_RISE, mountTrapLifePips, pipFractions } from './trap-life-pips';
 
@@ -181,5 +184,51 @@ describe('Mote Swarm tag and dot pip', () => {
     const alphaOf = (tick: number, reduced: boolean): number => fillStyles(mount(swarm(0, TRAP_BLINK_TICKS), tick, reduced).calls).at(-1)?.args[1] as number; // the tag's rail
     expect(alphaOf(5, false)).toBeLessThan(alphaOf(0, false));
     expect(alphaOf(5, true)).toBe(alphaOf(0, true));
+  });
+});
+
+describe('the marks beside the action bar', () => {
+  const KINDS: readonly SlotKind[] = ['ability', 'ability', 'capture', 'trap', 'weather', 'super', 'guard', 'dash', 'charge', 'swap', 'swap', 'swap', 'elemental', 'cleanse', 'run'];
+  const boxes = (n: number): ActionSlot[] => KINDS.slice(0, n).map((kind) => ({ kind }) as ActionSlot);
+  type Rect = { x: number; y: number; w: number; h: number };
+  const overlap = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  /** The dark backing of each mark (12 px wide), as the HUD painted it. */
+  const backings = (calls: Call[]): Rect[] => fills(calls).map((c) => c.args as number[]).filter((a) => a[2] === 12).map(([x = 0, y = 0, w = 0, h = 0]) => ({ x, y, w, h }));
+
+  // `k` is CSS px per logical px: below about 0.6 the boxes grow and the bar wraps to a second row.
+  it.each([[undefined, 7], [undefined, MAX_SLOTS], [1, MAX_SLOTS], [0.6, MAX_SLOTS], [0.5, MAX_SLOTS], [0.4, MAX_SLOTS]] as const)('cover no box or group title (k %s, %i boxes)', (k, n) => {
+    const bar = groupSlots(boxes(n), k);
+    expect(bar.slots).toHaveLength(n);
+    // A ready Super box glows 8 px past its edge; the icon, the key label and the words are all inside the box.
+    const taken: Rect[] = [...bar.slots.map((b) => ({ x: b.x - 8, y: b.y - 8, w: b.size + 16, h: b.size + 16 })), ...bar.headers.map((h) => ({ x: h.x, y: h.y, w: h.w, h: HEADER_H }))];
+    for (const kind of Object.values(TrapKind).filter((v) => v > 0)) {
+      for (const count of [1, 2]) {
+        const s = fakeScenes();
+        publishBar(s.arena, bar.slots);
+        // The swarm also paints on the arena; only the HUD marks are under test here.
+        const sink: object = new Proxy({}, { get: () => () => sink });
+        (s.arena as unknown as { add: unknown }).add = { graphics: () => sink };
+        const traps = Array.from({ length: count }, () => slot(kind, 0, 0, 100)).flat();
+        const view = { arcade: () => ({ traps, trapOwner: ['wispera', 'wispera'] }), tick: 0 } as unknown as RenderView;
+        mountTrapLifePips(s.arena, s.hud, view, () => false);
+        s.emit('postupdate');
+        const marks = backings(s.calls);
+        expect(marks, `kind ${String(kind)} x${String(count)}`).toHaveLength(count);
+        for (const b of marks) {
+          expect(taken.filter((t) => overlap(t, b)), `kind ${String(kind)} x${String(count)} at ${JSON.stringify(b)}`).toEqual([]);
+          expect(b.x >= 0 && b.x + b.w <= 1280 && b.y >= 0 && b.y + b.h <= 720).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('go over the titles at the right end when the top row is full', () => {
+    const s = fakeScenes();
+    publishBar(s.arena, Array.from({ length: 8 }, (_, i) => ({ kind: 'ability', x: i * 160, y: 560, size: 160 }) as ActionSlot));
+    mountTrapLifePips(s.arena, s.hud, stubView(slot(TrapKind.gust, 0, 0, 50)), () => false);
+    s.emit('postupdate');
+    const [mark] = backings(s.calls);
+    expect((mark?.x ?? 0) + (mark?.w ?? 0)).toBeLessThanOrEqual(1280);
+    expect((mark?.y ?? 0) + (mark?.h ?? 0)).toBeLessThanOrEqual(560 - HEADER_H);
   });
 });

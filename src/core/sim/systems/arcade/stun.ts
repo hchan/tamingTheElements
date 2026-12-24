@@ -117,7 +117,7 @@ export const inWeatherRecovery = (s: SimState, id: number): boolean =>
   now(s) < (s.arcade[id * ARCADE_E + ArcadeE.weatherReadyAt] ?? 0) - WEATHER_COOLDOWN_TICKS + WEATHER_RECOVERY_TICKS;
 
 /** Dark trap kinds by owner hero id: the cooldown `castTrap` (arcade/trap.ts) sets and the flag default that turns the kind on. */
-const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ticks: number; readonly on: boolean }[] = [
+export const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ticks: number; readonly on: boolean }[] = [
   { owner: GNARL_OWNER, ticks: GNARL_COOLDOWN_TICKS, on: GNARLROOT_ENABLED },
   { owner: FLUTTER_OWNER, ticks: FLUTTER_COOLDOWN_TICKS, on: EMBER_FLUTTER_ENABLED },
   { owner: DEVIL_OWNER, ticks: DEVIL_COOLDOWN_TICKS, on: DUST_DEVIL_ENABLED },
