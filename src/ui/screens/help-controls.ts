@@ -1,4 +1,5 @@
-import { ASSIST_ENABLED, FREEZE_TICKS, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell, TICK_MS } from '@core/menu-index';
+import { ASSIST_ENABLED, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/menu-index';
+import { FREEZE_TEXT } from '../../game/platform/cleanse-info';
 import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -138,9 +139,6 @@ export function orbsText(spell: MagicSpell): string {
   return `${String(n)} ${n === 1 ? 'orb' : 'orbs'}`;
 }
 
-/** What Freeze does, as the sim casts it (systems/arcade/spell-freeze.ts: a root that stops walking, Dash, Charge and Run). */
-export const FREEZE_EFFECT = `Roots a nearby foe for ${String((FREEZE_TICKS * TICK_MS) / 1000)} s: no walking, Dash, Charge or Run, though the foe can still attack and guard. A raised guard does not block the Freeze. No orbs are spent when it cannot land.`;
-
 const spellRow = (action: string, spell: MagicSpell, text: string): ControlRow => ({ action, keys: `${orbsText(spell)}. ${text}` });
 
 /**
@@ -149,7 +147,7 @@ const spellRow = (action: string, spell: MagicSpell, text: string): ControlRow =
  */
 export const MAGIC_ROWS: readonly ControlRow[] = [
   { action: 'Magic orbs', keys: 'Spells cost magic orbs. Orbs refill slowly during a fight.' },
-  spellRow('Freeze', MagicSpell.Freeze, `Water's Element. ${FREEZE_EFFECT}`),
+  spellRow('Freeze', MagicSpell.Freeze, `Water's Element. ${FREEZE_TEXT}`),
   spellRow('Ember', MagicSpell.Ember, "Fire's Element."),
   spellRow('Gale', MagicSpell.Gale, "Air's Element."),
   spellRow('Stoneskin', MagicSpell.Stoneskin, "Earth's Element."),

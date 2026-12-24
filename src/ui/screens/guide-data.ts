@@ -38,7 +38,7 @@ import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
 import { CLEANSE_COOLDOWN } from '../../game/platform/cleanse-info';
 import { elementalShown } from '../../game/platform/cleanse-info';
-import { FREEZE_EFFECT, orbsText } from './help-controls';
+import { orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
 export const WHEEL_ORDER: readonly Element[] = ['fire', 'air', 'earth', 'water'];
@@ -247,12 +247,11 @@ export function elementalAbilities(b: Bindings, magic: boolean = MAGIC_ENABLED):
   return WHEEL_ORDER.map((element) => {
     const kind = ELEMENTAL_KIND[element] ?? 0;
     const spell = magic ? ELEMENT_SPELL[element] : undefined;
-    const freeze = spell === MagicSpell.Freeze;
-    const effect = freeze ? FREEZE_EFFECT : elementalEffect(element);
+    const effect = elementalEffect(element, magic);
     return {
       element,
       id: `elemental-${element}`,
-      name: freeze ? 'Freeze' : elementalShown(ELEMENTAL_NAMES[kind] ?? ''),
+      name: elementalShown(ELEMENTAL_NAMES[kind] ?? '', magic),
       key: keyOf(b, 'elemental'),
       // With magic on the spell's own lock replaces the element cooldown.
       cooldown: secs(spell === undefined ? (ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0) : MAGIC_SPELLS[spell].lockTicks),
@@ -323,7 +322,7 @@ export interface StatusWordCard {
 export function statusWordCards(magic: boolean = MAGIC_ENABLED): readonly StatusWordCard[] {
   return [
     { word: 'WOUND', hostile: true, text: 'A deep cut that hurts again and again for a short time. A new wound replaces the old one.' },
-    { word: 'FREEZE', hostile: true, text: 'Frozen in place by a Tornado hit. You cannot walk until it wears off.' },
+    { word: 'FREEZE', hostile: true, text: `Frozen in place by a Tornado hit${magic ? ' or a Freeze' : ''}. You cannot walk until it wears off.` },
     { word: 'SLOW', hostile: true, text: 'Chilled by an Ice Blast: you walk slower until it wears off.' },
     { word: 'TIDE', hostile: true, text: 'Slowed by a tidal wave or a water gem. You walk slower until it wears off.' },
     { word: 'DAZED', hostile: true, text: 'Stunned and unable to act. A hit after a moment breaks it.' },
@@ -339,7 +338,7 @@ export function statusWordCards(magic: boolean = MAGIC_ENABLED): readonly Status
     { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
-    { word: 'SNAGGED', hostile: true, text: `Held in place by a rope, so you cannot walk until it wears off or fire burns it.${magic ? ' A Freeze shows this word too.' : ''}` },
+    { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
     { word: 'NO SNAG', hostile: false, text: 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
     { word: 'GUARD', hostile: false, text: 'You are holding your guard up, which stops a throw from grabbing you.' },

@@ -1,10 +1,11 @@
 import { clamp01 } from '../views/pose-math';
 import type { Element, RenderView } from '@core/index';
-import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
+import { FREEZE_TICKS, SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { ceilSecs, stunWord } from './stun-secs';
 import { gemBuffChip } from './gem-buff-chip';
+import { freezeRootsOf } from './freeze-root';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
@@ -194,7 +195,9 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
     const unit = (left: number, total: number): number => clamp01(left / total);
     if (ar.rooted(id)) {
       const left = ar.rootLeft(id);
-      raw.push({ key: 'root', label: 'SNAGGED', hostile: true, ticksLeft: left, remaining: unit(left, SNAG_ROOT_TICKS) });
+      const frozen = freezeRootsOf(view).has(id); // a Freeze wears the "cannot walk" word the Tornado hit already has
+      const root = frozen ? { label: 'FREEZE', span: FREEZE_TICKS } : { label: 'SNAGGED', span: SNAG_ROOT_TICKS };
+      raw.push({ key: 'root', label: root.label, hostile: true, ticksLeft: left, remaining: unit(left, root.span) });
     } else if (ar.rootImmuneLeft(id) > 0) {
       const left = ar.rootImmuneLeft(id);
       raw.push({ key: 'nosnag', label: 'NO SNAG', hostile: false, ticksLeft: left, remaining: unit(left, SNAG_IMMUNE_TICKS) });

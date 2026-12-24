@@ -1,5 +1,6 @@
 import { TICK_MS, CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { isFreezeRoot } from '../hud/freeze-root';
 import { clamp01 } from '../views/pose-math';
 
 /**
@@ -81,6 +82,8 @@ interface DefenceOptions {
   readonly superJump?: (id: number) => boolean;
   /** Whether fighter `id`'s dash is a roll (read at the `dashed` event; `RenderArcade.roll`, gated by `ROLL_ENABLED`); absent: never. */
   readonly roll?: (id: number) => boolean;
+  /** Whether the match runs `withMagic`, where a root can be a Freeze; absent: never. */
+  readonly magic?: () => boolean;
 }
 
 /**
@@ -103,11 +106,11 @@ export class DefenceFx {
       if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
       this.lastTick = e.tick;
       this.lastSeq = e.seq;
-      this.one(e, k);
+      this.one(e, k, events);
     }
   }
 
-  private one(e: SimEvent, k: number): void {
+  private one(e: SimEvent, k: number, events: readonly SimEvent[]): void {
     const sink = this.sink;
     const reduced = this.opts.reducedMotion();
     const target = e['target'] ?? -1;
@@ -120,7 +123,7 @@ export class DefenceFx {
         sink.say({ key: 'charge', text: this.opts.teamOf(e.sourceId) === 0 ? 'You charged.' : 'The enemy charged.', important: false });
         break;
       case SimEventKind.snag:
-        this.snag(e);
+        this.snag(e, events);
         break;
       case SimEventKind.dashed:
         if (!reduced) sink.ghosts(e.sourceId, e.tick, e.tick + DASH_TICKS);
@@ -152,7 +155,7 @@ export class DefenceFx {
   }
 
   /** A Snag rooted (ring, word, line), was guarded (chip sparks) or burnt free (sparks, word); an expiry shows nothing. */
-  private snag(e: SimEvent): void {
+  private snag(e: SimEvent, events: readonly SimEvent[]): void {
     const sink = this.sink;
     const reduced = this.opts.reducedMotion();
     const id = e['id'] ?? -1;
@@ -160,6 +163,8 @@ export class DefenceFx {
     if (reason === SnagEvent.rooted) {
       sink.ring(id, ROPE_COLOR, reduced);
       sink.pop(id, ROOTED_WORD, ROPE_COLOR, reduced);
+      // A Freeze already has its announcer line ("Enemy Freeze: you are rooted."), so it gets no second "rooted".
+      if (this.opts.magic?.() === true && isFreezeRoot(e, events)) return;
       sink.say({ key: 'snag', text: this.opts.teamOf(id) === 0 ? 'You are rooted.' : 'Enemy rooted.', important: false });
     } else if (reason === SnagEvent.guarded) sink.sparks(id, reduced ? 1 : CHIP_SPARKS, GUARD_COLOR, SPARK_TICKS, reduced);
     else if (reason === SnagEvent.freed) {
