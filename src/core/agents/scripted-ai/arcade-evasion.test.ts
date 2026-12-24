@@ -51,13 +51,13 @@ describe('ArcadeTactics: rock avoidance (FUN-DESIGN 2.15)', () => {
     expect(t.apply(near([rock], fighter(296, 290), fighter(900, 300), ARCADE_AI_SLIDE_TICKS), Cmd.down)).toBe(Cmd.down);
   });
 
-  it('leaves the command alone with no rock in the way, for guard, dash and super, inside a rock, and in Classic', () => {
+  it('leaves the command alone with no rock in the way, for guard and super, inside a rock, and in Classic; a dash into a rock walks round it', () => {
     const t = (): ArcadeTactics => new ArcadeTactics(AI_NORMAL, ZONER);
     expect(t().apply(near([rock]), Cmd.left)).toBe(Cmd.left);
     expect(t().apply(near([rock]), Cmd.up)).toBe(Cmd.up);
     expect(t().apply(near([rock], fighter(150, 300), fighter(1300, 300)), Cmd.right)).toBe(Cmd.right);
     expect(t().apply(near([rock]), Cmd.guard)).toBe(Cmd.guard);
-    expect(t().apply(near([rock]), Cmd.right | Cmd.dash)).toBe(Cmd.right | Cmd.dash);
+    expect(t().apply(near([rock]), Cmd.right | Cmd.dash)).toBe(Cmd.up); // the dash bit goes and the fighter walks round
     expect(t().apply(near([rock], fighter(400, 300), fighter(1500, 300)), Cmd.right)).toBe(Cmd.right);
     expect(t().apply(near([], fighter(296, 300), fighter(1500, 300)), Cmd.right)).toBe(Cmd.right);
     expect(t().apply(view(undefined), Cmd.right)).toBe(Cmd.right);
