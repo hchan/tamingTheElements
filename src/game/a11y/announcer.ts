@@ -7,6 +7,7 @@ import { TRAP_WORDS } from '../fx/trap-fx';
 import { GEM_POWERUPS } from '../app/gem-powerups';
 import { gemTakenView } from '../hud/gem-taken-view';
 import { signatureTrapName } from '../hud/kit-names';
+import { isBoardMoveLine } from '../app/board-lines';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
 export interface Announcement {
@@ -245,7 +246,7 @@ export function withHistory(speak: (text: string, assertive: boolean) => void, l
 }
 
 /**
- * Throttle in front of a live region: no flood, no repeats of the same line, important lines
+ * Throttle in front of a live region: no flood, no repeats of the same line (Board move lines excepted), important lines
  * (match start/end) go out at once, carrying any lines still waiting. Time is injected.
  */
 export class Announcer {
@@ -274,7 +275,8 @@ export class Announcer {
       if (prev === undefined || t - prev >= this.repeat) this.send(a, t);
       return;
     }
-    if (!a.important && prev !== undefined && t - prev < this.repeat) return;
+    // A Board move line repeats word for word when one hero moves twice to the same kind of square: a new move, not a repeat.
+    if (!a.important && !isBoardMoveLine(a.text) && prev !== undefined && t - prev < this.repeat) return;
     if (a.important) {
       // Lines still waiting (e.g. a capture on the same tick as the win) are folded in, so none is lost.
       const waiting = this.queue.map((q) => q.text);

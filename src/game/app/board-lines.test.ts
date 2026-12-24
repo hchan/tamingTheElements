@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_ROSTER, type BoardBand, type BoardElement } from '../../core';
-import { boardLine, type BoardLineEvent } from './board-lines';
+import { boardLine, isBoardMoveLine, type BoardLineEvent } from './board-lines';
 
 const BANDS: readonly BoardBand[] = ['fire', 'water', 'air', 'earth', 'void'];
 const BANNED = /classic|arcade|ruleset|capture/i;
@@ -67,5 +67,11 @@ describe('boardLine', () => {
 
   it('gives the same line for the same event', () => {
     for (const e of allEvents()) expect(boardLine({ ...e })).toBe(boardLine(e));
+  });
+
+  it('tells a move line from every other line, also when joined with other sentences', () => {
+    for (const e of allEvents()) expect(isBoardMoveLine(boardLine(e)), JSON.stringify(e)).toBe(e.kind === 'step');
+    const step = boardLine({ kind: 'step', hero: 'pax', band: 'void' });
+    expect(isBoardMoveLine(`${step} ${boardLine({ kind: 'nexus-hold', turns: 1 })}`)).toBe(true);
   });
 });

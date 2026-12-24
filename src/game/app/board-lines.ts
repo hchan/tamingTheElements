@@ -23,6 +23,11 @@ function bandName(band: BoardBand): string {
   return band === 'void' ? 'the Nexus' : `${band} square`;
 }
 
+/** True for a line that reports a move. Each one is a new move, even when the words repeat (same hero, same kind of square). */
+export function isBoardMoveLine(text: string): boolean {
+  return / moves to (?:the Nexus|\w+ square)\./.test(text);
+}
+
 /** One short player-facing sentence for a board event; pure, always ends with a period. */
 export function boardLine(e: BoardLineEvent): string {
   switch (e.kind) {
