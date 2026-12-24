@@ -1,6 +1,6 @@
-/* Versus montage steps (idea splash-and-montage-art, S6; dev flag ?ff=vsMontage). playMontage sets class montage-step-<kind> and
-   data-montage-* on the heading; the arena-intro / win / lose art already comes from screen-backdrop.css (splash.json groups), so
-   these rules only add a scrim, an element glow and the reveal side. No new art. Reduced motion shows the same cues with no movement. */
+/* Versus montage steps (idea splash-and-montage-art, S6). playMontage sets class montage-step-<kind> and data-montage-* on the
+   heading; the arena-intro / win / lose art comes from screen-backdrop.css (splash.json groups), so these rules add a scrim, an
+   element glow and the reveal side. No new art. Reduced motion shows the same cues with no movement. */
 .heading[data-montage-step] {
   --montage: #ffd678;
   --montage-scrim: linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5));
@@ -94,4 +94,156 @@
     transform: none;
     opacity: 1;
   }
+}
+
+/* Versus loading screen. screen-backdrop.css styles `#battle > .heading[data-splash=...]`: that ID selector (specificity 1,2,0) beats
+   every `.heading...` rule above whatever the load order, so these start from #battle too. The heading fills the screen with the
+   stage art and the VS card sits over its lower part (same grid cell). */
+#battle:has(> .montageVs) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#battle > .montageVs,
+#battle:has(> .montageVs) > .heading[data-montage-step] {
+  grid-area: 1 / 1;
+}
+#battle:has(> .montageVs) > .heading[data-montage-step] {
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  padding-top: 3vh;
+  border-radius: 0;
+  font-size: 2.4em;
+  text-align: center;
+  background:
+    linear-gradient(rgb(8 8 14 / 0.6), rgb(8 8 14 / 0.05) 25%, rgb(8 8 14 / 0.15) 65%, rgb(8 8 14 / 0.7)),
+    var(--splash-bg, none) center / cover no-repeat #17152e;
+  -webkit-text-fill-color: #fff3d6;
+  color: #fff3d6;
+  text-shadow:
+    0 0 3px #000,
+    0 2px 5px #000,
+    0 0 0.6em #000,
+    0 0 0.4em var(--montage);
+  box-shadow:
+    inset 0 0 6em rgb(0 0 0 / 0.5),
+    inset 0 0 2.5em -0.4em var(--montage);
+}
+#battle > .montageVs {
+  z-index: 1;
+  align-self: end;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 3vw;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 0 16px 5vh;
+}
+.montageFighter {
+  --montage-hero: #ffd678;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 460px;
+}
+.montageFighter[data-element='fire'] {
+  --montage-hero: #ff9a66;
+}
+.montageFighter[data-element='water'] {
+  --montage-hero: #7fc0ff;
+}
+.montageFighter[data-element='air'] {
+  --montage-hero: #d6eef8;
+}
+.montageFighter[data-element='earth'] {
+  --montage-hero: #d3ac6c;
+}
+/* A soft lit plate keeps dark heroes (Cyclonius, Echo, Wispera) apart from a dark stage. */
+.montageArt {
+  width: 100%;
+  height: min(58vh, 440px);
+  object-fit: contain;
+  object-position: center bottom;
+  background: radial-gradient(closest-side, rgb(225 215 255 / 0.4), transparent);
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 14px var(--montage-hero));
+}
+.montagePlate {
+  box-sizing: border-box;
+  min-width: min(12em, 100%);
+  max-width: 100%;
+  padding: 6px 24px;
+  text-align: center;
+  background: rgb(8 8 14 / 0.88);
+  border: 3px solid var(--montage-hero);
+  border-radius: 10px;
+}
+.montageName {
+  margin: 0;
+  font-size: 2.2em;
+  font-weight: 900;
+  font-style: italic;
+  color: #fff3d6;
+  overflow-wrap: anywhere;
+}
+.montageElement {
+  margin: 0;
+  font-weight: bold;
+  text-transform: capitalize;
+  color: var(--montage-hero);
+}
+.montageVsWord {
+  align-self: center;
+  font-size: 4em;
+  font-style: italic;
+  font-weight: 900;
+  color: #ffe14d;
+  text-shadow:
+    0 0 4px #000,
+    0 3px 8px #000,
+    0 0 0.4em #000;
+}
+/* The reveal step lights its side's name plate. */
+#battle > .heading.montage-step-reveal[data-montage-side='left'] ~ .montageVs [data-side='left'] .montagePlate,
+#battle > .heading.montage-step-reveal[data-montage-side='right'] ~ .montageVs [data-side='right'] .montagePlate {
+  box-shadow: 0 0 1.5em var(--montage-hero);
+}
+/* One entrance each: a fade for the stage art (no restart or slide per step, which would flash the whole screen) and the two
+   fighters sliding in from their sides. */
+@media (prefers-reduced-motion: no-preference) {
+  #battle:has(> .montageVs) > .heading[data-montage-step] {
+    animation: montageFade 600ms ease-out both;
+  }
+  .montageFighter[data-side='left'] {
+    animation: montageSlideL 450ms ease-out both;
+  }
+  .montageFighter[data-side='right'] {
+    animation: montageSlideR 450ms ease-out both;
+  }
+}
+
+/* Hero select (Versus). main.css paints the hero art under a 0.78-0.88 scrim and an opaque fieldset (`#menu fieldset`), which hid it.
+   Lighten both and give each text block its own plate, so text contrast does not depend on the art. High contrast keeps the opaque page. */
+html:not([data-high-contrast='true']) #menu #arcadePick[data-splash='hero'] {
+  /* The paintings are dark: a light scrim, and a screen layer that lifts their shadows. Text sits on its own plates; a darker band backs the heading. */
+  background:
+    linear-gradient(rgb(8 8 14 / 0.75), rgb(8 8 14 / 0.65) 2.5em, rgb(8 8 14 / 0.1) 6em, rgb(8 8 14 / 0.25)),
+    linear-gradient(rgb(52 46 46), rgb(52 46 46)),
+    var(--splash-bg) center / cover no-repeat;
+  background-blend-mode: normal, screen, normal;
+}
+html:not([data-high-contrast='true']) #menu #arcadePick[data-splash='hero'] .vsFieldset {
+  background: rgb(35 35 64 / 0.2);
+}
+html:not([data-high-contrast='true']) #menu #arcadePick[data-splash='hero'] :is(.vsFieldset > .vsOptGrid, .vsFieldset > .vsHints, .vsFieldset > .settingsOption:not(.srOnly), .heroGrid, .vsKeysFold),
+html:not([data-high-contrast='true']) #menu #arcadePick[data-splash='hero'] > .heroHint {
+  background: rgb(24 22 48 / 0.76);
+  box-shadow: 0 0 0 4px rgb(24 22 48 / 0.76);
+  border-radius: 6px;
+}
+html:not([data-high-contrast='true']) #menu #arcadePick[data-splash='hero'] > .heading {
+  filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 8px #000);
 }

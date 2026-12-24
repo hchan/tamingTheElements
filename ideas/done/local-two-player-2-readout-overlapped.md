@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: medium
 class: visual
@@ -19,3 +19,11 @@ readout their own rows.
 
 ## Test
 A PC e2e check that the notice box and the header texts do not intersect any `actionBar2Screen` slot, with before and after shots.
+
+## Outcome
+Player 2's readout now has its own row above the group headers (`readoutTop` in src/game/hud/bar-groups.ts, top 565 at
+1280x720), and in local two-player each player's lines sit above that row on their own side, naming them ("Player 1: …"
+left, "Player 2: …" right). The single-player spot (24, 604) is unchanged. Tests: src/game/hud/bar-groups.test.ts,
+src/game/hud/swap-notice.test.ts and the two-player HUD test in tests/e2e/arcade-local.spec.ts. Real-game shots:
+.scratch/shots/after/p1-early-1920x1080.png and .scratch/shots/after/idle-1280x720.png (before: the same names under
+.scratch/shots/before/) in the fix worktree.

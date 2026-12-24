@@ -24,7 +24,7 @@ what the bar last drew (`hold` on `actionBarScreen`). Run it with `SHOT_DIR` to 
 `.scratch/shots/late-super-hold-2-mid-hold.png`.
 
 The fill reads clearly over the icon and the ready glow on both sizes, so no colour change was made. Seen and filed, not fixed:
-[local-two-player-2-readout-overlapped](../brainstorm/local-two-player-2-readout-overlapped.md) (the notice lands on Player 2's
-boxes) and, from the code, [local-player-2-hold-super-notice](../brainstorm/local-player-2-hold-super-notice.md).
+[local-two-player-2-readout-overlapped](local-two-player-2-readout-overlapped.md) (the notice lands on Player 2's
+boxes) and, from the code, [local-player-2-hold-super-notice](local-player-2-hold-super-notice.md).
 
 **Still open:** nobody has listened to the rising tone, alone or against the music.

@@ -1,6 +1,7 @@
-// Plays a versus or match-end montage plan on a DOM node (idea splash-and-montage-art, S6). Wired by `vs-montage-wire.ts`; no art.
+// Plays a versus or match-end montage plan on a DOM node (idea splash-and-montage-art, S6). Wired by `vs-montage-wire.ts`; no new art.
 // Each step sets data attributes and a class on the node at its start time; CSS decides how that looks.
 // Reduced motion is already in the plan: it is a single untimed step, which this plays at once.
+import { el } from '@ui/dom';
 import type { MontageStep } from './vs-montage';
 
 /** Schedules `fn` after `ms` and returns a cancel function. Injected so tests need no real clock. */
@@ -43,4 +44,30 @@ export function playMontage(node: HTMLElement, steps: readonly MontageStep[], de
     cancelled = true;
     for (const c of cancels) c();
   };
+}
+
+export interface VsFighter { readonly name: string; readonly element: string; readonly art: string }
+
+function fighterNode(f: VsFighter, side: 'left' | 'right'): HTMLElement {
+  const node = el('div', 'montageFighter');
+  node.dataset.side = side;
+  node.dataset.element = f.element;
+  const art = el('img', 'montageArt');
+  art.alt = ''; // decoration: the plate below names the hero and element
+  art.src = f.art;
+  const plate = el('div', 'montagePlate');
+  plate.append(el('p', 'montageName', f.name), el('p', 'montageElement', f.element));
+  node.append(art, plate);
+  return node;
+}
+
+/**
+ * The two leads under the Versus loading heading (art and name), there from the first frame, reduced motion too: loading can be
+ * shorter than the reveal steps. A parentless anchor gets no card. Returns its remover.
+ */
+export function mountVsCard(anchor: HTMLElement, left: VsFighter, right: VsFighter): () => void {
+  const card = el('div', 'montageVs');
+  card.append(fighterNode(left, 'left'), el('strong', 'montageVsWord', 'VS'), fighterNode(right, 'right'));
+  anchor.after(card);
+  return () => { card.remove(); };
 }

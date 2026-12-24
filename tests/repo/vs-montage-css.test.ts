@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { CHARACTERS } from '@core/index';
 import { repoRoot as root } from './helpers/repo-root';
 
 describe('vs-montage.css', () => {
@@ -11,5 +12,11 @@ describe('vs-montage.css', () => {
     for (const k of ['backdrop', 'reveal', 'intro']) expect(css).toContain(`montage-step-${k}`);
     for (const a of ['data-montage-element', 'data-montage-side']) expect(css).toContain(a);
     expect(css).toContain('prefers-reduced-motion: no-preference');
+  });
+});
+
+describe('Versus montage card art', () => {
+  it('every hero has the full-body painting the card shows', () => {
+    for (const { sprite } of CHARACTERS) expect(existsSync(join(root, `public/assets/img/map/${sprite}Large.png`)), sprite).toBe(true);
   });
 });

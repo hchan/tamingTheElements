@@ -32,6 +32,7 @@ import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
 import { HUD_SCENE } from './Hud';
 import type { Hud } from './Hud';
+import { screenTexts } from '../hud/screen-box';
 import { setterProbe } from './arena-probe-setters';
 import { mountGpuLayerProbe } from './gpu-layer-probe';
 
@@ -61,7 +62,7 @@ export interface ArenaProbeContext {
 }
 
 
-type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
+type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'arenaTexts' | 'cheat' | 'shaking';
 
 type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'floorElement' | 'halos' | 'traps' | 'gems' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'abilityMotion' | 'dangerZones' | 'aim' | 'hitFx';
 
@@ -109,6 +110,7 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
     bench: () => benchRows(world, c.session()?.side ?? 0),
     swapReadyTick: () => world.state.teams[TeamField.swapCooldownUntil] ?? 0,
     swapNotice: () => c.swapNotice()?.current ?? '',
+    arenaTexts: () => screenTexts(scene),
     cheat: (ch) => {
       c.cheat(ch);
     },
