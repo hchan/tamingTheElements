@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
@@ -77,7 +76,11 @@ describe('World Tour picker backdrop', () => {
     expect(bg(page)).toBe('');
   });
 
-  it('has a style that paints the art on this page, except in high contrast', () => {
+  it('has a style that paints the art on this page, except in high contrast', async () => {
+    const fsSpecifier = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
     const css = readFileSync('src/ui/styles/tour-pick.css', 'utf8');
     const rule = /html:not\(\[data-high-contrast='true'\]\) #menu #tourPick\[data-splash='hero'\] \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(rule).toContain('var(--splash-bg)');
