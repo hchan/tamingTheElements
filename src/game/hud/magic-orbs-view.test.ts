@@ -13,7 +13,8 @@ describe('action bar dims what the pool cannot pay', () => {
     buildSlots(bar({ elemental: el }), DEFAULT_KEY_LABELS, arc(magic === undefined ? {} : { magic })).find((s) => s.kind === kind);
   it('1 orb: Cleanse ready, Element dimmed with a Needs note', () => {
     expect(pick(1000, 'cleanse')?.disabled).toBe(false);
-    expect(pick(1000, 'elemental')).toMatchObject({ disabled: true, note: 'Needs 2 orbs' });
+    expect(pick(1000, 'elemental')?.disabled).toBe(false); // Ember costs 1 orb since magic-ember-retune-1223
+    expect(pick(999, 'elemental')).toMatchObject({ disabled: true, note: 'Needs 1 orb' });
   });
   it('0 orbs dims Cleanse; flag off (no magic field) dims nothing', () => {
     expect(pick(0, 'cleanse')).toMatchObject({ disabled: true, note: 'Needs 1 orb' });

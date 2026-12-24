@@ -15,6 +15,7 @@ Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and gol
 ## OPEN
 
 - Slice C: upkeep rhythm (a minion costs only the one-off tithe today).
+  - Progress 2026-12-23 (minion-upkeep-drain-dark-1223): dark drain wired in `stepMinion` (`src/core/sim/systems/arcade/trap-minion.ts`): every MINION_UPKEEP_INTERVAL_TICKS each armed minion takes MINION_UPKEEP_PER_SECOND hp from its owner, floor 1; unreachable while `MINIONS_ENABLED = false`; tests in `trap-minion.test.ts`. Whether the drain is hp or energy stays an owner decision.
 - Snag hold on minions (T2, owner choice).
 - AI attacking foe minions.
   - Progress 2026-12-23 ([minion-ai-strike-foe-minion-dark-1223](../done/minion-ai-strike-foe-minion-dark-1223.md)): dark rule `minionStrike` built behind a SEPARATE flag `ARCADE_AI_STRIKE_MINION_ON` (coordinator decision, owner may overrule; also needs `MINIONS_ENABLED`); test `src/core/agents/scripted-ai/arcade-minion-strike.test.ts`. Go-live flip still open.

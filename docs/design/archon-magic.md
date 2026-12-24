@@ -43,7 +43,7 @@ All numbers are estimates until the M10 measurement.
    Remove = void's elemental (void has none today); Ember, Gale, Stoneskin stay the fire, air, earth elementals and
    become spells too.
 6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
-   1000, Heal 1000, Remove 1000, Freeze 2000, Ember/Gale/Stoneskin 2000.
+   1000, Heal 1000, Remove 1000, Freeze 2000, Ember 1000 (retuned from 2000), Gale 2000, Stoneskin 1000.
 7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
    100, Freeze 500, Ember/Gale/Stoneskin 750); partner Cleanse and Heal keep the team support pool as today. With
    magic off every cooldown is today's, bit for bit.
