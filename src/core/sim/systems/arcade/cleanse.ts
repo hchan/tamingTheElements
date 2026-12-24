@@ -12,7 +12,7 @@ import { cleanseCc, cleansableCc } from './cc';
 import { cleanseOt, cleansableOt } from './over-time';
 import { freeRoot } from './snag';
 import { isFree } from './stun';
-import { minionAreaHit } from './trap-minion-area';
+import { MINION_TOUCH_REACH_PX, minionAreaHit } from './trap-minion-area';
 import { SupportResult, startSupport, supportReadyAt } from './support';
 import { partnerId } from '../swap';
 import { MagicSpell } from '../../../data/arcade-magic';
@@ -24,8 +24,8 @@ import { kindOf } from './terrain';
  * debuffs, the same for all 12 heroes, on a CLEANSE_COOLDOWN_TICKS (10 s) cooldown held per character in
  * `ArcadeE.cleanseReadyAt`. Cleansable: the Snag root (the usual post-root immunity follows), the Puddle slow and the Ice
  * Blast and tidal slows; with the flags on also silence (withCrowdControl) and burning and venom (withOverTime). Stun is
- * not a debuff Cleanse can end. Either form of the cast also takes CLEANSE_MINION_DAMAGE off every armed foe minion over
- * the caster's box (this disperses the Mote Swarm; none is planted while the minion flag is off).
+ * not a debuff Cleanse can end. Either form of the cast also takes CLEANSE_MINION_DAMAGE off every armed foe minion whose touch
+ * reaches the caster's box (MINION_TOUCH_REACH_PX; this disperses the Mote Swarm; none is planted while the minion flag is off).
  *
  * Partner cleanse (support slice D): the press with `Cmd.down` held, while a living bench partner exists, cleanses the
  * PARTNER with the same helpers instead of the caster. The caster is open to hits for SUPPORT_CAST_TICKS (`supportCastUntil`,
@@ -46,9 +46,9 @@ export function cleansableCount(world: SimWorld, id: number): number {
   return n + cleanseSlows(world, id, true) + cleansableCc(s, id) + cleansableOt(s, id);
 }
 
-/** The cast's hit on foe minions over the caster `id`'s box. */
+/** The cast's hit on foe minions that could touch the caster `id`. */
 function disperseMinions(s: SimState, sink: EventSink, team: number, id: number): void {
-  minionAreaHit(s, sink, team, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0, CLEANSE_MINION_DAMAGE);
+  minionAreaHit(s, sink, team, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0, CLEANSE_MINION_DAMAGE, MINION_TOUCH_REACH_PX);
 }
 
 /**

@@ -5,7 +5,7 @@ import {
   MOTE_SWARM_OWNER, MOTE_SWARM_SHOWN,
 } from '@core/index';
 /**
- * Kit-specific words for the action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
+ * Kit-specific words for the action bar (ideas/done/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
  * boxes wear the ability's own name and the Trap box wears the trap its element really plants, instead of the generic Attack, Special
  * and Trap. Display only: the sim is untouched, and every name is one the Guide already shows (`ABILITY_NAMES`, `TRAP_NAMES`).
  */
