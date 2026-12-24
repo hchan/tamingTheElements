@@ -10,13 +10,20 @@ import { SwapFeedback } from './swap-feedback';
 
 vi.mock('phaser', () => ({ default: {} }));
 vi.mock('../hud/combat-text', () => ({ styleCombatText: <T>(t: T): T => t }));
-vi.mock('../boot/viewport', () => ({ resolutionOf: () => 1 }));
+vi.mock('../boot/viewport', async (original) => ({ ...(await original<object>()), resolutionOf: () => 1 }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => undefined }));
 vi.mock('../platform/a11y/prefs', () => ({ getPrefs: () => ({ reduceMotion: false }) }));
 
-/** A text object whose setters all chain. */
+/** A text object whose setters all chain; it keeps its words and whether it shows. */
 const fakeText = (): unknown => {
-  const t: unknown = new Proxy({}, { get: () => () => t });
+  const kept = { text: '', visible: false };
+  const t: unknown = new Proxy(kept, {
+    get: (o, p) => p === 'text' ? o.text : p === 'visible' ? o.visible : (v: unknown) => {
+      if (p === 'setText') o.text = String(v);
+      if (p === 'setVisible') o.visible = v === true;
+      return t;
+    },
+  });
   return t;
 };
 
@@ -131,6 +138,60 @@ describe('Hold Super notice', () => {
     m.run(1, true);
     m.run(40, false);
     expect(m.said).toEqual([]);
+  });
+});
+
+describe('early release in local two-player', () => {
+  /** Both meters full in the late window, seen from team 0 (Player 1's keyboard), `held` per team for `ticks` ticks. */
+  function duo(both = true) {
+    const m = late(0, LATE, both);
+    m.w.state.arcade[ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.meter] = METER_MAX;
+    const keys = (ticks: number, p1: boolean, p2: boolean): void => {
+      for (let i = 0; i < ticks; i++) {
+        step(m.w, [p1 ? Cmd.super : 0, p2 ? Cmd.super : 0]);
+        m.fb.checkSuperHold();
+      }
+    };
+    return { ...m, keys };
+  }
+
+  it('tells Player 2 when Player 2 lets go early, and says whose line it is', () => {
+    const m = duo();
+    m.keys(10, false, true);
+    m.keys(1, false, false);
+    expect(m.said).toEqual(['Player 2: Hold Super']);
+    expect(m.fb.current).toBe('Player 2: Hold Super');
+  });
+
+  it('names Player 1 on their own line', () => {
+    const m = duo();
+    m.keys(10, true, false);
+    m.keys(1, false, false);
+    expect(m.said).toEqual(['Player 1: Hold Super']);
+    expect(m.fb.current).toBe('Player 1: Hold Super');
+  });
+
+  it('keeps both lines when both let go together', () => {
+    const m = duo();
+    m.keys(10, true, true);
+    m.keys(1, false, false);
+    expect(m.fb.current.split('\n')).toEqual(['Player 1: Hold Super', 'Player 2: Hold Super']);
+  });
+
+  it('a tag-in clears Player 1\'s stale line and leaves Player 2\'s', () => {
+    const m = duo();
+    m.keys(10, true, true);
+    m.keys(1, false, false);
+    m.fb.clearOnTagIn();
+    expect(m.fb.current).toBe('Player 2: Hold Super');
+  });
+
+  it('a CPU or online foe letting go is told to nobody', () => {
+    const m = duo(false);
+    m.keys(10, false, true);
+    m.keys(1, false, false);
+    expect(m.said).toEqual([]);
+    expect(m.fb.current).toBe('');
   });
 });
 

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf, viewHeight } from '../boot/viewport';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 
 /**
  * The central 1280x720 screen box in world px right now, read from the live main camera (Arcade pan, zoom and any cinematic
@@ -18,4 +18,18 @@ export function screenBox(scene: Phaser.Scene): { x: number; y: number; scale: n
     y: cam.scrollY + cam.height / 2 + half - LOGICAL_HEIGHT * res * world,
     scale: res * world,
   };
+}
+
+/** Every visible text of `scene` as a box in that 1280x720 box's logical px (the units of `ActionBarView.screenSlots`), for test probes. */
+export function screenTexts(scene: Phaser.Scene): { text: string; x: number; y: number; w: number; h: number }[] {
+  const cam = scene.cameras.main;
+  const k = cam.zoom / resolutionOf(scene);
+  const left = cam.scrollX + cam.width / 2 - cam.width / 2 / cam.zoom;
+  const top = cam.scrollY + cam.height / 2 - cam.height / 2 / cam.zoom;
+  return scene.children.list
+    .filter((o): o is Phaser.GameObjects.Text => o.type === 'Text' && (o as Phaser.GameObjects.Text).visible)
+    .map((o) => {
+      const b = o.getBounds();
+      return { text: o.text, x: (b.x - left) * k - (viewWidth(scene) - LOGICAL_WIDTH) / 2, y: (b.y - top) * k - (viewHeight(scene) - LOGICAL_HEIGHT), w: b.width * k, h: b.height * k };
+    });
 }
