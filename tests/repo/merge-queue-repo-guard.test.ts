@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
-import { failedRepoTests, failingFiles, repoTestsGuard, repoRunCapMs, runTimedOut, FULL_RUN_CAP_MS, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
+import { failedRepoTests, failingFiles, repoTestsGuard, repoRunCapMs, runTimedOut, FULL_RUN_CAP_MS, newRepoReds, repoTestsShouldRun, repoTestsStep, UNVERIFIED_MARKER } from '../../tools/ci/merge-queue-repo-guard';
 
 const report = (results: object[]): string => JSON.stringify({ numTotalTestSuites: 1, testResults: results });
 
@@ -86,5 +86,80 @@ describe('a whole-project repo run is wall-clock bounded (mq-full-fallback-bound
     const r = repoTestsGuard(root, '/p', () => ({}), undefined, () => ({ status: null, signal: 'SIGTERM' }));
     expect(r.fresh).toEqual([]);
     expect(r.log.join(' ')).toMatch(/cap/);
+  });
+});
+
+describe('a timed-out full run is retried once, and two timeouts are marked (mq-repo-cap-retry-1224)', () => {
+  const timeout = { status: null, signal: 'SIGTERM' };
+  const outFile = (step: string[]): string => (step.find((a) => a.startsWith('--outputFile=')) as string).slice('--outputFile='.length);
+  const json = (root: string, ids: string[]): string => report(ids.map((id) => ({ name: `${root}/tests/repo/${id}.test.ts`, status: 'failed', assertionResults: [{ status: 'failed', fullName: 't' }] })));
+  const tempRoot = (): string => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    return mkdtempSync(join(resolve('.scratch'), 'mq-retry-'));
+  };
+  /** Runs the guard with a runner that plays `attempts` in order (a list of red ids, or 'timeout'); the parent is green. */
+  const play = (attempts: (string[] | 'timeout')[]) => {
+    const root = tempRoot();
+    const steps: string[][] = [];
+    let last: string[] = [];
+    const r = repoTestsGuard(
+      root,
+      join(root, 'parent'),
+      (step) => { writeFileSync(outFile(step), json(root, [])); },
+      (step) => { writeFileSync(outFile(step), json(root, last)); },
+      (step) => {
+        const a = attempts[steps.length];
+        steps.push(step);
+        if (a === undefined || a === 'timeout') return timeout;
+        last = a;
+        // an orphan of the killed first run writes late into the first report: it must not decide the retry
+        if (steps.length > 1) writeFileSync(outFile(steps[0] as string[]), json(root, ['orphan']));
+        writeFileSync(outFile(step), json(root, a));
+        return { status: a.length ? 1 : 0 };
+      },
+      undefined,
+      () => 'abc1234 Merge thing (wp-1)',
+    );
+    const ready = join(root, '.git', 'tte-gate', 'coord', 'ready.md');
+    const note = existsSync(ready) ? readFileSync(ready, 'utf8') : '';
+    rmSync(root, { recursive: true, force: true });
+    return { r, runs: steps.length, note };
+  };
+  it('timeout then a red retry reports the reds that revert the merge', () => {
+    const { r, runs } = play(['timeout', ['real']]);
+    expect(runs).toBe(2);
+    expect(r.fresh).toEqual(['tests/repo/real.test.ts :: t']);
+    expect(r.unverified).toBeUndefined();
+  });
+  it('timeout then a green retry passes', () => {
+    const { r, runs, note } = play(['timeout', []]);
+    expect(runs).toBe(2);
+    expect(r.fresh).toEqual([]);
+    expect(r.unverified).toBeUndefined();
+    expect(r.log).toContain('tests/repo pass');
+    expect(r.log.join('\n')).toMatch(/retrying once/);
+    expect(note).toBe('');
+  });
+  it('two timeouts keep the merge, run no third time, and mark it in the log and ready.md', () => {
+    const { r, runs, note } = play(['timeout', 'timeout']);
+    expect(runs).toBe(2);
+    expect(r.fresh).toEqual([]);
+    expect(r.unverified).toBe(true);
+    const marked = r.log.filter((l) => l.startsWith(UNVERIFIED_MARKER));
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toContain('abc1234 Merge thing (wp-1)');
+    expect(note).toContain(`note: ${String(marked[0])}`);
+  });
+  it('no timeout runs once', () => {
+    const { r, runs, note } = play([[]]);
+    expect(runs).toBe(1);
+    expect(r.log).toEqual(['tests/repo pass']);
+    expect(note).toBe('');
+  });
+  it('by default the marker names HEAD of the merged checkout', () => {
+    const root = tempRoot();
+    const r = repoTestsGuard(root, '/p', () => ({}), undefined, () => timeout);
+    rmSync(root, { recursive: true, force: true });
+    expect(r.log.join('\n')).toMatch(/UNVERIFIED repo tests: merge [0-9a-f]{7,} \S/);
   });
 });
