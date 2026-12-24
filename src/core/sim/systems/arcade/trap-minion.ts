@@ -1,8 +1,8 @@
-import { MINIONS_DEFAULT, minionUpkeepAt, type MinionRow } from '../../../data/arcade-minions';
+import { MINIONS_DEFAULT, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, EntityFlag, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { dir8FromSigns } from '../../../math/dir8';
 import { controlledId } from '../movement';
@@ -63,8 +63,6 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
   }
   const row = minionRowOf(s, owner, minions);
   const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
-  // Upkeep (minion-upkeep-drain-dark-1223): each live minion costs its owner MINION_UPKEEP_PER_SECOND hp on every interval tick, never below 1 hp.
-  if (row) s.hp[owner] = Math.max(1, (s.hp[owner] ?? 0) - minionUpkeepAt(1, g));
   if (foe < 0 || !row) return;
   if (row.chase !== 0) chaseFoe(world, slot, row, foe);
   strikeFoe(world, sink, slot, row, foe, owner);
@@ -86,7 +84,8 @@ function chaseFoe(world: SimWorld, slot: number, row: MinionRow, foe: number): v
 
 /**
  * Touch strike: on each `strikeEvery`-th tick after arming (the arming tick is `endAt - row.life`) a foe whose box overlaps the minion's
- * box inflated by TRAP_TRIGGER_PX takes `row.damage` through the same hit path as the Ember Moth (invulnerable foes are skipped).
+ * box inflated by TRAP_TRIGGER_PX takes `row.damage` through the same hit path as the Ember Moth (invulnerable foes are skipped);
+ * a `steal` row moves that hp to the owner instead (`stealHp`).
  */
 function strikeFoe(world: SimWorld, sink: EventSink, slot: number, row: MinionRow, foe: number, owner: number): void {
   const s = world.state;
@@ -99,10 +98,28 @@ function strikeFoe(world: SimWorld, sink: EventSink, slot: number, row: MinionRo
   const fx = s.x[foe] ?? 0;
   const fy = s.y[foe] ?? 0;
   if (!(fx < cx + half && cx - half < fx + (s.w[foe] ?? 0) && fy < cy + half && cy - half < fy + (s.h[foe] ?? 0))) return;
+  if (row.steal !== 0) {
+    stealHp(s, foe, owner, row.damage);
+    return;
+  }
   const dx = fx + (s.w[foe] ?? 0) / 2 - cx;
   const dy = fy + (s.h[foe] ?? 0) / 2 - cy;
   const d = dir8FromSigns(Math.abs(dx) * 2 <= Math.abs(dy) ? 0 : dx, Math.abs(dy) * 2 <= Math.abs(dx) ? 0 : dy);
   applyArcadeHit(world, sink, owner, owner, foe, row.damage, TRAP_BOMB_DEF, d >= 0 ? d : (a[b + TrapF.team] ?? 0) === 0 ? 0 : 4);
+}
+
+/**
+ * Moves up to `amount` hp from `foe` to `owner`: no hit, no stun, no event, and the foe keeps at least 1 hp. The owner gains only up to
+ * maxHp (restCap while benched, as the other heals do) and never loses hp here; what does not fit is lost.
+ */
+function stealHp(s: SimState, foe: number, owner: number, amount: number): void {
+  const took = Math.min(amount, (s.hp[foe] ?? 0) - 1);
+  if (took <= 0) return;
+  s.hp[foe] = (s.hp[foe] ?? 0) - took;
+  const max = s.maxHp[owner] ?? 0;
+  const cap = ((s.flags[owner] ?? 0) & EntityFlag.benched) !== 0 ? Math.min(s.restCap[owner] ?? 0, max) : max;
+  const hp = s.hp[owner] ?? 0;
+  s.hp[owner] = Math.max(hp, Math.min(hp + took, cap));
 }
 
 /** Takes `damage` (whole number, at least 1) off the armed minion in `slot`; ends it `broken` at 0. */

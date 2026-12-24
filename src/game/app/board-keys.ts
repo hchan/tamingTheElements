@@ -21,6 +21,23 @@ export function actionFromPad(button: number): BoardAction | undefined {
 }
 
 export const REPEAT_MS = 250;
+/** How long the give-up question stays open for its second press. */
+export const CONCEDE_ASK_MS = 4000;
+
+let escapeHolder: (() => boolean) | undefined;
+
+/** The running Board claims Escape while `holds` says so; returns the release. */
+export function holdEscape(holds: () => boolean): () => void {
+  escapeHolder = holds;
+  return () => {
+    if (escapeHolder === holds) escapeHolder = undefined;
+  };
+}
+
+/** True when Escape belongs to the Board (something of its own to drop or finish), so the page must not leave. */
+export function boardHoldsEscape(): boolean {
+  return escapeHolder?.() === true;
+}
 
 /**
  * Stepper: one step when a direction is first pressed (or changes), then one more every REPEAT_MS while held.

@@ -6,7 +6,7 @@
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
-# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree whose branch is not merged into main also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree.
+# gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running. A fresh claim on a .claude/worktrees/<slug> worktree also counts without a bgjob (its own whole-repo run is unregistered), unless a running output already names that worktree: when its branch is not merged into main, or a process of its own runs inside it (nothing committed yet; tools/ci/pool-live-builders.ts).
 # A builder whose worktree still owns a live cpu-slot holder or waiter (its own background sim) also counts (tools/ci/pool-live.ts).
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Under 10 GB free and falling (disk-guard trend log) it prints the GB and trend and does not block.
@@ -166,10 +166,13 @@ if [ -n "$csr" ] && [ -d "$csr" ] && [ -n "$lh" ] && [ -x "$lh/node_modules/.bin
     n=$((n+1)); seen="$seen $lw"
   done
 fi
-# Interim builders: a fresh claim whose worktree is .claude/worktrees/<slug> (dir exists), whose branch is not yet merged into main, and that no still-running
-# output names, counts even with no registered bgjob (its own whole-repo run is not registered, so the block above misses it).
+# Interim builders: a fresh claim whose worktree is .claude/worktrees/<slug> (dir exists) and that no still-running output names counts even with no registered
+# bgjob (its own whole-repo run is not registered, so the block above misses it) when its branch is not yet merged into main. A HEAD already in main is a
+# finished builder or one that has not committed yet: those go together to tools/ci/pool-live-builders.ts (one lsof), which prints the ones with a live
+# process inside. Fail-open: any error adds nothing.
 if [ -n "$lroot" ] && [ -d "$lroot/claims" ]; then
   nowms=$(( $(date +%s) * 1000 ))
+  set --
   for c in "$lroot"/claims/*.json; do
     [ -f "$c" ] || continue
     cw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$c" | head -n 1)
@@ -177,12 +180,18 @@ if [ -n "$lroot" ] && [ -d "$lroot/claims" ]; then
     case "$cw" in */.claude/worktrees/?*) ;; *) continue;; esac
     [ -d "$cw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] || continue
     case " $seen " in *" $cw "*) continue;; esac
-    git -C "$cw" merge-base --is-ancestor HEAD main 2>/dev/null && continue
     named=0
     for f in $livef; do tail -c 300000 "$f" 2>/dev/null | grep -qF "worktrees/${cw##*/}" && { named=1; break; }; done
     [ "$named" -eq 1 ] && continue
+    git -C "$cw" merge-base --is-ancestor HEAD main 2>/dev/null && { set -- "$@" "$cw"; continue; }
     n=$((n+1)); seen="$seen $cw"
   done
+  if [ "$#" -gt 0 ] && [ -n "$lh" ] && [ -x "$lh/node_modules/.bin/tsx" ]; then
+    for lw in $(cd "$lh" && tl node_modules/.bin/tsx tools/ci/pool-live-builders.ts "$@" 2>/dev/null); do
+      case " $seen " in *" $lw "*) continue;; esac
+      n=$((n+1)); seen="$seen $lw"
+    done
+  fi
 fi
 maxb="${TTE_POOL_MAX_BLOCKS:-4}"; case "$maxb" in ''|*[!0-9]*) maxb=4;; esac
 blk="$root/tte-blocks-$sid"; bn=$(cat "$blk" 2>/dev/null); case "$bn" in ''|*[!0-9]*) bn=0;; esac

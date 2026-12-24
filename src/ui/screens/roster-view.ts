@@ -49,6 +49,10 @@ interface RosterView {
   empties: () => number;
   /** One random hero for the aimed team (the Random button). */
   randomAimed: () => void;
+  /** Takes the team stacks, hero grid and panel out of reach (Tab, pointer, picker keys and pads; Start still fights). */
+  setLocked: (on: boolean) => void;
+  /** Speaks through the picker's live region. */
+  announce: (msg: string) => void;
 }
 
 interface Ctx {
@@ -61,6 +65,7 @@ interface Ctx {
   /** True while a cursor key moves focus to a tile (the tile's focus handler must not move a cursor then). */
   moving: boolean;
   seeded: boolean;
+  locked: boolean;
   readonly order: CharacterId[];
   readonly tiles: HTMLButtonElement[];
   readonly columns: () => number;
@@ -272,11 +277,14 @@ function bindInput(c: Ctx): void {
     if (gone() || (s === 1 && !isLocal(c))) return;
     fn();
   };
+  const choose = (s: SideIx, fn: () => void): void => {
+    if (!c.locked) on(s, fn);
+  };
   const handlers: PickInputHandlers = {
-    move: (s, dx, dy) => { on(s, () => { moveCursor(c, s, dx, dy); }); },
-    pick: (s) => { on(s, () => { pickKey(c, s); }); },
-    cancel: (s) => { on(s, () => { cancelPick(c, s); }); },
-    random: (s) => { on(s, () => { randomPick(c, s); }); },
+    move: (s, dx, dy) => { choose(s, () => { moveCursor(c, s, dx, dy); }); },
+    pick: (s) => { choose(s, () => { pickKey(c, s); }); },
+    cancel: (s) => { choose(s, () => { cancelPick(c, s); }); },
+    random: (s) => { choose(s, () => { randomPick(c, s); }); },
     fight: () => { on(0, () => { c.o.fight(); }); },
     escape: () => undefined,
   };
@@ -334,7 +342,7 @@ export function rosterView(o: RosterOptions): RosterView {
   // DOM order = screen order (stack 1, grid, panel, stack 2); the CSS grid areas place them.
   node.append(stacks[0].el, heroes.grid, panel.node, stacks[1].el, live);
   const c: Ctx = {
-    o, teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false,
+    o, teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false,
     order: heroes.order, tiles: heroes.tiles, columns: heroes.columns, stacks, panel, live, node,
   };
   bindInput(c);
@@ -343,6 +351,12 @@ export function rosterView(o: RosterOptions): RosterView {
     refresh: () => { refresh(c); },
     empties: () => c.teams.reduce((n, t) => n + t.slots.filter((x) => x === null).length, 0),
     randomAimed: () => { randomPick(c, c.aim); },
+    setLocked: (on) => {
+      c.locked = on;
+      // Not `node`: the live region must stay readable.
+      for (const e of [stacks[0].el, heroes.grid, panel.node, stacks[1].el]) e.toggleAttribute('inert', on);
+    },
+    announce: (msg) => { announce(c, msg); },
     confirm: (name) => {
       const s: SideIx = o.sides[0].includes(name) ? 0 : 1;
       const v = field(c, name)?.value ?? '';

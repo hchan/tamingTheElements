@@ -329,3 +329,9 @@
 #menu .helpPanel .helpMoveNote {
   margin: 0 0 0 1.2em;
 }
+/* Seven chips in three columns: the odd last one sits in the middle column, not alone at the left. */
+@media (min-width: 521px) {
+  #menu .helpJump.helpJumpGrid > .helpJumpBtn:last-child:nth-of-type(3n + 1) {
+    grid-column: 2;
+  }
+}

@@ -134,3 +134,22 @@
 #menu #tourPick .teamStack .tsRole {
   min-width: 0;
 }
+
+/* Hero backdrop (hero-select-backdrop.ts, keyed to Hero 1): the same light scrim and shadow lift as the Versus picker (vs-montage.css);
+   text that sits on the art gets its own plate, so contrast does not depend on the painting. High contrast keeps the plain page. */
+html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.75), rgb(8 8 14 / 0.65) 2.5em, rgb(8 8 14 / 0.1) 6em, rgb(8 8 14 / 0.25)),
+    linear-gradient(rgb(52 46 46), rgb(52 46 46)),
+    var(--splash-bg) center / cover no-repeat;
+  background-blend-mode: normal, screen, normal;
+  border-radius: 0.6em;
+}
+html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] :is(.tourIntro, .heroGrid, .pickScroll > .settingsOption) {
+  background: rgb(24 22 48 / 0.76);
+  box-shadow: 0 0 0 4px rgb(24 22 48 / 0.76);
+  border-radius: 6px;
+}
+html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] > .heading {
+  filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 8px #000);
+}

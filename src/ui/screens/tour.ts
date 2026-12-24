@@ -1,8 +1,8 @@
 import type { CharacterId } from '@core/index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
-import { boardToggleRow, isBoardOn, type BoardToggleSpec } from './board-toggle';
 import { faceUrl } from './hero-panel';
+import { heroSelectBackdrop } from './hero-select-backdrop';
 import { raceLabel, rosterView } from './roster-view';
 import '../styles/tour-pick.css';
 import '../styles/picker-min-text.css';
@@ -243,11 +243,7 @@ export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Yo
 export interface TourPickOptions {
   readonly races: readonly CharacterId[];
   readonly current: readonly [string, string, string];
-  readonly onStart: (v: { hero1: string; hero2: string; hero3: string; board?: boolean }) => void;
-  /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
-  readonly boardOption?: BoardToggleSpec | null;
-  /** The toggle's starting state. */
-  readonly board?: boolean;
+  readonly onStart: (v: { hero1: string; hero2: string; hero3: string }) => void;
   /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty). */
   readonly onChallenges?: (lead: string) => void;
 }
@@ -313,11 +309,12 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     actions.append(random, start, hint, b, back);
   } else actions.append(random, start, hint, back);
   const scroll = el('div', 'pickScroll');
-  scroll.append(intro, ...(o.boardOption ? [boardToggleRow(o.boardOption, o.board === true)] : []), hidden, roster.node);
+  scroll.append(intro, hidden, roster.node);
   form.append(jumpToFightChip([start, random]), scroll, actions);
   const more = markMoreBelow(scroll);
   const sync = (): void => {
     roster.refresh();
+    heroSelectBackdrop(page, fields['hero1']?.value ?? ''); // splash art follows the lead hero
     const missing = roster.empties();
     start.disabled = missing > 0;
     hint.hidden = missing === 0;
@@ -337,9 +334,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
       if (live) live.textContent = 'Pick all three heroes first.';
       return;
     }
-    const values = Object.fromEntries(new FormData(form)) as { hero1: string; hero2: string; hero3: string };
-    const board = isBoardOn(form, o.boardOption);
-    o.onStart(board === undefined ? values : { ...values, board });
+    o.onStart(Object.fromEntries(new FormData(form)) as { hero1: string; hero2: string; hero3: string });
   });
   page.append(form);
   return page;

@@ -9,10 +9,10 @@ export const MINION_HP = 40;
 export const MINION_DAMAGE = 8;
 /** Ticks between a minion's touch strikes (dark: no system applies it yet). */
 export const MINION_STRIKE_EVERY_TICKS = 50;
-/** Magic (energy) cost of a summon and the upkeep drain per second (50 ticks) per live minion (Archon II style). */
+/** Magic (energy) cost of a summon. */
 export const MINION_SUMMON_COST = 20;
-export const MINION_UPKEEP_PER_SECOND = 2;
-export const MINION_UPKEEP_INTERVAL_TICKS = 50;
+/** Hit points a Cleanse takes off every armed foe minion over the caster's box (the Mote Swarm row's whole hp). */
+export const CLEANSE_MINION_DAMAGE = 10;
 
 /** Tick at which a minion summoned at `nowTick` expires. */
 export function minionExpiryTick(nowTick: number): number {
@@ -29,21 +29,16 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
   return liveCount < MINION_CAP_PER_TEAM && energy >= MINION_SUMMON_COST;
 }
 
-/** Energy drained by `liveCount` minions on tick `nowTick` (only on upkeep interval boundaries). */
-export function minionUpkeepAt(liveCount: number, nowTick: number): number {
-  if (nowTick <= 0 || nowTick % MINION_UPKEEP_INTERVAL_TICKS !== 0) return 0;
-  return liveCount * MINION_UPKEEP_PER_SECOND;
-}
-
 /**
  * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md, DARK slice): a minion is trap-table kind
  * `TrapKind.minion` (6) in the existing seven TrapF ints, whose per-hero row is looked up by owner hero id. `MINIONS_ENABLED` is
  * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. With it false
- * (the shipped value) the map is `NO_MINIONS` and nothing plants or steps a minion. `MINION_HERO_ROWS` ships EMPTY: no hero has a row.
+ * (the shipped value) the map is `NO_MINIONS` and nothing plants or steps a minion. `MINION_HERO_ROWS` maps only wispera (Mote Swarm).
+ * A minion costs its owner the one-off tithe at cast and nothing after.
  */
 export const MINIONS_ENABLED = false;
 
-/** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp. */
+/** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp, touch damage and rhythm, steal on. */
 export interface MinionRow {
   readonly life: number;
   readonly cooldown: number;
@@ -53,20 +48,23 @@ export interface MinionRow {
   readonly chase: number;
   /** Hit points while armed (shots and swings take their damage off it; 0 on the empty row). */
   readonly hp: number;
-  /** Touch damage per strike (0 on the empty row; dark, nothing applies it yet). */
+  /** Hit points per touch strike (0 on the empty row). */
   readonly damage: number;
   /** Ticks between strikes after arming (0 = never strikes). */
   readonly strikeEvery: number;
+  /** 1 = the touch moves `damage` hp from the foe to the owner, with no hit and no stun, never taking the foe below 1. */
+  readonly steal: number;
 }
 
-/** Row 0 is empty (no minion); row 1 is the generic chaser. */
+/** Row 0 is empty (no minion); row 1 is the generic chaser; row 2 is wispera's Mote Swarm. */
 export const MINION_ROWS: readonly MinionRow[] = [
-  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0, hp: 0, damage: 0, strikeEvery: 0 },
-  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1, hp: MINION_HP, damage: MINION_DAMAGE, strikeEvery: MINION_STRIKE_EVERY_TICKS },
+  { life: 0, cooldown: 0, cap: 0, tithe: 0, stepPx: 0, chase: 0, hp: 0, damage: 0, strikeEvery: 0, steal: 0 },
+  { life: MINION_LIFE_TICKS, cooldown: 600, cap: MINION_CAP_PER_TEAM, tithe: 5, stepPx: 3, chase: 1, hp: MINION_HP, damage: MINION_DAMAGE, strikeEvery: MINION_STRIKE_EVERY_TICKS, steal: 0 },
+  { life: 150, cooldown: 650, cap: 1, tithe: 4, stepPx: 8, chase: 1, hp: 10, damage: 1, strikeEvery: 14, steal: 1 },
 ];
 
-/** Owner hero id -> row index into MINION_ROWS. Ships empty. */
-export const MINION_HERO_ROWS: Readonly<Record<string, number>> = Object.freeze({});
+/** Owner hero id -> row index into MINION_ROWS. */
+export const MINION_HERO_ROWS: Readonly<Record<string, number>> = Object.freeze({ wispera: 2 });
 export const NO_MINIONS: Readonly<Record<string, number>> = Object.freeze({});
 /** The default of the `minions` parameter. */
 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the shipped flag is a constant false until go-live

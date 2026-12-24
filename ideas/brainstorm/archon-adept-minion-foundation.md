@@ -14,18 +14,18 @@ Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and gol
 
 ## OPEN
 
-- Slice C: upkeep rhythm (a minion costs only the one-off tithe today).
-  - Progress 2026-12-23 (minion-upkeep-drain-dark-1223): dark drain wired in `stepMinion` (`src/core/sim/systems/arcade/trap-minion.ts`): every MINION_UPKEEP_INTERVAL_TICKS each armed minion takes MINION_UPKEEP_PER_SECOND hp from its owner, floor 1; unreachable while `MINIONS_ENABLED = false`; tests in `trap-minion.test.ts`. Whether the drain is hp or energy stays an owner decision.
+- Slice C (settled 2026-12-24): a minion costs only the one-off tithe; no upkeep drain.
+  - Progress 2026-12-24 ([mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md)): the dark drain of 2026-12-23 (minion-upkeep-drain-dark-1223) is deleted.
 - Snag hold on minions (T2, owner choice).
 - AI attacking foe minions.
   - Progress 2026-12-23 ([minion-ai-strike-foe-minion-dark-1223](../done/minion-ai-strike-foe-minion-dark-1223.md)): dark rule `minionStrike` built behind a SEPARATE flag `ARCADE_AI_STRIKE_MINION_ON` (coordinator decision, owner may overrule; also needs `MINIONS_ENABLED`); test `src/core/agents/scripted-ai/arcade-minion-strike.test.ts`. Go-live flip still open.
 - Charge shove and area-attack kills of minions.
   - Progress 2026-12-23 ([minion-charge-area-kills-dark-1223](../done/minion-charge-area-kills-dark-1223.md)): dark `minionAreaHit` wired into the Charge arrival, super pulses and Fire Bomb / Moth blasts; test `src/core/sim/systems/arcade/trap-minion-area.test.ts`. Still open: Tidal Wave (needs a once-per-minion mark) and the Ember Flutter burst.
-- Per-hero rows, one element family per batch (`docs/design/action-bar-kits.md:120`); board-form summoning stays in epic AR-2.
+- Heroes map to rows (`MINION_HERO_ROWS`). Wispera's Mote Swarm row is built dark ([mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md)); the live minions stay as they are. Left for Mote Swarm: look, words, balance measure, flip. Board-form summoning stays in epic AR-2.
 - Still ignoring kind 6 before go-live: `trapToDouse` (`src/core/agents/scripted-ai/arcade-ai-trap.ts`) and `trapKindOf` (`src/core/sim/systems/arcade/trap.ts`).
   - Progress 2026-12-23 ([minion-kind6-trap-helpers-1223](../done/minion-kind6-trap-helpers-1223.md)): both already handle kind 6 correctly (no douse, never returned); pinned by unit tests, no source change.
-- Owner decisions: tithe one-off vs drain; hero-to-row map vs a kind range; whether the six dark kinds move onto rows; benched owner in tag modes; the placeholder name ('Familiar'); the go-live SIM_VERSION flip; Snag damage-only, hold or destroy; shots blocked vs pass-through; AI gate map vs separate flag; AI hp floor and distance numbers.
+- Settled 2026-12-24: one-off tithe; hero-to-row map; live minions stay on their own trap kinds; a benched owner's minion stays until expiry, KO or round reset; the name is Mote Swarm; the AI strike flag stays separate; one SIM_VERSION bump for both flags, after the AI super chain and Orbs flips.
 
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
-Checked against main (185b3c666): the OPEN list above is current. `MINIONS_ENABLED = false` (`src/core/data/arcade-minions.ts:44`); the AI strike rule (a5d2952cd) and kind-6 helper pins (de0a6133a) are merged and noted above. Nothing is stale. Real next slice: slice C upkeep rhythm or the go-live flip; both are blocked on the owner decisions listed under OPEN, so no builder brief until those are decided.
+Checked against main (185b3c666) on 2026-12-23: the AI strike rule (a5d2952cd) and kind-6 helper pins (de0a6133a) are merged. Since the 2026-12-24 decisions the next slices are no longer blocked on them: the Mote Swarm look, words, measure and go-live.
