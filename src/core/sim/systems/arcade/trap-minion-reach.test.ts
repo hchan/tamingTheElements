@@ -7,7 +7,7 @@ import { advanceGameClock, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { EventSink, SimEventKind, type SimEvent } from '../../events';
 import { createMatch, type MatchSetup } from '../../match';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, TRAP_TABLE, TrapF } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { deathSystem } from '../death';
@@ -132,7 +132,7 @@ describe('Mote Swarm rules', () => {
       if (invulnerable) s.arcade[E(0, ArcadeE.invulnUntil)] = now(s) + 100;
       placeSwarm(w, 1, 1, s.x[0] ?? 0, s.y[0] ?? 0);
       trapPass(w);
-      return [foeHp - (s.hp[0] ?? 0), (s.hp[1] ?? 0) - 50, A(w, TrapF.kind)];
+      return [foeHp - (s.hp[0] ?? 0), s.hp[1] - 50, A(w, TrapF.kind)];
     };
     expect(run(false)).toEqual([SWARM.steal, SWARM.steal, TrapKind.minion]);
     expect(run(true)).toEqual([0, 0, TrapKind.minion]);
