@@ -11,7 +11,7 @@ export const MINION_DAMAGE = 8;
 export const MINION_STRIKE_EVERY_TICKS = 50;
 /** Magic (energy) cost of a summon. */
 export const MINION_SUMMON_COST = 20;
-/** Hit points a Cleanse takes off every armed foe minion over the caster's box (the Mote Swarm row's whole hp). */
+/** Hit points a Cleanse takes off every armed foe minion whose touch reaches the caster (the Mote Swarm row's whole hp). */
 export const CLEANSE_MINION_DAMAGE = 10;
 
 /** Tick at which a minion summoned at `nowTick` expires. */
