@@ -74,3 +74,16 @@ describe('element hit marks', () => {
     expect(markRimWidth(4, false)).toBe(4);
   });
 });
+
+// Moved from tests/e2e/hit-mark-element.spec.ts (e2e-trophy-move-status-ring-marks-1223): the spec counted saturated pixels (max channel >= 90,
+// saturation >= 0.3) of the mark per element; the mark body colour is what it draws with, so pin that colour.
+describe('hit mark body colours stay saturated and bright enough to read', () => {
+  it.each(['fire', 'water', 'earth', 'air'] as const)('%s body: max channel >= 90 and saturation >= 0.3', (e) => {
+    const c = MARK_STYLE[e].body;
+    const ch = [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+    const mx = Math.max(...ch);
+    const mn = Math.min(...ch);
+    expect(mx).toBeGreaterThanOrEqual(90);
+    expect((mx - mn) / mx).toBeGreaterThanOrEqual(0.3);
+  });
+});

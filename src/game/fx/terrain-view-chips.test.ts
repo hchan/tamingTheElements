@@ -178,6 +178,15 @@ describe('terrain view (fake scenes)', () => {
       expect(plain.state().view).toMatchObject({ x: 0, w: 1920 });
     });
 
+    it('at the right wall the chip stays at least CHIP_MARGIN inside the view (terrain-chips-water.spec edge-right)', () => {
+      const m = mount({ camera: cam(640, 1), patches: [0, 300, 80, 80, 1840, 500, 80, 80], y: 600, x: 900 });
+      m.frame();
+      const v = m.state().view;
+      const c = m.state().chips[1];
+      expect(v.x + v.w).toBe(1920);
+      expect((c?.x ?? 0) + (c?.w ?? 0)).toBeLessThanOrEqual(v.x + v.w - CHIP_MARGIN);
+    });
+
     it('in the punch zoom (1.15) every shown chip is inside the narrower view', () => {
       const m = mount({ camera: cam(500, 1.15), patches: [640, 300, 80, 80, 1000, 500, 80, 80], y: 600, x: 900 });
       m.frame();

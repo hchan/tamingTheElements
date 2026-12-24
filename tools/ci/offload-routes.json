@@ -24,6 +24,7 @@
     { "job": "docs:gen", "placement": "mac" },
     { "job": "size:check", "placement": "mac" },
     { "job": "balance:compare", "placement": "measure", "group": "cpu", "note": "pc if PC <= 1.2x Mac; auto if <= 2x; else mac; jobs under 60 s stay mac" },
+    { "job": "balance:compare-long", "placement": "pc-first", "fallback": "mac", "note": "seeds >= 32, --seeds-2v2 or --team-size 2 go to the PC via balance:pc (tools/ci/balance-route.ts); short runs stay on the Mac; --local or TTE_BALANCE_LOCAL=1 forces the Mac; PC exit 90/94 falls back to the Mac" },
     { "job": "sim:match", "placement": "measure", "group": "cpu" },
     { "job": "fun:*", "placement": "measure", "group": "cpu" },
     { "job": "ability:*", "placement": "measure", "group": "cpu" },

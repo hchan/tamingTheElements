@@ -238,3 +238,37 @@ describe('own-element view: teardown', () => {
     expect(ownElementState(m.arena.scene)).toBeUndefined();
   });
 });
+
+// Moved from tests/e2e/own-element-fx.spec.ts (e2e-trophy-move-status-ring-marks-1223): the probe's team list, the parts count on and
+// off the patch, and the reduced-motion age.
+describe('own-element view: probe as the e2e read it', () => {
+  it('both teams on the patch each show the effect; the foe parked off every patch shows none', () => {
+    const m = mount();
+    m.heroes.push(hero({ id: 2, team: 1 }));
+    m.frame();
+    expect(m.state().active.map((a) => a.team).sort()).toEqual([0, 1]);
+    m.heroes[1] = hero({ id: 2, team: 1, x: 1, y: 205 });
+    m.frame();
+    expect(m.state().active.map((a) => ({ team: a.team, kind: a.kind }))).toEqual([{ team: 0, kind: 2 }]);
+  });
+
+  it('draws at least 5 parts on the patch, and 0 parts the frame after the hero leaves', () => {
+    const m = mount();
+    m.frame(10);
+    expect(m.state().parts).toBeGreaterThanOrEqual(5);
+    expect(m.state().reduced).toBe(false);
+    m.heroes[0] = hero({ x: 1, y: 205 });
+    m.frame(11);
+    expect(m.state().active).toEqual([]);
+    expect(m.state().parts).toBe(0);
+  });
+
+  it('reduced motion: the age still advances while the drawn parts stay the same', () => {
+    const m = mount({ reduceMotion: true });
+    m.frame(10);
+    const before = m.state();
+    m.frame(35);
+    expect(m.state().active[0]?.age).toBe((before.active[0]?.age ?? -1) + 25);
+    expect(m.state().parts).toBe(before.parts);
+  });
+});
