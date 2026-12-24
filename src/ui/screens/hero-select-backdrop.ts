@@ -1,14 +1,12 @@
 import { getCharacter, type CharacterId } from '@core/index';
-import { getUiFlags } from '../../game/platform/flags';
 import { applyBackdrop } from '../../game/platform/splash-art';
 
 /**
  * Hero-select backdrop (idea splash-and-montage-art, S6 last slice): the `hero` splash group behind the picker, keyed to Player 1's
- * lead hero. Dev flag `?ff=vsMontage` (default off). Decoration only: no art, an unknown hero or the Void leaves the plain screen.
+ * lead hero. Decoration only: no art, an unknown hero or the Void leaves the plain screen.
  * The backdrop is cleared on an empty lead and when the player navigates away (hashchange), so it never lingers on the next screen.
  */
 export function heroSelectBackdrop(node: HTMLElement, lead: string): void {
-  if (!getUiFlags(window.location.search).vsMontage) return;
   const element = ((): string => {
     try {
       return getCharacter(lead as CharacterId).element;

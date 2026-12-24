@@ -9,19 +9,12 @@ vi.mock('../platform/splash-art', async (importOriginal) => ({
 }));
 vi.mock('@ui/screens/select-backdrop', () => ({ resultBackdrop: (): void => undefined }));
 
-describe('tour ending montage (?ff=vsMontage)', () => {
+describe('tour ending montage', () => {
   const r = startRun(ARCADE_RACES.slice(0, 3), 7);
   beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { vi.useRealTimers(); window.history.replaceState(null, '', '/'); });
+  afterEach(() => { vi.useRealTimers(); });
 
-  it('stays off by default', () => {
-    const v = victoryCard(r, () => undefined);
-    vi.runAllTimers();
-    expect(v.querySelector('h1.heading')?.hasAttribute('data-montage-step')).toBe(false);
-  });
-
-  it('plays on the victory and game over headings with the flag', () => {
-    window.history.replaceState(null, '', '/?ff=vsMontage');
+  it('plays on the victory and game over headings', () => {
     for (const v of [victoryCard(r, () => undefined), overCard(r, 'stage 3', () => undefined)]) {
       vi.runAllTimers();
       expect(v.querySelector('h1.heading')?.hasAttribute('data-montage-step')).toBe(true);

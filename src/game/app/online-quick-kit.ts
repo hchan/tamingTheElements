@@ -30,7 +30,7 @@ export interface Rig {
   unmounts: Array<() => void>;
 }
 
-export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage, flags?: { readonly vsMontage: boolean }): Rig {
+export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage): Rig {
   const h = new Harness();
   h.svc.simVersion = SIM_VERSION;
   h.svc.relay = new FakeRelay(h.clock, 3);
@@ -54,7 +54,6 @@ export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string
       lobby,
       liveLobby,
       nameStorage,
-      flags,
     });
     s.mount(node);
     unmounts.push(() => { s.unmount(); });
