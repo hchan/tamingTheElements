@@ -55,10 +55,11 @@ export interface ArenaProbe {
   /** Moves a character and sets its facing (0..7 clockwise from east), keeping the previous position in sync. */
   place(id: number, x: number, y: number, dir: number): void;
   /** Action bar slots in logical 1280x720 coordinates. */
-  /** Action bar slot rects in logical screen px (1280x720) as drawn through the live camera; fixed in Arcade whatever the pan. */
-  actionBarScreen(): { x: number; y: number; size: number }[];
+  /** Action bar slot rects in logical screen px (1280x720) as drawn through the live camera; fixed in Arcade whatever the pan.
+   *  `hold`: the share of the Super box the last redraw filled for a running Super hold. */
+  actionBarScreen(): { x: number; y: number; size: number; hold?: number }[];
   /** Player 2's mirrored readout slots (local two-player only; empty otherwise), same units as `actionBarScreen`. */
-  actionBar2Screen(): { x: number; y: number; size: number }[];
+  actionBar2Screen(): { x: number; y: number; size: number; hold?: number }[];
   actionSlots(): { x: number; y: number; size: number; cmd: number; kind: string; label: string; sprite: string; note: string; disabled: boolean; highlight: boolean }[];
   /** Commands emitted by pointer presses on action slots, oldest first. */
   clicks(): number[];
