@@ -18,7 +18,7 @@ const esc = (self: Aabb, ringIn: number, pf: Aabb = BIG, level: 0 | 1 | 2 = AI_N
 describe('chime audit 1218at', () => {
   it('pins the constants and the gates (flag, level, own, no ringIn, no overlap)', () => {
     expect([CHIME_RING2_HALF_PX, ARCADE_AI_CHIME_STEP_PX, ARCADE_AI_CHIME_MIN_PX, ARCADE_AI_CHIME_MAX_PX]).toEqual([78, 3, 72, 152]);
-    expect(chimeEscape(AI_NORMAL, box(380, 388), [chime(50)], BIG)).toBeUndefined(); // default flag is off
+    expect(chimeEscape(AI_NORMAL, box(380, 388), [chime(50)], BIG)).toBeDefined(); // default flag is live (SIM_VERSION 176)
     expect(esc(box(380, 388), 50, BIG, AI_EASY)).toBeUndefined();
     expect(chimeEscape(AI_NORMAL, box(380, 388), [chime(50, true)], BIG, true)).toBeUndefined();
     expect(chimeEscape(AI_NORMAL, box(380, 388), [chime(undefined)], BIG, true)).toBeUndefined();
@@ -64,7 +64,7 @@ describe('chimePlantWanted audit 1218at', () => {
 
   it('needs both flags, Echo, an unguarded foe, no own gust, and 72..152 px Chebyshev', () => {
     expect(want(at(100, 0))).toBe(true);
-    expect(chimePlantWanted(CHIME_OWNER, self, at(100, 0), false, [])).toBe(false); // defaults are dark
+    expect(chimePlantWanted(CHIME_OWNER, self, at(100, 0), false, [])).toBe(true); // defaults are live (SIM_VERSION 176)
     expect(want(at(100, 0), { cf: false })).toBe(false);
     expect(want(at(100, 0), { af: false })).toBe(false);
     expect(want(at(100, 0), { hero: 'fiara' })).toBe(false);

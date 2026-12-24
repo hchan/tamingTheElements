@@ -513,5 +513,7 @@
  *    Re-record reason: delayed hyper go-live, SIM_VERSION 174; goldens that never chain change only in the simVersion header.
  * 175: Arcade only (Classic hashes unchanged). Gnarlroot goes live (signature-slot3-treenoc): `GNARLROOT_ENABLED` and `ARCADE_AI_GNARL_ON` flip to true, so Treenoc's slot-3 Spike becomes a rooted thorn sapling (whips foes within 140 px every 50 ticks, roots a foe in reach at two successive whips: the gnarlMark lingers rule) and the scripted AI kites back toward it. No state layout change.
  *    Re-record reason: Gnarlroot go-live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (1v1 16 seeds max move 2.2 pp treenoc, 2v2 8 seeds max 3.2 pp brazgor, stalemates and timeouts unchanged, ideas/done/signature-slot3-treenoc.md); Classic goldens change only in the simVersion header.
+ * 176: Arcade only (Classic hashes unchanged). Resonance Chime goes live (signature-slot3-echo): `RESONANCE_CHIME_ENABLED`, `ARCADE_AI_CHIME_ON` and `ARCADE_AI_CHIME_ESCAPE_ON` flip to true, so Echo's slot-3 Gust rings twice (CHIME_DAMAGE 9 each, second ring 1.5x wider after 50 ticks), cooldown CHIME_COOLDOWN_TICKS 800, and the scripted AI plants it and steps out of ring 2. No state layout change.
+ *    Re-record reason: Echo Resonance Chime goes live at 9 dmg / 800 cd, measured GO (ideas/done/echo-chime-9-800-2v2-64-seeds-1223.md, echo-chime-remeasure-9-800-8-700.md); Arcade goldens and baselines are re-recorded; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 175;
+export const SIM_VERSION = 176;
