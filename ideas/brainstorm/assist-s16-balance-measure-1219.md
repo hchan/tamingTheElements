@@ -60,4 +60,19 @@ TTE_SIM_FLAGS=yAssist TTE_AI_KNOBS=assist corepack pnpm exec tsx tools/sim/run-m
 
 (the "off" run is unchanged; `balance:compare` prints a WARN line and records `aiKnobs` in params for the on run; `balance:record` refuses the variable). Next: run the four commands above with `--seeds 64` on the PC (`gpu:submit`, 2v2 and 3v3, on and off, the on runs with both variables) and judge the 5.0 pp bar. Until then the `ASSIST_ENABLED` row in docs/design/dark-flags.md stays "Not measured".
 
-Progress (2026-12-23, assist-s16-progress-1223): gpu:submit takes only art queue.json (no tsx sim job), so the 64-seed runs go on the Mac via cpu-slot. 2-seed smoke 2v2: on-run JSON differs from off (assist used). 64-seed runs in progress.
+## Result 2v2, 64 seeds (2026-12-23, assist-s16-progress-1223): NO-GO
+
+Where it ran: Mac, through cpu-slot (`TTE_CPU_LOAD_WAIT=1`). `gpu:submit` only takes an art `queue.json` for gpu-queue.py (no tsx sim job), so no PC job id exists; the PC was up (pc:probe) but unusable for this. Off: `corepack pnpm exec tsx tools/sim/run-match.ts --tournament --ruleset arcade --team-size 2 --seeds 64 --roster released --json` (about 75 min); on: the same with `TTE_SIM_FLAGS=yAssist TTE_AI_KNOBS=assist` (about 74 min). Smoke first (2 seeds): on JSON differs from off (assist used). Measurement, 17664 matches per side, 1472 games per hero.
+
+Verdict: NO-GO. Two heroes move 5.0 pp or more (win rate on minus off, measurement; the CI95 of an on-off difference at 1472 games per side is about 3.6 pp by estimate, so these two are near noise, but the bar is the bar):
+
+| hero | off % | on % | delta pp |
+| zephra | 51.5 | 56.7 | +5.2 |
+| ishimi | 52.4 | 57.5 | +5.1 (5.03 by score) |
+| treenoc | 47.2 | 42.3 | -4.9 |
+| brazgor | 55.6 | 59.4 | +3.8 |
+| ouroth | 50.7 | 47.4 | -3.3 |
+| abyssor | 46.8 | 50.0 | +3.2 |
+| vortigal | 46.3 | 43.8 | -2.5 |
+
+The other 17 heroes move under 2.4 pp. Totals: end reasons off ko 17663, stalemate 1, timeout 0; on ko 17664, stalemate 0, timeout 0. Mean match length 8253 ticks off, 8074 on. Fire-vs-water element cell 0.438 off, 0.402 on. Raw JSON: `.scratch/assist-s16-balance-measure-1219/t2-{off,on}.json` (gitignored, in the builder worktree). 3v3 was not run (WP was 2v2); `ASSIST_ENABLED` in docs/design/dark-flags.md stays "Not measured/NO-GO". Next: tune Zephra and Ishimi assist partners or the AI call rule, or accept that the 5 pp bar is within noise for 1472-game samples (a 128-seed repeat would tell), then 3v3.
