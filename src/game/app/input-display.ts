@@ -33,6 +33,13 @@ export const INPUT_BUTTONS: readonly { readonly bit: number; readonly label: str
   { bit: 1 << 16, label: 'R', name: 'run' },
 ];
 
+/** What three of the bits do in a Versus or Tour match (and in Training); the sim's flags give them a second meaning there. */
+const VERSUS_BUTTONS: Readonly<Record<number, { readonly label: string; readonly name: string }>> = {
+  [1 << 6]: { label: 'T', name: 'trap' },
+  [1 << 9]: { label: 'X', name: 'cleanse' },
+  [1 << 10]: { label: 'E', name: 'element' },
+};
+
 /** Spoken direction name by "x,y" axis pair; the glyphs live in `DIR_ARROWS` (training-input-model.ts). */
 const DIR_NAMES: Readonly<Record<string, string>> = {
   '0,0': 'neutral',
@@ -53,14 +60,14 @@ export interface CommandText {
   readonly spoken: string;
 }
 
-/** Opposing directions cancel, as in the sim's axis helpers. */
-export function describeCommand(cmd: number): CommandText {
+/** Opposing directions cancel, as in the sim's axis helpers. `versus` names the buttons as a Versus or Tour match uses them. */
+export function describeCommand(cmd: number, versus = false): CommandText {
   const x = ((cmd & RIGHT) !== 0 ? 1 : 0) - ((cmd & LEFT) !== 0 ? 1 : 0);
   const y = ((cmd & DOWN) !== 0 ? 1 : 0) - ((cmd & UP) !== 0 ? 1 : 0);
   const key = `${String(x)},${String(y)}`;
   const arrow = DIR_ARROWS[key] as string;
   const dir = DIR_NAMES[key] as string;
-  const pressed = INPUT_BUTTONS.filter((b) => (cmd & b.bit) !== 0);
+  const pressed = INPUT_BUTTONS.filter((b) => (cmd & b.bit) !== 0).map((b) => (versus ? VERSUS_BUTTONS[b.bit] ?? b : b));
   const text = [arrow, pressed.map((b) => b.label).join('+')].filter((s) => s !== '').join(' ');
   const spoken = [...(dir === 'neutral' ? [] : [dir]), ...pressed.map((b) => b.name)].join(', ');
   return { text: text === '' ? '·' : text, spoken: spoken === '' ? 'no input' : spoken };
@@ -95,8 +102,8 @@ export interface InputDisplay {
   readonly root: HTMLElement;
   /** Shows the history up to `tick` (ticks already simulated). Cheap when nothing changed. */
   update(tick: number): void;
-  /** Swaps in the replay's streams (or clears them). */
-  setInputs(inputs: readonly [Rle, Rle] | undefined): void;
+  /** Swaps in the replay's streams (or clears them); `versus` picks the button names. */
+  setInputs(inputs: readonly [Rle, Rle] | undefined, versus?: boolean): void;
   /** Live use (training): appends one 50 Hz tick of commands for both sides and shows the newest runs. */
   sample(cmds: readonly [number, number]): void;
   setVisible(visible: boolean): void;
@@ -131,6 +138,7 @@ export function createInputDisplay(): InputDisplay {
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
   let inputs: readonly [Rle, Rle] | undefined;
+  let versusNames = false;
   let tickNow = 0;
 
   const lists = [0, 1].map((side) => {
@@ -155,7 +163,7 @@ export function createInputDisplay(): InputDisplay {
       list.dataset['key'] = key;
       list.replaceChildren(
         ...runs.map((r, i) => {
-          const d = describeCommand(r.cmd);
+          const d = describeCommand(r.cmd, versusNames);
           const li = el('li', i === 0 ? 'inputRun inputNow' : 'inputRun');
           li.dataset['cmd'] = String(r.cmd);
           li.setAttribute('aria-label', `${d.spoken}, ${plural(r.ticks, 'tick')}`);
@@ -174,13 +182,15 @@ export function createInputDisplay(): InputDisplay {
   return {
     root,
     update,
-    setInputs: (next) => {
+    setInputs: (next, versus = false) => {
       inputs = next;
+      versusNames = versus;
       tickNow = 0;
       for (const l of lists) delete l.dataset['key'];
       render();
     },
     sample: (cmds) => {
+      versusNames = true; // live use is Training, which plays by the Versus rules
       if (!liveRle || inputs !== liveRle) liveRle = [[], []];
       inputs = liveRle;
       const live: number[][] = liveRle;

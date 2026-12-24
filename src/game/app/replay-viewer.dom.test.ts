@@ -175,7 +175,7 @@ describe('replay viewer screen', () => {
   it('refuses a replay from another sim version', async () => {
     mount();
     await chooseFile(JSON.stringify(replayOf(SIM_VERSION - 1)));
-    expect($(REPLAY_STATUS_ID).textContent).toBe(`Replay is for simVersion ${String(SIM_VERSION - 1)}; this build is ${String(SIM_VERSION)}.`);
+    expect($(REPLAY_STATUS_ID).textContent).toBe(`This replay is from a different version of the game, so it cannot be played (replay version ${String(SIM_VERSION - 1)}, game version ${String(SIM_VERSION)}).`);
     expect(h.created).toHaveLength(0);
   });
 
