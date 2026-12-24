@@ -40,7 +40,7 @@ export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () =
       { key: 'location', label: 'Location', value: locationName(stage) },
       { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
       { key: 'hour', label: 'Hour', value: hour.hint },
-      { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
+      { key: 'difficulty', label: 'Difficulty', value: `${ELEMENT_WORD(stage.aiLevel)}${stage.youUp ? ', You up' : ''}` },
       { key: 'continues', label: 'Continues', value: leftStage },
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
       ...(firstRunSeen()

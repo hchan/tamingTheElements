@@ -1,0 +1,118 @@
+// Plays World Tour (and its Challenges fights) with computer players and prints one row per stage and player kind.
+// Run: `pnpm exec tsx --tsconfig tsconfig.app.json tools/sim/tour-real-fights-cli.ts [seeds=4] [tour|challenges] [out.json]`,
+// with optional `--players=idle,masher,easy,hard` and, tour only, `--stages=2,3` to run a part of it and `--curve=easy,...`
+// (nine of `easy|normal|hard[+up|+foeup]`) to try another difficulty curve without editing the model.
+import { writeFileSync } from 'node:fs';
+import { register } from 'node:module';
+import { parseIntArg } from './cli-int.mjs';
+import type { PlayerKind } from './tour-real-fights';
+import type { FightStats } from './tour-real-fights-stats';
+
+// The app modules that build the fights import stylesheets, which Node cannot load: resolve them as empty modules.
+register('data:text/javascript,export const load=(u,c,n)=>u.endsWith(".css")?{format:"module",source:"",shortCircuit:true}:n(u,c)');
+
+const { beginTourSurvival, dailyFight, ladderFight, survivalRoundSeed } = await import('../../src/game/app/tour-challenges');
+const { CLIMB_RUNGS } = await import('../../src/game/app/climb-model');
+const { ARCADE_RACES } = await import('../../src/game/app/arcade-pick');
+const { survivalPick } = await import('../../src/game/app/arcade-survival');
+const { survivalAdvance } = await import('../../src/game/app/survival-run');
+const { TOUR_STAGES } = await import('../../src/game/app/tour-model');
+const { PLAYERS, TEAMS, playFight, playStage, runFor, stageLife } = await import('./tour-real-fights');
+const { dailyDate, parseCurve, summarizeFights } = await import('./tour-real-fights-stats');
+
+const usage = (why: string): never => {
+  console.error(`usage: tour-real-fights-cli [seeds=4] [tour|challenges] [out.json] [--players=a,b] [--stages=2,3] [--curve=...]; ${why}`);
+  process.exit(2);
+};
+const argv = process.argv.slice(2);
+const flags = argv.filter((a) => a.startsWith('--'));
+const [seedArg, what = 'tour', out, ...extra] = argv.filter((a) => !a.startsWith('--'));
+const seeds = parseIntArg(seedArg, 'seeds', { min: 1, fallback: 4, fail: usage });
+if (what !== 'tour' && what !== 'challenges') usage(`unknown mode "${what}"`);
+if (extra.length > 0) usage(`unexpected extra argument "${String(extra[0])}"`);
+let players: readonly PlayerKind[] = PLAYERS;
+let stages: readonly number[] | undefined;
+let curveText: string | undefined;
+for (const flag of flags) {
+  const [name, value = ''] = flag.split('=');
+  if (name === '--stages') stages = value.split(',').map((v) => parseIntArg(v, 'stage', { min: 1, fail: usage }));
+  else if (name === '--curve') curveText = value;
+  else if (name === '--players') {
+    players = value.split(',').map((v) => PLAYERS.find((k) => k === v) ?? usage(`unknown player "${v}"`));
+  } else usage(`unknown flag "${flag}"`);
+}
+const attacking = players.filter((p) => p !== 'idle');
+const rows: Record<string, unknown>[] = [];
+const keep = (key: Record<string, unknown>, r: FightStats): FightStats => {
+  rows.push({ ...key, ...r });
+  return r;
+};
+
+/** Rows are saved after every printed line, so a stopped run keeps what it finished. */
+const save = (): void => {
+  if (out !== undefined) writeFileSync(out, JSON.stringify(rows));
+};
+
+function tour(seeds: number): void {
+  const curve = curveText === undefined ? undefined : parseCurve(curveText);
+  for (const player of players) {
+    const n = player === 'idle' ? 1 : seeds;
+    for (const stage of stages?.map((s) => s - 1) ?? Array.from({ length: TOUR_STAGES }, (_, i) => i)) {
+      const fights: FightStats[] = [];
+      const life: number[] = [];
+      for (let team = 0; team < TEAMS.length; team++) {
+        for (let seed = 1; seed <= n; seed++) {
+          const run = runFor(team, seed);
+          const max = stageLife(run, stage);
+          const r = keep({ mode: 'tour', player, stage: stage + 1, team, seed, max }, playStage(run, stage, player, curve?.[stage]));
+          fights.push(r);
+          life.push(max[1]);
+        }
+      }
+      console.log(`${player.padEnd(6)} stage ${String(stage + 1)} foeLife=${String(Math.round(life.reduce((a, b) => a + b, 0) / life.length))} | ${summarizeFights(fights)}`);
+      save();
+    }
+  }
+}
+
+function survival(player: PlayerKind, seeds: number): void {
+  const wins: number[] = [];
+  const fights: FightStats[] = [];
+  for (const lead of ARCADE_RACES) {
+    for (let seed = 1; seed <= seeds; seed++) {
+      let ctx = beginTourSurvival(lead, seed);
+      while (!ctx.run.over && ctx.run.round <= 40) {
+        const r = keep({ mode: 'survival', player, lead, seed, round: ctx.run.round }, playFight(survivalPick(ctx), survivalRoundSeed(seed, ctx.run.round), player));
+        fights.push(r);
+        ctx = { ...ctx, run: survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm) };
+      }
+      wins.push(ctx.run.wins);
+    }
+  }
+  wins.sort((a, b) => a - b);
+  console.log(`survival ${player} wins min/med/max=${String(wins[0])}/${String(wins[wins.length >> 1])}/${String(wins[wins.length - 1])} | ${summarizeFights(fights)}`);
+}
+
+function challenges(seeds: number): void {
+  for (const player of attacking) {
+    survival(player, 1);
+    for (let rung = 1; rung <= CLIMB_RUNGS; rung++) {
+      const fights = ARCADE_RACES.slice(0, seeds * 3).map((lead) => {
+        const f = ladderFight(lead, '2026-S4', rung);
+        return keep({ mode: 'ladder', player, lead, rung }, playFight(f.pick, f.seed, player));
+      });
+      console.log(`ladder ${player} rung ${String(rung)} | ${summarizeFights(fights)}`);
+    }
+    const daily = ARCADE_RACES.flatMap((lead) =>
+      Array.from({ length: seeds }, (_, d) => {
+        const date = dailyDate(d);
+        const f = dailyFight(lead, date);
+        return keep({ mode: 'daily', player, lead, date }, playFight(f.pick, f.seed, player));
+      }),
+    );
+    console.log(`daily ${player} | ${summarizeFights(daily)}`);
+    save();
+  }
+}
+
+(what === 'tour' ? tour : challenges)(seeds);

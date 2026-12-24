@@ -21,6 +21,13 @@ describe('stagePick', () => {
     expect(setup.p2.map((m) => m.character)).toEqual(stage.opponents);
   });
 
+  it('gives the Versus "You up" handicap on the first Normal stage only', () => {
+    const stages = buildTour(HERO, 3);
+    const run = startRun(HERO, 3);
+    expect(stages.map((s) => arcadeSetup(stagePick(run, s), 1).difficulty)).toEqual([1, 1, 1, 0.8, 1, 1, 1, 1, 1]);
+    expect(stagePick(run, stages[3] as TourStage).handicap).toBe('player-up');
+  });
+
   it('the Void fight is the three heroes against the lone boss', () => {
     const stage = buildTour(HERO, 3)[8] as TourStage;
     expect(arcadeSetup(stagePick(startRun(HERO, 3), stage), 1).p2.map((m) => m.character)).toEqual(['eternal-void']);
