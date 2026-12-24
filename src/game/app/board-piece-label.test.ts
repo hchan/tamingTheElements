@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BOARD_ROSTER, newBoard } from '../../core';
 import { BAND_COLORS, boardDrawList } from './board-draw';
 import { layoutBoard } from './board-layout';
-import { elementRingColor, heroAbbrev, labelColor, pieceLabels } from './board-piece-label';
+import { elementRingColor, heroAbbrev, heroPortrait, labelColor, pieceLabels, tokenText } from './board-piece-label';
 
 describe('board piece labels', () => {
   it('abbreviations are unique across the roster and 3 letters', () => {
@@ -33,5 +33,33 @@ describe('board piece labels', () => {
       expect(l.text).toBe(heroAbbrev(p?.hero.id ?? ''));
       expect(l.ring).toBe(BAND_COLORS[p?.hero.element ?? 'void']);
     }
+  });
+
+  it('sizes the shield up to match the round token, and the picked piece up again', () => {
+    const state = newBoard(7);
+    const items = boardDrawList(layoutBoard(720, 720), state);
+    const [one, two] = [0, 1].map((side) => state.pieces.find((p) => p.side === side)?.id ?? -1);
+    const size = (selected: number, id: number | undefined): number => pieceLabels(items, state.pieces, selected).find((l) => l.pieceId === id)?.size ?? 0;
+    expect(size(-1, one)).toBeCloseTo(72);
+    expect(size(-1, two)).toBeCloseTo(72 * 1.07);
+    expect(size(one ?? -1, one)).toBeCloseTo(72 * 1.08);
+    expect(size(one ?? -1, two)).toBeCloseTo(72 * 1.07);
+  });
+
+  it('every roster hero has a portrait key, and the three letters show only when its art is missing', () => {
+    const state = newBoard(7);
+    const base = state.pieces[0];
+    if (base === undefined) throw new Error('no piece');
+    const items = boardDrawList(layoutBoard(1280, 720), { pieces: [base] });
+    expect(BOARD_ROSTER).toHaveLength(24);
+    for (const hero of BOARD_ROSTER) {
+      const [label] = pieceLabels(items, [{ ...base, hero }]);
+      if (label === undefined) throw new Error('no label');
+      expect(label.portrait).toBe(`map:${hero.id}Large`);
+      expect(heroPortrait(hero.id)?.url).toBe(`img/map/${hero.id}Large.png`);
+      expect(tokenText(label, () => true)).toBe('');
+      expect(tokenText(label, () => false)).toBe(heroAbbrev(hero.id));
+    }
+    expect(heroPortrait('nobody')).toBeUndefined();
   });
 });

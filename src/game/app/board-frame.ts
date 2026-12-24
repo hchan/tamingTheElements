@@ -2,7 +2,7 @@ import { actionFromKey, actionFromPad, DirRepeat, type BoardAction } from './boa
 import { boardInput, type BoardAction as ControllerAction } from './board-controller';
 import { dirFromKeys, dirFromPad, type BoardCursor } from './board-cursor';
 import { boardDrawList, heldText, type DrawItem, type DrawPoint } from './board-draw';
-import { layoutBoard } from './board-layout';
+import { screenBoard } from './board-layout';
 import type { BoardRun, FightRequest } from './board-run';
 import { boardLine } from './board-lines';
 import { reachSquares } from './board-reach';
@@ -78,7 +78,7 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
     if (r.boardLine !== undefined) lines.push(r.boardLine);
     if (r.fight !== undefined) { fight = r.fight; pending = r.pending; }
   }
-  const items = boardDrawList(layoutBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
+  const items = boardDrawList(screenBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
   const held = heldText(input.points, model.run.state.pieces);
   return { items, ...(held !== undefined && { held }), ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }) };
