@@ -49,7 +49,6 @@ vi.mock('../platform/input/bindings', async (importOriginal) => {
 });
 vi.mock('../input/local-two', () => ({ P2_BINDINGS: { tag: 'p2' }, playerOneForLocalTwo: () => ({ tag: 'p1-local2' }) }));
 vi.mock('../hud/action-bar', () => ({ labelsFromBindings: () => ({}), shortLabels: () => ({}) }));
-vi.mock('../hud/bar-groups', () => ({ groupSlots: undefined, wantsGroupedBar: () => false }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../input/gamepad', () => ({ firstPad: () => null, nthPad: () => null }));
 vi.mock('../platform/test-hook', () => ({ counted: (w: unknown) => w }));

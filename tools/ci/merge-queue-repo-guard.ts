@@ -79,6 +79,15 @@ export function failingFiles(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => id.split(' :: ')[0] as string))].sort();
 }
 
+/** Wall-clock cap of a whole-project (no file selection) run under the merge lock (measured 2026-12-23: a FULL_FALLBACK row held the lock 43 min, SLO 20; a normal full run takes 811-827 s). */
+export const FULL_RUN_CAP_MS = 900_000;
+
+/** Cap in ms for a run: none for a narrowed selection, FULL_RUN_CAP_MS for the whole project. */
+export const repoRunCapMs = (files?: readonly string[]): number | undefined => (files ? undefined : FULL_RUN_CAP_MS);
+
+/** True when a spawnSync result was killed by its timeout. */
+export const runTimedOut = (r: { status: number | null; error?: Error; signal?: string | null }): boolean => (r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' || (r.status === null && r.signal === 'SIGTERM');
+
 /**
  * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
  * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
@@ -88,7 +97,7 @@ export function repoTestsGuard(
   parentDir: string,
   runOnParent: (step: string[]) => unknown,
   runOnMerged?: (step: string[]) => unknown,
-  runInRoot: (step: string[]) => { status: number | null } = (step) => spawnSync('corepack', step, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
+  runInRoot: (step: string[]) => { status: number | null; error?: Error; signal?: string | null } = (step) => spawnSync('corepack', step, { cwd: root, timeout: repoRunCapMs(files), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
   files?: readonly string[],
 ): { fresh: string[]; log: string[] } {
   const merged = resolve(root, '.scratch', 'mq-repo-merged.json');
@@ -103,6 +112,7 @@ export function repoTestsGuard(
   };
   writeFileSync(merged, '');
   const run = runInRoot(repoTestsStep(merged, files));
+  if (runTimedOut(run)) return { fresh: [], log: [`tests/repo whole-project run hit its ${String(FULL_RUN_CAP_MS / 1000)} s cap; merge kept, warn only (the hourly PC gate:commit is the full check)`] };
   const reds = failedRepoTests(read(merged), root);
   if (reds === undefined) return { fresh: [], log: [run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
   if (!reds.length) return { fresh: [], log: ['tests/repo pass'] };

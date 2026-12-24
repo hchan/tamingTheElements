@@ -34,7 +34,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [signature-slot3-curomo](../done/signature-slot3-curomo.md): Curomo slot 3: Brine Leech (minion, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-ishimi](../done/signature-slot3-ishimi.md): Ishimi slot 3: Bloat Slime (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-morblass](../done/signature-slot3-morblass.md): Morblass slot 3: Rime Urchin (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
-- [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md): Rokcore slot 3: Stone Husk (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-rokcore](../done/signature-slot3-rokcore.md): Rokcore slot 3: Stone Husk (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-sindarosa](../done/signature-slot3-sindarosa.md): Sindarosa slot 3: Ashen Maw (trap, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
@@ -82,7 +82,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-5 Signature slot 3, batch C
 
-- Members: [signature-slot3-ishimi](../done/signature-slot3-ishimi.md), [signature-slot3-morblass](../done/signature-slot3-morblass.md), [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md), [signature-slot3-sindarosa](../done/signature-slot3-sindarosa.md)
+- Members: [signature-slot3-ishimi](../done/signature-slot3-ishimi.md), [signature-slot3-morblass](../done/signature-slot3-morblass.md), [signature-slot3-rokcore](../done/signature-slot3-rokcore.md), [signature-slot3-sindarosa](../done/signature-slot3-sindarosa.md)
 - Size: L
 - Shared files: same as SC-3
 - Flags: SIM, PC

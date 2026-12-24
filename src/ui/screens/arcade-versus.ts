@@ -3,6 +3,7 @@ import { CHARACTERS } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
+import { heroSelectBackdrop } from './hero-select-backdrop';
 import { leadBackdrop } from './select-backdrop';
 import { fightHintText, stageHintText } from './arcade-versus-hints';
 import { heroLife, raceLabel, rosterView } from './roster-view';
@@ -344,6 +345,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     intro.textContent = f['mode']?.value === 'local' ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
     teamHint.hidden = size === '1';
     leadBackdrop(page, f['player']?.value ?? '');
+    heroSelectBackdrop(page, f['player']?.value ?? ''); // dev flag ?ff=vsMontage: the hero splash group wins over the team one
     // qa-r124 new 1: say so when the arena is the one kept from the last visit.
     stageHint.textContent = stageHintText(STAGE_BASE_HINT, o.current.stage ?? '', sel(f, 'stage').value);
     for (const r of refreshers) r();

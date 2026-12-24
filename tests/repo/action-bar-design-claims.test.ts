@@ -47,12 +47,12 @@ describe('action-bar-hero-kits.md claims', () => {
   });
 
   it('cited ENABLED flags exist with the stated live or dark state', () => {
-    const dark = ['STONE_SHELL_ENABLED', 'MINIONS_ENABLED'];
+    const dark = ['MINIONS_ENABLED'];
     for (const f of dark) {
       expect(DOC, f).toContain(f);
       expect(all[f], f).toBe(false);
     }
-    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED', 'RESONANCE_CHIME_ENABLED']) {
+    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED', 'RESONANCE_CHIME_ENABLED', 'STONE_SHELL_ENABLED']) {
       expect(all[f], f).toBe(true);
     }
     for (const c of DOC.matchAll(/`([A-Z][A-Z_]+_ENABLED)`/g)) expect(c[1] as string in all, c[1]).toBe(true);

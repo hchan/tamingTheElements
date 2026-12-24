@@ -25,6 +25,7 @@ import { applyTimedStatus, StatusId } from '../status';
 import { APOCALYPSE_HOLD_ENABLED, APOCALYPSE_HOLD_TICKS, apocalypseReady, castApocalypse } from './apocalypse';
 import { bufferedCmd, Press, pressAge, usePress } from './buffer';
 import { isSilenced } from './cc-state';
+import { minionAreaHit } from './trap-minion-area';
 import { chainPressReady, chainTarget, delayedHyperReady } from './delayed-hyper';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
 import { setKnockback } from './knockback';
@@ -204,6 +205,7 @@ function runSuper(world: SimWorld, sink: EventSink, team: number): void {
     if (ring > LAST_RING) return;
     placeSquare(s, fx, caster, quakeRingSide(ring, spec.scalePm, s.w[caster] ?? 0));
   }
+  minionAreaHit(s, sink, team, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0, spec.damage); // dark minions: the pulse wears down foe minions in the area
   const victim = targetOf(world, team);
   if (victim < 0 || !aabbOverlap(box(s, fx), box(s, victim))) return;
   strike(world, sink, fx, victim, spec);

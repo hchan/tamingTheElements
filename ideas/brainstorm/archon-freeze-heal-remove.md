@@ -73,3 +73,7 @@ Notes: the bench heal already covers "heal an ally". Owner choice on the magic c
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 Claims checked against main (185b3c666). Current: slice B go-live is NO-GO as shipped (Nykra +6.9pp 1v1 at CC_FREEZE_TICKS 22; 15 ticks passes 1v1 with Nykra -1.1pp, 2v2 result aea7034f1 kept the rider off), `FREEZE_RIDER_ENABLED = false` (`src/core/data/arcade.ts:467`). The older "MEASURED 2026-12-10 ... verdict GO" and "Remaining: slice B go-live" lines are superseded by the re-measure and tuning sweep (87c49eb0b, 091061cbe, aea7034f1). Freeze/Remove as magic spells (M4/M5) are on main dark behind `withMagic`. Real next slice: pick a tuned freeze value (the 15-tick 2v2 result, see ideas/done/freeze-rider-tuning-measure-1223.md) and measure it or drop the rider; then retire the dead `arcade-spells.ts`. Both sim-coupled.
+
+## Decision 2026-12-23: freeze rider dropped (freeze-rider-drop-1224)
+
+`FREEZE_RIDER_ENABLED` stays false and no further measurement is owed. The 15-tick 2v2 run already exists (ideas/done/freeze-rider-tuning-measure-1223.md, 16 seeds): max move 2.2 pp, Nykra -1.9 pp in 2v2 and -1.1 pp in 1v1. It is safe but does not buff Nykra, the reason for the rider, and 22 ticks fails 1v1 (+6.5 pp). More seeds could only confirm "safe". `arcade-spells.ts` is already retired (archon-spells-dead-code-retire-1220). Freeze as a player spell continues in archon-magic-resource.
