@@ -93,7 +93,7 @@ export async function boardArenaLaunch(
   const pick: ArcadePick = {
     player: characterId(player),
     enemy: characterId(enemy),
-    level: DEFAULT_PICK.level,
+    level: req.level ?? DEFAULT_PICK.level,
     ...(req.stage === 'void' ? {} : { stage: req.stage }),
   };
   let view: RenderView | undefined;

@@ -96,6 +96,91 @@ describe('Board move lines that repeat', () => {
   });
 });
 
+/** A running Board scene whose 'board-line' events reach its own handler, on a clock the test sets. */
+function spokenBoard() {
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  speak.mockClear();
+  const board = make();
+  const handlers = new Map<string, (...a: unknown[]) => void>();
+  Object.assign(board.scene, {
+    events: {
+      once: vi.fn(),
+      off: vi.fn(),
+      on: (ev: string, fn: (...a: unknown[]) => void) => { handlers.set(ev, fn); },
+      emit: (ev: string, ...a: unknown[]) => { handlers.get(ev)?.(...a); },
+    },
+  });
+  board.scene.create(newBoardRun(1));
+  const model = (board.scene as unknown as { model: BoardFrameModel }).model;
+  return {
+    ...board,
+    model,
+    /** One frame at `ms` with these keys newly pressed. */
+    frame: (ms: number, ...codes: string[]): void => {
+      now = ms;
+      for (const code of codes) board.press(code);
+      board.scene.update(ms);
+      for (const code of codes) board.release(code);
+    },
+    spoken: (): string[] => speak.mock.calls.map((c) => c[0]),
+    done: (): void => {
+      board.scene.shutdown();
+      clock.mockRestore();
+    },
+  };
+}
+
+/** Screen-reader lines through the real path: key press, Board.update, 'board-line', Board's handler, the Announcer. */
+describe('Board cursor lines from real moves', () => {
+  it('reads each of two empty squares of one element, though they read the same', () => {
+    const b = spokenBoard();
+    b.model.cursor = { x: 3, y: 3, selected: -1, targets: [] };
+    b.frame(0, 'ArrowRight');
+    b.frame(100);
+    b.frame(2000, 'ArrowLeft');
+    b.frame(2100);
+    b.frame(4000, 'ArrowRight');
+    const [first, second, third] = b.spoken();
+    expect(first).toMatch(/square, empty\.$/);
+    expect(b.spoken()).toEqual([first, second, third]);
+    expect(new Set(b.spoken()).size).toBeLessThan(3);
+    b.done();
+  });
+
+  it('stays silent when the cursor is stopped by the edge', () => {
+    const b = spokenBoard();
+    b.model.cursor = { x: 0, y: 0, selected: -1, targets: [] };
+    b.frame(0, 'ArrowLeft');
+    b.frame(100);
+    b.frame(2000, 'ArrowLeft');
+    b.frame(4000);
+    expect(b.spoken()).toHaveLength(1);
+    b.done();
+  });
+
+  it('keeps a reach line from the same frame as a cursor line, and only the newest square behind it', () => {
+    const b = spokenBoard();
+    const piece = b.model.run.state.pieces.find((p) => p.side === 0 && p.x > 0);
+    b.model.cursor = { x: (piece?.x ?? 1) - 1, y: piece?.y ?? 0, selected: -1, targets: [] };
+    b.frame(0, 'ArrowUp'); // starts the announcer's gap
+    b.frame(100);
+    b.model.cursor = { x: (piece?.x ?? 1) - 1, y: piece?.y ?? 0, selected: -1, targets: [] };
+    b.frame(200, 'KeyR', 'ArrowRight'); // the reach of the piece stepped onto
+    b.frame(300);
+    b.frame(400, 'ArrowRight');
+    b.frame(1600);
+    b.frame(3200);
+    b.frame(4800);
+    const after = b.spoken().slice(1);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toMatch(/can reach/i);
+    expect(after[0]).not.toMatch(/square,|health\./);
+    expect(isBoardCursorLine(after[1] ?? '')).toBe(true);
+    b.done();
+  });
+});
+
 /** Cursor lines come from `boardLine`, so the announcer's matcher cannot drift from the real wording. */
 describe('Board cursor lines waiting to be read', () => {
   const empty = (band: BoardBand): string => boardLine({ kind: 'cursor', band });

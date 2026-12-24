@@ -1,6 +1,5 @@
 /* Play (tour) team picker: one clear Start tour button and a one-line intro (WP MENU-D). */
 #menu #tourPick .tourIntro {
-  display: block;
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
