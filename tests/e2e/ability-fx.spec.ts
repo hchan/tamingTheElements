@@ -56,7 +56,7 @@ async function shots(page: Page, name: string, command: number): Promise<void> {
 }
 
 // Trimmed 2026-12-20 (e2e-trim-big-loops-1220): one cast per element or distinct code path (16 casts took about 120 s); the buff, snag, heal and
-// super tests below keep their own assertions. Trimmed again 2026-12-21 (e2e-30min-trim-ability-fx-1221): Crimson Fire (crimson-fire-cue-shot.spec.ts)
+// super tests below keep their own assertions. Trimmed again 2026-12-21 (e2e-30min-trim-ability-fx-1221): Crimson Fire (its screenshot-only spec was deleted, e2e-trophy-c1-delete-shots-1223)
 // and Curomo's Ice Shock (ice-shock-fx.spec.ts, cast-tint.spec.ts) are cast and checked for page errors in their own specs.
 const CASES = [
   { name: 'rock-pellet', me: 'rokcore', gap: 600, cmd: SECONDARY },

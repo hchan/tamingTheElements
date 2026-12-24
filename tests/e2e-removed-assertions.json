@@ -142,5 +142,59 @@
     "assertion": "png length, page errors and shot-setup preconditions",
     "newHome": "evidence-lane",
     "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/combo-anchor.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/hud/combo-anchor-moved.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/move-backward.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/views/pose-layer-sheets.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/victory-still.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/app/arcade-results-view.dom.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/stage-hazards.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/core/sim/systems/arcade/hazard.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/super-band.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/fx/super-band-sweep.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/weather-d5-badge.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/hud/ambient-badge-fade.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/weather-particles.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/fx/weather-emitter-counts.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/hazard-foe-overlap.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/fx/hazard-chip-clears-foes.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/stage-ambient.spec.ts",
+    "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
+    "newHome": "src/game/fx/stage-ambient-budget.test.ts",
+    "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
   }
 ]
