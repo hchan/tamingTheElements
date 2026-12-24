@@ -8,7 +8,7 @@ priority: medium
 
 # Stepped match test for the AI hyper chain
 
-Parent: [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md).
+Parent: [mvc-team-meter-and-dhc](mvc-team-meter-and-dhc.md).
 
 Add src/core/agents/scripted-ai/arcade-hyper-chain-match.test.ts: a team's super runs, the AI passes the combo gate, the `hyperChain`
 knob is forced on with the `vi.spyOn` pattern of arcade-chime-match.test.ts; assert a `superStarted` with `chained` while on and none

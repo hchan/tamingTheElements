@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -11,3 +11,7 @@ Further tuning of the combo counter pop (scale, settle curve, anchor placement; 
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: still waiting for an owner playtest note (the combo-anchor e2e checks moved to unit tests in ac15b77aa, no tuning change). Next slice: none until the owner names what feels off.
+
+## Outcome
+
+Closed 2026-12-24, won't do: no defect was named, only a wait for a playtest note. A concrete complaint gets its own idea.

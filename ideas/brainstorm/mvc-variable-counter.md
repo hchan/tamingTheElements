@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
-sim: yes (counter-swap on block; SIM_VERSION bump) | size: medium | blocked-by: mvc-assists-and-tag
+sim: yes (counter-swap on block; SIM_VERSION bump) | size: medium | blocked-by: mvc-assist-sim-chain
 priority: medium
 ---
 

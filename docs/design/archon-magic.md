@@ -1,7 +1,7 @@
 # Archon magic resource (slow-regen pool for utility spells): design
 
 Status: design decided 2026-12-14 (owner delegated design decisions); slice M2a built (SIM_VERSION 168): the dark `withMagic` flag and `ArcadeT.magic` exist, nothing reads or writes magic yet. Idea:
-`ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/brainstorm/archon-freeze-heal-remove.md`,
+`ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/done/archon-freeze-heal-remove.md`,
 `ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
 All numbers are estimates until the M10 measurement.
