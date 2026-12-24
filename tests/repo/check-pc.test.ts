@@ -40,6 +40,13 @@ describe('check:pc', () => {
     expect(buildCheckCommand(['src/a.ts', 'tests/e2e/helpers/x.ts'], all)).not.toContain('test-tiers');
   });
 
+  it('checks the module rules when src changed, as merge:queue does: a merge was reverted for one check:pc never ran', () => {
+    const all = (): boolean => true;
+    expect(buildCheckCommand(['src/game/platform/a.test.ts'], all)).toContain('corepack pnpm depcruise || rc=1');
+    expect(buildCheckCommand(['.dependency-cruiser.cjs'], all)).toContain('pnpm depcruise');
+    expect(buildCheckCommand(['docs/X.md', 'tests/repo/x.test.ts'], all)).not.toContain('depcruise');
+  });
+
   it('builds tsc, eslint and vitest related for live changed files only', () => {
     const c = buildCheckCommand(['src/a.ts', 'gone.ts', 'README.md'], (p) => p !== 'gone.ts');
     expect(c).toContain('pnpm typecheck');
