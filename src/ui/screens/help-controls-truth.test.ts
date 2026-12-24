@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, createMatch, step, type Command } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, createMatch, step } from '@core/index';
 import { P2_BINDINGS } from '../../game/input/local-two';
 import { DEFAULT_BINDINGS, codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
@@ -31,8 +31,8 @@ describe('help controls list every live key', () => {
       simVersion: SIM_VERSION, seed: 1, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
       chapter: 1, difficulty: 1, p1: team, p2: team,
     });
-    for (let i = 0; i < 100; i++) step(w, [0 as Command, 0 as Command]);
-    const events = step(w, [(Cmd.cleanse | Cmd.down) as Command, 0 as Command]);
+    for (let i = 0; i < 100; i++) step(w, [0, 0]);
+    const events = step(w, [(Cmd.cleanse | Cmd.down), 0]);
     const cast = events.find((e) => e.kind === SimEventKind.cleanse);
     expect(cast?.['target']).not.toBe(cast?.sourceId);
     expect(cast?.['target']).toBeDefined();
