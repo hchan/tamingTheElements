@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { dailyDate, longestGap, parseCurve, summarizeFights, withRule, type FightStats } from '../../tools/sim/tour-real-fights-stats';
-import { DEFAULT_PICK } from '../../src/game/app/arcade-pick';
 
 const fight = (over: Partial<FightStats>): FightStats => ({
   finished: true, outcome: 'win', ticks: 5000, rounds: 2, timeOvers: 0, taken: [100, 200], hazardTaken: [0, 0],
   hazardStrikes: 0, patches: 0, swaps: 0, quietTicks: 50, lifePm: 1000, element: 1, ...over,
 });
+
+// A literal pick: tests/** may not import the app's pick module (no-dom-imports-in-tests).
+type Pick = Parameters<typeof withRule>[0];
+const PICK: Pick = { player: 'sindarosa' as Pick['player'], enemy: 'rokcore' as Pick['enemy'], level: 'normal' };
 
 describe('World Tour real fights runner', () => {
   it('counts the stretch after the last hit, and a fight with no hit at all, as quiet', () => {
@@ -24,9 +27,9 @@ describe('World Tour real fights runner', () => {
   });
 
   it('replaces the level and the handicap of a stage pick', () => {
-    const base = { ...DEFAULT_PICK, handicap: 'player-up' as const };
+    const base = { ...PICK, handicap: 'player-up' as const };
     expect(withRule(base, { level: 'hard', handicap: 'even' })).not.toHaveProperty('handicap');
-    expect(withRule(DEFAULT_PICK, { level: 'easy', handicap: 'player-up' })).toMatchObject({ level: 'easy', handicap: 'player-up' });
+    expect(withRule(PICK, { level: 'easy', handicap: 'player-up' })).toMatchObject({ level: 'easy', handicap: 'player-up' });
   });
 
   it('keeps Daily dates real past the end of December', () => {

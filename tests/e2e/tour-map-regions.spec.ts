@@ -28,7 +28,10 @@ test('World Tour map picture stays visible mid-tour with regions cleared', async
   await expect(page.locator('#tourPins li[data-state="cleared"]').first()).toBeVisible();
   // Stage 4 is the one with the Versus handicap: the card says so, and the longer line adds no page scroll.
   await expect(page.locator('#tourStage [data-fact="difficulty"]')).toContainText('Normal, You up');
-  expect(await page.evaluate<boolean>(`document.scrollingElement.scrollHeight <= innerHeight`)).toBe(true);
+  // Measure only the finished card: it is taller than the page until the roster faces are in.
+  await expect(page.locator('#tourStage .tsRoster .tsFace').first()).toBeVisible();
+  await page.evaluate(`window.__TTE__.settled()`);
+  await expect.poll(() => page.evaluate<number>(`document.scrollingElement.scrollHeight - innerHeight`)).toBeLessThanOrEqual(0);
   const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(50);
