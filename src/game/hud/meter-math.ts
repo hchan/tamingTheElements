@@ -15,6 +15,8 @@ export interface MeterShown {
   value: number;
   /** Ms since the meter became full (counts only while full). */
   full: number;
+  /** The player must hold Super to cast it now (`RenderArcade.superHold`); only ever set on a player's side. */
+  hold?: boolean;
 }
 
 /** Full bars in a meter value. */
@@ -34,8 +36,9 @@ export function fillPercent(v: number, full: number): number {
   return Math.floor((Math.min(Math.max(v, 0), full) * 100) / full);
 }
 
-/** The text beside the meter: `SUPER <label>`, or `SUPER READY` once full (`READY` alone when tight). */
-export function meterCaption(value: number, tight: boolean): string {
+/** The text beside the meter: `SUPER <label>`, or `SUPER READY` once full (`READY` alone when tight); with `hold`, `HOLD SUPER` (`HOLD`). */
+export function meterCaption(value: number, tight: boolean, hold = false): string {
+  if (hold && meterBarsOf(value) >= METER_BARS) return tight ? 'HOLD' : 'HOLD SUPER';
   if (meterBarsOf(value) >= METER_BARS) return tight ? 'READY' : 'SUPER READY';
   return `${tight ? '' : 'SUPER '}${meterLabel(value)}`;
 }

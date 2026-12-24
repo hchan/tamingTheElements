@@ -93,6 +93,14 @@ describe('HudLifeRow full meter motion', () => {
     expect(t.color).toBe('#ffe28a');
   });
 
+  it('tells only the marked side to hold', () => {
+    const model = { meters: [{ value: FULL_VALUE, full: 1, hold: true }, { value: FULL_VALUE, full: 1 }] } as unknown as ArcadeHudModel;
+    const { row } = setup(false, model);
+    row.drawMeter(fakeGfx().gfx, model, 0);
+    row.drawMeter(fakeGfx().gfx, model, 1);
+    expect(row.meterTexts.map((t) => (t as unknown as FakeText).text)).toEqual(['HOLD SUPER', 'SUPER READY']);
+  });
+
   it('shows the plain percent label and no gold when not full', () => {
     const model = modelOf(0, 0);
     const { row } = setup(false, model);

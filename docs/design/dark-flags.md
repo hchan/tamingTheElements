@@ -28,7 +28,7 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | `SUPER_JUMP_ENABLED` | `src/core/data/arcade.ts` | [mvc-dash-roll-cancel](../../ideas/brainstorm/mvc-dash-roll-cancel.md) | NO-GO (6 of 24 heroes past 5 pp after the retune, 10 before) | [super-jump-retune-measure](../../ideas/done/super-jump-retune-measure.md) | Cooldown 360/420/500 NO-GO (3, 2, 4 of 24; [sweep](../../ideas/done/mvc-roll-superjump-sweep-1223.md)); per-hero (rokcore) cooldown 240/200 also NO-GO ([mvc-super-jump-per-hero-dark-1223](../../ideas/done/mvc-super-jump-per-hero-dark-1223.md): still 5-6 of 24); retune reach or recovery, re-measure, then flip, SIM bump, goldens |
 | `ARCADE_AI_SUPER_JUMP_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [mvc-dash-roll-cancel](../../ideas/brainstorm/mvc-dash-roll-cancel.md) | NO-GO at Hard (10 of 24 past 5 pp) | [super-jump-hard-measure](../../ideas/done/super-jump-hard-measure.md) | Wait for the super jump retune |
 
-## Terrain, light and apocalypse
+## Terrain and light
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
@@ -37,7 +37,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | `TERRAIN_AIR_SLOW_ENABLED` | `src/core/sim/arcade-numbers.ts` | [archon-terrain-rules](../../ideas/done/archon-terrain-rules.md) | Not measured on its own (the combined slow is NO-GO) | [terrain-slow-patches-dark](../../ideas/done/terrain-slow-patches-dark.md) | Measure the air half alone, then flip, SIM bump, goldens |
 | `LIGHT_CYCLE_ENABLED` | `src/core/sim/systems/arcade/light-cycle.ts` | [archon-light-dark-cycle](../../ideas/brainstorm/archon-light-dark-cycle.md) | NO-GO (1v1 pax and treenoc under 40 %; 2v2 seven heroes past 5 pp) | [dark-flags-light-terrain-measure](../../ideas/done/dark-flags-light-terrain-measure.md) | Retune the day and night damage swing, re-measure, then flip, SIM bump, goldens |
 | `LUMINANCE_SIM_ON` | `src/core/sim/systems/arcade/luminance.ts` | [archon-luminance-sim-slot](../../ideas/brainstorm/archon-luminance-sim-slot.md) | Not measured | [archon-luminance-dark-phase-1223](../../ideas/done/archon-luminance-dark-phase-1223.md) | ArcadeW slot, measure, then flip, SIM bump, goldens |
-| `APOCALYPSE_HOLD_ENABLED` | `src/core/sim/systems/arcade/apocalypse.ts` | [archon-apocalypse](../../ideas/done/archon-apocalypse.md) | Measured 2026-12-23: GO (balance neutral, max delta 1.0 pp 1v1+2v2, 64 seeds; idea apocalypse-hold-measure-1223) | [apocalypse-super-hold-dark](../../ideas/done/apocalypse-super-hold-dark.md) | Measure, then flip, SIM bump, goldens |
 
 ## Stun and Snag streak levers (all parked)
 

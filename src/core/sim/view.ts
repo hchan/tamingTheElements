@@ -12,6 +12,7 @@ import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, Arcad
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { magicPool } from './magic-read';
 import { castDir } from './systems/arcade/aim';
+import { APOCALYPSE_HOLD_ENABLED, apocalypseOpen } from './systems/arcade/apocalypse';
 import { RANGED } from './systems/arcade/meter';
 import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump, trapCooldownTicks } from './systems/arcade/stun';
 import { MINIONS_DEFAULT } from '../data/arcade-minions';
@@ -96,6 +97,8 @@ export interface RenderArcade {
   supportReadyIn(team: number): number;
   /** The bench-heal chord as the HUD needs it for a refusal line: Down held last tick, a living bench partner exists, and that partner is already at its `restCap`. Read-only. */
   benchHealState(team: number): { readonly down: boolean; readonly hasPartner: boolean; readonly full: boolean };
+  /** `needed`: Super must be held to cast now (the late-round hit; a tap does nothing), by the sim's own rule. `held`: `team` held Super last tick. Read-only. */
+  superHold(team: number): { readonly needed: boolean; readonly held: boolean };
   invulnerable(id: number): boolean;
   /** The 8-way cast facing (dir8, 0 = east, then counter-clockwise on screen) of character `id`. */
   aim(id: number): number;
@@ -313,7 +316,11 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
       const p = partnerId(world, team);
       const held = s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.prevCmd] ?? 0;
       return { down: (held & Cmd.down) !== 0, hasPartner: p >= 0, full: p >= 0 && benchHealAmount(world, p) <= 0 };
-    }, invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
+    },
+    superHold: (team) => ({
+      needed: APOCALYPSE_HOLD_ENABLED && apocalypseOpen(s, team),
+      held: ((s.arcade[ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.prevCmd] ?? 0) & Cmd.super) !== 0,
+    }), invulnerable: (id) => isInvulnerable(s, id), aim: (id) => castDir(s, id),
     guard: (id) => GUARD_MAX - (arcadeE(s, id, ArcadeE.guardDrain)), guarding: (id) => isGuarding(s, id),
     rooted: (id) => isRooted(s, id),
     stunLeft: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.stunUntil)) - now(s)),

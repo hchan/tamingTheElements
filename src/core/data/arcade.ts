@@ -570,8 +570,8 @@ export const DASH_CURVE_SUM_PM = 12050;
 
 /**
  * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
- * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super command
- * with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
+ * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super held for
+ * APOCALYPSE_HOLD_TICKS (hold live since SIM_VERSION 178, systems/arcade/apocalypse.ts) with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
  * once per team per round. All values are design estimates until balance runs.
  */
 export const APOCALYPSE_ENABLED: boolean = true;

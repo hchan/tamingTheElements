@@ -69,6 +69,8 @@ describe('actionRefusal', () => {
   it('refuses Super and Weather until their bars are full', () => {
     expect(actionRefusal(Cmd.super, { ...ready, meter0: METER_BAR - 1 }, charge, elemental)).toBe('Super not ready');
     expect(actionRefusal(Cmd.super, ready, charge, elemental)).toBeUndefined();
+    expect(actionRefusal(Cmd.super, { ...ready, superReleased: true }, charge, elemental)).toBe('Hold Super');
+    expect(actionRefusal(Cmd.super, { ...ready, superReleased: true, phase: RoundPhase.fight + 1 }, charge, elemental)).toBeUndefined();
     expect(actionRefusal(Cmd.weather, { ...ready, weatherCharge0: WEATHER_CHARGE_FULL - 1 }, charge, elemental)).toBe('Weather not ready');
     expect(actionRefusal(Cmd.weather, ready, charge, elemental)).toBeUndefined();
   });
