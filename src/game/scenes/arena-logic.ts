@@ -1,4 +1,4 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_ENABLED, METER_BAR,RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { STAGE_ELEMENTS } from '../fx/element-colors';
@@ -116,7 +116,7 @@ export function buildMatchEnd(
 export function demoMatch(base: MatchSetup, hero: string | null, arcade: boolean, foe: string | null = null, cc = false): MatchSetup {
   const withLead = hero ? { ...base, p1: [{ character: characterId(hero), xp: 0 }, ...base.p1.slice(1)] } : base;
   const withHero = foe ? { ...withLead, p2: [{ character: characterId(foe), xp: 0 }, ...base.p2.slice(1)] } : withLead;
-  return arcade ? { ...withHero, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) } } : withHero;
+  return arcade ? { ...withHero, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}) } } : withHero;
 }
 
 /**

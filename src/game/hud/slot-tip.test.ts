@@ -18,6 +18,12 @@ describe('slot tooltips', () => {
     expect(slotTip({ kind: 'elemental', cmd: 0, element: 2 })).toEqual({ title: 'Tidecall', text: elementalEffect('water') });
     expect(slotTip({ kind: 'elemental', cmd: 0, element: 1 }).title).toBe('Ember');
   });
+  it('names water\'s element Freeze with magic on and describes the root', () => {
+    const tip = slotTip({ kind: 'elemental', cmd: 0, element: 2 }, true);
+    expect(tip).toEqual({ title: 'Freeze', text: elementalEffect('water', true) });
+    expect(`${tip.title} ${tip.text}`).not.toMatch(/tidecall|classic|arcade|ruleset|capture/i);
+    expect(slotTip({ kind: 'elemental', cmd: 0, element: 2 }, false).title).toBe('Tidecall');
+  });
   it('places the tip above the box and inside the screen', () => {
     expect(tipPlacement({ x: 0, y: 640, size: 72 }, 300, 80)).toEqual({ x: 4, y: 516 });
     expect(tipPlacement({ x: 1250, y: 640, size: 72 }, 300, 80).x).toBe(1280 - 300 - 4);

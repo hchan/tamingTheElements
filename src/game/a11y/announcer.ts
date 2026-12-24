@@ -1,5 +1,6 @@
 import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
+import { elementalShown } from '../platform/cleanse-info';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -24,6 +25,8 @@ export function announcementsFor(
   teamOf: (entity: number) => number = () => 0,
   nameOf: (entity: number) => string | undefined = () => undefined,
   heroIdOf: (entity: number) => string | undefined = () => undefined,
+  /** The match runs `withMagic`: water's elemental is Freeze. */
+  magic = false,
 ): Announcement[] {
   const out: Announcement[] = [];
   for (const e of events) {
@@ -79,7 +82,7 @@ export function announcementsFor(
         break;
       }
       case SimEventKind.elementalCast: {
-        const a = elementalAnnouncement(e);
+        const a = elementalAnnouncement(e, magic);
         if (a) out.push(a);
         break;
       }
@@ -160,15 +163,19 @@ function gemAnnouncement(e: SimEvent): Announcement | undefined {
   return { key: `gem${mine ? 'Mine' : 'Foe'}${v.element}${power === undefined ? 'Fizzle' : ''}`, text, important: false };
 }
 
-/** "Your Gale: speed up." / "Enemy Cleanse: 2 debuffs cleared." Polite; the key carries the side and the element. */
-function elementalAnnouncement(e: SimEvent): Announcement | undefined {
+/** "Your Gale: speed up." / "Enemy Tidecall: 2 debuffs cleared." (with magic, "Your Freeze: foe rooted."). Polite; the key carries the side and the element. */
+function elementalAnnouncement(e: SimEvent, magic: boolean): Announcement | undefined {
   const kind = e['element'] ?? 0;
   const line = ELEMENTAL_LINES[kind];
   if (!line || line[0] === '') return undefined;
   const mine = (e['team'] ?? 0) === 0;
   const cleared = e['cleared'] ?? 0;
-  const what = kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
-  return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${line[0]}: ${what}.`, important: false };
+  // With magic the sim emits water's cast only when the Freeze lands, and it roots the other side's hero.
+  const freeze = magic && kind === 2;
+  const name = freeze ? elementalShown('Cleanse', true) : line[0];
+  const what = freeze ? (mine ? 'foe rooted' : 'you are rooted')
+    : kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
+  return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${name}: ${what}.`, important: false };
 }
 
 /** A Tag press during the bench cooldown: "Tag ready in 3 seconds." `ticksLeft` is in 50 Hz ticks; undefined when it is ready. */

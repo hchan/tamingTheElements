@@ -11,6 +11,8 @@ export * from './rng/seed';
 export * from './rng/streams';
 export * from './data/chapters';
 export { ASSIST_ENABLED } from './data/arcade-assist';
+// Pure data: the Help screen's Magic table reads the live switch, spell costs and Freeze length.
+export { FREEZE_TICKS, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from './data/arcade-magic';
 export * from './data/settings';
 export * from './rules/objectives';
 export * from './rules/damage';

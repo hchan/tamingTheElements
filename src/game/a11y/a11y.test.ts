@@ -105,6 +105,16 @@ describe('announcementsFor', () => {
     expect(mine?.important).toBe(false);
     expect(mine?.key).not.toBe(foe?.key);
   });
+  it('with the withMagic flag on, a water cast reads as a Freeze on the other side', () => {
+    const cast = (team: number, element: number, magic: boolean): string | undefined =>
+      announcementsFor([ev(SimEventKind.elementalCast, { team, element, cleared: 0 })], undefined, undefined, undefined, magic)[0]?.text;
+    expect(cast(0, 2, true)).toBe('Your Freeze: foe rooted.');
+    expect(cast(1, 2, true)).toBe('Enemy Freeze: you are rooted.');
+    expect(cast(0, 2, false)).toBe('Your Tidecall: nothing to clear.');
+    expect(cast(1, 2, false)).toBe('Enemy Tidecall: nothing to clear.');
+    for (const k of [1, 3, 4]) expect(cast(0, k, true)).toBe(cast(0, k, false));
+    expect(`${String(cast(0, 2, true))} ${String(cast(1, 2, true))}`).not.toMatch(/tidecall|nothing to clear|classic|arcade|ruleset|capture/i);
+  });
 });
 
 describe('gem pickups', () => {

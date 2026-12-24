@@ -12,7 +12,7 @@ import {
   PARRY_TICKS,
   SNAG_ROOT_TICKS,
 } from '@core/lazy-index';
-import { elementalShown } from './cleanse-info';
+import { FREEZE_ROOT_TICKS, elementalShown } from './cleanse-info';
 
 /**
  * One-line effect text for every action-bar ability, the single source for the Guide cards and the in-fight tooltips
@@ -44,7 +44,8 @@ export const HERO_EFFECT = {
 
 const pmPercent = (pm: number): string => `${String(Math.abs(Math.round((pm - 1000) / 10)))}%`;
 
-export function elementalEffect(e: Element): string {
+/** `magic`: the match runs `withMagic`, where water's elemental is the sim's Freeze (arcade/spell-freeze.ts). */
+export function elementalEffect(e: Element, magic = false): string {
   const t = secs(ELEMENTAL_TICKS);
   switch (e) {
     case 'fire':
@@ -54,12 +55,14 @@ export function elementalEffect(e: Element): string {
     case 'air':
       return `${pmPercent(ELEMENTAL_SPEED_PM)} faster walking for ${t}.`;
     default:
-      return 'Instantly ends your roots and slows.';
+      return magic && e === 'water'
+        ? `Roots a nearby foe for ${secs(FREEZE_ROOT_TICKS)}, even through a guard: no walking, Dash, Charge or Run. Nothing is spent if it cannot land.`
+        : 'Instantly ends your roots and slows.';
   }
 }
 
 
 /** Player-facing name of the elemental ability per element kind (1 fire, 2 water, 3 earth, 4 air), from the core table. */
-export function elementalTitle(kind: number): string {
-  return elementalShown(ELEMENTAL_NAMES[kind] ?? 'Element');
+export function elementalTitle(kind: number, magic = false): string {
+  return elementalShown(ELEMENTAL_NAMES[kind] ?? 'Element', magic);
 }
