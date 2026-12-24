@@ -23,6 +23,7 @@ import { launchArena } from '../../src/game/app/tour-arena';
 import { tourFight } from '../../src/game/app/tour-match';
 import { startRun, type TourRun } from '../../src/game/app/tour-model';
 import { NaiveBot } from './naive-bot';
+import { longestGap, withRule, type FightStats, type StageRule } from './tour-real-fights-stats';
 
 /**
  * `idle` presses nothing; `masher` is a beginner (NaiveBot walks at the foe and taps attack and second attack in turn, since
@@ -55,27 +56,6 @@ function playerAgent(kind: PlayerKind, setup: MatchSetup): Agent {
   return arcadeBot(setup, 0, kind === 'easy' ? 0 : 2);
 }
 
-export interface FightStats {
-  readonly finished: boolean;
-  readonly outcome: ArcadeResult['outcome'] | 'stuck';
-  readonly ticks: number;
-  readonly rounds: number;
-  readonly timeOvers: number;
-  /** Damage taken by the player's team (0) and the foe's (1), hazard hits included. */
-  readonly taken: readonly [number, number];
-  /** Of which from the stage hazard. */
-  readonly hazardTaken: readonly [number, number];
-  readonly hazardStrikes: number;
-  readonly patches: number;
-  readonly swaps: number;
-  /** Longest run of ticks with no attack landing on anyone (hazard hits do not count): a foe that stops attacking shows here. */
-  readonly quietTicks: number;
-  /** The first hero's remaining life in permille (what Survival carries on). */
-  readonly lifePm: number;
-  /** The stage element the sim drew for the last round (1 fire, 2 water, 3 earth, 4 air). */
-  readonly element: number;
-}
-
 const leadLife = (world: SimWorld): number => survivalCarryLifePm(world.state.hp[0] ?? 0, world.state.maxHp[0] ?? 0);
 
 /** Plays one fight to the end through the Tour's own arena launch. */
@@ -91,16 +71,14 @@ export function playFight(pick: ArcadePick, seed: number, player: PlayerKind, ru
   let hazardStrikes = 0;
   let patches = 0;
   let swaps = 0;
-  let lastHit = 0;
-  let quietTicks = 0;
+  const hits: number[] = [];
   let t = 0;
   for (; t < STUCK_TICKS && result === undefined; t++) {
     for (const e of step(world, collectCommands(world, agents))) {
       if (e.kind === SimEventKind.damage) {
         const side = world.state.team[e['target'] ?? 0] === 0 ? 0 : 1;
         taken[side] += e['amount'] ?? 0;
-        quietTicks = Math.max(quietTicks, t - lastHit);
-        lastHit = t;
+        hits.push(t);
       } else if (e.kind === SimEventKind.hazardHit) {
         const side = e['team'] === 0 ? 0 : 1;
         taken[side] += e['amount'] ?? 0;
@@ -126,16 +104,16 @@ export function playFight(pick: ArcadePick, seed: number, player: PlayerKind, ru
     hazardStrikes,
     patches,
     swaps,
-    quietTicks,
+    quietTicks: longestGap(hits, t),
     lifePm: leadLife(world),
     element: world.state.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] ?? 0,
   };
 }
 
 /** The fight of stage `stage` (0-based) of a run, as the Tour screen launches it (stage 1 opens with the rush). */
-export function playStage(run: TourRun, stage: number, player: PlayerKind): FightStats {
+export function playStage(run: TourRun, stage: number, player: PlayerKind, rule?: StageRule): FightStats {
   const fight = tourFight({ ...run, stage });
-  return playFight(fight.pick, fight.seed, player, fight.stage.index === 0);
+  return playFight(rule ? withRule(fight.pick, rule) : fight.pick, fight.seed, player, fight.stage.index === 0);
 }
 
 /** Sum of the max life of every character on each side at the start of a stage (the yardstick for damage). */
@@ -147,24 +125,6 @@ export function stageLife(run: TourRun, stage: number): [number, number] {
     if (world.state.kind[id] === EntityKind.character) out[world.state.team[id] === 0 ? 0 : 1] += world.state.maxHp[id] ?? 0;
   }
   return out;
-}
-
-const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
-const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
-
-/** One report row over the fights of a stage and player kind. */
-export function summarizeFights(rows: readonly FightStats[]): string {
-  if (rows.length === 0) throw new RangeError('no fights');
-  const n = rows.length;
-  const count = (o: FightStats['outcome']): number => rows.filter((r) => r.outcome === o).length;
-  const hz = (side: 0 | 1): number => Math.round((100 * sum(rows.map((r) => r.hazardTaken[side]))) / Math.max(1, sum(rows.map((r) => r.taken[side]))));
-  return [
-    `n=${String(n)} win=${String(count('win'))} lose=${String(count('lose'))} draw=${String(count('draw'))} stuck=${String(count('stuck'))}`,
-    `rounds=${(sum(rows.map((r) => r.rounds)) / n).toFixed(1)} sec med=${String(Math.round(median(rows.map((r) => r.ticks)) / 50))} max=${String(Math.round(Math.max(...rows.map((r) => r.ticks)) / 50))}`,
-    `timeOver=${String(sum(rows.map((r) => r.timeOvers)))} playerDmg med=${String(median(rows.map((r) => r.taken[1])))} foeDmg med=${String(median(rows.map((r) => r.taken[0])))} foeZero=${String(rows.filter((r) => r.taken[0] - r.hazardTaken[0] === 0).length)}`,
-    `strikes=${(sum(rows.map((r) => r.hazardStrikes)) / n).toFixed(1)} hazPct=${String(hz(0))}/${String(hz(1))} patches=${(sum(rows.map((r) => r.patches)) / n).toFixed(1)} tags=${(sum(rows.map((r) => r.swaps)) / n).toFixed(1)}`,
-    `quietMax=${String(Math.round(Math.max(...rows.map((r) => r.quietTicks)) / 50))}s`,
-  ].join(' | ');
 }
 
 /** One team per released hero as lead, with the two heroes 4 and 8 places on as partners (so partners differ in element). */

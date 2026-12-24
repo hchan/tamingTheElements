@@ -1,10 +1,12 @@
 // Plays World Tour (and its Challenges fights) with computer players and prints one row per stage and player kind.
 // Run: `pnpm exec tsx --tsconfig tsconfig.app.json tools/sim/tour-real-fights-cli.ts [seeds=4] [tour|challenges] [out.json]`,
-// with optional `--players=idle,masher,easy,hard` and (tour only) `--from=<stage>` to run a part of it.
+// with optional `--players=idle,masher,easy,hard` and, tour only, `--stages=2,3` to run a part of it and `--curve=easy,...`
+// (nine of `easy|normal|hard[+up|+foeup]`) to try another difficulty curve without editing the model.
 import { writeFileSync } from 'node:fs';
 import { register } from 'node:module';
 import { parseIntArg } from './cli-int.mjs';
-import type { FightStats, PlayerKind } from './tour-real-fights';
+import type { PlayerKind } from './tour-real-fights';
+import type { FightStats } from './tour-real-fights-stats';
 
 // The app modules that build the fights import stylesheets, which Node cannot load: resolve them as empty modules.
 register('data:text/javascript,export const load=(u,c,n)=>u.endsWith(".css")?{format:"module",source:"",shortCircuit:true}:n(u,c)');
@@ -15,10 +17,11 @@ const { ARCADE_RACES } = await import('../../src/game/app/arcade-pick');
 const { survivalPick } = await import('../../src/game/app/arcade-survival');
 const { survivalAdvance } = await import('../../src/game/app/survival-run');
 const { TOUR_STAGES } = await import('../../src/game/app/tour-model');
-const { PLAYERS, TEAMS, playFight, playStage, runFor, stageLife, summarizeFights } = await import('./tour-real-fights');
+const { PLAYERS, TEAMS, playFight, playStage, runFor, stageLife } = await import('./tour-real-fights');
+const { dailyDate, parseCurve, summarizeFights } = await import('./tour-real-fights-stats');
 
 const usage = (why: string): never => {
-  console.error(`usage: tour-real-fights-cli [seeds=4] [tour|challenges] [out.json] [--players=a,b] [--from=stage]; ${why}`);
+  console.error(`usage: tour-real-fights-cli [seeds=4] [tour|challenges] [out.json] [--players=a,b] [--stages=2,3] [--curve=...]; ${why}`);
   process.exit(2);
 };
 const argv = process.argv.slice(2);
@@ -28,10 +31,12 @@ const seeds = parseIntArg(seedArg, 'seeds', { min: 1, fallback: 4, fail: usage }
 if (what !== 'tour' && what !== 'challenges') usage(`unknown mode "${what}"`);
 if (extra.length > 0) usage(`unexpected extra argument "${String(extra[0])}"`);
 let players: readonly PlayerKind[] = PLAYERS;
-let from = 1;
+let stages: readonly number[] | undefined;
+let curveText: string | undefined;
 for (const flag of flags) {
   const [name, value = ''] = flag.split('=');
-  if (name === '--from') from = parseIntArg(value, 'from', { min: 1, fail: usage });
+  if (name === '--stages') stages = value.split(',').map((v) => parseIntArg(v, 'stage', { min: 1, fail: usage }));
+  else if (name === '--curve') curveText = value;
   else if (name === '--players') {
     players = value.split(',').map((v) => PLAYERS.find((k) => k === v) ?? usage(`unknown player "${v}"`));
   } else usage(`unknown flag "${flag}"`);
@@ -49,16 +54,17 @@ const save = (): void => {
 };
 
 function tour(seeds: number): void {
+  const curve = curveText === undefined ? undefined : parseCurve(curveText);
   for (const player of players) {
     const n = player === 'idle' ? 1 : seeds;
-    for (let stage = from - 1; stage < TOUR_STAGES; stage++) {
+    for (const stage of stages?.map((s) => s - 1) ?? Array.from({ length: TOUR_STAGES }, (_, i) => i)) {
       const fights: FightStats[] = [];
       const life: number[] = [];
       for (let team = 0; team < TEAMS.length; team++) {
         for (let seed = 1; seed <= n; seed++) {
           const run = runFor(team, seed);
           const max = stageLife(run, stage);
-          const r = keep({ mode: 'tour', player, stage: stage + 1, team, seed, max }, playStage(run, stage, player));
+          const r = keep({ mode: 'tour', player, stage: stage + 1, team, seed, max }, playStage(run, stage, player, curve?.[stage]));
           fights.push(r);
           life.push(max[1]);
         }
@@ -99,7 +105,7 @@ function challenges(seeds: number): void {
     }
     const daily = ARCADE_RACES.flatMap((lead) =>
       Array.from({ length: seeds }, (_, d) => {
-        const date = `2026-12-${String(10 + d * 3)}`;
+        const date = dailyDate(d);
         const f = dailyFight(lead, date);
         return keep({ mode: 'daily', player, lead, date }, playFight(f.pick, f.seed, player));
       }),
