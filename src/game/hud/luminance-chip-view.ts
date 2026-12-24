@@ -3,6 +3,7 @@ import { LUMINANCE_SIM_ON, type RenderView } from '@core/index';
 import { luminanceChipAt } from './luminance-chip';
 import { styleCombatText } from './combat-text';
 import { HUD_NOTICE } from './hud-depths';
+import { BAND_KEY } from './banner-lanes';
 
 /** The slice of a Phaser text the chip drives (a fake in tests). */
 export interface ChipText {
@@ -11,12 +12,16 @@ export interface ChipText {
   destroy(): void;
 }
 
-const CHIP_X = 640;
-const CHIP_Y = 96;
+/**
+ * Right edge and top of the chip: the sky badge's row (y 146), left of the centre column. Above it are the timer block and the
+ * join-in prompt (to y 148, x 580 to 700); the weather charge chip starts at x 567.
+ */
+const CHIP_RIGHT = 560;
+const CHIP_Y = 146;
 
 function phaserText(scene: Phaser.Scene): ChipText {
-  return styleCombatText(scene.add.text(CHIP_X, CHIP_Y, '', { fontSize: '20px' }), 'call')
-    .setOrigin(0.5, 0)
+  return styleCombatText(scene.add.text(CHIP_RIGHT, CHIP_Y, '', { fontSize: '20px' }), 'call')
+    .setOrigin(1, 0)
     .setDepth(HUD_NOTICE)
     .setVisible(false);
 }
@@ -34,7 +39,8 @@ export function mountLuminanceChip(arena: Phaser.Scene, hud: Phaser.Scene, view:
     const arcade = view.arcade();
     if (!arcade) return;
     const chip = luminanceChipAt(arcade.gameTick, true);
-    text.setVisible(chip.visible);
+    // The super banner's high band covers this row (as it does the weather badge): step aside while it runs.
+    text.setVisible(chip.visible && hud.registry.get(BAND_KEY) !== true);
     if (chip.label !== last) {
       last = chip.label;
       text.setText(chip.label);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import type { RenderView } from '@core/index';
+import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
 /** The Arena's event emitter, as much of it as the chip uses. */
@@ -40,7 +41,8 @@ function fake() {
   return { texts, make };
 }
 
-const hud = {} as Phaser.Scene;
+const registry = new Map<string, unknown>();
+const hud = { registry } as unknown as Phaser.Scene;
 const clock = { tick: 1600, gameTick: 1400 };
 const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick }) } as unknown as RenderView;
 
@@ -61,6 +63,18 @@ describe('mountLuminanceChip', () => {
     mountLuminanceChip(a.scene, hud, view, true, f.make);
     a.emit('postupdate');
     expect(f.texts[0]).toMatchObject({ on: hud, shown: true, text: 'Morning: Air favoured' });
+  });
+
+  it('steps aside while the super banner covers its row', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    registry.set(BAND_KEY, true);
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(false);
+    registry.set(BAND_KEY, false);
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(true);
   });
 
   it.each(['shutdown', 'destroy'])('removes the text and its listeners on %s, and a restart mounts a fresh one', (end) => {
