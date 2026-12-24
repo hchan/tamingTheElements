@@ -1,6 +1,7 @@
 /**
  * `pnpm check:pc [--base <ref>]`: the builder check burst on the PC unit lane, so ten builders do not load the Mac.
  * Changed files (vs base, default main, plus untracked) -> `tsc -b`, eslint of the changed files, `vitest related --run`,
+ * the repo tests that scan the source tree (check-pc-scan-tests.ts),
  * all run on the PC as one job through the existing job server client (pc-gate.ts realQueue, `cpu-unit` lane); the
  * working tree is snapshotted (committed or not) by pc-snapshot.ts. Prints the first failing file:line from the job log.
  * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
@@ -24,6 +25,7 @@ import { withStatusFile } from './pc-checks-status';
 import { baseContaminationRefusal } from './base-contamination';
 import { CHECK_PC_BASE_CONTAMINATED } from './mq-rc';
 import { runPreflight, type PreflightResult } from './check-pc-preflight';
+import { scanTests } from './check-pc-scan-tests';
 import { CHECK_PC_STALE_SRCTESTS, realStaleSrcTestsLines } from './check-pc-srctests';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -47,11 +49,14 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   const q = (xs: readonly string[]): string => xs.map(shellQuote).join(' ');
   const pnpm = 'corepack pnpm exec';
   const steps = ['corepack pnpm typecheck']; // the command merge:queue runs
+  if (changed.some((p) => p.startsWith('src/') || p === '.dependency-cruiser.cjs')) steps.push('corepack pnpm depcruise'); // merge:queue runs it too
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
   const tests = [...new Set([...live.filter((p) => TESTABLE.test(p)), ...mqAddTests(live, listTests)])];
   if (tests.length) steps.push(`${pnpm} vitest related --run --passWithNoTests ${q(tests)}`);
   if (live.some((p) => SPEC.test(p))) steps.push(`${pnpm} vitest run --project repo tests/repo/test-tiers.test.ts`);
+  const scans = scanTests(changed);
+  if (scans.length) steps.push(`${pnpm} vitest run --project repo ${q(scans)}`);
   const script = ['rc=0', ...steps.map((s) => `${s} || rc=1`), 'exit $rc'].join('; ');
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }

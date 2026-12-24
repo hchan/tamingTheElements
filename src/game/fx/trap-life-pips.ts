@@ -1,13 +1,14 @@
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE, TrapKind, type RenderView } from '@core/index';
 import { barSlotsOf, spotBesideBar } from '../hud/bar-spot';
+import { localSideOf } from '../platform/local-side';
 import { paintMoteSwarm, paintSwarmTag } from './mote-swarm-paint';
 import { TRAP_BLINK_TICKS, TRAP_COLORS, trapAlpha, trapPhase } from './trap-fx';
 import { clamp01 } from '../views/pose-math';
 
 /**
  * Trap life pips (archon-adept-summons slice B, view only): a small strip on the HUD with one draining pip per live trap of the
- * own side (team 0), reading the same `RenderArcade.traps` block the trap markers use. A pip is empty-outlined while the trap
+ * local side, reading the same `RenderArcade.traps` block the trap markers use. A pip is empty-outlined while the trap
  * arms, full once armed, drains with the remaining life and turns amber over the last TRAP_BLINK_TICKS (the urgency window of
  * `trapPhase`). Reduced motion: no pulse on the urgent pip. No new sim values.
  *
@@ -73,7 +74,7 @@ export function mountTrapLifePips(arena: Phaser.Scene, hud: Phaser.Scene, view: 
       const cx = (traps[o + 1] ?? 0) + TRAP_BOX_PX / 2;
       const cy = (traps[o + 2] ?? 0) + TRAP_BOX_PX / 2;
       paintMoteSwarm(front, front, cx, cy, trapPhase(armLeft, lifeLeft, view.tick, reduced), alpha, col, true);
-      paintSwarmTag(front, cx, cy - TAG_RISE, traps[o + 3] !== 0, armLeft > 0 ? 1 : lifeLeft / total, col, Math.min(1, alpha + 0.1));
+      paintSwarmTag(front, cx, cy - TAG_RISE, (traps[o + 3] ?? 0) !== localSideOf(arena), armLeft > 0 ? 1 : lifeLeft / total, col, Math.min(1, alpha + 0.1));
     }
   };
   const draw = (): void => {
@@ -83,7 +84,7 @@ export function mountTrapLifePips(arena: Phaser.Scene, hud: Phaser.Scene, view: 
     g.clear();
     const reduced = reduceMotion();
     drawSwarms(ar.traps, ar.trapOwner, reduced);
-    const pips = pipFractions(ar.traps, 0, ar.trapOwner);
+    const pips = pipFractions(ar.traps, localSideOf(arena), ar.trapOwner);
     const at = spotBesideBar(barSlotsOf(arena), pips.length * (PIP_W + GAP) - GAP + 2) ?? { x: X, bottom: Y_BOTTOM };
     pips.forEach((p, i) => {
       const x = at.x + i * (PIP_W + GAP);
