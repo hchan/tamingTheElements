@@ -11,9 +11,11 @@ async function intro(width: number, height: number): Promise<string> {
   const fsSpecifier = 'node:fs';
   const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (path: string, encoding: 'utf8') => string };
   (window as unknown as { happyDOM: { setViewport(v: { width: number; height: number }): void } }).happyDOM.setViewport({ width, height });
-  for (const file of ['src/ui/styles/main/14-online.css', 'src/ui/styles/main/15-picker-720p.css', 'src/ui/styles/tour-pick.css']) {
+  const read = (path: string): string => readFileSync(`src/ui/styles/${path}`, 'utf8');
+  const main = read('main.css').replace(/@import '\.\/(.+?)';/g, (_line, path: string) => read(path));
+  for (const css of [main, read('tour-pick.css')]) {
     const style = document.createElement('style');
-    style.textContent = readFileSync(file, 'utf8');
+    style.textContent = css;
     document.head.append(style);
   }
   document.body.innerHTML = '<div id="menu"><div id="tourPick"><p class="tourIntro">Intro</p></div></div>';
