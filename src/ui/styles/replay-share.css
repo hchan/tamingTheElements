@@ -1,0 +1,15 @@
+/*
+ * Replay viewer copy and paste row. It follows the full-height arena in the page, and the control bar is fixed over the
+ * bottom of the window: without the room below, the bar covers the row even when scrolled to the end. Centred so the
+ * input display in the two bottom corners does not hide it.
+ */
+#replayViewer .replayShare {
+  padding: 8px 8px 9em;
+  text-align: center;
+}
+
+/* The input columns hang above the control bar (their parent), so they never cover "Choose File" or a button. */
+#replayViewer #inputDisplay {
+  position: absolute;
+  bottom: 100%;
+}

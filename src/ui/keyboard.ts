@@ -84,6 +84,8 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
     const back = backHash(currentRoute());
     if (back === null) return;
     if (doc.querySelector('#pauseOverlay:not([hidden])')) return;
+    // Training hosts a live fight: while its pause dialog is mounted (still hidden), Escape is the dialog's, to pause.
+    if (currentRoute() === 'training' && doc.querySelector('#pauseOverlay')) return;
     if (shouldGoBack({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, targetIsTextInput: isTextEntry(t) })) {
       e.preventDefault();
       if (!e.repeat) navigate(back);
