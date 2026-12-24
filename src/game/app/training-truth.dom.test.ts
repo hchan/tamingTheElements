@@ -152,6 +152,19 @@ describe('Training: menu and panel', () => {
     expect(t.fight().launch.onRestart).toBeTypeOf('function');
   });
 
+  it('Reset clears the readouts of the match it ended', async () => {
+    const t = await openTraining();
+    t.choose('dummyMode', 'dummyMode', 'Dummy: Counter');
+    t.run(INTRO_TICKS);
+    t.fightFor(900, () => t.row('frameDataFoe') !== null && t.text('combo') !== 'Combo: none');
+    expect(t.text('combo')).not.toBe('Combo: none');
+    t.click('reset');
+    t.run(1);
+    expect(t.text('combo')).toBe('Combo: none');
+    expect(t.text('frameData')).toBe('Last move: none');
+    expect(t.row('frameDataFoe')).toBeNull();
+  });
+
   it('names moves as players know them', async () => {
     const t = await openTraining();
     t.run(INTRO_TICKS);

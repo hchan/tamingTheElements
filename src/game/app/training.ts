@@ -103,6 +103,10 @@ function attachViewProbes(
   const cancels = new CancelWindowTracker();
   let lastHits = 0;
   let inCombo = false;
+  // A new match (Reset, Restart, a drill or ghost change): the readouts of the last one no longer describe anything.
+  panel.setCombo(undefined);
+  panel.setFrameData(undefined, 0);
+  panel.setFrameData(undefined, 1);
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
