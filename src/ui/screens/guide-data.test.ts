@@ -1,10 +1,11 @@
 import { ASSIST_COOLDOWN_TICKS, BEATS, DELAYED_HYPER_ENABLED, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
-import { ELEMENTAL_NAMES, WEATHER_PM } from '@core/lazy-index';
+import { ELEMENTAL_NAMES, MagicSpell, WEATHER_PM } from '@core/lazy-index';
 import { elementalShown } from '../../game/platform/cleanse-info';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, actionKeyLabel } from '../../game/platform/input/bindings';
 import { GEM_GUIDE_INTRO, gemCards, commonAbilities, damageFactor, elementalAbilities, enabledSignatureHeroes, multText, signatureTrapVariants, statusWordCards, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
+import { orbsText } from './help-controls';
 import { ICON_NAMES } from './guide-icons';
 
 describe('guide data', () => {
@@ -110,7 +111,9 @@ describe('mutation-probe additions (mutation-probe-hud-status-guide-1216)', () =
 
   it('each elemental card reads its own element row of the Arcade tables (fire 1, water 2, earth 3, air 4)', () => {
     const kinds: Record<string, number> = { fire: 1, water: 2, earth: 3, air: 4 };
-    for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.name, c.element).toBe(elementalShown(ELEMENTAL_NAMES[kinds[c.element] ?? 0] ?? ''));
+    for (const magic of [false, true]) {
+      for (const c of elementalAbilities(DEFAULT_BINDINGS, magic)) expect(c.name, c.element).toBe(elementalShown(ELEMENTAL_NAMES[kinds[c.element] ?? 0] ?? '', magic));
+    }
   });
 
   it('status word cards flag holds as hostile and helps as friendly', () => {
@@ -154,8 +157,18 @@ describe('trapVariants', () => {
 
 describe('guide text is shared with the action-bar tooltips', () => {
   it('every card effect is the shared ability-text line', () => {
-    for (const c of commonAbilities(DEFAULT_BINDINGS, undefined, false)) expect(c.effect).toBe(COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]);
-    for (const c of elementalAbilities(DEFAULT_BINDINGS)) expect(c.effect).toBe(elementalEffect(c.element));
+    // With magic on a spell's card adds its price sentence after the shared line.
+    const price = (spell: MagicSpell | undefined): string => (spell === undefined ? '' : ` Costs ${orbsText(spell)} of magic.`);
+    const spells = { fire: MagicSpell.Ember, water: MagicSpell.Freeze, earth: MagicSpell.Stoneskin, air: MagicSpell.Gale, void: undefined };
+    for (const magic of [false, true]) {
+      for (const c of commonAbilities(DEFAULT_BINDINGS, undefined, false, false, 'unbound', magic)) {
+        const cost = magic && c.id === 'cleanse' ? price(MagicSpell.Cleanse) : '';
+        expect(c.effect).toBe(`${COMMON_EFFECT[c.id as keyof typeof COMMON_EFFECT]}${cost}`);
+      }
+      for (const c of elementalAbilities(DEFAULT_BINDINGS, magic)) {
+        expect(c.effect).toBe(`${elementalEffect(c.element, magic)}${magic ? price(spells[c.element]) : ''}`);
+      }
+    }
   });
 });
 

@@ -2,6 +2,7 @@ import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
+import { codeLabel, getBindings, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { heroSelectBackdrop } from './hero-select-backdrop';
 import { leadBackdrop } from './select-backdrop';
@@ -16,13 +17,20 @@ export { heroLife, raceLabel };
 export { arcadeResultsView, type ResultsViewOptions } from './arcade-versus-results';
 
 /**
- * Battle keys for the two-player option, as (action word, keys) pairs for the cheat sheet (Player 1's are the defaults and can be
- * rebound on Key Bindings; Player 2's are fixed, `src/game/input/local-two.ts`).
+ * Player 1's side of the two-player key sheet, as (action word, key) pairs, read from the bindings in use. Attacks and
+ * movement name the last bound key (Space, Enter, W A S D by default), the rest the first. Player 2's keys are fixed
+ * (`src/game/input/local-two.ts`).
  */
-const P1_KEYS: readonly (readonly [string, string])[] = [
-  ['Move', 'W A S D'], ['Attack', 'Space'], ['2nd attack', 'Enter'], ['Dash', 'E'], ['Guard', 'Q'], ['Super', 'X'], ['Weather', 'R'],
-  ['Charge', 'H'], ['Trap', 'Z'], ['Element', 'V'], ['Tag', '3'], ['Tag 2', '4'],
-];
+function p1Keys(b: Bindings): readonly (readonly [string, string])[] {
+  const key = (code: string | undefined): string => (code === undefined ? 'unbound' : codeLabel(code));
+  const first = (a: GameAction): string => key(b[a][0]);
+  const last = (a: GameAction): string => key(b[a][b[a].length - 1]);
+  return [
+    ['Move', (['up', 'left', 'down', 'right'] as const).map(last).join(' ')], ['Attack', last('slot1')], ['2nd attack', last('slot2')],
+    ['Dash', first('dash')], ['Guard', first('guard')], ['Super', first('super')], ['Weather', first('weather')],
+    ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Tag', first('slot3')], ['Tag 2', first('slot4')],
+  ];
+}
 const P2_KEYS: readonly (readonly [string, string])[] = [
   ['Move', 'I J K L'], ['Attack', 'U'], ['2nd attack', 'O'], ['Dash', 'Y'], ['Guard', 'N'], ['Super', 'B'], ['Weather', 'T'],
   ['Charge', 'G'], ['Trap', 'M'], ['Element', ';'], ['Tag', '.'], ['Tag 2', ','],
@@ -62,6 +70,8 @@ interface PickViewOptions {
   readonly onStart: (v: PickValues) => void;
   /** The Board toggle to show in the options grid (null or absent: none). */
   readonly boardOption?: BoardToggleSpec | null;
+  /** Player 1's keys in a two-player fight (those Player 2 owns dropped); absent: the bindings in use. */
+  readonly p1Bindings?: Bindings;
 }
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
@@ -171,12 +181,12 @@ type Fields = Record<string, HTMLSelectElement>;
 const sel = (f: Fields, n: string): HTMLSelectElement => f[n] as HTMLSelectElement;
 
 /** The key sheet is folded away: a collapsed <details> that only exists for two players on one screen. */
-function keysFold(): HTMLDetailsElement {
+function keysFold(p1: Bindings): HTMLDetailsElement {
   const hint = el('details', 'vsKeysFold');
   hint.id = 'arcadeLocalHelp';
   const keys = el('div', 'vsKeys');
   keys.append(
-    keyList('Player 1 keys', 'vsP1', P1_PICK, P1_KEYS),
+    keyList('Player 1 keys', 'vsP1', P1_PICK, p1Keys(p1)),
     keyList('Player 2 keys', 'vsP2', P2_PICK, P2_KEYS),
     el('p', 'vsPads', 'Gamepads work too: the first one connected is Player 1, the second Player 2. A picks, B cancels, Y picks a random hero, Start fights.'),
   );
@@ -317,7 +327,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   page.append(intro);
   const form = el('form', 'settingsForm vsForm');
   const f = form.elements as unknown as Fields;
-  const hint = keysFold();
+  const hint = keysFold(o.p1Bindings ?? getBindings());
   const refreshers: (() => void)[] = [];
   const set = el('fieldset', 'settingsGroup vsFieldset');
   const start = el('button', 'menuButton vsFight', 'Fight!');

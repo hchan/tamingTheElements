@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RenderView, SimWorld } from '@core/index';
 
 const bars: { team: number }[] = [];
-const agents: { clock?: () => number }[] = [];
+interface AgentOpts { clock?: () => number; cheatsEnabled?: boolean; onSwap?: (s: number) => void; onAction?: (b: number) => void }
+const agents: AgentOpts[] = [];
 const benchTeams: number[] = [];
 const order: string[] = [];
 
@@ -14,7 +15,7 @@ vi.mock('../hud/action-bar-view', () => ({
 vi.mock('../input/keyboard-agent', () => ({
   KeyboardAgent: class {
     readonly name: string;
-    constructor(o: { clock?: () => number; cheatsEnabled?: boolean }) { agents.push(o); this.name = o.cheatsEnabled ? 'p1' : 'p2'; }
+    constructor(o: AgentOpts) { agents.push(o); this.name = o.cheatsEnabled ? 'p1' : 'p2'; }
     attach(): () => void { return () => { order.push(`keys-${this.name}`); }; }
     currentBindings(): object { return {}; }
   },
@@ -35,7 +36,11 @@ vi.mock('../hud/action-bar', () => ({ labelsFromBindings: () => ({}), shortLabel
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../input/gamepad', () => ({ firstPad: () => null, nthPad: () => null }));
 vi.mock('../platform/test-hook', () => ({ counted: (w: unknown) => w }));
-vi.mock('@core/index', () => ({ benchRows: (_w: unknown, team: number) => { benchTeams.push(team); return []; } }));
+vi.mock('@core/index', () => ({
+  benchRows: (_w: unknown, team: number) => { benchTeams.push(team); return []; },
+  flagsFromBits: (bits: number) => ({ withMagic: bits === 1, yAssist: false }),
+  World: { flags: 0 },
+}));
 
 vi.stubGlobal('window', { location: { search: '' } });
 
@@ -89,5 +94,38 @@ describe('mountArenaInput cleanups', () => {
     });
     for (const off of cleanups) off();
     expect(order).toEqual(['tester', 'dialog', 'live', 'keys-p2', 'keys-p1']);
+  });
+});
+
+describe('mountArenaInput local two-player refusal lines', () => {
+  const noteSwap = vi.fn();
+  const noteAction = vi.fn();
+  function pressAsPlayerTwo(flags: number): void {
+    agents.length = 0;
+    noteSwap.mockClear();
+    noteAction.mockClear();
+    mountArenaInput({
+      scene: {} as never,
+      launch: { local2: true } as never,
+      world: { state: { arcade: new Int32Array(1), world: [flags] } } as unknown as SimWorld,
+      view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
+      arcade: true, online: false,
+      swapNotice: () => ({ noteSwap, noteAction }) as never, audio: () => undefined, togglePause: () => undefined, cheat: () => undefined,
+      clicks: [], cleanups: [],
+    });
+    const p2 = agents.find((a) => a.cheatsEnabled === false && a.clock === undefined);
+    p2?.onSwap?.(4);
+    p2?.onAction?.(8);
+  }
+
+  it('routes the presses of Player 2 as team 1 in a match with magic', () => {
+    pressAsPlayerTwo(1);
+    expect(noteSwap).toHaveBeenCalledWith(4, 1);
+    expect(noteAction).toHaveBeenCalledWith(8, false, 1);
+  });
+  it('leaves Player 2 as before with magic off', () => {
+    pressAsPlayerTwo(0);
+    expect(noteSwap).not.toHaveBeenCalled();
+    expect(noteAction).not.toHaveBeenCalled();
   });
 });

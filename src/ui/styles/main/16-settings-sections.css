@@ -33,11 +33,6 @@
   background: #121022;
   border-bottom: 1px solid #5a5190;
 }
-#menu .settingsSubheading {
-  margin: 0.75em 0.6em 0.25em;
-  font-size: 1.05em;
-  color: #ffe600;
-}
 #menu .settingsSection > a.menuLink {
   margin: 0.5em 0.9em;
 }

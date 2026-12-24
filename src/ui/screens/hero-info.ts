@@ -17,7 +17,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
-import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
+import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
@@ -87,6 +87,15 @@ export const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [
 /** The Trap's action-bar key name (3) from the default bindings, as the Guide's `keyOf` leads with; P2's M repeats `P2_BINDINGS.trap` (pinned by the same test). */
 export const TRAP_KEY: string = actionKeyLabel(DEFAULT_BINDINGS, 'trap') ?? '';
 export const TRAP_KEY_P2 = 'M';
+
+/** Player 1's key for an ability slot as bound now: the second key (Space, Enter by default), else the first. */
+function slotKey(slot: number): string {
+  const codes = getBindings()[slot === 0 ? 'slot1' : 'slot2'];
+  const code = codes[1] ?? codes[0];
+  return code === undefined ? 'unbound' : codeLabel(code);
+}
+
+const trapKey = (): string => actionKeyLabel(getBindings(), 'trap') ?? 'unbound';
 
 const DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(ALL_ABILITIES.map((a) => [a.id as string, a]));
 
@@ -196,7 +205,7 @@ export function elementTrapInfo(element: string, summons: boolean = DEFAULT_SIM_
   const base = ELEMENT_TRAP_KIND[element];
   if (base === undefined) return undefined;
   const kind = summons && element === 'fire' ? 5 : base;
-  return { name: TRAP_NAMES[kind] ?? '', key: TRAP_KEY, keyP2: TRAP_KEY_P2, description: TRAP_DESCRIPTIONS[kind] ?? '' };
+  return { name: TRAP_NAMES[kind] ?? '', key: trapKey(), keyP2: TRAP_KEY_P2, description: TRAP_DESCRIPTIONS[kind] ?? '' };
 }
 
 interface HeroProfile {
@@ -252,7 +261,7 @@ export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): 
     const isSnag = i === snag;
     abilities.push({
       name: isSnag ? SNAG_NAME : (ABILITY_NAMES.get(aid) ?? (aid)),
-      key: keys[0],
+      key: i < SLOT_KEYS.length ? slotKey(i) : keys[0],
       keyP2: keys[1],
       kind: isSnag ? KIND_WORDS.capture : KIND_WORDS[def.kind],
       mark: isSnag ? KIND_MARKS.capture : KIND_MARKS[def.kind],
@@ -261,7 +270,7 @@ export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): 
     });
   });
   const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;
-  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: TRAP_KEY, keyP2: TRAP_KEY_P2, description: sig.effect } : elementTrapInfo(ch.element);
+  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: trapKey(), keyP2: TRAP_KEY_P2, description: sig.effect } : elementTrapInfo(ch.element);
   return {
     id,
     name: CHARACTER_TEXT.get(id)?.name ?? (id),
