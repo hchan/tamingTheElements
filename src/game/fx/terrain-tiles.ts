@@ -57,7 +57,7 @@ export const BORDER_STRENGTH = 0.34;
 export const BORDER_FADE = 14;
 
 /**
- * Shot-only overrides (tests/e2e/arcade-floor-contrast-shots.spec.ts), read each frame in dev/test builds only:
+ * Shot-only overrides (the deleted arcade-floor-contrast-shots spec, e2e-trophy-c1-delete-shots-1223), read each frame in dev/test builds only:
  * `veil` replaces the stage veil alpha, `border: false` hides the patch border layer.
  */
 export interface TerrainTune { veil?: number; border?: boolean }
