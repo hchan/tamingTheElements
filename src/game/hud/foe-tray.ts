@@ -4,6 +4,7 @@ import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
 import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
+import { localSideOf } from '../platform/local-side';
 
 /**
  * Opponent cooldown tray (ideas/done/wow-cooldown-trading.md): a small read-only line under the foe's name line naming each of
@@ -18,7 +19,7 @@ interface FoeChip {
 }
 
 /** Game ticks per second (50 Hz), derived from the tick length. */
-/** Where the tray sits (HUD px): right-aligned to the foe's bar end, a 6-7 px gap under the name line. */
+/** Where the tray sits (HUD px): aligned to the outer end of the foe's bar, a 6-7 px gap under the name line. */
 const FOE_TRAY_Y = 60;
 const FOE_FONT_PX = 10;
 /** Whole-tray opacity, and the FOE label's own opacity on top of it. */
@@ -63,22 +64,27 @@ export function foeSegments(chips: readonly FoeChip[], highContrast = false): Fo
   ];
 }
 
-/** The tray's text objects, one per segment (the colours differ), laid right to left from the foe bar's end. */
+/**
+ * The tray's text objects, one per segment (the colours differ), under the foe's bar: right to left from the right bar's end,
+ * or (an online guest, local side 1, whose foe is on the left) left to right from the left bar's start.
+ */
 export class FoeTray {
   private readonly texts: Phaser.GameObjects.Text[] = [];
   constructor(private readonly scene: Phaser.Scene) {}
 
   draw(chips: readonly FoeChip[], highContrast: boolean): void {
     const segs = foeSegments(chips, highContrast);
-    while (this.texts.length < segs.length) this.texts.push(hudText(this.scene, FOE_FONT_PX).setOrigin(1, 0.5));
-    let x = slimBar(1).maxX;
-    for (let i = segs.length - 1; i >= 0; i--) {
+    const onLeft = localSideOf(this.scene) === 1;
+    while (this.texts.length < segs.length) this.texts.push(hudText(this.scene, FOE_FONT_PX));
+    let x = onLeft ? slimBar(0).minX : slimBar(1).maxX;
+    for (let n = 0; n < segs.length; n++) {
+      const i = onLeft ? n : segs.length - 1 - n;
       const t = this.texts[i];
       const s = segs[i];
       if (!t || !s) continue;
       if (t.text !== s.text) t.setText(s.text);
-      t.setColor(s.color).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
-      x -= t.width + FOE_GAP_PX;
+      t.setOrigin(onLeft ? 0 : 1, 0.5).setColor(s.color).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
+      x += (onLeft ? 1 : -1) * (t.width + FOE_GAP_PX);
     }
     for (let i = segs.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
   }
