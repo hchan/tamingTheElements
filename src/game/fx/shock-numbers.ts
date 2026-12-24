@@ -47,8 +47,8 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
   const clearOrbs = (): void => {
     const orbs = (scene as { registry?: Phaser.Data.DataManager }).registry?.get(ORB_RECTS_KEY) as HudRect[] | undefined;
     if (!orbs) return;
-    const texts = [...nums, ...pops].filter((n) => n.live).map((n) => n.text);
-    if (texts.length > 0) dropTextsBelowOrbs(texts, orbs, viewOfCamera(scene.cameras.main, camView), hudFrame(viewWidth(scene), frame, viewHeight(scene)));
+    const live = [...nums, ...pops].filter((n) => n.live);
+    if (live.length > 0) dropTextsBelowOrbs(live, orbs, viewOfCamera(scene.cameras.main, camView), hudFrame(viewWidth(scene), frame, viewHeight(scene)));
   };
   const publish = (): void => {
     const registry = (scene as { registry?: Phaser.Data.DataManager }).registry;

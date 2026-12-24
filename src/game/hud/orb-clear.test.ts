@@ -13,6 +13,7 @@ const text = (x: number, y: number) => {
   };
   return t;
 };
+const num = (x: number, y: number) => ({ text: text(x, y), under: false });
 
 describe('orbDrop', () => {
   it('is 0 with no orbs, or off them', () => {
@@ -37,18 +38,32 @@ describe('dropTextsBelowOrbs', () => {
 
   it('maps the HUD rows through a panned, zoomed camera and leaves other texts alone', () => {
     // Zoomed 2x and panned to (500, 100): HUD (100..224, 124..144) is world (550..612, 162..172).
-    const under = text(580, 170);
-    const clear = text(900, 170);
+    const under = num(580, 170);
+    const clear = num(900, 170);
     dropTextsBelowOrbs([under, clear], ORB, { x: 500, y: 100, w: 640, h: 360 }, frame);
-    expect([under.x, under.y]).toEqual([580, 172 + 3 + 20]);
-    expect([clear.x, clear.y]).toEqual([900, 170]);
+    expect([under.text.x, under.text.y]).toEqual([580, 172 + 3 + 20]);
+    expect([clear.text.x, clear.text.y]).toEqual([900, 170]);
   });
 
   it('stacks two crossing numbers instead of printing one over the other', () => {
-    const a = text(160, 140);
-    const b = text(160, 140);
+    const a = num(160, 140);
+    const b = num(160, 140);
     dropTextsBelowOrbs([a, b], ORB, frame, frame);
-    expect(a.y).toBe(150 + 20);
-    expect(b.y).toBe(a.y + 40 + 6);
+    expect(a.text.y).toBe(150 + 20);
+    expect(b.text.y).toBe(a.text.y + 40 + 6);
+  });
+
+  it('keeps a number below once sent there, though it has since risen clear above the row', () => {
+    const n = num(160, 110);
+    dropTextsBelowOrbs([n], ORB, frame, frame);
+    n.text.y = 60; // the next frame: it has shrunk and risen
+    dropTextsBelowOrbs([n], ORB, frame, frame);
+    expect(n.text.y).toBe(150 + 20);
+  });
+
+  it('never moves a number that was above the row all along', () => {
+    const n = num(160, 60);
+    dropTextsBelowOrbs([n], ORB, frame, frame);
+    expect([n.text.y, n.under]).toEqual([60, false]);
   });
 });
