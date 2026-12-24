@@ -89,3 +89,12 @@ describe('water element with the withMagic flag', () => {
     expect(text).not.toMatch(/tidecall|slows|classic|arcade|ruleset|capture/i);
   });
 });
+
+describe('a void hero\'s element with the withMagic flag', () => {
+  it('is titled Remove and says what it does, in player words', () => {
+    expect(elementalTitle(5, true)).toBe('Remove');
+    const text = elementalEffect('void', true);
+    expect(text).toContain('Destroys the nearest enemy trap in reach');
+    expect(text).not.toMatch(/roots|slows|classic|arcade|ruleset|capture/i);
+  });
+});

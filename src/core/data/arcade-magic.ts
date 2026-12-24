@@ -55,7 +55,9 @@ export const MAGIC_SPELLS: Readonly<Record<MagicSpell, MagicSpellData>> = {
   [MagicSpell.Ember]: { cost: 1000, lockTicks: 750 },
   // 1750 = the magic-off Gale pace. At 750 the AI recast Gale every ~1000 ticks and drained the shared team magic
   // pool, starving the partner's Stoneskin, Cleanse and bench Heal (cyclonius/pax 2v2 with magic on).
-  [MagicSpell.Gale]: { cost: 2000, lockTicks: 1750 },
+  // Cost 1000 (was 2000): at 2000 air heroes almost stopped casting Gale (small probe: Vortigal 12 casts magic off, 0 on,
+  // 4 at 1000). 2v2 with magic on failed the 5.0 pp bar (lavax +6.2, treenoc -5.4, 64 seeds); the link is not yet measured.
+  [MagicSpell.Gale]: { cost: 1000, lockTicks: 1750 },
   // pax 2v2 with magic on measured -6.4 pp vs magic off (bar 5.0 pp): 2000 per cast starved the shared pool. Cost 1000 with
   // the 1750-tick magic-off pace keeps its mana draw at the same rate as before.
   [MagicSpell.Stoneskin]: { cost: 1000, lockTicks: 1750 },

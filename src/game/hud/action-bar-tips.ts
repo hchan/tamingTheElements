@@ -9,6 +9,11 @@ import { ceilSecs } from './stun-secs';
 
 const ELEMENT_BY_KIND = ['void', 'fire', 'water', 'earth', 'air'] as const;
 
+/** The hero's element as the Trap box wears it: kinds 1..4 only (a void hero's Remove, kind 5, leaves the Trap box plain). */
+export function trapElement(kind: number | undefined): number | undefined {
+  return kind !== undefined && kind >= 1 && kind <= 4 ? kind : undefined;
+}
+
 /** The plain title of each slot kind that has one fixed name (ability depends on its command; trap, elemental and run refine theirs in the tip). */
 const KIND_TITLE: Record<Exclude<SlotKind, 'ability'>, string> = {
   capture: 'Snag',
@@ -37,7 +42,8 @@ export function trapStock(t: NonNullable<RenderActionBar['trap']>, hero: string 
   const sig = hero === undefined ? undefined : signatureTrap(hero, flags);
   // The view's `max` is the team cap; some heroes' own traps are refused earlier.
   const max = Math.min(TRAP_HERO_CAPS[hero ?? ''] ?? t.max, t.max);
-  return { name: sig?.name ?? trapNameOfElement(element), short: sig?.name ?? trapShortOfElement(element), count: t.count, max };
+  const el = trapElement(element);
+  return { name: sig?.name ?? trapNameOfElement(el), short: sig?.name ?? trapShortOfElement(el), count: t.count, max };
 }
 
 /** Why a Trap press does nothing while the team's traps fill the cap (the sim spends nothing and says nothing), else undefined. */
