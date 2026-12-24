@@ -143,7 +143,7 @@ describe('Cleanse, Guard and stun lessons', () => {
   it('a shipped match has no halved or refused repeat stuns, so the lesson names neither', () => {
     expect(DEFAULT_SIM_FLAGS.withCrowdControl).toBe(false);
     expect(lesson('Repeat stuns')).not.toMatch(/HALF|IMMUNE/);
-    expect(lesson('Repeat stuns')).toMatch(/\bSTUN\b/);
+    expect(lesson('Repeat stuns')).toMatch(/\bSTUNs?\b/);
   });
 });
 

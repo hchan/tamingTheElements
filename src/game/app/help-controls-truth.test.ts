@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, characterId, createMatch, step } from '@core/index';
-import { P2_BINDINGS } from '../../game/input/local-two';
-import { DEFAULT_BINDINGS, codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
-import { controlSections } from './help-controls';
+import { P2_BINDINGS } from '../input/local-two';
+import { DEFAULT_BINDINGS, codeLabel, type Bindings, type GameAction } from '../platform/input/bindings';
+import { controlSections } from '@ui/screens/help-controls';
 
 /** The controls tables against the keys the game binds and against what the two-button chord really does. */
 

@@ -18,7 +18,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
   { title: 'Attack', text: 'Two attacks, the first two boxes on the bar. Mix them; each has a cooldown.' },
   { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
-  { title: 'Guard', text: 'Hold to take less harm. Too many blocked hits break it.' },
+  { title: 'Guard', text: 'Softens blocked hits; can break.' },
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },
@@ -26,11 +26,11 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, gale pushes shots. Watch the SKY badge.' },
   { title: 'Burn and Mend', text: 'BURN hurts over time; rain shortens it. MEND heals over time.' },
   { title: 'Venom, Bleed, Shock', text: 'VENOM, BLEED and SHOCK hurt over time, like BURN.' },
-  { title: 'Super', text: `Hits dealt and taken fill it. One bar of ${String(METER_BARS)} casts it; late on, hold all ${String(METER_BARS)} to hit every foe.` },
+  { title: 'Super', text: `Hits fill it. Cast on 1 bar; late on, hold ${String(METER_BARS)} to hit all foes.` },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: some wait, some hunt, some shield. Element: your hero's own power." },
-  { title: 'Repeat stuns', text: 'STUN: extra hits stun less; long combos end it. Then plain hits briefly cannot stun.' },
-  { title: 'Cleanse', text: `${CLEANSE_ENDS} Ready in ten seconds.` },
+  { title: 'Repeat stuns', text: 'Later STUNs shrink.' },
+  { title: 'Cleanse', text: `${CLEANSE_ENDS} Ready in 10 s.` },
 ];
 
 /** `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data. */

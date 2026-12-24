@@ -15,7 +15,7 @@ Not in scope: trap and Mote Swarm words (mote-swarm-words-1224), Orbs and magic 
 
 ## Outcome
 
-32 false or missing statements were found and the text was fixed for each; no sim or data value changed. Tests, each comparing the words with the data or with a headless match: `src/ui/screens/help-words-truth.dom.test.ts`, `src/ui/screens/hero-facts.dom.test.ts`, `src/ui/screens/ability-lessons-truth.test.ts`, `src/ui/screens/wiki.dom.test.ts`, `src/ui/screens/help-controls-truth.test.ts`.
+32 false or missing statements were found and the text was fixed for each; no sim or data value changed. Tests, each comparing the words with the data or with a headless match: `src/ui/screens/help-words-truth.dom.test.ts`, `src/ui/screens/hero-facts.dom.test.ts`, `src/ui/screens/ability-lessons-truth.test.ts`, `src/ui/screens/wiki.dom.test.ts`, `src/game/app/help-controls-truth.test.ts`.
 
 ## Findings (the sim may be the wrong side; not changed)
 

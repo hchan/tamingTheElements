@@ -70,7 +70,7 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
   });
 
   it('keeps the Cleanse lesson', () => {
-    expect(cleanseLesson()).toBe('Cleanse. Ends roots, slows, burn, venom, bleed, shock. Ready in ten seconds.');
+    expect(cleanseLesson()).toBe('Cleanse. Ends roots, slows, burn, venom, bleed, shock. Ready in 10 s.');
   });
 
   it('keeps the Element ability intro and the root words', () => {
