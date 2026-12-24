@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { GAMEPAD_ROWS, SYSTEM_ROWS, controlSections } from './help-controls';
-import { GAMEPAD_NOTE, PRACTICE_COPY, ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
+import { GAMEPAD_ROWS, SYSTEM_ROWS, controlSections, gamepadNote } from './help-controls';
+import { PRACTICE_COPY, ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
 
 describe('help static copy and tables', () => {
   it('gamepad rows are non-empty with unique actions and keys', () => {
@@ -44,7 +44,7 @@ describe('help static copy and tables', () => {
   });
 
   it('practice and gamepad copy avoid banned words', () => {
-    expect(`${PRACTICE_COPY} ${GAMEPAD_NOTE}`).not.toMatch(/\b(Classic|Arcade|ruleset|Capture)\b/i);
+    expect(`${PRACTICE_COPY} ${gamepadNote({})}`).not.toMatch(/\b(Classic|Arcade|ruleset|Capture)\b/i);
     expect(PRACTICE_COPY.startsWith('Practice')).toBe(true);
   });
 

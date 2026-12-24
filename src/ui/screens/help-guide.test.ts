@@ -62,9 +62,11 @@ describe('help guide data', () => {
     const titles = LESSONS.map((l) => l.title).join(' ');
     for (const w of ['Move', 'Attack', 'Dash', 'Guard', 'Charge', 'Weather', 'Super', 'Tag']) expect(titles).toContain(w);
     const picker = PICKER_STEPS.join(' ');
-    expect(picker).toMatch(/x button/);
+    expect(picker).toMatch(/marked Remove/);
     expect(picker).toMatch(/Delete/);
-    expect(picker).toMatch(/Drag/);
+    expect(picker).toMatch(/last pick/);
+    // The picker has no x button and nothing to drag, and a picked tile refuses a second pick.
+    expect(picker).not.toMatch(/x button|drag|select it again/i);
     expect(picker).toMatch(/gamepad/);
     expect(`${titles} ${LESSONS.map((l) => l.text).join(' ')} ${picker}`).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
