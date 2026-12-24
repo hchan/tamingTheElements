@@ -22,7 +22,7 @@ export const CHARACTER_TEXT: ReadonlyMap<CharacterId, { readonly name: string; r
   [characterId('kindrel'), { name: "Kindrel", description: "A small ember-fox that darts through a fight, biting fast and leaving a ring of cinders behind." }],
   [characterId('nykra'), { name: "Nykra", description: "A water-horse of the dark tarns. It crashes in with its hooves and lashes from afar with kelp." }],
   [characterId('quarrak'), { name: "Quarrak", description: "A slow stone quadruped, huge and patient, that rolls boulders across the arena." }],
-  [characterId('brazgor'), { name: "Brazgor", description: "A hulking forge-boar, slag-skinned and slow. It gores like a hammer and wears armour that burns whatever strikes it." }],
+  [characterId('brazgor'), { name: "Brazgor", description: "A hulking forge-boar, slag-skinned and slow. It gores like a hammer and can harden its hide so that melee strikes hurt the attacker." }],
   [characterId('glimmaw'), { name: "Glimmaw", description: "An abyssal anglerfish that hangs lights in the dark and bites whatever follows them." }],
   [characterId('durrok'), { name: "Durrok", description: "An armoured tusker of the deep tunnels. It lunges, gores and stomps the ground bristling." }],
   [characterId('zephra'), { name: "Zephra", description: "A tiny storm-wisp, quick as a spark, that pelts from afar and skitters out of reach." }],

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, CHARACTERS, Cmd, DEFAULT_SIM_FLAGS, METER_BAR, METER_BARS,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, CHARACTERS, CHARACTER_TEXT, Cmd, DEFAULT_SIM_FLAGS, METER_BAR, METER_BARS,
   RACE_SUPERS, RANGED, SIM_VERSION, STATUS_SLOTS, STATUS_STRIDE, SimEventKind, StatusId, SuperShape, WEATHER_CHARGE_FULL, characterId, createMatch,
   isLegacyCharacter, isReleased, step, type CharacterId, type SimEvent, type SimWorld,
 } from '@core/index';
@@ -114,6 +114,10 @@ describe('status word cards', () => {
     expect(seen.has(StatusId.thorns)).toBe(true);
     expect(card('THORNS')).not.toMatch(/burn/i);
     expect(card('THORNS')).toMatch(/costs the attacker 4 health/);
+    // The same move in Brazgor's lore, which the Guide and hero pages show.
+    const lore = CHARACTER_TEXT.get(characterId('brazgor'))?.description;
+    expect(lore).not.toMatch(/burns/i);
+    expect(lore).toMatch(/melee strikes hurt the attacker/);
   });
 });
 
