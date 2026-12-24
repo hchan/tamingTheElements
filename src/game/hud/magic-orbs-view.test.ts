@@ -24,6 +24,24 @@ describe('action bar dims what the pool cannot pay', () => {
   });
 });
 
+describe('a locked box counts down before it asks for orbs', () => {
+  const el = { name: 'Ember', kind: 1, readyTick: 200, cooldownTicks: 100, activeUntil: 0 };
+  const pick = (kind: string, e = el, cleanseIn = 100) =>
+    buildSlots(bar({ elemental: e }), DEFAULT_KEY_LABELS, arc({ magic: 0, cleanseIn, cleanseTicks: 100 })).find((s) => s.kind === kind);
+  it('shows the countdown while the spell is locked', () => {
+    expect(pick('elemental')).toMatchObject({ disabled: false, note: 'Ember 2s' });
+    expect(pick('elemental')?.progress).toBeLessThan(0.05); // the sweep is drawn
+    expect(pick('cleanse')).toMatchObject({ disabled: false, note: 'Cleanse 2s', progress: 0 });
+  });
+  it('keeps the "on" word while the buff runs', () => {
+    expect(pick('elemental', { ...el, activeUntil: 150 })).toMatchObject({ disabled: false, note: 'Ember on' });
+  });
+  it('asks for the orbs once the lock is over', () => {
+    expect(pick('elemental', { ...el, readyTick: 100 })).toMatchObject({ disabled: true, note: 'Needs 1 orb' });
+    expect(pick('cleanse', el, 0)).toMatchObject({ disabled: true, note: 'Needs 1 orb' });
+  });
+});
+
 describe('magic orbs wiring', () => {
   it('needs note only when the pool cannot pay', () => {
     expect(needsOrbsNote(2, 1999)).toBe('Needs 2 orbs');

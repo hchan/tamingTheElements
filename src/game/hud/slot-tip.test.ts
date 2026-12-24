@@ -20,7 +20,7 @@ describe('slot tooltips', () => {
   });
   it('names water\'s element Freeze with magic on and describes the root', () => {
     const tip = slotTip({ kind: 'elemental', cmd: 0, element: 2 }, true);
-    expect(tip).toEqual({ title: 'Freeze', text: elementalEffect('water', true) });
+    expect(tip).toEqual({ title: 'Freeze', text: `${elementalEffect('water', true)} Costs 2 orbs of magic.` });
     expect(`${tip.title} ${tip.text}`).not.toMatch(/tidecall|classic|arcade|ruleset|capture/i);
     expect(slotTip({ kind: 'elemental', cmd: 0, element: 2 }, false).title).toBe('Tidecall');
   });

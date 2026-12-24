@@ -1,4 +1,5 @@
 import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
+import { MAGIC_ORB, MAGIC_SPELLS, MagicSpell, elementalSpell } from '@core/lazy-index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
 import { describeWithGrab } from './grab-tip';
@@ -38,6 +39,18 @@ export function elementalNote(tick: number, e: { name: string; readyTick: number
   return e.name;
 }
 
+/** The price sentence a tip gains in a match with magic, from the sim's spell data. */
+function costSentence(spell: MagicSpell): string {
+  const orbs = MAGIC_SPELLS[spell].cost / MAGIC_ORB;
+  return ` Costs ${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'} of magic.`;
+}
+
+/** The elemental box's tip; `kind` 0 (no element known) names no cost. */
+function elementalTip(kind: number, magic: boolean): { title: string; text: string } {
+  const cost = magic && kind !== 0 ? costSentence(elementalSpell(kind)) : '';
+  return { title: elementalTitle(kind, magic) || KIND_TITLE.elemental, text: elementalEffect(ELEMENT_BY_KIND[kind] ?? 'void', magic) + cost };
+}
+
 /** The tooltip for a box: its plain name and a one-line effect (the Guide's own text, so the two never disagree). */
 export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapName' | 'trapText'> & { sprite?: string; runAway?: boolean }, magic = false): { title: string; text: string } {
   switch (s.kind) {
@@ -55,13 +68,13 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapNa
     case 'capture': return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };
     case 'swap': return { title: KIND_TITLE.swap, text: COMMON_EFFECT.tag };
     case 'trap': return { title: s.trapName ?? trapNameOfElement(s.element), text: s.trapText ?? trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
-    case 'elemental': return { title: elementalTitle(s.element ?? 0, magic) || KIND_TITLE.elemental, text: elementalEffect(ELEMENT_BY_KIND[s.element ?? 0] ?? 'void', magic) };
+    case 'elemental': return elementalTip(s.element ?? 0, magic);
     case 'super': return { title: KIND_TITLE.super, text: COMMON_EFFECT.super };
     case 'guard': return { title: KIND_TITLE.guard, text: COMMON_EFFECT.guard };
     case 'dash': return { title: KIND_TITLE.dash, text: COMMON_EFFECT.dash };
     case 'weather': return { title: KIND_TITLE.weather, text: COMMON_EFFECT.weather };
     case 'charge': return { title: KIND_TITLE.charge, text: COMMON_EFFECT.charge };
-    case 'cleanse': return { title: KIND_TITLE.cleanse, text: COMMON_EFFECT.cleanse };
+    case 'cleanse': return { title: KIND_TITLE.cleanse, text: magic ? COMMON_EFFECT.cleanse + costSentence(MagicSpell.Cleanse) : COMMON_EFFECT.cleanse };
     case 'run': return s.runAway === false ? { title: RUN_TOWARDS_NAME, text: RUN_TOWARDS_DESCRIPTION } : { title: RUN_AWAY_NAME, text: RUN_AWAY_DESCRIPTION };
   }
 }

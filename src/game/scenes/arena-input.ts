@@ -88,14 +88,25 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
   });
 }
 
-/** Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). */
-function createSecondPlayer(arcade: boolean): KeyboardAgent {
+/**
+ * Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). In a match
+ * with magic, a refused press gets Player 2's own line.
+ */
+function createSecondPlayer(ctx: ArenaInputContext): KeyboardAgent {
+  const { arcade } = ctx;
+  const magic = arcade && flagsFromBits(ctx.world.state.world[World.flags] ?? 0).withMagic;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: P2_BINDINGS,
     gamepad: ((pin) => () => pin(padsOrNull()))(createPinnedPad(1)),
     cheatsEnabled: false,
     arcade,
+    ...(magic
+      ? {
+          onSwap: (swaps: number) => { ctx.swapNotice()?.noteSwap(swaps, 1); },
+          onAction: (bits: number) => { ctx.swapNotice()?.noteAction(bits, false, 1); },
+        }
+      : {}),
   });
 }
 
@@ -130,7 +141,7 @@ function createActionBar2(ctx: ArenaInputContext): ActionBarView {
 
 /** Live (not replay) play: Player 1's keyboard and pad, Player 2 in local two-player, the action bars, pause dialog and announcer. */
 export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
-  const { launch, world, arcade, cleanups } = ctx;
+  const { launch, world, cleanups } = ctx;
   const keyboard = createPlayerOne(ctx);
   const tester = launch.tester;
   const pauseDialog = createPause(ctx);
@@ -148,7 +159,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   announcer.say(MATCH_START);
   let second: KeyboardAgent | undefined;
   if (launch.local2) {
-    second = createSecondPlayer(arcade);
+    second = createSecondPlayer(ctx);
     cleanups.push(second.attach(counted(window)));
   }
   const actionBar = createActionBar(ctx, keyboard);

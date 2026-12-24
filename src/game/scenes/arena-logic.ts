@@ -99,8 +99,8 @@ export class SuperHoldClock {
 }
 
 /**
- * The line for a Super, Weather, Charge, Elemental or Run press that does nothing yet, or undefined (no refusal). Only during the
- * fight and not in a hit-stop; the first set bit of that priority order wins. `charge` and `elemental` are read lazily.
+ * The line for a Super, Weather, Charge, Elemental, Cleanse or Run press that does nothing yet, or undefined (no refusal). Only during the
+ * fight and not in a hit-stop; the first set bit of that priority order wins. `charge`, `elemental`, `run` and `cleanse` are read lazily.
  * `superReleased`: the Super bit is a release before its hold cast, not a press.
  */
 export function actionRefusal(
@@ -109,6 +109,7 @@ export function actionRefusal(
   charge: () => string | undefined,
   elemental: () => string | undefined,
   run: () => string | undefined = () => undefined,
+  cleanse: () => string | undefined = () => undefined,
 ): string | undefined {
   if (a.phase !== RoundPhase.fight || a.frozen) return undefined;
   if ((bits & Cmd.super) !== 0 && a.superReleased) return HOLD_SUPER_LINE;
@@ -116,6 +117,7 @@ export function actionRefusal(
   if ((bits & Cmd.weather) !== 0 && a.weatherCharge0 < WEATHER_CHARGE_FULL) return 'Weather not ready';
   if ((bits & Cmd.charge) !== 0) return charge();
   if ((bits & Cmd.elemental) !== 0) return elemental();
+  if ((bits & Cmd.cleanse) !== 0) return cleanse();
   if ((bits & Cmd.run) !== 0) return run();
   return undefined;
 }
