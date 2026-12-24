@@ -12,11 +12,11 @@ import * as shell from './arcade-shell';
 import { SETUP } from './arcade-test-kit';
 
 // ArcadeTactics has no constructor seam for the dark shell rule (the flags are module constants read as default
-// arguments), so the call it makes is wrapped: `rule.on` supplies both flags, off leaves the real defaults (dark).
+// arguments), so the call it makes is wrapped: `rule.on` supplies both flags, off forces both flags false (the shipped defaults are live since SIM_VERSION 177).
 const rule = { on: false };
 const realWanted = shell.shellPlantWanted;
 vi.spyOn(shell, 'shellPlantWanted').mockImplementation((hero, shotIn, traps) =>
-  rule.on ? realWanted(hero, shotIn, traps, true, true) : realWanted(hero, shotIn, traps));
+  rule.on ? realWanted(hero, shotIn, traps, true, true) : realWanted(hero, shotIn, traps, false, false));
 
 const TICKS = 120;
 

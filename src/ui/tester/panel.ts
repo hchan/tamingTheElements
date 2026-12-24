@@ -32,6 +32,8 @@ const CHEATS: readonly { cheat: ArenaCheat; label: string }[] = [
   { cheat: 'win', label: 'I win (Shift-Q)' },
   { cheat: 'freezeEnemy', label: 'Freeze enemy (Shift-X)' },
   { cheat: 'captureWin', label: 'Snag win (Shift-C)' },
+  { cheat: 'magicFull', label: 'Fill my magic' },
+  { cheat: 'magicEmpty', label: 'Empty my magic' },
 ];
 
 const LEVELS: readonly { label: string; edit: LevelEdit }[] = [

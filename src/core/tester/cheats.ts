@@ -7,6 +7,8 @@ import { CAPTURE_HEALTH_FRACTION } from '../data/chapters';
 import { CHARACTERS } from '../data/characters';
 import { CHARACTER_TEXT } from '../data/text-ids';
 import { METER_MAX } from '../data/arcade';
+import { MAGIC_MAX } from '../data/arcade-magic';
+import { magicOn } from '../sim/systems/arcade/magic';
 import {
   ABILITY_SLOTS,
   ARCADE_E,
@@ -23,8 +25,8 @@ import { controlledId } from '../sim/systems/movement';
 import type { SimWorld } from '../sim/world';
 
 /** One-shot actions on the running match; Shift-Q / Shift-X / Shift-C are `win` / `freezeEnemy` / `captureWin`. */
-export type ArenaCheat = 'myHp25' | 'enemyHp25' | 'win' | 'freezeEnemy' | 'captureWin';
-export const ARENA_CHEATS: readonly ArenaCheat[] = ['myHp25', 'enemyHp25', 'win', 'freezeEnemy', 'captureWin'];
+export type ArenaCheat = 'myHp25' | 'enemyHp25' | 'win' | 'freezeEnemy' | 'captureWin' | 'magicFull' | 'magicEmpty';
+export const ARENA_CHEATS: readonly ArenaCheat[] = ['myHp25', 'enemyHp25', 'win', 'freezeEnemy', 'captureWin', 'magicFull', 'magicEmpty'];
 
 /** Per-tick options applied before every `step`. */
 export interface TickCheats {
@@ -57,6 +59,13 @@ function setActiveHp(world: SimWorld, team: number, fraction: number): void {
   s.hp[id] = (s.maxHp[id] ?? 0) * fraction;
 }
 
+/** Sets team 0's magic pool (full = MAGIC_MAX, empty = 0). Does nothing unless the match runs `withMagic` (Arcade). */
+function setMagic(world: SimWorld, value: number): void {
+  const s = world.state;
+  if (!magicOn(s)) return;
+  s.arcade[ARCADE_TEAM_BASE + ArcadeT.magic] = value;
+}
+
 /** Applies a one-shot cheat. Enemy-wide cheats hit every living enemy so the match ends at once. */
 export function applyArenaCheat(world: SimWorld, cheat: ArenaCheat): void {
   const s = world.state;
@@ -75,6 +84,12 @@ export function applyArenaCheat(world: SimWorld, cheat: ArenaCheat): void {
         s.flags[id] = (s.flags[id] ?? 0) | EntityFlag.captured;
         s.hp[id] = 0;
       }
+      return;
+    case 'magicFull':
+      setMagic(world, MAGIC_MAX);
+      return;
+    case 'magicEmpty':
+      setMagic(world, 0);
       return;
     case 'freezeEnemy':
       for (const id of inPlay(world, 1)) s.flags[id] = (s.flags[id] ?? 0) | EntityFlag.frozen;

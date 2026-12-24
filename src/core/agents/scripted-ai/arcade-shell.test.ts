@@ -9,9 +9,9 @@ const own = { kind: TrapKind.spike, x: 0, y: 0, own: true, armIn: 0, left: 100 }
 const press = (...a: Parameters<typeof shellPlantWanted>): number => (shellPlantWanted(...a) ? Cmd.trap : 0);
 
 describe('shellPlantWanted', () => {
-  it('is dark by default', () => {
-    expect(ARCADE_AI_SHELL_ON).toBe(false);
-    expect(shellPlantWanted(SHELL_OWNER, 5, [])).toBe(false);
+  it('is live by default (SIM_VERSION 177)', () => {
+    expect(ARCADE_AI_SHELL_ON).toBe(true);
+    expect(shellPlantWanted(SHELL_OWNER, 5, [])).toBe(true);
   });
   it('plants on an incoming shot with both flags on', () => {
     expect(press(SHELL_OWNER, ARCADE_AI_SHELL_WITHIN, [], true, true)).toBe(Cmd.trap);

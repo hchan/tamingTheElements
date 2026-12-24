@@ -51,7 +51,8 @@ In a battle (buttons; the legacy keys still work while tester mode is on):
 
 - **My HP to 25%**, **Enemy HP to 25% (Snag window)**: sets the active hero or enemy to exactly 25% health.
 - **I win (Shift-Q)**: kills every enemy. **Freeze enemy (Shift-X)**: freezes every enemy. **Snag win (Shift-C)**: flags every
-  enemy captured, so they join your garrison.
+  enemy captured, so they join your garrison. **Fill my magic** / **Empty my magic**: sets your team's magic pool to the maximum
+  or to 0; nothing happens unless the match runs magic (the `withMagic` flag).
 
 On the save (applies to the active slot, usually the throwaway one):
 

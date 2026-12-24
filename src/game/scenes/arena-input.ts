@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
 import { Announcer, MATCH_START, announcerOptionsFor, createLiveRegion, withHistory } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
-import { groupSlots, wantsGroupedBar } from '../hud/bar-groups';
 import { ActionBarView } from '../hud/action-bar-view';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
 import { screenBox } from '../hud/screen-box';
@@ -120,7 +119,6 @@ function createActionBar(ctx: ArenaInputContext, keyboard: KeyboardAgent): Actio
     true,
     arcade ? () => screenBox(scene) : undefined,
     false,
-    wantsGroupedBar(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test') ? groupSlots : undefined,
   );
 }
 

@@ -50,19 +50,19 @@ function placedKinds(hero: string, foe: string): number[] {
 const LIVE: ReadonlyArray<readonly [string, number, string]> = [
   ['curomo', TrapKind.puddle, 'rokcore'],
   ['ishimi', TrapKind.puddle, 'pax'],
-  ['morblass', TrapKind.spike, 'rokcore'],
+  ['morblass', TrapKind.spike, 'pax'],
   ['cyclonius', TrapKind.gust, 'rokcore'],
-  ['fiara', TrapKind.fireBomb, 'rokcore'],
+  ['fiara', TrapKind.fireBomb, 'pax'],
   ['lavax', TrapKind.fireBomb, 'rokcore'],
   ['sindarosa', TrapKind.spike, 'rokcore'],
   ['pax', TrapKind.spike, 'rokcore'],
   ['treenoc', TrapKind.spike, 'rokcore'],
   ['echo', TrapKind.gust, 'rokcore'],
+  ['rokcore', TrapKind.spike, 'pax'],
 ];
 
 /** Dark or not started (docs/design/action-bar-hero-kits.md section 3): nothing to plant under the default flags. */
 const DARK: ReadonlyArray<readonly [string, string]> = [
-  ['rokcore', 'Stone Husk: STONE_SHELL_ENABLED is false'],
   ['wispera', 'Mote Swarm: not started, no flag'],
 ];
 

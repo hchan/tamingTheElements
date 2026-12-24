@@ -35,7 +35,8 @@ describe('magic-math', () => {
   });
 
   it('a refused spend leaves the pool unchanged', () => {
-    expect(spend(1999, MagicSpell.Ember)).toBe(1999);
+    expect(spend(999, MagicSpell.Ember)).toBe(999);
+    expect(spend(1999, MagicSpell.Freeze)).toBe(1999);
     expect(spend(0, MagicSpell.Cleanse)).toBe(0);
   });
 

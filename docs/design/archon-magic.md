@@ -8,7 +8,7 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 176 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live, so the magic go-live below takes the next free version).
+- SIM_VERSION is 177 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live, so the magic go-live below takes the next free version).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
@@ -43,7 +43,7 @@ All numbers are estimates until the M10 measurement.
    Remove = void's elemental (void has none today); Ember, Gale, Stoneskin stay the fire, air, earth elementals and
    become spells too.
 6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
-   1000, Heal 1000, Remove 1000, Freeze 2000, Ember/Gale/Stoneskin 2000.
+   1000, Heal 1000, Remove 1000, Freeze 2000, Ember 1000 (retuned from 2000), Gale 2000, Stoneskin 1000.
 7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
    100, Freeze 500, Ember/Gale/Stoneskin 750); partner Cleanse and Heal keep the team support pool as today. With
    magic off every cooldown is today's, bit for bit.
