@@ -215,6 +215,19 @@ describe('weather view: objects, badge, tint and particles', () => {
     expect(sky?.calls).toEqual(['fillStyle', 'fillRect']);
     expect(fall?.calls.filter((c) => c === 'fillCircle')).toHaveLength(2 * PARTICLE_COUNTS[2]);
   });
+  // Unit twin of tests/e2e/arcade-weather.spec.ts "after 120 ticks Rain counts down to 8 and the called line is gone" (e2e-trophy-move-arcade-view-1223).
+  it('Rain 120 ticks after the cast reads RAIN 8, the called line is gone and the bar is shorter', () => {
+    const m = mount();
+    m.cast(100, Weather.rain);
+    m.frame();
+    const first = m.state();
+    expect(first).toMatchObject({ label: 'RAIN 10', call: 'Rain!' });
+    m.feed(220);
+    m.arcade.weatherLeft = 380;
+    m.frame();
+    expect(m.state()).toMatchObject({ kind: Weather.rain, label: 'RAIN 8', call: '' });
+    expect(m.state().fill).toBeLessThan(first.fill);
+  });
   it('draws each weather with its own glyph and particle shape (streaks, grains, motes; no sun wedge)', () => {
     const shapes: Record<number, string> = {};
     for (const kind of [Weather.sun, Weather.rain, Weather.sandstorm, Weather.gale, Weather.eclipse]) {
