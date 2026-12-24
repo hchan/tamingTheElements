@@ -50,9 +50,9 @@ describe('boardLine', () => {
     expect(boardLine({ kind: 'power-point', element: 'air', hero: 'zephra' })).toBe('Zephra holds an air power point, plus 1 reach.');
     expect(boardLine({ kind: 'power-point', element: 'water', hero: 'kindrel' })).toBe('Kindrel holds a water power point and heals.');
     expect(boardLine({ kind: 'power-point', element: 'earth', hero: 'pax' })).toBe('Pax holds an earth power point and heals.');
-    expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('Player one wins by wiping out the other team.');
-    expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('Player two wins by holding the Nexus.');
-    expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('Player one wins at the round limit.');
+    expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('You win by wiping out the other team.');
+    expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('The computer wins by holding the Nexus.');
+    expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('You win at the round limit.');
   });
 
   it('names who won a fight and the health left, rounded up', () => {
@@ -69,8 +69,8 @@ describe('boardLine', () => {
   });
 
   it('names the conceding side and the winner', () => {
-    expect(boardLine({ kind: 'concede', side: 0 })).toBe('Player one concedes, player two wins.');
-    expect(boardLine({ kind: 'concede', side: 1 })).toBe('Player two concedes, player one wins.');
+    expect(boardLine({ kind: 'concede', side: 0 })).toBe('You concede, the computer wins.');
+    expect(boardLine({ kind: 'concede', side: 1 })).toBe('The computer concedes, you win.');
   });
 
   it('ends every line with a period', () => {

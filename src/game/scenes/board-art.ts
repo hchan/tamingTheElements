@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { screenBoard } from '../app/board-layout';
 import { SIDE_COLORS, tokenScale } from '../app/board-draw';
+import { sideName } from '../app/board-lines';
 import { resolutionOf } from '../boot/viewport';
 import { HUD_FONT } from '../hud/hud-ctx';
 import { HUD_INK_CSS } from '../hud/hud-math';
@@ -57,8 +58,8 @@ export class BoardArt {
     held.setFontSize(Math.round(20 * k)).setPosition(x + 14 * k, top + 14 * k).setWordWrapWidth(w - 28 * k);
     caption.setFontSize(Math.round(18 * k)).setPosition(x + 14 * k, top + CAPTION_Y * k).setWordWrapWidth(w - 28 * k);
     this.fit();
-    for (const [side, name] of [[0, 'Player one'], [1, 'Player two']] as const) {
-      this.objects.push(this.scene.add.text(x + 58 * k, keyY + (27 + 42 * side) * k, name, hudStyle(18 * k)).setOrigin(0, 0.5));
+    for (const side of [0, 1] as const) {
+      this.objects.push(this.scene.add.text(x + 58 * k, keyY + (27 + 42 * side) * k, sideName(side), hudStyle(18 * k)).setOrigin(0, 0.5));
     }
   }
 

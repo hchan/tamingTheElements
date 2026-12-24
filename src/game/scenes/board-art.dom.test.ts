@@ -78,6 +78,14 @@ describe('Board textures across view sizes', () => {
     expect(panelHeight()).toBe(236);
   });
 
+  it('names the side key as the end card does', () => {
+    const b = started();
+    b.resize(1280, 720);
+    const texts = (b.addText.mock.calls as unknown[][]).map((c) => c[2]);
+    expect(texts).toEqual(expect.arrayContaining(['You', 'The computer']));
+    expect(texts.filter((t) => /player (one|two)/i.test(String(t)))).toEqual([]);
+  });
+
   it('removes nothing when the squares keep their size', () => {
     const b = started();
     b.resize(1280, 720);

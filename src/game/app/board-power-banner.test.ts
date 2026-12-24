@@ -23,7 +23,8 @@ describe('powerBannerSide', () => {
 
 describe('powerBannerFrame', () => {
   it('names the side without banned words', () => {
-    expect(powerBannerText(0)).toBe('Player one holds every power point');
+    expect(powerBannerText(0)).toBe('You hold every power point');
+    expect(powerBannerText(1)).toBe('The computer holds every power point');
     expect(powerBannerText(1)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
   it('is solid, then fades, then ends', () => {

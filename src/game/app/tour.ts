@@ -17,7 +17,7 @@ import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { bonusElementFor, bonusStageDue, bonusTier } from './bonus-stage-model';
-import { bonusStageView } from './bonus-stage-view';
+import { bonusStageView, withBonusRewards } from './bonus-stage-view';
 import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
@@ -111,8 +111,8 @@ class TourController {
       element: bonusElementFor(wins),
       onDone: (final) => {
         const tier = bonusTier(final.score);
-        grantReward(this.deps.storage, tier);
-        this.show(bonusResultCard(final, tier, () => { this.showRun(); }));
+        const totals = grantReward(this.deps.storage, tier);
+        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, totals));
         document.getElementById('bonusContinue')?.focus();
       },
     });

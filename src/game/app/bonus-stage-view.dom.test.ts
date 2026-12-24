@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BONUS_STAGE_TICKS, bonusTotalTargets, type BonusStageState } from './bonus-stage-model';
 import { BONUS_KEY, grantReward, loadRewards } from './bonus-stage-store';
-import { bonusResultLines, bonusStageView } from './bonus-stage-view';
+import { bonusResultLines, bonusStageView, withBonusRewards } from './bonus-stage-view';
 import type { TourStorage } from './tour-store';
 
 function manual(): { schedule: (t: () => void) => () => void; tick: (n: number) => void } {
@@ -41,6 +41,34 @@ describe('bonus stage view', () => {
     t.tick(1);
     expect(final?.ticksLeft).toBe(0);
     expect(final?.smashed).toBe(1);
+  });
+});
+
+/** A result card shaped as the Tour's: heading, score line, then the buttons. */
+function resultCard(): HTMLElement {
+  const card = document.createElement('div');
+  card.innerHTML = '<h1>Bonus Stage: Silver</h1><p>Silver: 1100 points, 8 smashed.</p><div><button id="bonusContinue">Continue</button></div>';
+  return card;
+}
+
+describe('bonus result card medals', () => {
+  it('shows the medal just earned and the totals in words, above the buttons', () => {
+    const card = withBonusRewards(resultCard(), 'silver', { gold: 2, silver: 1, bronze: 0 });
+    const lines = [...card.querySelectorAll('p')].map((p) => p.textContent);
+    expect(lines).toEqual(['Silver: 1100 points, 8 smashed.', 'Silver medal earned. Medals so far: 2 gold, 1 silver, 0 bronze.']);
+    expect(card.querySelector('div')?.previousElementSibling?.textContent).toBe(lines[1]);
+  });
+
+  it('says so when no medal was earned', () => {
+    const card = withBonusRewards(resultCard(), 'none', { gold: 0, silver: 0, bronze: 3 });
+    expect(card.querySelectorAll('p')[1]?.textContent).toBe('No medal this time. Medals so far: 0 gold, 0 silver, 3 bronze.');
+  });
+
+  it('is read out with Continue, which takes the focus', () => {
+    const card = withBonusRewards(resultCard(), 'silver', { gold: 2, silver: 1, bronze: 0 });
+    const ids = card.querySelector('#bonusContinue')?.getAttribute('aria-describedby')?.split(' ') ?? [];
+    expect(ids.map((id) => card.querySelector(`#${id}`)?.textContent).join(' '))
+      .toBe('Silver: 1100 points, 8 smashed. Silver medal earned. Medals so far: 2 gold, 1 silver, 0 bronze.');
   });
 });
 
