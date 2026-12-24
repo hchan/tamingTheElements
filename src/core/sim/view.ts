@@ -259,6 +259,18 @@ export interface RenderAmbientWeather {
   blend: number;
 }
 
+/**
+ * The game clock and the sim's own ready ticks on it, for view-side timers. Hit-stop, super freezes and KO slow motion hold
+ * this clock but not `RenderView.tick`.
+ */
+export interface RenderGameClock {
+  /** The same value as `RenderActionBar.tick`, read without building a bar. */
+  readonly tick: number;
+  /** The first game tick character `id` may Cleanse, or cast its elemental, again (0: no lock). */
+  cleanseReadyAt(id: number): number;
+  elementalReadyAt(id: number): number;
+}
+
 /** Read-only facade over a SimWorld for the renderer. Never exposes the sim arrays. */
 export interface RenderView {
   readonly tick: number;
@@ -276,6 +288,8 @@ export interface RenderView {
   arcade(): RenderArcade | undefined;
   /** Set only while magic is on: the ticks a self Cleanse locks for and the game clock they run on (`RenderActionBar.tick`). */
   readonly magicCleanse?: { readonly lockTicks: number; readonly gameTick: number } | undefined;
+  /** Optional only so that view stubs may leave it out; `createRenderView` always sets it. */
+  readonly gameClock?: RenderGameClock;
   /** The sim's ambient weather block, or undefined while it is empty (flag `withWeather` off, Classic). Reused object. */
   ambientWeather(): RenderAmbientWeather | undefined;
 }
@@ -336,6 +350,13 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
   const status: RenderStatus = { id: 0, startTick: 0, expireTick: 0 };
+  const gameClock: RenderGameClock = {
+    get tick(): number {
+      return now(s);
+    },
+    cleanseReadyAt: (id) => arcadeE(s, id, ArcadeE.cleanseReadyAt),
+    elementalReadyAt: (id) => arcadeE(s, id, ArcadeE.elemReadyAt),
+  };
   const elementalSlot = (cur: number): RenderActionBar['elemental'] => {
     const kind = isArcade(s) ? kindOf(s, cur) : 0;
     const base = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
@@ -350,6 +371,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const isCharacter = (i: number): boolean =>
     s.kind[i] === EntityKind.character && ((s.flags[i] ?? 0) & EntityFlag.alive) !== 0;
   return {
+    gameClock,
     get tick(): number {
       return s.world[World.tick] ?? 0;
     },

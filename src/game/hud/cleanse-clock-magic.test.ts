@@ -35,14 +35,17 @@ const cast = (sourceId: number, extra: Record<string, number> = {}): SimEvent =>
 const stub = (magicCleanse?: { lockTicks: number; gameTick: number }): RenderView => ({ magicCleanse }) as unknown as RenderView;
 
 describe('CleanseClock with magic on', () => {
-  it('reads ready after 100 ticks with magic, and not before', () => {
-    expect(leftAfterCast(true, 50)).toBe(50);
-    expect(leftAfterCast(true, 100)).toBe(0);
+  // The cast tick is the first tick of the lock, so `n` game ticks after its step there are `lock - 1 - n` left.
+  it('reads ready after the 100-tick magic lock, and not before', () => {
+    expect(leftAfterCast(true, 50)).toBe(49);
+    expect(leftAfterCast(true, 98)).toBe(1);
+    expect(leftAfterCast(true, 99)).toBe(0);
   });
 
   it('keeps the 500-tick cooldown with magic off', () => {
-    expect(leftAfterCast(false, 100)).toBe(CLEANSE_COOLDOWN - 100);
-    expect(leftAfterCast(false, CLEANSE_COOLDOWN)).toBe(0);
+    expect(leftAfterCast(false, 100)).toBe(CLEANSE_COOLDOWN - 101);
+    expect(leftAfterCast(false, CLEANSE_COOLDOWN - 2)).toBe(1);
+    expect(leftAfterCast(false, CLEANSE_COOLDOWN - 1)).toBe(0);
   });
 
   it('counts on the game clock with magic on, so frozen ticks do not stretch the lock', () => {

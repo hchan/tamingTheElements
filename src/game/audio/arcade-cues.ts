@@ -123,31 +123,27 @@ export const READY_TEAM = 0;
 export const READY_PITCH: readonly number[] = [1, 0.75];
 /**
  * Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in sim ticks: `ELEMENTAL_COOLDOWN_TICKS` (a test pins
- * this to the data). The magic-off lock, used for an element the view has not shown.
+ * this to the data). Used only by a layer mounted without a view's game clock.
  */
 export const ELEMENTAL_READY_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750];
 
-/** The part of `RenderActionBar.elemental` the chime reads: the element and the lock the sim applies (the magic lock with magic on). */
-export type ElementLock = { readonly kind: number; readonly cooldownTicks: number } | undefined;
-
 /**
- * When the player's elemental recharges, in sim ticks (the audio clock runs on through pause and hidden tabs): armed by the cast event, due once the tick reaches it, and
- * dropped on the next round (the cooldown resets with the round). View-only; no sim state.
+ * When the player's elemental recharges: armed by the cast event, due once the clock reaches it (the audio clock runs on through
+ * pause and hidden tabs), and dropped on the next round (the cooldown resets with the round). With a view the armed tick is the
+ * sim's own ready tick and `due` takes the game clock, which hit-stop, super freezes and KO slow motion hold. View-only.
  */
 export class ReloadChime {
   private at = Infinity;
-  /** Lock by element, as the view showed it: the cast tick's view may already hold a tagged-in hero (the swap runs after the cast). */
-  private readonly locks: number[] = [];
 
-  /** Records the active hero's elemental lock (undefined: no Element slot, nothing to record). */
-  see(slot: ElementLock): void {
-    if (slot) this.locks[slot.kind] = slot.cooldownTicks;
+  /** Arms the chime for tick `readyAt` (0: no lock, nothing to chime). */
+  armAt(readyAt: number): void {
+    this.at = readyAt > 0 ? readyAt : Infinity;
   }
 
-  /** Arms the chime for an elemental cast of `element` at sim tick `tick` (an unknown element arms nothing). */
+  /** Arms from the magic-off cooldown of `element`, cast at tick `tick` (an unknown element arms nothing). */
   arm(element: number, tick: number): void {
-    const cd = this.locks[element] ?? ELEMENTAL_READY_TICKS[element] ?? 0;
-    this.at = cd > 0 ? tick + cd : Infinity;
+    const cd = ELEMENTAL_READY_TICKS[element] ?? 0;
+    this.armAt(cd > 0 ? tick + cd : 0);
   }
 
   /** Forgets a pending chime (a new round). */
@@ -155,7 +151,7 @@ export class ReloadChime {
     this.at = Infinity;
   }
 
-  /** True once, when sim tick `tick` has reached the armed tick. */
+  /** True once, when `tick` (on the clock the chime was armed on) has reached the armed tick. */
   due(tick: number): boolean {
     if (tick < this.at) return false;
     this.at = Infinity;
