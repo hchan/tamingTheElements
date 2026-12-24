@@ -1,6 +1,6 @@
 # Delayed hyper and team hyper (design decided 2026-12-14; data slice dark)
 
-Idea `mvc-delayed-hyper` (merged into `ideas/brainstorm/mvc-team-meter-and-dhc.md`). Source: Marvel vs Capcom, where a second
+Idea `mvc-delayed-hyper` (merged into `ideas/done/mvc-team-meter-and-dhc.md`). Source: Marvel vs Capcom, where a second
 super is chained from the partner while the first still runs. Follows Tag rule 6 in FUN-DESIGN 2.31. All numbers are ESTIMATES.
 
 Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = true` (live since SIM_VERSION 174, S7).

@@ -6,7 +6,7 @@ added: 2026-12-10
 
 # Measure the Kelp Lash freeze rider before go-live (measure only, no flip)
 
-Parent: [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md) slice B; dark row: [freeze-rider-ability-dark](freeze-rider-ability-dark.md).
+Parent: [archon-freeze-heal-remove](archon-freeze-heal-remove.md) slice B; dark row: [freeze-rider-ability-dark](freeze-rider-ability-dark.md).
 
 Method (all numbers are measurements, 16 seeds 1v1, 8 seeds 2v2, seed 1, Arcade, normal AI `aiLevel` 3, scripted agents). Scratch only, never committed
 (`git diff main -- src tools` is empty): `withCrowdControl: true` forced in `tools/sim/run-match-sim.ts` (it is off by default), and for the test run also

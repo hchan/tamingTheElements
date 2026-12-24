@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -33,7 +33,7 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
   - Files: new `src/game/fx/heal-fx.ts` (+ `heal-fx.test.ts`), wire in `src/game/fx/defence-view.ts`, cue in `src/game/audio/arcade-cues.ts`.
   - Tests: pure model test that a rise in hp on a fighter with no damage event triggers one cue; reduced-motion path draws no particles.
   - Acceptance: `gate:fast`; `pnpm e2e -- <touched spec>`; real-game screenshot of a Mycelium Mend cast.
-- OPEN slice B (sim yes; 2026-12-23 re-measure NO-GO: Nykra +6.9pp 1v1, +1 stalemate, see Progress) (2026-12-10, ideas/done/freeze-rider-ability-dark.md: Kelp Lash row behind FREEZE_RIDER_ENABLED=false; still open: flip the flag, SIM_VERSION bump, goldens, balance). Was: Timed enemy freeze ability, one data row plus a cc.ts hook. Tuning sweep 2026-12-23 (ideas/done/freeze-rider-tuning-measure-1223.md): 22 ticks NO-GO (Nykra +6.5 pp 1v1); 15 ticks passes 1v1 but Nykra -1.1 pp (no effect), 2v2 pending.
+- CLOSED slice B (dropped 2026-12-23, see the decision below) (sim yes; 2026-12-23 re-measure NO-GO: Nykra +6.9pp 1v1, +1 stalemate, see Progress) (2026-12-10, ideas/done/freeze-rider-ability-dark.md: Kelp Lash row behind FREEZE_RIDER_ENABLED=false; still open: flip the flag, SIM_VERSION bump, goldens, balance). Was: Timed enemy freeze ability, one data row plus a cc.ts hook. Tuning sweep 2026-12-23 (ideas/done/freeze-rider-tuning-measure-1223.md): 22 ticks NO-GO (Nykra +6.5 pp 1v1); 15 ticks passes 1v1 but Nykra -1.1 pp (no effect), 2v2 pending.
   - Goal: a cooldown ability that roots/stuns the foe for a short window (about 40 ticks, estimate), a different pool from Snag (its own immunity so it never chains). Needs a SIM_VERSION bump, goldens and baselines re-recorded with a stated reason, tournament balance check.
   - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
 - slice C ally heal DONE (2026-12-12 tick: `../done/support-bench-heal.md` shipped, AI on, pad row; nothing open there). Remove (sim: yes, blocked): (was: Ally heal is `../done/support-bench-heal.md`.) Remove stays parked until a summon or trap entity exists; file it then.
@@ -77,3 +77,7 @@ Claims checked against main (185b3c666). Current: slice B go-live is NO-GO as sh
 ## Decision 2026-12-23: freeze rider dropped (freeze-rider-drop-1224)
 
 `FREEZE_RIDER_ENABLED` stays false and no further measurement is owed. The 15-tick 2v2 run already exists (ideas/done/freeze-rider-tuning-measure-1223.md, 16 seeds): max move 2.2 pp, Nykra -1.9 pp in 2v2 and -1.1 pp in 1v1. It is safe but does not buff Nykra, the reason for the rider, and 22 ticks fails 1v1 (+6.5 pp). More seeds could only confirm "safe". `arcade-spells.ts` is already retired (archon-spells-dead-code-retire-1220). Freeze as a player spell continues in archon-magic-resource.
+
+## Outcome
+
+Closed 2026-12-24. Heal shipped (self and bench partner, with fx). The freeze rider was dropped on measurement (see the decision above). Freeze and Remove as player spells continue in the magic orbs slices (magic-measure-golive-1224, magic-m11-flip-1224). Removing a summoned piece waits for summons to exist and gets its own idea then.

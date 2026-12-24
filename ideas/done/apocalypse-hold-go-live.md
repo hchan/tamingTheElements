@@ -33,5 +33,5 @@ Live since SIM_VERSION 178. `APOCALYPSE_HOLD_ENABLED` is true: in the last 500 t
 | KO, partner left | Partner enters and casts from the same hold |
 
 - CPU: Normal and Hard cast in 112 of 112 forced windows each, before and after; mean step 237 to 455 (Normal) and 7 to 50 (Hard). Easy never casts, by design.
-- No cue is drawn or played during the hold ([late-super-hold-cue](../brainstorm/late-super-hold-cue.md)).
+- No cue is drawn or played during the hold ([late-super-hold-cue](late-super-hold-cue.md)).
 - Owed: a real-game screenshot of the hold and the cast, and a human-feel check. No browser was run.
