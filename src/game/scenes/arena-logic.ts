@@ -54,14 +54,25 @@ export function chargeLineFor(view: Pick<RenderView, 'forEachCharacter'>, arcade
   return chargeNotice({ fighting: arcade.phase === RoundPhase.fight, chargeIn: arcade.chargeIn(hero.id), blocked });
 }
 
-/** The refusal line for a Run press: nothing while a run is on (a second press stops it), else stunned, else rooted, else the seconds left ("Run Away in 3 s"). */
-export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBar'>, arcade: RenderArcade, side: 0 | 1 = 0): string | undefined {
+/** Ticks the sim holds a press it cannot run at once: a view copy of core's BUFFER_TICKS (run-refusal.dom.test.ts pins it on the sim). */
+const PRESS_HELD_TICKS = 8;
+
+/**
+ * The refusal line for a Run press: nothing while a run is on (a second press stops it) or when the hero is ready before the
+ * sim drops the press (`PRESS_HELD_TICKS` plus the online `inputDelay`), else stunned, else rooted, else the seconds left
+ * ("Run Away in 3 s").
+ */
+export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBar'>, arcade: RenderArcade, side: 0 | 1 = 0, inputDelay = 0): string | undefined {
   const hero = activeHeroOf(view, side);
   const run = view.actionBar(side)?.run;
   if (!hero || !run || arcade.running(hero.id)) return undefined;
-  if (arcade.stunned(hero.id)) return "Can't run while stunned";
-  if (arcade.rooted(hero.id)) return "Can't run while rooted";
+  const stunned = arcade.stunned(hero.id);
+  const rooted = arcade.rooted(hero.id);
   const left = arcade.runIn(hero.id);
+  const wait = Math.max(left, stunned ? arcade.stunLeft(hero.id) : 0, rooted ? arcade.rootLeft(hero.id) : 0);
+  if (wait <= PRESS_HELD_TICKS + inputDelay) return undefined; // the run still starts: not a refusal
+  if (stunned) return "Can't run while stunned";
+  if (rooted) return "Can't run while rooted";
   return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
