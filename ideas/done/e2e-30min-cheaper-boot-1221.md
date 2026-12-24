@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-21
 size: M
 priority: high
@@ -8,6 +8,22 @@ class: chore
 ---
 
 # Make each e2e page boot cheaper
+
+## Outcome
+
+**Declined 2026-12-24 (year-end triage). The 20% boot target is not proven, and the rest is test-only work that players never see.**
+
+What exists on main, all for test builds only:
+- Sounds are not preloaded unless `?ff=audio` ([e2e-boot-defer-audio-1223](../done/e2e-boot-defer-audio-1223.md), `src/game/assets/load-list-audio-defer.test.ts`).
+- Large portraits and unused art are skipped ([e2e-arena-map-pack-lazy-1223](../done/e2e-arena-map-pack-lazy-1223.md), `src/game/assets/load-list-arena-packs.test.ts`).
+
+Measured:
+- Click to arena ready, median of 4 boots: 2988 ms before and 1785 ms after the last skip (source: e2e-arena-map-pack-lazy-1223; single runs on a busy PC).
+- Against the earlier baseline of 2025 to 2068 ms ([e2e-arena-boot-cut-1223](../done/e2e-arena-boot-cut-1223.md)) the same 1785 ms is about 12% lower (arithmetic). The runs were not held to one load or base, so neither figure proves 20%.
+- The nightly important tier took 15m09s of Playwright time on 2026-12-24 at cc8b603, 175 tests (source: `pnpm nightly:status`). That is inside the 30 minute goal. The full tier was not timed for this triage.
+- Tried with no gain: defence chunk prefetch (below), HTTP/2 ([e2e-boot-http2-1223](../done/e2e-boot-http2-1223.md)), skipping the WebGL probe (e2e-arena-boot-cut-1223). A bundled test server was already in place ([e2e-boot-s5-bundle-server-1223](../done/e2e-boot-s5-bundle-server-1223.md)).
+
+Still not done: S4 (start the arena build while the last assets load; expected 0.15 to 0.3 s, estimate) was never tried. To pick this up again, take S4 and measure it with `tests/e2e/boot-profile.spec.ts`, several repeats before and after on a quiet PC.
 
 Goal: spec trims keep failing because page boots dominate (arcade-defence.spec.ts: 6 boots of 4-8 s in a 59 s spec). Merging boots is a dead end, so profile boot (page load to menu/match ready) and cut cost per boot, in test/dev builds only or without player-visible change. Target: boots at least 20% faster for the full e2e at 30 min or less.
 

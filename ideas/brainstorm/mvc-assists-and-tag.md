@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
-sim: yes (assist call state, AI; SIM_VERSION bump) | size: large | blocked-by: FUN-DESIGN section; mvc-variable-assist shares the design
+sim: yes (assist call state, AI; SIM_VERSION bump) | size: large | blocked-by: declined 2026-12-24 (the file stays here because src/core/data/arcade-assist.ts:2 cites this path)
 priority: medium
 ---
 
@@ -22,4 +22,17 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. MvC-style: call the be
 
 The "Remaining: sim wiring, input bit, the call, go-live, balance" lines above are stale: the sim chain (`assistStep`, bit 17, entry cast, hittable assistant), AI rules, input binding, HUD, Guide card, audio and fx are all built and on main behind `yAssist` / `ASSIST_ENABLED = false` (see mvc-assist-sim-chain.md and the done ideas assist-s12-ai-rules-1223, assist-s12b-kind-trigger-1223, assist-input-binding, assist-yassist-golden-1223). Balance is NO-GO at S16 (dbdb5366b). Real next slice: the S16 repeat and S17b go-live tracked in mvc-assist-sim-chain.md; the tag-cancel and team-super parts of the title are separate (delayed hyper is in mvc-team-meter-and-dhc.md). No new brief from this file.
 
-Note 2026-12-24: nothing is owed here any more (balance repeat and go-live are in mvc-assist-sim-chain). Close it with the next branch that edits `src/core/data/arcade-assist.ts`, whose header comment names this path.
+## Outcome
+
+**Declined 2026-12-24 (year-end triage). Not finished: one part was never built and another is still switched off.**
+
+What exists:
+- A tag while the opponent is stunned keeps the combo running (`src/core/sim/systems/arcade/tag.test.ts`, "a tag while the opponent is stunned keeps the combo running").
+- The partner's super can chain after your own, and this is live (`DELAYED_HYPER_ENABLED = true`, SIM_VERSION 174, b94c371a2).
+- Assist calls are built and switched off (`yAssist`, `ASSIST_ENABLED = false` in `src/core/data/arcade-assist.ts`). The 2v2 measurement at 64 seeds is NO-GO, zephra +5.2 pp and ishimi +5.1 pp ([assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md)).
+
+What was never built: cancelling your own move into a tag. A tag is still refused during a dash, a charge, a super and the recovery after a melee attack (`SwapBlock` in `src/core/sim/systems/swap.ts`; the only exception is the counter-swap out of block stun, also switched off).
+
+To pick it up again: the assist measurement and go-live are tracked in [mvc-assist-sim-chain](mvc-assist-sim-chain.md) and are not declined. A tag cancel would need a design, a sim change with a SIM_VERSION bump, goldens and a balance run.
+
+Move this file to ideas/done with the next branch that edits `src/core/data/arcade-assist.ts`.

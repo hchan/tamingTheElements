@@ -2,7 +2,7 @@
 status: idea
 added: 2026-12-14
 sim: yes (SIM_VERSION bumps; new flag yAssist; goldens)
-blocked-by: none
+blocked-by: assist-s16-balance-measure-1219
 priority: medium
 Owner-gated: no
 ---
@@ -26,4 +26,8 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 - 2026-12-19 S15 Progress: done, nothing left to build (assist-s15-hud-view-1219). Chip view `src/game/hud/assist-indicator.ts:43`, slot model `src/game/hud/assist-slot.ts:27`, fed from `Arena.ts:404` and drawn at `Hud.ts:266`, behind `?ff=assist`; unit tests `assist-indicator*.test.ts`, `assist-slot.test.ts`; real-game spec `tests/e2e/assist-hud-shot.spec.ts` re-run on the PC, 1 passed (shot: both chips "ASSIST ok" under the bars, no overlap).
 - 2026-12-23 S12 Progress: built dark (assist-s12-ai-rules-1223). `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` false, `ArcadeView.assist`; tests `arcade-assist-call.test.ts`, `observation-assist-view.test.ts`, `tests/repo/arcade-assist-ai-dark.test.ts`. Per-kind trigger left to assist-s12b-kind-trigger-1223.
 
-- Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): the slice list above is mostly built, dark behind `yAssist` / `ASSIST_ENABLED = false` (`src/core/data/arcade-assist.ts:9`). Done on main: S12 AI rules (assist-s12-ai-rules-1223) and its per-kind trigger (assist-s12b-kind-trigger-1223, which the S12 line above still lists as left), S14 input binding (assist-input-binding, mvc-assist-launcher-roster), S15 HUD, S17a golden (assist-yassist-golden-1223, assist-golden-script-1223 generator), plus assist audio, fx, Guide card, online-off and the no-hyper-chain-during-assist rule. S16 2v2 64 seeds is NO-GO (zephra +5.2, ishimi +5.1, dbdb5366b; see assist-s16-balance-measure-1219.md). Real next slice: S16 follow-up (128-seed repeat or AI call tune, then 3v3), then S17b go-live (flag, 2v2 baseline re-record, PC e2e). The hit-interrupt golden case is tracked in assist-golden-hit-interrupt-1223.md.
+- Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): the slice list above is mostly built, dark behind `yAssist` / `ASSIST_ENABLED = false` (`src/core/data/arcade-assist.ts:9`). Done on main: S12 AI rules (assist-s12-ai-rules-1223) and its per-kind trigger (assist-s12b-kind-trigger-1223, which the S12 line above still lists as left), S14 input binding (assist-input-binding, mvc-assist-launcher-roster), S15 HUD, S17a golden (assist-yassist-golden-1223, assist-golden-script-1223 generator), plus assist audio, fx, Guide card, online-off and the no-hyper-chain-during-assist rule. S16 2v2 64 seeds is NO-GO (zephra +5.2, ishimi +5.1, dbdb5366b; see assist-s16-balance-measure-1219.md). The hit-interrupt golden case is done ([assist-golden-hit-interrupt-1223](../done/assist-golden-hit-interrupt-1223.md)).
+
+## Next step (2026-12-24)
+
+One step is left here: S17b go-live (`ASSIST_ENABLED` true, 2v2 baseline re-record, PC e2e), only if the repeat measurement in [assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md) passes. If it fails, close this file as declined with the assist left switched off.

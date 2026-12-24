@@ -23,4 +23,4 @@ No new test and no src change: the remaining map pack is 1.8 MB of fighter sheet
 
 ## Outcome
 
-Not implemented, nothing left to skip safely. Boot after the earlier slices (3 boots, PC): arena views ready 1231-1534 ms (was 1761-1906 ms in S1), pack.img end 788-968 ms. Numbers in ideas/in-progress/e2e-30min-cheaper-boot-1221.md Progress. Test pinning the existing behaviour: src/game/assets/load-list-arena-packs.test.ts (arena list excludes the Large portraits, default list unchanged).
+Not implemented, nothing left to skip safely. Boot after the earlier slices (3 boots, PC): arena views ready 1231-1534 ms (was 1761-1906 ms in S1), pack.img end 788-968 ms. Numbers in ideas/done/e2e-30min-cheaper-boot-1221.md Progress. Test pinning the existing behaviour: src/game/assets/load-list-arena-packs.test.ts (arena list excludes the Large portraits, default list unchanged).
