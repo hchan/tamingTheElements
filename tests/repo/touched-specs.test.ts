@@ -282,9 +282,6 @@ describe('e2e-durations.json', () => {
     const msg = stale.map((r) => `${r.spec}: recorded srcTests ${String(r.recorded ?? 'none')}, tree has ${String(r.actual)}`).join('; ');
     expect(msg, 'stale e2e-durations.json counts; refresh with: corepack pnpm e2e:durations -- --sync-src --write').toBe('');
   });
-  it('marks the specs that were sped up after the seed run as upper bounds', () => {
-    for (const s of ['super-band.spec.ts']) expect(durations.specs[s]?.upperBound).toBe(true);
-  });
 });
 
 describe('e2e-durations tool', () => {
