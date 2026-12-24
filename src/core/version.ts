@@ -517,5 +517,7 @@
  *    Re-record reason: Echo Resonance Chime goes live at 9 dmg / 800 cd, measured GO (ideas/done/echo-chime-9-800-2v2-64-seeds-1223.md, echo-chime-remeasure-9-800-8-700.md); Arcade goldens and baselines are re-recorded; Classic goldens change only in the simVersion header.
  * 177: Arcade only (Classic hashes unchanged). Stone Husk goes live (signature-slot3-rokcore): `STONE_SHELL_ENABLED` and `ARCADE_AI_SHELL_ON` flip to true, so Rokcore's slot-3 Spike is a shell that follows its owner, ends foe shots and breaks at SHELL_HP 40 (SHELL_LIFE_TICKS 300, cooldown SHELL_COOLDOWN_TICKS 650), and the scripted AI plants it on an incoming shot. No state layout change.
  *    Re-record reason: Stone Husk go-live (signature-slot3-rokcore): 1v1 +3.6 pp, 2v2 +0.6 pp at 64 seeds; Arcade goldens and baselines are re-recorded; Classic goldens change only in the simVersion header.
+ * 178: Arcade only (Classic hashes unchanged). The Apocalypse becomes a held input (apocalypse-hold-go-live): `APOCALYPSE_HOLD_ENABLED` flips to true, so in the Apocalypse window (last 500 ticks, full meter, unused this round) Super must stay held APOCALYPSE_HOLD_TICKS 30 game ticks to cast; a shorter press does nothing there. The scripted AI already holds Super. No state layout change.
+ *    Re-record reason: Apocalypse hold go-live, measured GO first (64 seeds, max move 1.0 pp in 1v1 and 2v2, ideas/done/apocalypse-hold-measure-1223.md); Arcade goldens and the Arcade baselines that change are re-recorded; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 177;
+export const SIM_VERSION = 178;

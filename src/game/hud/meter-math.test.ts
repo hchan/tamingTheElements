@@ -23,6 +23,7 @@ describe('meter-math', () => {
     expect(meterCaption(3000, true)).toBe('READY');
     expect(meterCaption(500, false)).toBe('SUPER 50%');
     expect(meterCaption(500, true)).toBe('50%');
+    expect([meterCaption(3000, false, true), meterCaption(3000, true, true), meterCaption(2999, false, true)]).toEqual(['HOLD SUPER', 'HOLD', 'SUPER 2']);
   });
 
   it('places the meter on each side of the inner edge', () => {

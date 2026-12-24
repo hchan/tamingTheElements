@@ -30,6 +30,26 @@ describe('balance:pc', () => {
     expect(c).toContain('arcade');
     expect(c).not.toContain('--record');
   });
+  it('forwards the validated flag and AI-knob overrides to the PC, and adds nothing when there are none', () => {
+    const c = buildBalanceCommand(['--ruleset', 'arcade'], { TTE_AI_KNOBS: ' hyperChain ', TTE_SIM_FLAGS: 'withMagic', HOME: '/x' });
+    expect(c).toMatch(/^env [^;]*TTE_SIM_FLAGS='?withMagic=1'? TTE_AI_KNOBS='?hyperChain'? corepack /);
+    expect(c).not.toContain('HOME');
+    expect(buildBalanceCommand([], { TTE_AI_KNOBS: ' ', TTE_SIM_FLAGS: '' })).toBe(buildBalanceCommand([], {}));
+    expect(buildBalanceCommand([], {})).not.toMatch(/TTE_SIM_FLAGS|TTE_AI_KNOBS/);
+  });
+  it('submits the overrides, and exits 2 without a submit on an unknown one or with --record', async () => {
+    const a = mk();
+    await runBalancePc(['--ruleset', 'arcade'], { ...a.d, env: { TTE_AI_KNOBS: 'hyperChain' } });
+    expect(a.cmds[0]).toContain('TTE_AI_KNOBS=');
+    for (const [args, env] of [
+      [[], { TTE_AI_KNOBS: 'nope; rm x' }], [[], { TTE_SIM_FLAGS: 'nope' }],
+      [['--record'], { TTE_AI_KNOBS: 'hyperChain' }], [['--record'], { TTE_SIM_FLAGS: 'withMagic' }],
+    ] as const) {
+      const b = mk();
+      expect(await runBalancePc(args, { ...b.d, env }), JSON.stringify([args, env])).toBe(2);
+      expect(b.submits).toEqual([]);
+    }
+  });
   it('maps flags to the baseline file like balance.ts', () => {
     expect(baselinePathFor([])).toContain('baseline.json');
     expect(baselinePathFor(['--ruleset', 'arcade'])).toContain('arcade-baseline.json');

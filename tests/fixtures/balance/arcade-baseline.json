@@ -16,28 +16,28 @@
   "stalemates": 1,
   "timeouts": 0,
   "winRates": {
-    "abyssor": 0.44,
+    "abyssor": 0.443,
     "brazgor": 0.451,
     "curomo": 0.457,
-    "cyclonius": 0.546,
+    "cyclonius": 0.543,
     "durrok": 0.497,
     "echo": 0.467,
     "fiara": 0.508,
-    "glimmaw": 0.497,
-    "hyalia": 0.531,
-    "ishimi": 0.538,
+    "glimmaw": 0.5,
+    "hyalia": 0.537,
+    "ishimi": 0.533,
     "kindrel": 0.5,
     "lavax": 0.557,
     "morblass": 0.568,
     "nykra": 0.514,
     "ouroth": 0.538,
     "pax": 0.429,
-    "quarrak": 0.476,
-    "rokcore": 0.538,
+    "quarrak": 0.473,
+    "rokcore": 0.533,
     "sindarosa": 0.595,
     "treenoc": 0.424,
-    "umbrel": 0.554,
-    "vortigal": 0.413,
+    "umbrel": 0.557,
+    "vortigal": 0.416,
     "wispera": 0.443,
     "zephra": 0.518
   },
@@ -54,13 +54,13 @@
         },
         {
           "games": 2304,
-          "winRate": 0.432
+          "winRate": 0.433
         }
       ],
       [
         {
           "games": 2304,
-          "winRate": 0.568
+          "winRate": 0.567
         },
         {
           "games": 2112,
@@ -70,12 +70,12 @@
     ],
     "crossMeleeVsRanged": {
       "games": 2304,
-      "winRate": 0.432,
+      "winRate": 0.433,
       "stdErr": 0.01
     },
     "meanWinRate": {
-      "melee": 0.464,
-      "ranged": 0.536
+      "melee": 0.465,
+      "ranged": 0.535
     },
     "heroCount": {
       "melee": 12,
@@ -83,14 +83,14 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.441,
-        "ranged": 0.532,
+        "melee": 0.442,
+        "ranged": 0.533,
         "gap": -0.091
       },
       "earth": {
         "melee": 0.45,
-        "ranged": 0.523,
-        "gap": -0.073
+        "ranged": 0.521,
+        "gap": -0.071
       },
       "fire": {
         "melee": 0.496,
@@ -98,14 +98,14 @@
         "gap": -0.057
       },
       "water": {
-        "melee": 0.47,
+        "melee": 0.471,
         "ranged": 0.534,
-        "gap": -0.064
+        "gap": -0.063
       }
     },
     "top6": {
-      "melee": 0,
-      "ranged": 6
+      "melee": 1,
+      "ranged": 5
     },
     "bottom6": {
       "melee": 6,

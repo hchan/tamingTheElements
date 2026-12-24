@@ -26,6 +26,8 @@ export class SwapFeedback {
   private pendingSwap = -1;
   /** True once the match has shown it runs magic (`magicSeen`, as the orbs and the action bar read it). */
   private magicOn = false;
+  /** Super was held while the sim needs the hold: letting go before the cast gets a line. */
+  private holdingSuper = false;
 
   constructor(private readonly ctx: SwapFeedbackContext) {
     this.notice = new SwapNotice(ctx.scene, () => getPrefs().reduceMotion, () => screenBox(ctx.scene));
@@ -88,8 +90,22 @@ export class SwapFeedback {
     this.refuseSound();
   }
 
-  /** Arcade: says why a Super or Weather press does nothing yet (meter or weather charge not full). View only. */
-  noteAction(bits: number): void {
+  /** Call after every sim tick: says so when Super is let go before its hold casts. The cast itself (or the round's end) ends the need, so neither shows a line. View only. */
+  checkSuperHold(): void {
+    const arcade = this.ctx.view()?.arcade();
+    const hold = arcade?.superHold(this.side());
+    if (!arcade || !hold?.needed) {
+      this.holdingSuper = false;
+    } else if (hold.held) {
+      this.holdingSuper = true;
+    } else if (this.holdingSuper && !arcade.frozen) { // a release in a hit-stop waits until play resumes: noteAction is silent there
+      this.holdingSuper = false;
+      this.noteAction(Cmd.super, true);
+    }
+  }
+
+  /** Arcade: says why a Super or Weather press does nothing yet (meter or weather charge not full), or why a released Super did nothing. View only. */
+  noteAction(bits: number, superReleased = false): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
     const side = this.side();
@@ -100,7 +116,7 @@ export class SwapFeedback {
     const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic }) : undefined;
     const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
-      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side] },
+      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased },
       () => this.chargeLine(arcade),
       () => {
         const bar = this.ctx.view()?.actionBar(side);

@@ -53,7 +53,7 @@ import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
 import { detectMatchEnd, scheduleMatchEnd } from './arena-match-end';
-import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
+import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg, syncSuperHold } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
 import { stepOnline } from './arena-online-step';
@@ -361,6 +361,7 @@ export class Arena extends Phaser.Scene {
       events = step(world, final);
     }
     this.pipeline.consume(events, LIVE_TICK);
+    this.swapNotice?.checkSuperHold();
     const outcome = detectMatchEnd(events, this.session);
     if (!outcome) return;
     this.ended = true;
@@ -403,6 +404,7 @@ export class Arena extends Phaser.Scene {
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
     if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide()));
+    if (arcade && this.arcadeHud) syncSuperHold(this.arcadeHud.meters, arcade, this.localSide(), !!this.launch?.local2);
     if (arcade && this.arcadeHud && this.world) this.arcadeHud.assist = assistView(this.world.state);
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {

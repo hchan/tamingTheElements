@@ -100,8 +100,8 @@ export class HudLifeRow {
 
   /** The SUPER label's words: `SUPER 33%`, or just `33%` when the life line needs the room. */
   private meterText(team: number, tight: boolean): string {
-    const v = this.getModel()?.meters[team]?.value ?? 0;
-    return meterCaption(v, tight);
+    const m = this.getModel()?.meters[team];
+    return meterCaption(m?.value ?? 0, tight, m?.hold);
   }
 
   /**
