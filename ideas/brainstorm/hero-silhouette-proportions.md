@@ -24,3 +24,7 @@ Owner delegated: keep as is; art-session-owned and blocked on art-director. Not 
 ## Guard 2026-12-19
 
 `tests/repo/hero-face-sheet-aspect.test.ts` now fails loudly if a hero small sheet is not 4 square frames (what `.heroFace` 400% 100% needs) or if `.tsFace.tsPainted` stops using `background-size: contain` (see ideas/done/hero-face-sheet-aspect-guard-1219.md). The pan camera and HUD portrait checks remain.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: no art or aspect commit on main since 2026-12-19 beyond the guard test. Next slice: art redo owned by the tte-art-gpu-server session after art-director approval; not a builder brief.

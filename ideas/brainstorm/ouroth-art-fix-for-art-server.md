@@ -34,3 +34,7 @@ PARTIAL APPROVE of c038768c4 (pose boost script: walk, cast, hurt, KO, victory).
 ## Progress (2026-12-17, margin fix)
 
 Pose boost KO frames 2 and 3 (all five directions) reached the cell edge (margin 0). `ouroth-pose-boost.py` now shrinks the horizontal scale in 0.02 steps until every frame keeps 3 px to the cell edge (`fit()`); only ko 02/03 changed (E: scale 1.26 to about 1.12 equivalent, slump shape and lean kept). post-bake.json hashes, ouroth sheet and sheets.generated.json regenerated; `assets:bake --check` green. Before/after crop of ko/E/02: `imgWorkArea/verdicts/ouroth-art-fix-for-art-server/`. The prep.lock.json failure was an unrelated rokcore portrait re-matte (3e0601cd0): only the rokcore `portrait` input hash was updated; rokcore `parts/body.png` was NOT re-prepped (would change its rig and need a re-bake), so rokcore still needs a prep + bake by its owner.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+Point 7 (scale) is partly addressed: Ouroth is drawn at 0.55 display scale so the wyrm matches its box (9d9071804, ouroth-drawn-too-big-1220). The art points that need regeneration (hollow-ring body, head tone, true S and N views, shadow width) are unchanged and still owned by the art session. Next slice: art-session regeneration with the original-vs-new sheet first; no builder brief.

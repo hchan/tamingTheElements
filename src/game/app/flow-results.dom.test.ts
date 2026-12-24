@@ -170,6 +170,17 @@ describe('results screen', () => {
     r.screens.victory(null).mount(page);
     expect(page.textContent).toContain('written to your real save');
   });
+
+  it('tester results say the throwaway slot took the win while progress is not kept (moved from the tester-mode e2e)', async () => {
+    const session = newSession();
+    session.enable();
+    const r = await played({}, 0, { tester: session });
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('.testerWarn')?.textContent).toContain('written to the throwaway slot');
+    expect(page.textContent).not.toContain('written to your real save');
+    expect(page.textContent).toMatch(/gained \d+ XP/);
+  });
 });
 
 describe('enemyAgent', () => {
