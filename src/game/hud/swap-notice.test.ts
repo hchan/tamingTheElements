@@ -92,10 +92,47 @@ describe('chargeNotice', () => {
 
 describe('elementalNotice', () => {
   it('names the ability and the seconds left while it cools, and says nothing when it would cast', () => {
-    expect(elementalNotice(true, 100, { name: 'Gale', readyTick: 220 })).toBe('Gale ready in 2.4s');
-    expect(elementalNotice(true, 220, { name: 'Gale', readyTick: 220 })).toBeUndefined();
-    expect(elementalNotice(false, 100, { name: 'Gale', readyTick: 220 })).toBeUndefined();
+    const gale = { name: 'Gale', kind: 4, readyTick: 220 };
+    expect(elementalNotice(true, 100, gale)).toBe('Gale ready in 2.4s');
+    expect(elementalNotice(true, 220, gale)).toBeUndefined();
+    expect(elementalNotice(false, 100, gale)).toBeUndefined();
     expect(elementalNotice(true, 100, undefined)).toBe('No element ability for this hero');
+  });
+
+  // Kinds: 1 fire (Ember, 1 orb), 2 water (Freeze, 2), 3 earth (Stoneskin, 1), 4 air (Gale, 2).
+  const ready = (name: string, kind: number) => ({ name, kind, readyTick: 0 });
+
+  it('with magic on, says how many orbs a press short of them needs; water is Freeze', () => {
+    expect(elementalNotice(true, 0, ready('Ember', 1), 999)).toBe('Ember needs 1 orb');
+    expect(elementalNotice(true, 0, ready('Cleanse', 2), 1999)).toBe('Freeze needs 2 orbs');
+    expect(elementalNotice(true, 0, ready('Stoneskin', 3), 0)).toBe('Stoneskin needs 1 orb');
+    expect(elementalNotice(true, 0, ready('Gale', 4), 1000)).toBe('Gale needs 2 orbs');
+  });
+
+  it('with magic on, says nothing when the pool pays the cost', () => {
+    expect(elementalNotice(true, 0, ready('Ember', 1), 1000)).toBeUndefined();
+    expect(elementalNotice(true, 0, ready('Cleanse', 2), 2000)).toBeUndefined();
+    expect(elementalNotice(true, 0, ready('Stoneskin', 3), 1000)).toBeUndefined();
+    expect(elementalNotice(true, 0, ready('Gale', 4), 3000)).toBeUndefined();
+  });
+
+  it('names the cooldown before the orbs, as the sim checks them, and calls water Freeze only with magic on', () => {
+    const water = { name: 'Cleanse', kind: 2, readyTick: 100 };
+    expect(elementalNotice(true, 0, water, 0)).toBe('Freeze ready in 2.0s');
+    expect(elementalNotice(true, 0, water, 3000)).toBe('Freeze ready in 2.0s');
+    expect(elementalNotice(true, 0, water)).toBe('Tidecall ready in 2.0s');
+    expect(elementalNotice(true, 100, water)).toBeUndefined();
+  });
+
+  it('keeps the round and no-ability answers with magic on', () => {
+    expect(elementalNotice(false, 0, ready('Gale', 4), 0)).toBeUndefined();
+    expect(elementalNotice(true, 0, undefined, 0)).toBe('No element ability for this hero');
+  });
+
+  it('never shows a banned word', () => {
+    for (const [i, name] of ['Ember', 'Cleanse', 'Stoneskin', 'Gale'].entries()) {
+      expect(elementalNotice(true, 0, ready(name, i + 1), 0)).not.toMatch(/classic|arcade|ruleset|capture/i);
+    }
   });
 });
 
