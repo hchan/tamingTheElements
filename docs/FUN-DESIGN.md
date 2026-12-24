@@ -87,8 +87,9 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
       drops to 0. A partial meter cannot trigger it, so the normal Super (1 bar) stays the cheaper choice earlier.
       Once per team per round (a one-bit flag in the team block, cleared at the round reset); the meter still carries
       over between rounds as in 2.5.
-    - **Input:** a new `Cmd` bit, or the Super input held for 30 ticks while the window is open and the meter is full
-      (the sim slice picks one; the hold avoids a new key).
+    - **Input:** Super held for `APOCALYPSE_HOLD_TICKS` = 30 game ticks while the window is open and the meter is full
+      (`APOCALYPSE_HOLD_ENABLED`, live since SIM_VERSION 178; a plain press before). A shorter press, or the attack chord,
+      does nothing there, not even a normal Super. Being hit does not restart the hold: it casts once the hero can act.
     - **Hit rule:** after the same 16-tick cinematic freeze as a Super (caster invulnerable), one unblockable,
       unparryable hit lands on every living enemy on screen (the whole arena, no band or range), including a benched
       one. Translucent or invulnerable victims are missed, as for the Super.

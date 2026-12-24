@@ -21,6 +21,14 @@ vi.mock('../../../data/arcade', async (orig) => {
   return { ...m, get APOCALYPSE_ENABLED() { return flag.on; } };
 });
 
+// These cases test the effect rules with a one-tick press, so the hold input is forced off; the live hold is in apocalypse-hold.test.ts.
+// eslint-disable-next-line no-restricted-syntax -- vi.mock's importOriginal factory must be async; test-only, not sim code
+vi.mock('./apocalypse', async (orig) => {
+  // eslint-disable-next-line no-restricted-syntax -- same factory
+  const m = await orig<typeof import('./apocalypse')>();
+  return { ...m, APOCALYPSE_HOLD_ENABLED: false };
+});
+
 const METER = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.meter;
 const USED = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.pressUsed;
 const TIMER = ARCADE_WORLD_BASE + ArcadeW.roundTimer;

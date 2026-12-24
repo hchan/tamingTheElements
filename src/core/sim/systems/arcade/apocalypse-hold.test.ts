@@ -1,21 +1,24 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APOCALYPSE_WINDOW_TICKS, METER_MAX } from '../../../data/arcade';
+import { createObservationView } from '../../../agents/agent';
+import { ArcadeTactics } from '../../../agents/scripted-ai/arcade';
+import { AI_HARD, AI_NORMAL, ARCADE_AI_APOCALYPSE_NORMAL_TICKS } from '../../../agents/scripted-ai/arcade-ai';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { Cmd, type Command } from '../../commands';
 import { SimEventKind, type SimEvent } from '../../events';
 import { createMatch } from '../../match';
-import { ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW } from '../../state';
+import { ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { skipIntro } from './round-testkit';
 
-const hold = vi.hoisted(() => ({ on: true }));
+const hold = vi.hoisted((): { on: boolean | undefined } => ({ on: undefined }));
 // eslint-disable-next-line no-restricted-syntax -- vi.mock's importOriginal factory must be async; test-only, not sim code
 vi.mock('./apocalypse', async (orig) => {
   // eslint-disable-next-line no-restricted-syntax -- same factory
   const m = await orig<typeof import('./apocalypse')>();
-  return { ...m, get APOCALYPSE_HOLD_ENABLED() { return hold.on; } };
+  return { ...m, get APOCALYPSE_HOLD_ENABLED() { return hold.on ?? m.APOCALYPSE_HOLD_ENABLED; } };
 });
 
 const METER = ARCADE_TEAM_BASE + ArcadeT.meter;
@@ -45,10 +48,11 @@ function holdFor(w: SimWorld, n: number): [number, number] {
   return [a, s];
 }
 
-describe('apocalypse hold input (dark flag)', () => {
-  beforeEach(() => { hold.on = true; });
+describe('apocalypse hold input (live since SIM_VERSION 178)', () => {
+  // undefined = the shipped default, so every test below but the flag-off one covers the live value.
+  beforeEach(() => { hold.on = undefined; });
 
-  it('flag off: a press fires at once, as before', () => {
+  it('flag off (forced): a press fires at once, as before', () => {
     hold.on = false;
     expect(holdFor(duel(), 1)).toEqual([1, 0]);
   });
@@ -66,5 +70,24 @@ describe('apocalypse hold input (dark flag)', () => {
     for (let i = 0; i < 40; i++) expect(kinds(step(w, [0, 0]), SimEventKind.apocalypse)).toBe(0);
     expect(w.state.arcade[METER]).toBe(METER_MAX);
     expect(holdFor(w, 31)).toEqual([1, 0]);
+  });
+
+  it('a hit during the hold delays the cast to the end of the stun; it does not restart the hold', () => {
+    const w = duel();
+    expect(holdFor(w, 20)).toEqual([0, 0]);
+    w.state.arcade[ArcadeE.stunUntil] = 40; // hero 0, game tick 40
+    expect(holdFor(w, 20)).toEqual([0, 0]);
+    expect(holdFor(w, 1)).toEqual([1, 0]);
+  });
+
+  it.each([AI_NORMAL, AI_HARD] as const)('the CPU (level %i: Normal, Hard) holds Super long enough to cast it', (level) => {
+    const w = duel();
+    w.state.x[0] = 200;
+    w.state.x[1] = 1100;
+    w.state.arcade[TIMER] = ARCADE_AI_APOCALYPSE_NORMAL_TICKS;
+    const ai = new ArcadeTactics(level);
+    let casts = 0;
+    for (let i = 0; i < 40; i++) casts += kinds(step(w, [ai.apply(createObservationView(w, 0), 0), 0]), SimEventKind.apocalypse);
+    expect(casts).toBe(1);
   });
 });

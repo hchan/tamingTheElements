@@ -28,7 +28,7 @@ export const COMMON_EFFECT = {
   dash: `Burst of speed along your aim. Safe from hits on ticks ${String(DASH_INVULN_FROM)} to ${String(DASH_INVULN_TO)}: dodge a shot for meter.`,
   guard: `Blocks hits but ${String(GUARD_CHIP_PM / 10)}% still chips through and drains your guard. Press just before a hit (${String(PARRY_TICKS)} ticks) to parry; block-stun ${String(BLOCK_STUN_TICKS)} ticks.`,
   charge: 'Rush at the foe and stun them on touch. Not invulnerable: a foe who sees it coming can hit you.',
-  super: 'Spends a bar of hyper meter. The hero unleashes a strike band across the stage. Meter fills as you deal and take damage.',
+  super: 'Spends a bar of hyper meter. The hero unleashes a strike band across the stage. Meter fills as you deal and take damage. Late in a round, hold it with a full meter to hit every enemy.',
   trap: `Plant a trap ahead of you (up to ${String(TRAP_TEAM_MAX)} per team). It fires when a foe steps near, or when it times out.`,
   cleanse: 'Ends your own roots and slows. The same for every hero, and it plays out in your hero\'s element.',
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
