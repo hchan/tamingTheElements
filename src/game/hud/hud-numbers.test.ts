@@ -3,6 +3,8 @@ import type Phaser from 'phaser';
 import { HudNumbers } from './hud-numbers';
 import { ArcadeHudModel, NUMBER_MERGE_MS, NUMBER_MS, NUMBER_SLOTS, POP_RECTS_KEY, type HudRect } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
+import { orbRect } from './magic-orbs-view';
+import { ORB_RECTS_KEY } from './orb-clear';
 
 const FRAME: HudRect = { x: 0, y: 0, w: 1280, h: 720 };
 const NO_HITS = [0, 0];
@@ -63,6 +65,48 @@ describe('HudNumbers setting', () => {
 });
 
 const overlaps = (p: HudRect, q: HudRect): boolean => p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
+
+describe('HudNumbers and the magic orbs', () => {
+  const rows = [orbRect(0), orbRect(1)];
+  /** Hits on heroes at the top of the field: the number's floor (NUMBER_TOP) puts it across the orb row. */
+  const hitAt = (orbs: boolean, xs: number[]): HudRect[] => {
+    const { hud, model, store } = setup();
+    if (orbs) store.set(ORB_RECTS_KEY, rows);
+    for (const [i, x] of xs.entries()) model.spawn(x, 150, 7, false, i === 1);
+    frame(hud, model);
+    return hud.boxes();
+  };
+  /** The one number's box for a hit on each side, under the left and then the right orbs. */
+  const sides = (orbs: boolean): HudRect[] => [180, 1100].flatMap((x) => hitAt(orbs, [x]));
+
+  it('with no orbs drawn (the switch off) a number lands exactly where it did', () => {
+    const boxes = sides(false);
+    // NUMBER_TOP (120) is the box's top, on the orb row.
+    expect(boxes.map((b) => [b.x + b.w / 2, b.y])).toEqual([[180, 120], [1100, 120]]);
+    expect(boxes.every((b) => rows.some((r) => overlaps(b, r)))).toBe(true);
+  });
+
+  it('with orbs drawn the number sits under them, at the same x', () => {
+    const boxes = sides(true);
+    expect(boxes.map((b) => b.x + b.w / 2)).toEqual([180, 1100]);
+    for (const b of boxes) for (const r of rows) expect(overlaps(b, r)).toBe(false);
+    expect(boxes.every((b) => b.y >= (rows[0]?.y ?? 0) + (rows[0]?.h ?? 0))).toBe(true);
+  });
+
+  it('two numbers on one spot under the orbs do not cover each other', () => {
+    const boxes = hitAt(true, [180, 180]);
+    const [a, b] = boxes;
+    expect(boxes).toHaveLength(2);
+    if (!a || !b) return;
+    expect(overlaps(a, b)).toBe(false);
+    for (const n of boxes) for (const r of rows) expect(overlaps(n, r)).toBe(false);
+  });
+
+  it('a number away from the orbs does not move', () => {
+    const at = (orbs: boolean): HudRect[] => hitAt(orbs, [640]);
+    expect(at(true)).toEqual(at(false));
+  });
+});
 
 describe('HudNumbers pops', () => {
   it('draws exactly one text per hit event', () => {
