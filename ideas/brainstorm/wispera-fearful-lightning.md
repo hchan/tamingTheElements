@@ -24,3 +24,7 @@ Open: show the side-by-side gate in chat, then flip `WISPERA_STORM_ENABLED` (ren
 ## Triage 2026-12-10 (ideas-triage-close-14)
 
 Left open (art-session owned): `WISPERA_STORM_ENABLED` is still false in src/game/fx/wispera-storm.ts and pinned false by wispera-storm.test.ts; the side-by-side gate has not been passed. Rendering shipped ([wispera-fearful-lightning-render](../done/wispera-fearful-lightning-render.md), [wispera-fearful-lightning-slice](../done/wispera-fearful-lightning-slice.md)).
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: `WISPERA_STORM_ENABLED` is still false (`src/game/fx/wispera-storm.ts:9`); the side-by-side gate has not been passed. Next slice: art session shows original, restored and modified side by side in chat, then flip the flag (one line plus its pin in wispera-storm.test.ts). Not a builder brief before the gate.
