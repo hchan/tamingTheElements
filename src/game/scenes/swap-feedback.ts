@@ -5,7 +5,8 @@ import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNoti
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { screenBox } from '../hud/screen-box';
 import { getPrefs } from '../platform/a11y/prefs';
-import { actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
+import type { RefusalAudio } from '../audio/arcade-audio';
+import { SuperHoldClock, actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
 
 /** What the feedback reads from its scene; getters, because these are created after the scene is. View only. */
 export interface SwapFeedbackContext {
@@ -16,7 +17,12 @@ export interface SwapFeedbackContext {
   readonly inputDelay: () => number;
   /** The team the local player controls (1 for the online guest); 0 when omitted. */
   readonly side?: () => 0 | 1;
+  /** Local two-player: both teams are players; false when omitted. */
+  readonly bothPlayers?: () => boolean;
 }
+
+/** A Super box that shows how far a hold has run (hud/action-bar-view.ts). */
+interface HoldBox { holdFill?: number | undefined }
 
 /** Arcade: the refusal lines for swap, Super and Weather presses (hud/swap-notice.ts), with the pending-swap state. */
 export class SwapFeedback {
@@ -25,6 +31,9 @@ export class SwapFeedback {
   private pendingSwap = -1;
   /** Super was held while the sim needs the hold: letting go before the cast gets a line. */
   private holdingSuper = false;
+  /** Each team's running Super hold, 0..1 (undefined: none, or not a player's team). */
+  private readonly holds: [number | undefined, number | undefined] = [undefined, undefined];
+  private readonly holdClocks = [new SuperHoldClock(), new SuperHoldClock()] as const;
 
   constructor(private readonly ctx: SwapFeedbackContext) {
     this.notice = new SwapNotice(ctx.scene, () => getPrefs().reduceMotion, () => screenBox(ctx.scene));
@@ -33,7 +42,10 @@ export class SwapFeedback {
   /** The line currently shown ('' when none). */
   get current(): string { return this.notice.current; }
 
-  destroy(): void { this.notice.destroy(); }
+  destroy(): void {
+    this.holdTone(undefined);
+    this.notice.destroy();
+  }
 
   update(now: number): void { this.notice.update(now); }
 
@@ -81,9 +93,29 @@ export class SwapFeedback {
     this.refuseSound();
   }
 
-  /** Call after every sim tick: says so when Super is let go before its hold casts. The cast itself (or the round's end) ends the need, so neither shows a line. View only. */
+  private holdTone(progress: number | undefined): void {
+    (this.ctx.audio()?.audio as Pick<RefusalAudio, 'holdRise'> | undefined)?.holdRise?.(progress);
+  }
+
+  /** How far `team`'s Super hold has run, or undefined. */
+  holdFill(team: 0 | 1): number | undefined { return this.holds[team]; }
+
+  /** Once a frame: the fill on each player's Super box (`bar2`: local Player 2's) and the rising tone, which a pause or hit-stop silences. View only. */
+  syncHold(paused: boolean, bar?: HoldBox, bar2?: HoldBox): void {
+    if (bar) bar.holdFill = this.holds[this.side()];
+    if (bar2) bar2.holdFill = this.holds[1];
+    const running = this.holds.filter((p) => p !== undefined);
+    const silent = paused || running.length === 0 || this.ctx.view()?.arcade()?.frozen === true;
+    this.holdTone(silent ? undefined : Math.max(...running));
+  }
+
+  /** Call after every sim tick: counts the players' holds, and says so when Super is let go before its hold casts. The cast itself (or the round's end) ends the need, so neither shows a line. View only. */
   checkSuperHold(): void {
     const arcade = this.ctx.view()?.arcade();
+    for (const team of [0, 1] as const) {
+      const player = team === this.side() || this.ctx.bothPlayers?.() === true;
+      this.holds[team] = arcade && player ? this.holdClocks[team].tick(arcade, team) : undefined;
+    }
     const hold = arcade?.superHold(this.side());
     if (!arcade || !hold?.needed) {
       this.holdingSuper = false;

@@ -51,7 +51,7 @@ const QUIET = 0.0001;
 let liveNodes = 0;
 
 /** The refusal cue the layers hang on the manager while mounted (the Arena reads it without importing this chunk). */
-export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void; /** Heal chime (the view saw a heal); `mine` is the player's side (full gain), else quieter. */ healed?: (mine: boolean) => void };
+export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void; /** Heal chime (the view saw a heal); `mine` is the player's side (full gain), else quieter. */ healed?: (mine: boolean) => void; /** The rising tone of a Super hold, once a frame with its progress 0..1; undefined (or full) stops it. */ holdRise?: (progress: number | undefined) => void };
 
 export interface ArcadeAudioState {
   readonly mounted: boolean;
@@ -131,6 +131,48 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
   };
 }
 
+/** The hold tone: its pitch climbs two octaves over the hold, and it stops itself `HOLD_TAIL_S` after the last frame. */
+const HOLD_HZ = 220;
+const HOLD_GAIN = 0.2;
+const HOLD_ATTACK_S = 0.05;
+const HOLD_TAIL_S = 0.2;
+
+/** Hangs `holdRise` on `audio` and returns its stop (for teardown). One oscillator per hold, always scheduled to end, so a hidden tab or a stall cannot leave it sounding. */
+function installHoldRise(audio: AudioManager, synth: SynthContext, out: AudioNodeLike, hidden: () => boolean): () => void {
+  let tone: { o: ReturnType<SynthContext['createOscillator']>; env: AudioNodeLike; end: number } | undefined;
+  const stop = (): void => {
+    if (!tone) return;
+    tone.o.stop();
+    tone.o.disconnect();
+    tone.env.disconnect();
+    liveNodes -= 2;
+    tone = undefined;
+  };
+  (audio as RefusalAudio).holdRise = (progress: number | undefined): void => {
+    if (progress === undefined || progress >= 1 || audio.muted || !audio.isUnlocked || hidden()) {
+      stop();
+      return;
+    }
+    const t = synth.currentTime;
+    if (tone && t >= tone.end) stop();
+    if (!tone) {
+      const o = synth.createOscillator();
+      const env = synth.createGain();
+      o.type = 'triangle';
+      ramp(env.gain, QUIET, HOLD_GAIN, t, t + HOLD_ATTACK_S);
+      o.connect(env);
+      env.connect(out);
+      o.start(t);
+      liveNodes += 2;
+      tone = { o, env, end: t };
+    }
+    tone.end = t + HOLD_TAIL_S;
+    tone.o.frequency.setValueAtTime(HOLD_HZ * (1 + 3 * progress), t);
+    tone.o.stop(tone.end);
+  };
+  return stop;
+}
+
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
 export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number): () => void {
   const synth = audio.ctx as unknown as SynthContext;
@@ -174,6 +216,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
 
   const heroVoice: Synth | undefined = heroes ? createSynth(synth as unknown as SfxContext, out) : undefined;
   installRefusals(audio, synth, () => (now = synth.currentTime), hidden, play);
+  const stopHoldRise = installHoldRise(audio, synth, out, hidden);
 
   const base = audio.consume.bind(audio);
   audio.consume = (events: readonly SimEvent[]): void => {
@@ -227,6 +270,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     delete (audio as RefusalAudio).refuse;
     delete (audio as RefusalAudio).abilityReady;
     delete (audio as RefusalAudio).healed;
+    stopHoldRise();
+    delete (audio as RefusalAudio).holdRise;
     states.delete(audio);
     voices.clear();
     heroVoice?.dispose();
