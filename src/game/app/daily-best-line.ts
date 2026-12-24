@@ -16,8 +16,16 @@ export function dailyBestLine(dateUtc: string, store?: Store): string | undefine
   return best ? dailyShareLine(label, best) : 'No result yet today.';
 }
 
-/** Records a result (kept only when better) and returns the new best line. */
+/** Records a result (kept as the best only when better) and returns the line for the fight just played. */
 export function saveDailyResult(dateUtc: string, result: DailyResult, store?: Store): string | undefined {
+  if (dailyBestLine(dateUtc, store) === undefined) return undefined;
   recordDailyResult(dateUtc, result, store);
-  return dailyBestLine(dateUtc, store);
+  return dailyShareLine(dailyChallenge(dateUtc).label, result);
+}
+
+/** What to say under the line of the fight just played when it is not the stored best. */
+export function dailyResultNote(dateUtc: string, line: string | undefined, store?: Store): string | undefined {
+  const best = dailyBestLine(dateUtc, store);
+  if (best === undefined || best === line) return undefined;
+  return best === 'No result yet today.' ? 'Not saved: this browser blocks storage.' : 'Your best today is still the one above.';
 }

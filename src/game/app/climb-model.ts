@@ -1,9 +1,10 @@
 /** Ladder climb model: 20 rungs per season, fixed opponents per season, tiered difficulty. Pure, integer math only. */
+import { CLIMB_RUNGS } from '../platform/climb-record';
 import { fnv1a } from './daily-challenge';
 import { seasonId } from './rating-elo';
 import { survivalFoes } from './survival-run';
 
-export const CLIMB_RUNGS = 20;
+export { CLIMB_RUNGS };
 export type ClimbTier = 'easy' | 'normal' | 'hard';
 
 /** Easy rungs 1-6, normal 7-14, hard 15-20. */

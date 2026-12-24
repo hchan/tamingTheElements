@@ -1,5 +1,5 @@
 import { preloadBattleModules } from './tour-preload';
-import type { CharacterId } from '@core/index';
+import { TICK_MS, type CharacterId, type RenderView } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
@@ -25,7 +25,7 @@ import { appendTourClearTitle, recordTourClear } from './tour-clears';
 import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, survivalRoundSeed } from './tour-challenges';
 import { climbMove, climbShareLine } from './climb-model';
 import { climbRung, recordClimbRung } from '../platform/climb-record';
-import { saveDailyResult } from './daily-best-line';
+import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
 import { todayUtc } from './daily-pick';
@@ -63,6 +63,8 @@ class TourController {
   private run: TourRun | undefined;
   /** Removes the versus splash's timer and key listener, when one is up. */
   private offSplash: (() => void) | undefined;
+  /** The last Ladder rung reached on this page, so the climb holds when the browser blocks storage. */
+  private climbed: { readonly season: string; readonly rung: number } | undefined;
 
   constructor(private readonly deps: TourDeps) {}
 
@@ -133,6 +135,10 @@ class TourController {
     this.show(resumeCard(saved, () => { this.set(saved); }, this.again, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
   }
 
+  private rung(season: string): number {
+    return this.climbed?.season === season ? this.climbed.rung : climbRung(season, this.deps.climbStore);
+  }
+
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
   private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
     const date = todayUtc((this.deps.now ?? Date.now)());
@@ -140,7 +146,7 @@ class TourController {
     this.show(challengesCard({
       lead, date, store: this.deps.dailyStore, result, resultNote,
       survivalBest: survivalBest(this.deps.survivalStore),
-      season, ladderRung: climbRung(season, this.deps.climbStore),
+      season, ladderRung: this.rung(season),
       onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },
       onSurvival: () => {
@@ -202,7 +208,7 @@ class TourController {
     }
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
-    const rung = climbRung(season, this.deps.climbStore);
+    const rung = this.rung(season);
     const { pick, seed } = ladderFight(lead, season, rung);
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
@@ -215,6 +221,7 @@ class TourController {
             const won = res.outcome === 'win';
             const next = climbMove(rung, won);
             recordClimbRung(season, next, this.deps.climbStore);
+            this.climbed = { season, rung: next };
             this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
           },
         });
@@ -248,19 +255,21 @@ class TourController {
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
         const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
+        let view: RenderView | undefined;
         const launch = launchArena({
           arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            const timeSec = Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
+            // Sim ticks leave out loading, pause and a hidden tab; the clock is only for a fight that drew no frame.
+            const timeSec = view ? (view.tick * TICK_MS) / 1000 : Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
             const line = saveDailyResult(date, { won: res.outcome === 'win', timeSec }, this.deps.dailyStore);
-            this.showChallenges(lead, back, line);
+            this.showChallenges(lead, back, line, dailyResultNote(date, line, this.deps.dailyStore));
           },
         });
         const host = el('div');
         host.id = 'game';
         battle.replaceChildren(host);
-        this.game = createGame(host, launch);
+        this.game = createGame(host, { ...launch, arcadeView: (a, v, alpha) => { view = v; launch.arcadeView?.(a, v, alpha); } });
         host.append(...inVisualOrder(buttons));
       })
       .catch((e: unknown) => {

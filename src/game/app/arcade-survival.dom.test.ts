@@ -58,12 +58,12 @@ describe('survivalPick', () => {
 
 describe('survivalStep', () => {
   const start = (): SurvivalCtx => beginSurvival(deps(3), { ...DEFAULT_PICK, player: hero }) as SurvivalCtx;
-  it('advances on a win with carried life and stores nothing', () => {
+  it('advances on a win with carried life and already stores the streak, so leaving mid-run keeps it', () => {
     const store = memStore();
     const s = survivalStep(deps(3, store), start(), res('win', 500));
     expect(s.next?.run).toEqual({ round: 2, wins: 1, over: false, lifePm: 500 });
     expect(s.line).toBe('');
-    expect(store.getItem('tte.survivalBest')).toBeNull();
+    expect(store.getItem('tte.survivalBest')).toBe('1');
   });
   it('ends on a loss: share line, new-best note, stored streak', () => {
     const store = memStore();

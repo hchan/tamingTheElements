@@ -20,6 +20,8 @@ export interface SurvivalCtx {
   readonly races: readonly CharacterId[];
   readonly foes: readonly number[];
   readonly run: SurvivalRun;
+  /** The best streak from before this run (the stored best moves while the run is on). */
+  readonly prevBest?: number;
 }
 export const SURVIVAL_LINEUP = 200;
 
@@ -40,11 +42,12 @@ export function beginSurvival(deps: SurvivalDeps, picked: ArcadePick): SurvivalC
   return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
 }
 
-/** After a Survival round: the next round on a win, else the finished run's share line (the best streak is stored). */
+/** After a Survival round: the next round on a win, else the finished run's share line. The best streak is stored after every round, so leaving mid-run keeps it. */
 export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
   const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
-  if (!run.over) return { next: { ...ctx, run }, line: '' };
-  const note = survivalBestNote(run.wins, survivalBest(deps.survivalStore));
+  const prevBest = ctx.prevBest ?? survivalBest(deps.survivalStore);
   recordSurvivalWins(run.wins, deps.survivalStore);
+  if (!run.over) return { next: { ...ctx, run, prevBest }, line: '' };
+  const note = survivalBestNote(run.wins, prevBest);
   return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }
