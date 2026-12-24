@@ -133,7 +133,7 @@
     "ability:gates": "tsx tools/ci/ability-usage-gates.ts",
     "sim:net": "tsx tools/sim/run-net.ts",
     "replay:verify": "tsx tools/replay-verify.ts",
-    "balance:compare": "tsx tools/sim/balance.ts",
+    "balance:compare": "tsx tools/ci/balance-route.ts",
     "balance:record": "tsx tools/sim/balance.ts --record",
     "balance:pc": "tsx tools/ci/balance-pc.ts",
     "assets:build": "tsx tools/assets/build-assets.ts",
