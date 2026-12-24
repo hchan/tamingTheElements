@@ -1,1 +1,146 @@
-[]
+[
+  {
+    "spec": "tests/e2e/arcade-floor-contrast-shots.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/ability-icons-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/floor-backgrounds.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/hero-facing-end-shots.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/elemental-heroes-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/arena-hint-contrast-shots.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/chaos-halo-floors-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/clash-halo-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/icicles-fx-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/arcade-gem-burst-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/arcade-gem-chip-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/arcade-gems-view.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/arcade-blast-blocked-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/board-demo-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/board-power-points-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/fiara-ember-moth-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/team-reveal-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/about-backdrop-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/ability-cue-shots.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/crimson-fire-cue-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/water-props-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/hero-facing-shots.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/effect-sprites-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  },
+  {
+    "spec": "tests/e2e/hit-juice-shot.spec.ts",
+    "assertion": "png length, page errors and shot-setup preconditions",
+    "newHome": "evidence-lane",
+    "note": "screenshot-only, no baseline compare"
+  }
+]
