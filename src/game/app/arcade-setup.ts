@@ -17,6 +17,7 @@ import {
   RIME_URCHIN_ENABLED,
   ROLL_ENABLED,
   ASSIST_ENABLED,
+  MAGIC_ENABLED,
   assistRowFor,
   seedSfc32,
   type Roster,
@@ -96,7 +97,7 @@ export function arcadeSetup(pick: ArcadePick, seed: number, cc = false, assistOn
   return {
     simVersion: SIM_VERSION,
     seed: seed >>> 0,
-    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}), ...(assistOn ? { yAssist: true } : {}) },
+    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}), ...(assistOn ? { yAssist: true } : {}) },
     chapter: 1,
     difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
     p1: withAssist(p1, picks.p1),
