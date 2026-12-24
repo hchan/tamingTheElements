@@ -46,6 +46,6 @@ describe('padFrameInput', () => {
     const m = newBoardFrameModel(newBoardRun(1), newCursor(0, 0));
     const { pad } = padFrameInput(snap([8]), []);
     const r = frameStep(m, { width: 800, height: 600, held: [], pressed: ['Backspace'], nowMs: 0, pad });
-    expect(r.line).toMatch(/concedes, player (one|two) wins\./);
+    expect(r.line).toContain('You concede, the computer wins.');
   });
 });

@@ -19,6 +19,16 @@ export type BoardLineEvent =
   | { readonly kind: 'concede-drop' }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
+/** Who a side is, wherever the Board names one: the player is side 0, the computer side 1 (the Board has no two-person game). */
+export function sideName(side: 0 | 1): 'You' | 'The computer' {
+  return side === 0 ? 'You' : 'The computer';
+}
+
+/** "You win" or "The computer wins": `verb` is the plain form, which takes an s after "The computer". */
+export function sideDoes(side: 0 | 1, verb: 'win' | 'concede' | 'hold'): string {
+  return `${sideName(side)} ${verb}${side === 0 ? '' : 's'}`;
+}
+
 function heroName(id: string): string {
   return cap(id);
 }
@@ -59,7 +69,7 @@ export function boardLine(e: BoardLineEvent): string {
       return e.element === 'fire' || e.element === 'air' ? `${held}, plus 1 reach.` : `${held} and heals.`;
     }
     case 'concede':
-      return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
+      return `${sideDoes(e.side, 'concede')}, ${sideDoes(e.side === 0 ? 1 : 0, 'win').toLowerCase()}.`;
     case 'concede-ask':
       return `Press ${e.by} again to give up.`;
     case 'concede-drop':
@@ -71,11 +81,11 @@ export function boardLine(e: BoardLineEvent): string {
     case 'resumed':
       return `Game resumed, round ${String(e.round)}. ${e.yours ? 'Your' : "The computer's"} turn.`;
     case 'win': {
-      const side = e.winner === 0 ? 'Player one' : 'Player two';
-      if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
-      if (e.endedBy === 'nexus') return `${side} wins by holding the Nexus.`;
-      if (e.endedBy === 'concede') return `${side} wins by concession.`;
-      return `${side} wins at the round limit.`;
+      const wins = sideDoes(e.winner, 'win');
+      if (e.endedBy === 'wipe') return `${wins} by wiping out the other team.`;
+      if (e.endedBy === 'nexus') return `${wins} by holding the Nexus.`;
+      if (e.endedBy === 'concede') return `${wins} by concession.`;
+      return `${wins} at the round limit.`;
     }
   }
 }

@@ -157,7 +157,7 @@ describe('frameStep', () => {
       const r = tap(m, 3999, ['Backspace']);
       expect(m.run.state.endedBy).toBe('concede');
       expect(m.run.state.winner).toBe(side === 0 ? 1 : 0);
-      expect(r.line).toBe(side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.');
+      expect(r.line).toBe(side === 0 ? 'You concede, the computer wins.' : 'The computer concedes, you win.');
       expect(r.items.length).toBeGreaterThanOrEqual(m.run.state.pieces.length);
     });
 

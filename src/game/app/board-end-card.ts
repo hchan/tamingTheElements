@@ -2,6 +2,7 @@ import { NEXUS_HOLD_TURNS, sideHealth, type BoardState } from '../../core';
 import { navigateHash } from '@ui/dom';
 import { actionFromKey, actionFromPad } from './board-keys';
 import { cardPanel, type BoardCardLayout } from './board-result-card';
+import { sideDoes, sideName } from './board-lines';
 
 /** The card at the end of a Board game: who won, why, and two choices. The player is side 0, the computer side 1. */
 export interface BoardEndCard {
@@ -21,9 +22,9 @@ function reason(state: BoardState): string {
     case 'wipe':
       return won ? 'The computer has no heroes left.' : 'You have no heroes left.';
     case 'nexus':
-      return `${won ? 'You' : 'The computer'} held the Nexus for ${String(NEXUS_HOLD_TURNS)} turns.`;
+      return `${sideName(won ? 0 : 1)} held the Nexus for ${String(NEXUS_HOLD_TURNS)} turns.`;
     case 'concede':
-      return `${won ? 'The computer' : 'You'} gave up.`;
+      return `${sideName(won ? 1 : 0)} gave up.`;
     default: {
       const [mine, theirs] = [Math.ceil(sideHealth(state, 0)), Math.ceil(sideHealth(state, 1))];
       if (winner === -1) return `Round limit: both teams have ${String(mine)} health in total.`;
@@ -35,7 +36,7 @@ function reason(state: BoardState): string {
 }
 
 export function boardEndCard(state: BoardState): BoardEndCard {
-  const headline = state.winner === -1 ? 'Draw' : state.winner === 0 ? 'You win' : 'The computer wins';
+  const headline = state.winner === -1 ? 'Draw' : sideDoes(state.winner, 'win');
   const why = reason(state);
   return {
     lines: [headline, why, 'Enter or A: new game', 'Escape or B: menu'],
