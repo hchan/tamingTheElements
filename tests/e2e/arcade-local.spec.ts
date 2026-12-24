@@ -185,7 +185,8 @@ async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> 
   await frameAfter(page, '5-full-hold');
   await stepLive(1);
   await page.keyboard.up('KeyX');
-  expect(await meter(), 'the 31st held tick casts and spends the meter').toBe(0);
+  // The probe's meter is the HUD's, redrawn once a frame: read straight after a step it can still be the old one.
+  await expect.poll(meter, { message: 'the 31st held tick casts and spends the meter' }).toBe(0);
   expect((await at(p2)).hp, 'Apocalypse takes its share from the foe').toBe(foe.hp - Math.floor((foe.maxHp * 350) / 1000));
   await page.evaluate(`window.__TTE__.arena.shockSeek(150)`);
   expect(await page.evaluate<number>('window.__TTE__.arena.shockFx().then((f) => f?.wash ?? 0)'), 'the KO wash plays').toBeGreaterThan(0);
