@@ -38,7 +38,7 @@ describe('bonus-stage-model mutation audit', () => {
   it('start state and target totals', () => {
     expect(bonusStageStart('fire')).toEqual({ element: 'fire', ticksLeft: 1000, score: 0, smashed: 0 });
     expect(BONUS_ELEMENTS.map(bonusTotalTargets)).toEqual([10, 10, 10, 10]);
-    expect(BONUS_TARGETS.earth).toEqual([{ kind: 'barrel', count: 8 }, { kind: 'crystal', count: 2 }]);
+    expect(BONUS_TARGETS.earth).toEqual([{ kind: 'barrel', count: 6 }, { kind: 'crystal', count: 4 }]);
     expect(BONUS_TARGETS.ice[0]).toEqual({ kind: 'crystal', count: 6 });
   });
 

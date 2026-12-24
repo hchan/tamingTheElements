@@ -148,10 +148,13 @@ export function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], t
   });
 }
 
-export function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart'], onChallenges?: (lead: string) => void): HTMLElement {
+type PickOptions = Parameters<typeof tourPickView>[0];
+
+/** The team picker; `team` restores what was picked before (default: the Arcade default team). */
+export function pickCard(onStart: PickOptions['onStart'], onChallenges?: PickOptions['onChallenges'], team?: PickOptions['current']): HTMLElement {
   return tourPickView({
     races: ARCADE_RACES,
-    current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
+    current: team ?? [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
     onStart,
     ...(onChallenges ? { onChallenges } : {}),
   });
