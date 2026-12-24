@@ -93,7 +93,7 @@ describe('stepOnline: an early Tag press', () => {
     const say = vi.fn();
     const view = { actionBar: (team: number) => ({ tick: 100, swaps: [{}], swapReadyTick: team === 1 ? ready : 0 }) };
     const m = make({ side: 1 });
-    const session = { ...m.deps.session, inputDelay: 10 };
+    const session = { side: 1, update: m.update, frameAdvantage: () => 0, inputDelay: 10 };
     const deps = { ...m.deps, session, view, announcer: { say }, agent: { observe: () => Cmd.swap1 } } as unknown as OnlineStepDeps;
     stepOnline(deps);
     return say;
