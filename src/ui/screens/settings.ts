@@ -182,7 +182,8 @@ function advancedSection(
 ): HTMLElement {
   const advanced = section('Advanced', 'settingsAdvanced', notice !== '' || tester.enabled);
   advanced.append(
-    el('h2', 'heading settingsSubheading', 'World Tour'),
+    el('h2', 'heading settingsSubheading', 'Garrison battles'),
+    el('p', 'settingsNote', 'World Tour, Versus and Online set their own level: these two do not change them.'),
     radioGroup('difficulty', 'Difficulty', DIFFICULTY, save.difficulty, DEFAULT_DIFFICULTY),
     radioGroup(
       'garrisonSortOrder',
