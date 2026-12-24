@@ -233,6 +233,18 @@ describe('a whole World Tour', () => {
     expect(await clears()).toBe(0);
   });
 
+  it('Challenges then Back on the team screen keeps the team that was picked', () => {
+    load(3);
+    const team = teamOf(melee);
+    team.forEach((id, i) => {
+      const slot = $(`#arcadeHero${String(i + 1)}`) as HTMLSelectElement;
+      slot.value = id;
+    });
+    $('#tourChallenges').click();
+    $('#tourChallengesBack').click();
+    expect([1, 2, 3].map((n) => ($(`#arcadeHero${String(n)}`) as HTMLSelectElement).value)).toEqual(team);
+  });
+
   it('leaving in the middle of a fight loses nothing and counts nothing: the same fight is offered again', async () => {
     load(9);
     pickTeam(teamOf(ranged));
