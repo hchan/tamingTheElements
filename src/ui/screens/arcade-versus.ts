@@ -182,6 +182,9 @@ const SIDE_NAMES: readonly [readonly string[], readonly string[]] = [HERO_NAMES.
 type Fields = Record<string, HTMLSelectElement>;
 const sel = (f: Fields, n: string): HTMLSelectElement => f[n] as HTMLSelectElement;
 
+/** Key labels that would vanish into the punctuation of a comma-separated sentence. */
+const SPELLED: Readonly<Record<string, string>> = { ',': 'Comma', '.': 'Full stop', ';': 'Semicolon' };
+
 /** The key sheet is folded away: a collapsed <details> that only exists for two players on one screen. */
 function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   const hint = el('details', 'vsKeysFold');
@@ -194,7 +197,7 @@ function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   );
   // The summary says so too: the sheet is folded, and a silently dead key looks like a fault.
   if (lost.length > 0) {
-    const note = el('p', 'vsPads', `Off for Player 1 in this mode, because Player 2 uses them: ${lost.join(', ')}.`);
+    const note = el('p', 'vsPads', `Off for Player 1 in this mode, because Player 2 uses them: ${lost.map((k) => SPELLED[k] ?? k).join(', ')}.`);
     note.id = 'arcadeKeysLost';
     keys.append(note);
   }
