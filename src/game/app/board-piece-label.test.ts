@@ -35,6 +35,17 @@ describe('board piece labels', () => {
     }
   });
 
+  it('sizes the shield up to match the round token, and the picked piece up again', () => {
+    const state = newBoard(7);
+    const items = boardDrawList(layoutBoard(720, 720), state);
+    const [one, two] = [0, 1].map((side) => state.pieces.find((p) => p.side === side)?.id ?? -1);
+    const size = (selected: number, id: number | undefined): number => pieceLabels(items, state.pieces, selected).find((l) => l.pieceId === id)?.size ?? 0;
+    expect(size(-1, one)).toBeCloseTo(72);
+    expect(size(-1, two)).toBeCloseTo(72 * 1.07);
+    expect(size(one ?? -1, one)).toBeCloseTo(72 * 1.08);
+    expect(size(one ?? -1, two)).toBeCloseTo(72 * 1.07);
+  });
+
   it('every roster hero has a portrait key, and the three letters show only when its art is missing', () => {
     const state = newBoard(7);
     const base = state.pieces[0];

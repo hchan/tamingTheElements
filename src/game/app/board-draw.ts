@@ -13,6 +13,10 @@ const SHIELD: readonly (readonly [number, number])[] = [[-0.46, -0.46], [0.46, -
 export function tokenOutline(side: 0 | 1): typeof SHIELD | undefined {
   return side === 1 ? SHIELD : undefined;
 }
+/** The shield is drawn a little larger so it reads the same size as the round token. */
+export function tokenScale(side: 0 | 1, selected = false): number {
+  return (side === 1 ? 1.07 : 1) * (selected ? 1.08 : 1);
+}
 
 export type DrawItem =
   | { readonly kind: 'band'; readonly rect: Rect; readonly color: number; readonly label: string; readonly band: BoardBand }

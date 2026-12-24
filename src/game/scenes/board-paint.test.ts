@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('phaser', () => ({ default: {} }));
 
 import type Phaser from 'phaser';
-import { PieceLabelPool, paintItems } from './board-paint';
+import { PieceLabelPool, paintItems, paintOverlay } from './board-paint';
 import type { DrawItem } from '../app/board-draw';
 import { labelColor, type PieceLabel } from '../app/board-piece-label';
 
@@ -169,23 +169,48 @@ describe('paintItems', () => {
     expect(shield.m.fillEllipse).not.toHaveBeenCalled();
     expect(shield.m.fillPath).toHaveBeenCalledTimes(2);
     expect(shield.m.strokePath).toHaveBeenCalledTimes(1);
+    expect(shield.m.moveTo).toHaveBeenCalledWith(125 - 0.46 * 45 * 1.07, 225 - 0.46 * 45 * 1.07);
   });
 
-  it('marks the selected piece in gold', () => {
-    const { g, m } = fakeGfx();
-    paintItems(g, [piece], 1);
-    expect(m.fillRect).toHaveBeenCalledWith(100, 200, 50, 50);
-    expect(m.strokeEllipse).toHaveBeenCalledTimes(2);
+  it('grows the selected token and frames its square in gold, just outside it', () => {
+    const main = fakeGfx();
+    paintItems(main.g, [piece], 1);
+    expect(main.m.fillRect).toHaveBeenCalledWith(100, 200, 50, 50);
+    const [, , d] = main.m.strokeEllipse.mock.calls[0] ?? [];
+    expect(d).toBeCloseTo(45 * 1.08);
+    const over = fakeGfx();
+    paintOverlay(over.g, [piece], 1);
+    expect(over.m.lineStyle).toHaveBeenLastCalledWith(4.2 * 0.625, 0xf2c14e, 1);
+    expect(over.m.strokeRect).toHaveBeenLastCalledWith(97.1875, 197.1875, 55.625, 55.625);
+    paintOverlay(over.g, [piece]);
+    expect(over.calls.at(-1)).toBe('clear()');
   });
 
-  it('draws a dot on an empty target and corner brackets on a contest target', () => {
+  const target: DrawItem = { kind: 'target', rect, color: 0x654321 };
+
+  it('draws a frame and dot on an empty target, and only the frame on a power point so its element shows', () => {
     const empty = fakeGfx();
-    paintItems(empty.g, [{ kind: 'target', rect, color: 0x654321 }]);
+    paintItems(empty.g, [target]);
     expect(empty.m.fillEllipse).toHaveBeenCalledTimes(1);
-    expect(empty.m.strokePath).not.toHaveBeenCalled();
-    const contest = fakeGfx();
-    paintItems(contest.g, [piece, { kind: 'target', rect, color: 0x654321 }]);
-    expect(contest.m.strokePath).toHaveBeenCalledTimes(4);
+    expect(empty.m.strokeRect).toHaveBeenCalledTimes(1);
+    const held = fakeGfx();
+    paintItems(held.g, [point, target]);
+    expect(held.m.strokeRect).toHaveBeenCalledTimes(1);
+    expect(held.m.fillEllipse).not.toHaveBeenCalled();
+  });
+
+  it('badges a contest target with crossed swords in the overlay, not in the board graphics', () => {
+    const main = fakeGfx();
+    paintItems(main.g, [piece, target]);
+    expect(main.m.fillCircle).not.toHaveBeenCalled();
+    expect(main.m.strokeRect).not.toHaveBeenCalled();
+    const over = fakeGfx();
+    paintOverlay(over.g, [piece, target]);
+    expect(over.m.fillCircle).toHaveBeenCalledWith(150 - 19 * 0.625, 200 + 19 * 0.625, 17 * 0.625);
+    expect(over.m.strokePath).toHaveBeenCalledTimes(4);
+    const empty = fakeGfx();
+    paintOverlay(empty.g, [target]);
+    expect(empty.calls).toEqual(['clear()']);
   });
 
   it('draws the cursor as a white frame', () => {

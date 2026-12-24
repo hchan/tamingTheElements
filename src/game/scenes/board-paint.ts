@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { BoardBand } from '../../core';
-import { BAND_COLORS, itemStyle, tokenOutline, type DrawItem } from '../app/board-draw';
+import { BAND_COLORS, itemStyle, tokenOutline, tokenScale, type DrawItem } from '../app/board-draw';
 import { tokenText, type PieceLabel } from '../app/board-piece-label';
 import { elementMark } from '../hud/element-mark';
 import { HUD_FONT } from '../hud/hud-ctx';
@@ -9,7 +9,6 @@ import { faceTexture } from './board-face';
 const INK = 0x0a0806;
 const BONE = 0xe0d8c6;
 const GOLD = 0xf2c14e;
-const CONTEST = 0xff6a3d;
 /** Share of the token diameter the portrait fills; the rest is the side-coloured ring. */
 const FACE = 0.86;
 
@@ -81,7 +80,7 @@ function paintPiece(g: Graphics, it: Item<'piece'>, u: number, selected: boolean
   const st = itemStyle(it);
   const cx = x + w / 2;
   const cy = y + h / 2;
-  const d = w * (1 - 2 * st.inset);
+  const d = w * (1 - 2 * st.inset) * tokenScale(it.side, selected);
   if (selected) {
     g.fillStyle(GOLD, 0.45);
     g.fillRect(x, y, w, h);
@@ -92,10 +91,6 @@ function paintPiece(g: Graphics, it: Item<'piece'>, u: number, selected: boolean
   token(g, it.side, cx, cy, d, 'fill');
   g.lineStyle(Math.max(2, 2.5 * u), st.outline ?? INK, 1);
   token(g, it.side, cx, cy, d, 'stroke');
-  if (selected) {
-    g.lineStyle(Math.max(2, 3 * u), GOLD, 1);
-    token(g, it.side, cx, cy, d * 1.08, 'stroke');
-  }
 }
 
 /** A power point: a gold diamond bearing its element. Its corner wedges (`paintWedges`) stay visible round a token. */
@@ -131,26 +126,44 @@ function paintWedges(g: Graphics, it: Item<'point'>, u: number): void {
   }
 }
 
-/** Where the selected piece may go: a framed dot on an empty square, corner brackets on a square that starts a contest. */
-function paintTarget(g: Graphics, it: Item<'target'>, u: number, contest: boolean): void {
+/** Where the selected piece may step: a frame, with a dot unless a power point's diamond already marks the square. */
+function paintTarget(g: Graphics, it: Item<'target'>, u: number, onPoint: boolean): void {
   const { x, y, w, h } = it.rect;
-  if (!contest) {
-    g.lineStyle(Math.max(2, 3 * u), BONE, 0.95);
-    g.strokeRect(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u);
-    g.fillStyle(BONE, 0.9);
-    g.fillEllipse(x + w / 2, y + h / 2, 16 * u, 16 * u, 24);
-    return;
+  g.lineStyle(Math.max(2, 3 * u), BONE, 0.95);
+  g.strokeRect(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u);
+  if (onPoint) return;
+  g.fillStyle(BONE, 0.9);
+  g.fillEllipse(x + w / 2, y + h / 2, 16 * u, 16 * u, 24);
+}
+
+/** The picked square's gold frame, just outside the square so the white cursor on its edge stays visible. */
+function paintSelection(g: Graphics, it: Item<'piece'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  const out = 4.5 * u;
+  for (const [width, color] of [[7, INK], [4.2, GOLD]] as const) {
+    g.lineStyle(Math.max(2, width * u), color, 1);
+    g.strokeRect(x - out, y - out, w + 2 * out, h + 2 * out);
   }
-  g.lineStyle(Math.max(3, 6 * u), CONTEST, 1);
-  const arm = 22 * u;
-  for (const [px, sx] of [[x + 3 * u, 1], [x + w - 3 * u, -1]] as const) {
-    for (const [py, sy] of [[y + 3 * u, 1], [y + h - 3 * u, -1]] as const) {
+}
+
+/** A square that starts a contest: gold crossed swords on a dark disc, inset in the square's top right corner. */
+function paintContest(g: Graphics, it: Item<'target'>, u: number): void {
+  const cx = it.rect.x + it.rect.w - 19 * u;
+  const cy = it.rect.y + 19 * u;
+  g.fillStyle(INK, 1);
+  g.fillCircle(cx, cy, 17 * u);
+  g.lineStyle(Math.max(1, 2 * u), GOLD, 1);
+  g.strokeEllipse(cx, cy, 29 * u, 29 * u, 32);
+  g.lineStyle(Math.max(2, 3 * u), GOLD, 1);
+  g.fillStyle(GOLD, 1);
+  for (const s of [1, -1]) {
+    for (const [x1, y1, x2, y2] of [[-8, 8, 8, -8], [-8, 2, -2, 8]] as const) {
       g.beginPath();
-      g.moveTo(px + sx * arm, py);
-      g.lineTo(px, py);
-      g.lineTo(px, py + sy * arm);
+      g.moveTo(cx + s * x1 * u, cy + y1 * u);
+      g.lineTo(cx + s * x2 * u, cy + y2 * u);
       g.strokePath();
     }
+    g.fillCircle(cx - s * 8 * u, cy + 8 * u, 2.2 * u);
   }
 }
 
@@ -162,12 +175,16 @@ function paintCursor(g: Graphics, it: Item<'cursor'>, u: number): void {
   g.strokeRect(x + 4 * u, y + 4 * u, w - 8 * u, h - 8 * u);
 }
 
+const unit = (items: readonly DrawItem[]): number => (items.find((i) => i.kind !== 'band')?.rect.w ?? 80) / 80;
+const at = (i: DrawItem): string => `${String(i.rect.x)},${String(i.rect.y)}`;
+const squares = (items: readonly DrawItem[], kind: DrawItem['kind']): ReadonlySet<string> => new Set(items.filter((i) => i.kind === kind).map(at));
+
 /** Paints the draw list into one Graphics (cleared first), over the floor art. `selected` is the picked piece id. View only. */
 export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -1): void {
   g.clear();
-  const u = (items.find((i) => i.kind !== 'band')?.rect.w ?? 80) / 80;
-  const at = (i: DrawItem): string => `${String(i.rect.x)},${String(i.rect.y)}`;
-  const taken = new Set(items.filter((i) => i.kind === 'piece').map(at));
+  const u = unit(items);
+  const taken = squares(items, 'piece');
+  const points = squares(items, 'point');
   for (const it of items) if (it.kind === 'cell') paintCell(g, it, u);
   for (const it of items) {
     if (it.kind !== 'band') continue;
@@ -181,10 +198,21 @@ export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -
       g.fillRect(it.rect.x, it.rect.y, it.rect.w, it.rect.h);
     } else if (it.kind === 'point') paintPoint(g, it, u);
     else if (it.kind === 'piece') paintPiece(g, it, u, it.pieceId === selected);
-    else if (it.kind === 'target') paintTarget(g, it, u, taken.has(at(it)));
+    else if (it.kind === 'target' && !taken.has(at(it))) paintTarget(g, it, u, points.has(at(it)));
   }
   for (const it of items) if (it.kind === 'point') paintWedges(g, it, u);
   for (const it of items) if (it.kind === 'cursor') paintCursor(g, it, u);
+}
+
+/** The marks that sit above tokens and cursor, in their own Graphics (cleared first): the picked square and each contest badge. */
+export function paintOverlay(g: Graphics, items: readonly DrawItem[], selected = -1): void {
+  g.clear();
+  const u = unit(items);
+  const taken = squares(items, 'piece');
+  for (const it of items) {
+    if (it.kind === 'piece' && it.pieceId === selected) paintSelection(g, it, u);
+    else if (it.kind === 'target' && taken.has(at(it))) paintContest(g, it, u);
+  }
 }
 
 /** Pooled token faces and fallback letters: objects are made once and reused each frame; extras are hidden until `destroy`. */

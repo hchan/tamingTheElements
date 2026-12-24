@@ -21,4 +21,6 @@ Acceptance: both sides can be told apart without relying on colour, the element 
 
 Pieces are the installed hero portraits, round for player one and a pointed shield for player two, with an on-screen key. Squares use the installed element art with a corner element mark. Status lines use the HUD font. Test: `src/game/app/board-piece-label.test.ts` (failed on the old source); art and lifetime tests in `src/game/scenes/board-scene-art.dom.test.ts`. The Board stays closed to players. Art-director review is run by the coordinator before the merge.
 
+After the art review: the fire ring is an ember floor composed at run time from the installed fire art, the picked square has a gold frame, contests carry a crossed-swords badge, the board keeps an 18 px margin at 720 high, player two's faces sit on a paler backing, and the board repaints before the result card. Test for the last drawing changes: `src/game/scenes/board-textures.dom.test.ts`.
+
 The faint 1 px steps in earlier shots are not in the Board code: the 1920x1080 backing store and a 1920x1080 screenshot show straight grid lines, and only the 1280x720 screenshot (a 1.5x downscale by the browser) shows lines stepping by 1 px.

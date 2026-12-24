@@ -50,12 +50,13 @@ export function faceTexture(textures: Phaser.Textures.TextureManager, portrait: 
   ctx.save();
   ctx.clip();
   const back = ctx.createRadialGradient(size / 2, size * 0.42, size * 0.05, size / 2, size / 2, size * 0.62);
-  back.addColorStop(0, mix(element, 0xf4ecd8, 0.45));
-  back.addColorStop(1, mix(element, 0x0a0806, 0.6));
+  // Player two's creatures sit on a pale backing and are drawn larger: dark art inside a deep side colour reads as mud.
+  back.addColorStop(0, mix(element, 0xf4ecd8, side === 1 ? 0.85 : 0.45));
+  back.addColorStop(1, side === 1 ? mix(element, 0xf4ecd8, 0.5) : mix(element, 0x0a0806, 0.6));
   ctx.fillStyle = back;
   ctx.fillRect(0, 0, size, size);
   ctx.imageSmoothingQuality = 'high';
-  const scale = (size * 1.02) / Math.max(box.w, box.h);
+  const scale = (size * (side === 1 ? 1.17 : 1.02)) / Math.max(box.w, box.h);
   ctx.drawImage(img, box.x, box.y, box.w, box.h, (size - box.w * scale) / 2, (size - box.h * scale) / 2, box.w * scale, box.h * scale);
   outlinePath(ctx, side, size);
   ctx.strokeStyle = mix(element, 0x0a0806, 0.05);

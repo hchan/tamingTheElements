@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD_SIZE, bandOf, newBoard } from '../../core';
 import { moveCursor, newCursor, select } from './board-cursor';
-import { bandLabel, cellRect, layoutBoard } from './board-layout';
+import { bandLabel, cellRect, layoutBoard, screenBoard } from './board-layout';
 
 describe('board layout', () => {
   const l = layoutBoard(1280, 720, undefined, 20);
@@ -54,6 +54,13 @@ describe('board layout', () => {
       }
     }
     expect(found).toBe(true);
+  });
+
+  it('keeps about 18 px of the 720-high screen clear above and below the board, at any resolution', () => {
+    expect(screenBoard(1280, 720)).toMatchObject({ cell: 76, board: { y: 18, h: 684 } });
+    expect(screenBoard(1920, 1080)).toMatchObject({ cell: 114, board: { y: 27, h: 1026 } });
+    const cur = newCursor(2, 3);
+    expect(screenBoard(1280, 720, cur).cells.filter((c) => c.cursor)).toHaveLength(1);
   });
 
   it('is deterministic and rejects off-board lookups', () => {

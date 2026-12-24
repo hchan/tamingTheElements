@@ -6,9 +6,9 @@ import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
-import type { DrawPoint } from '../app/board-draw';
+import type { DrawItem, DrawPoint } from '../app/board-draw';
 import { heroPortrait, pieceLabels } from '../app/board-piece-label';
-import { paintItems, PieceLabelPool } from './board-paint';
+import { paintItems, paintOverlay, PieceLabelPool } from './board-paint';
 import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { nthPad } from '../input/gamepad';
@@ -34,6 +34,8 @@ export class Board extends Phaser.Scene {
   /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
   private points: readonly DrawPoint[] | undefined;
   private gfx: Phaser.GameObjects.Graphics | undefined;
+  /** Above the tokens and the cursor: the picked square's frame and the contest badges. */
+  private overGfx: Phaser.GameObjects.Graphics | undefined;
   private labels: PieceLabelPool | undefined;
   private art: BoardArt | undefined;
   private cardGfx: Phaser.GameObjects.Graphics | undefined;
@@ -123,6 +125,7 @@ export class Board extends Phaser.Scene {
     this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
     this.cardGfx = this.add.graphics().setDepth(5);
+    this.overGfx = this.add.graphics().setDepth(3);
     this.art = new BoardArt(this);
     const k = resolutionOf(this);
     this.caption = this.add.text(0, 0, '', hudStyle(18 * k));
@@ -180,9 +183,7 @@ export class Board extends Phaser.Scene {
     const input = aiInput ?? { held: this.keys.held, pressed, pad: polled.pad };
     const { items, held, line, fight, pending } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
     if (this.heldText !== undefined && this.caption !== undefined) this.art?.layout(this.scale.width, this.scale.height, this.heldText, this.caption);
-    paintItems(this.gfx, items, this.model.cursor.selected);
-    this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces));
-    this.heldText?.setText((held ?? '').replace(': ', ':\n'));
+    this.paint(items, held);
     this.drawBanner(time);
     if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined ? [] : [true]));
     if (fight !== undefined) {
@@ -192,6 +193,22 @@ export class Board extends Phaser.Scene {
       this.events.emit('board-fight', { fight, pending });
       this.runFight(fight, pending).catch((e: unknown) => { this.failFight(e); });
     }
+  }
+
+  private paint(items: readonly DrawItem[], held: string | undefined): void {
+    if (this.model === undefined || this.gfx === undefined || this.overGfx === undefined) return;
+    const { selected } = this.model.cursor;
+    paintItems(this.gfx, items, selected);
+    paintOverlay(this.overGfx, items, selected);
+    this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces, selected));
+    this.heldText?.setText((held ?? '').replace(': ', ':\n'));
+  }
+
+  /** Draws the board as it now stands, with no input, so the result card does not cover the frame from before the fight. */
+  private repaint(): void {
+    if (this.model === undefined) return;
+    const { items, held } = frameStep(this.model, { held: [], pressed: [], nowMs: 0, width: this.scale.width, height: this.scale.height, points: this.points });
+    this.paint(items, held);
   }
 
   /** Shows the banner once when a side takes all six power points; it fades out by itself. */
@@ -254,6 +271,7 @@ export class Board extends Phaser.Scene {
     const event = finishFight(this.model.run, move, attackerWins, browserTourStorage());
     this.model.cursor = cancel(this.model.cursor); // the turn is over: no selection is left for the other side
     this.events.emit('board-line', boardLine(event));
+    this.repaint();
     if (fight !== undefined && mover !== undefined && event.kind !== 'step') {
       this.showCard(boardResultCard(event, {
         attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
@@ -303,6 +321,8 @@ export class Board extends Phaser.Scene {
     this.labels?.destroy();
     this.labels = undefined;
     this.gfx?.destroy();
+    this.overGfx?.destroy();
+    this.overGfx = undefined;
     this.flashGfx?.destroy();
     this.flashGfx = undefined;
     this.flashBand = this.flashAt = undefined;

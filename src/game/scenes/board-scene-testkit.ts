@@ -9,8 +9,10 @@ const chain = <T extends object>(o: T): T => { for (const k of ['setOrigin', 'se
 
 /** Graphics stand-in with every call the Board's painting makes. */
 export function gfxStub() {
-  const g = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), fillEllipse: vi.fn(), strokeEllipse: vi.fn(), fillCircle: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fillPath: vi.fn(), strokePath: vi.fn(), destroy: vi.fn(), setDepth: () => g };
-  return g;
+  const g = { clear: vi.fn(), fillStyle: vi.fn(), fillRect: vi.fn(), lineStyle: vi.fn(), strokeRect: vi.fn(), fillEllipse: vi.fn(), strokeEllipse: vi.fn(), fillCircle: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fillPath: vi.fn(), strokePath: vi.fn(), destroy: vi.fn() };
+  const withDepth = Object.assign(g, { setDepth: vi.fn<(depth: number) => typeof g>() });
+  withDepth.setDepth.mockReturnValue(withDepth);
+  return withDepth;
 }
 
 /** Image stand-in; `key` is the last texture it was given. */

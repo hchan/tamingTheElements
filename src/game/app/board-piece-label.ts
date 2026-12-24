@@ -1,6 +1,6 @@
 import { type BoardElement, type BoardState } from '../../core';
 import manifest from '../assets/manifest.generated.json';
-import { BAND_COLORS, SIDE_COLORS, type DrawItem } from './board-draw';
+import { BAND_COLORS, SIDE_COLORS, tokenScale, type DrawItem } from './board-draw';
 
 /** What one board piece shows (view data only, no Phaser): the hero's installed portrait, or its short name in a colour that contrasts with the side colour when the art is missing. */
 export interface PieceLabel {
@@ -50,8 +50,8 @@ export function elementRingColor(element: BoardElement): number {
   return BAND_COLORS[element];
 }
 
-/** One label per piece item of the draw list. */
-export function pieceLabels(items: readonly DrawItem[], pieces: BoardState['pieces']): PieceLabel[] {
+/** One label per piece item of the draw list; `selected` is the picked piece id, drawn larger. */
+export function pieceLabels(items: readonly DrawItem[], pieces: BoardState['pieces'], selected = -1): PieceLabel[] {
   const out: PieceLabel[] = [];
   for (const it of items) {
     if (it.kind !== 'piece') continue;
@@ -60,7 +60,7 @@ export function pieceLabels(items: readonly DrawItem[], pieces: BoardState['piec
     const portrait = heroPortrait(p.hero.id)?.key;
     out.push({
       pieceId: it.pieceId, cx: it.rect.x + it.rect.w / 2, cy: it.rect.y + it.rect.h / 2, side: it.side,
-      text: heroAbbrev(p.hero.id), color: labelColor(it.side), ring: elementRingColor(p.hero.element), size: Math.min(it.rect.w, it.rect.h) * 0.9,
+      text: heroAbbrev(p.hero.id), color: labelColor(it.side), ring: elementRingColor(p.hero.element), size: Math.min(it.rect.w, it.rect.h) * 0.9 * tokenScale(it.side, it.pieceId === selected),
       ...(portrait === undefined ? {} : { portrait }),
     });
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { legalMoves, type Move, type Piece } from '../../core';
 import { newCursor } from './board-cursor';
-import { cellRect, layoutBoard } from './board-layout';
+import { cellRect, screenBoard } from './board-layout';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from './board-frame';
 import { reachSquares } from './board-reach';
 import { newBoardRun } from './board-run';
@@ -70,7 +70,7 @@ describe('frameStep', () => {
     const r = frameStep(m, { ...base, held: [], pressed: ['KeyR', 'KeyX'], nowMs: 0 });
     const cursors = r.items.filter((i) => i.kind === 'cursor');
     expect(cursors).toHaveLength(1);
-    expect(cursors[0]?.rect).toEqual(cellRect(layoutBoard(W, H), 3, 2));
+    expect(cursors[0]?.rect).toEqual(cellRect(screenBoard(W, H), 3, 2));
     expect(r.line).toBeUndefined();
   });
 
