@@ -53,7 +53,7 @@ describe('every screen button has an accessible name', () => {
     const host = document.createElement('div');
     document.body.append(host);
     helpScreen().mount(host);
-    await vi.waitFor(() => { expect(host.querySelectorAll('button').length).toBe(12); });
+    await vi.waitFor(() => { expect(host.querySelectorAll('button').length).toBe(14); });
     expect(unnamed(host)).toEqual([]);
   });
 

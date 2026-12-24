@@ -29,7 +29,7 @@ describe('helpScreen (DOM)', () => {
     helpScreen().mount(root);
     const nav = root.querySelector('nav.helpJump');
     expect(nav?.classList.contains('helpJumpGrid')).toBe(true);
-    expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(6);
+    expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(7);
     // Dom tests run under Node; the specifier is a variable so the browser tsconfig never needs @types/node.
     // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
     const fsSpecifier = 'node:fs';
@@ -132,6 +132,7 @@ describe('helpScreen (DOM)', () => {
       'Choosing your heroes',
       'Moves',
       'Ways to play',
+      'The Board',
       'Reading the arena',
     ]);
     const target = document.getElementById(HELP_CONTROLS_HEADING_ID) as HTMLElement;
@@ -245,21 +246,21 @@ describe('helpScreen (DOM)', () => {
     expect(row?.querySelector('td')?.textContent).toBe('V');
   });
 
-  it('has six collapsible sections with the planned defaults, ids and Back to top buttons', () => {
+  it('has seven collapsible sections with the planned defaults, ids and Back to top buttons', () => {
     const root = document.createElement('div');
     document.body.append(root);
     helpScreen().mount(root);
     const secs = [...root.querySelectorAll('section')];
-    expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false, false]);
-    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', HELP_CONTROLS_HEADING_ID, 'helpMovesHeading']) {
+    expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false, false, false]);
+    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', HELP_CONTROLS_HEADING_ID, 'helpMovesHeading', 'helpBoardHeading']) {
       const h = document.getElementById(id);
       expect(h?.tagName).toBe('H2');
       expect(h?.closest('section')?.getAttribute('aria-labelledby')).toBe(id);
       expect(h?.parentElement?.tagName).toBe('SUMMARY');
     }
-    expect(root.querySelectorAll('button.helpTop')).toHaveLength(6);
+    expect(root.querySelectorAll('button.helpTop')).toHaveLength(7);
     const names = [...root.querySelectorAll('button.helpTop')].map((b) => b.getAttribute('aria-label'));
-    expect(new Set(names).size).toBe(6);
+    expect(new Set(names).size).toBe(7);
     for (const n of names) expect(n?.startsWith('Back to top')).toBe(true);
     expect(root.querySelectorAll('a.menuLink')).toHaveLength(2);
   });
