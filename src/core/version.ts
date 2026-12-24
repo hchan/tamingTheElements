@@ -515,5 +515,7 @@
  *    Re-record reason: Gnarlroot go-live; Arcade behaviour changes on purpose, so Arcade goldens and the Arcade baselines are re-recorded; balance measured GO first (1v1 16 seeds max move 2.2 pp treenoc, 2v2 8 seeds max 3.2 pp brazgor, stalemates and timeouts unchanged, ideas/done/signature-slot3-treenoc.md); Classic goldens change only in the simVersion header.
  * 176: Arcade only (Classic hashes unchanged). Resonance Chime goes live (signature-slot3-echo): `RESONANCE_CHIME_ENABLED`, `ARCADE_AI_CHIME_ON` and `ARCADE_AI_CHIME_ESCAPE_ON` flip to true, so Echo's slot-3 Gust rings twice (CHIME_DAMAGE 9 each, second ring 1.5x wider after 50 ticks), cooldown CHIME_COOLDOWN_TICKS 800, and the scripted AI plants it and steps out of ring 2. No state layout change.
  *    Re-record reason: Echo Resonance Chime goes live at 9 dmg / 800 cd, measured GO (ideas/done/echo-chime-9-800-2v2-64-seeds-1223.md, echo-chime-remeasure-9-800-8-700.md); Arcade goldens and baselines are re-recorded; Classic goldens change only in the simVersion header.
+ * 177: Arcade only (Classic hashes unchanged). Stone Husk goes live (signature-slot3-rokcore): `STONE_SHELL_ENABLED` and `ARCADE_AI_SHELL_ON` flip to true, so Rokcore's slot-3 Spike is a shell that follows its owner, ends foe shots and breaks at SHELL_HP 40 (SHELL_LIFE_TICKS 300, cooldown SHELL_COOLDOWN_TICKS 650), and the scripted AI plants it on an incoming shot. No state layout change.
+ *    Re-record reason: Stone Husk go-live (signature-slot3-rokcore): 1v1 +3.6 pp, 2v2 +0.6 pp at 64 seeds; Arcade goldens and baselines are re-recorded; Classic goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 176;
+export const SIM_VERSION = 177;
