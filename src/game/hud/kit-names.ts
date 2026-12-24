@@ -4,7 +4,7 @@ import {
   CHIME_OWNER, DEVIL_OWNER, FLUTTER_OWNER, GNARL_OWNER, GNARLROOT_ENABLED, SHELL_OWNER, STONE_SHELL_ENABLED,
 } from '@core/index';
 /**
- * Kit-specific words for the action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
+ * Kit-specific words for the action bar (ideas/done/action-bar-rethink-hero-kits.md, presentation slice): each hero's two ability
  * boxes wear the ability's own name and the Trap box wears the trap its element really plants, instead of the generic Attack, Special
  * and Trap. Display only: the sim is untouched, and every name is one the Guide already shows (`ABILITY_NAMES`, `TRAP_NAMES`).
  */
