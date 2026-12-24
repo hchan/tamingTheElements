@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: high
 class: process
 added: 2026-12-23
@@ -23,4 +23,4 @@ tests/repo/balance-pc.test.ts (command shape, baseline path mapping, dirty tree 
 
 ## Outcome
 
-PLACEHOLDER
+Timing, `--ruleset arcade --seeds 4` (2026-12-23, one run each, estimate not a benchmark): Mac `balance:compare` 184 s wall (rc 1, balance beyond tolerance at 4 seeds, as expected); `balance:pc` 289 s wall from submit to result, which includes queueing behind a busy unit lane (PC was "unit busy" at submit) and the report fetch. Ratio PC/Mac 1.57. So a one-off short run is not faster on the PC; the gain is moving the CPU load off the Mac (about 3 min of 1 core here, far more for full/2v2 runs). The two reports' `current` blocks (win rates, params, style summary) are byte-identical (JSON.stringify equal), so the PC run is deterministic against the Mac. Tests: tests/repo/balance-pc.test.ts. offload-routes.json not flipped. No `--lane short` (a gate job must use the unit lane, 25 min cap).
