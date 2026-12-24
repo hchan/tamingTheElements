@@ -93,6 +93,21 @@ function probeProcs(timeout?: number): ProcCwd[] {
   return parseLsofCwd(run('lsof', ['-a', '-d', 'cwd', '-Fpcn'], timeout)).filter((p) => existsSync(p.cwd));
 }
 
+const lsofCwd = (): string => execFileSync('lsof', ['-a', '-d', 'cwd', '-Fpcn'], { encoding: 'utf8', timeout: 20_000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+
+/** `probeProcs` for callers that must not read a failure as "nothing runs": undefined when lsof is missing or killed (no exit status), or lists
+ * no cwd at all (a working scan lists at least this process). A non-zero exit with a listing is a warning and counts. */
+export function scanProcCwds(exec: () => string = lsofCwd): ProcCwd[] | undefined {
+  let text: string;
+  try { text = exec(); } catch (e) {
+    const err = e as { status?: number | null; stdout?: string };
+    if (typeof err.status !== 'number') return undefined;
+    text = err.stdout ?? '';
+  }
+  const procs = parseLsofCwd(text).filter((p) => existsSync(p.cwd));
+  return procs.length > 0 ? procs : undefined;
+}
+
 /** CLI half, called by pool-check.ts. Returns the exit code (always 0). */
 export function runLive(lockRoot: string, now: number): number {
   const procs = probeProcs();
