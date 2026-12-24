@@ -62,6 +62,23 @@ describe('wireVsMontage', () => {
   });
 });
 
+describe('wireVsMontage card', () => {
+  it('names both leads with their art after the heading, reduced motion too, and cancel removes it', () => {
+    const host = document.createElement('div');
+    const node = document.createElement('h1');
+    host.append(node);
+    const off = wireVsMontage(node, SIN, PAX, { stage: '', montage: fakeScheduler(), reducedMotion: () => true });
+    expect([...host.querySelectorAll('.montageName')].map((n) => n.textContent)).toEqual(['Sindarosa', 'Pax']);
+    expect([...host.querySelectorAll('.montageElement')].map((n) => n.textContent)).toEqual(['fire', 'earth']);
+    expect([...host.querySelectorAll<HTMLImageElement>('.montageArt')].map((i) => i.getAttribute('src'))).toEqual([
+      '/assets/img/map/sindarosaLarge.png',
+      '/assets/img/map/paxLarge.png',
+    ]);
+    off();
+    expect(host.querySelector('.montageVs')).toBeNull();
+  });
+});
+
 describe('wireMatchEndMontage', () => {
   it('plays backdrop then intro in order', () => {
     const s = fakeScheduler();
