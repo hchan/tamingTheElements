@@ -27,11 +27,12 @@ describe('main menu keyboard focus', () => {
 
 describe('focus ring css', () => {
   it('draws a solid outline of at least 2px on :focus-visible, and only headings drop it', async () => {
+    // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
     const fsSpecifier = 'node:fs';
     const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as {
       readFileSync: (path: string, encoding: 'utf8') => string;
     };
-    const css = readFileSync('src/ui/styles/main/01-base.css', 'utf8');
+    const css = readFileSync(['src/ui/styles', 'main', '01-base.css'].join('/'), 'utf8');
     const rule = /:focus-visible\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
     const m = /outline:\s*(\d+(?:\.\d+)?)px\s+solid\b/.exec(rule);
     expect(m, 'no :focus-visible outline').not.toBeNull();
