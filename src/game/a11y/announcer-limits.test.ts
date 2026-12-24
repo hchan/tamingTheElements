@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HEALED } from '../fx/heal-fx';
 import { ANNOUNCER_HISTORY_CAP, Announcer, FAST_ANNOUNCE_GAP_MS, LowHealthWatch, announcerOptionsFor, withHistory, type Announcement } from './announcer';
 
 const line = (key: string, extra: Partial<Announcement> = {}): Announcement => ({ key, text: key, important: false, ...extra });
@@ -110,5 +111,45 @@ describe('withHistory (test-hook record of spoken lines)', () => {
     t = 100;
     a.flush();
     expect(log).toEqual(['p', 'q']);
+  });
+});
+
+describe('a steady heal (a water patch heals every second)', () => {
+  it('is read once, not every repeat window, and again after a quiet window', () => {
+    const { a, said, at } = rig();
+    for (let t = 0; t <= 20_000; t += 1000) { at(t); a.say(HEALED); a.flush(); }
+    expect(said).toEqual([HEALED.text]);
+    at(25_999);
+    a.say(HEALED);
+    expect(said).toEqual([HEALED.text]);
+    at(31_999);
+    a.say(HEALED);
+    expect(said).toEqual([HEALED.text, HEALED.text]);
+  });
+  it('waits in the queue once, however many heals land behind another line', () => {
+    const { a, said, at } = rig();
+    a.say(line('p'));
+    a.say(HEALED);
+    a.say(HEALED);
+    at(1000);
+    a.say(HEALED);
+    expect(a.queued).toEqual([HEALED.text]);
+    at(1500);
+    a.flush();
+    at(3000);
+    a.flush();
+    expect(said).toEqual(['p', HEALED.text]);
+  });
+  it('is queued again when the queue cap dropped it before it was ever read', () => {
+    const { a, at } = rig({ maxQueue: 1 });
+    a.say(line('p'));
+    a.say(HEALED);
+    a.say(line('q'));
+    expect(a.queued).toEqual(['q']);
+    at(1500);
+    a.flush();
+    at(2000);
+    a.say(HEALED);
+    expect(a.queued).toEqual([HEALED.text]);
   });
 });
