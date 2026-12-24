@@ -52,6 +52,12 @@ export interface BoardCardLayout {
   readonly lines: readonly string[];
 }
 
+/** The panel as tall as its drawn text plus `pad` above and below, on the same centre, so no empty strip is left under the text. */
+export function fitCard(rect: BoardCardLayout['rect'], textHeight: number, pad: number): BoardCardLayout['rect'] {
+  const h = Math.ceil(textHeight + 2 * pad);
+  return { ...rect, y: Math.floor(rect.y + (rect.h - h) / 2), h };
+}
+
 /** A centred panel of at most `maxW` x `maxH` in a view of `width` x `height`; the fight card and the end card share it. */
 export function cardPanel(maxW: number, maxH: number, width: number, height: number, lines: readonly string[]): BoardCardLayout {
   const w = Math.min(maxW, width);

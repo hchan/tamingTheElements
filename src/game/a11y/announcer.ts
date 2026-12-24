@@ -262,8 +262,11 @@ export class Announcer {
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
   private queue: Announcement[] = [];
-  /** The Board square last read out, so going back to it is silent only while it is still the newest one heard. */
-  private lastCursor: { readonly text: string; readonly at: number } | undefined;
+  /**
+   * The Board square last read out, so going back to it is silent only while it is still the newest one heard. Told apart by
+   * key, which names the square: two empty squares of one element read the same, and each must be heard.
+   */
+  private lastCursor: { readonly key: string; readonly at: number } | undefined;
   private readonly minGap: number;
   private readonly repeat: number;
   private readonly maxQueue: number;
@@ -289,7 +292,7 @@ export class Announcer {
     if (!a.important && isBoardCursorLine(a.text)) {
       // The cursor has left the waiting square, whether or not the new one is read.
       this.queue = this.queue.filter((q) => !isBoardCursorLine(q.text));
-      if (this.lastCursor?.text === a.text && t - this.lastCursor.at < this.repeat) return;
+      if (this.lastCursor?.key === a.key && t - this.lastCursor.at < this.repeat) return;
     } else if (!a.important && !isBoardMoveLine(a.text) && prev !== undefined && t - prev < this.repeat) {
       // (A Board move line repeats word for word when one hero moves twice to the same kind of square: a new move, not a repeat.)
       return;
@@ -297,8 +300,8 @@ export class Announcer {
     if (a.important) {
       // Lines still waiting (e.g. a capture on the same tick as the win) are folded in, so none is lost.
       const waiting = this.queue.map((q) => q.text);
-      const square = waiting.find(isBoardCursorLine);
-      if (square !== undefined) this.lastCursor = { text: square, at: t };
+      const square = this.queue.find((q) => isBoardCursorLine(q.text));
+      if (square !== undefined) this.lastCursor = { key: square.key, at: t };
       this.queue = [];
       this.send({ ...a, text: [...waiting, a.text].join(' ') }, t);
       return;
@@ -338,7 +341,7 @@ export class Announcer {
   private send(a: Announcement, t: number): void {
     this.lastSent = t;
     this.lastByKey.set(a.key, t);
-    if (isBoardCursorLine(a.text)) this.lastCursor = { text: a.text, at: t };
+    if (isBoardCursorLine(a.text)) this.lastCursor = { key: a.key, at: t };
     this.speak(a.text, a.important);
   }
 }

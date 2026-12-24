@@ -49,6 +49,8 @@ test('Versus with Board ticked opens the Board scene, the result card shows boar
   expect(axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
   await expect(page.locator('.vsHints')).toBeHidden();
   await expect(page.locator('#arcadeStart')).toHaveText('Start');
+  // The computer level is the one choice a board game keeps.
+  await expect(page.getByRole('radio', { name: 'Hard' })).toBeEnabled();
   await shot(page, 'versus-ticked');
   await page.locator('#arcadeStart').click();
 

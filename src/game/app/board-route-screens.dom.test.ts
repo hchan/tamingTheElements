@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { ARCADE_RACES } from './arcade-pick';
 
-const h = vi.hoisted(() => ({ boards: [] as number[], fresh: [] as (boolean | undefined)[], fights: 0 }));
+const h = vi.hoisted(() => ({ boards: [] as number[], fresh: [] as (boolean | undefined)[], levels: [] as (string | undefined)[], fights: 0 }));
 
 vi.mock('phaser', () => ({ default: { Scene: class { constructor(public key: string) {} } } }));
 vi.mock('./board-open', () => ({
-  launchBoard: (_b: HTMLElement, seed: number, o: { fresh?: boolean }) => {
+  launchBoard: (_b: HTMLElement, seed: number, o: { fresh?: boolean; level?: string }) => {
+    h.levels.push(o.level);
     h.boards.push(seed);
     h.fresh.push(o.fresh);
   },
@@ -35,6 +36,7 @@ let host: HTMLElement;
 beforeEach(() => {
   h.boards.length = 0;
   h.fresh.length = 0;
+  h.levels.length = 0;
   h.fights = 0;
   host = document.createElement('div');
   document.body.append(host);
@@ -95,6 +97,26 @@ describe('Versus start routing', () => {
     tickBoard(true);
     submit();
     expect(h.boards).toEqual([7]);
+  });
+
+  it('starts the Board at the chosen AI level, also with an empty hero slot, and remembers it', () => {
+    mountVersus();
+    const choose = (id: string, value: string): void => {
+      const s = host.querySelector(id) as HTMLSelectElement;
+      s.value = value;
+      s.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    choose('#arcadePlayer', '');
+    choose('#arcadeLevel', 'hard');
+    tickBoard(true);
+    submit();
+    expect(h.levels).toEqual(['hard']);
+    unmountArcade();
+    mountVersus();
+    expect((host.querySelector('#arcadeLevel') as HTMLSelectElement).value).toBe('hard');
+    choose('#arcadeLevel', 'normal'); // the remembered pick is module state, so put it back
+    tickBoard(true);
+    submit();
   });
 
   it('Escape on the Board goes back to the menu', () => {
