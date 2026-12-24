@@ -117,21 +117,21 @@ describe('elementalNotice', () => {
     expect(elementalNotice(true, 100, undefined)).toBe('No element ability for this hero');
   });
 
-  // Kinds: 1 fire (Ember, 1 orb), 2 water (Freeze, 2), 3 earth (Stoneskin, 1), 4 air (Gale, 2).
+  // Kinds: 1 fire (Ember, 1 orb), 2 water (Freeze, 2), 3 earth (Stoneskin, 1), 4 air (Gale, 1).
   const ready = (name: string, kind: number) => ({ name, kind, readyTick: 0 });
 
   it('with magic on, says how many orbs a press short of them needs; water is Freeze', () => {
     expect(elementalNotice(true, 0, ready('Ember', 1), 999)).toBe('Ember needs 1 orb');
     expect(elementalNotice(true, 0, ready('Cleanse', 2), 1999)).toBe('Freeze needs 2 orbs');
     expect(elementalNotice(true, 0, ready('Stoneskin', 3), 0)).toBe('Stoneskin needs 1 orb');
-    expect(elementalNotice(true, 0, ready('Gale', 4), 1000)).toBe('Gale needs 2 orbs');
+    expect(elementalNotice(true, 0, ready('Gale', 4), 999)).toBe('Gale needs 1 orb');
   });
 
   it('with magic on, says nothing when the pool pays the cost', () => {
     expect(elementalNotice(true, 0, ready('Ember', 1), 1000)).toBeUndefined();
     expect(elementalNotice(true, 0, ready('Cleanse', 2), 2000)).toBeUndefined();
     expect(elementalNotice(true, 0, ready('Stoneskin', 3), 1000)).toBeUndefined();
-    expect(elementalNotice(true, 0, ready('Gale', 4), 3000)).toBeUndefined();
+    expect(elementalNotice(true, 0, ready('Gale', 4), 1000)).toBeUndefined();
   });
 
   it('names the cooldown before the orbs, as the sim checks them, and calls water Freeze only with magic on', () => {
