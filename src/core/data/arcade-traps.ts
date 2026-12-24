@@ -258,13 +258,13 @@ export const CHIME_LIFE_TICKS = 150;
 export const CHIME_COOLDOWN_TICKS = 800;
 
 /**
- * Stone Shell (Rokcore slot 3, ideas/brainstorm/signature-slot3-rokcore.md; live since SIM_VERSION 163). Flag on: Rokcore's
+ * Stone Shell (Rokcore slot 3, ideas/done/signature-slot3-rokcore.md; live since SIM_VERSION 163). Flag on: Rokcore's
  * Spike (TrapKind.spike, unchanged kind) becomes a shell that deals no damage, follows its owner SHELL_FRONT_PX ahead along the owner's facing
  * once armed, and ends every foe shot that overlaps it (`projectileBlocked`). It breaks (TrapReason.broken) once blocked shots have dealt
  * SHELL_HP damage, else expires SHELL_LIFE_TICKS after arming; cooldown SHELL_COOLDOWN_TICKS, one live shell per team. The remaining hp is
  * stored in the slot's `armAt` as -hp (an armed shell never reads it as a time). Estimates.
  */
-export const STONE_SHELL_ENABLED = false;
+export const STONE_SHELL_ENABLED = true;
 export const SHELL_OWNER = 'rokcore';
 export const SHELL_HP = 40;
 export const SHELL_LIFE_TICKS = 300;

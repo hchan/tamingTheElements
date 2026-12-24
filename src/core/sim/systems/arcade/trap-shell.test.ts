@@ -66,9 +66,9 @@ function shotOn(w: SimWorld, dmg: number): number {
   return id;
 }
 
-describe('Stone Shell (Rokcore slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(STONE_SHELL_ENABLED).toBe(false);
+describe('Stone Shell (Rokcore slot 3, live since SIM_VERSION 177)', () => {
+  it('ships live', () => {
+    expect(STONE_SHELL_ENABLED).toBe(true);
   });
 
   it('flag on: arms with life 300, cooldown 650 and hp 40', () => {
@@ -104,12 +104,12 @@ describe('Stone Shell (Rokcore slot 3, dark flag)', () => {
     expect(sink.events.some((e) => e.kind === SimEventKind.trapTriggered && e['reason'] === TrapReason.broken)).toBe(true);
   });
 
-  it('flag off: shots pass, no shell, hash equals the no-flag run', () => {
+  it('flag off: shots pass, no shell, and the state differs from the live default run (the default is now on)', () => {
     const w = duel();
     plant(w, false);
     const x = duel();
     plant(x);
-    expect(hash(w.state)).toBe(hash(x.state));
+    expect(hash(w.state)).not.toBe(hash(x.state));
     expect(shellBlocks(w.state, new EventSink(0), shotOn(w, 40), false)).toBe(false);
   });
 });
