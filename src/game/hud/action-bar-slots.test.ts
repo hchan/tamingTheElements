@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { BAR_Y, MIRROR_SIDE, mirrorSlots, shortLabels, ELEMENTAL_LABEL, TRAP_LABEL, elementIcon, ACTION_ICON, MIRROR_Y, fitTextScale, elementalNote, trapNote, CAPTURE_NOTICE_TICKS, SLOT_SIDE, buildSlots, captureHint, commandAt, cooldownProgress, cooldownSweep, labelsFromBindings } from './action-bar';
+import { BAR_Y, MIRROR_SIDE, mirrorSlots, shortLabels, ELEMENTAL_LABEL, TRAP_LABEL, elementIcon, ACTION_ICON, MIRROR_Y, fitTextScale, elementalNote, trapNote, CAPTURE_NOTICE_TICKS, SLOT_SIDE, ELEMENT_TINT, slotTip, buildSlots, captureHint, commandAt, cooldownProgress, cooldownSweep, labelsFromBindings } from './action-bar';
 import { bindSteal, DEFAULT_BINDINGS } from '../platform/input/bindings';
-import { bar } from './action-bar-testkit';
+import { arc, bar } from './action-bar-testkit';
 
 describe('Trap slot', () => {
   const t = { readyTick: 100, cooldownTicks: 500, count: 1, max: 2 };
@@ -180,5 +180,26 @@ describe('Slot text fit', () => {
     expect(trap?.note).toBe('Trap 0/2');
     expect(el?.note).toBe('Ember');
     expect(el?.x).not.toBe(trap?.x);
+  });
+});
+
+describe('a void hero\'s Remove box (magic on)', () => {
+  const remove = { name: 'Remove', kind: 5, readyTick: 0, cooldownTicks: 100, activeUntil: 0 };
+  const trap = { readyTick: 0, cooldownTicks: 500, count: 0, max: 2 };
+  const arcade = { ...arc(), magic: 1000, hero: 'eternal-void' };
+
+  it('reads Remove with the void colour and its own tip', () => {
+    const box = buildSlots(bar({ elemental: remove, trap }), undefined, arcade).find((s) => s.kind === 'elemental');
+    expect([box?.note, box?.element, box?.disabled]).toEqual(['Remove', 5, false]);
+    expect(ELEMENT_TINT[5]).toBe(ELEMENT_TINT[0]);
+    expect(slotTip({ kind: 'elemental', cmd: 0, element: 5 }, true).title).toBe('Remove');
+    expect(slotTip({ kind: 'elemental', cmd: 0, element: 5 }, true).text).toContain('Costs 1 orb of magic.');
+  });
+
+  it('leaves the Trap box as it was without an Element box', () => {
+    const trapBox = (elemental: typeof remove | undefined) => buildSlots(bar({ elemental, trap }), undefined, arcade).find((s) => s.kind === 'trap');
+    const [now, before] = [trapBox(remove), trapBox(undefined)];
+    expect([now?.note, now?.element, now?.trapName]).toEqual([before?.note, before?.element, before?.trapName]);
+    expect(now?.note).toBe('Trap 0/2');
   });
 });
