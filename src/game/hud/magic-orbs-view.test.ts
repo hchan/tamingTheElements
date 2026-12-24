@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { MagicOrbsView, ORB_Y, orbRect, orbY, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
+import { MagicOrbsView, ORB_Y, ORB_RADIUS, orbRect, orbY, orbX, orbsWord, ORB_GAP } from './magic-orbs-view';
 import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
 import { slimBar } from './slim-hud';
 import { magicSeen, needsOrbsNote } from './magic-orbs';
@@ -44,10 +44,13 @@ describe('magic orbs wiring', () => {
 });
 
 interface Counts { gfx: number; text: number; destroyed: number }
-function stubScene(c: Counts): Phaser.Scene {
+type Call = readonly [string, ...unknown[]];
+function stubScene(c: Counts, log: Call[] = []): Phaser.Scene {
   const chain = (): unknown => {
     const o: Record<string, unknown> = { text: '' };
-    for (const m of ['setDepth', 'setOrigin', 'setColor', 'setVisible', 'setPosition', 'clear', 'fillStyle', 'fillCircle', 'lineStyle', 'strokeCircle']) o[m] = () => o;
+    for (const m of ['setDepth', 'setOrigin', 'setColor', 'setVisible', 'setPosition', 'clear', 'fillStyle', 'fillCircle', 'lineStyle', 'strokeCircle', 'slice', 'fillPath']) {
+      o[m] = (...args: unknown[]) => { log.push([m, ...args]); return o; };
+    }
     o['setText'] = (t: string) => { o['text'] = t; return o; };
     o['destroy'] = () => { c.destroyed++; };
     return o;
@@ -72,6 +75,22 @@ describe('MagicOrbsView', () => {
     expect(c.destroyed).toBe(3);
     v.draw([0, 0], false);
     expect(c).toMatchObject({ gfx: 1, text: 2 });
+  });
+});
+
+describe('the filling orb', () => {
+  it('is a pie slice, so a nearly full orb never reads as a full one', () => {
+    const log: Call[] = [];
+    const v = new MagicOrbsView(stubScene({ gfx: 0, text: 0, destroyed: 0 }, log));
+    v.draw([900, 2500], false);
+    const from = -Math.PI / 2;
+    expect(log.filter((c) => c[0] === 'slice')).toEqual([
+      ['slice', orbX(0, 0), ORB_Y, ORB_RADIUS, from, from + 0.9 * 2 * Math.PI, false],
+      ['slice', orbX(1, 2), ORB_Y, ORB_RADIUS, from, from + 0.5 * 2 * Math.PI, false],
+    ]);
+    // Under each filling orb there is only its empty disc: no second circle that could pass for a filled orb.
+    for (const x of [orbX(0, 0), orbX(1, 2)]) expect(log.filter((c) => c[0] === 'fillCircle' && c[1] === x)).toHaveLength(1);
+    expect(log.filter((c) => c[0] === 'fillPath')).toHaveLength(2);
   });
 });
 

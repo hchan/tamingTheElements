@@ -5,7 +5,7 @@ import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import { HUD_FONT } from './hud-ctx';
-import { HUD_LABEL, HUD_NOTICE } from './hud-depths';
+import { HUD_LABEL, HUD_TIP } from './hud-depths';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
 import { castLockOf } from './cast-lock';
@@ -388,7 +388,7 @@ export class ActionBarView extends ActionBarSlotArt {
         fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
-    ).setDepth(HUD_NOTICE);
+    ).setDepth(HUD_TIP);
     const line = `${tip.title}\n${tip.text}`;
     if (this.tipText.text !== line) this.tipText.setText(line);
     const sc = this.box.scale;
