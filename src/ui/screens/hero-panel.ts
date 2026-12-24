@@ -4,6 +4,7 @@ import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
+import { heroFacts } from './hero-facts';
 import { heroLessonBlock, tileDoneChip } from './hero-lesson';
 import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, lifeSpreadHint, type HeroStyle } from './hero-info';
 
@@ -146,7 +147,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   });
   let detailsOpen = false; // the "Details" disclosure is closed until the player opens it, and stays as they left it for the next hero
   const show = (id: CharacterId): void => {
-    const p = heroProfile(id, lifeOf?.(id));
+    const p = heroProfile(id, lifeOf?.(id), heroFacts(id));
     node.textContent = '';
     node.dataset['element'] = p.element;
     void applyBackdrop(node, 'hero', p.element); // decoration only: a failed index fetch leaves the plain panel

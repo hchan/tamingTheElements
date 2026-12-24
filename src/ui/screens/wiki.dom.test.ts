@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { ELEMENTS } from '@core/menu-index';
+import { computeDamage } from '@core/index';
+import { BEATS, ELEMENTS, type Element } from '@core/menu-index';
 import { elementDescription, wikiLines, wikiScreen } from './wiki';
 
 afterEach(() => {
@@ -8,11 +9,23 @@ afterEach(() => {
 });
 
 const LINE =
-  /^(\w+) elementals will do 25% more damage and take 25% less damage from (\w+) elementals\. {2}However, they will do 25% less damage and take 25% more damage from (\w+) elementals\.$/;
+  /^(\w+) elementals will do \d+% more damage and take \d+% less damage from (\w+) elementals\. {2}However, they will do \d+% less damage and take \d+% more damage from (\w+) elementals\.$/;
+
+/** The change, in percent, that the sim's damage rule makes to a hit of 100 from `att` on `def`. */
+const change = (att: Element, def: Element): number =>
+  Math.round(Math.abs(computeDamage({ base: 100, attackerMult: 1, attEl: att, defEl: def, defReductionPct: 0 }) - 100));
 
 describe('elementDescription / wikiLines', () => {
-  it('states strength and weakness with the 25% figure', () => {
-    expect(elementDescription('fire')).toMatch(LINE);
+  it('states strength and weakness with the figures the damage rule gives', () => {
+    for (const self of ELEMENTS.filter((e) => e !== 'void')) {
+      const line = elementDescription(self);
+      expect(line).toMatch(LINE);
+      const strong = BEATS[self] as Element;
+      const weak = ELEMENTS.find((x) => BEATS[x] === self) as Element;
+      const said = [...line.matchAll(/(\d+)% (?:more|less)/g)].map((m) => Number(m[1]));
+      // Do more, take less, do less, take more.
+      expect(said, self).toEqual([change(self, strong), change(strong, self), change(self, weak), change(weak, self)]);
+    }
   });
 
   it('is empty for void and gives every other element exactly one line', () => {

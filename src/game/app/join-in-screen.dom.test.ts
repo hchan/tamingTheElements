@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JOIN_IN_ID, JOIN_KEY, JOIN_IN_TOP_PCT, TIMER_BAND_BOTTOM, canJoinIn, joinInKeyEvent, joinedPick, mountJoinIn } from './join-in-screen';
 import { DEFAULT_PICK, VOID_BOSS } from './arcade-pick';
 import { JOIN_IN_START } from './join-in-model';
+import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
 
 describe('join-in screen', () => {
   it('offers join only in a 1v1 against the AI', () => {
@@ -63,5 +64,20 @@ describe('join-in screen', () => {
     expect((top / 100) * 720).toBeGreaterThanOrEqual(TIMER_BAND_BOTTOM);
     expect(top).toBe(JOIN_IN_TOP_PCT);
     off();
+  });
+  it('never takes a key Player 1 has bound: the fighting-game layout attacks with J, so another Player 2 key joins', () => {
+    setBindings(SF_PRESET_BINDINGS);
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
+    try {
+      expect(host.textContent).toContain('Press to join in (B)');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+      expect(host.textContent).not.toContain('Pick your hero');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b' }));
+      expect(host.textContent).toContain('Pick your hero');
+    } finally {
+      off();
+      setBindings(DEFAULT_BINDINGS);
+    }
   });
 });

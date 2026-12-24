@@ -18,6 +18,8 @@ import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getRecordSetting } from '../platform/record-setting';
+import { playerOneForLocalTwo } from '../input/local-two';
+import { getBindings } from '../platform/input/bindings';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { getCharacter, type CharacterId } from '@core/index';
@@ -72,6 +74,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     current: pickCurrent(lastPick),
     onStart,
     boardOption: BOARD_MENU_OPTION,
+    p1Bindings: playerOneForLocalTwo(getBindings()),
   });
 }
 
@@ -268,7 +271,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id);
-    // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
+    // Join-in from the results: a second player presses the join key, picks a hero, and the rematch starts with them on the AI's side.
     if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });

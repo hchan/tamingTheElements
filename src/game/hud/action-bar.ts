@@ -311,7 +311,9 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
   }
   if (bar.elemental) {
     const e = bar.elemental;
-    const need = arcade?.magic === undefined ? undefined : needsOrbsNote(elementalOrbs(e.kind), arcade.magic);
+    // A locked spell shows its countdown (or "on"); the orb need only once it could be cast.
+    const locked = bar.tick < e.readyTick || bar.tick < e.activeUntil;
+    const need = arcade?.magic === undefined || locked ? undefined : needsOrbsNote(elementalOrbs(e.kind), arcade.magic);
     add({
       kind: 'elemental', cmd: Cmd.elemental, sprite: '', icon: elementIcon(e.kind), touch: arcade ? 'Element' : '', highlight: bar.tick < e.activeUntil,
       disabled: need !== undefined, element: e.kind, progress: cooldownProgress(bar.tick, e.readyTick, e.cooldownTicks), note: need ?? elementalNote(bar.tick, { ...e, name: elementalShown(e.name) }),
@@ -339,7 +341,7 @@ export function keyOrder(slots: ActionSlot[], k?: number): ActionSlot[] {
 /** The Arcade boxes after Trap and Element: the common Cleanse, then Run (when the hero has it). Each is a box and its key-label id. */
 export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotInit, number][] {
   // The common Cleanse (every hero; cmd 0: the key and the touch overlay do the input, like the other Arcade boxes).
-  const need = arcade.magic === undefined ? undefined : needsOrbsNote(CLEANSE_ORBS, arcade.magic);
+  const need = arcade.magic === undefined || arcade.cleanseIn > 0 ? undefined : needsOrbsNote(CLEANSE_ORBS, arcade.magic);
   const out: [SlotInit, number][] = [[{
     kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: need !== undefined,
     progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / (arcade.cleanseTicks ?? CLEANSE_COOLDOWN)), note: need ?? leftNote('Cleanse', arcade.cleanseIn),

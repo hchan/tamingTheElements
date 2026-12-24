@@ -4,11 +4,25 @@ import type { CharacterId } from '@core/menu-index';
 import { TRAP_NAMES } from '@core/menu-index';
 import { SIGNATURE_TRAP_TEXT } from '@core/menu-index';
 import { enabledSignatureHeroes } from './guide-data';
-import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
+import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel, setBindings } from '../../game/platform/input/bindings';
 import { SLOT_KEYS, TRAP_KEY, TRAP_KEY_P2, ELEMENT_ORDER, elementTrapInfo, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
 
 const PLAYABLE = CHARACTERS.slice(0, 14).filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
+
+describe('hero card keys', () => {
+  it('names the keys the player bound, not the defaults', () => {
+    setBindings({ ...DEFAULT_BINDINGS, slot1: ['KeyJ'], slot2: ['Digit2', 'KeyK'], trap: ['KeyP'] });
+    try {
+      const p = heroProfile('sindarosa' as CharacterId);
+      expect(p.abilities.map((a) => a.key)).toEqual(['J', 'K']);
+      expect(p.trap?.key).toBe('P');
+      expect(elementTrapInfo('water')?.key).toBe('P');
+    } finally {
+      setBindings(DEFAULT_BINDINGS);
+    }
+  });
+});
 
 describe('heroesByElement', () => {
   it('groups the playable heroes three per element in water, air, fire, earth order', () => {

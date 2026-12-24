@@ -30,11 +30,13 @@ describe('help controls', () => {
     expect(rows.find((r) => r.action === 'Trap')?.keys).toBe('P or 3');
   });
   it('has the four input sections (no phone Touch table) and never shows forbidden words', () => {
-    const sections = controlSections(DEFAULT_BINDINGS);
-    expect(sections).toHaveLength(4);
-    expect(sections.map((s) => s.title)).not.toContain('Touch');
-    const text = sections.flatMap((s) => [s.title, ...s.rows.flatMap((r) => [r.action, r.keys])]).join(' | ');
-    expect(text).not.toMatch(BANNED);
+    for (const magic of [false, true]) {
+      const sections = controlSections(DEFAULT_BINDINGS, false, magic);
+      expect(sections).toHaveLength(magic ? 5 : 4); // Magic adds its own table
+      expect(sections.map((s) => s.title)).not.toContain('Touch');
+      const text = sections.flatMap((s) => [s.title, ...s.rows.flatMap((r) => [r.action, r.keys])]).join(' | ');
+      expect(text).not.toMatch(BANNED);
+    }
   });
 });
 

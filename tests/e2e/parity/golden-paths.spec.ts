@@ -203,7 +203,7 @@ test.describe('parity golden paths', () => {
     expect(errors).toEqual([]);
   });
 
-  test('6. settings difficulty persists and changes the player max HP', async ({ page }) => {
+  test('6. a saved difficulty survives a Settings save and changes the player max HP', async ({ page }) => {
     const errors = collectErrors(page);
     await page.goto(START);
     await newGameToGarrison(page);
@@ -213,19 +213,17 @@ test.describe('parity golden paths', () => {
     const [casual] = await characters(page, 0);
     await leaveBattle(page);
 
+    // Settings has no difficulty control (only the garrison battles read it): seed Hard, then a Settings save must keep it.
+    await seedViaGameMaster(page, { ...(await storedSave(page)), difficulty: 1.12 });
     await goToHash(page, '#settings');
-    await page.locator('#settingsAdvanced > summary').click();
-    await page.getByLabel('Hard', { exact: true }).check();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await waitForRoute(page, '#main');
     expect((await storedSave(page)).difficulty).toBe(1.12);
     await page.reload();
-    await goToHash(page, '#settings');
-    await page.locator('#settingsAdvanced > summary').click();
-    await expect(page.getByLabel('Hard', { exact: true })).toBeChecked();
 
     await startBattle(page, PRACTICE);
     const [hard] = await characters(page, 0);
+    expect((await storedSave(page)).difficulty, 'the reload kept the saved difficulty').toBe(1.12);
     expect(casual && hard).toBeTruthy();
     expect(hard?.maxHp).toBeCloseTo(((casual?.maxHp ?? 0) * 0.66) / 1.12, 3);
     expect(errors).toEqual([]);

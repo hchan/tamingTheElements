@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { Cmd, RoundPhase, type RenderArcade, type RenderView } from '../../core';
 import type { Announcer } from '../a11y/announcer';
-import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, playerLine, swapRefusalLine, swapSlotOf, twoPlayerSpot, type NoticeSpot } from '../hud/swap-notice';
+import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, cleanseNotice, elementalNotice, playerLine, swapRefusalLine, swapSlotOf, twoPlayerSpot, type NoticeSpot } from '../hud/swap-notice';
 import { readoutTop } from '../hud/bar-groups';
 import { LOGICAL_WIDTH, coreDisplayWidth } from '../boot/viewport';
 import { benchHealNotice } from '../hud/bench-heal-notice';
+import { cleanseClockOf } from '../hud/cleanse-clock';
 import { magicSeen } from '../hud/magic-orbs';
 import { screenBox } from '../hud/screen-box';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -32,8 +33,10 @@ export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** Local two-player: the other player's own line, made at their first one. */
   private otherNotice: SwapNotice | undefined;
-  /** The game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
-  private pendingSwap = -1;
+  /** Per team, the game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
+  private readonly pendingSwap: [number, number] = [-1, -1];
+  /** Local two-player: the other player's hero in control, to see their tag-in. */
+  private otherHero: number | undefined;
   /** True once the match has shown it runs magic (`magicSeen`, as the orbs and the action bar read it). */
   private magicOn = false;
   /** Each player's Super was held while the sim needs the hold: letting go before the cast gets a line. */
@@ -54,6 +57,7 @@ export class SwapFeedback {
 
   /** Shows `line` to `team`'s player and returns it as shown: in local two-player on that player's own spot, naming them. */
   private show(line: string, team: 0 | 1 = this.side()): string {
+    this.watchOtherTagIn(); // first, so a tag-in not yet seen cannot clear this new line
     const shown = this.ctx.bothPlayers?.() === true ? playerLine(team, line) : line;
     const notice = team === this.side() ? this.notice : (this.otherNotice ??= this.newNotice(() => team));
     notice.show(shown, this.ctx.scene.time.now);
@@ -77,7 +81,20 @@ export class SwapFeedback {
   /** A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner. */
   clearOnTagIn(): void {
     this.notice.clear();
-    this.pendingSwap = -1;
+    this.pendingSwap[this.side()] = -1;
+  }
+
+  /** The other player's `clearOnTagIn`: the arena feeds report only the local side's tag-in, so a new hero in control is read here. */
+  private watchOtherTagIn(): void {
+    const arcade = this.ctx.view()?.arcade();
+    const other = this.side() === 0 ? 1 : 0;
+    if (!arcade || this.ctx.bothPlayers?.() !== true || this.magicOf(arcade, other) === undefined) return;
+    const hero = arcade.active(other);
+    if (this.otherHero !== undefined && hero !== this.otherHero) {
+      this.otherNotice?.clear();
+      this.pendingSwap[other] = -1;
+    }
+    this.otherHero = hero;
   }
 
   private side(): 0 | 1 { return this.ctx.side?.() ?? 0; }
@@ -93,35 +110,39 @@ export class SwapFeedback {
   }
 
   /** Arcade: explains a swap press the sim is about to refuse, from the sim's own rules (`RenderArcade.swapBlock`). View only. */
-  noteSwap(swaps: number): void {
+  noteSwap(swaps: number, side: 0 | 1 = this.side()): void {
+    this.watchOtherTagIn();
     const view = this.ctx.view();
     const arcade = view?.arcade();
-    const side = this.side();
     const bar = view?.actionBar(side);
     if (!view || !arcade || !bar) return;
     // A hit-stop skips the swap on this tick but the press is sent again (without another noteSwap), so it is not a refusal
     // yet; arm the busy line anyway (the game tick stands still, so the grace only runs once play resumes).
     if (arcade.frozen) {
-      if (this.pendingSwap < 0) this.pendingSwap = arcade.gameTick;
+      if (this.pendingSwap[side] < 0) this.pendingSwap[side] = arcade.gameTick;
       return;
     }
     const line = swapRefusalLine(arcade.swapBlock(side, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
     if (line !== undefined) {
-      this.show(line);
+      this.show(line, side);
       this.refuseSound();
-    } else if (this.pendingSwap < 0) {
+    } else if (this.pendingSwap[side] < 0) {
       // Only `busy` refuses it (block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather
       // recovery), or a dash, charge or weather cast this same press starts will: if no tag-in follows, say so.
-      this.pendingSwap = arcade.gameTick;
+      this.pendingSwap[side] = arcade.gameTick;
     }
   }
 
   /** A swap the sim has not taken SWAP_BUSY_TICKS game ticks after the press (plus the online input delay; hit-stop does not count): say so. */
   checkBusySwap(gameTick: number | undefined): void {
-    if (gameTick === undefined || !busySwapDue(this.pendingSwap, gameTick, SWAP_BUSY_TICKS + this.ctx.inputDelay())) return;
-    this.pendingSwap = -1;
-    this.show(SWAP_BUSY_LINE);
-    this.refuseSound();
+    this.watchOtherTagIn();
+    if (gameTick === undefined) return;
+    for (const team of [0, 1] as const) {
+      if (!busySwapDue(this.pendingSwap[team], gameTick, SWAP_BUSY_TICKS + this.ctx.inputDelay())) continue;
+      this.pendingSwap[team] = -1;
+      this.show(SWAP_BUSY_LINE, team);
+      this.refuseSound();
+    }
   }
 
   private holdTone(progress: number | undefined): void {
@@ -176,11 +197,22 @@ export class SwapFeedback {
         return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
+      () => this.cleanseLine(arcade, side, magic),
     );
     if (line === undefined) return;
     const shown = this.show(line, side);
     this.ctx.announcer()?.say({ key: `refusal ${shown}`, text: shown, important: false, transient: true });
     this.refuseSound();
+  }
+
+  /** Why a Cleanse press short of orbs does nothing, or undefined (always with magic off). View only. */
+  private cleanseLine(arcade: RenderArcade, team: 0 | 1, magic: number | undefined): string | undefined {
+    const view = this.ctx.view();
+    const bar = view?.actionBar(team);
+    if (!view || !bar || magic === undefined) return undefined;
+    const chord = arcade.benchHealState(team);
+    const lockLeft = cleanseClockOf(view).leftIn(arcade.active(team), bar.tick);
+    return cleanseNotice({ lockLeft, partner: chord.down && chord.hasPartner, supportIn: arcade.supportReadyIn(team) }, magic);
   }
 
   /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */

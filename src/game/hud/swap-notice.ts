@@ -83,6 +83,19 @@ export function elementalNotice(fighting: boolean, tick: number, e: { name: stri
   return spell === undefined || magic === undefined ? undefined : orbsLine(name, spell, magic);
 }
 
+/**
+ * The refusal line for a Cleanse press the team's `magic` cannot pay (undefined with magic off), else undefined. `partner`:
+ * Down is held with a living partner, so the sim casts Partner Cleanse, which also waits for the support pool. As in the
+ * sim, the waits are named before the orbs.
+ */
+export function cleanseNotice(c: { lockLeft: number; partner: boolean; supportIn: number }, magic: number | undefined): string | undefined {
+  if (magic === undefined) return undefined;
+  const spell = c.partner ? MagicSpell.PartnerCleanse : MagicSpell.Cleanse;
+  const short = orbsLine('Cleanse', spell, magic);
+  const wait = Math.max(c.lockLeft, c.partner ? c.supportIn : 0);
+  return short !== undefined && wait > 0 ? `Cleanse ready in ${swapSeconds(wait)}` : short;
+}
+
 /** Left inset (design px) of the line, matching the action bar inset so it never hugs the screen edge (QA r126). */
 export const NOTICE_INSET_X = 24;
 
