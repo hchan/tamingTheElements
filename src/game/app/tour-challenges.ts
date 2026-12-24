@@ -86,7 +86,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
       day
         ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
         : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
-      `Survival: fight one foe after another; the run ends on your first loss. ${survivalBest}`.trim(),
+      `Survival: fight one foe after another; the run ends on your first loss. Life left after a win carries into round 1 of the next fight only; later rounds start full. ${survivalBest}`.trim(),
       ladderLine,
     ],
     actions: [

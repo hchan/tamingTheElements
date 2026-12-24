@@ -15,13 +15,15 @@ export interface Drill {
   readonly goalHits: number;
   /** True when the drill sets the sim's forced hit-stun on the dummy (flag xTrainingHitStun), so it cannot slip out of the combo. */
   readonly forceHitStun?: boolean;
+  /** True when only combos begun after the dummy has attacked count. */
+  readonly needsCounter?: boolean;
 }
 
 export const DRILLS: readonly Drill[] = [
   { id: 'standing3', label: 'Standing 3-hit', dummy: 'stand', goalHits: 3 },
   { id: 'standing5', label: 'Standing 5-hit', dummy: 'stand', goalHits: 5, forceHitStun: true },
   { id: 'guardBreak', label: 'Break the guard', dummy: 'guard', goalHits: 2 },
-  { id: 'counterPunish', label: 'Punish the counter', dummy: 'counter', goalHits: 3 },
+  { id: 'counterPunish', label: 'Punish the counter', dummy: 'counter', goalHits: 3, needsCounter: true },
 ];
 
 export interface DrillProgress {
@@ -38,16 +40,32 @@ export class DrillTracker {
   private best = 0;
   private clears = 0;
 
+  private opening = false;
+  private punishing = false;
+
+  /** The dummy attacked: the next combo is a punish. */
+  countered(): void {
+    this.opening = true;
+  }
+
+  /** A new combo began; it takes the opening, if there is one. */
+  comboStarted(): void {
+    this.punishing = this.opening;
+    this.opening = false;
+  }
+
   /** `undefined` ends the drill; selecting a drill resets its progress. */
   select(drill: Drill | undefined): void {
     this.drill = drill;
     this.best = 0;
     this.clears = 0;
+    this.opening = false;
+    this.punishing = false;
   }
 
   /** Feed a combo readout; `prevHits` is the same combo's hits at the previous report, so a clear counts once per combo. */
   record(c: ComboReadout | undefined, prevHits = 0): DrillProgress {
-    if (this.drill && c) {
+    if (this.drill && c && (!this.drill.needsCounter || this.punishing)) {
       this.best = Math.max(this.best, c.hits);
       if (prevHits < this.drill.goalHits && c.hits >= this.drill.goalHits) this.clears++;
     }

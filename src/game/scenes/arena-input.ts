@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
+import { benchRows, Cmd, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
 import { Announcer, MATCH_START, announcerOptionsFor, createLiveRegion, withHistory } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { ActionBarView } from '../hud/action-bar-view';
@@ -101,12 +101,12 @@ function createSecondPlayer(ctx: ArenaInputContext): KeyboardAgent {
     gamepad: ((pin) => () => pin(padsOrNull()))(createPinnedPad(1)),
     cheatsEnabled: false,
     arcade,
-    ...(magic
-      ? {
-          onSwap: (swaps: number) => { ctx.swapNotice()?.noteSwap(swaps, 1); },
-          onAction: (bits: number) => { ctx.swapNotice()?.noteAction(bits, false, 1); },
-        }
-      : {}),
+    ...(magic ? { onSwap: (swaps: number) => { ctx.swapNotice()?.noteSwap(swaps, 1); } } : {}),
+    // With magic off Player 2 hears only the full-trap-cap line, as before for everything else.
+    onAction: (bits: number) => {
+      const told = magic ? bits : bits & Cmd.trap;
+      if (told !== 0) ctx.swapNotice()?.noteAction(told, false, 1);
+    },
   });
 }
 

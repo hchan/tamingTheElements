@@ -118,7 +118,7 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events }, {}, 1);
-        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, dummyInput: () => 0, reset: () => undefined, start: () => undefined };
       },
     }));
     let overlayAttempted = false;
@@ -137,7 +137,7 @@ describe('training page when the hitbox overlay chunk fails to load', () => {
 
 describe('training page Assist row', () => {
   const fakeRunner: TrainingRunner = () => ({ run: () => undefined, stop: () => undefined });
-  const session = { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
+  const session = { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, dummyInput: () => 0, reset: () => undefined, start: () => undefined };
   const row = (page: { root: HTMLElement }): Element | null => page.root.querySelector('[data-row="frameDataAssist"]');
   afterEach(() => {
     vi.doUnmock('./training-setup');

@@ -150,3 +150,41 @@ describe('SwapFeedback local two-player, Player 2', () => {
     expect(show.mock.calls.map((c) => c[0] as string)).toEqual([`Player 2: ${SWAP_BUSY_LINE}`]);
   });
 });
+
+describe('SwapFeedback full Trap refusal', () => {
+  /** A Trap press with `count` team traps out under a cap of 2 (the view's sim values), for `hero` of an element. */
+  function press(count: number, o: { side?: 0 | 1; both?: boolean; hero?: string; element?: number; readyTick?: number } = {}) {
+    show.mockClear();
+    const say = vi.fn<(line: { text: string }) => void>();
+    const g = make(o.side, o.both);
+    Object.assign(g.arcade, { magic: [0, 0], active: () => 4, heroId: () => o.hero ?? 'dummy', benchHealState: () => ({ down: false, hasPartner: false, full: false }) });
+    g.actionBar.mockReturnValue({ tick: 0, swapReadyTick: 0, elemental: { name: 'Burn', kind: o.element ?? 1, readyTick: 0 }, trap: { count, max: 2, readyTick: o.readyTick ?? 0, cooldownTicks: 100 } });
+    const fb = new SwapFeedback({ scene: { time: { now: 0 } } as never, view: () => g.view, audio: () => undefined, announcer: () => ({ say }) as never, inputDelay: () => 0, side: () => o.side ?? 0, bothPlayers: () => o.both === true });
+    fb.noteAction(Cmd.trap, false, o.side ?? 0);
+    return { say };
+  }
+
+  it('says why a Trap press on a full team cap does nothing, and speaks it', () => {
+    const g = press(2);
+    expect(show).toHaveBeenCalledWith('Fire Bomb full: your team has 2 traps out', 0);
+    expect(g.say).toHaveBeenCalledWith(expect.objectContaining({ text: 'Fire Bomb full: your team has 2 traps out' }));
+    press(2, { element: 2 });
+    expect(show).toHaveBeenCalledWith('Puddle full: your team has 2 traps out', 0);
+  });
+  it('uses the lower cap and the own name of a hero with a signature trap', () => {
+    press(1, { hero: 'pax' });
+    expect(show).not.toHaveBeenCalledWith('Fire Bomb full: your team has 1 trap out', 0);
+    expect(show.mock.calls[0]?.[0]).toMatch(/ full: your team has 1 trap out$/);
+  });
+  it('says nothing while a slot is free', () => {
+    const g = press(1);
+    expect(show).not.toHaveBeenCalled();
+    expect(g.say).not.toHaveBeenCalled();
+  });
+  it('asks about the pressing team and names Player 2 in local two-player', () => {
+    press(2, { side: 1 });
+    expect(show).toHaveBeenCalledWith('Fire Bomb full: your team has 2 traps out', 0);
+    press(2, { side: 1, both: true });
+    expect(show).toHaveBeenCalledWith('Player 2: Fire Bomb full: your team has 2 traps out', 0);
+  });
+});

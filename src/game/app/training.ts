@@ -1,5 +1,6 @@
 import { el } from '@ui/dom';
 import { TICK_MS } from '@core/menu-index';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
@@ -10,8 +11,8 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
-import { cycleDrill, DrillTracker } from './training-drills';
-import { assistFrameData, LastCastTracker, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
+import { cycleDrill, DrillTracker, type Drill } from './training-drills';
+import { assistFrameData, LastCastTracker, superFrameData, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
@@ -86,6 +87,31 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   return { display, keys };
 }
 
+/** Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set and the detach. */
+function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; detach: () => void } {
+  const held = new Set<string>();
+  const show = (): void => {
+    const h = heldInput(held, getBindings());
+    keys.textContent = h.text;
+    keys.setAttribute('aria-label', h.spoken);
+    keys.dataset['empty'] = String(held.size === 0);
+  };
+  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
+  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
+  const clear = (): void => { held.clear(); show(); };
+  doc.addEventListener('keydown', down);
+  doc.addEventListener('keyup', up);
+  window.addEventListener('blur', clear);
+  return {
+    held,
+    detach: () => {
+      doc.removeEventListener('keydown', down);
+      doc.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+    },
+  };
+}
+
 type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
 
 /** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
@@ -102,6 +128,11 @@ function attachViewProbes(
   const combos = new ComboTracker();
   const cancels = new CancelWindowTracker();
   let lastHits = 0;
+  let inCombo = false;
+  // A new match (Reset, Restart, a drill or ghost change): the readouts of the last one no longer describe anything.
+  panel.setCombo(undefined);
+  panel.setFrameData(undefined, 0);
+  panel.setFrameData(undefined, 1);
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
@@ -110,9 +141,16 @@ function attachViewProbes(
     const fd = casts.poll(view);
     if (fd) panel.setFrameData(fd, 0);
     const foeFd = foeCasts.poll(view);
-    if (foeFd) panel.setFrameData(foeFd, 1);
+    if (foeFd) {
+      panel.setFrameData(foeFd, 1);
+      drills.countered();
+    }
     const ar = view.arcade();
-    if (ar) panel.setCancel(cancelWindowText(cancels.update(0, ar.gameTick, ar.comboHits[0])));
+    if (ar) {
+      panel.setCancel(cancelWindowText(cancels.update(0, ar.gameTick, ar.comboHits[0])));
+      if (ar.comboHits[0] > 0 && !inCombo) drills.comboStarted();
+      inCombo = ar.comboHits[0] > 0;
+    }
     const combo = combos.poll(view);
     if (combo) {
       panel.setCombo(combo);
@@ -120,9 +158,22 @@ function attachViewProbes(
       lastHits = combo.hits;
     }
   };
+  // A Super moves nothing on the action bar: the sim event names its caster.
+  const onSim = (e: Event): void => {
+    if (isDisposed()) { stop(); return; }
+    const { kind, caster = -1 } = (e as CustomEvent<{ kind?: string; caster?: number }>).detail;
+    const ar = view.arcade();
+    if (kind !== 'super' || !ar) return;
+    const team = [0, 1].find((t) => ar.active(t) === caster);
+    if (team === undefined) return;
+    panel.setFrameData(superFrameData(ar.heroId(caster)), team);
+    if (team === 1) drills.countered();
+  };
   const stop = (): void => {
     arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
+    window.removeEventListener('tte:sim-event', onSim);
   };
+  window.addEventListener('tte:sim-event', onSim);
   arena.events.on('update', onUpdate);
   arena.events.once('shutdown', stop);
   arena.events.once('destroy', stop);
@@ -131,6 +182,11 @@ function attachViewProbes(
 /** The panel's Assist row: the frame data of the pick's off-field partner (FUN-DESIGN 2.31); undefined without a partner or with assists off. */
 export function assistRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: AssistRules): FrameData | undefined {
   return pick.partner === undefined ? undefined : assistFrameData(pick.partner, rules);
+}
+
+/** The panel's Team hyper row: it calls a benched teammate, so there is none without a partner. */
+export function teamHyperRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: TeamHyperRules): FrameData | undefined {
+  return pick.partner === undefined ? undefined : teamHyperFrameData(rules);
 }
 
 export interface TrainingPageOptions {
@@ -179,6 +235,11 @@ export function createTrainingPage(
     session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
   const drills = new DrillTracker();
+  const selectDrill = (next: Drill | undefined): void => {
+    drills.select(next);
+    panel.setDrill(drills.progress());
+    session?.setForceHitStun(next?.forceHitStun === true);
+  };
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
@@ -191,14 +252,19 @@ export function createTrainingPage(
       }
       history.setVisible(s.showInputs);
       motion.hidden = !s.showInputs;
+      // A drill holds only while the dummy does what it asks for.
+      const drill = drills.progress().drill;
+      if (drill && (s.dummyMode !== drill.dummy || s.ghost !== 'off')) selectDrill(undefined);
     },
     onClipRequest: (req) => { clips.request(req); },
     onDrillCycle: () => {
       const next = cycleDrill(drills.progress().drill);
-      drills.select(next);
-      panel.setDrill(drills.progress());
-      session?.setForceHitStun(next?.forceHitStun === true);
-      if (next) panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+      drills.select(undefined); // the dummy is set up first, so the change does not end the new drill
+      if (next) {
+        panel.dispatch({ type: 'ghostOff' });
+        panel.dispatch({ type: 'setDummyMode', mode: next.dummy });
+      }
+      selectDrill(next);
     },
     onReset: () => { session?.reset(); },
   });
@@ -219,28 +285,17 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const held = new Set<string>();
-  const show = (): void => {
-    const h = heldInput(held, getBindings());
-    keys.textContent = h.text;
-    keys.setAttribute('aria-label', h.spoken);
-    keys.dataset['empty'] = String(held.size === 0);
-  };
-  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
-  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => { held.clear(); show(); };
-  doc.addEventListener('keydown', down);
-  doc.addEventListener('keyup', up);
-  window.addEventListener('blur', clear);
+  const { held, detach } = watchHeldKeys(doc, keys);
   const sampler = setInterval(() => {
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
-    history.sample([cmd, 0]);
+    history.sample([cmd, session?.dummyInput() ?? 0]);
     dirs.push(dirOfCmd(cmd));
     if (dirs.length > MOTION_SAMPLES) dirs.shift();
     showMotion();
-    clips.sample(cmd);
+    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is recorded.
+    if (!isPauseDialogOpen() && !doc.hidden) clips.sample(cmd);
   }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;
@@ -260,7 +315,7 @@ export function createTrainingPage(
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
       panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
-      panel.setTeamHyperFrameData(teamHyperFrameData(opts.teamHyperRules));
+      panel.setTeamHyperFrameData(teamHyperRowFor(opts.pick ?? DEFAULT_PICK, opts.teamHyperRules));
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {
@@ -274,9 +329,7 @@ export function createTrainingPage(
       clearInterval(sampler);
       session = undefined;
       match?.stop();
-      doc.removeEventListener('keydown', down);
-      doc.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
+      detach();
     },
   };
 }

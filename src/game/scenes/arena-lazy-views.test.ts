@@ -14,7 +14,7 @@ vi.mock('../hud/round-view', () => ({ mountRoundView: rec('round', 'ROUND') }));
 vi.mock('../fx/terrain-view', () => ({ mountTerrainView: rec('terrain', 'TERRAIN') }));
 vi.mock('../views/void-stage', () => ({ mountVoidStage: rec('void') }));
 vi.mock('../fx/ambient-weather-view', () => ({ mountAmbientWeatherView: rec('weather') }));
-vi.mock('../fx/trap-view', () => ({ mountTrapView: rec('trap') }));
+vi.mock('../fx/trap-view', () => ({ mountTrapView: rec('trap', 'TRAP') }));
 vi.mock('../fx/gem-view', () => ({ mountGemView: rec('gem', 'GEM') }));
 vi.mock('../hud/luminance-chip-view', () => ({ mountLuminanceChip: rec('luminance') }));
 vi.mock('../fx/hazard-view', () => ({ mountHazardView: rec('hazard') }));
@@ -57,6 +57,7 @@ function deps(over: Partial<LazyViewDeps> = {}): LazyViewDeps {
     setTerrain: vi.fn(),
     gems: [],
     setGemFx: vi.fn(),
+    setTrapFx: vi.fn(),
     setPoses: vi.fn(),
     setCcFeed: vi.fn(),
     setCleanseFx: vi.fn(),
@@ -79,6 +80,7 @@ describe('mountLazyViews', () => {
     expect(d.setRounds).toHaveBeenCalledWith('ROUND');
     expect(d.setTerrain).toHaveBeenCalledWith('TERRAIN');
     expect(d.setGemFx).toHaveBeenCalledWith('GEM');
+    expect(d.setTrapFx).toHaveBeenCalledWith('TRAP');
     expect(d.setCcFeed).toHaveBeenCalledWith('CC');
     expect(d.setCleanseFx).toHaveBeenCalledWith('CLEANSE');
     expect(d.setPoses).toHaveBeenCalledWith('POSE');

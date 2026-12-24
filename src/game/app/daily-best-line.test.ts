@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dailyBestLine, saveDailyResult } from './daily-best-line';
+import { dailyBestLine, dailyResultNote, saveDailyResult } from './daily-best-line';
 
 function fakeStore(): Pick<Storage, 'getItem' | 'setItem'> {
   const m = new Map<string, string>();
@@ -20,7 +20,15 @@ describe('daily best line', () => {
   it('a slower win does not replace a faster one', () => {
     const s = fakeStore();
     saveDailyResult(d, { won: true, timeSec: 40 }, s);
-    expect(saveDailyResult(d, { won: true, timeSec: 70 }, s)).toBe('Daily Challenge 2026-12-10: Victory in 40s');
+    const line = saveDailyResult(d, { won: true, timeSec: 70 }, s);
+    expect(line).toBe('Daily Challenge 2026-12-10: Victory in 70s');
+    expect(dailyBestLine(d, s)).toBe('Daily Challenge 2026-12-10: Victory in 40s');
+    expect(dailyResultNote(d, line, s)).toBe('Your best today is still the one above.');
+  });
+  it('has no note when the fight is the best, or the date is bad', () => {
+    const s = fakeStore();
+    expect(dailyResultNote(d, saveDailyResult(d, { won: true, timeSec: 40 }, s), s)).toBeUndefined();
+    expect(dailyResultNote('nope', undefined, s)).toBeUndefined();
   });
   it('returns undefined on a bad date', () => {
     const s = fakeStore();

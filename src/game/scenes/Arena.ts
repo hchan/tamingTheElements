@@ -106,6 +106,7 @@ export class Arena extends Phaser.Scene {
   private motion: MotionSmoother | undefined;
   private cleanseFx: ((events: readonly SimEvent[]) => void) | undefined;
   private gemFx: ((events: readonly SimEvent[]) => void) | undefined;
+  private trapFx: ((events: readonly SimEvent[]) => void) | undefined;
   private agents: readonly [Agent | undefined, Agent | undefined] = [new RandomBot('p1'), new RandomBot('p2')];
   private actionBar: ActionBarView | undefined;
   /** Local two-player: Player 2's small mirrored readout (view only). */
@@ -230,6 +231,7 @@ export class Arena extends Phaser.Scene {
       setCcFeed: (f) => { this.ccFeed = f; },
       setCleanseFx: (f) => { this.cleanseFx = f; },
       setGemFx: (f) => { this.gemFx = f; },
+      setTrapFx: (f) => { this.trapFx = f; },
       gems: () => this.world?.state.gems,
       setMotion: (m) => { this.motion = m; },
     });
@@ -325,7 +327,7 @@ export class Arena extends Phaser.Scene {
   private readonly pipeline = new TickPipeline({
     view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
-    ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
+    ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, trapFx: () => this.trapFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
     side: () => this.localSide(),
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
@@ -462,7 +464,7 @@ export class Arena extends Phaser.Scene {
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
-    this.gemFx = undefined;
+    this.gemFx = this.trapFx = undefined;
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
     this.ccDr = undefined;

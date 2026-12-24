@@ -61,6 +61,8 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/first-run-hint-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/arcade-versus-test-helpers.ts':
     'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/training-page-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
   'src/game/app/replay-viewer-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/game/app/replay-viewer-mocks-testkit.ts':

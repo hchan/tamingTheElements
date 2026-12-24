@@ -70,6 +70,16 @@ describe('describeCommand', () => {
   });
 });
 
+describe('the buttons of a Versus or Tour match', () => {
+  it.each([
+    [Cmd.capture, 'T', 'trap'],
+    [1 << 9, 'X', 'cleanse'],
+    [1 << 10, 'E', 'element'],
+  ])('bit %s is shown as what it does there', (bit, label, name) => {
+    expect(describeCommand(bit, true)).toEqual({ text: label, spoken: name });
+  });
+});
+
 describe('recentRuns', () => {
   const rle = [0, 3, 4, 2, 4, 1, 16, 5]; // 3 idle, 3 left (two entries merge), 5 attack
 
