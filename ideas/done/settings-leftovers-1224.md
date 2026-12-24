@@ -38,4 +38,5 @@ Seven were real and are fixed; item 7 was not.
    two. Help unchanged.
 8. Sentence corrected (the World Tour level comes from the stage table).
 
-Still open: the unused `#testerCodeStatus` rule stays in `src/ui/styles/main/04-settings.css`.
+The checkbox's style rule is gone from `src/ui/styles/main/04-settings.css` too
+(`tests/repo/css-selectors-referenced.test.ts` demands it). Nothing left open.
