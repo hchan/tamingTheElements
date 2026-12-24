@@ -71,6 +71,8 @@ export interface ArenaProbe {
   swapReadyTick(): number;
   /** Arcade: the refused-swap line while it shows ('' otherwise). */
   swapNotice(): string;
+  /** Every visible text of the Arena scene (bar headers, refusal lines) with its box, same units as `actionBarScreen`. */
+  arenaTexts(): { text: string; x: number; y: number; w: number; h: number }[];
   /** Runs a tester cheat (only while tester mode is on). */
   cheat(c: 'myHp25' | 'enemyHp25' | 'win' | 'freezeEnemy' | 'captureWin' | 'magicFull' | 'magicEmpty'): void;
   /** True while the main camera shake effect is running (reduced motion keeps it false). */

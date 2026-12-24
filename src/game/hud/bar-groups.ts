@@ -1,6 +1,6 @@
 import { ARCADE_SLOT_TABLE } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
-import { BAR_Y, LOGICAL_HEIGHT, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
+import { BAR_Y, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
 
 /**
  * Grouped action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-kits.md), the default Arcade bar since S5
@@ -21,6 +21,20 @@ const GROUP_BY_KIND: ReadonlyMap<string, BarGroup> = new Map(ARCADE_SLOT_TABLE.m
 /** Which group a box belongs to (read from ARCADE_SLOT_TABLE; a kind the table lacks falls to TEAM). */
 export function groupOf(kind: ActionSlot['kind']): BarGroup {
   return GROUP_BY_KIND.get(kind) ?? 'team';
+}
+
+/** Space between Player 2's readout and the headers under it: a ready Super box glows 8 px past its edge. */
+const READOUT_GAP = 8;
+
+/**
+ * Top of Player 2's mirrored readout (local two-player): its own row above the group headers, sized for a full bar (MAX_SLOTS boxes)
+ * so it does not move as boxes come and go.
+ */
+export function readoutTop(k?: number): number {
+  const size = slotSide(k);
+  const rows = Math.ceil((1 + MAX_SLOTS * size + (GROUP_ORDER.length - 1) * GROUP_GAP) / LOGICAL_W);
+  const y0 = Math.min(BAR_Y + 1, LOGICAL_HEIGHT - size - 1);
+  return y0 - (rows - 1) * (size + HEADER_H) - HEADER_H - MIRROR_SIDE - READOUT_GAP;
 }
 
 /**

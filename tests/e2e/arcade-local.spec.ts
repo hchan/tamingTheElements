@@ -132,19 +132,37 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
 const holdsDrawn = (page: Page): Promise<(number | null)[]> =>
   page.evaluate<(number | null)[]>('[window.__TTE__.arena.actionBarScreen(), window.__TTE__.arena.actionBar2Screen()].map((b) => b.find((s) => s.hold !== undefined)?.hold ?? null)');
 
+interface Text { text: string; x: number; y: number; w: number; h: number }
+const HEADERS = ['HERO', 'COMMON', 'TEAM'];
+
+/** The bar headers and "Hold Super" lines among `texts` cover none of Player 2's boxes, and no such line covers another or a main bar box. */
+async function expectClearOfPlayer2(page: Page, texts: readonly Text[], when: string): Promise<void> {
+  interface Slot { x: number; y: number; size: number }
+  const boxes = async (probe: string): Promise<Rect[]> => (await page.evaluate<Slot[]>(`window.__TTE__.arena.${probe}()`)).map((s) => ({ x: s.x, y: s.y, w: s.size, h: s.size }));
+  const p1 = await boxes('actionBarScreen');
+  const p2 = await boxes('actionBar2Screen');
+  const lines = texts.filter((t) => t.text.endsWith('Hold Super'));
+  for (const t of [...texts.filter((t) => HEADERS.includes(t.text)), ...lines]) {
+    for (const r of p2) expect.soft(rectsIntersect(t, r), `${when}: ${JSON.stringify(t)} vs Player 2 box ${JSON.stringify(r)}`).toBe(false);
+  }
+  for (const t of lines) {
+    for (const r of [...p1, ...lines.filter((o) => o !== t)]) expect.soft(rectsIntersect(t, r), `${when}: ${JSON.stringify(t)} vs ${JSON.stringify(r)}`).toBe(false);
+  }
+}
+
 /**
- * Runs `first` in the page and returns the notice line of the next drawn frame; under SHOT_DIR that frame's canvas is saved too.
+ * Runs `first` in the page and returns the notice line and Arena texts of the next drawn frame; under SHOT_DIR that frame's canvas is saved too.
  * Read inside the frame because a page screenshot takes over 8 s in this scene, longer than the notice stays.
  */
-async function frameAfter(page: Page, name: string, first = 'undefined'): Promise<string> {
+async function frameAfter(page: Page, name: string, first = 'undefined'): Promise<{ line: string; texts: Text[] }> {
   const dir = process.env['SHOT_DIR'];
   const image = dir ? "document.querySelector('canvas').toDataURL('image/png')" : "''";
-  const [line, url] = await page.evaluate<[string, string]>(`(${first}, new Promise((r) => requestAnimationFrame(() => r([window.__TTE__.arena.swapNotice(), ${image}]))))`);
+  const [line, texts, url] = await page.evaluate<[string, Text[], string]>(`(${first}, new Promise((r) => requestAnimationFrame(() => r([window.__TTE__.arena.swapNotice(), window.__TTE__.arena.arenaTexts(), ${image}]))))`);
   if (dir) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(`${dir}/late-super-hold-${name}.png`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
   }
-  return line;
+  return { line, texts };
 }
 
 const TO_LATE_WINDOW = 3950; // from the end of AFTER_BANNER: about 7 s of the round left
@@ -166,7 +184,9 @@ async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> 
   await expect.poll(() => holdsDrawn(page), { message: 'half a hold fills half the Player 1 box' }).toEqual([0.5, null]);
   await frameAfter(page, '2-mid-hold');
   await page.keyboard.up('KeyX');
-  expect(await frameAfter(page, '3-early-release', 'window.__TTE__.arena.stepLive(2)'), 'the release says why').toBe('Hold Super');
+  const early = await frameAfter(page, '3-early-release', 'window.__TTE__.arena.stepLive(2)');
+  expect.soft(early.line, 'the release says why, and whose it was').toBe('Player 1: Hold Super');
+  await expectClearOfPlayer2(page, early.texts, 'Player 1 early release');
   await expect.poll(() => holdsDrawn(page), { message: 'the fill goes with the release' }).toEqual([null, null]);
   expect(await meter(), 'the early release keeps the meter').toBe(3000);
   expect((await at(p2)).hp, 'and casts nothing').toBe(foe.hp);
@@ -176,7 +196,9 @@ async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> 
   await expect.poll(() => holdsDrawn(page), { message: "Player 2's small box fills too" }).toEqual([null, 0.5]);
   await frameAfter(page, '4-player-2-mid-hold');
   await page.keyboard.up('KeyB');
-  await stepLive(2);
+  const early2 = await frameAfter(page, '4b-player-2-early-release', 'window.__TTE__.arena.stepLive(2)');
+  expect.soft(early2.line, 'Player 2 is told too').toContain('Player 2: Hold Super');
+  await expectClearOfPlayer2(page, early2.texts, 'Player 2 early release');
 
   await page.keyboard.down('KeyX');
   await stepLive(30);
@@ -210,6 +232,9 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   const p2 = await page.evaluate<Rect[]>(`window.__TTE__.arena.actionBar2Screen()`);
   expect(p1.length).toBeGreaterThan(0);
   expect(p2.length).toBeGreaterThan(0); // Player 2 sees their own cooldowns
+  const idle = await frameAfter(page, '0-idle');
+  expect(idle.texts.filter((t) => HEADERS.includes(t.text)).map((t) => t.text)).toEqual(HEADERS);
+  await expectClearOfPlayer2(page, idle.texts, 'idle bar');
   for (const r of [...p1, ...p2]) {
     const left = canvas.x + r.x * k;
     const top = canvas.y + r.y * k;

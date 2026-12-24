@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { Cmd, SwapBlock, type Command } from '@core/index';
 import { MAGIC_ORB, MAGIC_SPELLS, MagicSpell, elementalSpell } from '@core/lazy-index';
 import { elementalShown } from '../platform/cleanse-info';
-import { resolutionOf } from '../boot/viewport';
+import { LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 import { styleCombatText } from './combat-text';
 import { HUD_NOTICE } from './hud-depths';
 
@@ -97,12 +97,38 @@ export function noticeAlpha(age: number, reduced: boolean): number {
   return (NOTICE_MS - age) / FADE_MS;
 }
 
-/** The text object: one per Arena, made once, above the action bar's left end. */
+/** Where a line's bottom corner sits (design px); `originX` 0: its left corner, 1: its right one. */
+export interface NoticeSpot { readonly x: number; readonly y: number; readonly originX: 0 | 1 }
+
+/** The one player's line: above the action bar's left end. */
+export const NOTICE_SPOT: NoticeSpot = { x: NOTICE_INSET_X, y: 604, originX: 0 };
+
+/** Space between a two-player line and Player 2's readout: a ready Super box glows 8 px past its edge. */
+const NOTICE_GAP = 10;
+
+/**
+ * Local two-player: both lines sit above Player 2's readout (top edge `readoutTop`), each on its player's side of the screen
+ * as the top HUD is, so neither covers a box and the two never meet.
+ */
+export function twoPlayerSpot(team: 0 | 1, readoutTop: number): NoticeSpot {
+  const y = readoutTop - NOTICE_GAP;
+  return team === 0 ? { x: NOTICE_INSET_X, y, originX: 0 } : { x: LOGICAL_WIDTH - NOTICE_INSET_X, y, originX: 1 };
+}
+
+/** A two-player line, which says whose it is. */
+export const playerLine = (team: 0 | 1, line: string): string => `Player ${String(team + 1)}: ${line}`;
+
+/** The text object: one per Arena (local two-player: one per player), made once, above the action bar. */
 export class SwapNotice {
   private readonly text: Phaser.GameObjects.Text;
   private shownAt = -Infinity;
 
-  constructor(scene: Phaser.Scene, private readonly reduced: () => boolean, private readonly place?: () => { x: number; y: number; scale: number }) {
+  constructor(
+    scene: Phaser.Scene,
+    private readonly reduced: () => boolean,
+    private readonly place?: () => { x: number; y: number; scale: number },
+    private readonly spot: () => NoticeSpot = () => NOTICE_SPOT,
+  ) {
     // The same engraved bone serif and thin dark outline as the other HUD call-outs (QA r36: it was a plain yellow sans).
     this.text = styleCombatText(scene.add.text(NOTICE_INSET_X, 604, '', { fontSize: '24px', fontStyle: 'bold', resolution: resolutionOf(scene) }), 'number')
       .setOrigin(0, 1)
@@ -123,7 +149,10 @@ export class SwapNotice {
   update(now: number): void {
     if (!this.text.visible) return;
     const box = this.place?.();
-    if (box) this.text.setPosition(box.x + NOTICE_INSET_X * box.scale, box.y + 604 * box.scale).setScale(box.scale);
+    if (box) {
+      const at = this.spot();
+      this.text.setOrigin(at.originX, 1).setPosition(box.x + at.x * box.scale, box.y + at.y * box.scale).setScale(box.scale);
+    }
     const a = noticeAlpha(now - this.shownAt, this.reduced());
     if (a <= 0) this.text.setVisible(false);
     else this.text.setAlpha(a);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SLOT_TABLE, type RenderActionBar } from '@core/index';
 import viewSrc from './action-bar-view.ts?raw';
-import { buildSlots } from './action-bar';
-import { GROUP_ORDER, GROUP_TITLE, groupOf, groupSlots } from './bar-groups';
+import { buildSlots, mirrorSlots } from './action-bar';
+import { GROUP_ORDER, GROUP_TITLE, groupOf, groupSlots, readoutTop } from './bar-groups';
 
 const slot = { sprite: 'x', readyTick: 0, cooldownTicks: 10 };
 const bar: RenderActionBar = {
@@ -56,6 +56,25 @@ describe('grouped action bar prototype', () => {
       }
       expect(g.top).toBeLessThan(640);
     }
+  });
+});
+
+describe('local two-player readout row', () => {
+  it('sits wholly above the group headers, with room for a ready Super glow, at any window scale', () => {
+    for (const k of [undefined, 1.5, 1, 0.75, 0.47, 0.3]) {
+      const flat = buildSlots(bar, undefined, arcade, k);
+      const main = groupSlots(flat, k);
+      const readout = mirrorSlots(flat, readoutTop(k));
+      const bottom = Math.max(...readout.map((s) => s.y + s.size));
+      expect(main.headers.length, String(k)).toBeGreaterThan(0);
+      for (const h of main.headers) expect(h.y - bottom, `${String(k)} ${h.text}`).toBeGreaterThanOrEqual(8);
+      for (const s of main.slots) expect(s.y, String(k)).toBeGreaterThan(bottom);
+    }
+  });
+
+  it('is the row ActionBarView gives Player 2', () => {
+    expect(viewSrc).toContain('mirrorSlots(built, readoutTop(');
+    expect(readoutTop()).toBe(565);
   });
 });
 

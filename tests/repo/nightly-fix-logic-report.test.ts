@@ -192,4 +192,9 @@ describe('reds already fixed by a done idea', () => {
     expect(m).toContain('  - fl|aky one: fixed on main by ideas/done/nightly-red-x.md');
     expect(m).not.toContain('corepack pnpm e2e -- tests/e2e/a.spec.ts');
   });
+  it('names the pushed sha when the tip went out instead of the e2e-tested commit, and does not call its commits local', () => {
+    const o = morningReport({ status: night({ state: 'pass' }), fix: undefined, push: push({ pushed: true, pushedSha: '939126c1234567', untestedLocal: 85 }), nowMs: NOW });
+    expect(o[0]).toBe('PUSHED 939126c to origin/main');
+    expect(o.at(-1)).toBe('commits pushed without a full e2e run: 85');
+  });
 });

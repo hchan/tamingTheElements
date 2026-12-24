@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
 import { Cmd, RoundPhase, type RenderArcade, type RenderView } from '../../core';
 import type { Announcer } from '../a11y/announcer';
-import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, swapRefusalLine, swapSlotOf } from '../hud/swap-notice';
+import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, playerLine, swapRefusalLine, swapSlotOf, twoPlayerSpot, type NoticeSpot } from '../hud/swap-notice';
+import { readoutTop } from '../hud/bar-groups';
+import { LOGICAL_WIDTH, coreDisplayWidth } from '../boot/viewport';
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { magicSeen } from '../hud/magic-orbs';
 import { screenBox } from '../hud/screen-box';
@@ -28,29 +30,49 @@ interface HoldBox { holdFill?: number | undefined }
 /** Arcade: the refusal lines for swap, Super and Weather presses (hud/swap-notice.ts), with the pending-swap state. */
 export class SwapFeedback {
   private readonly notice: SwapNotice;
+  /** Local two-player: the other player's own line, made at their first one. */
+  private otherNotice: SwapNotice | undefined;
   /** The game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
   private pendingSwap = -1;
   /** True once the match has shown it runs magic (`magicSeen`, as the orbs and the action bar read it). */
   private magicOn = false;
-  /** Super was held while the sim needs the hold: letting go before the cast gets a line. */
-  private holdingSuper = false;
+  /** Each player's Super was held while the sim needs the hold: letting go before the cast gets a line. */
+  private readonly holdingSuper: [boolean, boolean] = [false, false];
   /** Each team's running Super hold, 0..1 (undefined: none, or not a player's team). */
   private readonly holds: [number | undefined, number | undefined] = [undefined, undefined];
   private readonly holdClocks = [new SuperHoldClock(), new SuperHoldClock()] as const;
 
   constructor(private readonly ctx: SwapFeedbackContext) {
-    this.notice = new SwapNotice(ctx.scene, () => getPrefs().reduceMotion, () => screenBox(ctx.scene));
+    this.notice = this.newNotice(() => this.side());
   }
 
-  /** The line currently shown ('' when none). */
-  get current(): string { return this.notice.current; }
+  private newNotice(team: () => 0 | 1): SwapNotice {
+    const { scene } = this.ctx;
+    const spot = (): NoticeSpot => (this.ctx.bothPlayers?.() === true ? twoPlayerSpot(team(), readoutTop(coreDisplayWidth(scene) / LOGICAL_WIDTH)) : NOTICE_SPOT);
+    return new SwapNotice(scene, () => getPrefs().reduceMotion, () => screenBox(scene), spot);
+  }
+
+  /** Shows `line` to `team`'s player and returns it as shown: in local two-player on that player's own spot, naming them. */
+  private show(line: string, team: 0 | 1 = this.side()): string {
+    const shown = this.ctx.bothPlayers?.() === true ? playerLine(team, line) : line;
+    const notice = team === this.side() ? this.notice : (this.otherNotice ??= this.newNotice(() => team));
+    notice.show(shown, this.ctx.scene.time.now);
+    return shown;
+  }
+
+  /** The line currently shown ('' when none); two lines up at once are newline-separated. */
+  get current(): string { return [this.notice.current, this.otherNotice?.current].filter(Boolean).join('\n'); }
 
   destroy(): void {
     this.holdTone(undefined);
     this.notice.destroy();
+    this.otherNotice?.destroy();
   }
 
-  update(now: number): void { this.notice.update(now); }
+  update(now: number): void {
+    this.notice.update(now);
+    this.otherNotice?.update(now);
+  }
 
   /** A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner. */
   clearOnTagIn(): void {
@@ -60,10 +82,10 @@ export class SwapFeedback {
 
   private side(): 0 | 1 { return this.ctx.side?.() ?? 0; }
 
-  /** The local team's magic pool, undefined while the match runs without magic. */
-  private magicOf(arcade: RenderArcade): number | undefined {
+  /** `team`'s magic pool, undefined while the match runs without magic. */
+  private magicOf(arcade: RenderArcade, team: 0 | 1): number | undefined {
     this.magicOn = magicSeen(this.magicOn, arcade.magic);
-    return this.magicOn ? arcade.magic[this.side()] : undefined;
+    return this.magicOn ? arcade.magic[team] : undefined;
   }
 
   private refuseSound(): void {
@@ -85,7 +107,7 @@ export class SwapFeedback {
     }
     const line = swapRefusalLine(arcade.swapBlock(side, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
     if (line !== undefined) {
-      this.notice.show(line, this.ctx.scene.time.now);
+      this.show(line);
       this.refuseSound();
     } else if (this.pendingSwap < 0) {
       // Only `busy` refuses it (block-stun, a dash or its recovery, a charge, hard crowd control, a super, weather
@@ -98,7 +120,7 @@ export class SwapFeedback {
   checkBusySwap(gameTick: number | undefined): void {
     if (gameTick === undefined || !busySwapDue(this.pendingSwap, gameTick, SWAP_BUSY_TICKS + this.ctx.inputDelay())) return;
     this.pendingSwap = -1;
-    this.notice.show(SWAP_BUSY_LINE, this.ctx.scene.time.now);
+    this.show(SWAP_BUSY_LINE);
     this.refuseSound();
   }
 
@@ -124,32 +146,31 @@ export class SwapFeedback {
     for (const team of [0, 1] as const) {
       const player = team === this.side() || this.ctx.bothPlayers?.() === true;
       this.holds[team] = arcade && player ? this.holdClocks[team].tick(arcade, team) : undefined;
-    }
-    const hold = arcade?.superHold(this.side());
-    if (!arcade || !hold?.needed) {
-      this.holdingSuper = false;
-    } else if (hold.held) {
-      this.holdingSuper = true;
-    } else if (this.holdingSuper && !arcade.frozen) { // a release in a hit-stop waits until play resumes: noteAction is silent there
-      this.holdingSuper = false;
-      this.noteAction(Cmd.super, true);
+      const hold = player ? arcade?.superHold(team) : undefined;
+      if (!arcade || !hold?.needed) {
+        this.holdingSuper[team] = false;
+      } else if (hold.held) {
+        this.holdingSuper[team] = true;
+      } else if (this.holdingSuper[team] && !arcade.frozen) { // a release in a hit-stop waits until play resumes: noteAction is silent there
+        this.holdingSuper[team] = false;
+        this.noteAction(Cmd.super, true, team);
+      }
     }
   }
 
   /** Arcade: says why a Super or Weather press does nothing yet (meter or weather charge not full), or why a released Super did nothing. View only. */
-  noteAction(bits: number, superReleased = false): void {
+  noteAction(bits: number, superReleased = false, side: 0 | 1 = this.side()): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
-    const side = this.side();
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
     const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
-    const magic = this.magicOf(arcade);
+    const magic = this.magicOf(arcade, side);
     const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic }) : undefined;
     const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
       { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased },
-      () => this.chargeLine(arcade),
+      () => this.chargeLine(arcade, side),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
         return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
@@ -157,14 +178,14 @@ export class SwapFeedback {
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
     );
     if (line === undefined) return;
-    this.notice.show(line, this.ctx.scene.time.now);
-    this.ctx.announcer()?.say({ key: `refusal ${line}`, text: line, important: false, transient: true });
+    const shown = this.show(line, side);
+    this.ctx.announcer()?.say({ key: `refusal ${shown}`, text: shown, important: false, transient: true });
     this.refuseSound();
   }
 
   /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */
-  private chargeLine(arcade: RenderArcade): string | undefined {
+  private chargeLine(arcade: RenderArcade, team: 0 | 1): string | undefined {
     const view = this.ctx.view();
-    return view ? chargeLineFor(view, arcade, this.side()) : undefined;
+    return view ? chargeLineFor(view, arcade, team) : undefined;
   }
 }

@@ -18,7 +18,7 @@ export interface PushStatus {
   readonly pushedSha?: string;
   readonly pushed: boolean;
   readonly blockers: readonly string[];
-  /** Commits on main after the tested sha that stayed local (untested); 0 when main is the tested sha. */
+  /** Commits after the e2e-tested sha: they stayed local, or went out with the push when `pushedSha` differs from `sha`. 0 when main is the tested sha. */
   readonly untestedLocal?: number;
   /** Last lines of the failed `gate:commit` output (what went red), so a blocked night explains itself. */
   readonly gateTail?: readonly string[];
@@ -87,17 +87,24 @@ export function appendPushRun(dir: string, s: PushStatus): void {
   appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}${s.slot ? `-${s.slot}` : ''}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json', ...(s.slot ? { slot: s.slot } : {}) });
 }
 
+/** The pushed sha when it is NOT the e2e-tested one (the tip or a newer gate green went out after gate:commit, with no full e2e run); else undefined. Pure. */
+export function pushedBeyondTested(s: PushStatus): string | undefined {
+  return s.pushed && s.pushedSha && s.pushedSha !== s.sha ? s.pushedSha : undefined;
+}
+
 export function describePush(s: PushStatus | undefined): string[] {
   if (!s) return [];
+  const beyond = pushedBeyondTested(s);
   const head = `nightly clean push (${s.finishedAt}): ${s.verdict} run at ${s.sha.slice(0, 7)}`;
-  const kept = s.untestedLocal ? [`  - ${s.untestedLocal} untested commit(s) on main stayed local`] : [];
+  const kept = !s.untestedLocal ? [] : [beyond ? `  - ${s.untestedLocal} commit(s) in this push have no full e2e run` : `  - ${s.untestedLocal} untested commit(s) on main stayed local`];
   const gt = s.gateTail ?? [];
   const tail = gt.length ? [`  gate:commit failed on the tested commit; last ${String(gt.length)} output lines:`, ...gt.map((l) => `    | ${l}`)] : [];
   const gf = s.gateFails ?? [];
   const fails = gf.length ? [`  ${String(gf.length)} failing test line(s) in the gate output:`, ...gf.map((l) => `    ! ${l}`)] : [];
   const pc = describePcGate(s.pcGate);
   const rs = s.readSource ? [`  push source: mode ${s.readSource.mode}${s.readSource.fallback ? ` (${s.readSource.fallback})` : ''}`, ...s.readSource.diff.map((l) => `  ${l}`)] : [];
-  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...fails, ...tail, ...kept, ...pc, ...rs];
+  const what = beyond ? `pushed ${beyond.slice(0, 7)} to origin/main (passed gate:commit; the e2e run is older)` : 'pushed main to origin/main (tested commit)';
+  return s.pushed ? [`${head}: ${what}`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...fails, ...tail, ...kept, ...pc, ...rs];
 }
 
 export function readPushStatus(dir: string): PushStatus | undefined {
