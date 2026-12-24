@@ -87,6 +87,8 @@ export { DELAYED_HYPER_COST,DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS } 
 export { ARCADE_SLOT_TABLE, type SlotTableGroup, type SlotTableKind, type SlotTableRow } from './data/arcade-slots';
 export { ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, ASSIST_VARIANTS, assistRowFor } from './data/arcade-assist';
 export { MAGIC_ENABLED } from './data/arcade-magic';
+// Spell costs and locks the Help and Guide text reads.
+export { FREEZE_TICKS, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from './data/arcade-magic';
 export { ASH_MAW_ENABLED, BLOAT_SLIME_ENABLED, BRINE_LEECH_ENABLED, CHIME_OWNER, DEVIL_OWNER, DUST_DEVIL_ENABLED, EMBER_FLUTTER_ENABLED, FLUTTER_OWNER, GNARL_OWNER, GNARLROOT_ENABLED, GRAVE_TUSKS_ENABLED, LAVA_CRACK_ENABLED, LAVA_OWNER, LEECH_OWNER, MAW_OWNER, RESONANCE_CHIME_ENABLED, RIME_URCHIN_ENABLED, SHELL_OWNER, SLIME_OWNER, STONE_SHELL_ENABLED, TUSK_OWNER, URCHIN_OWNER } from './data/arcade-traps';
 export {
   type BoardElement, type BoardBand, type Side as BoardSide, type EndedBy, type BoardHero, BOARD_ROSTER, BOARD_SIZE, NEXUS, MAX_ROUNDS, NEXUS_HOLD_TURNS,

@@ -1,4 +1,4 @@
-import { ASSIST_ENABLED, DEFAULT_SIM_FLAGS } from '@core/menu-index';
+import { ASSIST_ENABLED, FREEZE_TICKS, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell, TICK_MS } from '@core/menu-index';
 import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -132,17 +132,36 @@ export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Back (menus)', keys: 'Escape' },
 ];
 
-/** Magic orbs (M8, dark): shown in Help only while `DEFAULT_SIM_FLAGS.withMagic` is on. Freeze is water's Element, Remove is void's. */
+/** A spell's price in whole orbs, from the sim data: "1 orb", "2 orbs". */
+export function orbsText(spell: MagicSpell): string {
+  const n = MAGIC_SPELLS[spell].cost / MAGIC_ORB;
+  return `${String(n)} ${n === 1 ? 'orb' : 'orbs'}`;
+}
+
+/** What Freeze does, as the sim casts it (systems/arcade/spell-freeze.ts: a root that stops walking, Dash, Charge and Run). */
+export const FREEZE_EFFECT = `Roots a nearby foe for ${String((FREEZE_TICKS * TICK_MS) / 1000)} s: no walking, Dash, Charge or Run, though the foe can still attack and guard. A raised guard does not block the Freeze. No orbs are spent when it cannot land.`;
+
+const spellRow = (action: string, spell: MagicSpell, text: string): ControlRow => ({ action, keys: `${orbsText(spell)}. ${text}` });
+
+/**
+ * Magic orbs: shown in Help only while `MAGIC_ENABLED` is on. Only spells a pickable hero can cast are listed, so Remove
+ * (the Element of the story-only void characters) has no row.
+ */
 export const MAGIC_ROWS: readonly ControlRow[] = [
   { action: 'Magic orbs', keys: 'Spells cost magic orbs. Orbs refill slowly during a fight.' },
-  { action: 'Freeze', keys: 'Roots a nearby foe for a moment. It can still attack and guard.' },
-  { action: 'Remove', keys: 'Destroys the nearest foe trap.' },
+  spellRow('Freeze', MagicSpell.Freeze, `Water's Element. ${FREEZE_EFFECT}`),
+  spellRow('Ember', MagicSpell.Ember, "Fire's Element."),
+  spellRow('Gale', MagicSpell.Gale, "Air's Element."),
+  spellRow('Stoneskin', MagicSpell.Stoneskin, "Earth's Element."),
+  spellRow('Cleanse', MagicSpell.Cleanse, 'Ends your own roots and slows.'),
+  spellRow('Partner Cleanse', MagicSpell.PartnerCleanse, 'With a partner, hold down and press Cleanse to clear them instead.'),
+  spellRow('Bench Heal', MagicSpell.Heal, 'With a partner, hold down and press Element to heal them on the bench.'),
 ];
 
 export function controlSections(
   b: Bindings,
   assistOn: boolean = ASSIST_ENABLED,
-  magicOn: boolean = DEFAULT_SIM_FLAGS.withMagic,
+  magicOn: boolean = MAGIC_ENABLED,
 ): readonly ControlSection[] {
   // G is not rebindable and only works while no action is bound to it, so the row is left out when the player took the key.
   const assistKey = assistOn && !(Object.values(b) as readonly (readonly string[])[]).some((codes) => codes.includes('KeyG'));
