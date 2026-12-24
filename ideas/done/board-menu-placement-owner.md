@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 kind: owner
 priority: low
 added: 2026-12-12
@@ -20,3 +20,7 @@ Acceptance: the owner picks the placement; a follow-up S idea then flips the fla
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: owner question still unanswered, nothing on main since 2026-12-19 changes the board flag (only the board-toggle e2e assertions moved to unit tests, f496c0ff0). Next slice: none for builders until the owner answers.
+
+## Outcome
+
+Versus only, unticked, no flag, no World Tour toggle; decided by the coordinator under the owner's 2026-12-23 rule to decide everything autonomously. The wording is "Board" with "Move heroes on a board; each clash is a fight". Built by [board-menu-go-live-1224](board-menu-go-live-1224.md).

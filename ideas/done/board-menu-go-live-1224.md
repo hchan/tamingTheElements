@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-24
 sim: no
@@ -16,3 +16,11 @@ Files: src/game/platform/flags.ts, src/game/app/board-menu-option.ts, src/game/a
 Test: src/game/app/board-menu-option.test.ts and src/game/app/board-route.test.ts expect the Versus toggle and route with no flag and null for the tour; they fail on main.
 
 Acceptance: Versus with Board unticked is unchanged; ticked opens the board; copy has no mode words; real-game screenshot.
+
+## Outcome
+
+The Board is live for players: the unticked Board toggle is on the Versus screen for everybody (in the free cell of the options grid, beside Arena), with no URL flag. Unticked Versus behaves as before. World Tour has no toggle and its board wiring and copy are removed. The `boardMenu` flag is gone; `boardDemo` stays.
+
+- The result card now shows the winner's board health after the move (the same number as the caption), not the Arena's.
+- With Board ticked the board drafts its own teams and the computer plays the other side, so the Versus hero picks, "Who plays", team, level, handicap and arena choices do not apply to it.
+- Tests: `src/game/app/board-menu-option.test.ts`, `src/game/app/board-route.test.ts`, `src/game/app/board-route-screens.dom.test.ts`, `src/ui/screens/board-toggle.dom.test.ts`, `src/game/scenes/board-scene.dom.test.ts` (card health), `tests/e2e/board-toggle.spec.ts` (long gate: visual).
