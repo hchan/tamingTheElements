@@ -63,6 +63,21 @@ describe('openBoard', () => {
   });
 });
 
+describe('the computer level', () => {
+  it('goes to a new game; a resumed one keeps its own, and an older save none', async () => {
+    launchBoard(battle, 1, { forceNoWebgl: false, level: 'hard', current: () => true, onGame: vi.fn() });
+    await settle();
+    expect(h.created[0]?.args[2]).toMatchObject({ seed: 1, level: 'hard' });
+    saveBoardRun(localStorage, newBoardRun(9, 'easy'));
+    await openBoard(battle, 2, false, 'hard');
+    expect(h.created[1]?.args[2]).toMatchObject({ seed: 9, level: 'easy' });
+    saveBoardRun(localStorage, newBoardRun(9));
+    await openBoard(battle, 3, false, 'hard');
+    expect(h.created[2]?.args[2]).toMatchObject({ seed: 9, resumed: true });
+    expect(h.created[2]?.args[2]).not.toHaveProperty('level');
+  });
+});
+
 describe('launchBoard', () => {
   it('shows the WebGL error and starts nothing when WebGL is missing', async () => {
     h.webgl = false;

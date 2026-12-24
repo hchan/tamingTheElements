@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_KEY, loadBoardRun, newBoardRun, saveBoardRun } from './board-run';
+import { BOARD_KEY, loadBoardRun, newBoardRun, parseBoardRun, saveBoardRun, serializeBoardRun } from './board-run';
 import { BoardKeeper, keepBoardRun, openBoardRun } from './board-save';
 import { memoryStorage } from './online-quick-kit';
 import type { TourStorage } from './tour-store';
@@ -48,6 +48,25 @@ describe('openBoardRun', () => {
 
   it('starts a new game when storage refuses', () => {
     expect(openBoardRun(42, false, refusing).seed).toBe(42);
+  });
+});
+
+describe('computer level of a saved game', () => {
+  it('is saved and resumed', () => {
+    const s = memoryStorage();
+    saveBoardRun(s, newBoardRun(9, 'hard'));
+    const run = openBoardRun(42, false, s);
+    expect(run).toMatchObject({ resumed: true, level: 'hard' });
+  });
+
+  it('loads an older save without one, and drops an unknown one', () => {
+    const old = serializeBoardRun(newBoardRun(9));
+    expect(old).not.toContain('level');
+    expect(parseBoardRun(old)).toMatchObject({ seed: 9 });
+    expect(parseBoardRun(old)).not.toHaveProperty('level');
+    const odd = JSON.stringify({ ...(JSON.parse(old) as object), level: 'impossible' });
+    expect(parseBoardRun(odd)).toMatchObject({ seed: 9 });
+    expect(parseBoardRun(odd)).not.toHaveProperty('level');
   });
 });
 
