@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
+import { localSideOf, teamFor } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
@@ -150,11 +151,11 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, destroy };
 }
 
-/** Team-0 fighters' health, for the result card's health percentage. */
-function rosterOf(view: RenderView): { hp: number; maxHp: number }[] {
+/** The local side's fighters' health, for the result card's health percentage. */
+function rosterOf(view: RenderView, side: 0 | 1): { hp: number; maxHp: number }[] {
   const mine: { hp: number; maxHp: number }[] = [];
   view.forEachCharacter((c) => {
-    if (c.team === 0) mine.push({ hp: c.hp, maxHp: c.maxHp });
+    if (c.team === side) mine.push({ hp: c.hp, maxHp: c.maxHp });
   });
   return mine;
 }
@@ -183,14 +184,15 @@ export function mountResultView(
     reduced = prefs().reduceMotion;
   }
 
-  const roster = (): { hp: number; maxHp: number }[] => rosterOf(view);
+  const side = localSideOf(hud);
+  const roster = (): { hp: number; maxHp: number }[] => rosterOf(view, side);
 
   const result: ResultView = {
     consume(events): void {
       if (events.length === 0) return;
       team.length = 0;
       view.forEachCharacter((c) => {
-        team[c.id] = c.team;
+        team[c.id] = teamFor(c.team, side); // the events arrive already told from the local side
       });
       for (const e of events) {
         tally.consume(e, teamOf, events);

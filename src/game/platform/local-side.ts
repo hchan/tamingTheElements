@@ -1,0 +1,35 @@
+import type { SimEvent } from '@core/index';
+
+/**
+ * Which side the player at this screen is on. View modules word and tint things as "team 0 is me"; an online guest is side 1,
+ * so the Arena publishes the side in the game registry (shared by every scene) and those modules read or mirror it here.
+ */
+export const LOCAL_SIDE_KEY = 'tte-local-side';
+
+/** The published side; 0 when nothing was published (offline, replays, local two-player, test scenes). */
+export function localSideOf(scene: { readonly registry?: { get(key: string): unknown } | undefined }): 0 | 1 {
+  return scene.registry?.get(LOCAL_SIDE_KEY) === 1 ? 1 : 0;
+}
+
+/** A team (or winner) number seen from `side`: 0 is "mine". Anything but 0 and 1 (a draw's -1) is kept. */
+export function teamFor(team: number, side: 0 | 1): number {
+  return side === 1 && (team === 0 || team === 1) ? 1 - team : team;
+}
+
+/** A per-team pair seen from `side`: index 0 is "mine". */
+export function pairFor(pair: readonly [number, number], side: 0 | 1): [number, number] {
+  return side === 1 ? [pair[1], pair[0]] : [pair[0], pair[1]];
+}
+
+/** The events as `side` should be told them: `team`, `winner` and the round score swapped for side 1. Entity ids are untouched. */
+export function eventsFor(events: readonly SimEvent[], side: 0 | 1): readonly SimEvent[] {
+  if (side === 0) return events;
+  return events.map((e) => {
+    const out: Record<string, number> = { ...e };
+    if (e['team'] !== undefined) out['team'] = teamFor(e['team'], side);
+    if (e['winner'] !== undefined) out['winner'] = teamFor(e['winner'], side);
+    const { won0, won1 } = e;
+    if (won0 !== undefined && won1 !== undefined) Object.assign(out, { won0: won1, won1: won0 });
+    return out as SimEvent;
+  });
+}

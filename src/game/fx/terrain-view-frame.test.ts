@@ -40,6 +40,14 @@ describe('spark pool', () => {
 
 describe('hero finder and badge', () => {
   const rects = [100, 100, 50, 50];
+  it("picks side 1's own fighter for side 1", () => {
+    const hero = createHeroFinder(1);
+    heroBadge(hero, chars([
+      { team: 0, element: 'fire', flags: 0, x: 0, y: 0, w: 10, h: 10 },
+      { team: 1, element: 'water', flags: 0, x: 110, y: 110, w: 20, h: 20 },
+    ]), 2, rects, 1);
+    expect([hero.x, hero.y]).toEqual([120, 120]);
+  });
   it('picks the first living team-0 fighter, ignoring benched, dead and team 1', () => {
     const view = chars([
       { team: 1, element: 'fire', flags: 0, x: 0, y: 0, w: 10, h: 10 },
