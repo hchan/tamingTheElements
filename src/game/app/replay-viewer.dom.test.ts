@@ -84,12 +84,30 @@ describe('replay viewer screen', () => {
     expect(calls).toEqual(['pausedtrue', 'pausedfalse', 'speed0.5', 'speed1', 'speed2', 'step']);
 
     pb?.onStatus(status());
-    expect($('replayProgress').textContent).toBe('Playing 1x, tick 5 / 100 (0:00 / 0:02)');
+    expect($('replayProgress').textContent).toBe('tick 5 / 100 (0:00 / 0:02)');
     expect($(REPLAY_STATUS_ID).textContent).toBe('Playing 1x');
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe('playing');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
     expect($(REPLAY_STATUS_ID).textContent).toBe('DIVERGED at tick 50');
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe('diverged');
+  });
+
+  it('the bar states the playback state once, and keeps it when a message takes the status line', async () => {
+    mount();
+    await chooseFile(JSON.stringify(replayOf()));
+    const pb = h.created[0]?.launch.playback;
+    pb?.attach({ setSpeed: () => undefined, setPaused: () => undefined, step: () => undefined });
+    const line = (): string => `${$(REPLAY_STATUS_ID).textContent} | ${$('replayProgress').textContent}`;
+    pb?.onStatus(status({ paused: true, speed: 2 }));
+    expect(line()).toBe('Paused 2x | tick 5 / 100 (0:00 / 0:02)');
+    pb?.onStatus(status({ state: 'ok', tick: 100 }));
+    expect(line()).toBe('OK: all hashes verified | tick 100 / 100 (0:02 / 0:02)');
+    pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
+    expect(line()).toBe('DIVERGED at tick 50 | tick 5 / 100 (0:00 / 0:02)');
+    pb?.onStatus(status({ paused: true }));
+    $(REPLAY_STATUS_ID).textContent = 'Replay text copied.';
+    pb?.onStatus(status({ paused: true }));
+    expect(line()).toBe('Replay text copied. | Paused 1x, tick 5 / 100 (0:00 / 0:02)');
   });
 
   it('reports a parse failure and an unexpected exception', async () => {

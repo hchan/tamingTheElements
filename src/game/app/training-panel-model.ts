@@ -203,16 +203,20 @@ export interface FrameData {
   readonly startupKnown?: boolean;
   /** False when the move has no fixed length (a tide Super runs until it leaves the arena); shows n/a, and so does the total. */
   readonly activeKnown?: boolean;
-  /** False when the recovery cannot be read (weather); shows n/a, and so does the total. */
-  readonly recoveryKnown?: boolean;
+  /** True when the recovery runs inside the active time (weather), so the total does not add it again. */
+  readonly recoveryInActive?: boolean;
+  /** Ticks from the cast until the move can be used again, when that is a cooldown of its own beyond the total (dash). */
+  readonly nextAfter?: number;
 }
 
-/** Text for the readout line; `undefined` before any move has been thrown. Total = startup + active + recovery. */
+/** Text for the readout line; `undefined` before any move has been thrown. Total = startup + active + recovery, less a recovery that overlaps the active time. */
 export function frameDataText(fd: FrameData | undefined): string {
   if (!fd) return 'Last move: none';
   const ticks = (n: number, known: boolean | undefined): string => (known === false ? 'n/a' : `${String(n)}f`);
-  const total = ticks(fd.startup + fd.active + fd.recovery, fd.activeKnown !== false && fd.recoveryKnown !== false);
-  return `Startup ${ticks(fd.startup, fd.startupKnown)} / Active ${ticks(fd.active, fd.activeKnown)} / Recovery ${ticks(fd.recovery, fd.recoveryKnown)} (total ${total})`;
+  const total = ticks(fd.startup + fd.active + (fd.recoveryInActive ? 0 : fd.recovery), fd.activeKnown !== false);
+  const during = fd.recoveryInActive ? ' during Active' : '';
+  const next = fd.nextAfter === undefined ? '' : `, next one after ${String(fd.nextAfter)}f`;
+  return `Startup ${ticks(fd.startup, fd.startupKnown)} / Active ${ticks(fd.active, fd.activeKnown)} / Recovery ${String(fd.recovery)}f${during} (total ${total}${next})`;
 }
 
 // --- Dummy clip recording (separate section) -------------------------------------------------
