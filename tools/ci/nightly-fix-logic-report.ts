@@ -1,4 +1,5 @@
 // Nightly fix loop, final state, names and the morning report. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
+import { pushedBeyondTested } from './nightly-push-status';
 import type { PushStatus } from './nightly-push';
 import { describeStatus, fixedText, otherErrorsNote, prepReasonLines, type FixedBy, type NightlyStatus, type TouchedSince } from './nightly-status';
 import { redact } from './redact';
@@ -68,8 +69,9 @@ export function morningReport(i: MorningInput): string[] {
   const push0 = status && i.push && i.push.sha !== status.sha ? undefined : i.push;
   const fix = fix0 && prune ? { ...fix0, blockers: prune(fix0.blockers) } : fix0;
   const push = push0 && prune ? { ...push0, blockers: prune(push0.blockers) } : push0;
+  const beyond = push && pushedBeyondTested(push);
   let head: string;
-  if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;
+  if (push?.pushed) head = `PUSHED ${(beyond ?? push.sha).slice(0, 7)} to origin/main`;
   else if (fix?.pushed || fix?.pushedSha) head = `PUSHED ${(fix.pushedSha ?? fix.sha).slice(0, 7)} to origin/main`;
   else {
     const why = push?.blockers[0] ?? push?.reason ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
@@ -105,6 +107,6 @@ export function morningReport(i: MorningInput): string[] {
   const gt = push?.gateTail ?? [];
   if (gt.length) out.push('', `gate:commit red, last ${String(gt.length)} lines:`, ...gt.map((l) => `  | ${l}`));
   if (push && !push.pushed) out.push(...push.blockers.slice(1).map((b) => `  - ${b}`));
-  out.push(`untested local commits on main: ${String(push?.untestedLocal ?? 0)}`);
+  out.push(`${beyond ? 'commits pushed without a full e2e run' : 'untested local commits on main'}: ${String(push?.untestedLocal ?? 0)}`);
   return out.map(redact);
 }

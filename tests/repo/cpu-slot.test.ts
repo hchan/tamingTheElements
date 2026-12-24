@@ -7,17 +7,25 @@ import { isLongJob, acquireSlot, isPassthrough, oldestHolderLine, EXIT_CPU_SLOT_
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
-import { CPU_BUILDER_LOAD_WAIT_MS, CPU_LOAD_WAIT_MS, loadWaitMs } from '../../tools/ci/cpu-slot';
+import { CPU_BUILDER_LOAD_WAIT_MS, CPU_LOAD_WAIT_MS, loadRefusalLine, loadWaitMs } from '../../tools/ci/cpu-slot';
 import { readFileSync } from 'node:fs';
 import { GATE_CODES, GATE_CPU_FALLBACK_NOT_FULL, RC_TABLE, MQ_ADD_CODES } from '../../tools/ci/mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 import { scratchRoot } from './helpers/scratch-root';
+import { classifyGate } from '../../tools/ci/resubmit-gate-decide';
+
+// load1 is the machine's own unless a test sets it.
+const fakeLoad = vi.hoisted(() => ({ load1: undefined as number | undefined }));
+vi.mock('node:os', async (original) => {
+  const os = await original<typeof import('node:os')>();
+  return { ...os, loadavg: () => (fakeLoad.load1 === undefined ? os.loadavg() : [fakeLoad.load1, 0, 0]) };
+});
 
 let root: string;
 let t = Date.now();
 // Hermetic: the real probe reads this checkout's branch (merged or stale branches would cancel the main() tests).
 beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'cpu-slot-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
-afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
+afterEach(() => { fakeLoad.load1 = undefined; vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 
 const wait = (over: Partial<SlotWait> = {}): SlotWait => {
   t = Date.now();
@@ -193,6 +201,16 @@ describe('cpu-slot', () => {
     expect(slept).toBe(0);
   });
 
+  it('skipLoadWait: a refusal after a slot wait reports the measured load and the ms waited', async () => {
+    await acquireSlot(wait(), 'a');
+    const seen: [number, number][] = [];
+    const loads = [1, 1, 1, 9];
+    const got = await acquireSlot(wait({ cap: 4, load: () => loads.shift() ?? 9, skipLoadWait: true, onLoadRefusal: (l, ms) => seen.push([l, ms]) }), 'b');
+    expect(got).toBeUndefined();
+    expect(seen).toEqual([[9, 10]]);
+    expect(loadRefusalLine(9, 4, 40_000)).toBe('cpu-slot: load1 9.0 > cap 4.0, stopped waiting after 40 s, command NOT run');
+  });
+
   it('waits while load is above cap, then proceeds', async () => {
     const loads = [9, 9, 1];
     const got = await acquireSlot(wait({ cap: 4, load: () => loads.shift() ?? 0 }), 'a');
@@ -240,6 +258,19 @@ describe('cpu-slot', () => {
     expect(err.join('')).toContain('cpu-slot: wait timed out after 0 s, command NOT run\n');
     expect(err.join('')).not.toContain('manual fallback');
     expect(out.join('')).toBe('');
+  });
+
+  it('a load refusal names load1 and the cap, says it did not wait, and gives no wait time', async () => {
+    fakeLoad.load1 = 29.8;
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '15' };
+    const err: string[] = [];
+    const e = vi.spyOn(process.stderr, 'write').mockImplementation((c) => { err.push(String(c)); return true; });
+    try {
+      expect(await main(node('process.exit(0)'), env)).toBe(EXIT_CPU_SLOT_TIMEOUT);
+    } finally { e.mockRestore(); }
+    expect(err.join('')).toContain('cpu-slot: load1 29.8 > cap 15.0, did not wait, command NOT run\n');
+    expect(err.join('')).not.toMatch(/timed out|after \d+ s/);
+    expect(classifyGate(EXIT_CPU_SLOT_TIMEOUT, err.join(''))).toBe('load-refusal');
   });
 
   it('oldestHolderLine names the longest-running holder with command and age', () => {
