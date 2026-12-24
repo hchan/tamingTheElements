@@ -32,6 +32,17 @@ function magicTable(): string | undefined {
   return text;
 }
 
+/** The How to fight line for Cleanse as the mounted Help screen shows it. */
+function cleanseLesson(): string {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = helpScreen();
+  screen.mount(root);
+  const line = [...root.querySelectorAll('.helpLessons .helpSteps li')].map((li) => li.textContent).find((t) => t.startsWith('Cleanse.')) ?? '';
+  screen.unmount();
+  return line;
+}
+
 /** The Element ability heading's intro line as the mounted Guide shows it. */
 function elementIntro(): string {
   const root = document.createElement('div');
@@ -58,6 +69,10 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
     expect(magicTable()).toBeUndefined();
   });
 
+  it('keeps the Cleanse lesson', () => {
+    expect(cleanseLesson()).toBe('Cleanse. Shake off roots and slows. About ten seconds to be ready again.');
+  });
+
   it('keeps the Element ability intro and the root words', () => {
     expect(elementIntro()).toBe("One extra button, set by the hero's element. Always ready on its own cooldown.");
     expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit. You cannot walk until it wears off.');
@@ -79,6 +94,25 @@ describe('Help and Guide with the magic switch on', () => {
   it('shows the Magic table', () => {
     expect(controlSections(DEFAULT_BINDINGS).map((s) => s.title)).toContain('Magic');
     expect(magicTable()).toContain('Freeze');
+  });
+
+  it('heads the Magic columns with what they hold, not Action and Input', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const screen = helpScreen();
+    screen.mount(root);
+    const heads = [...root.querySelectorAll('table.helpControlsTable')].map(
+      (t) => [t.querySelector('caption')?.textContent, ...[...t.querySelectorAll('thead th')].map((th) => th.textContent)],
+    );
+    screen.unmount();
+    expect(heads.find((h) => h[0] === 'Magic')).toEqual(['Magic', 'Spell', 'Cost and effect']);
+    for (const h of heads.filter((x) => x[0] !== 'Magic')) expect(h.slice(1), h[0] ?? '').toEqual(['Action', 'Input']);
+  });
+
+  it("says what Cleanse costs and how soon it is ready, from the spell's data", () => {
+    const spell = MAGIC_SPELLS[MagicSpell.Cleanse];
+    expect(cleanseLesson()).toBe(`Cleanse. Shake off roots and slows. It costs ${String(orbsOf(MagicSpell.Cleanse))} orb and is ready again in ${secsOf(spell.lockTicks)}.`);
+    expect(cleanseLesson()).not.toContain('ten seconds');
   });
 
   it('says the Element ability costs orbs, not that it is always ready', () => {

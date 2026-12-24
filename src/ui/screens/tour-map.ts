@@ -132,7 +132,8 @@ export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HT
     role: 'img',
     'aria-label': mapSummary(pins),
     width: '100%',
-    style: 'max-width:640px;height:auto;display:block;margin:0 auto',
+    // overflow visible: the first pin's centred label ("1 Air (Cleared)") is wider than its 30 units from the edge.
+    style: 'max-width:640px;height:auto;display:block;margin:0 auto;overflow:visible',
   });
   root.append(svgEl('polyline', {
     points: pins.map((p) => pt(p.x, p.y)).join(' '),

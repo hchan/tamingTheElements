@@ -4,6 +4,7 @@ import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type S
 import type { Announcement } from '../a11y/announcer';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 import { PILL_BAR_H, tagPill } from './slim-hud';
 import { tagOutPose } from './tag-out-fx';
 import { mountTagView, tagScale, tagState } from './tag-view';
@@ -192,6 +193,14 @@ describe('tag view (Phaser side, fake scenes)', () => {
     expect(s.state()).toMatchObject({ call: 'SINDAROSA IN!', ko: true });
     expect(s.state()?.lines[0]).toEqual(['IN Sindarosa', 'BENCH Pax ▲ K.O.', 'NO TAG']);
     expect(s.said.at(-1)?.text).toBe('Pax is down. Sindarosa steps in.');
+  });
+
+  it('words the tag line from side 1: its own tag is "Tag!", team 0 is the enemy', () => {
+    const s = setup();
+    (s.arena.scene as unknown as { registry: unknown }).registry = { get: (k: string) => (k === LOCAL_SIDE_KEY ? 1 : undefined), set: () => undefined, remove: () => undefined };
+    s.consume?.([s.tagIn(2, 3, 1)]);
+    s.consume?.([s.tagIn(0, 1, 0)]);
+    expect(s.said.map((l) => l.text)).toEqual(['Tag! Lavax is in, Fiara rests.', 'The enemy tagged in Pax.']);
   });
 
   // Was tag-out-stinger-shot.spec.ts: 10 and 12 ticks after a tag the TAG! call and the entrance flash are still up while the outgoing ghost is mid-slide.

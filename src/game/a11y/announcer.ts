@@ -1,6 +1,7 @@
 import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { elementalShown } from '../platform/cleanse-info';
+import { eventsFor, teamFor } from '../platform/local-side';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -22,13 +23,18 @@ export interface Announcement {
 
 /** Pure: sim events to announcements. Hits are deliberately silent (they would flood a screen reader). `teamOf` maps an entity id to its team (trap armed events carry only the owner). */
 export function announcementsFor(
-  events: readonly SimEvent[],
-  teamOf: (entity: number) => number = () => 0,
+  simEvents: readonly SimEvent[],
+  simTeamOf: (entity: number) => number = () => 0,
   nameOf: (entity: number) => string | undefined = () => undefined,
   heroIdOf: (entity: number) => string | undefined = () => undefined,
   /** The match runs `withMagic`: water's elemental is Freeze. */
   magic = false,
+  /** The local side: its lines are "Your", the other's "Enemy" (an online guest is 1). */
+  side: 0 | 1 = 0,
 ): Announcement[] {
+  // From here on team 0 is "mine".
+  const events = eventsFor(simEvents, side);
+  const teamOf = (entity: number): number => teamFor(simTeamOf(entity), side);
   const out: Announcement[] = [];
   for (const e of events) {
     switch (e.kind) {

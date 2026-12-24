@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAP_BOX_PX, TrapKind, arcadePlayfield, type RenderArcade, type RenderView } from '@core/index';
 import { fakeScene } from './terrain-view-testkit';
 import { trapLabel } from './trap-fx';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 import { mountTrapView, trapState } from './trap-view';
 
 const TEXT_W = 120;
@@ -15,8 +16,9 @@ interface FakeText {
 }
 
 /** Mounts the trap view on a fake scene; `traps` is the flat RenderArcade.traps block (stride TRAP_VIEW_STRIDE). */
-function mount(traps: number[]) {
+function mount(traps: number[], side: 0 | 1 = 0) {
   const arena = fakeScene();
+  arena.scene.registry.set(LOCAL_SIDE_KEY, side);
   // The testkit's text fake has no displayWidth or x (its proxy would hand back functions), so give each text real geometry.
   const texts: FakeText[] = [];
   (arena.scene.add as unknown as { text: () => unknown }).text = () => {
@@ -64,6 +66,15 @@ describe('trap view probe', () => {
     expect(mk?.drawnL).toBeLessThanOrEqual(x);
     expect(mk?.drawnR).toBeGreaterThanOrEqual(x);
     expect((mk?.drawnR ?? 0) - (mk?.drawnL ?? 0)).toBeGreaterThanOrEqual(TRAP_BOX_PX);
+  });
+
+  it('side 1 reads its own trap without "Foe" and the team 0 trap with it; the marker keeps the sim team', () => {
+    const labels = [1, 0].map((team) => {
+      const m = mount(slot(TrapKind.fireBomb, 600, 400, team, 20, 500), 1);
+      m.frame();
+      return trapState(m.scene)?.map((mk) => [mk.team, mk.label]);
+    });
+    expect(labels).toEqual([[[1, 'Fire Bomb (arming)']], [[0, 'Foe Fire Bomb (arming)']]]);
   });
 
   // Was trap-art.spec.ts "a trap laid against the left/right wall is not cut off": the drawn extent (decal, ring, label) stays inside 0..1920 while arming and armed.

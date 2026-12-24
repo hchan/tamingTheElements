@@ -5,6 +5,7 @@ import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-fe
 import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
 import { getPrefs } from '../platform/a11y/prefs';
+import { localSideOf } from '../platform/local-side';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import {
   FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT,
@@ -113,7 +114,7 @@ export class CharacterView {
 
   apply(c: RenderCharacter, tick: number, alpha: number, live = true, frozenTint = (c.flags & EntityFlag.frozen) !== 0, pos = alpha, shift?: { readonly dx: number; readonly dy: number }): void {
     this.element = c.element;
-    this.pt.foe = c.team !== 0;
+    this.pt.foe = c.team !== localSideOf(this.scene);
     const hidden = (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0;
     this.image.setVisible(!hidden);
     if (hidden) {

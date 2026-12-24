@@ -19,7 +19,7 @@ const BONUS_POINTS: Readonly<Record<BonusTargetKind, number>> = { barrel: 100, c
 /** Which target kinds each element offers, with how many of each spawn. */
 export const BONUS_TARGETS: Readonly<Record<BonusElement, readonly { readonly kind: BonusTargetKind; readonly count: number }[]>> = {
   ice: [{ kind: 'crystal', count: 6 }, { kind: 'barrel', count: 4 }],
-  earth: [{ kind: 'barrel', count: 8 }, { kind: 'crystal', count: 2 }],
+  earth: [{ kind: 'barrel', count: 6 }, { kind: 'crystal', count: 4 }],
   fire: [{ kind: 'barrel', count: 6 }, { kind: 'crystal', count: 4 }],
   air: [{ kind: 'crystal', count: 5 }, { kind: 'barrel', count: 5 }],
 };

@@ -8,3 +8,5 @@ export const HUD_TEXT = 101;
 export const HUD_LABEL = 102;
 /** Swap notice, above the other HUD text. */
 export const HUD_NOTICE = 103;
+/** Action-box tooltip: the player asked for it, so it covers the stun line (104) in the strip over the bar. */
+export const HUD_TIP = 105;
