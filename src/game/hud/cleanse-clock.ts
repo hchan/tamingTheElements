@@ -2,11 +2,11 @@ import type { RenderView, SimEvent } from '@core/index';
 import { SimEventKind } from '@core/index';
 
 /**
- * The Cleanse box's cooldown, read from the `cleanse` events the view already receives. `RenderActionBar` carries no Cleanse data
- * (the sim keeps `cleanseReadyAt` per character and the AI reads it through `ArcadeView.cleanseIn`), so the view counts the 10 s
- * itself from the cast. It is the same for a live match, a replay and an online match: every cast is an event, and a cast
- * is the only thing that moves the sim's ready tick. While magic is on the self Cleanse locks for the view's `magicCleanse`
- * ticks, counted on the game clock; the partner Cleanse keeps the full cooldown. Presentation only; nothing feeds back into the sim.
+ * The Cleanse box's cooldown. The ready tick is the sim's own (`RenderView.gameClock.cleanseReadyAt`), on the game clock that
+ * hit-stop, super freezes and KO slow motion hold; it is the same for a live match, a replay and an online match. The `cleanse`
+ * events the view receives give the length of the cooldown for the box's sweep: while magic is on the self Cleanse locks for
+ * the view's `magicCleanse` ticks, and the partner Cleanse keeps the full cooldown. A view without a `gameClock` (a test stub)
+ * counts the ready tick from the events instead. Presentation only; nothing feeds back into the sim.
  */
 
 import { CLEANSE_COOLDOWN } from '../platform/cleanse-info';
@@ -17,11 +17,13 @@ export class CleanseClock {
   private readonly readyAt = new Map<number, number>();
   private readonly total = new Map<number, number>();
   private readonly magic: () => RenderView['magicCleanse'];
+  private readonly clock: () => RenderView['gameClock'];
   private round = -1;
   private last = 0;
 
-  constructor(magic: () => RenderView['magicCleanse'] = () => undefined) {
+  constructor(magic: () => RenderView['magicCleanse'] = () => undefined, clock: () => RenderView['gameClock'] = () => undefined) {
     this.magic = magic;
+    this.clock = clock;
   }
 
   /** Records every `cleanse` event of one tick's batch; `tick` is the game tick the batch was produced on. */
@@ -50,7 +52,7 @@ export class CleanseClock {
 
   /** Game ticks until hero `id` may cleanse again (0: now). */
   leftIn(id: number, tick: number): number {
-    return Math.max(0, (this.readyAt.get(id) ?? 0) - tick);
+    return Math.max(0, (this.clock()?.cleanseReadyAt(id) ?? this.readyAt.get(id) ?? 0) - tick);
   }
 }
 
@@ -60,7 +62,7 @@ const clocks = new WeakMap<RenderView, CleanseClock>();
 export function cleanseClockOf(view: RenderView): CleanseClock {
   let c = clocks.get(view);
   if (!c) {
-    c = new CleanseClock(() => view.magicCleanse);
+    c = new CleanseClock(() => view.magicCleanse, () => view.gameClock);
     clocks.set(view, c);
   }
   return c;

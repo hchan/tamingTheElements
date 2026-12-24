@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: medium
 sim: no
@@ -21,3 +21,13 @@ Files: src/core/sim/view.ts, src/game/hud/cleanse-clock.ts
 Test: cast after a freeze with magic off; the clock reads ready on the same tick as the sim's `cleanseReadyAt`.
 
 Acceptance: hashes unchanged.
+
+## Outcome
+
+Confirmed against the real sim: after a 60-tick freeze before the cast the box showed 560 ticks left where the sim had 499. Both
+paths (magic on and off) were also one tick late, because the cast was stamped after the game clock had advanced.
+`CleanseClock` now reads the sim's own ready tick (`RenderView.gameClock.cleanseReadyAt`); the events only give the sweep length.
+The box is ready on the tick the sim accepts the next cast. `cleanse-clock-magic.test.ts` expectations moved by that one tick.
+No sim state, behaviour or SIM_VERSION change.
+
+Tests: `src/game/hud/cleanse-clock-frozen.test.ts`, `src/game/hud/cleanse-clock-magic.test.ts`.
