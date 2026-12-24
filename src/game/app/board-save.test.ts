@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { BOARD_KEY, loadBoardRun, newBoardRun, saveBoardRun } from './board-run';
+import { BoardKeeper, keepBoardRun, openBoardRun } from './board-save';
+import { memoryStorage } from './online-quick-kit';
+import type { TourStorage } from './tour-store';
+
+const refusing: TourStorage = {
+  getItem: () => { throw new Error('blocked'); },
+  setItem: () => { throw new Error('quota'); },
+  removeItem: () => { throw new Error('blocked'); },
+};
+
+const saved = (round: number): TourStorage => {
+  const s = memoryStorage();
+  const run = newBoardRun(9);
+  run.state.round = round;
+  run.fights = 2;
+  saveBoardRun(s, run);
+  return s;
+};
+
+describe('openBoardRun', () => {
+  it('starts a new game with the seed when nothing is saved', () => {
+    const run = openBoardRun(42, false, memoryStorage());
+    expect(run.seed).toBe(42);
+    expect(run.resumed).toBeUndefined();
+  });
+
+  it('resumes a saved unfinished game', () => {
+    expect(openBoardRun(42, false, saved(3))).toMatchObject({ seed: 9, fights: 2, resumed: true, state: { round: 3 } });
+  });
+
+  it('a fresh start does not read the save', () => {
+    expect(openBoardRun(42, true, saved(3))).toMatchObject({ seed: 42, fights: 0 });
+  });
+
+  it('treats a finished or corrupt save as none', () => {
+    const ended = memoryStorage();
+    const run = newBoardRun(9);
+    run.state.endedBy = 'concede';
+    run.state.winner = 1;
+    saveBoardRun(ended, run);
+    expect(openBoardRun(42, false, ended).seed).toBe(42);
+    const corrupt = memoryStorage();
+    corrupt.setItem(BOARD_KEY, '{"v":1,');
+    expect(openBoardRun(42, false, corrupt).seed).toBe(42);
+  });
+
+  it('starts a new game when storage refuses', () => {
+    expect(openBoardRun(42, false, refusing).seed).toBe(42);
+  });
+});
+
+describe('keepBoardRun', () => {
+  it('saves an unfinished game and forgets a finished one', () => {
+    const s = memoryStorage();
+    const run = newBoardRun(4);
+    keepBoardRun(run, s);
+    expect(loadBoardRun(s)?.seed).toBe(4);
+    run.state.endedBy = 'wipe';
+    keepBoardRun(run, s);
+    expect(s.getItem(BOARD_KEY)).toBeNull();
+  });
+
+  it('does not throw when storage refuses or is missing', () => {
+    expect(() => { keepBoardRun(newBoardRun(4), refusing); keepBoardRun(newBoardRun(4), undefined); }).not.toThrow();
+  });
+});
+
+describe('BoardKeeper', () => {
+  it('writes only after a move, or when asked before a fight', () => {
+    const s = memoryStorage();
+    const keeper = new BoardKeeper(() => s);
+    const run = newBoardRun(4);
+    keeper.open(run);
+    keeper.moved(run);
+    expect(s.getItem(BOARD_KEY)).toBeNull();
+    keeper.keep(run);
+    expect(loadBoardRun(s)?.state.turn).toBe(0);
+    run.state.turn = 1;
+    keeper.moved(run);
+    expect(loadBoardRun(s)?.state.turn).toBe(1);
+    s.removeItem(BOARD_KEY);
+    keeper.moved(run);
+    expect(s.getItem(BOARD_KEY)).toBeNull();
+  });
+});

@@ -42,11 +42,6 @@ describe('ui flags', () => {
     expect(parseUiFlags('?ff=arenaDemo', { DEV: true, MODE: 'development' }).boardDemo).toBe(false);
     expect(parseUiFlags('?ff=boardDemo', { DEV: false, MODE: 'production' }).boardDemo).toBe(false);
   });
-  it('reads ff=boardMenu in dev and test builds only, off by default', () => {
-    expect(parseUiFlags('?ff=boardMenu', { DEV: false, MODE: 'test' }).boardMenu).toBe(true);
-    expect(parseUiFlags('?ff=boardDemo', { DEV: true, MODE: 'development' }).boardMenu).toBe(false);
-    expect(parseUiFlags('?ff=boardMenu', { DEV: false, MODE: 'production' }).boardMenu).toBe(false);
-  });
   it('reads ff=netbot in dev and test builds only', () => {
     expect(parseUiFlags('?ff=arcade,netbot', { DEV: false, MODE: 'test' }).netbot).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).netbot).toBe(false);

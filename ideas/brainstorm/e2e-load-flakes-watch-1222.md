@@ -52,3 +52,20 @@ arcade-trap and perf were clean in all 6 completed important runs (e11fccc..1692
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 The two follow-ups named above are done on main: the arcade-pan KO punch flake fix (f6fb5b628, arcade-pan-ko-punch-flake-1223) and the guard-break 20x stress (fabac058a, arcade-defence-guard-break-flake-1223; guard-break was also fixed earlier in c6511461b). The arcade-pan/arcade-defence counts above predate those fixes. Real next slice: recount only from nightly slots after f6fb5b628 (arcade-pan, arcade-defence, arcade-tag, arcade) and close their known-red entries when 5 slots are clean; no builder work until those nightly runs exist.
+
+## Progress 2026-12-24 (arcade 8-way aim flake: is it fixed?)
+
+Nightly full run `raw-20261224-060014-full-d14efa` (cc8b603, 3 workers) had the 8-way aim test flaky (failed, then passed on retry). The failing line was the second arrow read, "the aim turns back east to the foe": the arrow still showed -45 for the whole 10 s poll after the step, although the first read (north-east) had passed. f612afa46 then changed only that test in this spec: `stepDrawn` waits for two drawn frames after each step before reading.
+
+Repeat runs on the PC short lane, this test only, retries off:
+
+| run | test form | result | PC load1 avg |
+| --- | --- | --- | --- |
+| `raw-20261224-151151-short-f89dc1` | current (main e679c69) | 20 of 20 passed | 14.6 |
+| `raw-20261224-151936-short-f8bc5a` | old (as at cc8b603) | 20 of 20 passed | 13.9 |
+| `raw-20261224-152450-short-3e34d3` | old, animation frames delayed 12 s from before the second step | 0 of 3 passed, same error and -45 as the nightly | 5.6 |
+| same run | current, same delay | 3 of 3 passed | 5.6 |
+
+The delayed runs used a throwaway test (not committed) that replaces `window.requestAnimationFrame` after the first read, so the game and `frames(page)` both get their frames late.
+
+Conclusion: the flake did **not** reproduce under plain repetition, so it is **not proven fixed**. Proven: if no frame reaches the page for more than 10 s after the step, the old form fails exactly as the nightly did and the current form does not. Suspected, not proven: that this is what happened on the nightly. Why frames stopped is unknown (load from 3 workers on software WebGL is a guess). The current form would not help if the game loop stopped while the page's own frames kept coming. No game bug found: `src/game/fx/aim-view.ts` redraws the arrow from the sim on every scene `postupdate`. The 20-repeat runs used the short lane, not the nightly's 3 workers. Kept open; close criterion not met. If this test goes red again, first check whether the game loop was still stepping.

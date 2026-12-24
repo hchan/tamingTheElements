@@ -22,22 +22,31 @@ function stubPad(pressedIndex: number): void {
 describe('Board scene concede input', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('pad button 8 polled in update ends the run for the side to move', () => {
+  it('pad button 8, pressed, released and pressed again, ends the run for the side to move', () => {
     stubPad(8);
     const { scene, run } = started();
     const side = run.state.turn;
-    expect(run.state.endedBy).toBeNull();
     scene.update(0);
+    scene.update(16); // still held: not a second press
+    expect(run.state.endedBy).toBeNull();
+    stubPad(-1);
+    scene.update(32);
+    stubPad(8);
+    scene.update(48);
     expect(run.state.endedBy).not.toBeNull();
     expect(run.state.winner).toBe(side === 0 ? 1 : 0);
   });
 
-  it('a Backspace keydown before update ends the run for the side to move', () => {
+  it('two separate Backspace presses end the run for the side to move', () => {
     vi.stubGlobal('navigator', { getGamepads: () => [] });
-    const { scene, run, press } = started();
+    const { scene, run, press, release } = started();
     const side = run.state.turn;
     press('Backspace');
     scene.update(0);
+    expect(run.state.endedBy).toBeNull();
+    release('Backspace');
+    press('Backspace');
+    scene.update(16);
     expect(run.state.endedBy).not.toBeNull();
     expect(run.state.winner).toBe(side === 0 ? 1 : 0);
   });

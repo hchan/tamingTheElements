@@ -58,12 +58,12 @@ describe('action-bar-hero-kits.md claims', () => {
     for (const c of DOC.matchAll(/`([A-Z][A-Z_]+_ENABLED)`/g)) expect(c[1] as string in all, c[1]).toBe(true);
   });
 
-  it('the table has the 12 heroes, all real characters, and wispera is not started', () => {
+  it('the table has the 12 heroes, all real characters, and wispera is built dark', () => {
     expect(SIM_VERSION).toBeGreaterThanOrEqual(166);
     const rows = [...DOC.matchAll(new RegExp(`^\\| ${HEROES} \\| (water|air|fire|earth) \\|`, 'gm'))];
     expect(rows).toHaveLength(12);
     for (const m of rows) expect(getCharacter(characterId(m[1] as string)), m[1]).toBeDefined();
-    expect(DOC).toMatch(/\| wispera \| air \|.*\| not started \|/);
+    expect(DOC).toMatch(/\| wispera \| air \|.*\| dark \(`MINIONS_ENABLED`\) \|/);
   });
 
   it('cooldowns and numbers match the sim data', () => {

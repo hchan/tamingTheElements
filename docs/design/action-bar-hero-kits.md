@@ -14,8 +14,8 @@ Player-facing words never include Classic, Arcade, ruleset or Capture; the third
   `?ff=barGroups` retired), the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
 - Live signature slot 3 (flag on): Ember Flutter (fiara), Bloat Slime (ishimi), Grave Tusks (pax), Ashen Maw (sindarosa), Rime Urchin
   (morblass), Brine Leech (curomo), Lava Crack (lavax, `LAVA_CRACK_ENABLED`).
-- Dark (flag off, sim written): none of the signature traps. Live since SIM_VERSION 175: Gnarlroot (treenoc); live since SIM_VERSION 176: Resonance Chime (echo); live since SIM_VERSION 177: Stone Husk (rokcore, `STONE_SHELL_ENABLED`). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
-  (`TrapKind.minion`, `MINIONS_ENABLED = false`) is dark.
+- Dark (flag off, sim written): none of the signature traps. Live since SIM_VERSION 175: Gnarlroot (treenoc); live since SIM_VERSION 176: Resonance Chime (echo); live since SIM_VERSION 177: Stone Husk (rokcore, `STONE_SHELL_ENABLED`). Mote Swarm (wispera) has dark rules only, no look or words yet. It sits on the generic minion foundation
+  (`TrapKind.minion`, `MINIONS_ENABLED = false`), which is dark.
 - Not done: a sim slot model where Guard, Cleanse, Elemental and Weather are declared common slots, water's own common elemental,
   per-hero Charge/Dash, and the balance pass over the whole kit.
 
@@ -57,7 +57,7 @@ the live rows and first guesses (balance pass, S9) for dark rows.
 | morblass | water | Rime Urchin: frozen mine, 12 damage, 36 tick plain hit-stun | trap | 550, 2, none | Guard stops the stun, fire douses it at once; Cleanse does not end hit-stun | live |
 | cyclonius | air | Dust Devil: grit whirl drifts at the foe, light shove every 40 ticks, no damage, 200 ticks | minion | 650, 1, 4 hp | Guard, Dash sideways, 10 hp of damage kills it | live (`DUST_DEVIL_ENABLED`) |
 | echo | air | Resonance Chime: rings (9), then rings again 50 ticks later in a 1.5x radius (9) | trap | 800, 2, none | leave within the ripple window, Guard the second ring | live (`RESONANCE_CHIME_ENABLED`, SIM_VERSION 176) |
-| wispera | air | Mote Swarm: gnat-lights orbit the foe 150 ticks, steal 1 hp per 12 ticks for wispera (cap 10) | minion | 650, 1, 4 hp | Cleanse disperses it, area attacks kill it, Dash does not shake it | not started |
+| wispera | air | Mote Swarm: gnat-lights home on the foe for 150 ticks; a touch every 14 ticks moves 1 hp to wispera (at most 10), no hit or stun | minion | 650, 1, 4 hp | Cleanse disperses it, 10 damage kills it, Dash does not shake it | dark (`MINIONS_ENABLED`) |
 | fiara | fire | Ember Flutter (Ember Moth): moth chases and bursts for 20 in 56 px | minion | 500, 2, 5 hp | any hit pops it for half, water douses, Guard | live |
 | lavax | fire | Lava Crack (Magma Vent): crack arms 30 ticks, erupts 22 in 112 px, lava pool 100 ticks | trap | 600, 1, none | Dash out, water or ice hardens it, Guard | live (`LAVA_CRACK_ENABLED`) |
 | sindarosa | fire | Ashen Maw: bite 18 damage, root 60 ticks, burning | trap | 550, 2, none | Cleanse removes the root, water douses, Dash before it closes | live |
@@ -79,7 +79,7 @@ sim slot). Files are the starting set; the builder confirms with `git grep`.
 | Slice | Goal | Files | Sim impact |
 | --- | --- | --- | --- |
 | S1 | Flip the dark flags that already have sim and tests, one element family per brief: Lava Crack (fire), Gnarlroot and Stone Husk (earth), Dust Devil and Resonance Chime (air). Each also needs its AI rule on, a painter and a cue | `src/core/data/arcade-traps.ts`, `src/core/data/arcade-minions.ts`, `src/core/agents/scripted-ai/arcade-ai.ts`, `src/game/fx/trap-paint.ts`, `src/game/audio/arcade-cue-table.ts`, `src/game/hud/kit-names.ts`, `src/ui/screens/signature-traps.ts` (`REAL_SIGNATURE_FLAGS`) | yes: SIM_VERSION bump, arcade goldens and balance baselines re-recorded |
-| S2 | Mote Swarm for wispera: flag, minion row, orbit and steal-health through the existing steal path, usage check | `src/core/data/arcade-traps.ts`, `src/core/data/arcade-minions.ts`, new file src/core/sim/systems/arcade/trap-swarm.ts (+ test), `trap.ts` router | yes: SIM_VERSION bump, goldens |
+| S2 | Mote Swarm for wispera: the rules (minion row, `steal`, Cleanse) are built dark; left are the look (drawn orbit), the words, a balance measure and the flip with a usage check | `src/core/data/arcade-minions.ts`, `src/core/sim/systems/arcade/trap-minion.ts`, `src/core/sim/systems/arcade/cleanse.ts`, `src/game/fx/trap-paint.ts` | yes at the flip: SIM_VERSION bump, goldens |
 | S3 | Sim slot model: declare Guard, Cleanse, Elemental, Weather as common slots and the hero slots 1 to 3 in one data table, read by input, AI and the bar; no behaviour change | `src/core/data/arcade-slots.ts` (S3a, the table; S3b: `bar-groups.ts` reads it via the core index; input.ts and action-bar.ts still open), `src/core/sim/systems/arcade/input.ts`, `src/game/hud/action-bar.ts`, `src/game/hud/bar-groups.ts` | yes if the entity block changes (SIM_VERSION bump); aim for a no-hash-change refactor first |
 | S4 | Water common elemental (Undertow) now that Cleanse is common; element rows for the other three stay | `src/core/data/arcade.ts`, `src/core/sim/systems/arcade/elemental.ts` (+ test), `kit-names.ts`, Guide data | yes: SIM_VERSION bump, goldens, balance |
 | S5 (done) | Promote `?ff=barGroups` to the default bar and retire the flat row; keep the shared cooldown renderer | `src/game/hud/bar-groups.ts`, `action-bar-view.ts` | none (view only) |
