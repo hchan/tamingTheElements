@@ -1,7 +1,8 @@
 import { Cmd, SwapBlock } from '@core/index';
+import { MAGIC_SPELLS, MagicSpell } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { arcadeAvatar, AVATAR_SIZE, mainBar, sideOffset } from './bars';
-import { NOTICE_INSET_X, NOTICE_MS, NOTICE_SPOT, chargeNotice, elementalNotice, noticeAlpha, playerLine, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue, twoPlayerSpot, twoPlayerStunY } from './swap-notice';
+import { NOTICE_INSET_X, NOTICE_MS, NOTICE_SPOT, chargeNotice, elementalNotice, noticeAlpha, playerLine, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue, twoPlayerSpot, twoPlayerStunY, cleanseNotice, orbsLine } from './swap-notice';
 
 describe('notice spots', () => {
   it('a single player keeps the line where it was', () => {
@@ -169,5 +170,23 @@ describe('busy swap line', () => {
 describe('NOTICE_INSET_X', () => {
   it('keeps the refusal line at least 24 design px off the left screen edge (QA r126)', () => {
     expect(NOTICE_INSET_X).toBeGreaterThanOrEqual(24);
+  });
+});
+
+describe('cleanseNotice (orbs)', () => {
+  const free = { lockLeft: 0, partner: false, supportIn: 0 };
+  it('says nothing with magic off, or when the pool pays', () => {
+    expect(cleanseNotice(free, undefined)).toBeUndefined();
+    expect(cleanseNotice(free, MAGIC_SPELLS[MagicSpell.Cleanse].cost)).toBeUndefined();
+  });
+  it('names the orbs a press short of them needs, solo and partner Cleanse alike', () => {
+    expect(cleanseNotice(free, 0)).toBe(orbsLine('Cleanse', MagicSpell.Cleanse, 0));
+    expect(cleanseNotice({ ...free, partner: true }, 0)).toBe(orbsLine('Cleanse', MagicSpell.PartnerCleanse, 0));
+    expect(cleanseNotice(free, 0)).toBe('Cleanse needs 1 orb');
+  });
+  it('names the lock before the orbs, and for a partner Cleanse the longer of the lock and the support wait', () => {
+    expect(cleanseNotice({ ...free, lockLeft: 100 }, 0)).toBe('Cleanse ready in 2.0s');
+    expect(cleanseNotice({ lockLeft: 50, partner: true, supportIn: 150 }, 0)).toBe('Cleanse ready in 3.0s');
+    expect(cleanseNotice({ ...free, supportIn: 150 }, 0)).toBe('Cleanse needs 1 orb');
   });
 });

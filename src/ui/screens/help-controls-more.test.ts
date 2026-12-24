@@ -1,3 +1,4 @@
+import { MAGIC_ENABLED } from '@core/menu-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { padBind } from '../../game/platform/input/pad-bindings';
@@ -72,17 +73,23 @@ describe('help controls (more)', () => {
   });
 
   it('orders the sections and wires the shared rows', () => {
-    const s = controlSections(DEFAULT_BINDINGS);
-    expect(s.map((x) => x.title)).toEqual([
-      'Keyboard, Player 1',
-      'Keyboard, Player 2 (two players on one keyboard)',
-      'Gamepad',
-      'Shortcuts',
-    ]);
-    expect(s[0]?.rows).toEqual(player1Rows(DEFAULT_BINDINGS));
-    expect(s[1]?.rows).toBe(P2_KEYS);
-    expect(s[2]?.rows).toEqual(GAMEPAD_ROWS);
-    expect(s[3]?.rows).toBe(SYSTEM_ROWS);
+    for (const magic of [false, true]) {
+      const s = controlSections(DEFAULT_BINDINGS, false, magic);
+      expect(s.map((x) => x.title)).toEqual([
+        'Keyboard, Player 1',
+        'Keyboard, Player 2 (two players on one keyboard)',
+        'Gamepad',
+        'Shortcuts',
+        ...(magic ? ['Magic'] : []),
+      ]);
+      expect(s[0]?.rows).toEqual(player1Rows(DEFAULT_BINDINGS));
+      expect(s[1]?.rows).toBe(P2_KEYS);
+      expect(s[2]?.rows).toEqual(GAMEPAD_ROWS);
+      expect(s[3]?.rows).toBe(SYSTEM_ROWS);
+      expect(s[4]?.rows).toBe(magic ? MAGIC_ROWS : undefined);
+    }
+    // The default follows the live switch.
+    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, false, MAGIC_ENABLED));
   });
 
   it('appends Assist as the last row of each table when on, only when G is free', () => {
@@ -162,7 +169,7 @@ describe('help gamepad rows (more)', () => {
 
   it('shows the magic lines only with magic on', () => {
     const titles = (on?: boolean): string[] => controlSections(DEFAULT_BINDINGS, false, on).map((x) => x.title);
-    expect(titles()).not.toContain('Magic');
+    expect(titles().includes('Magic')).toBe(MAGIC_ENABLED);
     expect(titles(false)).not.toContain('Magic');
     const magic = controlSections(DEFAULT_BINDINGS, false, true).find((x) => x.title === 'Magic');
     expect(magic?.rows.map((r) => r.action)).toEqual(['Magic orbs', 'Freeze', 'Ember', 'Gale', 'Stoneskin', 'Cleanse', 'Partner Cleanse', 'Bench Heal']);

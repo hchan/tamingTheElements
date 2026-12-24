@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd, RUN_AWAY_NAME, RUN_TOWARDS_NAME } from '@core/index';
+import { MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/lazy-index';
 import { COMMON_EFFECT, HERO_EFFECT } from '../platform/ability-text';
 import { elementalNote, slotTip, trapNote } from './action-bar-tips';
 import { SNAG_SPRITE } from './action-bar-types';
@@ -82,5 +83,23 @@ describe('slotTip', () => {
     expect(slotTip({ kind: 'run', cmd: 0 }).title).toBe(RUN_AWAY_NAME);
     expect(slotTip({ kind: 'run', cmd: 0, runAway: true }).title).toBe(RUN_AWAY_NAME);
     expect(slotTip({ kind: 'run', cmd: 0, runAway: false }).title).toBe(RUN_TOWARDS_NAME);
+  });
+});
+
+describe('slotTip orb cost', () => {
+  const words = (spell: MagicSpell): string => {
+    const n = MAGIC_SPELLS[spell].cost / MAGIC_ORB;
+    return ` Costs ${String(n)} ${n === 1 ? 'orb' : 'orbs'} of magic.`;
+  };
+  it('adds the cost of the spell the box casts, with magic on only', () => {
+    const spells = [MagicSpell.Ember, MagicSpell.Freeze, MagicSpell.Stoneskin, MagicSpell.Gale];
+    spells.forEach((spell, i) => {
+      const s = { kind: 'elemental', cmd: 0, element: i + 1 } as const;
+      expect(slotTip(s, true).text.endsWith(words(spell))).toBe(true);
+      expect(slotTip(s).text).not.toMatch(/of magic/);
+    });
+    expect(slotTip({ kind: 'cleanse', cmd: 0 }, true).text).toBe(`${COMMON_EFFECT.cleanse}${words(MagicSpell.Cleanse)}`);
+    expect(slotTip({ kind: 'cleanse', cmd: 0 }).text).toBe(COMMON_EFFECT.cleanse);
+    expect(slotTip({ kind: 'dash', cmd: 0 }, true).text).toBe(COMMON_EFFECT.dash);
   });
 });
