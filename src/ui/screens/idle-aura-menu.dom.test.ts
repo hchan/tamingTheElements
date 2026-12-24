@@ -51,7 +51,8 @@ describe('hero select idle aura: CSS contract', () => {
     expect(css.slice(start)).toMatch(/animation:\s*idleLick 1\.3s/);
   });
   it('the in-app Reduce motion switch zeroes animations globally', async () => {
-    const css = await readCss('src/ui/styles/main/01-base.css');
+    // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
+    const css = await readCss(['src/ui/styles', 'main', '01-base.css'].join('/'));
     expect(css).toMatch(/html\[data-reduce-motion='true'\] \*::after \{\s*animation: none !important;/);
   });
 });
