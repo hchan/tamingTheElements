@@ -262,6 +262,7 @@ function wireCopyText(
 interface ViewerCtx {
   readonly deps: ViewerDeps;
   readonly root: HTMLElement;
+  readonly bar: HTMLElement;
   readonly status: HTMLElement;
   readonly progress: HTMLElement;
   readonly controls: { current: PlaybackControls | undefined };
@@ -279,7 +280,8 @@ async function ensureInputDisplay(ctx: ViewerCtx): Promise<boolean> {
   if (ctx.life.disposed) return false;
   ctx.inputs.current ??= createInputDisplay();
   ctx.inputs.current.setVisible(ctx.view.showInputs);
-  ctx.root.prepend(ctx.inputs.current.root);
+  // Inside the bar, so the columns sit on top of it however many lines it wraps to (replay-share.css).
+  ctx.bar.prepend(ctx.inputs.current.root);
   return true;
 }
 
@@ -373,7 +375,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
-      const ctx: ViewerCtx = { deps, root, status, progress, controls, inputs, view, current, life, session };
+      const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
       wireFileInput(input, status, open);

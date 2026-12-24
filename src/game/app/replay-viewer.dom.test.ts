@@ -119,6 +119,8 @@ describe('replay viewer screen', () => {
     pb?.onStatus(status({ tick: 4 }));
     expect($('inputList1').textContent).toBe('→ A×2·×2');
     expect($('inputList2').textContent).toBe('→×4');
+    // The columns hang from the control bar, so they cannot cover "Choose File" (e2e: replay-input-display).
+    expect($(INPUT_DISPLAY_ID).parentElement).toBe($('replayFile').parentElement);
     const toggle = $('replayInputs');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     toggle.click();

@@ -157,6 +157,35 @@ describe('Survival', () => {
   });
 });
 
+describe('What the card says (challenges leftovers)', () => {
+  const said = (): string | undefined => document.querySelector('#dailyResultRow .srOnly[role="status"]')?.textContent;
+
+  it('puts the result and its note in a live region once the card is on the page', async () => {
+    openChallenges();
+    finish(await start('#tourDaily'), 0, 1500);
+    expect(said()).toBe('');
+    await vi.waitFor(() => { expect(said()).toBe('Daily Challenge 2026-12-16: Victory in 30s'); });
+    finish(await start('#tourDaily'), 1, 1000);
+    await vi.waitFor(() => { expect(said()).toBe('Daily Challenge 2026-12-16: Defeat in 20s. Your best today is still the one above.'); });
+  });
+
+  it('with storage blocked claims no Survival record', async () => {
+    stores.survival = blocked();
+    openChallenges();
+    finish(await start('#tourSurvival'), 0);
+    await vi.waitFor(() => { expect(h.launches.length).toBe(2); });
+    finish(h.launches[1] as ArenaLaunch, 1);
+    expect(line()).toBe('Survival: 1 win');
+    expect(note()).toBe('Not saved: this browser blocks storage.');
+    expect(cardText()).not.toContain('New best!');
+  });
+
+  it('says carried Survival life lasts for round 1 of the next fight only', () => {
+    openChallenges();
+    expect(cardText()).toContain('Life left after a win carries into round 1 of the next fight only; later rounds start full.');
+  });
+});
+
 describe('Ladder', () => {
   it('with storage blocked still climbs for as long as the page is open', async () => {
     stores.climb = blocked();

@@ -16,7 +16,15 @@ test('the replay viewer shows both fighters inputs and the display can be toggle
   await expect(page.locator('#inputDisplay')).toBeVisible();
   await expect(page.locator('#inputList1 li').first()).toBeVisible();
   await expect(page.locator('#inputList2 li').first()).toBeVisible();
-  await expect(page.locator('#inputList1 li').first()).toBeAttached();
+  // "Choose File" sits on the control bar: the input columns must stay above it, not across it.
+  const file = await page.locator('#replayFile').boundingBox();
+  const columns = await Promise.all((await page.locator('#inputDisplay .inputCol').all()).map((c) => c.boundingBox()));
+  if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/replay-input-columns.png` });
+  expect(columns).toHaveLength(2);
+  for (const c of columns) {
+    const apart = !!file && !!c && (c.x + c.width <= file.x || c.x >= file.x + file.width || c.y + c.height <= file.y || c.y >= file.y + file.height);
+    expect(apart, `input column ${JSON.stringify(c)} over Choose File ${JSON.stringify(file)}`).toBe(true);
+  }
 
   await page.locator('#replayInputs').click();
   await expect(page.locator('#inputDisplay')).toBeHidden();

@@ -43,6 +43,17 @@ describe('daily challenge best record', () => {
     expect(dailyBest(D, s)).toEqual({ won: true, timeSec: 120 });
   });
 
+  it('keeps the defeat that lasted longer, and any win over it', () => {
+    const s = memStore();
+    recordDailyResult(D, { won: false, timeSec: 40 }, s);
+    recordDailyResult(D, { won: false, timeSec: 10 }, s);
+    expect(dailyBest(D, s)).toEqual({ won: false, timeSec: 40 });
+    recordDailyResult(D, { won: false, timeSec: 55 }, s);
+    expect(dailyBest(D, s)).toEqual({ won: false, timeSec: 55 });
+    recordDailyResult(D, { won: true, timeSec: 99 }, s);
+    expect(dailyBest(D, s)).toEqual({ won: true, timeSec: 99 });
+  });
+
   it('gives undefined on bad JSON and recovers on the next record', () => {
     const s = memStore();
     s.data.set('tte.dailyChallengeBest', '{not json');

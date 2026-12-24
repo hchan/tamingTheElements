@@ -7,3 +7,9 @@
   padding: 8px 8px 9em;
   text-align: center;
 }
+
+/* The input columns hang above the control bar (their parent), so they never cover "Choose File" or a button. */
+#replayViewer #inputDisplay {
+  position: absolute;
+  bottom: 100%;
+}
