@@ -9,13 +9,12 @@ cheat code, it is never saved anywhere: a reload turns it off, and it is marked 
 |---|---|
 | Click **Cheats** (every build; it turns tester mode on, applies the Full cheat preset, and opens the panel; afterwards it reads **Tester options**) | Settings > Advanced |
 | Press **Up Up Down Down Left Right Left Right B A** | on the main menu |
-| Tick **Unlock full garrison** | Settings |
 | Add `?cheats=1` to the URL | dev and test builds only (never production) |
 
 A yellow **TESTER MODE** badge (top right) shows on every screen, including during play. It says whether progress is thrown
 away ("progress not saved") or kept ("keeping progress"). Click it to open **Tester options**. The panel is also reachable from
 Settings > Advanced (**Tester options** button) and from the pause dialog during a battle (**Tester options**, pause with Escape or Shift-P).
-The panel header always says whether **God mode** is ON or OFF. Clicking **Cheats** (or ticking **Unlock full garrison**) applies Full cheat, so God mode starts ON there;
+The panel header always says whether **God mode** is ON or OFF. Clicking **Cheats** applies Full cheat, so God mode starts ON there;
 turning tester mode on any other way (Konami code, `?cheats=1`) leaves it OFF until you tick it. The header and the Close button stay
 in view while the options scroll.
 Turn it off with **Turn tester mode off** in the panel, or reload the page.

@@ -72,6 +72,8 @@ interface PickViewOptions {
   readonly boardOption?: BoardToggleSpec | null;
   /** Player 1's keys in a two-player fight (those Player 2 owns dropped); absent: the bindings in use. */
   readonly p1Bindings?: Bindings;
+  /** Names of Player 1's keys that are off in a two-player fight because Player 2 uses them. */
+  readonly p1Lost?: readonly string[];
 }
 
 /** A labelled select with id `arcade<Name>`; `name` is the `PickValues` key it fills. */
@@ -181,7 +183,7 @@ type Fields = Record<string, HTMLSelectElement>;
 const sel = (f: Fields, n: string): HTMLSelectElement => f[n] as HTMLSelectElement;
 
 /** The key sheet is folded away: a collapsed <details> that only exists for two players on one screen. */
-function keysFold(p1: Bindings): HTMLDetailsElement {
+function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   const hint = el('details', 'vsKeysFold');
   hint.id = 'arcadeLocalHelp';
   const keys = el('div', 'vsKeys');
@@ -190,7 +192,13 @@ function keysFold(p1: Bindings): HTMLDetailsElement {
     keyList('Player 2 keys', 'vsP2', P2_PICK, P2_KEYS),
     el('p', 'vsPads', 'Gamepads work too: the first one connected is Player 1, the second Player 2. A picks, B cancels, Y picks a random hero, Start fights.'),
   );
-  hint.append(el('summary', 'vsKeysSummary', 'Keys for two players'), keys);
+  // The summary says so too: the sheet is folded, and a silently dead key looks like a fault.
+  if (lost.length > 0) {
+    const note = el('p', 'vsPads', `Off for Player 1 in this mode, because Player 2 uses them: ${lost.join(', ')}.`);
+    note.id = 'arcadeKeysLost';
+    keys.append(note);
+  }
+  hint.append(el('summary', 'vsKeysSummary', lost.length > 0 ? 'Keys for two players (some Player 1 keys are off)' : 'Keys for two players'), keys);
   return hint;
 }
 
@@ -327,7 +335,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   page.append(intro);
   const form = el('form', 'settingsForm vsForm');
   const f = form.elements as unknown as Fields;
-  const hint = keysFold(o.p1Bindings ?? getBindings());
+  const hint = keysFold(o.p1Bindings ?? getBindings(), o.p1Lost ?? []);
   const refreshers: (() => void)[] = [];
   const set = el('fieldset', 'settingsGroup vsFieldset');
   const start = el('button', 'menuButton vsFight', 'Fight!');

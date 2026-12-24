@@ -10,7 +10,7 @@ import { VOLUME_KEY } from '../../game/platform/volume-setting';
 import { readTouchLayout } from '../../game/platform/a11y/touch-layout';
 import { expectTabWraps } from '../tab-wrap-kit';
 import { fakeStore, flush, useSettingsHarness, type FakeStore } from './settings-kit';
-import { RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID } from './settings-sections';
+import { RECORD_PLAYTESTS_ID } from './settings-sections';
 
 const h = useSettingsHarness();
 
@@ -225,7 +225,6 @@ describe('settingsScreen (DOM)', () => {
     expect(document.getElementById('cheatsMenu')?.textContent).toBe('Cheats');
     expect(document.getElementById(RECORD_PLAYTESTS_ID)).not.toBeNull();
     expect(h.root.querySelector('a[href="#replay"]')).not.toBeNull();
-    expect(document.getElementById(UNLOCK_GARRISON_ID)).not.toBeNull();
     expect(h.root.querySelector('.settingsTransfer button')?.textContent).toBe('Export save');
   });
 });
@@ -239,7 +238,7 @@ describe('settings sections', () => {
     expect(open('settingsDisplay')).toBe(true);
     expect(open('settingsAdvanced')).toBe(false);
     const adv = document.getElementById('settingsAdvanced');
-    for (const id of ['cheatsMenu', RECORD_PLAYTESTS_ID, UNLOCK_GARRISON_ID]) {
+    for (const id of ['cheatsMenu', RECORD_PLAYTESTS_ID]) {
       expect(adv?.querySelector(`#${id}`)).not.toBeNull();
     }
     expect(adv?.querySelector('.settingsTransfer')).not.toBeNull();
@@ -249,7 +248,7 @@ describe('settings sections', () => {
     expect(adv?.querySelectorAll('h2')).toHaveLength(0);
     expect(adv?.textContent).not.toContain('Garrison Sort Order');
     expect(adv?.textContent).not.toContain('Story mode');
-    expect(document.querySelector('h1 + p.settingsIntro')?.textContent).toContain('Press Save');
+    expect(document.querySelector('h1 + p.settingsIntro')?.textContent).toContain('need Save');
     expect(document.getElementById('settingsControls')?.querySelector('a.menuLink[href="#keyBindings"]')).not.toBeNull();
     expect(h.form().querySelector('.settingsBar a.menuLink')?.textContent).toBe('Back');
     expect(h.form().lastElementChild?.className).toBe('settingsBar');
