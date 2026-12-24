@@ -79,6 +79,7 @@ export { GUARD_BREAK_STUN_TICKS, PARRY_STUN_TICKS, RecoveredReason, SNAG_ABILITY
 export { CC_DR_RESET_TICKS, CcBucket, CcEnd, CcKind, CcResist, DAZE_GRACE_TICKS, DAZE_MASH_TICKS, DAZE_MIN_TICKS, DAZE_TICKS, DOWN_TICKS, ICED_TICKS, SILENCE_TICKS } from './data/arcade';
 export { RANGED } from './sim/systems/arcade/meter';
 export { MINION_HERO_ROWS, MINION_ROWS } from './data/arcade-minions';
+export { TRAP_HERO_CAPS } from './data/trap-hero-caps';
 export { LUMINANCE_FAVOURS, LUMINANCE_PHASES, LUMINANCE_PHASE_TICKS, luminancePhaseAt, type LuminancePhase } from './data/arcade-luminance';
 export { LUMINANCE_SIM_ON } from './sim/systems/arcade/luminance';
 export { SwapBlock, swapAllowed } from './sim/systems/swap';

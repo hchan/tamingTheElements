@@ -4,9 +4,9 @@ import { announcementsFor } from '../a11y/announcer';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
 import { REAL_TRAP_FLAGS, signatureTrapName, trapTextOfElement } from '../hud/kit-names';
 import { DEFAULT_BINDINGS } from '../platform/input/bindings';
-import { commonAbilities } from '../../ui/screens/guide-data';
-import { heroProfile } from '../../ui/screens/hero-info';
-import { enabledSignatureHeroes, REAL_SIGNATURE_FLAGS, signatureTrapVariants } from '../../ui/screens/signature-traps';
+import { commonAbilities } from '@ui/screens/guide-data';
+import { heroProfile } from '@ui/screens/hero-info';
+import { enabledSignatureHeroes, REAL_SIGNATURE_FLAGS, signatureTrapVariants } from '@ui/screens/signature-traps';
 
 /**
  * Wispera's Mote Swarm in words, as shipped (the sim's minion flag is off): every place a player reads about her ability keeps

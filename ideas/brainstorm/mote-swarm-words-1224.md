@@ -29,3 +29,5 @@ Her box also counts against her own cap (read from `MINION_ROWS`). Still open: t
 ## Outcome
 
 Live fix, player-visible today and separate from the flag-off Mote Swarm words: the Trap box's tip showed the element trap's line for every hero with a signature trap (11 heroes on the shipped flags). The slot now carries the signature trap's own line (`signatureTrap`, `trapText`); heroes without one keep the element line. Test: `src/game/app/signature-trap-tips.test.ts`. The tip box fit at 1280x720 is still to be checked by screenshot.
+
+Also live and player-visible today: the Trap box read "0/2" for Pax, Lavax and Rokcore, whose traps the sim refuses once any trap of the team is out. It now reads "0/1", then full (`TRAP_HERO_CAPS`, held to the sim by `src/game/app/trap-cap-shown.test.ts`, which plants with every hero until refused). Help's Trap card no longer claims every trap fires when a foe steps near and names the three that need an empty field. The card at 1280x720 is still to be checked by screenshot.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, SIGNATURE_TRAP_TEXT, type RenderActionBar } from '@core/index';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
 import { trapNameOfElement, trapTextOfElement } from '../hud/kit-names';
-import { enabledSignatureHeroes } from '../../ui/screens/signature-traps';
+import { enabledSignatureHeroes } from '@ui/screens/signature-traps';
 
 /** The Trap box's tooltip on the shipped flags: a hero with a signature trap reads about that trap, not the element's plain one. */
 const KIND: Readonly<Record<string, number>> = { fire: 1, water: 2, earth: 3, air: 4 };

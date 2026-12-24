@@ -1,7 +1,7 @@
 import { clamp01 } from '../views/pose-math';
 import type Phaser from 'phaser';
 import type { Command, RenderActionBar, RenderArcade } from '@core/index';
-import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
+import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, TRAP_HERO_CAPS, WEATHER_CHARGE_FULL } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { ACTION_COMMAND } from '../input/key-map';
 import { gradeRgba } from '../fx/grim-fx';
@@ -304,7 +304,9 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
       kind: 'trap', cmd: Cmd.trap, sprite: '', icon: ACTION_ICON.trap, touch: arcade ? 'Trap' : '', highlight: false, disabled: false,
       ...(el !== undefined ? { element: el } : {}),
       ...(sig !== undefined ? { trapName: sig.name, trapText: sig.effect } : {}),
-      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks), note: trapNote(bar.tick, t, sig?.name ?? trapShortOfElement(el)),
+      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks),
+      // The view's `max` is the team cap; some heroes' own traps are refused earlier.
+      note: trapNote(bar.tick, { ...t, max: Math.min(TRAP_HERO_CAPS[arcade?.hero ?? ''] ?? t.max, t.max) }, sig?.name ?? trapShortOfElement(el)),
     }, TRAP_LABEL);
   }
   if (bar.elemental) {

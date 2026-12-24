@@ -4,8 +4,8 @@ import { announcementsFor } from '../a11y/announcer';
 import { TRAP_WORDS } from '../fx/trap-fx';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
 import { DEFAULT_BINDINGS } from '../platform/input/bindings';
-import { commonAbilities } from '../../ui/screens/guide-data';
-import { heroProfile } from '../../ui/screens/hero-info';
+import { commonAbilities } from '@ui/screens/guide-data';
+import { heroProfile } from '@ui/screens/hero-info';
 
 /** The same places with the sim's minion flag on (mocked in this file only; the shipped flag stays false): all say Mote Swarm. */
 vi.mock('../../core/data/arcade-minions', async (importOriginal) => ({
