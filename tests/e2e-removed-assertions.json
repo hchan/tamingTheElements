@@ -196,5 +196,47 @@
     "assertion": "every product assertion (see ideas/done/e2e-trophy-move-*-1223.md mapping); only page-level smoke (console errors, screenshots) remained",
     "newHome": "src/game/fx/stage-ambient-budget.test.ts",
     "note": "moved to unit tests; remaining page-level smoke is covered by the surviving journey specs"
+  },
+  {
+    "spec": "tests/e2e/ambient-weather.spec.ts",
+    "assertion": "schedule drives the per-state overlay layers; a cast weather clears them; reduced motion still tint with no emitters",
+    "newHome": "src/game/fx/ambient-weather-wiring.test.ts",
+    "note": "moved to unit tests (wiring test 'a cast weather ducks', 'reduced motion'); the surviving journey keeps mid-crossfade and the cast duck on a real page"
+  },
+  {
+    "spec": "tests/e2e/ambient-weather.spec.ts",
+    "assertion": "Fire/Water/Earth/Air stage mid-crossfade: partial tint and particles, terrain stage",
+    "newHome": "src/game/fx/ambient-weather-wiring.test.ts",
+    "note": "moved to unit tests (wiring test '%s stage mid-crossfade', 4 stages); the stage pick flow stays covered by versus-stage-pick.spec.ts"
+  },
+  {
+    "spec": "tests/e2e/ambient-overlays.spec.ts",
+    "assertion": "water, earth and air stages: each ambient state runs its layers (emitters, particles)",
+    "newHome": "src/game/fx/ambient-overlays-view.test.ts",
+    "note": "moved to unit tests (every state of every stage: ambient-overlays.test.ts and wiring test 'every state runs its own emitters'); the fire stage stays on a real page"
+  },
+  {
+    "spec": "tests/e2e/ambient-overlays.spec.ts",
+    "assertion": "storm lightning flashes once per strike through the gate; reduced motion draws no overlay and no flash",
+    "newHome": "src/game/fx/ambient-weather-wiring.test.ts",
+    "note": "moved to unit tests (wiring test 'polling every 6 ticks', 'reduced motion: a strike tick', ambient-overlays-view.test.ts:198 and :166)"
+  },
+  {
+    "spec": "tests/e2e/headless-fixed-tick-shots.spec.ts",
+    "assertion": "hit-stop hold on the landing and its end (sweepDrawn frozen, clock stands still)",
+    "newHome": "src/game/fx/fixed-tick-hit-bursts.test.ts",
+    "note": "moved to unit tests ('holds the game clock (view.frozen) on the landing, then runs again within a second')"
+  },
+  {
+    "spec": "tests/e2e/headless-fixed-tick-shots.spec.ts",
+    "assertion": "light hit: streak fan, frozen clock, no shake, fan gone when aged",
+    "newHome": "src/game/fx/fixed-tick-hit-bursts.test.ts",
+    "note": "moved to unit tests ('a light hit' describe) and hit-streak-view.aging.test.ts; the light-hit shots were evidence only"
+  },
+  {
+    "spec": "tests/e2e/hit-mark-element.spec.ts",
+    "assertion": "reduced-motion mark; super burst carries the attacker element",
+    "newHome": "src/game/fx/super-runner-elements.test.ts",
+    "note": "moved to unit tests (hit-streak-view-elements.test.ts reduced-motion still mark; super-runner-elements.test.ts burst element); the full-motion saturated-pixel check stays"
   }
 ]

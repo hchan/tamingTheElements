@@ -3,8 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
 import { framesN, waitFor, waitForArena } from './support/wait';
 
-// Ambient sky overlays (weather-d2-overlays-view, view only): each stage's non-clear ambient states run their particle
-// layers on that stage, storm and dry lightning flash through the FlashGate, and reduced motion draws nothing. Set
+// Ambient sky overlays (weather-d2-overlays-view, view only): the fire stage's non-clear ambient states run their particle layers on a real
+// Phaser page. The other stages, the lightning gate and reduced motion are unit-tested (src/game/fx/ambient-weather-wiring.test.ts,
+// ambient-overlays-view.test.ts, ambient-overlays.test.ts; e2e-trophy-c5-batch-1223). Set
 // SHOT_DIR=<dir> to save ambient-<element>-<state>.png there for a visual check. Page code is passed as strings.
 
 const INTRO = 91;
@@ -36,9 +37,9 @@ async function open(page: Page, hero: string): Promise<void> {
 
 test.describe('ambient overlays', () => {
   test.use({ reducedMotion: 'no-preference' });
-  for (const [element, hero, states] of CASES) {
+  for (const [element, hero, states] of CASES.slice(0, 1)) {
     test(`${element} stage: each ambient state runs its layers`, async ({ page }) => {
-      test.setTimeout(200_000); // measured 40-66 s on the PC (SwiftShader), 3x headroom
+      test.setTimeout(200_000); // one stage (fire) of the four: measured 40-66 s each on the PC (SwiftShader) before the trim
       const errors = collectErrors(page);
       await open(page, hero);
       expect(await overlay(page)).toMatchObject({ state: 'clear', emitters: 0 });
@@ -57,34 +58,4 @@ test.describe('ambient overlays', () => {
       expect(errors).toEqual([]);
     });
   }
-
-  test('storm lightning flashes once per strike through the gate', async ({ page }) => {
-    test.setTimeout(120_000); // measured 22 s on the PC (SwiftShader), 5x headroom
-    const errors = collectErrors(page);
-    await open(page, 'curomo');
-    await overlay(page, 'storm');
-    let seen: Overlay | undefined;
-    // A strike flashes for FLASH_TICKS (6, ambient-overlays.ts; pinned in ambient-overlays.test.ts), so a 6 tick stride cannot step over one.
-    for (let i = 0; i < 134 && !(seen && seen.flash > 0); i++) {
-      await step(page, 6);
-      await framesN(page, 1);
-      seen = await overlay(page);
-    }
-    expect(seen?.flash).toBeGreaterThan(0);
-    expect(seen?.flashes).toBeGreaterThanOrEqual(1);
-    expect(seen?.refused).toBe(0);
-    await shot(page, 'water-storm-flash');
-    expect(errors).toEqual([]);
-  });
-
-  test('reduced motion: no overlay particles and no flash', async ({ page }) => {
-    const errors = collectErrors(page);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await open(page, 'curomo');
-    await overlay(page, 'storm');
-    await step(page, 400);
-    await framesN(page, 4);
-    expect(await overlay(page)).toMatchObject({ state: 'storm', emitters: 0, flashes: 0, flash: 0 });
-    expect(errors).toEqual([]);
-  });
 });

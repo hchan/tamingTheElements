@@ -3,11 +3,10 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { pickCases, utcDayNumber, wantsAll, type TickCase } from './support/headless-tick-pick';
 import { waitForArena } from './support/wait';
 
-// Fixed-tick captures for the real-time bursts a SwiftShader frame (about 500 ms) outlasts (ideas/done/headless-screenshot-followups.md):
+// Fixed-tick captures (the hit-stop hold and the light hit are unit-tested in src/game/fx/fixed-tick-hit-bursts.test.ts; e2e-trophy-c5-batch-1223) for the real-time bursts a SwiftShader frame (about 500 ms) outlasts (ideas/done/headless-screenshot-followups.md):
 // the ROUND/FIGHT banner, a super cut-in and the mirror-foe cue, on each element's floor. manual=1 holds the sim, so every shot is an
 // exact tick. Shots go to .scratch/headless-shots/ (or $SHOT_DIR); long gate (visual, about 5 s per case, no @smoke).
 const SUPER = 1 << 13;
-const LIGHT = 32;
 // Two floors for the banner and super (fire and earth, the two ends of the roster); the other floors differ only in art, which the shots
 // assert nothing about (each asserts a non-trivial PNG and no page error). One mirror-foe cue, on water (the cue is hero-independent).
 const FLOORS: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['earth', 'rokcore']];
@@ -22,9 +21,8 @@ const names = {
   earth: 'fixed-tick shots on the earth floor: banner and super',
   mirror: 'fixed-tick shot of the water mirror foe cue',
   fan: 'fixed-tick shot of the hit streak fan, camera shake and hit-stop hold',
-  light: 'fixed-tick light hit: streak count, hit-stop and no shake via the probes',
 };
-const ORDER: readonly TickCase[] = [{ name: names.fire }, { name: names.earth }, { name: names.mirror }, { name: names.fan }, { name: names.light }];
+const ORDER: readonly TickCase[] = [{ name: names.fire }, { name: names.earth }, { name: names.mirror }, { name: names.fan }];
 const today = new Set(pickCases(ORDER, utcDayNumber(new Date()), wantsAll(process.env)));
 const when = (name: string): boolean => today.has(name);
 
@@ -138,51 +136,10 @@ test(names.fan, async ({ page }, info) => {
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
   expect(await shakeOffset(page)).toBe(0);
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
-  // The hit-stop hold, on the same landing (one boot instead of two): sweeps step the sim one tick each.
-  const sweep = (): Promise<{ x: number; frozen: boolean }[]> => page.evaluate<{ x: number; frozen: boolean }[]>(`window.__TTE__.arena.sweepDrawn(${String(hit.hero)}, 1, [0, 0], 1)`);
-  const tick = await page.evaluate<number>('window.__TTE__.arena.tick');
-  const first = await sweep();
-  const second = await sweep();
-  // The game clock stands still through the hit-stop: the view reports it frozen and the drawn body does not move while the ticks run on.
-  expect(await page.evaluate<number>('window.__TTE__.arena.tick')).toBe(tick + 2);
-  expect(first[0]?.frozen).toBe(true);
-  expect(second[0]?.frozen).toBe(true);
-  expect(second[0]?.x).toBe(first[0]?.x);
-  // ... and it ends: the clock runs again within a second of sim time.
-  let resumed = false;
-  for (let i = 0; i < 50 && !resumed; i++) resumed = (await sweep())[0]?.frozen === false;
-  expect(resumed).toBe(true);
   await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone, on }), contentType: 'application/json' });
   // The fan (9 streaks, 260 ms) shows at the landing; on aged frames it has thinned to a few faded darts and then none.
   expect(fan.streaks).toBeGreaterThanOrEqual(9);
   expect(thin.streaks).toBeLessThan(fan.streaks);
   expect(gone.streaks).toBe(0);
-  expect(errors).toEqual([]);
-});
-
-// The camera-shake on and off checks live in the streak-fan test (one landHit instead of three; each cost 23-41 s on the PC).
-
-if (when(names.light))
-test(names.light, async ({ page }, info) => {
-  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  // A closer gap than the super case (the old 140 px light gap was too far), clear of the stage rock that stops a light shot at x 840 to 900 (the demo seed is fixed, the URL seed is ignored), and Cyclonius's Wind Cone, a light hit on the secondary button.
-  const hit = await landHit(page, LIGHT, 60, 'cyclonius', 640);
-  await shot(page, info, 'light-hit-landing');
-  const fan = await hitFx(page);
-  expect(fan.streaks).toBeGreaterThan(0);
-  const sweep = (): Promise<{ frozen: boolean }[]> => page.evaluate<{ frozen: boolean }[]>(`window.__TTE__.arena.sweepDrawn(${String(hit.hero)}, 1, [0, 0], 1)`);
-  expect((await sweep())[0]?.frozen).toBe(true);
-  // Unlike a super, a light blow does not shake the camera (measured: shaking() is false on the landing tick).
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
-  expect(await shakeOffset(page)).toBe(0);
-  await page.evaluate('window.__TTE__.arena.ageFx(true)');
-  await shot(page, info, 'light-hit-aged');
-  await frames(page); // second aged frame, no second PNG
-  const gone = await hitFx(page);
-  await page.evaluate('window.__TTE__.arena.ageFx(false)');
-  expect(gone.streaks).toBe(0);
-  await page.evaluate('window.__TTE__.settled()');
   expect(errors).toEqual([]);
 });
