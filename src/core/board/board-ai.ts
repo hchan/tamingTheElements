@@ -1,7 +1,7 @@
 /**
  * Board-level AI (idea archon-board-ai): picks one legal move for the side to move on the pure board model.
  * Priorities: 1 keep a threatened piece out of danger, 2 take or hold the Nexus, 3 attack only where the attacker wins by health,
- * 4 step toward the Nexus. Deterministic: the only randomness is the passed seeded stream (tie breaks). Not exported from index.ts yet.
+ * 4 step toward the Nexus. Deterministic: the only randomness is the passed seeded stream (tie breaks).
  */
 import type { Sfc32 } from '../rng/sfc32';
 import { NEXUS, attackerWinsByHealth, bandOf, legalMoves, reachOf } from './board';
