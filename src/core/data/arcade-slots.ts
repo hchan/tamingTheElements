@@ -1,7 +1,7 @@
 /**
- * Frozen bar-slot table (slice S3a of ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-hero-kits.md): every
+ * Frozen bar-slot table (slice S3a of ideas/done/action-bar-rethink-hero-kits.md, docs/design/action-bar-hero-kits.md): every
  * action-bar box kind with its group and its hero slot(s). Exported from the core index; `src/game/hud/bar-groups.ts` reads it for
- * `groupOf` and the group order (S3b). input.ts and action-bar.ts do not read it yet.
+ * `groupOf` and the group order (S3b). The table is for the HUD only: the sim half (input.ts reading it) was declined.
  */
 export type SlotTableKind =
   | 'ability' | 'capture' | 'swap' | 'trap' | 'elemental' | 'super' | 'guard' | 'dash' | 'weather' | 'charge' | 'cleanse' | 'run';

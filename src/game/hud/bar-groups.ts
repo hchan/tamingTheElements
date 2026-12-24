@@ -3,7 +3,7 @@ import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { BAR_Y, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
 
 /**
- * Grouped action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-kits.md), the default Arcade bar since S5
+ * Grouped action bar (ideas/done/action-bar-rethink-hero-kits.md, docs/design/action-bar-kits.md), the default Arcade bar since S5
  * (the flat row and the `?ff=barGroups` flag are retired). VIEW-ONLY: the same boxes as the old flat bar, in the same cooldown renderer and with the same keys and touch
  * overlays, but re-ordered into labelled groups: HERO (the two signature abilities and the Trap, which becomes hero slot 3), COMMON
  * (Guard, the element's ability, Weather: the same for every hero) and TEAM (Tag, Snag, Charge, Dash, Super). Cleanse joins COMMON when

@@ -33,7 +33,7 @@ export function make({ art = false } = {}) {
     off: vi.fn((ev: string, fn: unknown) => { handlers.get(ev)?.delete(fn); }),
   };
   const emit = vi.fn();
-  const cardText = chain({ setText: vi.fn(() => cardText), destroy: vi.fn() });
+  const cardText = chain({ setText: vi.fn(() => cardText), destroy: vi.fn(), height: 80 });
   const addText = vi.fn(() => cardText);
   const flashGfx = gfxStub();
   const extra: ReturnType<typeof gfxStub>[] = [];

@@ -15,7 +15,7 @@ import { resolutionOf } from '../boot/viewport';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
-import { boardCardLayout, boardResultCard, type BoardCardLayout } from '../app/board-result-card';
+import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
 import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
 import { BoardKeeper } from '../app/board-save';
 import { browserTourStorage } from '../app/tour-store';
@@ -25,7 +25,7 @@ import { boardSplitFlash } from '../app/board-split-flash';
 import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
 import { powerBannerFrame, powerBannerSide } from '../app/board-power-banner';
-import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer';
+import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from '../a11y/announcer';
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
@@ -104,9 +104,14 @@ export class Board extends Phaser.Scene {
   };
 
   /** `urgent` (a contest start, the give-up question) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
-  private readonly onLine = (line: string, urgent = false): void => {
+  private readonly onLine = (line: string, urgent = false, parts?: readonly string[]): void => {
     this.caption?.setText(line);
-    this.announcer?.say({ key: line, text: line, important: urgent });
+    // A frame's lines are read one by one, so a reach line keeps its place while a newer square replaces the cursor line.
+    const at = this.model === undefined ? '' : `${String(this.model.cursor.x)},${String(this.model.cursor.y)} `;
+    for (const text of urgent || parts === undefined ? [line] : parts) {
+      const key = isBoardCursorLine(text) ? `${at}${text}` : text;
+      this.announcer?.say({ key, text, important: urgent });
+    }
   };
 
   private openLive(): void {
@@ -234,7 +239,7 @@ export class Board extends Phaser.Scene {
     // On the computer's turn the player's keys and pad are dropped; its move goes in as a confirm, so both sides share one path.
     const aiInput = this.ai.frame(this.model, { nowMs: time, busy: this.pending !== undefined || this.fighting, pressed, padPressed: pad?.pressed ?? [] });
     const input = aiInput ?? { held: this.keys.held, pressed, pad };
-    const { items, held, line, fight, pending, urgent } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
+    const { items, held, line, parts, fight, pending, urgent } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
     if (this.heldText !== undefined && this.caption !== undefined) this.art?.layout(this.scale.width, this.scale.height, this.heldText, this.caption);
     this.paint(items, held);
     this.drawBanner(time);
@@ -244,7 +249,8 @@ export class Board extends Phaser.Scene {
       this.showEnd(time);
       return;
     }
-    if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined && urgent !== true ? [] : [true]));
+    const extra = fight !== undefined || urgent === true ? [true] : parts === undefined ? [] : [false, parts];
+    if (line !== undefined) this.events.emit('board-line', line, ...extra);
     if (fight !== undefined) {
       this.keeper.keep(this.model.run);
       this.pending = pending;
@@ -365,7 +371,7 @@ export class Board extends Phaser.Scene {
     if (choice !== 'new' || this.model === undefined) return;
     this.hideCard();
     this.ai.reset();
-    this.open(newBoardRun(newGameSeed(this.model.run.seed)));
+    this.open(newBoardRun(newGameSeed(this.model.run.seed), this.model.run.level));
     swallowHeldDir(this.model, { held: this.keys.held, pad, nowMs: time });
     this.repaint();
     this.events.emit('board-line', 'New game. Your turn.', true);
@@ -376,12 +382,15 @@ export class Board extends Phaser.Scene {
     if (this.cardGfx === undefined) return;
     this.hideCard();
     const k = resolutionOf(this);
-    const [x, y, w, h] = [lay.rect.x * k, lay.rect.y * k, lay.rect.w * k, lay.rect.h * k];
+    const nominal = { x: lay.rect.x * k, y: lay.rect.y * k, w: lay.rect.w * k, h: lay.rect.h * k };
+    const pad = 16 * k;
+    this.cardText = this.add.text(nominal.x, nominal.y + pad, lay.lines.join('\n'), { ...hudStyle(17 * k), align: 'center', fixedWidth: nominal.w, wordWrap: { width: nominal.w - 32 * k }, lineSpacing: 8 * k }).setDepth(6);
+    const { x, y, w, h } = fitCard(nominal, this.cardText.height, pad);
+    this.cardText.setPosition(x, y + pad);
     this.cardGfx.fillStyle(lay.color, 0.95);
     this.cardGfx.fillRect(x, y, w, h);
     this.cardGfx.lineStyle(Math.max(2, 3 * k), 0x8a7448, 1);
     this.cardGfx.strokeRect(x, y, w, h);
-    this.cardText = this.add.text(x, y + 16 * k, lay.lines.join('\n'), { ...hudStyle(17 * k), align: 'center', fixedWidth: w, wordWrap: { width: w - 32 * k }, lineSpacing: 8 * k }).setDepth(6);
     this.cardAt = undefined;
   }
 

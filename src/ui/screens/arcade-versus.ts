@@ -164,7 +164,7 @@ const keyList = (title: string, side: 'vsP1' | 'vsP2', pick: string, keys: reado
 };
 
 /** The option rows a board run ignores. */
-const BOARD_IGNORES = ['mode', 'size', 'level', 'handicap', 'stage'] as const;
+const BOARD_IGNORES = ['mode', 'size', 'handicap', 'stage'] as const;
 const HERO_NAMES = ['player', 'partner', 'partner2', 'enemy', 'enemyPartner', 'enemyPartner2'] as const;
 const SIDE_NAMES: readonly [readonly string[], readonly string[]] = [HERO_NAMES.slice(0, 3), HERO_NAMES.slice(3)];
 type Fields = Record<string, HTMLSelectElement>;
@@ -236,8 +236,11 @@ function heroSelects(o: PickViewOptions): HTMLElement[] {
   return rows;
 }
 
-/** Enables each select for the team size and mode (the partner counts in 2v2 and 3v3, the third hero in 3v3) and relabels them. */
-function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: string } {
+/**
+ * Enables each select for the team size and mode (the partner counts in 2v2 and 3v3, the third hero in 3v3) and relabels them.
+ * A `board` run is always against the computer, so its AI level stays on even with two players chosen.
+ */
+function syncFields(form: HTMLElement, f: Fields, board: boolean): { local: boolean; size: string } {
   const local = f['mode']?.value === 'local';
   const size = f['size']?.value ?? '1';
   sel(f, 'partner').disabled = size === '1';
@@ -245,14 +248,15 @@ function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: strin
   // Player 2's bench is the same size as Player 1's; only in local two-player.
   sel(f, 'enemyPartner').disabled = !local || size === '1';
   sel(f, 'enemyPartner2').disabled = !local || size !== '3';
-  sel(f, 'level').disabled = local;
+  const noLevel = local && !board;
+  sel(f, 'level').disabled = noLevel;
   sel(f, 'handicap').disabled = local;
   // The row's own display rule beats the hidden attribute, so hide by style (out of the layout and the accessibility tree).
   const hide = (n: string, off: boolean): void => {
     const row = sel(f, n).closest<HTMLElement>('.settingsOption');
     if (row) row.style.display = off ? 'none' : '';
   };
-  hide('level', local);
+  hide('level', noLevel);
   hide('handicap', local);
   hide('enemyPartner', !local);
   hide('enemyPartner2', !local);
@@ -343,9 +347,9 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   form.append(jump, scroll, actions);
   const more = markMoreBelow(scroll);
   const sync = (): void => {
-    const { size } = syncFields(form, f);
     // A board run draws both teams and the computer plays the other side: every choice it ignores is off while the toggle is ticked.
     const board = isBoardOn(form, o.boardOption) === true;
+    const { size } = syncFields(form, f, board);
     for (const n of BOARD_IGNORES) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board);
     roster.setLocked(board);
     random.disabled = board;

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 ---
@@ -70,3 +70,26 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 - Stale: "Slices left (2026-12-15)" says 5 `signature-slot3-*` files remain (cyclonius, echo, lavax, rokcore, treenoc). On main only `signature-slot3-rokcore.md` is still in brainstorm; echo (da45d74df, Resonance Chime live) and treenoc (d87fb214a, Gnarlroot live) are live, cyclonius and lavax are in ideas/done (`signature-slot3-cyclonius.md`, `signature-slot3-lavax.md`).
 - Done since: S3a slot table built dark (arcade-slot-table-dark-1223, `src/core/data/arcade-slots.ts`); the bar groups read it (9c83dfc63, bar-groups-read-slot-table-1223).
 - Real next slice: WP2/S3b, make the sim read the slot table (common Guard/Cleanse/Elemental/Weather slots; sim yes, SIM_VERSION bump, goldens), per docs/design/action-bar-hero-kits.md. Per-hero slot 3: only rokcore's flag flip is left (see signature-slot3-rokcore.md). Charge/Dash per-hero abilities and the WP4 balance pass stay open and undecided.
+
+## Outcome
+
+Closed 2026-12-24. This replaces the "still open", "slices left" and "real next slice" notes above. Slice numbers are those of [docs/design/action-bar-hero-kits.md](../../docs/design/action-bar-hero-kits.md) section 4.
+
+Shipped:
+- The grouped HERO / COMMON / TEAM bar is the default (S5, `src/game/hud/bar-groups.ts`); its group order and grouping come from `src/core/data/arcade-slots.ts` (the bar half of S3).
+- The hotkey remap with its one-time migration, and the common Cleanse.
+- 11 of the 12 signature slot-3 abilities are live (S1): Brine Leech, Bloat Slime, Rime Urchin, Dust Devil, Resonance Chime, Ember Flutter, Lava Crack, Ashen Maw, Grave Tusks, Stone Husk, Gnarlroot. Each go-live had its own balance measurement.
+- The Weather box sits in the common group with its own icon (S6; no separate animation polish pass was made).
+- Guide, Help and hero info lines for the common slots and the live signature abilities (S7).
+- A test that each of the 11 live heroes' AI plants its own thing (S8, `src/core/agents/scripted-ai/arcade-kit-usage.test.ts`).
+- The first melee slice of Charge and Dash (SIM_VERSION 50).
+
+Not built, tracked elsewhere:
+- S2, Mote Swarm (the twelfth signature ability): built but switched off (`MINIONS_ENABLED = false`). Its go-live is tracked by [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md).
+
+Declined:
+- S3, the sim half (the sim reading `arcade-slots.ts`): a refactor players would never see. The table has only kind, group and hero slots, with no command bit, cooldown or gate, so it could replace nothing the sim hardcodes, and the per-ability gates differ on purpose (Cleanse works while silenced, Elemental does not; Weather also needs charge).
+- S4, Undertow as water's elemental: with magic (the orbs) on, water's elemental is Freeze (`src/core/sim/systems/arcade/elemental.ts`), which fills that gap. Magic is still switched off, so until it goes live water's elemental stays its own self-cleanse.
+- S9, one balance pass over all 12: each go-live has its own measurement.
+- S10, per-hero Charge and Dash: never decided, and the usage check and balance work it needs do not fit before the project wraps up on 31 December 2026.
+- A further ability slot per hero (the "possibly" line under Shape): never decided, not built.

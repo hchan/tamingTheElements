@@ -6,7 +6,7 @@ priority: medium
 
 # Ishimi slot 3: Bloat Slime (trap, water)
 
-Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A slime sac swells during arming, bursts on touch into three globs: foe slowed 50% for 120 ticks and the floor stays sticky for 60 ticks.

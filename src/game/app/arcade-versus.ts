@@ -249,7 +249,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
       const complete = isCompletePick(v);
       if (complete) lastPick = parsePick(v);
-      if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard();
+      if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard(v.level);
       else if (complete) startBattle();
     }));
     listenEscape();
@@ -276,13 +276,15 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   /** Board toggle on: the Board scene replaces the fight; leaving goes through the same teardown as a battle. */
-  function startBoard(): void {
+  function startBoard(picked: string | undefined): void {
+    const level = ARCADE_AI_LEVELS.find((l) => l === picked);
+    if (level) lastPick = { ...lastPick, level }; // kept for the next visit even with an empty hero slot
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
     listenEscape(); // show() dropped the picker's keys; Escape on the Board returns to the menu
     const mine = epoch;
-    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, fresh: deps.flags.seed !== null, current: () => epoch === mine, onGame: (g) => { game = g; } });
+    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, fresh: deps.flags.seed !== null, ...(level ? { level } : {}), current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
 
   /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */

@@ -1,7 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
-sim: yes (go-live flip only: SIM_VERSION bump and goldens; the roll-cross and super jump are built dark since 2026-12-10) | size: small | blocked-by: balance GO (see Progress)
+sim: yes (go-live flip only: SIM_VERSION bump and goldens; the roll-cross and super jump are built dark since 2026-12-10) | size: small | blocked-by: declined 2026-12-24 (the file stays here because src/core/version.ts:236 cites this path)
 priority: medium
 ---
 
@@ -41,3 +41,20 @@ Source of the idea: Marvel vs Capcom 2. Cancel a dash into an attack or a roll t
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 Stale: the sweep line's "Next code slice (dark): mvc-super-jump-per-hero-dark (rokcore first)" and "Remaining: retune" are partly done. Per-hero super jump tuning landed dark (mvc-super-jump-per-hero-dark-1223, rokcore-super-jump-lever-1223, super-jump-global-ai-trigger-1223, super-jump-ai-gentler-dark). Arm B at 32 seeds on three seed bases is still NO-GO (6e242330 / super-jump-arm-b-32-seeds-1223: only 1 to 2 heroes past 5pp per base, zephra repeats on 2 of 3, no single lever target). `SUPER_JUMP_ENABLED` and `ROLL_ENABLED` are still false. Real next slice: roll needs a lever other than cooldown/recovery (all three sweep sets NO-GO); for super jump, a further per-hero lever for zephra and a 64-seed re-measure of arm B. Both sim, dark until the measurement passes.
+
+## Outcome
+
+**Declined 2026-12-24 (year-end triage). Roll and super jump are not finished; both are switched off.** This replaces the "next slice" and "Remaining" lines above.
+
+What exists:
+- Cancelling a dash into an attack is live (SIM_VERSION 66).
+- The roll (`ROLL_ENABLED = false`) and the super jump (`SUPER_JUMP_ENABLED = false`) are built with their AI rules, cues and training rows.
+
+Measured (win-rate change against flags off; the bar is under 5.0 pp for every hero):
+- Roll cooldown/recovery 180/28, 240/36, 320/40, 16 seeds: 4, 3 and 3 of 24 heroes past the bar in 1v1 (largest 8.4 pp), and 4, 1 and 4 in 2v2 (largest 7.3 pp). NO-GO ([mvc-roll-superjump-sweep-1223](../done/mvc-roll-superjump-sweep-1223.md)).
+- Roll AI trigger range 63 and 117 px, landing 17 and 31 px, 16 seeds, 1v1: 2 to 4 of 24 past the bar, largest 6.5 to 9.8 pp, kindrel and durrok in every set. NO-GO ([mvc-roll-range-landing-sweep-1223](../done/mvc-roll-range-landing-sweep-1223.md)).
+- Super jump with AI trigger arm B (chance 20 pm, 300 to 540 px), Hard, 32 seeds on three seed bases, 1v1: 1, 1 and 2 heroes past the bar (worst zephra -5.5 pp, rokcore -5.8 pp). NO-GO ([super-jump-arm-b-32-seeds-1223](../done/super-jump-arm-b-32-seeds-1223.md)). 2v2 was not measured for arm B.
+
+Never tried: a per-hero roll change for kindrel and durrok, a per-hero super jump change for zephra, and a 64-seed super jump run.
+
+To pick it up again: build one of those per-hero changes, measure 1v1 and 2v2 with the flags on, and only on GO flip the flags with a SIM_VERSION bump, golden:record and balance:record. Move this file to ideas/done with the next branch that edits the comment in `src/core/version.ts`.

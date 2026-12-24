@@ -38,7 +38,7 @@ export function boardToggleRow(spec: BoardToggleSpec, on: boolean): HTMLElement 
 
 /** What a screen reader hears when the toggle flips. */
 export function boardAnnouncement(spec: BoardToggleSpec, on: boolean): string {
-  return on ? `Board on. ${spec.subOn}. The hero and match choices are off.` : 'Board off. Your choices are back.';
+  return on ? `Board on. ${spec.subOn}. Only the AI level still counts.` : 'Board off. Your choices are back.';
 }
 
 /** The toggle's current state, or undefined when the screen shows none. */
