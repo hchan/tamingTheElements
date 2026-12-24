@@ -61,3 +61,14 @@ export function blockedByReason(text: string, doneOnMain: (slug: string) => bool
   const open = unmergedDeps(text, doneOnMain, isIdea);
   return open.length ? `${open.join(', ')} not merged to main` : note;
 }
+
+/** True when a merge commit subject on main ends in `(<slug>)`, e.g. `Merge x (my-slug)`. */
+export function mergedBySubject(slug: string, subjects: readonly string[]): boolean {
+  const tail = `(${slug})`;
+  return subjects.some((s) => s.trimEnd().endsWith(tail));
+}
+
+/** Dependencies of `blocked-by` merged on main by subject but with no ideas/done file: stale blockers, treated as done. */
+export function staleBlockers(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean, subjects: readonly string[]): string[] {
+  return unmergedDeps(text, doneOnMain, isIdea).filter((d) => mergedBySubject(d, subjects));
+}

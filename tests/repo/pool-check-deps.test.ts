@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockerDeps, progressBlocked } from '../../tools/ci/pool-check-deps';
+import { blockedByReason, blockerDeps, mergedBySubject, progressBlocked, staleBlockers } from '../../tools/ci/pool-check-deps';
 
 const fm = (blockedBy: string): string => `---\nstatus: idea\nblocked-by: ${blockedBy}\n---\nbody\n`;
 
@@ -30,5 +30,21 @@ describe('progressBlocked', () => {
   it('is undefined without a Progress section and truncates to 100 chars', () => {
     expect(progressBlocked('Blocked: nope\n')).toBeUndefined();
     expect(progressBlocked(`## Progress\nBlocked: ${'x'.repeat(200)}\n`)?.length).toBe(100);
+  });
+});
+
+describe('stale blocked-by (merged by commit subject)', () => {
+  const subjects = ['Merge mvc assists (mvc-assists-and-tag)', 'Merge other (other-thing)'];
+  const text = fm('mvc-assists-and-tag, unmerged-dep');
+  it('mergedBySubject matches only a subject ending in (slug)', () => {
+    expect(mergedBySubject('mvc-assists-and-tag', subjects)).toBe(true);
+    expect(mergedBySubject('unmerged-dep', subjects)).toBe(false);
+  });
+  it('reports a merged-but-not-done dep as stale and unblocks it; an unmerged one stays blocked', () => {
+    const done = (): boolean => false;
+    expect(staleBlockers(text, done, done, subjects)).toEqual(['mvc-assists-and-tag']);
+    const depDone = (s: string): boolean => mergedBySubject(s, subjects);
+    expect(blockedByReason(text, depDone, done)).toBe('unmerged-dep not merged to main');
+    expect(blockedByReason(fm('mvc-assists-and-tag'), depDone, done)).toBeUndefined();
   });
 });
