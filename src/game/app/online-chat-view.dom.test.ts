@@ -86,6 +86,19 @@ describe('online chat view', () => {
     expect(q('chatLog').textContent).toContain('You:');
   });
 
+  // Replaces tests/e2e/chat-screenshot.spec.ts DOM expects: dock visible, panel opens, opponent line gets its class.
+  it('shows the dock, opens the panel on toggle, and tags a received line chat-opponent', () => {
+    const v = make();
+    expect(q('chatDock').hidden).toBe(false);
+    expect(q('chatPanel').hidden).toBe(true);
+    q('chatToggle').click();
+    expect(q('chatPanel').hidden).toBe(false);
+    const line = v.addLine('opponent', 'GG');
+    expect(line.className).toBe('chat-line chat-opponent');
+    expect(q('chatLog').querySelector('.chat-line.chat-opponent .chat-text')?.textContent).toBe('GG');
+    expect(q('chatLog').querySelector('.chat-who')?.textContent).toBe('Opponent:');
+  });
+
   it('never shows a banned player word', () => {
     const v = make();
     q('chatToggle').click();
