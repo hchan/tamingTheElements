@@ -32,6 +32,10 @@ unless another file is named.
 - A player who had not pressed Play again was put back into the search when the opponent left the result screen.
 
 Left open (unclear, not changed): the hero element on an open-games row is the host's preselected hero, not yet a pick;
-the ping words measure the trip to the online service, not to the opponent; a queue wait of 0xFFFF (unknown in the
-protocol) would be printed as a time if a relay ever sent it.
+the ping words measure the trip to the online service, not to the opponent; the "Link: poor" grade also counts ticks
+stalled while the opponent's tab was hidden, for the rest of the match (counted in `src/core/net/session.ts`); a queue
+wait of 0xFFFF (unknown in the protocol) would be printed as a time if a relay ever sent it.
+
+Pictures (mocked relay, PC, 1280x720) confirmed the hero selects, emotes-only, the report note, the switched-tabs line
+going away, the result screen after the opponent left and the resting screen.
 
