@@ -9,6 +9,9 @@ export { getCharacter } from './data/characters';
 export { RandomBot } from './agents/random-bot';
 export { parseReplayChecked, validateReplay } from './replay/validate';
 export { serializeReplay, setupFromHeader } from './replay/format';
+/** The magic costs the Arena's refusal lines read, so they cannot drift from the sim data. */
+export { MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from './data/arcade-magic';
+export { elementalSpell } from './sim/magic-read';
 /** Numbers the Guide screen (a lazy chunk) reads, so its cards cannot drift from the sim data. */
 export {
   BLOCK_STUN_TICKS, CHARGE_COOLDOWN_TICKS, DASH_COOLDOWN_TICKS, DASH_INVULN_FROM, DASH_INVULN_TO, ELEMENTAL_ARMOR_PM,
