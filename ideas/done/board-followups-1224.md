@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-24
 sim: no
@@ -22,3 +22,18 @@ Files: src/game/app/board-*.ts, src/game/scenes/Board.ts, src/game/scenes/board-
 Test: items 1, 2, 3 and 5 each have a test that fails without the change.
 
 Acceptance: real-game 1280x720 screenshots of both cards and the Tour pick screen.
+
+## Outcome
+
+All six done.
+
+1. The computer level chosen on Versus now reaches Board fights and is saved with the game; the AI level row stays on while Board is ticked. A resumed game keeps its saved level even if another is picked; an older save has none and plays at Normal. Tests: `src/game/app/board-open.dom.test.ts`, `src/game/app/board-save.test.ts`, `src/game/scenes/board-scene-end.dom.test.ts`, `src/ui/screens/board-toggle.dom.test.ts`.
+2. Cursor lines are compared by square, so each move is spoken (`src/game/a11y/announcer-board-repeat.dom.test.ts`).
+3. A reach line and a cursor line from one frame are said as separate lines; the caption stays joined.
+4. Both cards are sized to their text (`src/game/scenes/board-scene-end.dom.test.ts`).
+5. The Tour intro line is hidden at 720p again (`src/ui/screens/tour-pick-intro.dom.test.ts`).
+6. The two documents now match the game.
+
+PC e2e run 20261224-145949-short-1d405a: 3 passed; both cards, Versus and the Tour pick screen looked right at 1280x720.
+
+Left for a later sim branch: the comments in `src/core/board/power-points.ts` still say that holding all six wins and that the board does not use the file yet. Both are stale.
