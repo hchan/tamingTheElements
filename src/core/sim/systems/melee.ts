@@ -26,7 +26,7 @@ import { minionMeleeHit } from './arcade/trap-minion';
 import { cooldownTicksFor } from '../arcade-numbers';
 import { castDir } from './arcade/aim';
 import { setLunge } from './arcade/knockback';
-import { abortSwings } from './arcade/cast-abort';
+import { abortShots, abortSwings } from './arcade/cast-abort';
 
 /** Every ability def in a stable order; an ability's defId is its index here (A then B, append-only: new abilities go at the end; every index < MAX_ABILITY_DEFS). */
 export const ABILITY_DEFS: readonly (AbilityDef | AbilityDefB)[] = ALL_ABILITIES;
@@ -361,7 +361,10 @@ export function castMeleeAs(world: SimWorld, sink: EventSink, team: number, cast
 export function meleeSystem(world: SimWorld, cmds: readonly [Command, Command], sink: EventSink): void {
   const s = world.state;
   const tick = now(s);
-  for (let team = 0; team < TEAM_COUNT; team++) abortSwings(world, team, cmds[team] ?? 0);
+  for (let team = 0; team < TEAM_COUNT; team++) {
+    abortSwings(world, team, cmds[team] ?? 0);
+    abortShots(world, team, cmds[team] ?? 0);
+  }
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (isDead(world, id)) continue;
     const kind = s.kind[id];
