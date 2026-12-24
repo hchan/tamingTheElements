@@ -5,6 +5,8 @@ import type { ArcadeHudModel, ComboShown } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
 import { HUD_WIDTH } from './bars';
 import { CHIP_RECTS_KEY, COMBO_RECTS_KEY } from './arcade-hud';
+import { orbRect } from './magic-orbs-view';
+import { ORB_RECTS_KEY } from './orb-clear';
 
 /** Left margin of the combo counters in HUD px (the module's COMBO_MARGIN). */
 const MARGIN = 24;
@@ -232,5 +234,32 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
     expect(scene.registry.get(COMBO_RECTS_KEY)).toBeUndefined();
     place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
     expect(made).toHaveLength(3);
+  });
+});
+
+describe('HudCombo and the magic orbs', () => {
+  const rows = [orbRect(0), orbRect(1)];
+  const FROM = { x: 0, y: 0, w: 1280, h: 720 };
+  /** Both counters' boxes; `anchored` puts each over a head at the top of the field, beside its orb row. */
+  const place = (orbs: boolean, anchored: boolean): { x: number; y: number; w: number; h: number }[] => {
+    const { hud, scene } = newHud();
+    if (orbs) scene.registry.set(ORB_RECTS_KEY, rows);
+    const at = (ax: number): ReturnType<typeof combo> => combo(anchored ? { anchored: true, ax, ay: 190, laneX: ax } : {});
+    hud.placeAll(model(at(80), at(1200)), anchored ? FROM : undefined, FRAME, undefined, 1, true);
+    return hud.texts.map((t) => ({ x: (t?.x ?? 0) - (t?.originX ?? 0) * 60, y: (t?.y ?? 0) - (t?.originY ?? 0) * 40, w: 60, h: 40 }));
+  };
+  const onOrbs = (b: { x: number; y: number; w: number; h: number }): boolean => rows.some((r) => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y);
+
+  it('with no orbs drawn the counters keep their places', () => {
+    expect(place(false, false).map((b) => b.y)).toEqual([110, 110]);
+    expect(place(false, true).every(onOrbs)).toBe(true);
+  });
+
+  it('an anchored counter is solved clear of the orbs', () => {
+    expect(place(true, true).some(onOrbs)).toBe(false);
+  });
+
+  it('the fixed slot drops under the orbs', () => {
+    expect(place(true, false).map((b) => b.y)).toEqual([150, 150]);
   });
 });
