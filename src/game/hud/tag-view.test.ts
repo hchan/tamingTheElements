@@ -5,6 +5,7 @@ import type { Announcement } from '../a11y/announcer';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
 import { PILL_BAR_H, tagPill } from './slim-hud';
+import { tagOutPose } from './tag-out-fx';
 import { mountTagView, tagScale, tagState } from './tag-view';
 
 describe('tagScale', () => {
@@ -191,6 +192,26 @@ describe('tag view (Phaser side, fake scenes)', () => {
     expect(s.state()).toMatchObject({ call: 'SINDAROSA IN!', ko: true });
     expect(s.state()?.lines[0]).toEqual(['IN Sindarosa', 'BENCH Pax ▲ K.O.', 'NO TAG']);
     expect(s.said.at(-1)?.text).toBe('Pax is down. Sindarosa steps in.');
+  });
+
+  // Was tag-out-stinger-shot.spec.ts: 10 and 12 ticks after a tag the TAG! call and the entrance flash are still up while the outgoing ghost is mid-slide.
+  it('10 and 12 ticks after a tag the call is TAG! with one flash, and the outgoing ghost is mid-slide', () => {
+    const s = setup();
+    s.frame();
+    const [lead, pax] = s.chars as [RenderCharacter, RenderCharacter];
+    lead.flags = EntityFlag.alive | EntityFlag.benched;
+    pax.flags = EntityFlag.alive;
+    s.setTick(101);
+    s.consume?.([s.tagIn(0, 1, 0)]);
+    for (const age of [10, 12]) {
+      s.setTick(101 + age);
+      s.frame();
+      expect(s.state(), `age ${String(age)}`).toMatchObject({ call: 'TAG!', flashes: 1 });
+      const ghost = tagOutPose(age, 80, 1, false);
+      expect(ghost.alpha).toBeGreaterThan(0);
+      expect(ghost.alpha).toBeLessThan(1);
+      expect(ghost.dx).not.toBe(0);
+    }
   });
 
   it('3v3: a BENCH line per bench hero, red life on both bench bars, NO TAG only once both are down (WP-arcade-3v3)', () => {
