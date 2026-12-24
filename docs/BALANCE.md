@@ -72,7 +72,7 @@ Hard (8 seeds) 23.9 pp (39.8-63.6%), at Easy 71.6 pp (not tuned: no supers, comb
 
 ## Speed
 
-Measured on a laptop: roughly 20k ticks/s with random bots (cold start included) and 100k+ ticks/s with scripted bots. The full 12-race tournament at 2 seeds (132 matches) runs in under a second. `tests/repo/sim-match.test.ts` benchmarks the runner with a generous bound of 5000 ticks/s so slow CI does not flake.
+Measured on a laptop: roughly 20k ticks/s with random bots (cold start included) and 100k+ ticks/s with scripted bots. The full 12-race tournament at 2 seeds (132 matches) runs in under a second. `tests/repo/sim-match.test.ts` compares the runner with a calibration workload timed in the same process (the limit is `MIN_RATIO` in `tests/repo/sim-speed-verdict.ts`), so a slow CI runner does not fail it.
 
 ## Port-gap audit
 
