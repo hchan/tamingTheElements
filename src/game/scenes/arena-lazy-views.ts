@@ -34,6 +34,7 @@ export interface LazyViewDeps {
   setCcFeed: (f: EventFeed) => void;
   setCleanseFx: (f: EventFeed) => void;
   setGemFx: (f: EventFeed) => void;
+  setTrapFx: (f: EventFeed) => void;
   /** The live gem block (SimState.gems), undefined once the match is gone. */
   gems: () => Int32Array | undefined;
   setMotion: (m: MotionSmoother) => void;
@@ -68,7 +69,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     });
     // The trap markers (WP 39b, its own lazy chunk).
     optional(import('../fx/trap-view'), (m) => {
-      if (d.hudCurrent()) m.mountTrapView(scene, view, reduced, hudScene);
+      if (d.hudCurrent()) d.setTrapFx(m.mountTrapView(scene, view, reduced, hudScene));
     });
     // Element gems and their pickup bursts (element-gems-g4-mount-slice, its own lazy chunk).
     optional(import('../fx/gem-view'), (m) => {
