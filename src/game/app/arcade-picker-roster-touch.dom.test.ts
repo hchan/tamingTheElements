@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { ARCADE_RACES } from './arcade-pick';
 import { touchButtons } from './touch-controls';
-import { arcadePickView } from '../../ui/screens/arcade-versus';
-import { sel } from '../../ui/screens/arcade-versus-kit';
+import { arcadePickView } from '@ui/screens/arcade-versus';
+import { sel } from '@ui/screens/arcade-versus-kit';
 
 // Moved from tests/e2e/arcade.spec.ts ("the picker offers all 24 heroes" and "the Arcade touch buttons ... (2v2 and 3v3)": 10 and 11 buttons).
 afterEach(() => {
