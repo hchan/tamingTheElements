@@ -12,7 +12,7 @@ import {
   ARENA_PATCH_INTRO,
   ARENA_SHAPES,
   KEY_WORDS,
-  LESSONS,
+  lessons,
   GAMEPAD_NOTE,
   MODES_COPY,
   PRACTICE_COPY,
@@ -200,7 +200,7 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const body: Node[] = [];
   if (keysMovedNoteDue()) body.push(movedNote(b));
   const ol = el('ol', 'helpSteps');
-  for (const l of LESSONS) {
+  for (const l of lessons()) {
     const li = el('li');
     li.append(el('strong', undefined, `${l.title}. `), l.text);
     ol.append(li);
@@ -276,7 +276,7 @@ function controlsSection(b: Bindings = getBindings()): HTMLElement {
     const table = el('table', 'helpControlsTable');
     table.append(el('caption', undefined, s.title));
     const head = el('tr');
-    for (const t of ['Action', 'Input']) {
+    for (const t of s.heads ?? ['Action', 'Input']) {
       const th = el('th', undefined, t);
       th.setAttribute('scope', 'col');
       head.append(th);

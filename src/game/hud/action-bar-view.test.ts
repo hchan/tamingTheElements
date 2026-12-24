@@ -34,6 +34,7 @@ function fakeObject(): Fake {
   o['clear'] = (): Fake => { o.calls.length = 0; return o; };
   o['setText'] = (t: string): Fake => { o.text = t; return o; };
   o['setColor'] = (): Fake => o;
+  o['setDepth'] = (d: number): Fake => { o['depth'] = d; return o; };
   o['setVisible'] =(v: boolean): Fake => { o.visible = v; return o; };
   o['setPosition'] = (x: number, y: number): Fake => { o.x = x; o.y = y; return o; };
   o['setScale'] = (s: number): Fake => { o.scaleX = s; return o; };
@@ -326,6 +327,21 @@ describe('silence banner (cast-lock)', () => {
     const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });
     r.v.update();
     expect(banner(r)).toMatch(/^Stunned/);
+  });
+});
+
+describe('a tip over the stun line', () => {
+  it('draws on top: both sit in the same strip over the bar, and the tip was asked for', () => {
+    const arcade = {
+      meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => true, stunLeft: () => 30, swapBlock: () => 0, rooted: () => false,
+    };
+    const r = rig({ bar: bar(), arcade });
+    r.v.update();
+    const slot = r.v.currentSlots[0];
+    r.hover((slot?.x ?? 0) + 1, (slot?.y ?? 0) + 1);
+    r.v.update();
+    const depth = (find: (t: string) => boolean): number => Number(r.texts.find((t) => t.visible && find(t.text))?.['depth']);
+    expect(depth((t) => t.startsWith('Adrenaline\n'))).toBeGreaterThan(depth((t) => t.startsWith('Stunned')));
   });
 });
 

@@ -12,6 +12,8 @@ interface ControlRow {
 interface ControlSection {
   readonly title: string;
   readonly rows: readonly ControlRow[];
+  /** Column headings, when the rows are not an action and its input. */
+  readonly heads?: readonly [string, string];
 }
 
 /** The partner form of Cleanse (team games): the same button with Down held, on any input. */
@@ -174,6 +176,6 @@ export function controlSections(
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
     { title: 'Gamepad', rows: assistOn ? [...gamepadRows(), ASSIST_PAD_ROW] : gamepadRows() },
     { title: 'Shortcuts', rows: SYSTEM_ROWS },
-    ...(magicOn ? [{ title: 'Magic', rows: MAGIC_ROWS }] : []),
+    ...(magicOn ? [{ title: 'Magic', heads: ['Spell', 'Cost and effect'] as const, rows: MAGIC_ROWS }] : []),
   ];
 }
