@@ -110,9 +110,9 @@ Ember Moth, Stone Husk) and Gnarlroot need the new minion entity once (WP 3, fir
 
 ## 5. Prototype (view only)
 
-`?ff=barGroups` (dev and test builds only) re-lays the existing Arcade boxes into HERO / COMMON / TEAM with a title rule over each group,
+The grouped bar (the default since S5; the `?ff=barGroups` flag and the flat row are retired) re-lays the existing Arcade boxes into HERO / COMMON / TEAM with a title rule over each group,
 gaps between groups, the same keys, touch overlays and the one shared cooldown renderer. Code: `src/game/hud/bar-groups.ts` (pure
-layout, `groupSlots`), the `arrange` hook in `ActionBarView`, the Arena wiring, unit test `bar-groups.test.ts` and e2e
+layout, `groupSlots`), `ActionBarView` calling it directly, unit test `bar-groups.test.ts` and e2e
 `tests/e2e/action-bar-groups.spec.ts` (screenshots to `~/claudetmp/bar-groups/` at 1280x720 and 800x450). Today HERO holds abilities 1, 2
 and the existing Trap (the future slot 3); COMMON holds Weather, Guard and the elemental; Cleanse appears there when the sim has it.
 

@@ -48,7 +48,7 @@ describe('dev and test URL switches are documented in docs/TESTING.md', () => {
   const found = collectSwitches(files);
 
   it('collects the known switches (the collector still sees the code)', () => {
-    for (const n of ['forceNoWebgl', 'holdSplash', 'roster24', 'barGroups', 'showFps', 'manual', 'lobbyHost', 'seed']) {
+    for (const n of ['forceNoWebgl', 'holdSplash', 'roster24', 'showFps', 'manual', 'lobbyHost', 'seed']) {
       expect([...found.keys()], n).toContain(n);
     }
   });
