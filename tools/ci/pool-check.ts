@@ -49,7 +49,7 @@ import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
 import { isOpenParent } from './pool-open-parent';
 import { frozenPath } from './pool-frozen';
-import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, mergedBySubject, progressBlocked, staleBlockers, unmergedDeps } from './pool-check-deps';
+import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, mergedLookup, progressBlocked, staleBlockers, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
 import { type Git, POOL_GIT_MAX_BUFFER, queuedDoneChecker, queuedDoneIndex } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
@@ -319,7 +319,7 @@ function main(seams: PoolCheckSeams = {}): number {
       return doneTwinOf(slug, doneElsewhere);
     };
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined || twinElsewhere(slug) !== undefined);
-    const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n'); const depDone = (slug: string): boolean => mainIdeas.doneOnMain(slug) || mergedBySubject(slug, subjects);
+    const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n'); const merged = mergedLookup(() => git(['log', '--format=%s', 'main'])); const depDone = (slug: string): boolean => mainIdeas.doneOnMain(slug) || merged(slug);
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const linkers = ['ideas/done', 'docs/design'].flatMap((d) => (existsSync(join(top, d)) ? readdirSync(join(top, d)).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(top, d, f), 'utf8')) : []));
     const unmoved = (slug: string): string | undefined => {
@@ -369,7 +369,7 @@ function main(seams: PoolCheckSeams = {}): number {
       return doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (sh !== undefined && !isGatedFinish(sh));
     };
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold, claimants })) out.blocked.push(l);
-    for (const i of ideas) { const r = blockedByReason(i.text, depDone, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); for (const d of staleBlockers(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain, subjects)) out.rest.push(`stale blocked-by ${d} (${i.slug})`); }
+    for (const i of ideas) { const r = blockedByReason(i.text, depDone, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); for (const d of staleBlockers(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain, merged)) out.rest.push(`stale blocked-by ${d} (${i.slug})`); }
     for (const i of ideas) if (simMismatch(i.text)) out.rest.push(`warn sim-mismatch ${i.slug}`);
     for (const l of untestedLines(untestedModules(readTsTree(top), untestedSkipSlugs(top, running)), process.argv.includes('--all'))) out.rest.push(l);
     const held = ideas.flatMap((i) => {
@@ -436,7 +436,7 @@ function main(seams: PoolCheckSeams = {}): number {
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief) || p.brief.dark === true, simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? (p.claim ? readIdea(`ideas/done/${p.brief.slug}.md`) : undefined) ?? '';
-  const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, doneOnMain, isIdeaOnMain).join(', ') : '';
+  const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, (d) => doneOnMain(d) || mergedLookup(() => git(['log', '--format=%s', 'main']))(d), isIdeaOnMain).join(', ') : '';
   const bbValue = blockedByValue(ideaText);
   const freeText = !done && !p.force && !gate && dep === '' && bbValue !== undefined && blockerDeps(ideaText, isIdeaOnMain).length === 0 ? bbValue : undefined;
   const noteBlock = !done && !p.force && !gate && dep === '' ? freeText ?? progressBlocked(ideaText) : undefined;

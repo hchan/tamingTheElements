@@ -62,13 +62,13 @@ export function blockedByReason(text: string, doneOnMain: (slug: string) => bool
   return open.length ? `${open.join(', ')} not merged to main` : note;
 }
 
-/** True when a merge commit subject on main ends in `(<slug>)`, e.g. `Merge x (my-slug)`. */
-export function mergedBySubject(slug: string, subjects: readonly string[]): boolean {
-  const tail = `(${slug})`;
-  return subjects.some((s) => s.trimEnd().endsWith(tail));
+/** True when a commit subject on main ends in `(<slug>)`, e.g. `Merge x (my-slug)`. `log` returns all of main's subjects and runs once, on first use. */
+export function mergedLookup(log: () => string): (slug: string) => boolean {
+  let subjects: string[] | undefined;
+  return (slug) => (subjects ??= log().split('\n')).some((l) => l.trimEnd().endsWith(`(${slug})`));
 }
 
 /** Dependencies of `blocked-by` merged on main by subject but with no ideas/done file: stale blockers, treated as done. */
-export function staleBlockers(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean, subjects: readonly string[]): string[] {
-  return unmergedDeps(text, doneOnMain, isIdea).filter((d) => mergedBySubject(d, subjects));
+export function staleBlockers(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean, merged: (slug: string) => boolean): string[] {
+  return unmergedDeps(text, doneOnMain, isIdea).filter(merged);
 }
