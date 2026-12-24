@@ -26,7 +26,7 @@ Acceptance: the guest's tray hangs under the left bar; side 0 is unchanged; scre
   `src/game/scenes/arena-online-step.test.ts`.
 - Fixed, both sides: an online Tag press on the update after a lockstep stall was lost, because the session drops a
   command whose tick is already stamped (`src/core/net/session.ts:233`) and Tag is sent once per press. Test
-  `src/game/scenes/arena-online-step-tag.test.ts`.
+  `src/game/app/online-tag-stall.test.ts`.
 - Side-1 tests added: `src/game/scenes/terrain-guest-line.test.ts`, `src/game/app/online-quick-montage.dom.test.ts`.
 
 Seen in a real two-page browser match (PC, snapshot of 06de49ba3; full frames taken from the traces of a cancelled run,

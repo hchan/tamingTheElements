@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterId, createMatch, DEFAULT_SIM_FLAGS, FramePacer, LockstepSession, TEAM_STRIDE, TeamField, type MatchSetup, type SimWorld } from '@core/index';
 import { createFakePair } from '../../testing/net/fake-transport';
 import { KeyboardAgent } from '../input/keyboard-agent';
-import { stepOnline, type OnlineStepDeps } from './arena-online-step';
+import { stepOnline, type OnlineStepDeps } from '../scenes/arena-online-step';
 
 /** Real sessions, real keyboard agent: a Tag press must reach the sim whichever update it falls on. */
 
