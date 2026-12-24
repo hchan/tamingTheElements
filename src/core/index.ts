@@ -97,3 +97,4 @@ export {
   applyMove, passTurn,
 } from './board/board';
 export { powerPointsFor, enablePowerPoints } from './board/power-points';
+export { chooseBoardMove } from './board/board-ai';

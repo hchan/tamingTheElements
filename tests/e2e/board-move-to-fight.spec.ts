@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { waitFor } from './support/wait';
 
 // archon-board-layer slice E: one keyboard round trip on `?ff=boardDemo` (ideas/done/board-move-to-fight-e2e.md).
-// Seed 1 (computed offline from src/core/board): Fiara (0,0) steps to (0,2), Sindarosa (0,8) steps to (0,5), then Fiara
-// attacks Sindarosa on (0,5). The cursor starts on the Nexus (4,4).
+// Seed 1 (computed offline from src/core/board): the player is side 0, the computer side 1. Fiara (0,0) steps to (0,2), then
+// (0,5), then attacks Sindarosa on (0,8). The computer's replies are fixed by the seed and the turn. The cursor starts on the Nexus (4,4).
 // A direction counts only while the key is HELD across a frame (taps shorter than a frame are ignored by the scene), and a
 // key held past REPEAT_MS (250 ms) steps again, so each step is: down, two frames, up, two frames.
 // Shots go to .scratch/board-demo/ (or $SHOT_DIR).
@@ -44,21 +44,31 @@ test('board: move a piece into a contest, the result card shows, a key returns t
   await hold(page, ['Space']);
   await expect(live, 'Fiara stepped').toContainText('Fiara moves to', { timeout: 5000 });
 
-  // Side 1: cursor (0,2) to Sindarosa (0,8), select, three squares up, confirm.
-  await walk(page, ['ArrowDown'], 6);
-  await hold(page, ['Space']);
-  await expect(live, 'Sindarosa is selected').toContainText('Sindarosa selected', { timeout: 5000 });
-  await walk(page, ['ArrowUp'], 3);
-  await hold(page, ['Space']);
-  await expect(live, 'Sindarosa stepped').toContainText('Sindarosa moves to', { timeout: 5000 });
+  // The computer answers as side 1 with no key pressed (Cyclonius to (5,6)) and leaves the cursor on its move.
+  await expect(live, 'the computer moved Cyclonius').toContainText('Cyclonius moves to', { timeout: 8000 });
+  await page.evaluate(raf2);
+  mkdirSync(DIR, { recursive: true });
+  const reply = await canvas.screenshot({ path: `${DIR}/board-ai-reply.png` });
+  await info.attach('board-ai-reply', { body: reply, contentType: 'image/png' });
 
-  // Side 0 again: cursor (0,5) back to Fiara (0,2), select, three squares down onto Sindarosa, confirm: the contest.
-  await walk(page, ['ArrowUp'], 3);
+  // Side 0 again: cursor (5,6) to Fiara (0,2), select, three squares down, confirm. One direction at a time: two keys
+  // pressed or released across a frame would step twice.
+  await walk(page, ['ArrowLeft'], 5);
+  await walk(page, ['ArrowUp'], 4);
   await hold(page, ['Space']);
-  await expect(live, 'Fiara is selected again').toContainText('Fiara selected', { timeout: 5000 });
+  await expect(live, 'Fiara is selected again').toContainText('Fiara selected', { timeout: 8000 });
   await walk(page, ['ArrowDown'], 3);
   await hold(page, ['Space']);
-  await expect(live, 'the contest starts').toContainText('Fiara attacks Sindarosa', { timeout: 5000 });
+  await expect(live, 'the computer moved Treenoc').toContainText('Treenoc moves to', { timeout: 8000 });
+
+  // Side 0 once more: cursor (4,8) to Fiara (0,5), select, three squares down onto Sindarosa, confirm: the contest.
+  await walk(page, ['ArrowLeft'], 4);
+  await walk(page, ['ArrowUp'], 3);
+  await hold(page, ['Space']);
+  await expect(live, 'Fiara is selected for the attack').toContainText('Fiara selected', { timeout: 8000 });
+  await walk(page, ['ArrowDown'], 3);
+  await hold(page, ['Space']);
+  await expect(live, 'the contest starts').toContainText('Fiara attacks Sindarosa', { timeout: 8000 });
   // The 400 ms split flash covers the board from the contest start: shoot at once (best effort, the fight may block frames).
   mkdirSync('.scratch', { recursive: true });
   await canvas.screenshot({ path: '.scratch/board-split-flash.png' });
@@ -82,7 +92,8 @@ test('board: move a piece into a contest, the result card shows, a key returns t
   await info.attach('board-move-to-fight-grid', { body: grid, contentType: 'image/png' });
   expect(grid.equals(card), 'the grid replaced the card').toBe(false);
 
-  // Back on the grid the cursor answers again.
+  // The contest ended side 0's turn: the computer moves again once the card is gone, then the cursor answers.
+  await expect(live, 'the computer moved after the card').toContainText('Cyclonius moves to', { timeout: 8000 });
   const before = await line(page);
   await hold(page, ['ArrowDown']);
   await expect.poll(() => line(page), { timeout: 5000, message: 'the cursor moves after the card' }).not.toBe(before);
