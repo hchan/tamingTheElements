@@ -26,3 +26,14 @@ describe('super burst', () => {
     expect(burstAlpha(BURST_TICKS)).toBe(0);
   });
 });
+
+// Pins the per-element shapes tests/e2e/ability-fx.spec.ts watched for in a real arena (ideas/done/e2e-trophy-move-ccfx-1223.md).
+describe('super burst shape per element', () => {
+  it('fire is a star, water rings, air a swirl, earth squares', () => {
+    expect([BURST_SHAPE.fire, BURST_SHAPE.water, BURST_SHAPE.air, BURST_SHAPE.earth]).toEqual(['star', 'rings', 'swirl', 'squares']);
+  });
+  it('is gone well before the 90 ticks the e2e waited', () => {
+    expect(BURST_TICKS).toBeLessThan(90);
+    for (const e of ['fire', 'water', 'air', 'earth'] as const) expect(superBurst(e, 0, 0, BURST_TICKS + 1, false)).toBeUndefined();
+  });
+});
