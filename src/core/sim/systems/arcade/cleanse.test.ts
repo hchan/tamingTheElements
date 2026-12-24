@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLEANSE_COOLDOWN_TICKS, SnagEvent } from '../../../data/arcade';
+import { CLEANSE_COOLDOWN_TICKS, SnagEvent, TrapKind, TrapReason } from '../../../data/arcade';
 import { CHARACTERS } from '../../../data/characters';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
@@ -9,7 +9,7 @@ import { SimEventKind, type SimEvent } from '../../events';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
 import { createSnapshotBuf, restore, snapshot } from '../../snapshot';
-import { ARCADE_E, ArcadeE } from '../../state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { hasSlow, onProjectileHit } from '../debuffs';
@@ -127,5 +127,62 @@ describe('common Cleanse (ideas/done/elemental-cleanse.md)', () => {
     }
     expect(hash(b.state)).toBe(hash(a.state));
     expect(b.state.arcade[E(0, ArcadeE.cleanseReadyAt)]).toBe(a.state.arcade[E(0, ArcadeE.cleanseReadyAt)]);
+  });
+});
+
+const slotField = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
+
+/** Hand-places an armed minion of `team` with `hp` in trap slot `slot` at (`x`, 300). */
+function placeMinion(world: SimWorld, slot: number, team: number, x: number, hp = 10): void {
+  const a = world.state.arcade;
+  a[slotField(slot, TrapF.kind)] = TrapKind.minion;
+  a[slotField(slot, TrapF.team)] = team;
+  a[slotField(slot, TrapF.owner)] = team;
+  a[slotField(slot, TrapF.x)] = x;
+  a[slotField(slot, TrapF.y)] = 300;
+  a[slotField(slot, TrapF.armAt)] = -hp;
+  a[slotField(slot, TrapF.endAt)] = now(world.state) + 150;
+}
+const minionField = (world: SimWorld, slot: number, f: number): number => world.state.arcade[slotField(slot, f)] ?? 0;
+
+describe('Cleanse disperses a foe swarm on the caster (mote-swarm-rules-1224)', () => {
+  it('ends a swarm over the caster', () => {
+    const world = duel('sindarosa');
+    placeMinion(world, 0, 1, 300);
+    const evs = step(world, [Cmd.cleanse, 0]);
+    expect(minionField(world, 0, TrapF.kind)).toBe(0);
+    expect(evs.filter((e) => e.kind === SimEventKind.trapTriggered)).toMatchObject([{ trap: TrapKind.minion, reason: TrapReason.broken }]);
+  });
+
+  it('takes 10 off a tougher minion and leaves own-team and far minions alone', () => {
+    const world = duel('sindarosa');
+    placeMinion(world, 0, 1, 300, 40);
+    placeMinion(world, 1, 0, 300);
+    placeMinion(world, 2, 1, 1500);
+    step(world, [Cmd.cleanse, 0]);
+    expect(minionField(world, 0, TrapF.armAt)).toBe(-30);
+    expect(minionField(world, 1, TrapF.armAt)).toBe(-10);
+    expect(minionField(world, 2, TrapF.armAt)).toBe(-10);
+  });
+
+  it('a partner cleanse also disperses the swarm on the caster', () => {
+    const world = skipIntro(createMatch({
+      simVersion: 47, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: ['sindarosa', 'cyclonius'].map((c) => ({ character: characterId(c), xp: 1 })),
+      p2: [{ character: characterId('pax'), xp: 1 }],
+    }));
+    world.state.x[0] = 300; world.state.y[0] = 300; world.state.x[2] = 900; world.state.y[2] = 300;
+    placeMinion(world, 0, 1, 300);
+    const evs = step(world, [Cmd.cleanse | Cmd.down, 0]);
+    expect(cleanses(evs)).toMatchObject([{ sourceId: 0, target: 1 }]);
+    expect(minionField(world, 0, TrapF.kind)).toBe(0);
+  });
+
+  it('a refused press (on cooldown) leaves the swarm', () => {
+    const world = duel('sindarosa');
+    world.state.arcade[E(0, ArcadeE.cleanseReadyAt)] = now(world.state) + 100;
+    placeMinion(world, 0, 1, 300);
+    step(world, [Cmd.cleanse, 0]);
+    expect(minionField(world, 0, TrapF.kind)).toBe(TrapKind.minion);
   });
 });

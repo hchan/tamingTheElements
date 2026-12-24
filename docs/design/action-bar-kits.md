@@ -86,7 +86,7 @@ Ticks are 50 Hz game ticks (500 ticks = 10 s). Base damage numbers are before th
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | cyclonius | Dust Devil | minion | A small whirl of grit drifts at the foe on a slight curve for 200 ticks, shoving (light knockback every 40 ticks, no damage); pushes foes toward walls and traps | 4 hp tithe, 650 ticks, 1 | Guard, Dash sideways, killed by 10 hp of damage | Spinning grit column with debris, thins out at the end | Rising hiss, dry rattle |
 | echo | Resonance Chime | trap | A hanging bone chime pulse: when stepped near it rings, damages 14, then rings again 50 ticks later (14 more) in a bigger radius; the second ring is telegraphed by a visible ripple | none, 500 ticks, 2 | Leave the radius within the ripple window; Guard on the second ring | Hollow chime sways, concentric ripples | Two detuned tones, the second lower |
-| wispera | Mote Swarm | minion | A cloud of pale gnat-lights orbits the foe for 150 ticks, stealing 1 hp per 12 ticks and giving it to wispera (the steal-health theme, capped at 10 hp) | 4 hp tithe, 650 ticks, 1 | Cleanse disperses it; area attacks (tornado, wind-cone, hurricane) kill it; Dash does not shake it | Tiny motes converge, flicker, scatter | High thin buzz that detunes |
+| wispera | Mote Swarm | minion | A cloud of pale gnat-lights homes on the foe for 150 ticks; a touch every 14 ticks moves 1 hp to wispera (the steal-health theme, at most 10 hp), with no hit or stun and never taking the foe below 1 | 4 hp tithe, 650 ticks, 1 | Cleanse disperses it; 10 damage (shots, swings, area hits) kills it; Dash does not shake it | Tiny motes converge, flicker, scatter | High thin buzz that detunes |
 
 ### Fire
 
