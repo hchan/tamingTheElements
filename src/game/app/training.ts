@@ -1,5 +1,6 @@
 import { el } from '@ui/dom';
 import { TICK_MS } from '@core/menu-index';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
@@ -11,7 +12,7 @@ import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
 import { cycleDrill, DrillTracker, type Drill } from './training-drills';
-import { assistFrameData, LastCastTracker, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
+import { assistFrameData, LastCastTracker, superFrameData, teamHyperFrameData, type AssistRules, type TeamHyperRules } from './training-frame-data';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import type { FrameData } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
@@ -157,9 +158,22 @@ function attachViewProbes(
       lastHits = combo.hits;
     }
   };
+  // A Super moves nothing on the action bar: the sim event names its caster.
+  const onSim = (e: Event): void => {
+    if (isDisposed()) { stop(); return; }
+    const { kind, caster = -1 } = (e as CustomEvent<{ kind?: string; caster?: number }>).detail;
+    const ar = view.arcade();
+    if (kind !== 'super' || !ar) return;
+    const team = [0, 1].find((t) => ar.active(t) === caster);
+    if (team === undefined) return;
+    panel.setFrameData(superFrameData(ar.heroId(caster)), team);
+    if (team === 1) drills.countered();
+  };
   const stop = (): void => {
     arena.events.off('update', onUpdate).off('shutdown', stop).off('destroy', stop);
+    window.removeEventListener('tte:sim-event', onSim);
   };
+  window.addEventListener('tte:sim-event', onSim);
   arena.events.on('update', onUpdate);
   arena.events.once('shutdown', stop);
   arena.events.once('destroy', stop);
@@ -276,11 +290,12 @@ export function createTrainingPage(
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
-    history.sample([cmd, 0]);
+    history.sample([cmd, session?.dummyInput() ?? 0]);
     dirs.push(dirOfCmd(cmd));
     if (dirs.length > MOTION_SAMPLES) dirs.shift();
     showMotion();
-    clips.sample(cmd);
+    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is recorded.
+    if (!isPauseDialogOpen() && !doc.hidden) clips.sample(cmd);
   }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;

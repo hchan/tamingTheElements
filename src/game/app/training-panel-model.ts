@@ -106,8 +106,15 @@ export const DUMMY_MODE_LABELS: Readonly<Record<DummyMode, string>> = {
   playback: 'Playback',
 };
 
+/** The Dummy row's value; says so when the chosen mode cannot act: a ghost stands in, or Playback has no clip. */
+function dummyValueLabel(state: TrainingPanelState, hasClip: boolean): string {
+  const label = DUMMY_MODE_LABELS[state.dummyMode];
+  if (state.ghost !== 'off') return `${label} (the ghost replaces it)`;
+  return state.dummyMode === 'playback' && !hasClip ? `${label} (no clip yet: record one)` : label;
+}
+
 /** Rows in display order: reset, infinite meter, dummy behaviour, hitboxes, inputs, ghost. */
-export function trainingPanelRows(state: TrainingPanelState): readonly TrainingPanelRow[] {
+export function trainingPanelRows(state: TrainingPanelState, hasClip = true): readonly TrainingPanelRow[] {
   return [
     { kind: 'action', id: 'reset', label: 'Reset position' },
     { kind: 'toggle', id: 'infiniteMeter', label: 'Infinite meter', on: state.infiniteMeter },
@@ -116,7 +123,7 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       id: 'dummyMode',
       label: 'Dummy',
       value: state.dummyMode,
-      valueLabel: state.ghost === 'off' ? DUMMY_MODE_LABELS[state.dummyMode] : `${DUMMY_MODE_LABELS[state.dummyMode]} (the ghost replaces it)`,
+      valueLabel: dummyValueLabel(state, hasClip),
     },
     { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
     { kind: 'toggle', id: 'showInputs', label: INPUT_DISPLAY_LABEL, on: state.showInputs },
@@ -194,14 +201,18 @@ export interface FrameData {
   readonly recovery: number;
   /** False when the ability data has no wind-up, so `startup` is not a measurement; the readout shows n/a. */
   readonly startupKnown?: boolean;
+  /** False when the move has no fixed length (a tide Super runs until it leaves the arena); shows n/a, and so does the total. */
+  readonly activeKnown?: boolean;
+  /** False when the recovery cannot be read (weather); shows n/a, and so does the total. */
+  readonly recoveryKnown?: boolean;
 }
 
 /** Text for the readout line; `undefined` before any move has been thrown. Total = startup + active + recovery. */
 export function frameDataText(fd: FrameData | undefined): string {
   if (!fd) return 'Last move: none';
-  const total = fd.startup + fd.active + fd.recovery;
-  const startup = fd.startupKnown === false ? 'n/a' : `${String(fd.startup)}f`;
-  return `Startup ${startup} / Active ${String(fd.active)}f / Recovery ${String(fd.recovery)}f (total ${String(total)}f)`;
+  const ticks = (n: number, known: boolean | undefined): string => (known === false ? 'n/a' : `${String(n)}f`);
+  const total = ticks(fd.startup + fd.active + fd.recovery, fd.activeKnown !== false && fd.recoveryKnown !== false);
+  return `Startup ${ticks(fd.startup, fd.startupKnown)} / Active ${ticks(fd.active, fd.activeKnown)} / Recovery ${ticks(fd.recovery, fd.recoveryKnown)} (total ${total})`;
 }
 
 // --- Dummy clip recording (separate section) -------------------------------------------------

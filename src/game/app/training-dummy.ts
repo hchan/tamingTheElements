@@ -47,6 +47,9 @@ export class TrainingDummy implements Agent {
   private clip: readonly Command[] = [];
   private clipStart = 0;
   private ghost: Agent | undefined;
+  /** For the input display only (not part of `save()`): the newest command, and all commands since `takeInput`. */
+  private held: Command = NO_COMMAND;
+  private pressed: Command | undefined;
 
   /** `counterCommand` is the attack `counter` presses (the foe's first ability that hits). */
   constructor(mode: DummyMode = 'stand', private readonly counterCommand: Command = Cmd.primary) {
@@ -80,7 +83,24 @@ export class TrainingDummy implements Agent {
     this.ghost = agent;
   }
 
+  /**
+   * What the dummy has pressed since the last call, so a one-tick press is not lost between two display samples; with no
+   * tick in between (a frame gap, a pause) it is the command still held.
+   */
+  takeInput(): Command {
+    const out = this.pressed ?? this.held;
+    this.pressed = undefined;
+    return out;
+  }
+
   observe(view: ObservationView, tick: number): Command {
+    const cmd = this.decide(view, tick);
+    this.held = cmd;
+    this.pressed = (this.pressed ?? NO_COMMAND) | cmd;
+    return cmd;
+  }
+
+  private decide(view: ObservationView, tick: number): Command {
     const stun = view.arcade?.selfStun ?? 0;
     const hp = view.self?.hp ?? 0;
     const hurt = this.lastHp >= 0 && hp < this.lastHp;

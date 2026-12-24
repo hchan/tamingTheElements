@@ -1,4 +1,4 @@
-import { ALL_ABILITIES, Cmd, getCharacter, type Agent, type CharacterId, type Command } from '../../core';
+import { ALL_ABILITIES, Cmd, getCharacter, NO_COMMAND, type Agent, type CharacterId, type Command } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -67,6 +67,8 @@ export interface TrainingSession {
   setInfiniteMeter(on: boolean): void;
   /** A drill's forced hit-stun (sim flag xTrainingHitStun): a flag is fixed at match start, so a change restarts the match; no change does nothing. */
   setForceHitStun(on: boolean): void;
+  /** The dummy's commands since the last call, for the input display (`TrainingDummy.takeInput`). */
+  dummyInput(): Command;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -109,6 +111,7 @@ export function trainingSession(
       ghost = make;
       launch();
     },
+    dummyInput: () => dummy?.takeInput() ?? NO_COMMAND,
     reset: launch,
   };
 }

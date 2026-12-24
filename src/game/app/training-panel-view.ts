@@ -170,7 +170,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
 
   function render(): void {
     patchRows(root, [
-      ...trainingPanelRows(state).map((row) => {
+      ...trainingPanelRows(state, !o.onClipRequest || clip.phase === 'ready').map((row) => {
         const b = el('button', 'trainingRow', rowText(row));
         b.type = 'button';
         b.dataset.row = row.id;

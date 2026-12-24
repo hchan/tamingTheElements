@@ -104,7 +104,10 @@ export interface InputDisplay {
   update(tick: number): void;
   /** Swaps in the replay's streams (or clears them); `versus` picks the button names. */
   setInputs(inputs: readonly [Rle, Rle] | undefined, versus?: boolean): void;
-  /** Live use (training): appends one 50 Hz tick of commands for both sides and shows the newest runs. */
+  /**
+   * Live use (training): appends one 50 Hz tick of commands for both sides and shows the newest runs. Player 2 (the dummy)
+   * has no column until it has pressed something.
+   */
   sample(cmds: readonly [number, number]): void;
   setVisible(visible: boolean): void;
 }
@@ -185,6 +188,7 @@ export function createInputDisplay(): InputDisplay {
     setInputs: (next, versus = false) => {
       inputs = next;
       versusNames = versus;
+      (lists[1]?.parentElement as HTMLElement).hidden = false;
       tickNow = 0;
       for (const l of lists) delete l.dataset['key'];
       render();
@@ -197,6 +201,8 @@ export function createInputDisplay(): InputDisplay {
       live.forEach((rle, side) => {
         pushLiveCmd(rle, cmds[side as 0 | 1]);
       });
+      // Runs are [cmd, count, ...]: hide the dummy's column while every retained command is empty.
+      (lists[1]?.parentElement as HTMLElement).hidden = !(live[1] as number[]).some((v, i) => i % 2 === 0 && v !== 0);
       update(Math.max(rleTicks(live[0] as number[]), rleTicks(live[1] as number[])));
     },
     setVisible: (visible) => {
