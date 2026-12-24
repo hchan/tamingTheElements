@@ -101,7 +101,7 @@ export function heroFacts(id: CharacterId): HeroFacts {
         break;
       case 'molten-hide': {
         const x = def as AbilityDefB;
-        lead = `Powers you up, ${String(x.damageDecreasePercentage)}% less damage taken, lasts ${seconds((def.durationMs ?? 0) / TICK_MS)}. A foe's close strike on you costs them ${String(x.thornsDamage)} health`;
+        lead = `Powers you up, ${String(x.damageDecreasePercentage)}% less damage taken, lasts ${seconds((def.durationMs ?? 0) / TICK_MS)}. Each melee strike a foe lands on you costs them ${String(x.thornsDamage)} health`;
         break;
       }
       default:

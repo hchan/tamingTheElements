@@ -113,6 +113,12 @@ export interface HeroFacts {
   readonly ability: (def: AbilityDef | AbilityDefB) => AbilityFacts;
 }
 
+/** A melee move by how far it gets: a lunge carries the hero, a long flat box reaches out, the rest must be up close. */
+function meleeWords(x: Partial<AbilityDefB>): string {
+  if ((x.lungePx ?? 0) > 0) return 'Lunging strike';
+  return (x.w ?? 0) >= 130 && (x.h ?? 0) <= 40 ? 'Long-reach strike' : 'Close strike';
+}
+
 /** The line's opening, from the kind and the data: damage, speed change, damage cut, duration and the data's own note. */
 function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): string {
   const x = def as Partial<AbilityDefB>;
@@ -126,9 +132,11 @@ function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): st
     case 'omni':
       parts.push(dmg ? `Fires every way for ${dmg} damage each` : 'Fires every way');
       break;
-    case 'melee':
-      parts.push(dmg ? `Close strike for ${dmg} damage` : 'Close-range strike');
+    case 'melee': {
+      const strike = meleeWords(x);
+      parts.push(dmg ? `${strike} for ${dmg} damage` : strike);
       break;
+    }
     case 'debuff':
       parts.push(dmg ? `Hits for ${dmg} damage and weakens the foe` : 'Weakens the foe');
       break;

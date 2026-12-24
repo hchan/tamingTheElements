@@ -152,6 +152,15 @@ describe('hero panel move lines', () => {
     if (isHeal) expect(healedAtOnce).toBe(Number(/Heals (\d+) health/.exec(row.text)?.[1]));
   });
 
+  it('a strike is called close only when it cannot touch a foe 120 away', () => {
+    const strikes = ROWS.filter((r) => / strike/.test(r.text.split('.')[0] ?? ''));
+    expect(strikes.length).toBeGreaterThan(10);
+    for (const row of strikes) {
+      const reaches = cast(row, 120, 80).events.some((e) => e.kind === SimEventKind.hitConfirmed);
+      expect(row.text.startsWith('Close'), `${row.id} ${row.ability}`).toBe(!reaches);
+    }
+  });
+
   it('Speed is the distance a hero walks each tick', () => {
     for (const id of RELEASED) {
       panel.show(id);
