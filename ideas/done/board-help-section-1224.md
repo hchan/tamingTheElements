@@ -24,4 +24,6 @@ per contest, power point count, Nexus turns and the round limit come from core. 
 point reach bonus and heal percent are not exported, so the copy states them without figures. Test:
 `src/ui/screens/help-board.dom.test.ts` (failed on the old source with "Help has no Board section"). The 1280x720 screenshot was taken
 on the PC with a throwaway spec; the seventh chip now sits in the middle column.
-The Board toggle is still behind a dev flag until `board-menu-go-live-1224` is merged, so merge this after it.
+The copy describes the Board as `board-menu-go-live-1224` ships it: no hero picks needed, Escape drops a pick before it leaves and
+the game is kept, giving up asks first, the D-pad moves and a result card ends the game. Merge this only after that work lands; the
+controls lines were written from the coordinator's description and are not checked against code.
