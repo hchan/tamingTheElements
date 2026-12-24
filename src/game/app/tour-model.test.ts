@@ -13,7 +13,9 @@ describe('buildTour', () => {
 
   it('has 9 stages with the ladder levels and a lone Void boss last', () => {
     const t = buildTour(HERO, 1);
-    expect(t.map((s) => s.aiLevel)).toEqual(['easy', 'normal', 'normal', 'normal', 'hard', 'hard', 'hard', 'hard', 'hard']);
+    // The curve measured with real fights (idea tour-real-fights-check-1224): stage 1 -> 2 is not a wall.
+    expect(t.map((s) => s.aiLevel)).toEqual(['easy', 'easy', 'easy', 'normal', 'normal', 'normal', 'normal', 'normal', 'hard']);
+    expect(t.map((s) => s.youUp)).toEqual([false, false, false, true, false, false, false, false, false]);
     expect(t[8]?.opponents).toEqual(['eternal-void']);
     for (const s of t.slice(0, 8)) expect(s.opponents).toHaveLength(3);
   });
