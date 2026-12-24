@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_FIGHT_MAX_TICKS, attackerWinsFrom, boardFightSetup, runBoardFight } from './board-fight-runner';
+import { BOARD_FIGHT_MAX_TICKS, attackerWinsFrom, boardArenaLaunch, boardFightSetup, runBoardFight } from './board-fight-runner';
 import type { FightRequest } from '../app/board-run';
-import { BOARD_ROSTER } from '../../core';
+import { arcadeSetup } from '../app/arcade-setup';
+import { seedForStage } from '../app/tour-match';
+import { BOARD_ROSTER, characterId } from '../../core';
 
 const req = (seed: number): FightRequest => ({
   stage: 'fire',
@@ -33,5 +35,40 @@ describe('board fight runner', () => {
     expect(typeof a.attackerWins).toBe('boolean');
     expect(a.attackerHp).toBeGreaterThanOrEqual(0);
     expect(b).toEqual(a);
+  });
+});
+
+describe('board fight in the Arena', () => {
+  const contest = (stage: FightRequest['stage']): FightRequest => ({ ...req(77), stage });
+  const launchFor = (r: FightRequest, attackerSide: 0 | 1, flags = { cc: false, assist: false }) => boardArenaLaunch(r, attackerSide, flags, () => undefined);
+
+  it.each([
+    ['attacks', 0],
+    ['defends', 1],
+  ] as const)('is the Versus match with the player as Player 1 when the player %s', async (_, attackerSide) => {
+    const r = contest('water');
+    const [player, enemy] = attackerSide === 0 ? [r.attackerHero, r.defenderHero] : [r.defenderHero, r.attackerHero];
+    const launch = await launchFor(r, attackerSide);
+    const pick = { player: characterId(player), enemy: characterId(enemy), level: 'normal' as const, stage: 'water' as const };
+    expect(launch.setup).toEqual(arcadeSetup(pick, seedForStage(77, 'water')));
+    expect(launch.setup.flags.rulesetArcade).toBe(true);
+    expect(launch.local2).toBeUndefined();
+    expect(launch.enemy).toBeDefined();
+    expect(launch.recorder).toBeUndefined();
+  });
+
+  it.each(['fire', 'water', 'earth', 'air'] as const)('draws the %s stage for that band', async (stage) => {
+    const launch = await launchFor(contest(stage), 0);
+    expect(seedForStage(launch.setup.seed, stage)).toBe(launch.setup.seed);
+  });
+
+  it('keeps the request seed in the void centre, which has no stage of its own', async () => {
+    expect((await launchFor(contest('void'), 0)).setup.seed).toBe(77);
+  });
+
+  it('takes the Versus flags', async () => {
+    const launch = await launchFor(contest('fire'), 0, { cc: true, assist: true });
+    expect(launch.setup.flags.withCrowdControl).toBe(true);
+    expect(launch.setup.flags.yAssist).toBe(true);
   });
 });
