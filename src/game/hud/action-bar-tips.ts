@@ -1,4 +1,4 @@
-import { Cmd, MOTE_SWARM_NAME, MOTE_SWARM_OWNER, SIGNATURE_TRAP_TEXT, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
+import { Cmd, MINION_HERO_ROWS, MINION_ROWS, MOTE_SWARM_NAME, MOTE_SWARM_OWNER, SIGNATURE_TRAP_TEXT, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
 import { describeWithGrab } from './grab-tip';
@@ -25,10 +25,14 @@ const KIND_TITLE: Record<Exclude<SlotKind, 'ability'>, string> = {
 /** The title of an ability box with no name of its own. */
 const abilityTitle = (cmd: ActionSlot['cmd']): string => (cmd === Cmd.primary ? 'Attack' : 'Special');
 
+/** The Mote Swarm's own cap; the view's `max` is the planted traps' team cap, and the sim takes the lower of the two. */
+const SWARM_CAP = MINION_ROWS[MINION_HERO_ROWS[MOTE_SWARM_OWNER] ?? 0]?.cap;
+
 /** The Trap slot's words (never colour alone): whole seconds left while cooling, else the live count, or "full" at the cap. */
 export function trapNote(tick: number, t: { readyTick: number; count: number; max: number }, name = 'Trap'): string {
   if (tick < t.readyTick) return `${name} ${String(ceilSecs(t.readyTick - tick))}s`;
-  return t.count >= t.max ? `${name} full` : `${name} ${String(t.count)}/${String(t.max)}`;
+  const max = name === MOTE_SWARM_NAME && SWARM_CAP !== undefined ? Math.min(SWARM_CAP, t.max) : t.max;
+  return t.count >= max ? `${name} full` : `${name} ${String(t.count)}/${String(max)}`;
 }
 
 /** The elemental slot's words (never colour alone): "<Name> on" while its buff runs, whole seconds left while cooling, else the name. */

@@ -29,6 +29,11 @@ describe('Mote Swarm words while it is switched off', () => {
     expect(signatureTrapName('wispera')).toBeUndefined();
   });
 
+  it('the box still counts to two', () => {
+    const out = { ...bar, trap: { readyTick: 0, cooldownTicks: 500, count: 1, max: 2 } };
+    expect(buildSlots(out, DEFAULT_KEY_LABELS, arc).find((s) => s.kind === 'trap')?.note).toBe('Gust 1/2');
+  });
+
   it('the hero panel still says Gust and Help lists no swarm', () => {
     expect(heroProfile('wispera' as Parameters<typeof heroProfile>[0]).trap?.name).toBe('Gust');
     expect(enabledSignatureHeroes()).not.toContain('wispera');

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Cmd, SIGNATURE_TRAP_TEXT, SimEventKind, type RenderActionBar, type SimEvent } from '@core/index';
+import { Cmd, MINION_HERO_ROWS, MINION_ROWS, SIGNATURE_TRAP_TEXT, SimEventKind, type RenderActionBar, type SimEvent } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
 import { TRAP_WORDS } from '../fx/trap-fx';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
@@ -25,8 +25,17 @@ describe('Mote Swarm words once it is switched on', () => {
   const trapSlot = buildSlots(bar, DEFAULT_KEY_LABELS, arc).find((s) => s.kind === 'trap');
 
   it('the action bar box and its tip say Mote Swarm and what it does', () => {
-    expect(trapSlot?.note).toBe('Mote Swarm 0/2');
+    expect(trapSlot?.note).toMatch(/^Mote Swarm /);
     expect(slotTip({ kind: 'trap', cmd: Cmd.trap, element: 4, ...(trapSlot?.trapName ? { trapName: trapSlot.trapName } : {}) })).toEqual({ title: 'Mote Swarm', text: effect });
+  });
+
+  it('the box counts against her own cap, the sim constant, not the two of a planted trap', () => {
+    const cap = MINION_ROWS[MINION_HERO_ROWS.wispera ?? 0]?.cap;
+    expect(cap).toBe(1);
+    expect(trapSlot?.note).toBe(`Mote Swarm 0/${String(cap)}`);
+    const out = { ...bar, trap: { readyTick: 0, cooldownTicks: 500, count: 1, max: 2 } };
+    expect(buildSlots(out, DEFAULT_KEY_LABELS, arc).find((s) => s.kind === 'trap')?.note).toBe('Mote Swarm full');
+    expect(buildSlots(out, DEFAULT_KEY_LABELS, { ...arc, hero: 'zephra' }).find((s) => s.kind === 'trap')?.note).toBe('Gust 1/2');
   });
 
   it('the hero panel and Help say it too', () => {
