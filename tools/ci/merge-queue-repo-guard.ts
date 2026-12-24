@@ -74,6 +74,11 @@ export function newRepoReds(merged: readonly string[], baseline: readonly string
   return merged.filter((id) => !base.has(id));
 }
 
+/** Distinct test files of failed ids (`<file> :: <name>`): the only files the parent and clean reruns need (measured 2026-12-23: the whole-project parent rerun added about 13 min of merge lock). */
+export function failingFiles(ids: readonly string[]): string[] {
+  return [...new Set(ids.map((id) => id.split(' :: ')[0] as string))].sort();
+}
+
 /**
  * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
  * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
@@ -102,7 +107,8 @@ export function repoTestsGuard(
   if (reds === undefined) return { fresh: [], log: [run.status === 0 ? 'tests/repo pass' : 'tests/repo run failed without a readable JSON report; not blocking (warn)'] };
   if (!reds.length) return { fresh: [], log: ['tests/repo pass'] };
   writeFileSync(parent, '');
-  runOnParent(repoTestsStep(parent, files)); // baseline only when the merged run is red
+  const redFiles = failingFiles(reds);
+  runOnParent(repoTestsStep(parent, redFiles)); // baseline only when the merged run is red, and only on the files that failed
   let fresh = newRepoReds(reds, failedRepoTests(read(parent), root));
   const log: string[] = [];
   if (fresh.length && runOnMerged) {
@@ -110,7 +116,7 @@ export function repoTestsGuard(
     // also is red only in the main checkout is environmental; re-run the merged commit in a clean worktree and keep only reds that stay red there.
     const clean = resolve(root, '.scratch', 'mq-repo-merged-clean.json');
     writeFileSync(clean, '');
-    runOnMerged(repoTestsStep(clean, files));
+    runOnMerged(repoTestsStep(clean, redFiles));
     const cleanReds = failedRepoTests(read(clean), root);
     if (cleanReds !== undefined) {
       const stay = new Set(cleanReds);

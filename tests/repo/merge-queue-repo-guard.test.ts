@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
-import { failedRepoTests, repoTestsGuard, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
+import { failedRepoTests, failingFiles, repoTestsGuard, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
 
 const report = (results: object[]): string => JSON.stringify({ numTotalTestSuites: 1, testResults: results });
 
@@ -49,6 +49,21 @@ describe('merge:queue runs the tests/repo project after a merge that can break i
         return { status: 1 };
       }).fresh;
     };
+    it('the parent and clean reruns run only the failing files, not the whole project', () => {
+      expect(failingFiles(['tests/repo/b.test.ts :: x', 'tests/repo/a.test.ts :: y', 'tests/repo/b.test.ts :: z'])).toEqual(['tests/repo/a.test.ts', 'tests/repo/b.test.ts']);
+      const root = (mkdirSync(resolve('.scratch'), { recursive: true }), mkdtempSync(join(resolve('.scratch'), 'mq-guard-')));
+      const steps: string[][] = [];
+      const put = (reds: string[]) => (step: string[]) => {
+        steps.push(step);
+        writeFileSync(outFile(step), red(root, reds));
+      };
+      repoTestsGuard(root, join(root, 'parent'), put([]), put([]), (step) => {
+        put(['env'])(step);
+        return { status: 1 };
+      });
+      const [, parentStep, cleanStep] = steps;
+      for (const s of [parentStep, cleanStep]) expect((s as string[]).filter((a) => a.endsWith('.test.ts'))).toEqual(['tests/repo/env.test.ts']);
+    });
     it('a red only in the main checkout (untracked inputs) is not fresh', () => {
       expect(guard(['env'], [], [])).toEqual([]);
     });
