@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import { tokenOutline } from '../app/board-draw';
 
+/** Every token face's texture key starts with this. */
+export const FACE_KEY_PREFIX = 'board:face:';
+
 interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
 
 const mix = (c: number, to: number, t: number): string => {
@@ -38,7 +41,7 @@ function outlinePath(ctx: CanvasRenderingContext2D, side: 0 | 1, size: number): 
 
 /** Composes (once) a token face: the hero's portrait on an element-coloured backing, cut to the side's shape. Undefined without a 2D canvas. */
 export function faceTexture(textures: Phaser.Textures.TextureManager, portrait: string, side: 0 | 1, element: number, size: number): string | undefined {
-  const key = `board:face:${portrait}:${String(side)}:${String(size)}`;
+  const key = `${FACE_KEY_PREFIX}${portrait}:${String(side)}:${String(size)}`;
   if (textures.exists(key)) return key;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;

@@ -63,7 +63,12 @@ describe('ability text', () => {
 
   it('common effects quote the core numbers', () => {
     expect(COMMON_EFFECT.guard).toContain(`${String(GUARD_CHIP_PM / 10)}% still chips`);
-    expect(COMMON_EFFECT.trap).toContain(`up to ${String(TRAP_TEAM_MAX)} per team`);
+  });
+
+  it('the Trap card line is true for every hero: the team cap, and the signature traps that need an empty field', () => {
+    expect(COMMON_EFFECT.trap).toContain(`A team can have up to ${String(TRAP_TEAM_MAX)} out at once.`);
+    expect(COMMON_EFFECT.trap).toContain('Grave Tusks, Lava Crack and Stone Shell can only be used when none is out.');
+    expect(COMMON_EFFECT.trap).not.toMatch(/steps near|times out|per team|classic|arcade|ruleset|capture/i);
   });
 });
 
