@@ -11,6 +11,7 @@ import {
   wilson95,
   xpForLevel,
 } from '../../tools/sim/run-match';
+import { MIN_RATIO, bestRate, calibrationWork, fastEnough, speedRatio, type Timed } from './sim-speed-verdict';
 
 const base = { level: 3, difficulty: 1 } as const;
 
@@ -89,16 +90,22 @@ describe('sim:match runner', () => {
 });
 
 describe('sim:match speed', () => {
-  // Measured on a laptop: about 20k ticks/s with random bots (cold, JIT included), 100k+ with scripted bots.
-  // Rate = ticks per second of CPU time this process used (process.cpuUsage), not wall-clock: when the machine is
-  // oversubscribed a worker is descheduled for most of the wall-clock time (2700 vs 5000 ticks/s seen), but the CPU
-  // time it burns for the same ticks stays about the same. Load can still only make a batch slower, so we also take the
-  // best of a few batches; a real order-of-magnitude regression is slow in every batch and still fails. Vitest runs each
-  // file in its own forked process, so the CPU time is this file's.
-  const BOUND = 5000;
-  const BATCHES = 6;
-  const batch = (): { ticks: number; perSecond: number } => {
+  // The limit is a ratio: sim ticks against a fixed calibration workload (sim-speed-verdict.ts) timed in this process, batch
+  // by batch in turn, so a slow or shared CI runner slows both sides. A fixed 5000 ticks/s blocked a deploy at 4978.3
+  // (2026-12-24); unchanged code does 4.5k to 6k ticks/s on a Mac's efficiency cores and 18.5k on its performance cores.
+  // Times are CPU time of this process (process.cpuUsage), not wall-clock: a descheduled worker burns none. Load and a cold
+  // JIT only make a run slower, so each side counts its best run. Vitest runs each file in its own forked process.
+  const CALIBRATION_STEPS = 20_000_000;
+  const MIN_BATCHES = 3; // by then both sides have had a warm run
+  const MAX_BATCHES = 6;
+
+  const timed = (run: () => number): Timed => {
     const c0 = process.cpuUsage();
+    const work = run();
+    const c = process.cpuUsage(c0);
+    return { work, cpuMicros: c.user + c.system };
+  };
+  const simBatch = (): number => {
     let ticks = 0;
     for (let i = 0; i < 8; i++) {
       ticks += runMatch({
@@ -113,17 +120,49 @@ describe('sim:match speed', () => {
         stalemateTicks: 100000,
       }).ticks;
     }
-    const c = process.cpuUsage(c0);
-    return { ticks, perSecond: ticks / (Math.max(1, c.user + c.system) / 1e6) };
+    return ticks;
+  };
+  const calibrationBatch = (): number => {
+    expect(calibrationWork(CALIBRATION_STEPS)).toBe(-1373476141); // a changed workload needs MIN_RATIO measured again
+    return CALIBRATION_STEPS;
   };
 
-  it(`simulates at least ${String(BOUND)} ticks per second (best of up to ${String(BATCHES)} batches)`, () => {
-    let best = 0;
-    for (let n = 0; n < BATCHES && best <= BOUND; n++) {
-      const r = batch();
-      expect(r.ticks).toBeGreaterThan(1000); // deterministic, load-independent
-      best = Math.max(best, r.perSecond);
+  it(`simulates more than ${String(MIN_RATIO)} ticks per million calibration steps (up to ${String(MAX_BATCHES)} batches)`, () => {
+    const sim: Timed[] = [];
+    const calibration: Timed[] = [];
+    for (let n = 0; n < MAX_BATCHES && (n < MIN_BATCHES || !fastEnough(sim, calibration)); n++) {
+      calibration.push(timed(calibrationBatch));
+      const batch = timed(simBatch);
+      expect(batch.work).toBeGreaterThan(1000); // deterministic, load-independent
+      sim.push(batch);
     }
-    expect(best).toBeGreaterThan(BOUND);
+    const ratio = speedRatio(sim, calibration);
+    console.log(`sim speed: ${bestRate(sim).toFixed(0)} ticks/s, ratio ${ratio.toFixed(1)} (limit ${String(MIN_RATIO)})`);
+    expect(ratio).toBeGreaterThan(MIN_RATIO);
+  });
+});
+
+describe('sim speed verdict', () => {
+  // A normal machine: 18.5k ticks/s, and the calibration's 20M steps in 185 ms (ratio 171).
+  const sim = (ticksPerSecond: number): Timed => ({ work: ticksPerSecond, cpuMicros: 1e6 });
+  const calibration = (millis: number): Timed => ({ work: 20_000_000, cpuMicros: millis * 1000 });
+
+  it('passes the 4978 ticks/s of a proportionally slow machine', () => {
+    const slower = 18_500 / 4978;
+    expect(fastEnough([sim(4978)], [calibration(185 * slower)])).toBe(true);
+  });
+
+  it('fails a sim three or more times slower on a normal machine', () => {
+    for (const factor of [3, 4, 10]) expect(fastEnough([sim(18_500 / factor)], [calibration(185)])).toBe(false);
+  });
+
+  it('passes unchanged code as measured on efficiency cores', () => {
+    expect(fastEnough([sim(5736)], [calibration(425)])).toBe(true);
+  });
+
+  it('counts the best run of each side, and nothing measured is a fail', () => {
+    expect(speedRatio([sim(9000), sim(18_000)], [calibration(400), calibration(200)])).toBeCloseTo(180);
+    expect(fastEnough([], [])).toBe(false);
+    expect(fastEnough([sim(18_500)], [])).toBe(false);
   });
 });
