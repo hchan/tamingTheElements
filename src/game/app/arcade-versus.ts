@@ -282,7 +282,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     show(battle);
     listenEscape(); // show() dropped the picker's keys; Escape on the Board returns to the menu
     const mine = epoch;
-    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
+    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, fresh: deps.flags.seed !== null, current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
 
   /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */

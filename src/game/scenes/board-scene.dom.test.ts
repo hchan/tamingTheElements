@@ -320,7 +320,7 @@ describe('Board scene AI opponent', () => {
     expect(run.state.turn).toBe(0);
     expect(modelOf(scene).cursor.selected).toBe(-1);
     scene.update(AI_BEAT_MS + 1000);
-    scene.update(AI_BEAT_MS + 7000);
+    scene.update(AI_BEAT_MS + 9100);
     expect(cardText.destroy).toHaveBeenCalled();
   });
 

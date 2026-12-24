@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { waitFor } from './support/wait';
+import { frames, waitFor } from './support/wait';
 
 // Long gate (visual, needs the Phaser chunk; ideas/done/board-run-browser-check.md): with no URL flag a player ticks Board on
 // Versus (which switches off the choices a board run ignores), starts, lands on the Board scene, sees a contest's result card carry the same health as the caption, and Escape
@@ -9,20 +9,19 @@ import { waitFor } from './support/wait';
 // defender wins with 82 board health and the computer then moves without a fight.
 // Shots go to .scratch/shots/board-go-live/ (or $SHOT_DIR).
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/shots/board-go-live';
-const raf2 = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
 /** A direction counts only while the key is held across a frame. */
 async function hold(page: Page, key: string): Promise<void> {
   await page.keyboard.down(key);
-  await page.evaluate(raf2);
+  await frames(page);
   await page.keyboard.up(key);
-  await page.evaluate(raf2);
+  await frames(page);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
-  await page.evaluate(raf2);
+  await frames(page);
   mkdirSync(DIR, { recursive: true });
   const body = await page.screenshot({ path: `${DIR}/${name}.png` });
   await test.info().attach(name, { body, contentType: 'image/png' });
@@ -78,4 +77,47 @@ test('Versus with Board ticked opens the Board scene, the result card shows boar
   await expect(page.locator('#game canvas')).toHaveCount(0);
   expect(await page.evaluate<string>(`window.location.hash`)).toBe('#main');
   expect(errors).toEqual([]);
+});
+
+// Long gate (needs the Phaser chunk and two Board starts). Also covers a reload: the second visit is a new page load.
+test('a Board game left mid-way resumes where it was, and giving up shows the end card', async ({ page }) => {
+  const saved = (): Promise<string | null> => page.evaluate(() => localStorage.getItem('tte.board.v1'));
+  const startBoard = async (url: string): Promise<void> => {
+    await page.goto(url);
+    await page.locator('#boardToggle').check();
+    await page.locator('#arcadeStart').click();
+    await page.locator('#game canvas').waitFor();
+    await waitFor(page, 'Board scene is up', `!!(window.__TTE__ && window.__TTE__.board)`);
+    await page.evaluate(`window.__TTE__.settled()`);
+  };
+  const leave = async (): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(`window.__TTE__.settled()`);
+    await expect(page.locator('#game canvas')).toHaveCount(0);
+  };
+  const live = page.locator('#liveRegion');
+
+  await startBoard('/?manual=1&seed=7#arcade');
+  // From the Nexus to the hero at (3,0), then one square down: a plain step the computer answers.
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft']) await hold(page, key);
+  await hold(page, 'Enter');
+  await hold(page, 'ArrowDown');
+  await hold(page, 'Enter');
+  await waitFor(page, 'the computer has answered', `(localStorage.getItem('tte.board.v1') ?? '').includes('"turn":0,"round":2')`);
+  const before = await saved();
+  await leave();
+
+  await startBoard('/?manual=1#arcade'); // no seed: the saved game is resumed
+  await expect(live).toHaveText('Game resumed, round 2. Your turn.');
+  expect(await saved(), 'the same position').toBe(before);
+  await hold(page, 'Backspace');
+  await hold(page, 'Backspace');
+  await expect(page.locator('#liveRegionAssertive')).toContainText('Game over. The computer wins. You gave up.');
+  expect(await page.evaluate<boolean>('window.__TTE__.board.cardShown()')).toBe(true);
+  await shot(page, 'board-end-card');
+  expect(await saved(), 'a finished game is forgotten').toBeNull();
+  await page.evaluate('window.__endAt = performance.now()');
+  await waitFor(page, 'the end card takes a choice', 'performance.now() - window.__endAt >= 450');
+  await leave();
+  expect(await page.evaluate<string>(`window.location.hash`)).toBe('#main');
 });

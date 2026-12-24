@@ -3,10 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { ARCADE_RACES } from './arcade-pick';
 
-const h = vi.hoisted(() => ({ boards: [] as number[], fights: 0 }));
+const h = vi.hoisted(() => ({ boards: [] as number[], fresh: [] as (boolean | undefined)[], fights: 0 }));
 
 vi.mock('phaser', () => ({ default: { Scene: class { constructor(public key: string) {} } } }));
-vi.mock('./board-open', () => ({ launchBoard: (_b: HTMLElement, seed: number) => void h.boards.push(seed) }));
+vi.mock('./board-open', () => ({
+  launchBoard: (_b: HTMLElement, seed: number, o: { fresh?: boolean }) => {
+    h.boards.push(seed);
+    h.fresh.push(o.fresh);
+  },
+}));
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
 vi.mock('../boot/phaser-config', () => ({
   createGame: () => {
@@ -29,6 +34,7 @@ let host: HTMLElement;
 
 beforeEach(() => {
   h.boards.length = 0;
+  h.fresh.length = 0;
   h.fights = 0;
   host = document.createElement('div');
   document.body.append(host);
@@ -65,6 +71,18 @@ describe('Versus start routing', () => {
     expect(h.boards).toEqual([7]);
     expect(host.querySelector('#battle')).not.toBeNull();
     expect(h.fights).toBe(0);
+  });
+
+  it('an explicit seed asks for a new game; without one a saved game may resume', () => {
+    mountVersus();
+    tickBoard(true);
+    submit();
+    unmountArcade();
+    mountArcade(host, { flags: { ...FLAGS, seed: null }, now: () => 3, navigate: vi.fn(), replays: { add: vi.fn() } });
+    tickBoard(true);
+    submit();
+    expect(h.boards).toEqual([7, 3]);
+    expect(h.fresh).toEqual([true, false]);
   });
 
   it('ticked Board starts the Board with no hero picked', () => {

@@ -50,6 +50,19 @@ Rules for presses:
 - A key auto-repeat never counts as a press (a held direction still steps), and neither does a button held through a fight.
 - The press that closes a result card does nothing else.
 
+## Fight card, end card and saving
+
+- After a fight the card names the winner, the stage, who is out and the health left; a key closes it after 0.3 s, or it closes by
+  itself after about 8 s. The caption and live region say "Durrok beats Lavax, 82 health left."
+- The end of a game (wipe, Nexus, round limit, give up) shows a card with who won and why, after the fight card if a fight ended it.
+  Enter, Space or A starts a new game on a new seed; Escape or B goes to the menu. It never closes by itself, ignores the first 0.3 s
+  and every other key, and the press that ended the game chooses nothing. A round-limit tie is about each team's total health.
+- Saving (`src/game/app/board-save.ts`): after every completed move by either side and before a fight, so leaving mid-fight returns
+  to the board before that contest, same side to play, same fight seed. A finished or conceded game is forgotten.
+- Starting the Board from Versus resumes a saved unfinished game and says the round and whose turn it is; a finished or unreadable
+  save counts as none. Test builds: an explicit `?seed=` never reads the save (it does write it), and `?ff=boardDemo` always starts
+  a new game. Storage that is missing or refuses never stops play.
+
 Legal destination squares are outlined (shape plus colour, not colour alone). The cursor never lands off the board and skips nothing
 focusable. Every action has a live-region announcer line ("Kindrel, fire, 3 reach. Move to row 4, column 5: water square, enemy
 Bubblin, start fight"), reusing the announcer in `src/game/a11y/announcer.ts`. Reduced motion: piece moves snap instead of sliding.

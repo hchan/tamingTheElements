@@ -6,7 +6,7 @@ import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
 import { holdEscape } from '../app/board-keys';
 import { padFrameInput } from '../app/board-pad-poll';
-import type { BoardRun, FightRequest } from '../app/board-run';
+import { newBoardRun, type BoardRun, type FightRequest } from '../app/board-run';
 import type { DrawItem, DrawPoint } from '../app/board-draw';
 import { heroPortrait, pieceLabels } from '../app/board-piece-label';
 import { paintItems, paintOverlay, PieceLabelPool } from './board-paint';
@@ -15,7 +15,9 @@ import { resolutionOf } from '../boot/viewport';
 import { nthPad } from '../input/gamepad';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
-import { boardCardLayout, boardResultCard } from '../app/board-result-card';
+import { boardCardLayout, boardResultCard, type BoardCardLayout } from '../app/board-result-card';
+import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
+import { BoardKeeper } from '../app/board-save';
 import { browserTourStorage } from '../app/tour-store';
 import { BOARD_ROSTER, type Move } from '../../core';
 import { arenaFightRunner, type BoardFightRunner } from './board-fight-runner';
@@ -27,7 +29,10 @@ import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer'
 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
-const CARD_MAX_MS = 5000;
+const CARD_MAX_MS = 8000;
+
+/** A function, so that a check made before the move does not narrow the one made after it. */
+const isOver = (run: BoardRun): boolean => run.state.endedBy !== null;
 
 /** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`); the player fights each contest in the Arena (`board-fight-runner.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens from the Board toggle on Versus (and the dev `?ff=boardDemo` flag). */
 export class Board extends Phaser.Scene {
@@ -42,6 +47,13 @@ export class Board extends Phaser.Scene {
   private cardGfx: Phaser.GameObjects.Graphics | undefined;
   private readonly keys = new BoardKeys();
   private readonly ai = new BoardAiTurn();
+  private readonly keeper = new BoardKeeper();
+  /** The card on screen is the end card: it never times out and waits for one of its two choices. */
+  private over = false;
+  /** A resumed game's greeting, said on the first frame. */
+  private greeting: string | undefined;
+  /** Leaves for the menu from the end card; replaceable in tests. */
+  leave: () => void = openMenu;
   /** Buttons down at the last poll; undefined after a sleep, so one still held on wake is not a new press. */
   private padDown: boolean[] | undefined = [];
   private releaseEscape: (() => void) | undefined;
@@ -55,7 +67,7 @@ export class Board extends Phaser.Scene {
   private pending: Move | undefined;
   private fighting = false;
   private pendingFight: FightRequest | undefined;
-  /** The result card on screen after a fight; input waits on it until a key or the timeout. */
+  /** The card on screen (a fight's result, or the end of the game); input waits on it. */
   private cardText: Phaser.GameObjects.Text | undefined;
   private cardAt: number | undefined;
   /** Plays a board fight in the Arena; replaceable in tests (`runBoardFight` is the headless one). */
@@ -76,6 +88,7 @@ export class Board extends Phaser.Scene {
   /** Escape stays on the Board while it has something of its own to drop or finish; otherwise the page leaves. */
   private readonly holdsEscape = (): boolean => {
     if (this.model === undefined) return false;
+    if (this.model.run.state.endedBy !== null) return true; // Escape is one of the end card's choices
     if (this.fighting || this.pending !== undefined || this.cardText !== undefined || this.flashBand !== undefined) return true;
     // Not on the computer's turn: its piece stays selected after a failed contest, and Escape cannot drop that.
     return !isAiTurn(this.model.run) && (this.model.cursor.selected !== -1 || this.model.concedeAskedAt !== undefined);
@@ -131,8 +144,8 @@ export class Board extends Phaser.Scene {
   }
 
   create(run: BoardRun): void {
-    this.points = enableDemoPowerPoints(run);
-    this.model = newBoardFrameModel(run, newCursor());
+    this.open(run);
+    this.greeting = run.resumed === true ? boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }) : undefined;
     this.gfx = this.add.graphics();
     this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
@@ -164,11 +177,19 @@ export class Board extends Phaser.Scene {
     }
   }
 
+  /** Puts a game on the board, new or resumed. */
+  private open(run: BoardRun): void {
+    this.points = enableDemoPowerPoints(run);
+    this.model = newBoardFrameModel(run, newCursor());
+    this.keeper.open(run);
+  }
+
   /** Test-build hook (`__TTE__.board.contest`): starts a contest for the side to move and resolves it with the given result, so the card shows. */
   private testContest(attackerWins: boolean): boolean {
     if (this.model === undefined || this.pending !== undefined) return false;
     const c = probeContest(this.model.run);
     if (c === undefined) return false;
+    this.keeper.keep(this.model.run);
     this.pending = c.move;
     this.pendingFight = c.fight;
     this.startFlash(c.fight);
@@ -187,14 +208,28 @@ export class Board extends Phaser.Scene {
     let pad = polled.pad;
     // A contest is waiting for its fight: nothing on the board moves until the result is in.
     if (this.fighting) return;
+    if (this.greeting !== undefined) {
+      this.events.emit('board-line', this.greeting);
+      this.greeting = undefined;
+    }
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
-      if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
-      else return;
+      if (time - this.cardAt < CARD_MIN_MS) return;
+      if (this.over) {
+        this.choose(endChoice(pressed, pad?.pressed ?? []), pad, time);
+        return;
+      }
+      if (pressed.length === 0 && (pad?.pressed.length ?? 0) === 0 && time - this.cardAt < CARD_MAX_MS) return;
+      this.hideCard();
       // The press that closed the card does nothing else.
       pressed = [];
       if (pad !== undefined) pad = { ...pad, pressed: [] };
       swallowHeldDir(this.model, { held: this.keys.held, pad, nowMs: time });
+    }
+    // Checked before any input: a fight that ended the game shows its own card first, then this one.
+    if (isOver(this.model.run)) {
+      this.showEnd(time);
+      return;
     }
     // On the computer's turn the player's keys and pad are dropped; its move goes in as a confirm, so both sides share one path.
     const aiInput = this.ai.frame(this.model, { nowMs: time, busy: this.pending !== undefined || this.fighting, pressed, padPressed: pad?.pressed ?? [] });
@@ -203,8 +238,15 @@ export class Board extends Phaser.Scene {
     if (this.heldText !== undefined && this.caption !== undefined) this.art?.layout(this.scale.width, this.scale.height, this.heldText, this.caption);
     this.paint(items, held);
     this.drawBanner(time);
+    this.keeper.moved(this.model.run);
+    // The move ended the game: the end card says it, in the player's own words.
+    if (isOver(this.model.run)) {
+      this.showEnd(time);
+      return;
+    }
     if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined && urgent !== true ? [] : [true]));
     if (fight !== undefined) {
+      this.keeper.keep(this.model.run);
       this.pending = pending;
       this.pendingFight = fight;
       this.startFlash(fight);
@@ -288,24 +330,52 @@ export class Board extends Phaser.Scene {
     const mover = this.model.run.state.pieces.find((p) => p.id === move.pieceId);
     const event = finishFight(this.model.run, move, attackerWins, browserTourStorage());
     this.model.cursor = cancel(this.model.cursor); // the turn is over: no selection is left for the other side
-    this.events.emit('board-line', boardLine(event));
     this.repaint();
-    if (fight !== undefined && mover !== undefined && event.kind !== 'step') {
-      // The board keeps its own health (applyMove), not the Arena's: read the survivor after the turn ended (which may heal it), as the panel does.
-      const hp = this.model.run.state.pieces.find((p) => p.id === (attackerWins ? move.pieceId : move.targetId))?.hp ?? 0;
-      this.showCard(boardResultCard(event, {
-        attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
-        attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage,
-      }));
+    if (fight === undefined || mover === undefined || event.kind === 'step') {
+      this.events.emit('board-line', boardLine(event));
+      return;
     }
+    // The board keeps its own health (applyMove), not the Arena's: read the survivor after the turn ended (which may heal it), as the panel does.
+    const hp = this.model.run.state.pieces.find((p) => p.id === (attackerWins ? move.pieceId : move.targetId))?.hp ?? 0;
+    const card = boardResultCard({
+      attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
+      attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage,
+    });
+    this.events.emit('board-line', boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft }));
+    const k = resolutionOf(this);
+    this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k));
   }
 
-  /** Draws the result card over the board and its tokens: one panel in its own Graphics, one centred Text. */
-  private showCard(card: ReturnType<typeof boardResultCard>): void {
+  /** The end of the game: who won, why, and the two choices. */
+  private showEnd(time: number): void {
+    if (this.model === undefined) return;
+    const card = boardEndCard(this.model.run.state);
+    const k = resolutionOf(this);
+    this.repaint();
+    this.bannerText?.destroy(); // it draws above the cards and would never fade here
+    this.bannerText = undefined;
+    this.showCard(boardEndLayout(card, this.scale.width / k, this.scale.height / k));
+    this.over = true;
+    this.cardAt = time;
+    this.events.emit('board-line', card.spoken, true);
+  }
+
+  private choose(choice: ReturnType<typeof endChoice>, pad: ReturnType<typeof padFrameInput>['pad'], time: number): void {
+    if (choice === 'menu') this.leave();
+    if (choice !== 'new' || this.model === undefined) return;
+    this.hideCard();
+    this.ai.reset();
+    this.open(newBoardRun(newGameSeed(this.model.run.seed)));
+    swallowHeldDir(this.model, { held: this.keys.held, pad, nowMs: time });
+    this.repaint();
+    this.events.emit('board-line', 'New game. Your turn.', true);
+  }
+
+  /** Draws a card over the board and its tokens: one panel in its own Graphics, one centred Text. */
+  private showCard(lay: BoardCardLayout): void {
     if (this.cardGfx === undefined) return;
     this.hideCard();
     const k = resolutionOf(this);
-    const lay = boardCardLayout(card, this.scale.width / k, this.scale.height / k);
     const [x, y, w, h] = [lay.rect.x * k, lay.rect.y * k, lay.rect.w * k, lay.rect.h * k];
     this.cardGfx.fillStyle(lay.color, 0.95);
     this.cardGfx.fillRect(x, y, w, h);
@@ -320,6 +390,7 @@ export class Board extends Phaser.Scene {
     this.cardText?.destroy();
     this.cardText = undefined;
     this.cardAt = undefined;
+    this.over = false;
   }
 
   shutdown(): void {
@@ -353,6 +424,7 @@ export class Board extends Phaser.Scene {
     this.points = undefined;
     this.pending = undefined;
     this.pendingFight = undefined;
+    this.greeting = undefined;
     this.hideCard();
     this.cardGfx?.destroy();
     this.cardGfx = undefined;
