@@ -6,7 +6,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('phaser', () => ({ default: {} }));
-vi.mock('../hud/action-bar-view', () => ({ ActionBarView: class {} }));
+vi.mock('../hud/action-bar-view', () => ({ ActionBarView: class { readonly shown = false; } }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined }) }));
 
