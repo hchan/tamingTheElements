@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-12-24
 sim: yes
@@ -37,26 +37,24 @@ they stay on the far side of the rock. A player who walks round usually frees th
 stuck. How often it happens was not measured. With an idle player, from the same spot, Normal stays about 700 ticks (14 s) and
 Easy over 1200 ticks (24 s).
 
-## Test
+## Fix (SIM_VERSION 179)
 
-`src/core/agents/scripted-ai/arcade-rock.test.ts`, "rock corner under the top wall": `it.fails` for Normal, with a passing
-Hard control from the same position.
+`slide` in `src/core/agents/scripted-ai/arcade-movement.ts` now treats every level as it treated Hard: a step is tested as the
+box swept over the look-ahead, a wall needs only 3 px of room, and a dash into a rock is walked round. A blocked move no longer
+stays pressed together with the slide: the swept diagonal holds the blocked step, so the foe goes straight up, down, left or
+right until it is clear (Hard already did).
 
-## Proposed fix (not applied)
-
-`src/core/agents/scripted-ai/arcade-movement.ts:139`: `const hard = level >= AI_HARD;` to `const hard = true;` (every level
-uses the swept box and the 3 px wall probe; also drop the comment at line 138 and the then-constant branches).
-
-Trial on 2026-12-24 (reverted): the `it.fails` test passes; the same fight ran 9336 ticks instead of 15936 with a longest
-quiet stretch of 410 ticks (8 s), and the foe had no frozen stretch of 5 s. The fight diverges early under the change, so that is
-one sample. Six tests that pin the Normal and Easy point test fail and need new expectations (`arcade-evasion.test.ts` 1,
-`arcade-movement-rest.test.ts` 5).
-
-Expected balance effect (estimate, not measured): Easy and Normal change only where rocks are (earth stages): fewer standoffs
-and time-overs, slightly stronger foes there. Hard does not change. Needs a SIM_VERSION bump and `balance:record`.
+Trial on 2026-12-24 before applying it: the same fight ran 9336 ticks instead of 15936 with a longest quiet stretch of 410
+ticks (8 s), and the foe had no frozen stretch of 5 s. The fight diverges early under the change, so that is one sample.
 
 Narrower variants tried and not proposed:
 
 - Sweep only when the arena wall would refuse part of the step: no existing test moves and the `it.fails` test passes, but in
   the traced fight the foe then bobs beside the rock (y 200-267) and never gets round (quiet stretch still 3698).
 - Only drop the refused axis from the point test (and also prefer the roomier side): the same bobbing.
+
+## Outcome
+
+Fixed. Easy, Normal and Hard all walk out of the traced corner within 300 ticks:
+`src/core/agents/scripted-ai/arcade-rock.test.ts`, "rock corner under the top wall". The masher bot's own wedge is a bot limit
+and is unchanged.
