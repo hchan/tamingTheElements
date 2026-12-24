@@ -224,7 +224,7 @@ describe('Trap fuse and triggers', () => {
   });
 
   it('a Gust shoves the foe away without damage', () => {
-    const world = duel('echo');
+    const world = duel('zephra');
     const s = world.state;
     run(world, 1, [Cmd.trap, 0]);
     toArm(world);

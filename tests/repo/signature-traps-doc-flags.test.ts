@@ -34,12 +34,12 @@ describe('signature-traps.md status line matches the *_ENABLED flags', () => {
     .filter(([, f]) => flag(f))
     .map(([n]) => n);
 
-  it('says nine of twelve are live', () => {
-    expect(status).toContain('nine of twelve are live');
+  it('says ten of twelve are live', () => {
+    expect(status).toContain('ten of twelve are live');
   });
 
-  it('has nine live flags', () => {
-    expect(live).toHaveLength(9);
+  it('has ten live flags', () => {
+    expect(live).toHaveLength(10);
   });
 
   it('names exactly the traps whose flag is true', () => {

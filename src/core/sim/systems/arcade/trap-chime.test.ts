@@ -71,12 +71,13 @@ function wait(w: SimWorld, n: number): void {
   w.state.arcade.set(saved, b);
 }
 
-describe('Resonance Chime (Echo slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(RESONANCE_CHIME_ENABLED).toBe(false);
+describe('Resonance Chime (Echo slot 3, live since SIM_VERSION 176)', () => {
+  it('ships live at 9 damage and cooldown 800', () => {
+    expect(RESONANCE_CHIME_ENABLED).toBe(true);
+    expect(CHIME_COOLDOWN_TICKS).toBe(800);
   });
 
-  it('flag on: a Gust with life 150 and cooldown 500', () => {
+  it('flag on: a Gust with life 150 and cooldown 800', () => {
     const w = duel('echo');
     const g = now(w.state);
     plant(w, true);
@@ -85,12 +86,12 @@ describe('Resonance Chime (Echo slot 3, dark flag)', () => {
     expect(w.state.arcade[0 * ARCADE_E + ArcadeE.trapReadyAt]).toBe(g + CHIME_COOLDOWN_TICKS);
   });
 
-  it('flag on: ring 1 hits for about 14 and the slot waits for ring 2', () => {
+  it('flag on: ring 1 hits for about 9 and the slot waits for ring 2', () => {
     const w = ring1(true);
     const lost = 10_000 - (w.state.hp[1] ?? 0);
-    expect(lost).toBeCloseTo(18.9728, 3);
-    expect(lost).toBeLessThan(20);
-    expect(CHIME_DAMAGE).toBe(14);
+    expect(lost).toBeCloseTo(12.1968, 3);
+    expect(lost).toBeLessThan(13);
+    expect(CHIME_DAMAGE).toBe(9);
     expect(w.state.arcade[T(0, TrapF.kind)]).toBe(TrapKind.gust);
     expect(w.state.arcade[T(0, TrapF.armAt)]).toBe(-1);
     expect(w.state.arcade[T(0, TrapF.endAt)]).toBe(now(w.state) + CHIME_RING_GAP_TICKS);
@@ -109,7 +110,7 @@ describe('Resonance Chime (Echo slot 3, dark flag)', () => {
     s.x[1] = (s.arcade[T(0, TrapF.x)] ?? 0) + 28 + 62; // the foe stayed in the ring 2 square (knockback may have moved it)
     s.y[1] = s.arcade[T(0, TrapF.y)] ?? 0;
     run(w, true);
-    expect(early - (s.hp[1] ?? 0)).toBeCloseTo(18.9728, 3);
+    expect(early - (s.hp[1] ?? 0)).toBeCloseTo(12.1968, 3);
     expect(s.arcade[T(0, TrapF.kind)]).toBe(0);
   });
 
@@ -136,8 +137,9 @@ describe('Resonance Chime (Echo slot 3, dark flag)', () => {
     expect(s.arcade[E1(ArcadeE.stunUntil)] ?? 0).toBeLessThanOrEqual(now(s));
   });
 
-  it('flag off: state hash equals the no-flag run and nothing rings', () => {
-    expect(hash(ring1(false).state)).toBe(hash(ring1().state));
+  it('default call is the live run; flag off (explicit false) differs and nothing rings', () => {
+    expect(hash(ring1(true).state)).toBe(hash(ring1().state));
+    expect(hash(ring1(false).state)).not.toBe(hash(ring1().state));
     expect(ring1(false).state.arcade[T(0, TrapF.armAt)]).not.toBe(-1);
   });
 });

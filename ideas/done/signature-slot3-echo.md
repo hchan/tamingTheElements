@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 priority: medium
 sim: yes
@@ -7,7 +7,7 @@ sim: yes
 
 # Echo slot 3: Resonance Chime (trap, air)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A hanging bone chime: stepped near, it rings and deals 14, then rings again 50 ticks later in a bigger radius (14 more). The second ring shows a ripple first.
@@ -47,3 +47,8 @@ Triage 2026-12-23: everything except the flag flip shipped dark (dark sim [signa
 ## Remaining (sim yes)
 - Original numbers (14 dmg, cd 500) measured NO-GO (Echo +6.2pp 1v1; [echo-resonance-chime-balance-measure](../done/echo-resonance-chime-balance-measure.md)). Best candidate from the headroom measure: damage 9, cooldown 700 (every hero under 5pp in 1v1 and 2v2; headroom thin, re-measure after the bump).
 - Apply the chosen numbers, flip `RESONANCE_CHIME_ENABLED`, `ARCADE_AI_CHIME_ON` and `ARCADE_AI_CHIME_ESCAPE_ON` with a SIM_VERSION bump and re-recorded goldens/baselines (reason stated in the commit), then re-measure.
+- 2026-12-23 progress (signature-slot3-echo): builder started the go-live at 9 dmg / 800 cd.
+
+## Outcome
+
+Live at SIM_VERSION 176 (2026-12-23): `RESONANCE_CHIME_ENABLED`, `ARCADE_AI_CHIME_ON` and `ARCADE_AI_CHIME_ESCAPE_ON` true, `CHIME_DAMAGE` 9, `CHIME_COOLDOWN_TICKS` 800 (measured GO: [echo-chime-9-800-2v2-64-seeds-1223](echo-chime-9-800-2v2-64-seeds-1223.md), [echo-chime-remeasure-9-800-8-700](echo-chime-remeasure-9-800-8-700.md)). Goldens and the Arcade 1v1 and 2v2 baselines re-recorded ("Echo Resonance Chime goes live at 9 dmg / 800 cd, measured GO"). Recorded baseline delta: 1v1 (16 seeds, 4416 matches) Echo .440 -> .467 (+2.7 pp), Quarrak .478 -> .478 (0.0), largest other mover cyclonius -1.4 pp, stalemates 1 -> 1, timeouts 0 -> 0; 2v2 (2208 matches) Echo .451 -> .484 (+3.3 pp), Quarrak .533 -> .511 (-2.2 pp), largest other mover curomo/pax +2.2 and ouroth -2.2 pp, stalemates 0 -> 0, timeouts 0 -> 0. Tests: src/core/sim/systems/arcade/trap-chime.test.ts ("ships live at 9 damage and cooldown 800", fails without the flip), src/core/agents/scripted-ai/arcade-chime.test.ts, arcade-chime-audit-1218at.test.ts, arcade-chime-match.test.ts, arcade-kit-usage.test.ts (echo now a live row), arcade-trap-flag-matrix-match.test.ts, src/game/fx/resonance-chime-paint.test.ts, tests/repo/signature-traps-doc-flags.test.ts and action-bar-design-claims.test.ts.
