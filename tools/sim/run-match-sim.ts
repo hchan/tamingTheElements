@@ -1,5 +1,6 @@
 // One headless match (`runMatch`) of the match runner (split from run-match.ts; pure move).
 import { type Agent, collectCommands } from '../../src/core/agents/agent';
+import { MAGIC_ENABLED } from '../../src/core/data/arcade-magic';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS, assertNoTesterFlags } from '../../src/core/flags';
 import { applySimFlagOverride } from './sim-flag-override';
@@ -61,7 +62,7 @@ function buildSetup(o: MatchOptions, arcade: boolean): { setup: MatchSetup; rost
   const setup: MatchSetup = {
     simVersion: SIM_VERSION,
     seed: o.seed,
-    flags: applySimFlagOverride(arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS),
+    flags: applySimFlagOverride(arcade ? { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(o.cc === true ? { withCrowdControl: true } : {}) } : DEFAULT_SIM_FLAGS),
     chapter: 1,
     difficulty: arcade ? 1 : o.difficulty, // Arcade ignores difficulty for stats (FUN-DESIGN 2.11)
     p1: o.aIsTeam0 ? rosterA : rosterB,

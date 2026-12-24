@@ -3,6 +3,12 @@
  * Every number is an estimate until the M10 measurement. Nothing in the sim reads this file yet.
  */
 
+/**
+ * The one live switch: it sets the `withMagic` sim flag in every production-like match setup (Arcade launch, dev demo,
+ * match runner, AI-played Arcade goldens). `DEFAULT_SIM_FLAGS.withMagic` stays false and does not read it.
+ */
+export const MAGIC_ENABLED: boolean = false;
+
 /** Pool cap: 3 orbs. */
 export const MAGIC_MAX = 3000;
 /** One orb. Every spell cost is a whole number of orbs. */
