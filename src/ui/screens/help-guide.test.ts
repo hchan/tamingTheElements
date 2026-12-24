@@ -50,16 +50,11 @@ describe('help guide data', () => {
     expect(t?.text).toMatch(/SKY badge/);
   });
 
-  it('has a Venom, Bleed and Shock lesson naming the chip words, within 100 characters', () => {
-    const t = LESSONS.find((l) => l.title === 'Venom, Bleed, Shock');
-    expect(t?.text).toMatch(/\bVENOM\b.*\bBLEED\b.*\bSHOCK\b/);
-    expect(t?.text.length).toBeLessThanOrEqual(100);
-  });
-
-  it('has a Burn and Mend lesson for the status chips, within 100 characters', () => {
-    const t = LESSONS.find((l) => l.title === 'Burn and Mend');
-    expect(t?.text).toMatch(/\bBURN\b.*over time.*rain shortens/);
-    expect(t?.text).toMatch(/\bMEND\b.*heals over time/);
+  it('has one over-time lesson naming every status chip word, within 100 characters', () => {
+    const t = LESSONS.find((l) => l.title === 'Over time');
+    expect(t?.text).toMatch(/\bBURN\b.*\bVENOM\b.*\bBLEED\b.*\bSHOCK\b hurt/);
+    expect(t?.text).toMatch(/\bMEND\b heals/);
+    expect(LESSONS.find((l) => l.title === 'Changing sky')?.text).toMatch(/rain shortens burning/);
     expect(t?.text.length).toBeLessThanOrEqual(100);
   });
 

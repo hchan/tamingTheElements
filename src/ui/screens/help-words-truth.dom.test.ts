@@ -137,7 +137,7 @@ describe('Cleanse, Guard and stun lessons', () => {
     run(w, 200, Cmd.guard);
     expect(w.state.arcade[entity(0) + ArcadeE.guardDrain]).toBe(0);
     expect(lesson('Guard')).not.toMatch(/drains, so let go/i);
-    expect(lesson('Guard')).toMatch(/blocked hits/i);
+    expect(lesson('Guard')).toMatch(/hold.*\bbreak\b/i);
   });
 
   it('a shipped match has no halved or refused repeat stuns, so the lesson names neither', () => {
