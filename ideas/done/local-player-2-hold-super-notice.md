@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: low
 class: bug
@@ -15,3 +15,8 @@ Show the line for whichever local player released, placed or worded so the two p
 
 ## Test
 A unit test of an early release by team 1 with `bothPlayers` set.
+
+## Outcome
+`checkSuperHold` now counts each player's hold on its own, so Player 2's early release shows "Player 2: Hold Super" in their
+own line on the right; Player 1's line stays up beside it. Tests: src/game/scenes/super-hold-notice.test.ts and
+tests/e2e/arcade-local.spec.ts. Real-game shot: .scratch/shots/after/p2-early-1920x1080.png in the fix worktree.
