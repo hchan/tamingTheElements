@@ -26,6 +26,9 @@ function checkRoster(name: string, r: unknown, known: ReadonlySet<string>): stri
     if (!isObj(m) || typeof m['character'] !== 'string' || !known.has(m['character'])) return `${name} has an unknown character`;
     const xp = m['xp'];
     if (typeof xp !== 'number' || !Number.isFinite(xp) || xp < 0 || xp > 1_000_000_000) return `${name} has an invalid xp value`;
+    // Start life in per mille. Recorders write whole values (the Survival carry is floored into 1..1000); 0 is a valid core setup.
+    const lifePm = m['lifePm'];
+    if (lifePm !== undefined && !isInt(lifePm, 0, 1000)) return `${name} has an invalid lifePm value`;
     const assist = m['assist'];
     if (assist !== undefined && !(isInt(assist, 0, 2) && assist < (ASSIST_VARIANTS.get(m['character'])?.length ?? 0))) {
       return `${name} has an invalid assist variant`;
