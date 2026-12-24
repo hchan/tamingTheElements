@@ -6,7 +6,7 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
 import { ARCADE_RACES } from './arcade-pick';
-import { BONUS_KEY } from './bonus-stage-store';
+import { BONUS_KEY, loadRewards } from './bonus-stage-store';
 import { FIRST_RUN_KEY } from './first-run-hint';
 import { isMeleeRace } from './touch-controls';
 import { tourScreen } from './tour';
@@ -89,6 +89,7 @@ async function winTour(lead: CharacterId, seed: number): Promise<void> {
   const team = teamOf(lead);
   pickTeam(team);
   const ladder = buildTour(team, seed);
+  const golds = loadRewards(storage).gold; // medals from an earlier tour in the same storage
   for (const [i, stage] of ladder.entries()) {
     const where = stage.location === 'void' ? 'The Eternal Void' : `${stage.location[0]?.toUpperCase() ?? ''}${stage.location.slice(1)}`;
     expect(text('h1')).toBe(`Stage ${String(i + 1)} of 9`);
@@ -121,6 +122,7 @@ async function winTour(lead: CharacterId, seed: number): Promise<void> {
       expect(document.querySelector('#bonusStage')).not.toBeNull();
       smashBonus();
       expect(text('#bonusResult h1')).toBe('Bonus Stage: Gold');
+      expect(text('#bonusResult .bonusMedals')).toBe(`Gold medal earned. Medals so far: ${String(golds + (i + 1) / 3)} gold, 0 silver, 0 bronze.`);
       $('#bonusContinue').click();
     } else expect(document.querySelector('#bonusStage')).toBeNull();
   }
