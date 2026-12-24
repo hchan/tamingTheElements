@@ -210,3 +210,12 @@ describe('pop lane, ceiling and clearance invariants (seeded sweep)', () => {
     expect(untouched).toBeGreaterThan(0);
   });
 });
+
+describe('SNAG pop ceiling (formerly e2e ability-fx SNAG-CEIL-1)', () => {
+  it('never sits above HUD y 102, and a chip row over the pop pushes it below the chip bottom', () => {
+    expect(POP_CEIL_FLOOR).toBe(102);
+    expect(popCeil(undefined, 0, 80)).toBeGreaterThanOrEqual(102);
+    // A chip spanning y 100..120 over the pop's x range: the ceiling is its bottom (120) plus the pad.
+    expect(popCeil([[{ x: 0, y: 100, w: 60, h: 20 }], []], 10, 50)).toBe(120 + POP_CEIL_PAD);
+  });
+});
