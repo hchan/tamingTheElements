@@ -83,6 +83,12 @@ test('Training panel toggles flip state and Reset restarts the match', async ({ 
     await expect(btn).toHaveText(word(t.start));
     await expect(btn).toHaveAttribute('aria-pressed', String(t.start));
   }
+  // Escape pauses the fight and resumes it; it does not leave Training.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pauseOverlay')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#pauseOverlay')).toBeHidden();
+  await expect(page).toHaveURL(/#training/);
   // Reset leaves the toggles alone and mounts a fresh game node.
   await page.locator('[data-row=infiniteMeter]').click();
   await waitFor(page, 'the training match to run 50 ticks', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);

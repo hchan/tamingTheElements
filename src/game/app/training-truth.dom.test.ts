@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyTickCheats, Cmd, collectCommands, createMatch, createRenderView, step, type Agent, type Command, type RenderView, type SimWorld } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { createTrainingPage, teamHyperRowFor, type TrainingPage } from './training';
+import { installMenuKeys } from '@ui/keyboard';
+import { createPauseDialog } from '../a11y/pause-dialog';
 
 /** Training mode does what it says: the real page over the real sim, each launch stepped as Arena.advance does it. */
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
@@ -150,6 +152,22 @@ describe('Training: menu and panel', () => {
     const t = await openTraining();
     expect(t.fight().launch.onConcede).toBeUndefined();
     expect(t.fight().launch.onRestart).toBeTypeOf('function');
+  });
+
+  it('Escape pauses the fight instead of leaving Training', () => {
+    const navigate = vi.fn();
+    const onPause = vi.fn();
+    // The app installs the menu keys at boot, the match mounts its pause dialog later: same order here.
+    const off = installMenuKeys(document, () => 'training', navigate);
+    const press = (): void => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); };
+    const dialog = createPauseDialog({ onPause, onResume: () => undefined });
+    press();
+    expect(navigate).not.toHaveBeenCalled();
+    expect(onPause).toHaveBeenCalledTimes(1);
+    dialog.destroy();
+    press(); // no match to pause (still loading, or no WebGL): Escape goes back as on any screen
+    expect(navigate).toHaveBeenCalledWith('#main');
+    off();
   });
 
   it('Reset clears the readouts of the match it ended', async () => {

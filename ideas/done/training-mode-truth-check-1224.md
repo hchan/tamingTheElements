@@ -28,6 +28,7 @@ Training was checked against the real sim and page, and these were fixed; each h
 - Panel rows update in place (keyboard focus stays, status lines are announced, the tick countdown is not) and moves are named as players know them.
 - Reset and other restarts clear the combo and frame-data readouts.
 - No "Team hyper" row without a partner to call.
+- Escape pauses the fight instead of leaving for the main menu (`src/ui/keyboard.ts`).
 - The Motion and input history lines no longer lie over the panel's lower buttons ("Record dummy" could not be clicked); checked in `tests/e2e/training-panel.spec.ts`.
 
 Not changed: "Last move" does not report Super.
