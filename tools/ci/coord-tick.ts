@@ -319,23 +319,23 @@ function realMerges(): MergeCount {
   return n;
 }
 
-/** The slow steps tick() runs first, in its order; each streams one line and has its own limit (coord-tick-stream.ts). */
+/** The slow steps tick() runs first, in its order; each streams one progress line to stderr (stdout keeps the summary) and has its own limit, all capped by a 600 s total (coord-tick-stream.ts). */
 export const STREAMED: StreamStep[] = [
   { name: 'disk', cmd: STEPS.disk },
   { name: 'probe', cmd: STEPS.probe },
-  { name: 'gate', cmd: STEPS.gate },
+  { name: 'gate', cmd: STEPS.gate, timeoutMs: 240000 },
   { name: 'show', cmd: STEPS.show },
   { name: 'ledger', cmd: STEPS.ledger },
-  { name: 'diagnose', cmd: STEPS.diagnose },
-  { name: 'slo', cmd: (got) => `${STEPS.slo} ${String(got.get('diagnose')?.code ?? 1)}` },
-  { name: 'next', cmd: STEPS.next },
+  { name: 'diagnose', cmd: STEPS.diagnose, timeoutMs: 120000 },
+  { name: 'slo', timeoutMs: 90000, cmd: (got) => `${STEPS.slo} ${String(got.get('diagnose')?.code ?? 1)}` },
+  { name: 'next', cmd: STEPS.next, timeoutMs: 120000 },
   { name: 'install', cmd: STEPS.install },
 ];
 
 async function main(): Promise<void> {
   let run: Runner = shell;
   if ((loadavg()[0] ?? 0) < HIGH_LOAD) {
-    const cached = await streamSteps(STREAMED, runAsync, (l) => { console.log(l); });
+    const cached = await streamSteps(STREAMED, runAsync, (l) => { console.error(l); });
     run = (cmd) => cached.get(cmd) ?? shell(cmd);
   }
   const lines = tick({ run, load1: () => loadavg()[0] ?? 0, topProcesses: topProcessesLine, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()), pcJobLog: realPcJobLog, pcJobStartMs: realPcJobStartMs, strayIdeas: realStrayIdeas, builderGates: () => shell('corepack pnpm exec tsx tools/ci/builder-gate-collect.ts').out, gateFreeze: realGateFreeze, resubmitLog: realResubmitLog, builderGatesLine: realBuilderGates });
