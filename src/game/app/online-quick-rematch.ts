@@ -1,5 +1,6 @@
 import type { OnlineClient } from '../net/ws/online-client';
 import { decodeFrame } from '../net/ws/wire';
+import { OPPONENT_LEFT_TEXT } from './online-quick-model';
 import { RematchWire, rematchLine, type RematchState } from './online-rematch';
 
 export interface QuickRematchOptions {
@@ -26,6 +27,7 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
   let wire: RematchWire | undefined;
   let offFrame: (() => void) | undefined;
   let stopTick: (() => void) | undefined;
+  let pressed = false;
   const disarm = (): void => {
     offFrame?.();
     stopTick?.();
@@ -34,8 +36,12 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
   return {
     arm(c) {
       disarm();
+      pressed = false;
       const onChange = (s: RematchState): void => {
-        if (s.phase === 'requeue') { disarm(); o.requeue(); } else o.say(rematchLine(s));
+        if (s.phase !== 'requeue') { o.say(rematchLine(s)); return; }
+        disarm();
+        // Only a player who pressed Play again is searched for again; anyone else keeps the result screen and its buttons.
+        if (pressed) o.requeue(); else o.say(OPPONENT_LEFT_TEXT);
       };
       const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now, o.after);
       wire = w;
@@ -49,6 +55,7 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
     },
     again() {
       if (wire === undefined || !wire.available) return false;
+      pressed = true;
       wire.again();
       return true;
     },
