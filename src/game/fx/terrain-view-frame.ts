@@ -41,7 +41,7 @@ export function drawSparks(pool: SparkPool, f: Phaser.GameObjects.Graphics, cloc
   pool.count = paintSparks(f, pool.x, pool.y, pool.at, clock, reduced);
 }
 
-/** The player's hero (the first living team-0 fighter on the field) while looking for the buff badge. */
+/** The player's hero (the first living fighter of the local side on the field) while looking for the buff badge. */
 export interface HeroFinder {
   stage: number;
   x: number;
@@ -50,11 +50,11 @@ export interface HeroFinder {
   visit: (c: RenderCharacter) => void;
 }
 
-export function createHeroFinder(): HeroFinder {
+export function createHeroFinder(side: 0 | 1 = 0): HeroFinder {
   const h: HeroFinder = {
     stage: 0, x: 0, y: 0, found: false,
     visit: (c) => {
-      if (h.found || c.team !== 0 || (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) return;
+      if (h.found || c.team !== side || (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) return;
       h.found = true;
       h.stage = STAGE_ELEMENTS.indexOf(c.element as (typeof STAGE_ELEMENTS)[number]) + 1;
       h.x = c.x + c.w / 2;

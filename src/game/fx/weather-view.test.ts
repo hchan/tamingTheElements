@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_TICKS, Weather, type RenderArcade, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { BAND_KEY } from '../hud/banner-lanes';
-import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS } from './weather-fx';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS, changedLine } from './weather-fx';
 import { mountWeatherView, weatherState } from './weather-view';
 
 /** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
@@ -156,6 +157,21 @@ describe('weather charge chip (WP-arcade-weather-charge)', () => {
     m.arcade.weatherCharge[0] = 0;
     m.frame();
     expect(m.state().chargeText).toBe('WEATHER 0%');
+  });
+
+  it('shows a side 1 player their own charge and words their own call as theirs', () => {
+    reg.set(LOCAL_SIDE_KEY, 1);
+    try {
+      const m = mount();
+      m.arcade.weatherCharge[0] = 600;
+      m.arcade.weatherCharge[1] = 900;
+      m.frame();
+      expect(m.state()).toMatchObject({ charge: 900, chargeText: 'WEATHER 90%' });
+      m.cast(110, 2, 1);
+      expect(m.lines.map((l) => l.text)).toEqual([changedLine(2, true, false).text]);
+    } finally {
+      reg.delete(LOCAL_SIDE_KEY);
+    }
   });
 
   it('draws with no weather up and with reduced motion (nothing animates but the READY blink, which goes steady)', () => {

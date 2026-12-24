@@ -18,6 +18,7 @@ import {
 } from './terrain-view-consts';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import { cutUp } from '../hud/banner-lanes';
+import { eventsFor, localSideOf } from '../platform/local-side';
 import {
   GUST_COLOR, GUST_TICKS, MAX_GUSTS, MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
   TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
@@ -232,7 +233,7 @@ export function mountTerrainView(
   const labels: string[] = [];
   const pt: Particle = { x: 0, y: 0, len: 0, r: 0, a: 0 };
   const sparks = createSparkPool(); const gusts = createSparkPool();
-  const hero = createHeroFinder();
+  const side = localSideOf(arena); const hero = createHeroFinder(side);
   // FLOOR-TAGS-1: each chip has a base slot and an alternate on the patch's other side (see createChipArrays).
   const chipArrays = createChipArrays();
   const { chipBox, chipSlot, chipFade } = chipArrays;
@@ -336,7 +337,7 @@ export function mountTerrainView(
     tick = view.tick;
     sub = 0;
     if (tick % 50 === 0) ({ reduceMotion: reduced, highContrast } = prefs());
-    fx.consume(events);
+    fx.consume(eventsFor(events, side)); // the patch line is the local side's
     scanEvents(clocks, events, view.tick, layers.stageArt, now() * TICK_MS);
   };
 }
