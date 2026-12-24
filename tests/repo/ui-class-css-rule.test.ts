@@ -25,7 +25,6 @@ export function extractElClasses(src: string): string[] {
 const ALLOWLIST: Readonly<Record<string, string>> = {
   padBindings: 'selector hook for the gamepad bindings section (dom and e2e tests, pad-bindings.ts); the section needs no own styling',
   rosterPick: 'selector hook for the roster pick view (e2e keyboard spec, arcade-versus-form tests); styled via vsStage',
-  vsRandom: 'e2e and dom selector hook for the Random button; styled via menuButton',
   scFlip: 'showcase flip wrapper, a structural hook for the card animation',
   scShadow: 'showcase shadow span, a structural hook',
   tsRegion: 'tour map region list item, selector hook; list styling is inherited',
