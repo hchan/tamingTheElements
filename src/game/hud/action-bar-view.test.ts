@@ -5,6 +5,7 @@ import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, 
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { hudFrame } from './arcade-hud';
+import { elementalEffect } from '../platform/ability-text';
 
 /** A recording stand-in for a Phaser game object: setters keep state, drawing calls are logged by name. */
 interface Fake {
@@ -50,6 +51,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   const images: Fake[] = [];
   const texts: Fake[] = [];
   let handler: PointerFn | undefined;
+  let mover: PointerFn | undefined;
   let offCalled = false;
   const frames = new Map<string, [number, number, number, number]>();
   const state = { bar: opts.bar };
@@ -69,7 +71,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
       get: () => ({ has: (n: string) => frames.has(n), add: (n: string, _i: number, ...r: [number, number, number, number]) => { frames.set(n, r); } }),
     },
     input: {
-      on: (e: string, f: PointerFn) => { if (e === 'pointerdown') handler = f; },
+      on: (e: string, f: PointerFn) => { if (e === 'pointerdown') handler = f; else if (e === 'pointermove') mover = f; },
       off: (e: string, f: PointerFn) => { if (e === 'pointerdown' && f === handler) { offCalled = true; handler = undefined; } },
     },
   });
@@ -79,6 +81,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   return {
     v, gfx, images, texts, emitted, frames, state,
     click: (x: number, y: number, world = { x, y }): void => { handler?.({ x, y, worldX: world.x, worldY: world.y }); },
+    hover: (x: number, y: number): void => { mover?.({ x, y, worldX: x, worldY: y }); },
     hasHandler: (): boolean => handler !== undefined,
     offCalled: (): boolean => offCalled,
   };
@@ -305,6 +308,33 @@ describe('silence banner (cast-lock)', () => {
     const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });
     r.v.update();
     expect(banner(r)).toMatch(/^Stunned/);
+  });
+});
+
+describe('water element box and tip follow the withMagic flag', () => {
+  const water = bar({ elemental: { name: 'Cleanse', kind: 2, readyTick: 125, cooldownTicks: 50, activeUntil: 0 } });
+  const shown = (magic: [number, number]): string => {
+    const arcade = {
+      magic, meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => false, swapBlock: () => 0, rooted: () => false,
+    };
+    const r = rig({ bar: water, arcade });
+    r.v.update();
+    const slot = r.v.currentSlots.find((s) => s.kind === 'elemental');
+    r.hover((slot?.x ?? 0) + 1, (slot?.y ?? 0) + 1);
+    r.v.update();
+    return r.texts.filter((t) => t.visible).map((t) => t.text).join('\n');
+  };
+
+  it('reads Freeze with the root description once the match has magic', () => {
+    const text = shown([1000, 1000]);
+    expect(text).toContain(`Freeze\n${elementalEffect('water', true)}`);
+    expect(text).not.toContain('Tidecall');
+  });
+
+  it('keeps Tidecall and its cleanse line without magic', () => {
+    const text = shown([0, 0]);
+    expect(text).toContain(`Tidecall\n${elementalEffect('water')}`);
+    expect(text).not.toContain('Freeze');
   });
 });
 

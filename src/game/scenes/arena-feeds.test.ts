@@ -1,4 +1,4 @@
-import { Cmd, EntityFlag, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { Cmd, EntityFlag, SimEventKind, World, flagBit, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Announcer } from '../a11y/announcer';
 
@@ -75,6 +75,19 @@ describe('announceEvents', () => {
     expect(() => { announceEvents(undefined, undefined, []); }).not.toThrow();
     expect(() => { announceEvents(announcer, undefined, []); }).not.toThrow();
     expect(say).not.toHaveBeenCalled();
+  });
+
+  it('reads the withMagic flag from the world, so a water cast is a Freeze only when the match runs it', () => {
+    const line = (flags: number): unknown => {
+      say.mockClear();
+      const state: number[] = [];
+      state[World.flags] = flags;
+      const world = { state: { world: state, team: [0, 1], defId: [] } } as unknown as SimWorld;
+      announceEvents(announcer, world, [asEvent({ kind: SimEventKind.elementalCast, team: 0, element: 2, cleared: 0 })]);
+      return say.mock.calls[0]?.[0];
+    };
+    expect(line(flagBit('withMagic'))).toMatchObject({ text: 'Your Freeze: foe rooted.' });
+    expect(line(0)).toMatchObject({ text: 'Your Tidecall: nothing to clear.' });
   });
 });
 

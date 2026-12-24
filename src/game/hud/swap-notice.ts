@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { Cmd, SwapBlock, type Command } from '@core/index';
+import { MAGIC_ORB, MAGIC_SPELLS, MagicSpell, elementalSpell } from '@core/lazy-index';
 import { elementalShown } from '../platform/cleanse-info';
 import { resolutionOf } from '../boot/viewport';
 import { styleCombatText } from './combat-text';
@@ -59,15 +60,27 @@ export function chargeNotice(s: ChargeState): string | undefined {
   return undefined;
 }
 
+/** "<name> needs N orbs" when the team's `magic` cannot pay `spell`, else undefined. */
+export function orbsLine(name: string, spell: MagicSpell, magic: number): string | undefined {
+  const { cost } = MAGIC_SPELLS[spell];
+  if (magic >= cost) return undefined;
+  const orbs = cost / MAGIC_ORB;
+  return `${name} needs ${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'}`;
+}
+
 /**
  * The refusal line for an elemental ability press (FUN-DESIGN 2.24), from the action bar's elemental slot (undefined: a
- * hero with none), or undefined when nothing the view can see would refuse it.
+ * hero with none), or undefined when nothing the view can see would refuse it. `magic`: the team's pool in a match with
+ * magic on (undefined with it off). The cooldown is named before the orbs, the order `castElemental` checks them.
  */
-export function elementalNotice(fighting: boolean, tick: number, e: { name: string; readyTick: number } | undefined): string | undefined {
+export function elementalNotice(fighting: boolean, tick: number, e: { name: string; kind: number; readyTick: number } | undefined, magic?: number): string | undefined {
   if (!fighting) return undefined;
   if (e === undefined) return 'No element ability for this hero';
-  if (e.readyTick > tick) return `${elementalShown(e.name)} ready in ${swapSeconds(e.readyTick - tick)}`;
-  return undefined;
+  const spell = magic === undefined ? undefined : elementalSpell(e.kind);
+  // With magic on, water's elemental casts Freeze instead of its cleanse.
+  const name = spell === MagicSpell.Freeze ? 'Freeze' : elementalShown(e.name);
+  if (e.readyTick > tick) return `${name} ready in ${swapSeconds(e.readyTick - tick)}`;
+  return spell === undefined || magic === undefined ? undefined : orbsLine(name, spell, magic);
 }
 
 /** Left inset (design px) of the line, matching the action bar inset so it never hugs the screen edge (QA r126). */
