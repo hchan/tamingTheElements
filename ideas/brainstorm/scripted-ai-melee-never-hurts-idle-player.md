@@ -18,3 +18,15 @@ fix it in a sim-free agent change and add `pax` to the pair list of the test abo
 ## Test
 
 Add `['fiara', 'pax']` to the table in idle-player-hurt.test.ts; it must pass.
+
+## Progress (2026-12-23, diagnosis only, fix not committed)
+
+Cause: Pax's slot 0 is `adrenaline` (kind `buff`, src/core/data/abilities-b.ts:114), so `attackAbilityOf` (src/core/agents/scripted-ai/index.ts:48)
+maps the primary to type `other`, and `chooseMovement` (src/core/agents/scripted-ai/movement.ts:52) returns `'none'` for it: the legacy doMovement
+only handles Range and Melee primaries. The Pax AI therefore never moves; its secondary ground-shock (explosion reach, w/2) only fires if the
+player walks into reach. An idle player 3000 ticks away is never hit (fiara hp 143 stays 143, seed 1).
+
+Tried fix (agent code only): in `chooseMovement`, `if (c.selfMelee) return 'towards';` before `return 'none'`. The new pax row then passes, but it changes
+the Pax command stream, so 3 pinned digests fail: agent-snapshot.test.ts (2 tests) and arcade-moth.test.ts:110 (`3064167781` became `1487134934`).
+Any golden or balance baseline with a ScriptedAI Pax would move too, so per the WP the fix was not committed. Needs a decision: replicate the legacy
+immobile Pax (record in docs/legacy/KNOWN-BUGS.md with an `it.fails`) or fix on purpose with re-pinned digests and re-recorded baselines.
