@@ -43,5 +43,8 @@ the slower core type. A sim made three times slower (each match run 3 times, cou
 ticks/s, which the old rule would have passed. With the old rule put back, the two verdict cases (4978 ticks/s on a slow
 machine; a sim three or more times slower) fail.
 
-Limits: a slowdown under about 2.4 times passes on a performance core. The ratio is not proven on the GitHub runner (x86).
-`docs/BALANCE.md` still describes the 5000 ticks/s bound.
+On x86 (the Linux test PC, `check:pc` job raw-20261224-145643-unit-9c44ef, run with the other related test files):
+15338 ticks/s, ratio 154.7.
+
+Limits: a slowdown under about 2.4 times passes on a performance core (about 2.2 times on the PC). The ratio is not
+measured on the GitHub runner itself.

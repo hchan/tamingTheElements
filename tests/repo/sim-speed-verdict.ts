@@ -22,6 +22,7 @@ export function speedRatio(sim: readonly Timed[], calibration: readonly Timed[])
  * under vitest: about 170 on the performance cores (18.5k ticks/s) and 104 to 129 on the efficiency cores (5.5k ticks/s,
  * the same code). 70 is about 2.4 times below the first figure, so a sim three times slower fails, and a machine that runs
  * the sim 1.5 times worse, relative to the calibration, than the efficiency cores' lowest figure still passes.
+ * On x86 (the Linux test PC, run with the other related test files) it was 154.7 at 15.3k ticks/s.
  */
 export const MIN_RATIO = 70;
 
