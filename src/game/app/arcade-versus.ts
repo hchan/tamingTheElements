@@ -10,7 +10,8 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { boardMenuOption } from './board-menu-option';
+import { boardHoldsEscape } from './board-keys';
+import { BOARD_MENU_OPTION } from './board-menu-option';
 import { routeForStart } from './board-route';
 import { launchBoard } from './board-open';
 import { keysHint } from './arcade-keys-hint';
@@ -70,7 +71,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
-    boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
+    boardOption: BOARD_MENU_OPTION,
   });
 }
 
@@ -116,11 +117,12 @@ function flagPick(hero: string | null, foe: string | null): ArcadePick {
 }
 
 /**
- * Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it, and
- * so does a fight with its own pause menu (a Board contest runs while the Board's keys are still installed).
+ * Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it, so
+ * does a fight with its own pause menu (a Board contest runs while the Board's keys are still installed), and so does a
+ * Board with something of its own to drop (it must then see the event, so it is not marked handled). A held key never leaves.
  */
 function escapeToMenu(e: KeyboardEvent, navigate: (route: string) => void): void {
-  if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement) && !document.getElementById(PAUSE_OVERLAY_ID)) {
+  if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement) && !document.getElementById(PAUSE_OVERLAY_ID) && !boardHoldsEscape()) {
     e.preventDefault();
     navigate('main');
   }
@@ -244,10 +246,11 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
 
   const showPick = (): void => {
     show(pickScreenView((v) => {
-      const route = routeForStart(v as { readonly board?: boolean }, deps.flags);
-      if (!isCompletePick(v)) return;
-      lastPick = parsePick(v);
-      if (route === 'board') startBoard(); else startBattle();
+      // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
+      const complete = isCompletePick(v);
+      if (complete) lastPick = parsePick(v);
+      if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard();
+      else if (complete) startBattle();
     }));
     listenEscape();
   };
@@ -279,7 +282,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     show(battle);
     listenEscape(); // show() dropped the picker's keys; Escape on the Board returns to the menu
     const mine = epoch;
-    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, current: () => epoch === mine, onGame: (g) => { game = g; } });
+    launchBoard(battle, deps.flags.seed ?? deps.now() >>> 0, { forceNoWebgl: deps.flags.forceNoWebgl, fresh: deps.flags.seed !== null, current: () => epoch === mine, onGame: (g) => { game = g; } });
   }
 
   /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */

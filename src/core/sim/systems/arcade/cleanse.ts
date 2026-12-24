@@ -1,8 +1,9 @@
 import { CLEANSE_COOLDOWN_TICKS, ENTRY_BOOST_EXPIRE_TICKS, SUPPORT_CAST_TICKS } from '../../../data/arcade';
+import { CLEANSE_MINION_DAMAGE } from '../../../data/arcade-minions';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { Cmd } from '../../commands';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { cleanseSlows } from '../debuffs';
 import { controlledId } from '../movement';
@@ -11,6 +12,7 @@ import { cleanseCc, cleansableCc } from './cc';
 import { cleanseOt, cleansableOt } from './over-time';
 import { freeRoot } from './snag';
 import { isFree } from './stun';
+import { minionAreaHit } from './trap-minion-area';
 import { SupportResult, startSupport, supportReadyAt } from './support';
 import { partnerId } from '../swap';
 import { MagicSpell } from '../../../data/arcade-magic';
@@ -22,7 +24,8 @@ import { kindOf } from './terrain';
  * debuffs, the same for all 12 heroes, on a CLEANSE_COOLDOWN_TICKS (10 s) cooldown held per character in
  * `ArcadeE.cleanseReadyAt`. Cleansable: the Snag root (the usual post-root immunity follows), the Puddle slow and the Ice
  * Blast and tidal slows; with the flags on also silence (withCrowdControl) and burning and venom (withOverTime). Stun is
- * not a debuff Cleanse can end.
+ * not a debuff Cleanse can end. Either form of the cast also takes CLEANSE_MINION_DAMAGE off every armed foe minion over
+ * the caster's box (this disperses the Mote Swarm; none is planted while the minion flag is off).
  *
  * Partner cleanse (support slice D): the press with `Cmd.down` held, while a living bench partner exists, cleanses the
  * PARTNER with the same helpers instead of the caster. The caster is open to hits for SUPPORT_CAST_TICKS (`supportCastUntil`,
@@ -41,6 +44,11 @@ export function cleansableCount(world: SimWorld, id: number): number {
   if ((s.arcade[e + ArcadeE.rootUntil] ?? 0) > g) n++;
   if ((s.arcade[e + ArcadeE.trapSlowUntil] ?? 0) > g) n++;
   return n + cleanseSlows(world, id, true) + cleansableCc(s, id) + cleansableOt(s, id);
+}
+
+/** The cast's hit on foe minions over the caster `id`'s box. */
+function disperseMinions(s: SimState, sink: EventSink, team: number, id: number): void {
+  minionAreaHit(s, sink, team, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0, CLEANSE_MINION_DAMAGE);
 }
 
 /**
@@ -74,6 +82,7 @@ export function castCleanse(world: SimWorld, sink: EventSink, team: number): voi
   cleared += cleanseSlows(world, id);
   cleared += cleanseCc(world, sink, id);
   cleared += cleanseOt(world, sink, id);
+  disperseMinions(s, sink, team, id);
   usePress(s, team, Press.cleanse);
   sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared });
 }
@@ -97,6 +106,7 @@ function castPartnerCleanse(world: SimWorld, sink: EventSink, team: number, id: 
   cleared += cleanseSlows(world, target);
   cleared += cleanseCc(world, sink, target);
   cleared += cleanseOt(world, sink, target);
+  disperseMinions(s, sink, team, id);
   usePress(s, team, Press.cleanse);
   sink.emit(id, SimEventKind.cleanse, { element: kindOf(s, id), team, cleared, target, boost: 1 });
 }

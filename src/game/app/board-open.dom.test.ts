@@ -9,7 +9,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => h.webgl }));
-vi.mock('./board-run', () => ({ newBoardRun: (seed: number) => ({ boardSeed: seed }) }));
 vi.mock('../boot/phaser-config', () => ({
   createGame: (host: HTMLElement, ...args: unknown[]) => {
     if (h.fail) return Promise.reject(h.fail);
@@ -19,6 +18,7 @@ vi.mock('../boot/phaser-config', () => ({
 }));
 
 import { launchBoard, openBoard } from './board-open';
+import { newBoardRun, saveBoardRun } from './board-run';
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
@@ -26,6 +26,7 @@ const settle = async (): Promise<void> => {
 let battle: HTMLElement;
 
 beforeEach(() => {
+  localStorage.clear();
   h.webgl = true;
   h.created.length = 0;
   h.fail = undefined;
@@ -45,7 +46,20 @@ describe('openBoard', () => {
     expect(battle.children).toHaveLength(1);
     expect(battle.firstElementChild?.id).toBe('game');
     expect(h.created[0]?.host).toBe(battle.firstElementChild);
-    expect(h.created[0]?.args[2]).toEqual({ boardSeed: 42 });
+    expect(h.created[0]?.args[2]).toMatchObject({ seed: 42, state: { round: 1 } });
+  });
+
+  it('resumes a saved unfinished game, unless asked for a fresh one', async () => {
+    const saved = newBoardRun(9);
+    saved.state.round = 3;
+    saveBoardRun(localStorage, saved);
+    await openBoard(battle, 42);
+    expect(h.created[0]?.args[2]).toMatchObject({ seed: 9, resumed: true, state: { round: 3 } });
+    await openBoard(battle, 42, true);
+    expect(h.created[1]?.args[2]).toMatchObject({ seed: 42, state: { round: 1 } });
+    launchBoard(battle, 43, { forceNoWebgl: false, fresh: true, current: () => true, onGame: vi.fn() });
+    await settle();
+    expect(h.created[2]?.args[2]).toMatchObject({ seed: 43 });
   });
 });
 

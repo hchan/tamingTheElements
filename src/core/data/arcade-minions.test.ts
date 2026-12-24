@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  MINION_CAP_PER_TEAM, MINION_HP, MINION_LIFE_TICKS, MINION_SUMMON_COST, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND,
-  canSummonMinion, minionExpired, minionExpiryTick, minionUpkeepAt,
+  MINION_CAP_PER_TEAM, MINION_HP, MINION_LIFE_TICKS, MINION_SUMMON_COST,
+  canSummonMinion, minionExpired, minionExpiryTick,
   MINIONS_ENABLED, MINIONS_DEFAULT, MINION_HERO_ROWS, MINION_ROWS, NO_MINIONS, type MinionRow,
 } from './arcade-minions';
 import { TrapKind } from './arcade-traps';
@@ -20,20 +20,13 @@ describe('temporary minion helpers', () => {
     expect(canSummonMinion(MINION_CAP_PER_TEAM, MINION_SUMMON_COST)).toBe(false);
     expect(canSummonMinion(0, MINION_SUMMON_COST - 1)).toBe(false);
   });
-
-  it('drains upkeep per live minion only on interval ticks', () => {
-    expect(minionUpkeepAt(2, MINION_UPKEEP_INTERVAL_TICKS)).toBe(2 * MINION_UPKEEP_PER_SECOND);
-    expect(minionUpkeepAt(2, MINION_UPKEEP_INTERVAL_TICKS + 1)).toBe(0);
-    expect(minionUpkeepAt(0, MINION_UPKEEP_INTERVAL_TICKS)).toBe(0);
-    expect(minionUpkeepAt(2, 0)).toBe(0);
-  });
 });
 
 describe('minion foundation rows (dark)', () => {
-  it('adds TrapKind.minion as 6 and ships the flag off with no hero rows', () => {
+  it('adds TrapKind.minion as 6 and ships the flag off with only wispera mapped to a row', () => {
     expect(TrapKind.minion).toBe(6);
     expect(MINIONS_ENABLED).toBe(false);
-    expect(Object.keys(MINION_HERO_ROWS)).toHaveLength(0);
+    expect(MINION_HERO_ROWS).toEqual({ wispera: 2 });
     expect(MINIONS_DEFAULT).toBe(NO_MINIONS);
   });
 

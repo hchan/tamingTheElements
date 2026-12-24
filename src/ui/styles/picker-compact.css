@@ -41,6 +41,27 @@
   flex-wrap: nowrap;
   gap: 3px;
 }
+/* The Board toggle's control column: the checkbox, then its description. It shares the Arena row, so the text must fit one line at 1280
+   (two lines pushed the 2v2 partner slot under the Fight bar at 1280x720). */
+#menu #arcadePick .vsOptGrid .vsBoardBody {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+  font-size: max(14px, 0.68em);
+  line-height: 1.2;
+}
+#menu #arcadePick .vsOptGrid .vsBoardBody input {
+  flex: none;
+}
+/* Board ticked: the choices it ignores are off (their buttons disabled; the stacks, grid and panel inert) and dimmed. */
+#menu #arcadePick .vsOptGrid .vsControl[data-locked] > label,
+#menu #arcadePick .vsOptGrid .vsControl[data-locked] .vsSegment,
+#menu #arcadePick .vsStage > [inert],
+#menu #arcadePick .vsRandom:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 #menu #arcadePick .vsFieldset > .vsStage {
   order: 6;
 }

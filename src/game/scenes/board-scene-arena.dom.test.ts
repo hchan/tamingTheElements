@@ -12,7 +12,7 @@ vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: vi.fn() }));
 import type { Board } from './Board';
 import { contestFor, make } from './board-scene-testkit';
 import type { ArenaLaunch } from './launch';
-import { newBoardRun, playMove, type BoardRun } from '../app/board-run';
+import { loadBoardRun, newBoardRun, playMove, type BoardRun } from '../app/board-run';
 import { AI_BEAT_MS } from '../app/board-ai-turn';
 import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Move, type Piece } from '../../core';
@@ -107,7 +107,7 @@ describe('Board scene fight in the Arena', () => {
     expect(m.plugin.wake).toHaveBeenCalledTimes(1);
     expect(document.querySelectorAll('#liveRegion')).toHaveLength(1);
     expect(m.run.fights).toBe(1);
-    expect(cardOf(m.addText)).toContain(`${named(mine.hero.id)} has 33 health left`);
+    expect(cardOf(m.addText)).toContain(`${named(mine.hero.id)} has ${String(mine.hp)} health left`); // board health, not the Arena's 33
     m.scene.shutdown();
   });
 
@@ -149,7 +149,7 @@ describe('Board scene fight in the Arena', () => {
     expect(m.run.fights).toBe(1);
     expect(pieceIds(run)).toContain(mine.id);
     expect(pieceIds(run)).not.toContain(theirs.id);
-    expect(cardOf(m.addText)).toContain(`${named(mine.hero.id)} has 21 health left`);
+    expect(cardOf(m.addText)).toContain(`${named(mine.hero.id)} has ${String(mine.hp)} health left`);
     m.scene.shutdown();
   });
 
@@ -170,7 +170,7 @@ describe('Board scene fight in the Arena', () => {
 
   it('counts Give up as a loss for the player, once, with no Restart to re-roll the contest', async () => {
     const m = onArena(newBoardRun(1));
-    const { mine } = playerAttacks(m);
+    const { mine, theirs } = playerAttacks(m);
     const launch = await m.launched();
     expect(launch.onRestart).toBeUndefined();
     seeHealth(launch, 90, 10);
@@ -180,7 +180,7 @@ describe('Board scene fight in the Arena', () => {
     expect(m.plugin.wake).toHaveBeenCalledTimes(1);
     expect(m.run.fights).toBe(1);
     expect(pieceIds(m.run)).not.toContain(mine.id);
-    expect(cardOf(m.addText)).toContain('10 health left');
+    expect(cardOf(m.addText)).toContain(`has ${String(theirs.hp)} health left`);
     m.scene.shutdown();
   });
 
@@ -191,7 +191,7 @@ describe('Board scene fight in the Arena', () => {
     m.events.emit('destroy');
     await flush();
     expect(m.run.fights).toBe(0);
-    expect(localStorage.getItem('tte.board.v1')).toBeNull();
+    expect(loadBoardRun(localStorage)).toMatchObject({ fights: 0, state: { turn: 0 } }); // saved before the fight
     expect(document.querySelectorAll('#liveRegion, #liveRegionAssertive')).toHaveLength(0);
   });
 
@@ -210,9 +210,9 @@ describe('Board scene fight in the Arena', () => {
     expect(m.run.state.turn).toBe(1);
     offerContest(m.run);
     m.scene.update(1000);
-    m.scene.update(7000); // the card times out
-    m.scene.update(8000);
-    m.scene.update(8000 + AI_BEAT_MS);
+    m.scene.update(9100); // the card times out
+    m.scene.update(9200);
+    m.scene.update(9200 + AI_BEAT_MS);
     const second = await m.launched(2);
     seeHealth(second, 0, 12);
     second.onEnd?.({ winner: 1 } as never);

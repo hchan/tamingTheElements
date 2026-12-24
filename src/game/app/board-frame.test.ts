@@ -143,29 +143,63 @@ describe('frameStep', () => {
   });
 
   describe('concede', () => {
-    it('Backspace ends the run for the side to move with a concede line', () => {
+    const tap = (m: BoardFrameModel, nowMs: number, keys: string[], buttons: number[] = []) =>
+      frameStep(m, { ...base, held: [], pressed: keys, nowMs, pad: { pressed: buttons } });
+    const ASK = 'Press Backspace again to give up.';
+
+    it('the first Backspace only asks; a second press ends the run for the side to move', () => {
       const m = model(0, 0);
       const side = m.run.state.turn;
-      const r = frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 0 });
-      expect(m.run.state.endedBy).not.toBeNull();
+      const asked = tap(m, 0, ['Backspace']);
+      expect(m.run.state.endedBy).toBeNull();
+      expect(asked.line).toBe(ASK);
+      expect(asked.urgent).toBe(true);
+      const r = tap(m, 3999, ['Backspace']);
+      expect(m.run.state.endedBy).toBe('concede');
       expect(m.run.state.winner).toBe(side === 0 ? 1 : 0);
       expect(r.line).toBe(side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.');
       expect(r.items.length).toBeGreaterThanOrEqual(m.run.state.pieces.length);
     });
 
-    it('pad button 8 ends the run', () => {
+    it('pad Select asks by its own name, then ends the run', () => {
       const m = model(0, 0);
-      frameStep(m, { ...base, held: [], pressed: [], nowMs: 0, pad: { pressed: [8] } });
-      expect(m.run.state.endedBy).not.toBeNull();
+      expect(tap(m, 0, [], [8]).line).toBe('Press Select again to give up.');
+      expect(m.run.state.endedBy).toBeNull();
+      tap(m, 100, [], [8]);
+      expect(m.run.state.endedBy).toBe('concede');
+    });
+
+    it('the question lapses after 4 seconds, and says so', () => {
+      const m = model(0, 0);
+      tap(m, 0, ['Backspace']);
+      expect(tap(m, 3999, []).line).toBeUndefined();
+      expect(tap(m, 4000, []).line).toBe('Give up cancelled.');
+      expect(tap(m, 4001, ['Backspace']).line).toBe(ASK);
+      expect(m.run.state.endedBy).toBeNull();
+    });
+
+    it.each([
+      ['a cursor step', { held: ['ArrowRight'], pressed: [] }],
+      ['confirm', { held: [], pressed: ['Enter'] }],
+      ['cancel', { held: [], pressed: ['Escape'] }],
+      ['reach', { held: [], pressed: ['KeyR'] }],
+      ['a pad stick step', { held: [], pressed: [], pad: { pressed: [], axes: [1, 0] as [number, number] } }],
+    ])('%s drops the question', (_, other) => {
+      const m = model(0, 0);
+      tap(m, 0, ['Backspace']);
+      frameStep(m, { ...base, ...other, nowMs: 100 });
+      expect(tap(m, 200, ['Backspace']).line).toBe(ASK);
+      expect(m.run.state.endedBy).toBeNull();
     });
 
     it('does nothing on an already ended run', () => {
       const m = model(0, 0);
-      frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 0 });
+      tap(m, 0, ['Backspace']);
+      tap(m, 1, ['Backspace']);
       const winner = m.run.state.winner;
       m.run.state.turn = m.run.state.turn === 0 ? 1 : 0; // a second concede would otherwise flip the winner
-      const r = frameStep(m, { ...base, held: [], pressed: ['Backspace'], nowMs: 10 });
-      expect(r.line).toBeUndefined();
+      expect(tap(m, 10, ['Backspace']).line).toBeUndefined();
+      expect(tap(m, 20, ['Backspace']).line).toBeUndefined();
       expect(m.run.state.winner).toBe(winner);
     });
   });

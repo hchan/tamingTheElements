@@ -12,7 +12,11 @@ export type BoardLineEvent =
   | { readonly kind: 'nexus-hold'; readonly turns: number }
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
   | { readonly kind: 'tie' }
+  | { readonly kind: 'fight-won'; readonly winner: string; readonly loser: string; readonly health: number }
+  | { readonly kind: 'resumed'; readonly round: number; readonly yours: boolean }
   | { readonly kind: 'concede'; readonly side: 0 | 1 }
+  | { readonly kind: 'concede-ask'; readonly by: 'Backspace' | 'Select' }
+  | { readonly kind: 'concede-drop' }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function heroName(id: string): string {
@@ -56,8 +60,16 @@ export function boardLine(e: BoardLineEvent): string {
     }
     case 'concede':
       return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
+    case 'concede-ask':
+      return `Press ${e.by} again to give up.`;
+    case 'concede-drop':
+      return 'Give up cancelled.';
     case 'tie':
-      return 'Draw at the round limit, equal health.';
+      return 'Draw at the round limit, both teams have equal total health.';
+    case 'fight-won':
+      return `${heroName(e.winner)} beats ${heroName(e.loser)}, ${String(Math.ceil(e.health))} health left.`;
+    case 'resumed':
+      return `Game resumed, round ${String(e.round)}. ${e.yours ? 'Your' : "The computer's"} turn.`;
     case 'win': {
       const side = e.winner === 0 ? 'Player one' : 'Player two';
       if (e.endedBy === 'wipe') return `${side} wins by wiping out the other team.`;
