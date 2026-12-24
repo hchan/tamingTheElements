@@ -62,6 +62,7 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
     expect(elementIntro()).toBe("One extra button, set by the hero's element. Always ready on its own cooldown.");
     expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit. You cannot walk until it wears off.');
     expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
+    expect(statusText('NO SNAG')).toBe('Rope-proof for a short while after being snagged, so you cannot be roped again yet.');
   });
 
   it('keeps the Guide cards on the no-magic names, numbers and words', () => {
@@ -87,6 +88,10 @@ describe('Help and Guide with the magic switch on', () => {
   it('shows a Freeze root under FREEZE, not SNAGGED', () => {
     expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit or a Freeze. You cannot walk until it wears off.');
     expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
+  });
+
+  it('says NO SNAG also follows a Freeze', () => {
+    expect(statusText('NO SNAG')).toBe('Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.');
   });
 
   it('has one Freeze description for the tooltip, the Guide card and the Help row', () => {

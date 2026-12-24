@@ -339,7 +339,7 @@ export function statusWordCards(magic: boolean = MAGIC_ENABLED): readonly Status
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
     { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
-    { word: 'NO SNAG', hostile: false, text: 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
+    { word: 'NO SNAG', hostile: false, text: magic ? 'Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.' : 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
     { word: 'GUARD', hostile: false, text: 'You are holding your guard up, which stops a throw from grabbing you.' },
     { word: 'SAFE', hostile: false, text: 'Briefly untouchable: no damage lands on you until it ends.' },

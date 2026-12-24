@@ -54,6 +54,8 @@ export interface DefenceState {
   /** Rope segments drawn behind the fighter (far half) and over it (near half) on the last frame. */
   readonly rootBack: number;
   readonly rootFront: number;
+  /** Fighters drawn with a Freeze's frost instead of a rope on the last frame. */
+  readonly frosts: number;
   readonly bars: readonly number[];
   /** Projectiles seen on the last tick (trailed unless motion is reduced). */
   readonly projectiles: number;
@@ -103,7 +105,7 @@ export function mountDefenceView(
   const dash = new DashGhosts(scene, GHOST_DEPTH);
   const trails = createDefenceTrail();
   const teamColor = [GUARD_COLOR, GUARD_COLOR];
-  const drawn: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
+  const drawn: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0, frosts: 0 };
   // Centre and half size of entity `id` (a fighter in play or a live projectile) this tick into `pt`; false when gone.
   const { pt, at, teamOf } = createLocator(view);
 
@@ -150,7 +152,7 @@ export function mountDefenceView(
     const { x: bx, y: by, w, h } = drawnBox(img, fighterBox);
     const cx = bx + w / 2;
     const slot = c.id & (SLOTS - 1);
-    drawRoot(ropeBack, over, rootSince, slot, ar.rooted(c.id), tick, { cx, by, w, h }, reduced, highContrast, drawn);
+    drawRoot(ropeBack, over, rootSince, slot, ar.rooted(c.id), tick, { cx, by, w, h }, reduced, highContrast, drawn, fx.frozen(c.id));
     drawHealLayer(over, heal, c.id, now(), ar.rooted(c.id) || ar.stunned(c.id), { cx, by, w, h }, reduced, highContrast);
     drawGuardCues(over, ar, c.id, cx, by, w, h, highContrast, drawn);
   };
@@ -189,7 +191,7 @@ export function mountDefenceView(
   }
 
   const state = (): DefenceState => ({
-    ghosts: drawn.ghosts, trails: drawn.trails, shields: drawn.shields, roots: drawn.roots, rootBack: drawn.rootBack, rootFront: drawn.rootFront,
+    ghosts: drawn.ghosts, trails: drawn.trails, shields: drawn.shields, roots: drawn.roots, rootBack: drawn.rootBack, rootFront: drawn.rootFront, frosts: drawn.frosts,
     bars: drawnBars(drawn), projectiles: drawn.projectiles, sparks: sparks.live, rings: rings.live, pops: pops.words(),
     heals: heal.drawn.pulses, healMotes: heal.drawn.motes, frozenRims: heal.drawn.rims,
   });

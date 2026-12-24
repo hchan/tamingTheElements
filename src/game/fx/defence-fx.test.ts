@@ -6,7 +6,7 @@ import { announcementsFor } from '../a11y/announcer';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
   FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
-  popRise, progress, ringRadius, ROOTED_WORD, ROLL_COLOR, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
+  FREEZE_WORD, ICE_COLOR, popRise, progress, ringRadius, ROOTED_WORD, ROLL_COLOR, ROPE_COLOR, SUPER_JUMP_COLOR, type DefenceSink,
 } from './defence-fx';
 
 const hex = (c: number): string => c.toString(16);
@@ -259,9 +259,9 @@ describe('DefenceFx: a Freeze is announced once', () => {
   };
   const rope = [`ring1:${hex(ROPE_COLOR)}`, `pop1:${ROOTED_WORD}:${hex(ROPE_COLOR)}`];
 
-  it('keeps the ring and word but says no second "rooted"; the announcer line is the only one', () => {
+  it('gives an icy ring and word but says no "rooted" of its own; the announcer line is the only one', () => {
     const events = freezeEvents();
-    expect(run(events, true)).toEqual(rope);
+    expect(run(events, true)).toEqual([`ring1:${hex(ICE_COLOR)}`, `pop1:${FREEZE_WORD}:${hex(ICE_COLOR)}`]);
     const spoken = announcementsFor(events, (id) => id, () => undefined, () => undefined, true).map((a) => a.text);
     expect(spoken.filter((t) => /rooted/.test(t))).toEqual(['Your Freeze: foe rooted.']);
   });

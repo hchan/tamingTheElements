@@ -24,12 +24,20 @@ export class FreezeRoots {
 
   /** Records each new or ended root of one tick's batch. */
   consume(events: readonly SimEvent[]): void {
-    for (const e of events) {
-      if (e.kind !== SimEventKind.snag || e['reason'] === SnagEvent.guarded) continue; // a guarded rope leaves a standing root alone
-      const id = e['id'] ?? -1;
-      if (e['reason'] === SnagEvent.rooted && this.magic() && isFreezeRoot(e, events)) this.frozen.add(id);
-      else this.frozen.delete(id);
+    for (const e of events) this.record(e, events);
+  }
+
+  /** Records one event of the batch `events`; true when it starts or ends a Freeze root (so it is no rope's doing). */
+  record(e: SimEvent, events: readonly SimEvent[]): boolean {
+    if (e.kind !== SimEventKind.snag || e['reason'] === SnagEvent.guarded) return false; // a guarded rope leaves a standing root alone
+    const id = e['id'] ?? -1;
+    const rooted = e['reason'] === SnagEvent.rooted;
+    if (rooted && this.magic() && isFreezeRoot(e, events)) {
+      this.frozen.add(id);
+      return true;
     }
+    const ended = this.frozen.delete(id);
+    return ended && !rooted; // a rope that takes over is a rope
   }
 
   /** Whether hero `id`'s latest root is a Freeze (read it only while the hero is rooted). */
