@@ -1,6 +1,6 @@
 import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
-import { MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView } from '@core/index';
+import { MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { localSideOf, teamFor } from '../platform/local-side';
@@ -8,6 +8,7 @@ import { mute } from './grim-fx';
 import { TRAP_DECAL_R, paintTrap } from './trap-paint';
 import { slimeBurstLatched } from './bloat-slime-paint';
 import { mountTrapLifePips } from './trap-life-pips';
+import { mountSwarmEnds } from './mote-swarm-end';
 import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
 
 /**
@@ -29,6 +30,13 @@ function paintGhost(g: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Gra
   paintTrap(g, glow, kind, x, y, { ...phase, urgency }, 1, TRAP_COLORS[kind] ?? 0xffffff, undefined, owner, !douse);
 }
 const LABEL_PX = 15;
+/** The Mote Swarm's arming words lie where the motes and other overlays do, so they get a backing, above the swarm's front layer. */
+const SWARM_LABEL_DEPTH = 2.05;
+const SWARM_BACKING = '#0a0806e6';
+
+function backLabel(t: Phaser.GameObjects.Text, backed: boolean): void {
+  t.setBackgroundColor(backed ? SWARM_BACKING : '').setPadding(backed ? 8 : 0, backed ? 3 : 0).setDepth(backed ? SWARM_LABEL_DEPTH : DEPTH + 0.05);
+}
 
 export interface TrapMarker {
   readonly kind: number;
@@ -49,10 +57,12 @@ export function trapState(arena: Phaser.Scene): readonly TrapMarker[] | undefine
   return states.get(arena)?.();
 }
 
-export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, hud?: Phaser.Scene): void {
+/** Returns the feed for the sim's events: a Mote Swarm that ends shows how it went (mote-swarm-end.ts). */
+export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, hud?: Phaser.Scene): (events: readonly SimEvent[]) => void {
   if (hud) mountTrapLifePips(arena, hud, view, reduceMotion);
   let parts: { g: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; labels: Phaser.GameObjects.Text[] } | undefined;
   let markers: TrapMarker[] = [];
+  const backed: boolean[] = [];
   const slimeLife: number[] = [];
   const slimeBurst: boolean[] = [];
 
@@ -119,7 +129,10 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
       }
       const t = label(i);
       if (t.text !== words) t.setText(words);
-      t.setPosition(labelX(cx, t.displayWidth, pf.x, pf.x + pf.w), cy - TRAP_DECAL_R * 0.6 - 8).setAlpha(alpha * 0.85).setVisible(armLeft > 0); // words only while it arms: the armed trap reads by its art and range ring
+      const swarm = kind === TrapKind.minion;
+      if ((backed[i] ?? false) !== swarm) backLabel(t, swarm);
+      backed[i] = swarm;
+      t.setPosition(labelX(cx, t.displayWidth, pf.x, pf.x + pf.w), cy - TRAP_DECAL_R * 0.6 - 8).setAlpha(swarm ? 1 : alpha * 0.85).setVisible(armLeft > 0); // words only while it arms: the armed trap reads by its art and range ring
       if (armLeft > 0) {
         drawnL = Math.min(drawnL, t.x - t.displayWidth / 2);
         drawnR = Math.max(drawnR, t.x + t.displayWidth / 2);
@@ -136,8 +149,10 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
     // labels is sparse (a slot's text is made on first live use, so an empty slot 0 before a live slot 1 leaves a hole): skip holes.
     parts?.labels.forEach((t) => { t.destroy(); });
     parts = undefined;
+    backed.length = 0;
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);
   states.set(arena, () => markers);
+  return mountSwarmEnds(arena, view, reduceMotion);
 }

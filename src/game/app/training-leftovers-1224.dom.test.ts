@@ -1,0 +1,117 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ARCADE_TEAM_BASE, ArcadeT, Cmd, superOf, WEATHER_CHARGE_FULL, WEATHER_TICKS } from '../../core';
+import { closeTraining, INTRO_TICKS, openTraining } from './training-page-testkit';
+import { superFrameData } from './training-frame-data';
+import { frameDataText } from './training-panel-model';
+import { createPauseDialog } from '../a11y/pause-dialog';
+
+/** What the training-mode-truth-check-1224 play-test left open. */
+vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
+vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
+vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: () => undefined }));
+vi.mock('../fx/hitbox-overlay', () => ({ mountHitboxOverlay: () => undefined }));
+
+afterEach(closeTraining);
+
+describe('Training: a combo that is over reads differently from a live one', () => {
+  it('says "Combo over" once the hits stop', async () => {
+    const t = await openTraining();
+    t.run(INTRO_TICKS);
+    const hits = (): number => t.fight().view.arcade()?.comboHits[0] ?? 0;
+    t.fightFor(900, () => hits() > 0);
+    expect(t.text('combo')).toMatch(/^Combo: \d+ hits?, /);
+    const live = t.text('combo');
+    t.run(200);
+    expect(hits()).toBe(0);
+    expect(t.text('combo')).toBe(live.replace('Combo:', 'Combo over:'));
+  });
+});
+
+describe("Training: Player 2's input column", () => {
+  const column = (page: HTMLElement): HTMLElement => page.querySelector('#inputList2')?.parentElement as HTMLElement;
+  const rows = (page: HTMLElement): string[] => [...page.querySelectorAll<HTMLElement>('#inputList2 li')].map((li) => li.getAttribute('aria-label') ?? '');
+
+  it('is hidden while the dummy presses nothing and shows its presses once it does', async () => {
+    const t = await openTraining();
+    t.run(INTRO_TICKS);
+    await vi.waitFor(() => { expect(t.page.root.querySelector('#inputList1 li')).not.toBeNull(); });
+    expect(column(t.page.root).hidden).toBe(true);
+    t.choose('dummyMode', 'dummyMode', 'Dummy: Guard');
+    t.run(2);
+    await vi.waitFor(() => { expect(rows(t.page.root)[0]).toMatch(/^guard, /); });
+    expect(column(t.page.root).hidden).toBe(false);
+  });
+});
+
+describe('Training: a clip recorded across a pause', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const ticks = (text: string): number => Number(/(\d+)f/.exec(text)?.[1] ?? 0);
+
+  it('counts no time while the pause dialog is open or the tab is hidden', async () => {
+    const t = await openTraining();
+    const dialog = createPauseDialog({ onPause: () => undefined, onResume: () => undefined });
+    const tab = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    t.click('clipRecord');
+    await new Promise((r) => { setTimeout(r, 100); });
+    dialog.open();
+    await new Promise((r) => { setTimeout(r, 400); });
+    dialog.close();
+    tab.mockReturnValue(true);
+    await new Promise((r) => { setTimeout(r, 400); });
+    t.click('clipStop');
+    // 100 ms of play is 5 ticks; the 800 ms paused would add 40.
+    expect(ticks(t.text('clipStatus'))).toBeGreaterThan(0);
+    expect(ticks(t.text('clipStatus'))).toBeLessThan(20);
+    tab.mockRestore();
+    dialog.destroy();
+  });
+});
+
+describe('Training: Playback with no clip', () => {
+  it('says there is no clip until one is recorded, and again after Clear', async () => {
+    const t = await openTraining();
+    t.choose('dummyMode', 'dummyMode', 'Dummy: Playback');
+    expect(t.text('dummyMode')).toBe('Dummy: Playback (no clip yet: record one)');
+    t.click('clipRecord');
+    await new Promise((r) => { setTimeout(r, 100); });
+    t.click('clipStop');
+    expect(t.text('dummyMode')).toBe('Dummy: Playback');
+    t.click('clipClear');
+    expect(t.text('dummyMode')).toBe('Dummy: Playback (no clip yet: record one)');
+  });
+});
+
+describe('Training: "Last move" names the Super and weather casts', () => {
+  it('reports a Super with its own name and active time', async () => {
+    const t = await openTraining();
+    t.click('infiniteMeter');
+    t.run(INTRO_TICKS);
+    t.run(1, Cmd.super);
+    const spec = superOf('sindarosa');
+    expect(t.text('frameData')).toBe(`${spec.name}: Startup n/a / Active ${String(spec.active)}f / Recovery 0f (total ${String(spec.active)}f)`);
+  });
+
+  it('a tide Super has no fixed length, so active and total say n/a', () => {
+    expect(frameDataText(superFrameData('curomo'))).toBe('Startup n/a / Active n/a / Recovery 0f (total n/a)');
+  });
+
+  it('reports a weather cast with how long the weather lasts', async () => {
+    const t = await openTraining();
+    t.run(INTRO_TICKS);
+    t.fight().world.state.arcade[ARCADE_TEAM_BASE + ArcadeT.weatherCharge] = WEATHER_CHARGE_FULL;
+    t.run(1);
+    expect(t.text('frameData')).toBe('Last move: none');
+    t.run(1, Cmd.weather);
+    expect(t.text('frameData')).toMatch(new RegExp(`^\\w+ weather: Startup n/a / Active ${String(WEATHER_TICKS)}f / Recovery n/a \\(total n/a\\)$`));
+  });
+
+  it('has no melee Charge to report: both Training fighters are ranged', async () => {
+    const t = await openTraining();
+    t.run(1);
+    const ar = t.fight().view.arcade();
+    const charge: (number | undefined)[] = [];
+    t.fight().view.forEachCharacter((c) => { charge.push(ar?.chargeIn(c.id)); });
+    expect(charge).toEqual([-1, -1]);
+  });
+});

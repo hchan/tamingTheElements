@@ -119,6 +119,8 @@ describe('replay viewer screen', () => {
     pb?.onStatus(status({ tick: 4 }));
     expect($('inputList1').textContent).toBe('→ A×2·×2');
     expect($('inputList2').textContent).toBe('→×4');
+    // The columns hang from the control bar, so they cannot cover "Choose File" (e2e: replay-input-display).
+    expect($(INPUT_DISPLAY_ID).parentElement).toBe($('replayFile').parentElement);
     const toggle = $('replayInputs');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     toggle.click();
@@ -175,7 +177,7 @@ describe('replay viewer screen', () => {
   it('refuses a replay from another sim version', async () => {
     mount();
     await chooseFile(JSON.stringify(replayOf(SIM_VERSION - 1)));
-    expect($(REPLAY_STATUS_ID).textContent).toBe(`Replay is for simVersion ${String(SIM_VERSION - 1)}; this build is ${String(SIM_VERSION)}.`);
+    expect($(REPLAY_STATUS_ID).textContent).toBe(`This replay is from a different version of the game, so it cannot be played (replay version ${String(SIM_VERSION - 1)}, game version ${String(SIM_VERSION)}).`);
     expect(h.created).toHaveLength(0);
   });
 

@@ -26,7 +26,9 @@ export function decodeShareText(text: string): ShareDecode {
   try {
     const bin = atob(t.slice(SHARE_PREFIX.length).replace(/\s+/g, ''));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    return { ok: true, json: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+    const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    JSON.parse(json); // text that was cut short decodes but is no longer whole
+    return { ok: true, json };
   } catch {
     return { ok: false, message: 'Replay text is damaged.' };
   }
@@ -50,4 +52,24 @@ export function readShareLink(hash: string): ShareDecode | undefined {
   if (value === null) return undefined;
   // URLSearchParams reads a literal + as a space; base64 has no spaces, so restore it.
   return decodeShareText(value.replace(/ /g, '+'));
+}
+
+/** Why a replay is refused, in the player's words. A replay from another game version says that, whatever tripped first. */
+export function replayRefusal(message: string, candidate: unknown, current: number): string {
+  const v = (candidate as { header?: { simVersion?: unknown } } | null | undefined)?.header?.simVersion;
+  if (typeof v === 'number' && Number.isInteger(v) && v !== current) {
+    return `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(current)}).`;
+  }
+  return message.includes('command bits') ? 'The replay contains inputs this game does not allow.' : message;
+}
+
+/** `replayRefusal` for replay text that has not been parsed yet. */
+export function replayTextRefusal(message: string, json: string, current: number): string {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch {
+    return message;
+  }
+  return replayRefusal(message, raw, current);
 }

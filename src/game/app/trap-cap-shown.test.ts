@@ -26,12 +26,12 @@ function duel(hero: CharacterId): SimWorld {
 }
 
 /** The Trap box's words for the hero with the cooldown cleared, and the live count the sim reports. */
-function box(w: SimWorld, hero: string): { note: string; count: number } {
+function box(w: SimWorld, hero: string): { note: string; count: number; disabled: boolean } {
   w.state.arcade[ArcadeE.trapReadyAt + 0 * ARCADE_E] = 0;
   const bar = createRenderView(w).actionBar(0);
   if (!bar?.trap) throw new Error('no trap');
-  const note = buildSlots(bar, DEFAULT_KEY_LABELS, { ...arc, hero }).find((s) => s.kind === 'trap')?.note ?? '';
-  return { note, count: bar.trap.count };
+  const slot = buildSlots(bar, DEFAULT_KEY_LABELS, { ...arc, hero }).find((s) => s.kind === 'trap');
+  return { note: slot?.note ?? '', count: bar.trap.count, disabled: slot?.disabled === true };
 }
 
 /** Presses Trap at fresh spots until the count stops rising. Well inside the arming time, so nothing fires. */
@@ -51,10 +51,12 @@ describe('the Trap box cap matches the sim', () => {
   it.each(CHARACTERS.map((c) => c.id))('%s', (hero) => {
     const w = duel(hero);
     const before = box(w, hero).note;
+    expect(box(w, hero).disabled).toBe(false);
     const planted = plantAll(w, hero);
     expect(planted).toBeGreaterThan(0);
     expect(before).toMatch(new RegExp(` 0/${String(planted)}$`));
     expect(box(w, hero).note).toMatch(/ full$/);
+    expect(box(w, hero).disabled).toBe(true);
   });
 
   it('a hero limited to one reads full while the team already has a trap out', () => {
@@ -66,5 +68,15 @@ describe('the Trap box cap matches the sim', () => {
     for (const hero of ['pax', 'lavax', 'rokcore']) {
       expect(buildSlots({ ...bar, trap }, DEFAULT_KEY_LABELS, { ...arc, hero }).find((s) => s.kind === 'trap')?.note, hero).toMatch(/ full$/);
     }
+  });
+
+  it('a full box that is still cooling shows its countdown, not the greyed look', () => {
+    const w = duel('pax' as CharacterId);
+    plantAll(w, 'pax');
+    const bar = createRenderView(w).actionBar(0);
+    if (!bar?.trap) throw new Error('no trap');
+    const slot = buildSlots({ ...bar, trap: { ...bar.trap, readyTick: bar.tick + 100 } }, DEFAULT_KEY_LABELS, { ...arc, hero: 'pax' }).find((s) => s.kind === 'trap');
+    expect(slot?.note).toMatch(/ 2s$/);
+    expect(slot?.disabled).toBe(false);
   });
 });

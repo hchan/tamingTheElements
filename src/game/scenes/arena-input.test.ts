@@ -1,3 +1,4 @@
+import { Cmd } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
 import type { RenderView, SimWorld } from '@core/index';
 
@@ -40,6 +41,7 @@ vi.mock('@core/index', () => ({
   benchRows: (_w: unknown, team: number) => { benchTeams.push(team); return []; },
   flagsFromBits: (bits: number) => ({ withMagic: bits === 1, yAssist: false }),
   World: { flags: 0 },
+  Cmd: { super: 8, trap: 64 },
 }));
 
 vi.stubGlobal('window', { location: { search: '' } });
@@ -100,7 +102,7 @@ describe('mountArenaInput cleanups', () => {
 describe('mountArenaInput local two-player refusal lines', () => {
   const noteSwap = vi.fn();
   const noteAction = vi.fn();
-  function pressAsPlayerTwo(flags: number): void {
+  function pressAsPlayerTwo(flags: number, action = 8): void {
     agents.length = 0;
     noteSwap.mockClear();
     noteAction.mockClear();
@@ -115,7 +117,7 @@ describe('mountArenaInput local two-player refusal lines', () => {
     });
     const p2 = agents.find((a) => a.cheatsEnabled === false && a.clock === undefined);
     p2?.onSwap?.(4);
-    p2?.onAction?.(8);
+    p2?.onAction?.(action);
   }
 
   it('routes the presses of Player 2 as team 1 in a match with magic', () => {
@@ -127,5 +129,10 @@ describe('mountArenaInput local two-player refusal lines', () => {
     pressAsPlayerTwo(0);
     expect(noteSwap).not.toHaveBeenCalled();
     expect(noteAction).not.toHaveBeenCalled();
+  });
+  it('tells Player 2 about a Trap press with magic off too, and only the Trap bit', () => {
+    pressAsPlayerTwo(0, Cmd.trap | Cmd.super);
+    expect(noteAction).toHaveBeenCalledWith(Cmd.trap, false, 1);
+    expect(noteSwap).not.toHaveBeenCalled();
   });
 });

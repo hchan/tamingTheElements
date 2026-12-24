@@ -83,7 +83,7 @@ const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownT
     arcade: () =>
       f.arcade === false
         ? undefined
-        : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false, roll: () => f.roll ?? false },
+        : { weather: 0, weatherLeft: 0, weatherCharge: [0, 0], active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false, superJump: () => f.superJump ?? false, roll: () => f.roll ?? false },
   });
 
 describe('Dash and Guard frame data', () => {
@@ -122,7 +122,7 @@ describe('slots beyond team 0', () => {
         asked.push(team);
         return { abilities: [] };
       },
-      arcade: () => ({ active: () => 5, dashIn: () => (asked.length > 1 ? 30 : 0), guarding: () => false }),
+      arcade: () => ({ weather: 0, weatherLeft: 0, weatherCharge: [0, 0], active: () => 5, dashIn: () => (asked.length > 1 ? 30 : 0), guarding: () => false }),
     });
     const t = new LastCastTracker(1);
     t.poll(view);
@@ -233,7 +233,7 @@ describe('Elemental and Trap casts', () => {
   ) =>
     asView({
       actionBar: () => ({ abilities: [], elemental: el, trap }),
-      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+      arcade: () => ({ weather: 0, weatherLeft: 0, weatherCharge: [0, 0], active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
     });
   const ember = (readyTick: number, activeUntil: number) => ({ name: 'Ember', readyTick, cooldownTicks: 1000, activeUntil });
   it('reports an elemental cast with the buff as active', () => {
@@ -262,7 +262,7 @@ describe('Run casts', () => {
   const runView = (id: number, run: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number }) =>
     asView({
       actionBar: () => ({ abilities: [], run }),
-      arcade: () => ({ active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
+      arcade: () => ({ weather: 0, weatherLeft: 0, weatherCharge: [0, 0], active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
     });
   it('reports a Run Away start with the run as active', () => {
     const t = new LastCastTracker();
