@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and exits 75 at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) exits 75 with `cpu-slot: wait timed out after N s, command NOT run` and runs nothing else (no fallback; tools/ci/cpu-fallback.ts stays a manual tool). While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). merge-queue.ts sets TTE_CPU_SLOT_PRIORITY=high on its checks (FIFO among high waiters: shouldDefer). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and exits 75 at once (it prints `cpu-slot: load1 N > cap N, did not wait, command NOT run`; TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) exits 75 with `cpu-slot: wait timed out after N s, command NOT run` and runs nothing else (no fallback; tools/ci/cpu-fallback.ts stays a manual tool). While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). merge-queue.ts sets TTE_CPU_SLOT_PRIORITY=high on its checks (FIFO among high waiters: shouldDefer). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. Long balance/sim runs (TTE_CPU_SLOT_LONG=1 or a balance or sim:match command) take at most slots-1 slots, so a short gate:fast always finds one free (isLongJob). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { SLOT_ENV } from './cpu-slot-release';
 import { sleep } from '../sleep';
@@ -83,6 +83,12 @@ export function timeoutLine(timeoutMs: number): string {
   return `cpu-slot: wait timed out after ${String(Math.round(timeoutMs / 1000))} s, command NOT run`;
 }
 
+/** The single line printed when skipLoadWait gives up on load (exit 75); waitedMs is 0 unless load rose during a slot wait. */
+export function loadRefusalLine(load: number, cap: number, waitedMs: number): string {
+  const how = waitedMs > 0 ? `stopped waiting after ${String(Math.round(waitedMs / 1000))} s` : 'did not wait';
+  return `cpu-slot: load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}, ${how}, command NOT run`;
+}
+
 /** True for `check-builder.ts ... --pc-only`: it only submits to the PC and waits, so it takes no local cpu slot (check-builder-pc-only-no-cpu-slot-1219). */
 export function isPcOnlyCheckBuilder(cmd: readonly string[]): boolean {
   return cmd.some((a) => /(^|[\\/])check-builder\.ts$/.test(a)) && cmd.includes('--pc-only');
@@ -92,7 +98,7 @@ export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; /** Told the load1 that made skipLoadWait give up, and the ms waited before it (0: never slept). */ onLoadRefusal?: (load: number, waitedMs: number) => void; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
   /** Receives every lease reclaim decision (dead pid, stale heartbeat, past deadline) from gate-locks/lease.ts; main appends to cpu-slot-lease.log. */
@@ -202,9 +208,13 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   const highTicket = `${HIGH_PREFIX}${String(process.pid)}`;
   if (w.priority === 'high') acquireLock(opts, highTicket, makeOwner(cmd, start));
   let lastLog = -Infinity;
+  let slept = false;
   try {
     for (;;) {
-      if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
+      if (w.skipLoadWait) {
+        const load = w.load();
+        if (shouldWaitForLoad(load, w.cap)) { w.onLoadRefusal?.(load, slept ? w.now() - start : 0); return undefined; }
+      }
       const deferring = (w.priority === 'high' || !w.queue) && shouldDefer({ pid: process.pid, at: start, high: w.priority === 'high' }, highWaiters(w.root, process.pid), w.now() - start);
       if (!deferring && !shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= (w.long ? Math.max(1, w.slots - 1) : w.slots); i++) {
@@ -227,6 +237,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         }
       }
       await w.sleep(w.pollMs);
+      slept = true;
     }
   } finally {
     if (ticketed) releaseLock(opts, ticket);
@@ -294,10 +305,12 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
   const cap = loadCapOf(env, cpus().length);
+  let refusal: string | undefined;
   const name = await acquireSlot({
     root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', long: isLongJob(cmd, env), priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
     ...slotWaitMs(env, cmd, process.cwd()),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
+    onLoadRefusal: (load, waitedMs) => { refusal = loadRefusalLine(load, cap, waitedMs); },
     sleep,
     log: (m) => process.stderr.write(m + '\n'),
     reclaimLog: (m) => reclaimLogger(root, m),
@@ -308,8 +321,8 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   for (const s of ['SIGTERM', 'SIGHUP'] as const) process.removeListener(s, onTerm);
   if (name === CANCELLED) return EXIT_CPU_SLOT_CANCELLED;
   if (!name) {
-    // Timeout: the wrapped command did NOT run and nothing else runs in its place (no fallback checks); never read this as a pass.
-    process.stderr.write(timeoutLine(slotWaitMs(env, cmd, process.cwd()).timeoutMs) + '\n');
+    // Timeout or load refusal: the wrapped command did NOT run and nothing else runs in its place (no fallback checks); never read this as a pass.
+    process.stderr.write((refusal ?? timeoutLine(slotWaitMs(env, cmd, process.cwd()).timeoutMs)) + '\n');
     return EXIT_CPU_SLOT_TIMEOUT;
   }
   const rel = (): void => { releaseLock({ root }, name); };

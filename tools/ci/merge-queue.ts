@@ -33,9 +33,9 @@ export { worktreeBusy };
 export { parseArgs, headNotMainMessage, mergeMessage, TRAILER, EXIT_HEAD_NOT_MAIN, type Args };
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
 
-/** True when `pgrep -fl` output shows a gate.ts run that is not in a worktree (those do not hold main). */
+/** True when `pgrep -fl` output shows a gate.ts run that is not in a worktree or the nightly checkout `.scratch/nightly-wt` (those do not hold main). */
 export function gateOnMain(pgrepOut: string): boolean {
-  return pgrepOut.split('\n').some((l) => l.includes('tools/ci/gate.ts') && !l.includes('worktrees') && !/pgrep/.test(l));
+  return pgrepOut.split('\n').some((l) => l.includes('tools/ci/gate.ts') && !l.includes('worktrees') && !l.includes('/.scratch/nightly-wt/') && !/pgrep/.test(l));
 }
 
 /**

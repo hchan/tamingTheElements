@@ -10,6 +10,10 @@ describe('merge:queue', () => {
     expect(gateOnMain('12 node tsx tools/ci/gate.ts commit')).toBe(true);
     expect(gateOnMain('12 node /x/.claude/worktrees/a/tools/ci/gate.ts commit')).toBe(false);
     expect(gateOnMain('')).toBe(false);
+    // The nightly job's own gate, as pgrep prints it (2026-12-24: it stalled the queue for its whole run).
+    const nightly = '51748 node /x/repo/.scratch/nightly-wt/node_modules/.bin/../tsx/dist/cli.mjs tools/ci/gate.ts commit --full --force';
+    expect(gateOnMain(nightly)).toBe(false);
+    expect(gateOnMain(`${nightly}\n12 node /x/repo/node_modules/.bin/../tsx/dist/cli.mjs tools/ci/gate.ts commit`)).toBe(true);
   });
   it('builds the merge message with the trailer', () => {
     expect(mergeMessage('x (wp)')).toBe('Merge x (wp)\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>');
