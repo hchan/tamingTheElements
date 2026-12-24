@@ -38,6 +38,9 @@ async function front(upstreamPort: number, holdMs: number): Promise<HoldFront> {
   return f;
 }
 
+/** The front counts and releases a connection on socket events, which a loaded machine delivers late: poll, never a fixed sleep. */
+const HELD_POLL = { timeout: 3000, interval: 10 };
+
 describe('e2e hold front', () => {
   it('proxies when the upstream is up', async () => {
     const up = await freePort();
@@ -50,8 +53,7 @@ describe('e2e hold front', () => {
     const up = await freePort();
     const f = await front(up, 5000);
     const pending = get(f.port);
-    await new Promise((r) => setTimeout(r, 150));
-    expect(f.held()).toBe(1);
+    await expect.poll(() => f.held(), HELD_POLL).toBe(1);
     await startUpstream(up);
     expect(await pending).toBe('ok');
     expect(f.held()).toBe(0);
@@ -70,11 +72,9 @@ describe('e2e hold front', () => {
     const sock = net.connect({ host: '127.0.0.1', port: f.port });
     sock.on('error', () => undefined);
     await new Promise<void>((r) => sock.once('connect', () => { r(); }));
-    await new Promise((r) => setTimeout(r, 150));
-    expect(f.held()).toBe(1);
+    await expect.poll(() => f.held(), HELD_POLL).toBe(1);
     sock.destroy();
-    await new Promise((r) => setTimeout(r, 100));
-    expect(f.held()).toBe(0);
+    await expect.poll(() => f.held(), HELD_POLL).toBe(0);
     // an upstream that appears later must not receive a connection from the abandoned client
     let hits = 0;
     const probe = net.createServer((c) => { hits++; c.destroy(); });

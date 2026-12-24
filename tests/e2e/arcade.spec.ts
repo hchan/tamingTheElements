@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { SAVE_KEY, START, characters, collectErrors, fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
-import { waitFor, waitForArena } from './support/wait';
+import { frames, waitFor, waitForArena } from './support/wait';
 
 // Arcade Versus (FUN-DESIGN WP 11): the Settings opt-in (the live site's way in; `?ff=` only works in dev and test
 // builds), the picker, a real Arcade match against the Arcade AI (a hit, a super from the X key or the touch button, the
@@ -195,16 +195,21 @@ test.describe.serial('?ff=arcade without a save, one shared page', () => {
     const { foe } = await lineUp(page, 1000);
     type Aim = { visible: boolean; x: number; y: number; angle: number } | undefined;
     const aim = (): Promise<Aim> => page.evaluate<Aim>(`window.__TTE__.arena.aim()`);
+    // A manual step changes only the sim; the arrow turns when the arena next draws a frame, and a loaded runner can hold animation
+    // frames back for longer than a poll's timeout. So each step waits for drawn frames before the arrow is read.
+    const stepDrawn = async (cmd: number): Promise<void> => {
+      await page.evaluate(`window.__TTE__.arena.step(1, [${String(cmd)}, 0])`);
+      await frames(page);
+    };
     // Before any input: the 4-way facing (east), right of the player.
     expect(await aim()).toMatchObject({ visible: true, angle: 0 });
     // Up + right held: north-east (Phaser reports 315 degrees as -45), up and right of the character's centre.
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(UP | RIGHT)}, 0])`);
+    await stepDrawn(UP | RIGHT);
     const [me] = await page.evaluate<{ x: number; y: number }[]>(`window.__TTE__.arena.characters().filter((c) => c.team === 0)`);
     const cx = (me?.x ?? 0) + 40;
     const cy = me?.y ?? 0; // 2x hero, feet-anchored: the body centre is at the box top
     const d = 64 * 2 * Math.SQRT1_2; // the ring scales with the hero
-    // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart). Polled (not a fixed two-frame wait)
-    // so a drawn frame is awaited only when the arrow has not caught up yet.
+    // The arrow is drawn with the sprite's interpolation (between the last two ticks: 7 px apart), hence the 8 px tolerance.
     await expect
       .poll(async () => {
         const ne = await aim();
@@ -212,7 +217,7 @@ test.describe.serial('?ff=arcade without a save, one shared page', () => {
       }, { message: 'the arrow points north-east, up and right of the character' })
       .toBe(true);
     // Released (auto-face, FUN-DESIGN 2.22): with no diagonal held the aim turns back to the foe, who is due east on the row, and the shot hits.
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+    await stepDrawn(PRIMARY);
     await expect.poll(aim, { message: 'the aim turns back east to the foe' }).toMatchObject({ visible: true, angle: 0 });
     const [before] = await characters(page, 1);
     await page.evaluate(`window.__TTE__.arena.step(80)`);
