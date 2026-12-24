@@ -24,7 +24,7 @@ function fight(heroes: readonly string[], withMagic: boolean): SimWorld {
   const [mine, foe] = [view.arcade()?.active(0) ?? -1, view.arcade()?.active(1) ?? -1];
   world.state.x[foe] = (world.state.x[mine] ?? 0) + 100; // in Freeze's reach (water's elemental with magic on)
   world.state.y[foe] = world.state.y[mine] ?? 0;
-  world.state.arcade[ARCADE_TEAM_BASE + ArcadeT.magic] = 3 * MAGIC_ORB; // Freeze and Gale cost more than the round's start
+  world.state.arcade[ARCADE_TEAM_BASE + ArcadeT.magic] = 3 * MAGIC_ORB; // Freeze costs more than the round's start
   return world;
 }
 

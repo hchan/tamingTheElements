@@ -18,6 +18,8 @@ import {
   type GameAction,
 } from '../../game/platform/input/bindings';
 import type { SaveStore } from '../../game/platform/storage/save-store';
+import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
+import { tester } from '../../game/platform/tester/session';
 import { el, statusEl } from '../dom';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { bindingTable } from './binding-table';
@@ -43,10 +45,7 @@ export function formatKeys(keys: readonly string[]): string {
 
 /** Pure: the save with the bindings written (or removed when they equal the defaults). */
 export function saveWithBindings(save: SaveV2, bindings: Bindings): SaveV2 {
-  const next: SaveV2 = { ...save };
-  delete next.keyBindings;
-  const stored = bindingsToSave(bindings);
-  return stored === undefined ? next : { ...next, keyBindings: stored };
+  return withKeyRecord(save, bindingsToSave(bindings));
 }
 
 /** Bindings stored in a save, sanitised; the defaults when absent. */
@@ -67,12 +66,17 @@ export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
 /** True when the bindings were written; false when storage failed (they still apply this session). */
 async function persist(store: SaveStore | undefined, bindings: Bindings): Promise<boolean> {
   if (store) {
+    // Noted before the first await, so a reload before the write lands keeps the change. Tester-mode saves are
+    // thrown away on reload, so there is nothing to keep there.
+    const settled = tester.usesThrowawaySlot() ? undefined : notePendingBindings(bindingsToSave(bindings));
     try {
       const r = await store.load();
       if (!r.ok) return false;
       return (await store.save(saveWithBindings(r.value, bindings))).ok;
     } catch {
       return false;
+    } finally {
+      settled?.();
     }
   }
   try {

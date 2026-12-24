@@ -21,13 +21,13 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   // Heroes are chosen on the roster (slot buttons and a tile grid); the hero pulldowns stay in the form but are out of the Tab order.
   await page.getByLabel('Team').focus();
   const order: string[] = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     order.push(await focusedId(page));
     await page.keyboard.press('Tab');
   }
   // Tab wrap gives one stop per segmented radio group (7d71f96df): after Team's own select come the Team, AI level, Handicap and Arena groups
-  // (one unnamed stop each, over hidden selects), then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
-  expect(order).toEqual(['arcadeSize', '', '', '', '', 'roster-player']);
+  // (one unnamed stop each, over hidden selects), the Board tick box, then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
+  expect(order).toEqual(['arcadeSize', '', '', '', '', 'boardToggle', 'roster-player']);
   await expect(page.locator('#roster-partner')).toBeHidden();
   await page.getByLabel('Team').selectOption('2');
   await expect(partner).toBeEnabled();

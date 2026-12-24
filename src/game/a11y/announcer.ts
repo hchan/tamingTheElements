@@ -287,6 +287,8 @@ export function isBoardCursorLine(text: string): boolean {
 export class Announcer {
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
+  /** When a heal was last reported, spoken or not (see `say`). */
+  private lastHeal = Number.NEGATIVE_INFINITY;
   private queue: Announcement[] = [];
   /**
    * The Board square last read out, so going back to it is silent only while it is still the newest one heard. Told apart by
@@ -309,6 +311,13 @@ export class Announcer {
 
   say(a: Announcement): void {
     const t = this.now();
+    if (a.key === 'healed') {
+      // A water patch or a mend heals about once a second: read the steady heal once, again only after a quiet repeat window.
+      const heard = this.lastHeal;
+      this.lastHeal = t;
+      if (this.queue.some((q) => q.key === a.key)) return;
+      if (this.lastByKey.has(a.key) && t - heard < this.repeat) return;
+    }
     const prev = this.lastByKey.get(a.key);
     if (a.transient === true) {
       // Direct feedback to a key: spoken at once (it may skip the gap), never queued; the same line repeats at most once per window.

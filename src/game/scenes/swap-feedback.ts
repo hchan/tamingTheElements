@@ -5,6 +5,7 @@ import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, 
 import { readoutTop } from '../hud/bar-groups';
 import { LOGICAL_WIDTH, coreDisplayWidth } from '../boot/viewport';
 import { trapFullLine, trapStock } from '../hud/action-bar-tips';
+import { TrapPresses } from '../hud/trap-refusal';
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import { magicSeen } from '../hud/magic-orbs';
@@ -34,6 +35,8 @@ export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** Local two-player: the other player's own line, made at their first one. */
   private otherNotice: SwapNotice | undefined;
+  /** The lines' own clock (ms): it stands still while frame-timed effects are held, so a paused or stepped fight keeps its line. */
+  private clock = 0;
   /** Per team, the game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
   private readonly pendingSwap: [number, number] = [-1, -1];
   /** Local two-player: the other player's hero in control, to see their tag-in. */
@@ -45,6 +48,7 @@ export class SwapFeedback {
   /** Each team's running Super hold, 0..1 (undefined: none, or not a player's team). */
   private readonly holds: [number | undefined, number | undefined] = [undefined, undefined];
   private readonly holdClocks = [new SuperHoldClock(), new SuperHoldClock()] as const;
+  private readonly traps = new TrapPresses();
 
   constructor(private readonly ctx: SwapFeedbackContext) {
     this.notice = this.newNotice(() => this.side());
@@ -61,7 +65,7 @@ export class SwapFeedback {
     this.watchOtherTagIn(); // first, so a tag-in not yet seen cannot clear this new line
     const shown = this.ctx.bothPlayers?.() === true ? playerLine(team, line) : line;
     const notice = team === this.side() ? this.notice : (this.otherNotice ??= this.newNotice(() => team));
-    notice.show(shown, this.ctx.scene.time.now);
+    notice.show(shown, this.clock);
     return shown;
   }
 
@@ -74,9 +78,11 @@ export class SwapFeedback {
     this.otherNotice?.destroy();
   }
 
-  update(now: number): void {
-    this.notice.update(now);
-    this.otherNotice?.update(now);
+  /** Once a frame: places the lines and ages them by `elapsed` ms (0 while effects are held). */
+  update(elapsed: number): void {
+    this.clock += elapsed;
+    this.notice.update(this.clock);
+    this.otherNotice?.update(this.clock);
   }
 
   /** A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner. */
@@ -162,10 +168,12 @@ export class SwapFeedback {
     this.holdTone(silent ? undefined : Math.max(...running));
   }
 
-  /** Call after every sim tick: counts the players' holds, and says so when Super is let go before its hold casts. The cast itself (or the round's end) ends the need, so neither shows a line. View only. */
+  /** Call after every sim tick: answers a Trap press the sim never took, counts the players' holds, and says so when Super is let go before its hold casts. The cast itself (or the round's end) ends the need, so neither shows a line. View only. */
   checkSuperHold(): void {
     const arcade = this.ctx.view()?.arcade();
     for (const team of [0, 1] as const) {
+      const refused = arcade && this.traps.due(arcade, team, () => this.ctx.view()?.actionBar(team), this.ctx.inputDelay());
+      if (refused !== undefined) this.refuse(refused, team);
       const player = team === this.side() || this.ctx.bothPlayers?.() === true;
       this.holds[team] = arcade && player ? this.holdClocks[team].tick(arcade, team) : undefined;
       const hold = player ? arcade?.superHold(team) : undefined;
@@ -180,11 +188,16 @@ export class SwapFeedback {
     }
   }
 
-  /** Arcade: says why a Super, Weather or other action press does nothing yet (meter not full, full trap cap), or why a released Super did nothing. View only. */
+  /** Arcade: says why a Super, Weather or other action press does nothing yet (meter not full, full trap cap), or why a released Super did nothing. Other Trap refusals are said later (`checkSuperHold`). View only. */
   noteAction(bits: number, superReleased = false, side: 0 | 1 = this.side()): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
-    if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
+    if (!arcade || arcade.phase !== RoundPhase.fight) return;
+    if (arcade.frozen) { // the sim keeps a Trap press through a hit-stop, so it is still answered
+      const bar = (bits & Cmd.trap) !== 0 ? view?.actionBar(side) : undefined;
+      if (bar) this.traps.watch(arcade, bar, side);
+      return;
+    }
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
     const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
     const magic = this.magicOf(arcade, side);
@@ -201,7 +214,11 @@ export class SwapFeedback {
       () => this.cleanseLine(arcade, side, magic),
       () => this.trapLine(arcade, side),
     );
-    if (line === undefined) return;
+    if (line !== undefined) this.refuse(line, side);
+  }
+
+  /** One refused press: seen, spoken and heard. */
+  private refuse(line: string, side: 0 | 1): void {
     const shown = this.show(line, side);
     this.ctx.announcer()?.say({ key: `refusal ${shown}`, text: shown, important: false, transient: true });
     this.refuseSound();
@@ -217,11 +234,14 @@ export class SwapFeedback {
     return cleanseNotice({ lockLeft, partner: chord.down && chord.hasPartner, supportIn: arcade.supportReadyIn(team) }, magic);
   }
 
-  /** Why a Trap press does nothing: the team's traps already fill this hero's cap. View only. */
+  /** A full team cap is said at once; any other Trap press is watched, as the sim may still plant it. View only. */
   private trapLine(arcade: RenderArcade, team: 0 | 1): string | undefined {
     const bar = this.ctx.view()?.actionBar(team);
     if (!bar?.trap) return undefined;
-    return trapFullLine(trapStock(bar.trap, arcade.heroId(arcade.active(team)), bar.elemental?.kind));
+    const full = trapFullLine(trapStock(bar.trap, arcade.heroId(arcade.active(team)), bar.elemental?.kind));
+    if (full === undefined) this.traps.watch(arcade, bar, team);
+    else this.traps.forget(team);
+    return full;
   }
 
   /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */
