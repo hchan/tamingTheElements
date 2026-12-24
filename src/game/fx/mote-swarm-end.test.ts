@@ -41,6 +41,18 @@ describe('the Mote Swarm end effects', () => {
     expect(spread(paint('scattered', 0.8))).toBeGreaterThan(spread(paint('scattered', 0.1)) + 30);
     expect(spread(paint('scattered', 0.8))).toBeGreaterThan(spread(paint('faded', 0.8)) + 30);
   });
+  it('the splinters tumble: they do not all point away from the centre like arrows', () => {
+    const shards = paint('scattered', 0.6).filter((c) => c.fn === 'fillTriangle').map((c) => points([c]));
+    const radial = shards.filter((p) => {
+      const mx = p.reduce((n, q) => n + q.x, 0) / 3;
+      const my = p.reduce((n, q) => n + q.y, 0) / 3;
+      const tip = [...p].sort((a, b) => Math.hypot(b.x - mx, b.y - my) - Math.hypot(a.x - mx, a.y - my))[0] ?? { x: mx, y: my };
+      const turn = Math.atan2(tip.y - my, tip.x - mx) - Math.atan2(my - 400, mx - 600);
+      return Math.cos(turn) > 0.9;
+    });
+    expect(shards.length).toBeGreaterThan(10);
+    expect(radial.length).toBeLessThan(shards.length / 2);
+  });
   it('a faded swarm sinks', () => {
     expect(height(paint('faded', 0.8))).toBeGreaterThan(height(paint('faded', 0.1)) + 15);
   });
