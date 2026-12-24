@@ -222,6 +222,15 @@ describe('Board end card', () => {
     expect(b.lines().join(' ')).not.toMatch(/Player (one|two)/);
   });
 
+  it('draws the panel to the height of its text, centred, with the same space above and below', () => {
+    const b = start();
+    concede(b);
+    const panel = b.extra[0]?.fillRect.mock.lastCall as [number, number, number, number];
+    const k = Math.min(800 / 1280, 600 / 720);
+    expect(panel[3]).toBe(Math.ceil(b.cardText.height + 32 * k));
+    expect(Math.abs(panel[1] + panel[3] / 2 - 300)).toBeLessThanOrEqual(1);
+  });
+
   it('does not close by itself and ignores other keys', () => {
     const b = start();
     concede(b);
@@ -273,6 +282,29 @@ describe('Board end card', () => {
     expect(b.cardUp()).toBe(false);
     expect(b.lines().at(-1)).toBe('New game. Your turn.');
     expect(b.model().cursor.selected).toBe(-1);
+  });
+
+  it('a new game keeps the computer level', () => {
+    const b = start(newBoardRun(1, 'hard'));
+    concede(b);
+    b.press('Enter');
+    b.scene.update(1000);
+    expect(b.model().run).not.toBe(b.run);
+    expect(b.model().run.level).toBe('hard');
+  });
+
+  it('a fight is asked for at the computer level of the game', () => {
+    const b = start(newBoardRun(1, 'hard'));
+    const asked: (string | undefined)[] = [];
+    b.scene.fightRunner = (req) => {
+      asked.push(req.level);
+      return new Promise(() => undefined);
+    };
+    b.aim(contestFor(b.run).targets[0] as Move);
+    b.press('Enter');
+    b.scene.update(0);
+    b.scene.update(10_000);
+    expect(asked).toEqual(['hard']);
   });
 
   it('a new game saves its own moves', () => {
