@@ -116,6 +116,13 @@ describe('describePush', () => {
     expect(out[2]).toContain('pc gate note: agree-green');
     expect(out).toHaveLength(3);
   });
+  it('names the pushed sha, not the older e2e sha, when the tip went out (2026-12-24: 85 pushed commits were reported as "stayed local")', () => {
+    const out = describePush(st({ pushedSha: '939126c'.padEnd(40, '0'), untestedLocal: 85 }));
+    expect(out).toEqual([
+      'nightly clean push (2026-12-12T02:00:00Z): green run at abcdef1: pushed 939126c to origin/main (passed gate:commit; the e2e run is older)',
+      '  - 85 commit(s) in this push have no full e2e run',
+    ]);
+  });
   it('omits the untested line when the count is zero', () => { expect(describePush(st({ untestedLocal: 0 }))).toHaveLength(1); });
   it('describes a blocked night with blockers, gate tail, untested count and pc note in order', () => {
     const out = describePush(st({ pushed: false, verdict: 'new-red', blockers: ['b1', 'b2'], gateTail: ['l1', 'l2'], untestedLocal: 1, pcGate: pcNote() }));
