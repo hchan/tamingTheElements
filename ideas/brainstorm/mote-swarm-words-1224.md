@@ -1,0 +1,26 @@
+---
+status: idea
+added: 2026-12-24
+sim: no
+size: S
+class: visual
+priority: high
+---
+
+# Mote Swarm words and trap-timer mark placement (Wispera's minion, slice S3)
+
+## Problem
+
+Wispera's minion is called "Familiar" in the trap words, and her hero panel and action bar would name her Trap after her element ("Gust") with the ability switched on. The trap-timer marks in the lower left are also drawn on top of the first action slot's icon, for every trap kind. Parent: [archon-adept-minion-foundation](archon-adept-minion-foundation.md).
+
+## Proposed fix
+
+Call it "Mote Swarm" wherever a player can read about it, with one sentence checked against the merged rules. All of it stays behind `MINIONS_ENABLED` (false). Place the trap-timer marks from the action bar's own layout instead of a fixed spot.
+
+## Test
+
+Unit tests beside each changed module; each fails without the change.
+
+## Progress
+
+Part 1 (the words) is in: `src/game/app/mote-swarm-words.test.ts` and `mote-swarm-words-on.test.ts`. Part 2 (move the marks) waits for the look slice (mote-swarm-look-1224) to merge, since it holds `trap-life-pips.ts`.

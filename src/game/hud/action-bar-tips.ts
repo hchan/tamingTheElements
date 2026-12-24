@@ -1,4 +1,4 @@
-import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
+import { Cmd, MOTE_SWARM_NAME, MOTE_SWARM_OWNER, SIGNATURE_TRAP_TEXT, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
 import { describeWithGrab } from './grab-tip';
@@ -54,7 +54,11 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapNa
       return { title: abilityTitle(s.cmd), text: s.cmd === Cmd.primary ? HERO_EFFECT.primary : HERO_EFFECT.secondary };
     case 'capture': return { title: KIND_TITLE.capture, text: COMMON_EFFECT.snag };
     case 'swap': return { title: KIND_TITLE.swap, text: COMMON_EFFECT.tag };
-    case 'trap': return { title: s.trapName ?? trapNameOfElement(s.element), text: trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
+    case 'trap': {
+      // The Mote Swarm plants nothing, so the element trap's line would be wrong for it.
+      const own = s.trapName === MOTE_SWARM_NAME ? SIGNATURE_TRAP_TEXT[MOTE_SWARM_OWNER]?.effect : undefined;
+      return { title: s.trapName ?? trapNameOfElement(s.element), text: own ?? trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
+    }
     case 'elemental': return { title: elementalTitle(s.element ?? 0, magic) || KIND_TITLE.elemental, text: elementalEffect(ELEMENT_BY_KIND[s.element ?? 0] ?? 'void', magic) };
     case 'super': return { title: KIND_TITLE.super, text: COMMON_EFFECT.super };
     case 'guard': return { title: KIND_TITLE.guard, text: COMMON_EFFECT.guard };

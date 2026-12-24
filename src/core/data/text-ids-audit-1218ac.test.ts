@@ -19,14 +19,14 @@ describe('text ids audit 1218ac', () => {
     expect(ABILITY_NAMES.get('elemental-advantage-fire-cone' as never)).toBe('Elemental Advantage : Fire cone');
   });
 
-  it('signature traps cover exactly the eleven dark-trap heroes', () => {
-    expect(new Set(Object.keys(SIGNATURE_TRAP_TEXT))).toEqual(new Set(['cyclonius', 'curomo', 'echo', 'fiara', 'ishimi', 'lavax', 'morblass', 'pax', 'rokcore', 'sindarosa', 'treenoc']));
+  it('signature traps cover exactly the eleven trap heroes and the Mote Swarm hero', () => {
+    expect(new Set(Object.keys(SIGNATURE_TRAP_TEXT))).toEqual(new Set(['cyclonius', 'curomo', 'echo', 'fiara', 'ishimi', 'lavax', 'morblass', 'pax', 'rokcore', 'sindarosa', 'treenoc', 'wispera']));
   });
 
   it('moth and minion traps have real names and descriptions', () => {
     expect(TRAP_NAMES[TrapKind.moth]).toBe('Ember Moth');
-    expect(TRAP_NAMES[TrapKind.minion]).toBe('Familiar');
+    expect(TRAP_NAMES[TrapKind.minion]).toBe('Mote Swarm');
     expect(TRAP_DESCRIPTIONS[TrapKind.moth]).toMatch(/^Summons an ember moth/);
-    expect(TRAP_DESCRIPTIONS[TrapKind.minion]).toMatch(/^Calls a familiar/);
+    expect(TRAP_DESCRIPTIONS[TrapKind.minion]).toMatch(/a swarm chases the foe/);
   });
 });

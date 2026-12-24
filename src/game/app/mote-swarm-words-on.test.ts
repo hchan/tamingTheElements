@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Cmd, SIGNATURE_TRAP_TEXT, SimEventKind, type RenderActionBar, type SimEvent } from '@core/index';
+import { announcementsFor } from '../a11y/announcer';
+import { TRAP_WORDS } from '../fx/trap-fx';
+import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
+import { DEFAULT_BINDINGS } from '../platform/input/bindings';
+import { commonAbilities } from '../../ui/screens/guide-data';
+import { heroProfile } from '../../ui/screens/hero-info';
+
+/** The same places with the sim's minion flag on (mocked in this file only; the shipped flag stays false): all say Mote Swarm. */
+vi.mock('../../core/data/arcade-minions', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MINIONS_ENABLED: true,
+}));
+
+const bar: RenderActionBar = {
+  tick: 100, abilities: [], capture: undefined, swaps: [], swapReadyTick: 0, swapCooldownTicks: 250,
+  trap: { readyTick: 0, cooldownTicks: 500, count: 0, max: 2 },
+  elemental: { name: 'Gale', kind: 4, readyTick: 0, cooldownTicks: 100, activeUntil: 0 },
+};
+const arc: ArcadeBar = { meter: 0, weatherCharge: 0, guard: 0, guarding: false, dashIn: 0, chargeIn: -1, cleanseIn: 0, keepCharge: false, hero: 'wispera' };
+const effect = SIGNATURE_TRAP_TEXT.wispera?.effect;
+
+describe('Mote Swarm words once it is switched on', () => {
+  const trapSlot = buildSlots(bar, DEFAULT_KEY_LABELS, arc).find((s) => s.kind === 'trap');
+
+  it('the action bar box and its tip say Mote Swarm and what it does', () => {
+    expect(trapSlot?.note).toBe('Mote Swarm 0/2');
+    expect(slotTip({ kind: 'trap', cmd: Cmd.trap, element: 4, ...(trapSlot?.trapName ? { trapName: trapSlot.trapName } : {}) })).toEqual({ title: 'Mote Swarm', text: effect });
+  });
+
+  it('the hero panel and Help say it too', () => {
+    const trap = heroProfile('wispera' as Parameters<typeof heroProfile>[0]).trap;
+    expect([trap?.name, trap?.description]).toEqual(['Mote Swarm', effect]);
+    const help = JSON.stringify(commonAbilities(DEFAULT_BINDINGS));
+    expect(help).toContain('Mote Swarm');
+    expect(help).not.toContain('Familiar');
+  });
+
+  it('the marker word and the spoken line say Mote Swarm', () => {
+    expect(TRAP_WORDS[6]).toBe('Mote Swarm');
+    const e = { kind: SimEventKind.trapPlaced, sourceId: 0, trap: 6, team: 0 } as unknown as SimEvent;
+    expect(announcementsFor([e], () => 0, () => undefined, () => 'wispera').map((l) => l.text)).toEqual(['Your Mote Swarm placed.']);
+  });
+
+  it('another air hero keeps the Gust words', () => {
+    const slot = buildSlots(bar, DEFAULT_KEY_LABELS, { ...arc, hero: 'zephra' }).find((s) => s.kind === 'trap');
+    expect(slot?.note).toBe('Gust 0/2');
+    expect(slotTip({ kind: 'trap', cmd: Cmd.trap, element: 4 }).title).toBe('Gust');
+  });
+});

@@ -21,7 +21,7 @@ describe('text ids exact structure (1218bh)', () => {
   });
 
   it('signature trap, run and trap-table text are exact', () => {
-    expect(Object.keys(SIGNATURE_TRAP_TEXT).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(['curomo', 'cyclonius', 'echo', 'fiara', 'ishimi', 'lavax', 'morblass', 'pax', 'rokcore', 'sindarosa', 'treenoc']);
+    expect(Object.keys(SIGNATURE_TRAP_TEXT).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))).toEqual(['curomo', 'cyclonius', 'echo', 'fiara', 'ishimi', 'lavax', 'morblass', 'pax', 'rokcore', 'sindarosa', 'treenoc', 'wispera']);
     expect(SIGNATURE_TRAP_TEXT.pax?.name).toBe('Grave Tusks');
     expect([RUN_AWAY_NAME, RUN_TOWARDS_NAME]).toEqual(['Run Away', 'Run Towards']);
     expect(TRAP_NAMES[0]).toBe('');
