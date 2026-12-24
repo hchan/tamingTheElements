@@ -29,11 +29,9 @@ export function formatReplayClock(tick: number): string {
   return mmss(Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND));
 }
 
-export function describeStatus(s: PlaybackStatus): string {
-  const at = `tick ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
-  if (s.state === 'ok') return `OK: all hashes verified (${at})`;
-  if (s.state === 'diverged') return `DIVERGED at tick ${String(s.divergentTick ?? s.tick)}`;
-  return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x, ${at}`;
+/** The visible position beside the status line. It names no state: the status line does that, so the bar says it once. */
+export function describeProgress(s: PlaybackStatus): string {
+  return `tick ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
 }
 
 /**
@@ -292,11 +290,12 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
   return {
     replay,
     onStatus: (s) => {
-      progress.textContent = describeStatus(s);
       inputs.current?.update(s.tick);
       const text = describeAnnouncement(s);
       if (text !== announced) status.textContent = text;
       announced = text;
+      // A message (copy, error) that took the status line would hide the state, so the progress carries it until the next change.
+      progress.textContent = status.textContent === text ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
       status.dataset['state'] = s.state;
     },
     attach: (c) => {

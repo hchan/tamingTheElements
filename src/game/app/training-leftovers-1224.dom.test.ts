@@ -89,11 +89,11 @@ describe('Training: "Last move" names the Super and weather casts', () => {
     t.run(INTRO_TICKS);
     t.run(1, Cmd.super);
     const spec = superOf('sindarosa');
-    expect(t.text('frameData')).toBe(`${spec.name}: Startup n/a / Active ${String(spec.active)}f / Recovery 0f (total ${String(spec.active)}f)`);
+    expect(t.text('frameData')).toBe(`${spec.name}: Startup 0f / Active ${String(spec.active)}f / Recovery 0f (total ${String(spec.active)}f)`);
   });
 
   it('a tide Super has no fixed length, so active and total say n/a', () => {
-    expect(frameDataText(superFrameData('curomo'))).toBe('Startup n/a / Active n/a / Recovery 0f (total n/a)');
+    expect(frameDataText(superFrameData('curomo'))).toBe('Startup 0f / Active n/a / Recovery 0f (total n/a)');
   });
 
   it('reports a weather cast with how long the weather lasts', async () => {
@@ -103,7 +103,7 @@ describe('Training: "Last move" names the Super and weather casts', () => {
     t.run(1);
     expect(t.text('frameData')).toBe('Last move: none');
     t.run(1, Cmd.weather);
-    expect(t.text('frameData')).toMatch(new RegExp(`^\\w+ weather: Startup n/a / Active ${String(WEATHER_TICKS)}f / Recovery n/a \\(total n/a\\)$`));
+    expect(t.text('frameData')).toMatch(new RegExp(`^\\w+ weather: Startup 0f / Active ${String(WEATHER_TICKS)}f / Recovery 16f during Active \\(total ${String(WEATHER_TICKS)}f\\)$`));
   });
 
   it('has no melee Charge to report: both Training fighters are ranged', async () => {

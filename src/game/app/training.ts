@@ -289,13 +289,14 @@ export function createTrainingPage(
   const sampler = setInterval(() => {
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
+    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is counted or recorded.
+    if (isPauseDialogOpen() || doc.hidden) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
     history.sample([cmd, session?.dummyInput() ?? 0]);
     dirs.push(dirOfCmd(cmd));
     if (dirs.length > MOTION_SAMPLES) dirs.shift();
     showMotion();
-    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is recorded.
-    if (!isPauseDialogOpen() && !doc.hidden) clips.sample(cmd);
+    clips.sample(cmd);
   }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;
