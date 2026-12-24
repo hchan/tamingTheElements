@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { splitStaleClaims, type StaleClaimProbe } from './pool-check-next';
+import { pidsInside, scanProcCwds, type ProcCwd } from './pool-live-builders';
 import { CLAIM_STALE_MS, SHARED_FILES, neededKeys, simDarkKey, type Brief, type Claim } from './pool-lock-verdict';
 
 const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
@@ -94,23 +95,37 @@ export function releaseMergedClaims(root: string, isMerged: (slug: string) => bo
   return out;
 }
 
-/** Removes the claims `splitStaleClaims` calls stale (same rules); returns one `released stale claim <slug>: <reason>` line each. */
-export const staleProbe = (common: string, gitRaw: (a: string[]) => string): StaleClaimProbe => ({
-  exists: existsSync,
-  mainCheckout: resolve(common, '..'),
-  hasIdea: (slug, wt) => {
-    if (!slug) return true;
-    const rel = ['brainstorm', 'in-progress', 'done'].map((d) => `ideas/${d}/${slug}.md`);
-    if (rel.some((r) => existsSync(join(wt, r)))) return true;
+/** The on-disk probe of `splitStaleClaims`, one per pass: one process scan serves every worktree (made only if a clean merged one needs it). */
+export const staleProbe = (common: string, gitRaw: (a: string[]) => string, scan: () => ProcCwd[] | undefined = scanProcCwds): StaleClaimProbe => {
+  let scanned: { procs: ProcCwd[] | undefined } | undefined;
+  const used = new Map<string, boolean>();
+  const probeUse = (wt: string): boolean => {
     try {
-      const files = (b: string): string[] => gitRaw(['ls-tree', '--name-only', b, 'ideas/brainstorm/', 'ideas/in-progress/', 'ideas/done/']).split('\n');
-      const refs = ['main', ...gitRaw(['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n').filter(Boolean)];
-      return refs.some((b) => files(b).some((f) => rel.includes(f)));
-    } catch { return true; } // fail open: an unreadable git never releases a claim
-  },
-  mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
-});
+      // Untracked files are asked for by name: a `status.showUntrackedFiles=no` config must not hide them.
+      if (gitRaw(['--no-optional-locks', '-C', wt, 'status', '--porcelain', '--untracked-files=normal']).trim() !== '') return true;
+      scanned ??= { procs: scan() };
+      return scanned.procs === undefined || pidsInside(wt, scanned.procs).length > 0;
+    } catch { return true; } // a failed probe never drops a claim
+  };
+  return {
+    exists: existsSync,
+    mainCheckout: resolve(common, '..'),
+    hasIdea: (slug, wt) => {
+      if (!slug) return true;
+      const rel = ['brainstorm', 'in-progress', 'done'].map((d) => `ideas/${d}/${slug}.md`);
+      if (rel.some((r) => existsSync(join(wt, r)))) return true;
+      try {
+        const files = (b: string): string[] => gitRaw(['ls-tree', '--name-only', b, 'ideas/brainstorm/', 'ideas/in-progress/', 'ideas/done/']).split('\n');
+        const refs = ['main', ...gitRaw(['for-each-ref', '--format=%(refname:short)', 'refs/heads']).split('\n').filter(Boolean)];
+        return refs.some((b) => files(b).some((f) => rel.includes(f)));
+      } catch { return true; } // fail open: an unreadable git never releases a claim
+    },
+    mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
+    inUse: (wt) => { const u = used.get(wt) ?? probeUse(wt); used.set(wt, u); return u; },
+  };
+};
 
+/** Removes the claims `splitStaleClaims` calls stale (same rules); returns one `released stale claim <slug>: <reason>` line each. */
 export function releaseStaleClaims(root: string, probe: StaleClaimProbe, now: number = Date.now()): string[] {
   const { stale } = splitStaleClaims(readClaims(root, now), probe, now);
   return stale.map((s) => { releaseClaims(root, s.slug); return `released stale claim ${s.slug}: ${s.reason}`; });
