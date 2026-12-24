@@ -163,7 +163,7 @@ describe('SwapFeedback water element refusal', () => {
   const press = (magic: [number, number]): string => {
     const { fb, arcade, actionBar } = makeFull();
     Object.assign(arcade, { magic });
-    const bar = { swapReadyTick: 0, tick: 0, elemental: { name: 'Cleanse', readyTick: 100 } };
+    const bar = { swapReadyTick: 0, tick: 0, elemental: { name: 'Cleanse', kind: 2, readyTick: 100 } };
     actionBar.mockReturnValue(bar);
     fb.noteAction(Cmd.elemental);
     return fb.current;
