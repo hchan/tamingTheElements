@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE, TrapKind, type RenderView } from '@core/index';
+import { barSlotsOf, spotBesideBar } from '../hud/bar-spot';
 import { paintMoteSwarm, paintSwarmTag } from './mote-swarm-paint';
 import { TRAP_BLINK_TICKS, TRAP_COLORS, trapAlpha, trapPhase } from './trap-fx';
 import { clamp01 } from '../views/pose-math';
@@ -47,6 +48,7 @@ const PIP_W = 10;
 const PIP_H = 34;
 const GAP = 6;
 const AMBER = 0xe0a030;
+/** Where the marks go in a view with no action bar (a replay): the lower left, where there is then nothing to cover. */
 const X = 24;
 const Y_BOTTOM = 700;
 /** The swarm's front layer is in front of the fighters; its tag sits this far above the swarm's centre (over a hero's head). */
@@ -81,22 +83,24 @@ export function mountTrapLifePips(arena: Phaser.Scene, hud: Phaser.Scene, view: 
     g.clear();
     const reduced = reduceMotion();
     drawSwarms(ar.traps, ar.trapOwner, reduced);
-    pipFractions(ar.traps, 0, ar.trapOwner).forEach((p, i) => {
-      const x = X + i * (PIP_W + GAP);
+    const pips = pipFractions(ar.traps, 0, ar.trapOwner);
+    const at = spotBesideBar(barSlotsOf(arena), pips.length * (PIP_W + GAP) - GAP + 2) ?? { x: X, bottom: Y_BOTTOM };
+    pips.forEach((p, i) => {
+      const x = at.x + i * (PIP_W + GAP);
       const col = p.urgent ? AMBER : (TRAP_COLORS[p.kind] ?? 0xffffff);
       const pulse = p.urgent && !reduced && Math.floor(view.tick / 5) % 2 === 1 ? 0.55 : 1;
-      g?.fillStyle(0x0a0806, 0.7).fillRect(x - 1, Y_BOTTOM - PIP_H - 1, PIP_W + 2, PIP_H + 2);
+      g?.fillStyle(0x0a0806, 0.7).fillRect(x - 1, at.bottom - PIP_H - 1, PIP_W + 2, PIP_H + 2);
       if (p.arming) {
-        g?.lineStyle(1.5, col, 0.6).strokeRect(x, Y_BOTTOM - PIP_H, PIP_W, PIP_H);
+        g?.lineStyle(1.5, col, 0.6).strokeRect(x, at.bottom - PIP_H, PIP_W, PIP_H);
         return;
       }
       const h = Math.max(1, Math.round(PIP_H * p.frac));
       if (p.kind === TrapKind.minion) {
         g?.fillStyle(col, 0.9 * pulse);
-        for (let d = 0; d < Math.ceil(h / (PIP_W + 2)); d++) g?.fillCircle(x + PIP_W / 2, Y_BOTTOM - PIP_W / 2 - d * (PIP_W + 2), PIP_W / 2);
+        for (let d = 0; d < Math.ceil(h / (PIP_W + 2)); d++) g?.fillCircle(x + PIP_W / 2, at.bottom - PIP_W / 2 - d * (PIP_W + 2), PIP_W / 2);
         return;
       }
-      g?.fillStyle(col, 0.9 * pulse).fillRect(x, Y_BOTTOM - h, PIP_W, h);
+      g?.fillStyle(col, 0.9 * pulse).fillRect(x, at.bottom - h, PIP_W, h);
     });
   };
   const off = (): void => {

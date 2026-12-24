@@ -1,3 +1,4 @@
+import { MINIONS_ENABLED } from './arcade-minions';
 import { abilityId, characterId } from './ids';
 import type { AbilityId, CharacterId } from './ids';
 
@@ -97,9 +98,16 @@ export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: 
 export const FIRE_BLAST_NAME = 'Fire Blast';
 export const FIRE_BLAST_FALLOFF = 'Hits hardest up close: the flame spreads wider at first, then fades to about half strength.';
 
+/** Wispera's minion ability (data/arcade-minions.ts): its owner, its name and its one line. */
+export const MOTE_SWARM_OWNER = 'wispera';
+export const MOTE_SWARM_NAME = 'Mote Swarm';
+const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and drains up to 10 of their health into you, ending early if it takes 10 damage, they Cleanse while it is on them, or you are knocked out.';
+/** Whether players may read of the Mote Swarm on her hero: the sim's own minion flag. */
+export const MOTE_SWARM_SHOWN: boolean = MINIONS_ENABLED;
+
 /** Traps (WP 39): the button word, and the name and line of each kind, indexed by `TrapKind` (data/arcade.ts; 0 = none). */
 export const TRAP_WORD = 'Trap';
-export const TRAP_NAMES: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth', 'Familiar'];
+export const TRAP_NAMES: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth', MOTE_SWARM_NAME];
 export const TRAP_DESCRIPTIONS: readonly string[] = [
   '',
   'Plants a bomb ahead that arms after a moment, then blasts a foe who steps near, or blows up when its fuse runs out.',
@@ -107,7 +115,7 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
   'Plants a spike ahead that stabs a foe who steps on it, stunning longer than a normal hit.',
   'Plants a gust ahead that shoves a foe who steps near it far away. Fire burns it.',
   'Summons an ember moth that drifts to a foe and bursts on them, or fades when its time runs out.',
-  'Calls a familiar that follows a foe for a while, then fades. Costs a little health.',
+  MOTE_SWARM_EFFECT,
 ];
 
 /**
@@ -126,6 +134,7 @@ export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: strin
   cyclonius: { name: 'Dust Devil', effect: 'Releases a whirl that drifts at the foe and shoves them. Shots that hit it can break it.' },
   fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less, water puts it out. Costs a little health.' },
   treenoc: { name: 'Gnarlroot', effect: 'Plants a sapling that whips a foe nearby and roots them on repeat hits. Fire burns it down.' },
+  [MOTE_SWARM_OWNER]: { name: MOTE_SWARM_NAME, effect: MOTE_SWARM_EFFECT },
 };
 
 /** Run Away (a ranged hero) and Run Towards (a melee hero), FUN-DESIGN 2.29: display strings only, the sim never reads them. */

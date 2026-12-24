@@ -29,7 +29,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Venom, Bleed, Shock', text: 'VENOM, BLEED and SHOCK hurt over time, like BURN.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, it turns the fight; late on, hold it to hit all foes.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
-  { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
+  { title: 'Trap and Element', text: "Trap: some wait, some hunt, some shield. Element: your hero's own power." },
   {
     title: 'Repeat stuns',
     text: `Same stun again: half as long (HALF), then blocked (IMMUNE). Resets in about ${String(REPEAT_STUN_RESET_SECONDS)} s.`,
