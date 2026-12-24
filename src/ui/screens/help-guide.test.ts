@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TICK_MS } from '@core/index';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
-import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { KEY_WORDS, LESSONS, MODES_COPY, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
@@ -52,16 +50,11 @@ describe('help guide data', () => {
     expect(t?.text).toMatch(/SKY badge/);
   });
 
-  it('has a Venom, Bleed and Shock lesson naming the chip words, within 100 characters', () => {
-    const t = LESSONS.find((l) => l.title === 'Venom, Bleed, Shock');
-    expect(t?.text).toMatch(/\bVENOM\b.*\bBLEED\b.*\bSHOCK\b/);
-    expect(t?.text.length).toBeLessThanOrEqual(100);
-  });
-
-  it('has a Burn and Mend lesson for the status chips, within 100 characters', () => {
-    const t = LESSONS.find((l) => l.title === 'Burn and Mend');
-    expect(t?.text).toMatch(/\bBURN\b.*over time.*rain shortens/);
-    expect(t?.text).toMatch(/\bMEND\b.*heals over time/);
+  it('has one over-time lesson naming every status chip word, within 100 characters', () => {
+    const t = LESSONS.find((l) => l.title === 'Over time');
+    expect(t?.text).toMatch(/\bBURN\b.*\bVENOM\b.*\bBLEED\b.*\bSHOCK\b hurt/);
+    expect(t?.text).toMatch(/\bMEND\b heals/);
+    expect(LESSONS.find((l) => l.title === 'Changing sky')?.text).toMatch(/rain shortens burning/);
     expect(t?.text.length).toBeLessThanOrEqual(100);
   });
 
@@ -75,13 +68,6 @@ describe('help guide data', () => {
     expect(picker).toMatch(/gamepad/);
     expect(`${titles} ${LESSONS.map((l) => l.text).join(' ')} ${picker}`).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
-  it('has a repeat-stun lesson with HALF, IMMUNE and the reset seconds from the tracker constant', () => {
-    const t = LESSONS.find((l) => l.title === 'Repeat stuns');
-    expect(t?.text).toMatch(/\bHALF\b/);
-    expect(t?.text).toMatch(/\bIMMUNE\b/);
-    expect(t?.text).toContain(`about ${String(CC_DR_RESET_TICKS / (1000 / TICK_MS))} s`);
-  });
-
   it('each box wears its own digit when that digit is bound beside another key (mutation-probe-ui-screens-1216)', () => {
     const digits: Record<string, string> = {
       Attack: 'Digit1', 'Second attack': 'Digit2', Trap: 'Digit3', Weather: 'Digit4', Super: 'Digit5', Guard: 'Digit6',

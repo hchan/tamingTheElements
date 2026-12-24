@@ -23,7 +23,7 @@ const L = (abilityId: string, line: string, tip: string, counter?: string): Abil
 
 export const LESSON_LIST: readonly AbilityLesson[] = [
   // Water
-  L('ice-shock', 'A quick close-range jab of ice that hurts and recovers fast.', "Step in close and chain it between the foe's attacks."),
+  L('ice-shock', 'A quick jab of ice with a long reach that hurts and recovers fast.', "Jab from just outside the foe's reach and chain it between their attacks."),
   L('shards-of-ice', 'Shards burst out in every direction around you.', 'Use it when the foe circles you, so you do not need to aim.'),
   L('circus-of-slime', 'A ring of slime bursts out all round you.', 'Fire it when the foe closes in from any side.'),
   L('slime-blast', 'A slow glob of slime thrown at the foe.', 'Aim ahead of a moving foe and let it land.'),
@@ -47,7 +47,7 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
   L('wyrm-coil', 'A close grab that holds the foe and throws them; Guard does not stop it.', 'Use it on a foe who is guarding, then follow up; it takes a while to be ready again.'),
   L('scorch-breath', 'A short, tall gout of flame that hurts and leaves the foe burning.', 'Breathe it at close range, then back off while the burn ticks.'),
   L('forge-gore', 'A slow overhead anvil blow that hits very hard.', 'Wait for the foe to step in, then bring it down; it leaves you open after.', 'A foe who steps back out of reach makes you wait it out.'),
-  L('molten-hide', 'Molten armour that cuts the harm you take and burns anyone who hits you up close.', 'Press it as the foe closes in for a melee trade.'),
+  L('molten-hide', 'Molten armour that cuts the harm you take and hurts a foe who lands a melee strike on you.', 'Press it as the foe closes in for a melee trade.'),
   // Earth
   L('tusk-gore', 'A lunging gore that hits hard and carries you forward. It takes a while to be ready again.', 'Wait for the foe to be a few steps away, then lunge in; you are open if it misses.'),
   L('bristle-stomp', 'A short, quick stomp that hits close in front of you.', 'Stay close and stomp between the foe\'s attacks.'),
@@ -57,13 +57,13 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
   L('rock-pellet', 'A quick pellet of rock thrown at the foe.', 'Fire it in a steady rhythm from range.'),
   L('entangling-vines', 'Vines that root the foe where they stand.', "Throw it along the foe's path, then move in."),
   L('strangling-branches', 'A short, fast lash of branches.', 'Stay close and keep lashing.'),
-  L('hurl-rock', 'A heavy rock thrown straight at the foe, ready again almost at once.', 'Keep throwing it from range and step back as the foe closes.'),
+  L('hurl-rock', 'A heavy rock thrown straight at the foe.', 'Throw it from range, then step back while it gets ready again.'),
   L('boulder-roll', 'A big slow boulder rolls along the ground and knocks the foe back.', 'Send it down the foe\'s lane early, since it takes time to arrive.'),
   L('spore-burst', 'A slow spore cloud that hurts and leaves a festering wound that keeps hurting for a moment.', 'Fire it from range and back off while the wound ticks.'),
   L('mycelium-mend', 'Mushroom threads knit your wounds and heal you a little.', 'Press it when you are hurt and the foe is far away; it takes a long while to be ready again.'),
   // Air
   L('tornado', 'Sends a spinning tornado out ahead of you.', 'Fire it in front of the foe so they run into it.'),
-  L('wind-cone', 'A cone of wind that hits across a wide arc.', 'Fire it when the foe is a little off your aim.'),
+  L('wind-cone', 'A quick gust of wind that flies straight ahead.', 'Fire it in a steady rhythm from range.'),
   L('fade', 'Fade out for a few seconds so attacks go through you.', 'Press it when a hit is about to land.'),
   L('hurricane', 'A hurricane that follows you and hurts anyone inside it.', 'Press it, then stay close to the foe.'),
   L('sonar-blast', 'A pulse of sound that flies out and hits the foe.', 'Aim along the line to the foe and fire.'),
