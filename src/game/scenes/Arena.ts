@@ -1,5 +1,6 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
@@ -213,6 +214,7 @@ export class Arena extends Phaser.Scene {
     this.benchFeed = hud ? new BenchSupportFeed() : undefined;
     const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
+    this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -462,6 +464,7 @@ export class Arena extends Phaser.Scene {
     this.ccFeed = undefined;
     this.gemFx = undefined;
     this.registry.remove(GEMS_REGISTRY_KEY);
+    this.registry.remove(LOCAL_SIDE_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;

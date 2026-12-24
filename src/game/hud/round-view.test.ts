@@ -6,7 +6,8 @@ import { defenceState } from '../fx/defence-view';
 import { weatherState } from '../fx/weather-view';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT } from '../platform/battle-window-events';
-import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR } from './round-announcer';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR, finalSecondsLine } from './round-announcer';
 import { FIGHT_SETTLED_TICKS, mountRoundView, roundState } from './round-view';
 
 interface FakeObject {
@@ -79,6 +80,27 @@ describe('round view (Phaser side, fake scenes)', () => {
     v.arcade.sudden = false;
     hud.events.emit('update');
     expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: LOW_TIMER_COLOR });
+  });
+
+  it('tells a side 1 player about their own round: the card, the lines, the super and the health', () => {
+    const arena = fakeScene(true);
+    arena.scene.registry.set(LOCAL_SIDE_KEY, 1);
+    const hud = fakeScene(true);
+    hud.scene.registry.set(LOCAL_SIDE_KEY, 1);
+    const v = fakeView();
+    (v.view as { forEachCharacter: unknown }).forEachCharacter = (visit: (c: object) => void) => {
+      visit({ id: 0, team: 0, hp: 10, maxHp: 100, flags: 0, sprite: 'fiara', element: 'fire' });
+      visit({ id: 1, team: 1, hp: 80, maxHp: 100, flags: 0, sprite: 'treenoc', element: 'earth' });
+    };
+    const lines: Announcement[] = [];
+    const feed = mountRoundView(arena.scene, hud.scene, v.view, (l) => lines.push(l), prefs(false));
+    Object.assign(v.arcade, { round: 1, phase: RoundPhase.fight, timer: 450, meter: [0, 3000] });
+    v.setTick(100);
+    hud.events.emit('update');
+    feed([ev(200, SimEventKind.ko, 0, { team: 0, perfect: 0 }), ev(350, SimEventKind.roundEnded, 0, { winner: 1, won0: 0, won1: 1 })]);
+    v.setTick(350);
+    expect(lines.map((l) => l.text)).toEqual([finalSecondsLine(true), 'K.O. You knocked out the enemy.', 'You win round 1. Rounds 1 to 0. Knockout. Health left 80 percent. Dealt 0 damage, took 0. Longest combo 0.']);
+    expect(roundState(hud.scene)?.result).toMatchObject({ tone: 'win', title: 'ROUND 1 WON', kicker: 'ROUNDS 1 - 0' });
   });
 
   it('writes a WINS caption under each side pair, centred on it', () => {

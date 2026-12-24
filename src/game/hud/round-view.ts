@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { newCtx, type Ctx, type RoundPrefs } from './round-view-ctx';
-import { EntityFlag, ROUND_TIMER_TICKS, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, ROUND_TIMER_TICKS, SimEventKind, type RenderArcade, type RenderView, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { BANNER_BAND_ALPHA, BANNER_BONE, BANNER_BAND_ALPHA_HC, bannerBandFor, bannerColorFor, bannerFrame, bannerSizeFor, cardColorFor, cardFrame, haloFor, isIntroBanner } from './round-cards';
 import { heroName } from './tag-fx';
@@ -14,6 +14,7 @@ import {
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
 import { onSceneEnd } from '../views/scene-end';
+import { eventsFor, localSideOf, pairFor } from '../platform/local-side';
 import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
@@ -313,6 +314,10 @@ export function mountRoundView(
   // own chunk (vite.config.ts), so the Arena pays only for one more argument.
   const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters), fighters);
   const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs));
+  const side = localSideOf(arena);
+  // The round's words are told from the local side (0 is "you"); the pips and cards stay screen positions.
+  const fromSide = (ar: RenderArcade) =>
+    side === 0 ? ar : { round: ar.round, phase: ar.phase, timer: ar.timer, sudden: ar.sudden, roundsWon: pairFor(ar.roundsWon, side), meter: pairFor(ar.meter, side) };
   const { banner, results } = c;
   const announcer = new RoundAnnouncer({
     banner(main, sub, from, until): void {
@@ -321,11 +326,11 @@ export function mountRoundView(
     say,
   }, () => view.arcade()?.sudden === true, () => results.result.detail());
   const a = view.arcade();
-  if (a) announcer.sync(a, view.tick);
+  if (a) announcer.sync(fromSide(a), view.tick);
 
   const update = (): void => {
     const ar = view.arcade();
-    if (ar) announcer.finalSeconds(ar);
+    if (ar) announcer.finalSeconds(fromSide(ar));
     draw(c);
   };
   const build = (): void => {
@@ -346,8 +351,9 @@ export function mountRoundView(
   return (events) => {
     notifyRoundOver(events);
     for (const e of events) if (e.kind === SimEventKind.roundEnded) c.cardEnd = e.tick + RESULT_TICKS;
-    results.result.consume(events);
-    announcer.consume(events);
+    const told = eventsFor(events, side);
+    results.result.consume(told);
+    announcer.consume(told);
     views(events);
   };
 }

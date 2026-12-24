@@ -165,7 +165,8 @@ export function tourStageChip(stage: number, total: number, continues: number): 
   chip.append(a, ' ', b);
   Object.assign(chip.style, {
     position: 'absolute',
-    left: '8px',
+    right: '8px', // the action bar fills the bottom-left (ability names were hidden under the chip); its right end stays clear
+    textAlign: 'right',
     bottom: '8px',
     margin: '0',
     zIndex: '4',
@@ -244,8 +245,8 @@ export interface TourPickOptions {
   readonly races: readonly CharacterId[];
   readonly current: readonly [string, string, string];
   readonly onStart: (v: { hero1: string; hero2: string; hero3: string }) => void;
-  /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty). */
-  readonly onChallenges?: (lead: string) => void;
+  /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty) and all three, to restore them on Back. */
+  readonly onChallenges?: (lead: string, team: TourPickOptions['current']) => void;
 }
 
 const NAMES = ['hero1', 'hero2', 'hero3'] as const;
@@ -305,7 +306,8 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     const b = el('button', 'menuButton', 'Challenges');
     b.type = 'button';
     b.id = 'tourChallenges';
-    b.addEventListener('click', () => { challenges(fields['hero1']?.value ?? ''); });
+    const value = (n: (typeof NAMES)[number]): string => fields[n]?.value ?? '';
+    b.addEventListener('click', () => { challenges(value('hero1'), [value('hero1'), value('hero2'), value('hero3')]); });
     actions.append(random, start, hint, b, back);
   } else actions.append(random, start, hint, back);
   const scroll = el('div', 'pickScroll');
