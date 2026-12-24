@@ -44,6 +44,12 @@ Next: retune Ember to cost 1000 (lock stays 750), `MAGIC_SPELLS[Ember]` in `src/
 Verdict: pax is fixed (-1.7, was -5.8). Bar (no hero beyond 5.0 pp) missed by 0.1 pp, by fiara alone; the 1220 re-measure had fiara at -5.5, so the fiara drop is stable across two builds, about 3 noise widths (noise about 1.7 pp). Technically NO GO, but only marginally.
 Next: fiara-specific look (which spell hurts fiara; Ember/Cleanse lock are the candidates) or a second seed block (seed 6000) to confirm before any retune. No flag flip.
 
+## Ember retune result (2026-12-23, magic-ember-retune-1223)
+
+Change: `MAGIC_SPELLS[Ember]` cost 2000 -> 1000 (lock stays 750). Dark data only: no SIM_VERSION bump, goldens and baselines unchanged (the golden, replay, arcade-match and arcade-magic-golden tests pass untouched; `withMagic` is off everywhere they run). Two tests pinned the old cost and were updated (`magic-math.test.ts`, `magic-read.test.ts` elemIn 1000 -> 500); `magic-spells.test.ts` pins `{ cost: 1000, lockTicks: 750 }` and fails on the old value.
+Measurement (not 256 seeds: 128, for the 60 min wall budget): 2v2 arcade scripted vs scripted tournament, `TTE_SIM_FLAGS=withMagic` on vs off, SIM 174, 128 seeds per pairing from seed 5000 (16 chunks of 8), 8448 matches per variant, 1408 games per hero per variant. Win-rate pp, on minus off: pax -2.6, cyclonius -2.5, echo -1.8, rokcore -1.4, ishimi -0.8, fiara -0.4, sindarosa +0.5, treenoc +0.9, morblass +0.9, lavax +1.6, curomo +2.2, wispera +3.4. Max |d| 3.4 (wispera). Noise at 128 seeds is about 2.4 pp.
+Verdict: GO for M11 on the 5.0 pp bar (fiara -5.1 -> -0.4; no fire hero gains, lavax +1.6). Next: M11 flag flip decision (owner/coordinator); a 256-seed confirm is optional.
+
 ## Fiara second seed block (2026-12-23, magic-fiara-seed6000-1223)
 
 Measurement (no code change). Same wrapper form as the Fiara diagnosis (rebuilt as `.scratch/f/fiara.ts`, the old file was gone; same `MAGIC_SPELLS` mutation and `withMagic` flag), 2v2 arcade scripted, SIM 174, fiara vs each of the 11 other races, 128 seeds per pair from seed 6000 (two 64-seed halves, 6000 and 6064; sides swap on odd seeds) = 1408 games per variant. Fiara win% (a draw counts half); delta vs off in pp; "5000 delta" is the diagnosis block (same 1408-game size), combined is the mean of the two equal blocks.
