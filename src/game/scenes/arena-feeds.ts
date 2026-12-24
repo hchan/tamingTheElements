@@ -1,4 +1,4 @@
-import { CHARACTERS, Cmd, EntityFlag, SimEventKind, World, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { CHARACTERS, EntityFlag, SimEventKind, World, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { playSfx } from '../audio/sfx';
 import { heroName } from '../hud/tag-fx';
 import { cleanseClockOf } from '../hud/cleanse-clock';
@@ -7,7 +7,8 @@ import type { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { RefusalAudio } from '../audio/arcade-audio';
 import type Phaser from 'phaser';
-import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor, tagNotReady } from '../a11y/announcer';
+import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor } from '../a11y/announcer';
+import { announceEarlyTag } from './early-tag';
 import { LowLifeVignette } from '../fx/low-life-vignette';
 import { collectSide } from '../hud/bars';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -16,9 +17,6 @@ import type { Hud } from './Hud';
 import type { SwapFeedback } from './swap-feedback';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
-
-/** Cmd.swap1 and swap2: the Tag press bits (bits 9 and 10 are Cleanse and the elemental in Arcade). */
-const TAG_BITS = Cmd.swap1 | Cmd.swap2;
 
 /** Cleanse presentation: the action-bar cooldown clock, the hero animation and (live play only) the cue. View only. */
 export function feedCleanse(
@@ -99,14 +97,7 @@ export function pollLowHealth(
   return lowLife;
 }
 
-/** 2v2: a Tag press while the bench cooldown runs gets a live-region "Tag ready in N seconds." (the sim ignores it). */
-export function announceEarlyTag(announcer: Announcer | undefined, view: RenderView | undefined, cmd: number, side: 0 | 1 = 0): void {
-  if ((cmd & TAG_BITS) === 0) return;
-  const bar = view?.actionBar(side);
-  if (!bar || bar.swaps.length === 0) return;
-  const line = tagNotReady(bar.swapReadyTick - bar.tick);
-  if (line) announcer?.say(line);
-}
+export { announceEarlyTag };
 
 /** Sim step: events to the motion smoother (before the views are placed); a new round drops every ramp. */
 export function feedMotion(m: MotionSmoother | undefined, events: readonly SimEvent[]): void {
