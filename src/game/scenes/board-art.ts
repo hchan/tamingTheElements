@@ -10,6 +10,9 @@ import { emberTexture } from './board-ember';
 
 const PANEL = 0x0e0b09;
 const EDGE = 0x8a7448;
+/** The status panel's usual height and the caption's offset inside it, in 720-high px. */
+const STATUS_H = 236;
+const CAPTION_Y = 86;
 
 /** The game's HUD lettering at `px` backing pixels. */
 export function hudStyle(px: number): Phaser.Types.GameObjects.Text.TextStyle {
@@ -19,6 +22,9 @@ export function hudStyle(px: number): Phaser.Types.GameObjects.Text.TextStyle {
 /** Everything on the board screen that does not move: backdrop, floor art under the squares, the HUD panels and the side key. */
 export class BoardArt {
   private readonly panels: Phaser.GameObjects.Graphics;
+  /** Where the two panels go; the upper one follows the caption's height. */
+  private box: { x: number; y: number; w: number; k: number; keyY: number; caption: Phaser.GameObjects.Text } | undefined;
+  private statusHeight = 0;
   private objects: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private size = '';
   /** Side of a square in px at the last build; 0 before the first. */
@@ -26,6 +32,8 @@ export class BoardArt {
 
   constructor(private readonly scene: Phaser.Scene) {
     this.panels = scene.add.graphics().setDepth(-1);
+    // After every update, not only on a new size: the Board sets the end card's long line without laying out again.
+    scene.events.on('postupdate', this.fit);
     (globalThis as unknown as Record<string, unknown>)['__tmpBoard'] = scene;
   }
 
@@ -43,13 +51,29 @@ export class BoardArt {
     const k = resolutionOf(this.scene);
     const x = 14 * k;
     const w = Math.max(170 * k, Math.min(256 * k, board.board.x - 28 * k));
-    this.panels.clear();
     const top = board.board.y;
-    this.panel(x, top, w, 236 * k, k);
+    const keyY = top + board.board.h - 96 * k;
+    this.box = { x, y: top, w, k, keyY, caption };
+    this.statusHeight = 0;
     held.setFontSize(Math.round(20 * k)).setPosition(x + 14 * k, top + 14 * k).setWordWrapWidth(w - 28 * k);
-    caption.setFontSize(Math.round(18 * k)).setPosition(x + 14 * k, top + 86 * k).setWordWrapWidth(w - 28 * k);
-    this.key(x, top + board.board.h - 96 * k, w, k);
+    caption.setFontSize(Math.round(18 * k)).setPosition(x + 14 * k, top + CAPTION_Y * k).setWordWrapWidth(w - 28 * k);
+    this.fit();
+    for (const [side, name] of [[0, 'Player one'], [1, 'Player two']] as const) {
+      this.objects.push(this.scene.add.text(x + 58 * k, keyY + (27 + 42 * side) * k, name, hudStyle(18 * k)).setOrigin(0, 0.5));
+    }
   }
+
+  /** Draws the panels again when the caption needs more or less room in the upper one. */
+  private readonly fit = (): void => {
+    if (this.box === undefined) return;
+    const { x, y, w, k, keyY, caption } = this.box;
+    const h = Math.max(STATUS_H * k, (CAPTION_Y + 14) * k + (caption.height || 0));
+    if (h === this.statusHeight) return;
+    this.statusHeight = h;
+    this.panels.clear();
+    this.panel(x, y, w, h, k);
+    this.key(x, keyY, w, k);
+  };
 
   /**
    * Token faces are composed at the square's size (`board-face.ts`), so the old size's ones go when it changes. The Board lays
@@ -69,14 +93,13 @@ export class BoardArt {
   /** Which token shape is whose. */
   private key(x: number, y: number, w: number, k: number): void {
     this.panel(x, y, w, 96 * k, k);
-    for (const [side, name] of [[0, 'Player one'], [1, 'Player two']] as const) {
+    for (const side of [0, 1] as const) {
       const cy = y + (27 + 42 * side) * k;
       const d = 32 * k * tokenScale(side);
       this.panels.fillStyle(SIDE_COLORS[side], 1);
       token(this.panels, side, x + 32 * k, cy, d, 'fill');
       this.panels.lineStyle(Math.max(1, 2 * k), 0x0a0806, 1);
       token(this.panels, side, x + 32 * k, cy, d, 'stroke');
-      this.objects.push(this.scene.add.text(x + 58 * k, cy, name, hudStyle(18 * k)).setOrigin(0, 0.5));
     }
   }
 
@@ -115,6 +138,8 @@ export class BoardArt {
   }
 
   destroy(): void {
+    this.scene.events.off('postupdate', this.fit);
+    this.box = undefined;
     this.clearObjects();
     this.panels.destroy();
     this.size = '';

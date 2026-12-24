@@ -19,9 +19,80 @@ async function hold(page: Page, key: string): Promise<void> {
   await frames(page);
 }
 
-async function walk(page: Page, cur: Cur, x: number, y: number): Promise<void> {
-  while (cur.x !== x) { const d = x > cur.x ? 1 : -1; await hold(page, d > 0 ? 'ArrowRight' : 'ArrowLeft'); cur.x += d; }
-  while (cur.y !== y) { const d = y > cur.y ? 1 : -1; await hold(page, d > 0 ? 'ArrowDown' : 'ArrowUp'); cur.y += d; }
+/** Reads the cursor back after every press: a key held over the repeat delay on a loaded PC steps twice, as it would for a person. */
+async function walk(page: Page, _cur: Cur, x: number, y: number): Promise<void> {
+  for (let i = 0; i < 80; i++) {
+    const c = await page.evaluate<Cur>('({ x: window.__tmpBoard.model.cursor.x, y: window.__tmpBoard.model.cursor.y })');
+    if (c.x === x && c.y === y) return;
+    await hold(page, c.x < x ? 'ArrowRight' : c.x > x ? 'ArrowLeft' : c.y < y ? 'ArrowDown' : 'ArrowUp');
+  }
+  throw new Error(`the cursor never reached ${String(x)},${String(y)}`);
+}
+
+interface Live {
+  fighting: boolean;
+  card: boolean;
+  over: boolean;
+  selected: number;
+  pending: { pieceId: number; targetId: number; x: number; y: number } | null;
+  state: Run['state'];
+}
+
+const live = (page: Page): Promise<Live> => page.evaluate<Live>(`(() => { const s = window.__tmpBoard; return JSON.parse(JSON.stringify({ fighting: s.fighting, card: s.cardText !== undefined, over: s.over, selected: s.model.cursor.selected, pending: s.pending ?? null, state: s.model.run.state })); })()`);
+
+/** A whole game from the game's own state, so no expected position is assumed: real key presses for the player, the computer on its own. */
+async function playLive(page: Page): Promise<{ state: Run['state']; real: number; hooked: number; moves: number }> {
+  let real = 0;
+  let hooked = 0;
+  let moves = 0;
+  for (let i = 0; i < 600; i++) {
+    await waitFor(page, 'the player turn, a contest, a card or the end', `(() => { const s = window.__tmpBoard; if (s.fighting || s.cardText !== undefined) return true; const st = s.model.run.state; return st.endedBy === null && st.turn === 0 && s.pending === undefined; })()`);
+    const now = await live(page);
+    if (now.fighting) {
+      const m = now.pending;
+      if (m === null) throw new Error('fighting with no pending move');
+      const attacker = now.state.pieces.find((p) => p.id === m.pieceId);
+      const defender = now.state.pieces.find((p) => p.id === m.targetId);
+      if (attacker === undefined || defender === undefined) throw new Error('contest without both pieces');
+      const how: How = attacker.side === 1 && real === 0 ? 'idle' : 'hook';
+      if (how === 'idle') real++; else hooked++;
+      await fight(page, how);
+      const after = (await live(page)).state.pieces;
+      const left = [attacker, defender].filter((p) => after.some((q) => q.id === p.id));
+      const [winner] = left;
+      const health = after.find((q) => q.id === winner?.id)?.hp;
+      console.log(`fight ${String(real + hooked)} (${how}): round ${String(now.state.round)}, side ${String(attacker.side)} ${attacker.hero.id} attacks ${defender.hero.id}; ${winner?.hero.id ?? 'nobody'} (side ${String(winner?.side)}) stays with ${String(health)}`);
+      expect(left.length, 'exactly one of the two contestants stays').toBe(1);
+      if (how === 'hook') expect(winner?.side, 'the hooked fight is won by the player').toBe(0);
+      await pause(page, 600);
+      if ((await live(page)).card && !(await live(page)).over) await hold(page, 'Space');
+      continue;
+    }
+    if (now.card) {
+      if (now.over) return { state: now.state, real, hooked, moves };
+      await pause(page, 600);
+      await hold(page, 'Space');
+      continue;
+    }
+    const m = playerMove({ state: now.state } as unknown as Run, 'hunt');
+    const piece = now.state.pieces.find((p) => p.id === m.pieceId);
+    if (piece === undefined) throw new Error('no piece');
+    await walk(page, { x: 0, y: 0 }, piece.x, piece.y);
+    await hold(page, 'Space');
+    await waitFor(page, `piece ${String(m.pieceId)} is selected`, `window.__tmpBoard.model.cursor.selected === ${String(m.pieceId)}`);
+    await walk(page, { x: 0, y: 0 }, m.x, m.y);
+    await hold(page, 'Space');
+    await waitFor(page, 'the move is taken', `(() => { const s = window.__tmpBoard; const st = s.model.run.state; return s.fighting || s.cardText !== undefined || st.turn !== 0 || st.round !== ${String(now.state.round)}; })()`);
+    moves++;
+  }
+  throw new Error('the game did not end');
+}
+
+async function panelHoldsCaption(page: Page, name: string): Promise<void> {
+  const fit = await page.evaluate<{ bottom: number; panel: number; key: number }>(`(() => { const a = window.__tmpBoard.art; const c = a.box.caption; return { bottom: c.y + c.height, panel: a.box.y + a.statusHeight, key: a.box.keyY }; })()`);
+  console.log(`${name}: caption bottom ${String(fit.bottom)}, panel bottom ${String(fit.panel)}, side key top ${String(fit.key)}`);
+  expect(fit.bottom).toBeLessThanOrEqual(fit.panel);
+  expect(fit.panel).toBeLessThanOrEqual(fit.key);
 }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -135,6 +206,7 @@ async function checkEndCard(page: Page, spoken: string, name: string): Promise<v
   expect(await cardShown(page)).toBe(true);
   expect(await saved(page), 'the finished game is forgotten').toBeNull();
   await shot(page, name);
+  await panelHoldsCaption(page, name);
   const before = await textures(page);
   const small = await page.locator('#game canvas').boundingBox();
   await page.setViewportSize({ width: 900, height: 600 });
@@ -184,9 +256,6 @@ test('wipe-out from a fresh game, then New game', async ({ page }) => {
   test.setTimeout(600_000);
   const errors = collectErrors(page);
   await startBoard(page, '/?manual=1&seed=8#arcade');
-  const run = newBoardRun(8);
-  enableDemoPowerPoints(run);
-  const cur = { x: 4, y: 4 };
 
   // Mid-game texture counts: real window sizes first, then a forced game size change (which no shipped code path does).
   const start = await textures(page);
@@ -205,8 +274,13 @@ test('wipe-out from a fresh game, then New game', async ({ page }) => {
     expect((await textures(page)).faces).toBe(16);
   }
 
-  await playToEnd(page, run, 'hunt', cur);
-  expect(run.state.endedBy).toBe('wipe');
+  const end = await playLive(page);
+  const left = [0, 1].map((side) => end.state.pieces.filter((p) => p.side === side).length);
+  console.log(`ended: ${String(end.state.endedBy)}, winner ${String(end.state.winner)}, round ${String(end.state.round)}, pieces ${JSON.stringify(left)}, player moves ${String(end.moves)}, real fights ${String(end.real)}, hooked fights ${String(end.hooked)}`);
+  expect(end.state.endedBy).toBe('wipe');
+  expect(end.state.winner).toBe(0);
+  expect(left[0]).toBeGreaterThan(0);
+  expect(left[1]).toBe(0);
   await checkEndCard(page, 'Game over. You win. The computer has no heroes left. Enter or A for a new game, Escape or B for the menu.', 'end-wipe');
   await newGameFromCard(page, 9);
   await page.evaluate(`window.__TTE__.settled()`);

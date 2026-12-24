@@ -5,6 +5,7 @@ vi.mock('phaser', () => ({
 }));
 
 import { make } from './board-scene-testkit';
+import { screenBoard } from '../app/board-layout';
 import { newBoardRun } from '../app/board-run';
 
 /** 2D context stand-in, enough to compose token faces and the ember floor. */
@@ -57,6 +58,24 @@ describe('Board textures across view sizes', () => {
       expect(b.drawn(), 'every drawn token still has its texture').toEqual(b.faces());
       expect(b.made.has('board:ember'), 'the floor art is composed once and kept').toBe(true);
     }
+  });
+
+  it('grows the status panel to hold a long caption, such as the end card line, and shrinks it back', () => {
+    const b = started();
+    b.resize(1280, 720);
+    const top = screenBoard(1280, 720).board.y;
+    /** Height of the status panel as last filled: the panel at the left edge, level with the board's top. */
+    const panelHeight = (): number => b.extra.flatMap((g) => g.fillRect.mock.invocationCallOrder.map((order, i) => ({ order, call: g.fillRect.mock.calls[i] as number[] })))
+      .filter((c) => c.call[0] === 14 && c.call[1] === top).sort((a, c) => a.order - c.order).at(-1)?.call[3] ?? 0;
+    const afterUpdate = (captionHeight: number): void => {
+      Object.assign(b.cardText, { height: captionHeight }); // the stand-in gives every Text the same object
+      for (const [event, fn] of b.events.on.mock.calls as [string, () => void][]) if (event === 'postupdate') fn();
+    };
+    expect(panelHeight()).toBe(236);
+    afterUpdate(250); // ten rows of 25 px, under the two rows of the power points
+    expect(panelHeight()).toBeGreaterThanOrEqual(86 + 250);
+    afterUpdate(50);
+    expect(panelHeight()).toBe(236);
   });
 
   it('removes nothing when the squares keep their size', () => {
