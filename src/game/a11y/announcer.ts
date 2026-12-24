@@ -246,13 +246,24 @@ export function withHistory(speak: (text: string, assertive: boolean) => void, l
 }
 
 /**
+ * True when the whole line only says what is on the Board square under the cursor (`boardLine` kind `cursor`; the test builds
+ * its lines there). A frame's joined line that also reports something else does not count.
+ */
+export function isBoardCursorLine(text: string): boolean {
+  return /^(?:(?:Fire|Water|Air|Earth) square|The Nexus), (?:empty|[^,.]+, \d+(?:\.\d+)? health)\.$/.test(text);
+}
+
+/**
  * Throttle in front of a live region: no flood, no repeats of the same line (Board move lines excepted), important lines
- * (match start/end) go out at once, carrying any lines still waiting. Time is injected.
+ * (match start/end) go out at once, carrying any lines still waiting. Only the newest Board cursor line waits, outside the
+ * queue cap. Time is injected.
  */
 export class Announcer {
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
   private queue: Announcement[] = [];
+  /** The Board square last read out, so going back to it is silent only while it is still the newest one heard. */
+  private lastCursor: { readonly text: string; readonly at: number } | undefined;
   private readonly minGap: number;
   private readonly repeat: number;
   private readonly maxQueue: number;
@@ -275,11 +286,19 @@ export class Announcer {
       if (prev === undefined || t - prev >= this.repeat) this.send(a, t);
       return;
     }
-    // A Board move line repeats word for word when one hero moves twice to the same kind of square: a new move, not a repeat.
-    if (!a.important && !isBoardMoveLine(a.text) && prev !== undefined && t - prev < this.repeat) return;
+    if (!a.important && isBoardCursorLine(a.text)) {
+      // The cursor has left the waiting square, whether or not the new one is read.
+      this.queue = this.queue.filter((q) => !isBoardCursorLine(q.text));
+      if (this.lastCursor?.text === a.text && t - this.lastCursor.at < this.repeat) return;
+    } else if (!a.important && !isBoardMoveLine(a.text) && prev !== undefined && t - prev < this.repeat) {
+      // (A Board move line repeats word for word when one hero moves twice to the same kind of square: a new move, not a repeat.)
+      return;
+    }
     if (a.important) {
       // Lines still waiting (e.g. a capture on the same tick as the win) are folded in, so none is lost.
       const waiting = this.queue.map((q) => q.text);
+      const square = waiting.find(isBoardCursorLine);
+      if (square !== undefined) this.lastCursor = { text: square, at: t };
       this.queue = [];
       this.send({ ...a, text: [...waiting, a.text].join(' ') }, t);
       return;
@@ -290,9 +309,11 @@ export class Announcer {
     }
     this.queue.push(a);
     // Over the cap: drop trap chatter first (oldest first), then the oldest line, so a death or defeat is never lost to a trap line.
-    while (this.queue.length > this.maxQueue) {
+    // The waiting cursor line (at most one) is not counted and never dropped here.
+    const counted = (q: Announcement): boolean => !isBoardCursorLine(q.text);
+    while (this.queue.filter(counted).length > this.maxQueue) {
       const trap = this.queue.findIndex((q) => q.low === true);
-      this.queue.splice(trap < 0 ? 0 : trap, 1);
+      this.queue.splice(trap < 0 ? this.queue.findIndex(counted) : trap, 1);
     }
   }
 
@@ -317,6 +338,7 @@ export class Announcer {
   private send(a: Announcement, t: number): void {
     this.lastSent = t;
     this.lastByKey.set(a.key, t);
+    if (isBoardCursorLine(a.text)) this.lastCursor = { text: a.text, at: t };
     this.speak(a.text, a.important);
   }
 }
