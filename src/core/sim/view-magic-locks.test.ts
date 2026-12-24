@@ -45,3 +45,18 @@ describe('view: the Element sweep uses the lock the sim applies', () => {
     expect(createRenderView(duel('pax', true, false)).magicCleanse).toBeUndefined();
   });
 });
+
+describe('view: a void hero\'s Element slot is Remove', () => {
+  const hero = heroOf('void');
+
+  it('with magic on: name and lock time from the spell data, as the weather kind the sim casts', () => {
+    expect(viewOf(hero, true).actionBar(0)?.elemental).toEqual({
+      name: 'Remove', kind: 5, cooldownTicks: MAGIC_SPELLS[MagicSpell.Remove].lockTicks, readyTick: 0, activeUntil: 0,
+    });
+  });
+
+  it('with magic off (and outside Arcade): no slot, as before', () => {
+    expect(viewOf(hero, false).actionBar(0)?.elemental).toBeUndefined();
+    expect(createRenderView(duel(hero, true, false)).actionBar(0)?.elemental).toBeUndefined();
+  });
+});

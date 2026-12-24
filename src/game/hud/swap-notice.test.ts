@@ -1,4 +1,4 @@
-import { Cmd, SwapBlock } from '@core/index';
+import { CHARACTERS, Cmd, createMatch, createRenderView, DEFAULT_SIM_FLAGS, SIM_VERSION, SwapBlock, type CharacterId } from '@core/index';
 import { MAGIC_SPELLS, MagicSpell } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { arcadeAvatar, AVATAR_SIZE, mainBar, sideOffset } from './bars';
@@ -147,6 +147,19 @@ describe('elementalNotice', () => {
     expect(elementalNotice(true, 0, undefined, 0)).toBe('No element ability for this hero');
   });
 
+  it.each([
+    [true, 1000, undefined],
+    [true, 0, 'Remove needs 1 orb'],
+    [false, undefined, 'No element ability for this hero'],
+  ] as const)('answers a void hero from the real view (magic on: %s, pool %s)', (withMagic, magic, line) => {
+    const hero = CHARACTERS.find((c) => c.element === 'void')?.id as CharacterId;
+    const view = createRenderView(createMatch({
+      simVersion: SIM_VERSION, seed: 4, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic }, chapter: 1, difficulty: 1,
+      p1: [{ character: hero, xp: 1 }], p2: [{ character: hero, xp: 1 }],
+    }));
+    expect(elementalNotice(true, 0, view.actionBar(0)?.elemental, magic)).toBe(line);
+  });
+
   it('never shows a banned word', () => {
     for (const [i, name] of ['Ember', 'Cleanse', 'Stoneskin', 'Gale'].entries()) {
       expect(elementalNotice(true, 0, ready(name, i + 1), 0)).not.toMatch(/classic|arcade|ruleset|capture/i);
@@ -188,5 +201,12 @@ describe('cleanseNotice (orbs)', () => {
     expect(cleanseNotice({ ...free, lockLeft: 100 }, 0)).toBe('Cleanse ready in 2.0s');
     expect(cleanseNotice({ lockLeft: 50, partner: true, supportIn: 150 }, 0)).toBe('Cleanse ready in 3.0s');
     expect(cleanseNotice({ ...free, supportIn: 150 }, 0)).toBe('Cleanse needs 1 orb');
+  });
+  it('counts the wait down for a press the pool could pay', () => {
+    const paid = MAGIC_SPELLS[MagicSpell.Cleanse].cost;
+    expect(cleanseNotice({ ...free, lockLeft: 100 }, paid)).toBe('Cleanse ready in 2.0s');
+    expect(cleanseNotice({ lockLeft: 0, partner: true, supportIn: 150 }, paid)).toBe('Cleanse ready in 3.0s');
+    expect(cleanseNotice({ ...free, supportIn: 150 }, paid)).toBeUndefined(); // the support pool does not pace a self Cleanse
+    expect(cleanseNotice({ ...free, lockLeft: 100 }, undefined)).toBeUndefined();
   });
 });

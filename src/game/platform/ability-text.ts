@@ -46,11 +46,15 @@ export const HERO_EFFECT = {
   secondary: 'Your hero\'s second attack, with its own cooldown. The shape differs per hero.',
 } as const;
 
+/** A void hero's element with `withMagic` is the sim's Remove (systems/arcade/elemental.ts). */
+const REMOVE_TEXT = 'Destroys the nearest enemy trap in reach. Nothing is spent if there is none.';
+
 const pmPercent = (pm: number): string => `${String(Math.abs(Math.round((pm - 1000) / 10)))}%`;
 
 /** `magic`: the match runs `withMagic`, where water's elemental is the sim's Freeze (arcade/spell-freeze.ts). */
 export function elementalEffect(e: Element, magic = false): string {
   const t = secs(ELEMENTAL_TICKS);
+  if (magic && e === 'void') return REMOVE_TEXT;
   switch (e) {
     case 'fire':
       return `${pmPercent(ELEMENTAL_DAMAGE_PM)} more damage dealt for ${t}.`;
@@ -66,5 +70,6 @@ export function elementalEffect(e: Element, magic = false): string {
 
 /** Player-facing name of the elemental ability per element kind (1 fire, 2 water, 3 earth, 4 air), from the core table. */
 export function elementalTitle(kind: number, magic = false): string {
-  return elementalShown(ELEMENTAL_NAMES[kind] ?? 'Element', magic);
+  // Kind 5 is void: the table has no name for it, the sim casts Remove with magic.
+  return magic && kind === 5 ? 'Remove' : elementalShown(ELEMENTAL_NAMES[kind] ?? 'Element', magic);
 }
