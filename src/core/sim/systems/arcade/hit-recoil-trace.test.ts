@@ -30,7 +30,7 @@ describe('plain hit recoil over 16 ticks (fiara vs treenoc)', () => {
     const me0 = s.x[0];
     for (let t = 0; t < 16; t++) { step(w, [0, 0]); foe.push(s.x[1]); }
     expect((foe.at(-1) ?? 0) - (foe[0] ?? 0), 'defender recoils away').toBeGreaterThanOrEqual(10);
-    for (let i = 1; i < foe.length; i++) expect(foe[i] ?? NaN, `tick ${String(i)}`).toBeGreaterThanOrEqual(foe[i - 1]);
+    for (let i = 1; i < foe.length; i++) expect(foe[i] ?? NaN, `tick ${String(i)}`).toBeGreaterThanOrEqual(foe[i - 1] ?? NaN);
     expect(Math.abs((s.x[0]) - me0), 'attacker is not dragged').toBeLessThanOrEqual(40);
   });
 });
