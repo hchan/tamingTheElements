@@ -21,8 +21,8 @@ describe('hit-mark element rotation', () => {
   it('TTE_E2E_HIT_MARK_FULL=1 runs all', () => {
     expect(pickHitMarkCases(CASES, { TTE_E2E_HIT_MARK_FULL: '1' }, 3 * DAY)).toEqual(CASES);
   });
-  it('the spec uses the picker for full motion and keeps the reduced case', () => {
+  it('the spec uses the picker for full motion (the reduced case moved to a unit test)', () => {
     expect(spec).toContain('pickHitMarkCases(CASES, process.env, Date.now())');
-    expect(spec).toContain('reduced ? CASES.slice(0, 1) : FULL_MOTION');
+    expect(spec).toContain('for (const [element, hero] of FULL_MOTION)');
   });
 });

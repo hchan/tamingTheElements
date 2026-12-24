@@ -5,7 +5,6 @@ import { waitForArena } from './support/wait';
 
 // Element hit marks (QA r47/r48/r49): the contact mark on a hit and the super burst are tinted and shaped per element.
 // Screenshots go to HIT_SPARK_OUT when set (else the test output dir). Page-side code is passed as strings (no DOM lib).
-const SUPER = 1 << 13;
 const INTRO = 91;
 // The pair stands above the earth stage's rocks (seed 7 puts one at x 409-529, y 346-506, covering the foe at y 360 and blocking Lavax and
 // Cyclonius shots): y 250 keeps both boxes (80 tall) clear of rocks that start at y 334.
@@ -52,50 +51,31 @@ const shotPath = (name: string, fallback: string): string => {
   return out ? `${out}/${name}.png` : fallback;
 };
 
-// Reduced motion is sampled once (fire) every run. Full motion runs one element per UTC day (all with TTE_E2E_HIT_MARK_FULL=1).
+// Full motion runs one element per UTC day (all with TTE_E2E_HIT_MARK_FULL=1). The reduced-motion mark and the super burst element are
+// unit-tested (src/game/fx/hit-streak-view-elements.test.ts, super-runner-elements.test.ts; e2e-trophy-c5-batch-1223).
 const FULL_MOTION = pickHitMarkCases(CASES, process.env, Date.now());
-for (const reduced of [false, true]) {
-  test.describe(reduced ? 'reduced motion' : 'full motion', () => {
-    test.use({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
-    for (const [element, hero] of reduced ? CASES.slice(0, 1) : FULL_MOTION) {
-      test(`${element}: plain hit and super burst render per element`, async ({ page }, info) => {
-        const errors = collectErrors(page);
-        await open(page, hero);
-        const foeHp = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters()[1].hp`);
-        const start = await foeHp();
-        // Primary and secondary alternate in bursts: heroes differ in which one connects at this range.
-        for (let i = 0; i < 80 && (await foeHp()) === start; i++) await page.evaluate(`window.__TTE__.arena.step(1, [${i % 8 < 4 ? '16' : '32'}, 0])`);
-        expect(await foeHp()).toBeLessThan(start);
-        await frames(page);
-        const tag = reduced ? 'reduced' : 'full';
-        const plain = await page.locator('#game canvas').screenshot({ path: shotPath(`hit-${element}-${tag}`, info.outputPath('hit.png')) });
-        expect(plain.length).toBeGreaterThan(2000);
-        if (!reduced) {
-          // Same frame with the mark layers hidden: the diff is the mark alone (not the swing, the hit flash or the ambient floor).
-          await page.evaluate('window.__TTE__.arena.hitMarkHide(true)');
-          await frames(page);
-          const settled = await page.locator('#game canvas').screenshot();
-          await page.evaluate('window.__TTE__.arena.hitMarkHide(false)');
-          const m = await markColour(page, settled, plain);
-          expect(m.n, `${element} mark has saturated pixels`).toBeGreaterThan(40);
-        }
-        await page.evaluate(`(() => {
-          const a = window.__TTE__.arena;
-          a.step(60);
-          a.setMeter(0, 1000);
-          a.step(1, [${String(SUPER)}, 0]);
-          a.step(10);
-        })()`);
-        await frames(page);
-        // The super view is a lazy chunk, so the burst appears a few frames after the cut-in starts.
-        const burstOf = (): Promise<{ element: string } | undefined> => page.evaluate('window.__TTE__.arena.superBurst()');
-                await expect
-          .poll(async () => (await burstOf())?.element, { timeout: 20_000, message: 'hit burst carries the attacker element' })
-          .toBe(element);
-        const sup = await page.locator('#game canvas').screenshot({ path: shotPath(`super-${element}-${tag}`, info.outputPath('super.png')) });
-        expect(sup.length).toBeGreaterThan(2000);
-        expect(errors).toEqual([]);
-      });
-    }
-  });
-}
+test.describe('full motion', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  for (const [element, hero] of FULL_MOTION) {
+    test(`${element}: plain hit renders its element mark`, async ({ page }, info) => {
+      const errors = collectErrors(page);
+      await open(page, hero);
+      const foeHp = (): Promise<number> => page.evaluate<number>(`window.__TTE__.arena.characters()[1].hp`);
+      const start = await foeHp();
+      // Primary and secondary alternate in bursts: heroes differ in which one connects at this range.
+      for (let i = 0; i < 80 && (await foeHp()) === start; i++) await page.evaluate(`window.__TTE__.arena.step(1, [${i % 8 < 4 ? '16' : '32'}, 0])`);
+      expect(await foeHp()).toBeLessThan(start);
+      await frames(page);
+      const plain = await page.locator('#game canvas').screenshot({ path: shotPath(`hit-${element}-full`, info.outputPath('hit.png')) });
+      expect(plain.length).toBeGreaterThan(2000);
+      // Same frame with the mark layers hidden: the diff is the mark alone (not the swing, the hit flash or the ambient floor).
+      await page.evaluate('window.__TTE__.arena.hitMarkHide(true)');
+      await frames(page);
+      const settled = await page.locator('#game canvas').screenshot();
+      await page.evaluate('window.__TTE__.arena.hitMarkHide(false)');
+      const m = await markColour(page, settled, plain);
+      expect(m.n, `${element} mark has saturated pixels`).toBeGreaterThan(40);
+      expect(errors).toEqual([]);
+    });
+  }
+});

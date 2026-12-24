@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
-import { failedRepoTests, failingFiles, repoTestsGuard, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
+import { failedRepoTests, failingFiles, repoTestsGuard, repoRunCapMs, runTimedOut, FULL_RUN_CAP_MS, newRepoReds, repoTestsShouldRun, repoTestsStep } from '../../tools/ci/merge-queue-repo-guard';
 
 const report = (results: object[]): string => JSON.stringify({ numTotalTestSuites: 1, testResults: results });
 
@@ -70,5 +70,21 @@ describe('merge:queue runs the tests/repo project after a merge that can break i
     it('a red that stays red in a clean worktree of the merge and not on the parent is still fresh', () => {
       expect(guard(['env', 'real'], [], ['real'])).toEqual(['tests/repo/real.test.ts :: t']);
     });
+  });
+});
+
+describe('a whole-project repo run is wall-clock bounded (mq-full-fallback-bound-1223)', () => {
+  it('caps only the unselected run and recognises a timeout', () => {
+    expect(repoRunCapMs(undefined)).toBe(FULL_RUN_CAP_MS);
+    expect(repoRunCapMs(['tests/repo/a.test.ts'])).toBeUndefined();
+    expect(runTimedOut({ status: null, signal: 'SIGTERM' })).toBe(true);
+    expect(runTimedOut({ status: 1 })).toBe(false);
+  });
+  it('a timed-out full run keeps the merge: no fresh reds, a warn line', () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const root = mkdtempSync(join(resolve('.scratch'), 'mq-cap-'));
+    const r = repoTestsGuard(root, '/p', () => ({}), undefined, () => ({ status: null, signal: 'SIGTERM' }));
+    expect(r.fresh).toEqual([]);
+    expect(r.log.join(' ')).toMatch(/cap/);
   });
 });

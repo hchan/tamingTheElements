@@ -1,11 +1,12 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { START, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
 import { framesN, waitForArena } from './support/wait';
 
-// Ambient stage weather crossfade (weather-d1-crossfade-view, view only): stepping a manual Arcade demo until the schedule is
-// mid-crossfade shows a partial tint and emitters; a cast weather ducks it to nothing; reduced motion shows the state as a
-// still tint with no emitters. Set SHOT_DIR=<dir> to save ambient-*.png there. Page code is passed as strings (no DOM lib).
+// Ambient stage weather crossfade, page-level journey only (weather-d1-crossfade-view): stepping a manual Arcade demo until the schedule is
+// mid-crossfade shows a partial tint and emitters; a cast weather ducks it to nothing. The per-state overlay layers, reduced motion and
+// the four stages are unit-tested in src/game/fx/ambient-weather-wiring.test.ts (e2e-trophy-c5-batch-1223). Set SHOT_DIR=<dir> to save
+// ambient-*.png there. Page code is passed as strings (no DOM lib).
 
 const INTRO = 91;
 const SHOT_DIR = process.env['SHOT_DIR'];
@@ -73,59 +74,3 @@ test('mid-crossfade shows a partial tint and particles; a cast weather ducks it;
   expect(cast).toMatchObject({ duck: 0, weight: 0, emitters: 0 });
   expect(errors).toEqual([]);
 });
-
-test('the schedule drives the per-state overlay layers, and a cast weather clears them', async ({ page }) => {
-  test.setTimeout(240_000);
-  const errors = collectErrors(page);
-  await demo(page);
-  const overlay = (): Promise<{ state: string; emitters: number }> =>
-    page.evaluate(`window.__TTE__.arena.ambientOverlay()`);
-  const a = await seek(page, 'no settled non-clear state', `a.state !== 'clear' && a.blend === 1000`, 25, 0);
-  await framesN(page, 5);
-  const o = await overlay();
-  expect(o.state).toBe(a.state);
-  expect(o.emitters).toBeGreaterThan(0);
-  await framesN(page, 30);
-  await shot(page, 'overlay-state');
-  await page.evaluate(`window.__TTE__.arena.setWeather(2, 0)`);
-  await step(page, 200);
-  await framesN(page, 5);
-  expect((await overlay()).state).toBe('clear');
-  expect(errors).toEqual([]);
-});
-
-test('reduced motion: the state shows as a still tint with no emitters and no crossfade', async ({ page }) => {
-  test.setTimeout(240_000);
-  const errors = collectErrors(page);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await demo(page);
-  const a = await seek(page, 'no non-clear state', `a.state !== 'clear'`, 25, 0);
-  expect(a.state).not.toBe('clear');
-  expect(a.tint).toBeGreaterThan(0);
-  expect(a.emitters).toBe(0);
-  await shot(page, 'reduced');
-  expect(errors).toEqual([]);
-});
-
-// One shot per stage mid-crossfade: the Versus Arena pick steers the seed to the stage (as versus-stage-pick.spec.ts).
-const STAGES: ReadonlyArray<readonly [string, number]> = [['Fire', 1], ['Water', 2], ['Earth', 3], ['Air', 4]];
-
-for (const [label, stage] of STAGES) {
-  test(`${label} stage: mid-crossfade shows a partial tint and particles`, async ({ page }) => {
-    test.setTimeout(240_000);
-    const errors = collectErrors(page);
-    await page.goto(`${START}&ff=arcade#arcade`);
-    await page.getByRole('radio', { name: new RegExp(`^✓?${label}$`) }).click();
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    await step(page, INTRO);
-    const a = await toMidCrossfade(page);
-    expect(a.tint).toBeGreaterThan(0);
-    expect(a.emitters).toBeGreaterThan(0);
-    const t = await page.evaluate<{ stage: number } | undefined>(`window.__TTE__.arena.terrain()`);
-    expect(t?.stage).toBe(stage);
-    await framesN(page, 20);
-    await shot(page, `stage-${label.toLowerCase()}`);
-    expect(errors).toEqual([]);
-  });
-}
