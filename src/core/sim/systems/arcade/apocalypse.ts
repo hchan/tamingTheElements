@@ -22,14 +22,19 @@ export const APOCALYPSE_HOLD_TICKS = 30;
 const worldInt = (s: SimState, f: number): number => s.arcade[ARCADE_WORLD_BASE + f] ?? 0;
 const usedIndex = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.pressUsed;
 
-/** True when `team` may call the Apocalypse now: flag on, fight phase of a normal round with the timer in the window, full meter, not used this round. */
-export function apocalypseReady(world: SimWorld, team: number): boolean {
+/** True while Super is the Apocalypse for `team`: flag on, fight phase of a normal round with the timer in the window, full meter, not used this round. */
+export function apocalypseOpen(s: SimState, team: number): boolean {
   if (!APOCALYPSE_ENABLED) return false;
-  const s = world.state;
   const left = worldInt(s, ArcadeW.roundTimer);
   if (worldInt(s, ArcadeW.phase) !== RoundPhase.fight || worldInt(s, ArcadeW.sudden) !== 0) return false;
   if (left <= 0 || left > APOCALYPSE_WINDOW_TICKS) return false;
-  if (meterOf(s, team) < METER_MAX || ((s.arcade[usedIndex(team)] ?? 0) & APOCALYPSE_USED_FLAG) !== 0) return false;
+  return meterOf(s, team) >= METER_MAX && ((s.arcade[usedIndex(team)] ?? 0) & APOCALYPSE_USED_FLAG) === 0;
+}
+
+/** True when `team` may call the Apocalypse now: it is open and the controlled hero can act. */
+export function apocalypseReady(world: SimWorld, team: number): boolean {
+  const s = world.state;
+  if (!apocalypseOpen(s, team)) return false;
   const caster = controlledId(world, team);
   return caster >= 0 && canAct(world, caster) && !isSilenced(s, caster);
 }

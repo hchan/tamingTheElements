@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: medium
 ---
@@ -14,3 +14,12 @@ Pick one: a release before 30 ticks casts a normal Super (sim change, SIM_VERSIO
 
 ## Test
 Sim choice: a case in src/core/sim/systems/arcade/apocalypse-hold.test.ts. View choice: a case in the arena-logic test.
+
+## Outcome
+2026-12-24: the view choice; no sim change, no SIM_VERSION bump, no new goldens.
+
+- While the hold applies to a player's team, the text beside the meter reads HOLD SUPER instead of SUPER READY (HOLD when the row is tight). A CPU or online foe's side is unchanged.
+- Letting go of Super before the cast shows, speaks and sounds "Hold Super" through `actionRefusal`. A hold still running, or one that cast, shows nothing.
+- Both read `RenderArcade.superHold` (src/core/sim/view.ts), which uses the sim's own rule (`apocalypseOpen`, split out of `apocalypseReady`).
+- Tests: src/core/sim/view-super-hold.test.ts, src/game/scenes/super-hold-notice.test.ts.
+- Not covered: letting go of the primary+secondary chord shows nothing, and in local two-player the notice is for player one only, as every refusal line is. No browser was run.

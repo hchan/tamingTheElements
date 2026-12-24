@@ -26,7 +26,7 @@ Live since SIM_VERSION 178. `APOCALYPSE_HOLD_ENABLED` is true: in the last 500 t
 | --- | --- |
 | Hold | Nothing for 30 ticks, cast on the 31st, meter 3000 to 0, once |
 | Release after 29 or 30 ticks | Nothing, meter kept |
-| Tap | Nothing at all, not even a normal Super ([late-super-tap-refusal](../brainstorm/late-super-tap-refusal.md)) |
+| Tap | Nothing at all, not even a normal Super ([late-super-tap-refusal](late-super-tap-refusal.md)) |
 | Hit while holding | Hold is not cancelled; casts when the stun ends |
 | Tag while holding | Hold carries over; the new hero casts on time |
 | KO, no partner | Hold ends with the round, meter kept |

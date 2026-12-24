@@ -65,18 +65,28 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
+/** Shown when Super is let go before its hold casts. */
+export const HOLD_SUPER_LINE = 'Hold Super';
+
+/** Marks the HUD meters whose player must hold Super now: the local side, or both in local two-player; never the CPU's or an online foe's. */
+export function syncSuperHold(meters: readonly { hold?: boolean }[], arcade: Pick<RenderArcade, 'superHold'>, side: 0 | 1, bothPlayers: boolean): void {
+  meters.forEach((m, team) => { m.hold = (bothPlayers || team === side) && arcade.superHold(team).needed; });
+}
+
 /**
  * The line for a Super, Weather, Charge, Elemental or Run press that does nothing yet, or undefined (no refusal). Only during the
  * fight and not in a hit-stop; the first set bit of that priority order wins. `charge` and `elemental` are read lazily.
+ * `superReleased`: the Super bit is a release before its hold cast, not a press.
  */
 export function actionRefusal(
   bits: number,
-  a: { phase: number; frozen: boolean; meter0: number; weatherCharge0: number },
+  a: { phase: number; frozen: boolean; meter0: number; weatherCharge0: number; superReleased?: boolean },
   charge: () => string | undefined,
   elemental: () => string | undefined,
   run: () => string | undefined = () => undefined,
 ): string | undefined {
   if (a.phase !== RoundPhase.fight || a.frozen) return undefined;
+  if ((bits & Cmd.super) !== 0 && a.superReleased) return HOLD_SUPER_LINE;
   if ((bits & Cmd.super) !== 0 && a.meter0 < METER_BAR) return 'Super not ready';
   if ((bits & Cmd.weather) !== 0 && a.weatherCharge0 < WEATHER_CHARGE_FULL) return 'Weather not ready';
   if ((bits & Cmd.charge) !== 0) return charge();

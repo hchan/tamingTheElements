@@ -89,7 +89,8 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
       over between rounds as in 2.5.
     - **Input:** Super held for `APOCALYPSE_HOLD_TICKS` = 30 game ticks while the window is open and the meter is full
       (`APOCALYPSE_HOLD_ENABLED`, live since SIM_VERSION 178; a plain press before). A shorter press, or the attack chord,
-      does nothing there, not even a normal Super. Being hit does not restart the hold: it casts once the hero can act.
+      does nothing there, not even a normal Super: the player's meter reads HOLD SUPER instead of SUPER READY, and letting
+      go of Super early shows "Hold Super" (view only, `RenderArcade.superHold`). Being hit does not restart the hold: it casts once the hero can act.
     - **Hit rule:** after the same 16-tick cinematic freeze as a Super (caster invulnerable), one unblockable,
       unparryable hit lands on every living enemy on screen (the whole arena, no band or range), including a benched
       one. Translucent or invulnerable victims are missed, as for the Super.
