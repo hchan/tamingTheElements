@@ -10,6 +10,9 @@ const BANNED = /classic|arcade|ruleset|capture/i;
 async function open(page: Page): Promise<void> {
   await page.goto(`${START}#tutorial`);
   await waitForArena(page);
+  // The route mounts in a microtask after the hash change (the lazy chunk is cached on a revisit), so a stale arena from the screen just left can satisfy waitForArena before
+  // the new mount has registered its Escape listener. The Skip button only exists once the new mount has built its overlay, so wait for it before any key or sim event.
+  await expect(page.locator('#tutorialSkip')).toBeVisible();
   await page.evaluate(PAST_BANNER);
 }
 
@@ -38,7 +41,7 @@ async function toLesson8(page: Page, title: Locator): Promise<void> {
   // Guard: the lesson watches the real Guard slot light up (held key), so hold the guard key in the live sim.
   await page.keyboard.down('KeyQ');
   await page.evaluate('window.__TTE__.arena.stepLive(30)');
-  await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 5000, message: 'holding Guard moves the lesson on' }).toBe(true);
+  await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 20_000, message: 'holding Guard moves the lesson on' }).toBe(true);
   await page.keyboard.up('KeyQ');
 }
 

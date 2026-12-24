@@ -60,3 +60,24 @@ describe('gold super number (r19: no ghosted double number)', () => {
     expect(rects[0]?.w).toBeGreaterThan(0);
   });
 });
+
+// Was super-impact-shot.spec.ts: a super hit throws a big gold number (sized by the share of the victim's life) and no ring of its own; under
+// reduced motion the still number stays with no pulse (a pulse would need scene.add.rectangle, which the fake scene lacks: it would throw).
+describe('super hit number and pulse (was super-impact-shot e2e)', () => {
+  it('a super hit taking 15% of the victim\'s life draws one gold number bigger than 60 px', () => {
+    const layer = createShockLayer(fakeScene().scene, () => false);
+    layer.superHit(400, 300, 60, 0.15, false, false);
+    const s = layer.state();
+    expect(s.superNumbers).toBe(1);
+    expect(s.superNumberSize).toBeGreaterThan(60);
+    expect(s.rings).toBe(0);
+  });
+
+  it('reduced motion keeps the still number, no rings and no screen pulse', () => {
+    const layer = createShockLayer(fakeScene().scene, () => false);
+    layer.superHit(400, 300, 60, 0.15, true, true);
+    const s = layer.state();
+    expect(s.superNumbers).toBe(1);
+    expect(s.rings).toBe(0);
+  });
+});

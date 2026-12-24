@@ -61,3 +61,9 @@ Measurement (no code change). Same wrapper form as the Fiara diagnosis (rebuilt 
 
 Verdict: drop confirmed. Both blocks are past the 5.0 pp bar for shipped magic on (-5.2 at 5000 within noise of the bar, -7.6 at 6000; combined -6.4; SE about 1.3 pp per 1408-game arm, about 0.9 combined). The cause also replicates: Ember cost is the driver (cost 2000 stays at -7.0 with a free lock; cost 1000 / lock 750 gives -0.7 and -0.1; cost 0 gives a gain), Cleanse is a minor contributor (free Cleanse recovers about 3 pp at 6000 but 4.5 pp combined drop remains).
 Next: retune Ember to cost 1000, lock 750 as proposed in the diagnosis (SIM_VERSION bump, goldens), then the 256-seed tournament check.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+- Stale: the "Next" lines under the M10c re-measure and Fiara blocks ("fiara-specific look", "second seed block", "retune Ember to cost 1000") are partly done. Diagnosis (d43100177) and the seed 6000 block (3f0772c90, 521e045d8) confirmed the Fiara drop and its cause (Ember cost). The roster-wide measure of Ember cost 1000 / lock 750 is GO (285546b1b, magic-ember-retune-measure-1223; max |d| 4.4pp rokcore/lavax; rokcore, pax, cyclonius sit near 4pp).
+- Not done: `MAGIC_SPELLS[Ember]` is still `{ cost: 2000, lockTicks: 750 }` (`src/core/data/arcade-magic.ts:48`); no flag flip.
+- Real next slice: land the Ember retune (cost 1000, lock 750; SIM_VERSION bump, Arcade goldens re-recorded with that reason), then re-run the 256-seed 2v2 magic on vs off and check max |d| <= 5.0pp before M11.

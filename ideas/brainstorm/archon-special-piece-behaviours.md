@@ -35,3 +35,5 @@ Follow-up slices (these are slices of this idea; each gets its own file when tak
 
 
 - 2026-12-12: slice C's renderer `alphaPm` item ticked (shipped, see the 2026-12-10 line above). Still open: flip flags, real entries, SIM_VERSION bump, goldens.
+
+- Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): checked against main (185b3c666), no stale claim. `STILL_CAST_ENABLED`, `PROJECTILE_FALLOFF_ENABLED` and `CAST_ABORT_ENABLED` are all still false (`src/core/sim/arcade-numbers.ts:286,217`, `systems/arcade/cast-abort.ts:15`); no commit since 2026-12-20 touches them. Real next slice for each remains: choose real entries, flip with a SIM_VERSION bump, golden:record and balance:compare (sim yes); the Chimera and Gorgon quirks still have no dark slice.

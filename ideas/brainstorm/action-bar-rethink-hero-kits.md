@@ -63,3 +63,9 @@ No small non-sim, non-art slice remains; nothing forced. Open slices:
 
 ## Progress (S3a slot table)
 - 2026-12-23: S3a slot table built dark (arcade-slot-table-dark-1223): `src/core/data/arcade-slots.ts`, unread, parity-tested against `groupOf`.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+- Stale: "Slices left (2026-12-15)" says 5 `signature-slot3-*` files remain (cyclonius, echo, lavax, rokcore, treenoc). On main only `signature-slot3-rokcore.md` is still in brainstorm; echo (da45d74df, Resonance Chime live) and treenoc (d87fb214a, Gnarlroot live) are live, cyclonius and lavax are in ideas/done (`signature-slot3-cyclonius.md`, `signature-slot3-lavax.md`).
+- Done since: S3a slot table built dark (arcade-slot-table-dark-1223, `src/core/data/arcade-slots.ts`); the bar groups read it (9c83dfc63, bar-groups-read-slot-table-1223).
+- Real next slice: WP2/S3b, make the sim read the slot table (common Guard/Cleanse/Elemental/Weather slots; sim yes, SIM_VERSION bump, goldens), per docs/design/action-bar-hero-kits.md. Per-hero slot 3: only rokcore's flag flip is left (see signature-slot3-rokcore.md). Charge/Dash per-hero abilities and the WP4 balance pass stay open and undecided.
