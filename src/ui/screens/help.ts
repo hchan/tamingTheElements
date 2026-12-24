@@ -89,7 +89,7 @@ export function helpScreen(): Screen {
       node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
-      cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), arenaSection());
+      cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), boardSection(), arenaSection());
       node.append(cols);
       const back = el('a', 'menuLink', 'Back');
       back.setAttribute('href', '#main');
@@ -114,6 +114,7 @@ const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] 
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
   { label: 'Moves', id: 'helpMovesHeading' },
   { label: 'Ways to play', id: 'helpModesHeading' },
+  { label: 'The Board', id: 'helpBoardHeading' },
   { label: 'Reading the arena', id: 'helpArenaHeading' },
 ];
 
@@ -156,7 +157,7 @@ function collapsible(cls: string, id: string, title: string, open: boolean, body
   sum.append(h);
   const top = el('button', 'helpTop clickable', 'Back to top');
   top.setAttribute('type', 'button');
-  // Six identical "Back to top" buttons: name each by its section (visible text stays first, WCAG label-in-name).
+  // Identical "Back to top" buttons: name each by its section (visible text stays first, WCAG label-in-name).
   top.setAttribute('aria-label', `Back to top, from ${title}`);
   top.addEventListener('click', () => {
     const t = document.getElementById('helpTitle');
@@ -241,6 +242,16 @@ function modesSection(): HTMLElement {
 /** Every hero's ability names, one collapsible entry per hero. */
 function movesSection(): HTMLElement {
   return collapsible('helpPanel helpMoves', 'helpMovesHeading', 'Moves', false, movesBody());
+}
+
+/** The Board toggle's rules; the text arrives with its own chunk (help-board). */
+function boardSection(): HTMLElement {
+  const body = el('div');
+  void import('./help-board').then(
+    (m) => { body.append(...m.helpBoardBody()); },
+    () => { body.append(el('p', undefined, 'This part could not load. Reload the page.')); },
+  );
+  return collapsible('helpPanel helpBoard', 'helpBoardHeading', 'The Board', false, [body]);
 }
 
 /** Shapes, floor patches, badges, weather and meters. */
