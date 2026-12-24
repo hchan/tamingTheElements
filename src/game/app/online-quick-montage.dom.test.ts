@@ -44,4 +44,17 @@ describe('online results match-end montage', () => {
     expect(marked(heading)).toBe(false);
   });
 
+  // The winner is side 1 here: the guest's own heading takes the victory backdrop and the host's the defeat one.
+  it('words the backdrop from the local side: the guest who won gets the victory one', async () => {
+    const r = rig();
+    const [a, b] = await play(r);
+    for (const g of h$.created) g.launch.onEnd?.({ winner: 1, activeSlot: 0, capturedIndices: [] });
+    await run(r, 100);
+    const slots = await vi.waitFor(() => {
+      const got = [a, b].map((n) => n.querySelector<HTMLElement>('h1')?.dataset.montageSlot);
+      if (got.includes(undefined)) throw new Error('no backdrop yet');
+      return got;
+    });
+    expect(slots).toEqual(['lose', 'win']);
+  });
 });

@@ -1,6 +1,36 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type Phaser from 'phaser';
 import type { RenderActionBar } from '@core/index';
-import { FOE_COOLING_COLOR, FOE_LABEL_ALPHA, FOE_LABEL_COLOR, FOE_OK_COLOR, FOE_TRAY_ALPHA, foeChipText, foeChips, foeSegments } from './foe-tray';
+import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { FOE_COOLING_COLOR, FOE_LABEL_ALPHA, FOE_LABEL_COLOR, FOE_OK_COLOR, FOE_TRAY_ALPHA, FoeTray, foeChipText, foeChips, foeSegments } from './foe-tray';
+import { slimBar } from './slim-hud';
+
+interface FakeText { text: string; x: number; originX: number; readonly width: number }
+const made: FakeText[] = [];
+vi.mock('./hud-ctx', () => ({
+  hudText: () => {
+    const t = {
+      text: '', x: -1, originX: -1,
+      get width() { return t.text.length * 6; },
+      setOrigin: (x: number) => { t.originX = x; return t; },
+      setText: (s: string) => { t.text = s; return t; },
+      setColor: () => t,
+      setAlpha: () => t,
+      setVisible: () => t,
+      setPosition: (x: number) => { t.x = x; return t; },
+    };
+    made.push(t);
+    return t;
+  },
+}));
+
+/** Draws the tray in a Hud scene whose match has `side` as the local side; each text with its left and right edge, in creation order. */
+function drawn(side: 0 | 1): { text: string; left: number; right: number }[] {
+  made.length = 0;
+  const scene = { registry: { get: (k: string) => (k === LOCAL_SIDE_KEY ? side : undefined) } } as unknown as Phaser.Scene;
+  new FoeTray(scene).draw([{ name: 'Lance', left: 100 }, { name: 'Dash', left: 0 }], false);
+  return made.map((t) => ({ text: t.text, left: t.x - t.originX * t.width, right: t.x + (1 - t.originX) * t.width }));
+}
 
 const bar = (tick: number, ready: number): RenderActionBar =>
   ({ tick, abilities: [{ sprite: 'fireball', readyTick: ready, cooldownTicks: 100 }], capture: undefined, swaps: [], swapReadyTick: 0, swapCooldownTicks: 0, trap: undefined, elemental: undefined });
@@ -34,5 +64,21 @@ describe('foe cooldown tray', () => {
   it('goes white in high contrast', () => {
     expect(foeSegments([{ name: 'A', left: 0 }], true)).toHaveLength(2);
     expect(foeSegments([{ name: 'A', left: 0 }], true).every((s) => s.color === '#ffffff')).toBe(true);
+  });
+});
+
+describe('where the foe tray hangs', () => {
+  it('ends at the right bar for side 0, whose foe is on the right', () => {
+    const got = drawn(0);
+    expect(got.map((t) => t.text)).toEqual(['FOE', 'Lance 2s', 'Dash ok']);
+    expect(got.at(-1)?.right).toBe(slimBar(1).maxX);
+    expect(got.every((t) => t.left >= slimBar(1).minX)).toBe(true);
+  });
+
+  it('starts at the left bar for side 1, whose foe is on the left', () => {
+    const got = drawn(1);
+    expect(got[0]).toMatchObject({ text: 'FOE', left: slimBar(0).minX });
+    expect(got.every((t) => t.right <= slimBar(0).maxX)).toBe(true);
+    expect([...got].sort((a, b) => a.left - b.left).map((t) => t.text)).toEqual(['FOE', 'Lance 2s', 'Dash ok']);
   });
 });

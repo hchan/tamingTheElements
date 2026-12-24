@@ -39,7 +39,7 @@ describe('chargeBlockedBy', () => {
 });
 
 const arcadeStub = (o: Partial<Record<string, unknown>> = {}): RenderArcade =>
-  ({ phase: RoundPhase.fight, stunned: () => false, rooted: () => false, guarding: () => false, chargeIn: () => 0, ...o }) as unknown as RenderArcade;
+  ({ phase: RoundPhase.fight, stunned: () => false, rooted: () => false, stunLeft: () => 100, rootLeft: () => 100, guarding: () => false, chargeIn: () => 0, ...o }) as unknown as RenderArcade;
 
 describe('chargeLineFor', () => {
   const v = viewOf([{ id: 7, team: 0, flags: alive }]);
