@@ -107,8 +107,9 @@ export class Board extends Phaser.Scene {
   private readonly onLine = (line: string, urgent = false, parts?: readonly string[]): void => {
     this.caption?.setText(line);
     // A frame's lines are read one by one, so a reach line keeps its place while a newer square replaces the cursor line.
+    const at = this.model === undefined ? '' : `${String(this.model.cursor.x)},${String(this.model.cursor.y)} `;
     for (const text of urgent || parts === undefined ? [line] : parts) {
-      const key = isBoardCursorLine(text) ? `${String(this.model.cursor.x)},${String(this.model.cursor.y)} ${text}` : text;
+      const key = isBoardCursorLine(text) ? `${at}${text}` : text;
       this.announcer?.say({ key, text, important: urgent });
     }
   };
