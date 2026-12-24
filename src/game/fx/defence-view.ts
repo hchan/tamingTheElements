@@ -7,6 +7,7 @@ import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
+import { localSideOf, teamFor } from '../platform/local-side';
 import { BENCHED_OR_DEAD, DashGhosts, drawGuardCues, resetDrawn, type Drawn, RingPool, SparkPool, createLocator, drawRoot, drawnBars, drawTrailDots } from './defence-draw';
 import { HealWatch, announceHeal, drawHealLayer } from './heal-fx';
 import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx';
@@ -107,7 +108,7 @@ export function mountDefenceView(
   const teamColor = [GUARD_COLOR, GUARD_COLOR];
   const drawn: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0, frosts: 0 };
   // Centre and half size of entity `id` (a fighter in play or a live projectile) this tick into `pt`; false when gone.
-  const { pt, at, teamOf } = createLocator(view);
+  const { pt, at, teamOf } = createLocator(view); const side = localSideOf(scene); // side words the lines and the heal chime
 
   const pops = createPopBoard(scene, view, () => reduced);
   const sink: DefenceSink = {
@@ -123,7 +124,7 @@ export function mountDefenceView(
   const clash = mountClashView(scene, view, prefs);
   const echo = mountEchoAfterimage(scene, view, fighters, prefs);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
-  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true, magic: () => view.magicCleanse !== undefined });
+  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf: (id) => teamFor(teamOf(id), side), superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true, magic: () => view.magicCleanse !== undefined });
 
   const sampleProjectile = (p: RenderProjectile): void => {
     if (p.id >= SLOTS) return;
@@ -145,7 +146,7 @@ export function mountDefenceView(
       heal.forget(c.id);
       return;
     }
-    if (heal.read(c.id, c.hp, tick) > 0) announceHeal(scene, c.team === 0, say);
+    if (heal.read(c.id, c.hp, tick) > 0) announceHeal(scene, c.team === side, say);
     if (c.team < 2) teamColor[c.team] = ELEMENT_COLORS[c.element];
     const img = fighters.peek(c.id)?.image;
     if (!ar || !img?.visible) return;

@@ -357,7 +357,7 @@ html[data-high-contrast='true'] #tourStage.tsGrim h1.heading { color: #fff; }
 
 /* Portrait phone: the stick owns the bottom-left, so the stage chip moves under the top bar. */
 @media (pointer: coarse) and (orientation: portrait) {
-  #game .tourHudStage { bottom: auto !important; top: 64px !important; }
+  #game .tourHudStage { bottom: auto !important; top: 64px !important; right: auto !important; left: 8px !important; text-align: left !important; }
 }
 
 /* QA r66: the first-run Controls fact is key chips in two short rows across the whole panel, not a 7-line sentence in one column. */
