@@ -33,9 +33,9 @@ vi.mock('./tour-preload', () => ({
 }));
 
 const KIND: Readonly<Record<string, number>> = { fire: 1, water: 2, earth: 3, air: 4 };
-const LEVELS = ['Easy', 'Normal', 'Normal', 'Normal', 'Hard', 'Hard', 'Hard', 'Hard', 'Hard'];
-/** Difficulty handed to the match builder: the Tour has no handicap, so always even. */
-const EVEN = 1;
+const LEVELS = ['Easy', 'Easy', 'Easy', 'Normal, You up', 'Normal', 'Normal', 'Normal', 'Normal', 'Hard'];
+/** Difficulty handed to the match builder per stage: even, except the "You up" stage (stage 4). */
+const DIFFICULTY = [1, 1, 1, 0.8, 1, 1, 1, 1, 1];
 const ranged = ARCADE_RACES.find((r) => !isMeleeRace(r)) as CharacterId;
 const melee = ARCADE_RACES.find((r) => isMeleeRace(r)) as CharacterId;
 const teamOf = (lead: CharacterId): CharacterId[] => [lead, ...ARCADE_RACES.filter((r) => r !== lead).slice(0, 2)];
@@ -95,7 +95,7 @@ async function winTour(lead: CharacterId, seed: number): Promise<void> {
     expect(text('h1')).toBe(`Stage ${String(i + 1)} of 9`);
     expect(fact('location')).toBe(where);
     expect(fact('opponent').split(', ')).toEqual(stage.opponents.map((id) => raceLabel(id).replace(/ \([^)]*\)/g, '')));
-    expect(fact('difficulty').startsWith(LEVELS[i] ?? '?')).toBe(true);
+    expect(fact('difficulty').trim()).toBe(LEVELS[i]);
     expect(fact('continues').startsWith(`${String(TOUR_CONTINUES)} of 3`)).toBe(true);
     expect($(`#tourPins [data-pin="${String(i + 1)}"]`).dataset['state']).toBe('current');
     expect(document.querySelectorAll('#tourPins [data-state="cleared"]')).toHaveLength(i);
@@ -111,7 +111,7 @@ async function winTour(lead: CharacterId, seed: number): Promise<void> {
     const launch = h.launches[before] as ArenaLaunch;
     expect(launch.setup.p1.map((m) => m.character)).toEqual(team);
     expect(launch.setup.p2.map((m) => m.character)).toEqual(stage.opponents);
-    expect(launch.setup.difficulty).toBe(EVEN);
+    expect(launch.setup.difficulty).toBe(DIFFICULTY[i]);
     if (!boss) expect(stageKindOfSeed(launch.setup.seed)).toBe(KIND[stage.location]);
     else expect(stage.opponents).toHaveLength(1);
     expect(text('#tourHudStage')).toBe(`Stage ${String(i + 1)} of 9 ${String(TOUR_CONTINUES)} continues left`);

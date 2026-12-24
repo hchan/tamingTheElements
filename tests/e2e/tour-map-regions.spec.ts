@@ -22,10 +22,16 @@ test('World Tour map picture is laid out on the stage card', async ({ page }) =>
 test('World Tour map picture stays visible mid-tour with regions cleared', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#main`);
-  await page.evaluate(`localStorage.setItem('tte.tour.v1', '{"v":1,"seed":7,"hero":["fiara","rokcore","curomo"],"stage":4,"continues":2,"status":"playing"}')`);
+  await page.evaluate(`localStorage.setItem('tte.tour.v1', '{"v":1,"seed":7,"hero":["fiara","rokcore","curomo"],"stage":3,"continues":2,"status":"playing"}')`);
   await page.goto(`${START}&ff=arcade#tour`);
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.locator('#tourPins li[data-state="cleared"]').first()).toBeVisible();
+  // Stage 4 is the one with the Versus handicap: the card says so, and the longer line adds no page scroll.
+  await expect(page.locator('#tourStage [data-fact="difficulty"]')).toContainText('Normal, You up');
+  // Measure only the finished card: it is taller than the page until the roster faces are in.
+  await expect(page.locator('#tourStage .tsRoster .tsFace').first()).toBeVisible();
+  await page.evaluate(`window.__TTE__.settled()`);
+  await expect.poll(() => page.evaluate<number>(`document.scrollingElement.scrollHeight - innerHeight`)).toBeLessThanOrEqual(0);
   const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(50);

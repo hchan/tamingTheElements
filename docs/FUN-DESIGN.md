@@ -970,7 +970,8 @@ final boss, the Eternal Void. Design (not built yet):
 - **Locations:** the tour visits at least four element locations, Fire, Earth, Water and Air (a stage backdrop and the stage's terrain element, 2.15,
   match the location), and at least one opponent at each location has that element. Each stop is a best-of-3 match against a 3-hero team.
   Remaining stops are drawn from the seed. The map pins are those locations (not flags per race).
-- **Ladder:** 8 opponent teams, in order Easy, Normal, Normal, Normal, Hard, Hard, Hard, then the Void. The four element stops come
+- **Ladder:** 8 opponent teams, in order Easy, Easy, Easy, Normal with the Versus "You up" handicap, then Normal x4, then the
+  Void on Hard (2026-12-24, from bot fights, idea tour-real-fights-check-1224; the stage card says "You up"). The four element stops come
   first in a seed-shuffled order, then four more drawn from the seed; the 8th is the hero's elemental rival. Every team has a lead of the
   location's element. The Void is the final boss, alone (the boss probe ruled out two shades), with the Arcade boss numbers (2.13: 580 HP,
   legacy damage; see "Void tuned" below).
