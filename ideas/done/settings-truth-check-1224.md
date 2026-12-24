@@ -25,3 +25,13 @@ Four bugs fixed, each with a test seen failing first:
   opened the hero picker. It is now J only while Player 1 leaves J free. Test: `src/game/app/join-in-screen.dom.test.ts`.
 
 The garrison campaign code and the save fields stay; it is still reachable by typing its address.
+
+Shown in a real browser (PC, throwaway spec, not committed): size, reduce motion, high contrast and music volume survive a
+reload and can be undone; rebound keys reach the hero card and the action bar; J fires the first attack once bound and not
+after Reset; the join prompt reads (B) while J is bound and (J) after; the two-player sheet leaves out Player 2's keys.
+Game speed: one attempt ran faster on the turbo setting (10.0 against 7.5 and 5.7 ticks per second), the attempt before
+showed no difference (software rendering caps the steps per frame), so it rests mainly on the code and unit tests.
+Not shown in a browser: that volume is audible, pad buttons and deadzone, damage numbers, playtest recording.
+
+Seen, not changed: "Unlock full garrison" (tester mode) promises a garrison no menu leads to; a reload in the instant
+after a rebind can drop it (the write is not awaited); no Settings control shows the Ctrl-M mute.
