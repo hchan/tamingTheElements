@@ -3,6 +3,7 @@ import { type Browser, type BrowserContext, expect, type Locator, type Page, tes
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { START, collectErrors } from './parity/helpers';
+import { pickDaySubset, utcDay } from './support/day-subset';
 import { waitForArena } from './support/wait';
 import { type PreviewServer, startPreview } from './support/preview-server';
 
@@ -16,6 +17,11 @@ const OUT_DIR = 'node_modules/.tte-e2e-min-text-shots';
 // Screenshots are written only when SHOT_DIR is set (nothing asserts them); the Run line above shows the usual value.
 const SHOT_DIR = process.env.SHOT_DIR;
 const MIN_PX = 14;
+// Cases b (Online) and d (chat badge) boot their own online contexts and tests/repo pins their CSS floors (not the fits checks): one runs per UTC day,
+// both with TTE_E2E_MIN_TEXT_FULL=1 or a SHOT_DIR run (e2e-min-text-shots-boot-share-1224). TTE_E2E_MIN_TEXT_DAY pins the day.
+const FULL = process.env['TTE_E2E_MIN_TEXT_FULL'] === '1' || (SHOT_DIR ?? '') !== '';
+const day = process.env['TTE_E2E_MIN_TEXT_DAY'] === undefined ? utcDay(Date.now()) : Number(process.env['TTE_E2E_MIN_TEXT_DAY']);
+const ROTATED = pickDaySubset(['b', 'd'], { day, slots: 2, full: FULL });
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
@@ -152,7 +158,8 @@ test('a) main menu sub-labels are at least 14px and inside their buttons at 1280
   expect(errors).toEqual([]);
 });
 
-test('b) Online screen big-button sub-labels are at least 14px and inside their buttons at 1280x720 and 960x540 (Smallest)', async ({ browser }) => {
+if (ROTATED.includes('b'))
+  test('b) Online screen big-button sub-labels are at least 14px and inside their buttons at 1280x720 and 960x540 (Smallest)', async ({ browser }) => {
   const page = await player(browser, 'a', makeRelay(), '?seed=7');
   await page.evaluate(`window.__TTE__.settled()`);
   expectSubLabelsOk(await subLabels(page, '#menu .onlineScreen button.onlineBig'), 1);
@@ -197,7 +204,8 @@ test('c) first-run hint at 900x500 is at least 14px and overlaps no visible cont
   expect(errors).toEqual([]);
 });
 
-test('d) chat dock closed with an unread message: the badge is at least 14px and its text fits', async ({ browser }) => {
+if (ROTATED.includes('d'))
+  test('d) chat dock closed with an unread message: the badge is at least 14px and its text fits', async ({ browser }) => {
   test.setTimeout(300_000);
   const relay = makeRelay();
   const [a, b] = await Promise.all([player(browser, 'a', relay, '?matchticks=1500&ff=netbot', SMALL), player(browser, 'b', relay, '?matchticks=1500&ff=netbot', SMALL)]);
