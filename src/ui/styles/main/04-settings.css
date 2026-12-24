@@ -80,9 +80,6 @@
   background: none;
   padding: 0;
 }
-#menu #testerCodeStatus {
-  flex: 0 0 100%;
-}
 #menu .settingsGroup + .settingsGroup,
 #menu form > div:has(> .menuButton) {
   margin-top: 0.75em;

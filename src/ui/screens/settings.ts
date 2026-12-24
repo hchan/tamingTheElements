@@ -30,7 +30,6 @@ import {
   cheatsButton,
   recordControls,
   section,
-  testerControls,
   transferControls,
 } from './settings-sections';
 import { hasTouchScreen, readTouchForm, touchGroup } from './settings-touch';
@@ -167,6 +166,12 @@ function readForm(form: HTMLFormElement): SettingsForm {
   };
 }
 
+/** Only these wait for the Save button (see `applySettings`); every other control writes as it changes. */
+function introText(touchShown: boolean): string {
+  const waiting = touchShown ? 'Size, Accessibility and On-screen buttons' : 'Size and Accessibility';
+  return `Sound, controls and display. ${waiting} choices need Save; everything else changes at once.`;
+}
+
 function advancedSection(
   store: SaveStore,
   notice: string,
@@ -176,7 +181,6 @@ function advancedSection(
   advanced.append(
     recordControls(),
     onlineGuestControls(),
-    testerControls(store),
     cheatsButton(),
     transferControls(store, onImported, notice),
   );
@@ -244,9 +248,10 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     // Re-rendering removes the focused control (e.g. Import save); hand focus to the heading rather than the body.
     const lostFocus = page.contains(document.activeElement) && document.activeElement !== heading;
     keepHeadingOnly(page, heading);
+    const touchShown = hasTouchScreen();
     page.append(
       ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder), settingsRatingRow(save.ladder)].filter((n) => n !== null),
-      el('p', 'settingsIntro', 'Sound, controls and display. Press Save to keep your changes.'),
+      el('p', 'settingsIntro', introText(touchShown)),
     );
     const form = el('form', 'settingsForm');
     const status = el('div', 'settingsStatus');
@@ -260,7 +265,6 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     const advanced = advancedSection(store, notice, (imported) => {
       if (alive) renderForm(page, heading, imported, 'Save imported.');
     });
-    const touchShown = hasTouchScreen();
     const controls = section('Controls', 'settingsControls');
     const keys = el('a', 'menuLink', 'Key Bindings');
     keys.href = '#keyBindings';
