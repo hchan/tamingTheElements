@@ -100,7 +100,7 @@ describe('mutation-probe additions (mutation-probe-hud-status-guide-1216)', () =
   it('weather cards pin names, extra lines and the counter wording (Eclipse touches nobody else)', () => {
     const cards = weatherCards();
     expect(cards.map((c) => c.name)).toEqual(['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse']);
-    expect(cards.map((c) => c.extra)).toEqual(['Burns every Snag rope.', '', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.']);
+    expect(cards.map((c) => c.extra)).toEqual(['Burns every Snag rope.', 'Puts out all burning.', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.']);
     for (const c of cards) {
       if (c.counter === null) expect(c.counterText).toBe('Nobody else is changed');
       else expect(c.counterText).toBe(`${c.counter} fighters deal ${multText(1000 / WEATHER_PM)} damage`);
@@ -115,7 +115,7 @@ describe('mutation-probe additions (mutation-probe-hud-status-guide-1216)', () =
 
   it('status word cards flag holds as hostile and helps as friendly', () => {
     const by = (w: string) => statusWordCards().find((c) => c.word === w)?.hostile;
-    expect(by('FROZEN')).toBe(true);
+    expect(by('SLOW')).toBe(true);
     expect(by('SAFE')).toBe(false);
   });
 });

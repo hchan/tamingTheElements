@@ -1,4 +1,5 @@
 import {
+  ALL_ABILITIES,
   BEATS,
   METER_BAR,
   TAG_COOLDOWN_TICKS,
@@ -291,7 +292,7 @@ interface WeatherCard {
 
 /** Weather names by `Weather` kind - 1 (sun, rain, sandstorm, gale, eclipse), index-matched to WEATHER_ELEMENTS. */
 const WEATHER_NAMES: readonly string[] = ['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'];
-const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', '', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
+const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', 'Puts out all burning.', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
 
 /** One card per weather, favoured and countered elements and multipliers from WEATHER_ELEMENTS and WEATHER_PM. */
 export function weatherCards(): readonly WeatherCard[] {
@@ -332,39 +333,56 @@ export interface StatusWordCard {
   readonly hostile: boolean;
 }
 
+/** Thorns come from one buff in the ability table; its card takes both numbers from there. */
+const THORNS = ALL_ABILITIES.find((a) => a.id === 'molten-hide');
+
+/** Chips only crowd control puts up (arcade/cc.ts), so no card exists for them while a match runs without it. */
+const CC_CARDS: readonly StatusWordCard[] = [
+  { word: 'DAZED', hostile: true, text: 'Stunned and unable to act. A hit after a moment breaks it.' },
+  { word: 'ICED', hostile: true, text: 'Frozen solid and unable to act. A fire hit thaws it; any other hit shatters it for extra damage.' },
+  { word: 'FROZEN', hostile: true, text: 'Held still. The next hit that lands breaks the freeze and hurts more.' },
+  { word: 'DOWN', hostile: true, text: 'Knocked to the ground and unable to act until you get up.' },
+  { word: 'SILENCED', hostile: true, text: 'No hero abilities, Element, Super or Weather until it wears off.' },
+  { word: 'BLIND', hostile: true, text: 'Your aimed shot flies in a turned direction until it wears off.' },
+];
+
 /**
  * One plain sentence per chip word the Help page does not already explain (BURN, VENOM, BLEED, SHOCK and MEND live in its
  * lessons). Each line is backed by src/core: abilities-b/c numbers, debuffs.ts, status.ts and arcade/cc.ts.
  */
-export function statusWordCards(magic: boolean = MAGIC_ENABLED): readonly StatusWordCard[] {
+export function statusWordCards(magic: boolean = MAGIC_ENABLED, cc: boolean = DEFAULT_SIM_FLAGS.withCrowdControl): readonly StatusWordCard[] {
+  // FREEZE is only ever put up by magic's Freeze: a Tornado roots nobody in a shipped match (systems/debuffs.ts).
+  const freeze: readonly StatusWordCard[] = magic ? [{ word: 'FREEZE', hostile: true, text: 'Rooted by a Freeze. You cannot walk until it wears off.' }] : [];
   return [
     { word: 'WOUND', hostile: true, text: 'A deep cut that hurts again and again for a short time. A new wound replaces the old one.' },
-    { word: 'FREEZE', hostile: true, text: `Frozen in place by a Tornado hit${magic ? ' or a Freeze' : ''}. You cannot walk until it wears off.` },
+    ...freeze,
     { word: 'SLOW', hostile: true, text: 'Chilled by an Ice Blast: you walk slower until it wears off.' },
     { word: 'TIDE', hostile: true, text: 'Slowed by a tidal wave or a water gem. You walk slower until it wears off.' },
-    { word: 'DAZED', hostile: true, text: 'Stunned and unable to act. A hit after a moment breaks it.' },
-    { word: 'ICED', hostile: true, text: 'Frozen solid and unable to act. A fire hit thaws it; any other hit shatters it for extra damage.' },
-    { word: 'FROZEN', hostile: true, text: 'Held still. The next hit that lands breaks the freeze and hurts more.' },
-    { word: 'DOWN', hostile: true, text: 'Knocked to the ground and unable to act until you get up.' },
-    { word: 'SILENCED', hostile: true, text: 'No hero abilities, Element, Super or Weather until it wears off.' },
-    { word: 'BLIND', hostile: true, text: 'Your aimed shot flies in a turned direction until it wears off.' },
+    ...(cc ? CC_CARDS : []),
     { word: 'ADREN', hostile: false, text: 'Adrenaline: you walk faster and take 25% less damage for a few seconds.' },
     { word: 'DANCE', hostile: false, text: 'Fire Dance: you walk faster for a few seconds.' },
     { word: 'STONE', hostile: false, text: 'Rock Armour: you take 75% less damage for a few seconds.' },
-    { word: 'THORNS', hostile: false, text: 'Molten Hide: you take 50% less damage, and a melee attacker is burned for 4.' },
+    { word: 'THORNS', hostile: false, text: `Molten Hide: you take ${String(THORNS?.damageDecreasePercentage)}% less damage, and each melee strike that lands on you costs the attacker ${String(THORNS?.thornsDamage)} health.` },
     { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
     { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
     { word: 'NO SNAG', hostile: false, text: magic ? 'Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.' : 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
-    { word: 'GUARD', hostile: false, text: 'You are holding your guard up, which stops a throw from grabbing you.' },
-    { word: 'SAFE', hostile: false, text: 'Briefly untouchable: no damage lands on you until it ends.' },
+    { word: 'GUARD', hostile: false, text: 'You are holding your guard up: hits are softened and a Snag rope is wasted. Supers and grabs still get through.' },
+    { word: 'SAFE', hostile: false, text: 'Briefly untouchable: hits pass you by, though burn, venom, bleed and shock still tick.' },
   ];
 }
 
-/** Chip words left without a Guide card, each with the reason. Only STUN and MORE are skipped; every other word is carded here or in the Help lessons. */
+/** Chip words left without a Guide card, each with the reason. Every other word is carded here or in the Help lessons. */
 export const STATUS_WORD_SKIP: Readonly<Record<string, string>> = {
   STUN: 'explained by the Help "Repeat stuns" lesson',
   MORE: 'the overflow chip ("+N more"), not a status',
+  FREEZE: 'only magic puts it up, and magic is off (carded when it is on)',
+  DAZED: 'crowd control only, off in shipped matches (carded when it is on)',
+  ICED: 'crowd control only, off in shipped matches (carded when it is on)',
+  FROZEN: 'crowd control only, off in shipped matches (carded when it is on)',
+  DOWN: 'crowd control only, off in shipped matches (carded when it is on)',
+  SILENCED: 'crowd control only, off in shipped matches (carded when it is on)',
+  BLIND: 'crowd control only, off in shipped matches (carded when it is on)',
 };
