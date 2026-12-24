@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { TRAP_LIFE_TICKS, TrapKind, type RenderView } from '@core/index';
+import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TrapKind, type RenderView } from '@core/index';
 import { TRAP_BLINK_TICKS } from './trap-fx';
-import { mountTrapLifePips, pipFractions } from './trap-life-pips';
+import { TAG_RISE, mountTrapLifePips, pipFractions } from './trap-life-pips';
 
 const slot = (kind: number, team: number, armLeft: number, lifeLeft: number): number[] => [kind, 0, 0, team, armLeft, lifeLeft];
 
@@ -24,7 +24,17 @@ describe('pipFractions', () => {
     expect(pipFractions(slot(TrapKind.fireBomb, 0, 0, TRAP_BLINK_TICKS), 0)[0]?.urgent).toBe(true);
     expect(pipFractions(slot(TrapKind.fireBomb, 0, 0, TRAP_BLINK_TICKS + 1), 0)[0]?.urgent).toBe(false);
   });
-  it('skips a kind with no life entry (minion, kind 6): no pip', () => {
+  it('a Mote Swarm drains over its owner row life', () => {
+    const life = MINION_ROWS[MINION_HERO_ROWS['wispera'] ?? 0]?.life ?? 0;
+    expect(life).toBeGreaterThan(TRAP_BLINK_TICKS);
+    expect(pipFractions(slot(TrapKind.minion, 0, 0, life / 2), 0, ['wispera'])).toEqual([{ kind: TrapKind.minion, frac: 0.5, arming: false, urgent: false }]);
+    expect(pipFractions(slot(TrapKind.minion, 0, 20, life + 20), 0, ['wispera'])[0]).toMatchObject({ frac: 1, arming: true });
+  });
+  it('other kinds keep their own life whoever owns them', () => {
+    const traps = slot(TrapKind.puddle, 0, 0, 100);
+    expect(pipFractions(traps, 0, ['wispera'])).toEqual(pipFractions(traps, 0));
+  });
+  it('skips a minion whose owner has no row: no pip', () => {
     expect(TRAP_LIFE_TICKS[TrapKind.minion]).toBeUndefined();
     expect(pipFractions(slot(TrapKind.minion, 0, 0, 100), 0)).toEqual([]);
     expect(pipFractions([...slot(TrapKind.minion, 0, 0, 100), ...slot(TrapKind.gust, 0, 0, 50)], 0)).toHaveLength(1);
@@ -117,5 +127,59 @@ describe('mountTrapLifePips', () => {
     s.emit('shutdown');
     expect(s.destroyed()).toBe(true);
     expect(s.count()).toBe(0);
+  });
+});
+
+describe('Mote Swarm tag and dot pip', () => {
+  const swarm = (team: number, lifeLeft = 75): number[] => [TrapKind.minion, 400, 300, team, 0, lifeLeft];
+  function mount(traps: number[], tick = 0, reduced = false): { calls: Call[]; hudCalls: Call[]; depths: unknown[]; made: () => number; destroyed: () => boolean; emit: (e: string) => void } {
+    const s = fakeScenes();
+    const calls: Call[] = [];
+    const depths: unknown[] = [];
+    let made = 0;
+    let destroyed = false;
+    const g: Record<string, unknown> = new Proxy({}, {
+      get: (_t, key: string) => {
+        if (key === 'destroy') return () => { destroyed = true; };
+        if (key === 'setDepth') return (d: unknown) => (depths.push(d), g);
+        return (...args: unknown[]) => (calls.push({ fn: key, args }), g);
+      },
+    });
+    (s.arena as unknown as { add: unknown }).add = { graphics: () => (made++, g) };
+    const view = { arcade: () => ({ traps, trapOwner: ['wispera'] }), tick } as unknown as RenderView;
+    mountTrapLifePips(s.arena, s.hud, view, () => reduced);
+    s.emit('postupdate');
+    return { calls, hudCalls: s.calls, depths, made: () => made, destroyed: () => destroyed, emit: s.emit };
+  }
+
+  const tagY = 300 + TRAP_BOX_PX / 2 - TAG_RISE;
+  const tagDots = (calls: Call[]): number => calls.filter((c) => c.fn === 'fillCircle' && c.args[1] === tagY).length;
+  it('draws the near motes and a tag in front of the fighters, for both sides; the foe by shape', () => {
+    const own = mount(swarm(0));
+    const foe = mount(swarm(1));
+    expect(own.depths).toEqual([2]);
+    expect(own.calls.filter((c) => c.fn === 'fillCircle').length).toBeGreaterThan(tagDots(own.calls)); // motes too
+    expect(tagDots(own.calls)).toBeGreaterThan(0);
+    expect(own.calls.some((c) => c.fn === 'fillTriangle')).toBe(false);
+    expect(tagDots(foe.calls)).toBe(0);
+    expect(foe.calls.some((c) => c.fn === 'fillTriangle')).toBe(true);
+  });
+  it('only the own swarm fills a HUD pip, as a column of dots and no bar', () => {
+    const own = mount(swarm(0));
+    expect(own.hudCalls.filter((c) => c.fn === 'fillCircle').length).toBeGreaterThan(0);
+    expect(fills(own.hudCalls)).toHaveLength(1); // the backing only
+    expect(mount(swarm(1)).hudCalls.filter((c) => c.fn === 'fillCircle')).toHaveLength(0);
+  });
+  it('makes no arena graphics without a swarm, and destroys it on shutdown', () => {
+    expect(mount(slot(TrapKind.gust, 0, 0, 50)).made()).toBe(0);
+    const m = mount(swarm(1));
+    expect(m.made()).toBe(1);
+    m.emit('shutdown');
+    expect(m.destroyed()).toBe(true);
+  });
+  it('blinks in the last moments, steady with reduced motion', () => {
+    const alphaOf = (tick: number, reduced: boolean): number => fillStyles(mount(swarm(0, TRAP_BLINK_TICKS), tick, reduced).calls).at(-1)?.args[1] as number; // the tag's rail
+    expect(alphaOf(5, false)).toBeLessThan(alphaOf(0, false));
+    expect(alphaOf(5, true)).toBe(alphaOf(0, true));
   });
 });
