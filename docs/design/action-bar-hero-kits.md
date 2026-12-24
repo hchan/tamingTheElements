@@ -50,7 +50,7 @@ Weather sits on 4 and is the only common slot on the number row besides Guard; t
 All things are elemental, grim, desaturated and non-humanoid (beasts, growths, vents, cairns, never people). Ticks are 50 Hz
 (500 = 10 s). "Cost" is the cooldown plus the team cap (there is no mana), plus a hit-point tithe for minions (never below 1 hp).
 Cyclonius and the other air heroes get no lightning: air things are wind, grit, chimes and motes. Numbers are live sim values for
-the live rows and first guesses (balance pass, S9) for dark rows.
+the live rows and first guesses for dark rows.
 
 | Hero | Element | Thing | Kind | Cost (cooldown, cap, tithe) | Counterplay | Status |
 | --- | --- | --- | --- | --- | --- | --- |
