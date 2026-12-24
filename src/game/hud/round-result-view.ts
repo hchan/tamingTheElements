@@ -164,7 +164,7 @@ export function mountResultView(
   view: RenderView,
   prefs: () => { readonly reduceMotion: boolean },
 ): { result: ResultView; destroy: () => void } {
-  const tally = new ResultTally();
+  const tally = new ResultTally(() => view.magicCleanse !== undefined);
   const team: number[] = [];
   const teamOf = (id: number): number => team[id] ?? -1;
   let card: ResultCard | undefined;
@@ -193,7 +193,7 @@ export function mountResultView(
         team[c.id] = c.team;
       });
       for (const e of events) {
-        tally.consume(e, teamOf);
+        tally.consume(e, teamOf, events);
         if (e.kind === SimEventKind.roundEnded) {
           const c = resultCard({
             round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],

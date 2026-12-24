@@ -16,3 +16,7 @@ Files: one e2e shot spec, a docs/qa image, docs/FUN-DESIGN.md, docs/design/archo
 Test: the shot spec, via the PC
 
 Acceptance: orbs readable, no overlap
+
+## Progress
+
+- 2026-12-24: the round/match result card no longer counts a Freeze root as a Snag (`src/game/hud/round-result-freeze.test.ts`); the screenshot part is still open.

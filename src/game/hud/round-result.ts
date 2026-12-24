@@ -1,11 +1,12 @@
 import type { SimEvent, SimEventKind } from '@core/index';
 import { plural } from '../platform/text';
+import { FreezeRoots } from './freeze-root';
 
 /**
  * Pure rules of the round and match result card ("YOU WIN" / "YOU LOSE" / "DRAW" with the score and what happened),
  * presentation only: it reads sim events, never writes sim state. `round-result-view.ts` draws it; the round announcer
  * speaks the `detailOf` text. "You" is team 0, as everywhere else in the round HUD. Event kinds are numbers checked by
- * type here (no run-time core import, as in `arcade-cues.ts`).
+ * type here, as in `arcade-cues.ts`.
  */
 
 type Kinds = typeof SimEventKind;
@@ -46,9 +47,14 @@ export class ResultTally {
   match = emptyTally();
   how: How = '';
   perfect = false;
+  private readonly freezes: FreezeRoots;
 
-  /** `teamOf` maps a character id to its team (-1 when unknown). */
-  consume(e: SimEvent, teamOf: (id: number) => number): void {
+  constructor(magic: () => boolean = () => false) {
+    this.freezes = new FreezeRoots(magic);
+  }
+
+  /** `teamOf` maps a character id to its team (-1 when unknown); `batch` is the events `e` came with, which tell a Freeze root from a Snag. */
+  consume(e: SimEvent, teamOf: (id: number) => number, batch: readonly SimEvent[] = []): void {
     if (e.kind === ROUND_STARTED) {
       this.round = emptyTally();
       this.how = '';
@@ -73,7 +79,8 @@ export class ResultTally {
         });
       }
     } else if (e.kind === SNAG) {
-      if (e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1) this.add((t) => t.snags++);
+      const freeze = this.freezes.record(e, batch);
+      if (!freeze && e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1) this.add((t) => t.snags++);
     } else if (e.kind === TRAP_TRIGGERED) {
       // `team` is the trap owner's; only one that caught a foe counts.
       if (e['team'] === 0 && e['reason'] === TRAP_OVERLAP) this.add((t) => t.traps++);
