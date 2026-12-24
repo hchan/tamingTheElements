@@ -16,3 +16,7 @@ Questions for the owner: (1) a toggle inside World Tour and Versus (as built) or
 Not for builders: hidden until the owner answers.
 
 Acceptance: the owner picks the placement; a follow-up S idea then flips the flag and adjusts copy.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: owner question still unanswered, nothing on main since 2026-12-19 changes the board flag (only the board-toggle e2e assertions moved to unit tests, f496c0ff0). Next slice: none for builders until the owner answers.

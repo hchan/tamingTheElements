@@ -26,6 +26,8 @@ export function guardsForFiles(changed: readonly string[], tests: Readonly<Recor
 const T = (n: string): string => `tests/repo/${n}.test.ts`;
 const TOOLS_DIRS = 'ci|dev|coord|qa|bench|gpu-queue|sim|assets|gen|oracle|relay-conformance|visual';
 
+const SRC_WIDE = ['main-css-partials', 'no-console-log-in-src', 'lint-suppression-reason', 'blank-target-rel', 'dialog-role-aria', 'reduce-motion-source-guard', 'waapi-reduce-motion-guard', 'src-idea-paths'];
+
 /** Hygiene tests that scan a glob (they name no changed file, so mentionsPath misses them): path pattern -> tests that cover it. */
 export const HYGIENE_GUARDS: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
   [/^(src\/(ui|game)|tools\/ci)\/.*\.ts$/, [T('file-size')]],
@@ -34,6 +36,9 @@ export const HYGIENE_GUARDS: ReadonlyArray<readonly [RegExp, readonly string[]]>
   [/^(tools\/(ci|dev)\/|\.github\/|\.claude\/(agents|hooks|rules|skills|workflows)\/|\.claude\/settings\.json$|CLAUDE\.md$|docs\/TESTING\.md$)/, [T('no-host-literals')]],
   [/^(tests|src)\/.*\.test\.ts$/, [T('no-low-test-timeouts'), T('test-timeout-floor')]],
   [/^tests\/repo\/[^/]+\.test\.ts$/, [T('spawn-timeout-guard')]],
+  // Guards that walk all of src (incident 2026-12-23: moved dom tests tripped main-css-partials only on the PC gate).
+  [/^src\/.*\.ts$/, SRC_WIDE.map(T)],
+  [/^src\/.*\.dom\.test\.ts$/, [T('dom-no-real-sleeps')]],
   [/^ideas\//, [T('ideas-no-done-twin')]],
 ];
 

@@ -1,4 +1,4 @@
-import { MINIONS_DEFAULT, type MinionRow } from '../../../data/arcade-minions';
+import { MINIONS_DEFAULT, minionUpkeepAt, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -63,6 +63,8 @@ export function stepMinion(world: SimWorld, sink: EventSink, slot: number, minio
   }
   const row = minionRowOf(s, owner, minions);
   const foe = controlledId(world, 1 - (a[b + TrapF.team] ?? 0));
+  // Upkeep (minion-upkeep-drain-dark-1223): each live minion costs its owner MINION_UPKEEP_PER_SECOND hp on every interval tick, never below 1 hp.
+  if (row) s.hp[owner] = Math.max(1, (s.hp[owner] ?? 0) - minionUpkeepAt(1, g));
   if (foe < 0 || !row) return;
   if (row.chase !== 0) chaseFoe(world, slot, row, foe);
   strikeFoe(world, sink, slot, row, foe, owner);

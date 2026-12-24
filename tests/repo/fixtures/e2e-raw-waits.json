@@ -173,12 +173,6 @@
     "waitForTimeout": 0,
     "expects": 5
   },
-  "combo-anchor.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 22
-  },
   "danger-zone.spec.ts": {
     "poll": 0,
     "waitForFunction": 0,
@@ -191,23 +185,11 @@
     "waitForTimeout": 0,
     "expects": 4
   },
-  "effect-sprites-shot.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 4
-  },
   "element-marks.spec.ts": {
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
-  },
-  "elemental-heroes-shot.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 1
   },
   "fight-hud-shots.spec.ts": {
     "poll": 0,
@@ -226,12 +208,6 @@
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
-  },
-  "floor-backgrounds.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 4
   },
   "fx-map-sprites.spec.ts": {
     "poll": 0,
@@ -264,12 +240,6 @@
     "expects": 8
   },
   "hit-feel-capture.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 3
-  },
-  "hit-juice-shot.spec.ts": {
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
@@ -352,12 +322,6 @@
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
-  },
-  "move-backward.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 7
   },
   "own-element-fx.spec.ts": {
     "poll": 0,
@@ -491,18 +455,6 @@
     "waitForTimeout": 0,
     "expects": 10
   },
-  "stage-ambient.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 5
-  },
-  "stage-hazards.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 0
-  },
   "status-fx.spec.ts": {
     "poll": 0,
     "waitForFunction": 0,
@@ -514,12 +466,6 @@
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
-  },
-  "super-band.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 22
   },
   "super-impact-shot.spec.ts": {
     "poll": 0,
@@ -568,12 +514,6 @@
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
-  },
-  "weather-particles.spec.ts": {
-    "poll": 0,
-    "waitForFunction": 0,
-    "waitForTimeout": 0,
-    "expects": 8
   },
   "arcade-tag-rest.spec.ts": {
     "poll": 0,

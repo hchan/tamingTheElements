@@ -320,7 +320,7 @@ function trapsScript(): ArcadeScript {
   const setup: MatchSetup = {
     simVersion: SIM_VERSION, seed: 0x7a95, flags: ARCADE_FLAGS, chapter: 1, difficulty: 1,
     p1: [{ character: characterId('fiara'), xp: 1 }, { character: characterId('nykra'), xp: 1 }, { character: characterId('treenoc'), xp: 1 }],
-    p2: [{ character: characterId('vortigal'), xp: 1 }], // air, speed 7, plain Gust (Cyclonius's is the Dust Devil since SIM_VERSION 169)
+    p2: [{ character: characterId('vortigal'), xp: 1 }, { character: characterId('umbrel'), xp: 1 }], // air, speed 7, plain Gust (Cyclonius's is the Dust Devil since SIM_VERSION 169)
   };
   const p1 = new Track();
   const p2 = new Track();
@@ -340,6 +340,9 @@ function trapsScript(): ArcadeScript {
   h = home(p1, p2, Math.max(p1.tick, p2.tick, h + 500) + 20, 100);
   p2.until(h).tap('gust to douse', trap);
   p1.until(h).tap('tag 1: fiara', swap1).wait(20).step('line up with the foe (hero push-apart moved the rows, SIM_VERSION 126)', down, 5).wait(10).tap('fireball', secondary).wait(60);
+  h = home(p1, p2, Math.max(p1.tick, p2.tick) + 20, 100);
+  p2.until(h).tap('tag 1: umbrel', swap1).wait(20).tap('spike', trap); // a plain Spike for the coverage test: Treenoc's is the Gnarlroot sapling since SIM_VERSION 175
+  walkIn(p1, h + 22, right);
   return { file: 'arcade-traps', setup, inputs: buildScript(p1, p2) };
 }
 

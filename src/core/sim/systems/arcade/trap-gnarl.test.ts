@@ -62,9 +62,9 @@ function moveFoeIn(w: SimWorld, dist: number): void {
   w.state.arcade[ARCADE_E + ArcadeE.stunUntil] = 0;
 }
 
-describe('Gnarlroot (Treenoc slot 3, dark flag)', () => {
-  it('ships dark', () => {
-    expect(GNARLROOT_ENABLED).toBe(false);
+describe('Gnarlroot (Treenoc slot 3, live flag)', () => {
+  it('ships live (SIM_VERSION 175)', () => {
+    expect(GNARLROOT_ENABLED).toBe(true);
   });
 
   it('flag on: stays a spike with life 300 and cooldown 700, and never moves', () => {
@@ -137,8 +137,13 @@ describe('Gnarlroot (Treenoc slot 3, dark flag)', () => {
     const w = duel();
     plant(w, false);
     const x = duel();
-    plant(x);
+    plant(x, false);
     expect(hash(w.state)).toBe(hash(x.state));
+    const d = duel();
+    plant(d);
+    const t = duel();
+    plant(t, true);
+    expect(hash(d.state)).toBe(hash(t.state)); // live default equals the explicit flag-on run
     expect(A(w, TrapF.endAt)).toBe(now(w.state) + TRAP_ARM_TICKS + 160);
     const before = A(w, TrapF.endAt);
     douseTraps(w.state, new EventSink(0), 1, A(w, TrapF.x), A(w, TrapF.y), 10, 10, false, false);
@@ -209,15 +214,15 @@ describe('Gnarlroot (Treenoc slot 3, dark flag)', () => {
 
   it('flag off: a foe in reach for 200 ticks hashes equal to the default run and never carries status 25', () => {
     const w = duel(); plant(w, false);
-    const x = duel(); plant(x);
+    const x = duel(); plant(x, false);
     for (let i = 0; i < 200; i++) {
       for (const q of [w, x]) { q.state.x[1] = A(q, TrapF.x) + 40; q.state.y[1] = A(q, TrapF.y); }
       run(w, false);
-      stepTraps(x, new EventSink(now(x.state)));
+      run(x, false);
       advanceGameClock(w.state); advanceGameClock(x.state);
       expect(hash(w.state)).toBe(hash(x.state));
       for (let k = 0; k < 8; k++) expect(w.state.status[(8 + k) * 5]).not.toBe(StatusId.gnarlMark);
     }
-    expect(GNARLROOT_ENABLED).toBe(false);
+    expect(GNARLROOT_ENABLED).toBe(true);
   });
 });

@@ -18,11 +18,11 @@ import { AI_NORMAL, ZONER } from './arcade-ai';
 import { SETUP } from './arcade-test-kit';
 
 // ArcadeTactics has no constructor seam for the dark chime escape (the flag is a module constant read as a default
-// argument), so the call it makes is wrapped: `rule.on` passes `on = true`, off leaves the real default (dark).
+// argument), so the call it makes is wrapped: `rule.on` passes `on = true`, off passes false.
 const rule = { on: false };
 const realEscape = chime.chimeEscape;
 vi.spyOn(chime, 'chimeEscape').mockImplementation((level, self, traps, pf) =>
-  rule.on ? realEscape(level, self, traps, pf, true) : realEscape(level, self, traps, pf));
+  rule.on ? realEscape(level, self, traps, pf, true) : realEscape(level, self, traps, pf, false));
 
 const T = (f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + f; // slot 0
 const MOVES = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
@@ -64,7 +64,7 @@ describe('the Arcade AI chime ring-2 escape over a stepped match (rule forced on
     const on = play(true);
     expect(on.ringPending).toBe(true);
     expect(on.first).toBe(Cmd.right); // the nearest edge of the ring-2 square from where the foe stands
-    expect(on.moved).toBe(88); // pinned seeded value (measured twice)
+    expect(on.moved).toBe(48); // pinned seeded value (re-measured at SIM_VERSION 176, 9 dmg chime)
     const off = play(false);
     expect(off.ringPending).toBe(true);
     expect(off.first & MOVES).not.toBe(Cmd.right);

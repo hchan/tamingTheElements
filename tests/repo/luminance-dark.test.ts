@@ -8,7 +8,8 @@ import { createMatch } from '../../src/core/sim/match';
 import { step } from '../../src/core/sim/step';
 import { skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
 import { TERRAIN_CAP_PM } from '../../src/core/sim/arcade-numbers';
-import { LUMINANCE_SIM_ON, luminanceDamage, luminanceElementPm, luminancePhaseIndexAt } from '../../src/core/sim/systems/arcade/luminance';
+import { EventSink, SimEventKind } from '../../src/core/sim/events';
+import { LUMINANCE_SIM_ON, emitLuminancePhase, luminanceDamage, luminancePhaseChangedAt, luminanceElementPm, luminancePhaseIndexAt } from '../../src/core/sim/systems/arcade/luminance';
 
 describe('luminance (dark)', () => {
   it('ships off', () => {
@@ -22,6 +23,30 @@ describe('luminance (dark)', () => {
     expect(luminancePhaseIndexAt(LUMINANCE_CYCLE_TICKS - 1)).toBe(LUMINANCE_PHASES.length - 1);
     expect(luminancePhaseIndexAt(LUMINANCE_CYCLE_TICKS)).toBe(0);
     expect(luminancePhaseIndexAt(-5)).toBe(0);
+  });
+
+  it('phase change: true only on the first tick of each phase, wraps with the cycle', () => {
+    expect(luminancePhaseChangedAt(0)).toBe(true);
+    expect(luminancePhaseChangedAt(1)).toBe(false);
+    expect(luminancePhaseChangedAt(LUMINANCE_PHASE_TICKS - 1)).toBe(false);
+    expect(luminancePhaseChangedAt(LUMINANCE_PHASE_TICKS)).toBe(true);
+    expect(luminancePhaseChangedAt(LUMINANCE_CYCLE_TICKS - 1)).toBe(false);
+    expect(luminancePhaseChangedAt(LUMINANCE_CYCLE_TICKS)).toBe(true);
+    expect(luminancePhaseChangedAt(-1)).toBe(false);
+    let n = 0;
+    for (let t = 0; t < LUMINANCE_CYCLE_TICKS; t++) if (luminancePhaseChangedAt(t)) n++;
+    expect(n).toBe(LUMINANCE_PHASES.length);
+  });
+
+  it('emit path: nothing while the flag is false; with it on, one luminancePhase event at a phase start', () => {
+    const off = new EventSink(LUMINANCE_PHASE_TICKS);
+    expect(emitLuminancePhase(off, LUMINANCE_PHASE_TICKS)).toBe(false);
+    expect(off.events).toHaveLength(0);
+    const on = new EventSink(LUMINANCE_PHASE_TICKS);
+    expect(emitLuminancePhase(on, LUMINANCE_PHASE_TICKS + 1, true)).toBe(false);
+    expect(emitLuminancePhase(on, LUMINANCE_PHASE_TICKS, true)).toBe(true);
+    expect(on.events).toHaveLength(1);
+    expect(on.events[0]).toMatchObject({ kind: SimEventKind.luminancePhase, phase: 1, sourceId: 0 });
   });
 
   it('pm follows the LUT (noon favours fire, opposes water)', () => {

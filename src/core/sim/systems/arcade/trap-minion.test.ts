@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MINION_ROWS, type MinionRow } from '../../../data/arcade-minions';
+import { MINION_ROWS, MINION_UPKEEP_INTERVAL_TICKS, MINION_UPKEEP_PER_SECOND, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_ARM_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TrapKind, TrapReason } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
@@ -210,5 +210,46 @@ describe('minionStrikeDue (dark strike rhythm)', () => {
     for (let t = 0; t <= 200; t++) expect(minionStrikeDue(0, t, empty)).toBe(false);
     expect(minionStrikeDue(0, 50, undefined)).toBe(false);
     expect(minionStrikeDue(0, 50, { ...ROW, damage: 0 })).toBe(false);
+  });
+});
+
+describe('minion upkeep drain (dark)', () => {
+  const UP = MINION_UPKEEP_PER_SECOND;
+  const toBoundary = (w: SimWorld, map: Readonly<Record<string, number>>): void => {
+    while (now(w.state) % MINION_UPKEEP_INTERVAL_TICKS !== 1) { run(w, undefined, map); advanceGameClock(w.state); }
+  };
+
+  it('drains the owner by the upkeep at each interval while a minion lives', () => {
+    const w = armed();
+    toBoundary(w, FIARA);
+    w.state.hp[0] = 100;
+    const seen: number[] = [];
+    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 2; i++) { advanceGameClock(w.state); run(w); seen.push(w.state.hp[0]); }
+    expect(seen.filter((h, i) => h !== (i === 0 ? 100 : seen[i - 1])).length).toBe(2);
+    expect(seen[seen.length - 1]).toBe(100 - 2 * UP);
+  });
+
+  it('stops once the minion is gone', () => {
+    const w = armed();
+    w.state.arcade.fill(0, T(0, 0), T(0, 0) + TRAP_STRIDE);
+    w.state.hp[0] = 100;
+    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 2; i++) { advanceGameClock(w.state); run(w); }
+    expect(w.state.hp[0]).toBe(100);
+  });
+
+  it('floors at 1 hp', () => {
+    const w = armed();
+    toBoundary(w, FIARA);
+    w.state.hp[0] = 2;
+    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 3; i++) { advanceGameClock(w.state); run(w); }
+    expect(w.state.hp[0]).toBe(1);
+  });
+
+  it('flag off (shipped empty map): nothing plants, hp unchanged', () => {
+    const w = duel();
+    plant(w);
+    w.state.hp[0] = 100;
+    for (let i = 0; i < MINION_UPKEEP_INTERVAL_TICKS * 3; i++) { run(w, undefined, {}); advanceGameClock(w.state); }
+    expect(w.state.hp[0]).toBe(100);
   });
 });
