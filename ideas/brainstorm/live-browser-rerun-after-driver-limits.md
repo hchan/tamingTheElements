@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-28
 priority: medium
+blocked-by: a session with TTE_RELAY_URL set and Mac load1 under 5
 ---
 
 # Rerun online:live-browser on the PC or a quiet Mac with the driver-limits fix
@@ -20,8 +21,9 @@ Attempt 2026-11-29 (builder): blocked. `TTE_RELAY_URL` is unset in the builder e
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: the live browser rerun itself, blocked on TTE_RELAY_URL in the environment.
-- OPEN slice, 12-run bar (Merged 2026-12-10: live-browser-run-on-pc): the fps verdict has shipped (`fpsVerdict` in tools/live-browser-match-lib.ts, see [live-browser-fps-verdict](../done/live-browser-fps-verdict.md)). The transport bar for the browser path is 12 runs on the GPU PC (hardware GL preferred) or a quiet Mac, headless, one at a time, with `TTE_RELAY_URL` from the env only. Record pass count, fps and receive gaps in live-browser-match-stalls.
+- DONE slice: the live browser rerun itself, 4 runs on 2026-12-19, 4 of 4 passed (table below).
+- DONE slice: the fps verdict (`fpsVerdict` in tools/live-browser-match-lib.ts, see [live-browser-fps-verdict](../done/live-browser-fps-verdict.md)).
+- OPEN slice, 12-run bar: see "Next step" at the end.
 
 ## Rerun 2026-12-19
 
@@ -38,8 +40,6 @@ Against 2026-11-26 (22 to 58 s, 2 of 4 passes): 4 of 4 pass, no connection loss,
 
 Verdict (measurement-based reading): render-bound, not a relay stall. Page fps was 5.4 to 7.1 against the 12 fps verdict threshold, ticks stepped per second arrive in bursts of 26 or 52 (the 50-ticks-per-frame cap catching up after slow frames) with 0/s on the frames between, and the clients sent a steady 17 to 18 frames/s mean (peak 127/s total of the 150/s grant), so the relay kept cadence. SwiftShader at load1 near 20 explains the slow frames.
 
-Next step (idea stays in brainstorm): rerun the 12-run transport bar on the GPU PC (hardware GL) or a Mac with load1 under 5, where fps should clear 12 and the match should finish near nominal. Record pass count, fps and gaps in live-browser-match-stalls.
+## Next step (2026-12-24)
 
-## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
-
-No stale claim: no live-browser commit on main since the 2026-12-19 rerun. Done: 4 of 4 runs pass on a loaded Mac. Real next slice: the 12-run bar on the GPU PC or a Mac with load1 under 5 (needs `TTE_RELAY_URL` in the environment, one run at a time); not a builder brief without the env var.
+Run `pnpm online:live-browser` 12 times, one at a time, headless, on the Mac while load1 is under 5 (overnight), with `TTE_RELAY_URL` from the environment only. Record pass count, fps and receive gaps here. 12 of 12 passing closes the file; a failure is recorded here with its fps and the file is closed as declined. The tool has no PC route today, so a PC run is not part of this step. This needs a session that has the variable set, so it is not a builder brief.

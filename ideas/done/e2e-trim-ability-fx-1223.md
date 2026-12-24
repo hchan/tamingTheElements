@@ -20,4 +20,4 @@ tests/e2e/ability-fx.spec.ts unchanged.
 
 ## Outcome
 
-Spec ability-fx.spec.ts: no change. Already rotated and trimmed; the remaining fold (snag into chips test, 3.6 s of 31.1 s, about 12%) is under the 20% bar. Numbers in ideas/in-progress/e2e-30min-cheaper-boot-1221.md Progress.
+Spec ability-fx.spec.ts: no change. Already rotated and trimmed; the remaining fold (snag into chips test, 3.6 s of 31.1 s, about 12%) is under the 20% bar. Numbers in ideas/done/e2e-30min-cheaper-boot-1221.md Progress.

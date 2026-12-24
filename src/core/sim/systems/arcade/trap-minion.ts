@@ -1,5 +1,5 @@
 import { MINIONS_DEFAULT, type MinionRow } from '../../../data/arcade-minions';
-import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
+import { TRAP_BOX_PX, TrapKind, TrapReason } from '../../../data/arcade-traps';
 import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, EntityFlag, TRAP_STRIDE, TRAP_TABLE, TRAP_WORLD_MAX, TrapF, type SimState } from '../../state';
@@ -8,6 +8,7 @@ import { dir8FromSigns } from '../../../math/dir8';
 import { controlledId } from '../movement';
 import { applyArcadeHit, TRAP_BOMB_DEF } from './hit';
 import { isInvulnerable } from './stun';
+import { MINION_TOUCH_REACH_PX, minionBoxOverlaps } from './trap-minion-area';
 import { minionRowOf } from './trap-minion-row';
 
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
@@ -84,7 +85,7 @@ function chaseFoe(world: SimWorld, slot: number, row: MinionRow, foe: number): v
 
 /**
  * Touch strike: on each `strikeEvery`-th tick after arming (the arming tick is `endAt - row.life`) a foe whose box overlaps the minion's
- * box inflated by TRAP_TRIGGER_PX takes `row.damage` through the same hit path as the Ember Moth (invulnerable foes are skipped);
+ * box grown by MINION_TOUCH_REACH_PX takes `row.damage` through the same hit path as the Ember Moth (invulnerable foes are skipped);
  * a `steal` row moves that hp to the owner instead (`stealHp`).
  */
 function strikeFoe(world: SimWorld, sink: EventSink, slot: number, row: MinionRow, foe: number, owner: number): void {
@@ -92,18 +93,17 @@ function strikeFoe(world: SimWorld, sink: EventSink, slot: number, row: MinionRo
   const a = s.arcade;
   const b = slotBase(slot);
   if (!minionStrikeDue((a[b + TrapF.endAt] ?? 0) - row.life, now(s), row) || isInvulnerable(s, foe)) return;
-  const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
-  const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
-  const half = (TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX) / 2;
+  const tx = a[b + TrapF.x] ?? 0;
+  const ty = a[b + TrapF.y] ?? 0;
   const fx = s.x[foe] ?? 0;
   const fy = s.y[foe] ?? 0;
-  if (!(fx < cx + half && cx - half < fx + (s.w[foe] ?? 0) && fy < cy + half && cy - half < fy + (s.h[foe] ?? 0))) return;
+  if (!minionBoxOverlaps(tx, ty, MINION_TOUCH_REACH_PX, fx, fy, s.w[foe] ?? 0, s.h[foe] ?? 0)) return;
   if (row.steal !== 0) {
     stealHp(s, foe, owner, row.damage);
     return;
   }
-  const dx = fx + (s.w[foe] ?? 0) / 2 - cx;
-  const dy = fy + (s.h[foe] ?? 0) / 2 - cy;
+  const dx = fx + (s.w[foe] ?? 0) / 2 - (tx + TRAP_BOX_PX / 2);
+  const dy = fy + (s.h[foe] ?? 0) / 2 - (ty + TRAP_BOX_PX / 2);
   const d = dir8FromSigns(Math.abs(dx) * 2 <= Math.abs(dy) ? 0 : dx, Math.abs(dy) * 2 <= Math.abs(dx) ? 0 : dy);
   applyArcadeHit(world, sink, owner, owner, foe, row.damage, TRAP_BOMB_DEF, d >= 0 ? d : (a[b + TrapF.team] ?? 0) === 0 ? 0 : 4);
 }
