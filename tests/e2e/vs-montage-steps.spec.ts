@@ -50,6 +50,32 @@ const artShown = (selector: string): string => `(() => {
   return Promise.all([i.decode(), ...n.getAnimations().map((a) => a.finished)]).then(() => true);
 })()`;
 
+// Decode the two card paintings and let their entrance end before the screenshot (no-op without a card, so the shot still shows the fault).
+const CARD_SHOWN = `Promise.all([...document.querySelectorAll('.montageFighter')].flatMap((f) => [f.querySelector('img').decode(), ...f.getAnimations().map((a) => a.finished)])).then(() => true)`;
+
+/** The Versus loading screen: both lead names on screen, uncovered, large art for each, and the stage art filling the screen. */
+async function versusShowsBoth(page: Page): Promise<void> {
+  const names = page.locator('#battle .montageName');
+  await expect.soft(names).toHaveText(['Sindarosa', 'Pax']);
+  const seen = await page.evaluate<{ names: boolean[]; art: number[]; stage: string; cover: number }>(`(() => {
+    const h = document.querySelector('#battle > h1.heading');
+    return {
+      names: [...document.querySelectorAll('#battle .montageName')].map((n) => {
+        const b = n.getBoundingClientRect();
+        const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+        return b.width > 40 && b.height > 24 && b.bottom <= innerHeight && top === n && getComputedStyle(n).visibility === 'visible';
+      }),
+      art: [...document.querySelectorAll('#battle .montageArt')].map((i) => (i.naturalWidth > 0 && getComputedStyle(i).opacity === '1' ? i.getBoundingClientRect().height : 0)),
+      stage: getComputedStyle(h).backgroundImage,
+      cover: h.getBoundingClientRect().height / innerHeight,
+    };
+  })()`);
+  expect.soft(seen.names, 'both hero names readable').toEqual([true, true]);
+  expect.soft(seen.art.filter((h) => h >= 300), 'both heroes have large art').toHaveLength(2);
+  expect.soft(seen.stage, 'stage art behind the fighters').toMatch(/(intro|loading)-\w+\.webp/);
+  expect.soft(seen.cover, 'stage art fills the screen').toBeGreaterThanOrEqual(0.9);
+}
+
 /** Two forced super KOs (as match-end.spec): `win` KOs the foe, `lose` KOs the player. */
 async function fightOut(page: Page, side: 'win' | 'lose'): Promise<void> {
   await waitForArena(page);
@@ -93,12 +119,17 @@ async function realGame(page: Page, reduce: 'no-preference' | 'reduce'): Promise
   await page.getByLabel('AI race').selectOption('pax');
   if (reduce === 'no-preference') await page.getByRole('radio', { name: /^✓?Fire$/ }).click();
   await page.evaluate(artShown('#arcadePick'));
+  // The hero art shows through: the fieldset is no longer an opaque sheet over it, and the page scrim is light.
+  await expect.soft(picker.locator('.vsFieldset')).toHaveCSS('background-color', 'rgba(35, 35, 64, 0.2)');
+  await expect.soft(picker).toHaveCSS('background-image', /rgba\(8, 8, 14, 0\.1\)/);
   await page.screenshot({ path: shot('hero-select') });
 
   await page.getByRole('button', { name: 'Fight!' }).click();
   const loading = page.locator('#battle > h1.heading');
   await expect(loading).toHaveAttribute('data-montage-step', 'intro');
   await page.evaluate(artShown('#battle > h1.heading'));
+  await page.evaluate(CARD_SHOWN);
+  await versusShowsBoth(page);
   await page.screenshot({ path: shot('loading') });
   release();
   await page.unrouteAll({ behavior: 'wait' });
