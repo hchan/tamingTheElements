@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyTickCheats, Cmd, collectCommands, createMatch, createRenderView, step, type Agent, type Command, type RenderView, type SimWorld } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
-import { createTrainingPage, type TrainingPage } from './training';
+import { createTrainingPage, teamHyperRowFor, type TrainingPage } from './training';
 
 /** Training mode does what it says: the real page over the real sim, each launch stepped as Arena.advance does it. */
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
@@ -163,6 +163,12 @@ describe('Training: menu and panel', () => {
     expect(t.text('combo')).toBe('Combo: none');
     expect(t.text('frameData')).toBe('Last move: none');
     expect(t.row('frameDataFoe')).toBeNull();
+  });
+
+  it('offers no Team hyper row in a match with no teammate to call', async () => {
+    const t = await openTraining();
+    expect(t.row('frameDataTeamHyper')).toBeNull();
+    expect(teamHyperRowFor({ partner: 'treenoc' as never }, { enabled: true, windowTicks: 50 })?.active).toBe(50);
   });
 
   it('names moves as players know them', async () => {

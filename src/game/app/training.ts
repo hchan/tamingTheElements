@@ -170,6 +170,11 @@ export function assistRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: AssistRu
   return pick.partner === undefined ? undefined : assistFrameData(pick.partner, rules);
 }
 
+/** The panel's Team hyper row: it calls a benched teammate, so there is none without a partner. */
+export function teamHyperRowFor(pick: Pick<ArcadePick, 'partner'>, rules?: TeamHyperRules): FrameData | undefined {
+  return pick.partner === undefined ? undefined : teamHyperFrameData(rules);
+}
+
 export interface TrainingPageOptions {
   readonly pick?: ArcadePick;
   readonly assistRules?: AssistRules;
@@ -295,7 +300,7 @@ export function createTrainingPage(
       session.setMode(clips.mode(panel.state().dummyMode));
       session.setInfiniteMeter(panel.state().infiniteMeter);
       panel.setAssistFrameData(assistRowFor(opts.pick ?? DEFAULT_PICK, opts.assistRules));
-      panel.setTeamHyperFrameData(teamHyperFrameData(opts.teamHyperRules));
+      panel.setTeamHyperFrameData(teamHyperRowFor(opts.pick ?? DEFAULT_PICK, opts.teamHyperRules));
       if (ghost !== 'off') applyGhost();
       session.start();
     }, (err: unknown) => {

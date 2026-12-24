@@ -57,6 +57,15 @@ test('Training panel toggles flip state and Reset restarts the match', async ({ 
   await page.goto('/?seed=7#training');
   await waitForRoute(page, '#training');
   await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
+  // At 720 px the panel is taller than the screen: the lines under the arena must not lie over its lower buttons.
+  const panel = await page.locator('#trainingPanel').boundingBox();
+  if (!panel) throw new Error('no panel box');
+  for (const line of ['.trainingMotion', '.trainingHistory']) {
+    const box = await page.locator(line).boundingBox();
+    if (!box) throw new Error(`no ${line} box`);
+    expect(box.x + box.width, `${line} stays left of the panel`).toBeLessThanOrEqual(panel.x + 1);
+  }
+  for (const row of ['clipRecord', 'drillCycle']) await page.locator(`[data-row=${row}]`).click({ trial: true, timeout: 10_000 });
   const toggles = [
     { row: 'infiniteMeter', label: 'Infinite meter', start: false },
     { row: 'showHitboxes', label: 'Hitboxes', start: false },
