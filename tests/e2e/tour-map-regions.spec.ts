@@ -31,7 +31,7 @@ test('World Tour map picture stays visible mid-tour with regions cleared', async
   // Measure only the finished card: it is taller than the page until the roster faces are in.
   await expect(page.locator('#tourStage .tsRoster .tsFace').first()).toBeVisible();
   await page.evaluate(`window.__TTE__.settled()`);
-  await expect.poll(() => page.evaluate<number>(`document.scrollingElement.scrollHeight - innerHeight`)).toBeLessThanOrEqual(0);
+  await expect.poll(() => page.evaluate<number>(`document.scrollingElement.scrollHeight - innerHeight`), { message: 'the stage 4 card adds no page scroll' }).toBeLessThanOrEqual(0);
   const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(50);
