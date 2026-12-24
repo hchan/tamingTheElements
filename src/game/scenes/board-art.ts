@@ -34,7 +34,6 @@ export class BoardArt {
     this.panels = scene.add.graphics().setDepth(-1);
     // After every update, not only on a new size: the Board sets the end card's long line without laying out again.
     scene.events.on('postupdate', this.fit);
-    (globalThis as unknown as Record<string, unknown>)['__tmpBoard'] = scene;
   }
 
   /** Builds for the view size and places the two status lines; does nothing until the size changes, so it can run every frame. */
