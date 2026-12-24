@@ -121,7 +121,7 @@ export function mountDefenceView(
   const clash = mountClashView(scene, view, prefs);
   const echo = mountEchoAfterimage(scene, view, fighters, prefs);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
-  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true });
+  const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true, magic: () => view.magicCleanse !== undefined });
 
   const sampleProjectile = (p: RenderProjectile): void => {
     if (p.id >= SLOTS) return;

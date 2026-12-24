@@ -11,6 +11,9 @@ export const CLEANSE_COOLDOWN = 500;
 /** `FREEZE_TICKS` in core data: how long a Freeze roots (the view test pins this copy). */
 export const FREEZE_ROOT_TICKS = 40;
 
+/** What a Freeze does (core systems/arcade/spell-freeze.ts): one wording for the tooltip, the Guide card and the Help row. */
+export const FREEZE_TEXT = `Roots a nearby foe for ${String(FREEZE_ROOT_TICKS / 50)} s, even through a guard: no walking, Dash, Charge or Run. Nothing is spent if it cannot land.`;
+
 const SHOWN: ReadonlyMap<string, string> = new Map([['Cleanse', 'Tidecall']]);
 const SHOWN_MAGIC: ReadonlyMap<string, string> = new Map([['Cleanse', 'Freeze']]);
 

@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FREEZE_TICKS, MAGIC_ORB, MAGIC_SPELLS, MagicSpell, TICK_MS } from '@core/index';
 import { ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES } from '@core/lazy-index';
+import { elementalEffect } from '../../game/platform/ability-text';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
+import { guideContent } from './guide';
 import { commonAbilities, elementalAbilities, statusWordCards } from './guide-data';
 import { helpScreen } from './help';
 import { MAGIC_ROWS, controlSections } from './help-controls';
@@ -30,6 +32,19 @@ function magicTable(): string | undefined {
   return text;
 }
 
+/** The Element ability heading's intro line as the mounted Guide shows it. */
+function elementIntro(): string {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const screen = guideContent();
+  screen.mount(root);
+  const intros = [...root.querySelectorAll('.guideIntro')].map((p) => p.textContent);
+  screen.unmount();
+  return intros.find((t) => t.startsWith('One extra button')) ?? '';
+}
+const statusText = (word: string): string => statusWordCards().find((c) => c.word === word)?.text ?? '';
+const SNAGGED_TEXT = 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.';
+
 afterEach(() => {
   localStorage.clear();
   document.body.replaceChildren();
@@ -41,6 +56,12 @@ describe('Help and Guide with the magic switch off (what players see)', () => {
   it('has no Magic table', () => {
     expect(controlSections(DEFAULT_BINDINGS).map((s) => s.title)).not.toContain('Magic');
     expect(magicTable()).toBeUndefined();
+  });
+
+  it('keeps the Element ability intro and the root words', () => {
+    expect(elementIntro()).toBe("One extra button, set by the hero's element. Always ready on its own cooldown.");
+    expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit. You cannot walk until it wears off.');
+    expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
   });
 
   it('keeps the Guide cards on the no-magic names, numbers and words', () => {
@@ -57,6 +78,21 @@ describe('Help and Guide with the magic switch on', () => {
   it('shows the Magic table', () => {
     expect(controlSections(DEFAULT_BINDINGS).map((s) => s.title)).toContain('Magic');
     expect(magicTable()).toContain('Freeze');
+  });
+
+  it('says the Element ability costs orbs, not that it is always ready', () => {
+    expect(elementIntro()).toBe("One extra button, set by the hero's element. It costs magic orbs and has its own cooldown.");
+  });
+
+  it('shows a Freeze root under FREEZE, not SNAGGED', () => {
+    expect(statusText('FREEZE')).toBe('Frozen in place by a Tornado hit or a Freeze. You cannot walk until it wears off.');
+    expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
+  });
+
+  it('has one Freeze description for the tooltip, the Guide card and the Help row', () => {
+    const text = elementalEffect('water', true);
+    expect(elementalAbilities(DEFAULT_BINDINGS).find((c) => c.element === 'water')?.effect.startsWith(`${text} Costs `)).toBe(true);
+    expect(MAGIC_ROWS.find((r) => r.action === 'Freeze')?.keys.endsWith(`Water's Element. ${text}`)).toBe(true);
   });
 
   it('lists every castable spell with its cost from the data, and no Remove row', () => {
@@ -100,7 +136,6 @@ describe('Help and Guide with the magic switch on', () => {
     const cleanse = commonAbilities(DEFAULT_BINDINGS).find((c) => c.id === 'cleanse');
     expect(cleanse?.cooldown).toBe(secsOf(MAGIC_SPELLS[MagicSpell.Cleanse].lockTicks));
     expect(cleanse?.effect).toContain(`Costs ${String(orbsOf(MagicSpell.Cleanse))} orb`);
-    expect(statusWordCards().find((c) => c.word === 'SNAGGED')?.text).toContain('Freeze');
   });
 
   it('avoids the banned words', () => {

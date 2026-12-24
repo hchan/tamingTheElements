@@ -12,7 +12,7 @@ import {
   PARRY_TICKS,
   SNAG_ROOT_TICKS,
 } from '@core/lazy-index';
-import { FREEZE_ROOT_TICKS, elementalShown } from './cleanse-info';
+import { FREEZE_TEXT, elementalShown } from './cleanse-info';
 
 /**
  * One-line effect text for every action-bar ability, the single source for the Guide cards and the in-fight tooltips
@@ -55,9 +55,7 @@ export function elementalEffect(e: Element, magic = false): string {
     case 'air':
       return `${pmPercent(ELEMENTAL_SPEED_PM)} faster walking for ${t}.`;
     default:
-      return magic && e === 'water'
-        ? `Roots a nearby foe for ${secs(FREEZE_ROOT_TICKS)}, even through a guard: no walking, Dash, Charge or Run. Nothing is spent if it cannot land.`
-        : 'Instantly ends your roots and slows.';
+      return magic && e === 'water' ? FREEZE_TEXT : 'Instantly ends your roots and slows.';
   }
 }
 

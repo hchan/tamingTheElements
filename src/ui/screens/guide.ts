@@ -1,3 +1,4 @@
+import { MAGIC_ENABLED } from '@core/index';
 import { GEM_GUIDE_LIVE } from '../../game/platform/gem-guide-info';
 import { getBindings } from '../../game/platform/input/bindings';
 import { cap } from '../../game/platform/text';
@@ -132,7 +133,8 @@ function abilitySection(): HTMLElement {
   for (const c of commonAbilities(b)) common.append(card(c, 'guideCommon'));
   s.append(common);
   s.append(el('h3', 'guideSubheading', 'Element ability'));
-  s.append(el('p', 'guideIntro', 'One extra button, set by the hero\'s element. Always ready on its own cooldown.'));
+  const ready = MAGIC_ENABLED ? 'It costs magic orbs and has its own cooldown.' : 'Always ready on its own cooldown.';
+  s.append(el('p', 'guideIntro', `One extra button, set by the hero's element. ${ready}`));
   const elem = el('ul', 'guideCards');
   for (const c of elementalAbilities(b)) {
     const li = card(c, `guideElemental el-${c.element}`);
