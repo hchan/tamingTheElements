@@ -35,7 +35,7 @@ export type Env = Readonly<Record<string, string | undefined>>;
 
 const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'flake', 'vitest-browser'];
 export class UsageError extends Error {}
-/** A `file.spec.ts:LINE` argument whose spec file does not exist (exit LINE_FILTER_EXIT). */
+/** Refused arguments, exit LINE_FILTER_EXIT: a `file.spec.ts:LINE` whose spec file does not exist, or an unknown flag. */
 export class LineFilterError extends UsageError {}
 export const LINE_FILTER_EXIT = 98;
 

@@ -27,7 +27,7 @@ export const E2E_EXITS: Readonly<Record<number, E2eExit>> = {
   95: { name: 'pc-busy', verdict: 'not-run', builderNext: STOP, coordNext: 'wait for the other job; never kill it' },
   96: { name: 'frames-stall', verdict: 'not-run', builderNext: STOP, coordNext: 'check PC health, rerun once alone' },
   97: { name: 'pc-needs-setup', verdict: 'not-run', builderNext: STOP, coordNext: 'run pnpm gpu:setup and check git config tte.remote' },
-  98: { name: 'line-filter-rejected', verdict: 'usage', builderNext: 'pass the whole spec file and filter with --grep', coordNext: 'none' },
+  98: { name: 'line-filter-rejected', verdict: 'usage', builderNext: 'pass the whole spec file and filter with --grep, or drop the unknown flag (pnpm e2e --help)', coordNext: 'none' },
   [RUN_SHA_MISMATCH]: { name: 'run-sha-mismatch', verdict: 'not-run', builderNext: STOP, coordNext: 'the run tested another sha than HEAD; rerun on the right sha' },
   124: { name: 'hard-timeout', verdict: 'infra-lost', builderNext: STOP, coordNext: 'report the timeout; rerun once alone' },
   [TEARDOWN_HANG_EXIT]: { name: VITEST_TEARDOWN_HANG, verdict: 'not-run', builderNext: STOP, coordNext: 'a vitest worker hung after its tests ended and the watchdog killed it: not a test failure; rerun once, then file the hanging file' },

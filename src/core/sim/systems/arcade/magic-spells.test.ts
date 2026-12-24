@@ -57,7 +57,7 @@ describe('magic spend gates (M3)', () => {
     expect(of(step(w, [0, 0]), SimEventKind.cleanse)).toHaveLength(1);
   });
 
-  it('Ember and Gale cost 2000, Stoneskin costs 1000; each uses its table lock; a short pool refuses', () => {
+  it('Ember, Gale and Stoneskin each spend their table cost and use their table lock; a short pool refuses', () => {
     const spells = { sindarosa: MagicSpell.Ember, cyclonius: MagicSpell.Gale, pax: MagicSpell.Stoneskin };
     for (const hero of ['sindarosa', 'cyclonius', 'pax'] as const) {
       const w = duel([hero], true, hero === 'pax' ? 'sindarosa' : 'pax');
@@ -78,8 +78,15 @@ describe('magic spend gates (M3)', () => {
     expect(MAGIC_SPELLS[MagicSpell.Ember]).toEqual({ cost: 1000, lockTicks: 750 });
   });
 
-  it('Gale lock is 1750 ticks: with a full pool a second Gale is refused until then', () => {
-    expect(MAGIC_SPELLS[MagicSpell.Gale].lockTicks).toBe(1750);
+  it('Cyclonius casts Gale from exactly one orb (magic-gale-cost-retune-1224: refused at the old 2000)', () => {
+    const w = duel(['cyclonius'], true);
+    setPool(w, 1000);
+    expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(1);
+    expect(spent(1000, pool(w), 1000)).toBe(true);
+  });
+
+  it('Gale costs 1000 with a 1750-tick lock: with a full pool a second Gale is refused until then', () => {
+    expect(MAGIC_SPELLS[MagicSpell.Gale]).toEqual({ cost: 1000, lockTicks: 1750 });
     const w = duel(['cyclonius'], true, 'pax');
     setPool(w, 10_000);
     expect(of(step(w, [Cmd.elemental, 0]), SimEventKind.elementalCast)).toHaveLength(1);

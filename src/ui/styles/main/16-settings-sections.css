@@ -122,6 +122,9 @@ html:has(.settingsBar) {
     min-height: 0;
     overflow-y: auto;
   }
+  #menu .menuPage > .settingsForm {
+    scroll-padding-bottom: 88px; /* WCAG 2.4.11: the form is the scroll box here, so the html padding above does not keep a focused control clear of the bar */
+  }
   #menu .menuPage > .settingsForm > .settingsBar {
     bottom: 0;
   }
