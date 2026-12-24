@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getCharacter } from '@core/index';
-import { MAGIC_ROWS } from '../../ui/screens/help-controls';
+import { MAGIC_ROWS } from '@ui/screens/help-controls';
 import { arcadeRacesFor } from './arcade-pick';
 
 // Remove is the Element of void characters only (core systems/arcade/elemental.ts), so Help lists it for nobody.
