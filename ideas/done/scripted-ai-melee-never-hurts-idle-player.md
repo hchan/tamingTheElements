@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-23
 priority: low
 ---
@@ -30,3 +30,8 @@ Tried fix (agent code only): in `chooseMovement`, `if (c.selfMelee) return 'towa
 the Pax command stream, so 3 pinned digests fail: agent-snapshot.test.ts (2 tests) and arcade-moth.test.ts:110 (`3064167781` became `1487134934`).
 Any golden or balance baseline with a ScriptedAI Pax would move too, so per the WP the fix was not committed. Needs a decision: replicate the legacy
 immobile Pax (record in docs/legacy/KNOWN-BUGS.md with an `it.fails`) or fix on purpose with re-pinned digests and re-recorded baselines.
+
+## Outcome
+
+Recorded as a legacy behaviour, not fixed: KNOWN-BUGS row `ai-buff-primary-immobile` in docs/legacy/KNOWN-BUGS.md, pinned by the `it.fails` in
+`src/core/agents/scripted-ai/idle-player-hurt.test.ts` (`// KNOWN-BUG:ai-buff-primary-immobile`). The deliberate fix is `ideas/brainstorm/scripted-ai-buff-primary-moves.md`.
