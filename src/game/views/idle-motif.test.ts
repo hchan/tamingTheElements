@@ -3,6 +3,7 @@ import type { IdleMotifKind } from '../platform/idle-look';
 import { ECHO_GHOST_JITTER, ECHO_GHOST_PERIOD, ECHO_GHOST_SPAN, echoGhostDue, MOTIF_MAX_OY_PX, MOTIF_MAX_ROT_DEG, MOTIF_MIN_ALPHA, MOTIF_MS, applyIdleMotif, wave } from './idle-motif';
 import { MOVE_IN_TAU_MS, follow, type Pose } from './pose-math';
 import { freshPose as fresh } from './pose-math-kit';
+import { idleLookOf } from '../platform/idle-look';
 
 describe('idle motif fade when a walk starts', () => {
   // The pose layer eases the move cue in with MOVE_IN_TAU_MS and weights the motif by (1 - move); the e2e spec
@@ -131,5 +132,37 @@ describe('echoGhostDue', () => {
     expect(starts(1, 1000)).toEqual(starts(1, 1000));
     expect(starts(0, 2000)).not.toEqual(starts(1, 2000));
     expect(echoGhostDue(-5, 0)).toBe(false);
+  });
+});
+
+// Replaces tests/e2e/idle-motif.spec.ts (standing treenoc sways, sindarosa flexes its wings; bounds, not pixels).
+describe('standing peaks of the hero motifs (literals, not derived from the code)', () => {
+  const sweep = (kind: IdleMotifKind, f: (p: Pose) => number): { min: number; max: number } => {
+    let min = Infinity;
+    let max = -Infinity;
+    for (let ms = 0; ms < MOTIF_MS[kind]; ms += 10) {
+      const p = fresh();
+      applyIdleMotif(p, kind, ms, 1, false, false);
+      min = Math.min(min, f(p));
+      max = Math.max(max, f(p));
+    }
+    return { min, max };
+  };
+  it('treenoc and sindarosa resolve to the sway and wingFlex motifs', () => {
+    expect(idleLookOf('treenoc', 'earth').motif).toBe('sway');
+    expect(idleLookOf('sindarosa', 'fire').motif).toBe('wingFlex');
+  });
+  it('sway swings the full 1.5 degrees each way (above the e2e floor 0.1, within its cap 1.5)', () => {
+    const r = sweep('sway', (p) => p.rot);
+    expect(r.max).toBeCloseTo(1.5, 6);
+    expect(r.min).toBeCloseTo(-1.5, 6);
+  });
+  it('wingFlex rocks +-0.8 degrees and lifts 0 to 1.2 px (above the e2e floor 0.05, within the 1.5 caps)', () => {
+    const rot = sweep('wingFlex', (p) => p.rot);
+    expect(rot.max).toBeCloseTo(0.8, 6);
+    expect(rot.min).toBeCloseTo(-0.8, 6);
+    const oy = sweep('wingFlex', (p) => p.oy);
+    expect(oy.max).toBeCloseTo(0, 6);
+    expect(oy.min).toBeCloseTo(-1.2, 6);
   });
 });
