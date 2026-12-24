@@ -26,6 +26,8 @@ import { EXIT_PC_NOT_RUN, realPcDeps, remoteConfigured, repoRoot, runOnPc } from
 import { ensureNodeModules } from './link-node-modules';
 import { ownerId } from '../gpu-queue/client';
 import { runWithResultFile } from './check-builder-result';
+import { currentLoad1, loadRefusal, EXIT_LOAD_REFUSED } from './check-builder-load';
+import { loadavg } from 'node:os';
 import { SUBMITTED_RE, appendRow, markQueued } from './builder-gate-ledger';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -202,6 +204,8 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   const nm = ensureNodeModules(process.cwd());
   if (!nm.ok) { console.error(nm.message); return 2; }
   if (nm.linked) console.log(`check:builder: linked node_modules -> ${nm.linked}`);
+  const busy = loadRefusal(currentLoad1(process.env, () => loadavg()[0] ?? 0));
+  if (busy) { console.log(busy); return EXIT_LOAD_REFUSED; }
   const mqSubject = flagValue(argv, '--mq-subject');
   if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
     console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
