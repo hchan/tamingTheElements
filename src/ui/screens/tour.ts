@@ -2,6 +2,7 @@ import type { CharacterId } from '@core/index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
 import { faceUrl } from './hero-panel';
+import { heroSelectBackdrop } from './hero-select-backdrop';
 import { raceLabel, rosterView } from './roster-view';
 import '../styles/tour-pick.css';
 import '../styles/picker-min-text.css';
@@ -313,6 +314,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
   const more = markMoreBelow(scroll);
   const sync = (): void => {
     roster.refresh();
+    heroSelectBackdrop(page, fields['hero1']?.value ?? ''); // splash art follows the lead hero
     const missing = roster.empties();
     start.disabled = missing > 0;
     hint.hidden = missing === 0;
