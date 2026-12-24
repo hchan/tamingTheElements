@@ -4,6 +4,7 @@
  * tree exits 90); PC only (exit 94 when it cannot run, never a Mac fallback). The report comes back under
  * `.scratch/balance/<id>/report.json` and its delta summary is printed. `--record` compares on the PC, then writes the baseline
  * locally from the fetched `current` block (recordTargetPath, as balance.ts); the PC never records.
+ * TTE_SIM_FLAGS and TTE_AI_KNOBS are validated here and forwarded, so a forced measurement never silently plays the defaults.
  * Unit lane only: a 'gate' job cannot run on the short lane (pc-job.ts), so the cap is the unit lane's 25 min hard limit.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,16 +25,28 @@ import {
   ARCADE_2V2_BASELINE_PATH, ARCADE_BASELINE_PATH, ARCADE_FULL_BASELINE_PATH, ARCADE_HARD_BASELINE_PATH, BASELINE_PATH,
   formatDeltas, recordTargetPath, type BalanceReport, type RaceDelta,
 } from '../sim/balance';
+import { AI_KNOBS_ENV, aiKnobOverrideLabel } from '../sim/ai-knob-override';
+import { SIM_FLAGS_ENV, simFlagOverrideLabel } from '../sim/sim-flag-override';
+
+type Env = Readonly<Record<string, string | undefined>>;
 
 export const BALANCE_REPORT = '.scratch/balance/report.json';
 export const BALANCE_PC_USAGE = 'usage: balance:pc -- [--record] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline]';
 const BOOL = ['--record'] as const;
 const VALUED = ['--ruleset', '--team-size', '--seeds-2v2', '--roster', '--ai-level', '--seed', '--seeds', '--tolerance', '--baseline'] as const;
 
+/** Pure: the measurement overrides as `NAME=value` words (normalized; throws on an unknown name); empty when there are none. */
+export function overrideWords(env: Env): string[] {
+  const flags = simFlagOverrideLabel(env[SIM_FLAGS_ENV] ?? '');
+  const knobs = aiKnobOverrideLabel(env[AI_KNOBS_ENV] ?? '');
+  return [...(flags === undefined ? [] : [`${SIM_FLAGS_ENV}=${shellQuote(flags)}`]), ...(knobs === undefined ? [] : [`${AI_KNOBS_ENV}=${shellQuote(knobs)}`])];
+}
+
 /** Pure: the PC job's one command line (always a compare with --out; the PC never records). */
-export function buildBalanceCommand(passArgs: readonly string[]): string {
+export function buildBalanceCommand(passArgs: readonly string[], env: Env = {}): string {
   const args = passArgs.map(shellQuote).join(' ');
-  return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm exec tsx tools/sim/balance.ts${args ? ` ${args}` : ''} --out ${BALANCE_REPORT}`;
+  const words = overrideWords(env).map((w) => `${w} `).join('');
+  return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 ${words}corepack pnpm exec tsx tools/sim/balance.ts${args ? ` ${args}` : ''} --out ${BALANCE_REPORT}`;
 }
 
 /** Pure: the args balance.ts gets (everything but --record and the bare `--`). */
@@ -65,6 +78,8 @@ export interface BalancePcDeps {
   prepare: (id: string, jobDir: string, command: string) => void;
   /** Uncommitted watched paths; non-empty exits 90 before any submit. */
   dirty: () => readonly string[];
+  /** Where TTE_SIM_FLAGS and TTE_AI_KNOBS are read from; default: no overrides. */
+  env?: Env;
   sha: string;
   dir: string;
   newId: () => string;
@@ -86,6 +101,9 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
     out('balance:pc: --seed and --seeds are report-only; --record refuses them (as balance:record)');
     return 2;
   }
+  let overrides: string[];
+  try { overrides = overrideWords(d.env ?? {}); } catch (e) { out(`balance:pc: ${e instanceof Error ? e.message : String(e)}`); return 2; }
+  if (record && overrides.length > 0) { out(`balance:pc: --record refuses ${overrides.join(' ')}: a baseline is recorded with the defaults only`); return 2; }
   const dirty = d.dirty();
   if (dirty.length > 0) { out(dirtyTreeLine(d.sha)); return EXIT_GATE_DIRTY_TREE; }
   if (!(await d.queue.ready())) { out('balance:pc: PC or job server not usable (not a verdict; no Mac fallback)'); out('balance:pc ran on: nowhere (PC not usable) -> exit 94'); return 94; }
@@ -94,7 +112,7 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
   mkdirSync(jobDir, { recursive: true });
   let rawId: string;
   try {
-    d.prepare(id, jobDir, buildBalanceCommand(args));
+    d.prepare(id, jobDir, buildBalanceCommand(args, d.env));
     rawId = await d.queue.submit(id, jobDir);
   } catch (e) {
     out(`balance:pc: submit failed: ${redact(e instanceof Error ? e.message : String(e))}`);
@@ -102,7 +120,7 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
   } finally {
     rmSync(jobDir, { recursive: true, force: true });
   }
-  out(`balance:pc: submitted ${rawId} (cpu-unit lane, HEAD ${d.sha.slice(0, 7)})`);
+  out(`balance:pc: submitted ${rawId} (cpu-unit lane, HEAD ${d.sha.slice(0, 7)}${overrides.length > 0 ? `, forced ${overrides.join(' ')}` : ''})`);
   const now = d.now ?? Date.now;
   const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const t0 = now();
@@ -139,7 +157,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   if (!remoteConfigured(repo)) { process.stdout.write('balance:pc: no PC remote configured (git config tte.remote); use balance:compare\n'); return 94; }
   const sha = readTreeSha(repo);
   return runBalancePc(argv, {
-    queue: realQueue(process.env, repo, UNIT_LANE), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
+    queue: realQueue(process.env, repo, UNIT_LANE), env: process.env, sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
     dirty: () => readTreeFacts(repo).dirty,
     prepare: (id, jobDir, command) => {
