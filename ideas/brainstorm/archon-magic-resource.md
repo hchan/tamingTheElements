@@ -11,6 +11,8 @@ Source of the idea: Archon II. A slow-regenerating magic pool for spells (heal, 
 
 Progress: slice M1 (data + pure math) has landed: `src/core/data/arcade-magic.ts`, `src/core/sim/systems/arcade/magic-math.ts` (archon-magic-data-math).
 
+M8 (Help lines, dark) built: `MAGIC_ROWS` in `src/ui/screens/help-controls.ts`, shown only while `withMagic` is on (magic-help-orbs-line-dark-1223).
+
 M2a: built on branch worktree-agent-a7cd0ec64d1f22299 (SIM_VERSION 168): dark `withMagic` flag, `ArcadeT.magic` (ARCADE_T 27), Arcade goldens re-recorded with inputs and events unchanged. M2b built (regen + reset, `systems/arcade/magic.ts`, slice M2b built). M3 (spend gates) built (slice M3 built): self and partner Cleanse, Ember/Gale/Stoneskin and bench Heal pay via `trySpell` under `withMagic`; water's elemental stays free until M4. M4 (Freeze) built (slice M4 built): `systems/arcade/spell-freeze.ts`, water + `withMagic` casts Freeze in `elemental.ts` (2000 orbs-worth, lock 500, 40-tick root written like `snagHit`; refusals spend nothing). M5 (Remove) built (slice M5 built): `systems/arcade/spell-remove.ts`, void + `withMagic` casts Remove in `elemental.ts` (1000, lock 100, nearest foe trap entry within REMOVE_RANGE Manhattan, ties to the lowest index; refusal spends nothing, press kept). Next: M7.
 
 ## M10c result (2026-12-19, coordinator-run, 2v2 arcade scripted, 256 seeds)
