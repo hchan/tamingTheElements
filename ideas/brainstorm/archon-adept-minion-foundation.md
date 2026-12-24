@@ -20,6 +20,7 @@ Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and gol
 - AI attacking foe minions.
   - Progress 2026-12-23 ([minion-ai-strike-foe-minion-dark-1223](../done/minion-ai-strike-foe-minion-dark-1223.md)): dark rule `minionStrike` built behind a SEPARATE flag `ARCADE_AI_STRIKE_MINION_ON` (coordinator decision, owner may overrule; also needs `MINIONS_ENABLED`); test `src/core/agents/scripted-ai/arcade-minion-strike.test.ts`. Go-live flip still open.
 - Charge shove and area-attack kills of minions.
+  - Progress 2026-12-23 ([minion-charge-area-kills-dark-1223](../done/minion-charge-area-kills-dark-1223.md)): dark `minionAreaHit` wired into the Charge arrival, super pulses and Fire Bomb / Moth blasts; test `src/core/sim/systems/arcade/trap-minion-area.test.ts`. Still open: Tidal Wave (needs a once-per-minion mark) and the Ember Flutter burst.
 - Per-hero rows, one element family per batch (`docs/design/action-bar-kits.md:120`); board-form summoning stays in epic AR-2.
 - Still ignoring kind 6 before go-live: `trapToDouse` (`src/core/agents/scripted-ai/arcade-ai-trap.ts`) and `trapKindOf` (`src/core/sim/systems/arcade/trap.ts`).
   - Progress 2026-12-23 ([minion-kind6-trap-helpers-1223](../done/minion-kind6-trap-helpers-1223.md)): both already handle kind 6 correctly (no douse, never returned); pinned by unit tests, no source change.

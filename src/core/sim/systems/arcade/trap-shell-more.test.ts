@@ -66,7 +66,7 @@ describe('isShell', () => {
     const s = w.state;
     expect(isShell(s, 0, TrapKind.spike, true)).toBe(true);
     expect(isShell(s, 0, TrapKind.spike, false)).toBe(false);
-    expect(isShell(s, 0, TrapKind.spike)).toBe(false); // ships dark
+    expect(isShell(s, 0, TrapKind.spike)).toBe(true); // live since SIM_VERSION 177
     expect(isShell(s, 0, TrapKind.gust, true)).toBe(false);
     expect(isShell(s, 1, TrapKind.spike, true)).toBe(false);
   });

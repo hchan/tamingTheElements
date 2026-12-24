@@ -28,6 +28,7 @@ import { isDevil, stepDevil } from './trap-devil';
 import { isFlutter, stepFlutter } from './trap-flutter';
 import { stepMinion } from './trap-minion';
 import { minionRowOf } from './trap-minion-row';
+import { minionAreaHit } from './trap-minion-area';
 import { burnGnarl, isGnarl, stepGnarl } from './trap-gnarl';
 import { stepAmbientWeather } from './ambient-weather-step';
 import { stepGems } from './gems';
@@ -293,6 +294,9 @@ function fireTrap(world: SimWorld, sink: EventSink, slot: number, foe: number, r
   }
   const blast = kind === TrapKind.moth ? MOTH_BLAST_PX : TRAP_BLAST_PX;
   if (kind === TrapKind.fireBomb) douseTraps(s, sink, team, cx - blast / 2, cy - blast / 2, blast, blast);
+  if (kind === TrapKind.fireBomb || kind === TrapKind.moth) {
+    minionAreaHit(s, sink, team, cx - blast / 2, cy - blast / 2, blast, blast, kind === TrapKind.moth ? MOTH_DAMAGE : TRAP_FIRE_DAMAGE); // dark minions
+  }
   if (foe < 0 || !inSquare(s, foe, cx, cy, kind === TrapKind.fireBomb || kind === TrapKind.moth ? blast : TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) return;
   const dir = awayDir(s, foe, cx, cy, team);
   if (kind === TrapKind.fireBomb) {

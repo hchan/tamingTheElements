@@ -15,7 +15,8 @@ import { syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
 import { HINT_STYLE } from './hint-style';
-import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
+import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
+import { groupSlots } from './bar-groups';
 import { magicSeen } from './magic-orbs';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
@@ -55,8 +56,6 @@ export class ActionBarView extends ActionBarSlotArt {
     private readonly place?: () => ScreenBox,
     /** Player 2's mirrored readout: small slots left-aligned above the main bar, no background panel, no overlays and no clicks (the keyboard drives it). */
     mirror = false,
-    /** Grouped-bar prototype (`?ff=barGroups`, dev/test builds): re-lays the Arcade boxes into labelled groups; the cooldown renderer is unchanged. */
-    private readonly arrange?: (slots: readonly ActionSlot[], k?: number) => GroupedBar,
   ) {
     super(scene, styled, mirror);
     this.back = scene.add.graphics().setDepth(98);
@@ -140,7 +139,7 @@ export class ActionBarView extends ActionBarSlotArt {
     if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
     const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen) : undefined;
     const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
-    const grouped = !this.mirror && extras && this.arrange ? this.arrange(built, k) : undefined;
+    const grouped = !this.mirror && extras ? groupSlots(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : built;
     const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
     this.panelTop = top;

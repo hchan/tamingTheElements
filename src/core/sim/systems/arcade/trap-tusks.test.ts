@@ -35,12 +35,13 @@ function duel(hero: string): SimWorld {
 }
 
 /** Plants team 0's trap with the dark flag passed in, after faking a fresh trap press; returns the events. */
-function plant(world: SimWorld, tusks: boolean): readonly { kind: number; trap?: number }[] {
+function plant(world: SimWorld, tusks: boolean, shell?: boolean): readonly { kind: number; trap?: number }[] {
   const s = world.state;
   s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressTick + Press.trap] = now(s) + 1;
   s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] = (s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] ?? 0) & ~(1 << Press.trap);
   const sink = new EventSink(s.world[0] ?? 0);
-  castTrap(world, sink, 0, tusks);
+  if (shell === undefined) castTrap(world, sink, 0, tusks);
+  else castTrap(world, sink, 0, tusks, false, false, false, false, false, false, shell);
   return sink.events;
 }
 
@@ -89,7 +90,7 @@ describe('Grave Tusks (Pax slot 3, live)', () => {
   it('another earth hero keeps the plain spike even with the flag on', () => {
     const r = duel('rokcore');
     const g = now(r.state);
-    plant(r, true);
+    plant(r, true, false); // the Stone Shell flag is live now (SIM_VERSION 177), so it is forced off here
     expect(r.state.arcade[T(0, TrapF.endAt)]).toBe(g + TRAP_ARM_TICKS + (TRAP_LIFE_TICKS[TrapKind.spike] ?? 0));
     expect(r.state.arcade[0 * ARCADE_E + READY]).toBe(g + TRAP_COOLDOWN_TICKS);
   });

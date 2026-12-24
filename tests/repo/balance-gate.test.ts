@@ -1,6 +1,6 @@
 // PR-sample balance gate: hard invariants only, fast (a few seconds). The full tournament lives in
 // tests/fixtures/balance/baseline.json and is diffed by `pnpm balance:compare` (nightly). See docs/BALANCE.md.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { collectCommands } from '../../src/core/agents/agent';
 import { getCharacter } from '../../src/core/data/characters';
@@ -247,27 +247,38 @@ describe('style report (roster WP 0.2; report only, never fails on a number)', (
 describe('balance:compare params check', () => {
   const stubSummary = () =>
     ({ matches: 1, ranking: [{ race: 'a', winRate: 0.5 }], pairs: [{ endReasons: { stalemate: 0, timeout: 0 } }] }) as unknown as ReturnType<typeof runTournament>;
-  const run = (baseParams: object, name: string) => {
+  const run = (baseParams: object, name: string, extra: string[] = []) => {
     const dir = '.scratch/balance-compare-params-mismatch';
     mkdirSync(dir, { recursive: true });
     const base = { params: baseParams, matches: 1, stalemates: 0, timeouts: 0, winRates: { a: 0.5 } };
+    rmSync(`${dir}/${name}-out.json`, { force: true });
     writeFileSync(`${dir}/${name}-base.json`, JSON.stringify(base));
-    vi.mocked(runTournament).mockImplementationOnce(stubSummary);
+    if (!name.startsWith('refuse')) vi.mocked(runTournament).mockImplementationOnce(stubSummary);
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
-    const code = balanceMain(['--baseline', `${dir}/${name}-base.json`, '--out', `${dir}/${name}-out.json`]);
+    const code = balanceMain(['--baseline', `${dir}/${name}-base.json`, '--out', `${dir}/${name}-out.json`, ...extra]);
     const warnings = err.mock.calls.map((c) => String(c[0]));
     err.mockRestore();
     log.mockRestore();
-    const out = JSON.parse(readFileSync(`${dir}/${name}-out.json`, 'utf8')) as { paramsMatch: boolean };
+    const out = (existsSync(`${dir}/${name}-out.json`) ? JSON.parse(readFileSync(`${dir}/${name}-out.json`, 'utf8')) : {}) as { paramsMatch: boolean };
     return { code, warnings, out };
   };
 
   it('warns and records paramsMatch false when the baseline was recorded with other params, exit unchanged', () => {
-    const r = run({ ...FULL_PARAMS, seeds: 3 }, 'mismatch');
+    const r = run({ ...FULL_PARAMS, seeds: 3 }, 'mismatch', ['--allow-seed-mismatch']);
     expect(r.out.paramsMatch).toBe(false);
     expect(r.warnings.some((w) => w.includes('params') && w.includes('seeds'))).toBe(true);
     expect(r.code).toBe(0);
+  });
+
+  it('refuses unequal seed counts with a one-line message and exit 2, before any tournament runs', () => {
+    vi.mocked(runTournament).mockClear();
+    const r = run({ ...FULL_PARAMS, seeds: 3 }, 'refuse');
+    expect(r.code).toBe(2);
+    expect(r.warnings).toHaveLength(1);
+    expect(r.warnings[0]).toContain('refuses unequal seeds');
+    expect(r.warnings[0]).not.toContain('\n');
+    expect(runTournament).not.toHaveBeenCalled();
   });
 
   it('matching params keep paramsMatch true and print no warning', () => {

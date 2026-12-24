@@ -26,4 +26,4 @@ All others within 0.5pp (abyssor -0.2, brazgor -0.3, curomo +0.2, cyclonius +0.2
 
 Reading: the 8-seed echo -3.3 was noise (echo +0.2 here). Rokcore's 2v2 gain is small (+1.7pp, 52.4% still near the field top half but under zephra and wispera); 1v1 +3.6pp stayed under the gate at 16 seeds. Raw reports were in the worktree `.scratch/on-rec.json` and `off-rec.json` (not committed).
 
-Remaining: flip both flags with a SIM_VERSION bump and re-recorded goldens/baselines (a separate sim brief). Parent: ../brainstorm/signature-slot3-rokcore.md.
+Remaining: flip both flags with a SIM_VERSION bump and re-recorded goldens/baselines (a separate sim brief). Parent: signature-slot3-rokcore.md.

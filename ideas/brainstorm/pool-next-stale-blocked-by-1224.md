@@ -1,0 +1,19 @@
+---
+status: idea
+priority: medium
+added: 2026-12-24
+---
+
+# Flag blocked-by that names already merged work
+
+## Problem
+
+Ideas whose blocked-by names work already merged on main stay blocked, e.g. mvc-snapback and mvc-variable-counter are blocked by mvc-assists-and-tag, merged as f78abd5c0.
+
+## Proposed fix
+
+pool:check --next flags a blocked-by whose slug has a merged commit on main (and treats it as unblocked or prints a stale marker).
+
+## Test
+
+pool-check test: a blocked-by slug with a merged commit is reported stale.

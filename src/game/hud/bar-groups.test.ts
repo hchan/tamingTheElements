@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SLOT_TABLE, type RenderActionBar } from '@core/index';
+import viewSrc from './action-bar-view.ts?raw';
 import { buildSlots } from './action-bar';
-import { GROUP_ORDER, GROUP_TITLE, groupOf, groupSlots, wantsGroupedBar } from './bar-groups';
+import { GROUP_ORDER, GROUP_TITLE, groupOf, groupSlots } from './bar-groups';
 
 const slot = { sprite: 'x', readyTick: 0, cooldownTicks: 10 };
 const bar: RenderActionBar = {
@@ -12,10 +13,15 @@ const bar: RenderActionBar = {
 const arcade = { meter: 0, weatherCharge: 0, guard: 1000, guarding: false, dashIn: 0, chargeIn: -1, cleanseIn: 0, keepCharge: false };
 
 describe('grouped action bar prototype', () => {
-  it('is only on for ?ff=barGroups in dev/test builds', () => {
-    expect(wantsGroupedBar('?ff=arcade,barGroups', true)).toBe(true);
-    expect(wantsGroupedBar('?ff=barGroups', false)).toBe(false);
-    expect(wantsGroupedBar('', true)).toBe(false);
+  it('is the layout ActionBarView uses with no ff flag, and every flat-bar slot appears exactly once', () => {
+    const src = viewSrc;
+    expect(src).toContain("from './bar-groups'");
+    expect(src).not.toMatch(/barGroups|arrange/);
+    const flat = buildSlots(bar, undefined, arcade);
+    const g = groupSlots(flat);
+    const key = (s: { kind: string; cmd?: unknown; label: string }): string => `${s.kind}|${JSON.stringify(s.cmd)}|${s.label}`;
+    expect(g.slots.map(key).sort()).toEqual(flat.map(key).sort());
+    expect(new Set(g.slots.map(key)).size).toBe(flat.length);
   });
 
   it('puts hero slots first, then common, then team, keeping every box and its sim fields', () => {

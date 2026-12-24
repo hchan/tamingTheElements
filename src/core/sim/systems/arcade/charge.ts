@@ -13,6 +13,7 @@ import { applyArcadeHit, CHARGE_DEF } from './hit';
 import { gainMeter, RANGED } from './meter';
 import { controlledId, facingFor } from '../movement';
 import { endCharge } from './charge-move';
+import { minionAreaHit } from './trap-minion-area';
 import { canAct, chargeTick, isInvulnerable } from './stun';
 import { isRooted } from './snag';
 
@@ -60,6 +61,9 @@ export function chargeSystem(world: SimWorld, _cmds: readonly [Command, Command]
       endCharge(s, sink, id, ChargeEnd.arrived);
       applyArcadeHit(world, sink, id, id, foe, CHARGE_DAMAGE, CHARGE_DEF, castDir(s, id));
       gainMeter(s, sink, id, team, METER_CHARGE);
+    } else if (minionAreaHit(s, sink, team, s.x[id] ?? 0, s.y[id] ?? 0, s.w[id] ?? 0, s.h[id] ?? 0, CHARGE_DAMAGE)) {
+      // Dark minions (none planted with the flag off): arriving on a foe minion hurts it and ends the charge as an arrival (no meter).
+      endCharge(s, sink, id, ChargeEnd.arrived);
     } else if (chargeTick(s, id) === CHARGE_TICKS) endCharge(s, sink, id, ChargeEnd.expired);
   }
 }

@@ -1,4 +1,4 @@
-import { ASSIST_ENABLED } from '@core/menu-index';
+import { ASSIST_ENABLED, DEFAULT_SIM_FLAGS } from '@core/menu-index';
 import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -132,7 +132,18 @@ export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Back (menus)', keys: 'Escape' },
 ];
 
-export function controlSections(b: Bindings, assistOn: boolean = ASSIST_ENABLED): readonly ControlSection[] {
+/** Magic orbs (M8, dark): shown in Help only while `DEFAULT_SIM_FLAGS.withMagic` is on. Freeze is water's Element, Remove is void's. */
+export const MAGIC_ROWS: readonly ControlRow[] = [
+  { action: 'Magic orbs', keys: 'Spells cost magic orbs. Orbs refill slowly during a fight.' },
+  { action: 'Freeze', keys: 'Roots a nearby foe for a moment. It can still attack and guard.' },
+  { action: 'Remove', keys: 'Destroys the nearest foe trap.' },
+];
+
+export function controlSections(
+  b: Bindings,
+  assistOn: boolean = ASSIST_ENABLED,
+  magicOn: boolean = DEFAULT_SIM_FLAGS.withMagic,
+): readonly ControlSection[] {
   // G is not rebindable and only works while no action is bound to it, so the row is left out when the player took the key.
   const assistKey = assistOn && !(Object.values(b) as readonly (readonly string[])[]).some((codes) => codes.includes('KeyG'));
   return [
@@ -140,5 +151,6 @@ export function controlSections(b: Bindings, assistOn: boolean = ASSIST_ENABLED)
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
     { title: 'Gamepad', rows: assistOn ? [...gamepadRows(), ASSIST_PAD_ROW] : gamepadRows() },
     { title: 'Shortcuts', rows: SYSTEM_ROWS },
+    ...(magicOn ? [{ title: 'Magic', rows: MAGIC_ROWS }] : []),
   ];
 }

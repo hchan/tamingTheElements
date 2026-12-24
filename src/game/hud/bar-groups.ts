@@ -1,11 +1,10 @@
 import { ARCADE_SLOT_TABLE } from '@core/index';
-import { ffSet } from '../platform/ff-list';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { BAR_Y, LOGICAL_HEIGHT, slotSide, type ActionSlot, type BarGroup, type GroupHeader, type GroupedBar } from './action-bar';
 
 /**
- * Grouped action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-kits.md). VIEW-ONLY prototype, dev and
- * test builds only (`?ff=barGroups`): the same boxes as the flat bar, in the same cooldown renderer and with the same keys and touch
+ * Grouped action bar (ideas/brainstorm/action-bar-rethink-hero-kits.md, docs/design/action-bar-kits.md), the default Arcade bar since S5
+ * (the flat row and the `?ff=barGroups` flag are retired). VIEW-ONLY: the same boxes as the old flat bar, in the same cooldown renderer and with the same keys and touch
  * overlays, but re-ordered into labelled groups: HERO (the two signature abilities and the Trap, which becomes hero slot 3), COMMON
  * (Guard, the element's ability, Weather: the same for every hero) and TEAM (Tag, Snag, Charge, Dash, Super). Cleanse joins COMMON when
  * the sim has it. Nothing here touches the sim.
@@ -16,12 +15,6 @@ export const GROUP_TITLE: Readonly<Record<BarGroup, string>> = { hero: 'HERO', c
 /** Space between groups and the height of the title strip above the boxes (logical px). */
 export const GROUP_GAP = 14;
 export const HEADER_H = 16;
-
-/** `?ff=barGroups` (dev and test builds only, like every `ff` flag). */
-export function wantsGroupedBar(search: string, devOrTest: boolean): boolean {
-  if (!devOrTest) return false;
-  return ffSet(search).has('barGroups');
-}
 
 const GROUP_BY_KIND: ReadonlyMap<string, BarGroup> = new Map(ARCADE_SLOT_TABLE.map((r) => [r.kind, r.group]));
 

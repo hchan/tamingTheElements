@@ -37,8 +37,8 @@ describe('guide screen (DOM)', () => {
     const s = guideContent();
     s.mount(root);
     const rows = [...root.querySelectorAll('[data-id="trap"] .guideVariant')];
-    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Grave Tusks', 'Brine Leech', 'Ashen Maw', 'Lava Crack', 'Bloat Slime', 'Rime Urchin', 'Resonance Chime', 'Dust Devil', 'Ember Flutter', 'Gnarlroot']);
-    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
+    expect(rows.map((r) => r.querySelector('strong')?.textContent)).toEqual(['Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Grave Tusks', 'Brine Leech', 'Ashen Maw', 'Lava Crack', 'Bloat Slime', 'Rime Urchin', 'Resonance Chime', 'Dust Devil', 'Ember Flutter', 'Stone Shell', 'Gnarlroot']);
+    expect(rows.map((r) => (r as HTMLElement).dataset.element)).toEqual(['fire', 'water', 'earth', 'air', undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]);
     expect((rows[4] as HTMLElement | undefined)?.dataset.hero).toBe('pax'); // live since SIM_VERSION 161
     expect((rows[5] as HTMLElement | undefined)?.dataset.hero).toBe('curomo'); // live since SIM_VERSION 165
     expect((rows[6] as HTMLElement | undefined)?.dataset.hero).toBe('sindarosa'); // live since SIM_VERSION 162
@@ -48,6 +48,7 @@ describe('guide screen (DOM)', () => {
     expect((rows[10] as HTMLElement | undefined)?.dataset.hero).toBe('echo'); // live since SIM_VERSION 176
     expect((rows[11] as HTMLElement | undefined)?.dataset.hero).toBe('cyclonius'); // live since SIM_VERSION 169
     expect((rows[12] as HTMLElement | undefined)?.dataset.hero).toBe('fiara'); // live since SIM_VERSION 156
+    expect((rows[13] as HTMLElement | undefined)?.dataset.hero).toBe('rokcore'); // live since SIM_VERSION 177
     expect(rows[1]?.textContent).toContain('slows a foe');
     s.unmount();
   });

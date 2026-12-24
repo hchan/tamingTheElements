@@ -29,7 +29,7 @@ const on = <M extends object>(mod: M, fn: keyof M & string): Rule['spy'] =>
   () => vi.spyOn(mod as Record<string, Wanted>, fn);
 
 const RULES: Rule[] = [
-  { name: 'shell', owner: 'rokcore', spy: on(shell, 'shellPlantWanted') },
+  { name: 'shell', owner: 'rokcore', spy: on(shell, 'shellPlantWanted'), live: true }, // live since SIM_VERSION 177
   { name: 'lava', owner: 'lavax', spy: on(lava, 'lavaPlantWanted') },
   { name: 'maw', owner: 'sindarosa', spy: on(maw, 'mawPlantWanted'), live: true, gap: 110 }, // live since SIM_VERSION 162,
   { name: 'slime', owner: 'ishimi', spy: on(slime, 'slimePlantWanted') },
