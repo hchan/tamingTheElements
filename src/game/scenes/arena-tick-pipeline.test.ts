@@ -11,7 +11,7 @@ const rec = (name: string, ...args: unknown[]): void => {
 vi.mock('./arena-feeds', () => ({
   feedCleanse: (_v: unknown, events: unknown, sound: unknown, _fx: unknown, _notice: unknown, side: unknown) => { rec('cleanse', events, sound, side); },
   playCasts: (casts: unknown) => { rec('casts', casts); },
-  announceEvents: (_a: unknown, _w: unknown, events: unknown) => { rec('announce', events); },
+  announceEvents: (_a: unknown, _w: unknown, events: unknown, side: unknown) => { rec('announce', events, side); },
   feedCcDr: (_t: unknown, events: unknown) => { rec('ccDr', events); },
   feedMotion: (_m: unknown, events: unknown) => { rec('motion', events); },
 }));
@@ -59,6 +59,14 @@ describe('TickPipeline', () => {
     expect(got.cleanse?.[2]).toBe(0);
     new TickPipeline(makeHost({ side: () => 1 })).consume([], LIVE_TICK);
     expect(got.cleanse?.[2]).toBe(1);
+  });
+
+  it('side 1: the audio hears the match from its side (winner swapped) and the announcer gets the side', () => {
+    const events = [{ tick: 1, sourceId: 0, seq: 0, kind: 0, winner: 1 }] as unknown as SimEvent[];
+    new TickPipeline(makeHost({ side: () => 1 })).consume(events, LIVE_TICK);
+    expect((got.audio?.[0] as SimEvent[])[0]?.['winner']).toBe(0);
+    expect(got.announce).toEqual([events, 1]);
+    expect(got.rounds?.[0]).toBe(events);
   });
 
   it('live passes sound=true to cleanse', () => {
