@@ -111,6 +111,27 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     }
   });
 
+  it('the two-player key sheet says which Player 1 keys are off because Player 2 uses them', () => {
+    setBindings({ ...DEFAULT_BINDINGS, dash: ['KeyY', 'Digit7'], slot1: ['KeyJ', 'Space'], slot2: ['Comma', 'Enter'] });
+    try {
+      arcadeVersusScreen(deps()).mount(ctx.host);
+      setSel('arcadeMode', 'local');
+      expect(ctx.host.querySelector('#arcadeLocalHelp > summary')?.textContent).toBe('Keys for two players (some Player 1 keys are off)');
+      expect(ctx.host.querySelector('#arcadeLocalHelp #arcadeKeysLost')?.textContent).toBe(
+        'Off for Player 1 in this mode, because Player 2 uses them: J, Comma, Y.',
+      );
+    } finally {
+      setBindings(DEFAULT_BINDINGS);
+    }
+  });
+
+  it('with no key shared the two-player key sheet says nothing about it', () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    setSel('arcadeMode', 'local');
+    expect(ctx.host.querySelector('#arcadeLocalHelp > summary')?.textContent).toBe('Keys for two players');
+    expect(ctx.host.querySelector('#arcadeKeysLost')).toBeNull();
+  });
+
   it('local two-player: key hint, player headings and summaries', async () => {
     arcadeVersusScreen(deps()).mount(ctx.host);
     setSel('arcadeMode', 'local');

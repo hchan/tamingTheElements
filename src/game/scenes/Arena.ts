@@ -418,7 +418,7 @@ export class Arena extends Phaser.Scene {
     this.actionBar?.update();
     this.actionBar2?.update();
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
-    this.swapNotice?.update(this.time.now);
+    this.swapNotice?.update(live ? this.game.loop.delta : 0);
     this.music?.tick();
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);

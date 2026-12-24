@@ -34,6 +34,8 @@ export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** Local two-player: the other player's own line, made at their first one. */
   private otherNotice: SwapNotice | undefined;
+  /** The lines' own clock (ms): it stands still while frame-timed effects are held, so a paused or stepped fight keeps its line. */
+  private clock = 0;
   /** Per team, the game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
   private readonly pendingSwap: [number, number] = [-1, -1];
   /** Local two-player: the other player's hero in control, to see their tag-in. */
@@ -61,7 +63,7 @@ export class SwapFeedback {
     this.watchOtherTagIn(); // first, so a tag-in not yet seen cannot clear this new line
     const shown = this.ctx.bothPlayers?.() === true ? playerLine(team, line) : line;
     const notice = team === this.side() ? this.notice : (this.otherNotice ??= this.newNotice(() => team));
-    notice.show(shown, this.ctx.scene.time.now);
+    notice.show(shown, this.clock);
     return shown;
   }
 
@@ -74,9 +76,11 @@ export class SwapFeedback {
     this.otherNotice?.destroy();
   }
 
-  update(now: number): void {
-    this.notice.update(now);
-    this.otherNotice?.update(now);
+  /** Once a frame: places the lines and ages them by `elapsed` ms (0 while effects are held). */
+  update(elapsed: number): void {
+    this.clock += elapsed;
+    this.notice.update(this.clock);
+    this.otherNotice?.update(this.clock);
   }
 
   /** A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner. */
