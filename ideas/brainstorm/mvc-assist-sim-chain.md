@@ -30,4 +30,4 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 
 ## Next step (2026-12-24)
 
-One step is left here: S17b go-live (`ASSIST_ENABLED` true, 2v2 baseline re-record, PC e2e), only if the repeat measurement in [assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md) passes. If it fails, close this file as declined with the assist left switched off.
+One step is left here: S17b go-live (`ASSIST_ENABLED` true, 2v2 baseline re-record, PC e2e), only if the repeat measurement in [assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md) passes (both seed bases averaged). If it fails, close this file as declined with the assist left switched off.
