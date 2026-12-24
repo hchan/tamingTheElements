@@ -4,6 +4,8 @@ import type { Announcer } from '../a11y/announcer';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, swapRefusalLine, swapSlotOf } from '../hud/swap-notice';
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { screenBox } from '../hud/screen-box';
+import { magicSeen } from '../hud/magic-orbs';
+import { barForMagic } from '../platform/cleanse-info';
 import { getPrefs } from '../platform/a11y/prefs';
 import { actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
 
@@ -23,6 +25,8 @@ export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** The game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
   private pendingSwap = -1;
+  /** True once this match's magic has been above 0 (the `withMagic` flag is on): the refusal line then names Freeze. */
+  private magic = false;
 
   constructor(private readonly ctx: SwapFeedbackContext) {
     this.notice = new SwapNotice(ctx.scene, () => getPrefs().reduceMotion, () => screenBox(ctx.scene));
@@ -85,6 +89,7 @@ export class SwapFeedback {
     const arcade = view?.arcade();
     const side = this.side();
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
+    this.magic = magicSeen(this.magic, arcade.magic);
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
     const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
     const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side) }) : undefined;
@@ -94,7 +99,7 @@ export class SwapFeedback {
       () => this.chargeLine(arcade),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
-        return bar ? elementalNotice(true, bar.tick, bar.elemental) : undefined;
+        return bar ? elementalNotice(true, bar.tick, barForMagic(bar, this.magic).elemental) : undefined;
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
     );
