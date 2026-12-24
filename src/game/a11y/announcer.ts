@@ -1,4 +1,4 @@
-import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapReason, type SimEvent } from '@core/index';
+import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { elementalShown } from '../platform/cleanse-info';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
@@ -120,6 +120,16 @@ export function announcementsFor(
   return out;
 }
 
+/** The Mote Swarm moves and never "arms": its own words for coming out and for each way of ending (the other trap lines are unchanged). */
+function swarmAnnouncement(e: SimEvent, who: string, name: string, mine: boolean, side: string): Announcement | undefined {
+  if (e.kind === SimEventKind.trapPlaced) return { key: `${side}Placed`, text: `${who} ${name} is loose.`, important: false, low: true };
+  if (e.kind === SimEventKind.trapArmed) return undefined;
+  const reason = e['reason'] ?? TrapReason.overlap;
+  if (reason === TrapReason.timeout) return mine ? { key: `${side}Expired`, text: `Your ${name} ran out.`, important: false, low: true } : undefined;
+  const [step, end] = reason === TrapReason.broken ? ['Broken', 'was scattered'] : reason === TrapReason.doused ? ['Doused', 'faded'] : ['Triggered', 'triggered'];
+  return { key: `${side}${step}`, text: `${who} ${name} ${end}.`, important: false, low: true };
+}
+
 /**
  * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused, broken; the foe's: placed,
  * triggered, doused and broken, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
@@ -134,6 +144,7 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroI
   const who = mine ? 'Your' : 'Enemy';
   const kind = String(e['trap'] ?? 0);
   const side = mine ? `trapMine${kind}` : `trapFoe${kind}`;
+  if (e['trap'] === TrapKind.minion) return swarmAnnouncement(e, who, name, mine, side);
   if (e.kind === SimEventKind.trapPlaced) return { key: `${side}Placed`, text: `${who} ${name} placed.`, important: false, low: true };
   if (e.kind === SimEventKind.trapArmed) return mine ? { key: `${side}Armed`, text: `Your ${name} is armed.`, important: false, low: true } : undefined;
   const reason = e['reason'] ?? TrapReason.overlap;

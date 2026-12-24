@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Cmd, MINION_HERO_ROWS, MINION_ROWS, SIGNATURE_TRAP_TEXT, SimEventKind, type RenderActionBar, type SimEvent } from '@core/index';
+import { Cmd, MINION_HERO_ROWS, MINION_ROWS, SIGNATURE_TRAP_TEXT, SimEventKind, TrapKind, TrapReason, type RenderActionBar, type SimEvent } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
 import { TRAP_WORDS } from '../fx/trap-fx';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
@@ -46,10 +46,26 @@ describe('Mote Swarm words once it is switched on', () => {
     expect(help).not.toContain('Familiar');
   });
 
-  it('the marker word and the spoken line say Mote Swarm', () => {
+  it('the marker word says Mote Swarm', () => {
     expect(TRAP_WORDS[6]).toBe('Mote Swarm');
-    const e = { kind: SimEventKind.trapPlaced, sourceId: 0, trap: 6, team: 0 } as unknown as SimEvent;
-    expect(announcementsFor([e], () => 0, () => undefined, () => 'wispera').map((l) => l.text)).toEqual(['Your Mote Swarm placed.']);
+  });
+
+  /** The swarm moves and never "arms", so it has its own words for coming out and for each way of ending. */
+  const spoken = (kind: number, team: number, reason?: number): string[] => {
+    const e = { kind, sourceId: team, trap: TrapKind.minion, team, ...(reason === undefined ? {} : { reason }) } as unknown as SimEvent;
+    return announcementsFor([e], (id) => (id === team ? team : 0), () => undefined, () => 'wispera').map((l) => l.text);
+  };
+
+  it.each([[0, 'Your'], [1, 'Enemy']])('says the swarm of team %i is loose, was scattered or faded', (team, who) => {
+    expect(spoken(SimEventKind.trapPlaced, team)).toEqual([`${who} Mote Swarm is loose.`]);
+    expect(spoken(SimEventKind.trapTriggered, team, TrapReason.broken)).toEqual([`${who} Mote Swarm was scattered.`]);
+    expect(spoken(SimEventKind.trapTriggered, team, TrapReason.doused)).toEqual([`${who} Mote Swarm faded.`]);
+  });
+
+  it('says your own swarm ran out, and nothing for the foe running out or for arming', () => {
+    expect(spoken(SimEventKind.trapTriggered, 0, TrapReason.timeout)).toEqual(['Your Mote Swarm ran out.']);
+    expect(spoken(SimEventKind.trapTriggered, 1, TrapReason.timeout)).toEqual([]);
+    expect(announcementsFor([{ kind: SimEventKind.trapArmed, sourceId: 0, trap: TrapKind.minion } as unknown as SimEvent], () => 0, () => undefined, () => 'wispera')).toEqual([]);
   });
 
   it('another air hero keeps the Gust words', () => {

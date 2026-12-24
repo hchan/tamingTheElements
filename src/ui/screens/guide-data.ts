@@ -3,6 +3,9 @@ import {
   METER_BAR,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
+  TRAP_KIND_COOLDOWNS,
+  MINION_HERO_ROWS,
+  MINION_ROWS,
   TRAP_DESCRIPTIONS,
   TRAP_NAMES,
   WEATHER_ELEMENTS,
@@ -116,6 +119,20 @@ export function keyOf(b: Bindings, a: GameAction): string {
   return [first, ...b[a].map(codeLabel).filter((k) => k !== first)].join(' / ');
 }
 
+/**
+ * The Trap wait on the Help card, e.g. "10 to 16 s": a hero with a trap of their own (`own`, ids) waits as long as that trap asks, every
+ * other hero the common wait, so the card (which speaks for all heroes) shows the shortest and the longest.
+ */
+function trapWaitText(own: readonly string[]): string {
+  const ticks = [
+    TRAP_COOLDOWN_TICKS,
+    ...TRAP_KIND_COOLDOWNS.filter((k) => own.includes(k.owner)).map((k) => k.ticks),
+    ...own.flatMap((hero) => MINION_ROWS[MINION_HERO_ROWS[hero] ?? 0]?.cooldown || []),
+  ];
+  const [min, max] = [Math.min(...ticks), Math.max(...ticks)];
+  return min === max ? secs(min) : `${secs(min).replace(' s', '')} to ${secs(max)}`;
+}
+
 /** Abilities every fighter has, with numbers read from the data tables. */
 export function commonAbilities(
   b: Bindings,
@@ -164,7 +181,7 @@ export function commonAbilities(
       id: 'trap',
       name: 'Trap',
       key: keyOf(b, 'trap'),
-      cooldown: secs(TRAP_COOLDOWN_TICKS),
+      cooldown: trapWaitText(enabledSignatureHeroes(flags)),
       effect: COMMON_EFFECT.trap,
       icon: 'trap',
       variants: [...trapVariants(), ...signatureTrapVariants(enabledSignatureHeroes(flags))],
