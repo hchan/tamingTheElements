@@ -4,10 +4,10 @@ import { checkOptions, newSessionStats, DEFAULT_TIMEOUT_TICKS, DEFAULT_PAUSE_TIM
 describe("session-types exact values (audit 1218ab)", () => {
   it("newSessionStats has exactly the documented counters, all zero", () => {
     expect(newSessionStats()).toEqual({
-      updates: 0, stalls: 0, maxStallRun: 0, packetsSent: 0, packetsReceived: 0, packetsMalformed: 0, packetsStale: 0,
+      updates: 0, stalls: 0, pausedStalls: 0, maxStallRun: 0, packetsSent: 0, packetsReceived: 0, packetsMalformed: 0, packetsStale: 0,
       resentInputs: 0, maxLagTicks: 0, delayRaises: 0, predictedSteps: 0, rollbacks: 0, resimTicks: 0, maxRollbackDepth: 0,
     });
-    expect(Object.keys(newSessionStats())).toHaveLength(14);
+    expect(Object.keys(newSessionStats())).toHaveLength(15);
   });
   it("pins default timeouts", () => {
     expect([DEFAULT_TIMEOUT_TICKS, DEFAULT_PAUSE_TIMEOUT_TICKS, DEFAULT_PEER_AWAY_TIMEOUT_TICKS]).toEqual([250, 1500, 750]);
