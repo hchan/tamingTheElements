@@ -5,6 +5,7 @@ import { arcadePickView, raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
+import { PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
@@ -114,9 +115,12 @@ function flagPick(hero: string | null, foe: string | null): ArcadePick {
   return DEV_BUILD && foe === VOID_BOSS ? { ...pick, enemy: VOID_BOSS } : pick;
 }
 
-/** Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it. */
+/**
+ * Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it, and
+ * so does a fight with its own pause menu (a Board contest runs while the Board's keys are still installed).
+ */
 function escapeToMenu(e: KeyboardEvent, navigate: (route: string) => void): void {
-  if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
+  if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement) && !document.getElementById(PAUSE_OVERLAY_ID)) {
     e.preventDefault();
     navigate('main');
   }

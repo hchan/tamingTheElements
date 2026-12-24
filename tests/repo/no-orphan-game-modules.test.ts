@@ -85,6 +85,8 @@ const ALLOWED: Record<string, string> = {
   'src/game/input/key-input-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/platform/memory-store-kit.ts':
     'test helper (kit/rig), imported only by tests by design',
+  'src/game/scenes/board-scene-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
   'src/game/views/pose-layer-test-kit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/game/views/pose-math-kit.ts': 'test helper (kit/rig), imported only by tests by design',

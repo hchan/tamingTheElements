@@ -39,6 +39,16 @@ describe('arcade versus screen: picker, loading and results', () => {
     expect(ctx.navigate).toHaveBeenCalledWith('main');
   });
 
+  it('leaves Escape to a fight that has its own pause menu (a Board contest)', () => {
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    const overlay = document.createElement('div');
+    overlay.id = 'pauseOverlay';
+    document.body.append(overlay);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    overlay.remove();
+    expect(ctx.navigate).not.toHaveBeenCalled();
+  });
+
   it('shows the WebGL error when WebGL is missing', async () => {
     h.webgl = false;
     arcadeVersusScreen(deps()).mount(ctx.host);

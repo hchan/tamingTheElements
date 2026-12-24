@@ -15,7 +15,7 @@ import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard } from '../app/board-result-card';
 import { browserTourStorage } from '../app/tour-store';
 import type { Move } from '../../core';
-import { runBoardFight, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
+import { arenaFightRunner, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
 import { boardSplitFlash } from '../app/board-split-flash';
 import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
@@ -26,7 +26,7 @@ import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer'
 const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 5000;
 
-/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
+/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`); the player fights each contest in the Arena (`board-fight-runner.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
 export class Board extends Phaser.Scene {
   private model: BoardFrameModel | undefined;
   /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
@@ -49,8 +49,8 @@ export class Board extends Phaser.Scene {
   /** The result card on screen after a fight; input waits on it until a key or the timeout. */
   private cardText: Phaser.GameObjects.Text | undefined;
   private cardAt: number | undefined;
-  /** Plays a board fight headless; replaceable in tests. */
-  fightRunner: BoardFightRunner = runBoardFight;
+  /** Plays a board fight in the Arena; replaceable in tests (`runBoardFight` is the headless one). */
+  fightRunner: BoardFightRunner = arenaFightRunner(this);
   /** Split flash on a contest start: its own Graphics, the start time and the band. */
   private flashGfx: Phaser.GameObjects.Graphics | undefined;
   private flashAt: number | undefined;
@@ -73,9 +73,35 @@ export class Board extends Phaser.Scene {
     this.keys.blur();
   };
 
-  private readonly onLine = (line: string): void => {
+  /** `urgent` (a contest start) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
+  private readonly onLine = (line: string, urgent = false): void => {
     this.caption?.setText(line);
-    this.announcer?.say({ key: line, text: line, important: false });
+    this.announcer?.say({ key: line, text: line, important: urgent });
+  };
+
+  private openLive(): void {
+    const live = createLiveRegion();
+    this.live = live;
+    this.announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
+  }
+
+  private closeLive(): void {
+    this.live?.destroy();
+    this.live = undefined;
+    this.announcer = undefined;
+  }
+
+  /** A fight takes the screen: no second live region under the Arena's, and no held key or split flash left to replay after it. */
+  private readonly onSleep = (): void => {
+    this.closeLive();
+    this.keys.blur();
+    this.padDown = [];
+    this.flashBand = this.flashAt = undefined;
+    this.flashGfx?.clear();
+  };
+
+  private readonly onWake = (): void => {
+    this.openLive();
   };
 
   create(run: BoardRun): void {
@@ -86,10 +112,10 @@ export class Board extends Phaser.Scene {
     this.flashGfx = this.add.graphics().setDepth(10);
     this.caption = this.add.text(8, 8, '', { color: '#ffffff', fontSize: '16px' });
     this.heldText = this.add.text(8, 32, '', { color: '#ffffff', fontSize: '20px', stroke: '#000000', strokeThickness: 3 });
-    const live = createLiveRegion();
-    this.live = live;
-    this.announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
+    this.openLive();
     this.events.on('board-line', this.onLine);
+    this.events.on('sleep', this.onSleep);
+    this.events.on('wake', this.onWake);
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.game.events.on('blur', this.onBlur);
@@ -126,6 +152,8 @@ export class Board extends Phaser.Scene {
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
     this.padDown = polled.down;
     const pressed = this.keys.drain();
+    // A contest is waiting for its fight: nothing on the board moves until the result is in.
+    if (this.fighting) return;
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
       if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
@@ -139,8 +167,8 @@ export class Board extends Phaser.Scene {
     this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces));
     this.heldText?.setText(held ?? '');
     this.drawBanner(time);
-    if (line !== undefined) this.events.emit('board-line', line);
-    if (fight !== undefined && !this.fighting) {
+    if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined ? [] : [true]));
+    if (fight !== undefined) {
       this.pending = pending;
       this.pendingFight = fight;
       this.startFlash(fight);
@@ -175,11 +203,12 @@ export class Board extends Phaser.Scene {
     for (const r of frame.rects) { g.fillStyle(r.color, frame.alpha); g.fillRect(r.x, r.y, r.w, r.h); }
   }
 
-  /** The caller of `resolveFight`: runs the headless fight for the pending contest and hands the result back. One fight at a time. */
+  /** The caller of `resolveFight`: runs the fight for the pending contest and hands the result back. One fight at a time. */
   private async runFight(fight: FightRequest, move: Move | undefined): Promise<void> {
     this.fighting = true;
+    const side = this.model?.run.state.pieces.find((p) => p.id === move?.pieceId)?.side ?? 0;
     try {
-      const result = await this.fightRunner(fight);
+      const result = await this.fightRunner(fight, side);
       if (this.pending === move) this.resolveFight(result.attackerWins, result);
     } finally {
       this.fighting = false;
@@ -241,13 +270,13 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.off('keyup', this.onUp);
     this.game.events.off('blur', this.onBlur);
     this.events.off('board-line', this.onLine);
+    this.events.off('sleep', this.onSleep);
+    this.events.off('wake', this.onWake);
     this.caption?.destroy();
     this.caption = undefined;
     this.bannerText?.destroy();
     this.bannerText = this.bannerSide = this.bannerAt = undefined;
-    this.live?.destroy();
-    this.live = undefined;
-    this.announcer = undefined;
+    this.closeLive();
     this.labels?.destroy();
     this.labels = undefined;
     this.gfx?.destroy();
