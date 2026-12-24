@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 const RACES = ['sindarosa', 'rokcore', 'lavax'] as CharacterId[];
-const LEVELS = [{ value: '1', label: 'Level 1' }];
+const LEVELS = [{ value: '1', label: 'Level 1' }, { value: '2', label: 'Level 2' }];
 // Mirrors BOARD_MENU_OPTION (src/game/app/board-menu-option.ts, covered by its own test); ui may not import game/app.
 const SPEC = { id: 'boardToggle', label: 'Board', sub: 'Move heroes on a board; each clash is a fight', subOn: 'Random heroes; you face the computer' };
 
@@ -88,7 +88,7 @@ describe('Board toggle', () => {
   });
 });
 
-const CHOICE_ROWS = ['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage'];
+const CHOICE_ROWS = ['arcadeMode', 'arcadeSize', 'arcadeHandicap', 'arcadeStage'];
 const value = (id: string): string => (document.getElementById(id) as HTMLSelectElement).value;
 const radios = (id: string): HTMLButtonElement[] => [...(document.getElementById(id)?.parentElement?.querySelectorAll<HTMLButtonElement>('button.vsSegment') ?? [])];
 const radio = (id: string, v: string): HTMLButtonElement => radios(id).find((b) => b.dataset['value'] === v) as HTMLButtonElement;
@@ -113,12 +113,28 @@ describe('ticked Board locks the choices a board run ignores', () => {
     expect(document.querySelector('a[href="#main"]')?.closest('[inert]')).toBeNull();
   });
 
+  it('keeps the AI level choosable and sends it, also with two players chosen', () => {
+    const onStart = vi.fn();
+    const page = versus(SPEC, onStart);
+    radio('arcadeMode', 'local').click();
+    const levelRow = (): HTMLElement => document.getElementById('arcadeLevel')?.closest('.settingsOption') as HTMLElement;
+    expect(levelRow().style.display).toBe('none');
+    tick();
+    expect(levelRow().style.display).toBe('');
+    expect(radios('arcadeLevel').some((b) => b.disabled)).toBe(false);
+    radio('arcadeLevel', '2').click();
+    page.querySelector('form')?.requestSubmit();
+    expect(onStart.mock.calls[0]?.[0]).toMatchObject({ board: true, level: '2' });
+    tick();
+    expect(levelRow().style.display).toBe('none');
+  });
+
   it('says what happens, announces it and calls the button Start', () => {
     versus(SPEC);
     tick();
     expect(document.getElementById('boardToggleSub')?.textContent).toBe(SPEC.subOn);
     expect(start().textContent).toBe('Start');
-    expect(status()).toBe(`Board on. ${SPEC.subOn}. The hero and match choices are off.`);
+    expect(status()).toBe(`Board on. ${SPEC.subOn}. Only the AI level still counts.`);
     for (const id of ['arcadeStageHint', 'arcadeTeamHint', 'arcadeFightHint']) expect(document.getElementById(id)?.hidden, id).toBe(true);
     // The strip around the hints goes too, or an empty bar is left under the grid.
     expect(document.querySelector<HTMLElement>('.vsHints')?.hidden).toBe(true);

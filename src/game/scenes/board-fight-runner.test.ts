@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BOARD_FIGHT_MAX_TICKS, attackerWinsFrom, boardArenaLaunch, boardFightSetup, runBoardFight } from './board-fight-runner';
 import type { FightRequest } from '../app/board-run';
 import { arcadeSetup } from '../app/arcade-setup';
 import { seedForStage } from '../app/tour-match';
 import { BOARD_ROSTER, characterId } from '../../core';
+
+/** The level of every pick handed to the real match builder. */
+const levels = vi.hoisted(() => [] as string[]);
+vi.mock('../app/arcade-setup', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../app/arcade-setup')>();
+  const arcadeLaunch: typeof real.arcadeLaunch = (pick, ...rest) => {
+    levels.push(pick.level);
+    return real.arcadeLaunch(pick, ...rest);
+  };
+  return { ...real, arcadeLaunch };
+});
 
 const req = (seed: number): FightRequest => ({
   stage: 'fire',
@@ -64,6 +75,13 @@ describe('board fight in the Arena', () => {
 
   it('keeps the request seed in the void centre, which has no stage of its own', async () => {
     expect((await launchFor(contest('void'), 0)).setup.seed).toBe(77);
+  });
+
+  it('plays the computer at the level of the game, Normal when it has none', async () => {
+    levels.length = 0;
+    await launchFor({ ...contest('fire'), level: 'hard' }, 0);
+    await launchFor(contest('fire'), 1);
+    expect(levels).toEqual(['hard', 'normal']);
   });
 
   it('takes the Versus flags', async () => {

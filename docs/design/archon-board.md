@@ -25,7 +25,8 @@ No new top-level menu entry; the five-entry menu is unchanged.
 - The band of a square is the stage of any fight on it: fire square gives a fire stage with fire patches, and so on (stage patch rules are
   [FUN-DESIGN.md](../FUN-DESIGN.md) section 2.15). The Nexus gives the plain Void backdrop with no patches.
 - Move-to-fight: moving a piece onto an enemy piece starts one fight between those two heroes, 1v1, on that square's stage. The winner
-  keeps the square; board health carries over (rules in section 2.30). Fights reuse the existing round and match flow unchanged.
+  keeps the square. Board health carries over on the board only: every fight starts at full health (rules in section 2.30). Fights
+  reuse the existing round and match flow unchanged.
 - Own-element squares heal their piece at the start of its owner's turn (section 2.30).
 
 ## Input: keyboard and gamepad only
@@ -83,18 +84,17 @@ Because the board has its own pure state and a fight is only a seeded match, sam
 
 ## Pieces and draft
 
-Eight heroes a side from the 24, alternating picks, at most 2 per element (exactly 6 heroes per element exist). Start on the near row,
-four each side of the empty centre column. Details and reach table: section 2.30. Verdict there: cap the game at 40 rounds (was 60) and
+Eight heroes a side from the 24, drawn at random from the board seed (the sides draw in turn; nobody picks), at most 2 per element
+(exactly 6 heroes per element exist). Start on the near row, four each side of the empty centre column. Details and reach table: section 2.30. Verdict there: cap the game at 40 rounds (was 60) and
 re-run `tools/sim/board-paper.ts` as the rules acceptance.
 
 ## How power points sit on the board
 
-[archon-power-points](../../ideas/done/archon-power-points.md) is blocked on this design and fits as a second layer on the same
-grid; the first board slices leave room and do not build it:
+[archon-power-points](../../ideas/done/archon-power-points.md) is a second layer on the same grid (slice H):
 
 - A power point is a flagged square (data, not a piece): six of them, one in each ring position chosen from the seed, mirrored for fairness.
 - Holding one at the start of your turn gives a small perk (a first guess: one extra reach, or 10% heal, never a fight modifier) chosen by
-  the square's element. Holding all six wins, as an alternative to the Nexus hold.
+  the square's element. Holding all six does not win: the game only shows a banner.
 - Archon cycles the points inward; here they stay put, to keep the first version learnable. Revisit after a human paper game.
 - Board state therefore carries a per-square flag array from slice B onward (empty until the power-point slice), so no state migration
   is needed later.

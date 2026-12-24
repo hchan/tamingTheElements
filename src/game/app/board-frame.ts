@@ -40,6 +40,8 @@ interface FrameResult {
   readonly held?: string;
   /** Announcer lines of this frame joined with a space; undefined when none. */
   readonly line?: string;
+  /** The same lines one by one, when the frame has more than one, so the announcer can treat each by its kind. */
+  readonly parts?: readonly string[];
   /** Set when a contest was confirmed; the caller runs the fight. */
   readonly fight?: FightRequest;
   readonly pending?: Move;
@@ -118,5 +120,5 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   const items = boardDrawList(screenBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
   const held = heldText(input.points, model.run.state.pieces);
-  return { items, ...(held !== undefined && { held }), ...(line !== undefined && { line }), ...(fight !== undefined && { fight, pending }), ...(asking && { urgent: true }) };
+  return { items, ...(held !== undefined && { held }), ...(line !== undefined && { line }), ...(lines.length > 1 && { parts: lines }), ...(fight !== undefined && { fight, pending }), ...(asking && { urgent: true }) };
 }

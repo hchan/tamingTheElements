@@ -2,6 +2,7 @@ import {
   BOARD_ROSTER, BOARD_SIZE, applyMove, contestBand, isLegalMove, newBoard, passTurn, legalMoves,
   type BoardBand, type BoardState, type Move, type Piece,
 } from '../../core';
+import { ARCADE_AI_LEVELS, type ArcadeAiLevel } from './arcade-pick';
 import type { TourStorage } from './tour-store';
 
 /** Strategic board run (docs/design/archon-board.md slice C): its own save key, never the Tour run, Classic save or settings. */
@@ -14,6 +15,8 @@ export interface BoardRun {
   fights: number;
   /** Set on a game picked up from the save (`board-save.ts`), so the Board can say so; never saved. */
   readonly resumed?: boolean;
+  /** The computer level chosen on Versus when the game began, saved with it; absent (an older save) means the default. */
+  readonly level?: ArcadeAiLevel;
 }
 
 /** What the fight sim needs to start one board fight. */
@@ -22,10 +25,15 @@ export interface FightRequest {
   readonly attackerHero: string;
   readonly defenderHero: string;
   readonly matchSeed: number;
+  /** The game's computer level (`BoardRun.level`). */
+  readonly level?: ArcadeAiLevel;
 }
 
-export function newBoardRun(seed: number): BoardRun {
-  return { seed: seed | 0, state: newBoard(seed), fights: 0 };
+/** The `level` property, left out altogether when there is none. */
+export const levelPart = (level: ArcadeAiLevel | undefined): { readonly level?: ArcadeAiLevel } => (level ? { level } : {});
+
+export function newBoardRun(seed: number, level?: ArcadeAiLevel): BoardRun {
+  return { seed: seed | 0, state: newBoard(seed), fights: 0, ...levelPart(level) };
 }
 
 /** Integer-only match seed from the board seed, the turn count and the fight count. */
@@ -39,7 +47,7 @@ export function fightFor(run: BoardRun, m: Move): FightRequest | undefined {
   if (m.targetId === -1 || !isLegalMove(run.state, m)) return undefined;
   const a = run.state.pieces.find((p) => p.id === m.pieceId) as Piece;
   const d = run.state.pieces.find((p) => p.id === m.targetId) as Piece;
-  return { stage: contestBand(m), attackerHero: a.hero.id, defenderHero: d.hero.id, matchSeed: fightSeed(run) };
+  return { stage: contestBand(m), attackerHero: a.hero.id, defenderHero: d.hero.id, matchSeed: fightSeed(run), ...levelPart(run.level) };
 }
 
 /** Plays the move; for a contest `attackerWins` is the fight result read back from the match. Passes when the next mover is stuck. */
@@ -54,6 +62,7 @@ export function serializeBoardRun(run: BoardRun): string {
   return JSON.stringify({
     v: 1, seed: run.seed, fights: run.fights, turn: s.turn, round: s.round, hold: s.hold, winner: s.winner, endedBy: s.endedBy,
     pieces: s.pieces.map((p) => [p.id, p.hero.id, p.side, p.hp, p.x, p.y]),
+    level: run.level,
   });
 }
 
@@ -81,7 +90,8 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
       pieces.push({ id, hero, side, hp, x, y });
     }
     const state: BoardState = { pieces, turn, round: o['round'], hold: [hold[0], hold[1]], winner, endedBy };
-    return { seed: o['seed'], state, fights: o['fights'] };
+    // Absent in older saves; anything unknown is dropped rather than losing the game.
+    return { seed: o['seed'], state, fights: o['fights'], ...levelPart(ARCADE_AI_LEVELS.find((l) => l === o['level'])) };
   } catch {
     return undefined;
   }
