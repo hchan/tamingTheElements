@@ -13,9 +13,10 @@ import { newEmptyState } from '../save/v2';
 import { checkSave } from '../save/validate';
 import { levelFromXp } from '../rules/progression';
 import { objectivesMet } from '../rules/objectives';
-import { applyArenaCheat, applyTickCheats, benchRows } from './cheats';
+import { ARENA_CHEATS, applyArenaCheat, applyTickCheats, benchRows } from './cheats';
+import { MAGIC_MAX } from '../data/arcade-magic';
 import { METER_MAX } from '../data/arcade';
-import { ArcadeE, ARCADE_E, ARCADE_TEAM_BASE, ArcadeT, cooldownIdx } from '../sim/state';
+import { ArcadeE, ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, cooldownIdx } from '../sim/state';
 import { addEveryRace, fullGarrison, advanceChapterCheat, levelHero, xpForLevel } from './save-edits';
 import { headerFromSetup, isCheatHeader } from '../replay/format';
 import { ReplayRecorder } from '../replay/recorder';
@@ -261,5 +262,36 @@ describe('cheat replays are refused', () => {
     expect(isCheatHeader(r.header)).toBe(true);
     expect(() => playReplay(r)).toThrow(/tester mode/);
     expect(headerFromSetup(setup(), 1).cheats).toBeUndefined();
+  });
+});
+
+describe('magic pool cheats', () => {
+  const magicWorld = (withMagic: boolean): ReturnType<typeof createMatch> =>
+    createMatch(setup({ ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic }));
+  const magicIdx = ARCADE_TEAM_BASE + ArcadeT.magic;
+
+  it('magicFull sets team 0 to MAGIC_MAX and magicEmpty to 0, leaving the enemy pool alone', () => {
+    const w = magicWorld(true);
+    const foe = ARCADE_TEAM_BASE + ARCADE_T + ArcadeT.magic;
+    const foeBefore = w.state.arcade[foe];
+    applyArenaCheat(w, 'magicFull');
+    expect(w.state.arcade[magicIdx]).toBe(MAGIC_MAX);
+    applyArenaCheat(w, 'magicEmpty');
+    expect(w.state.arcade[magicIdx]).toBe(0);
+    expect(w.state.arcade[foe]).toBe(foeBefore);
+  });
+
+  it('does nothing with withMagic off or in Classic', () => {
+    for (const w of [magicWorld(false), createMatch(setup())]) {
+      const h = hash(w.state);
+      applyArenaCheat(w, 'magicFull');
+      applyArenaCheat(w, 'magicEmpty');
+      expect(hash(w.state)).toBe(h);
+    }
+  });
+
+  it('is a one-shot arena cheat, so it only runs through the tester bridge and never through tickCheats', () => {
+    expect(ARENA_CHEATS).toContain('magicFull');
+    expect(ARENA_CHEATS).toContain('magicEmpty');
   });
 });

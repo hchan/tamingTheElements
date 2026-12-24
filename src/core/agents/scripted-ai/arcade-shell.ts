@@ -4,7 +4,7 @@ import type { TrapView } from '../observation';
 import { ARCADE_AI_GUARD_AT } from './arcade-ai-knobs';
 
 /** Dark (AI usage rule for the Stone Shell, signature-slot3-rokcore): Rokcore's AI plants the shell on an incoming shot. */
-export const ARCADE_AI_SHELL_ON = false;
+export const ARCADE_AI_SHELL_ON = true;
 
 /** A foe shot must land within this many ticks: ARCADE_AI_GUARD_AT (20), the window in which the AI already plans a guard. Estimate. */
 export const ARCADE_AI_SHELL_WITHIN = ARCADE_AI_GUARD_AT;

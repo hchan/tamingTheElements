@@ -12,4 +12,4 @@ Result (measurement, 2026-12-10): verdict GO against the 5pp gate, in both 1v1 a
 - Arcade 2v2 (8 seeds) vs arcade-2v2-baseline: no hero beyond 5pp. Rokcore 50.0 -> 50.5 (+0.5pp). Largest: echo -3.3, cyclonius +2.7, hyalia +2.7, treenoc -2.7, zephra -2.7. Stalemates 0 -> 0, timeouts 0 -> 0. Melee vs ranged 52.6% -> 51.9%.
 - Control: the same 2v2 run with both flags off reproduces the baseline exactly (every hero +0.0pp, stalemates 0 -> 0), so the baseline is not stale and the moves above come from the flags.
 - Note: 2v2 at 8 seeds is noisy (echo -3.3 is likely noise, no hero in the gate); none failed, so no 64-seed confirmation is owed.
-- Gap: this measures the AI plus data flags together, not player-side feel. Remaining: flip both flags with SIM_VERSION bump and re-recorded goldens/baselines (a separate sim brief). Parent: ideas/brainstorm/signature-slot3-rokcore.md.
+- Gap: this measures the AI plus data flags together, not player-side feel. Remaining: flip both flags with SIM_VERSION bump and re-recorded goldens/baselines (a separate sim brief). Parent: ideas/done/signature-slot3-rokcore.md.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { padBind } from '../../game/platform/input/pad-bindings';
-import { GAMEPAD_ROWS, P2_KEYS, PAD_SHARED_NOTES, SYSTEM_ROWS, controlSections, gamepadRows, player1Rows } from './help-controls';
+import { GAMEPAD_ROWS, MAGIC_ROWS, P2_KEYS, PAD_SHARED_NOTES, SYSTEM_ROWS, controlSections, gamepadRows, player1Rows } from './help-controls';
 
 describe('help controls (more)', () => {
   it('pins the full default Player 1 table, order and chips', () => {
@@ -158,5 +158,15 @@ describe('help gamepad rows (more)', () => {
       const note = PAD_SHARED_NOTES[r.action];
       expect(r.keys.endsWith(note === undefined ? '\u0000' : ` (${note})`), r.action).toBe(note !== undefined);
     }
+  });
+
+  it('shows the magic lines only with magic on (M8, dark)', () => {
+    const titles = (on?: boolean): string[] => controlSections(DEFAULT_BINDINGS, false, on).map((x) => x.title);
+    expect(titles()).not.toContain('Magic');
+    expect(titles(false)).not.toContain('Magic');
+    const magic = controlSections(DEFAULT_BINDINGS, false, true).find((x) => x.title === 'Magic');
+    expect(magic?.rows.map((r) => r.action)).toEqual(['Magic orbs', 'Freeze', 'Remove']);
+    expect(magic?.rows[0]?.keys).toBe('Spells cost magic orbs. Orbs refill slowly during a fight.');
+    expect(JSON.stringify(MAGIC_ROWS)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });

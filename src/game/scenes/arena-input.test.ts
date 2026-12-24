@@ -32,7 +32,6 @@ vi.mock('../platform/input/bindings', async (importOriginal) => {
   return { ...actual, getBindings: () => actual.DEFAULT_BINDINGS };
 });
 vi.mock('../hud/action-bar', () => ({ labelsFromBindings: () => ({}), shortLabels: () => ({}) }));
-vi.mock('../hud/bar-groups', () => ({ groupSlots: undefined, wantsGroupedBar: () => false }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../input/gamepad', () => ({ firstPad: () => null, nthPad: () => null }));
 vi.mock('../platform/test-hook', () => ({ counted: (w: unknown) => w }));

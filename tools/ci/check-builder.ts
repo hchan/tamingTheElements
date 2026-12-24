@@ -13,6 +13,7 @@ import { withStatusFile } from './pc-checks-status';
 import { MQ_SUBJECT_RE, queueFrontFile, queuePath } from './mq-queue-front';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
+import { realRefreshDeps, refreshBase } from './check-builder-refresh';
 import { classify } from './risk-paths';
 import { dataFileTests } from './data-file-tests';
 import { domAffectedTests, loadUiSources } from './dom-affected-tests';
@@ -206,7 +207,10 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
     return 2;
   }
-  const stale = staleBaseLine(behindMain(), process.env['TTE_GATE_ALLOW_STALE'] === '1');
+  const allowStale = process.env['TTE_GATE_ALLOW_STALE'] === '1';
+  const refreshed = refreshBase(behindMain(), allowStale, realRefreshDeps());
+  if (refreshed) { console.log(refreshed.message); if (refreshed.rc !== undefined) return refreshed.rc; }
+  const stale = staleBaseLine(behindMain(), allowStale);
   if (stale) { console.log(stale); return 9; }
   const base = parseBase(argv);
   const changed = changedFiles(base);
