@@ -18,7 +18,7 @@ export function helpBoardBody(): Node[] {
   const count = String(points.length);
   const groups: readonly (readonly [string, readonly string[]])[] = [
     ['Start', [
-      'Tick Board on Versus, then start. The heroes you picked are not used.',
+      'Tick Board on Versus, then press Start. You need not pick heroes.',
       `Each side gets ${String(TEAM_SIZE)} random heroes, ${String(MAX_PER_ELEMENT)} of each element, on a ${String(BOARD_SIZE)} by ${String(BOARD_SIZE)} board.`,
       'You are player one and move first. The computer is player two.',
     ]],
@@ -49,15 +49,17 @@ export function helpBoardBody(): Node[] {
       `Win with a hero on the Nexus at the end of ${String(NEXUS_HOLD_TURNS)} of your turns in a row. So can the computer.`,
       `After ${String(MAX_ROUNDS)} rounds (one turn each), more total board health wins. Level is a draw.`,
       'If you give up on your turn, the computer wins at once.',
+      'A result card then offers a new game or the menu.',
     ]],
     ['Board controls', [
       'Arrows or WASD move the cursor; two keys at once move it diagonally.',
       'Enter or Space picks a hero, then the square to move to.',
       'To change your pick, press Enter or Space on another of your heroes.',
       'R shows or hides how far the hero under the cursor can move.',
-      'Backspace gives up the whole game at once, without asking.',
-      'Gamepad: left stick moves, A picks, B drops the pick, Y shows reach, Back gives up.',
-      'Esc leaves the Board, and the game is not kept.',
+      'Backspace (gamepad: Back) asks to give up the whole game; press it again to do it.',
+      'Gamepad: left stick or D-pad moves, A picks, B drops the pick, Y shows reach.',
+      'Esc drops a picked hero. With none picked it leaves the Board, and the game is kept.',
+      'Start the Board again to carry on.',
     ]],
   ];
   return groups.flatMap(([head, lines]) => {

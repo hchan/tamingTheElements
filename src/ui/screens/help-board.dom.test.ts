@@ -55,4 +55,16 @@ describe('Help: the Board section', () => {
     expect(text).not.toMatch(FORBIDDEN_WORDS_RE);
     for (const li of section.querySelectorAll('li')) expect(li.textContent.length, li.textContent).toBeLessThanOrEqual(100);
   });
+
+  it('says a game is kept on leaving, giving up asks first, the D-pad moves and a result card ends it', async () => {
+    const lines = [...(await boardSection()).querySelectorAll('li')].map((li) => li.textContent);
+    const line = (start: string): string => lines.find((l) => l.startsWith(start)) ?? '';
+    expect(line('Tick Board on Versus')).toContain('need not pick heroes');
+    expect(line('Esc')).toContain('drops a picked hero');
+    expect(line('Esc')).toContain('the game is kept');
+    expect(lines).toContain('Start the Board again to carry on.');
+    expect(line('Backspace')).toContain('press it again');
+    expect(line('Gamepad')).toContain('left stick or D-pad');
+    expect(lines).toContain('A result card then offers a new game or the menu.');
+  });
 });
