@@ -35,11 +35,12 @@ function counterCommand(hero: CharacterId): Command {
 export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunchOptions): ArenaLaunch {
   const picked = parsePick({ ...DEFAULT_PICK, ...pick, level: 'easy' });
   // No "Give up" in the pause menu: there is nothing to lose, Restart and Quit cover it.
-  const { onConcede: _concede, ...base } = arcadeLaunch(picked, seed, {
+  const base: { -readonly [K in keyof ArenaLaunch]: ArenaLaunch[K] } = arcadeLaunch(picked, seed, {
     ...o,
     record: false,
     replays: { add: () => Promise.resolve() },
   });
+  delete base.onConcede;
   const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE, counterCommand(picked.enemy));
   if (o.clip) dummy.loadClip(o.clip);
   if (o.ghost) dummy.setGhost(o.ghost);

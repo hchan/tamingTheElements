@@ -56,16 +56,16 @@ async function openTraining(replays: readonly unknown[] = []) {
     for (let i = 0; i < n; i++) {
       const f = fight();
       const me: Agent = { id: 'p', observe: () => p1, save: () => null, load: () => undefined };
-      const c = collectCommands(f.world, [me, f.launch.enemy as Agent]);
+      const c = collectCommands(f.world, [me, f.launch.enemy]);
       const cheats = f.launch.tickCheats?.();
       if (cheats) applyTickCheats(f.world, cheats);
-      step(f.world, [c[0] ?? 0, c[1] ?? 0]);
+      step(f.world, c);
       f.arena.emit('update');
     }
   };
-  const row = <T extends HTMLElement = HTMLElement>(id: string): T | null => p.root.querySelector<T>(`[data-row="${id}"]`);
+  const row = (id: string): HTMLElement | null => p.root.querySelector<HTMLElement>(`[data-row="${id}"]`);
   const text = (id: string): string => row(id)?.textContent ?? '';
-  const click = (id: string): void => { row<HTMLButtonElement>(id)?.click(); };
+  const click = (id: string): void => { row(id)?.click(); };
   /** Clicks the Dummy or drill button until its line starts with `want`. */
   const choose = (button: string, line: string, want: string): void => {
     for (let k = 0; k < 8 && !text(line).startsWith(want); k++) click(button);
@@ -125,15 +125,15 @@ describe('Training: drills against the dummy that is really there', () => {
   it('changing the Dummy row ends the drill and its forced hit-stun', async () => {
     const t = await openTraining();
     t.choose('drillCycle', 'drillStatus', 'Standing 5-hit');
-    expect(t.fight().launch.setup.flags?.xTrainingHitStun).toBe(true);
+    expect(t.fight().launch.setup.flags.xTrainingHitStun).toBe(true);
     t.click('dummyMode');
     expect(t.text('drillStatus')).toBe('Drill: off');
-    expect(t.fight().launch.setup.flags?.xTrainingHitStun).not.toBe(true);
+    expect(t.fight().launch.setup.flags.xTrainingHitStun).not.toBe(true);
   });
 
   it('a ghost replaces the dummy: the row says so, turning it on ends the drill and picking a drill turns it off', async () => {
     const t = await openTraining([{ id: 1, savedAt: 0, replay: {} }]);
-    await vi.waitFor(() => { expect(t.row<HTMLButtonElement>('ghost')?.disabled).toBe(false); });
+    await vi.waitFor(() => { expect(t.row('ghost')?.hasAttribute('disabled')).toBe(false); });
     t.choose('drillCycle', 'drillStatus', 'Break the guard');
     t.click('ghost');
     expect(t.text('dummyMode')).toBe('Dummy: Guard (the ghost replaces it)');

@@ -86,6 +86,31 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   return { display, keys };
 }
 
+/** Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set and the detach. */
+function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; detach: () => void } {
+  const held = new Set<string>();
+  const show = (): void => {
+    const h = heldInput(held, getBindings());
+    keys.textContent = h.text;
+    keys.setAttribute('aria-label', h.spoken);
+    keys.dataset['empty'] = String(held.size === 0);
+  };
+  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
+  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
+  const clear = (): void => { held.clear(); show(); };
+  doc.addEventListener('keydown', down);
+  doc.addEventListener('keyup', up);
+  window.addEventListener('blur', clear);
+  return {
+    held,
+    detach: () => {
+      doc.removeEventListener('keydown', down);
+      doc.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+    },
+  };
+}
+
 type SceneHook = NonNullable<ArenaLaunch['arcadeView']>;
 
 /** View-only: the panel's Hitboxes toggle, and the frame data of the last moves cast (polled per frame). */
@@ -241,19 +266,7 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const held = new Set<string>();
-  const show = (): void => {
-    const h = heldInput(held, getBindings());
-    keys.textContent = h.text;
-    keys.setAttribute('aria-label', h.spoken);
-    keys.dataset['empty'] = String(held.size === 0);
-  };
-  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
-  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => { held.clear(); show(); };
-  doc.addEventListener('keydown', down);
-  doc.addEventListener('keyup', up);
-  window.addEventListener('blur', clear);
+  const { held, detach } = watchHeldKeys(doc, keys);
   const sampler = setInterval(() => {
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
@@ -296,9 +309,7 @@ export function createTrainingPage(
       clearInterval(sampler);
       session = undefined;
       match?.stop();
-      doc.removeEventListener('keydown', down);
-      doc.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
+      detach();
     },
   };
 }
