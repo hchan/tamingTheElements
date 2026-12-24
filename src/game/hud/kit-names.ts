@@ -104,12 +104,17 @@ export const REAL_TRAP_FLAGS: SignatureTrapFlags = {
 /** Owner hero id of each newer signature trap flag, read from core (one source with the sim). */
 export const NEWER_TRAP_OWNERS = { chime: CHIME_OWNER, shell: SHELL_OWNER, devil: DEVIL_OWNER, flutter: FLUTTER_OWNER, gnarl: GNARL_OWNER } as const;
 
-/** Player-facing name of a hero signature slot-3 trap when that hero flag is on, else undefined. */
-export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): string | undefined {
+/** Player-facing words of a hero signature slot-3 trap when that hero flag is on, else undefined. */
+export function signatureTrap(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): { readonly name: string; readonly effect: string } | undefined {
   const on = (flag: boolean | undefined, owner: string): boolean => flag === true && hero === owner;
-  const text = (owner: string): string | undefined => SIGNATURE_TRAP_TEXT[owner]?.name;
+  const text = (owner: string): { readonly name: string; readonly effect: string } | undefined => SIGNATURE_TRAP_TEXT[owner];
   if (on(flags.tusks, TUSK_OWNER) || on(flags.leech, LEECH_OWNER) || on(flags.maw, MAW_OWNER) || on(flags.lava, LAVA_OWNER) || on(flags.slime, SLIME_OWNER) || on(flags.urchin, URCHIN_OWNER)) return text(hero);
   if (on(flags.chime, CHIME_OWNER) || on(flags.shell, SHELL_OWNER) || on(flags.devil, DEVIL_OWNER) || on(flags.flutter, FLUTTER_OWNER) || on(flags.gnarl, GNARL_OWNER)) return text(hero);
   if (on(flags.motes, MOTE_SWARM_OWNER)) return text(hero);
   return undefined;
+}
+
+/** The name of `signatureTrap`, else undefined. */
+export function signatureTrapName(hero: string, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): string | undefined {
+  return signatureTrap(hero, flags)?.name;
 }

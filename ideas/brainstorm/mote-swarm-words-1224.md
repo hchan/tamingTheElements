@@ -25,3 +25,7 @@ Unit tests beside each changed module; each fails without the change.
 
 Part 1 (the words) is in: `src/game/app/mote-swarm-words.test.ts` and `mote-swarm-words-on.test.ts`. Part 2 (move the marks) waits for the look slice (mote-swarm-look-1224) to merge, since it holds `trap-life-pips.ts`.
 Her box also counts against her own cap (read from `MINION_ROWS`). Still open: true spoken lines for placing and ending the swarm, held back because `src/game/a11y/announcer.ts` is being changed by board-followups-1224.
+
+## Outcome
+
+Live fix, player-visible today and separate from the flag-off Mote Swarm words: the Trap box's tip showed the element trap's line for every hero with a signature trap (11 heroes on the shipped flags). The slot now carries the signature trap's own line (`signatureTrap`, `trapText`); heroes without one keep the element line. Test: `src/game/app/signature-trap-tips.test.ts`. The tip box fit at 1280x720 is still to be checked by screenshot.

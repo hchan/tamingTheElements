@@ -7,7 +7,7 @@ import { ACTION_COMMAND } from '../input/key-map';
 import { gradeRgba } from '../fx/grim-fx';
 import { CLEANSE_COOLDOWN } from './cleanse-clock';
 import { elementalShown } from '../platform/cleanse-info';
-import { abilityShortOfSprite, REAL_TRAP_FLAGS, signatureTrapName, trapShortOfElement, type SignatureTrapFlags } from './kit-names';
+import { abilityShortOfSprite, REAL_TRAP_FLAGS, signatureTrap, trapShortOfElement, type SignatureTrapFlags } from './kit-names';
 import { ceilSecs, stunWord } from './stun-secs';
 import { fillPercent } from './meter-math';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
@@ -299,12 +299,12 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
     const t = bar.trap;
     // On the Arcade bar the trap wears its own name (Fire Bomb, Puddle, Spike, Gust: the hero's element) and that element's edge colour.
     const el = arcade ? bar.elemental?.kind : undefined;
-    const sig = arcade?.hero === undefined ? undefined : signatureTrapName(arcade.hero, trapFlags);
+    const sig = arcade?.hero === undefined ? undefined : signatureTrap(arcade.hero, trapFlags);
     add({
       kind: 'trap', cmd: Cmd.trap, sprite: '', icon: ACTION_ICON.trap, touch: arcade ? 'Trap' : '', highlight: false, disabled: false,
       ...(el !== undefined ? { element: el } : {}),
-      ...(sig !== undefined ? { trapName: sig } : {}),
-      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks), note: trapNote(bar.tick, t, sig ?? trapShortOfElement(el)),
+      ...(sig !== undefined ? { trapName: sig.name, trapText: sig.effect } : {}),
+      progress: cooldownProgress(bar.tick, t.readyTick, t.cooldownTicks), note: trapNote(bar.tick, t, sig?.name ?? trapShortOfElement(el)),
     }, TRAP_LABEL);
   }
   if (bar.elemental) {

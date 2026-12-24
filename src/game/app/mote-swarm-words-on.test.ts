@@ -26,7 +26,7 @@ describe('Mote Swarm words once it is switched on', () => {
 
   it('the action bar box and its tip say Mote Swarm and what it does', () => {
     expect(trapSlot?.note).toMatch(/^Mote Swarm /);
-    expect(slotTip({ kind: 'trap', cmd: Cmd.trap, element: 4, ...(trapSlot?.trapName ? { trapName: trapSlot.trapName } : {}) })).toEqual({ title: 'Mote Swarm', text: effect });
+    expect(slotTip({ kind: 'trap', cmd: Cmd.trap, element: 4, ...(trapSlot?.trapName ? { trapName: trapSlot.trapName } : {}), ...(trapSlot?.trapText ? { trapText: trapSlot.trapText } : {}) })).toEqual({ title: 'Mote Swarm', text: effect });
   });
 
   it('the box counts against her own cap, the sim constant, not the two of a planted trap', () => {
