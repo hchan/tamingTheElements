@@ -1,44 +1,93 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
+import type { RenderView } from '@core/index';
+import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
-const scene = {} as Phaser.Scene;
-
-function fake() {
-  const r = {
-    made: 0,
-    shown: false,
-    text: '',
-    destroyed: false,
-    make: (): ChipText => {
-      r.made++;
-      return {
-        setText: (s) => { r.text = s; },
-        setVisible: (v) => { r.shown = v; },
-        destroy: () => { r.destroyed = true; },
-      };
+/** The Arena's event emitter, as much of it as the chip uses. */
+function arenaFake() {
+  const listeners = new Map<string, Set<() => void>>();
+  const events = {
+    on(name: string, f: () => void) {
+      listeners.set(name, (listeners.get(name) ?? new Set()).add(f));
+      return events;
+    },
+    once(name: string, f: () => void) {
+      return events.on(name, f);
+    },
+    off(name: string, f: () => void) {
+      listeners.get(name)?.delete(f);
+      return events;
     },
   };
-  return r;
+  return {
+    scene: { events } as unknown as Phaser.Scene,
+    emit: (name: string): void => { [...(listeners.get(name) ?? [])].forEach((f) => { f(); }); },
+    count: (): number => [...listeners.values()].reduce((n, s) => n + s.size, 0),
+  };
 }
 
+function fake() {
+  const texts: { text: string; shown: boolean; destroyed: number; on: Phaser.Scene }[] = [];
+  const make = (on: Phaser.Scene): ChipText => {
+    const t = { text: '', shown: false, destroyed: 0, on };
+    texts.push(t);
+    return {
+      setText: (s) => { t.text = s; },
+      setVisible: (v) => { t.shown = v; },
+      destroy: () => { t.destroyed++; },
+    };
+  };
+  return { texts, make };
+}
+
+const registry = new Map<string, unknown>();
+const hud = { registry } as unknown as Phaser.Scene;
+const clock = { tick: 1600, gameTick: 1400 };
+const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick }) } as unknown as RenderView;
+
 describe('mountLuminanceChip', () => {
-  it('draws nothing with the flag off', () => {
-    const f = fake();
-    expect(mountLuminanceChip(scene, false, f.make)).toBeUndefined();
-    expect(f.made).toBe(0);
+  it('draws nothing with the flag off, given or by default', () => {
+    for (const flag of [false, undefined]) {
+      const a = arenaFake();
+      const f = fake();
+      mountLuminanceChip(a.scene, hud, view, flag, f.make);
+      expect(f.texts).toHaveLength(0);
+      expect(a.count()).toBe(0);
+    }
   });
-  it('draws nothing by default while LUMINANCE_SIM_ON is false', () => {
+
+  it('reads the phase from the game clock, not the view tick, on the Hud scene', () => {
+    const a = arenaFake();
     const f = fake();
-    expect(mountLuminanceChip(scene, undefined, f.make)).toBeUndefined();
+    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    a.emit('postupdate');
+    expect(f.texts[0]).toMatchObject({ on: hud, shown: true, text: 'Morning: Air favoured' });
   });
-  it('draws the chip with the flag on', () => {
+
+  it('steps aside while the super banner covers its row', () => {
+    const a = arenaFake();
     const f = fake();
-    const hook = mountLuminanceChip(scene, true, f.make);
-    hook?.update(0);
-    expect(f.shown).toBe(true);
-    expect(f.text).toBe('Dawn: Air favoured');
-    hook?.destroy();
-    expect(f.destroyed).toBe(true);
+    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    registry.set(BAND_KEY, true);
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(false);
+    registry.set(BAND_KEY, false);
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(true);
+  });
+
+  it.each(['shutdown', 'destroy'])('removes the text and its listeners on %s, and a restart mounts a fresh one', (end) => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    a.emit(end);
+    expect(f.texts[0]?.destroyed).toBe(1);
+    expect(a.count()).toBe(0);
+    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    a.emit('postupdate');
+    expect(f.texts).toHaveLength(2);
+    expect(f.texts[0]?.text).toBe('');
+    expect(f.texts[1]?.text).toBe('Morning: Air favoured');
   });
 });
