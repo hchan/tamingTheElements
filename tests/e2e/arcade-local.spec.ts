@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { START, characters, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
@@ -127,9 +128,75 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   expect(errors).toEqual([]);
 });
 
-test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the hint is visible', async ({ page }) => {
+/** What the last redraw filled in each bar's Super box, 0..1; null where no hold is drawn. */
+const holdsDrawn = (page: Page): Promise<(number | null)[]> =>
+  page.evaluate<(number | null)[]>('[window.__TTE__.arena.actionBarScreen(), window.__TTE__.arena.actionBar2Screen()].map((b) => b.find((s) => s.hold !== undefined)?.hold ?? null)');
+
+/**
+ * Runs `first` in the page and returns the notice line of the next drawn frame; under SHOT_DIR that frame's canvas is saved too.
+ * Read inside the frame because a page screenshot takes over 8 s in this scene, longer than the notice stays.
+ */
+async function frameAfter(page: Page, name: string, first = 'undefined'): Promise<string> {
+  const dir = process.env['SHOT_DIR'];
+  const image = dir ? "document.querySelector('canvas').toDataURL('image/png')" : "''";
+  const [line, url] = await page.evaluate<[string, string]>(`(${first}, new Promise((r) => requestAnimationFrame(() => r([window.__TTE__.arena.swapNotice(), ${image}]))))`);
+  if (dir) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/late-super-hold-${name}.png`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+  }
+  return line;
+}
+
+const TO_LATE_WINDOW = 3950; // from the end of AFTER_BANNER: about 7 s of the round left
+
+/** Late in a round with full meters, Super must be held 30 ticks: drives that from the keys and checks what each bar draws. */
+async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> {
+  const meter = (): Promise<number> => page.evaluate<number>('window.__TTE__.arena.fx().meter[0]');
+  const at = (id: number): Promise<{ hp: number; maxHp: number }> => page.evaluate<{ hp: number; maxHp: number }>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(id)})`);
+  const stepLive = (n: number): Promise<void> => page.evaluate(`window.__TTE__.arena.stepLive(${String(n)})`);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(TO_LATE_WINDOW)});
+    a.place(${String(p1)}, 400, 360, 0); a.place(${String(p2)}, 800, 360, 4); a.setMeter(0, 3000); a.setMeter(1, 3000); })()`);
+  const captions = (): Promise<number> => page.evaluate<number>("window.__TTE__.arena.hudTextSizes().filter((t) => t.text === 'HOLD SUPER').length");
+  await expect.poll(captions, { message: 'both players are told to hold' }).toBe(2);
+  await frameAfter(page, '1-window-open');
+  const foe = await at(p2);
+
+  await page.keyboard.down('KeyX');
+  await stepLive(15);
+  await expect.poll(() => holdsDrawn(page), { message: 'half a hold fills half the Player 1 box' }).toEqual([0.5, null]);
+  await frameAfter(page, '2-mid-hold');
+  await page.keyboard.up('KeyX');
+  expect(await frameAfter(page, '3-early-release', 'window.__TTE__.arena.stepLive(2)'), 'the release says why').toBe('Hold Super');
+  await expect.poll(() => holdsDrawn(page), { message: 'the fill goes with the release' }).toEqual([null, null]);
+  expect(await meter(), 'the early release keeps the meter').toBe(3000);
+  expect((await at(p2)).hp, 'and casts nothing').toBe(foe.hp);
+
+  await page.keyboard.down('KeyB');
+  await stepLive(15);
+  await expect.poll(() => holdsDrawn(page), { message: "Player 2's small box fills too" }).toEqual([null, 0.5]);
+  await frameAfter(page, '4-player-2-mid-hold');
+  await page.keyboard.up('KeyB');
+  await stepLive(2);
+
+  await page.keyboard.down('KeyX');
+  await stepLive(30);
+  await expect.poll(() => holdsDrawn(page), { message: 'a full box, not yet cast' }).toEqual([1, null]);
+  expect(await meter()).toBe(3000);
+  await frameAfter(page, '5-full-hold');
+  await stepLive(1);
+  await page.keyboard.up('KeyX');
+  expect(await meter(), 'the 31st held tick casts and spends the meter').toBe(0);
+  expect((await at(p2)).hp, 'Apocalypse takes its share from the foe').toBe(foe.hp - Math.floor((foe.maxHp * 350) / 1000));
+  await page.evaluate(`window.__TTE__.arena.shockSeek(150)`);
+  expect(await page.evaluate<number>('window.__TTE__.arena.shockFx().then((f) => f?.wash ?? 0)'), 'the KO wash plays').toBeGreaterThan(0);
+  await frameAfter(page, '6-cast');
+  await expect.poll(() => holdsDrawn(page), { message: 'no fill after the cast' }).toEqual([null, null]);
+}
+
+test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the late Super hold fills each box', async ({ page }) => {
+  test.setTimeout(180_000);
   const errors = collectErrors(page);
-  await start(page);
+  const ids = await start(page);
   const hint = page.locator('#arcadeKeysHint');
   await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
   await expect(hint).toBeVisible();
@@ -153,6 +220,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   expect(look.size, 'hint font-size px').toBeGreaterThanOrEqual(14);
   expect(look.bg, 'hint backing plate').not.toBe('rgba(0, 0, 0, 0)');
   // The 8 s wall-clock fade is not waited for here: arcade-keys-hint.dom.test.ts (fade after fadeMs) and arcade-versus-hint-mount.dom.test.ts (mounted hint hides under the banner and fades) cover it.
+  await lateSuperHold(page, ids.p1, ids.p2);
   expect(errors).toEqual([]);
 });
 
