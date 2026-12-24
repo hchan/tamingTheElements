@@ -30,9 +30,12 @@ import { SIM_FLAGS_ENV, simFlagOverrideLabel } from '../sim/sim-flag-override';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-export const BALANCE_REPORT = '.scratch/balance/report.json';
-export const BALANCE_PC_USAGE = 'usage: balance:pc -- [--record] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline]';
-const BOOL = ['--record'] as const;
+/** Pure: the job's own report file on the PC. The PC checkout keeps its files between jobs, so a shared name could return an older run's report. */
+export function balanceReportFor(id: string): string {
+  return `.scratch/balance/report-${id}.json`;
+}
+export const BALANCE_PC_USAGE = 'usage: balance:pc -- [--record] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline --allow-seed-mismatch]';
+const BOOL = ['--record', '--allow-seed-mismatch'] as const;
 const VALUED = ['--ruleset', '--team-size', '--seeds-2v2', '--roster', '--ai-level', '--seed', '--seeds', '--tolerance', '--baseline'] as const;
 
 /** Pure: the measurement overrides as `NAME=value` words (normalized; throws on an unknown name); empty when there are none. */
@@ -43,10 +46,10 @@ export function overrideWords(env: Env): string[] {
 }
 
 /** Pure: the PC job's one command line (always a compare with --out; the PC never records). */
-export function buildBalanceCommand(passArgs: readonly string[], env: Env = {}): string {
+export function buildBalanceCommand(passArgs: readonly string[], report: string, env: Env = {}): string {
   const args = passArgs.map(shellQuote).join(' ');
   const words = overrideWords(env).map((w) => `${w} `).join('');
-  return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 ${words}corepack pnpm exec tsx tools/sim/balance.ts${args ? ` ${args}` : ''} --out ${BALANCE_REPORT}`;
+  return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 ${words}corepack pnpm exec tsx tools/sim/balance.ts${args ? ` ${args}` : ''} --out ${report}`;
 }
 
 /** Pure: the args balance.ts gets (everything but --record and the bare `--`). */
@@ -112,7 +115,7 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
   mkdirSync(jobDir, { recursive: true });
   let rawId: string;
   try {
-    d.prepare(id, jobDir, buildBalanceCommand(args, d.env));
+    d.prepare(id, jobDir, buildBalanceCommand(args, balanceReportFor(id), d.env));
     rawId = await d.queue.submit(id, jobDir);
   } catch (e) {
     out(`balance:pc: submit failed: ${redact(e instanceof Error ? e.message : String(e))}`);
@@ -135,7 +138,10 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
   const dest = join(d.dir, 'balance', id);
   try { await d.queue.fetch(rawId, dest); } catch (e) { out(`balance:pc: could not fetch the report: ${redact(e instanceof Error ? e.message : String(e))}`); }
   out(`balance:pc ran on: PC (job ${rawId}, cpu-unit lane) -> exit ${String(rc)}, wall ${String(Math.round((now() - t0) / 1000))} s`);
-  const found = [join(dest, 'fetch', BALANCE_REPORT), join(dest, BALANCE_REPORT)].find((p) => existsSync(p));
+  // balance.ts compares only when it exits 0 or 1; any other code (2: refused arguments) has no result to show.
+  if (rc !== 0 && rc !== 1) { out(`balance:pc: no comparison ran (job exit ${String(rc)}); see ${join(dest, 'output.log')}`); return rc === 2 ? 2 : 1; }
+  const remote = balanceReportFor(id);
+  const found = [join(dest, 'fetch', remote), join(dest, remote)].find((p) => existsSync(p));
   if (found === undefined) { out(`balance:pc: no report fetched (job exit ${String(rc)}); see ${join(dest, 'output.log')}`); return 1; }
   const report = JSON.parse(readFileSync(found, 'utf8')) as FetchedReport;
   const reportPath = join(dest, 'report.json');
@@ -163,7 +169,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     prepare: (id, jobDir, command) => {
       const source = planSource(repo, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [BALANCE_REPORT], preflight: false,
+        id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [balanceReportFor(id)], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec, { concurrent: !lanesSerial(process.env, repo) });
