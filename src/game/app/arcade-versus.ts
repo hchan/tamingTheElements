@@ -10,7 +10,7 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
-import { boardMenuOption } from './board-menu-option';
+import { BOARD_MENU_OPTION } from './board-menu-option';
 import { routeForStart } from './board-route';
 import { launchBoard } from './board-open';
 import { keysHint } from './arcade-keys-hint';
@@ -70,7 +70,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
-    boardOption: boardMenuOption(getUiFlags(window.location.search), 'versus'),
+    boardOption: BOARD_MENU_OPTION,
   });
 }
 
@@ -244,7 +244,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
 
   const showPick = (): void => {
     show(pickScreenView((v) => {
-      const route = routeForStart(v as { readonly board?: boolean }, deps.flags);
+      const route = routeForStart(v as { readonly board?: boolean });
       if (!isCompletePick(v)) return;
       lastPick = parsePick(v);
       if (route === 'board') startBoard(); else startBattle();

@@ -17,7 +17,7 @@ import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard } from '../app/board-result-card';
 import { browserTourStorage } from '../app/tour-store';
 import { BOARD_ROSTER, type Move } from '../../core';
-import { arenaFightRunner, type BoardFightResult, type BoardFightRunner } from './board-fight-runner';
+import { arenaFightRunner, type BoardFightRunner } from './board-fight-runner';
 import { boardSplitFlash } from '../app/board-split-flash';
 import { getPrefs } from '../platform/a11y/prefs';
 import { probeContest } from '../app/board-probe';
@@ -28,7 +28,7 @@ import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer'
 const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 5000;
 
-/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`); the player fights each contest in the Arena (`board-fight-runner.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
+/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`); the player fights each contest in the Arena (`board-fight-runner.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens from the Board toggle on Versus (and the dev `?ff=boardDemo` flag). */
 export class Board extends Phaser.Scene {
   private model: BoardFrameModel | undefined;
   /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
@@ -147,19 +147,19 @@ export class Board extends Phaser.Scene {
     this.events.once('shutdown', teardown);
     this.events.once('destroy', teardown);
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins, attackerHp, defenderHp) => this.testContest(attackerWins, attackerHp, defenderHp), heldText: () => this.heldText?.text ?? '', cardShown: () => this.cardText !== undefined };
+      if (window.__TTE__) window.__TTE__.board = { contest: (attackerWins) => this.testContest(attackerWins), heldText: () => this.heldText?.text ?? '', cardShown: () => this.cardText !== undefined };
     }
   }
 
   /** Test-build hook (`__TTE__.board.contest`): starts a contest for the side to move and resolves it with the given result, so the card shows. */
-  private testContest(attackerWins: boolean, attackerHp: number, defenderHp: number): boolean {
+  private testContest(attackerWins: boolean): boolean {
     if (this.model === undefined || this.pending !== undefined) return false;
     const c = probeContest(this.model.run);
     if (c === undefined) return false;
     this.pending = c.move;
     this.pendingFight = c.fight;
     this.startFlash(c.fight);
-    this.resolveFight(attackerWins, { attackerWins, attackerHp, defenderHp });
+    this.resolveFight(attackerWins);
     return true;
   }
 
@@ -243,7 +243,7 @@ export class Board extends Phaser.Scene {
     const side = this.model?.run.state.pieces.find((p) => p.id === move?.pieceId)?.side ?? 0;
     try {
       const result = await this.fightRunner(fight, side);
-      if (this.pending === move) this.resolveFight(result.attackerWins, result);
+      if (this.pending === move) this.resolveFight(result.attackerWins);
     } finally {
       this.fighting = false;
     }
@@ -261,7 +261,7 @@ export class Board extends Phaser.Scene {
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
-  resolveFight(attackerWins: boolean, result?: BoardFightResult): void {
+  resolveFight(attackerWins: boolean): void {
     if (this.model === undefined || this.pending === undefined) return;
     const move = this.pending;
     const fight = this.pendingFight;
@@ -273,9 +273,11 @@ export class Board extends Phaser.Scene {
     this.events.emit('board-line', boardLine(event));
     this.repaint();
     if (fight !== undefined && mover !== undefined && event.kind !== 'step') {
+      // The board keeps its own health (applyMove), not the Arena's: read the survivor after the turn ended (which may heal it), as the panel does.
+      const hp = this.model.run.state.pieces.find((p) => p.id === (attackerWins ? move.pieceId : move.targetId))?.hp ?? 0;
       this.showCard(boardResultCard(event, {
         attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
-        attackerHp: result?.attackerHp ?? 0, defenderHp: result?.defenderHp ?? 0, band: fight.stage,
+        attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage,
       }));
     }
   }

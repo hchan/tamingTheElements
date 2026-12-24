@@ -1,7 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
 import { raceLabel } from '@ui/screens/arcade-versus';
-import { getUiFlags } from '../platform/flags';
-import { boardMenuOption } from './board-menu-option';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
@@ -156,6 +154,5 @@ export function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart'],
     current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
     onStart,
     ...(onChallenges ? { onChallenges } : {}),
-    boardOption: boardMenuOption(getUiFlags(window.location.search), 'tour'),
   });
 }

@@ -124,6 +124,29 @@ describe('Board scene', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['attacker', true],
+    ['defender', false],
+  ] as const)('the result card shows the board health of the winning %s, not the Arena health', async (_, attackerWins) => {
+    localStorage.clear();
+    const { scene, press, addText } = make();
+    scene.fightRunner = () => Promise.resolve({ attackerWins, attackerHp: attackerWins ? 550 : 0, defenderHp: attackerWins ? 0 : 550 });
+    scene.create(newBoardRun(1));
+    const m = (scene as unknown as { model: BoardFrameModel }).model;
+    const { piece, targets } = contestFor(m.run);
+    m.cursor = { ...m.cursor, x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    press('Enter');
+    scene.update(0);
+    await Promise.resolve();
+    await Promise.resolve();
+    const survivor = m.run.state.pieces.find((p) => p.id === (attackerWins ? piece.id : targets[0]?.targetId));
+    if (survivor === undefined) throw new Error('no survivor');
+    const card = addText.mock.calls.map((c) => String((c as unknown[])[2])).find((t) => t.includes('health left'));
+    expect(card).toContain(`has ${String(survivor.hp)} health left`);
+    expect(card).not.toContain('550');
+    scene.shutdown();
+  });
+
   it('shows the result card after a fight resolves, holds input, then returns to the grid', async () => {
     localStorage.clear();
     const { scene, gfx, press, cardText, addText } = make();
@@ -136,7 +159,7 @@ describe('Board scene', () => {
     scene.update(0);
     await Promise.resolve();
     await Promise.resolve();
-    const shown = addText.mock.calls.filter((c) => String((c as unknown[])[2]).includes('33 health left'));
+    const shown = addText.mock.calls.filter((c) => String((c as unknown[])[2]).includes('health left'));
     expect(shown).toHaveLength(1);
     expect(String((shown[0] as unknown[])[2])).toMatch(/wins on .* stage/);
     gfx.clear.mockClear();

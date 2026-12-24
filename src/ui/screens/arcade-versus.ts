@@ -51,7 +51,7 @@ export interface PickValues {
   readonly stage?: string;
   /** 'even' (default), 'player-up' (You up) or 'enemy-up' (Foe up): a Versus handicap against the computer. */
   readonly handicap?: string;
-  /** The Board toggle (`boardMenu` flag on only): true plays the match as turns on a board. Absent while the flag is off. */
+  /** The Board toggle: true plays the match as turns on a board. Absent when the screen shows no toggle. */
   readonly board?: boolean;
 }
 
@@ -60,7 +60,7 @@ interface PickViewOptions {
   readonly levels: readonly { readonly value: string; readonly label: string }[];
   readonly current: PickValues;
   readonly onStart: (v: PickValues) => void;
-  /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
+  /** The Board toggle to show in the options grid (null or absent: none). */
   readonly boardOption?: BoardToggleSpec | null;
 }
 
@@ -207,7 +207,9 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
   // One two-column grid (Who plays | Team, AI level | Arena) with a shared label column; the strip dissolves into it (picker-compact.css).
   const grid = el('div', 'vsOptGrid');
   grid.id = 'arcadeOptsGrid';
-  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip);
+  // The Board toggle takes the grid's free cell beside Arena, so it adds no height above the hero grid.
+  const toggle = o.boardOption ? [boardToggleRow(o.boardOption, o.current.board === true)] : [];
+  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip, ...toggle);
   return [grid];
 }
 
@@ -328,8 +330,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   });
   const { hints, stageHint, teamHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');
-  const toggle = o.boardOption ? boardToggleRow(o.boardOption, o.current.board === true) : null;
-  set.append(legend, ...optionsStrip(o, refreshers), ...(toggle ? [toggle] : []), ...heroSelects(o), roster.node, hints);
+  set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
   });

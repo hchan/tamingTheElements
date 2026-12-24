@@ -41,6 +41,17 @@
   flex-wrap: nowrap;
   gap: 3px;
 }
+/* The Board toggle's control column: the checkbox, then its one-line description. */
+#menu #arcadePick .vsOptGrid .vsBoardBody {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-width: 0;
+  font-size: max(14px, 0.85em);
+}
+#menu #arcadePick .vsOptGrid .vsBoardBody input {
+  flex: none;
+}
 #menu #arcadePick .vsFieldset > .vsStage {
   order: 6;
 }

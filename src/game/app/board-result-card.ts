@@ -8,6 +8,7 @@ export interface BoardFightOutcome {
   readonly defenderHero: string;
   readonly attackerSide: 0 | 1;
   readonly attackerWins: boolean;
+  /** Board health after the move, not the Arena's (the loser's is 0). */
   readonly attackerHp: number;
   readonly defenderHp: number;
   readonly band: BoardBand;

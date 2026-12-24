@@ -5,7 +5,7 @@ import { actionFromKey, actionFromPad, DirRepeat, REPEAT_MS } from './app/board-
 import { dirFromAxes, dirFromPad } from './app/board-cursor';
 import { boardSplitFlash, SPLIT_FLASH_MS } from './app/board-split-flash';
 import { POWER_BANNER_MS, powerBannerFrame, powerBannerSide, powerBannerText } from './app/board-power-banner';
-import { boardMenuOption } from './app/board-menu-option';
+import { BOARD_MENU_OPTION } from './app/board-menu-option';
 import { chatKeyOpens, chatVisibleIn, isPickState } from './app/online-chat-model';
 import { PING_FAIR_MAX, PING_NEAR_MAX, pingBucket, pingHintFromRtt } from './app/lobby-ping';
 import { scaleAmount, scalingPermille } from './app/mode-scaling';
@@ -109,10 +109,8 @@ describe('board-power-banner probes', () => {
 });
 
 describe('board-menu-option probes', () => {
-  it('is null when off and carries the per-screen line when on', () => {
-    expect(boardMenuOption({ boardMenu: false }, 'tour')).toBeNull();
-    expect(boardMenuOption({ boardMenu: true }, 'tour')?.sub).toBe('Play the tour as turns on a board');
-    expect(boardMenuOption({ boardMenu: true }, 'versus')?.sub).toMatch(/^Move heroes/);
+  it('carries the Versus line', () => {
+    expect(BOARD_MENU_OPTION.sub).toMatch(/^Move heroes/);
   });
 });
 

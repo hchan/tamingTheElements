@@ -19,21 +19,19 @@ vi.mock('./arcade-setup', () => ({ arcadeLaunch: () => ({ setup: {} }) }));
 import { arcadeVersusScreen, unmountArcade } from './arcade-versus';
 import { tourScreen } from './tour';
 
-const FLAGS = { ...DEFAULT_UI_FLAGS, boardMenu: true, seed: 7 };
+const FLAGS = { ...DEFAULT_UI_FLAGS, seed: 7 };
 const [A, B, C] = ARCADE_RACES;
 let host: HTMLElement;
 
 beforeEach(() => {
   h.boards.length = 0;
   h.fights = 0;
-  window.history.replaceState(null, '', '/?ff=boardMenu');
   host = document.createElement('div');
   document.body.append(host);
 });
 afterEach(() => {
   unmountArcade();
   document.body.replaceChildren();
-  window.history.replaceState(null, '', '/');
 });
 
 const submit = (): void => {
@@ -50,6 +48,11 @@ describe('Versus start routing', () => {
   const mountVersus = (): void => {
     arcadeVersusScreen({ flags: FLAGS, now: () => 1, navigate: vi.fn(), replays: { add: vi.fn() } }).mount(host);
   };
+
+  it('shows the Board toggle with no URL flag, unticked', () => {
+    mountVersus();
+    expect(host.querySelector<HTMLInputElement>('#boardToggle')?.checked).toBe(false);
+  });
 
   it('ticked Board starts the Board, not the fight', () => {
     mountVersus();
@@ -96,17 +99,9 @@ describe('World Tour start routing', () => {
     submit();
   };
 
-  it('ticked Board starts the Board and no tour stage card', () => {
+  it('has no Board toggle: a board run does not use the tour ladder', () => {
     mountTour();
-    tickBoard(true);
-    pick();
-    expect(h.boards).toEqual([7]);
-    expect(host.querySelector('#tourStage')).toBeNull();
-  });
-
-  it('unticked Board starts the tour run as before', () => {
-    mountTour();
-    tickBoard(false);
+    expect(host.querySelector('#boardToggle')).toBeNull();
     pick();
     expect(h.boards).toEqual([]);
     expect(host.querySelector('#tourStage')).not.toBeNull();

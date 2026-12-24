@@ -268,7 +268,6 @@ Every switch below works only in dev and test builds (`import.meta.env.DEV` or m
 | `?ff=cinematicDemo` | Play path starts the intro cinematic after Preload | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
 | `?ff=gemBurstPreview` | Draws the gem burst shard outlines per element on a canvas | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
 | `?ff=boardDemo` | Play path starts the Board scene with a fresh run | `src/game/platform/flags.ts`, `src/game/app/main.ts` |
-| `?ff=boardMenu` | Shows the Board toggle in the Versus and World Tour menus | `src/game/platform/flags.ts`, `src/game/app/tour-cards.ts` |
 | `?ff=record` | Records playtests (production uses the Settings checkbox) | `src/game/platform/flags.ts`, `src/game/app/arcade-setup.ts` |
 | `?ff=failLoad` | Injects a save-load failure | `src/game/platform/flags.ts`, `src/game/app/flow-screens.ts` |
 | `?ff=failSetup` | Injects a setup failure | `src/game/platform/flags.ts`, `src/game/app/flow-screens.ts` |
