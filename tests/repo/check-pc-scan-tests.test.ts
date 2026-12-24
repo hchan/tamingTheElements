@@ -15,6 +15,12 @@ describe('check:pc runs the repo tests that scan the source tree', () => {
     expect(buildCheckCommand(['ideas/brainstorm/x.md'], () => false)).toContain('tests/repo/src-idea-paths.test.ts');
   });
 
+  it('an e2e spec change runs the e2e rules, a src change does not', () => {
+    const c = buildCheckCommand(['tests/e2e/tour-map-regions.spec.ts'], () => true);
+    for (const t of ['e2e-raw-waits', 'e2e-page-errors']) expect(c, t).toContain(`tests/repo/${t}.test.ts`);
+    expect(scanTests(['src/game/scenes/board-art.ts'])).not.toContain('tests/repo/e2e-raw-waits.test.ts');
+  });
+
   it('a tools-only or docs-only change adds none', () => {
     expect(scanTests(['tools/ci/gate.ts', 'README.md'])).toEqual([]);
   });
