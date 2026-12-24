@@ -90,6 +90,8 @@ export interface PairingOptions {
   readonly agents: readonly [AgentKind, AgentKind];
   readonly seeds: number;
   readonly seed: number;
+  /** First seed index played (default 0): a chunk of a larger run plays exactly the matches `seedFrom .. seedFrom + seeds - 1` of it. */
+  readonly seedFrom?: number;
   readonly level: number;
   readonly difficulty: number;
   readonly maxTicks?: number;
@@ -104,7 +106,8 @@ export interface PairingOptions {
 
 export function runPairing(o: PairingOptions): { summary: PairingSummary; results: MatchResult[] } {
   const results: MatchResult[] = [];
-  for (let i = 0; i < o.seeds; i++) {
+  const from = o.seedFrom ?? 0;
+  for (let i = from; i < from + o.seeds; i++) {
     results.push(
       runMatch({
         raceA: o.a,
@@ -156,6 +159,9 @@ export interface TournamentSummary {
   readonly styleMatrix?: StyleSummary;
 }
 
+/** The counts of a pairing that the tournament totals are built from (they add up across seed chunks). */
+export type PairCounts = Pick<PairingSummary, 'a' | 'b' | 'matches' | 'winsA' | 'winsB' | 'draws' | 'endReasons'>;
+
 export function runTournament(
   o: Omit<PairingOptions, 'a' | 'b'>,
   races: readonly string[] = RACES,
@@ -167,6 +173,16 @@ export function runTournament(
       pairs.push(runPairing({ ...o, races, a: races[i] ?? '', b: races[j] ?? '' }).summary);
     }
   }
+  return aggregateTournament(pairs, races, o, withStyle);
+}
+
+/** Totals of the played pairings: ranking, element matrix and (asked for) the style report. Pure: needs only the counts. */
+export function aggregateTournament<P extends PairCounts>(
+  pairs: readonly P[],
+  races: readonly string[],
+  o: Pick<PairingOptions, 'seeds' | 'teamSize'>,
+  withStyle: boolean,
+): Omit<TournamentSummary, 'pairs'> & { readonly pairs: readonly P[] } {
   const score = new Map<string, { games: number; score: number }>(races.map((r) => [r, { games: 0, score: 0 }]));
   const els = MATRIX_ELEMENTS;
   const acc = els.map(() => els.map(() => ({ games: 0, score: 0 })));
