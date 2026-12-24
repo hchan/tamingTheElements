@@ -16,7 +16,7 @@ export const VS_CURSORS_CLASS = 'vsCursors';
 
 /** The part of the picker state the renderers read. */
 export interface RenderView {
-  readonly o: { readonly sides: readonly [readonly string[], readonly string[]]; readonly rowId?: (name: string) => string };
+  readonly o: { readonly sides: readonly [readonly string[], readonly string[]]; readonly rowId?: (name: string) => string; readonly difficulty?: (side: SideIx) => number };
   readonly teams: readonly [model.Team, model.Team];
   readonly cursor: readonly [number, number];
   readonly aim: SideIx;
@@ -49,7 +49,7 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
         id: hero,
         name: shortName(hero),
         element: getCharacter(hero).element,
-        stats: `HP ${String(heroLife(hero, size))} · Spd ${String(getCharacter(hero).speed)}`,
+        stats: `HP ${String(heroLife(hero, size, c.o.difficulty?.(s) ?? 1))} · Spd ${String(getCharacter(hero).speed)}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
         assist: assistLabel(hero),
