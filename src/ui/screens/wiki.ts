@@ -7,24 +7,26 @@ import type { Screen } from './screen';
 /** Advantage factor: attacker damage x1.25, defender damage taken /1.25. */
 export const ELEMENT_FACTOR = 1.25;
 
-function pct(): number {
-  return Math.round((ELEMENT_FACTOR - 1) * 100);
-}
+/** Extra damage as a percentage: x1.25 is 25% more. */
+const MORE_PCT = Math.round((ELEMENT_FACTOR - 1) * 100);
+/** Lost damage as a percentage: /1.25 is 20% less, not 25% (the legacy text said 25, KNOWN-BUGS element-text-percent). */
+const LESS_PCT = Math.round((1 - 1 / ELEMENT_FACTOR) * 100);
 
 /** The element that beats `e` (its weakness), or undefined for void. */
 function weakness(e: Element): Element | undefined {
   return ELEMENTS.find((x) => BEATS[x] === e);
 }
 
-/** Mirrors legacy getElementalTypeDescription; empty for void (neutral both ways). */
+/** The legacy getElementalTypeDescription wording with true figures; empty for void (neutral both ways). */
 export function elementDescription(e: Element): string {
   const strong = BEATS[e];
   const weak = weakness(e);
   if (strong === undefined || weak === undefined) return '';
-  const n = String(pct());
+  const more = String(MORE_PCT);
+  const less = String(LESS_PCT);
   return (
-    `${cap(e)} elementals will do ${n}% more damage and take ${n}% less damage from ${cap(strong)} elementals.  ` +
-    `However, they will do ${n}% less damage and take ${n}% more damage from ${cap(weak)} elementals.`
+    `${cap(e)} elementals will do ${more}% more damage and take ${less}% less damage from ${cap(strong)} elementals.  ` +
+    `However, they will do ${less}% less damage and take ${more}% more damage from ${cap(weak)} elementals.`
   );
 }
 

@@ -18,3 +18,12 @@ export {
   ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_DAMAGE_PM, ELEMENTAL_NAMES, ELEMENTAL_SPEED_PM, ELEMENTAL_TICKS, GUARD_CHIP_PM,
   PARRY_TICKS, SNAG_COOLDOWN_TICKS, SNAG_ROOT_TICKS, SUPER_COST, WEATHER_COOLDOWN_TICKS, WEATHER_PM,
 } from './data/arcade';
+/** What the hero panel (lazy) reads to say a move's real damage, cooldown and what a hit leaves behind. */
+export { arcadeHitAmount } from './sim/systems/arcade/hit';
+export { PARTNER_MEND_PM, riderTable } from './sim/systems/arcade/over-time';
+export { cooldownTicksFor } from './sim/arcade-numbers';
+export { WOUND_PULSE_TICKS } from './sim/systems/arcade/wound';
+export {
+  BLEED_ENABLED, FREEZE_STUN_TICKS, HIT_STUN_OVERRIDE, HOT_ENABLED, HOT_PARTNER_ENABLED, MELEE_HOT_ENABLED, OT_HEAL_INSTANT_PM, OT_SPECS,
+  OT_VENOM_HEAL_PM, OtKind, STATIC_ENABLED,
+} from './data/arcade';

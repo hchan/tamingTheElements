@@ -93,11 +93,37 @@ const DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(ALL_ABILITIE
 /** Milliseconds as a short word: 0.6 s, 15 s. */
 const secsFromMs = (ms: number): string => `${String(Math.round(ms / 100) / 10)} s`;
 
-/** One plain line saying what an ability does, from its data: damage, duration, cooldown and the data's own effect note. */
-export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
+/**
+ * What a move really does, where the raw data differs from a match (size, race and Arcade numbers, hit riders). The lazy
+ * `hero-facts.ts` reads these from the sim for every panel a player sees; this module is in the menu chunk and stays sim-free.
+ */
+export interface AbilityFacts {
+  /** Health one hit removes from a foe of the hero's own element. */
+  readonly damage?: number;
+  readonly cooldownSecs: number;
+  /** Says what the move does in place of the line built from the kind and data (Tornado, heals and the like). */
+  readonly lead?: string;
+  /** Sentences for what a landed hit leaves behind (burn, mending). */
+  readonly extra: readonly string[];
+}
+
+/** A hero's numbers as a match has them: walk speed and each move's facts. */
+export interface HeroFacts {
+  readonly speed: number;
+  readonly ability: (def: AbilityDef | AbilityDefB) => AbilityFacts;
+}
+
+/** A melee move by how far it gets: a lunge carries the hero, a long flat box reaches out, the rest must be up close. */
+function meleeWords(x: Partial<AbilityDefB>): string {
+  if ((x.lungePx ?? 0) > 0) return 'Lunging strike';
+  return (x.w ?? 0) >= 130 && (x.h ?? 0) <= 40 ? 'Long-reach strike' : 'Close strike';
+}
+
+/** The line's opening, from the kind and the data: damage, speed change, damage cut, duration and the data's own note. */
+function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): string {
   const x = def as Partial<AbilityDefB>;
   const d = describeAbility(def, 0);
-  const dmg = d.damage !== undefined && d.damage > 0 ? String(d.damage) : undefined;
+  const dmg = damage !== undefined && damage > 0 ? String(damage) : undefined;
   const parts: string[] = [];
   switch (def.kind) {
     case 'range':
@@ -106,9 +132,11 @@ export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
     case 'omni':
       parts.push(dmg ? `Fires every way for ${dmg} damage each` : 'Fires every way');
       break;
-    case 'melee':
-      parts.push(dmg ? `Close strike for ${dmg} damage` : 'Close-range strike');
+    case 'melee': {
+      const strike = meleeWords(x);
+      parts.push(dmg ? `${strike} for ${dmg} damage` : strike);
       break;
+    }
     case 'debuff':
       parts.push(dmg ? `Hits for ${dmg} damage and weakens the foe` : 'Weakens the foe');
       break;
@@ -126,12 +154,18 @@ export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
   }
   if (x.damageDecreasePercentage !== undefined) parts.push(`${String(x.damageDecreasePercentage)}% less damage taken`);
   if (def.durationMs !== undefined) parts.push(`lasts ${secsFromMs(def.durationMs)}`);
-  let line = parts.join(', ');
+  const line = parts.join(', ');
   const note = d.additional;
-  if (note !== undefined && note !== '') line += `. ${cap(note)}`;
-  line = line.replace(/\.?$/, '.');
-  const falloff = String(def.id) === 'fire-blast' ? ` ${FIRE_BLAST_FALLOFF}` : '';
-  return `${line}${falloff} Cooldown ${secsFromMs(def.cooldownMs)}.`;
+  return note !== undefined && note !== '' ? `${line}. ${cap(note)}` : line;
+}
+
+/** One plain line saying what an ability does: from `facts` when given (what players see), else from the raw data. */
+export function describeAbilityLine(def: AbilityDef | AbilityDefB, facts?: AbilityFacts): string {
+  if (def.kind === 'capture') return SNAG_DESCRIPTION;
+  const lead = facts?.lead ?? dataLead(def, facts ? facts.damage : describeAbility(def, 0).damage);
+  const falloff = String(def.id) === 'fire-blast' ? [FIRE_BLAST_FALLOFF] : [];
+  const cooldown = facts ? `${String(facts.cooldownSecs)} s` : secsFromMs(def.cooldownMs);
+  return [lead.replace(/\.?$/, '.'), ...falloff, ...(facts?.extra ?? []), `Cooldown ${cooldown}.`].join(' ');
 }
 
 interface AbilityInfo {
@@ -206,7 +240,8 @@ export function lifeSpreadHint(life: number, rosterLives: readonly number[]): 'h
   return 'average';
 }
 
-export function heroProfile(id: CharacterId, life?: number): HeroProfile {
+/** `facts` (from `heroFacts`) gives the speed and move lines a match really has; without it they are the raw data. */
+export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): HeroProfile {
   const ch = getCharacter(id);
   const snag = ARCADE_SNAG_SLOT[id];
   const abilities: AbilityInfo[] = [];
@@ -222,7 +257,7 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
       kind: isSnag ? KIND_WORDS.capture : KIND_WORDS[def.kind],
       mark: isSnag ? KIND_MARKS.capture : KIND_MARKS[def.kind],
       ...(isSnag ? {} : { sprite: def.sprite }),
-      description: isSnag ? SNAG_DESCRIPTION : describeAbilityLine(def),
+      description: isSnag ? SNAG_DESCRIPTION : describeAbilityLine(def, facts?.ability(def)),
     });
   });
   const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;
@@ -237,7 +272,7 @@ export function heroProfile(id: CharacterId, life?: number): HeroProfile {
     sprite: ch.sprite,
     stats: [
       ['Life', String(life ?? ch.maxHealth)],
-      ['Speed', String(ch.speed)],
+      ['Speed', String(facts?.speed ?? ch.speed)],
       ['Size', sizeWord(sizeOfSlug(id))],
       ['Alignment', ch.alignment],
     ],

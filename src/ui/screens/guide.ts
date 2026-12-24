@@ -146,7 +146,7 @@ function abilitySection(): HTMLElement {
 }
 
 function weatherSection(): HTMLElement {
-  const s = section('guideWeatherHeading', 'Weather', 'Fill the weather charge by walking or casting, then call the weather of your element. It covers the stage for everyone.');
+  const s = section('guideWeatherHeading', 'Weather', 'Ranged heroes fill the weather charge by casting, melee heroes by walking. When full, call your element\'s weather over the whole stage.');
   const list = el('ul', 'guideCards guideWeatherCards');
   for (const w of weatherCards()) {
     const li = el('li', `guideCard guideWeather el-${w.caster}`);
