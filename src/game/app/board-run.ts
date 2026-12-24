@@ -12,6 +12,8 @@ export interface BoardRun {
   readonly state: BoardState;
   /** Fights resolved so far; with the seed it picks each fight's match seed. */
   fights: number;
+  /** Set on a game picked up from the save (`board-save.ts`), so the Board can say so; never saved. */
+  readonly resumed?: boolean;
 }
 
 /** What the fight sim needs to start one board fight. */

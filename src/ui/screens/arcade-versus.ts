@@ -7,7 +7,7 @@ import { heroSelectBackdrop } from './hero-select-backdrop';
 import { leadBackdrop } from './select-backdrop';
 import { fightHintText, stageHintText } from './arcade-versus-hints';
 import { heroLife, raceLabel, rosterView } from './roster-view';
-import { boardToggleRow, isBoardOn, type BoardToggleSpec } from './board-toggle';
+import { boardAnnouncement, boardToggleRow, isBoardOn, type BoardToggleSpec } from './board-toggle';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
 
@@ -51,7 +51,7 @@ export interface PickValues {
   readonly stage?: string;
   /** 'even' (default), 'player-up' (You up) or 'enemy-up' (Foe up): a Versus handicap against the computer. */
   readonly handicap?: string;
-  /** The Board toggle (`boardMenu` flag on only): true plays the match as turns on a board. Absent while the flag is off. */
+  /** The Board toggle: true plays the match as turns on a board. Absent when the screen shows no toggle. */
   readonly board?: boolean;
 }
 
@@ -60,7 +60,7 @@ interface PickViewOptions {
   readonly levels: readonly { readonly value: string; readonly label: string }[];
   readonly current: PickValues;
   readonly onStart: (v: PickValues) => void;
-  /** The Board toggle to show (null or absent: none; the caller passes it only while the `boardMenu` flag is on). */
+  /** The Board toggle to show in the options grid (null or absent: none). */
   readonly boardOption?: BoardToggleSpec | null;
 }
 
@@ -127,7 +127,7 @@ function segmented(row: HTMLElement, describedBy?: string): () => void {
       const on = b.dataset['value'] === input.value;
       b.setAttribute('aria-checked', String(on));
       b.classList.toggle('vsSegmentOn', on);
-      b.disabled = input.disabled;
+      b.disabled = input.disabled || row.hasAttribute('data-locked');
       b.tabIndex = on || (!any && b === buttons[0]) ? 0 : -1;
     }
   };
@@ -163,6 +163,8 @@ const keyList = (title: string, side: 'vsP1' | 'vsP2', pick: string, keys: reado
   return box;
 };
 
+/** The option rows a board run ignores. */
+const BOARD_IGNORES = ['mode', 'size', 'level', 'handicap', 'stage'] as const;
 const HERO_NAMES = ['player', 'partner', 'partner2', 'enemy', 'enemyPartner', 'enemyPartner2'] as const;
 const SIDE_NAMES: readonly [readonly string[], readonly string[]] = [HERO_NAMES.slice(0, 3), HERO_NAMES.slice(3)];
 type Fields = Record<string, HTMLSelectElement>;
@@ -207,7 +209,9 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
   // One two-column grid (Who plays | Team, AI level | Arena) with a shared label column; the strip dissolves into it (picker-compact.css).
   const grid = el('div', 'vsOptGrid');
   grid.id = 'arcadeOptsGrid';
-  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip);
+  // The Board toggle takes the grid's free cell beside Arena, so it adds no height above the hero grid.
+  const toggle = o.boardOption ? [boardToggleRow(o.boardOption, o.current.board === true)] : [];
+  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip, ...toggle);
   return [grid];
 }
 
@@ -328,8 +332,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   });
   const { hints, stageHint, teamHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');
-  const toggle = o.boardOption ? boardToggleRow(o.boardOption, o.current.board === true) : null;
-  set.append(legend, ...optionsStrip(o, refreshers), ...(toggle ? [toggle] : []), ...heroSelects(o), roster.node, hints);
+  set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
   });
@@ -341,9 +344,17 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   const more = markMoreBelow(scroll);
   const sync = (): void => {
     const { size } = syncFields(form, f);
-    hint.hidden = f['mode']?.value !== 'local';
-    intro.textContent = f['mode']?.value === 'local' ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
-    teamHint.hidden = size === '1';
+    // A board run draws both teams and the computer plays the other side: every choice it ignores is off while the toggle is ticked.
+    const board = isBoardOn(form, o.boardOption) === true;
+    for (const n of BOARD_IGNORES) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board);
+    roster.setLocked(board);
+    random.disabled = board;
+    const local = !board && f['mode']?.value === 'local';
+    hint.hidden = !local;
+    intro.textContent = local ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
+    hints.hidden = board;
+    teamHint.hidden = board || size === '1';
+    stageHint.hidden = board;
     leadBackdrop(page, f['player']?.value ?? '');
     heroSelectBackdrop(page, f['player']?.value ?? ''); // the hero splash group wins over the team one
     // qa-r124 new 1: say so when the arena is the one kept from the last visit.
@@ -351,9 +362,11 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     for (const r of refreshers) r();
     roster.refresh();
     const empty = roster.empties();
-    start.disabled = empty > 0;
-    fightHint.hidden = empty === 0;
-    fightHint.textContent = fightHintText(empty);
+    start.disabled = !board && empty > 0;
+    start.textContent = board ? 'Start' : 'Fight!';
+    jump.textContent = board ? 'Jump to Start' : 'Jump to Fight';
+    fightHint.hidden = board || empty === 0;
+    fightHint.textContent = board ? '' : fightHintText(empty);
     more();
   };
   sync();
@@ -363,12 +376,13 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     // A hero chosen through its (hidden) pulldown counts as picked.
     if (e.target instanceof HTMLSelectElement && (HERO_NAMES as readonly string[]).includes(e.target.name)) roster.confirm(e.target.name);
     sync();
+    if (o.boardOption && e.target instanceof HTMLInputElement && e.target.id === o.boardOption.id) roster.announce(boardAnnouncement(o.boardOption, e.target.checked));
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();
-    if (roster.empties() > 0) return;
-    const values = Object.fromEntries(new FormData(form)) as unknown as PickValues;
     const board = isBoardOn(form, o.boardOption);
+    if (board !== true && roster.empties() > 0) return;
+    const values = Object.fromEntries(new FormData(form)) as unknown as PickValues;
     o.onStart(board === undefined ? values : { ...values, board });
   });
   page.append(form);

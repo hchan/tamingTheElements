@@ -3,8 +3,9 @@ export class BoardKeys {
   readonly held = new Set<string>();
   private pressed: string[] = [];
 
-  down(code: string): void {
-    if (!this.held.has(code)) this.pressed.push(code);
+  /** `repeat` (the OS auto-repeat) only keeps the key held: after a blur dropped it, it is still not a new press. */
+  down(code: string, repeat = false): void {
+    if (!repeat && !this.held.has(code)) this.pressed.push(code);
     this.held.add(code);
   }
 

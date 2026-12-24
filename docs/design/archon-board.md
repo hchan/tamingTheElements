@@ -39,6 +39,29 @@ Cursor model, no pointer needed (pointer may be added later, never required):
 | Cancel | Escape | B |
 | Show reach of the piece under the cursor | R | Y |
 | Concede (confirm twice) | Backspace | Select |
+| Leave for the menu | Escape with nothing selected | none |
+
+Rules for presses:
+
+- Escape with a piece selected only drops the selection. It does not leave during the split flash, while a fight is pending, or while
+  a result card is up; a fight keeps its own pause menu.
+- Concede: the first press only asks ("Press Backspace again to give up.", or Select on a pad). A second separate press within
+  4 seconds gives up; any other action, or the 4 seconds running out, drops the question.
+- A key auto-repeat never counts as a press (a held direction still steps), and neither does a button held through a fight.
+- The press that closes a result card does nothing else.
+
+## Fight card, end card and saving
+
+- After a fight the card names the winner, the stage, who is out and the health left; a key closes it after 0.3 s, or it closes by
+  itself after about 8 s. The caption and live region say "Durrok beats Lavax, 82 health left."
+- The end of a game (wipe, Nexus, round limit, give up) shows a card with who won and why, after the fight card if a fight ended it.
+  Enter, Space or A starts a new game on a new seed; Escape or B goes to the menu. It never closes by itself, ignores the first 0.3 s
+  and every other key, and the press that ended the game chooses nothing. A round-limit tie is about each team's total health.
+- Saving (`src/game/app/board-save.ts`): after every completed move by either side and before a fight, so leaving mid-fight returns
+  to the board before that contest, same side to play, same fight seed. A finished or conceded game is forgotten.
+- Starting the Board from Versus resumes a saved unfinished game and says the round and whose turn it is; a finished or unreadable
+  save counts as none. Test builds: an explicit `?seed=` never reads the save (it does write it), and `?ff=boardDemo` always starts
+  a new game. Storage that is missing or refuses never stops play.
 
 Legal destination squares are outlined (shape plus colour, not colour alone). The cursor never lands off the board and skips nothing
 focusable. Every action has a live-region announcer line ("Kindrel, fire, 3 reach. Move to row 4, column 5: water square, enemy
@@ -88,7 +111,7 @@ fight reward, not a board piece).
 | C | App state: run, save key, resume, fight hand-over (start match, read result) | app | `src/game/app` | DOM test: reload resumes; a fight result updates board health | built: [archon-board-slice-c](../../ideas/done/archon-board-slice-c.md) |
 | D | Board screen: grid, bands, cursor, keyboard and pad, announcer lines | view | `src/game` | Unit for cursor and focus; e2e shot of the board on all four bands | built: [board-scene-slice-d-verified](../../ideas/done/board-scene-slice-d-verified.md) |
 | E | Fight bridge: split flash, stage per band, Nexus Void fight, result card back to the board | view and app | `src/game` | e2e: one full move-to-fight round trip | built: [archon-board-result-card-slice-e](../../ideas/done/archon-board-result-card-slice-e.md) |
-| F | Versus entry and World Tour option (menu toggle, no mode words) | app | `src/game/app` | DOM test pins the allowed words; repo test for banned words | built: [board-menu-toggle-ui](../../ideas/done/board-menu-toggle-ui.md) (menu placement owner-gated) |
+| F | Versus entry (menu toggle, no mode words; no World Tour option, a board run does not use the tour ladder) | app | `src/game/app` | DOM test pins the allowed words; repo test for banned words | built and live: [board-menu-toggle-ui](../../ideas/done/board-menu-toggle-ui.md), [board-menu-go-live-1224](../../ideas/done/board-menu-go-live-1224.md) |
 | G | Board AI (the separate idea `archon-board-ai`) | core | board folder | Never-illegal-move property test | built: [archon-board-ai](../../ideas/done/archon-board-ai.md) |
 | H | Power points (the idea above) | core and view | board folder, `src/game` | Unit plus shot | built: [archon-power-points-model](../../ideas/done/archon-power-points-model.md), [archon-power-points-turn-wire](../../ideas/done/archon-power-points-turn-wire.md) |
 | I | Online turns | netcode | protocol docs first | Own design pass; out of scope here | open |

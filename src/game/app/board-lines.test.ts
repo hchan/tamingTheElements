@@ -10,6 +10,9 @@ function allEvents(): BoardLineEvent[] {
   for (const winner of [0, 1] as const) {
     for (const endedBy of ['wipe', 'nexus', 'cap'] as const) out.push({ kind: 'win', endedBy, winner });
   }
+  for (const yours of [true, false]) out.push({ kind: 'resumed', round: 4, yours });
+  for (const h of BOARD_ROSTER) out.push({ kind: 'fight-won', winner: h.id, loser: 'pax', health: 12 });
+  out.push({ kind: 'tie' });
   for (const band of BANDS) {
     out.push({ kind: 'cursor', band });
     for (const h of BOARD_ROSTER) {
@@ -50,6 +53,19 @@ describe('boardLine', () => {
     expect(boardLine({ kind: 'win', endedBy: 'wipe', winner: 0 })).toBe('Player one wins by wiping out the other team.');
     expect(boardLine({ kind: 'win', endedBy: 'nexus', winner: 1 })).toBe('Player two wins by holding the Nexus.');
     expect(boardLine({ kind: 'win', endedBy: 'cap', winner: 0 })).toBe('Player one wins at the round limit.');
+  });
+
+  it('names who won a fight and the health left, rounded up', () => {
+    expect(boardLine({ kind: 'fight-won', winner: 'durrok', loser: 'lavax', health: 81.2 })).toBe('Durrok beats Lavax, 82 health left.');
+  });
+
+  it('greets a resumed game with the round and whose turn it is', () => {
+    expect(boardLine({ kind: 'resumed', round: 4, yours: true })).toBe('Game resumed, round 4. Your turn.');
+    expect(boardLine({ kind: 'resumed', round: 9, yours: false })).toBe("Game resumed, round 9. The computer's turn.");
+  });
+
+  it('says a tie is about the teams, not two heroes', () => {
+    expect(boardLine({ kind: 'tie' })).toBe('Draw at the round limit, both teams have equal total health.');
   });
 
   it('names the conceding side and the winner', () => {

@@ -17,7 +17,7 @@ test('board result card shows after a resolved contest', async ({ page }, info) 
   await waitFor(page, 'the Board test hook', 'window.__TTE__?.board !== undefined');
   await page.evaluate(raf2);
   const before = await canvas.screenshot();
-  const started = await page.evaluate('window.__TTE__.board.contest(true, 37, 0)');
+  const started = await page.evaluate('window.__TTE__.board.contest(true)');
   expect(started).toBe(true);
   await page.evaluate(raf2);
   mkdirSync(DIR, { recursive: true });
@@ -39,7 +39,7 @@ async function openBoard(page: import('@playwright/test').Page): Promise<import(
 // Doubt 1 (ideas/done/archon-board-input-and-announcer-checks.md): a tap shorter than one frame must still dismiss the card.
 test('board result card closes on a key tap shorter than one frame', async ({ page }) => {
   const canvas = await openBoard(page);
-  expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
+  expect(await page.evaluate('window.__TTE__.board.contest(true)')).toBe(true);
   await page.evaluate(raf2);
   const withCard = await canvas.screenshot();
   // keydown and keyup in one synchronous task: the key is never held across a frame. Taps before the card's
@@ -63,10 +63,10 @@ test('board result card closes on a key tap shorter than one frame', async ({ pa
 // Doubt 2: a second announcer line inside the gap is queued; the scene must flush it.
 test('board announcer line queued inside the gap is spoken later', async ({ page }) => {
   await openBoard(page);
-  expect(await page.evaluate('window.__TTE__.board.contest(true, 37, 0)')).toBe(true);
+  expect(await page.evaluate('window.__TTE__.board.contest(true)')).toBe(true);
   await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 2000, message: 'live region speaks the contest result' }).not.toBe('');
   const first = await page.locator('#liveRegion').textContent();
-  expect(await page.evaluate('window.__TTE__.board.contest(false, 0, 20)')).toBe(true);
+  expect(await page.evaluate('window.__TTE__.board.contest(false)')).toBe(true);
   await expect.poll(async () => page.locator('#liveRegion').textContent(), { timeout: 4000, message: 'live region updates for the next contest' }).not.toBe(first);
   await page.evaluate('window.__TTE__.settled()');
 });

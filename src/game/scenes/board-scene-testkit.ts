@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { Board } from './Board';
 import type { BoardFightResult } from './board-fight-runner';
 import type { BoardRun } from '../app/board-run';
-import { legalMoves, type Piece } from '../../core';
+import { inBounds, legalMoves, pieceAt, type Piece } from '../../core';
 
 /** Chainable Text stand-in: the Board and its piece tokens call these setters. */
 const chain = <T extends object>(o: T): T => { for (const k of ['setOrigin', 'setDepth', 'setColor', 'setPosition', 'setVisible', 'setFontSize', 'setWordWrapWidth']) (o as Record<string, unknown>)[k] = () => o; return o; };
@@ -55,7 +55,7 @@ export function make({ art = false } = {}) {
   const events = { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit };
   Object.assign(scene, { add: { graphics, text: addText, image: addImage }, textures, input: { keyboard }, events, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
-  const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
+  const press = (code: string, repeat = false): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string; repeat: boolean }) => void)({ code, repeat }); };
   const release = (code: string): void => { for (const fn of handlers.get('keyup') ?? []) (fn as (e: { code: string }) => void)({ code }); };
   return { scene, gfx, listeners, emit, events, images, extra, press, release, cardText, addText, defaultRunner };
 }
@@ -64,9 +64,12 @@ export function make({ art = false } = {}) {
 export function contestFor(run: BoardRun): { piece: Piece; targets: ReturnType<typeof legalMoves> } {
   const piece = run.state.pieces.find((p) => p.side === run.state.turn) as Piece;
   const enemy = run.state.pieces.find((p) => p.side !== run.state.turn) as Piece;
-  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 0], [0, -1]] as const) {
-    enemy.x = piece.x + dx;
-    enemy.y = piece.y + dy;
+  for (const [dx, dy] of [[1, 0], [1, 1], [0, 1], [-1, 0], [0, -1]] as const) {
+    const [x, y] = [piece.x + dx, piece.y + dy];
+    // Only an empty square on the board: a saved game with two pieces on one square is rejected.
+    if (!inBounds(x, y) || pieceAt(run.state, x, y) !== undefined) continue;
+    enemy.x = x;
+    enemy.y = y;
     const targets = legalMoves(run.state).filter((l) => l.pieceId === piece.id && l.targetId === enemy.id);
     if (targets.length > 0) return { piece, targets };
   }
