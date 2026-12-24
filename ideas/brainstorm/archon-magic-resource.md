@@ -11,8 +11,6 @@ Source of the idea: Archon II. A slow-regenerating magic pool for spells (heal, 
 
 Progress: slice M1 (data + pure math) has landed: `src/core/data/arcade-magic.ts`, `src/core/sim/systems/arcade/magic-math.ts` (archon-magic-data-math).
 
-M8 (Help lines, dark) built: `MAGIC_ROWS` in `src/ui/screens/help-controls.ts`, shown only while `withMagic` is on (magic-help-orbs-line-dark-1223).
-
 M2a: built on branch worktree-agent-a7cd0ec64d1f22299 (SIM_VERSION 168): dark `withMagic` flag, `ArcadeT.magic` (ARCADE_T 27), Arcade goldens re-recorded with inputs and events unchanged. M2b built (regen + reset, `systems/arcade/magic.ts`, slice M2b built). M3 (spend gates) built (slice M3 built): self and partner Cleanse, Ember/Gale/Stoneskin and bench Heal pay via `trySpell` under `withMagic`; water's elemental stays free until M4. M4 (Freeze) built (slice M4 built): `systems/arcade/spell-freeze.ts`, water + `withMagic` casts Freeze in `elemental.ts` (2000 orbs-worth, lock 500, 40-tick root written like `snagHit`; refusals spend nothing). M5 (Remove) built (slice M5 built): `systems/arcade/spell-remove.ts`, void + `withMagic` casts Remove in `elemental.ts` (1000, lock 100, nearest foe trap entry within REMOVE_RANGE Manhattan, ties to the lowest index; refusal spends nothing, press kept). Next: M7.
 
 ## M10c result (2026-12-19, coordinator-run, 2v2 arcade scripted, 256 seeds)
@@ -46,12 +44,6 @@ Next: retune Ember to cost 1000 (lock stays 750), `MAGIC_SPELLS[Ember]` in `src/
 Verdict: pax is fixed (-1.7, was -5.8). Bar (no hero beyond 5.0 pp) missed by 0.1 pp, by fiara alone; the 1220 re-measure had fiara at -5.5, so the fiara drop is stable across two builds, about 3 noise widths (noise about 1.7 pp). Technically NO GO, but only marginally.
 Next: fiara-specific look (which spell hurts fiara; Ember/Cleanse lock are the candidates) or a second seed block (seed 6000) to confirm before any retune. No flag flip.
 
-## Ember retune result (2026-12-23, magic-ember-retune-1223)
-
-Change: `MAGIC_SPELLS[Ember]` cost 2000 -> 1000 (lock stays 750). Dark data only: no SIM_VERSION bump, goldens and baselines unchanged (the golden, replay, arcade-match and arcade-magic-golden tests pass untouched; `withMagic` is off everywhere they run). Two tests pinned the old cost and were updated (`magic-math.test.ts`, `magic-read.test.ts` elemIn 1000 -> 500); `magic-spells.test.ts` pins `{ cost: 1000, lockTicks: 750 }` and fails on the old value.
-Measurement (not 256 seeds: 128, for the 60 min wall budget): 2v2 arcade scripted vs scripted tournament, `TTE_SIM_FLAGS=withMagic` on vs off, SIM 174, 128 seeds per pairing from seed 5000 (16 chunks of 8), 8448 matches per variant, 1408 games per hero per variant. Win-rate pp, on minus off: pax -2.6, cyclonius -2.5, echo -1.8, rokcore -1.4, ishimi -0.8, fiara -0.4, sindarosa +0.5, treenoc +0.9, morblass +0.9, lavax +1.6, curomo +2.2, wispera +3.4. Max |d| 3.4 (wispera). Noise at 128 seeds is about 2.4 pp.
-Verdict: GO for M11 on the 5.0 pp bar (fiara -5.1 -> -0.4; no fire hero gains, lavax +1.6). Next: M11 flag flip decision (owner/coordinator); a 256-seed confirm is optional.
-
 ## Fiara second seed block (2026-12-23, magic-fiara-seed6000-1223)
 
 Measurement (no code change). Same wrapper form as the Fiara diagnosis (rebuilt as `.scratch/f/fiara.ts`, the old file was gone; same `MAGIC_SPELLS` mutation and `withMagic` flag), 2v2 arcade scripted, SIM 174, fiara vs each of the 11 other races, 128 seeds per pair from seed 6000 (two 64-seed halves, 6000 and 6064; sides swap on odd seeds) = 1408 games per variant. Fiara win% (a draw counts half); delta vs off in pp; "5000 delta" is the diagnosis block (same 1408-game size), combined is the mean of the two equal blocks.
@@ -70,8 +62,13 @@ Measurement (no code change). Same wrapper form as the Fiara diagnosis (rebuilt 
 Verdict: drop confirmed. Both blocks are past the 5.0 pp bar for shipped magic on (-5.2 at 5000 within noise of the bar, -7.6 at 6000; combined -6.4; SE about 1.3 pp per 1408-game arm, about 0.9 combined). The cause also replicates: Ember cost is the driver (cost 2000 stays at -7.0 with a free lock; cost 1000 / lock 750 gives -0.7 and -0.1; cost 0 gives a gain), Cleanse is a minor contributor (free Cleanse recovers about 3 pp at 6000 but 4.5 pp combined drop remains).
 Next: retune Ember to cost 1000, lock 750 as proposed in the diagnosis (SIM_VERSION bump, goldens), then the 256-seed tournament check.
 
+Progress: tester cheat `magicFull` / `magicEmpty` landed (magic-fill-cheat-1223; src/core/tester/cheats.ts, panel buttons) so the M11 go-live screenshot of full orbs and a Freeze can be scripted.
+M8 (Help lines, dark) built: `MAGIC_ROWS` in `src/ui/screens/help-controls.ts`, shown only while `withMagic` is on (magic-help-orbs-line-dark-1223).
+## Ember retune result (2026-12-23, magic-ember-retune-1223)
+Change: `MAGIC_SPELLS[Ember]` cost 2000 -> 1000 (lock stays 750). Dark data only: no SIM_VERSION bump, goldens and baselines unchanged (the golden, replay, arcade-match and arcade-magic-golden tests pass untouched; `withMagic` is off everywhere they run). Two tests pinned the old cost and were updated (`magic-math.test.ts`, `magic-read.test.ts` elemIn 1000 -> 500); `magic-spells.test.ts` pins `{ cost: 1000, lockTicks: 750 }` and fails on the old value.
+Measurement (not 256 seeds: 128, for the 60 min wall budget): 2v2 arcade scripted vs scripted tournament, `TTE_SIM_FLAGS=withMagic` on vs off, SIM 174, 128 seeds per pairing from seed 5000 (16 chunks of 8), 8448 matches per variant, 1408 games per hero per variant. Win-rate pp, on minus off: pax -2.6, cyclonius -2.5, echo -1.8, rokcore -1.4, ishimi -0.8, fiara -0.4, sindarosa +0.5, treenoc +0.9, morblass +0.9, lavax +1.6, curomo +2.2, wispera +3.4. Max |d| 3.4 (wispera). Noise at 128 seeds is about 2.4 pp.
+Verdict: GO for M11 on the 5.0 pp bar (fiara -5.1 -> -0.4; no fire hero gains, lavax +1.6). Next: M11 flag flip decision (owner/coordinator); a 256-seed confirm is optional.
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
-
 - Stale: the "Next" lines under the M10c re-measure and Fiara blocks ("fiara-specific look", "second seed block", "retune Ember to cost 1000") are partly done. Diagnosis (d43100177) and the seed 6000 block (3f0772c90, 521e045d8) confirmed the Fiara drop and its cause (Ember cost). The roster-wide measure of Ember cost 1000 / lock 750 is GO (285546b1b, magic-ember-retune-measure-1223; max |d| 4.4pp rokcore/lavax; rokcore, pax, cyclonius sit near 4pp).
 - Not done: `MAGIC_SPELLS[Ember]` is still `{ cost: 2000, lockTicks: 750 }` (`src/core/data/arcade-magic.ts:48`); no flag flip.
 - Real next slice: land the Ember retune (cost 1000, lock 750; SIM_VERSION bump, Arcade goldens re-recorded with that reason), then re-run the 256-seed 2v2 magic on vs off and check max |d| <= 5.0pp before M11.
