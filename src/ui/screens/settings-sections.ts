@@ -1,4 +1,4 @@
-import { fullGarrison, metaIdSource, seedSfc32, type SaveV2 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
@@ -13,9 +13,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 import { el, statusEl } from '../dom';
 
-export const TESTER_CODE_STATUS_ID = 'testerCodeStatus';
 export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
-export const UNLOCK_GARRISON_ID = 'unlockGarrison';
 
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
 export function applyA11y(save: SaveV2): void {
@@ -32,7 +30,9 @@ function download(file: { filename: string; text: string }): void {
   downloadText(file.filename, file.text);
 }
 
-const LOCAL_ONLY_NOTE = 'Gamepad buttons, volume, game speed and best scores stay on this device.';
+const LOCAL_ONLY_NOTE =
+  'Not in the export: World Tour and Board progress, best scores, volume, game speed, damage numbers, playtest recording, ' +
+  'gamepad buttons and deadzone. These stay on this device.';
 
 /**
  * Export save / Import save buttons with a status line for validation errors.
@@ -138,6 +138,7 @@ export function audioControls(): HTMLElement {
     row.append(lab, ' ', input);
     box.append(row);
   }
+  box.append(el('p', 'settingsNote', 'Press Ctrl-M in a fight to mute or unmute.'));
   return box;
 }
 
@@ -156,49 +157,6 @@ export function recordControls(): HTMLElement {
   const viewer = el('a', 'menuButton', 'Replay viewer');
   viewer.href = '#replay';
   box.append(row, viewer);
-  return box;
-}
-
-/** Tester mode (docs/TESTER-MODE.md) as one checkbox: ticking it unlocks a full garrison (every race, level 15) in a throwaway save. */
-export function testerControls(store: SaveStore): HTMLElement {
-  const box = el('div', 'settingsGroup');
-  const row = el('label', 'settingsOption');
-  const input = el('input');
-  input.type = 'checkbox';
-  input.id = UNLOCK_GARRISON_ID;
-  input.checked = tester.enabled;
-  const status = statusEl('div', 'settingsStatus');
-  status.id = TESTER_CODE_STATUS_ID;
-  input.addEventListener('change', () => {
-    if (!input.checked) {
-      tester.disable();
-      status.textContent = 'Tester mode is off.';
-      return;
-    }
-    tester.enable();
-    tester.applyFullCheat();
-    const now = Date.now();
-    const fail = (what: string): void => {
-      status.textContent = `Could not ${what} the save; the full garrison was not unlocked.`;
-    };
-    void (async () => {
-      const r = await store.load();
-      if (!r.ok) {
-        fail('load');
-        return;
-      }
-      const saved = await store.save(fullGarrison(r.value, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
-      if (!saved.ok) {
-        fail('write');
-        return;
-      }
-      status.textContent = 'Full garrison unlocked (tester mode: progress is not saved). Turn it off from the TESTER MODE badge or here.';
-    })().catch(() => {
-      fail('write');
-    });
-  });
-  row.append(input, ' Unlock full garrison (tester mode, progress not saved)');
-  box.append(row, status);
   return box;
 }
 

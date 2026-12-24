@@ -18,7 +18,7 @@ import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getRecordSetting } from '../platform/record-setting';
-import { playerOneForLocalTwo } from '../input/local-two';
+import { keysLostToPlayerTwo, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings } from '../platform/input/bindings';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
 import { requestOpenTesterPanel } from '@ui/tester/install';
@@ -75,6 +75,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     onStart,
     boardOption: BOARD_MENU_OPTION,
     p1Bindings: playerOneForLocalTwo(getBindings()),
+    p1Lost: keysLostToPlayerTwo(getBindings()),
   });
 }
 

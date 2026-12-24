@@ -15,6 +15,7 @@ import { createReplayStore } from '../platform/storage/replay-store';
 import { setBindings } from '../platform/input/bindings';
 import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
+import { finishPendingBindings } from '../platform/storage/pending-bindings';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
 import { installTestHook } from '../platform/test-hook';
@@ -58,7 +59,8 @@ async function enterPlay(app: HTMLElement): Promise<void> {
 
 /** Saved reduce-motion, high-contrast and key bindings take effect before the first screen; the OS is followed live while unset. */
 function initAccessibility(): void {
-  const save = loadSave();
+  // A key change the last page did not finish writing is applied and written now.
+  const save = finishPendingBindings(loadSave(), realStore);
   applyA11y(save);
   applyUiScale(save.displaySettings);
   decideKeysMovedNote(save.keyBindings);

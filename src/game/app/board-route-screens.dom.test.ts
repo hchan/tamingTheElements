@@ -66,6 +66,15 @@ describe('Versus start routing', () => {
     expect(host.querySelector<HTMLInputElement>('#boardToggle')?.checked).toBe(false);
   });
 
+  // The Tab order the browser walks (tests/e2e/arcade-tag.spec.ts): a new control among the options shows up here first.
+  it('puts the Board tick box after the option groups and before the roster', () => {
+    mountVersus();
+    const ids = [...host.querySelectorAll<HTMLElement>('select, input[type=checkbox], button')].map((e) => e.id).filter(Boolean);
+    const heroPulldowns = ['arcadePlayer', 'arcadePartner', 'arcadePartner2', 'arcadeEnemy', 'arcadeEnemyPartner', 'arcadeEnemyPartner2']; // out of the Tab order
+    expect(ids.slice(ids.indexOf('arcadeSize'), ids.indexOf('roster-player') + 1).filter((id) => !heroPulldowns.includes(id)))
+      .toEqual(['arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage', 'boardToggle', 'roster-player']);
+  });
+
   it('ticked Board starts the Board, not the fight', () => {
     mountVersus();
     tickBoard(true);

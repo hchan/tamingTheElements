@@ -37,7 +37,6 @@ describe('docs/TESTER-MODE.md claims', () => {
       'Turn tester mode off',
       'Add every race to the garrison',
       'Full cheat',
-      'Unlock full garrison',
       'Instant swap',
       'God mode',
       'Keep cheat progress',

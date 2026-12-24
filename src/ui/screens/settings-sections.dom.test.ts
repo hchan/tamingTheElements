@@ -36,7 +36,7 @@ describe('section()', () => {
 });
 
 // Moved from the settings-sections e2e: the rendered Settings screen groups its fields under these headings,
-// Audio/Controls/Display start open and Advanced (cheats, garrison unlock) starts collapsed.
+// Audio/Controls/Display start open and Advanced (cheats, save export) starts collapsed.
 describe('rendered Settings screen sections', () => {
   const store: SaveStore = {
     load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
@@ -65,7 +65,7 @@ describe('rendered Settings screen sections', () => {
     expect(title('settingsDisplay')).toBe('Display');
     expect(title('settingsAdvanced')).toBe('Advanced');
     expect([open('settingsAudio'), open('settingsControls'), open('settingsDisplay'), open('settingsAdvanced')]).toEqual([true, true, true, false]);
-    expect(root.querySelector('#settingsAdvanced')?.contains(root.querySelector(`#${sections.UNLOCK_GARRISON_ID}`))).toBe(true);
+    expect(root.querySelector('#settingsAdvanced')?.contains(root.querySelector('#cheatsMenu'))).toBe(true);
   });
 });
 

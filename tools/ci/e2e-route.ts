@@ -12,6 +12,7 @@
  * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_SEC (0: a down PC is exit 94 at once; N waits up to N s), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
  * --pc-status --pc-fallback <p> --pc-only. PC only is the default (owner 2026-12-01; `--pc-only` or TTE_E2E_PC_ONLY=1 say it explicitly; only TTE_ALLOW_MAC_E2E=1 lifts it): never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
+ * `-h`/`--help` prints the usage (e2e-route-usage.ts) and exits 0; a flag neither the router nor Playwright knows is exit 98, never submitted.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 99 a green PC run tested another sha than the worktree HEAD, or recorded no sha at all (not proof), 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane, sha <7>, <local ISO time>) -> exit N` or `e2e ran on: Mac (fallback: <reason>, sha <7>, <time>) -> exit N`;
@@ -37,6 +38,7 @@ import { queueClient } from '../gpu-queue/client';
 import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { missingLineSpecs } from './e2e-route-spec-line';
 import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from './e2e-route-lanes';
+import { SHORT_BUSY_WAIT_SEC, unknownFlags, USAGE, wantsHelp } from './e2e-route-usage';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
@@ -183,8 +185,6 @@ export function policyOf(p: Parsed, env: Env): Policy {
 /** After these PC exits the call is over; no fresh probe is needed. */
 const RETRY_89_SEC = 300;
 const RETRY_89_SLICE_SEC = 30;
-/** Short lane, PC only: seconds to wait for jobs ahead before giving up with exit 95 (TTE_E2E_SHORT_BUSY_WAIT_SEC). */
-const SHORT_BUSY_WAIT_SEC = 1200;
 const FINAL_EXITS = [0, 1, 2, 124, 130];
 
 /**
@@ -380,8 +380,15 @@ export function lateSubmitWarning(lane: string, kind: string, now: Date, estMin:
 }
 
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
+  // Before everything else: `--help` once reached Playwright and submitted a full run.
+  if (wantsHelp(argv)) {
+    process.stdout.write(USAGE);
+    return 0;
+  }
   try {
     const p = parseArgs(argv);
+    const unknown = unknownFlags(p.kind, p.rest);
+    if (unknown.length) throw new LineFilterError(`unknown flag ${unknown.join(' ')}: nothing submitted, see --help (exit ${String(LINE_FILTER_EXIT)})`);
     const gone = missingLineSpecs(p.rest, cwd);
     if (gone.length) throw new LineFilterError(`spec file not found for ${gone.join(' ')} (a :LINE suffix needs an existing spec file; exit ${String(LINE_FILTER_EXIT)})`);
     const jobEnv = callerJobEnv(env);
@@ -461,7 +468,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
 
 if (process.argv[1]?.endsWith('e2e-route.ts')) {
   // Register for the stop hook (a waiting builder counts as running); removed on every exit path.
-  const unregister = registerBgjob(process.cwd(), process.pid, process.env);
+  const unregister = wantsHelp(process.argv.slice(2)) ? () => undefined : registerBgjob(process.cwd(), process.pid, process.env);
   process.on('exit', unregister);
   void main(process.argv.slice(2)).then((c) => process.exit(c), (e: unknown) => {
     process.stderr.write(`${redact((e as Error).message)}\n`);

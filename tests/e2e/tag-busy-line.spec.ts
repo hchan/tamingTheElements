@@ -11,8 +11,8 @@ const BUSY_LINE = "Can't tag right now";
 
 /**
  * Steps `n` live ticks, lets the view's per-frame update arm the busy line, and reads it in the SAME page callback. The line
- * lives on the scene's wall clock (NOTICE_MS = 1600), so reading it in a later round trip raced a loaded runner: a stalled
- * frame or a slow protocol hop let it expire (nightly d8d6dd8: received ""). Phaser's loop rAF is registered first, so one
+ * holds while the driver is stepped by hand (docs/TESTING.md); it once ran on the wall clock (nightly d8d6dd8: received "").
+ * Phaser's loop rAF is registered first, so one
  * rAF callback of ours runs after that frame's update, with the line freshly shown.
  */
 const stepThenRead = (page: Page, n: number): Promise<string> =>
@@ -43,5 +43,8 @@ test('a Tag pressed in the same tick as a Charge is refused as busy and says so'
   await page.keyboard.up('KeyH');
   expect(await notice(page)).toBe(''); // armed, not yet shown: the grace runs in game ticks
   expect(await stepThenRead(page, 8)).toBe(BUSY_LINE);
+  // A slow frame longer than the line's 1.6 s: it holds with the other effects while the driver is stepped (nightly 33db132).
+  await run(page, `new Promise((r) => { const t = performance.now(); while (performance.now() - t < 1700); requestAnimationFrame(() => requestAnimationFrame(r)); })`);
+  expect(await notice(page)).toBe(BUSY_LINE);
   expect(errors).toEqual([]);
 });

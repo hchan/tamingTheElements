@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaybackStatus } from '../scenes/launch';
-import { describeAnnouncement, describeStatus, formatReplayClock } from './replay-viewer';
+import { describeAnnouncement, describeProgress, formatReplayClock } from './replay-viewer';
 
 const at = (tick: number, over: Partial<PlaybackStatus> = {}): PlaybackStatus => ({
   tick,
@@ -14,7 +14,7 @@ const at = (tick: number, over: Partial<PlaybackStatus> = {}): PlaybackStatus =>
 describe('replay viewer announcements', () => {
   it('does not change while only the tick advances', () => {
     expect(describeAnnouncement(at(1))).toBe(describeAnnouncement(at(2)));
-    expect(describeStatus(at(1))).not.toBe(describeStatus(at(2)));
+    expect(describeProgress(at(1))).not.toBe(describeProgress(at(2)));
   });
 
   it('changes for pause, speed and the final verdict', () => {
@@ -40,8 +40,8 @@ describe('replay clock', () => {
     expect(formatReplayClock(3050)).toBe('1:01');
   });
 
-  it('shows elapsed and total time in the visible status only', () => {
-    expect(describeStatus(at(150, { total: 3000 }))).toBe('Playing 1x, tick 150 / 3000 (0:03 / 1:00)');
+  it('shows elapsed and total time in the visible progress only, without the state', () => {
+    expect(describeProgress(at(150, { total: 3000 }))).toBe('tick 150 / 3000 (0:03 / 1:00)');
     expect(describeAnnouncement(at(150))).not.toContain('0:03');
   });
 });

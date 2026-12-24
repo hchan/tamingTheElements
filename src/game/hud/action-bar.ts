@@ -11,7 +11,7 @@ import { abilityShortOfSprite, REAL_TRAP_FLAGS, signatureTrap, type SignatureTra
 import { ceilSecs, stunWord } from './stun-secs';
 import { fillPercent } from './meter-math';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
-import { elementalNote, trapNote, trapStock } from './action-bar-tips';
+import { elementalNote, trapNote, trapStock, trapElement } from './action-bar-tips';
 import { CLEANSE_ORBS, elementalOrbs, needsOrbsNote } from './magic-orbs';
 
 import type { SlotKind } from './action-bar-types';
@@ -298,7 +298,7 @@ export function buildSlots(bar: RenderActionBar, labels: KeyLabels = DEFAULT_KEY
   if (bar.trap) {
     const t = bar.trap;
     // On the Arcade bar the trap wears its own name (Fire Bomb, Puddle, Spike, Gust: the hero's element) and that element's edge colour.
-    const el = arcade ? bar.elemental?.kind : undefined;
+    const el = arcade ? trapElement(bar.elemental?.kind) : undefined;
     const sig = arcade?.hero === undefined ? undefined : signatureTrap(arcade.hero, trapFlags);
     const stock = trapStock(t, arcade?.hero, el, trapFlags);
     add({

@@ -345,7 +345,7 @@ export class Arena extends Phaser.Scene {
     }
     let events: readonly SimEvent[];
     if (this.session) {
-      const r = stepOnline({ world, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
+      const r = stepOnline({ world, view: this.view, announcer: this.announcer, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
       if (r.stepped !== undefined) this.lastStepped = r.stepped;
       if (!r.events) return;
       events = r.events;
@@ -418,7 +418,7 @@ export class Arena extends Phaser.Scene {
     this.actionBar?.update();
     this.actionBar2?.update();
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
-    this.swapNotice?.update(this.time.now);
+    this.swapNotice?.update(live ? this.game.loop.delta : 0);
     this.music?.tick();
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
