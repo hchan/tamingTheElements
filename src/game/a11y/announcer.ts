@@ -79,6 +79,8 @@ export function announcementsFor(
       case SimEventKind.trapPlaced:
       case SimEventKind.trapArmed:
       case SimEventKind.trapTriggered: {
+        // A swarm the other side's Cleanse scattered is told by the Cleanse line, not twice.
+        if (isScatteredSwarm(e) && events.some((o) => o.kind === SimEventKind.cleanse && (o['team'] ?? 0) !== e['team'])) break;
         const a = trapAnnouncement(e, teamOf, heroIdOf);
         if (a) out.push(a);
         break;
@@ -97,9 +99,11 @@ export function announcementsFor(
         const cleared = e['cleared'] ?? 0;
         const mine = (e['team'] ?? 0) === 0;
         const what = plural(cleared, 'debuff');
-        const text = mine
-          ? cleared > 0 ? `You cleansed ${what}.` : 'You cleansed, nothing was on you.'
-          : cleared > 0 ? `Enemy cleansed ${what}.` : 'Enemy cleansed, nothing was on them.';
+        const who = mine ? 'You' : 'Enemy';
+        // A Cleanse also breaks up an enemy Mote Swarm in reach (the sim emits that first, in the same tick): say so.
+        const text = events.some((o) => isScatteredSwarm(o) && o['team'] !== (e['team'] ?? 0))
+          ? `${who} cleansed ${cleared > 0 ? `${what} and ` : 'and '}scattered ${mine ? 'the enemy' : 'your'} ${TRAP_WORDS[TrapKind.minion] ?? ''}.`
+          : cleared > 0 ? `${who} cleansed ${what}.` : mine ? 'You cleansed, nothing was on you.' : 'Enemy cleansed, nothing was on them.';
         out.push({ key: `cleanse${mine ? 'Mine' : 'Foe'}`, text, important: false });
         break;
       }
@@ -124,6 +128,11 @@ export function announcementsFor(
     }
   }
   return out;
+}
+
+/** A Mote Swarm a hit or a Cleanse broke up (not one that ran out or lost its owner). */
+function isScatteredSwarm(e: SimEvent): boolean {
+  return e.kind === SimEventKind.trapTriggered && e['trap'] === TrapKind.minion && e['reason'] === TrapReason.broken;
 }
 
 /** The Mote Swarm moves and never "arms": its own words for coming out and for each way of ending (the other trap lines are unchanged). */

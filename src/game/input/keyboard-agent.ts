@@ -36,7 +36,7 @@ interface KeyboardAgentOptions {
   readonly clock?: () => number;
   /** Called once per swap press with its bits, on the observation that sends it (view-only refusal feedback hangs here). */
   readonly onSwap?: (swaps: Command) => void;
-  /** Called with the Super, Weather, Charge (and in Arcade elemental) bits that went from up to down on this observation (view-only refusal feedback). */
+  /** Called with the Super, Weather, Charge (and in Arcade elemental, Cleanse and Trap) bits that went from up to down on this observation (view-only refusal feedback). */
   readonly onAction?: (bits: Command) => void;
   /**
    * Arcade, Player 1 in a live match only: a bare Tab (no Shift, Ctrl, Alt or Meta) pressed while focus is on the page or the canvas
@@ -185,7 +185,7 @@ export class KeyboardAgent implements Agent {
     this.pressed = 0;
     if (swaps !== 0 && clock !== undefined) this.sent = { bits: swaps, clock, retries: was && swaps === was.bits ? was.retries + 1 : 0 };
     if (fresh !== 0) this.opts.onSwap?.(fresh);
-    const actions = arcade ? ACTION_MASK | Cmd.elemental | Cmd.cleanse : ACTION_MASK;
+    const actions = arcade ? ACTION_MASK | Cmd.elemental | Cmd.cleanse | Cmd.trap : ACTION_MASK;
     const edge = cmd & actions & ~this.lastActions;
     this.lastActions = cmd & actions;
     if (edge !== 0) this.opts.onAction?.(edge);

@@ -1,9 +1,9 @@
-import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME } from '@core/index';
+import { Cmd, RUN_AWAY_DESCRIPTION, RUN_AWAY_NAME, RUN_TOWARDS_DESCRIPTION, RUN_TOWARDS_NAME, TRAP_HERO_CAPS, type RenderActionBar } from '@core/index';
 import { MAGIC_ORB, MAGIC_SPELLS, MagicSpell, elementalSpell } from '@core/lazy-index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { COMMON_EFFECT, HERO_EFFECT, elementalEffect, elementalTitle } from '../platform/ability-text';
 import { describeWithGrab } from './grab-tip';
-import { abilityDefOfSprite, abilityNameOfSprite, trapNameOfElement, trapTextOfElement } from './kit-names';
+import { REAL_TRAP_FLAGS, abilityDefOfSprite, abilityNameOfSprite, signatureTrap, trapNameOfElement, trapShortOfElement, trapTextOfElement, type SignatureTrapFlags } from './kit-names';
 import { SNAG_SPRITE, type ActionSlot, type SlotKind } from './action-bar-types';
 import { ceilSecs } from './stun-secs';
 
@@ -30,6 +30,19 @@ const abilityTitle = (cmd: ActionSlot['cmd']): string => (cmd === Cmd.primary ? 
 export function trapNote(tick: number, t: { readyTick: number; count: number; max: number }, name = 'Trap'): string {
   if (tick < t.readyTick) return `${name} ${String(ceilSecs(t.readyTick - tick))}s`;
   return t.count >= t.max ? `${name} full` : `${name} ${String(t.count)}/${String(t.max)}`;
+}
+
+/** What the Trap box and its refusal line read: `hero`'s trap names (full for a line, short for the box) and the team's traps against the cap. */
+export function trapStock(t: NonNullable<RenderActionBar['trap']>, hero: string | undefined, element: number | undefined, flags: SignatureTrapFlags = REAL_TRAP_FLAGS): { name: string; short: string; count: number; max: number } {
+  const sig = hero === undefined ? undefined : signatureTrap(hero, flags);
+  // The view's `max` is the team cap; some heroes' own traps are refused earlier.
+  const max = Math.min(TRAP_HERO_CAPS[hero ?? ''] ?? t.max, t.max);
+  return { name: sig?.name ?? trapNameOfElement(element), short: sig?.name ?? trapShortOfElement(element), count: t.count, max };
+}
+
+/** Why a Trap press does nothing while the team's traps fill the cap (the sim spends nothing and says nothing), else undefined. */
+export function trapFullLine(t: { name: string; count: number; max: number }): string | undefined {
+  return t.count < t.max ? undefined : `${t.name} full: your team has ${String(t.count)} ${t.count === 1 ? 'trap' : 'traps'} out`;
 }
 
 /** The elemental slot's words (never colour alone): "<Name> on" while its buff runs, whole seconds left while cooling, else the name. */

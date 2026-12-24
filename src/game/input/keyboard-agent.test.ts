@@ -155,3 +155,19 @@ describe('KeyboardAgent: C is Snag in Arcade (QA r11)', () => {
     expect(agent.observe(snagView(-1))).toBe(0);
   });
 });
+
+describe('KeyboardAgent: the Trap press edge (a full team cap is refused in words)', () => {
+  const view = { arcade: { snagSlot: -1 } } as unknown as ObservationView;
+  function presses(arcade: boolean): number[] {
+    const seen: number[] = [];
+    const agent = new KeyboardAgent({ capturable: () => true, cheatsEnabled: false, arcade, onAction: (bits) => { seen.push(bits); } });
+    agent.press(Cmd.trap);
+    agent.observe(view);
+    agent.observe(view);
+    return seen;
+  }
+  it('reports Trap once per press in Arcade, never in Classic', () => {
+    expect(presses(true)).toEqual([Cmd.trap]);
+    expect(presses(false)).toEqual([]);
+  });
+});

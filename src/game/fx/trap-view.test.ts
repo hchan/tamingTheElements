@@ -13,6 +13,9 @@ interface FakeText {
   displayWidth: number;
   text: string;
   destroyed: boolean;
+  alpha: number;
+  depth: number;
+  backing: string;
 }
 
 /** Mounts the trap view on a fake scene; `traps` is the flat RenderArcade.traps block (stride TRAP_VIEW_STRIDE). */
@@ -23,10 +26,12 @@ function mount(traps: number[], side: 0 | 1 = 0) {
   const texts: FakeText[] = [];
   (arena.scene.add as unknown as { text: () => unknown }).text = () => {
     const t = {
-      x: 0, y: 0, displayWidth: TEXT_W, text: '', destroyed: false,
+      x: 0, y: 0, displayWidth: TEXT_W, text: '', destroyed: false, alpha: 1, depth: 0, backing: '',
       setOrigin: () => t,
-      setDepth: () => t,
-      setAlpha: () => t,
+      setDepth: (d: number) => { t.depth = d; return t; },
+      setAlpha: (a: number) => { t.alpha = a; return t; },
+      setBackgroundColor: (c: string) => { t.backing = c; return t; },
+      setPadding: () => t,
       setText: (s: string) => { t.text = s; return t; },
       setPosition: (x: number, y: number) => { t.x = x; t.y = y; return t; },
       setVisible: () => t,
@@ -114,5 +119,22 @@ describe('trap view probe', () => {
     expect(m.texts).toHaveLength(1);
     expect(() => { m.events.emit('destroy'); }).not.toThrow();
     expect(m.texts[0]?.destroyed).toBe(true);
+  });
+});
+
+describe('the Mote Swarm arming label reads over what lies under it', () => {
+  it('has a dark backing at full strength above the swarm layer, and hands the slot back bare', () => {
+    const traps = slot(TrapKind.minion, 600, 400, 0, 20, 500);
+    const m = mount(traps);
+    m.frame();
+    const [t] = m.texts;
+    expect(t?.backing).toMatch(/^#0a0806/);
+    expect(t?.alpha).toBe(1);
+    expect(t?.depth).toBeGreaterThan(2);
+    traps[0] = TrapKind.fireBomb;
+    m.frame();
+    expect(t?.backing).toBe('');
+    expect(t?.alpha).toBeLessThan(1);
+    expect(t?.depth).toBeLessThan(0);
   });
 });
