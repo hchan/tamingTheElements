@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-24
 sim: no
@@ -49,3 +49,9 @@ Severity is a proposal. Hold go-live for 1 and 2.
 - The result card closes by itself after 5 s (measured 5.05 s, `CARD_MAX_MS`), which is short for four lines.
 - Nothing on screen keeps showing whose turn it is or the Nexus count; the caption says "Nexus held for 1 turn of 3" without saying whose.
 - The Board toggle is unchecked again on returning to the Versus picker (may change with go-live).
+
+## Outcome
+
+Play check done; all eight findings are fixed on main by the go-live slices, each with tests: 1 Escape and 3 resume (`src/game/app/board-save.test.ts`, `board-open.dom.test.ts`), 2 confirm before giving up (`src/game/app/board-frame.test.ts`), 4 and 5 held and card-closing keys (`src/game/scenes/board-scene-input.dom.test.ts`), 6 end card and 8 winner named (`src/game/scenes/board-scene-end.dom.test.ts`), 7 D-pad (`src/game/app/board-pad-poll.test.ts`). The result card now stays 8 s.
+
+Still never tried: a real gamepad, and playing a game by hand to a wipe-out or the round limit in a browser.
