@@ -40,3 +40,7 @@ Final set so far (9): lavax B, sindarosa A, curomo, ishimi, pax A, rokcore A, mo
 Status: partly built: nine original-hero cut-ins installed (tools/assets/originals-cutin/install-cutins.py, public/assets/img/cutin/, ORIGINAL_CUTIN_HEROES in src/game/fx/cutin-gate.ts); remains echo (pending art-director) and cyclonius/fiara (rejected, keep generic band).
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+Checked against main (185b3c666): nine original cut-ins installed (`public/assets/img/cutin/` has lavax, sindarosa, curomo, ishimi, pax, rokcore, morblass, treenoc, wispera) and `ORIGINAL_CUTIN_HEROES` lists exactly those nine (`src/game/fx/cutin-gate.ts:18`); the older "Update" paragraphs that list round-1 REVISE heroes are superseded by the round-2 approvals. Not done: echo (art-director verdict pending; no `echo.png` in the cutin dir), cyclonius and fiara (rejected, generic band). Next slice: art session delivers an approved echo composite, then add it to `install-cutins.py` and `ORIGINAL_CUTIN_HEROES` (one string). Not a builder brief before that.

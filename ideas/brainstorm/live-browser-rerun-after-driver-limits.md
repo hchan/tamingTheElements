@@ -39,3 +39,7 @@ Against 2026-11-26 (22 to 58 s, 2 of 4 passes): 4 of 4 pass, no connection loss,
 Verdict (measurement-based reading): render-bound, not a relay stall. Page fps was 5.4 to 7.1 against the 12 fps verdict threshold, ticks stepped per second arrive in bursts of 26 or 52 (the 50-ticks-per-frame cap catching up after slow frames) with 0/s on the frames between, and the clients sent a steady 17 to 18 frames/s mean (peak 127/s total of the 150/s grant), so the relay kept cadence. SwiftShader at load1 near 20 explains the slow frames.
 
 Next step (idea stays in brainstorm): rerun the 12-run transport bar on the GPU PC (hardware GL) or a Mac with load1 under 5, where fps should clear 12 and the match should finish near nominal. Record pass count, fps and gaps in live-browser-match-stalls.
+
+## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+
+No stale claim: no live-browser commit on main since the 2026-12-19 rerun. Done: 4 of 4 runs pass on a loaded Mac. Real next slice: the 12-run bar on the GPU PC or a Mac with load1 under 5 (needs `TTE_RELAY_URL` in the environment, one run at a time); not a builder brief without the env var.
