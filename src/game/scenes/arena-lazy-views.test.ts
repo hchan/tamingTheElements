@@ -16,6 +16,7 @@ vi.mock('../views/void-stage', () => ({ mountVoidStage: rec('void') }));
 vi.mock('../fx/ambient-weather-view', () => ({ mountAmbientWeatherView: rec('weather') }));
 vi.mock('../fx/trap-view', () => ({ mountTrapView: rec('trap') }));
 vi.mock('../fx/gem-view', () => ({ mountGemView: rec('gem', 'GEM') }));
+vi.mock('../hud/luminance-chip-view', () => ({ mountLuminanceChip: rec('luminance') }));
 vi.mock('../fx/hazard-view', () => ({ mountHazardView: rec('hazard') }));
 vi.mock('../fx/ambient-overlays-view', () => ({ mountAmbientOverlays: rec('overlays') }));
 vi.mock('../fx/own-element-view', () => ({ mountOwnElementView: rec('own') }));
@@ -36,7 +37,7 @@ vi.mock('../fx/cleanse-view', () => ({ mountCleanseView: rec('cleanse', 'CLEANSE
 vi.mock('../views/pose-layer', () => ({ mountPoseLayer: rec('pose', 'POSE') }));
 
 const ALWAYS = ['danger', 'aura', 'motion', 'idle', 'status', 'cc', 'cleanse', 'pose'];
-const HUD_ONLY = ['round', 'terrain', 'void', 'weather', 'trap', 'gem', 'hazard', 'overlays', 'own'];
+const HUD_ONLY = ['round', 'terrain', 'void', 'weather', 'trap', 'gem', 'hazard', 'overlays', 'own', 'luminance'];
 
 function deps(over: Partial<LazyViewDeps> = {}): LazyViewDeps {
   return {
