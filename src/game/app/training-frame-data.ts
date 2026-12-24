@@ -1,6 +1,7 @@
 import {
   ALL_ABILITIES, superOf, WEATHER_CHARGE_FULL, WEATHER_TICKS, DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
+import { DASH_COOLDOWN_TICKS } from '@core/lazy-index';
 import { WEATHER_NAMES } from '../fx/weather-fx';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
@@ -40,14 +41,15 @@ interface CastFrameData extends FrameData {
  * Dash and Guard are not ability-table moves, so their phases come from FUN-DESIGN 2.7 / 2.8 (src/core/data/arcade.ts;
  * the constants are imported from core).
  * Dash: startup = ticks before the invulnerable window (DASH_INVULN_FROM - 1), active = the invulnerable ticks
- * (DASH_INVULN_FROM..DASH_INVULN_TO), recovery = the rest of the dash plus DASH_RECOVERY_TICKS.
+ * (DASH_INVULN_FROM..DASH_INVULN_TO), recovery = the rest of the dash plus DASH_RECOVERY_TICKS. The next dash waits for
+ * DASH_COOLDOWN_TICKS from the cast, which is longer than the move, so it is named beside the total.
  * Guard: startup 0, active = the parry window (PARRY_TICKS), recovery = PARRY_LOCK_TICKS (the lock a missed parry costs).
  */
 
 export function dashFrameData(): FrameData {
   const startup = DASH_INVULN_FROM - 1;
   const active = DASH_INVULN_TO - DASH_INVULN_FROM + 1;
-  return { startup, active, recovery: DASH_TICKS + DASH_RECOVERY_TICKS - startup - active, startupKnown: true };
+  return { startup, active, recovery: DASH_TICKS + DASH_RECOVERY_TICKS - startup - active, startupKnown: true, nextAfter: DASH_COOLDOWN_TICKS };
 }
 
 /** The core constants the super jump row reads; a parameter so a test can flip them (the defaults are the real data). */
@@ -125,13 +127,25 @@ export function teamHyperFrameData(rules: TeamHyperRules = REAL_TEAM_HYPER): Fra
 }
 
 /**
- * A Super: the game stands still while it starts, so startup is not a measurement; active is the hero's tabled box time (a tide
+ * A view copy of core's WEATHER_RECOVERY_TICKS, which core does not export to the app (training-readout-1224.dom.test.ts
+ * pins it on the sim): the ticks the caster cannot act after a weather cast.
+ */
+const WEATHER_RECOVERY = 16;
+
+/** A weather is up from the tick it is cast (startup 0); the caster's recovery runs inside the time it lasts. */
+function weatherFrameData(): FrameData {
+  return { startup: 0, active: WEATHER_TICKS, recovery: WEATHER_RECOVERY, startupKnown: true, recoveryInActive: true };
+}
+
+/**
+ * A Super: the game stands still for both sides while it starts and it is live on the first game tick after that, so
+ * startup is 0; active is the hero's tabled box time (a tide
  * has none, it runs until it leaves the arena) and the caster is free when the box ends, so recovery is 0. The action bar does
  * not move for a Super, so the caller learns of the cast from the sim event (`tte:sim-event`, kind `super`).
  */
 export function superFrameData(hero: string): FrameData & { readonly label: string } {
   const { name, active } = superOf(hero);
-  return { label: name, startup: 0, active, recovery: 0, startupKnown: false, ...(active === 0 ? { activeKnown: false } : {}) };
+  return { label: name, startup: 0, active, recovery: 0, startupKnown: true, ...(active === 0 ? { activeKnown: false } : {}) };
 }
 
 export function guardFrameData(): FrameData {
@@ -187,7 +201,7 @@ export class LastCastTracker {
       // Both are noted every poll (no short circuit), so neither falls behind.
       const spent = note('weatherSpent', WEATHER_CHARGE_FULL - ar.weatherCharge[this.team as 0 | 1]);
       const started = note('weatherLeft', ar.weatherLeft);
-      if (spent && started) out = { startup: 0, active: WEATHER_TICKS, recovery: 0, startupKnown: false, recoveryKnown: false, label: `${WEATHER_NAMES[ar.weather - 1] ?? ''} weather`, team: this.team };
+      if (spent && started) out = { ...weatherFrameData(), label: `${WEATHER_NAMES[ar.weather - 1] ?? ''} weather`, team: this.team };
     }
     if (ar && id >= 0) {
       // Keyed by the character too, so a tag swap is a first sight, not a cast.
