@@ -192,3 +192,18 @@ describe('defence view: teardown', () => {
     });
   }
 });
+describe('defence view: a Freeze says no second "rooted"', () => {
+  const freeze = (): ReturnType<typeof ev>[] => [
+    ev(SimEventKind.snag, 100, 0, { id: 1, reason: SnagEvent.rooted }),
+    ev(SimEventKind.elementalCast, 100, 0, { element: 2, team: 0, cleared: 0 }),
+  ];
+  it("reads the match's magic from the view", () => {
+    const on = mount();
+    Object.assign(on.view, { magicCleanse: { lockTicks: 100, gameTick: 100 } });
+    on.feed(100, freeze());
+    expect(on.lines.map((l) => l.text)).toEqual([]);
+    const off = mount();
+    off.feed(100, freeze());
+    expect(off.lines.map((l) => l.text)).toEqual(['Enemy rooted.']);
+  });
+});

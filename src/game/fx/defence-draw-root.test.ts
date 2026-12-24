@@ -13,7 +13,7 @@ function gfx(): never {
 const box = { cx: 700, by: 360, w: 60, h: 120 };
 /** One drawRoot call for slot 0 `age` view ticks after the root began (the first call at age 0 records the start). */
 function frameAt(since: Float64Array, age: number, reduced: boolean, hc: boolean): Drawn {
-  const d: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
+  const d: Drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0, frosts: 0 };
   drawRoot(gfx(), gfx(), since, 0, true, 100 + age, box, reduced, hc, d);
   return d;
 }

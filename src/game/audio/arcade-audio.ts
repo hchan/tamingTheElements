@@ -1,11 +1,12 @@
 import type Phaser from 'phaser';
-import type { SimEvent } from '@core/index';
+import type { RenderView, SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
 import { whiteNoise } from './white-noise';
 import { createSynth, type SfxContext, type Synth } from './element-sfx';
 import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
 import { onSceneEnd } from '../views/scene-end';
+import { FreezeRoots } from '../hud/freeze-root';
 import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
 
 /**
@@ -132,7 +133,7 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number): () => void {
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number, gameClock?: () => RenderView['gameClock'], magic?: () => boolean): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -146,6 +147,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   const reload = new ReloadChime();
   let lastEventTick = 0;
   const ripple = new ChimeRippleWatch();
+  // A Freeze root (magic on) is no rope: its cast has its own cue, so the rope sound stays off its start and end.
+  const freezes = new FreezeRoots(() => magic?.() === true);
   let now = 0;
 
   /**
@@ -182,8 +185,10 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     const ms = now * 1000;
     const on = !audio.muted && audio.isUnlocked && !hidden();
     for (const e of events) lastEventTick = Math.max(lastEventTick, e.tick);
-    // The reload chime counts sim ticks (the audio clock runs on through pause); without a provider, the newest event tick.
-    const tick = simTick ? simTick() : lastEventTick;
+    // The reload chime counts the view's game clock, as the sim's lock does; without one (no view) the sim tick, or the
+    // newest event tick without a provider.
+    const clock = gameClock?.();
+    const tick = clock?.tick ?? (simTick ? simTick() : lastEventTick);
     for (const e of events) {
       if (e.kind === KO) {
         cutUntil = ms + KO_CUT_MS;
@@ -191,9 +196,13 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       }
       // The cut-in freezes the sim longer than the manager's own duck lasts: hold the dip through it.
       if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
-      if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, e.tick);
-      else if (e.kind === ROUND_STARTED) reload.reset();
-      if (on) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw);
+      if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) {
+        // Read by the caster's id: a tag on the cast tick has already changed the active hero.
+        if (clock) reload.armAt(clock.elementalReadyAt(e.sourceId));
+        else reload.arm(e['element'] ?? 0, e.tick);
+      } else if (e.kind === ROUND_STARTED) reload.reset();
+      const freeze = freezes.record(e, events); // kept while muted too, so an unmuted end of a Freeze stays silent
+      if (on && !freeze) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw);
       // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
       const hc = on && heroes && heroVoice ? heroCueOf(e, heroes) : undefined;
       if (hc && heroVoice) playHeroCue(heroVoice, hc.hero, hc.cue, hc.cue === 'hurt' ? 0.7 : 1);
@@ -241,9 +250,9 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
  * Mounts the layers on the Arena's battle audio if `held` (read when the battle mounted its Arcade view) is still the
  * Arena's when the chunk arrives, and takes them off when the Arena shuts down or is destroyed.
  */
-export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number): void {
+export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView & Partial<Pick<RenderView, 'gameClock' | 'magicCleanse'>>, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number): void {
   if (!held || arena.audio !== held) return;
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick);
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();

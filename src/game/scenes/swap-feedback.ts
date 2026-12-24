@@ -3,6 +3,7 @@ import { Cmd, RoundPhase, type RenderArcade, type RenderView } from '../../core'
 import type { Announcer } from '../a11y/announcer';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, elementalNotice, swapRefusalLine, swapSlotOf } from '../hud/swap-notice';
 import { benchHealNotice } from '../hud/bench-heal-notice';
+import { magicSeen } from '../hud/magic-orbs';
 import { screenBox } from '../hud/screen-box';
 import { getPrefs } from '../platform/a11y/prefs';
 import { actionRefusal, chargeLineFor, runLineFor } from './arena-logic';
@@ -23,6 +24,8 @@ export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** The game tick of a swap press nothing visible explained, until a tag-in lands (else the busy line shows); -1 none. */
   private pendingSwap = -1;
+  /** True once the match has shown it runs magic (`magicSeen`, as the orbs and the action bar read it). */
+  private magicOn = false;
   /** Super was held while the sim needs the hold: letting go before the cast gets a line. */
   private holdingSuper = false;
 
@@ -44,6 +47,12 @@ export class SwapFeedback {
   }
 
   private side(): 0 | 1 { return this.ctx.side?.() ?? 0; }
+
+  /** The local team's magic pool, undefined while the match runs without magic. */
+  private magicOf(arcade: RenderArcade): number | undefined {
+    this.magicOn = magicSeen(this.magicOn, arcade.magic);
+    return this.magicOn ? arcade.magic[this.side()] : undefined;
+  }
 
   private refuseSound(): void {
     (this.ctx.audio()?.audio as { refuse?: () => void } | undefined)?.refuse?.();
@@ -103,14 +112,15 @@ export class SwapFeedback {
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
     // Elemental with Down held and a bench partner is the bench-heal chord, not the element ability: explain its refusal instead.
     const heal = (bits & Cmd.elemental) !== 0 ? arcade.benchHealState(side) : undefined;
-    const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side) }) : undefined;
+    const magic = this.magicOf(arcade);
+    const healLine = heal?.down && heal.hasPartner ? benchHealNotice({ ...heal, readyIn: arcade.supportReadyIn(side), magic }) : undefined;
     const line = heal?.down && heal.hasPartner ? healLine : actionRefusal(
       bits,
       { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side], superReleased },
       () => this.chargeLine(arcade),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
-        return bar ? elementalNotice(true, bar.tick, bar.elemental) : undefined;
+        return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
     );

@@ -40,6 +40,15 @@ describe('ReloadChime', () => {
     expect(c.due(100 + ready(2))).toBe(true);
   });
 
+  it('armAt is due on the given ready tick, and tick 0 (no lock) arms nothing', () => {
+    const c = new ReloadChime();
+    c.armAt(821);
+    expect(c.due(820)).toBe(false);
+    expect(c.due(821)).toBe(true);
+    c.armAt(0);
+    expect(c.due(1e9)).toBe(false);
+  });
+
   it('is due exactly 1750 ticks after an element 1 cast', () => {
     const r = new ReloadChime();
     r.arm(1, 100);

@@ -1,5 +1,6 @@
 import { TICK_MS, CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { FreezeRoots } from '../hud/freeze-root';
 import { clamp01 } from '../views/pose-math';
 
 /**
@@ -49,6 +50,9 @@ export const CHARGE_WORD = 'CHARGE!';
 export const ROPE_COLOR = 0xc8a060;
 export const ROOTED_WORD = 'ROOTED';
 export const FREED_WORD = 'FREE';
+/** A Freeze root (magic on) is ice, not rope: the status chip's word in the frozen-rim colour (heal-fx FROZEN_COLOR). */
+export const ICE_COLOR = 0xa9d6e8;
+export const FREEZE_WORD = 'FREEZE';
 
 /** Live-region lines (through the Arena's throttled announcer), by whose fighter it was. */
 export const LINES = {
@@ -81,6 +85,8 @@ interface DefenceOptions {
   readonly superJump?: (id: number) => boolean;
   /** Whether fighter `id`'s dash is a roll (read at the `dashed` event; `RenderArcade.roll`, gated by `ROLL_ENABLED`); absent: never. */
   readonly roll?: (id: number) => boolean;
+  /** Whether the match runs `withMagic`, where a root can be a Freeze; absent: never. */
+  readonly magic?: () => boolean;
 }
 
 /**
@@ -90,11 +96,18 @@ interface DefenceOptions {
 export class DefenceFx {
   private lastTick = -1;
   private lastSeq = -1;
+  /** Its own record: the arena feeds have already dropped an ended root from the view's by the time events reach here. */
+  private readonly freezes = new FreezeRoots(() => this.opts.magic?.() === true);
 
   constructor(
     private readonly sink: DefenceSink,
     private readonly opts: DefenceOptions,
   ) {}
+
+  /** Whether fighter `id`'s latest root is a Freeze (read it only while the fighter is rooted). */
+  frozen(id: number): boolean {
+    return this.freezes.has(id);
+  }
 
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
@@ -103,11 +116,11 @@ export class DefenceFx {
       if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
       this.lastTick = e.tick;
       this.lastSeq = e.seq;
-      this.one(e, k);
+      this.one(e, k, events);
     }
   }
 
-  private one(e: SimEvent, k: number): void {
+  private one(e: SimEvent, k: number, events: readonly SimEvent[]): void {
     const sink = this.sink;
     const reduced = this.opts.reducedMotion();
     const target = e['target'] ?? -1;
@@ -120,7 +133,7 @@ export class DefenceFx {
         sink.say({ key: 'charge', text: this.opts.teamOf(e.sourceId) === 0 ? 'You charged.' : 'The enemy charged.', important: false });
         break;
       case SimEventKind.snag:
-        this.snag(e);
+        this.snag(e, events);
         break;
       case SimEventKind.dashed:
         if (!reduced) sink.ghosts(e.sourceId, e.tick, e.tick + DASH_TICKS);
@@ -151,13 +164,20 @@ export class DefenceFx {
     }
   }
 
-  /** A Snag rooted (ring, word, line), was guarded (chip sparks) or burnt free (sparks, word); an expiry shows nothing. */
-  private snag(e: SimEvent): void {
+  /**
+   * A Snag rooted (ring, word, line), was guarded (chip sparks) or burnt free (sparks, word); an expiry shows nothing.
+   * A Freeze root is an icy ring and word only: the announcer has its own line, and its end breaks no rope.
+   */
+  private snag(e: SimEvent, events: readonly SimEvent[]): void {
     const sink = this.sink;
     const reduced = this.opts.reducedMotion();
     const id = e['id'] ?? -1;
     const reason = e['reason'];
-    if (reason === SnagEvent.rooted) {
+    if (this.freezes.record(e, events)) {
+      if (reason !== SnagEvent.rooted) return;
+      sink.ring(id, ICE_COLOR, reduced);
+      sink.pop(id, FREEZE_WORD, ICE_COLOR, reduced);
+    } else if (reason === SnagEvent.rooted) {
       sink.ring(id, ROPE_COLOR, reduced);
       sink.pop(id, ROOTED_WORD, ROPE_COLOR, reduced);
       sink.say({ key: 'snag', text: this.opts.teamOf(id) === 0 ? 'You are rooted.' : 'Enemy rooted.', important: false });

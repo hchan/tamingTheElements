@@ -4,7 +4,7 @@ import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { EntityFlag, arcadePlayfield, GUARD_MAX, type RenderCharacter, type RenderProjectile, type RenderView } from '@core/index';
 import type { DefenceTrail } from './defence-trail';
 import { hidesSporeSprite } from './spore-specks';
-import { drawRope } from './defence-rope';
+import { drawFrost, drawRope } from './defence-rope';
 import { ropeGrow, ropePulse } from './rope-arcs';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_GAP, BREAK_COLOR, FLASH_TICKS, GUARD_COLOR, GUARD_LOW_PM, RING_TICKS, SPARK_TICKS,
@@ -284,7 +284,7 @@ export function drawGuardBar(over: Gfx, cx: number, by: number, h: number, meter
 }
 
 /** The per-frame counters behind the test probe. */
-export interface Drawn { ghosts: number; trails: number; shields: number; roots: number; bars: number[]; nBars: number; projectiles: number; rootBack: number; rootFront: number }
+export interface Drawn { ghosts: number; trails: number; shields: number; roots: number; bars: number[]; nBars: number; projectiles: number; rootBack: number; rootFront: number; frosts: number }
 
 /** Zeroes the counters the fighter pass refills (ghosts and projectiles are set by their own passes). */
 export function resetDrawn(d: Drawn): void {
@@ -293,6 +293,7 @@ export function resetDrawn(d: Drawn): void {
   d.roots = 0;
   d.rootBack = 0;
   d.rootFront = 0;
+  d.frosts = 0;
   d.nBars = 0;
 }
 
@@ -310,10 +311,16 @@ export function drawGuardCues(over: Gfx, ar: { guarding(id: number): boolean; gu
   d.nBars++;
 }
 
-/** A rooted fighter's Snag rope (far half behind, near half over), growing from the tick it was first seen rooted; a free fighter clears its slot. */
-export function drawRoot(ropeBack: Gfx, over: Gfx, since: Float64Array, slot: number, rooted: boolean, tick: number, box: { cx: number; by: number; w: number; h: number }, reduced: boolean, highContrast: boolean, d: Drawn): void {
-  if (!rooted) {
+/**
+ * A rooted fighter's Snag rope (far half behind, near half over), growing from the tick it was first seen rooted; a `frozen`
+ * one (a Freeze) has still frost at the feet instead. A free fighter clears its slot.
+ */
+export function drawRoot(ropeBack: Gfx, over: Gfx, since: Float64Array, slot: number, rooted: boolean, tick: number, box: { cx: number; by: number; w: number; h: number }, reduced: boolean, highContrast: boolean, d: Drawn, frozen: boolean = false): void {
+  if (!rooted || frozen) {
     since[slot] = -1;
+    if (!rooted) return;
+    drawFrost(ropeBack, over, box.cx, box.by, box.w, box.h, highContrast);
+    d.frosts++;
     return;
   }
   if ((since[slot] ?? -1) < 0) since[slot] = tick;

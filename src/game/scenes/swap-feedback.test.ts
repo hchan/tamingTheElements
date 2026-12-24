@@ -158,3 +158,19 @@ describe('SwapFeedback pending swap and actions', () => {
     expect(fb.current).toBe('Super not ready');
   });
 });
+
+describe('SwapFeedback water element refusal', () => {
+  const press = (magic: [number, number]): string => {
+    const { fb, arcade, actionBar } = makeFull();
+    Object.assign(arcade, { magic });
+    const bar = { swapReadyTick: 0, tick: 0, elemental: { name: 'Cleanse', kind: 2, readyTick: 100 } };
+    actionBar.mockReturnValue(bar);
+    fb.noteAction(Cmd.elemental);
+    return fb.current;
+  };
+
+  it('names Freeze once the match has magic, and Tidecall without it', () => {
+    expect(press([1000, 1000])).toMatch(/^Freeze ready in /);
+    expect(press([0, 0])).toMatch(/^Tidecall ready in /);
+  });
+});
