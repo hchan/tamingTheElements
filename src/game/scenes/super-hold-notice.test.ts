@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { APOCALYPSE_WINDOW_TICKS, METER_MAX } from '../../core/data/arcade';
-import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW } from '../../core/sim/state';
-import { APOCALYPSE_HOLD_TICKS } from '../../core/sim/systems/arcade/apocalypse';
-import { skipIntro } from '../../core/sim/systems/arcade/round-testkit';
-import { Cmd, DEFAULT_SIM_FLAGS, SimEventKind, characterId, createMatch, createRenderView, step } from '../../core';
+import {
+  ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, Cmd, DEFAULT_SIM_FLAGS, METER_MAX, ROUND_TIMER_TICKS, RoundPhase, SimEventKind,
+  characterId, createMatch, createRenderView, step,
+} from '../../core';
 import { ArcadeHudModel } from '../hud/arcade-hud';
 import { meterCaption } from '../hud/meter-math';
 import { syncSuperHold } from './arena-logic';
@@ -21,12 +20,18 @@ const fakeText = (): unknown => {
   return t;
 };
 
-/** The real sim, view and feedback: `side` has a full meter at `timer` ticks left. */
-function late(side: 0 | 1 = 0, timer = APOCALYPSE_WINDOW_TICKS) {
-  const w = skipIntro(createMatch({
+/** Ticks left that are well inside the late window; view-super-hold.test.ts in core pins its exact edge. */
+const LATE = 400;
+
+/** The real sim, view and feedback: `side` has a full meter in round 1's fight with `timer` ticks left. */
+function late(side: 0 | 1 = 0, timer = LATE) {
+  const w = createMatch({
     simVersion: 8, seed: 3, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
     p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
-  }));
+  });
+  w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.round] = 1;
+  w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.phase] = RoundPhase.fight;
+  w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.phaseUntil] = 0;
   w.state.x[0] = 400;
   w.state.x[1] = 800;
   const meterAt = ARCADE_TEAM_BASE + side * ARCADE_T + ArcadeT.meter;
@@ -57,6 +62,17 @@ function late(side: 0 | 1 = 0, timer = APOCALYPSE_WINDOW_TICKS) {
   return { w, view, run, said, meterAt, casts: () => casts };
 }
 
+/** Ticks Super must be held for the cast, measured on the sim itself. */
+const castTicks = ((): number => {
+  const m = late();
+  let n = 0;
+  while (m.casts() === 0 && n < 200) {
+    m.run(1, true);
+    n++;
+  }
+  return n;
+})();
+
 describe('Hold Super notice', () => {
   it.each([0, 1] as const)('side %i: a one-tick tap says it once, on the release', (side) => {
     const m = late(side);
@@ -69,7 +85,7 @@ describe('Hold Super notice', () => {
 
   it('a hold that is still running says nothing; letting go one tick before the cast does', () => {
     const m = late();
-    m.run(APOCALYPSE_HOLD_TICKS, true);
+    m.run(castTicks - 1, true);
     expect(m.said).toEqual([]);
     m.run(1, false);
     expect(m.said).toEqual(['Hold Super']);
@@ -78,7 +94,7 @@ describe('Hold Super notice', () => {
 
   it('a hold that casts never says it, nor does the release after it', () => {
     const m = late();
-    m.run(APOCALYPSE_HOLD_TICKS + 1, true);
+    m.run(castTicks, true);
     expect(m.casts()).toBe(1);
     m.run(40, false);
     expect(m.said).toEqual([]);
@@ -96,7 +112,7 @@ describe('Hold Super notice', () => {
   });
 
   it('a normal Super before the window says nothing', () => {
-    const m = late(0, APOCALYPSE_WINDOW_TICKS * 3);
+    const m = late(0, ROUND_TIMER_TICKS);
     m.run(1, true);
     m.run(40, false);
     expect(m.said).toEqual([]);
@@ -116,8 +132,8 @@ describe('the ready text beside the meter', () => {
   it('says HOLD SUPER in the window; SUPER READY before it, and again once the hit is used', () => {
     const m = late();
     expect(caption(m)).toBe('HOLD SUPER');
-    expect(caption(late(0, APOCALYPSE_WINDOW_TICKS + 1))).toBe('SUPER READY');
-    m.run(APOCALYPSE_HOLD_TICKS + 1, true);
+    expect(caption(late(0, ROUND_TIMER_TICKS))).toBe('SUPER READY');
+    m.run(castTicks, true);
     m.w.state.arcade[m.meterAt] = METER_MAX;
     expect(caption(m)).toBe('SUPER READY');
   });
