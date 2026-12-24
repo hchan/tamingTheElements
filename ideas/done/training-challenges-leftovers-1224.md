@@ -32,3 +32,4 @@ Still open:
 - "Last move" shows n/a for a Super's startup and a weather cast's recovery, which the view cannot measure.
 - Player 1's on-screen input history still counts paused time (only clip recording changed).
 - Survival still carries life into round 1 of the next fight only; that is a sim rule.
+- The replay viewer status line shows the state twice ("Paused 2x Paused 2x, tick ..."), seen in screenshots both before and after this work; not changed.
