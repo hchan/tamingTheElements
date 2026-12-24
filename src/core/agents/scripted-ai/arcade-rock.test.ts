@@ -5,7 +5,7 @@ import { step } from '../../sim/step';
 import { duel, EARTH, px, terrain } from '../../sim/systems/arcade/terrain-testkit';
 import { collectCommands, type Agent, type FighterView, type RockView } from '../agent';
 import { ArcadeTactics } from './arcade';
-import { AI_HARD, AI_NORMAL, ZONER, type ArcadeAiLevel } from './arcade-ai';
+import { AI_EASY, AI_HARD, AI_NORMAL, ZONER, type ArcadeAiLevel } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
 
 const MOVE = Cmd.left | Cmd.right | Cmd.up | Cmd.down;
@@ -76,13 +76,7 @@ function xAfterSixSeconds(level: ArcadeAiLevel): number {
 }
 
 describe('rock corner under the top wall (tour-hero-blocks-74s-1224)', () => {
-  it('Hard walks out of it', () => {
-    expect(xAfterSixSeconds(AI_HARD)).toBeLessThan(1500);
-  });
-
-  // Known fault: Normal (and Easy) test the 8 px diagonal step as if the wall did not refuse its up half, so they see it as free
-  // and hold up+left while the sim takes neither. Proposed fix in the idea file; it changes balance, so it is not applied here.
-  it.fails('Normal walks out of it', () => {
-    expect(xAfterSixSeconds(AI_NORMAL)).toBeLessThan(1500);
+  it.each([['Easy', AI_EASY], ['Normal', AI_NORMAL], ['Hard', AI_HARD]] as const)('%s walks out of it', (_name, level) => {
+    expect(xAfterSixSeconds(level)).toBeLessThan(1500);
   });
 });
