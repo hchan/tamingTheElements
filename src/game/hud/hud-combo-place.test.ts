@@ -44,8 +44,8 @@ function fakeScene(): { scene: Phaser.Scene; made: ReturnType<typeof fakeText>[]
   return { scene: scene as unknown as Phaser.Scene, made };
 }
 
-const deps = (): HudComboDeps => ({
-  numbers: { popCount: 0, obstacles: [], numberH: 40 } as unknown as HudComboDeps['numbers'],
+const deps = (pops: { x: number; y: number; w: number; h: number }[] = []): HudComboDeps => ({
+  numbers: { popCount: pops.length, obstacles: pops, numberH: 40 } as unknown as HudComboDeps['numbers'],
   viewFrame: { x: 0, y: 0, w: 1280, h: 720 },
   benchCount: [0, 0],
   eachCeilText: () => undefined,
@@ -56,9 +56,9 @@ const flags = { frameMs: 16 } as unknown as HudFlags;
 const FRAME = { x: 0, y: 0, w: 1280, h: 720 };
 
 /** A fresh counter on a fake scene (the constructor only stores its arguments and reads `deps.viewFrame`, so it can be built before any stubbing). */
-function newHud(): { hud: HudCombo; scene: Phaser.Scene; made: ReturnType<typeof fakeText>[] } {
+function newHud(pops?: { x: number; y: number; w: number; h: number }[]): { hud: HudCombo; scene: Phaser.Scene; made: ReturnType<typeof fakeText>[] } {
   const { scene, made } = fakeScene();
-  return { hud: new HudCombo(scene, flags, deps()), scene, made };
+  return { hud: new HudCombo(scene, flags, deps(pops)), scene, made };
 }
 
 /** A combo that is live, has a settled pop (no scale) and is fully opaque. */
@@ -257,6 +257,17 @@ describe('HudCombo and the magic orbs', () => {
 
   it('an anchored counter is solved clear of the orbs', () => {
     expect(place(true, true).some(onOrbs)).toBe(false);
+  });
+
+  it('a counter that fits nowhere is still drawn off the orbs, and in its old place with none', () => {
+    const stuck = (orbs: boolean): number => {
+      const { hud, scene } = newHud([{ x: 0, y: 0, w: 1280, h: 720 }]);
+      if (orbs) scene.registry.set(ORB_RECTS_KEY, rows);
+      hud.placeAll(model(combo({ anchored: true, ax: 180, ay: 190, laneX: 180 }), combo({ hits: 0, damage: 0 })), FROM, FRAME, undefined, 1, true);
+      return hud.texts[0]?.y ?? NaN;
+    };
+    expect(stuck(false)).toBe(160);
+    expect(stuck(true)).toBe(144 + 6 + 40);
   });
 
   it('the fixed slot drops under the orbs', () => {

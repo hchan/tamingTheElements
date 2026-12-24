@@ -5,7 +5,7 @@ import { CHIP_RECTS_KEY, COMBO_RECTS_KEY, comboAlpha, comboLabel, comboScale, pr
 import { HUD_WIDTH } from './bars';
 import { comboCutFadeOf } from './combo-cut';
 import { styleCombatText } from './combat-text';
-import { ORB_CLEAR_GAP, ORB_RECTS_KEY } from './orb-clear';
+import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
@@ -155,8 +155,12 @@ export class HudCombo {
     }
     const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
     const alpha = comboAlpha(c) * dim;
-    t.setPosition(out.x, out.y)
-      .setScale(Math.min(comboScale(c, reduced), out.popMax))
+    const scale = Math.min(comboScale(c, reduced), out.popMax);
+    // A counter that fits nowhere (or is still easing) is drawn where it is, so it is moved off the orbs here.
+    const orbs = this.orbRows();
+    const down = orbs ? orbDrop(orbs, out.x - (t.width * scale) / 2, out.y - t.height * scale, t.width * scale, t.height * scale, ORB_CLEAR_GAP) : 0;
+    t.setPosition(out.x, out.y + down)
+      .setScale(scale)
       .setAlpha(stuckAlpha(alpha, mix))
       .setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
