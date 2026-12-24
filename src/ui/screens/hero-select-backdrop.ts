@@ -23,8 +23,8 @@ export function heroSelectBackdrop(node: HTMLElement, lead: string): void {
   const leave = (): void => { clearHeroSelectBackdrop(node); };
   window.addEventListener('hashchange', leave, { once: true });
   void applyBackdrop(node, 'hero', element).then(() => {
-    // A late fetch must not paint a screen that was already left.
-    if (node.dataset['heroSplash'] !== element) {
+    // A late fetch must not paint a screen that was already left or cleared. A newer lead keeps its own art (its call paints after this one).
+    if (node.dataset['heroSplash'] === undefined) {
       node.style.removeProperty('--splash-bg');
       delete node.dataset['splash'];
     }
