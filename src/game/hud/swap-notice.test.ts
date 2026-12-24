@@ -1,7 +1,20 @@
 import { Cmd, SwapBlock } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { arcadeAvatar, AVATAR_SIZE, mainBar, sideOffset } from './bars';
-import { NOTICE_INSET_X, NOTICE_MS, chargeNotice, elementalNotice, noticeAlpha, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue } from './swap-notice';
+import { NOTICE_INSET_X, NOTICE_MS, NOTICE_SPOT, chargeNotice, elementalNotice, noticeAlpha, playerLine, swapRefusalLine, swapSeconds, swapSlotOf, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, busySwapDue, twoPlayerSpot } from './swap-notice';
+
+describe('notice spots', () => {
+  it('a single player keeps the line where it was', () => {
+    expect(NOTICE_SPOT).toEqual({ x: NOTICE_INSET_X, y: 604, originX: 0 });
+  });
+
+  it('local two-player puts each line on its own side, clear of Player 2\'s readout', () => {
+    expect(twoPlayerSpot(0, 565)).toEqual({ x: NOTICE_INSET_X, y: 555, originX: 0 });
+    expect(twoPlayerSpot(1, 565)).toEqual({ x: 1280 - NOTICE_INSET_X, y: 555, originX: 1 });
+    expect(playerLine(0, 'Hold Super')).toBe('Player 1: Hold Super');
+    expect(playerLine(1, 'Hold Super')).toBe('Player 2: Hold Super');
+  });
+});
 
 describe('swapRefusalLine', () => {
   const B = SwapBlock;

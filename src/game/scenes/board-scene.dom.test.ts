@@ -6,9 +6,10 @@ vi.mock('phaser', () => ({
 
 import { Board } from './Board';
 import type { BoardFightResult } from './board-fight-runner';
-import { newBoardRun, type BoardRun } from '../app/board-run';
+import { newBoardRun, playMove, serializeBoardRun, type BoardRun } from '../app/board-run';
+import { AI_BEAT_MS } from '../app/board-ai-turn';
 import type { BoardFrameModel } from '../app/board-frame';
-import { legalMoves, type Piece } from '../../core';
+import { chooseBoardMove, legalMoves, seedSfc32, type Move, type Piece } from '../../core';
 
 /** Chainable Text stand-in: the piece label pool calls setOrigin/setDepth/setColor/setPosition/setVisible. */
 const chain = <T extends object>(o: T): T => { for (const k of ['setOrigin', 'setDepth', 'setColor', 'setPosition', 'setVisible']) (o as Record<string, unknown>)[k] = () => o; return o; };
@@ -33,7 +34,8 @@ function make() {
   Object.assign(scene, { add: { graphics: () => (nGfx++ % 2 === 0 ? gfx : flashGfx), text: addText }, input: { keyboard }, events: { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit }, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
   const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
-  return { scene, gfx, listeners, emit, press, cardText, addText };
+  const release = (code: string): void => { for (const fn of handlers.get('keyup') ?? []) (fn as (e: { code: string }) => void)({ code }); };
+  return { scene, gfx, listeners, emit, press, release, cardText, addText };
 }
 
 describe('Board scene', () => {
@@ -225,6 +227,166 @@ describe('Board scene', () => {
     scene.update(32);
     expect(runner).toHaveBeenCalledTimes(1);
     err.mockRestore();
+  });
+});
+
+describe('Board scene AI opponent', () => {
+  const modelOf = (scene: Board): BoardFrameModel => (scene as unknown as { model: BoardFrameModel }).model;
+  const sideOne = (run: BoardRun): string => JSON.stringify(run.state.pieces.filter((p) => p.side === 1).map((p) => [p.id, p.x, p.y]));
+  const flush = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+  /** A scene on a run where side 0 has made its first move, so the AI is to play. */
+  function onAiTurn(seed = 1) {
+    const m = make();
+    const run = newBoardRun(seed);
+    playMove(run, legalMoves(run.state)[0] as Move);
+    m.scene.create(run);
+    return { ...m, run };
+  }
+
+  it('moves side 1 after a beat with no key pressed', () => {
+    const { scene, run, emit } = onAiTurn();
+    const before = sideOne(run);
+    scene.update(1000);
+    scene.update(1000 + AI_BEAT_MS - 1);
+    expect(sideOne(run)).toBe(before);
+    expect(run.state.turn).toBe(1);
+    scene.update(1000 + AI_BEAT_MS);
+    expect(sideOne(run)).not.toBe(before);
+    expect(run.state.turn).toBe(0);
+    expect(emit).toHaveBeenCalledWith('board-line', expect.stringContaining('moves to'));
+  });
+
+  it('plays its move after the player confirms one with the keys', () => {
+    const { scene, press, release } = make();
+    const run = newBoardRun(1);
+    scene.create(run);
+    const move = legalMoves(run.state)[0] as Move;
+    modelOf(scene).cursor = { x: move.x, y: move.y, selected: move.pieceId, targets: [move] };
+    press('Enter');
+    scene.update(0);
+    release('Enter');
+    expect(run.state.turn).toBe(1);
+    scene.update(16);
+    scene.update(16 + AI_BEAT_MS);
+    expect(run.state.turn).toBe(0);
+  });
+
+  it('ignores the player during its turn: no cursor move, no selection, no concede', () => {
+    const { scene, run, press } = onAiTurn();
+    const own = run.state.pieces.find((p) => p.side === 1) as Piece;
+    const m = modelOf(scene);
+    m.cursor = { ...m.cursor, x: own.x, y: own.y };
+    press('ArrowLeft');
+    press('Enter');
+    press('Backspace');
+    scene.update(0);
+    scene.update(100);
+    expect(m.cursor).toEqual({ x: own.x, y: own.y, selected: -1, targets: [] });
+    expect(run.state.endedBy).toBeNull();
+  });
+
+  it('closing the scene mid-beat plays nothing, and a restart counts a fresh beat', () => {
+    const open = onAiTurn();
+    const closed = onAiTurn();
+    const before = sideOne(closed.run);
+    open.scene.update(0);
+    closed.scene.update(0);
+    closed.scene.shutdown();
+    closed.emit.mockClear();
+    open.scene.update(AI_BEAT_MS);
+    closed.scene.update(AI_BEAT_MS);
+    expect(open.run.state.turn).toBe(0); // the control: the scene left open did move
+    expect(sideOne(closed.run)).toBe(before);
+    expect(closed.emit).not.toHaveBeenCalled();
+    closed.scene.create(closed.run);
+    closed.scene.update(10 * AI_BEAT_MS);
+    expect(sideOne(closed.run)).toBe(before);
+    closed.scene.update(11 * AI_BEAT_MS);
+    expect(sideOne(closed.run)).not.toBe(before);
+  });
+
+  it('runs its contest through the fight runner and the card, and leaves no selection behind', async () => {
+    localStorage.clear();
+    const { scene, run, cardText } = onAiTurn();
+    const runner = vi.fn(() => Promise.resolve({ attackerWins: true, attackerHp: 20, defenderHp: 0 }));
+    scene.fightRunner = runner;
+    const mine = run.state.pieces.find((p) => p.side === 0) as Piece;
+    const theirs = run.state.pieces.find((p) => p.side === 1) as Piece;
+    mine.x = theirs.x;
+    mine.y = theirs.y - 1;
+    mine.hp = 1; // a contest the AI wins by health, so it takes it
+    scene.update(0);
+    scene.update(AI_BEAT_MS);
+    expect(runner).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(run.fights).toBe(1);
+    expect(run.state.turn).toBe(0);
+    expect(modelOf(scene).cursor.selected).toBe(-1);
+    scene.update(AI_BEAT_MS + 1000);
+    scene.update(AI_BEAT_MS + 7000);
+    expect(cardText.destroy).toHaveBeenCalled();
+  });
+
+  it('does not retry a failed contest by itself; a confirm retries it', async () => {
+    localStorage.clear();
+    const { scene, run, press, emit } = onAiTurn();
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const runner = vi.fn(() => Promise.reject(new Error('boom')));
+    scene.fightRunner = runner;
+    const mine = run.state.pieces.find((p) => p.side === 0) as Piece;
+    const theirs = run.state.pieces.find((p) => p.side === 1) as Piece;
+    mine.x = theirs.x;
+    mine.y = theirs.y - 1;
+    mine.hp = 1;
+    scene.update(0);
+    scene.update(AI_BEAT_MS);
+    await flush();
+    expect(emit).toHaveBeenCalledWith('board-line', expect.stringContaining('Press confirm to try again'));
+    scene.update(10 * AI_BEAT_MS);
+    scene.update(20 * AI_BEAT_MS);
+    expect(runner).toHaveBeenCalledTimes(1);
+    press('Space');
+    scene.update(21 * AI_BEAT_MS);
+    scene.update(22 * AI_BEAT_MS);
+    scene.update(23 * AI_BEAT_MS);
+    expect(runner).toHaveBeenCalledTimes(2);
+    await flush();
+    err.mockRestore();
+  });
+
+  it('plays a whole run to its end against the AI, the same way every time', async () => {
+    const play = async (): Promise<{ saved: string; aiMoves: number }> => {
+      localStorage.clear();
+      const { scene, press, release } = make();
+      const run = newBoardRun(1);
+      scene.fightRunner = (fight) => {
+        const hp = (id: string): number => run.state.pieces.find((p) => p.hero.id === id)?.hp ?? 0;
+        return Promise.resolve({ attackerWins: hp(fight.attackerHero) > hp(fight.defenderHero), attackerHp: 1, defenderHp: 0 });
+      };
+      scene.create(run);
+      const player = seedSfc32(99, 'test-player');
+      let aiMoves = 0;
+      for (let i = 1, turn = run.state.turn; i < 1000 && run.state.endedBy === null; i++) {
+        const now = i * 10_000; // past the beat and past any card
+        if (run.state.turn === 0 && legalMoves(run.state).length > 0) {
+          const move = chooseBoardMove(run.state, player);
+          modelOf(scene).cursor = { x: move.x, y: move.y, selected: move.pieceId, targets: [move] };
+          press('Enter');
+        }
+        scene.update(now);
+        release('Enter');
+        await flush();
+        if (turn === 1 && run.state.turn === 0) aiMoves++;
+        turn = run.state.turn;
+      }
+      expect(run.state.endedBy).not.toBeNull();
+      scene.shutdown();
+      return { saved: serializeBoardRun(run), aiMoves };
+    };
+    const first = await play();
+    expect(first.aiMoves).toBeGreaterThanOrEqual(3);
+    expect(await play()).toEqual(first);
   });
 });
 

@@ -4,7 +4,7 @@ import { SwapFeedback } from './swap-feedback';
 import { SWAP_BUSY_LINE, SWAP_BUSY_TICKS } from '../hud/swap-notice';
 
 vi.mock('../hud/combat-text', () => ({ styleCombatText: <T>(t: T): T => t }));
-vi.mock('../boot/viewport', () => ({ resolutionOf: () => 1 }));
+vi.mock('../boot/viewport', async (original) => ({ ...(await original<object>()), resolutionOf: () => 1 }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => undefined }));
 vi.mock('../platform/a11y/prefs', () => ({ getPrefs: () => ({ reduceMotion: false }) }));
 
