@@ -10,6 +10,7 @@ import { paintGnarlrootTrap } from './gnarlroot-paint';
 import { paintAshMawTrap } from './ash-maw-paint';
 import { paintBrineLeechTrap } from './brine-leech-paint';
 import { paintMagmaVentTrap } from './magma-vent-paint';
+import { paintMoteSwarm } from './mote-swarm-paint';
 import { hash01, mute } from './grim-fx';
 import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
@@ -247,7 +248,7 @@ function paintEmberMoth(under: Gfx, glow: Gfx, cx: number, cy: number, p: TrapPh
 export type TrapPainter = (under: Gfx, glow: Gfx, cx: number, cy: number, phase: TrapPhase, alpha: number, base: number) => void;
 
 /** Painter per `TrapKind` (index 0 unused). */
-export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth];
+export const TRAP_PAINTERS: readonly (TrapPainter | undefined)[] = [undefined, paintFireBomb, paintPuddle, paintSpike, paintGust, paintEmberMoth, paintMoteSwarm];
 
 /** Draws one trap of `kind` with its top-left at (x, y); false when the kind has no painter. */
 export function paintTrap(under: Gfx, glow: Gfx, kind: number, x: number, y: number, phase: TrapPhase, alpha: number, base: number, leech: boolean = BRINE_LEECH_ENABLED, owner = '', latched = false, lava: boolean = LAVA_CRACK_ENABLED, maw: boolean = ASH_MAW_ENABLED, urchin: boolean = RIME_URCHIN_ENABLED, chime: boolean = RESONANCE_CHIME_ENABLED, ringIn = -1, devil: boolean = DUST_DEVIL_ENABLED, husk: boolean = STONE_SHELL_ENABLED, tusks: boolean = GRAVE_TUSKS_ENABLED, slime: boolean = BLOAT_SLIME_ENABLED, gnarl: boolean = GNARLROOT_ENABLED, flutter: boolean = EMBER_FLUTTER_ENABLED, erupt = false): boolean {
