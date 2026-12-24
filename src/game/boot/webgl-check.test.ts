@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { detectWebgl, hasWebgl } from './webgl-check';
 
 const canvasWith = (ok: readonly string[]) => ({
@@ -37,5 +37,20 @@ describe('webgl check', () => {
     expect(detectWebgl(true, make)).toBe(false);
     expect(created).toBe(false);
     expect(detectWebgl(false, make)).toBe(true);
+  });
+  it('probes once after a success: a later match start creates no context', async () => {
+    vi.resetModules();
+    const fresh = await import('./webgl-check');
+    const make = vi.fn(() => canvasWith(['webgl2']));
+    expect(fresh.detectWebgl(false, make)).toBe(true);
+    expect(fresh.detectWebgl(false, make)).toBe(true);
+    expect(make).toHaveBeenCalledTimes(1);
+    expect(fresh.detectWebgl(true, make)).toBe(false);
+  });
+  it('retries after a failed probe', async () => {
+    vi.resetModules();
+    const fresh = await import('./webgl-check');
+    expect(fresh.detectWebgl(false, () => canvasWith([]))).toBe(false);
+    expect(fresh.detectWebgl(false, () => canvasWith(['webgl']))).toBe(true);
   });
 });
