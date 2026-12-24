@@ -29,6 +29,14 @@ describe('bonus stage model', () => {
     for (let i = 1; i < bonusTotalTargets('earth'); i++) s = bonusStageSmash(s, 'barrel');
     expect(bonusStageDone(s)).toBe(true);
   });
+  it('a perfect clear earns Gold in every element', () => {
+    for (const e of BONUS_ELEMENTS) {
+      let s = bonusStageStart(e);
+      for (const t of BONUS_TARGETS[e]) for (let i = 0; i < t.count; i++) s = bonusStageSmash(s, t.kind);
+      expect(bonusStageDone(s), e).toBe(true);
+      expect(bonusTier(s.score), e).toBe('gold');
+    }
+  });
   it('maps scores to bronze, silver and gold tiers with a label', () => {
     expect([0, 499, 500, 1000, 1500, 9999].map(bonusTier)).toEqual(['none', 'none', 'bronze', 'silver', 'gold', 'gold']);
     expect(bonusTierLabel('gold')).toBe('Gold');
