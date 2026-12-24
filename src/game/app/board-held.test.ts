@@ -14,6 +14,14 @@ describe('BoardKeys', () => {
     expect(k.held.size).toBe(0);
   });
 
+  it('an auto-repeat is held but never a press, also after a blur dropped the key', () => {
+    const k = new BoardKeys();
+    k.down('Space', true);
+    k.down('ArrowRight', true);
+    expect(k.drain()).toEqual([]);
+    expect(dirFromKeys(k.held)).toBe('e');
+  });
+
   it('blur drops held keys and pending presses so the cursor stops stepping', () => {
     const k = new BoardKeys();
     k.down('ArrowRight');
