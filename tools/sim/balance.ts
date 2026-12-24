@@ -184,6 +184,15 @@ export function paramDiffKeys(a: object, b: object): string[] {
   return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => JSON.stringify(x[k]) !== JSON.stringify(y[k])).sort();
 }
 
+/** One-line refusal when the baseline and the current run use another seed count or seed base; undefined when they match or the baseline records no seeds. */
+export function seedMismatchMessage(base: object | undefined, cur: object): string | undefined {
+  const b = (base ?? {}) as { seeds?: number; seed?: number };
+  const c = cur as { seeds?: number; seed?: number };
+  if (b.seeds === undefined && b.seed === undefined) return undefined;
+  if (b.seeds === c.seeds && b.seed === c.seed) return undefined;
+  return `balance:compare refuses unequal seeds: baseline seeds=${String(b.seeds)} seed base=${String(b.seed)}, current seeds=${String(c.seeds)} seed base=${String(c.seed)}; rerun the baseline arm with the same seeds, or pass --allow-seed-mismatch`;
+}
+
 /** Where `--record` writes: the `--out` path when given, else the baseline path (never the baseline when `--out` is set). */
 export function recordTargetPath(out: string | undefined, baselinePath: string): string {
   return out ?? baselinePath;
@@ -195,7 +204,7 @@ export function main(argv: readonly string[]): number {
       args: [...argv],
       options: {
         record: { type: 'boolean' }, out: { type: 'string' }, baseline: { type: 'string' }, tolerance: { type: 'string' },
-        ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' },
+        ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' }, 'allow-seed-mismatch': { type: 'boolean' },
       },
     });
     if (values.ruleset !== undefined && values.ruleset !== 'classic' && values.ruleset !== 'arcade') {
@@ -227,6 +236,14 @@ export function main(argv: readonly string[]): number {
     const baselinePath =
       values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
     const tolerance = parseTolerance(values.tolerance);
+    if (values.record !== true && values['allow-seed-mismatch'] !== true) {
+      const early = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
+      const refusal = seedMismatchMessage(early.params, withForcedFlags(params));
+      if (refusal !== undefined) {
+        console.error(refusal);
+        return 2;
+      }
+    }
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), withForcedFlags(params));
     if (values.record === true) {
       if (process.env[AI_KNOBS_ENV]?.trim()) throw new Error(`balance:record refuses ${AI_KNOBS_ENV}: a baseline is recorded with the default AI only`);

@@ -35,8 +35,8 @@ function run(script: string, args: readonly string[]): number {
   return r.status ?? 1;
 }
 
-export const BALANCE_ROUTE_USAGE = 'usage: balance:compare -- [--local|--pc] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline --out --record]';
-const BOOL = ['--local', '--pc', '--record'] as const;
+export const BALANCE_ROUTE_USAGE = 'usage: balance:compare -- [--local|--pc] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline --out --record --allow-seed-mismatch]';
+const BOOL = ['--local', '--pc', '--record', '--allow-seed-mismatch'] as const;
 const VALUED = ['--ruleset', '--team-size', '--seeds-2v2', '--roster', '--ai-level', '--seed', '--seeds', '--tolerance', '--baseline', '--out'] as const;
 
 export function main(argv: readonly string[] = process.argv.slice(2)): number {
