@@ -86,24 +86,16 @@ const PAD_WORDS: Readonly<Record<number, string>> = {
   11: 'Press the right stick',
   16: 'Home (the guide button)',
 };
-const padWords = (i: number): string => PAD_WORDS[i] ?? padButtonLabel(i);
+export const padWords = (i: number): string => PAD_WORDS[i] ?? padButtonLabel(i);
 
 /**
- * Snag and Trap share one button, and Tag 2 and Dash share another, on purpose: each pair is one pad button that does
- * one job in a one-hero match and the other with a partner (ROW_CMDS in src/game/input/gamepad.ts). Help says so.
+ * Help action to the Settings pad row that drives it in a match. Every match uses the partner-game map (ROW_CMDS in
+ * src/game/input/gamepad.ts), where the `capture` row is Trap and the `swap2` row is Dash.
  */
-export const PAD_SHARED_NOTES: Readonly<Record<string, string>> = {
-  'Snag (some heroes)': 'with a partner this button is Trap',
-  Trap: 'the same button as Snag; Snag is for one-hero matches',
-  Dash: 'the same button as Tag 2; Tag 2 is for one-hero matches',
-  'Tag 2': 'with a partner this button is Dash',
-};
-
-/** Help action to the Settings pad row that drives it. */
 const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
   ['Attack', 'primary'],
   ['Second attack', 'secondary'],
-  ['Snag (some heroes)', 'capture'],
+  ['Snag (some heroes)', 'primary'],
   ['Dash', 'swap2'],
   ['Guard (hold)', 'swap3'],
   ['Weather', 'weather'],
@@ -119,15 +111,33 @@ const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
   ['Pause', 'pause'],
 ];
 
+/** The rows whose words are not just their one button. */
+function padSpecial(o: PadOverrides): Readonly<Record<string, string>> {
+  const words = (id: string): string => padWords(padButtonFor(o, id));
+  const chord = padButtonFor(o, 'benchHeal');
+  return {
+    // A hero's Snag is one of their two attacks (ARCADE_SNAG_SLOT), so it has no button of its own.
+    'Snag (some heroes)': `${words('primary')} or ${words('secondary')}, whichever attack is your hero's Snag`,
+    // No pad button brings in the second benched hero.
+    'Tag 2': 'No gamepad button. Tag brings in your first benched hero',
+    // The default is a button most pads lack; the two-button chord works on any pad.
+    'Bench Heal': chord === padButtonFor({}, 'benchHeal') ? 'With a partner, hold Down and press Element' : words('benchHeal'),
+  };
+}
+
+/** Under the action bar: the pad has no numbered boxes, so name two basics (after any rebind) and point at its table. */
+export function gamepadNote(o: PadOverrides = getPadOverrides()): string {
+  const words = (id: string): string => padWords(padButtonFor(o, id));
+  return `On a gamepad: Attack is ${words('primary')}, Dash is ${words('swap2')}. The Gamepad table in Controls has the rest.`;
+}
+
 /** The gamepad controls, read from the live pad overrides so rebinds in Settings show. */
 export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly ControlRow[] {
   const dirs = ['up', 'down', 'left', 'right'].map((id) => padButtonFor(o, id));
   const moved = dirs.some((b, i) => b !== 12 + i);
   const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
-  const rows: ControlRow[] = PAD_HELP_ROWS.map(([action, id]) => ({
-    action,
-    keys: padWords(padButtonFor(o, id)) + (PAD_SHARED_NOTES[action] !== undefined ? ` (${PAD_SHARED_NOTES[action]})` : ''),
-  }));
+  const special = padSpecial(o);
+  const rows: ControlRow[] = PAD_HELP_ROWS.map(([action, id]) => ({ action, keys: special[action] ?? padWords(padButtonFor(o, id)) }));
   rows.splice(rows.findIndex((r) => r.action === 'Bench Heal') + 1, 0, PARTNER_CLEANSE_ROW);
   return [{ action: 'Move', keys: move }, ...rows];
 }

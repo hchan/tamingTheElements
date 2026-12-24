@@ -199,7 +199,7 @@ describe('helpScreen (DOM)', () => {
     expect(rows).toContain('H / 8 Charge');
     expect(rows).toContain('X / 5 Super');
     expect(rows).toContain('E / 7 Dash');
-    expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
+    expect(root.querySelector('.helpPicker')?.textContent).toMatch(/marked Remove/);
   });
 
   it('announces a symbol alt key on the action bar as a word', () => {

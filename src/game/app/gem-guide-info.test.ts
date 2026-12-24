@@ -9,3 +9,13 @@ describe('Guide gem facts stay in step with the gem model', () => {
     expect(GEM_GUIDE_LIVE).toBe(GEMS_ON);
   });
 });
+
+/** Super jump is off, so a dash ending is the only thing that sets a quake off (gem-earth-air.ts). */
+describe('Quake step blurb (help-screens-truth-check-1224)', () => {
+  it('names the end of a dash and no landing', () => {
+    for (const list of [Object.values(GEM_POWERUPS), Object.values(GUIDE_POWERS)]) {
+      const blurb = list.flatMap((l) => l ?? []).find((p) => p.id === 'earth-quake')?.blurb;
+      expect(blurb).toBe('Ending a dash shakes and staggers the foe.');
+    }
+  });
+});
