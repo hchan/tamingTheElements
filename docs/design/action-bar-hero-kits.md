@@ -10,8 +10,8 @@ Player-facing words never include Classic, Arcade, ruleset or Capture; the third
 
 ## 1. Where things stand
 
-- Landed: common Cleanse (`Cmd.cleanse`, SIM_VERSION 47, `systems/arcade/cleanse.ts`, 10 s cooldown), the grouped view-only bar behind
-  `?ff=barGroups`, the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
+- Landed: common Cleanse (`Cmd.cleanse`, SIM_VERSION 47, `systems/arcade/cleanse.ts`, 10 s cooldown), the grouped view-only bar (default since S5; flag
+  `?ff=barGroups` retired), the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
 - Live signature slot 3 (flag on): Ember Flutter (fiara), Bloat Slime (ishimi), Grave Tusks (pax), Ashen Maw (sindarosa), Rime Urchin
   (morblass), Brine Leech (curomo), Lava Crack (lavax, `LAVA_CRACK_ENABLED`).
 - Dark (flag off, sim written): Dust Devil (cyclonius), Stone Husk
@@ -83,7 +83,7 @@ sim slot). Files are the starting set; the builder confirms with `git grep`.
 | S2 | Mote Swarm for wispera: flag, minion row, orbit and steal-health through the existing steal path, usage check | `src/core/data/arcade-traps.ts`, `src/core/data/arcade-minions.ts`, new file src/core/sim/systems/arcade/trap-swarm.ts (+ test), `trap.ts` router | yes: SIM_VERSION bump, goldens |
 | S3 | Sim slot model: declare Guard, Cleanse, Elemental, Weather as common slots and the hero slots 1 to 3 in one data table, read by input, AI and the bar; no behaviour change | `src/core/data/arcade-slots.ts` (S3a, the table; S3b: `bar-groups.ts` reads it via the core index; input.ts and action-bar.ts still open), `src/core/sim/systems/arcade/input.ts`, `src/game/hud/action-bar.ts`, `src/game/hud/bar-groups.ts` | yes if the entity block changes (SIM_VERSION bump); aim for a no-hash-change refactor first |
 | S4 | Water common elemental (Undertow) now that Cleanse is common; element rows for the other three stay | `src/core/data/arcade.ts`, `src/core/sim/systems/arcade/elemental.ts` (+ test), `kit-names.ts`, Guide data | yes: SIM_VERSION bump, goldens, balance |
-| S5 | Promote `?ff=barGroups` to the default bar and retire the flat row; keep the shared cooldown renderer | `src/game/hud/bar-groups.ts`, `action-bar-view.ts` | none (view only) |
+| S5 (done) | Promote `?ff=barGroups` to the default bar and retire the flat row; keep the shared cooldown renderer | `src/game/hud/bar-groups.ts`, `action-bar-view.ts` | none (view only) |
 | S6 | Weather as a common slot with its own cast animation polish and slot icon | `src/game/fx/weather-view.ts`, `src/game/hud/action-bar-slot-art.ts` | none |
 | S7 | Guide, Help and Tour: common-slot cards, remove any leftover global Trap wording, per-hero kit cards for all 12 | `src/ui/screens/guide-data.ts`, `src/ui/screens/signature-traps.ts`, Help screen, `tests/repo` pins | none |
 | S8 | Ability-usage coverage test: every hero casts its slot 3 at least once in a scripted match and the AI uses each flagged thing | `src/core/agents/scripted-ai/*.test.ts` (new `arcade-kit-usage.test.ts`) | none (tests only) |
