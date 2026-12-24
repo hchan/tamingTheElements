@@ -367,11 +367,12 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const elementalSlot = (cur: number): RenderActionBar['elemental'] => {
     const kind = isArcade(s) ? kindOf(s, cur) : 0;
     const base = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
-    if (base === 0) return undefined;
+    const remove = magicOn(s) && kind === 5; // void has no plain elemental; with magic it casts Remove
+    if (base === 0 && !remove) return undefined;
     const cooldownTicks = magicOn(s) ? MAGIC_SPELLS[elementalSpell(kind)].lockTicks : base;
     const e = cur * ARCADE_E;
     return {
-      name: ELEMENTAL_NAMES[kind] ?? '', kind, cooldownTicks,
+      name: remove ? MagicSpell[MagicSpell.Remove] : (ELEMENTAL_NAMES[kind] ?? ''), kind, cooldownTicks,
       readyTick: s.arcade[e + ArcadeE.elemReadyAt] ?? 0, activeUntil: s.arcade[e + ArcadeE.elemUntil] ?? 0,
     };
   };
