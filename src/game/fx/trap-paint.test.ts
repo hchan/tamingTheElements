@@ -6,7 +6,7 @@ import { alphas, armed, colours, count, kinds, polys, ringAlpha, run } from './t
 
 describe('paintTrap dispatch', () => {
   it('has a painter for each real kind and none for kind 0', () => {
-    expect(TRAP_PAINTERS).toHaveLength(6);
+    expect(TRAP_PAINTERS).toHaveLength(7); // 1-5 here, 6 (the Mote Swarm) in mote-swarm-paint.test.ts
     expect(TRAP_PAINTERS[TrapKind.none]).toBeUndefined();
     for (const k of kinds) expect(TRAP_PAINTERS[k]).toBeTypeOf('function');
   });
@@ -20,18 +20,8 @@ describe('paintTrap dispatch', () => {
     }
   });
 
-  it('paints TrapKind.minion (kind 6) as a safe no-op: no throw, false, nothing drawn', () => {
-    expect(TrapKind.minion).toBe(6);
-    for (const ph of [armed, { arm: 0.5, t: 0, urgency: 0 }]) {
-      const r = run(TrapKind.minion, ph);
-      expect(r.ret).toBe(false);
-      expect(r.under).toHaveLength(0);
-      expect(r.glow).toHaveLength(0);
-    }
-  });
-
   it('returns false and draws nothing for none and unknown kinds', () => {
-    for (const k of [TrapKind.none, 6, -1, 99]) {
+    for (const k of [TrapKind.none, 7, -1, 99]) {
       const r = run(k, armed);
       expect(r.ret).toBe(false);
       expect(r.under).toHaveLength(0);
