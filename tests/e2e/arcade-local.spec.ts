@@ -135,13 +135,16 @@ const holdsDrawn = (page: Page): Promise<(number | null)[]> =>
 interface Text { text: string; x: number; y: number; w: number; h: number }
 const HEADERS = ['HERO', 'COMMON', 'TEAM'];
 
-/** The bar headers and "Hold Super" lines among `texts` cover none of Player 2's boxes, and no such line covers another or a main bar box. */
+/** A refusal line (it names its player) or Player 1's "why can't I act" line. */
+const NOTICE_LINE = /^(Player [12]: |Stunned|SILENCED)/;
+
+/** The bar headers, refusal lines and stun line among `texts` cover none of Player 2's boxes, and no such line covers another or a main bar box. */
 async function expectClearOfPlayer2(page: Page, texts: readonly Text[], when: string): Promise<void> {
   interface Slot { x: number; y: number; size: number }
   const boxes = async (probe: string): Promise<Rect[]> => (await page.evaluate<Slot[]>(`window.__TTE__.arena.${probe}()`)).map((s) => ({ x: s.x, y: s.y, w: s.size, h: s.size }));
   const p1 = await boxes('actionBarScreen');
   const p2 = await boxes('actionBar2Screen');
-  const lines = texts.filter((t) => t.text.endsWith('Hold Super'));
+  const lines = texts.filter((t) => NOTICE_LINE.test(t.text));
   for (const t of [...texts.filter((t) => HEADERS.includes(t.text)), ...lines]) {
     for (const r of p2) expect.soft(rectsIntersect(t, r), `${when}: ${JSON.stringify(t)} vs Player 2 box ${JSON.stringify(r)}`).toBe(false);
   }
@@ -163,6 +166,24 @@ async function frameAfter(page: Page, name: string, first = 'undefined'): Promis
     writeFileSync(`${dir}/late-super-hold-${name}.png`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
   }
   return { line, texts };
+}
+
+/** Player 2 shoots Player 1 until the stun line shows (the loop runs in the page, one drawn frame a tick), then Player 1 presses a Tag key: stun and refusal line are up together. */
+async function stunnedPlayer1(page: Page, p1: number, p2: number): Promise<void> {
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(p1)}, 500, 360, 0); a.place(${String(p2)}, 700, 360, 4); })()`);
+  await page.keyboard.down('KeyU');
+  await page.evaluate(`new Promise((done) => { const a = window.__TTE__.arena; let n = 0;
+    const next = () => { a.stepLive(1); requestAnimationFrame(() => (++n >= 120 || a.arenaTexts().some((t) => t.text.startsWith('Stunned')) ? done() : next())); };
+    next(); })`);
+  await page.keyboard.up('KeyU');
+  await page.keyboard.down('Digit0');
+  // 14 ticks: past the hit-stop and the sim's grace before it names a refused press, and still inside the stun. The line is raised by a
+  // drawn frame, so two go by before the capture.
+  await page.evaluate(`new Promise((r) => { window.__TTE__.arena.stepLive(14); requestAnimationFrame(() => requestAnimationFrame(r)); })`);
+  const stunned = await frameAfter(page, '0b-stunned');
+  await page.keyboard.up('Digit0');
+  expect(stunned.texts.filter((t) => NOTICE_LINE.test(t.text)).map((t) => t.text).sort(), 'both lines are up').toEqual([expect.stringMatching(/^Player 1: Can't /), expect.stringMatching(/^Stunned/)]);
+  await expectClearOfPlayer2(page, stunned.texts, 'Player 1 stunned');
 }
 
 const TO_LATE_WINDOW = 3950; // from the end of AFTER_BANNER: about 7 s of the round left
@@ -246,6 +267,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   expect(look.size, 'hint font-size px').toBeGreaterThanOrEqual(14);
   expect(look.bg, 'hint backing plate').not.toBe('rgba(0, 0, 0, 0)');
   // The 8 s wall-clock fade is not waited for here: arcade-keys-hint.dom.test.ts (fade after fadeMs) and arcade-versus-hint-mount.dom.test.ts (mounted hint hides under the banner and fades) cover it.
+  await stunnedPlayer1(page, ids.p1, ids.p2);
   await lateSuperHold(page, ids.p1, ids.p2);
   expect(errors).toEqual([]);
 });
