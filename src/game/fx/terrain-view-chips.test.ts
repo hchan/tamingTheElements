@@ -66,6 +66,18 @@ describe('terrain view (fake scenes)', () => {
     expect(m.hud.made.some((o) => o.kind === 'text' && o.text === 'FIRE x2' && o.visible)).toBe(true);
   });
 
+  // Unit twin of tests/e2e/arcade-terrain.spec.ts "backdrop = [fire, water, earth, air][stage - 1], one word label per patch" (e2e-trophy-move-arcade-view-1223).
+  it.each([[1, 'fire'], [2, 'water'], [3, 'earth'], [4, 'air']] as const)('stage %i draws the %s backdrop with one label per patch', (stage, backdrop) => {
+    const m = mount();
+    m.arcade.stage = stage;
+    m.feed(1);
+    m.frame();
+    const st = m.state();
+    expect(st).toMatchObject({ stage, backdrop, patches: 2 });
+    expect(st.labels).toHaveLength(2);
+    expect(st.labels.every((l) => l.length > 2)).toBe(true);
+  });
+
   it('chip plates and words draw under every fighter layer (lowest -0.6), word above its plate, on all four stages (qa-r40)', () => {
     for (const stage of [1, 2, 3, 4]) {
       const m = mount();
