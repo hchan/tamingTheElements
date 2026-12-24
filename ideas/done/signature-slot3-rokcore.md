@@ -7,7 +7,7 @@ sim: yes
 
 # Rokcore slot 3: Stone Husk (minion, earth)
 
-Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A hunched rock-crab walks in front of Rokcore and blocks shots; it does not attack. Shell of 40 hp.
