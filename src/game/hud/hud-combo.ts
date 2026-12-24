@@ -156,9 +156,9 @@ export class HudCombo {
     const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
     const alpha = comboAlpha(c) * dim;
     const scale = Math.min(comboScale(c, reduced), out.popMax);
-    // A counter that fits nowhere (or is still easing) is drawn where it is, so it is moved off the orbs here.
+    // A counter that fits nowhere (or is still easing) is drawn where it is, so it is moved off the orbs here, and past the numbers there.
     const orbs = this.orbRows();
-    const down = orbs ? orbDrop(orbs, out.x - (t.width * scale) / 2, out.y - t.height * scale, t.width * scale, t.height * scale, ORB_CLEAR_GAP) : 0;
+    const down = orbs ? orbDrop(orbs, out.x - (t.width * scale) / 2, out.y - t.height * scale, t.width * scale, t.height * scale, ORB_CLEAR_GAP, obs.slice(0, numbers.popCount)) : 0;
     t.setPosition(out.x, out.y + down)
       .setScale(scale)
       .setAlpha(stuckAlpha(alpha, mix))

@@ -259,15 +259,15 @@ describe('HudCombo and the magic orbs', () => {
     expect(place(true, true).some(onOrbs)).toBe(false);
   });
 
-  it('a counter that fits nowhere is still drawn off the orbs, and in its old place with none', () => {
+  it('a counter that fits nowhere is drawn under the orbs and the numbers there, and in its old place with no orbs', () => {
     const stuck = (orbs: boolean): number => {
-      const { hud, scene } = newHud([{ x: 0, y: 0, w: 1280, h: 720 }]);
+      const { hud, scene } = newHud([{ x: 0, y: 0, w: 1280, h: 250 }]);
       if (orbs) scene.registry.set(ORB_RECTS_KEY, rows);
       hud.placeAll(model(combo({ anchored: true, ax: 180, ay: 190, laneX: 180 }), combo({ hits: 0, damage: 0 })), FROM, FRAME, undefined, 1, true);
       return hud.texts[0]?.y ?? NaN;
     };
     expect(stuck(false)).toBe(160);
-    expect(stuck(true)).toBe(144 + 6 + 40);
+    expect(stuck(true)).toBe(250 + 6 + 40);
   });
 
   it('the fixed slot drops under the orbs', () => {
