@@ -1,10 +1,6 @@
 import {
-  DEFAULT_DIFFICULTY,
   DEFAULT_DISPLAY_SCALE,
-  DEFAULT_GARRISON_SORT_ORDER,
-  DIFFICULTY,
   DISPLAY_SCALE,
-  GARRISON_SORT_ORDER,
   newEmptyState,
   type SaveV2,
 } from '@core/menu-index';
@@ -51,9 +47,7 @@ export { applyA11y, applyUiScale, audioControls };
 
 /** Raw form values; radio values arrive as strings but are normalised to numbers. */
 export interface SettingsForm {
-  readonly difficulty: string | number;
   readonly displaySettings: string | number;
-  readonly garrisonSortOrder: string | number;
   /** Accessibility checkboxes; absent means "leave the saved choice alone". */
   readonly reduceMotion?: boolean;
   readonly highContrast?: boolean;
@@ -66,13 +60,14 @@ function pick(table: Readonly<Record<string, number>>, raw: string | number, fal
   return Object.values(table).includes(n) ? n : fallback;
 }
 
-/** Pure: returns a new save with the form applied. Values are written as NUMBERS (legacy wrote strings). */
+/**
+ * Pure: returns a new save with the form applied. Values are written as NUMBERS (legacy wrote strings). The save's
+ * `difficulty` and `garrisonSortOrder` are kept as they are: only the garrison battles read them and no menu reaches those.
+ */
 export function applySettings(save: SaveV2, form: SettingsForm, os: OsA11y = readOsPrefs()): SaveV2 {
   const base: SaveV2 = {
     ...save,
-    difficulty: pick(DIFFICULTY, form.difficulty, save.difficulty),
     displaySettings: pick(DISPLAY_SCALE, form.displaySettings, save.displaySettings),
-    garrisonSortOrder: pick(GARRISON_SORT_ORDER, form.garrisonSortOrder, save.garrisonSortOrder),
   };
   // The retired TURN relay setting may hold a password; drop it from any old save on the next save.
   Reflect.deleteProperty(base, 'turnServer');
@@ -166,9 +161,7 @@ function readForm(form: HTMLFormElement): SettingsForm {
     return typeof v === 'string' ? v : '';
   };
   return {
-    difficulty: get('difficulty'),
     displaySettings: get('displaySettings'),
-    garrisonSortOrder: get('garrisonSortOrder'),
     reduceMotion: data.has('reduceMotion'),
     highContrast: data.has('highContrast'),
   };
@@ -176,23 +169,11 @@ function readForm(form: HTMLFormElement): SettingsForm {
 
 function advancedSection(
   store: SaveStore,
-  save: SaveV2,
   notice: string,
   onImported: (imported: SaveV2) => void,
 ): HTMLElement {
   const advanced = section('Advanced', 'settingsAdvanced', notice !== '' || tester.enabled);
   advanced.append(
-    el('h2', 'heading settingsSubheading', 'Garrison battles'),
-    el('p', 'settingsNote', 'World Tour, Versus and Online set their own level: these two do not change them.'),
-    radioGroup('difficulty', 'Difficulty', DIFFICULTY, save.difficulty, DEFAULT_DIFFICULTY),
-    radioGroup(
-      'garrisonSortOrder',
-      'Garrison Sort Order',
-      GARRISON_SORT_ORDER,
-      save.garrisonSortOrder,
-      DEFAULT_GARRISON_SORT_ORDER,
-    ),
-    el('h2', 'heading settingsSubheading', 'Other'),
     recordControls(),
     onlineGuestControls(),
     testerControls(store),
@@ -276,7 +257,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     back.href = '#main';
     const bar = el('div', 'settingsBar');
     bar.append(back, saveBtn);
-    const advanced = advancedSection(store, save, notice, (imported) => {
+    const advanced = advancedSection(store, notice, (imported) => {
       if (alive) renderForm(page, heading, imported, 'Save imported.');
     });
     const touchShown = hasTouchScreen();
