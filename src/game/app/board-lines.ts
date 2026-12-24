@@ -13,6 +13,8 @@ export type BoardLineEvent =
   | { readonly kind: 'power-point'; readonly element: BoardElement; readonly hero: string }
   | { readonly kind: 'tie' }
   | { readonly kind: 'concede'; readonly side: 0 | 1 }
+  | { readonly kind: 'concede-ask'; readonly by: 'Backspace' | 'Select' }
+  | { readonly kind: 'concede-drop' }
   | { readonly kind: 'win'; readonly endedBy: EndedBy; readonly winner: 0 | 1 };
 
 function heroName(id: string): string {
@@ -51,6 +53,10 @@ export function boardLine(e: BoardLineEvent): string {
     }
     case 'concede':
       return e.side === 0 ? 'Player one concedes, player two wins.' : 'Player two concedes, player one wins.';
+    case 'concede-ask':
+      return `Press ${e.by} again to give up.`;
+    case 'concede-drop':
+      return 'Give up cancelled.';
     case 'tie':
       return 'Draw at the round limit, equal health.';
     case 'win': {

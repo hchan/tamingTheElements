@@ -23,6 +23,20 @@ describe('padFrameInput', () => {
     expect(padFrameInput(snap([], [0.9, -0.7, 0.3]), []).pad?.axes).toEqual([0.9, -0.7]);
   });
 
+  it.each([[12, [0, -1]], [13, [0, 1]], [14, [-1, 0]], [15, [1, 0]]])('D-pad button %i points like the stick', (button, axes) => {
+    expect(padFrameInput(snap([button]), []).pad?.axes).toEqual(axes);
+  });
+
+  it('the D-pad wins over the stick, and two buttons make a diagonal', () => {
+    expect(padFrameInput(snap([12, 15], [-1, 1]), []).pad?.axes).toEqual([1, -1]);
+  });
+
+  it('with no earlier state (after a sleep) a button already down is not a press', () => {
+    const first = padFrameInput(snap([0]), undefined);
+    expect(first.pad?.pressed).toEqual([]);
+    expect(padFrameInput(snap([0, 1]), first.down).pad?.pressed).toEqual([1]);
+  });
+
   it('gives no pad for a null or disconnected pad', () => {
     expect(padFrameInput(null, [true]).pad).toBeUndefined();
     expect(padFrameInput({ ...snap([8]), connected: false }, []).pad).toBeUndefined();

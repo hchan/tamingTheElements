@@ -10,6 +10,7 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
+import { boardHoldsEscape } from './board-keys';
 import { BOARD_MENU_OPTION } from './board-menu-option';
 import { routeForStart } from './board-route';
 import { launchBoard } from './board-open';
@@ -116,11 +117,12 @@ function flagPick(hero: string | null, foe: string | null): ArcadePick {
 }
 
 /**
- * Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it, and
- * so does a fight with its own pause menu (a Board contest runs while the Board's keys are still installed).
+ * Escape leaves for the main menu (the route's backHash is null because the battle lives here too); a select keeps it, so
+ * does a fight with its own pause menu (a Board contest runs while the Board's keys are still installed), and so does a
+ * Board with something of its own to drop (it must then see the event, so it is not marked handled). A held key never leaves.
  */
 function escapeToMenu(e: KeyboardEvent, navigate: (route: string) => void): void {
-  if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement) && !document.getElementById(PAUSE_OVERLAY_ID)) {
+  if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement) && !document.getElementById(PAUSE_OVERLAY_ID) && !boardHoldsEscape()) {
     e.preventDefault();
     navigate('main');
   }

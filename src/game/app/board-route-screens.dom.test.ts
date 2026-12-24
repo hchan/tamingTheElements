@@ -5,6 +5,7 @@ import { ARCADE_RACES } from './arcade-pick';
 
 const h = vi.hoisted(() => ({ boards: [] as number[], fights: 0 }));
 
+vi.mock('phaser', () => ({ default: { Scene: class { constructor(public key: string) {} } } }));
 vi.mock('./board-open', () => ({ launchBoard: (_b: HTMLElement, seed: number) => void h.boards.push(seed) }));
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
 vi.mock('../boot/phaser-config', () => ({
@@ -16,8 +17,11 @@ vi.mock('../boot/phaser-config', () => ({
 vi.mock('@ui/screens/tour-select', () => ({ enhanceStage: () => undefined }));
 vi.mock('./arcade-setup', () => ({ arcadeLaunch: () => ({ setup: {} }) }));
 
-import { arcadeVersusScreen, unmountArcade } from './arcade-versus';
+import { mountArcade, unmountArcade } from './arcade-versus';
 import { tourScreen } from './tour';
+import { newBoardRun } from './board-run';
+import type { BoardFrameModel } from './board-frame';
+import { contestFor, make } from '../scenes/board-scene-testkit';
 
 const FLAGS = { ...DEFAULT_UI_FLAGS, seed: 7 };
 const [A, B, C] = ARCADE_RACES;
@@ -46,7 +50,7 @@ const tickBoard = (on: boolean): void => {
 
 describe('Versus start routing', () => {
   const mountVersus = (): void => {
-    arcadeVersusScreen({ flags: FLAGS, now: () => 1, navigate: vi.fn(), replays: { add: vi.fn() } }).mount(host);
+    mountArcade(host, { flags: FLAGS, now: () => 1, navigate: vi.fn(), replays: { add: vi.fn() } });
   };
 
   it('shows the Board toggle with no URL flag, unticked', () => {
@@ -77,7 +81,7 @@ describe('Versus start routing', () => {
 
   it('Escape on the Board goes back to the menu', () => {
     const navigate = vi.fn();
-    arcadeVersusScreen({ flags: FLAGS, now: () => 1, navigate, replays: { add: vi.fn() } }).mount(host);
+    mountArcade(host, { flags: FLAGS, now: () => 1, navigate, replays: { add: vi.fn() } });
     tickBoard(true);
     submit();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -92,6 +96,96 @@ describe('Versus start routing', () => {
       expect(host.querySelector('#battle')).not.toBeNull();
     });
     expect(h.boards).toEqual([]);
+  });
+});
+
+describe('Escape on a running Board', () => {
+  /** Each test's scene is shut down, so no Escape claim outlives it. */
+  const teardown: (() => void)[] = [];
+  afterEach(() => { for (const off of teardown.splice(0)) off(); });
+
+  /** The Versus screen on its Board route, with a real Board scene on stand-in Phaser parts behind it. */
+  function onBoard() {
+    const navigate = vi.fn();
+    mountArcade(host, { flags: FLAGS, now: () => 1, navigate, replays: { add: vi.fn() } });
+    tickBoard(true);
+    submit();
+    const board = make();
+    board.scene.create(newBoardRun(1));
+    const model = (board.scene as unknown as { model: BoardFrameModel }).model;
+    teardown.push(() => { board.scene.shutdown(); });
+    /** The browser's order: the page's listener first, then Phaser, which skips a handled event. */
+    const escape = (repeat = false): void => {
+      const e = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', repeat, cancelable: true, bubbles: true });
+      document.dispatchEvent(e);
+      if (!e.defaultPrevented) board.press('Escape', repeat);
+    };
+    return { ...board, model, navigate, escape };
+  }
+  const contest = (b: ReturnType<typeof onBoard>): void => {
+    const { piece, targets } = contestFor(b.model.run);
+    b.model.cursor = { x: targets[0]?.x ?? 0, y: targets[0]?.y ?? 0, selected: piece.id, targets };
+    b.press('Enter');
+    b.scene.update(0);
+  };
+
+  it('with a hero selected only drops the selection; a held key does not then leave; a second press leaves', () => {
+    const b = onBoard();
+    const piece = b.model.run.state.pieces.find((p) => p.side === 0);
+    b.model.cursor = { x: piece?.x ?? 0, y: piece?.y ?? 0, selected: -1, targets: [] };
+    b.press('Enter');
+    b.scene.update(0);
+    expect(b.model.cursor.selected).not.toBe(-1);
+    b.escape();
+    b.scene.update(16);
+    expect(b.model.cursor.selected).toBe(-1);
+    b.escape(true);
+    expect(b.navigate).not.toHaveBeenCalled();
+    b.release('Escape');
+    b.escape();
+    expect(b.navigate).toHaveBeenCalledWith('main');
+  });
+
+  it('does not leave during the split flash or while the fight is pending', () => {
+    const b = onBoard();
+    contest(b);
+    b.escape();
+    b.scene.update(10_000); // the flash is over; the fight is still out
+    b.release('Escape');
+    b.escape();
+    expect(b.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not leave while the result card is up', async () => {
+    const b = onBoard();
+    b.scene.fightRunner = () => Promise.resolve({ attackerWins: true, attackerHp: 20, defenderHp: 0 });
+    contest(b);
+    await Promise.resolve();
+    await Promise.resolve();
+    b.escape();
+    expect(b.navigate).not.toHaveBeenCalled();
+  });
+
+  it('with a give-up question open only drops the question', () => {
+    const b = onBoard();
+    b.press('Backspace');
+    b.scene.update(0);
+    b.escape();
+    b.scene.update(16);
+    expect(b.navigate).not.toHaveBeenCalled();
+    b.release('Escape');
+    b.escape();
+    expect(b.navigate).toHaveBeenCalledWith('main');
+    expect(b.model.run.state.endedBy).toBeNull();
+  });
+
+  it('leaves again once the Board is shut down', () => {
+    const b = onBoard();
+    b.press('Backspace');
+    b.scene.update(0);
+    b.scene.shutdown();
+    b.escape();
+    expect(b.navigate).toHaveBeenCalledWith('main');
   });
 });
 

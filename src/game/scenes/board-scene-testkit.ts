@@ -55,7 +55,7 @@ export function make({ art = false } = {}) {
   const events = { once: vi.fn(), on: vi.fn(), off: vi.fn(), emit };
   Object.assign(scene, { add: { graphics, text: addText, image: addImage }, textures, input: { keyboard }, events, game: { events: { on: vi.fn(), off: vi.fn() } }, scale: { width: 800, height: 600 } });
   const listeners = (): number => [...handlers.values()].reduce((n, s) => n + s.size, 0);
-  const press = (code: string): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string }) => void)({ code }); };
+  const press = (code: string, repeat = false): void => { for (const fn of handlers.get('keydown') ?? []) (fn as (e: { code: string; repeat: boolean }) => void)({ code, repeat }); };
   const release = (code: string): void => { for (const fn of handlers.get('keyup') ?? []) (fn as (e: { code: string }) => void)({ code }); };
   return { scene, gfx, listeners, emit, events, images, extra, press, release, cardText, addText, defaultRunner };
 }

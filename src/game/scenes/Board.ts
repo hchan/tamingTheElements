@@ -1,9 +1,10 @@
 import Phaser from 'phaser';
-import { frameStep, newBoardFrameModel, type BoardFrameModel } from '../app/board-frame';
+import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { cancel, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
+import { holdEscape } from '../app/board-keys';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
 import type { DrawItem, DrawPoint } from '../app/board-draw';
@@ -41,7 +42,9 @@ export class Board extends Phaser.Scene {
   private cardGfx: Phaser.GameObjects.Graphics | undefined;
   private readonly keys = new BoardKeys();
   private readonly ai = new BoardAiTurn();
-  private padDown: boolean[] = [];
+  /** Buttons down at the last poll; undefined after a sleep, so one still held on wake is not a new press. */
+  private padDown: boolean[] | undefined = [];
+  private releaseEscape: (() => void) | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
   private bannerText: Phaser.GameObjects.Text | undefined;
@@ -66,8 +69,16 @@ export class Board extends Phaser.Scene {
     super('Board');
   }
 
-  private readonly onDown = (e: { code: string }): void => {
-    this.keys.down(e.code);
+  private readonly onDown = (e: { code: string; repeat?: boolean }): void => {
+    this.keys.down(e.code, e.repeat === true);
+  };
+
+  /** Escape stays on the Board while it has something of its own to drop or finish; otherwise the page leaves. */
+  private readonly holdsEscape = (): boolean => {
+    if (this.model === undefined) return false;
+    if (this.fighting || this.pending !== undefined || this.cardText !== undefined || this.flashBand !== undefined) return true;
+    // Not on the computer's turn: its piece stays selected after a failed contest, and Escape cannot drop that.
+    return !isAiTurn(this.model.run) && (this.model.cursor.selected !== -1 || this.model.concedeAskedAt !== undefined);
   };
 
   private readonly onUp = (e: { code: string }): void => {
@@ -79,7 +90,7 @@ export class Board extends Phaser.Scene {
     this.keys.blur();
   };
 
-  /** `urgent` (a contest start) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
+  /** `urgent` (a contest start, the give-up question) is spoken at once: the Board sleeps under the fight before a queued line's turn. */
   private readonly onLine = (line: string, urgent = false): void => {
     this.caption?.setText(line);
     this.announcer?.say({ key: line, text: line, important: urgent });
@@ -101,7 +112,8 @@ export class Board extends Phaser.Scene {
   private readonly onSleep = (): void => {
     this.closeLive();
     this.keys.blur();
-    this.padDown = [];
+    this.padDown = undefined;
+    if (this.model !== undefined) this.model.concedeAskedAt = undefined;
     this.flashBand = this.flashAt = undefined;
     this.flashGfx?.clear();
   };
@@ -138,6 +150,7 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.game.events.on('blur', this.onBlur);
+    this.releaseEscape = holdEscape(this.holdsEscape);
     // game.destroy(true) sends DESTROY and never SHUTDOWN: run the teardown once for either (as Hud.ts does).
     const teardown = (): void => {
       this.events.off('shutdown', teardown);
@@ -170,22 +183,27 @@ export class Board extends Phaser.Scene {
     const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
     this.padDown = polled.down;
-    const pressed = this.keys.drain();
+    let pressed = this.keys.drain();
+    let pad = polled.pad;
     // A contest is waiting for its fight: nothing on the board moves until the result is in.
     if (this.fighting) return;
     if (this.cardText !== undefined) {
       this.cardAt ??= time;
-      if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
+      if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
       else return;
+      // The press that closed the card does nothing else.
+      pressed = [];
+      if (pad !== undefined) pad = { ...pad, pressed: [] };
+      swallowHeldDir(this.model, { held: this.keys.held, pad, nowMs: time });
     }
     // On the computer's turn the player's keys and pad are dropped; its move goes in as a confirm, so both sides share one path.
-    const aiInput = this.ai.frame(this.model, { nowMs: time, busy: this.pending !== undefined || this.fighting, pressed, padPressed: polled.pad?.pressed ?? [] });
-    const input = aiInput ?? { held: this.keys.held, pressed, pad: polled.pad };
-    const { items, held, line, fight, pending } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
+    const aiInput = this.ai.frame(this.model, { nowMs: time, busy: this.pending !== undefined || this.fighting, pressed, padPressed: pad?.pressed ?? [] });
+    const input = aiInput ?? { held: this.keys.held, pressed, pad };
+    const { items, held, line, fight, pending, urgent } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
     if (this.heldText !== undefined && this.caption !== undefined) this.art?.layout(this.scale.width, this.scale.height, this.heldText, this.caption);
     this.paint(items, held);
     this.drawBanner(time);
-    if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined ? [] : [true]));
+    if (line !== undefined) this.events.emit('board-line', line, ...(fight === undefined && urgent !== true ? [] : [true]));
     if (fight !== undefined) {
       this.pending = pending;
       this.pendingFight = fight;
@@ -308,6 +326,8 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.off('keydown', this.onDown);
     this.input.keyboard?.off('keyup', this.onUp);
     this.game.events.off('blur', this.onBlur);
+    this.releaseEscape?.();
+    this.releaseEscape = undefined;
     this.events.off('board-line', this.onLine);
     this.events.off('sleep', this.onSleep);
     this.events.off('wake', this.onWake);

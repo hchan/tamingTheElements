@@ -39,6 +39,16 @@ Cursor model, no pointer needed (pointer may be added later, never required):
 | Cancel | Escape | B |
 | Show reach of the piece under the cursor | R | Y |
 | Concede (confirm twice) | Backspace | Select |
+| Leave for the menu | Escape with nothing selected | none |
+
+Rules for presses:
+
+- Escape with a piece selected only drops the selection. It does not leave during the split flash, while a fight is pending, or while
+  a result card is up; a fight keeps its own pause menu.
+- Concede: the first press only asks ("Press Backspace again to give up.", or Select on a pad). A second separate press within
+  4 seconds gives up; any other action, or the 4 seconds running out, drops the question.
+- A key auto-repeat never counts as a press (a held direction still steps), and neither does a button held through a fight.
+- The press that closes a result card does nothing else.
 
 Legal destination squares are outlined (shape plus colour, not colour alone). The cursor never lands off the board and skips nothing
 focusable. Every action has a live-region announcer line ("Kindrel, fire, 3 reach. Move to row 4, column 5: water square, enemy
