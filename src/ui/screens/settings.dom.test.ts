@@ -4,7 +4,6 @@ import { buildExport } from '../../game/platform/storage/export-import';
 import {
   DIFFICULTY,
   DISPLAY_SCALE,
-  GARRISON_SORT_ORDER,
   newEmptyState,
 } from '@core/menu-index';
 import { VOLUME_KEY } from '../../game/platform/volume-setting';
@@ -40,25 +39,15 @@ describe('settingsScreen (DOM)', () => {
     expect(idx(save)).toBeGreaterThan(idx(back));
   });
 
-  it('shows Loading, then the form with each radio group at the saved value', async () => {
-    const store = fakeStore({
-      ...newEmptyState(),
-      difficulty: DIFFICULTY.Hard,
-      displaySettings: DISPLAY_SCALE.Largest,
-      garrisonSortOrder: 3,
-    });
+  it('shows Loading, then the form with the size at the saved value', async () => {
+    const store = fakeStore({ ...newEmptyState(), displaySettings: DISPLAY_SCALE.Largest });
     h.mountNow(store);
     expect(h.root.textContent).toContain('Loading...');
     await flush();
     expect(h.root.querySelector('h1')?.textContent).toBe('Settings');
-    expect(h.checked('difficulty')).toBe(String(DIFFICULTY.Hard));
     expect(h.checked('displaySettings')).toBe(String(DISPLAY_SCALE.Largest));
-    expect(h.checked('garrisonSortOrder')).toBe('3');
-    expect(h.radios('difficulty')).toHaveLength(Object.keys(DIFFICULTY).length);
-    expect(h.radios('garrisonSortOrder')).toHaveLength(Object.keys(GARRISON_SORT_ORDER).length);
-    // exactly one choice per group, and applying the saved scale to the document
-    for (const g of ['difficulty', 'displaySettings', 'garrisonSortOrder'])
-      expect(h.radios(g).filter((r) => r.checked)).toHaveLength(1);
+    // exactly one choice, and applying the saved scale to the document
+    expect(h.radios('displaySettings').filter((r) => r.checked)).toHaveLength(1);
     expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe(
       String(DISPLAY_SCALE.Largest),
     );
@@ -100,7 +89,7 @@ describe('settingsScreen (DOM)', () => {
 
   it('every checkbox and radio has an accessible label, and the a11y checkboxes are described by a hint', async () => {
     await h.mountWith(fakeStore());
-    for (const r of h.radios('difficulty'))
+    for (const r of h.radios('displaySettings'))
       expect(r.closest('label')?.textContent.trim()).not.toBe('');
     for (const name of ['reduceMotion', 'highContrast']) {
       const box = h.root.querySelector<HTMLInputElement>(`input[name=${name}]`);
@@ -120,18 +109,21 @@ describe('settingsScreen (DOM)', () => {
       if (!r) throw new Error('no radio');
       r.checked = true;
     };
-    pick('difficulty', DIFFICULTY.Hard);
     pick('displaySettings', DISPLAY_SCALE.Largest);
     const loadsBefore = store.loads;
     await h.submit();
     expect(store.loads).toBe(loadsBefore + 1);
     expect(store.saved).toHaveLength(1);
-    expect(store.saved[0]).toMatchObject({
-      difficulty: DIFFICULTY.Hard,
-      displaySettings: DISPLAY_SCALE.Largest,
-    });
+    expect(store.saved[0]).toMatchObject({ displaySettings: DISPLAY_SCALE.Largest });
     expect(store.saved[0]?.keyBindings).toEqual({ dash: ['KeyQ'] });
     expect(window.location.hash).toBe('#main');
+  });
+
+  it('Save leaves the saved difficulty and garrison order as they were: no control on the screen sets them', async () => {
+    const store = fakeStore({ ...newEmptyState(), difficulty: DIFFICULTY.Hard, garrisonSortOrder: 3 });
+    await h.mountWith(store);
+    await h.submit();
+    expect(store.saved[0]).toMatchObject({ difficulty: DIFFICULTY.Hard, garrisonSortOrder: 3 });
   });
 
   it('ticking Reduce motion is stored as an explicit save preference', async () => {
@@ -252,9 +244,10 @@ describe('settings sections', () => {
     }
     expect(adv?.querySelector('.settingsTransfer')).not.toBeNull();
     expect(document.getElementById('settingsPlay')).toBeNull();
-    expect(adv?.querySelector('input[name="difficulty"]')).not.toBeNull();
-    expect(adv?.querySelector('input[name="garrisonSortOrder"]')).not.toBeNull();
-    expect(adv?.textContent).toContain('World Tour');
+    // Difficulty and Garrison Sort Order are read only by the garrison battles, which no menu reaches: not shown.
+    for (const name of ['difficulty', 'garrisonSortOrder']) expect(h.radios(name)).toHaveLength(0);
+    expect(adv?.querySelectorAll('h2')).toHaveLength(0);
+    expect(adv?.textContent).not.toContain('Garrison Sort Order');
     expect(adv?.textContent).not.toContain('Story mode');
     expect(document.querySelector('h1 + p.settingsIntro')?.textContent).toContain('Press Save');
     expect(document.getElementById('settingsControls')?.querySelector('a.menuLink[href="#keyBindings"]')).not.toBeNull();

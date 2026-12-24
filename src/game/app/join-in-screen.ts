@@ -1,5 +1,7 @@
 import { el } from '@ui/dom';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
+import { boundCodes, P2_BINDINGS } from '../input/local-two';
+import { getBindings, type Bindings } from '../platform/input/bindings';
 import type { CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
@@ -12,6 +14,16 @@ import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, 
  */
 export const JOIN_KEY = 'j';
 export const JOIN_IN_ID = 'joinIn';
+
+/**
+ * The key that joins: J, unless Player 1 has bound it (the fighting-game layout attacks with J, so every attack would open the
+ * hero picker), then the first other Player 2 letter that Player 1 does not use.
+ */
+export const joinKeyFor = (p1: Bindings): string => {
+  const used = new Set(boundCodes(p1));
+  const free = ['KeyJ', 'KeyB', ...boundCodes(P2_BINDINGS)].find((c) => c.startsWith('Key') && !used.has(c));
+  return free === undefined ? JOIN_KEY : free.slice(3).toLowerCase();
+};
 
 /** The arena is LOGICAL_HEIGHT logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
 export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
@@ -29,8 +41,8 @@ export const joinedPick = (pick: ArcadePick, hero: CharacterId): ArcadePick => {
 };
 
 /** What a key press does to the model (null = nothing): the join key opens, Escape cancels a pick. */
-export const joinInKeyEvent = (s: JoinInState, key: string): JoinInEvent | null => {
-  if (key.toLowerCase() === JOIN_KEY && s.phase === 'open') return { type: 'press' };
+export const joinInKeyEvent = (s: JoinInState, key: string, joinKey: string = JOIN_KEY): JoinInEvent | null => {
+  if (key.toLowerCase() === joinKey && s.phase === 'open') return { type: 'press' };
   if (key === 'Escape' && s.phase === 'picking') return { type: 'cancel' };
   return null;
 };
@@ -47,11 +59,12 @@ export function mountJoinIn(
   root.id = JOIN_IN_ID;
   root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;left:50%;transform:translateX(-50%);z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
+  const joinKey = joinKeyFor(getBindings());
   const render = (): void => {
     const wasPicking = root.querySelector('button') !== null;
     const text = joinInPrompt(state);
     const kids: HTMLElement[] = [];
-    if (state.phase === 'open') kids.push(el('p', undefined, `${text} (${JOIN_KEY.toUpperCase()})`));
+    if (state.phase === 'open') kids.push(el('p', undefined, `${text} (${joinKey.toUpperCase()})`));
     if (state.phase === 'picking') {
       kids.push(el('p', undefined, text));
       for (const h of heroes) {
@@ -83,7 +96,7 @@ export function mountJoinIn(
     render();
   };
   const onKey = (e: KeyboardEvent): void => {
-    const ev = joinInKeyEvent(state, e.key);
+    const ev = joinInKeyEvent(state, e.key, joinKey);
     if (!ev) return;
     e.preventDefault();
     step(ev);
