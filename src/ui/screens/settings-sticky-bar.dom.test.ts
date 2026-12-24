@@ -23,6 +23,11 @@ describe('Settings sticky Save/Back bar', () => {
     const css = await read(PARTIAL);
     expect(css).toMatch(/html:has\(\.settingsBar\) \{\s*scroll-padding-top: 88px;\s*scroll-padding-bottom: 88px;/);
   });
+  it('the form that scrolls on desktop heights has its own bottom padding for the bar (WCAG 2.4.11)', async () => {
+    const css = await read(PARTIAL);
+    const desktop = css.slice(css.indexOf('@media (min-height: 501px)'));
+    expect(desktop).toMatch(/#menu \.menuPage > \.settingsForm \{\s*scroll-padding-bottom: 88px;/);
+  });
   it('on desktop heights the page is one viewport tall, so the document itself does not scroll', async () => {
     const css = await read(PARTIAL);
     expect(css).toMatch(/@media \(min-height: 501px\) \{\s*#menu \.menuPage:has\(> \.settingsForm\)/);
