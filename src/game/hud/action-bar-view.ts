@@ -137,7 +137,7 @@ export class ActionBarView extends ActionBarSlotArt {
     const clock = cleanseClockOf(this.view);
     if (bar && ar) clock.sync(ar.round, bar.tick);
     if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
-    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen) : undefined;
+    const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen, (id) => clock.totalOf(id)) : undefined;
     const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
     const grouped = !this.mirror && extras ? groupSlots(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : built;
