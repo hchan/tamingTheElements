@@ -29,6 +29,8 @@ Cast, hunt, touch, expiry, Cleanse at full reach, the enemy's swarm, readability
 
 Played on the PC with both switches on (throwaway state, three runs). Both switches are off again.
 
+Real-game shots (PC): `.scratch/shots/mote-prelive-hunt.png`, `mote-prelive-ending.png`, `mote-prelive-water-calm.png`, `mote-prelive-earth.png`, `mote-prelive-2v2-refused.png`.
+
 - Cast, hunt, touch, expiry: seen. Box "0/1" then a 13 s cooldown; tithe 4; "Your Mote Swarm is loose."; one damage and one heal about every 14 ticks; thins; gone after its life with "Your Mote Swarm ran out."; a press on cooldown does nothing.
 - Enemy swarm: seen. Barbed-diamond tag, "Foe Mote Swarm (arming)", "Enemy Mote Swarm is loose."; the AI casts it. Cleanse scattered it from a 20 px gap and not from 30 or 40 px (reach 24 px).
 - Readability (fire, water, earth, air; small, large, flying heroes; reduced motion and high contrast): fixed. Round pale beads with stick tails read as bubbles and reached about 93 px from the centre, past the 52 px touch reach. Now ragged dark-rimmed darts inside the reach (`src/game/fx/mote-swarm-paint.test.ts`).
