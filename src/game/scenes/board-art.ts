@@ -5,6 +5,7 @@ import { resolutionOf } from '../boot/viewport';
 import { HUD_FONT } from '../hud/hud-ctx';
 import { HUD_INK_CSS } from '../hud/hud-math';
 import { token } from './board-paint';
+import { FACE_KEY_PREFIX } from './board-face';
 import { emberTexture } from './board-ember';
 
 const PANEL = 0x0e0b09;
@@ -20,9 +21,12 @@ export class BoardArt {
   private readonly panels: Phaser.GameObjects.Graphics;
   private objects: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private size = '';
+  /** Side of a square in px at the last build; 0 before the first. */
+  private cell = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
     this.panels = scene.add.graphics().setDepth(-1);
+    (globalThis as unknown as Record<string, unknown>)['__tmpBoard'] = scene;
   }
 
   /** Builds for the view size and places the two status lines; does nothing until the size changes, so it can run every frame. */
@@ -33,6 +37,8 @@ export class BoardArt {
     this.clearObjects();
     this.backdrop(width, height);
     const board = screenBoard(width, height);
+    if (this.cell !== 0 && board.cell !== this.cell) this.freeFaces();
+    this.cell = board.cell;
     for (const band of board.bands) this.floor(band.band, band.rect, board.board.w);
     const k = resolutionOf(this.scene);
     const x = 14 * k;
@@ -43,6 +49,14 @@ export class BoardArt {
     held.setFontSize(Math.round(20 * k)).setPosition(x + 14 * k, top + 14 * k).setWordWrapWidth(w - 28 * k);
     caption.setFontSize(Math.round(18 * k)).setPosition(x + 14 * k, top + 86 * k).setWordWrapWidth(w - 28 * k);
     this.key(x, top + board.board.h - 96 * k, w, k);
+  }
+
+  /**
+   * Token faces are composed at the square's size (`board-face.ts`), so the old size's ones go when it changes. The Board lays
+   * the art out and then repaints the pieces in the same frame, so every token on screen has its new face before it is drawn.
+   */
+  private freeFaces(): void {
+    for (const key of this.scene.textures.getTextureKeys()) if (key.startsWith(FACE_KEY_PREFIX)) this.scene.textures.remove(key);
   }
 
   private panel(x: number, y: number, w: number, h: number, k: number): void {
