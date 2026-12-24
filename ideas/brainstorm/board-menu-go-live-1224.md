@@ -4,7 +4,7 @@ priority: medium
 added: 2026-12-24
 sim: no
 size: S
-blocked-by: board-fight-playable-1224, versus-montage-go-live-1224
+blocked-by: board-fight-playable-1224, board-look-hero-tokens-1224, versus-montage-go-live-1224
 ---
 
 # board-menu-go-live-1224

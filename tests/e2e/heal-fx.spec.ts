@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Heal presentation (ideas/brainstorm/archon-freeze-heal-remove.md, slice A): a Fire Heal cast on a hurt hero shows the green
+// Heal presentation (ideas/done/archon-freeze-heal-remove.md, slice A): a Fire Heal cast on a hurt hero shows the green
 // rising pulse with motes (a static ring only with reduced motion). SHOT_DIR=<dir> also saves a screenshot (headless).
 
 interface HealProbe { readonly heals: number; readonly healMotes: number }

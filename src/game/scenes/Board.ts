@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { frameStep, newBoardFrameModel, type BoardFrameModel } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
-import { newCursor } from '../app/board-cursor';
+import { cancel, newCursor } from '../app/board-cursor';
+import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
 import { padFrameInput } from '../app/board-pad-poll';
 import type { BoardRun, FightRequest } from '../app/board-run';
@@ -25,7 +26,7 @@ import { Announcer, createLiveRegion, type LiveRegion } from '../a11y/announcer'
 const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 5000;
 
-/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
+/** Thin board scene (archon-board-layer): keys and pad in, `frameStep` for the model, the draw list into one Graphics. The computer plays side 1 (`board-ai-turn.ts`). Registered in the boot config but not autostarted (Boot is the first scene); opens only through the dev `?ff=boardDemo` flag, with no menu entry yet (owner-gated). */
 export class Board extends Phaser.Scene {
   private model: BoardFrameModel | undefined;
   /** Power points of the demo run (seeded); drawn on the board and counted in the held readout. */
@@ -33,6 +34,7 @@ export class Board extends Phaser.Scene {
   private gfx: Phaser.GameObjects.Graphics | undefined;
   private labels: PieceLabelPool | undefined;
   private readonly keys = new BoardKeys();
+  private readonly ai = new BoardAiTurn();
   private padDown: boolean[] = [];
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
@@ -129,7 +131,10 @@ export class Board extends Phaser.Scene {
       if (time - this.cardAt >= CARD_MIN_MS && (pressed.length > 0 || (polled.pad?.pressed.length ?? 0) > 0 || time - this.cardAt >= CARD_MAX_MS)) this.hideCard();
       else return;
     }
-    const { items, held, line, fight, pending } = frameStep(this.model, { held: this.keys.held, pressed, nowMs: time, width: this.scale.width, height: this.scale.height, pad: polled.pad, points: this.points });
+    // On the computer's turn the player's keys and pad are dropped; its move goes in as a confirm, so both sides share one path.
+    const aiInput = this.ai.frame(this.model, { nowMs: time, busy: this.pending !== undefined || this.fighting, pressed, padPressed: polled.pad?.pressed ?? [] });
+    const input = aiInput ?? { held: this.keys.held, pressed, pad: polled.pad };
+    const { items, held, line, fight, pending } = frameStep(this.model, { ...input, nowMs: time, width: this.scale.width, height: this.scale.height, points: this.points });
     paintItems(this.gfx, items);
     this.labels?.sync(this.gfx, pieceLabels(items, this.model.run.state.pieces));
     this.heldText?.setText(held ?? '');
@@ -187,7 +192,9 @@ export class Board extends Phaser.Scene {
     this.pending = undefined;
     this.pendingFight = undefined;
     this.flashBand = this.flashAt = undefined;
-    this.events.emit('board-line', 'The contest could not finish. Try the move again.');
+    const theirs = this.model !== undefined && isAiTurn(this.model.run);
+    if (theirs) this.ai.hold();
+    this.events.emit('board-line', `The contest could not finish. ${theirs ? 'Press confirm to try again.' : 'Try the move again.'}`);
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
@@ -199,6 +206,7 @@ export class Board extends Phaser.Scene {
     this.pendingFight = undefined;
     const mover = this.model.run.state.pieces.find((p) => p.id === move.pieceId);
     const event = finishFight(this.model.run, move, attackerWins, browserTourStorage());
+    this.model.cursor = cancel(this.model.cursor); // the turn is over: no selection is left for the other side
     this.events.emit('board-line', boardLine(event));
     if (fight !== undefined && mover !== undefined && event.kind !== 'step') {
       this.showCard(boardResultCard(event, {
@@ -256,6 +264,7 @@ export class Board extends Phaser.Scene {
       if (window.__TTE__) delete window.__TTE__.board;
     }
     this.fighting = false;
+    this.ai.reset();
     this.keys.blur();
     this.padDown = [];
   }

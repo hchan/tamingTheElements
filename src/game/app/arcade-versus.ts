@@ -192,7 +192,7 @@ function showLoadingOrWebglError(battle: HTMLElement, deps: ArcadeVersusDeps, pi
   else screenBackdrop(heading, 'loading');
   battle.append(heading);
   focusHeading(battle);
-  return wireVsMontage(heading, pick.player, pick.enemy, { flags: deps.flags, stage: stage ?? '' });
+  return wireVsMontage(heading, pick.player, pick.enemy, { stage: stage ?? '' });
 }
 
 /** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */
@@ -260,7 +260,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     show(resultsScreenView(r, () => { startBattle(); }, showPick));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
-    if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id, { flags: deps.flags });
+    if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id);
     // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
     if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.

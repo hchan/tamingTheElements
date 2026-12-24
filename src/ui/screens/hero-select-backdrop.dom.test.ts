@@ -13,20 +13,10 @@ afterEach(() => {
   document.body.replaceChildren();
   resetSplashIndexCache();
   vi.unstubAllGlobals();
-  window.history.replaceState(null, '', '/');
 });
 
-describe('hero-select backdrop (?ff=vsMontage)', () => {
-  it('is absent with the flag off: the team backdrop stays', async () => {
-    stubIndexFetch(index);
-    const page = mount(undefined, { player: 'rokcore' });
-    await flush();
-    expect(page.dataset['splash']).toBe('team');
-    expect(page.dataset['heroSplash']).toBeUndefined();
-  });
-
-  it('shows the hero group for the lead hero with the flag on and follows the lead', async () => {
-    window.history.replaceState(null, '', '/?ff=vsMontage');
+describe('hero-select backdrop', () => {
+  it('shows the hero group for the lead hero and follows the lead', async () => {
     stubIndexFetch(index);
     const page = mount(undefined, { player: 'rokcore' });
     await flush();
@@ -38,7 +28,6 @@ describe('hero-select backdrop (?ff=vsMontage)', () => {
   });
 
   it('is cleared when leaving the screen', async () => {
-    window.history.replaceState(null, '', '/?ff=vsMontage');
     stubIndexFetch(index);
     const page = mount(undefined, { player: 'rokcore' });
     await flush();
