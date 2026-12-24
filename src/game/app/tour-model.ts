@@ -11,8 +11,13 @@ export const TOUR_STAGES = 9;
 export const TOUR_CONTINUES = 3;
 export const TOUR_TEAM_SIZE = 3;
 
-/** Easy, Normal x3, Hard x3 for the eight teams, Hard for the Void. */
-const LEVELS: readonly ArcadeAiLevel[] = ['easy', 'normal', 'normal', 'normal', 'hard', 'hard', 'hard', 'hard', 'hard'];
+/**
+ * Three Easy stages, five Normal, Hard for the Void. Picked from bot fights (`tools/sim/tour-real-fights.ts`, idea
+ * tour-real-fights-check-1224): with Normal at stage 2 the beginner and Easy bots won none of 96 fights there.
+ */
+const LEVELS: readonly ArcadeAiLevel[] = ['easy', 'easy', 'easy', 'normal', 'normal', 'normal', 'normal', 'normal', 'hard'];
+/** The first Normal stage gives the player the Versus "You up": without it the beginner bot won none of its fights there. */
+const YOU_UP_STAGE = 3;
 const PLAYABLE_ELEMENTS: readonly Element[] = ['fire', 'earth', 'water', 'air'];
 const VOID = 'eternal-void' as CharacterId;
 
@@ -25,6 +30,8 @@ export interface TourStage {
   /** Opponent team, the lead first; the Void boss is alone. */
   readonly opponents: readonly CharacterId[];
   readonly aiLevel: ArcadeAiLevel;
+  /** The player's side gets the Versus "You up" handicap; the stage card says so. */
+  readonly youUp: boolean;
 }
 
 const elementOf = (id: CharacterId): Element => CHARACTERS.find((c) => c.id === id)?.element ?? 'void';
@@ -68,9 +75,9 @@ export function buildTour(
       if (!seen.has(opponents.join())) break;
     }
     seen.add(opponents.join());
-    return { index, location, terrain: location, opponents, aiLevel: LEVELS[index] as ArcadeAiLevel };
+    return { index, location, terrain: location, opponents, aiLevel: LEVELS[index] as ArcadeAiLevel, youUp: index === YOU_UP_STAGE };
   });
-  stages.push({ index: 8, location: 'void', terrain: 'void', opponents: [VOID], aiLevel: LEVELS[8] as ArcadeAiLevel });
+  stages.push({ index: 8, location: 'void', terrain: 'void', opponents: [VOID], aiLevel: LEVELS[8] as ArcadeAiLevel, youUp: false });
   return stages;
 }
 

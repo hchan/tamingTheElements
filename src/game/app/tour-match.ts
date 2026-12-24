@@ -32,13 +32,14 @@ export function seedForStage(seed: number, stage: string): number {
 export const currentStage = (run: TourRun): TourStage => buildTour(run.hero, run.seed, run.roster)[run.stage] as TourStage;
 
 /**
- * The Arcade pick of a stage: the hero team on the player's side, the stage's opponents (lead first) and AI level on the other.
+ * The Arcade pick of a stage: the hero team on the player's side, the stage's opponents (lead first) and AI level on the other,
+ * with the stage's handicap.
  * The sim has no terrain setting, so the stage element is chosen by the match seed (`matchSeed`).
  */
 export function stagePick(run: TourRun, stage: TourStage): ArcadePick {
   const [player, partner, partner2] = run.hero as [CharacterId, CharacterId, CharacterId];
   const [enemy, ...bench] = stage.opponents as [CharacterId, ...CharacterId[]];
-  return { player, partner, partner2, enemy, enemyBench: bench, level: stage.aiLevel };
+  return { player, partner, partner2, enemy, enemyBench: bench, level: stage.aiLevel, ...(stage.youUp ? { handicap: 'player-up' as const } : {}) };
 }
 
 /**
