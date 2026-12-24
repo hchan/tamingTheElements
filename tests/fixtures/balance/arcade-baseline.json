@@ -19,25 +19,25 @@
     "abyssor": 0.432,
     "brazgor": 0.446,
     "curomo": 0.459,
-    "cyclonius": 0.563,
-    "durrok": 0.519,
-    "echo": 0.44,
-    "fiara": 0.503,
-    "glimmaw": 0.508,
-    "hyalia": 0.556,
-    "ishimi": 0.533,
-    "kindrel": 0.511,
-    "lavax": 0.568,
+    "cyclonius": 0.549,
+    "durrok": 0.511,
+    "echo": 0.467,
+    "fiara": 0.511,
+    "glimmaw": 0.5,
+    "hyalia": 0.545,
+    "ishimi": 0.538,
+    "kindrel": 0.514,
+    "lavax": 0.56,
     "morblass": 0.571,
     "nykra": 0.516,
     "ouroth": 0.538,
-    "pax": 0.432,
+    "pax": 0.435,
     "quarrak": 0.478,
     "rokcore": 0.467,
-    "sindarosa": 0.587,
+    "sindarosa": 0.592,
     "treenoc": 0.421,
     "umbrel": 0.554,
-    "vortigal": 0.427,
+    "vortigal": 0.424,
     "wispera": 0.448,
     "zephra": 0.523
   },
@@ -54,13 +54,13 @@
         },
         {
           "games": 2304,
-          "winRate": 0.434
+          "winRate": 0.438
         }
       ],
       [
         {
           "games": 2304,
-          "winRate": 0.566
+          "winRate": 0.562
         },
         {
           "games": 2112,
@@ -70,12 +70,12 @@
     ],
     "crossMeleeVsRanged": {
       "games": 2304,
-      "winRate": 0.434,
+      "winRate": 0.438,
       "stdErr": 0.01
     },
     "meanWinRate": {
-      "melee": 0.466,
-      "ranged": 0.534
+      "melee": 0.468,
+      "ranged": 0.532
     },
     "heroCount": {
       "melee": 12,
@@ -83,24 +83,24 @@
     },
     "byElement": {
       "air": {
-        "melee": 0.438,
-        "ranged": 0.547,
-        "gap": -0.109
+        "melee": 0.446,
+        "ranged": 0.539,
+        "gap": -0.093
       },
       "earth": {
-        "melee": 0.457,
+        "melee": 0.456,
         "ranged": 0.5,
-        "gap": -0.043
+        "gap": -0.044
       },
       "fire": {
-        "melee": 0.498,
-        "ranged": 0.553,
+        "melee": 0.499,
+        "ranged": 0.554,
         "gap": -0.055
       },
       "water": {
         "melee": 0.469,
-        "ranged": 0.537,
-        "gap": -0.068
+        "ranged": 0.536,
+        "gap": -0.067
       }
     },
     "top6": {

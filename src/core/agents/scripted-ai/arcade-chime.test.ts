@@ -8,7 +8,7 @@ import { createMatch } from '../../sim/match';
 import { ARCADE_WORLD_BASE, TRAP_TABLE, TrapF } from '../../sim/state';
 import { createObservationView, type TrapView } from '../agent';
 import { AI_EASY, AI_HARD, AI_NORMAL } from './arcade-ai-knobs';
-import { CHIME_OWNER } from '../../data/arcade-traps';
+import { CHIME_OWNER, RESONANCE_CHIME_ENABLED } from '../../data/arcade-traps';
 import {
   ARCADE_AI_CHIME_ESCAPE_ON, ARCADE_AI_CHIME_MAX_PX, ARCADE_AI_CHIME_MIN_PX, ARCADE_AI_CHIME_ON, ARCADE_AI_CHIME_STEP_PX, CHIME_RING2_HALF_PX,
   chimeEscape, chimePlantWanted,
@@ -20,10 +20,11 @@ const ring = (ringIn: number | undefined, own = false): TrapView => ({
 });
 const box = (x: number, y = 300) => ({ x, y, w: 80, h: 80 });
 
-describe('chimeEscape (flag-gated, dark)', () => {
-  it('is off by default', () => {
-    expect(ARCADE_AI_CHIME_ESCAPE_ON).toBe(false);
-    expect(chimeEscape(AI_HARD, box(600), [ring(40)], pf)).toBeUndefined();
+describe('chimeEscape (flag-gated, live)', () => {
+  it('is live by default (go-live at SIM_VERSION 176) and off when passed false', () => {
+    expect(ARCADE_AI_CHIME_ESCAPE_ON).toBe(true);
+    expect(chimeEscape(AI_HARD, box(600), [ring(40)], pf)).toBeDefined();
+    expect(chimeEscape(AI_HARD, box(600), [ring(40)], pf, false)).toBeUndefined();
   });
 
   it('flag on: steps out of the larger square when there is time, towards the nearest edge', () => {
@@ -67,16 +68,17 @@ describe('TrapView.ringIn', () => {
   });
 });
 
-describe('chimePlantWanted (flag-gated, dark)', () => {
+describe('chimePlantWanted (flag-gated, live)', () => {
   const me = { x: 380, y: 280, w: 40, h: 40 };
   const at = (cx: number) => ({ x: cx - 20, y: 280, w: 40, h: 40 });
   const gust = { kind: TrapKind.gust, x: 0, y: 0, own: true, armIn: 0, left: 100 };
   const want = (opp = at(400 + 110), o: { guard?: boolean; traps?: TrapView[]; hero?: string } = {}) =>
     chimePlantWanted(o.hero ?? CHIME_OWNER, me, opp, o.guard ?? false, o.traps ?? [], true, true);
 
-  it('is dark by default and false with either flag off', () => {
-    expect(ARCADE_AI_CHIME_ON).toBe(false);
-    expect(chimePlantWanted(CHIME_OWNER, me, at(510), false, [])).toBe(false);
+  it('is live by default (go-live at SIM_VERSION 176) and false with either flag off', () => {
+    expect(ARCADE_AI_CHIME_ON).toBe(true);
+    expect(RESONANCE_CHIME_ENABLED).toBe(true);
+    expect(chimePlantWanted(CHIME_OWNER, me, at(510), false, [])).toBe(true);
     expect(chimePlantWanted(CHIME_OWNER, me, at(510), false, [], false, true)).toBe(false);
     expect(chimePlantWanted(CHIME_OWNER, me, at(510), false, [], true, false)).toBe(false);
   });

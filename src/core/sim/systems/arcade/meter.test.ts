@@ -178,6 +178,6 @@ describe('meter properties', () => {
       }),
       { numRuns: 30, seed: 0x3e7e },
     );
-    expect(gained).toBe(13430);
+    expect(gained).toBe(13524);
   });
 });

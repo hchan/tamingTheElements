@@ -14,8 +14,8 @@ Player-facing words never include Classic, Arcade, ruleset or Capture; the third
   `?ff=barGroups`, the hotkey remap and one-time migration, kit-named boxes (`kit-names.ts`), Help/Guide/Tour trap lines.
 - Live signature slot 3 (flag on): Ember Flutter (fiara), Bloat Slime (ishimi), Grave Tusks (pax), Ashen Maw (sindarosa), Rime Urchin
   (morblass), Brine Leech (curomo), Lava Crack (lavax, `LAVA_CRACK_ENABLED`).
-- Dark (flag off, sim written): Resonance Chime (echo), Dust Devil (cyclonius), Stone Husk
-  (rokcore, `STONE_SHELL_ENABLED`). Live since SIM_VERSION 175: Gnarlroot (treenoc). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
+- Dark (flag off, sim written): Dust Devil (cyclonius), Stone Husk
+  (rokcore, `STONE_SHELL_ENABLED`). Live since SIM_VERSION 175: Gnarlroot (treenoc); live since SIM_VERSION 176: Resonance Chime (echo). Not started: Mote Swarm (wispera, no flag). The generic minion foundation
   (`TrapKind.minion`, `MINIONS_ENABLED = false`) is dark.
 - Not done: a sim slot model where Guard, Cleanse, Elemental and Weather are declared common slots, water's own common elemental,
   per-hero Charge/Dash, and the balance pass over the whole kit.
@@ -57,7 +57,7 @@ the live rows and first guesses (balance pass, S9) for dark rows.
 | ishimi | water | Bloat Slime: sac bursts on touch, foe slowed 50% for 120 ticks, floor sticky 60 ticks | trap | 500, 2, none | Dash through, Cleanse, burn the sac early | live |
 | morblass | water | Rime Urchin: frozen mine, 12 damage, 36 tick plain hit-stun | trap | 550, 2, none | Guard stops the stun, fire douses it at once; Cleanse does not end hit-stun | live |
 | cyclonius | air | Dust Devil: grit whirl drifts at the foe, light shove every 40 ticks, no damage, 200 ticks | minion | 650, 1, 4 hp | Guard, Dash sideways, 10 hp of damage kills it | live (`DUST_DEVIL_ENABLED`) |
-| echo | air | Resonance Chime: rings (14), then rings again 50 ticks later in a 1.5x radius (14) | trap | 500, 2, none | leave within the ripple window, Guard the second ring | dark (`RESONANCE_CHIME_ENABLED`) |
+| echo | air | Resonance Chime: rings (9), then rings again 50 ticks later in a 1.5x radius (9) | trap | 800, 2, none | leave within the ripple window, Guard the second ring | live (`RESONANCE_CHIME_ENABLED`, SIM_VERSION 176) |
 | wispera | air | Mote Swarm: gnat-lights orbit the foe 150 ticks, steal 1 hp per 12 ticks for wispera (cap 10) | minion | 650, 1, 4 hp | Cleanse disperses it, area attacks kill it, Dash does not shake it | not started |
 | fiara | fire | Ember Flutter (Ember Moth): moth chases and bursts for 20 in 56 px | minion | 500, 2, 5 hp | any hit pops it for half, water douses, Guard | live |
 | lavax | fire | Lava Crack (Magma Vent): crack arms 30 ticks, erupts 22 in 112 px, lava pool 100 ticks | trap | 600, 1, none | Dash out, water or ice hardens it, Guard | live (`LAVA_CRACK_ENABLED`) |
