@@ -151,6 +151,8 @@ export interface ArcadeBar {
   readonly chargeIn: number;
   /** Game ticks until the common Cleanse is ready (0: now), counted by the view from `cleanse` events (`cleanse-clock.ts`). */
   readonly cleanseIn: number;
+  /** The length of that cooldown when it is not the full `CLEANSE_COOLDOWN` (the magic lock). */
+  readonly cleanseTicks?: number;
   /** Keep the Charge box for a ranged active hero (the team has a melee hero, so its touch button exists): shown disabled. */
   readonly keepCharge: boolean;
   /** Why the Tag slots cannot be used right now ('WAIT', 'STUN'), when the view can tell (WP-HC1); absent when they can. */
@@ -171,8 +173,9 @@ type RunBlock = 'rooted' | 'stunned';
 const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run: rooted", stunned: "Can't run: stunned" };
 
 /** Reads one team's `ArcadeBar` off the render view's Arcade read-outs (a team with no active hero reads as full and idle). */
-export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0, magicShown = false): ArcadeBar {
+export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0, magicShown = false, cleanseTotal: (id: number) => number = () => CLEANSE_COOLDOWN): ArcadeBar {
   const id = ar.active(team);
+  const cleanseTicks = id < 0 ? CLEANSE_COOLDOWN : cleanseTotal(id);
   // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned; frozen and busy show no word (swap-notice.ts).
   const bits = ar.swapBlock(team);
   const swapBlock = (bits & SwapBlock.wait) !== 0 ? 'WAIT' : (bits & SwapBlock.stun) !== 0 ? stunWord('STUN', id >= 0 ? ar.stunLeft(id) : 0) : undefined;
@@ -187,6 +190,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
     dashIn: id < 0 ? 0 : ar.dashIn(id),
     chargeIn: id < 0 ? -1 : ar.chargeIn(id),
     cleanseIn: id < 0 ? 0 : cleanseIn(id),
+    ...(cleanseTicks !== CLEANSE_COOLDOWN ? { cleanseTicks } : {}),
     keepCharge,
     ...(magicShown ? { magic: ar.magic[team] } : {}),
     ...(id >= 0 ? { hero: ar.heroId(id) } : {}),
@@ -336,7 +340,7 @@ export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotI
   const need = arcade.magic === undefined ? undefined : needsOrbsNote(CLEANSE_ORBS, arcade.magic);
   const out: [SlotInit, number][] = [[{
     kind: 'cleanse', cmd: 0, sprite: '', icon: ACTION_ICON.cleanse, touch: 'Cleanse', highlight: false, disabled: need !== undefined,
-    progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / CLEANSE_COOLDOWN), note: need ?? leftNote('Cleanse', arcade.cleanseIn),
+    progress: arcade.cleanseIn <= 0 ? 1 : clamp01(1 - arcade.cleanseIn / (arcade.cleanseTicks ?? CLEANSE_COOLDOWN)), note: need ?? leftNote('Cleanse', arcade.cleanseIn),
   }, CLEANSE_LABEL]];
   // Run Away (ranged hero) or Run Towards (melee): drains while the run lasts, then fills over its cooldown. Last, so no other box shifts.
   if (bar.run) {

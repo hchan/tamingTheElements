@@ -23,7 +23,7 @@ function fakeGfx(): { g: never; calls: Call[]; of: (name: string) => Call[] } {
   return { g: proxy as never, calls, of: (name) => calls.filter((c) => c[0] === name) };
 }
 
-const newDrawn = (): Drawn => ({ ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 });
+const newDrawn = (): Drawn => ({ ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0, frosts: 0 });
 const spot = { x: 100, y: 200, size: 30, top: 170 };
 
 describe('SparkPool', () => {
@@ -175,7 +175,7 @@ describe('guard cues', () => {
   it('resetDrawn zeroes the per-fighter counters but not ghosts or projectiles', () => {
     const d = { ...newDrawn(), ghosts: 3, projectiles: 4, trails: 1, shields: 2, roots: 1, nBars: 2, rootBack: 5, rootFront: 5 };
     resetDrawn(d);
-    expect(d).toMatchObject({ ghosts: 3, projectiles: 4, trails: 0, shields: 0, roots: 0, nBars: 0, rootBack: 0, rootFront: 0 });
+    expect(d).toMatchObject({ ghosts: 3, projectiles: 4, trails: 0, shields: 0, roots: 0, nBars: 0, rootBack: 0, rootFront: 0, frosts: 0 });
   });
 });
 

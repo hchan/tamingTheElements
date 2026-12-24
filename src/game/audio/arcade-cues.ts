@@ -121,20 +121,29 @@ const LOSS_PITCH = 0.75;
 export const READY_TEAM = 0;
 /** Ability ready chime pitch by team: the player's side bright, the opponent's a fourth lower (Archon II: pitch by side). */
 export const READY_PITCH: readonly number[] = [1, 0.75];
-/** Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in sim ticks: `ELEMENTAL_COOLDOWN_TICKS` (a test pins this to the data). */
+/**
+ * Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in sim ticks: `ELEMENTAL_COOLDOWN_TICKS` (a test pins
+ * this to the data). Used only by a layer mounted without a view's game clock.
+ */
 export const ELEMENTAL_READY_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750];
 
 /**
- * When the player's elemental recharges, in sim ticks (the audio clock runs on through pause and hidden tabs): armed by the cast event, due once the tick reaches it, and
- * dropped on the next round (the cooldown resets with the round). View-only; no sim state.
+ * When the player's elemental recharges: armed by the cast event, due once the clock reaches it (the audio clock runs on through
+ * pause and hidden tabs), and dropped on the next round (the cooldown resets with the round). With a view the armed tick is the
+ * sim's own ready tick and `due` takes the game clock, which hit-stop, super freezes and KO slow motion hold. View-only.
  */
 export class ReloadChime {
   private at = Infinity;
 
-  /** Arms the chime for an elemental cast of `element` at sim tick `tick` (an unknown element arms nothing). */
+  /** Arms the chime for tick `readyAt` (0: no lock, nothing to chime). */
+  armAt(readyAt: number): void {
+    this.at = readyAt > 0 ? readyAt : Infinity;
+  }
+
+  /** Arms from the magic-off cooldown of `element`, cast at tick `tick` (an unknown element arms nothing). */
   arm(element: number, tick: number): void {
     const cd = ELEMENTAL_READY_TICKS[element] ?? 0;
-    this.at = cd > 0 ? tick + cd : Infinity;
+    this.armAt(cd > 0 ? tick + cd : 0);
   }
 
   /** Forgets a pending chime (a new round). */
@@ -142,7 +151,7 @@ export class ReloadChime {
     this.at = Infinity;
   }
 
-  /** True once, when sim tick `tick` has reached the armed tick. */
+  /** True once, when `tick` (on the clock the chime was armed on) has reached the armed tick. */
   due(tick: number): boolean {
     if (tick < this.at) return false;
     this.at = Infinity;

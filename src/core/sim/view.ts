@@ -1,6 +1,7 @@
 import {
   ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_TEAM_MAX,
 } from '../data/arcade';
+import { MAGIC_SPELLS, MagicSpell } from '../data/arcade-magic';
 import { CHIME_OWNER, LAVA_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
 import { createTrapMoments, TRAP_MOMENT_STRIDE } from './view-trap-moments';
 import { CHARACTER_HEIGHT } from '../data/chapters';
@@ -10,7 +11,8 @@ import type { AbilityDef } from '../data/types';
 import { capturable } from '../rules/progression';
 import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, cooldownIdx, EntityFlag, EntityKind, HazardF, MAX_ENTITIES, PATCH_MAX, TEAM_STRIDE, TeamField, TRAP_WORLD_MAX, TrapF, WeatherA, World } from './state';
 import { arcadeE, hazardField, trapField } from './arcade-read';
-import { magicPool } from './magic-read';
+import { elementalSpell, magicPool } from './magic-read';
+import { magicOn } from './systems/arcade/magic';
 import { castDir } from './systems/arcade/aim';
 import { APOCALYPSE_HOLD_ENABLED, apocalypseOpen } from './systems/arcade/apocalypse';
 import { RANGED } from './systems/arcade/meter';
@@ -247,7 +249,7 @@ export interface RenderActionBar {
   /**
    * Arcade elemental ability (FUN-DESIGN 2.24) of the active hero, undefined in Classic and for a void hero: its name
    * (Ember, Cleanse, Stoneskin, Gale), element kind (1 fire, 2 water, 3 earth, 4 air), the first game tick it can cast
-   * again, its cooldown, and the tick its buff ends (0 when none is running).
+   * again, its cooldown (the magic lock while magic is on), and the tick its buff ends (0 when none is running).
    */
   elemental: { name: string; kind: number; readyTick: number; cooldownTicks: number; activeUntil: number } | undefined;
 }
@@ -258,6 +260,18 @@ export interface RenderAmbientWeather {
   kind: number;
   prev: number;
   blend: number;
+}
+
+/**
+ * The game clock and the sim's own ready ticks on it, for view-side timers. Hit-stop, super freezes and KO slow motion hold
+ * this clock but not `RenderView.tick`.
+ */
+export interface RenderGameClock {
+  /** The same value as `RenderActionBar.tick`, read without building a bar. */
+  readonly tick: number;
+  /** The first game tick character `id` may Cleanse, or cast its elemental, again (0: no lock). */
+  cleanseReadyAt(id: number): number;
+  elementalReadyAt(id: number): number;
 }
 
 /** Read-only facade over a SimWorld for the renderer. Never exposes the sim arrays. */
@@ -275,6 +289,10 @@ export interface RenderView {
   forEachCharacter(visit: (c: RenderCharacter) => void): void;
   /** Arcade read-outs, or undefined in Classic. */
   arcade(): RenderArcade | undefined;
+  /** Set only while magic is on: the ticks a self Cleanse locks for and the game clock they run on (`RenderActionBar.tick`). */
+  readonly magicCleanse?: { readonly lockTicks: number; readonly gameTick: number } | undefined;
+  /** Optional only so that view stubs may leave it out; `createRenderView` always sets it. */
+  readonly gameClock?: RenderGameClock;
   /** The sim's ambient weather block, or undefined while it is empty (flag `withWeather` off, Classic). Reused object. */
   ambientWeather(): RenderAmbientWeather | undefined;
 }
@@ -339,10 +357,18 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     chargeIn: (id) => (RANGED[s.defId[id] ?? 0] ? -1 : Math.max(0, (arcadeE(s, id, ArcadeE.chargeReadyAt)) - now(s))),
   };
   const status: RenderStatus = { id: 0, startTick: 0, expireTick: 0 };
+  const gameClock: RenderGameClock = {
+    get tick(): number {
+      return now(s);
+    },
+    cleanseReadyAt: (id) => arcadeE(s, id, ArcadeE.cleanseReadyAt),
+    elementalReadyAt: (id) => arcadeE(s, id, ArcadeE.elemReadyAt),
+  };
   const elementalSlot = (cur: number): RenderActionBar['elemental'] => {
     const kind = isArcade(s) ? kindOf(s, cur) : 0;
-    const cooldownTicks = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
-    if (cooldownTicks === 0) return undefined;
+    const base = ELEMENTAL_COOLDOWN_TICKS[kind] ?? 0;
+    if (base === 0) return undefined;
+    const cooldownTicks = magicOn(s) ? MAGIC_SPELLS[elementalSpell(kind)].lockTicks : base;
     const e = cur * ARCADE_E;
     return {
       name: ELEMENTAL_NAMES[kind] ?? '', kind, cooldownTicks,
@@ -352,8 +378,12 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const isCharacter = (i: number): boolean =>
     s.kind[i] === EntityKind.character && ((s.flags[i] ?? 0) & EntityFlag.alive) !== 0;
   return {
+    gameClock,
     get tick(): number {
       return s.world[World.tick] ?? 0;
+    },
+    get magicCleanse(): RenderView['magicCleanse'] {
+      return magicOn(s) ? { lockTicks: MAGIC_SPELLS[MagicSpell.Cleanse].lockTicks, gameTick: now(s) } : undefined;
     },
     actionBar(team): RenderActionBar | undefined {
       const cur = controlledId(world, team);

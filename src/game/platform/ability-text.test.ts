@@ -8,7 +8,7 @@ import {
   ELEMENTAL_TICKS,
   GUARD_CHIP_PM,
 } from '@core/lazy-index';
-import { elementalShown } from './cleanse-info';
+import { FREEZE_ROOT_TICKS, elementalShown } from './cleanse-info';
 import { COMMON_EFFECT, elementalEffect, elementalTitle, secs } from './ability-text';
 
 describe('ability text', () => {
@@ -34,7 +34,7 @@ describe('ability text', () => {
   });
 
   it('elementalEffect gives a distinct timed line per buff element and a cleanse line for water', () => {
-    const lines = (['fire', 'earth', 'air'] as const).map(elementalEffect);
+    const lines = (['fire', 'earth', 'air'] as const).map((e) => elementalEffect(e));
     expect(new Set(lines).size).toBe(3);
     for (const l of lines) expect(l).toMatch(/^\d+% .* for [\d.]+ s\.$/);
     expect(elementalEffect('water')).toBe('Instantly ends your roots and slows.');
@@ -64,5 +64,23 @@ describe('ability text', () => {
   it('common effects quote the core numbers', () => {
     expect(COMMON_EFFECT.guard).toContain(`${String(GUARD_CHIP_PM / 10)}% still chips`);
     expect(COMMON_EFFECT.trap).toContain(`up to ${String(TRAP_TEAM_MAX)} per team`);
+  });
+});
+
+describe('water element with the withMagic flag', () => {
+  it('is titled Freeze with magic on and Tidecall with magic off; other elements do not change', () => {
+    expect(elementalTitle(2)).toBe('Tidecall');
+    expect(elementalTitle(2, false)).toBe('Tidecall');
+    expect(elementalTitle(2, true)).toBe('Freeze');
+    for (const k of [1, 3, 4]) expect(elementalTitle(k, true)).toBe(elementalTitle(k));
+    for (const e of ['fire', 'earth', 'air'] as const) expect(elementalEffect(e, true)).toBe(elementalEffect(e));
+  });
+
+  it('describes the root with its duration in player words', () => {
+    expect(elementalEffect('water', false)).toBe('Instantly ends your roots and slows.');
+    const text = elementalEffect('water', true);
+    expect(text).toContain(`for ${secs(FREEZE_ROOT_TICKS)}`);
+    expect(text).toContain('Roots a nearby foe');
+    expect(text).not.toMatch(/tidecall|slows|classic|arcade|ruleset|capture/i);
   });
 });
