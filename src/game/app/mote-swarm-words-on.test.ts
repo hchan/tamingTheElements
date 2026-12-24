@@ -68,6 +68,32 @@ describe('Mote Swarm words once it is switched on', () => {
     expect(announcementsFor([{ kind: SimEventKind.trapArmed, sourceId: 0, trap: TrapKind.minion } as unknown as SimEvent], () => 0, () => undefined, () => 'wispera')).toEqual([]);
   });
 
+  /** The sim scatters the swarm before it emits the Cleanse, both in one tick's batch. `by` cleanses, the other team owns the swarm. */
+  const cleansed = (by: 0 | 1, cleared: number, side: 0 | 1 = 0): string[] => {
+    const owner = 1 - by;
+    const events = [
+      { kind: SimEventKind.trapTriggered, sourceId: owner, trap: TrapKind.minion, team: owner, reason: TrapReason.broken },
+      { kind: SimEventKind.cleanse, sourceId: by, team: by, cleared },
+    ] as unknown as SimEvent[];
+    return announcementsFor(events, (id) => id, () => undefined, () => 'wispera', false, side).map((l) => l.text);
+  };
+
+  it('a Cleanse that scatters the swarm says so, once, instead of "nothing was on you"', () => {
+    expect(cleansed(0, 0)).toEqual(['You cleansed and scattered the enemy Mote Swarm.']);
+    expect(cleansed(0, 2)).toEqual(['You cleansed 2 debuffs and scattered the enemy Mote Swarm.']);
+    expect(cleansed(1, 0)).toEqual(['Enemy cleansed and scattered your Mote Swarm.']);
+    expect(cleansed(1, 1)).toEqual(['Enemy cleansed 1 debuff and scattered your Mote Swarm.']);
+    expect(cleansed(1, 0, 1)).toEqual(['You cleansed and scattered the enemy Mote Swarm.']);
+  });
+
+  it('a Cleanse keeps its own words when the swarm that ended was not scattered by it', () => {
+    const cleanse = { kind: SimEventKind.cleanse, sourceId: 0, team: 0, cleared: 0 } as unknown as SimEvent;
+    const gone = (team: number, reason: number): SimEvent => ({ kind: SimEventKind.trapTriggered, sourceId: team, trap: TrapKind.minion, team, reason }) as unknown as SimEvent;
+    for (const other of [gone(1, TrapReason.timeout), gone(0, TrapReason.broken)]) {
+      expect(announcementsFor([other, cleanse], (id) => id, () => undefined, () => 'wispera').map((l) => l.text)).toContain('You cleansed, nothing was on you.');
+    }
+  });
+
   it('another air hero keeps the Gust words', () => {
     const slot = buildSlots(bar, DEFAULT_KEY_LABELS, { ...arc, hero: 'zephra' }).find((s) => s.kind === 'trap');
     expect(slot?.note).toBe('Gust 0/2');

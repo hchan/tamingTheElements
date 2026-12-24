@@ -1,6 +1,7 @@
 import {
-  ALL_ABILITIES, DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
+  ALL_ABILITIES, superOf, WEATHER_CHARGE_FULL, WEATHER_TICKS, DELAYED_HYPER_ENABLED, DELAYED_HYPER_WINDOW_TICKS, ASSIST_COOLDOWN_TICKS, ASSIST_ENABLED, ASSIST_TABLE, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, ROLL_ENABLED, ROLL_RECOVERY_TICKS, RUN_TICKS, SUPER_JUMP_ENABLED, SUPER_JUMP_RECOVERY_TICKS, TRAP_ARM_TICKS, type RenderView,
 } from '@core/index';
+import { WEATHER_NAMES } from '../fx/weather-fx';
 import { FRAME_TRACE } from './training-frame-trace.generated';
 import type { FrameData } from './training-panel-model';
 
@@ -123,14 +124,25 @@ export function teamHyperFrameData(rules: TeamHyperRules = REAL_TEAM_HYPER): Fra
   return { startup: 0, active: rules.windowTicks, recovery: 0, startupKnown: false };
 }
 
+/**
+ * A Super: the game stands still while it starts, so startup is not a measurement; active is the hero's tabled box time (a tide
+ * has none, it runs until it leaves the arena) and the caster is free when the box ends, so recovery is 0. The action bar does
+ * not move for a Super, so the caller learns of the cast from the sim event (`tte:sim-event`, kind `super`).
+ */
+export function superFrameData(hero: string): FrameData & { readonly label: string } {
+  const { name, active } = superOf(hero);
+  return { label: name, startup: 0, active, recovery: 0, startupKnown: false, ...(active === 0 ? { activeKnown: false } : {}) };
+}
+
 export function guardFrameData(): FrameData {
   return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
 
 /**
  * Watches one team's action bar (default team 0, the player; team 1 is the practice foe): a slot whose ready tick moved
- * forward was just cast (the first sight only records it), as was the Capture slot. Dash (its ready time jumps up) and
- * Guard (the guarding flag rises) come from the Arcade read-outs of the team's active character.
+ * forward was just cast (the first sight only records it), as was the Capture slot. Dash (its ready time jumps up),
+ * Guard (the guarding flag rises) and weather (the team's full charge is spent and a weather starts) come from the Arcade
+ * read-outs. A Super is not seen here (`superFrameData`). Charge is not watched: both Training fighters are ranged.
  */
 export class LastCastTracker {
   private readonly seen = new Map<string, number>();
@@ -170,6 +182,12 @@ export class LastCastTracker {
     if (bar.trap && note('trap', bar.trap.readyTick)) {
       const startup = Math.min(TRAP_ARM_TICKS, bar.trap.cooldownTicks);
       out = { startup, active: 0, recovery: bar.trap.cooldownTicks - startup, startupKnown: true, label: 'Trap', team: this.team };
+    }
+    if (ar) {
+      // Both are noted every poll (no short circuit), so neither falls behind.
+      const spent = note('weatherSpent', WEATHER_CHARGE_FULL - ar.weatherCharge[this.team as 0 | 1]);
+      const started = note('weatherLeft', ar.weatherLeft);
+      if (spent && started) out = { startup: 0, active: WEATHER_TICKS, recovery: 0, startupKnown: false, recoveryKnown: false, label: `${WEATHER_NAMES[ar.weather - 1] ?? ''} weather`, team: this.team };
     }
     if (ar && id >= 0) {
       // Keyed by the character too, so a tag swap is a first sight, not a cast.

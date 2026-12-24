@@ -9,7 +9,8 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
-import { decodeShareText, encodeShareLink, encodeShareText, readShareLink } from './replay-share';
+import { decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal } from './replay-share';
+import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
   /** Present only when recording is enabled; lists the last saved playtests. */
@@ -188,7 +189,7 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
         const { parseReplayChecked } = await import('@core/lazy-index');
         const r = parseReplayChecked(text);
         if (!r.ok) {
-          status.textContent = r.message;
+          status.textContent = replayTextRefusal(r.message, text, SIM_VERSION);
           return undefined;
         }
         return open(r.value);
@@ -202,7 +203,7 @@ function loadJson(json: string, status: StatusLine, open: Open): void {
     .then(async ({ parseReplayChecked }) => {
       const r = parseReplayChecked(json);
       if (!r.ok) {
-        status.textContent = r.message;
+        status.textContent = replayTextRefusal(r.message, json, SIM_VERSION);
         return undefined;
       }
       return open(r.value);
@@ -261,6 +262,7 @@ function wireCopyText(
 interface ViewerCtx {
   readonly deps: ViewerDeps;
   readonly root: HTMLElement;
+  readonly bar: HTMLElement;
   readonly status: HTMLElement;
   readonly progress: HTMLElement;
   readonly controls: { current: PlaybackControls | undefined };
@@ -278,19 +280,23 @@ async function ensureInputDisplay(ctx: ViewerCtx): Promise<boolean> {
   if (ctx.life.disposed) return false;
   ctx.inputs.current ??= createInputDisplay();
   ctx.inputs.current.setVisible(ctx.view.showInputs);
-  ctx.root.prepend(ctx.inputs.current.root);
+  // Inside the bar, so the columns sit on top of it however many lines it wraps to (replay-share.css).
+  ctx.bar.prepend(ctx.inputs.current.root);
   return true;
 }
 
 function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFile; onStatus: (s: PlaybackStatus) => void; attach: (c: PlaybackControls) => void } {
   const { status, progress, inputs, controls } = ctx;
+  // Written only when it changes, so "Replay text copied." and the like stay on screen while the replay plays.
+  let announced: string | undefined;
   return {
     replay,
     onStatus: (s) => {
       progress.textContent = describeStatus(s);
       inputs.current?.update(s.tick);
       const text = describeAnnouncement(s);
-      if (status.textContent !== text) status.textContent = text;
+      if (text !== announced) status.textContent = text;
+      announced = text;
       status.dataset['state'] = s.state;
     },
     attach: (c) => {
@@ -303,14 +309,15 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   const { root, status, life, session, deps } = ctx;
   const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
   const checked = validateReplay(candidate);
-  if (!checked.ok) {
-    status.textContent = checked.message;
+  if (!checked.ok || checked.value.header.simVersion !== SIM_VERSION) {
+    status.textContent = replayRefusal(checked.ok ? '' : checked.message, candidate, SIM_VERSION);
     return;
   }
   const replay = checked.value;
   ctx.current.replay = replay;
   if (!(await ensureInputDisplay(ctx))) return;
-  ctx.inputs.current?.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
+  const versus = `,${replay.header.flags},`.includes(',rulesetArcade,');
+  ctx.inputs.current?.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined, versus);
   const mine = ++life.generation;
   const stale = (): boolean => life.disposed || mine !== life.generation;
   ctx.controls.current = undefined;
@@ -319,10 +326,6 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   session.host = undefined;
   await teardown.settled;
   if (stale()) return;
-  if (replay.header.simVersion !== SIM_VERSION) {
-    status.textContent = `Replay is for simVersion ${String(replay.header.simVersion)}; this build is ${String(SIM_VERSION)}.`;
-    return;
-  }
   if (!detectWebgl(deps.forceNoWebgl)) {
     showWebglError(root);
     return;
@@ -372,7 +375,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
-      const ctx: ViewerCtx = { deps, root, status, progress, controls, inputs, view, current, life, session };
+      const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
       wireFileInput(input, status, open);

@@ -2,6 +2,8 @@
 import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.climb';
 
+export const CLIMB_RUNGS = 20;
+
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 interface ClimbRecord {
@@ -14,7 +16,7 @@ function read(store: Store | undefined): ClimbRecord | undefined {
     const v: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
     if (typeof v !== 'object' || v === null) return undefined;
     const r = v as Record<string, unknown>;
-    if (typeof r.season !== 'string' || typeof r.rung !== 'number' || !Number.isInteger(r.rung) || r.rung < 1) return undefined;
+    if (typeof r.season !== 'string' || typeof r.rung !== 'number' || !Number.isInteger(r.rung) || r.rung < 1 || r.rung > CLIMB_RUNGS) return undefined;
     return { season: r.season, rung: r.rung };
   } catch {
     return undefined;

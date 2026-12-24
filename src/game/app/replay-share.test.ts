@@ -20,6 +20,11 @@ describe('replay share text', () => {
     expect(decodeShareText(`${SHARE_PREFIX}@@@`)).toEqual({ ok: false, message: 'Replay text is damaged.' });
     expect(decodeShareText(`${SHARE_PREFIX}/w==`).ok).toBe(false);
   });
+
+  it('calls share text that was cut short damaged', () => {
+    const text = encodeShareText(JSON.stringify({ header: { seed: 1 }, hashes: [1, 2, 3] }));
+    expect(decodeShareText(text.slice(0, SHARE_PREFIX.length + 20))).toEqual({ ok: false, message: 'Replay text is damaged.' });
+  });
 });
 
 describe('replay share link', () => {

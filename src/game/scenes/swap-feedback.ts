@@ -4,6 +4,7 @@ import type { Announcer } from '../a11y/announcer';
 import { NOTICE_SPOT, SWAP_BUSY_LINE, SWAP_BUSY_TICKS, SwapNotice, busySwapDue, cleanseNotice, elementalNotice, playerLine, swapRefusalLine, swapSlotOf, twoPlayerSpot, type NoticeSpot } from '../hud/swap-notice';
 import { readoutTop } from '../hud/bar-groups';
 import { LOGICAL_WIDTH, coreDisplayWidth } from '../boot/viewport';
+import { trapFullLine, trapStock } from '../hud/action-bar-tips';
 import { benchHealNotice } from '../hud/bench-heal-notice';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import { magicSeen } from '../hud/magic-orbs';
@@ -28,7 +29,7 @@ export interface SwapFeedbackContext {
 /** A Super box that shows how far a hold has run (hud/action-bar-view.ts). */
 interface HoldBox { holdFill?: number | undefined }
 
-/** Arcade: the refusal lines for swap, Super and Weather presses (hud/swap-notice.ts), with the pending-swap state. */
+/** Arcade: the refusal lines for swap, action and Trap presses (hud/swap-notice.ts), with the pending-swap state. */
 export class SwapFeedback {
   private readonly notice: SwapNotice;
   /** Local two-player: the other player's own line, made at their first one. */
@@ -179,7 +180,7 @@ export class SwapFeedback {
     }
   }
 
-  /** Arcade: says why a Super or Weather press does nothing yet (meter or weather charge not full), or why a released Super did nothing. View only. */
+  /** Arcade: says why a Super, Weather or other action press does nothing yet (meter not full, full trap cap), or why a released Super did nothing. View only. */
   noteAction(bits: number, superReleased = false, side: 0 | 1 = this.side()): void {
     const view = this.ctx.view();
     const arcade = view?.arcade();
@@ -198,6 +199,7 @@ export class SwapFeedback {
       },
       () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
       () => this.cleanseLine(arcade, side, magic),
+      () => this.trapLine(arcade, side),
     );
     if (line === undefined) return;
     const shown = this.show(line, side);
@@ -213,6 +215,13 @@ export class SwapFeedback {
     const chord = arcade.benchHealState(team);
     const lockLeft = cleanseClockOf(view).leftIn(arcade.active(team), bar.tick);
     return cleanseNotice({ lockLeft, partner: chord.down && chord.hasPartner, supportIn: arcade.supportReadyIn(team) }, magic);
+  }
+
+  /** Why a Trap press does nothing: the team's traps already fill this hero's cap. View only. */
+  private trapLine(arcade: RenderArcade, team: 0 | 1): string | undefined {
+    const bar = this.ctx.view()?.actionBar(team);
+    if (!bar?.trap) return undefined;
+    return trapFullLine(trapStock(bar.trap, arcade.heroId(arcade.active(team)), bar.elemental?.kind));
   }
 
   /** Arcade: the reason a Charge press does nothing (ranged hero, cooldown, stun, root, guard), or undefined. View only. */

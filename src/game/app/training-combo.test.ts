@@ -15,7 +15,7 @@ describe('training combo readout', () => {
     expect(t.update(1, 5)).toEqual({ hits: 1, damage: 5 });
     expect(t.update(1, 5)).toBeUndefined();
     expect(t.update(2, 9)).toEqual({ hits: 2, damage: 9 });
-    expect(t.update(0, 0)).toEqual({ hits: 2, damage: 9 });
+    expect(t.update(0, 0)).toEqual({ hits: 2, damage: 9, ended: true });
     expect(t.update(0, 0)).toBeUndefined();
   });
 

@@ -12,12 +12,12 @@ describe('daily challenge record audit', () => {
     for (const ok of ['2024-02-29', '2000-02-29', '2026-12-31', '2026-01-01', '2026-04-30', '2026-02-28', '2026-01-31']) expect(isDailyDate(ok)).toBe(true);
     for (const bad of ['2026-02-29', '1900-02-29', '2026-04-31', '2026-06-31', '2026-00-10', '2026-13-01', '2026-01-00', '2026-1-01', '2026-01-011', 'x2026-01-01', '']) expect(isDailyDate(bad)).toBe(false);
   });
-  it('a win beats a loss at any time, then strictly lower time; ties keep the old record', () => {
+  it('a win beats a loss at any time; wins by strictly lower time, defeats by longer; ties keep the old record', () => {
     const s = mem();
     const d = '2026-05-05';
     recordDailyResult(d, { won: false, timeSec: 10 }, s);
     recordDailyResult(d, { won: false, timeSec: 20 }, s);
-    expect(dailyBest(d, s)).toEqual({ won: false, timeSec: 10 });
+    expect(dailyBest(d, s)).toEqual({ won: false, timeSec: 20 });
     recordDailyResult(d, { won: true, timeSec: 500 }, s);
     expect(dailyBest(d, s)).toEqual({ won: true, timeSec: 500 });
     recordDailyResult(d, { won: false, timeSec: 1 }, s);

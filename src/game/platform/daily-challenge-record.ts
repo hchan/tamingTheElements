@@ -44,10 +44,13 @@ function read(store: Store | undefined): Record<string, DailyResult> {
   }
 }
 
-/** True when `a` is a better result than `b`: a win beats a loss, then the lower time wins. */
+/**
+ * True when `a` is a better result than `b`: a win beats any defeat, a quicker win beats a slower one, and a defeat that
+ * lasted longer beats a quicker one (only the outcome and the time are stored, not the damage dealt).
+ */
 function better(a: DailyResult, b: DailyResult): boolean {
   if (a.won !== b.won) return a.won;
-  return a.timeSec < b.timeSec;
+  return a.won ? a.timeSec < b.timeSec : a.timeSec > b.timeSec;
 }
 
 export function dailyBest(dateUtc: string, store: Store | undefined = safeLocalStorage()): DailyResult | undefined {
