@@ -20,23 +20,23 @@ afterEach(() => { document.body.replaceChildren(); });
 
 const marked = (n: HTMLElement): boolean => [...n.classList].some((c) => c.startsWith('montage-step-'));
 
-async function endedHeading(vsMontage: boolean): Promise<{ r: Rig; heading: HTMLElement }> {
-  const r = rig(undefined, undefined, undefined, { vsMontage });
+async function endedHeading(): Promise<{ r: Rig; heading: HTMLElement }> {
+  const r = rig();
   const [a] = await play(r);
   h$.created[0]?.launch.onEnd?.({ winner: 0, activeSlot: 0, capturedIndices: [] });
   await run(r, 100);
-  // Wait for the ended card (and, with the flag on, its montage step) instead of a real sleep (dom-no-real-sleeps).
+  // Wait for the ended card and its montage step instead of a real sleep (dom-no-real-sleeps).
   const heading = await vi.waitFor(() => {
     const h = a.querySelector<HTMLElement>('h1');
-    if (!h || (vsMontage && h.dataset.montageStep === undefined)) throw new Error('no ended heading yet');
+    if (!h || h.dataset.montageStep === undefined) throw new Error('no ended heading yet');
     return h;
   });
   return { r, heading };
 }
 
-describe('online results match-end montage (?ff=vsMontage)', () => {
-  it('flag on: the heading carries the montage step and closing the card clears it', async () => {
-    const { r, heading } = await endedHeading(true);
+describe('online results match-end montage', () => {
+  it('the heading carries the montage step and closing the card clears it', async () => {
+    const { r, heading } = await endedHeading();
     expect(heading.dataset.montageStep).toBeDefined();
     expect(marked(heading)).toBe(true);
     for (const u of r.unmounts) u();
@@ -44,9 +44,4 @@ describe('online results match-end montage (?ff=vsMontage)', () => {
     expect(marked(heading)).toBe(false);
   });
 
-  it('flag off: no montage marks', async () => {
-    const { heading } = await endedHeading(false);
-    expect(heading.dataset.montageStep).toBeUndefined();
-    expect(marked(heading)).toBe(false);
-  });
 });

@@ -78,10 +78,10 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
   return view;
 }
 
-/** Plays the match-end montage on the card heading when `?ff=vsMontage` is on (dev/test builds; default off). Decoration only: the timers die with the card. */
+/** Plays the match-end montage on the card heading. Decoration only: the timers die with the card. */
 function endMontage(view: HTMLElement, tone: 'win' | 'lose', lead: CharacterId | undefined): void {
   const heading = view.querySelector<HTMLElement>('h1.heading');
-  if (heading) wireMatchEndMontage(heading, tone, lead, { flags: getUiFlags(window.location.search) });
+  if (heading) wireMatchEndMontage(heading, tone, lead);
 }
 
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */

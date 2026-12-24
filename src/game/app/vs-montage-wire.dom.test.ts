@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import type { Schedule } from './vs-montage-play';
 import type { CharacterId } from '@core/index';
@@ -17,19 +17,22 @@ function fakeScheduler(): { schedule: Schedule; pending: Array<{ fn: () => void;
 }
 
 describe('wireVsMontage', () => {
-  it('flag off schedules no steps', () => {
-    const s = fakeScheduler();
-    const node = document.createElement('h1');
-    const off = wireVsMontage(node, SIN, PAX, { flags: { vsMontage: false }, stage: 'fire', montage: s, reducedMotion: () => false });
-    expect(s.pending).toHaveLength(0);
-    expect(() => { off(); }).not.toThrow();
-    expect(node.dataset.montageStep).toBeUndefined();
+  it('plays on the real clock with no flag and no injected deps', () => {
+    vi.useFakeTimers();
+    const versus = document.createElement('h1');
+    const end = document.createElement('h1');
+    wireVsMontage(versus, SIN, PAX, { stage: 'fire' });
+    wireMatchEndMontage(end, 'win', SIN);
+    vi.runAllTimers();
+    vi.useRealTimers();
+    expect(versus.dataset.montageStep).toBe('intro');
+    expect(end.dataset.montageStep).toBe('intro');
   });
 
-  it('flag on plays steps in order', () => {
+  it('plays steps in order', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    wireVsMontage(node, SIN, PAX, { flags: { vsMontage: true }, stage: 'fire', montage: s, reducedMotion: () => false });
+    wireVsMontage(node, SIN, PAX, { stage: 'fire', montage: s, reducedMotion: () => false });
     expect(s.pending.length).toBeGreaterThanOrEqual(3);
     const times = s.pending.map((p) => p.ms);
     expect(times).toEqual([...times].sort((a, b) => a - b));
@@ -42,7 +45,7 @@ describe('wireVsMontage', () => {
   it('cancel stops pending steps', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    const off = wireVsMontage(node, SIN, PAX, { flags: { vsMontage: true }, stage: 'fire', montage: s, reducedMotion: () => false });
+    const off = wireVsMontage(node, SIN, PAX, { stage: 'fire', montage: s, reducedMotion: () => false });
     off();
     expect(s.pending).toHaveLength(0);
     s.run();
@@ -52,7 +55,7 @@ describe('wireVsMontage', () => {
   it('reduced motion plays the static plan', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    wireVsMontage(node, SIN, PAX, { flags: { vsMontage: true }, stage: 'fire', montage: s, reducedMotion: () => true });
+    wireVsMontage(node, SIN, PAX, { stage: 'fire', montage: s, reducedMotion: () => true });
     expect(s.pending).toHaveLength(1);
     s.run();
     expect(node.dataset.montageStep).toBe('intro');
@@ -60,19 +63,10 @@ describe('wireVsMontage', () => {
 });
 
 describe('wireMatchEndMontage', () => {
-  const on = { vsMontage: true };
-  it('flag off schedules no steps', () => {
+  it('plays backdrop then intro in order', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    const off = wireMatchEndMontage(node, 'win', SIN, { flags: { vsMontage: false }, montage: s, reducedMotion: () => false });
-    expect(s.pending).toHaveLength(0);
-    expect(() => { off(); }).not.toThrow();
-  });
-
-  it('flag on plays backdrop then intro in order', () => {
-    const s = fakeScheduler();
-    const node = document.createElement('h1');
-    wireMatchEndMontage(node, 'win', SIN, { flags: on, montage: s, reducedMotion: () => false });
+    wireMatchEndMontage(node, 'win', SIN, { montage: s, reducedMotion: () => false });
     const times = s.pending.map((p) => p.ms);
     expect(times).toEqual([...times].sort((a, b) => a - b));
     const seen: string[] = [];
@@ -83,7 +77,7 @@ describe('wireMatchEndMontage', () => {
   it('cancel stops pending steps', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    const off = wireMatchEndMontage(node, 'lose', PAX, { flags: on, montage: s, reducedMotion: () => false });
+    const off = wireMatchEndMontage(node, 'lose', PAX, { montage: s, reducedMotion: () => false });
     off();
     expect(s.pending).toHaveLength(0);
     s.run();
@@ -93,7 +87,7 @@ describe('wireMatchEndMontage', () => {
   it('reduced motion plays the static plan', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    wireMatchEndMontage(node, 'win', SIN, { flags: on, montage: s, reducedMotion: () => true });
+    wireMatchEndMontage(node, 'win', SIN, { montage: s, reducedMotion: () => true });
     expect(s.pending).toHaveLength(1);
     s.run();
     expect(node.dataset.montageStep).toBe('intro');
@@ -102,7 +96,7 @@ describe('wireMatchEndMontage', () => {
   it('draw has no backdrop', () => {
     const s = fakeScheduler();
     const node = document.createElement('h1');
-    wireMatchEndMontage(node, 'draw', undefined, { flags: on, montage: s, reducedMotion: () => false });
+    wireMatchEndMontage(node, 'draw', undefined, { montage: s, reducedMotion: () => false });
     const seen: string[] = [];
     for (const p of [...s.pending]) { p.fn(); seen.push(node.dataset.montageStep ?? ''); }
     expect(seen).toEqual(['intro']);
