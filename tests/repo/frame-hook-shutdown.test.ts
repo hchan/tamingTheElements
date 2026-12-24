@@ -17,6 +17,7 @@ const CLEANUP = /\.(?:on|once|off|addListener|removeListener)\(\s*(?:['"](?:shut
 
 /** Files known to hook a frame event without a same-file shutdown/destroy cleanup, each with why that is safe. */
 const ALLOWLIST: Record<string, string> = {
+  'src/game/scenes/board-art.ts': "BoardArt.destroy() .off()s the postupdate hook; Board.ts tears it down once on shutdown or destroy",
   'src/game/fx/super-burst-view.ts': "removes its postupdate hook with .off in its own teardown, called by the owner (no shutdown listener)",
   'src/game/hud/round-result-view.ts': "mountResultView returns destroy(), which .off()s the update hook; the HUD owner calls it",
   'src/game/views/character-view.ts': "CharacterView.destroy() .off()s the prerender hook; the arena owner destroys views",
