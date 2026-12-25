@@ -6,6 +6,7 @@ import { createPauseDialog } from '../a11y/pause-dialog';
 import { padClaimed } from '../platform/input/pad-owner';
 import { holdEscape } from './board-keys';
 import { boardMenuOption } from './board-menu-option';
+import { createTrainingPage } from './training';
 import { createQuickView } from './online-quick-view';
 
 /** A player with only a gamepad, on the real screens: `startRouter` installs the menu keys. */
@@ -153,6 +154,35 @@ describe('pad only: online end panel', () => {
     press(A);
     expect(again).toHaveBeenCalledTimes(1);
     dialog.destroy();
+  });
+});
+
+describe('pad only: Training while its fight loads', () => {
+  it('B does not leave the page', () => {
+    const container = boot();
+    const page = createTrainingPage(document, () => ({ run: vi.fn(), stop: vi.fn() }), { list: () => Promise.resolve([]) });
+    container.replaceChildren(page.root);
+    frames();
+    const escape = vi.fn();
+    document.addEventListener('keydown', escape);
+    press(B);
+    expect(escape).not.toHaveBeenCalled();
+    document.removeEventListener('keydown', escape);
+    page.dispose();
+  });
+});
+
+describe('leaving the app', () => {
+  it('stops polling the pad when the router stops', () => {
+    boot();
+    const read = vi.spyOn(navigator, 'getGamepads');
+    frames();
+    expect(read).toHaveBeenCalled();
+    stop?.();
+    stop = undefined;
+    read.mockClear();
+    frames(500);
+    expect(read).not.toHaveBeenCalled();
   });
 });
 

@@ -24,6 +24,8 @@ interface KeyboardAgentOptions {
   readonly onEffect?: (effect: KeyEffect) => void;
   /** Current gamepad (e.g. `() => firstPad(navigator.getGamepads())`); mapped to the same Commands as the keys. */
   readonly gamepad?: () => PadSnapshot | null;
+  /** True while the pause dialog is up, where the pad's A and B belong to the menu keys. */
+  readonly dialogOpen?: () => boolean;
   /**
    * Arcade match: the super (X, pad RT), dash (E, RB), guard (Q, LT) weather (R, pad X) and charge (H, pad R3) send their Arcade bits (and run, on the Backquote key or Tab with `tabRun`);
    * Classic never sends them (RB, LT and RT stay the second, third and fourth swap; pad X does nothing).
@@ -159,9 +161,12 @@ export class KeyboardAgent implements Agent {
   /** Call once per rendered frame (also while paused): Start on the pad toggles pause on its press edge. */
   pollPad(): void {
     this.latchPad();
-    const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, padConfigFor(this.opts.arcade === true));
+    const cfg = padConfigFor(this.opts.arcade === true);
+    const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, cfg);
     this.startDown = e.down;
-    if (e.pressed) this.opts.onEffect?.('pause');
+    // In the pause dialog A presses a button and B goes back (ui/pad-nav): Pause rebound to either must not resume over them.
+    const menuKey = (cfg.pauseButton === 0 || cfg.pauseButton === 1) && this.opts.dialogOpen?.() === true;
+    if (e.pressed && !menuKey) this.opts.onEffect?.('pause');
   }
 
   /** Drops held keys, e.g. when a dialog takes focus so a key held across it is not replayed. */

@@ -5,7 +5,7 @@
  * until focus leaves the grid. Start is never read here.
  */
 import { padClaimed } from '../game/platform/input/pad-owner';
-import { firstPad, type PadSnapshot } from '../game/platform/input/pad-select';
+import { firstPad, nthPad, type PadSnapshot } from '../game/platform/input/pad-select';
 import { tabStops } from './tab-wrap';
 
 export const REPEAT_DELAY_MS = 400;
@@ -32,13 +32,24 @@ function read(pad: PadSnapshot): ReadonlySet<Name> {
   return down;
 }
 
+/**
+ * A fight being built, before its pause dialog exists: its "Loading..." heading, a game host, or Training's arena
+ * (`data-fight`, until an error screen replaces the fight).
+ */
+function loadingFight(doc: Document): boolean {
+  const training = doc.querySelector('[data-fight]');
+  if (training !== null && training.querySelector('[role="alert"]') === null) return true;
+  if (doc.querySelector('#battle > #game') !== null) return true;
+  return [...doc.querySelectorAll('#battle > h1')].some((h) => h.textContent === 'Loading...');
+}
+
 /** Where the pad may move: an open dialog, else the page; null while something else reads the pad. */
 function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean } | null {
   const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].find((m) => m.closest('[hidden], [inert]') === null);
   if (modal) return { root: modal, dialog: true };
   if (padClaimed()) return null;
   // A fight keeps its (hidden) pause overlay mounted. Online keeps the finished arena behind its end panel, so it says when it is live.
-  const fighting = doc.querySelector('.onlineQuick') ? doc.querySelector('.onlineLive') !== null : doc.getElementById('pauseOverlay') !== null;
+  const fighting = doc.querySelector('.onlineQuick') ? doc.querySelector('.onlineLive') !== null : doc.getElementById('pauseOverlay') !== null || loadingFight(doc);
   return fighting ? null : { root: doc.body, dialog: false };
 }
 
@@ -151,13 +162,37 @@ function back(doc: Document): void {
   for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 }
 
-const pads = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
+/** The connected pads, or undefined when the browser refuses the read (a permissions policy): then there is nothing to poll. */
+function readPads(): readonly (Gamepad | null)[] | undefined {
+  try {
+    return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  } catch {
+    return undefined;
+  }
+}
+
+/** The pad the menus read: the first one, but a two-player picker's second pad stays Player 2's when the first goes away. */
+function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => PadSnapshot | null {
+  let second: number | undefined;
+  return (pads) => {
+    const first = firstPad(pads);
+    if (!first) return null;
+    if (doc.querySelector('.vsCursor2') === null) {
+      second = undefined;
+      return first;
+    }
+    second ??= nthPad(pads, 1)?.index;
+    return second === undefined ? first : firstPad(Array.from(pads, (p) => (p?.index === second ? null : p)));
+  };
+}
 
 /**
- * One poll per frame for the first connected pad. A and B act on release, and only on the control they were pressed on, so a
+ * One poll per frame for the menu pad. A and B act on release, and only on the control they were pressed on, so a
  * press never carries over to the next screen. A move runs on the following poll, after the hero picker has read the same press.
+ * The poll returns false when the pads cannot be read, so the loop can stop.
  */
-export function createPadNav(doc: Document = document): (nowMs: number) => void {
+export function createPadNav(doc: Document = document): (nowMs: number) => boolean {
+  const menuPad = menuPadOf(doc);
   let held: ReadonlySet<Name> | undefined;
   const armed = new Map<Name, Element | null>();
   const repeatAt = new Map<Name, number>();
@@ -170,21 +205,28 @@ export function createPadNav(doc: Document = document): (nowMs: number) => void 
     queued = undefined;
   };
   return (now) => {
-    const pad = firstPad(pads());
+    const pads = readPads();
+    if (!pads) return false;
+    const pad = menuPad(pads);
+    if (!pad) {
+      held = undefined;
+      forget();
+      return true;
+    }
     // Buttons already down at the first sight of a pad are not presses.
     const was = held;
-    held = pad ? read(pad) : undefined;
+    held = read(pad);
     const scope = scopeOf(doc);
     if (!scope) taken = true;
-    if (!held || !scope || !was) {
+    if (!scope || !was) {
       forget();
-      return;
+      return true;
     }
     if (taken && !scope.dialog) quietUntil = now + SETTLE_MS;
     taken = false;
     if (queued) move(scope.root, queued);
     queued = undefined;
-    if (now < quietUntil && !scope.dialog) return;
+    if (now < quietUntil && !scope.dialog) return true;
     const mine = !gridOwns(scope.root);
     for (const m of MOVES) {
       if (!held.has(m)) {
@@ -210,6 +252,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => void 
       if (b === 'a') activate(scope.root);
       else back(doc);
     }
+    return true;
   };
 }
 
@@ -220,7 +263,7 @@ export function installPadNav(doc: Document = document): () => void {
   let raf = 0;
   const tick = (now: number): void => {
     raf = requestAnimationFrame(tick);
-    poll(now);
+    if (!poll(now)) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(tick);
   return () => { cancelAnimationFrame(raf); };

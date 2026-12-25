@@ -9,6 +9,7 @@ import { createPinnedPad, type PadSnapshot } from '../platform/input/pad-select'
 import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
+import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { counted } from '../platform/test-hook';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
@@ -50,12 +51,17 @@ function padsOrNull(): ReturnType<typeof navigator.getGamepads> | null {
   return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
 }
 
-/** A player's `n`th pad, pinned; `held` collects the `Gamepad.index` this fight's players read. */
+/** A button down, or a stick (axes 0 to 3) past the deadzone: the player is using this pad. */
+function inUse(pad: PadSnapshot): boolean {
+  return pad.buttons.some((b) => b.pressed || (b.value ?? 0) > 0.5) || pad.axes.slice(0, 4).some((a) => Math.abs(a) > getPadDeadzone());
+}
+
+/** A player's `n`th pad, pinned; `held` collects the `Gamepad.index` of each pad this fight's players have used. */
 function playerPad(n: number, held: Set<number>): () => PadSnapshot | null {
   const pin = createPinnedPad(n);
   return () => {
     const pad = pin(padsOrNull());
-    if (pad?.index !== undefined) held.add(pad.index);
+    if (pad?.index !== undefined && inUse(pad)) held.add(pad.index);
     return pad;
   };
 }
@@ -71,12 +77,13 @@ function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, held: Reado
 }
 
 /** Player 1's keyboard and pad; pause, mute and cheats route through the context. */
-function createPlayerOne(ctx: ArenaInputContext, held: Set<number>): KeyboardAgent {
+function createPlayerOne(ctx: ArenaInputContext, held: Set<number>, dialog: PauseDialog): KeyboardAgent {
   const { launch, view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: launch.local2 ? playerOneForLocalTwo(getBindings()) : getBindings(),
     gamepad: playerPad(0, held),
+    dialogOpen: () => dialog.isOpen,
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
@@ -160,9 +167,9 @@ function createActionBar2(ctx: ArenaInputContext): ActionBarView {
 export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const { launch, world, cleanups } = ctx;
   const held = new Set<number>();
-  const keyboard = createPlayerOne(ctx, held);
-  const tester = launch.tester;
   const pauseDialog = createPause(ctx);
+  const keyboard = createPlayerOne(ctx, held, pauseDialog);
+  const tester = launch.tester;
   if (tester) {
     cleanups.push(
       tester.session.attachArena({ cheat: (c) => { ctx.cheat(c); }, bench: () => benchRows(world, ctx.side ?? 0), arcade: world.state.arcade.length > 0 }),

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, type KeyEffect, rebind } from './key-map';
 import { keyInput as key } from './key-input-testkit';
 import { KeyboardAgent } from './keyboard-agent';
+import { padBind, setPadOverrides } from '../platform/input/pad-bindings';
 
 const view = {} as ObservationView;
 function make(capturable = false, cheatsEnabled = false) {
@@ -154,6 +155,33 @@ describe('KeyboardAgent', () => {
     agent.handle(key('down', 'Enter'));
     agent.releaseAll();
     expect(agent.observe(view)).toBe(0);
+  });
+});
+
+describe('KeyboardAgent: Pause rebound to a menu button', () => {
+  const effectsOf = (button: number, dialogOpen: boolean): KeyEffect[] => {
+    setPadOverrides(padBind({}, 'pause', button).overrides);
+    let held = false;
+    const effects: KeyEffect[] = [];
+    const agent = new KeyboardAgent({
+      capturable: () => false,
+      gamepad: () => ({ connected: true, axes: [], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held && i === button })) }),
+      dialogOpen: () => dialogOpen,
+      onEffect: (e) => effects.push(e),
+    });
+    for (held of [false, true, false]) agent.pollPad();
+    setPadOverrides({});
+    return effects;
+  };
+
+  it('leaves A and B to the menu keys while the pause dialog is open', () => {
+    expect(effectsOf(0, true)).toEqual([]);
+    expect(effectsOf(1, true)).toEqual([]);
+  });
+
+  it('still pauses with A in the fight, and Start still resumes from the dialog', () => {
+    expect(effectsOf(0, false)).toEqual(['pause']);
+    expect(effectsOf(9, true)).toEqual(['pause']);
   });
 });
 
