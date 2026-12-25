@@ -1,4 +1,5 @@
 import { backLink, el } from '../dom';
+import { backTarget } from '../keyboard';
 import { versionStamp } from '../version';
 import { screenBackdrop } from './screen-backdrop';
 import type { Screen } from './screen';
@@ -61,7 +62,7 @@ export function aboutScreen(): Screen {
       const ver = el('div', 'versionStamp', m.version);
       ver.id = 'aboutVersion';
       node.append(ver);
-      node.append(backLink());
+      node.append(backLink(backTarget('about')));
       container.append(node);
     },
     unmount() {
