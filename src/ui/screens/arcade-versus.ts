@@ -303,6 +303,7 @@ function syncFields(form: HTMLElement, f: Fields, board: boolean): { local: bool
 export const ARCADE_INTRO_ID = 'arcadeIntro';
 export const ARCADE_STAGE_HINT_ID = 'arcadeStageHint';
 export const ARCADE_TEAM_HINT_ID = 'arcadeTeamHint';
+export const ARCADE_PAD_HINT_ID = 'arcadePadHint';
 export const ARCADE_START_ID = 'arcadeStart';
 export const ARCADE_RANDOM_ID = 'arcadeRandom';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
@@ -313,14 +314,19 @@ const TEAM_HINT = 'Tag team: partners share the fight. The bench heals.';
 /** Against the computer only its starter is chosen here; the rest are drawn from the match seed. At most 60 characters (idea-b67). */
 const TEAM_HINT_AI = 'Tag team: the bench heals. The computer draws its partners.';
 
-function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HTMLElement } {
+/** Against the computer the key sheet, with its gamepad line, is hidden: the pad buttons get a line of their own. */
+const PAD_HINT_AI = 'Pad: A pick, B cancel, Y random, Start fight, LB and RB options.';
+
+function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HTMLElement; padHint: HTMLElement } {
   const stageHint = el('p', 'heroHint', STAGE_BASE_HINT);
   stageHint.id = ARCADE_STAGE_HINT_ID;
   const teamHint = el('p', 'heroHint', TEAM_HINT);
   teamHint.id = ARCADE_TEAM_HINT_ID;
+  const padHint = el('p', 'heroHint', PAD_HINT_AI);
+  padHint.id = ARCADE_PAD_HINT_ID;
   const hints = el('div', 'vsHints');
-  hints.append(stageHint, teamHint);
-  return { hints, stageHint, teamHint };
+  hints.append(stageHint, teamHint, padHint);
+  return { hints, stageHint, teamHint, padHint };
 }
 
 function pickActions(start: HTMLButtonElement, onRandom: () => void): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
@@ -367,7 +373,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       if (!start.disabled) form.requestSubmit();
     },
   });
-  const { hints, stageHint, teamHint } = pickHints();
+  const { hints, stageHint, teamHint, padHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');
   set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
   const { actions, random, fightHint } = pickActions(start, () => {
@@ -390,6 +396,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     random.disabled = board;
     const local = !board && f['mode']?.value === 'local';
     hint.hidden = !local;
+    padHint.hidden = f['mode']?.value === 'local';
     intro.textContent = local ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
     hints.hidden = board;
     teamHint.hidden = board || size === '1';

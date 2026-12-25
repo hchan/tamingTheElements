@@ -12,6 +12,7 @@ import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 import { el, statusEl } from '../dom';
+import { askConfirm } from '../in-page-dialog';
 
 export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
 
@@ -76,7 +77,7 @@ export function transferControls(
     void file
       .text()
       .then((text) =>
-        runImport(store, text, () => window.confirm('Importing will overwrite your current save. Continue?')),
+        runImport(store, text, () => askConfirm('Overwrite your save?', 'Importing will overwrite your current save. Continue?', 'Overwrite save')),
       )
       .then((out) => {
         if (out.status === 'imported') {

@@ -10,6 +10,8 @@ const asks: (() => boolean)[] = [];
 const buttons = new Map<number, number[]>();
 const sticks = new Map<number, number[]>();
 const dialog = { isOpen: false, destroy: (): void => undefined };
+/** The `Gamepad.index` slots that hold a pad. */
+let plugged = [0, 1, 2];
 
 vi.mock('../hud/action-bar-view', () => ({ ActionBarView: class { readonly shown = true; } }));
 vi.mock('../input/keyboard-agent', () => ({
@@ -48,7 +50,7 @@ const pad = (index: number): object => ({
   axes: sticks.get(index) ?? [0, 0, 0, 0],
   buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: buttons.get(index)?.includes(i) === true, value: 0 })),
 });
-vi.stubGlobal('navigator', { getGamepads: () => [pad(0), pad(1), pad(2)] });
+vi.stubGlobal('navigator', { getGamepads: () => [0, 1, 2, 3].map((i) => (plugged.includes(i) ? pad(i) : null)) });
 
 const { mountArenaInput } = await import('./arena-input');
 
@@ -81,6 +83,7 @@ describe('a pad unplugged mid-fight', () => {
     readers.length = 0;
     asks.length = 0;
     dialog.isOpen = false;
+    plugged = [0, 1, 2];
     buttons.clear();
     sticks.clear();
     buttons.set(0, [0]);
@@ -145,6 +148,23 @@ describe('a pad unplugged mid-fight', () => {
     expect(asks[0]?.()).toBe(false);
     dialog.isOpen = true;
     expect(asks[0]?.()).toBe(true);
+    teardown();
+  });
+
+  it('follows a player\'s pad that comes back under another index, leaves the other player\'s alone, and pauses when it goes again', () => {
+    plugged = [0, 1];
+    const { togglePause, teardown } = mount(true);
+    const [one, two] = readers;
+    const at = (read: (() => unknown) | undefined): number | undefined => (read?.() as { index: number } | null | undefined)?.index;
+    plugged = [1];
+    expect(at(one)).toBeUndefined();
+    expect(at(two)).toBe(1);
+    plugged = [1, 3];
+    buttons.set(3, [0]);
+    expect(at(one)).toBe(3);
+    expect(at(two)).toBe(1);
+    unplug(3);
+    expect(togglePause).toHaveBeenCalledTimes(1);
     teardown();
   });
 

@@ -15,7 +15,7 @@ import { keyBindingsScreen } from '@ui/screens/key-bindings';
 import { gameMasterScreen } from '@ui/screens/game-master';
 import { settingsScreen } from '@ui/screens/settings';
 import { characterDetailsScreen } from '@ui/screens/character-details';
-import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
+import { avatarCss, garrisonScreen, showTeamNotice } from '@ui/screens/garrison';
 import type { Screen } from '@ui/screens/screen';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -70,9 +70,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
         ),
       testerTeam: () => ctx.session.enabled && ctx.session.options.bigTeam,
       navigate,
-      alert: (m) => {
-        window.alert(m);
-      },
+      alert: showTeamNotice,
       seed: () => ctx.seed(),
       onMatch: (ui) => {
         ctx.state.pending = { ui, seed: ctx.seed() };

@@ -48,7 +48,8 @@ async function pickFile(
 ): Promise<{ status: string; imports: SaveV2[]; store: SaveStore }> {
   const imports: SaveV2[] = [];
   const store = fakeStore(imports, base);
-  vi.stubGlobal('confirm', () => confirm);
+  const native = vi.fn(() => !confirm);
+  vi.stubGlobal('confirm', native);
   screen = settingsScreen(store);
   screen.mount(root);
   await flush();
@@ -58,6 +59,10 @@ async function pickFile(
   Object.defineProperty(input, 'files', { value: [{ text: () => Promise.resolve(text) }], configurable: true });
   input.dispatchEvent(new Event('change', { bubbles: true }));
   await flush();
+  const answer = document.querySelector<HTMLButtonElement>(confirm ? '#askAction' : '#askSafe');
+  answer?.click();
+  await flush();
+  expect(native).not.toHaveBeenCalled();
   return { status: root.querySelector('.settingsTransfer [role=status]')?.textContent ?? '', imports, store };
 }
 

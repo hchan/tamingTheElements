@@ -93,15 +93,13 @@ test.describe('parity golden paths', () => {
     await expect(page.locator('#' + PORTAL + ' canvas')).toHaveCount(1);
     await page.locator('#' + PORTAL).hover();
 
-    // Fewer than three heroes selected: the legacy alert, no battle.
-    let alert = '';
-    page.once('dialog', (d) => {
-      alert = d.message();
-      void d.dismiss();
-    });
+    // Fewer than three heroes selected: the legacy alert (now an in-page dialog), no battle.
     // The not-ready button is aria-disabled (a11y7) but stays clickable to explain why; Playwright treats aria-disabled as not enabled.
     await page.locator('#' + PORTAL).click({ force: true });
-    expect(alert).toContain('No hero has been selected yet');
+    const notice = page.getByRole('alertdialog');
+    await expect(notice).toContainText('No hero has been selected yet');
+    await notice.getByRole('button', { name: 'OK' }).click();
+    await expect(notice).toHaveCount(0);
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#garrison');
 
     await startBattle(page, PORTAL, 3);

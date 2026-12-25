@@ -76,6 +76,14 @@ describe('pad menu keys and a second pad', () => {
   });
 });
 
+describe('pad menu keys with two dialogs open', () => {
+  it('moves in the topmost one (the last in the page), not the one under it', () => {
+    page('<div aria-modal="true"><button id="under">a</button></div><div aria-modal="true"><button id="top">b</button></div>');
+    press(DOWN);
+    expect(focused()).toBe('top');
+  });
+});
+
 describe('pad menu keys while a fight loads', () => {
   it.each([
     ['the Loading heading', '<div id="battle"><h1>Loading...</h1></div><button id="quit">Quit</button>'],

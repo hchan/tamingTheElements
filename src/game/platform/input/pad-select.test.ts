@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createPinnedPad, firstPad, nthPad, type PadSnapshot } from './pad-select';
+import { createPinnedPad, firstPad, nthPad, type PadSeats, type PadSnapshot } from './pad-select';
 
-const pad = (id: number, connected?: boolean): PadSnapshot & { id: number } => ({
-  id,
+const pad = (tag: number, connected?: boolean): PadSnapshot => ({
+  id: String(tag),
   ...(connected === undefined ? {} : { connected }),
   axes: [],
   buttons: [],
@@ -85,5 +85,59 @@ describe('createPinnedPad', () => {
     const x = pad(5);
     expect(createPinnedPad(0)([x])).toBe(x);
     expect(createPinnedPad(0)([null, ip(2)])?.index).toBe(2);
+  });
+});
+
+describe('createPinnedPad when a pad comes back under another index', () => {
+  const ip = (index: number, id?: string): PadSnapshot => ({ index, ...(id === undefined ? {} : { id }), axes: [], buttons: [] });
+  const both = (): [ReturnType<typeof createPinnedPad>, ReturnType<typeof createPinnedPad>] => {
+    const seats: PadSeats = new Map();
+    return [createPinnedPad(0, seats), createPinnedPad(1, seats)];
+  };
+
+  it('follows it, and stays on the new index', () => {
+    const side = createPinnedPad(0);
+    expect(side([ip(0)])?.index).toBe(0);
+    expect(side([null])).toBeNull();
+    expect(side([null, null, ip(2)])?.index).toBe(2);
+    expect(side([ip(0), null, ip(2)])?.index).toBe(2);
+  });
+
+  it('never takes a pad that was already connected beside the lost one', () => {
+    const side = createPinnedPad(0);
+    side([ip(0), ip(1)]);
+    expect(side([null, ip(1)])).toBeNull();
+    expect(side([null, ip(1), ip(2)])?.index).toBe(2);
+  });
+
+  it('may take an index that emptied while its own pad was gone', () => {
+    const side = createPinnedPad(0);
+    side([ip(0), ip(1)]);
+    expect(side([null, null])).toBeNull();
+    expect(side([null, ip(1)])?.index).toBe(1);
+  });
+
+  it('never takes the other side\'s pad', () => {
+    const [one, two] = both();
+    one([ip(0), ip(1)]);
+    two([ip(0), ip(1)]);
+    expect(one([null, ip(1)])).toBeNull();
+    expect(two([null, ip(1), ip(2)])?.index).toBe(1);
+    expect(one([null, ip(1), ip(2)])?.index).toBe(2);
+  });
+
+  it('gives a side that starts late a pad the other side is not holding', () => {
+    const [one, two] = both();
+    expect(one([null, ip(1)])?.index).toBe(1);
+    expect(two([ip(0), ip(1)])?.index).toBe(0);
+  });
+
+  it('with both pads lost, a returning one goes to the side of its model', () => {
+    const [one, two] = both();
+    for (const side of [one, two]) side([ip(0, 'x'), ip(1, 'y')]);
+    for (const side of [one, two]) expect(side([])).toBeNull();
+    expect(one([null, null, ip(2, 'y')])).toBeNull();
+    expect(two([null, null, ip(2, 'y')])?.index).toBe(2);
+    expect(one([null, null, ip(2, 'y'), ip(3, 'x')])?.index).toBe(3);
   });
 });

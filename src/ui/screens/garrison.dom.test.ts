@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState, type SaveV2 } from '@core/menu-index';
-import { garrisonScreen, avatarCss, type GarrisonDeps } from './garrison';
+import { garrisonScreen, avatarCss, showTeamNotice, type GarrisonDeps } from './garrison';
 import type { MatchSetup } from './garrison-model';
 import type { Screen } from './screen';
 
@@ -226,6 +226,19 @@ describe('garrison screen in the DOM', () => {
     const h = await mount(save(1, 2));
     h.screen.unmount();
     expect(h.host.children).toHaveLength(0);
+  });
+});
+
+describe('showTeamNotice', () => {
+  it('shows the message in an in-page dialog, not the browser box', () => {
+    const native = vi.fn();
+    vi.stubGlobal('alert', native);
+    showTeamNotice('No hero has been selected yet!');
+    expect(document.querySelector('[role=alertdialog]')?.textContent).toContain('No hero has been selected yet!');
+    expect(native).not.toHaveBeenCalled();
+    document.querySelector<HTMLButtonElement>('#askSafe')?.click();
+    expect(document.querySelector('[role=alertdialog]')).toBeNull();
+    vi.unstubAllGlobals();
   });
 });
 
