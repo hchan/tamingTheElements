@@ -28,6 +28,8 @@ export interface Num {
   age: number;
   reduced: boolean;
   live: boolean;
+  /** Drawn below the magic orbs (orb-clear.ts). */
+  under?: boolean;
 }
 export interface Pop {
   text: Phaser.GameObjects.Text;
@@ -37,6 +39,8 @@ export interface Pop {
   size: number;
   age: number;
   live: boolean;
+  /** Drawn below the magic orbs (orb-clear.ts). */
+  under?: boolean;
 }
 export interface Rect {
   x: number;
@@ -183,6 +187,7 @@ export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: num
   n.age = 0;
   n.reduced = reduced;
   n.live = true;
+  n.under = false;
   n.text.setText(String(Math.round(amount))).setFontSize(n.size).setVisible(true);
   return true;
 }
@@ -217,6 +222,7 @@ export function startPop(scene: Phaser.Scene, pops: Pop[], cur: Cursor, x: numbe
   p.size = size;
   p.age = 0;
   p.live = true;
+  p.under = false;
   p.text.setText(String(Math.max(1, Math.round(amount)))).setFontSize(size).setVisible(true);
   return true;
 }

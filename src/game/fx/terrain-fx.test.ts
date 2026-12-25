@@ -106,10 +106,19 @@ describe('terrain fx: every terrain event gives its feedback (fake sink, feedbac
     new TerrainFx(g.sink).consume([ev(SimEventKind.patchEntered, 7, {})]);
     expect(g.calls).toEqual(['stood 0 0 true']);
     expect(g.lines).toEqual([]); // no team in the payload: not the player
-    expect(enteredLine(9).text).toBe('You stand on a  patch: a bonus.');
+    expect(enteredLine(9).text).toBe('You stand on a patch: a bonus.');
     const h = fakeSink();
     new TerrainFx(h.sink).consume([ev(SimEventKind.patchEntered, 8, { team: 0 })]);
     expect(h.calls).toEqual(['stood 0 0 true']);
+  });
+
+  it('says "a" or "an" to suit each element', () => {
+    expect([1, 2, 3, 4].map((s) => enteredLine(s).text)).toEqual([
+      'You stand on a fire patch: damage doubled.',
+      'You stand on a water patch: healing.',
+      'You stand on an earth patch: rocks do not stop you.',
+      'You stand on an air patch: speed doubled.',
+    ]);
   });
 
   it('patchHeal tells the view the amount, silently', () => {

@@ -5,6 +5,7 @@ import { CHIP_FONT, CHIP_GAP, CHIP_MAX, CHIP_Y, CHIP_W } from './status-icons';
 import { slimBar } from './slim-hud';
 import { magicSeen, needsOrbsNote } from './magic-orbs';
 import { bar, arc } from './action-bar-testkit';
+import { ORB_RECTS_KEY } from './orb-clear';
 import { buildSlots, DEFAULT_KEY_LABELS } from './action-bar';
 
 describe('action bar dims what the pool cannot pay', () => {
@@ -63,7 +64,7 @@ describe('magic orbs wiring', () => {
 
 interface Counts { gfx: number; text: number; destroyed: number }
 type Call = readonly [string, ...unknown[]];
-function stubScene(c: Counts, log: Call[] = []): Phaser.Scene {
+function stubScene(c: Counts, log: Call[] = [], reg = new Map<string, unknown>()): Phaser.Scene {
   const chain = (): unknown => {
     const o: Record<string, unknown> = { text: '' };
     for (const m of ['setDepth', 'setOrigin', 'setColor', 'setVisible', 'setPosition', 'clear', 'fillStyle', 'fillCircle', 'lineStyle', 'strokeCircle', 'slice', 'fillPath']) {
@@ -74,7 +75,7 @@ function stubScene(c: Counts, log: Call[] = []): Phaser.Scene {
     return o;
   };
   return {
-    scale: { width: 1280, height: 720 }, registry: { get: () => undefined },
+    scale: { width: 1280, height: 720 }, registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => reg.set(k, v), remove: (k: string) => reg.delete(k) },
     add: { graphics: () => { c.gfx++; return chain(); }, text: () => { c.text++; return chain(); } },
   } as unknown as Phaser.Scene;
 }
@@ -93,6 +94,21 @@ describe('MagicOrbsView', () => {
     expect(c.destroyed).toBe(3);
     v.draw([0, 0], false);
     expect(c).toMatchObject({ gfx: 1, text: 2 });
+  });
+});
+
+describe('orb rows for the damage numbers', () => {
+  it('are published only once orbs are drawn, and removed on destroy', () => {
+    const reg = new Map<string, unknown>();
+    const v = new MagicOrbsView(stubScene({ gfx: 0, text: 0, destroyed: 0 }, [], reg));
+    v.draw([0, 0], false);
+    v.draw(undefined, false);
+    v.destroy();
+    expect(reg.has(ORB_RECTS_KEY)).toBe(false);
+    v.draw([1000, 0], false);
+    expect(reg.get(ORB_RECTS_KEY)).toEqual([orbRect(0), orbRect(1)]);
+    v.destroy();
+    expect(reg.has(ORB_RECTS_KEY)).toBe(false);
   });
 });
 

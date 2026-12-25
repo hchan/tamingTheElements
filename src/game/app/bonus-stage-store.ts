@@ -26,15 +26,22 @@ export function loadRewards(storage: TourStorage | undefined): BonusRewards {
   }
 }
 
-/** Adds one tier to the saved rewards and returns the new totals (unchanged for `none` or when storage refuses). */
-export function grantReward(storage: TourStorage | undefined, tier: BonusTier): BonusRewards {
+/** A grant's outcome: the totals that are on disk, and false when the new medal did not get there. */
+export interface RewardGrant {
+  readonly totals: BonusRewards;
+  readonly saved: boolean;
+}
+
+/** Adds one tier to the saved rewards. When storage is missing or refuses, the totals stay as they were and `saved` is false. */
+export function grantReward(storage: TourStorage | undefined, tier: BonusTier): RewardGrant {
   const cur = loadRewards(storage);
-  if (tier === 'none') return cur;
+  if (tier === 'none') return { totals: cur, saved: true };
+  if (!storage) return { totals: cur, saved: false };
   const next = { ...cur, [tier]: Math.min(9999, cur[tier] + 1) };
   try {
-    storage?.setItem(BONUS_KEY, JSON.stringify(next));
+    storage.setItem(BONUS_KEY, JSON.stringify(next));
   } catch {
-    return cur;
+    return { totals: cur, saved: false };
   }
-  return next;
+  return { totals: next, saved: true };
 }

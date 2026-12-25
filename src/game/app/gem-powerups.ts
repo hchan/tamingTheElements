@@ -32,7 +32,7 @@ export const GEM_POWERUPS: Readonly<Partial<Record<Element, readonly [PowerUp, P
   earth: [
     { id: 'earth-boulder', name: 'Rolling boulder', blurb: 'Your shot rolls through the foe.' },
     { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 20 percent less damage.' },
-    { id: 'earth-quake', name: 'Quake step', blurb: 'Landings and dashes shake and stagger the foe.' },
+    { id: 'earth-quake', name: 'Quake step', blurb: 'Ending a dash shakes and staggers the foe.' },
   ],
   air: [
     { id: 'air-gust', name: 'Pulling gust', blurb: 'Your shot pulls the foe toward you.' },
