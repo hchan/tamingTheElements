@@ -173,7 +173,9 @@ a battle starts.
 
 Gamepad (Gamepad API, standard mapping) maps to the same `Command` bits as the keyboard
 (`src/game/input/gamepad.ts`, polled by `KeyboardAgent.observe`): left stick or d-pad moves (stick deadzone is a slider from 0.1 to 0.8, default 0.4, stored under `tte.padDeadzone`), A is the
-primary and B the secondary ability, Y snags (only when snaggable), LB, RB, LT and RT swap, Start pauses. These are the
+primary and B the secondary ability and, in a match from the menu, X calls the weather, Y lays a Trap, LB tags, RB
+dashes, LT guards, RT is the super and Start pauses. In 3v3, holding the right stick to any side (past half way, so drift
+does not count) while pressing Tag brings in the second benched hero; with assist on the right stick stays its flick. These are the
 defaults: the Key Bindings screen also has a "Gamepad controls" table with one rebindable row per `PAD_ROWS` entry
 (choose a row, press the new button; Escape cancels). Pressing a button another action already uses swaps the two
 (`padBind`), and **Reset gamepad buttons** restores the defaults. The choices are stored device-locally under
