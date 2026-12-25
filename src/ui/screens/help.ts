@@ -8,6 +8,9 @@ import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { controlSections, gamepadNote } from './help-controls';
 import {
+  ARENA_HAZARD_INTRO,
+  ARENA_HAZARD_SAFETY,
+  ARENA_HAZARDS,
   ARENA_NOTES,
   ARENA_PATCHES,
   ARENA_PATCH_INTRO,
@@ -258,7 +261,9 @@ function boardSection(): HTMLElement {
 function arenaSection(): HTMLElement {
   const ul = el('ul', 'helpSteps');
   for (const t of ARENA_PATCHES) ul.append(el('li', undefined, t));
-  const body: Node[] = [el('p', undefined, ARENA_SHAPES), el('p', undefined, ARENA_PATCH_INTRO), ul, ...ARENA_NOTES.map((t) => el('p', undefined, t))];
+  const hazards = el('ul', 'helpSteps');
+  for (const t of ARENA_HAZARDS) hazards.append(el('li', undefined, t));
+  const body: Node[] = [el('p', undefined, ARENA_SHAPES), el('p', undefined, ARENA_PATCH_INTRO), ul, ...ARENA_NOTES.map((t) => el('p', undefined, t)), ...ARENA_HAZARD_INTRO.map((t) => el('p', undefined, t)), hazards, ...ARENA_HAZARD_SAFETY.map((t) => el('p', undefined, t))];
   return collapsible('helpPanel helpArena', 'helpArenaHeading', 'Reading the arena', false, body);
 }
 

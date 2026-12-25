@@ -1,4 +1,4 @@
-import type { RenderView } from '@core/index';
+import { TICK_MS, type RenderView } from '@core/index';
 import { concedeReading } from './ai-concede-reading';
 
 /**
@@ -66,16 +66,14 @@ interface ConcedeEvents {
 
 /**
  * Wires the watch to a scene: each `postupdate` reads the view (team 1 is the AI) and, once the AI has given up, calls
- * `onConcede` exactly once. Time is the summed frame deltas, so a paused scene does not count. Returns the unmount.
+ * `onConcede` exactly once. Time is the sim tick, so a held sim (pause dialog, hidden tab) does not count. Returns the unmount.
  */
 export function mountAiConcede(events: ConcedeEvents, view: RenderView, onConcede: () => void, opts: ConcedeOptions = {}): () => void {
   const watch = createConcedeWatch(opts);
-  let ms = 0;
   let fired = false;
-  const tick = (_time: number, delta: number): void => {
+  const tick = (): void => {
     if (fired) return;
-    ms += delta;
-    const r = concedeReading(view, 1, ms);
+    const r = concedeReading(view, 1, view.tick * TICK_MS);
     if (r && watch.step(r)) {
       fired = true;
       off();

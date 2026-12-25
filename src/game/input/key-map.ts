@@ -124,6 +124,8 @@ export function reduceKey(
 ): { state: KeyState; effect?: KeyEffect } {
   if (input.type === 'blur') return { state: INITIAL_KEY_STATE };
   if (input.type === 'up') {
+    // macOS sends no keyup for a key let go while Command is down, so releasing Command releases everything.
+    if (isMeta(input.code)) return { state: INITIAL_KEY_STATE };
     if (!state.held.has(input.code)) return { state };
     const held = new Set(state.held);
     held.delete(input.code);
@@ -134,5 +136,9 @@ export function reduceKey(
   const cheat = input.shiftKey && cheatsEnabled ? CHEATS[input.code] : undefined;
   if (cheat !== undefined) return input.repeat ? { state } : { state, effect: cheat };
   if (state.held.has(input.code)) return { state };
+  // A browser shortcut (Ctrl+S, Cmd+D) is not a game press. Ctrl and Command cannot be bound.
+  if (input.ctrlKey || [...state.held].some(isMeta)) return { state };
   return { state: { held: new Set(state.held).add(input.code) } };
 }
+
+const isMeta = (code: string): boolean => code === 'MetaLeft' || code === 'MetaRight';
