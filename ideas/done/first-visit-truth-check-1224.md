@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-24
 priority: medium
 class: bug
@@ -13,7 +13,7 @@ Follow a brand-new player with empty storage from opening the page to winning a 
 every screen tells the truth and leads somewhere sensible. Fix at most the five worst real defects, each with a failing test;
 file the rest in one leftovers idea.
 
-## The walk (read from code; pictures owed, see Not verified)
+## The walk (read from code, then walked in a browser)
 
 | Step | Player sees | Expected to do | Clear and true? | Controls lead |
 | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ file the rest in one leftovers idea.
 | First fight, Versus | "First blood" card with the live key bindings | Fight | Yes. Goes on timer, key, click or Got it, and stays away afterwards | - |
 | First fight, Tour | Stage 1 card with a Controls row, Easy | Fight | Yes. The row replaces the in-fight card | Splash, fight |
 | First Versus win/loss | "Victory!" / "Defeat", "Winner" / "You lost", summary | Rematch (focused) | Yes. Nothing is saved but a replay | Rematch, Change fighters, Download replay, Main Menu |
-| First Tour win | The "Stage 2 of 9" card | Fight | The card has no "you won" words; whether the arena says it first is not yet pictured | Stage 2 fight |
+| First Tour win | The "Stage 2 of 9" card | Fight | The card has no "you won" words; the arena says "K.O." first | Stage 2 fight |
 | First Tour loss | "Defeat at Stage N of 9", continues left | Continue | Yes | Continue, Give up, Main Menu |
 | Second visit | Tour offers Resume; Help chip reads "Done" after lessons; no first-run card; no false "keys moved" note | Resume | Yes. The Versus pick is forgotten on reload (other branch) | - |
 
@@ -52,7 +52,12 @@ file the rest in one leftovers idea.
 
 Each test was seen failing before the change. Leftovers: `ideas/brainstorm/first-visit-leftovers-1224.md`.
 
-## Not verified
+## Outcome
 
-No browser run yet (the PC is held by the nightly run). Screenshots of the new label, the lesson pause menu, the Tour win and the
-replay bar are owed. "No false keys-moved note" assumes empty storage holds no key bindings (read from code only).
+Three defects fixed. A temporary Playwright spec (never committed) walked the table in a real browser with empty storage: menu,
+Help, pickers, lesson, pause menu, drill, first Versus win and loss, World Tour win and loss, second visit and the replay bar. All
+six tests passed. In World Tour the arena says "K.O." and "Perfect" before the stage 2 card. The replay bar covers the bottom
+third of the arena (`02-menu-controls.css` states that as intended). Tests: `src/game/app/tutorial-escape-pause.dom.test.ts`,
+`src/game/app/tutorial-setup.test.ts`, `src/game/app/tutorial-return.dom.test.ts`.
+
+Not verified: that empty storage shows no false "keys moved" note (read from code only).
