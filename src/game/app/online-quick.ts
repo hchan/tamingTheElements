@@ -79,7 +79,8 @@ class QuickScreen implements Screen, QuickHost {
   chat: OnlineChat | undefined;
   private dock: LobbyChatDock | undefined;
   private myName: string | undefined;
-  private readonly nameNow = (): string => this.myName ?? this.deps.liveLobby?.name() ?? this.deps.lobby?.name() ?? '';
+  // Kept after the first ask: with storage refusing writes each ask would make up another name than the one the field shows.
+  private readonly nameNow = (): string => (this.myName ??= this.deps.liveLobby?.name() ?? this.deps.lobby?.name() ?? '');
   private offTab: (() => void) | undefined;
   readonly store: ReturnType<typeof restStore>;
 
@@ -129,6 +130,7 @@ class QuickScreen implements Screen, QuickHost {
     const left = this.store.remainingMs(this.deps.wallNow());
     this.dropMatch();
     this.closeClient();
+    this.stopLive(); // no open games to offer while resting
     this.restTimer?.();
     this.restTimer = undefined;
     const text = restText(left);
@@ -136,7 +138,9 @@ class QuickScreen implements Screen, QuickHost {
     this.set('resting', text);
     const g = this.gen;
     this.restTimer = this.deps.after(left, () => {
-      if (g === this.gen && this.state === 'resting') this.set('idle', IDLE_TEXT);
+      if (g !== this.gen || this.state !== 'resting') return;
+      this.set('idle', IDLE_TEXT);
+      if (!this.lobby) this.startLive();
     });
   };
   readonly failWith = (f: OnlineFailure): void => {

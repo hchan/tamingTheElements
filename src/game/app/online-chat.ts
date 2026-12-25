@@ -1,6 +1,7 @@
 // Glue between OnlineClient chat frames, the pure ChatChannel and the DOM dock (docs/ONLINE-PROTOCOL.md 4a).
 // The dock shows from the hero pick ('matched'..'checking') through 'playing' and 'ended' (online-chat-model.ts); a new match (not a resume) clears it; leaving online removes it.
 import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
+import { CHAT_EMOTES } from '../net/ws/chat-emotes';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
 import { actionForCode, getBindings } from '../platform/input/bindings';
 import { loadChatPrefs, saveChatPrefs, type ChatPrefs, type PrefsStorage } from '../net/ws/chat-prefs';
@@ -22,7 +23,7 @@ const CHAT_TEXT = {
   notSent: 'Not sent',
   tooFast: 'Not sent (too fast)',
   undelivered: 'Opponent is away; not delivered',
-  reported: 'Reported',
+  reported: 'Saved on this device. Nothing was sent.',
   nothingToReport: 'Nothing to report',
   reportNotSaved: 'Could not save the report',
   emotesOnly: 'Emotes only',
@@ -203,7 +204,8 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       client = c;
       reconnect = false; // a budget-exhausted reconnect never calls reconnected()
       away = false;
-      c.onChat = (m: ChatIn) => { if (client === c) channel.receive(m); };
+      // Emotes only hides what the opponent types, as the setting's hint says (emotes travel as their own fixed texts).
+      c.onChat = (m: ChatIn) => { if (client === c && (!prefs.emotesOnly || CHAT_EMOTES.some((e) => e.text === m.text))) channel.receive(m); };
       c.onChatError = (e: ChatRefused) => {
         if (client === c) handleRefusal(view, channel, e, updateInput);
       };

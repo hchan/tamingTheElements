@@ -176,7 +176,7 @@ export function commonAbilities(
       effect: COMMON_EFFECT.super,
       icon: 'super',
     },
-    ...(delayedHyper ? [delayedHyperCard(b)] : []),
+    ...(delayedHyper ? [delayedHyperCard(b, assist)] : []),
     ...(assist ? [assistCard(assistKey)] : []),
     {
       id: 'trap',
@@ -234,13 +234,13 @@ const ELEMENT_SPELL: Readonly<Partial<Record<Element, MagicSpell>>> = {
 };
 
 /** The delayed hyper card (listed only while `DELAYED_HYPER_ENABLED`): numbers from the data file, plain words only. */
-function delayedHyperCard(b: Bindings): AbilityCard {
+function delayedHyperCard(b: Bindings, assist: boolean): AbilityCard {
   return {
     id: 'delayed-hyper',
     name: 'Delayed Hyper',
     key: keyOf(b, 'super'),
     cooldown: `${String(DELAYED_HYPER_COST / METER_BAR)} meter bar per link`,
-    effect: `While your Super is running, press Super again within ${secs(DELAYED_HYPER_WINDOW_TICKS)} and the next hero on your team tags in and casts theirs. It cuts the first Super short. A hero on screen as an assist cannot chain it.`,
+    effect: `While your Super is running, press Super again within ${secs(DELAYED_HYPER_WINDOW_TICKS)} and the next hero on your team tags in and casts theirs. It cuts the first Super short.${assist ? ' A hero on screen as an assist cannot chain it.' : ''}`,
     icon: 'super',
   };
 }

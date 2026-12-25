@@ -292,8 +292,20 @@ describe('online chat report and prefs', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]?.matchId).toBe(7);
     expect(saved[0]?.lines).toEqual(['rude one']);
-    expect(q('chatNote').textContent).toBe('Reported');
+    expect(q('chatNote').textContent).toBe('Saved on this device. Nothing was sent.');
     expect(parent.textContent).not.toMatch(FORBIDDEN);
+  });
+
+  it('emotes only shows the opponent emotes and drops their typed text', () => {
+    remount(memory());
+    chat.setPrefs({ ...chat.prefs(), emotesOnly: true });
+    c.onChat({ seq: 0, text: 'typed words' });
+    c.onChat({ seq: 1, text: 'Well played' });
+    expect(lines().join(' ')).toContain('Well played');
+    expect(lines().join(' ')).not.toContain('typed words');
+    chat.setPrefs({ ...chat.prefs(), emotesOnly: false });
+    c.onChat({ seq: 2, text: 'typed again' });
+    expect(lines().join(' ')).toContain('typed again');
   });
 
   it('report stores the original text of a rude line while the filter is on', () => {

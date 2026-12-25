@@ -115,7 +115,7 @@ describe('runMatch (tools/sim/run-match-sim)', () => {
     it('attributes hits to named abilities and totals match per-side damage', () => {
       const r = runMatch({ ...arc, agentB: 'idle', maxTicks: 3000, stalemateTicks: 3000 });
       const total = Object.values(r.damageByAbility).reduce((x, y) => x + y, 0);
-      expect(total).toBeCloseTo(1127.679, 3);
+      expect(total).toBeCloseTo(1265.24, 3); // pinned seeded value, re-measured at SIM_VERSION 179 (Normal walks round rocks)
       expect(Math.abs(total - (r.damageBySide.a + r.damageBySide.b))).toBeLessThan(0.01);
     });
   });

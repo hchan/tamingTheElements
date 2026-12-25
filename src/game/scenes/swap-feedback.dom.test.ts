@@ -145,6 +145,14 @@ describe('SwapFeedback local two-player, Player 2', () => {
     h.fb.checkBusySwap(SWAP_BUSY_TICKS + 1);
     expect(show).not.toHaveBeenCalled();
   });
+  it('drops the pending swap of Player 2 on their tag-in with magic off too', () => {
+    const g = two();
+    Object.assign(g.arcade, { magic: [0, 0] });
+    g.fb.noteSwap(Cmd.swap1, 1);
+    g.tagIn();
+    g.fb.checkBusySwap(SWAP_BUSY_TICKS + 1);
+    expect(show).not.toHaveBeenCalled();
+  });
   it('keeps both pending swaps, and a Player 1 tag-in does not drop the one of Player 2', () => {
     const g = two();
     g.fb.noteSwap(Cmd.swap1);
