@@ -55,7 +55,7 @@ describe('wikiScreen', () => {
     const lines = [...host.querySelectorAll('.wikiLine')].map((p) => p.textContent);
     expect(lines.slice(0, -1)).toEqual([...wikiLines()]);
     expect(lines.at(-1)).toBe('Void elementals are neutral against every element.');
-    expect(host.querySelector('a')?.getAttribute('href')).toBe('#main');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('#help'); // Help is where the Wiki is opened from
     const list = host.querySelector('ul.wikiList');
     expect(list?.getAttribute('aria-label')).toBe('Element matchups');
     expect(list?.querySelectorAll(':scope > li')).toHaveLength(wikiLines().length);

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
-import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 
 describe('keysHint', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -43,6 +43,20 @@ describe('keysHint', () => {
     window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
     vi.advanceTimersByTime(20000);
     expect(p.style.opacity).toBe('1');
+  });
+
+  it('leaves for good when a round ends inside its time, so it never covers the result card', () => {
+    const shown = keysHint(8000);
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+    window.dispatchEvent(new Event(ROUND_OVER_EVENT));
+    expect(shown.style.visibility).toBe('hidden');
+    // A round that ends before the banner is done: neither the banner nor the fallback may show it afterwards.
+    const early = keysHint(8000);
+    window.dispatchEvent(new Event(ROUND_OVER_EVENT));
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+    vi.advanceTimersByTime(30000);
+    expect(early.style.visibility).toBe('hidden');
+    expect(shown.style.visibility).toBe('hidden');
   });
 
   it('names a Tag key only where there is a partner for it: none in 1v1, one in 2v2, two in 3v3', () => {

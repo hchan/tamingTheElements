@@ -75,7 +75,7 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     return sprite === undefined ? undefined : heroName(sprite);
   };
   const magic = ((world?.state.world[World.flags] ?? 0) & flagBit('withMagic')) !== 0;
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo)) announcer.say(a);
+  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo, announcer.meterBars)) announcer.say(a);
 }
 
 /** The share of health the side's active hero has left; undefined without one. */
