@@ -29,7 +29,7 @@ function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string 
     },
     cancel: () => Promise.resolve(),
   };
-  return { d: { queue, prepare: (_i, _j, c) => { cmds.push(c); }, changed: () => ['src/a.ts'], preflight: () => ({ ok: true }), contamination: () => undefined, dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines, cmds };
+  return { d: { queue, prepare: (_i, _j, c) => { cmds.push(c); }, changed: () => ['src/a.ts'], preflight: () => ({ ok: true }), guardRun: () => ({ status: 0, output: '' }), contamination: () => undefined, dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines, cmds };
 }
 
 describe('check:pc', () => {
@@ -44,7 +44,7 @@ describe('check:pc', () => {
     const all = (): boolean => true;
     expect(buildCheckCommand(['src/game/platform/a.test.ts'], all)).toContain('corepack pnpm depcruise || rc=1');
     expect(buildCheckCommand(['.dependency-cruiser.cjs'], all)).toContain('pnpm depcruise');
-    expect(buildCheckCommand(['docs/X.md', 'tests/repo/x.test.ts'], all)).not.toContain('depcruise');
+    expect(buildCheckCommand(['docs/X.md', 'tests/repo/x.test.ts'], all)).not.toContain('pnpm depcruise'); // a guard's file name may say depcruise
   });
 
   it('builds tsc, eslint and vitest related for live changed files only', () => {

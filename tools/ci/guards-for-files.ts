@@ -56,6 +56,12 @@ function readRepoTests(root: string): Record<string, string> {
   return tests;
 }
 
+/** The guard tests of `root` for `files`: the one selection behind this CLI (which mq-add runs) and check:pc. */
+export function mappedGuards(files: readonly string[], root: string): string[] {
+  const tests = readRepoTests(root);
+  return [...new Set([...guardsForFiles(files, tests), ...hygieneGuards(files).filter((t) => t in tests)])].sort();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const usage = 'usage: guards-for-files.ts [base=main] [files...]';
   const first = process.argv[2];
@@ -70,7 +76,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const base = first ?? 'main';
   const root = join(fileURLToPath(import.meta.url), '..', '..', '..');
   const files = process.argv.length > 3 ? process.argv.slice(3) : changedFiles(base, { committedOnly: true });
-  const tests = readRepoTests(root);
-  const all = new Set([...guardsForFiles(files, tests), ...hygieneGuards(files).filter((t) => t in tests)]);
-  for (const t of [...all].sort()) console.log(t);
+  for (const t of mappedGuards(files, root)) console.log(t);
 }
