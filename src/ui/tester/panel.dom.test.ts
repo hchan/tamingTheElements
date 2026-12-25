@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ArenaCheat } from '@core/menu-index';
 import { SAVE_KEY, createMemoryStorage } from '../../game/platform/storage/save-store';
 import { createLocalSaveStore } from '../../game/platform/storage/local-save-store';
@@ -59,9 +59,43 @@ const bridge = (over: Partial<Omit<ArenaBridge, 'cheat'>> = {}): ArenaBridge & {
 });
 const heroOptions = (): string[] => [...$<HTMLSelectElement>('testerHero').options].map((o) => o.textContent);
 
+// An old story screen (typed address): the only place where every control of the panel does something.
+beforeEach(() => { window.location.hash = '#garrison'; });
+
 afterEach(() => {
   closeTesterPanel();
   document.body.replaceChildren();
+});
+
+/** What a player reads: the panel's text without the hidden parts. */
+const shownText = (): string => {
+  const copy = $('testerPanel').cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[hidden]').forEach((n) => { n.remove(); });
+  return copy.textContent;
+};
+
+describe('opened on a screen a menu reaches', () => {
+  it.each(['#main', '#settings', '#versus', '#play'])('on %s names nothing of the old story game, on the first Cheats click too', async (hash) => {
+    window.location.hash = hash;
+    const r = rig();
+    r.open(true);
+    await vi.waitFor(() => { expect(r.refresh).toHaveBeenCalled(); });
+    expect(shownText()).not.toMatch(/garrison|chapter|story/i);
+    expect(shownText()).toContain('God mode');
+    expect(shownText()).toContain('Keep cheat progress');
+    const shownOptions = [...$('testerPanel').querySelectorAll<HTMLInputElement>('input[type=checkbox]')].filter((i) => !i.closest('[hidden]'));
+    expect(shownOptions.map((i) => i.id.replace('tester-opt-', ''))).toEqual(['instantSwap', 'godMode', 'benchHud', 'keepProgress']);
+    expect($('testerHero').closest('[hidden]')).not.toBeNull();
+  });
+
+  it('Shift+Tab from the first control never lands on a hidden one', () => {
+    window.location.hash = '#settings';
+    rig().open();
+    $('tester-full-cheat').focus();
+    key('Tab', { shiftKey: true });
+    expect(document.activeElement?.closest('[hidden]')).toBeNull();
+    expect(document.activeElement?.id).toBe('testerOff');
+  });
 });
 
 describe('open / close / focus', () => {

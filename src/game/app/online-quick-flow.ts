@@ -212,7 +212,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.connected = false;
       if (h.state === 'playing') h.reporter?.noteLink(END_DETAIL.relayClosed);
       if (h.state === 'playing' || h.state === 'ended' || h.state === 'idle') break;
-      h.failWith(e.failure ?? { kind: 'network' });
+      h.failWith(e.failure ?? { kind: 'closed' }); // no failure = a clean close: the service was reached
       break;
     default:
       break;
