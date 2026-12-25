@@ -33,6 +33,21 @@ describe('reduceKey', () => {
     expect(press(INITIAL_KEY_STATE, 'KeyM', { ctrlKey: true, repeat: true }).effect).toBeUndefined();
   });
 
+  it('a browser shortcut (Ctrl or Command with a key) never holds that game key', () => {
+    for (const code of ['KeyS', 'KeyW', 'KeyD', 'KeyH', 'Digit1']) {
+      expect(press(INITIAL_KEY_STATE, code, { ctrlKey: true }).state.held.has(code)).toBe(false);
+      for (const meta of ['MetaLeft', 'MetaRight']) expect(press(press(INITIAL_KEY_STATE, meta).state, code).state.held.has(code)).toBe(false);
+    }
+  });
+
+  it('a key already held stays held through a shortcut, and letting go of Command releases all (macOS drops keyups under it)', () => {
+    const walking = press(INITIAL_KEY_STATE, 'KeyD').state;
+    expect(press(walking, 'KeyS', { ctrlKey: true }).state.held.has('KeyD')).toBe(true);
+    const meta = press(walking, 'MetaLeft').state;
+    expect(meta.held.has('KeyD')).toBe(true);
+    expect(reduceKey(meta, key('up', 'MetaLeft'), DEFAULT_BINDINGS, false).state.held.size).toBe(0);
+  });
+
   it('plain P and plain M are ordinary held keys, not shortcuts', () => {
     for (const code of ['KeyP', 'KeyM']) {
       const r = press(INITIAL_KEY_STATE, code);
