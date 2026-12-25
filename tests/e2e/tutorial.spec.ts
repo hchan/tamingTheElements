@@ -84,25 +84,35 @@ test('practice shows lesson 1 with a ring, walks lessons 2 to 11 and finishes', 
   expect(errors).toEqual([]);
 });
 
-// The three ways out of practice, one page: leave, come back through the hash, leave another way.
-test('Skip, Skip from the keyboard and Escape each leave practice for Help; Escape does not mark it done', async ({ page }) => {
+// The three ways out of practice, one test and one arena boot each: all three in one test ran past the 60 s limit on the PC at 3 workers.
+// Leaving and coming back through the hash is covered without a browser in src/game/app/tutorial.dom.test.ts.
+async function leftForHelp(page: Page, errors: readonly string[]): Promise<void> {
+  await expect(page).toHaveURL(/#help$/);
+  await page.evaluate('window.__TTE__.settled()');
+  expect(await page.evaluate("localStorage.getItem('tte.tutorialDone')")).not.toBe('1');
+  expect(errors).toEqual([]);
+}
+
+test('Skip leaves practice for Help without marking it done', async ({ page }) => {
   const errors = collectErrors(page);
-  const leaveOk = async (): Promise<void> => {
-    await expect(page).toHaveURL(/#help$/);
-    await page.evaluate('window.__TTE__.settled()');
-  };
   await open(page);
   await page.locator('#tutorialSkip').click();
-  await leaveOk();
+  await leftForHelp(page, errors);
+});
+
+test('Skip from the keyboard (focus, Enter) leaves practice for Help without marking it done', async ({ page }) => {
+  const errors = collectErrors(page);
   await open(page);
   await page.locator('#tutorialSkip').focus();
   await page.keyboard.press('Enter');
-  await leaveOk();
+  await leftForHelp(page, errors);
+});
+
+test('Escape leaves practice for Help without marking it done', async ({ page }) => {
+  const errors = collectErrors(page);
   await open(page);
   await page.keyboard.press('Escape');
-  await leaveOk();
-  expect(await page.evaluate("localStorage.getItem('tte.tutorialDone')")).not.toBe('1');
-  expect(errors).toEqual([]);
+  await leftForHelp(page, errors);
 });
 
 // Combo counter vs lesson card: the card publishes its rect (tutorial-avoid.ts, slot 2) and the anchored counter dodges it.
