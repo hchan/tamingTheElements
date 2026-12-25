@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newEmptyState } from '@core/index';
+import { CAPTURE_HEALTH_FRACTION, newEmptyState } from '@core/index';
 import { advancedSave, captureNotice, objectivesView } from './objectives';
 
 const base = {
@@ -38,6 +38,14 @@ describe('advancedSave', () => {
 });
 
 describe('captureNotice', () => {
+  it('says the enemy joins only when the shot hits and the fight is won', () => {
+    // applyMatchResult adds captured heroes on a victory only.
+    for (const chapter of [2, 3]) {
+      const text = captureNotice(chapter, 'C')?.text ?? '';
+      expect(text).toContain(`${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less`);
+      expect(text).toContain('if the shot hits and you win the fight');
+    }
+  });
   it('is absent in chapter 1 and says Snag unlocked! with the live key in chapter 2', () => {
     expect(captureNotice(1, 'C')).toBeNull();
     expect(captureNotice(0, 'C')).toBeNull();

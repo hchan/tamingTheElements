@@ -32,6 +32,7 @@ import { tickBudgetMs, budgetSpent, budgetLine } from './pc-gate-budget';
 import { resubmitNote } from './pc-gate-resubmit';
 import { readNightly,readNightlyStart } from './pc-gate-nightly';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
+import { containsMerge, settleUnverified } from './repo-unverified';
 
 /** Short local zone name (e.g. MST) for the nightly-window resume line; empty when ICU has none. */
 const tzAbbrev = (t: Date): string => new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(t).find((p) => p.type === 'timeZoneName')?.value ?? '';
@@ -123,7 +124,7 @@ export interface TickOpts {
 export const LOAD_SKIP = 28;
 export const loadSkipLine = (load1: number): string => `pc-gate: skipped, Mac load1 ${load1.toFixed(1)} >= ${String(LOAD_SKIP)} (PC calls stall under this load); run again when load falls`;
 
-/** A due gate submit still runs at high Mac load (the reserved job skips the PC load wait). */
+/** A due gate submit still runs at high Mac load (the reserved job skips the PC load wait). An unverified merge is left out on purpose: it never submits under load. */
 function gateDue(d: Deps): boolean {
   try {
     const nightly = readNightly(d.dir);
@@ -180,7 +181,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
-      const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true });
+      // Merges merge:queue kept UNVERIFIED: a covering pass clears them (also one collected in the step before); an open one on main skips the clock-hour limit.
+      const owed = settleUnverified(d.dir, s.lastGreenSha, d.isAncestor);
+      if (owed.cleared.length) d.out(`pc-gate: pass ${(s.lastGreenSha ?? '').slice(0, 7)} covers unverified merge(s) ${owed.cleared.map((c) => c.slice(0, 7)).join(', ')}: cleared\n`);
+      const unverified = owed.open.some((sha) => containsMerge(mainSha, sha, d.isAncestor));
+      const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true, unverified });
       if (spent()) {
         d.out(`${budgetLine(dec.action)}\n`);
         break;

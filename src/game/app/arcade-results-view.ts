@@ -42,7 +42,8 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
     void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }
   // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
-  if (r.outcome === 'win' || r.outcome === 'lose') {
+  // Only after a knockout: a loser on time, one who gave up or a computer that conceded keeps the plain card.
+  if ((r.outcome === 'win' || r.outcome === 'lose') && r.knockout === true) {
     const win = r.outcome === 'win';
     const loser = win ? r.pick.enemy : r.pick.player;
     const side = !win && !r.pick.local ? 'main' : 'side';

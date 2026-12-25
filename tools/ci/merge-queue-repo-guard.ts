@@ -7,8 +7,11 @@
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { coordDir } from './coord-state';
+import { CHEAP_CHECK_LOAD_CAP } from './merge-queue-pure';
+import { recordUnverified } from './repo-unverified';
 import { MODULE_GUARD_TESTS, PIN_TESTS, moduleGuardNeeded } from './gate-fast';
 import { mentionedRepoTestsOnDisk, specReaderTestsOnDisk, treeReaderTestsOnDisk } from './merge-queue-repo-tests';
 
@@ -83,6 +86,7 @@ export function failingFiles(ids: readonly string[]): string[] {
 /**
  * Wall-clock cap of a whole-project (no file selection) run under the merge lock (measured 2026-12-23: a FULL_FALLBACK row held the lock 43 min, SLO 20; a normal full run takes 811-827 s).
  * A timed-out run is retried once, so the worst case is two caps (30 min) plus the reruns of the failing files when the retry is red.
+ * With load1 at or above CHEAP_CHECK_LOAD_CAP after the first timeout there is no retry: it would hit the cap too (measured 2026-12-24: 1800 s, no verdict).
  */
 export const FULL_RUN_CAP_MS = 900_000;
 
@@ -101,6 +105,12 @@ function headName(root: string): string {
   return (r.status === 0 && r.stdout.trim()) || 'HEAD';
 }
 
+/** Full sha of the merge checked out in `root`; empty when git cannot say (recording it then fails and says so). */
+function headSha(root: string): string {
+  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 30_000 });
+  return r.status === 0 ? r.stdout.trim() : '';
+}
+
 /** Leaves the line in the coordinator's ready.md, which `coord:show` prints; best effort (the log line is the record). */
 function noteReady(root: string, line: string): void {
   try {
@@ -113,7 +123,8 @@ function noteReady(root: string, line: string): void {
 /**
  * Runs the guard in `root` (the main checkout). `runOnParent(step)` runs a corepack step on a throwaway worktree of the pre-merge main
  * (merge-queue.ts), whose absolute paths are rewritten back to `root`. Returns the new reds (non-empty means: reset main, rc 21) and log lines.
- * A timed-out run is retried once; `unverified` means it gave no verdict and the merge stays.
+ * A timed-out run is retried once (not at high load); `unverified` means it gave no verdict and the merge stays. An unverified merge is
+ * recorded beside the PC gate state (repo-unverified.ts), so the pc-gate tick runs gate:commit on a main that contains it.
  */
 export function repoTestsGuard(
   root: string,
@@ -123,6 +134,7 @@ export function repoTestsGuard(
   runInRoot: (step: string[]) => { status: number | null; error?: Error; signal?: string | null } = (step) => spawnSync('corepack', step, { cwd: root, timeout: repoRunCapMs(files), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } }),
   files?: readonly string[],
   mergeName: () => string = () => headName(root),
+  probes: { load1?: () => number; mergeSha?: () => string } = {},
 ): { fresh: string[]; log: string[]; unverified?: true } {
   const merged = resolve(root, '.scratch', 'mq-repo-merged.json');
   const parent = resolve(root, '.scratch', 'mq-repo-parent.json');
@@ -135,20 +147,35 @@ export function repoTestsGuard(
     }
   };
   const name = mergeName(); // read before the run: the run can take many minutes
+  const sha = (probes.mergeSha ?? (() => headSha(root)))();
   const log: string[] = [];
   const cap = `${String(FULL_RUN_CAP_MS / 1000)} s cap`;
   let report = merged;
   writeFileSync(report, '');
   let run = runInRoot(repoTestsStep(report, files));
+  let retried = false;
   if (!files && runTimedOut(run)) {
-    log.push(`tests/repo whole-project run hit its ${cap}; retrying once`);
-    report = resolve(root, '.scratch', 'mq-repo-merged-retry.json'); // its own file: an orphan of the killed run cannot write into it
-    writeFileSync(report, '');
-    run = runInRoot(repoTestsStep(report, files));
+    const load = (probes.load1 ?? (() => loadavg()[0] ?? 0))();
+    if (load >= CHEAP_CHECK_LOAD_CAP) {
+      log.push(`tests/repo whole-project run hit its ${cap} at load1 ${load.toFixed(1)} >= ${String(CHEAP_CHECK_LOAD_CAP)}; not retrying`);
+    } else {
+      retried = true;
+      log.push(`tests/repo whole-project run hit its ${cap}; retrying once`);
+      report = resolve(root, '.scratch', 'mq-repo-merged-retry.json'); // its own file: an orphan of the killed run cannot write into it
+      writeFileSync(report, '');
+      run = runInRoot(repoTestsStep(report, files));
+    }
   }
   if (runTimedOut(run)) {
-    const why = files ? 'the selected run was killed' : `the whole-project run hit its ${cap} twice`;
-    const line = `${UNVERIFIED_MARKER} merge ${name} kept without a verdict, ${why}; run tests/repo on main`;
+    const why = files ? 'the selected run was killed' : `the whole-project run hit its ${cap} ${retried ? 'twice' : 'once under high load'}`;
+    let followUp = 'recorded for the PC gate (pc:gate status)';
+    try {
+      recordUnverified(resolve(root, '.git', 'tte-gate'), sha, name, new Date());
+    } catch (e) {
+      log.push(`could not record the unverified merge for the PC gate: ${e instanceof Error ? e.message : String(e)}`);
+      followUp = 'run tests/repo on main';
+    }
+    const line = `${UNVERIFIED_MARKER} merge ${name} kept without a verdict, ${why}; ${followUp}`;
     noteReady(root, line);
     return { fresh: [], log: [...log, line], unverified: true };
   }

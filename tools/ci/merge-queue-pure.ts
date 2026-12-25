@@ -246,8 +246,8 @@ export const untrackedRatchetInputs = (untracked: readonly string[]): string[] =
 export const ratchetUntrackedKeep = (failedCmd: readonly string[], untracked: readonly string[], output: string): string[] =>
   isRatchetStep(failedCmd) ? untrackedRatchetInputs(untracked).filter((p) => output.includes(p)) : [];
 
-/** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
-const CHEAP_CHECK_LOAD_CAP = 28;
+/** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this; at or above it the repo guard skips its retry. */
+export const CHEAP_CHECK_LOAD_CAP = 28;
 const CHEAP_CHECK_MAX_WAIT_MS = 10 * 60 * 1000;
 const CHEAP_CHECK_POLL_MS = 15000;
 

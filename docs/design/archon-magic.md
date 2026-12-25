@@ -45,7 +45,7 @@ All numbers are estimates until the M10 measurement.
 6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
    1000, Heal 1000, Remove 1000, Freeze 2000, Ember 1000 (retuned from 2000), Gale 1000 (retuned from 2000), Stoneskin 1000.
 7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
-   100, Freeze 500, Ember/Gale/Stoneskin 750); partner Cleanse and Heal keep the team support pool as today. With
+   100, Freeze 500, Ember 750, Gale and Stoneskin 1750); partner Cleanse and Heal keep the team support pool as today. With
    magic off every cooldown is today's, bit for bit.
 8. Refusal: short of magic is refused like a cooldown (press stays buffered <= 8 ticks, nothing spent, no event);
    magic is checked BEFORE `startSupport` stamps the support pool and before `usePress`.
