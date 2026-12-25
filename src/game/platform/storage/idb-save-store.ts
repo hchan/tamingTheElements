@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from '
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, errorMessage, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { SAVE_KEY, errorMessage, isRecord, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
 const CHANNEL_NAME = 'tte-save';
 
@@ -72,6 +72,8 @@ function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
   }
 }
 
+const RESTORED = 'Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.';
+
 /** Hand back a good backup; writing it into `saves` and the mirror is best effort (quota or an aborted txn must not lose it). */
 async function restoreBackup(
   d: Db,
@@ -85,7 +87,7 @@ async function restoreBackup(
   } catch (e) {
     console.warn('Could not write the restored backup back to the save store', e);
   }
-  say('Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.');
+  say(RESTORED);
   return { ok: true, value: backup };
 }
 
@@ -117,11 +119,41 @@ async function trimBackups(backups: IDBPObjectStore<TteDb, ['saves', 'backups'],
 async function findNewestGoodBackup(d: Db): Promise<SaveV2 | undefined> {
   let cursor = await d.transaction('backups').store.openCursor(null, 'prev');
   while (cursor) {
-    const m = migrate(cursor.value);
-    if (m.ok) return m.value;
+    // `migrate` reads anything but an object as an empty save, which would pass for a good one here.
+    const m = isRecord(cursor.value) ? migrate(cursor.value) : undefined;
+    if (m?.ok) return m.value;
     cursor = await cursor.continue();
   }
   return undefined;
+}
+
+/** The live save, or the newest good backup when it cannot be read; undefined when nothing is stored. */
+async function readStored(
+  d: Db,
+  mirror: StorageAdapter | undefined,
+  say: (m: string) => void,
+): Promise<Result<SaveV2> | undefined> {
+  const raw = await d.get('saves', SLOT);
+  if (raw === undefined) {
+    // No live record. When the mirror has no save either, the backups are the only copy left.
+    if (mirror && mirror.getItem(SAVE_KEY) != null) return undefined;
+    const lost = await findNewestGoodBackup(d);
+    if (!lost) return undefined;
+    return restoreBackup(d, lost, mirror, say);
+  }
+  if (!isRecord(raw)) {
+    // Damaged, not empty. The record stays as it is: only the player's next save replaces it.
+    const good = await findNewestGoodBackup(d);
+    if (!good) return { ok: false, error: { kind: 'corrupt', message: 'the stored save is not a save' } };
+    say(RESTORED);
+    return { ok: true, value: good };
+  }
+  const m = migrate(raw);
+  if (m.ok || m.error.kind === 'future-version') return m;
+  // The stored save is corrupt or fails validation: fall back to the newest good backup and say so.
+  const backup = await findNewestGoodBackup(d);
+  if (!backup) return m;
+  return restoreBackup(d, backup, mirror, say);
 }
 
 /**
@@ -196,28 +228,7 @@ export function createIdbSaveStore(
     return stamped;
   };
 
-  /** Newest backup that still migrates (the last 5 saves are kept), or undefined. */
-  const newestGoodBackup = async (): Promise<SaveV2 | undefined> => {
-    return findNewestGoodBackup(await db());
-  };
-
-  const current = async (): Promise<Result<SaveV2> | undefined> => {
-    const d = await db();
-    const raw = await d.get('saves', SLOT);
-    if (raw === undefined) {
-      // No live record. When the mirror has no save either, the backups are the only copy left.
-      if (mirror && mirror.getItem(SAVE_KEY) != null) return undefined;
-      const lost = await newestGoodBackup();
-      if (!lost) return undefined;
-      return restoreBackup(d, lost, mirror, say);
-    }
-    const m = migrate(raw);
-    if (m.ok || m.error.kind === 'future-version') return m;
-    // The stored save is corrupt or fails validation: fall back to the newest good backup and say so.
-    const backup = await newestGoodBackup();
-    if (!backup) return m;
-    return restoreBackup(d, backup, mirror, say);
-  };
+  const current = async (): Promise<Result<SaveV2> | undefined> => readStored(await db(), mirror, say);
 
   /** First run: import whatever localStorage holds (migrating v0, backing it up raw). */
   const importFromMirror = async (): Promise<Result<SaveV2>> => {
