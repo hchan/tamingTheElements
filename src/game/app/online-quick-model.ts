@@ -61,8 +61,12 @@ export const CONNECTION_LOST_TEXT = 'Connection lost. The match ended with no wi
 /** Shown when the service's gateway sent a failure notice; the raw notice text is for logs, not for players. */
 export const GATEWAY_NOTICE_TEXT = 'The online service is having trouble. Hang on...';
 
-/** "Looking for an opponent... 0:12" (m:ss). */
+/** The QUEUED wait the service sends when it does not know it (docs/ONLINE-PROTOCOL.md, 0xFFFF). */
+const WAIT_UNKNOWN_SEC = 0xffff;
+
+/** "Looking for an opponent... 0:12" (m:ss), with no time when the service does not know it. */
 export function waitText(waitingSec: number): string {
+  if (waitingSec >= WAIT_UNKNOWN_SEC) return 'Looking for an opponent...';
   return `Looking for an opponent... ${mmss(waitingSec)}`;
 }
 
@@ -102,7 +106,8 @@ export function failureView(f: OnlineFailure): FailureView {
   if (f.kind === 'update-needed') return { state: 'update', text: UPDATE_TEXT };
   if (f.kind === 'resting') return { state: 'resting', text: friendlyMessage(f) };
   if (f.kind === 'server') {
-    if (f.code === ERR_BUSY || f.code === ERR_FULL_HOUSE) return { state: 'busy', text: BUSY_TEXT };
+    if (f.code === ERR_BUSY) return { state: 'busy', text: friendlyMessage(f) };
+    if (f.code === ERR_FULL_HOUSE) return { state: 'busy', text: BUSY_TEXT };
     if (f.code === ERR_SIM_MISMATCH) return { state: 'update', text: UPDATE_TEXT };
     if (f.code === ERR_NO_ROOM || f.code === ERR_FULL) return { state: 'failed', text: GENERIC_TEXT };
   }
