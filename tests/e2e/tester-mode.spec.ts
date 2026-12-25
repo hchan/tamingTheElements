@@ -126,7 +126,8 @@ test.describe('Tester mode', () => {
     await enterCode(page);
     await goToHash(page, '#settings');
     await page.locator('#testerOptionsMenu').waitFor();
-    await goToHash(page, '#main');
+    // The garrison cheats are only offered on the old story screens (typed addresses).
+    await goToHash(page, '#garrison');
 
     // Every race into the (throwaway) garrison; the real save is untouched.
     await openPanel(page);

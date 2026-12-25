@@ -45,6 +45,9 @@ const LEVELS: readonly { label: string; edit: LevelEdit }[] = [
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled])';
 
+/** The old story screens, which no menu opens (src/ui/route-map.dom.test.ts lists them). */
+const STORY_SCREEN_RE = /^#(newGame|garrison|currentObjectives|battleground|loading|victory|defeat|character_)/;
+
 let open: { close: () => void } | undefined;
 
 export function isTesterPanelOpen(): boolean {
@@ -146,6 +149,16 @@ function buildSaveBox(
   return { saveBox, reload };
 }
 
+/** The Snag unlock, the team size and the hero and chapter edits only act on the old story game: hidden everywhere else. */
+function hideStoryOnly(inputs: ReturnType<typeof buildOptionBoxes>['inputs'], saveBox: HTMLElement): void {
+  if (STORY_SCREEN_RE.test(window.location.hash)) return;
+  for (const key of ['allAbilities', 'bigTeam'] as const) {
+    const row = inputs.get(key)?.closest<HTMLElement>('.settingsOption');
+    if (row) row.hidden = true;
+  }
+  saveBox.hidden = true;
+}
+
 /** Keeps Tab and Shift+Tab cycling inside the panel. */
 function trapTab(box: HTMLElement, e: KeyboardEvent): void {
   const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
@@ -212,10 +225,11 @@ export function openTesterPanel(deps: PanelDeps): void {
   const { backdrop, box } = createDialogShell();
   const { title, warn, godState, status } = createHeadParts();
   const showGod = makeShowGod(session, godState);
-  const fullBtn = menuButton('Full cheat (everything on, full garrison at level 15)', undefined, 'tester-full-cheat');
+  const fullBtn = menuButton('Full cheat (turn everything on)', undefined, 'tester-full-cheat');
   const { options, arcadeBox, inputs } = buildOptionBoxes(deps, { status, showGod, fullBtn });
   const { match, matchNote, cheatButtons } = buildMatchBox(session, status);
   const { saveBox, reload } = buildSaveBox(deps, { status, fullBtn, inputs, showGod });
+  hideStoryOnly(inputs, saveBox);
   if (deps.fullCheat === true) fullBtn.click();
 
   const close = menuButton('Close', undefined, 'testerClose');

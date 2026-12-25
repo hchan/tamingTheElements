@@ -1,9 +1,10 @@
 /**
  * `pnpm check:pc [--base <ref>]`: the builder check burst on the PC unit lane, so ten builders do not load the Mac.
  * Changed files (vs base, default main, plus untracked) -> `tsc -b`, eslint of the changed files, `vitest related --run`,
- * the repo tests that scan the source tree (check-pc-scan-tests.ts),
+ * the repo tests that scan the source tree and the guards mq-add runs for the changed files (check-pc-scan-tests.ts),
  * all run on the PC as one job through the existing job server client (pc-gate.ts realQueue, `cpu-unit` lane); the
  * working tree is snapshotted (committed or not) by pc-snapshot.ts. Prints the first failing file:line from the job log.
+ * A docs-only diff submits nothing and runs only the mq-add guards, here.
  * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
  */
 import { changedFiles, parseBase } from './changed-files';
@@ -24,8 +25,8 @@ import { redact } from './redact';
 import { withStatusFile } from './pc-checks-status';
 import { baseContaminationRefusal } from './base-contamination';
 import { CHECK_PC_BASE_CONTAMINATED } from './mq-rc';
-import { runPreflight, type PreflightResult } from './check-pc-preflight';
-import { scanTests } from './check-pc-scan-tests';
+import { realRunner, runPreflight, type PreflightResult, type PreflightRunner } from './check-pc-preflight';
+import { queueGuards, scanTests } from './check-pc-scan-tests';
 import { CHECK_PC_STALE_SRCTESTS, realStaleSrcTestsLines } from './check-pc-srctests';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -54,9 +55,10 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
   const tests = [...new Set([...live.filter((p) => TESTABLE.test(p)), ...mqAddTests(live, listTests)])];
   if (tests.length) steps.push(`${pnpm} vitest related --run --passWithNoTests ${q(tests)}`);
-  if (live.some((p) => SPEC.test(p))) steps.push(`${pnpm} vitest run --project repo tests/repo/test-tiers.test.ts`);
-  const scans = scanTests(changed);
-  if (scans.length) steps.push(`${pnpm} vitest run --project repo ${q(scans)}`);
+  const tiers = live.some((p) => SPEC.test(p)) ? ['tests/repo/test-tiers.test.ts'] : [];
+  // One run for all three lists, so a test that is in two of them runs once.
+  const repoTests = [...new Set([...tiers, ...scanTests(changed), ...queueGuards(changed, exists)])].sort();
+  if (repoTests.length) steps.push(`${pnpm} vitest run --project repo ${q(repoTests)}`);
   const script = ['rc=0', ...steps.map((s) => `${s} || rc=1`), 'exit $rc'].join('; ');
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }
@@ -93,11 +95,13 @@ export interface CheckDeps {
   preflight?: (changed: readonly string[]) => PreflightResult;
   /** Rolled-back-base precheck; returns a refusal text or undefined. Default: the real git check of HEAD. */
   contamination?: () => string | undefined;
+  /** Runs the mq-add guards of a docs-only diff, which has no PC job. Default: vitest on this machine. */
+  guardRun?: PreflightRunner;
   /** Stale e2e srcTests lines for the changed specs (empty = in sync); a non-empty result exits 84 before any submit. Default: the real working-tree check. */
   srcTestsCheck?: (changed: readonly string[]) => string[];
 }
 
-/** 0 green, 1 red (first failure printed), 84 stale e2e srcTests (not submitted), 86 base contaminated (not submitted), 94 PC not usable or job not run. */
+/** 0 green, 1 red (first failure printed; also a red guard of a docs-only diff), 84 stale e2e srcTests (not submitted), 86 base contaminated (not submitted), 94 PC not usable or job not run. */
 export async function runCheckPc(d: CheckDeps): Promise<number> {
   let where = 'nowhere (PC job not run)';
   const code = await runInner(d, (w) => { where = w; });
@@ -120,7 +124,15 @@ function realContamination(): string | undefined {
 async function runInner(d: CheckDeps, setWhere: (w: string) => void): Promise<number> {
   const out = (s: string): void => d.out(`${s}\n`);
   const changed = d.changed();
-  if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); setWhere('nowhere (docs-only diff)'); return 0; }
+  if (isDocsOnly(changed)) {
+    const guards = queueGuards(changed);
+    out(`check:pc: docs-only diff; nothing to run on the PC; running ${String(guards.length)} mq-add guard test files here`);
+    setWhere('nowhere (docs-only diff)');
+    const r = runPreflight(changed, d.guardRun ?? realRunner, guards);
+    if (r.ok) return 0;
+    out(`check:pc guards FAILED: ${r.first ?? 'unknown'}`);
+    return 1;
+  }
   const bad = (d.contamination ?? realContamination)();
   if (bad) { out(bad); setWhere('nowhere (base contaminated, not submitted)'); return CHECK_PC_BASE_CONTAMINATED; }
   const staleSrc = (d.srcTestsCheck ?? realStaleSrcTestsLines)(changed);

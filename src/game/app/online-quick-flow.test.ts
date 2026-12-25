@@ -56,11 +56,11 @@ describe('handleQuickEvent', () => {
     expect(b.say).not.toHaveBeenCalled();
   });
 
-  it('closed while queued fails with a network failure; while playing it does not', () => {
+  it('closed with no failure while queued fails as closed; while playing it does not fail', () => {
     const a = kit('queued');
     handleQuickEvent(a.h, ev({ t: 'closed' }), a.c, 1);
     expect(a.h.connected).toBe(false);
-    expect(a.failWith).toHaveBeenCalledWith({ kind: 'network' });
+    expect(a.failWith).toHaveBeenCalledWith({ kind: 'closed' });
     const b = kit('playing');
     handleQuickEvent(b.h, ev({ t: 'closed' }), b.c, 1);
     expect(b.failWith).not.toHaveBeenCalled();
