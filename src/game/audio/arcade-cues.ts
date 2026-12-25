@@ -162,6 +162,28 @@ export class ReloadChime {
 /** `TrapKind.gust` as a number (no core import at run time). */
 const TRAP_GUST = 4;
 
+/** How far a rollback can move an event (`ROLLBACK_WINDOW`, pinned by a test). */
+export const MOVED_TICKS = 8;
+const FIGHT: Kinds['fight'] = 54;
+/** The kinds that happen once a round, so two within `MOVED_TICKS` are one event that a rollback moved. */
+const ONCE: ReadonlySet<number> = new Set<number>([MATCH_END, ROUND_STARTED, FIGHT, KO, ROUND_ENDED]);
+
+/**
+ * Online, a corrected remote input can move a KO or a round's end by a few ticks, which gives it a new event id that the
+ * Arena's play-once filter lets through. The stingers must not sound twice for it. Offline nothing ever moves.
+ */
+export class MovedStingers {
+  private readonly at = new Map<number, number>();
+
+  /** True when event `e` is a once-a-round one already heard a few ticks away. */
+  repeat(e: SimEvent): boolean {
+    if (!ONCE.has(e.kind)) return false;
+    const last = this.at.get(e.kind);
+    this.at.set(e.kind, e.tick);
+    return last !== undefined && Math.abs(e.tick - last) <= MOVED_TICKS;
+  }
+}
+
 /** The part of an observation `TrapView` the ripple watch reads. */
 export interface RippleTrap {
   readonly kind: number;

@@ -7,13 +7,13 @@ import { createSynth, type SfxContext, type Synth } from './element-sfx';
 import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
 import { onSceneEnd } from '../views/scene-end';
 import { FreezeRoots } from '../hud/freeze-root';
-import { localTwoOf } from '../platform/local-side';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
+import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, MovedStingers, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
  * (oscillators and band-passed noise, no audio files) on top of the sound map's cues, and the KO music cut. Its own lazy
- * chunk `arcade-audio`, loaded by Arcade Versus with the battle (`app/arcade-versus.ts`); Classic never downloads it
+ * chunk `arcade-audio`, loaded with a local or an online fight (`app/battle-sound.ts`); Classic never downloads it
  * and its sound map is unchanged. It wraps the battle AudioManager's `consume`, so it hears exactly the events the sound
  * map does (each live tick once; replays play no sound), plays into the same `sfx` bus (bus volume, master and Ctrl-M
  * mute apply), stays silent until audio is unlocked, while muted, held (window out of focus) or hidden, and comes
@@ -115,7 +115,7 @@ function wireVoice(src: Source, f: AudioNodeLike, env: AudioNodeLike, out: Audio
   src.stop(end);
 }
 
-function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => void, hidden: () => boolean, play: (name: CueName, pitch: number, gain: number) => void): void {
+function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => void, hidden: () => boolean, play: (name: CueName, pitch: number, gain: number) => void, side: 0 | 1): void {
   /** The Arena calls this for an action the sim will refuse; silent while muted, locked, held or hidden like the other cues. */
   (audio as RefusalAudio).refuse = (): void => {
     stamp();
@@ -124,7 +124,8 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
 
   (audio as RefusalAudio).abilityReady = (team: number): void => {
     stamp();
-    if (audio.canPlay && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
+    // `team` is the sim's (read off the action bars): the player's own chime is the bright one on either side.
+    if (audio.canPlay && !hidden()) play('readyAbility', READY_PITCH[teamFor(team, side)] ?? 1, 1);
   };
 
   (audio as RefusalAudio).healed = (mine: boolean): void => {
@@ -175,8 +176,8 @@ function installHoldRise(audio: AudioManager, synth: SynthContext, out: AudioNod
   return stop;
 }
 
-/** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number, gameClock?: () => RenderView['gameClock'], magic?: () => boolean, both: () => boolean = () => false): () => void {
+/** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden; `side` is the sim team at this screen. */
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number, gameClock?: () => RenderView['gameClock'], magic?: () => boolean, both: () => boolean = () => false, side: 0 | 1 = 0): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -185,8 +186,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   const voices = new Voices();
   let noise: unknown;
   let played = 0;
-  let cutUntil = 0;
   let nextBeat = 0;
+  const moved = new MovedStingers();
   // One reload chime per player: Player 2's is armed only when two people share the screen (`both`).
   const reloads = [new ReloadChime(), new ReloadChime()];
   let lastEventTick = 0;
@@ -220,7 +221,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   };
 
   const heroVoice: Synth | undefined = heroes ? createSynth(synth as unknown as SfxContext, out) : undefined;
-  installRefusals(audio, synth, () => (now = synth.currentTime), hidden, play);
+  installRefusals(audio, synth, () => (now = synth.currentTime), hidden, play, side);
   const stopHoldRise = installHoldRise(audio, synth, out, hidden);
 
   const base = audio.consume.bind(audio);
@@ -235,8 +236,9 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     const clock = gameClock?.();
     const tick = clock?.tick ?? (simTick ? simTick() : lastEventTick);
     for (const e of events) {
+      if (moved.repeat(e)) continue;
       if (e.kind === KO) {
-        cutUntil = ms + KO_CUT_MS;
+        audio.cutUntil = ms + KO_CUT_MS;
         audio.duckUntil = Math.max(audio.duckUntil, ms + KO_DUCK_MS);
       }
       // The cut-in freezes the sim longer than the manager's own duck lasts: hold the dip through it.
@@ -268,15 +270,13 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       // The music dips under each beat and returns before the next.
       audio.duckUntil = Math.max(audio.duckUntil, ms + BEAT_DUCK_MS);
     }
-    // Apply the extended windows (volume slider included); the KO cut below overrides.
+    // Apply the extended windows and the KO cut (volume slider included).
     audio.updateDuck();
-    // After the manager's own duck update: the music stays cut through the KO window.
-    if (ms < cutUntil) audio.buses.music.gain.value = 0;
   };
   if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
     states.set(audio, () => {
       const ms = synth.currentTime * 1000;
-      return { mounted: true, played, voices: voices.active(ms), nodes: liveNodes, musicCut: ms < cutUntil };
+      return { mounted: true, played, voices: voices.active(ms), nodes: liveNodes, musicCut: ms < audio.cutUntil };
     });
   }
   return () => {
@@ -292,7 +292,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     heroVoice?.dispose();
     out.disconnect();
     liveNodes--;
-    cutUntil = 0;
+    audio.cutUntil = 0;
     audio.updateDuck();
   };
 }
@@ -305,7 +305,11 @@ export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaA
   if (!held || arena.audio !== held) return;
   // Two players at one screen: the heartbeat cannot say whose life is low, so it is left out.
   const two = localTwoOf(arena);
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, two ? undefined : life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined, () => two);
+  const side = localSideOf(arena);
+  // The events reach the layers as this side hears them (0 is "mine"); the view still counts in sim teams.
+  const named = heroView && heroResolverOf(heroView);
+  const heroes: HeroResolver | undefined = named && { ofEntity: named.ofEntity, ofTeam: (team) => named.ofTeam(teamFor(team, side)) };
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, two ? undefined : life, heroes, jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined, () => two, side);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();
