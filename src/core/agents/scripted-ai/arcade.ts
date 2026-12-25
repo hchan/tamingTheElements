@@ -164,10 +164,13 @@ export class ArcadeTactics {
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
-    const heal = benchHeal(this.level, view, a, this.benchHealOn);
+    // Down held with the Cleanse press casts the PARTNER version (sim cleanse.ts), but the AI presses it for its own debuff: with a
+    // partner, Down is let go for that tick and the bench heal (Down + elemental) waits. In 1v1 Down changes nothing, so it stays.
+    const purge = cleanse(this.level, view, a);
+    const heal = purge ? 0 : benchHeal(this.level, view, a, this.benchHealOn);
     // The heal's Down never rides with a walk-up bit: up+down together reads as no vertical move (ai-bench-heal-clears-up).
     const withElem = heal !== 0 ? (released & ~Cmd.up) | heal : elemental(this.level, view, a) ? released | Cmd.elemental : released;
-    const full = cleanse(this.level, view, a) ? withElem | Cmd.cleanse : withElem;
+    const full = purge ? (a.partnerPm >= 0 ? withElem & ~Cmd.down : withElem) | Cmd.cleanse : withElem;
     // Crowd control (flag withCrowdControl; a no-op without `selfCc` / `slotCc`): mash out of a daze, quick-rise from a knockdown,
     // and never press an ability whose CC rider the foe is immune to.
     const escape = ccEscape(this.level, a);

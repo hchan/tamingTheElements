@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(10126); // was 7386 before SIM_VERSION 169 (Dust Devil live)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(8864); // was 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

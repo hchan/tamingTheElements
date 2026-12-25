@@ -422,6 +422,7 @@ export class Arena extends Phaser.Scene {
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
     this.swapNotice?.update(live ? this.game.loop.delta : 0);
     this.music?.tick();
+    this.audio?.audio.updateDuck(); // a duck or a KO cut ends in real time, also while the game is paused
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
     this.playbackCtl?.report();

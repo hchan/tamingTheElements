@@ -213,16 +213,14 @@
 }
 /* One entrance each: a fade for the stage art (no restart or slide per step, which would flash the whole screen) and the two
    fighters sliding in from their sides. */
-@media (prefers-reduced-motion: no-preference) {
-  #battle:has(> .montageVs) > .heading[data-montage-step] {
-    animation: montageFade 600ms ease-out both;
-  }
-  .montageFighter[data-side='left'] {
-    animation: montageSlideL 450ms ease-out both;
-  }
-  .montageFighter[data-side='right'] {
-    animation: montageSlideR 450ms ease-out both;
-  }
+#battle:has(> .montageVs) > .heading[data-montage-step] {
+  animation: montageFade 600ms ease-out both;
+}
+.montageFighter[data-side='left'] {
+  animation: montageSlideL 450ms ease-out both;
+}
+.montageFighter[data-side='right'] {
+  animation: montageSlideR 450ms ease-out both;
 }
 
 /* Hero select (Versus). main.css paints the hero art under a 0.78-0.88 scrim and an opaque fieldset (`#menu fieldset`), which hid it.

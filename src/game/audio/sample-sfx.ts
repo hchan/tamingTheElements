@@ -42,6 +42,7 @@ export function createSampler(
   ctx: SampleContext,
   fetchBytes: (url: string) => Promise<ArrayBuffer>,
   entries: readonly { id: string; url: string }[] = manifest.sfxSamples,
+  dest: unknown = ctx.destination,
 ): Sampler {
   const buffers = new Map<string, BufferLike>();
   let playing = 0;
@@ -56,7 +57,7 @@ export function createSampler(
       if (!buf || !(gain > 0) || playing >= MAX_SAMPLE_VOICES) return false;
       const g = ctx.createGain();
       g.gain.value = Math.min(1, gain);
-      g.connect(ctx.destination);
+      g.connect(dest);
       const src = ctx.createBufferSource();
       src.buffer = buf;
       playing++;

@@ -1,7 +1,8 @@
 import { SERIF_FONT } from './fx-font';
 import type { Announcement } from '../a11y/announcer';
 import type Phaser from 'phaser';
-import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
+import { EntityFlag, HAZARD_ACTIVE_TICKS, HAZARD_VIEW_STRIDE, arcadePlayfield, type RenderView } from '@core/index';
+import { localSideOf, localTwoOf } from '../platform/local-side';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
@@ -21,11 +22,14 @@ export {
 /**
  * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/done/stage-selection-hazards.md), mounted in every Arcade
  * match (a lazy chunk): draws `RenderArcade.hazard`. Warning: a pulsing outline with a fill that firms up toward the strike (shape and motion
- * as well as colour) plus one countdown chip; then the element's look (lava column, fallen rock, tide or gust chevrons). Reduced motion holds
- * the pulse steady and stops the chevrons. One Graphics pair, one `postupdate` listener, removed with the scene.
+ * as well as colour) plus one countdown chip, drawn over the floor the player's feet can be hit on (`hazardReach`, wider than the sim box);
+ * then the element's look (lava column, fallen rock, tide or gust chevrons). The column and rock hit once, so they fade from the strike on.
+ * Reduced motion holds the pulse steady and stops the chevrons. One Graphics pair, one `postupdate` listener, removed with the scene.
  */
 const CHIP_DEPTH = 40; // above the fighters, so one standing in the box never hides the word
 const DEPTH = -0.65; // under the trap markers (-0.6) and the fighters
+/** Corner radius of the rockfall ground mark: small, so its corners stay within about 7 px of the hit region's. */
+export const ROCK_CORNER_PX = 16;
 
 /** Eight compass steps (no trig) used for the rockfall dust puffs and debris. */
 const DUST_DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
@@ -57,6 +61,30 @@ export function chipClearY(cx: number, cy: number, w: number, h: number, rects: 
   return cands.find((c) => c >= minY && c <= maxY && !hit(c)) ?? cy;
 }
 
+interface Box { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
+
+/**
+ * Where a fighter of size `fighter` has its feet (bottom centre of its box) when the sim's box overlap with hazard `box` is true:
+ * the box grown by half a fighter width to each side and a fighter height downward, cut to the walkable `field`. Pure.
+ */
+export function hazardReach(box: Box, fighter: { readonly w: number; readonly h: number }, field: Box): Box {
+  const x = Math.max(field.x, box.x - fighter.w / 2);
+  const y = Math.max(field.y, box.y);
+  return { x, y, w: Math.min(field.x + field.w, box.x + box.w + fighter.w / 2) - x, h: Math.min(field.y + field.h, box.y + box.h + fighter.h) - y };
+}
+
+/** The box size of the fighter played at this screen (the larger edges of both with two players at it); zero with none standing. */
+function ownSize(arena: Phaser.Scene, view: RenderView): { w: number; h: number } {
+  const [two, side] = [localTwoOf(arena), localSideOf(arena)];
+  const size = { w: 0, h: 0 };
+  view.forEachCharacter((c) => {
+    if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0 || (!two && c.team !== side)) return;
+    size.w = Math.max(size.w, c.w);
+    size.h = Math.max(size.h, c.h);
+  });
+  return size;
+}
+
 /** The hazard box and the frame facts the per-phase drawers share. */
 interface HazardDraw {
   readonly kind: number;
@@ -64,6 +92,8 @@ interface HazardDraw {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+  /** Centre x of the sim box (`x`..`h` may be the wider reach, cut at a wall). */
+  readonly mid: number;
   readonly dir: number;
   readonly tick: number;
   readonly reduced: boolean;
@@ -73,9 +103,30 @@ interface HazardDraw {
   readonly onFighter: boolean;
 }
 
+/**
+ * Rockfall warning (art-director): it lies on the ground, never over the fighter (depth): a hot amber-red patch with a dark rim over every
+ * spot the feet can be hit on, pulsing 0.5..1 at about 2 Hz, and large falling-rock chevrons above the fighter's head (the sprite is taller
+ * than the box, so 100 px above the box top). An inner outline grows with the countdown and meets the rim at the strike (time-to-impact cue).
+ */
+function drawRockWarning(arena: Phaser.Scene, g: Gfx, p: HazardDraw, pr: number): number {
+  const { x, y, w, h, mid, tick, reduced, alpha } = p;
+  const pa = earthPulse(tick, reduced);
+  g.fillStyle(EARTH_WARN, 0.25 * pa).fillRoundedRect(x, y, w, h, ROCK_CORNER_PX);
+  g.lineStyle(9, 0x0a0806, 0.7 * pa).strokeRoundedRect(x, y, w, h, ROCK_CORNER_PX);
+  g.lineStyle(3, EARTH_WARN, pa).strokeRoundedRect(x, y, w, h, ROCK_CORNER_PX);
+  const k = 0.25 + 0.75 * pr;
+  const [iw, ih] = [w * k, h * k];
+  for (const [lw, c, a] of [[6, 0x0a0806, 0.5 * pa], [2, EARTH_WARN, pa]] as const) g.lineStyle(lw, c, a).strokeRoundedRect(x + (w - iw) / 2, y + (h - ih) / 2, iw, ih, ROCK_CORNER_PX * k);
+  const drawn = rockChevrons(g, mid, y - 100, w * 0.75, pa, reduced ? 0 : tick % 24);
+  const cam = arena.cameras.main.worldView;
+  for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, EARTH_WARN, Math.max(alpha, 0.8));
+  return drawn;
+}
+
 /** The warning telegraph (lane, lava or earth look) drawn into `g`/`glow`; returns the direction marks drawn. */
 function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warnLeft: number, warnTotal: number): number {
   const { kind, x, y, w, h, dir, tick, reduced, col, alpha, onFighter } = p;
+  if (kind === 3) return drawRockWarning(arena, g, p, warnProgress(warnLeft, warnTotal));
   const lane = kind === 2 || kind === 4;
   const gale = kind === 4;
   let drawn: number;
@@ -96,38 +147,22 @@ function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warn
     edgeArrows(g, x, y, w, h, dir, light, gale ? 0.75 * alpha : alpha, gale);
     drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? GALE_WARN.chevronAlpha : 0.5) * alpha, onFighter), false);
   } else {
-    // Fire and earth warnings (r21): the fire tint firms with the countdown, the earth ring grows with it, so neither reads as a thin outline on a busy floor.
+    // Fire warning (r21): the tint firms with the countdown, so it does not read as a thin outline on a busy floor.
     const pr = warnProgress(warnLeft, warnTotal);
-    if (kind === 1) {
-      const core = WARN_CORE[kind] ?? 0xffffff;
-      const ga = dangerGlyphAlpha(alpha);
-      const va = foeOverlapAlpha(Math.min(1, ga * 1.1), onFighter);
-      // The chevrons point up, so they scroll up (dir -1).
-      const shift = chevronShift(tick, -1, 64, reduced);
-      g.fillStyle(0x3a0c06, (0.3 + 0.3 * pr) * alpha).fillRect(x, y, w, h);
-      // Dark rim under white-hot bars and two columns of rising chevrons: the lava lane reads as danger, not decoration.
-      for (const [lw, c, a] of [[9, 0x0a0806, 0.5 * ga], [4, core, 0.9 * ga]] as const) g.lineStyle(lw, c, a).strokeRect(x + 4, y + 4, w - 8, h - 8);
-      g.fillStyle(0x0a0806, 0.5 * alpha).fillRect(x + w / 2 - 6, y + 10, 12, h - 20);
-      g.fillStyle(core, 0.9 * ga).fillRect(x + w / 2 - 4, y + h - 10 - (h - 20) * pr, 8, (h - 20) * pr);
-      drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, va) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, va);
-      // A lane that runs off the camera edge: chevrons on the border point at the hidden part (steady, so safe under reduced motion).
-      const cam = arena.cameras.main.worldView;
-      for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, core, Math.max(alpha, 0.8));
-    } else {
-      // Earth (art-director): the warning lies on the ground, never over the fighter: a hot amber-red disc and ring about 1.6x the
-      // fighter's width on the floor line, pulsing 0.5..1 at about 2 Hz, with large falling-rock chevrons above the fighter's head (the sprite is taller than the box, so 100 px above the box top).
-      const pa = earthPulse(tick, reduced);
-      const cx = x + w / 2;
-      const cy = y + h - 10;
-      const rw = w * 1.6 * (0.85 + 0.15 * pr); // the ring closes in on its full size as the strike nears (time-to-impact cue)
-      const rh = rw * 0.34;
-      g.fillStyle(EARTH_WARN, 0.25 * pa).fillEllipse(cx, cy, rw, rh);
-      g.lineStyle(9, 0x0a0806, 0.7 * pa).strokeEllipse(cx, cy, rw, rh);
-      g.lineStyle(3, EARTH_WARN, pa).strokeEllipse(cx, cy, rw, rh);
-      drawn = rockChevrons(g, cx, y - 100, rw * 0.8, pa, reduced ? 0 : tick % 24);
-      const cam = arena.cameras.main.worldView;
-      for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, EARTH_WARN, Math.max(alpha, 0.8));
-    }
+    const core = WARN_CORE[kind] ?? 0xffffff;
+    const ga = dangerGlyphAlpha(alpha);
+    const va = foeOverlapAlpha(Math.min(1, ga * 1.1), onFighter);
+    // The chevrons point up, so they scroll up (dir -1).
+    const shift = chevronShift(tick, -1, 64, reduced);
+    g.fillStyle(0x3a0c06, (0.3 + 0.3 * pr) * alpha).fillRect(x, y, w, h);
+    // Dark rim under white-hot bars and two columns of rising chevrons: the lava lane reads as danger, not decoration.
+    for (const [lw, c, a] of [[9, 0x0a0806, 0.5 * ga], [4, core, 0.9 * ga]] as const) g.lineStyle(lw, c, a).strokeRect(x + 4, y + 4, w - 8, h - 8);
+    g.fillStyle(0x0a0806, 0.5 * alpha).fillRect(x + w / 2 - 6, y + 10, 12, h - 20);
+    g.fillStyle(core, 0.9 * ga).fillRect(x + w / 2 - 4, y + h - 10 - (h - 20) * pr, 8, (h - 20) * pr);
+    drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, va) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, va);
+    // A lane that runs off the camera edge: chevrons on the border point at the hidden part (steady, so safe under reduced motion).
+    const cam = arena.cameras.main.worldView;
+    for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, core, Math.max(alpha, 0.8));
   }
   return drawn;
 }
@@ -183,7 +218,7 @@ function drawStrike(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw): numb
 
 
 /** The rockfall impact dust (ring, puffs, debris) at the box, fading with `dust.alpha`. */
-function drawDust(g: Gfx, glow: Gfx, p: HazardDraw, dust: NonNullable<ReturnType<typeof dustLook>>): void {
+function drawDust(g: Gfx, glow: Gfx, p: Box, dust: NonNullable<ReturnType<typeof dustLook>>): void {
   const { x, y, w, h } = p;
   // Rockfall impact: an expanding dust ring on the ground, soft puffs rolling out and angular debris thrown up (still, only fading, under reduced motion).
   const cx = x + w / 2;
@@ -218,6 +253,8 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
   let announcedKind = 0;
   let strikeTick = -1000;
   let wasWarn = false;
+  /** The fallen rock's box while its dust may outlive the hazard (DUST_TICKS is longer than the active ticks). */
+  let rock: Box | undefined;
   const announce = (kind: number): void => {
     say({ key: `hazard${String(kind)}`, text: hazardAnnouncement(kind), important: false });
   };
@@ -265,16 +302,23 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     if (kind === 0) {
       chip('', 0, 0, 0, 0);
       announcedKind = 0;
+      const tail = rock ? dustLook(view.tick - strikeTick, reduceMotion()) : null;
+      if (rock && tail) drawDust(g, glow, rock, tail);
+      else rock = undefined;
       return;
     }
     if (warnLeft > 0 && announcedKind !== kind) {
       announcedKind = kind;
       announce(kind);
     }
-    const [reduced, onFighter] = [reduceMotion(), overlapsFighter((fn) => { view.forEachCharacter(fn); }, (f) => (f & (EntityFlag.benched | EntityFlag.dead)) === 0, { x, y, w, h })];
+    const box = { x, y, w, h };
+    // Where it hurts: the warning (and the gust while it pushes) covers every spot the feet can be caught on.
+    const reach = hazardReach(box, ownSize(arena, view), arcadePlayfield());
+    const look = warnLeft > 0 || kind === 2 || kind === 4 ? reach : box;
+    const [reduced, onFighter] = [reduceMotion(), overlapsFighter((fn) => { view.forEachCharacter(fn); }, (f) => (f & (EntityFlag.benched | EntityFlag.dead)) === 0, look)];
     const col = HAZARD_COLORS[kind] ?? 0xffffff;
     const tick = view.tick;
-    const base = { kind, x, y, w, h, dir, tick, reduced, col, onFighter };
+    const base = { kind, ...look, mid: x + w / 2, dir, tick, reduced, col, onFighter };
     let alpha: number, drawn: number;
     if (wasWarn && warnLeft <= 0) strikeTick = tick;
     wasWarn = warnLeft > 0;
@@ -284,17 +328,21 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
       drawn = drawWarning(arena, g, glow, { ...base, alpha }, warnLeft, warnTotal);
     } else {
       warnTotal = 1;
-      alpha = Math.min(1, endLeft / 10 + 0.3);
+      // Fire and earth hit on the strike tick only, so their look fades from there; tide and gust push until the end.
+      alpha = kind === 1 || kind === 3 ? Math.min(1, endLeft / (HAZARD_ACTIVE_TICKS[kind] ?? 1)) : Math.min(1, endLeft / 10 + 0.3);
       drawn = drawStrike(arena, g, glow, { ...base, alpha });
     }
     const flash = warnLeft > 0 ? 0 : impactFlash(tick - strikeTick);
     // The strike flash is an outline plus a soft round burst (never a filled box: a pale rectangle round the fighter read as a render bug).
     if (flash > 0) {
-      glow.lineStyle(kind === 4 ? 2 : 6, 0xffffff, kind === 4 ? flash * 0.15 : flash).strokeRect(x, y, w, h);
+      glow.lineStyle(kind === 4 ? 2 : 6, 0xffffff, kind === 4 ? flash * 0.15 : flash);
+      if (kind === 3) glow.strokeRoundedRect(reach.x, reach.y, reach.w, reach.h, ROCK_CORNER_PX);
+      else glow.strokeRect(reach.x, reach.y, reach.w, reach.h);
       if (kind === 3) glow.fillStyle(0xf0e4c8, flash * 0.5).fillCircle(x + w / 2, y + h / 2, Math.min(w, h) * 0.3);
     }
     const dust = kind === 3 && warnLeft <= 0 ? dustLook(tick - strikeTick, reduced) : null;
-    if (dust) drawDust(g, glow, { ...base, alpha }, dust);
+    if (dust) drawDust(g, glow, box, dust);
+    rock = kind === 3 && warnLeft <= 0 ? box : undefined;
     if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
     // The rockfall chip rides the stage-edge band like TIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);

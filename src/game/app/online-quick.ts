@@ -38,6 +38,9 @@ import { createQuickView, type QuickView } from './online-quick-view';
  */
 export type { QuickDeps };
 
+/** No match is on screen, so a reload loses nothing. */
+const PRE_MATCH: ReadonlySet<QuickState> = new Set<QuickState>(['idle', 'connecting', 'queued', 'busy', 'failed', 'resting']);
+
 /** One ladder save store for the whole tab: a new store per match result leaked a BroadcastChannel each time. */
 let ladderStore: SaveStore | undefined;
 
@@ -209,6 +212,16 @@ class QuickScreen implements Screen, QuickHost {
 
   private readonly onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => { handleQuickEvent(this, e, c, g); };
 
+  /** A tab from before a deploy is paired only with tabs as old as itself: say "reload" instead of waiting for nobody. */
+  private readonly checkBuild = (): void => {
+    const view = this.view;
+    void this.deps.deployedSim?.().then((sim) => {
+      if (view !== this.view || sim === undefined || sim <= this.deps.simVersion || !PRE_MATCH.has(this.state)) return;
+      this.stopLive();
+      this.failWith({ kind: 'update-needed' });
+    });
+  };
+
   private readonly stopLive = (): void => { this.live?.stop(); this.live = undefined; };
   /** Open games on their own socket; a match there makes that socket this screen's client. */
   private readonly startLive = (): void => {
@@ -219,7 +232,7 @@ class QuickScreen implements Screen, QuickHost {
       deps: this.deps,
       view: this.view,
       wanted: this.liveWanted,
-      onAsk: () => { this.liveWanted = true; this.startLive(); },
+      onAsk: () => { this.liveWanted = true; this.startLive(); this.checkBuild(); },
       name: this.nameNow,
       dock: () => this.dock,
       adopt: (c, e) => {
@@ -246,6 +259,7 @@ class QuickScreen implements Screen, QuickHost {
     this.closeClient();
     this.view?.fail('');
     this.set('connecting', CONNECTING_TEXT);
+    this.checkBuild();
     const c = this.deps.client();
     this.client = c;
     c.onEvent = (e) => { this.onEvent(e, c, g); };
@@ -287,6 +301,7 @@ class QuickScreen implements Screen, QuickHost {
       this.queueConfirmed = false;
       this.set('queued', waitText(0));
       this.client.joinQueue();
+      this.checkBuild();
     } else {
       this.dropMatch();
       this.find();
@@ -345,6 +360,7 @@ class QuickScreen implements Screen, QuickHost {
     if (!x.lobby) this.startLive();
     this.set('idle', IDLE_TEXT);
     if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
+    this.checkBuild();
     this.onPageHide = () => {
       if (this.state === 'queued') this.client?.leaveQueue();
       this.client?.close();

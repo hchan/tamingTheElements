@@ -58,7 +58,9 @@ export function readShareLink(hash: string): ShareDecode | undefined {
 export function replayRefusal(message: string, candidate: unknown, current: number): string {
   const v = (candidate as { header?: { simVersion?: unknown } } | null | undefined)?.header?.simVersion;
   if (typeof v === 'number' && Number.isInteger(v) && v !== current) {
-    return `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(current)}).`;
+    const why = `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(current)}).`;
+    // A newer replay means this tab is the one from before an update.
+    return v > current ? `${why} Reload the page, then open it again.` : why;
   }
   return message.includes('command bits') ? 'The replay contains inputs this game does not allow.' : message;
 }

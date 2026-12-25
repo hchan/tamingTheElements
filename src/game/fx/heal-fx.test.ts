@@ -90,7 +90,7 @@ describe('announceHeal', () => {
     for (const mine of [true, false]) {
       const say = vi.fn();
       const healed = vi.fn();
-      announceHeal({ audio: { healed } }, mine, say);
+      announceHeal({ audio: { audio: { healed } } }, mine, say);
       expect(say).toHaveBeenCalledTimes(1);
       expect(say).toHaveBeenCalledWith(HEALED);
       expect(healed).toHaveBeenCalledTimes(1);
@@ -101,6 +101,7 @@ describe('announceHeal', () => {
     const say = vi.fn();
     expect(() => { announceHeal({}, true, say); }).not.toThrow();
     expect(() => { announceHeal({ audio: {} }, false, say); }).not.toThrow();
-    expect(say).toHaveBeenCalledTimes(2);
+    expect(() => { announceHeal({ audio: { audio: {} } }, false, say); }).not.toThrow();
+    expect(say).toHaveBeenCalledTimes(3);
   });
 });

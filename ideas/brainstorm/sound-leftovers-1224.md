@@ -9,19 +9,18 @@ sim: no
 
 # Sound leftovers from the sound truth check
 
-Found by `ideas/done/sound-truth-check-1224.md`, past its limit of five fixes or outside its files. Nobody has
+Found by `ideas/done/sound-truth-check-1224.md` and `ideas/done/online-sounds-and-headroom-1224.md`. Nobody has
 listened by ear.
 
-1. **Online matches have no synth cues.** `src/game/app/online-arena.ts` mounts touch, aim and pan only in
-   `arcadeView`, so block, parry, dash, trap, crowd control, KO, round, FIGHT!, refused press and ready-again cues are
-   silent online. Samples, ability casts and stage music do play. Decide whether online should mount
-   `audio/arcade-audio.ts`.
-2. **A music duck or KO cut in force at pause lasts the whole pause.** `updateDuck` and the KO cut only run when the
-   sim hands events over (`src/game/audio/audio-manager.ts`, `arcade-audio.ts`).
-3. **Loud moments can clip.** The battle has no limiter and every gain is 1. Offline at default volumes: `iceShock` +
-   `damage` sums to 1.30, `whoosh` + `iceShock` + `damage` to 1.27, two identical casts to about 2.0, before synth cues
-   and music. `iceShock` 1.023, `iceBlast` 1.010, `swap` 1.010 and `stick` 1.147 are over full scale in the file.
-   Options: a limiter before the destination, or about 6 dB of headroom on battle sound. Either changes the mix, so
-   judge it by ear and check peaks in a browser with `?ff=audio`.
-4. **Unused files, nothing deleted:** `board_room_applause`, `candy_dish_lid`, `cirmsonFire` (copy of `crimsonFire`),
+1. **The limiter has been measured once and never heard.** In Chromium two casts at once (peak 2.14) came out at 0.77.
+   Settings in `src/game/audio/limiter.ts` (threshold -3 dB, ratio 20, attack 2 ms, release 100 ms) are estimates. The battle context and the
+   page context (element hits, casts, match-end tail) each have their own limiter, so their sum is still not limited.
+2. **Online, a corrected tick can still sound twice.** Round, FIGHT!, KO, round-end and match-end synth stingers are
+   played once (`MovedStingers`), but a hit, block or dash that a rollback moves to another tick has a new event id and
+   can repeat, as its sample and spark already can. That includes the `victory` or `death` sample of a moved match end.
+   A cue already heard for an event the correction removes cannot be taken back.
+3. **Unused files, nothing deleted:** `board_room_applause`, `candy_dish_lid`, `cirmsonFire` (copy of `crimsonFire`),
    `door_knock_3x`, `fade`, `fadeIn`.
+4. **Online, two rare corrections (from review).** If a correction flips the winner and moves the round end, the
+   corrected stinger is dropped, so the "you win" sound can stand for a loss (`arcade-cues.ts`). A cast that a rollback
+   removes leaves its reload chime armed, so a "ready" can sound for nothing (`arcade-audio.ts`).
