@@ -128,12 +128,12 @@ class TourController {
     this.offSplash = stage.stop;
   }
 
-  private showPick(picked?: Parameters<typeof pickCard>[2]): void {
+  private showPick(): void {
     this.show(
       pickCard((v) => {
         const team = parseCompleteTeam(v);
         if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
-      }, (lead, team) => { this.showChallenges(leadHero(lead), () => { this.showPick(team); }); }, picked),
+      }, (lead) => { this.showChallenges(leadHero(lead), () => { this.showPick(); }); }),
     );
   }
 
