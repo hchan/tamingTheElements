@@ -9,6 +9,7 @@ const f = (x: OnlineFailure): OnlineFailure => x;
 describe('failurePlan', () => {
   it('closes the connection for network, bad-response, not-configured and update failures', () => {
     expect(failurePlan(f({ kind: 'network' })).closeClient).toBe(true);
+    expect(failurePlan(f({ kind: 'closed' })).closeClient).toBe(true);
     expect(failurePlan(f({ kind: 'bad-response' })).closeClient).toBe(true);
     expect(failurePlan(f({ kind: 'not-configured' })).closeClient).toBe(true);
     expect(failurePlan(f({ kind: 'update-needed' })).closeClient).toBe(true);
