@@ -29,6 +29,48 @@ function fakeChannel(): ChannelLike & { emit(data: unknown): void; posted: unkno
 }
 
 describe('backup recovery', () => {
+  /** Writes straight into the database, past the store's checks. */
+  const damage = async (record: unknown, store: 'saves' | 'backups' = 'saves'): Promise<void> => {
+    const d = await openDB(DB_NAME);
+    await (store === 'saves' ? d.put(store, record, 'main') : d.add(store, record));
+    d.close();
+  };
+  const stored = async (): Promise<unknown> => {
+    const d = await openDB(DB_NAME);
+    const v: unknown = await d.get('saves', 'main');
+    d.close();
+    return v;
+  };
+
+  it.each([['text', 'garbage'], ['a number', 7], ['a list', [1]], ['null', null]])(
+    'reads a stored save that is %s from the newest backup, and leaves the record as it is',
+    async (_name, record) => {
+      const notices: string[] = [];
+      const mirror = createMemoryStorage();
+      const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: (m) => notices.push(m) });
+      await s.save({ ...newEmptyState(), chapter: 3 });
+      const mirrored = mirror.getItem(SAVE_KEY);
+      await damage(record);
+      // A backup that is not an object either must be passed over.
+      await damage('junk', 'backups');
+      const r = await s.load();
+      expect(r.ok && r.value.chapter).toBe(3);
+      expect(notices).toEqual([expect.stringContaining('backup')]);
+      expect(await stored()).toEqual(record);
+      expect(mirror.getItem(SAVE_KEY)).toBe(mirrored);
+    },
+  );
+
+  it('reports a stored save that is not an object as corrupt when there is no backup', async () => {
+    const s = createIdbSaveStore(createMemoryStorage(), () => 5, { channel: null });
+    await s.load();
+    await s.clear();
+    await damage('garbage');
+    const r = await s.load();
+    expect(!r.ok && r.error.kind).toBe('corrupt');
+    expect(await stored()).toBe('garbage');
+  });
+
   it('restores the newest good backup when the stored save is corrupt, and says so', async () => {
     const notices: string[] = [];
     const s = createIdbSaveStore(createMemoryStorage(), () => 5, { channel: null, notify: (m) => notices.push(m) });
