@@ -115,7 +115,11 @@ export class HudPortraits {
     const bar = view?.actionBar(team);
     const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick;
     const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.flags.frame % 60) - 30) / 30) : 1;
-    gfx.lineStyle(this.flags.highContrast || ready ? 3 : 2, c.dead ? 0x777777 : this.flags.highContrast ? 0xffffff : ready ? 0xb39653 : ringTint(c.element), ready ? pulse : READY_PULSE_ALPHA);
+    // High contrast keeps "ready" apart from "waiting" by width and brightness (the pulse alone stops under reduce motion).
+    const hc = this.flags.highContrast;
+    const width = hc ? (ready ? 5 : 3) : ready ? 3 : 2;
+    const color = c.dead ? 0x777777 : hc ? (ready ? 0xffffff : 0x9a9a9a) : ready ? 0xb39653 : ringTint(c.element);
+    gfx.lineStyle(width, color, ready ? pulse : READY_PULSE_ALPHA);
     gfx.strokeRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
     this.drawMark(gfx, c.element, r.x + 8, r.y + r.size - 8, 4);
     if (c.dead) {

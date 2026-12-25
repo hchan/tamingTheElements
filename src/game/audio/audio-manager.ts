@@ -2,6 +2,7 @@ import type { SimEvent } from '@core/index';
 import { EventDeduper } from '../fx/event-fx';
 import { clamp01 } from '../views/clamp01';
 import { hitRate } from './hit-variety';
+import { limiterFor, type Limiter, type LimiterContext } from './limiter';
 import { cueFor, type Bus } from './sound-map';
 
 /** The slice of the Web Audio API used here, so tests can inject a fake. */
@@ -25,6 +26,8 @@ export interface AudioContextLike {
   resume(): Promise<void>;
   createGain(): GainLike;
   createBufferSource(): SourceLike;
+  /** For the output limiter; optional so minimal fakes work. */
+  createDynamicsCompressor?: LimiterContext['createDynamicsCompressor'];
 }
 
 /** Effects produced by the input layer that audio cares about (CTRL-M). */
@@ -55,12 +58,15 @@ export class AudioManager {
   /** The context and buses are read by the Arcade audio layers (`arcade-audio.ts`, a lazy chunk) to play into `sfx`. */
   readonly ctx: AudioContextLike;
   private readonly master: GainLike;
+  private readonly limiter: Limiter;
   readonly buses: Record<Bus, GainLike>;
   private readonly deduper: EventDeduper;
   private mutedFlag: boolean;
   private readonly volumes: Record<Bus, number> = { music: 1, sfx: 1, ui: 1 };
   /** Audio-clock ms until which the music is ducked; the Arcade layers extend it on a KO. */
   duckUntil = 0;
+  /** Audio-clock ms until which the music is cut altogether (the Arcade layers, on a KO). */
+  cutUntil = 0;
   private unlocked = false;
   private pendingUnlock: Promise<void> | undefined;
   private hits = 0;
@@ -70,7 +76,9 @@ export class AudioManager {
     this.deduper = opts.deduper ?? new EventDeduper();
     this.mutedFlag = opts.muted ?? false;
     this.master = this.ctx.createGain();
-    this.master.connect(this.ctx.destination);
+    // Everything the battle plays leaves through the master, so it is limited once; mute and volume sit before it.
+    this.limiter = limiterFor(this.ctx);
+    this.master.connect(this.limiter.input);
     this.buses = { music: this.ctx.createGain(), sfx: this.ctx.createGain(), ui: this.ctx.createGain() };
     for (const b of Object.values(this.buses)) b.connect(this.master);
     this.applyMute();
@@ -84,6 +92,7 @@ export class AudioManager {
     this.disposed = true;
     for (const b of Object.values(this.buses)) b.disconnect?.();
     this.master.disconnect?.();
+    this.limiter.disconnect();
   }
 
   get muted(): boolean {
@@ -179,11 +188,15 @@ export class AudioManager {
     if (duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
   }
 
-  /** Call each frame (or after consume) to restore the music bus once the duck window passes. */
+  /**
+   * Restores the music bus once a duck or cut window passes. The Arena calls it every frame, also while the game is
+   * paused: no events arrive then, and the windows run on the audio clock.
+   */
   updateDuck(): void {
     if (this.disposed) return;
-    const ducked = this.ctx.currentTime * 1000 < this.duckUntil;
-    this.buses.music.gain.value = this.volumes.music * (ducked ? DUCK_GAIN : 1);
+    const ms = this.ctx.currentTime * 1000;
+    const level = ms < this.cutUntil ? 0 : ms < this.duckUntil ? DUCK_GAIN : 1;
+    this.buses.music.gain.value = this.volumes.music * level;
   }
 
   private applyMute(): void {
