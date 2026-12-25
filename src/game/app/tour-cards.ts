@@ -3,6 +3,7 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
+import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { resultBackdrop } from '@ui/screens/select-backdrop';
 import { applyBackdrop } from '../platform/splash-art';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -150,11 +151,18 @@ export function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], t
 
 type PickOptions = Parameters<typeof tourPickView>[0];
 
-/** The team picker; `team` restores what was picked before (default: the Arcade default team). */
-export function pickCard(onStart: PickOptions['onStart'], onChallenges?: PickOptions['onChallenges'], team?: PickOptions['current']): HTMLElement {
+/** The team picker as it was last left in this tab (first visit: the default team, as suggestions). */
+export function pickCard(onStart: PickOptions['onStart'], onChallenges?: PickOptions['onChallenges']): HTMLElement {
+  const kept = keptPick('tour');
+  const partner = partnerFor(DEFAULT_PICK.player);
+  const team: PickOptions['current'] = kept
+    ? [kept.values['hero1'] ?? '', kept.values['hero2'] ?? '', kept.values['hero3'] ?? '']
+    : [DEFAULT_PICK.player, partner, partner2For(DEFAULT_PICK.player, partner)];
   return tourPickView({
     races: ARCADE_RACES,
-    current: team ?? [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
+    current: team,
+    ...(kept ? { mine: kept.mine } : {}),
+    onKeep: (p) => { keepPick('tour', p); },
     onStart,
     ...(onChallenges ? { onChallenges } : {}),
   });
