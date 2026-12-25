@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BOARD_KEY, loadBoardRun, newBoardRun, parseBoardRun, saveBoardRun, serializeBoardRun } from './board-run';
-import { BoardKeeper, keepBoardRun, openBoardRun } from './board-save';
+import { BOARD_NOT_SAVED, BOARD_UNREADABLE, BoardKeeper, keepBoardRun, openBoardRun } from './board-save';
+import { onNotice, resetNotices } from '../platform/storage/notices';
 import { memoryStorage } from './online-quick-kit';
 import type { TourStorage } from './tour-store';
 
@@ -102,5 +103,54 @@ describe('BoardKeeper', () => {
     s.removeItem(BOARD_KEY);
     keeper.moved(run);
     expect(s.getItem(BOARD_KEY)).toBeNull();
+  });
+});
+
+describe('a Board game that cannot be saved or read is reported', () => {
+  const heard: string[] = [];
+  let off = (): void => undefined;
+  beforeEach(() => {
+    resetNotices();
+    heard.length = 0;
+    off = onNotice((m) => heard.push(m));
+  });
+  afterEach(() => { off(); });
+
+  it('says once that the game is not being saved, and again only after a save has worked', () => {
+    let full = true;
+    const data = memoryStorage();
+    const s: TourStorage = {
+      getItem: (k) => data.getItem(k),
+      removeItem: (k) => { data.removeItem(k); },
+      setItem: (k, v) => { if (full) throw new Error('quota'); data.setItem(k, v); },
+    };
+    const keeper = new BoardKeeper(() => s);
+    const run = newBoardRun(4);
+    keeper.keep(run);
+    keeper.keep(run);
+    expect(heard).toEqual([BOARD_NOT_SAVED]);
+    full = false;
+    keeper.keep(run);
+    full = true;
+    keeper.keep(run);
+    expect(heard).toEqual([BOARD_NOT_SAVED, BOARD_NOT_SAVED]);
+  });
+
+  it('says so when the stored game cannot be read, and leaves the stored text alone', () => {
+    const s = memoryStorage();
+    s.setItem(BOARD_KEY, '{"v":1,');
+    openBoardRun(42, false, s);
+    expect(heard).toEqual([BOARD_UNREADABLE]);
+    expect(s.getItem(BOARD_KEY)).toBe('{"v":1,');
+  });
+
+  it('says nothing for no save, a readable one, a fresh start or blocked storage', () => {
+    openBoardRun(42, false, memoryStorage());
+    openBoardRun(42, false, saved(3));
+    const bad = memoryStorage();
+    bad.setItem(BOARD_KEY, 'junk');
+    openBoardRun(42, true, bad);
+    openBoardRun(42, false, refusing);
+    expect(heard).toEqual([]);
   });
 });

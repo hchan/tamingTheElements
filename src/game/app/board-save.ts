@@ -1,23 +1,39 @@
-import { clearBoardRun, loadBoardRun, newBoardRun, saveBoardRun, type BoardRun } from './board-run';
+import { BOARD_KEY, clearBoardRun, loadBoardRun, newBoardRun, saveBoardRun, type BoardRun } from './board-run';
 import { browserTourStorage, type TourStorage } from './tour-store';
+import { notify } from '../platform/storage/notices';
 
 /** When the Board reads and writes its saved game (docs/design/archon-board.md "Saving"). Storage that is missing or refuses never stops play. */
+
+export const BOARD_NOT_SAVED = 'Your Board game is not being saved: browser storage is blocked or full. Keep this tab open.';
+export const BOARD_UNREADABLE = 'Your saved Board game could not be read, so a new one has started.';
 
 /** The game the Board opens with: the saved unfinished one, unless `fresh` (an explicit `?seed=`) or there is none. */
 export function openBoardRun(seed: number, fresh: boolean, storage = browserTourStorage()): BoardRun {
   const saved = fresh ? undefined : loadBoardRun(storage);
+  if (!fresh && !saved && hasStoredGame(storage)) notify(BOARD_UNREADABLE);
   return saved?.state.endedBy === null ? { ...saved, resumed: true } : newBoardRun(seed);
 }
 
-/** Writes an unfinished game; a finished one is forgotten, so it is never resumed. */
-export function keepBoardRun(run: BoardRun, storage: TourStorage | undefined): void {
-  if (run.state.endedBy === null) saveBoardRun(storage, run);
-  else clearBoardRun(storage);
+function hasStoredGame(storage: TourStorage | undefined): boolean {
+  try {
+    return (storage?.getItem(BOARD_KEY) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** Writes an unfinished game; a finished one is forgotten, so it is never resumed. False when an unfinished game could not be written. */
+export function keepBoardRun(run: BoardRun, storage: TourStorage | undefined): boolean {
+  if (run.state.endedBy === null) return saveBoardRun(storage, run);
+  clearBoardRun(storage);
+  return true;
 }
 
 /** The scene's side of saving: it calls `moved` every frame and only a completed move (or an ending) writes. */
 export class BoardKeeper {
   private last = '';
+  /** Set while writes fail, so the player is told once and not after every move. */
+  private failing = false;
   private readonly storage: () => TourStorage | undefined;
 
   constructor(storage: () => TourStorage | undefined = browserTourStorage) {
@@ -36,7 +52,9 @@ export class BoardKeeper {
   /** Writes now: before a fight, so leaving during it returns to the board as it was, same side to play. */
   keep(run: BoardRun): void {
     this.last = stamp(run);
-    keepBoardRun(run, this.storage());
+    const kept = keepBoardRun(run, this.storage());
+    if (!kept && !this.failing) notify(BOARD_NOT_SAVED);
+    this.failing = !kept;
   }
 }
 
