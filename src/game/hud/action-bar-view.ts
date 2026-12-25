@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { StatusId, type Command, type RenderView } from '@core/index';
+import { CHARACTERS, StatusId, type Command, type RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
@@ -18,12 +18,16 @@ import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
 import { groupSlots, readoutTop } from './bar-groups';
 import { publishBar } from './bar-spot';
+import { RESULT_UP_KEY } from './banner-lanes';
 import { twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
+
+/** A Snag never takes the last boss (core systems/capture.ts). */
+const UNSNAGGABLE = CHARACTERS.find((c) => c.id === 'eternal-void')?.sprite;
 
 /** Scenes that also carry Player 2's readout (local two-player): Player 1's stun line goes above it there. */
 const twoPlayerScenes = new WeakSet<Phaser.Scene>();
@@ -144,7 +148,9 @@ export class ActionBarView extends ActionBarSlotArt {
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     if (this.frame++ % 30 === 0) this.refreshReduced();
-    const raw = this.view.actionBar(this.team);
+    // Player 2's strip sits where the result card does: it steps aside while the card is up.
+    const covered = this.mirror && this.scene.game.registry.get(RESULT_UP_KEY) === true;
+    const raw = covered ? undefined : this.view.actionBar(this.team);
     const ar = this.view.arcade();
     if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
     const bar = raw && barForMagic(raw, this.magicSeen);
@@ -152,7 +158,10 @@ export class ActionBarView extends ActionBarSlotArt {
     const clock = cleanseClockOf(this.view);
     if (bar && ar) clock.sync(ar.round, bar.tick);
     const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen, (id) => clock.totalOf(id)) : undefined;
-    const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
+    let built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
+    // Against a foe no Snag can take, neither the ready highlight nor the hint may offer one.
+    const noSnag = built.some((s) => s.kind === 'capture') && !this.foeSnaggable();
+    if (noSnag) built = built.map((s) => (s.kind === 'capture' ? { ...s, highlight: false } : s));
     const grouped = !this.mirror && extras ? groupSlots(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, readoutTop(extras ? k : undefined)) : grouped ? grouped.slots : built;
     const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
@@ -186,7 +195,7 @@ export class ActionBarView extends ActionBarSlotArt {
     }
     this.drawHeaders(g, grouped?.headers ?? []);
     if (!this.mirror) {
-      this.drawHint(bar?.tick ?? 0);
+      this.drawHint(bar?.tick ?? 0, noSnag);
       this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
@@ -424,8 +433,14 @@ export class ActionBarView extends ActionBarSlotArt {
     return label;
   }
 
-  private drawHint(tick: number): void {
-    const h = captureHint(this.slots, tick);
+  private foeSnaggable(): boolean {
+    let any = false;
+    this.view.forEachCharacter((c) => { any ||= c.team !== this.team && c.sprite !== UNSNAGGABLE; });
+    return any;
+  }
+
+  private drawHint(tick: number, noSnag: boolean): void {
+    const h = noSnag ? null : captureHint(this.slots, tick);
     if (h === null) {
       this.hint?.setVisible(false);
       return;

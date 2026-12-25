@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { METER_BARS, SimEventKind, StatusId, TrapKind } from '@core/index';
+import { SimEventKind, StatusId, TrapKind } from '@core/index';
 import { ev } from './a11y-event-kit';
 import { announcementsFor } from './announcer';
 
@@ -13,7 +13,7 @@ describe('announcer lines from the local side', () => {
     ev(SimEventKind.matchEnded, { winner: 1, won0: 1, won1: 2 }),
     ev(SimEventKind.died, { team: 1 }),
     ev(SimEventKind.otPulse, { status: StatusId.burning, heal: 0, id: 1 }),
-    ev(SimEventKind.meterLevel, { team: 1, bars: METER_BARS }),
+    ev(SimEventKind.meterLevel, { team: 1, bars: 1 }),
     ev(SimEventKind.trapPlaced, { team: 1, trap: TrapKind.spike }),
     ev(SimEventKind.cleanse, { team: 1, cleared: 1 }),
   ];
