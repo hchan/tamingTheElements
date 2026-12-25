@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_NEW_REPO_RED, rcEntry } from '../../tools/ci/mq-rc';
@@ -97,8 +97,9 @@ describe('a timed-out full run is retried once, and two timeouts are marked (mq-
     mkdirSync(resolve('.scratch'), { recursive: true });
     return mkdtempSync(join(resolve('.scratch'), 'mq-retry-'));
   };
+  const SHA = 'c'.repeat(40);
   /** Runs the guard with a runner that plays `attempts` in order (a list of red ids, or 'timeout'); the parent is green. */
-  const play = (attempts: (string[] | 'timeout')[]) => {
+  const play = (attempts: (string[] | 'timeout')[], load1 = 5) => {
     const root = tempRoot();
     const steps: string[][] = [];
     let last: string[] = [];
@@ -119,12 +120,45 @@ describe('a timed-out full run is retried once, and two timeouts are marked (mq-
       },
       undefined,
       () => 'abc1234 Merge thing (wp-1)',
+      { load1: () => load1, mergeSha: () => SHA },
     );
     const ready = join(root, '.git', 'tte-gate', 'coord', 'ready.md');
     const note = existsSync(ready) ? readFileSync(ready, 'utf8') : '';
+    const open = join(root, '.git', 'tte-gate', 'repo-unverified');
+    const records = existsSync(open) ? readdirSync(open) : [];
     rmSync(root, { recursive: true, force: true });
-    return { r, runs: steps.length, note };
+    return { r, runs: steps.length, note, records };
   };
+  it('at high load a timeout is not retried: one attempt, unverified (mq-unverified-goes-to-pc-1224)', () => {
+    const { r, runs, note } = play(['timeout', []], 28);
+    expect(runs).toBe(1);
+    expect(r.unverified).toBe(true);
+    expect(r.fresh).toEqual([]);
+    expect(r.log.join('\n')).toMatch(/load1 28\.0 >= 28; not retrying/);
+    expect(note).toMatch(/UNVERIFIED repo tests: .*hit its 900 s cap once/);
+  });
+  it('just under the load line the single retry stays', () => {
+    const { r, runs, records } = play(['timeout', []], 27.9);
+    expect(runs).toBe(2);
+    expect(r.unverified).toBeUndefined();
+    expect(records).toEqual([]);
+  });
+  it('an unverified merge is recorded for the PC gate by its full sha, at high and at normal load', () => {
+    expect(play(['timeout', 'timeout']).records).toEqual([SHA]);
+    expect(play(['timeout'], 40).records).toEqual([SHA]);
+  });
+  it('a verdict records nothing', () => {
+    expect(play([['real']]).records).toEqual([]);
+    expect(play([[]]).records).toEqual([]);
+  });
+  it('a record that cannot be written says so and asks for a run by hand', () => {
+    const root = tempRoot();
+    writeFileSync(join(root, '.git'), 'gitdir: elsewhere\n');
+    const r = repoTestsGuard(root, '/p', () => ({}), undefined, () => timeout, undefined, () => 'abc Merge x', { load1: () => 1, mergeSha: () => SHA });
+    rmSync(root, { recursive: true, force: true });
+    expect(r.log.join('\n')).toMatch(/could not record/);
+    expect(r.log.filter((l) => l.startsWith(UNVERIFIED_MARKER))[0]).toContain('run tests/repo on main');
+  });
   it('timeout then a red retry reports the reds that revert the merge', () => {
     const { r, runs } = play(['timeout', ['real']]);
     expect(runs).toBe(2);

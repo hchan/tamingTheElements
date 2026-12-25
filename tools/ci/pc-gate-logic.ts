@@ -144,6 +144,8 @@ export type DecideInput = {
   /** Epoch ms the pending nightly run started (nightly-status.json startedAt); unknown means it still blocks. */
   nightlyStartedAt?: number | null;
   optIn: boolean;
+  /** True while a merge on main still has no tests/repo verdict (repo-unverified.ts): it skips the hourly limit, nothing else. */
+  unverified?: boolean;
   /** Optional: files changed between the last tested sha and mainSha, only to annotate the run reason. */
   changedPaths?: readonly string[];
 };
@@ -184,7 +186,7 @@ export function decide(i: DecideInput): Decision {
     const reRisk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
     return { action: 'run', reason: 're-gate: main moved past an open red', priority: 'high', ...(reRisk ? { risk: reRisk } : {}) };
   }
-  const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable';
+  const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable' || i.unverified === true;
   if (!gapBypass && status.lastSubmitAt != null) {
     const off = i.localOffsetMin ?? 0;
     const l = shiftLocal(i.now, off);
@@ -193,7 +195,7 @@ export function decide(i: DecideInput): Decision {
     if (nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
   }
   const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
-  return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : status.state === 'unreachable' ? 'retry after unreachable' : 'new main sha', ...(risk ? { risk } : {}) };
+  return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : status.state === 'unreachable' ? 'retry after unreachable' : i.unverified ? 'unverified merge on main' : 'new main sha', ...(risk ? { risk } : {}) };
 }
 
 export type FinishInput = {
