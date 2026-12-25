@@ -5,6 +5,7 @@
  * connected pad is P1 and the second P2 (pinned to its Gamepad.index, as in the match), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
 import { createPinnedPad, type PadSnapshot } from '../../game/platform/input/pad-select';
+import { padOnOtherControls } from '../pad-nav';
 
 export type Side = 0 | 1;
 
@@ -114,9 +115,11 @@ function makePadPoll(h: PickInputHandlers): () => void {
     for (const side of [0, 1] as const) {
       const pad = slots[side](pads);
       if (!pad) continue;
+      // Player 1's pad on a control outside the picker (Fight, an option) belongs to the menu keys (pad-nav); Start still fights.
+      const elsewhere = side === 0 && padOnOtherControls();
       for (const [name, on] of padStates(pad)) {
         const k = `${String(side)}${name}`;
-        if (on && held.get(k) !== true) {
+        if (on && held.get(k) !== true && (name === 'fight' || !elsewhere)) {
           if (name === 'fight') h.fight();
           else dispatch(h, side, name as Act);
         }

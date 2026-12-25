@@ -149,6 +149,7 @@ export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
   { action: 'Fullscreen', keys: 'F' },
   { action: 'Back (menus)', keys: 'Escape' },
+  { action: 'Gamepad in menus', keys: 'D-pad or left stick moves, A chooses, B goes back, LB and RB step through every control' },
 ];
 
 /** A spell's price in whole orbs, from the sim data: "1 orb", "2 orbs". */

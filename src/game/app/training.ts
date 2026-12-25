@@ -305,6 +305,7 @@ export function createTrainingPage(
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);
   if (match) {
+    arena.dataset['fight'] = ''; // pad menu keys stand down, from the first moment of loading (ui/pad-nav)
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
