@@ -1,0 +1,227 @@
+/**
+ * Menus by gamepad (standard mapping): D-pad or left stick moves focus (left and right change a radio group, slider or list),
+ * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
+ * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
+ * until focus leaves the grid. Start is never read here.
+ */
+import { padClaimed } from '../game/platform/input/pad-owner';
+import { firstPad, type PadSnapshot } from '../game/platform/input/pad-select';
+import { tabStops } from './tab-wrap';
+
+export const REPEAT_DELAY_MS = 400;
+export const REPEAT_MS = 150;
+/** Presses ignored after a fight (or another pad owner) ends, so a mashed attack button does not choose on the next page. */
+export const SETTLE_MS = 500;
+
+const STICK = 0.6;
+const ROSTER = '.rosterPick';
+const MOVES = ['up', 'down', 'left', 'right', 'lb', 'rb'] as const;
+type Move = (typeof MOVES)[number];
+type Name = Move | 'a' | 'b';
+
+const BUTTONS: readonly (readonly [Name, number])[] = [['a', 0], ['b', 1], ['lb', 4], ['rb', 5], ['up', 12], ['down', 13], ['left', 14], ['right', 15]];
+
+function read(pad: PadSnapshot): ReadonlySet<Name> {
+  const down = new Set<Name>(BUTTONS.filter(([, i]) => pad.buttons[i]?.pressed === true).map(([n]) => n));
+  const x = pad.axes[0] ?? 0;
+  const y = pad.axes[1] ?? 0;
+  if (x < -STICK) down.add('left');
+  if (x > STICK) down.add('right');
+  if (y < -STICK) down.add('up');
+  if (y > STICK) down.add('down');
+  return down;
+}
+
+/** Where the pad may move: an open dialog, else the page; null while something else reads the pad. */
+function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean } | null {
+  const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].find((m) => m.closest('[hidden], [inert]') === null);
+  if (modal) return { root: modal, dialog: true };
+  if (padClaimed()) return null;
+  // A fight keeps its (hidden) pause overlay mounted. Online keeps the finished arena behind its end panel, so it says when it is live.
+  const fighting = doc.querySelector('.onlineQuick') ? doc.querySelector('.onlineLive') !== null : doc.getElementById('pauseOverlay') !== null;
+  return fighting ? null : { root: doc.body, dialog: false };
+}
+
+const isControl = (el: Element | null): el is HTMLElement =>
+  el instanceof HTMLElement && el !== el.ownerDocument.body && (el.matches('a[href], button, input, select, textarea, summary') || el.tabIndex >= 0);
+
+/** True when focus is on a control outside the hero picker, so the picker leaves player 1's D-pad, A, B and Y alone. */
+export function padOnOtherControls(doc: Document = document): boolean {
+  const a = doc.activeElement;
+  return isControl(a) && a.closest(ROSTER) === null && doc.querySelector(ROSTER) !== null;
+}
+
+const gridOwns = (root: HTMLElement): boolean =>
+  !padOnOtherControls(root.ownerDocument) && tabStops(root).some((e) => e.closest(ROSTER) !== null);
+
+/** The tab stops, with the whole hero picker (grid and team stacks) standing as one. */
+function stopsOf(root: HTMLElement, active: Element | null): HTMLElement[] {
+  const all = tabStops(root);
+  const grid = all.filter((e) => e.closest(ROSTER) !== null);
+  const entry = grid.find((e) => e === active) ?? grid.find((e) => e.matches('.vsCursor1')) ??grid.find((e) => e.matches('.heroTile')) ?? grid[0];
+  return all.filter((e) => e === entry || e.closest(ROSTER) === null);
+}
+
+function show(el: HTMLElement): void {
+  el.focus({ focusVisible: true } as FocusOptions);
+  if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
+}
+
+function step(root: HTMLElement, by: 1 | -1): void {
+  const active = root.ownerDocument.activeElement;
+  const stops = stopsOf(root, active);
+  const at = stops.findIndex((e) => e === active);
+  let to = at >= 0 ? stops[(at + by + stops.length) % stops.length] : undefined;
+  if (at < 0 && active && active !== root && root.contains(active)) {
+    // Focus on a heading or other non-stop: go on from there.
+    const after = (e: Element): boolean => (active.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    to = by > 0 ? stops.find(after) : stops.filter((e) => !after(e)).at(-1);
+  }
+  to ??= by > 0 ? stops[0] : stops.at(-1);
+  if (to) show(to);
+}
+
+function changed(el: HTMLElement): void {
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+const usable = (e: HTMLElement): boolean => !e.matches(':disabled') && e.closest('[hidden], [inert]') === null;
+
+/** The radios that left and right move between, when focus is on one. */
+function radioGroup(root: HTMLElement, el: Element | null): HTMLElement[] | null {
+  if (el instanceof HTMLInputElement && el.type === 'radio' && el.name !== '') {
+    return [...root.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter((r) => r.name === el.name && r.form === el.form && usable(r));
+  }
+  if (el?.getAttribute('role') !== 'radio') return null;
+  const group = el.closest('[role="radiogroup"]');
+  return group ? [...group.querySelectorAll<HTMLElement>('[role="radio"]')].filter(usable) : null;
+}
+
+function sideways(root: HTMLElement, by: 1 | -1): void {
+  const el = root.ownerDocument.activeElement;
+  if (el instanceof HTMLInputElement && el.type === 'range') {
+    if (by > 0) el.stepUp();
+    else el.stepDown();
+    changed(el);
+    return;
+  }
+  if (el instanceof HTMLSelectElement) {
+    const to = Math.min(el.options.length - 1, Math.max(0, el.selectedIndex + by));
+    if (to === el.selectedIndex) return;
+    el.selectedIndex = to;
+    changed(el);
+    return;
+  }
+  const group = radioGroup(root, el);
+  if (!group) {
+    step(root, by);
+    return;
+  }
+  const next = group[(group.findIndex((r) => r === el) + by + group.length) % group.length];
+  if (!next) return;
+  show(next);
+  next.click();
+}
+
+function move(root: HTMLElement, m: Move): void {
+  if (m === 'left' || m === 'right') sideways(root, m === 'left' ? -1 : 1);
+  else step(root, m === 'up' || m === 'lb' ? -1 : 1);
+}
+
+/** A: the focused control, or with none focused just the first one. */
+function activate(root: HTMLElement): void {
+  const el = root.ownerDocument.activeElement;
+  if (!isControl(el) || !root.contains(el)) {
+    step(root, 1);
+  } else if (el instanceof HTMLSelectElement) {
+    el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+    changed(el);
+  } else if (!(el instanceof HTMLInputElement && el.type === 'range')) {
+    el.click();
+  }
+}
+
+/** B: the Escape key, so every screen's own back, cancel and resume rules apply. */
+function back(doc: Document): void {
+  const el = doc.activeElement;
+  // Escape in a list or a text field means something else; the player with a pad means "back".
+  const typing = el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(el.type));
+  const target = el instanceof HTMLElement && !typing ? el : doc.body;
+  for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
+}
+
+const pads = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
+
+/**
+ * One poll per frame for the first connected pad. A and B act on release, and only on the control they were pressed on, so a
+ * press never carries over to the next screen. A move runs on the following poll, after the hero picker has read the same press.
+ */
+export function createPadNav(doc: Document = document): (nowMs: number) => void {
+  let held: ReadonlySet<Name> | undefined;
+  const armed = new Map<Name, Element | null>();
+  const repeatAt = new Map<Name, number>();
+  let queued: Move | undefined;
+  let taken = false;
+  let quietUntil = 0;
+  const forget = (): void => {
+    armed.clear();
+    repeatAt.clear();
+    queued = undefined;
+  };
+  return (now) => {
+    const pad = firstPad(pads());
+    // Buttons already down at the first sight of a pad are not presses.
+    const was = held;
+    held = pad ? read(pad) : undefined;
+    const scope = scopeOf(doc);
+    if (!scope) taken = true;
+    if (!held || !scope || !was) {
+      forget();
+      return;
+    }
+    if (taken && !scope.dialog) quietUntil = now + SETTLE_MS;
+    taken = false;
+    if (queued) move(scope.root, queued);
+    queued = undefined;
+    if (now < quietUntil && !scope.dialog) return;
+    const mine = !gridOwns(scope.root);
+    for (const m of MOVES) {
+      if (!held.has(m)) {
+        repeatAt.delete(m);
+        continue;
+      }
+      if (!mine && m !== 'lb' && m !== 'rb') continue;
+      const due = repeatAt.get(m);
+      if (!was.has(m)) repeatAt.set(m, now + REPEAT_DELAY_MS);
+      else if (due !== undefined && now >= due) repeatAt.set(m, now + REPEAT_MS);
+      else continue;
+      queued = m;
+    }
+    for (const b of ['a', 'b'] as const) {
+      if (held.has(b)) {
+        if (!was.has(b) && mine) armed.set(b, doc.activeElement);
+        continue;
+      }
+      if (!armed.has(b)) continue;
+      const on = armed.get(b);
+      armed.delete(b);
+      if (on !== doc.activeElement) continue;
+      if (b === 'a') activate(scope.root);
+      else back(doc);
+    }
+  };
+}
+
+/** Polls every frame where the browser has the Gamepad API. Returns the remover. */
+export function installPadNav(doc: Document = document): () => void {
+  if (typeof navigator.getGamepads !== 'function' || typeof requestAnimationFrame !== 'function') return () => undefined;
+  const poll = createPadNav(doc);
+  let raf = 0;
+  const tick = (now: number): void => {
+    raf = requestAnimationFrame(tick);
+    poll(now);
+  };
+  raf = requestAnimationFrame(tick);
+  return () => { cancelAnimationFrame(raf); };
+}

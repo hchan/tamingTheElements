@@ -73,6 +73,7 @@ describe('help controls (more)', () => {
       { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
       { action: 'Fullscreen', keys: 'F' },
       { action: 'Back (menus)', keys: 'Escape' },
+      { action: 'Gamepad in menus', keys: 'D-pad or left stick moves, A chooses, B goes back, LB and RB step through every control' },
     ]);
   });
 
