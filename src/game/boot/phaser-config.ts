@@ -8,7 +8,9 @@ import { Cinematic, CINEMATIC_SCENE, type CinematicLaunch } from '../scenes/Cine
 import { Hud } from '../scenes/Hud';
 import type { ArenaLaunch } from '../scenes/launch';
 import { Preload, PRELOAD_READY } from '../scenes/Preload';
+import { notify } from '../platform/storage/notices';
 import { guardGame } from './game-guard';
+import { FIGHTER_TEXT, FIGHTER_TITLE, PICTURES_TEXT, lacksFighter } from './missing-art';
 import { installPresentation } from './presentation';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, pickResolution } from './viewport';
 
@@ -57,7 +59,7 @@ export function createGame(
     labelCanvas(game.canvas);
   });
   if (waits) {
-    game.events.once(PRELOAD_READY, () => {
+    game.events.once(PRELOAD_READY, (missing: readonly string[] = []) => {
       const start = (): void => {
         game.scene.stop('Preload');
         if (board) game.scene.start('Board', board);
@@ -65,6 +67,12 @@ export function createGame(
         else game.scene.start(ARENA_SCENE, arena === true || arena === false ? undefined : arena);
       };
       guard?.loaded();
+      // A fight without a fighter's picture is not shown; anything else goes on (scenes/Preload.ts stand-ins) and says so.
+      if (guard && lacksFighter(missing, arena, board !== false)) {
+        guard.end(FIGHTER_TITLE, FIGHTER_TEXT);
+        return;
+      }
+      if (missing.length > 0) notify(PICTURES_TEXT);
       if (guard) guard.run(start);
       else start();
     });

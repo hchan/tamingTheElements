@@ -4,6 +4,7 @@ import { installTabWrap } from '../tab-wrap';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
+import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
 import { controlSections, gamepadNote } from './help-controls';
 import {
@@ -248,7 +249,7 @@ function boardSection(): HTMLElement {
   const body = el('div');
   void import('./help-board').then(
     (m) => { body.append(...m.helpBoardBody()); },
-    () => { body.append(el('p', undefined, 'This part could not load. Reload the page.')); },
+    () => { body.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton()); },
   );
   return collapsible('helpPanel helpBoard', 'helpBoardHeading', 'The Board', false, [body]);
 }

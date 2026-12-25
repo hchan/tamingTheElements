@@ -12,21 +12,23 @@ const fake = vi.hoisted(() => {
     sceneError: Error | undefined;
     canvas = document.createElement('canvas');
     loop = { stop: vi.fn() };
-    listeners = new Map<string, Array<() => void>>();
+    listeners = new Map<string, Array<(...args: unknown[]) => void>>();
     events = {
-      once: (e: string, fn: () => void): void => {
+      once: (e: string, fn: (...args: unknown[]) => void): void => {
         this.listeners.set(e, [...(this.listeners.get(e) ?? []), fn]);
       },
-      emit: (e: string): void => {
+      emit: (e: string, ...args: unknown[]): void => {
         const fns = this.listeners.get(e) ?? [];
         this.listeners.delete(e);
-        for (const fn of fns) fn();
+        for (const fn of fns) fn(...args);
       },
     };
+    started: string[] = [];
     scene = {
       stop: (): void => undefined,
-      start: (): void => {
+      start: (key?: string): void => {
         if (this.sceneError) throw this.sceneError;
+        this.started.push(key ?? '');
       },
     };
     destroy = vi.fn<(removeCanvas: boolean) => void>(() => {
@@ -55,7 +57,9 @@ vi.mock('phaser', () => {
 });
 vi.mock('./presentation', () => ({ installPresentation: () => undefined }));
 
+import { CHARACTERS } from '@core/index';
 import { destroyGame } from '../app/game-handle';
+import { onNotice, resetNotices } from '../platform/storage/notices';
 import { PRELOAD_READY } from '../scenes/Preload';
 import { teardown } from '../platform/test-hook';
 import { SLOW_LOAD_MS } from './game-guard';
@@ -217,5 +221,44 @@ describe('a loading screen', () => {
     expect(menu()).toBeNull();
     escape();
     expect(window.location.hash).toBe('#versus');
+  });
+});
+
+describe('a fight whose pictures did not arrive', () => {
+  const hero = CHARACTERS.find((c) => c.sprite === 'fiara')?.id;
+  const match = { setup: { p1: [{ character: hero, xp: 0 }], p2: [{ character: hero, xp: 0 }] } } as unknown as Parameters<typeof createGame>[1];
+
+  it('does not start without a fighter, and offers a reload and the menu', () => {
+    const game = started(match);
+    game.events.emit(PRELOAD_READY, ['map:fiara']);
+    expect(game.started).toEqual([]);
+    expect(screen.querySelector('[role="alert"] h1')?.textContent).toBe('A fighter did not load');
+    expect(screen.querySelector('[role="alert"] button')?.textContent).toBe('Reload page');
+    expect(menu()).not.toBeNull();
+    expect(game.destroy).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('starts without a decoration, and says so', () => {
+    resetNotices();
+    const said: string[] = [];
+    const off = onNotice((m) => { said.push(m); });
+    const game = started(match);
+    game.events.emit(PRELOAD_READY, ['sprite:fireball']);
+    expect(game.started.length).toBe(1);
+    expect(said).toEqual(['Some pictures did not load, so parts of the game look plain. Reload the page to fix it.']);
+    expect(game.destroy).not.toHaveBeenCalled();
+    off();
+    resetNotices();
+  });
+
+  it('says nothing when everything arrived', () => {
+    resetNotices();
+    const said = vi.fn();
+    const off = onNotice(said);
+    const game = started(match);
+    game.events.emit(PRELOAD_READY, []);
+    expect(game.started.length).toBe(1);
+    expect(said).not.toHaveBeenCalled();
+    off();
   });
 });
