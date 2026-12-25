@@ -4,8 +4,8 @@
  * and no opacity or entrance animation on text (axe contrast audits run mid-entrance, see menu-motion.css).
  * Shape and motion code the element, not only the hue: fire = tall licks and embers rising, air = a zigzag arc on the edge that blinks (<= 1 Hz,
  * never full brightness), earth = grit falling and a crack glowing under the feet, water = a slow sheen sweep and a falling drop.
- * The base rules are the still composition (reduced motion: OS setting, or the Settings switch which sets `animation: none` globally in main.css);
- * the animations are added only under prefers-reduced-motion: no-preference. High contrast: no haze or sheen, crisp and static.
+ * The base rules are the still composition: with Reduce motion on (the saved choice, else the system's) main.css sets `animation: none`
+ * globally, so this file never asks the system itself. High contrast: no haze or sheen, crisp and static.
  * Colours are muted, grim and low alpha so the painted face stays readable.
  */
 .heroPanel[data-element] .heroPortrait,
@@ -113,77 +113,75 @@
 }
 
 /* ---------- Motion: only when the OS allows it (the Settings switch zeroes animations globally in main.css) ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  .heroPanel[data-element='fire'] .heroPortrait::before,
-  .heroTile[data-element='fire']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
-    animation: idleLick 1.3s ease-in-out infinite alternate;
-  }
-  .heroPanel[data-element='fire'] .heroPortrait::after,
-  .heroTile[data-element='fire']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
-    animation: idleEmbers 3.2s linear infinite;
-  }
-  .heroPanel[data-element='air'] .heroPortrait::before,
-  .heroTile[data-element='air']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
-    animation: idleStrike 2.6s steps(1, end) infinite;
-  }
-  .heroPanel[data-element='air'] .heroPortrait::after,
-  .heroTile[data-element='air']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
-    animation: idleSparks 1.8s steps(1, end) infinite;
-  }
-  .heroPanel[data-element='earth'] .heroPortrait::before,
-  .heroTile[data-element='earth']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
-    animation: idleGrit 2.8s linear infinite;
-  }
-  .heroPanel[data-element='earth'] .heroPortrait::after,
-  .heroTile[data-element='earth']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
-    animation: idleSeam 2.4s ease-in-out infinite;
-  }
-  .heroPanel[data-element='water'] .heroPortrait::before,
-  .heroTile[data-element='water']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
-    animation: idleSheen 5s ease-in-out infinite;
-  }
-  .heroPanel[data-element='water'] .heroPortrait::after,
-  .heroTile[data-element='water']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
-    animation: idleDrop 2.2s ease-in infinite;
-  }
+.heroPanel[data-element='fire'] .heroPortrait::before,
+.heroTile[data-element='fire']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
+  animation: idleLick 1.3s ease-in-out infinite alternate;
+}
+.heroPanel[data-element='fire'] .heroPortrait::after,
+.heroTile[data-element='fire']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
+  animation: idleEmbers 3.2s linear infinite;
+}
+.heroPanel[data-element='air'] .heroPortrait::before,
+.heroTile[data-element='air']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
+  animation: idleStrike 2.6s steps(1, end) infinite;
+}
+.heroPanel[data-element='air'] .heroPortrait::after,
+.heroTile[data-element='air']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
+  animation: idleSparks 1.8s steps(1, end) infinite;
+}
+.heroPanel[data-element='earth'] .heroPortrait::before,
+.heroTile[data-element='earth']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
+  animation: idleGrit 2.8s linear infinite;
+}
+.heroPanel[data-element='earth'] .heroPortrait::after,
+.heroTile[data-element='earth']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
+  animation: idleSeam 2.4s ease-in-out infinite;
+}
+.heroPanel[data-element='water'] .heroPortrait::before,
+.heroTile[data-element='water']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::before {
+  animation: idleSheen 5s ease-in-out infinite;
+}
+.heroPanel[data-element='water'] .heroPortrait::after,
+.heroTile[data-element='water']:is(:hover, :focus-visible, .vsCursor1, .vsCursor2) .heroTileFace::after {
+  animation: idleDrop 2.2s ease-in infinite;
+}
 
-  @keyframes idleLick {
-    from { transform: scaleY(0.82); opacity: 0.6; }
-    to { transform: scaleY(1.05); opacity: 0.9; }
-  }
-  @keyframes idleEmbers {
-    from { transform: translateY(8%); opacity: 0.4; }
-    to { transform: translateY(-14%); opacity: 1; }
-  }
-  /* About 0.4 Hz strike, never full brightness. */
-  @keyframes idleStrike {
-    0% { opacity: 0.55; }
-    8% { opacity: 0; }
-    55% { opacity: 0.4; }
-    63% { opacity: 0; }
-  }
-  @keyframes idleSparks {
-    0% { opacity: 0.7; }
-    50% { opacity: 0.25; }
-  }
-  @keyframes idleGrit {
-    from { transform: translateY(-6%); }
-    to { transform: translateY(14%); }
-  }
-  @keyframes idleSeam {
-    0%, 100% { opacity: 0.35; }
-    50% { opacity: 0.8; }
-  }
-  @keyframes idleSheen {
-    from { transform: translateX(-160%) skewX(-12deg); }
-    to { transform: translateX(380%) skewX(-12deg); }
-  }
-  @keyframes idleDrop {
-    0% { transform: translateY(-20%); opacity: 0; }
-    15% { opacity: 1; }
-    80% { transform: translateY(70%); opacity: 0.9; }
-    100% { transform: translateY(80%); opacity: 0; }
-  }
+@keyframes idleLick {
+  from { transform: scaleY(0.82); opacity: 0.6; }
+  to { transform: scaleY(1.05); opacity: 0.9; }
+}
+@keyframes idleEmbers {
+  from { transform: translateY(8%); opacity: 0.4; }
+  to { transform: translateY(-14%); opacity: 1; }
+}
+/* About 0.4 Hz strike, never full brightness. */
+@keyframes idleStrike {
+  0% { opacity: 0.55; }
+  8% { opacity: 0; }
+  55% { opacity: 0.4; }
+  63% { opacity: 0; }
+}
+@keyframes idleSparks {
+  0% { opacity: 0.7; }
+  50% { opacity: 0.25; }
+}
+@keyframes idleGrit {
+  from { transform: translateY(-6%); }
+  to { transform: translateY(14%); }
+}
+@keyframes idleSeam {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.8; }
+}
+@keyframes idleSheen {
+  from { transform: translateX(-160%) skewX(-12deg); }
+  to { transform: translateX(380%) skewX(-12deg); }
+}
+@keyframes idleDrop {
+  0% { transform: translateY(-20%); opacity: 0; }
+  15% { opacity: 1; }
+  80% { transform: translateY(70%); opacity: 0.9; }
+  100% { transform: translateY(80%); opacity: 0; }
 }
 
 /* ---------- High contrast: no haze or sheen, crisp and static, a few strong marks ---------- */

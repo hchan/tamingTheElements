@@ -124,6 +124,21 @@ describe('HudPortraits', () => {
     expect(frameAlpha(0, false)).not.toBe(frameAlpha(15, false));
   });
 
+  it('under high contrast a ready tag still looks different from a waiting one, even with reduce motion', () => {
+    const waitingView = { actionBar: () => ({ swapReadyTick: 20, tick: 10 }), arcade: () => undefined } as never;
+    const frame = (view: never, over: Partial<HudCharacter> = {}): unknown[] => {
+      const { p, flags } = make();
+      flags.highContrast = true;
+      flags.reduceMotion = true;
+      const { gfx, calls } = fakeGfx();
+      p.drawChip(gfx, view, 0, 0, hero(over));
+      return calls.find((c) => c.m === 'lineStyle')?.args ?? [];
+    };
+    expect(frame(readyView)).toEqual([5, 0xffffff, 1]);
+    expect(frame(waitingView)).toEqual([3, 0x9a9a9a, READY_PULSE_ALPHA]);
+    expect(frame(readyView, { dead: true })[1]).toBe(0x777777);
+  });
+
   it('destroy() destroys every image and empties the pool', () => {
     const { p, images } = make();
     p.destroy();
