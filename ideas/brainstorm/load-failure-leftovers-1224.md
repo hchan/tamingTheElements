@@ -5,7 +5,7 @@ priority: low
 ---
 # Load failures still without a clear way on
 
-Left over from [load-failure-truth-check-1224](../in-progress/load-failure-truth-check-1224.md). All from reading the code.
+Left over from [load-failure-truth-check-1224](../done/load-failure-truth-check-1224.md). All from reading the code.
 
 - A picture that fails during arena start shows as Phaser's missing-texture box and nothing is said (`scenes/Preload.ts` has no
   `loaderror` handler).

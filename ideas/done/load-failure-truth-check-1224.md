@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-24
 priority: medium
 class: bug
@@ -14,7 +14,7 @@ loading state or a dead button. Leftovers: [load-failure-leftovers-1224](../brai
 ## Cases
 
 "Seen by" says how the "did happen" column was established: code (read), test (DOM test with a fake game) or run (real browser).
-No browser run yet; `tests/e2e/zz-tmp-load-failure.spec.ts` (temporary, never committed) covers the run.
+A temporary Playwright spec (never committed) then ran seven cases against the built game; all seven passed.
 
 | # | Case | Should happen | Did happen before this work | Seen by | Verdict |
 | - | ---- | ------------- | --------------------------- | ------- | ------- |
@@ -51,3 +51,9 @@ No browser run yet; `tests/e2e/zz-tmp-load-failure.spec.ts` (temporary, never co
 4. The WebGL-required page has "Back to menu". Test: `src/game/boot/error-screen.dom.test.ts`.
 5. Same guard: Escape returns to the menu while the arena loads, and a "Back to menu" link appears after 4 seconds. Test:
    `src/game/boot/game-guard.dom.test.ts`.
+
+## Outcome
+
+All five fixed; each test above failed before its change. Seen in a real browser with the built game (seven of seven): missing
+code file, error in a frame, lost and restored graphics, slow loading, no WebGL, failed sounds, failed pictures. Pictures were
+looked at for lost graphics and failed pictures; the latter still shows Phaser's green missing-picture boxes (leftover, case 2).
