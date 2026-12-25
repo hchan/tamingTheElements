@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-24
 sim: no
 size: M
@@ -38,3 +38,24 @@ Leave:
 - `fx/sim-event-bridge.ts` lesson events (team 0): only training and the tutorial listen.
 - Already both: swap feedback, Super hold, foe tray, announcer, round banners, tag view, cast and ready sounds, per-team HUD rows, gem pickups.
 - Announcer `captured` lines: no capture in two-player.
+
+## Outcome (2026-12-24)
+
+All 15 "Fix" places above are done; the "Leave" list stands. One-player lines, keys and sounds are unchanged.
+
+- Removed with two players, as they cannot say who: the screen-edge darkening, the low-health heartbeat, the one-player weather charge chip.
+- Both players: reload chime (Player 2 at the team pitch), heal chime at full level, buff badge, aim arrow, trap timer marks, early-tag and stun lines.
+- Named: heal, parry, guard break, charge, root, weather and patch lines; traps read "P1" / "P2".
+- Result card and spoken summary give both players' numbers. The slab grows with its widest line, and a fourth line is set tighter so it stays above the action bars.
+
+Tests: `src/game/fx/local-two-feedback.test.ts`, `src/game/hud/round-local-two.test.ts`, `src/game/hud/round-result-view.test.ts`, `src/game/hud/action-bar-view.test.ts`, `src/game/audio/arcade-audio.test.ts`, `src/game/scenes/arena-feeds.test.ts`, `tests/e2e/arcade-local.spec.ts`.
+
+Real-game pictures at 1280x720 (PC): `.scratch/shots-first/1-p2-low-health.png`, `.scratch/shots/2-round-card.png`, `.scratch/shots/3-match-card.png`, `.scratch/shots/4-single-round-card.png`.
+
+Not verified: the sounds were not heard; no screen reader was used; the trap text was not visible in the pictures (tests cover it); no picture with all of snags, traps and supers on the extras line.
+
+Seen and left (one-player output was to stay as it is):
+
+- One-player card: a fourth line ends below the slab, partly behind the action bar.
+- The match card was pictured only part way through its fade-in; whether it reaches full strength in a real game was not checked.
+
