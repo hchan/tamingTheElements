@@ -107,7 +107,7 @@ describe('leaving Versus while the battle code downloads', () => {
     screen.unmount(); // what the router does for the new hash
     late.open();
     await late.arrived;
-    await new Promise((r) => { setTimeout(r, 0); });
+    await vi.dynamicImportSettled();
     expect(late.createGame).not.toHaveBeenCalled();
     expect(document.querySelector('#game')).toBeNull();
   });
