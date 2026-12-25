@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { SIM_VERSION } from './src/core/version';
+import { SIM_VERSION_FILE } from './src/game/app/online-stale-build';
 
 const src = (dir: string): string => fileURLToPath(new URL(dir, import.meta.url));
 
@@ -30,7 +32,19 @@ const CORE_CHUNK = /\/src\/core\/(data|rules|save|rng|math|flags|version|tester\
 
 const pkg =JSON.parse(readFileSync(src('./package.json'), 'utf8')) as { version: string };
 
+/** Publishes this build's sim version, so a tab from before the deploy can tell (online-stale-build.ts). */
+export function simVersionFile(): Plugin {
+  return {
+    name: 'tte-sim-version-file',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: SIM_VERSION_FILE, source: JSON.stringify({ sim: SIM_VERSION }) });
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [simVersionFile()],
   // Pages serves under /tamingTheElements/ (set VITE_BASE there); everything else is served from the root.
   base: process.env.VITE_BASE ?? '/',
   define: {
