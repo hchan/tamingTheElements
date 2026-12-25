@@ -18,3 +18,5 @@ Tests: `tutorial-steps.test.ts` "Lesson 2 prompt keys" (default text; Charge reb
 ## Progress
 
 2026-12-17: verified on main. `abilityPrompt(b)` is live and `tutorialSteps(getBindings())` is used by the tutorial; no "Melee (H)" prompt text remains (only a code comment in tutorial-steps.ts about reach); the test covers default (Charge (8)) and rebound (Charge (J)). No code change needed.
+
+2026-12-24 correction: the lesson 2 hero is ranged, so Charge did nothing there; lesson 2 now teaches Ember Flutter, not Charge.

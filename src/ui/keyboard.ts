@@ -16,6 +16,7 @@ export function backHash(route: string): string | null {
     case 'character':
       return '#garrison';
     case 'guide':
+    case 'wiki':
       return '#help';
     default:
       return '#main';

@@ -4,10 +4,11 @@
  * dropped, instead of drawing over them. Pure: the registry is read through `get`, no Phaser.
  */
 
-/** The shared registry keys: the super cut-in is up, the round banner is up. */
+/** The shared registry keys: the super cut-in is up, the round banner is up, the round or match result card is up. */
 export const CUT_KEY = 'tte.cut';
 export const BANNER_KEY = 'tte.banner';
 export const BAND_KEY = 'tte.band';
+export const RESULT_UP_KEY = 'tte.resultUp';
 /** The longest a deferred call waits (view ticks, 2 s): a held banner (K.O. holds until the next one) never swallows it. */
 export const LANE_MAX_WAIT_TICKS = 100;
 

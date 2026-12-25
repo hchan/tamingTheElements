@@ -270,7 +270,7 @@ function pickerSection(): HTMLElement {
 
 /** The Controls section of Help: one captioned table per input method (text only, so no colour-only cues). */
 function controlsSection(b: Bindings = getBindings()): HTMLElement {
-  const body: Node[] = [el('p', undefined, 'Player 1 keys follow your Key Bindings.')];
+  const body: Node[] = [el('p', undefined, 'Player 1 keys follow your Key Bindings. In a two-player fight, keys Player 2 uses are off for Player 1.')];
   for (const s of controlSections(b)) {
     const table = el('table', 'helpControlsTable');
     table.append(el('caption', undefined, s.title));

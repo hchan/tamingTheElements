@@ -1,4 +1,4 @@
-import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { elementalShown } from '../platform/cleanse-info';
 import { eventsFor, teamFor } from '../platform/local-side';
@@ -33,6 +33,8 @@ export function announcementsFor(
   side: 0 | 1 = 0,
   /** Two players at one screen: nobody is "you", so every line names Player 1 or 2, and both get their own lines. */
   localTwo = false,
+  /** The bar count last heard per team; the caller keeps it for the match, this call updates it. */
+  meterBars: number[] = [0, 0],
 ): Announcement[] {
   // From here on team 0 is "mine".
   const events = eventsFor(simEvents, side);
@@ -130,9 +132,11 @@ export function announcementsFor(
         break;
       }
       case SimEventKind.meterLevel: {
-        // Only your own full meter; lower levels, the foe's meter, hits and combos stay silent. Two players: each their own.
+        // One bar pays for a Super, so speak when your meter first holds one; the foe, hits and combos stay silent. Two players: each their own.
         const team = e['team'] ?? 0;
-        if (e['bars'] !== METER_BARS || (team !== 0 && !localTwo)) break;
+        const had = meterBars[team] ?? 0;
+        meterBars[team] = e['bars'] ?? 0;
+        if (had > 0 || meterBars[team] === 0 || (team !== 0 && !localTwo)) break;
         out.push({ key: team === 0 ? 'superReady' : 'superReady2', text: localTwo ? `${playerName(team)}: super ready.` : 'Super ready.', important: false });
         break;
       }
@@ -318,6 +322,8 @@ export function isBoardCursorLine(text: string): boolean {
  * queue cap. Time is injected.
  */
 export class Announcer {
+  /** `announcementsFor`'s memory of the meters: one Announcer lives as long as one arena. */
+  readonly meterBars: number[] = [0, 0];
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
   /** When a heal was last reported, spoken or not (see `say`). */

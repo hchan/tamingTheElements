@@ -38,6 +38,23 @@ describe('round result view', () => {
     expect(s.hud.made.some((o) => o.kind === 'text' && o.visible)).toBe(true);
   });
 
+  it('tells the shared registry while the card is up, so overlapping strips can step aside', () => {
+    const s = setup();
+    const up = (): unknown => s.hud.scene.registry.get('tte.resultUp');
+    s.result.consume([ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 })]);
+    s.hud.events.emit('update');
+    expect(up()).toBe(true);
+    s.setTick(100 + RESULT_TICKS);
+    s.hud.events.emit('update');
+    expect(up()).toBe(false);
+    s.result.consume([ev(SimEventKind.matchEnded, 400, { winner: 0, won0: 2, won1: 0 })]);
+    s.setTick(400);
+    s.hud.events.emit('update');
+    expect(up()).toBe(true);
+    s.destroy(); // leaving the match must not keep the next one's strip hidden
+    expect(up()).toBe(false);
+  });
+
   it('uses the lose and draw tones for the other winners', () => {
     const lose = setup();
     lose.result.consume([ev(SimEventKind.roundEnded, 100, { winner: 1, won0: 0, won1: 1 })]);
