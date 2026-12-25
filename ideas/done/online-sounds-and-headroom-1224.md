@@ -24,3 +24,4 @@ Nobody has listened to any of it. What is still open is in `ideas/brainstorm/sou
 2. The KO cut is a window on the manager beside the duck, and the Arena updates both every frame, also while paused.
    Test: `src/game/scenes/arena-duck-pause.dom.test.ts`.
 3. `src/game/audio/limiter.ts`, one per audio context. Wiring only is tested: `src/game/audio/limiter.test.ts`.
+- The heal chime plays again: the view called it on the audio wrapper instead of its manager, and the tests faked the wrong shape (`src/game/fx/heal-fx.test.ts`).
