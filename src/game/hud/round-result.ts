@@ -144,10 +144,12 @@ export const toneOf = (winner: number): Tone => (winner === 0 ? 'win' : winner =
 
 /** The card for a finished round (`round` > 0) or match (`round` 0). */
 export function resultCard(i: ResultInput): ResultCard {
-  const tone = toneOf(i.winner);
+  const two = i.localTwo === true;
+  // Two players at one screen: a player won whoever it was, so the card wears the winning colour.
+  const tone = two && i.winner === 1 ? 'win' : toneOf(i.winner);
   const t = i.tally;
   const match = i.round <= 0;
-  const perfect = i.perfect && i.winner === 0; // a foe's flawless win is no praise for you
+  const perfect = i.perfect && (i.winner === 0 || (two && i.winner === 1)); // a foe's flawless win is no praise for you
   const how = match ? '' : perfect && i.how === 'ko' ? 'PERFECT K.O.' : HOW[i.how];
   const score = `${match ? 'FINAL ' : ''}ROUNDS ${String(i.won[0])} - ${String(i.won[1])}`;
   const extras: string[] = [];
@@ -156,14 +158,15 @@ export function resultCard(i: ResultInput): ResultCard {
   if (t.supers > 0) extras.push(`SUPERS ${String(t.supers)}`);
   const dealt = Math.round(t.dealt);
   const taken = Math.round(t.taken);
-  const two = i.localTwo === true;
   const named = i.winner < 0 ? 'DRAW' : `PLAYER ${String(i.winner + 1)} WINS`;
-  const lines = [
-    `${two ? 'PLAYER 1: ' : ''}HEALTH LEFT ${String(i.healthPct)}%`,
+  const stats = [
+    `HEALTH LEFT ${String(i.healthPct)}%`,
     `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
     `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${t.hits === 1 ? 'HIT' : 'HITS'}`,
     ...(extras.length > 0 ? [extras.join('  /  ')] : []),
   ];
+  // Every number is Player 1's: say so on each line, with no extra line on the card.
+  const lines = two ? stats.map((x) => `P1: ${x}`) : stats;
   const how_ = match ? '' : i.how === 'ko' ? (perfect ? 'Perfect knockout' : 'Knockout') : i.how === 'double' ? 'Double knockout' : i.how === 'time' ? 'Time over' : '';
   const detail = [
     how_ === '' ? '' : `${how_}.`,

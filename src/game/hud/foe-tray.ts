@@ -4,7 +4,7 @@ import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
 import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
-import { localSideOf } from '../platform/local-side';
+import { localSideOf, localTwoOf } from '../platform/local-side';
 
 /**
  * Opponent cooldown tray (ideas/done/wow-cooldown-trading.md): a small read-only line under the foe's name line naming each of
@@ -54,12 +54,12 @@ interface FoeSegment {
   readonly alpha: number;
 }
 
-/** The tray left to right: the dim FOE label, then each chip in green (ok) or amber (cooling); high contrast makes all white. [] with no chips, so the tray hides. */
-export function foeSegments(chips: readonly FoeChip[], highContrast = false): FoeSegment[] {
+/** The tray left to right: the dim label (FOE; P2 with two players at one screen, where nobody is the foe), then each chip in green (ok) or amber (cooling); high contrast makes all white. [] with no chips, so the tray hides. */
+export function foeSegments(chips: readonly FoeChip[], highContrast = false, localTwo = false): FoeSegment[] {
   if (chips.length === 0) return [];
   const w = (c: string): string => (highContrast ? '#ffffff' : c);
   return [
-    { text: 'FOE', color: w(FOE_LABEL_COLOR), alpha: FOE_TRAY_ALPHA * (highContrast ? 1 : FOE_LABEL_ALPHA) },
+    { text: localTwo ? 'P2' : 'FOE', color: w(FOE_LABEL_COLOR), alpha: FOE_TRAY_ALPHA * (highContrast ? 1 : FOE_LABEL_ALPHA) },
     ...chips.map((c) => ({ text: foeChipText(c), color: w(c.left > 0 ? FOE_COOLING_COLOR : FOE_OK_COLOR), alpha: FOE_TRAY_ALPHA })),
   ];
 }
@@ -73,7 +73,7 @@ export class FoeTray {
   constructor(private readonly scene: Phaser.Scene) {}
 
   draw(chips: readonly FoeChip[], highContrast: boolean): void {
-    const segs = foeSegments(chips, highContrast);
+    const segs = foeSegments(chips, highContrast, localTwoOf(this.scene));
     const onLeft = localSideOf(this.scene) === 1;
     while (this.texts.length < segs.length) this.texts.push(hudText(this.scene, FOE_FONT_PX));
     let x = onLeft ? slimBar(0).minX : slimBar(1).maxX;

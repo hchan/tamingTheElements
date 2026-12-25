@@ -7,7 +7,7 @@ import type { MotionSmoother } from '../fx/ability-motion-view';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import type { BenchSupportFeed } from '../hud/bench-support-feed';
 import { BenchSupportStep } from '../hud/bench-support-wiring';
-import { eventsFor } from '../platform/local-side';
+import { cueEventsFor } from '../platform/local-side';
 import { announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts } from './arena-feeds';
 import type { SwapFeedback } from './swap-feedback';
 
@@ -62,10 +62,11 @@ export class TickPipeline {
     const side = h.side?.() ?? 0;
     feedCleanse(h.view(), events, opts.sound, h.cleanseFx(), h.swapNotice(), side);
     if (opts.sound) {
-      // The match end cue is picked by winner 0, so the audio hears the events from the local side.
-      h.audio()?.audio.consume(eventsFor(events, side));
+      // The match end cue is picked by winner 0, so the audio hears the events from the local side (two players: either wins).
+      const localTwo = h.localTwo?.() ?? false;
+      h.audio()?.audio.consume(cueEventsFor(events, side, localTwo));
       playCasts(this.casts, h.audio(), h.view());
-      announceEvents(h.announcer(), h.world(), events, side, h.localTwo?.() ?? false);
+      announceEvents(h.announcer(), h.world(), events, side, localTwo);
     }
     h.rounds()?.(events);
     h.terrain()?.(events);
