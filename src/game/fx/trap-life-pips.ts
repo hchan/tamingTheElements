@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TRAP_VIEW_STRIDE, TrapKind, type RenderView } from '@core/index';
 import { barSlotsOf, spotBesideBar } from '../hud/bar-spot';
-import { localSideOf } from '../platform/local-side';
+import { localSideOf, localTwoOf } from '../platform/local-side';
 import { paintMoteSwarm, paintSwarmTag } from './mote-swarm-paint';
 import { TRAP_BLINK_TICKS, TRAP_COLORS, trapAlpha, trapPhase } from './trap-fx';
 import { clamp01 } from '../views/pose-math';
@@ -77,15 +77,9 @@ export function mountTrapLifePips(arena: Phaser.Scene, hud: Phaser.Scene, view: 
       paintSwarmTag(front, cx, cy - TAG_RISE, (traps[o + 3] ?? 0) !== localSideOf(arena), armLeft > 0 ? 1 : lifeLeft / total, col, Math.min(1, alpha + 0.1));
     }
   };
-  const draw = (): void => {
-    const ar = view.arcade();
-    if (!ar) return;
-    g ??= hud.add.graphics().setDepth(5);
-    g.clear();
-    const reduced = reduceMotion();
-    drawSwarms(ar.traps, ar.trapOwner, reduced);
-    const pips = pipFractions(ar.traps, localSideOf(arena), ar.trapOwner);
-    const at = spotBesideBar(barSlotsOf(arena), pips.length * (PIP_W + GAP) - GAP + 2) ?? { x: X, bottom: Y_BOTTOM };
+  const spotFor = (traps: readonly number[], team: number, owners: readonly string[], second: boolean): { x: number; bottom: number } | undefined =>
+    spotBesideBar(barSlotsOf(arena, second), pipFractions(traps, team, owners).length * (PIP_W + GAP) - GAP + 2);
+  const drawMarks = (pips: ReturnType<typeof pipFractions>, at: { x: number; bottom: number }, reduced: boolean): void => {
     pips.forEach((p, i) => {
       const x = at.x + i * (PIP_W + GAP);
       const col = p.urgent ? AMBER : (TRAP_COLORS[p.kind] ?? 0xffffff);
@@ -103,6 +97,23 @@ export function mountTrapLifePips(arena: Phaser.Scene, hud: Phaser.Scene, view: 
       }
       g?.fillStyle(col, 0.9 * pulse).fillRect(x, at.bottom - h, PIP_W, h);
     });
+  };
+  const draw = (): void => {
+    const ar = view.arcade();
+    if (!ar) return;
+    g ??= hud.add.graphics().setDepth(5);
+    g.clear();
+    const reduced = reduceMotion();
+    drawSwarms(ar.traps, ar.trapOwner, reduced);
+    if (!localTwoOf(arena)) {
+      drawMarks(pipFractions(ar.traps, localSideOf(arena), ar.trapOwner), spotFor(ar.traps, localSideOf(arena), ar.trapOwner, false) ?? { x: X, bottom: Y_BOTTOM }, reduced);
+      return;
+    }
+    // Two players: each one's marks beside their own bar; none for Player 2 while that bar is off the screen.
+    const own = spotFor(ar.traps, 0, ar.trapOwner, false) ?? { x: X, bottom: Y_BOTTOM };
+    drawMarks(pipFractions(ar.traps, 0, ar.trapOwner), own, reduced);
+    const other = spotFor(ar.traps, 1, ar.trapOwner, true);
+    if (other) drawMarks(pipFractions(ar.traps, 1, ar.trapOwner), other, reduced);
   };
   const off = (): void => {
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);

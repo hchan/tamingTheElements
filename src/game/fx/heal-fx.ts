@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { playerName } from '../platform/local-side';
 
 /**
  * Heal and freeze presentation (idea archon-freeze-heal-remove, slice A). View-only, no new sim events: a heal is an in-play
@@ -124,8 +125,8 @@ export function drawHealLayer(g: Phaser.GameObjects.Graphics, watch: HealWatch, 
   drawFrozenRim(g, held, box, highContrast, watch.drawn);
 }
 
-/** What a detected heal says: the live-region line and the chime (the Arena's audio, when it has one). The HEAL word is the ability cast's own pop (ability-aura-view), so none is added here. */
-export function announceHeal(scene: object, mine: boolean, say: (line: Announcement) => void): void {
-  say(HEALED);
+/** What a detected heal says: the live-region line and the chime (the Arena's audio, when it has one). The HEAL word is the ability cast's own pop (ability-aura-view), so none is added here. With two players at one screen `player` (0 or 1) is who healed. */
+export function announceHeal(scene: object, mine: boolean, say: (line: Announcement) => void, player?: number): void {
+  say(player === undefined ? HEALED : { ...HEALED, key: `healed${String(player + 1)}`, text: `${playerName(player)} healed.` });
   (scene as { audio?: { healed?: (mine: boolean) => void } }).audio?.healed?.(mine);
 }

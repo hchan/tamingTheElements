@@ -18,6 +18,8 @@ import { HUD_LABEL, HUD_TEXT } from './hud-depths';
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
 const COMBO_MARGIN = 24;
+/** No counter row reaches below this: chrome that starts lower (the training page's fullscreen button) is not in the way. */
+const COMBO_ROWS_BOTTOM = 360;
 const TEAMS = [0, 1] as const;
 
 interface ComboTrace { headX: number; headY: number; ax: number; ay: number; s: number; baseX: number; baseY: number; fresh: boolean }
@@ -274,7 +276,7 @@ export class HudCombo {
       if (!b || getComputedStyle(b).display === 'none') continue;
       const r = b.getBoundingClientRect();
       if (r.bottom <= hudTop + 0.5) continue; // in the strip above the canvas (portrait play)
-      if (id === 'fullscreenToggle' && (r.bottom - hudTop) / k <= COMBO_Y) continue;
+      if (id === 'fullscreenToggle' && ((r.bottom - hudTop) / k <= COMBO_Y || (r.top - hudTop) / k >= COMBO_ROWS_BOTTOM)) continue;
       const l = (r.left - hudLeft) / k;
       left = left === undefined ? l : Math.min(left, l);
     }

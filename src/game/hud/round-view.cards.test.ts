@@ -15,7 +15,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter } {
       setOrigin: chain(), setDepth: chain(), clear: chain(), fillStyle: chain(), fillCircle: chain(), lineStyle: chain(), strokeCircle: chain(),
       lineBetween: chain(), fillRect: chain(), strokeRect: chain(), setY: chain(), setBlendMode: chain(), fillEllipse: chain(), setPosition: chain(),
       setText: chain((t: string) => { o['text'] = t; }), setVisible: chain((v: boolean) => { o['visible'] = v; }), setScale: chain(), setAlpha: chain(),
-      setColor: chain(), setFontSize: chain(), setStroke: chain(), destroy: () => undefined,
+      setColor: chain(), setFontSize: chain(), setLineSpacing: chain(), setStroke: chain(), destroy: () => undefined,
     });
     return o;
   };

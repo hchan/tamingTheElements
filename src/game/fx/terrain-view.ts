@@ -3,7 +3,7 @@ import { cameraSpan, publishAvoid } from './terrain-view-util';
 import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import {
-  addSpark, chipProbe, createHeroFinder, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
+  addSpark, chipProbe, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, layoutChanged, createBadge, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
 } from './terrain-view-frame';
 import { hex } from './color-css';
 import { LABEL_COLOR, icon } from './terrain-chip-icons';
@@ -18,7 +18,7 @@ import {
 } from './terrain-view-consts';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import { cutUp } from '../hud/banner-lanes';
-import { eventsFor, localSideOf } from '../platform/local-side';
+import { eventsFor, localSideOf, localTwoOf } from '../platform/local-side';
 import {
   GUST_COLOR, GUST_TICKS, MAX_GUSTS, MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
   TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
@@ -233,7 +233,7 @@ export function mountTerrainView(
   const labels: string[] = [];
   const pt: Particle = { x: 0, y: 0, len: 0, r: 0, a: 0 };
   const sparks = createSparkPool(); const gusts = createSparkPool();
-  const side = localSideOf(arena); const hero = createHeroFinder(side);
+  const side = localSideOf(arena); const badgeOf = createBadge(side, localTwoOf(arena));
   // FLOOR-TAGS-1: each chip has a base slot and an alternate on the patch's other side (see createChipArrays).
   const chipArrays = createChipArrays();
   const { chipBox, chipSlot, chipFade } = chipArrays;
@@ -257,7 +257,7 @@ export function mountTerrainView(
     stood: () => { made(); },
     healed: () => { healAt = now(); },
     say,
-  });
+  }, localTwoOf(arena));
   fx.start(view.arcade()?.stage ?? 0);
 
   function draw(_time: number, delta: number): void {
@@ -306,7 +306,7 @@ export function mountTerrainView(
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
     drawSparks(sparks, f, clock, reduced); paintGusts(f, gusts, clock, reduced);
     // The buff badge: the player's hero standing in a patch of its own element.
-    const label = heroBadge(hero, view, stage, ar.patches, count);
+    const label = badgeOf(view, stage, ar.patches, count);
     if (label !== drawn.badge) {
       drawn.badge = label;
       drawBadgeArt(hud, p, stage, label, highContrast);

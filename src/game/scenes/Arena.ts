@@ -63,7 +63,7 @@ import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
 import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
-import { announceEarlyTag, pollLowHealth } from './arena-feeds';
+import { announceEarlyTags, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
@@ -359,7 +359,7 @@ export class Arena extends Phaser.Scene {
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
       const side = this.localSide();
-      announceEarlyTag(this.announcer, this.view, final[side], side);
+      announceEarlyTags(this.announcer, this.view, final, side, !!this.launch?.local2);
       const tester = this.launch?.tester?.session;
       const cheats = tester ? tester.tickCheats() : this.launch?.tickCheats?.();
       if (cheats) applyTickCheats(world, cheats);
