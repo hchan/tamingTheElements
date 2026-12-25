@@ -3,15 +3,19 @@ import { LOGICAL_WIDTH } from '../boot/viewport';
 import type { ActionSlot } from './action-bar';
 import { HEADER_H } from './bar-groups';
 
-/** The boxes Player 1's action bar shows in each Arena as of its last redraw, for what is drawn beside them (the trap-timer marks). */
+/**
+ * The boxes each action bar shows in each Arena as of its last redraw, for what is drawn beside them (the trap-timer marks):
+ * the player's (Player 1's) and, in local two-player, Player 2's mirrored one.
+ */
 const bars = new WeakMap<Phaser.Scene, readonly ActionSlot[]>();
+const secondBars = new WeakMap<Phaser.Scene, readonly ActionSlot[]>();
 
-export function publishBar(arena: Phaser.Scene, slots: readonly ActionSlot[]): void {
-  bars.set(arena, slots);
+export function publishBar(arena: Phaser.Scene, slots: readonly ActionSlot[], second = false): void {
+  (second ? secondBars : bars).set(arena, slots);
 }
 
-export function barSlotsOf(arena: Phaser.Scene): readonly ActionSlot[] {
-  return bars.get(arena) ?? [];
+export function barSlotsOf(arena: Phaser.Scene, second = false): readonly ActionSlot[] {
+  return (second ? secondBars : bars).get(arena) ?? [];
 }
 
 /** Clear of a ready Super box's glow (8 px past its edge). */

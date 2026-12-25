@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_TICKS, Weather, type RenderArcade, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { BAND_KEY } from '../hud/banner-lanes';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS, changedLine } from './weather-fx';
 import { mountWeatherView, weatherState } from './weather-view';
 
@@ -171,6 +171,21 @@ describe('weather charge chip (WP-arcade-weather-charge)', () => {
       expect(m.lines.map((l) => l.text)).toEqual([changedLine(2, true, false).text]);
     } finally {
       reg.delete(LOCAL_SIDE_KEY);
+    }
+  });
+
+  it('local two-player shows no one-player charge chip and names who called', () => {
+    reg.set(LOCAL_TWO_KEY, true);
+    try {
+      const m = mount();
+      m.arcade.weatherCharge[0] = 600;
+      m.arcade.weatherCharge[1] = 900;
+      m.frame();
+      expect((reg.get('tte.chipRects') as unknown[][])[2]).toEqual([]);
+      m.cast(110, 2, 1);
+      expect(m.lines[0]?.text).toMatch(/^Player 2 called Rain: /);
+    } finally {
+      reg.delete(LOCAL_TWO_KEY);
     }
   });
 

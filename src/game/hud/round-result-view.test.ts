@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type RenderView } from '@core/index';
 import { ev, fakeScene } from '../fx/terrain-view-testkit';
+import { LOCAL_TWO_KEY } from '../platform/local-side';
 import { BANNER_BONE } from './round-cards';
 import { RESULT_TICKS } from './round-result';
 import { mountResultView } from './round-result-view';
@@ -36,6 +37,26 @@ describe('round result view', () => {
     expect(st.title.length).toBeGreaterThan(0);
     expect(s.result.detail().length).toBeGreaterThan(0);
     expect(s.hud.made.some((o) => o.kind === 'text' && o.visible)).toBe(true);
+  });
+
+  it('local two-player counts what each player did and shows both', () => {
+    const hud = fakeScene();
+    (hud.scene.scale as unknown as { height: number }).height = 720;
+    hud.scene.registry.set(LOCAL_TWO_KEY, true);
+    const chars = [{ id: 0, team: 0, hp: 80, maxHp: 100 }, { id: 1, team: 1, hp: 25, maxHp: 100 }];
+    const view = {
+      tick: 100,
+      arcade: () => undefined,
+      forEachCharacter: (visit: (c: unknown) => void) => { for (const c of chars) visit(c); },
+    } as unknown as RenderView;
+    const { result } = mountResultView(hud.scene, view, () => ({ reduceMotion: true }));
+    result.consume([
+      ev(SimEventKind.hitConfirmed, 100, { target: 0, amount: 20, combo: 2 }),
+      ev(SimEventKind.hitConfirmed, 100, { target: 1, amount: 75, combo: 3 }),
+      ev(SimEventKind.superStarted, 100, { caster: 1 }),
+      ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 }),
+    ]);
+    expect(result.state().lines).toEqual(['HEALTH LEFT  P1 80%  /  P2 25%', 'DAMAGE DEALT  P1 75  /  P2 20', 'COMBO  P1 3 (1 HIT)  /  P2 2 (1 HIT)', 'SUPERS P1 0 P2 1']);
   });
 
   it('tells the shared registry while the card is up, so overlapping strips can step aside', () => {

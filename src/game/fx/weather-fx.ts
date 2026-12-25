@@ -1,6 +1,7 @@
 import { TICK_MS, SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
+import { playerName } from '../platform/local-side';
 
 /**
  * Pure rules of the Arcade weather view (FUN-DESIGN 2.14 and section 3, WP-arcade-weather-view): what each weather event
@@ -45,9 +46,10 @@ const H = LOGICAL_HEIGHT;
  * Live-region line when a team calls weather `kind` (team 0 is the player). Keys differ per weather, side and kind of
  * line, so a quick counter-weather is spoken too (the announcer drops a repeated key within a few seconds).
  */
-export function changedLine(kind: number, mine: boolean, refresh: boolean): Announcement {
+export function changedLine(kind: number, mine: boolean, refresh: boolean, localTwo = false): Announcement {
   const name = WEATHER_NAMES[kind - 1] ?? 'Weather';
-  const who = mine ? 'You' : 'The enemy';
+  // With two players at one screen `mine` is Player 1's: name the player.
+  const who = localTwo ? playerName(mine ? 0 : 1) : mine ? 'You' : 'The enemy';
   const key = `weather${refresh ? 'Renew' : ''}${String(kind)}${mine ? 'Mine' : 'Foe'}`;
   if (refresh) return { key, text: `${who} renewed the ${name}.`, important: false };
   const [up, down] = WEATHER_ELEMENTS[kind - 1] ?? ['void', null];
@@ -81,6 +83,8 @@ export class WeatherFx {
   constructor(
     private readonly sink: WeatherSink,
     private readonly reducedMotion: () => boolean,
+    /** Two players at one screen: the called line names Player 1 or 2. */
+    private readonly localTwo = false,
   ) {}
 
   consume(events: readonly SimEvent[]): void {
@@ -98,7 +102,7 @@ export class WeatherFx {
       const refresh = e['prev'] === kind;
       if (!refresh) this.sink.start(kind);
       this.sink.call(kind, this.reducedMotion());
-      this.sink.say(changedLine(kind, e['team'] === 0, refresh));
+      this.sink.say(changedLine(kind, e['team'] === 0, refresh, this.localTwo));
     }
   }
 }
