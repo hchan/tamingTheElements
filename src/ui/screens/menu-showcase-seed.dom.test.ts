@@ -57,13 +57,12 @@ describe('menu showcase seed and viewport', () => {
     off();
   });
 
-  it('the stylesheet animates only under no-preference and not with the in-app Reduce motion switch', async () => {
+  it('the stylesheet animates unless Reduce motion is on, without asking the system', async () => {
     const fsSpecifier = 'node:fs';
     const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (p: string, e: 'utf8') => string };
     const css = readFileSync('public/assets/css/menu-showcase.css', 'utf8');
-    const start = css.indexOf('@media (prefers-reduced-motion: no-preference)');
-    expect(start).toBeGreaterThanOrEqual(0);
-    expect(css.slice(0, start)).not.toMatch(/animation:/);
-    expect(css.slice(start)).toContain("html:not([data-reduce-motion='true']) .scFlip img");
+    expect(css).not.toContain('prefers-reduced-motion');
+    expect(css).toMatch(/html:not\(\[data-reduce-motion='true'\]\) \.scFlip img \{\s*animation:/);
+    expect(css.match(/animation:/g)).toHaveLength(1);
   });
 });
