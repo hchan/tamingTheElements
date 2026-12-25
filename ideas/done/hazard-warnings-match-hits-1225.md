@@ -40,6 +40,9 @@ Hit region (where the feet are caught), 80x80 fighter on the 1920x440 playfield:
 
 A 160x160 fighter gets rockfall 272x272, lava 256 wide, wind 280 tall.
 
-Not proven: no browser run or screenshots; no art-director look at the wider lanes or the square patch. The region is sized
+Browser run on the PC, 2026-12-24: passed, 13 pictures (warning, strike and 10 ticks later on all four stages), viewed by the
+coordinator: each warning covers the band that then strikes. No art-director look.
+
+Not proven: the region is sized
 for the local player's fighter, so a differently sized foe's reach is not exact. Rock chevrons are unmoved and can sit
 under the HUD near the arena top.
