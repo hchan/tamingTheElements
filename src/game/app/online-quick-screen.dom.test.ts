@@ -151,6 +151,32 @@ describe('quick match screen', () => {
     r.unmounts.forEach((u) => { u(); });
   });
 
+  it('a resting notice of a match the opponent left does not end a later match on the resting screen', async () => {
+    const r = rig();
+    const [a] = await play(r);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    ws.serve(errorFrame(0x0b, 30));
+    await r.h.flush();
+    ws.serve(peerStatus(1, 2)); // the opponent leaves before the match reaches its end
+    await r.h.flush();
+    r.unmounts[1]?.();
+    await run(r, 31_000); // the rest is over
+    const c = r.mount();
+    click(a, 'quickAgain');
+    await r.h.flush();
+    click(c, 'quickFind');
+    await r.h.flush();
+    r.h.svc.wire(ws, r.h.svc.sockets.at(-1) as TestWs);
+    await run(r, 100);
+    click(a, 'quickReady');
+    click(c, 'quickReady');
+    await run(r, 3000);
+    h$.created[2]?.launch.onEnd?.({ winner: 0, rounds: [2, 1] } as never);
+    await r.h.flush();
+    expect(shown(a, 'quickAgain')).toBe(true);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('a service on another protocol version asks for a reload', async () => {
     const r = rig();
     r.h.svc.serverVer = 99;

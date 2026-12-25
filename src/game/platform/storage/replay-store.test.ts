@@ -41,6 +41,30 @@ describe('replay store', () => {
   });
 });
 
+describe('replay stores over a long session', () => {
+  it('share one database connection however many matches and Training visits make a store', async () => {
+    const open = vi.spyOn(indexedDB, 'open');
+    for (let visit = 1; visit <= 30; visit++) {
+      const store = createReplayStore(() => visit);
+      await store.add(fake(visit));
+      await store.list();
+    }
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('release the connection for an upgrade and open again on next use', async () => {
+    const store = createReplayStore(() => 1, 5, 'rs-up');
+    await store.add(fake(1));
+    await new Promise<void>((resolve, reject) => {
+      const r = indexedDB.deleteDatabase('rs-up');
+      r.onsuccess = () => { resolve(); };
+      r.onerror = () => { reject(r.error ?? new Error('delete failed')); };
+    });
+    await store.add(fake(2));
+    expect((await createReplayStore(() => 1, 5, 'rs-up').list()).map((e) => e.replay.finalHash)).toEqual([2]);
+  });
+});
+
 describe('a replay that cannot be saved', () => {
   it('is reported to the player and still rejects', async () => {
     resetNotices();
