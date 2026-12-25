@@ -128,7 +128,7 @@ function wheelSection(): HTMLElement {
 
 function abilitySection(): HTMLElement {
   const b = getBindings();
-  const s = section('guideAbilitiesHeading', 'Abilities', 'Every fighter has these. Keys follow your Key Bindings (Player 1).');
+  const s = section('guideAbilitiesHeading', 'Abilities', 'The common moves. Some are only for some heroes or for team fights. Keys follow your Key Bindings (Player 1).');
   const common = el('ul', 'guideCards');
   for (const c of commonAbilities(b)) common.append(card(c, 'guideCommon'));
   s.append(common);

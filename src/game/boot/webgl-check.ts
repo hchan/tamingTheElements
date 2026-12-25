@@ -28,6 +28,15 @@ export function hasWebgl(canvas: ProbeCanvas): boolean {
   }
 }
 
+/** Set once a probe succeeds; a failed probe is retried on the next call. */
+let confirmed = false;
+
+/**
+ * Probes at most once per page after a success: every match start (and Rematch) calls this, and `loseContext` waits for the GPU
+ * process to drain, which blocked the main thread 6-10 s on a loaded SwiftShader Rematch.
+ */
 export function detectWebgl(forceNoWebgl: boolean, createCanvas: () => ProbeCanvas = () => document.createElement('canvas')): boolean {
-  return !forceNoWebgl && hasWebgl(createCanvas());
+  if (forceNoWebgl) return false;
+  confirmed ||= hasWebgl(createCanvas());
+  return confirmed;
 }
