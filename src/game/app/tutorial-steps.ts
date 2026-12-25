@@ -18,15 +18,7 @@ export interface TutorialStep {
   readonly prompt: string;
   /** The slot to ring, or null when the lesson is about the arena itself. */
   readonly target: TutorialTarget | null;
-  /** A reach ring drawn around the hero for the lesson (px radius), or absent. Melee lesson: how far a charge reaches. */
-  readonly reachRing?: { readonly kind: 'melee'; readonly radiusPx: number };
 }
-
-/**
- * The Melee reach the ring shows: a Melee (Charge) press rushes CHARGE_TICKS ticks at CHARGE_MAX_STEP_PX per tick, 360 px in all
- * (`CHARGE_MAX_STEP_PX` in core/data/arcade.ts, which core's index does not export; a test pins it to CHARGE_TICKS x 30).
- */
-export const MELEE_REACH_PX = 360;
 
 export type TutorialSceneKey = 'fire' | 'water' | 'air' | 'earth';
 export interface TutorialScene {
@@ -90,9 +82,9 @@ export function patchFirePrompt(burn: boolean): string {
   return burn ? `${base} ${FIRE_BURN_LINE}` : base;
 }
 
-/** Lesson 2 text from the live bindings: the Charge key as bound (Charge is the Melee rush; the tutorial runs the Arcade rules, so it is usable). */
+/** Lesson 2 text from the live bindings. The lesson hero is ranged (Charge does nothing for her), so it is her two attacks. */
 export function abilityPrompt(b: Bindings): string {
-  return `Use a different attack and land it too. Walk up close to the foe and use Charge (${actionKeyOrUnbound(b, 'charge')}); the ring shows how far it reaches.`;
+  return `Use a different attack from the one you just landed, and land it too: your two attacks are on ${actionKeyOrUnbound(b, 'slot1')} and ${actionKeyOrUnbound(b, 'slot2')}.`;
 }
 
 /** The lessons with their key-bearing text built from `b`. */
@@ -100,7 +92,7 @@ export const tutorialSteps = (b: Bindings): readonly TutorialStep[] => TUTORIAL_
 
 const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
-  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
+  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: null },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },

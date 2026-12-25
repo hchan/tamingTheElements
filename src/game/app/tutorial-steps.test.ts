@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
+import { characterId, getCharacter, heroStyleOf } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
-import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, tutorialSteps, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
 
 describe('tutorial steps', () => {
-  it('asks for a ring at the Melee reach on the Melee lesson only', () => {
-    expect(MELEE_REACH_PX).toBe(CHARGE_TICKS * 30);
-    expect(TUTORIAL_STEPS.filter((s) => s.reachRing).map((s) => s.id)).toEqual(['ability']);
-    expect(TUTORIAL_STEPS.find((s) => s.id === 'ability')?.reachRing).toEqual({ kind: 'melee', radiusPx: MELEE_REACH_PX });
-  });
-
   it('has the lessons in order, each with words and no banned player-facing terms', () => {
     expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['attack', 'ability', 'super', 'element', 'weather', 'cleanse', 'guard', 'patchFire', 'patchWater', 'patchAir', 'patchEarth']);
     for (const s of TUTORIAL_STEPS) {
@@ -131,14 +125,14 @@ describe('tutorial steps', () => {
 
 describe('Lesson 2 prompt keys', () => {
   const lesson2 = (s: readonly { id: string; prompt: string }[]): string => s.find((x) => x.id === 'ability')?.prompt ?? '';
-  it('names Charge and its box number (8, as on the action bar), never a Melee action', () => {
+  it('asks for the other of the two attacks: the lesson hero is ranged, so Charge does nothing and no ring is drawn', () => {
+    expect(heroStyleOf(characterId(TUTORIAL_SCENES.fire.hero))).toBe('ranged');
     const p = lesson2(TUTORIAL_STEPS);
-    expect(p).toContain('Charge (8)');
-    expect(p).not.toContain('Melee (H)');
+    expect(p).toBe('Use a different attack from the one you just landed, and land it too: your two attacks are on 1 and 2.');
+    expect(p).not.toMatch(/charge|ring|walk up/i);
   });
-  it('shows the rebound key when Charge is moved to J', () => {
-    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'charge', ['KeyJ'])));
-    expect(p).toContain('Charge (J)');
-    expect(p).not.toContain('(H)');
+  it('shows the rebound keys', () => {
+    const p = lesson2(tutorialSteps(rebind(rebind(DEFAULT_BINDINGS, 'slot1', ['KeyJ']), 'slot2', ['KeyK'])));
+    expect(p).toContain('your two attacks are on J and K.');
   });
 });

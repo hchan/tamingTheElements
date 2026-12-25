@@ -11,6 +11,13 @@ export function localSideOf(scene: { readonly registry?: { get(key: string): unk
   return scene.registry?.get(LOCAL_SIDE_KEY) === 1 ? 1 : 0;
 }
 
+/** Set while two players share the screen (side 0 is then "Player 1", not "you"): verdicts name the player. */
+export const LOCAL_TWO_KEY = 'tte-local-two';
+
+export function localTwoOf(scene: { readonly registry?: { get(key: string): unknown } | undefined }): boolean {
+  return scene.registry?.get(LOCAL_TWO_KEY) === true;
+}
+
 /** A team (or winner) number seen from `side`: 0 is "mine". Anything but 0 and 1 (a draw's -1) is kept. */
 export function teamFor(team: number, side: 0 | 1): number {
   return side === 1 && (team === 0 || team === 1) ? 1 - team : team;

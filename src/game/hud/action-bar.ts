@@ -1,7 +1,7 @@
 import { clamp01 } from '../views/pose-math';
 import type Phaser from 'phaser';
 import type { Command, RenderActionBar, RenderArcade } from '@core/index';
-import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
+import { CAPTURE_HEALTH_FRACTION, Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { ACTION_COMMAND } from '../input/key-map';
 import { gradeRgba } from '../fx/grim-fx';
@@ -384,7 +384,7 @@ export function captureHint(slots: readonly ActionSlot[], tick: number): { x: nu
   const c = slots.find((s) => s.kind === 'capture');
   if (c === undefined || tick >= CAPTURE_NOTICE_TICKS) return null;
   const key = c.label === '' ? 'its key' : c.label;
-  return { x: c.x, y: c.y - 28, text: `Snag unlocked! Press ${key} when the enemy is at 25% health` };
+  return { x: c.x, y: c.y - 28, text: `Snag unlocked! Press ${key} when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less` };
 }
 
 /** The Command a click at (px, py) emits: the slot's key bit, or 0 (no command) if it hits no usable slot. */
