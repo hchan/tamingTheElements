@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
 vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
 vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: () => undefined }));
-import { RoundPhase, SimEventKind, characterId, createMatch, createRenderView, step } from '@core/index';
+import { RoundPhase, SimEventKind, TICK_MS, characterId, createMatch, createRenderView, step } from '@core/index';
 import type { ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeResult } from './arcade-setup';
 
@@ -76,7 +76,13 @@ describe.each<[string, ArcadePick]>([['1v1', solo], ['3v3', trio]])('knockout en
     expect(arcade).toBeDefined();
     vi.spyOn(view, 'arcade').mockReturnValue({ ...arcade, round: 3, sudden: false, roundsWon: [1, 0] } as never);
     view.forEachCharacter((c) => { if (c.team === 1) world.state.hp[c.id] = 1; });
-    for (let i = 0; i < 20; i++) frame(1000);
+    // The computer counts sim ticks, so each one-second frame moves the clock on a second.
+    let now = view.tick;
+    vi.spyOn(view, 'tick', 'get').mockImplementation(() => now);
+    for (let i = 0; i < 20; i++) {
+      now += 1000 / TICK_MS;
+      frame(1000);
+    }
     expect(results).toHaveLength(1);
     expect(results[0]?.outcome).toBe('win');
     expect(results[0]?.knockout).toBeUndefined();
