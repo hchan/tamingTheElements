@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { METER_BARS, SimEventKind, StatusId, TrapKind, TrapReason } from '@core/index';
+import { SimEventKind, StatusId, TrapKind, TrapReason } from '@core/index';
 import { ev } from './a11y-event-kit';
 import { LOW_HEALTH, LowHealthWatch, announcementsFor, lowHealthOf } from './announcer';
 
@@ -26,7 +26,7 @@ describe('announcer lines with two players at one screen', () => {
   });
 
   it('says Super ready and burning for both players, each under its own key', () => {
-    const full = (team: number): ReturnType<typeof ev> => ev(SimEventKind.meterLevel, { team, bars: METER_BARS });
+    const full = (team: number): ReturnType<typeof ev> => ev(SimEventKind.meterLevel, { team, bars: 1 });
     expect(both(full)).toEqual(['Player 1: super ready.', 'Player 2: super ready.']);
     const burn = (id: number): ReturnType<typeof ev> => ev(SimEventKind.otPulse, { status: StatusId.burning, heal: 0, id });
     expect(both(burn)).toEqual(['Player 1 is burning.', 'Player 2 is burning.']);
@@ -66,7 +66,7 @@ describe('announcer lines with two players at one screen', () => {
   it('keeps the one-player words', () => {
     const lines = said(false, false,
       ev(SimEventKind.died, { team: 1 }),
-      ev(SimEventKind.meterLevel, { team: 1, bars: METER_BARS }),
+      ev(SimEventKind.meterLevel, { team: 1, bars: 1 }),
       ev(SimEventKind.otPulse, { status: StatusId.burning, heal: 0, id: 1 }),
       ev(SimEventKind.trapArmed, { team: 1, trap: TrapKind.spike }),
       ev(SimEventKind.cleanse, { team: 0, cleared: 0 }));

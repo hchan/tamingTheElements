@@ -86,11 +86,10 @@ test.describe('keyboard-only menu navigation', () => {
     // The new screen's heading takes focus and the document is named after it.
     await expect(page).toHaveTitle('Wiki - Taming the Elements');
     expect(await page.evaluate<string>(`document.activeElement.tagName`)).toBe('H1');
+    // The Wiki is opened from Help, so Escape goes back there.
     await page.keyboard.press('Escape');
-    await expect(page).toHaveTitle('Taming the Elements');
+    await expect(page).toHaveTitle('Help - Taming the Elements');
     // Space on a link and Escape routing rules are pinned in src/ui/menu-keys.test.ts; one real Space press stays as the browser smoke.
-    await page.evaluate(`window.location.hash = '#help'`);
-    await waitForRoute(page, '#help');
     await tabTo(page, 'About');
     await page.keyboard.press('Space');
     await expect(page).toHaveTitle('About - Taming the Elements');
@@ -109,7 +108,7 @@ test.describe('keyboard-only menu navigation', () => {
       // Exact match: the Help sections each carry a "Back to top, from ..." button that startsWith('Back') also matched; Enter on it scrolls and never leaves (the 2026-11-29 nightly red).
       await tabTo(page, 'Back', stops + 2, true); // +2: the BODY stop and one spare; a real trap never reaches Back
       await page.keyboard.press('Enter');
-      await waitForRoute(page, '#main');
+      await waitForRoute(page, route === 'wiki' ? '#help' : '#main');
     });
   }
 
