@@ -5,6 +5,7 @@ import { faceUrl } from './hero-panel';
 import { heroSelectBackdrop } from './hero-select-backdrop';
 import { selectValues, type KeptPick } from './kept-pick';
 import { raceLabel, rosterView } from './roster-view';
+import { SPLASH_SKIP, skipSplashByPad } from './tour-splash-pad';
 import '../styles/tour-pick.css';
 import '../styles/picker-min-text.css';
 
@@ -234,10 +235,11 @@ export function tourSplashView(
   page.append(el('h1', 'heading', stage));
   if (stageName !== undefined) page.append(el('p', 'vsStageName', stageName));
   if (subtitle !== undefined) page.append(el('p', 'vsStageSub', subtitle));
-  page.append(row, el('p', undefined, 'Press Enter, Space or tap to skip.'));
+  const hint = el('p', undefined, SPLASH_SKIP);
+  page.append(row, hint);
+  skipSplashByPad(page, hint);
   return page;
 }
-
 
 /** The one plain line under the Play heading (MENU-D); the dom test caps it at 100 characters. */
 export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Your run is saved in this browser.';

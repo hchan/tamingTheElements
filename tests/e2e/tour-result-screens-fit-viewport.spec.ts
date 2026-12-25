@@ -63,6 +63,9 @@ for (const vp of SIZES) {
     await page.locator('#tourResumeRun').click();
     await expect(page.locator('#tourLost')).toBeVisible();
     await check(page, 'defeat', vp, '#tourLost a, #tourLost button');
+    // With continues left Give up asks first, as the pause menu does.
+    await page.locator('#tourGiveUp').click();
+    await expect(page.locator('#tourGiveUp')).toHaveText('Really give up?');
     await page.locator('#tourGiveUp').click();
     await expect(page.locator('#tourOver')).toBeVisible();
     await check(page, 'gameover', vp, '#tourOver a, #tourOver button');

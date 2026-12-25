@@ -4,8 +4,10 @@ import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
+import { practicePointerWanted, retirePracticePointer, watchLessonVisits } from '../../game/platform/practice-pointer';
 import { showMenuVersionStamp, versionStamp } from '../version';
 import type { ScreenFactory } from './screen';
+import '../styles/menu-pointer.css';
 
 interface MenuState {
   readonly garrison: boolean;
@@ -73,7 +75,18 @@ export function browserMainMenuDeps(): MainMenuDeps {
   };
 }
 
+/** A line under the entries for a new player: Practice is otherwise behind Help. Not one of the menu's entries. */
+function practicePointer(): HTMLElement {
+  const line = el('p', 'menuPracticePointer');
+  const link = el('a', undefined, 'Practice');
+  link.href = '#tutorial';
+  line.append('New here? ', link, ' teaches the moves.');
+  return line;
+}
+
 export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
+  // The router builds its screens once at start-up, so a lesson opened before the menu was ever shown is seen too.
+  watchLessonVisits();
   return () => {
     let node: HTMLElement | null = null;
     let removeShowcase: (() => void) | null = null;
@@ -114,6 +127,8 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
           list.append(li);
         }
         page.append(list);
+        const pointer = practicePointerWanted() ? practicePointer() : null;
+        if (pointer) page.append(pointer);
         // Keyboard-first players: focus the first usable entry, so Enter or Space activates it straight away (arrow keys / Tab move on).
         const first = list.querySelector<HTMLButtonElement>('button:not(:disabled)');
         if (first) queueMicrotask(() => { first.focus({ preventScroll: true }); });
@@ -124,8 +139,8 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
         }
         container.append(page);
         node = page;
-        // Tab wraps inside the menu: the last entry forward and the first entry backward never fall to the BODY stop.
-        removeTabWrap = installTabWrap(() => list, 'button');
+        // Tab wraps inside the menu (the entries, then the pointer's link): the ends never fall to the BODY stop.
+        removeTabWrap = installTabWrap(() => page, 'button, a[href]');
         // Decorative hero layer, its own lazy chunk (aria-hidden, no pointer, no focus; WP M1).
         alive = true;
         void Promise.resolve()
@@ -133,6 +148,11 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
           .catch((): null => null)
           .then((save) => {
             if (!alive) return;
+            // A player who cleared the World Tour before the pointer existed is not new.
+            if ((save?.tourClears ?? 0) > 0) {
+              retirePracticePointer();
+              pointer?.remove();
+            }
             const next = menuState(save);
             for (const { btn, item } of rows) {
               const on = item.enabled(next);

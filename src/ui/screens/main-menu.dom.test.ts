@@ -9,6 +9,7 @@ let host: HTMLElement | null = null;
 afterEach(() => {
   host?.remove();
   host = null;
+  window.localStorage.clear();
 });
 
 function mount(deps: MainMenuDeps): { host: HTMLElement; unmount: () => void } {
@@ -67,17 +68,48 @@ describe('main menu in the DOM', () => {
 
   it('Tab wraps inside the menu and never leaves to the BODY stop', () => {
     const { host: h, unmount } = mount({ load: () => null, navigate: () => undefined });
-    const buttons = [...h.querySelectorAll<HTMLButtonElement>('li button')];
-    buttons[buttons.length - 1]?.focus();
+    const stops = [...h.querySelectorAll<HTMLElement>('li button, .menuPracticePointer a')];
+    expect(stops).toHaveLength(6);
+    stops[stops.length - 1]?.focus();
     expect(pressTab(false)).toBe(true);
-    expect(document.activeElement).toBe(buttons[0]);
+    expect(document.activeElement).toBe(stops[0]);
     expect(pressTab(true)).toBe(true);
-    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
-    buttons[1]?.focus();
+    expect(document.activeElement).toBe(stops[stops.length - 1]);
+    stops[1]?.focus();
     expect(pressTab(false)).toBe(false);
     unmount();
-    buttons[buttons.length - 1]?.focus();
+    stops[stops.length - 1]?.focus();
     expect(pressTab(false)).toBe(false);
+  });
+
+  it('points a new player to Practice, below the five entries, without taking the first focus', async () => {
+    const { host: h } = mount({ load: () => null, navigate: () => undefined });
+    const line = h.querySelector('.menuPracticePointer');
+    expect(line?.textContent).toBe('New here? Practice teaches the moves.');
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('#tutorial');
+    expect(line?.previousElementSibling?.className).toBe('mainMenuList');
+    expect(h.querySelectorAll('li')).toHaveLength(5);
+    await Promise.resolve();
+    expect(document.activeElement?.textContent).toBe('World Tour');
+  });
+
+  it('shows no pointer once a lesson was finished or a fight was won', () => {
+    for (const key of ['tte.tutorialDone', 'tte.practicePointerOff']) {
+      window.localStorage.setItem(key, '1');
+      const m = mount({ load: () => null, navigate: () => undefined });
+      expect(m.host.querySelector('.menuPracticePointer')).toBeNull();
+      m.unmount();
+      m.host.remove();
+      window.localStorage.clear();
+    }
+  });
+
+  it('drops the pointer for good when the save already holds a World Tour clear', async () => {
+    const { host: h } = mount({ load: () => ({ ...newEmptyState(), tourClears: 1 }), navigate: () => undefined });
+    await vi.waitFor(() => {
+      expect(h.querySelector('.menuPracticePointer')).toBeNull();
+    });
+    expect(window.localStorage.getItem('tte.practicePointerOff')).toBe('1');
   });
 
   it('unmount removes the menu', () => {
