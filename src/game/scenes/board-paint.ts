@@ -4,11 +4,13 @@ import { BAND_COLORS, itemStyle, tokenOutline, tokenScale, type DrawItem } from 
 import { tokenText, type PieceLabel } from '../app/board-piece-label';
 import { elementMark } from '../hud/element-mark';
 import { HUD_FONT } from '../hud/hud-ctx';
+import { getPrefs } from '../platform/a11y/prefs';
 import { faceTexture } from './board-face';
 
 const INK = 0x0a0806;
 const BONE = 0xe0d8c6;
 const GOLD = 0xf2c14e;
+const WHITE = 0xffffff;
 /** Share of the token diameter the portrait fills; the rest is the side-coloured ring. */
 const FACE = 0.86;
 
@@ -65,14 +67,18 @@ function bandOfColor(color: number): BoardBand {
   return (Object.keys(BAND_COLORS) as BoardBand[]).find((e) => BAND_COLORS[e] === color) ?? 'void';
 }
 
-/** A square: a tint over the floor art, an ink grid line and a small element mark in the corner. */
-function paintCell(g: Graphics, it: Item<'cell'>, u: number): void {
+/** A square: a tint over the floor art, an ink grid line and a small element mark in the corner (high contrast: white on an ink disc). */
+function paintCell(g: Graphics, it: Item<'cell'>, u: number, contrast: boolean): void {
   const { x, y, w, h } = it.rect;
   g.fillStyle(it.color, 0.2);
   g.fillRect(x, y, w, h);
   g.lineStyle(Math.max(1, 1.5 * u), INK, 0.75);
   g.strokeRect(x, y, w, h);
-  drawMark(g, bandOfColor(it.color), x + 12 * u, y + 12 * u, 7 * u, BONE, 0.75);
+  if (contrast) {
+    g.fillStyle(INK, 1);
+    g.fillCircle(x + 12 * u, y + 12 * u, 11 * u);
+  }
+  drawMark(g, bandOfColor(it.color), x + 12 * u, y + 12 * u, 7 * u, contrast ? WHITE : BONE, contrast ? 1 : 0.75);
 }
 
 function paintPiece(g: Graphics, it: Item<'piece'>, u: number, selected: boolean): void {
@@ -126,14 +132,39 @@ function paintWedges(g: Graphics, it: Item<'point'>, u: number): void {
   }
 }
 
-/** Where the selected piece may step: a frame, with a dot unless a power point's diamond already marks the square. */
-function paintTarget(g: Graphics, it: Item<'target'>, u: number, onPoint: boolean): void {
+/** Where the selected piece may step: a frame, with a dot unless a power point's diamond already marks the square. High contrast: white on ink. */
+function paintTarget(g: Graphics, it: Item<'target'>, u: number, onPoint: boolean, contrast: boolean): void {
   const { x, y, w, h } = it.rect;
-  g.lineStyle(Math.max(2, 3 * u), BONE, 0.95);
-  g.strokeRect(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u);
+  const lines = contrast ? ([[9, INK, 1], [4, WHITE, 1]] as const) : ([[3, BONE, 0.95]] as const);
+  for (const [width, color, alpha] of lines) {
+    g.lineStyle(Math.max(2, width * u), color, alpha);
+    g.strokeRect(x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u);
+  }
   if (onPoint) return;
-  g.fillStyle(BONE, 0.9);
-  g.fillEllipse(x + w / 2, y + h / 2, 16 * u, 16 * u, 24);
+  const dots = contrast ? ([[22, INK, 1], [16, WHITE, 1]] as const) : ([[16, BONE, 0.9]] as const);
+  for (const [size, color, alpha] of dots) {
+    g.fillStyle(color, alpha);
+    g.fillEllipse(x + w / 2, y + h / 2, size * u, size * u, 24);
+  }
+}
+
+/** High contrast: corner brackets mark a square in reach by shape, as its green or red tint is faint on the floor art. */
+function paintReachCorners(g: Graphics, it: Item<'reach'>, u: number): void {
+  const { x, y, w, h } = it.rect;
+  const near = 6 * u;
+  const arm = 16 * u;
+  for (const [width, color] of [[8, INK], [4, WHITE]] as const) {
+    g.lineStyle(Math.max(2, width * u), color, 1);
+    for (const [px, sx] of [[x + near, 1], [x + w - near, -1]] as const) {
+      for (const [py, sy] of [[y + near, 1], [y + h - near, -1]] as const) {
+        g.beginPath();
+        g.moveTo(px + sx * arm, py);
+        g.lineTo(px, py);
+        g.lineTo(px, py + sy * arm);
+        g.strokePath();
+      }
+    }
+  }
 }
 
 /** The picked square's gold frame, just outside the square so the white cursor on its edge stays visible. */
@@ -180,12 +211,12 @@ const at = (i: DrawItem): string => `${String(i.rect.x)},${String(i.rect.y)}`;
 const squares = (items: readonly DrawItem[], kind: DrawItem['kind']): ReadonlySet<string> => new Set(items.filter((i) => i.kind === kind).map(at));
 
 /** Paints the draw list into one Graphics (cleared first), over the floor art. `selected` is the picked piece id. View only. */
-export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -1): void {
+export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -1, contrast = getPrefs().highContrast): void {
   g.clear();
   const u = unit(items);
   const taken = squares(items, 'piece');
   const points = squares(items, 'point');
-  for (const it of items) if (it.kind === 'cell') paintCell(g, it, u);
+  for (const it of items) if (it.kind === 'cell') paintCell(g, it, u, contrast);
   for (const it of items) {
     if (it.kind !== 'band') continue;
     const d = 1.5 * u;
@@ -198,8 +229,10 @@ export function paintItems(g: Graphics, items: readonly DrawItem[], selected = -
       g.fillRect(it.rect.x, it.rect.y, it.rect.w, it.rect.h);
     } else if (it.kind === 'point') paintPoint(g, it, u);
     else if (it.kind === 'piece') paintPiece(g, it, u, it.pieceId === selected);
-    else if (it.kind === 'target' && !taken.has(at(it))) paintTarget(g, it, u, points.has(at(it)));
+    else if (it.kind === 'target' && !taken.has(at(it))) paintTarget(g, it, u, points.has(at(it)), contrast);
   }
+  // After the tokens, so a reach square that holds a piece keeps its corners.
+  if (contrast) for (const it of items) if (it.kind === 'reach') paintReachCorners(g, it, u);
   for (const it of items) if (it.kind === 'point') paintWedges(g, it, u);
   for (const it of items) if (it.kind === 'cursor') paintCursor(g, it, u);
 }

@@ -2,7 +2,6 @@ import {
   Cmd,
   DEFAULT_SIM_FLAGS,
   EntityFlag,
-  RoundPhase,
   SIM_VERSION,
   getCharacter,
   type Agent,
@@ -11,11 +10,6 @@ import {
   type MatchSetup,
   type RenderView,
   type ReplayFile,
-  BRINE_LEECH_ENABLED,
-  ASH_MAW_ENABLED,
-  GRAVE_TUSKS_ENABLED,
-  RIME_URCHIN_ENABLED,
-  ROLL_ENABLED,
   ASSIST_ENABLED,
   MAGIC_ENABLED,
   assistRowFor,
@@ -28,6 +22,7 @@ import { mountAimIndicator } from '../fx/aim-view';
 import { mountArenaPan } from '../fx/arena-pan';
 import { getPrefs } from '../platform/a11y/prefs';
 import { mountAiConcede } from './ai-concede';
+import { mountBattleSound } from './battle-sound';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { survivalCarryLifePm } from './survival-run';
@@ -222,18 +217,6 @@ function leadLifePm(view: RenderView | undefined): number | undefined {
 }
 
 /** Launch data for the Arena: keyboard (team 0) against the Arcade AI; the recorder keeps the Arcade flag in its header. */
-/** The player's active hero's HP fraction during a fight (1 otherwise), for the low-life heartbeat. View-only read. */
-function activeLife(v: RenderView): number {
-  const ar = v.arcade();
-  if (!ar || ar.phase !== RoundPhase.fight) return 1;
-  const id = ar.active(0);
-  let life = 1;
-  v.forEachCharacter((c) => {
-    if (c.id === id && c.maxHp > 0) life = c.hp / c.maxHp;
-  });
-  return life;
-}
-
 export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOptions): ArenaLaunch {
   const setup = arcadeSetup(pick, seed, o.cc === true, o.assist === true ? true : ASSIST_ENABLED);
   const local = pick.local === true;
@@ -252,8 +235,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
       if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick }); });
-      const held = arena.audio;
-      void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v), v, (id) => v.arcade()?.superJump(id) === true, (id) => ROLL_ENABLED && v.arcade()?.roll(id) === true, () => v.arcade(), BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, RIME_URCHIN_ENABLED, ASH_MAW_ENABLED, () => v.tick); }, () => undefined); // optional audio: continue silently if its chunk fails
+      mountBattleSound(arena, v);
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).

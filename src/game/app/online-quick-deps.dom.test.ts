@@ -53,6 +53,13 @@ describe('browserDeps', () => {
     expect(fired).toHaveBeenCalledTimes(1);
   });
 
+  it('asks the site, not the browser cache, which sim version it serves', async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response('{"sim":500}')));
+    vi.stubGlobal('fetch', fetchSpy);
+    await expect(browserDeps().deployedSim?.()).resolves.toBe(500);
+    expect(fetchSpy).toHaveBeenCalledWith(`${import.meta.env.BASE_URL}sim-version.json`, { cache: 'no-store' });
+  });
+
   it('client() constructs an OnlineClient without network', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
