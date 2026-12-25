@@ -315,7 +315,7 @@ const TEAM_HINT = 'Tag team: partners share the fight. The bench heals.';
 const TEAM_HINT_AI = 'Tag team: the bench heals. The computer draws its partners.';
 
 /** Against the computer the key sheet, with its gamepad line, is hidden: the pad buttons get a line of their own. */
-const PAD_HINT_AI = 'Gamepad: A picks, B cancels, Y picks a random hero, Start fights. LB and RB reach the other choices.';
+const PAD_HINT_AI = 'Gamepad: A pick, B cancel, Y random, Start fight, LB and RB options.';
 
 function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HTMLElement; padHint: HTMLElement } {
   const stageHint = el('p', 'heroHint', STAGE_BASE_HINT);

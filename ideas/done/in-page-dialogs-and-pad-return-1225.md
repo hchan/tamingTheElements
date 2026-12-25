@@ -25,7 +25,8 @@ shown against the computer. Each with a test that fails without it.
 
 ## Outcome
 
-All four claims held when checked in the code. Proven in unit and DOM tests only; no real browser or pad run.
+All four claims held when checked in the code. Proven in unit and DOM tests, and in a browser on the PC on 2026-12-24 with a
+scripted gamepad (both dialogs, and the Versus pad line at 1280x720 and 1920x1080); no real gamepad tried.
 
 - One in-page `alertdialog` (`src/ui/in-page-dialog.ts`) replaces the Garrison and app-flow alert and the Settings import confirm.
   The tester panel keeps its own confirm. Tests: `src/ui/in-page-dialog.dom.test.ts`, `src/ui/screens/garrison.dom.test.ts`,
