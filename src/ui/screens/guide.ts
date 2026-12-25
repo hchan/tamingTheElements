@@ -18,6 +18,7 @@ import {
   wheelArrows,
   type AbilityCard,
 } from './guide-data';
+import { ARENA_WEATHER_TURNS } from './help-guide';
 import type { Screen } from './screen';
 import '../styles/guide.css';
 
@@ -146,7 +147,7 @@ function abilitySection(): HTMLElement {
 }
 
 function weatherSection(): HTMLElement {
-  const s = section('guideWeatherHeading', 'Weather', 'Ranged heroes fill the weather charge by casting, melee heroes by walking. When full, call your element\'s weather over the whole stage.');
+  const s = section('guideWeatherHeading', 'Weather', 'Ranged heroes fill the weather charge by casting, melee heroes by walking. When full, call your element\'s weather over the whole stage. ' + ARENA_WEATHER_TURNS.join(' '));
   const list = el('ul', 'guideCards guideWeatherCards');
   for (const w of weatherCards()) {
     const li = el('li', `guideCard guideWeather el-${w.caster}`);

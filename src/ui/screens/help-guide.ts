@@ -121,9 +121,30 @@ export const ARENA_PATCHES: readonly string[] = [
 export const ARENA_AIR_DIVERT = 'On the air stage, shots from a hero who is not air bend downward more and more in an air patch.';
 /** Fire burn (sim: TERRAIN_FIRE_BURN_ENABLED, live since SIM_VERSION 164). */
 export const ARENA_FIRE_BURN = 'A hero of another element standing on a fire patch is burned.';
+/** A cast weather turns the arena (sim: castTerrain, not Eclipse); the arena does not turn back when the weather ends. */
+export const ARENA_WEATHER_TURNS: readonly string[] = [
+  'Sun, Rain, Sand and Gale also turn the arena floor and its hazard to their element.',
+  'It stays turned after the weather ends. Eclipse leaves the arena as it is.',
+];
+/** Stage hazards (sim: systems/arcade/hazard.ts); a test pins the numbers to its data. The first word is the warning chip's. */
+export const ARENA_HAZARD_INTRO: readonly string[] = [
+  'The arena floor also has a hazard of its element, each with a warning first.',
+  'The first comes about 8 seconds into a round, then one every 13 to 17 seconds:',
+];
+export const ARENA_HAZARDS: readonly string[] = [
+  'LAVA (fire): after 1 second a lane bursts and takes 4% of max health.',
+  'TIDE (water): after 1 second both fighters are pushed one way for 3 seconds.',
+  'ROCKFALL (earth): after 2 seconds rocks hit where a fighter stood and take 5% of max health.',
+  'GUST (air): after 1 second a wind band pushes for 2 seconds, harder on a dash or knockback.',
+];
+export const ARENA_HAZARD_SAFETY: readonly string[] = [
+  'Only the fighters in play are hit. A hazard never takes your last health.',
+  'Guard and going translucent do not stop lava or rocks, but a well-timed dash can slip through.',
+];
 export const ARENA_NOTES: readonly string[] = [
   ARENA_AIR_DIVERT,
   ARENA_FIRE_BURN,
+  ...ARENA_WEATHER_TURNS,
   'A badge shows while you stand in your patch: FIRE x2, HEAL, ROCK PASS or AIR x2.',
   'Weather (SUN, RAIN, SAND, GALE, ECLIPSE) shows how long it lasts.',
   `When the SUPER meter holds one bar of ${String(METER_BARS)}, your Super is ready.`,
