@@ -1,3 +1,7 @@
+import { reloadAdvice, reloadButton } from '../platform/reload-advice';
+
+export { reloadButton };
+
 /** A code file that did not load (a newer deploy removed it, or the connection dropped), as Chrome, Firefox, Safari and Vite word it. */
 const MISSING_PART = /dynamically imported module|Importing a module script failed|Unable to preload CSS/i;
 
@@ -6,15 +10,6 @@ export const MISSING_PART_TEXT = 'Part of the game did not load. Reload the page
 /** True when an error message means a part of the game is missing, which only a page reload can fix. */
 export function isMissingPart(message: string): boolean {
   return MISSING_PART.test(message);
-}
-
-export function reloadButton(reload: () => void = () => { window.location.reload(); }): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = 'menuButton';
-  b.textContent = 'Reload page';
-  b.addEventListener('click', () => { reload(); });
-  return b;
 }
 
 export function menuLink(href = '#main'): HTMLAnchorElement {
@@ -60,5 +55,10 @@ export function showWebglError(root: HTMLElement): void {
  */
 export function showErrorScreen(root: HTMLElement, title: string, message: string, backHref = '#main', reload?: () => void): void {
   const missing = isMissingPart(message);
-  showPage(root, title, missing ? MISSING_PART_TEXT : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
+  showPage(root, title, missing ? reloadAdvice(MISSING_PART_TEXT) : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
+}
+
+/** An error page for something that only a page reload can fix. */
+export function showReloadScreen(root: HTMLElement, title: string, message: string): void {
+  showPage(root, title, reloadAdvice(message), [reloadButton(), menuLink()]);
 }

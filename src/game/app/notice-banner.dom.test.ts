@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { notify, resetNotices } from '../platform/storage/notices';
 import { mountNoticeBanner } from './notice-banner';
 
@@ -98,5 +98,47 @@ describe('Dismiss by keyboard over a game screen', () => {
     window.removeEventListener('keydown', onKey);
     expect(seen).toEqual(['Tab', key]);
     off();
+  });
+});
+
+describe('a notice that asks for a reload', () => {
+  const reloadOf = (): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('#storeNotice button')].find((b) => b.textContent === 'Reload page');
+
+  it('brings a Reload button, which Dismiss takes away again', () => {
+    const reload = vi.fn();
+    const off = mountNoticeBanner(document, reload);
+    notify('Save recovered');
+    expect(reloadOf()).toBeUndefined();
+    notify('Versus could not load. Reload the page.');
+    notify('Guide could not load. Reload the page.');
+    expect(document.querySelectorAll('#storeNotice button')).toHaveLength(2);
+    reloadOf()?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    document.querySelector<HTMLButtonElement>('#storeNotice [aria-label="Dismiss notice"]')?.click();
+    expect(reloadOf()).toBeUndefined();
+    notify('Save recovered');
+    expect(reloadOf()).toBeUndefined();
+    off();
+  });
+
+  it('keeps Enter on Reload away from the window key listeners', () => {
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Versus could not load. Reload the page.');
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    reloadOf()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    window.removeEventListener('keydown', seen);
+    expect(reloadOf()).toBeDefined();
+    expect(seen).not.toHaveBeenCalled();
+    off();
+  });
+
+  it('says the connection is down while the browser is offline', () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Versus could not load. Reload the page.');
+    expect(document.querySelector('#storeNotice span')?.textContent).toBe('Versus could not load. Your connection is down. Reload the page when it is back.');
+    off();
+    vi.restoreAllMocks();
   });
 });

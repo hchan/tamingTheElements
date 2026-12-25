@@ -5,6 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Taming the Elements</title>
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <script>
+      // If the game's entry file does not load, or fails before it takes over, "Loading..." would stay for ever.
+      addEventListener('error', function (e) {
+        var box = document.getElementById('loadingMessage');
+        if (!box || box.firstElementChild || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+        var text = document.createElement('p');
+        text.textContent = navigator.onLine === false
+          ? 'The game did not load. Your connection is down. Reload the page when it is back.'
+          : 'The game did not load. Reload the page to fix it.';
+        var reload = document.createElement('button');
+        reload.type = 'button';
+        reload.className = 'menuButton';
+        reload.textContent = 'Reload page';
+        reload.onclick = function () { location.reload(); };
+        box.setAttribute('role', 'alert');
+        box.replaceChildren(text, reload);
+      }, true);
+    </script>
   </head>
   <body>
     <div id="app">

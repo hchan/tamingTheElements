@@ -129,6 +129,12 @@ describe('main menu path', () => {
     expect(m.tester.enable).toHaveBeenCalled();
   });
 
+  it('offers a way back on a view that is waiting for the battle code', async () => {
+    await boot();
+    document.body.insertAdjacentHTML('beforeend', '<div id="battle"><h1>Loading...</h1></div>');
+    await vi.waitFor(() => { expect(document.querySelector('#battle a[href="#main"]')?.textContent).toBe('Back to menu'); });
+  });
+
   it('does nothing when there is no #app root', async () => {
     await boot({}, false);
     expect(m.startRouter).not.toHaveBeenCalled();

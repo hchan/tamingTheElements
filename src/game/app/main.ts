@@ -22,6 +22,7 @@ import { installTestHook } from '../platform/test-hook';
 import { primeSfx, playMenuSfx } from '../audio/sfx';
 import { installUiSfx } from '../audio/ui-sfx';
 import { AppFlow } from './flow';
+import { watchLoadingViews } from './loading-back';
 import { mountNoticeBanner } from './notice-banner';
 import { lazyScreen } from './lazy-screen';
 import { lobbyDemoRoute, onlineRoute } from './online-route';
@@ -104,6 +105,7 @@ if ((flags.hero !== null || flags.foe !== null) && !window.location.hash) window
 
 if (root) {
   mountNoticeBanner();
+  watchLoadingViews();
   installTesterUi({ session: tester, store, now: () => Date.now() });
   initAccessibility();
   if (flags.gemBurstPreview) {

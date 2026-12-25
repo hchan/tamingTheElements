@@ -91,3 +91,14 @@ describe('showErrorScreen', () => {
     expect(root.querySelector('p')?.textContent).toBe('<img src=x onerror=alert(1)>');
   });
 });
+
+describe('while the browser is offline', () => {
+  it('names the connection instead of only advising a reload', () => {
+    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const root = document.createElement('div');
+    showErrorScreen(root, 'The battle could not start', 'Importing a module script failed.');
+    expect(root.querySelector('p')?.textContent).toBe('Part of the game did not load. Your connection is down. Reload the page when it is back.');
+    expect(root.querySelector('button')?.textContent).toBe('Reload page');
+    vi.restoreAllMocks();
+  });
+});

@@ -2,7 +2,7 @@
  * What the player gets when a running game cannot go on: an error inside a frame, a lost graphics context, or a loading
  * screen that never ends. Phaser-free (a fake game in tests); `createGame` installs it on every game.
  */
-import { menuLink, reloadButton, showErrorScreen } from './error-screen';
+import { menuLink, reloadButton, showErrorScreen, showReloadScreen } from './error-screen';
 
 /** The part of `Phaser.Game` the guard uses. */
 export interface GuardedGame {
@@ -25,6 +25,8 @@ export interface GuardOptions {
 export interface GameGuard {
   /** The loading screen is over. */
   loaded(): void;
+  /** Closes a game that must not go on, with words and a way out (Reload, Back to menu). */
+  end(title: string, message: string): void;
   /** Runs work outside the frame loop (the first scene start) with the same handling of errors. */
   run(work: () => void): void;
 }
@@ -100,13 +102,20 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
       game.events.emit('destroy');
       return;
     }
+    close((root) => { showErrorScreen(root, STOPPED_TITLE, STOPPED_TEXT); });
+  };
+
+  const close = (say: (root: HTMLElement) => void): void => {
     if (broken) return;
     broken = true;
     dead.add(game);
     clear();
-    showErrorScreen(host.parentElement ?? host, STOPPED_TITLE, STOPPED_TEXT);
+    say(host.parentElement ?? host);
     // Frees the sound, keys and pause dialog on the next frame.
     game.destroy(true);
+  };
+  const end = (title: string, message: string): void => {
+    close((root) => { showReloadScreen(root, title, message); });
   };
 
   const run = (work: () => void): void => {
@@ -143,5 +152,5 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
     clear();
   });
 
-  return { loaded, run };
+  return { loaded, end, run };
 }
