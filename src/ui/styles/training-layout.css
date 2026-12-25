@@ -52,3 +52,9 @@
   #menu .trainingPage > #inputDisplay { grid-column: 1; grid-row: 6; }
   #menu .trainingPage > .trainingMotion { grid-column: 1; grid-row: 7; margin: 0; }
 }
+
+/* The arena is scaled down here, so the fullscreen button's 44 px would cover the foe's portrait: it goes to the empty end of the action bar. */
+#menu .trainingPage > .trainingArena #fullscreenToggle {
+  top: auto;
+  bottom: 4px;
+}

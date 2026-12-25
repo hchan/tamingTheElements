@@ -33,7 +33,7 @@ import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcad
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
-import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
+import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -119,6 +119,8 @@ function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePic
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
   const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
   const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
+  // Two players: Player 2's bar sits above the action bar, so the card is raised (10-help-first-run.css).
+  if (firstRun && pick.local) firstRun.classList.add('firstRunTwo');
   if (firstRun) host.append(firstRun);
   host.append(...inVisualOrder(buttons));
 }
@@ -273,12 +275,12 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
-  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number): (() => void) =>
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number, place?: JoinInPlace): (() => void) =>
     mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
       if (epoch !== mine) return;
       lastPick = joinedPick(base, hero);
       startBattle(matchSeed);
-    });
+    }, place);
 
   const showResults = (r: ArcadeResult): void => {
     show(resultsScreenView(r, () => { startBattle(); }, showPick));
@@ -286,7 +288,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id);
     // Join-in from the results: a second player presses the join key, picks a hero, and the rematch starts with them on the AI's side.
-    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick, undefined, 'results');
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
