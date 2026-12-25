@@ -44,4 +44,14 @@ describe('keysHint', () => {
     vi.advanceTimersByTime(20000);
     expect(p.style.opacity).toBe('1');
   });
+
+  it('names a Tag key only where there is a partner for it: none in 1v1, one in 2v2, two in 3v3', () => {
+    const lines = (team: number): string[] => [...keysHint(undefined, team).querySelectorAll('span')].map((s) => s.textContent);
+    for (const line of lines(1)) expect(line).not.toContain('tag');
+    for (const line of lines(2)) {
+      expect(line).toMatch(/ tag$/);
+      expect(line).not.toContain('tag 2');
+    }
+    for (const line of lines(3)) expect(line).toMatch(/ tag, .+ tag 2$/);
+  });
 });

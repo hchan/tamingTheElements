@@ -31,6 +31,8 @@ export function announcementsFor(
   magic = false,
   /** The local side: its lines are "Your", the other's "Enemy" (an online guest is 1). */
   side: 0 | 1 = 0,
+  /** Two players at one screen: the match line names the winner. */
+  localTwo = false,
 ): Announcement[] {
   // From here on team 0 is "mine".
   const events = eventsFor(simEvents, side);
@@ -71,7 +73,7 @@ export function announcementsFor(
         const rounds = e['won0'] === undefined ? '' : ` Rounds ${String(e['won0'])} to ${String(e['won1'] ?? 0)}.`;
         out.push({
           key: 'matchEnded',
-          text: (w === 0 ? 'Victory. You won the match.' : w === 1 ? 'Defeat. You lost the match.' : 'The match ended in a draw.') + rounds,
+          text: (w < 0 ? 'The match ended in a draw.' : localTwo ? `Player ${String(w + 1)} wins the match.` : w === 0 ? 'Victory. You won the match.' : 'Defeat. You lost the match.') + rounds,
           important: true,
         });
         break;
@@ -217,6 +219,9 @@ export const MATCH_START: Announcement = {
   text: 'Match started. Press Shift P to pause.',
   important: true,
 };
+
+/** The same line for an online match, which neither side can pause. */
+export const MATCH_START_ONLINE: Announcement = { ...MATCH_START, text: 'Match started.' };
 
 export const LOW_HEALTH: Announcement = { key: 'lowHealth', text: 'Low health.', important: false };
 

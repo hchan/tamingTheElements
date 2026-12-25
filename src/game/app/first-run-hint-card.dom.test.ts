@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FIRST_RUN_HINT_ID, FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
+import { METER_BARS } from '@core/index';
 import { labelsFromBindings } from '../hud/action-bar';
 import { DEFAULT_BINDINGS, actionKeyLabel } from '../platform/input/bindings';
 import { memory } from './first-run-hint-kit';
@@ -139,6 +140,12 @@ describe('firstRunHint', () => {
 
   it('names the live keys', () => {
     expect(firstRunLines({ ...DEFAULT_BINDINGS, dash: ['KeyV'] }).join(' ')).toContain('Dash with V');
+  });
+
+  it('does not ask for a full Super meter: one of its bars pays for a super', () => {
+    // A super costs one bar (SUPER_COST = METER_BAR in core/data/arcade.ts) and the meter holds several.
+    expect(METER_BARS).toBeGreaterThan(1);
+    expect(firstRunLines(DEFAULT_BINDINGS).join(' ')).toContain(`Fill one bar of the Super meter, then press ${String(actionKeyLabel(DEFAULT_BINDINGS, 'super'))}.`);
   });
 
   it('names every key exactly as the action bar labels it (Dash 7, Guard 6, Super 5, Tag 9, Cleanse =)', () => {
