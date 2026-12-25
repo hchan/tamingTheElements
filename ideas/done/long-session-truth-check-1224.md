@@ -39,3 +39,7 @@ Four defects, each with a test that failed before its fix.
 Read and found nothing to fix: battle teardown (Arena, action bars, timers, audio), World Tour, tutorial, Board, Replay Viewer,
 the online screen's leave and rejoin, stored replays and save backups (both capped at 5). Left over:
 [long-session-leftovers-1224](../brainstorm/long-session-leftovers-1224.md).
+
+Seen in a real browser: a temporary Playwright spec (never committed) repeated the menu, fight and results cycle with 13 samples.
+Page nodes stayed at about 2158, listeners grew by one per cycle (226 to 238), the heap stayed between 14 and 18 MB, and no lost
+graphics context was reported. It is a few minutes of cycles, not two real hours.
