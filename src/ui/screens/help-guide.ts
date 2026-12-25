@@ -102,7 +102,7 @@ export const KEY_WORDS: Readonly<Record<string, string>> = {
 export const MODES_COPY: readonly string[] = [
   'World Tour: three heroes, nine stages; Challenges adds Daily Challenge, Survival, Ladder.',
   'Versus: one fight your way: heroes, opponent, level and arena.',
-  'Online: play a friend on another device. One hosts, the other joins.',
+  'Online: Find an opponent, or play a friend on another device: one hosts, the other joins.',
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
 

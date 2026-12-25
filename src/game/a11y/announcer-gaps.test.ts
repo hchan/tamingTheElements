@@ -68,10 +68,16 @@ describe('super start and ready lines', () => {
     expect(foe.map((a) => [a.key, a.text])).toEqual([['superFoe', 'Enemy super: Forge Stampede.']]);
     expect(announcementsFor([ev(SimEventKind.superStarted, { caster: 0, superId: 21 })], teamOf)[0]?.text).toBe("Your super: Wyrm's Coil.");
   });
-  it('says "Super ready." once for a full meter on team 0 and nothing below full or for the foe', () => {
-    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 0, bars: METER_BARS })]).map((a) => [a.key, a.text, a.important])).toEqual([['superReady', 'Super ready.', false]]);
-    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 0, bars: METER_BARS - 1 })])).toEqual([]);
-    expect(announcementsFor([ev(SimEventKind.meterLevel, { team: 1, bars: METER_BARS })])).toEqual([]);
+  it('says "Super ready." when the first bar fills (one bar pays for a Super), and not again while a bar is held', () => {
+    const held = [0, 0];
+    const at = (bars: number, team = 0): string[] =>
+      announcementsFor([ev(SimEventKind.meterLevel, { team, bars })], teamOf, undefined, undefined, false, 0, false, held).map((a) => `${a.key}:${a.text}:${String(a.important)}`);
+    expect(at(1, 1)).toEqual([]); // the foe's meter stays silent
+    expect(at(1)).toEqual(['superReady:Super ready.:false']);
+    // Up to full, then spent bar by bar (a counter-tag spends without a Super line): a bar was held all along.
+    expect([at(2), at(METER_BARS), at(2), at(1)]).toEqual([[], [], [], []]);
+    expect(at(0)).toEqual([]);
+    expect(at(1)).toEqual(['superReady:Super ready.:false']);
   });
   it('keeps hits and combos silent', () => {
     expect(announcementsFor([ev(SimEventKind.hitConfirmed, { team: 0 }), ev(SimEventKind.comboEnded, { team: 0 })])).toEqual([]);

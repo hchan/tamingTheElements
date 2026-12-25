@@ -288,6 +288,15 @@ describe('helpScreen (DOM)', () => {
     }
   });
 
+  it('says two-player takes Player 2\'s keys from Player 1, and names Find an opponent on the Online line', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    expect(root.querySelector('.helpControls p')?.textContent).toBe('Player 1 keys follow your Key Bindings. In a two-player fight, keys Player 2 uses are off for Player 1.');
+    const online = [...root.querySelectorAll('.helpModes p')].map((p) => p.textContent).find((t) => t.startsWith('Online:'));
+    expect(online).toBe('Online: Find an opponent, or play a friend on another device: one hosts, the other joins.');
+  });
+
   it('MENU-D: a one-line plain intro sits under the heading and every section line is short', () => {
     const root = document.createElement('div');
     document.body.append(root);

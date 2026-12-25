@@ -1,7 +1,7 @@
 import { el } from '@ui/dom';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
-import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 
 /** DOM id of the battle key hint paragraph. */
 export const ARCADE_KEYS_HINT_ID = 'arcadeKeysHint';
@@ -12,7 +12,8 @@ const KEYS_HINT_FALLBACK_MS = 30000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
- * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`. `team` is the heroes
+ * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`, and goes at once when a
+ * round ends (the result card sits where it does). `team` is the heroes
  * a side: a Tag key is listed only where there is a partner for it (Tag from 2, Tag 2 from 3).
  */
 export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
@@ -40,5 +41,13 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   };
   const fallback = window.setTimeout(reveal, KEYS_HINT_FALLBACK_MS);
   window.addEventListener(FIGHT_OVER_EVENT, reveal);
+  const drop = (): void => {
+    window.removeEventListener(ROUND_OVER_EVENT, drop);
+    window.removeEventListener(FIGHT_OVER_EVENT, reveal);
+    window.clearTimeout(fallback);
+    shown = true;
+    p.style.visibility = 'hidden';
+  };
+  window.addEventListener(ROUND_OVER_EVENT, drop);
   return p;
 }
