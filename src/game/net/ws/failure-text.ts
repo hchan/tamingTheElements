@@ -5,6 +5,7 @@ export function friendlyMessage(f: OnlineFailure): string {
   switch (f.kind) {
     case 'not-configured': return 'Online play is not available in this build.';
     case 'network': return 'Could not reach the online service. Check your connection and try again.';
+    case 'closed': return 'The online service closed the connection. Try again.';
     case 'unstable-link': return 'Your connection keeps dropping. Try a steadier connection, then try again.';
     case 'match-lost': return 'Reconnected, but the match could not be resumed. Try again to find a new one.';
     case 'update-needed': return 'Update needed, reload the page.';

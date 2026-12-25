@@ -1,6 +1,6 @@
 import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
-import { focusHeading } from '@ui/keyboard';
+import { focusHeading, returnRoute } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
 import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
@@ -20,7 +20,8 @@ import { advance, initialProgress, tutorialSteps, type TutorialEvent, type Tutor
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
  * the slot to use and a Skip button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
- * hero against a fixed foe, one step per ability box, then Super; Skip and the end go back to Versus. No save store, no recording. If the match ends before the lessons are done
+ * hero against a fixed foe, one step per ability box, then Super; Skip, Escape and the end go back to the screen the drill was opened from
+ * (World Tour, Versus or Help; Versus for a typed address). No save store, no recording. If the match ends before the lessons are done
  * (the foe is knocked out for good), the fight restarts and the lesson progress is kept.
  */
 export const SIM_EVENT = 'tte:sim-event';
@@ -62,10 +63,18 @@ function saveDone(hero: CharacterId | undefined): void {
   else setTutorialDone(true);
 }
 
-/** Shows the done card (a hero drill's button goes back to Versus). */
+/** Where leaving goes (the screen this one was opened from) and what players call it. */
+function exitPlace(hero: CharacterId | undefined): { readonly route: string; readonly name: string } {
+  const route = returnRoute('tutorial', hero ? 'arcade' : 'help');
+  return { route, name: route === 'tour' ? 'World Tour' : route === 'arcade' ? 'Versus' : 'Help' };
+}
+
+/** Shows the done card; its button goes where Escape does. */
 function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
-  const done = hero ? 'Drill done. Pick this hero in Versus and try it for real.' : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
-  overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
+  const { route, name } = exitPlace(hero);
+  // Heroes are picked in World Tour and Versus, so a drill opened from Help points at Versus.
+  const done = hero ? `Drill done. Pick this hero in ${route === 'tour' ? name : 'Versus'} and try it for real.` : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
+  overlay?.showDone(done, `Back to ${name}`);
 }
 
 /** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
@@ -203,7 +212,7 @@ export function mountTutorial(container: HTMLElement): void {
 
   const onSim = (e: Event): void => { const ev = parseSimEvent(e); if (ev) feed(ev); };
 
-  const leave = (): void => { navigateHash(drill ? 'versus' : 'help'); };
+  const leave = (): void => { navigateHash(exitPlace(drill).route); };
 
   /** The card goes at once: the old battle node only leaves on Phaser's next frame, and two lesson cards must never be up. */
   const dropCard = (): void => {
