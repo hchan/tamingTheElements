@@ -89,6 +89,13 @@ describe('announceEvents', () => {
     expect(line(flagBit('withMagic'))).toMatchObject({ text: 'Your Freeze: foe rooted.' });
     expect(line(0)).toMatchObject({ text: 'Your Tidecall: nothing to clear.' });
   });
+
+  it('remembers the meter across ticks, so Super ready is not repeated while a bar is held', () => {
+    say.mockClear();
+    const kept = { say, meterBars: [0, 0] } as never;
+    for (const bars of [1, 2, 1]) announceEvents(kept, undefined, [asEvent({ kind: SimEventKind.meterLevel, team: 0, bars })]);
+    expect(say.mock.calls.map((c) => (c[0] as { text: string }).text)).toEqual(['Super ready.']);
+  });
 });
 
 function fakeAnnouncer(): { say: ReturnType<typeof vi.fn>; a: Announcer } {

@@ -196,7 +196,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
         case 'note': h.view?.say(h.base); break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
-        case 'lost': h.failWith({ kind: 'network' }); break;
+        case 'lost': h.failWith({ kind: 'match-lost' }); break;
         default: break;
       }
       break;

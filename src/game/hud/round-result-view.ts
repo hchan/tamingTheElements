@@ -5,6 +5,7 @@ import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
+import { RESULT_UP_KEY } from './banner-lanes';
 import {
   RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
@@ -130,6 +131,7 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
       layout(card);
     }
     for (const o of Object.values(parts)) o.setVisible(on);
+    hud.registry.set(RESULT_UP_KEY, on);
     if (!on) return;
     const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
     const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
@@ -144,7 +146,10 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   }
 
   const destroy = (): void => {
-    if (parts) for (const o of Object.values(parts)) o.destroy();
+    if (parts) {
+      for (const o of Object.values(parts)) o.destroy();
+      hud.registry.set(RESULT_UP_KEY, false);
+    }
     parts = undefined;
     shown = undefined;
   };
