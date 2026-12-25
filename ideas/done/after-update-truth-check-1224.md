@@ -29,4 +29,7 @@ Fine as they were: older replays are refused in words everywhere they open; the 
 cannot be joined; older saves, key and pad bindings, World Tour runs and records still load or say they cannot; the About
 version stamp and the keys-moved note are correct; there is no changelog.
 
+Seen in a real browser: with a newer version published the Online screen reads "Update needed, reload the page." with a Reload
+button; with the same version it offers a match (temporary Playwright spec, never committed).
+
 Left: [after-update-leftovers-1224](../brainstorm/after-update-leftovers-1224.md).
