@@ -31,7 +31,7 @@ import { mountAiConcede } from './ai-concede';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { survivalCarryLifePm } from './survival-run';
-import { ARCADE_AI_LEVELS, type ArcadeHandicap, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, HANDICAP_DIFFICULTY, type ArcadePick } from './arcade-pick';
 
 /**
  * Arcade Versus (FUN-DESIGN WP 11, 2v2 in WP 20), the Phaser-free match builder: the sim setup, the Arcade AI and the
@@ -60,12 +60,6 @@ export function enemyPartners(pick: ArcadePick, seed: number): CharacterId[] {
   const free = ARCADE_RACES.filter((r) => r !== pick.player && r !== pick.partner && r !== pick.partner2 && r !== pick.enemy && r !== first);
   return [first, free[((seed >>> 0) >>> 8) % free.length] ?? pick.enemy];
 }
-
-/**
- * The sim divides Player 1's life, damage and heal by `difficulty` (`combatantStats`): 1 is even, 0.8 gives Player 1 +25 %,
- * 1.25 gives the other side +25 % (Player 1 at 80 %).
- */
-const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
 
 /**
  * The assist variant for each hero of both sides (FUN-DESIGN 2.31b): Player 1 uses the picked variant (alpha when none or

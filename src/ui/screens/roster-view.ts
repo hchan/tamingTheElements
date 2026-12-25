@@ -30,6 +30,8 @@ interface RosterOptions {
   readonly fight: () => void;
   /** Versus: keep the hero panel hidden until the player's first own pick. */
   panelAfterPick?: boolean;
+  /** The sim difficulty a side's life is shown at (a Versus handicap changes the first side's); absent = 1. */
+  readonly difficulty?: (side: 0 | 1) => number;
   /** Random source for the Random key (tests inject a seeded one). */
   readonly rng?: () => number;
   /** DOM id of a stack row by select name (default `roster-<name>`; the tour keeps `tourSlotN`). */
@@ -90,7 +92,15 @@ function syncSizes(c: Ctx): void {
   for (const s of SIDES) {
     const n = openOf(c, s).length;
     const team = c.teams[s];
-    if (team.slots.length !== n) model.setSize(team, n, c.o.sides[s].map((k) => field(c, k)?.value ?? ''));
+    if (team.slots.length === n) continue;
+    model.setSize(team, n, c.o.sides[s].map((k) => field(c, k)?.value ?? ''));
+    // The same preference as the match builder's partners: Pax, then Curomo, then the grid.
+    const preferred = ['pax', 'curomo'].filter((h) => c.order.includes(h as CharacterId));
+    if (!model.replaceRepeats(team, [...preferred, ...c.order])) continue;
+    team.slots.forEach((slot, i) => {
+      const sel = field(c, c.o.sides[s][i] ?? '');
+      if (sel && slot) sel.value = slot.hero;
+    });
   }
   if (!c.seeded && field(c, c.o.sides[0][0] ?? '')) {
     c.seeded = true;
@@ -141,10 +151,13 @@ function refresh(c: Ctx): void {
   if (c.o.panelAfterPick === true) c.panel.node.hidden = !c.teams.some((t) => t.slots.some((x) => x?.mine === true));
   const shown = c.order[c.focus];
   const size = String(openOf(c, 0).length);
-  // A Team-size change shows another life for the same hero, so it redraws too.
-  if (shown && (c.panel.node.dataset['hero'] !== shown || c.panel.node.dataset['teamSize'] !== size)) {
-    c.panel.node.dataset['hero'] = shown;
-    c.panel.node.dataset['teamSize'] = size;
+  const difficulty = String(c.o.difficulty?.(c.aim) ?? 1);
+  // A Team-size or handicap change shows another life for the same hero, so it redraws too.
+  const data = c.panel.node.dataset;
+  if (shown && (data['hero'] !== shown || data['teamSize'] !== size || data['difficulty'] !== difficulty)) {
+    data['hero'] = shown;
+    data['teamSize'] = size;
+    data['difficulty'] = difficulty;
     c.panel.show(shown);
   }
 }
@@ -334,7 +347,7 @@ export function rosterView(o: RosterOptions): RosterView {
   const node = el('div', 'rosterPick vsStage');
   const live = el('p', 'srOnly');
   live.setAttribute('role', 'status');
-  const panel = heroPanel(undefined, (id) => heroLife(id, Math.max(1, openOf(c, 0).length)));
+  const panel = heroPanel(undefined, (id) => heroLife(id, Math.max(1, openOf(c, 0).length), o.difficulty?.(c.aim) ?? 1));
   const stacks: [TeamStack, TeamStack] = [teamStack(BLANK), teamStack(BLANK)];
   stacks[0].el.classList.add('vsSide', 'vsSide1');
   stacks[1].el.classList.add('vsSide', 'vsSide2');
