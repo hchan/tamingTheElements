@@ -84,6 +84,11 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
   freeze is lifted while a fresh run on a newer sha is in flight; a verdict clears or re-sets it, and a not-run or unreachable result
   re-freezes it (no verdict, no unfrozen main).
+  **Unverified merges** (`tools/ci/repo-unverified.ts`): a merge that `merge:queue` kept without a `tests/repo` verdict is one file named by its
+  sha in `<git common dir>/tte-gate/repo-unverified/`. While such a merge is on main, `tick` submits `gate:commit` even inside the once-per-clock-hour
+  limit and the 30 min gap; the other rules (opt-in, night window, pending nightly, one pending job, sha already tested, collect-only at load1 28 or
+  more) still apply. Only a PC gate pass on the merge or a descendant removes the record; a red does not. `pc:gate status` prints one line while a
+  record is open.
   **Notification queue** (`pc-gate-notify.ts`): each tick appends one line to `$HOME/claudetmp/pc-gate-notify.log` (override `TTE_GATE_NOTIFY_FILE`)
   per state change, deduped on state+sha+stage: `<ISO time> pc-gate RED sha=<sha> stage=<stage> <first failing file:line> log=<path>` (also
   for not-run exits 93/94/97/125 and unreachable; one line, no embedded newlines), `pc-gate GREEN sha=<sha>` on recovery, and
@@ -133,7 +138,7 @@ still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is 
 Fails there too: the merge stays and the message says pre-existing. Repo-test guard (2026-12-17, four cross-test reds landed that day):
 when the cheap check is green and the diff touches `tests/`, `docs/`, `ideas/`, `tools/ci` or `src/**/*.test.ts`, `merge:queue` also runs
 `vitest run --project repo --reporter=json`; on a failure it runs the same project on the pre-merge parent and resets main with exit **21**
-(`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). A whole-project run is capped at 900 s and retried once on timeout (worst case 30 min, plus the failing-file reruns); two timeouts keep the merge, log `UNVERIFIED repo tests: merge <sha> <subject> ...` and leave the same note in the coordinator's ready.md (`coord:show`). If every conflicted path is under `ideas/`, the bodies are unioned
+(`EXIT_NEW_REPO_RED`) only for tests that fail after the merge but not on the parent (environmental reds stay warn-only). A whole-project run is capped at 900 s and retried once on timeout (worst case 30 min, plus the failing-file reruns); two timeouts keep the merge, log `UNVERIFIED repo tests: merge <sha> <subject> ...` and leave the same note in the coordinator's ready.md (`coord:show`). When load1 is 28 or more (`CHEAP_CHECK_LOAD_CAP`) after the first timeout there is no retry: one timeout keeps the merge the same way. Every unverified merge is also recorded for the PC gate (see **PC gate**). If every conflicted path is under `ideas/`, the bodies are unioned
 (one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
 
 Restarting the serial merge runner (`tools/ci/mq-runner.ts`): `sh tools/ci/mq-runner-stop.sh` touches `<mqDir>/mq-runner.stop`; the runner checks it at the top of a pass (never mid-merge), deletes it, logs `mq: runner stopped by stop file` and exits 0, so no in-flight merge loses its `mq: <branch> rc=N` line (SIGTERM is ignored during a merge).

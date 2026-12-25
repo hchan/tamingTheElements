@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-24
 priority: medium
 sim: no
@@ -23,3 +23,7 @@ Threshold: `CHEAP_CHECK_LOAD_CAP` (28, `tools/ci/merge-queue-pure.ts`) is the lo
 ## Test
 
 `tests/repo/merge-queue-repo-guard.test.ts`, `tests/repo/pc-gate-unverified.test.ts`.
+
+## Outcome
+
+Both parts built. `tools/ci/merge-queue-repo-guard.ts` skips the retry after a timeout at load1 28 or more and records every unverified merge; `tools/ci/repo-unverified.ts` keeps one file per merge sha under `tte-gate/repo-unverified/`; `pc:gate tick` submits past the clock-hour limit while such a merge is on main and removes the record only on a covering PC gate pass; `pc:gate status` prints one line meanwhile. Part 2 did not exist before (only a log line and a ready.md note). Tests: `tests/repo/merge-queue-repo-guard.test.ts`, `tests/repo/pc-gate-unverified.test.ts`. Not exercised live: no `merge:queue` or `pc:gate tick` run.
