@@ -20,7 +20,7 @@ const SCREEN = await readCss('src/ui/styles/online-screen.css');
 
 /** The `--panel-drop` value that wins: the lazy screen sheet's more specific rule, else the main sheet's. */
 function panelDropExpr(): string {
-  const own = /#menu \.menuPage\.onlineScreen\.onlineQuick\.onlineLive\s*\{[^}]*--panel-drop:\s*([^;]+);/.exec(SCREEN)?.[1];
+  const own = /#menu \.onlineScreen\.menuPage\.onlineQuick\.onlineLive\s*\{[^}]*--panel-drop:\s*([^;]+);/.exec(SCREEN)?.[1];
   const base = /--panel-drop:\s*([^;]+);/.exec(BASE)?.[1];
   const v = own ?? base;
   if (v === undefined) throw new Error('no --panel-drop');
