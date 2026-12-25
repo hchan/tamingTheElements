@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
 import { SFX_MUTE_KEY } from './mute-key';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
@@ -163,7 +164,7 @@ function sharedSfx(): Sfx {
     },
     loadSynth: () => import('./element-sfx'),
     loadSamples: (ctx) => import('./sample-sfx').then((m) => m.createSampler(ctx as unknown as SampleContext, m.fetchAsset)),
-    storage: typeof localStorage === 'undefined' ? undefined : localStorage,
+    storage: safeLocalStorage(),
     target: page(),
     page: page(),
   });

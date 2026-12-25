@@ -10,9 +10,11 @@ const SPEC_TESTS_ESTIMATE = 15;
 
 /** The Playwright (or flake) argv for a kind, without the leading `playwright test`. */
 export function kindArgs(p: Parsed): string[] {
-  if (p.kind === 'smoke') return ['--grep', '@smoke', ...p.rest];
-  if (p.kind === 'pages') return ['--config', CONFIG[p.kind], ...p.rest];
-  return p.rest;
+  // The router's --retries goes to Playwright too: the job env does not reach the pages config or a Mac run.
+  const rest = p.retries === undefined ? p.rest : [`--retries=${String(p.retries)}`, ...p.rest];
+  if (p.kind === 'smoke') return ['--grep', '@smoke', ...rest];
+  if (p.kind === 'pages') return ['--config', CONFIG[p.kind], ...rest];
+  return rest;
 }
 
 /** Strip router-irrelevant flags and ask Playwright how many tests the filters select (no browser). */

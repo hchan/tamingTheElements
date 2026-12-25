@@ -3,8 +3,11 @@
  * `vitest related` in check:pc never picks them: a branch passed its check and put main red on 2026-12-24
  * (frame-hook-shutdown.test.ts). The whole set takes about 11 s, so check:pc runs all of it.
  * A changed e2e spec adds the e2e-* rules for the same reason: a wait without a message put main red the same day.
+ * `queueGuards` adds what mq-add runs before queueing (rc 85), through the same functions, so the two cannot drift.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { mappedGuards } from './guards-for-files';
+import { guardList } from './mq-add-guards-precheck-pure';
 
 const LISTS_FILES = /ls-files|readdirSync|walk\(|globSync/;
 const NAMES_SRC = /['"`]src/;
@@ -23,4 +26,9 @@ export function scanTests(changed: readonly string[], dir = 'tests/repo'): strin
     .filter((f) => f.endsWith('.test.ts') && ((e2e && f.startsWith('e2e-')) || isScanTest(f, readFileSync(`${dir}/${f}`, 'utf8'))))
     .sort()
     .map((f) => `${dir}/${f}`);
+}
+
+/** The tests/repo guards mq-add would run for these changed files (tools/ci/mq-add-guards-precheck.ts), deleted files included. */
+export function queueGuards(changed: readonly string[], exists: (p: string) => boolean = existsSync, root = '.'): string[] {
+  return guardList(mappedGuards(changed, root)).filter((t) => exists(t));
 }
