@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createPauseDialog, PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { installPresentation } from './presentation';
 
 function fakeGame(available: boolean): { game: never; toggle: ReturnType<typeof vi.fn>; destroy: () => void } {
@@ -28,6 +29,58 @@ describe('installPresentation', () => {
     expect(document.getElementById('fullscreenToggle')).toBeNull();
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF' }));
     expect(g.toggle).toHaveBeenCalledTimes(2);
+  });
+  it('keeps the pause dialog and every other layer over the fight on screen in fullscreen', () => {
+    const host = document.createElement('div');
+    const canvas = document.createElement('canvas');
+    const card = document.createElement('div');
+    host.append(canvas, card);
+    document.body.append(host);
+    let shown: Element | undefined;
+    const scale = {
+      fullscreen: { available: true },
+      fullscreenTarget: null as HTMLElement | null,
+      // As Phaser's getFullscreenTarget: with no target set, the canvas alone is moved into a new wrapper.
+      toggleFullscreen: (): void => {
+        let target: HTMLElement | null = scale.fullscreenTarget;
+        if (!target) {
+          target = document.createElement('div');
+          canvas.before(target);
+          target.append(canvas);
+        }
+        shown = target;
+      },
+    };
+    installPresentation({ events: { once: () => undefined }, scale } as never, host);
+    const pause = createPauseDialog({ onResume: () => undefined });
+    pause.open();
+    const toggle = document.getElementById('fullscreenToggle');
+    toggle?.click();
+    for (const layer of [canvas, card, toggle, document.getElementById(PAUSE_OVERLAY_ID)]) {
+      expect(layer).not.toBeNull();
+      expect(shown?.contains(layer)).toBe(true);
+    }
+    pause.destroy();
+  });
+  it('leaves fullscreen when the fight is torn down, and does nothing to a windowed page', () => {
+    const exit = vi.fn(() => Promise.resolve());
+    let element: Element | null = null;
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: exit });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => element });
+    try {
+      const windowed = fakeGame(true);
+      installPresentation(windowed.game, document.body);
+      windowed.destroy();
+      expect(exit).not.toHaveBeenCalled();
+      const full = fakeGame(true);
+      installPresentation(full.game, document.body);
+      element = document.documentElement;
+      full.destroy();
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(document, 'exitFullscreen');
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
   });
   it('adds nothing without fullscreen support, and no rotate overlay ever', () => {
     installPresentation(fakeGame(false).game, document.body);
