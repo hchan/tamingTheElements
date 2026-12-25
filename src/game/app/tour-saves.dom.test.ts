@@ -89,6 +89,14 @@ describe('World Tour save problems', () => {
     expect(note()).toBe(TOUR_UNREADABLE);
   });
 
+  it('replaces the unreadable note when another tab writes a run, so a pick is not invited to overwrite it', () => {
+    mount(storage('junk'));
+    expect(note()).toBe(TOUR_UNREADABLE);
+    otherTab(TOUR_KEY);
+    expect(note()).toBe(TOUR_OTHER_TAB);
+    expect(document.querySelectorAll(`#${TOUR_NOTE_ID}`)).toHaveLength(1);
+  });
+
   it('warns when another tab changes the run, only for the tour key and only while mounted', () => {
     const screen = mount(storage(serializeRun(RUN)));
     otherTab('tte.survivalBest');

@@ -12,9 +12,13 @@ export const TOUR_TITLE_NOT_SAVED = 'Your World Tour win could not be added to y
 /** Views that are being played, not read: a note would move what the player is aiming at. */
 const PLAY_VIEWS = ['battle', 'bonusStage'];
 
-/** Puts a note under the card's heading; a card that already has one keeps it. */
+/** Puts a note under the card's heading; a card that already has one gets the new words. */
 export function addTourNote(card: HTMLElement, text: string): void {
-  if (card.querySelector(`#${TOUR_NOTE_ID}`)) return;
+  const old = card.querySelector(`#${TOUR_NOTE_ID}`);
+  if (old) {
+    old.textContent = text;
+    return;
+  }
   const note = el('p', undefined, text);
   note.id = TOUR_NOTE_ID;
   note.setAttribute('role', 'alert');
