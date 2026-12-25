@@ -18,7 +18,7 @@ function defence(localTwo: boolean): { said: Announcement[]; healed: boolean[]; 
   const s = fakeScene();
   if (localTwo) s.reg.set(LOCAL_TWO_KEY, true);
   const healed: boolean[] = [];
-  (s.scene as unknown as { audio: unknown }).audio = { healed: (mine: boolean) => healed.push(mine) };
+  (s.scene as unknown as { audio: unknown }).audio = { audio: { healed: (mine: boolean) => healed.push(mine) } };
   const said: Announcement[] = [];
   const feed = mountDefenceView(s.scene, w.view, (l) => said.push(l), () => ({ reduceMotion: false, highContrast: false }), w.fighters);
   const hp = (a: number, b: number): void => {

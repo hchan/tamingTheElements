@@ -120,7 +120,8 @@ export class KeyboardAgent implements Agent {
   handle(input: KeyInput): void {
     const r = reduceKey(this.state, input, this.bindings, this.cheatsEnabled);
     // OS key repeat is not a press: it must not re-latch a swap (or any tap) while the key is held.
-    if (input.type === 'down' && r.effect === undefined && !input.repeat) this.tapped.add(input.code);
+    // Only a key the state took: a browser shortcut (Ctrl+S) is not a press.
+    if (input.type === 'down' && r.state.held.has(input.code) && !input.repeat) this.tapped.add(input.code);
     if (input.type === 'blur') {
       this.tapped = new Set();
       this.swapLatched = 0;

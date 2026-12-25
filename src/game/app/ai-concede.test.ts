@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
 vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
 vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: () => undefined }));
-import type { RenderView } from '@core/index';
+import { TICK_MS, type RenderView } from '@core/index';
 import { DEFAULT_PICK } from './arcade-pick';
 import { arcadeLaunch, type ArcadeResult } from './arcade-setup';
 import {
@@ -83,17 +83,22 @@ describe('createConcedeWatch', () => {
 });
 
 type Tick = (t: number, d: number) => void;
-function scene(): { events: Parameters<typeof mountAiConcede>[0]; frame: (d: number) => void; ticks: () => number } {
+/** The sim tick the stub view reports: `frame` advances it with the frame time, `idle` does not (a held sim). */
+let simTick = 0;
+function scene(): { events: Parameters<typeof mountAiConcede>[0]; frame: (d: number) => void; idle: (d: number) => void; ticks: () => number } {
   const fns = new Set<Tick>();
+  const run = (d: number): void => { for (const f of [...fns]) f(0, d); };
   return {
     events: { on: (_e, f) => fns.add(f), off: (_e, f) => fns.delete(f), once: () => undefined },
-    frame: (d) => { for (const f of [...fns]) f(0, d); },
+    frame: (d) => { simTick += d / TICK_MS; run(d); },
+    idle: run,
     ticks: () => fns.size,
   };
 }
 /** Deciding round (team 0 on match point); AI (team 1) at 5 %, foe at 90 %. */
 function view(aiHp = 5): RenderView {
   return {
+    get tick() { return simTick; },
     arcade: () => ({ round: 3, sudden: false, roundsWon: [1, 0] }),
     forEachCharacter: (fn: (c: unknown) => void) => { fn({ team: 1, hp: aiHp, maxHp: 100, flags: 0 }); fn({ team: 0, hp: 90, maxHp: 100, flags: 0 }); },
   } as unknown as RenderView;
@@ -111,6 +116,16 @@ describe('mountAiConcede', () => {
     s.frame(2000);
     expect(onConcede).toHaveBeenCalledTimes(1);
     expect(s.ticks()).toBe(0);
+  });
+  it('does not count time while the sim is held (the pause dialog is up and frames keep coming)', () => {
+    const s = scene();
+    const onConcede = vi.fn();
+    mountAiConcede(s.events, view(), onConcede);
+    s.frame(1000);
+    for (let i = 0; i < 60; i++) s.idle(1000);
+    expect(onConcede).not.toHaveBeenCalled();
+    s.frame(CONCEDE_HOLD_MS);
+    expect(onConcede).toHaveBeenCalledTimes(1);
   });
   it('does not concede when the AI is healthy', () => {
     const s = scene();

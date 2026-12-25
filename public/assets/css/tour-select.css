@@ -248,9 +248,6 @@
   #tourStage #tourPins li { aspect-ratio: auto; min-height: 40px; min-width: 0; }
   #tourStage.tsGrim h1.heading { line-height: 1.25; padding-top: 0.25em; }
 }
-@media (prefers-reduced-motion: reduce) {
-  #tourStage #tourPins li[data-state='current'] { animation: none; box-shadow: 0 0 0.9em #ffe48a; }
-}
 html[data-reduce-motion='true'] #tourStage #tourPins li[data-state='current'] { animation: none; box-shadow: 0 0 0.9em #ffe48a; }
 
 /* High contrast: no grading, plain black and white, thick borders. */

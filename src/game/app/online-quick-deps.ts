@@ -5,6 +5,7 @@ import type { LobbyDeps } from './online-lobby';
 import { ensureDisplayName, type NameStorage } from './display-name';
 import { OnlineClient } from '../net/ws/online-client';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
+import { readDeployedSim } from './online-stale-build';
 
 export interface QuickDeps {
   readonly client: () => OnlineClient;
@@ -22,6 +23,8 @@ export interface QuickDeps {
   readonly liveLobby?: { readonly name: () => string };
   /** Where the editable display name is saved; absent = no name field on the screen. */
   readonly nameStorage?: NameStorage;
+  /** The sim version of the build the site serves now (online-stale-build.ts); absent = never checked. */
+  readonly deployedSim?: () => Promise<number | undefined>;
 }
 
 export function browserDeps(): QuickDeps {
@@ -49,6 +52,7 @@ export function browserDeps(): QuickDeps {
     },
     storage: safeStorage(),
     nameStorage: safeStorage(),
+    deployedSim: () => readDeployedSim((u, i) => fetch(u, i), import.meta.env.BASE_URL),
     liveLobby: { name: () => ensureDisplayName(safeStorage(), (n) => Math.floor(Math.random() * n)) },
   };
 }

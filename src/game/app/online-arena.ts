@@ -8,6 +8,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { mountArenaPan } from '../fx/arena-pan';
 import { mountAimIndicator } from '../fx/aim-view';
 import { parseMatchTicks } from './online-arena-matchticks';
+import { mountBattleSound } from './battle-sound';
 
 /**
  * Starts the arena of an online quick match inside `node` (it began as a copy of the launch block of the retired peer-to-peer screen): dev hooks (`?ff=netbot`, `?netsim=`, `?matchticks=`), touch overlays, the panning view and the
@@ -70,6 +71,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       watchTouch(buttons, v);
       mountAimIndicator(arena, v, alpha);
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
+      mountBattleSound(arena, v); // the synth cues a local fight has
     },
     onEnd: o.onEnd,
     net: {
