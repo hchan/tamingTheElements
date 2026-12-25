@@ -9,6 +9,8 @@ export const DEFAULT_RESTING_SEC = 3600;
 export type OnlineFailure =
   | { readonly kind: 'not-configured' }
   | { readonly kind: 'network' }
+  /** The redial got through but the service no longer had the match (WELCOME `resumed = 0` during one). */
+  | { readonly kind: 'match-lost' }
   | { readonly kind: 'update-needed' }
   | { readonly kind: 'bad-response' }
   /** The link kept dropping without a close frame (close 1006 repeated) and the reconnect budget ran out. */

@@ -38,12 +38,18 @@ describe('online quick match model', () => {
     expect(waitText(125)).toBe('Looking for an opponent... 2:05');
   });
 
+  it('shows no time when the service does not know the wait (0xFFFF)', () => {
+    expect(waitText(0xfffe)).toBe('Looking for an opponent... 1092:14');
+    expect(waitText(0xffff)).toBe('Looking for an opponent...');
+  });
+
   it('maps failures to a state and words', () => {
     const server = (code: number): OnlineFailure => ({ kind: 'server', code, retryAfterSec: 0, status: 0 });
     expect(failureView({ kind: 'update-needed' }).state).toBe('update');
     expect(failureView(server(10)).state).toBe('update');
-    expect(failureView(server(5))).toEqual({ state: 'busy', text: BUSY_TEXT });
-    expect(failureView(server(8)).state).toBe('busy');
+    // One code for both "you are already queued or playing" and "the queue is full": the words must be true of each.
+    expect(failureView(server(5))).toEqual({ state: 'busy', text: 'The queue is full, or you are already waiting or playing. Try again in a minute.' });
+    expect(failureView(server(8))).toEqual({ state: 'busy', text: BUSY_TEXT });
     expect(failureView(server(6))).toEqual({ state: 'failed', text: GENERIC_TEXT });
     expect(failureView(server(7)).text).toBe(GENERIC_TEXT);
     expect(failureView({ kind: 'resting', retryAfterSec: 0 }).text).toContain('about 1 h');
@@ -54,7 +60,7 @@ describe('online quick match model', () => {
 
   it('never shows forbidden words for any failure, server code or state text', () => {
     const fs: OnlineFailure[] = [
-      { kind: 'not-configured' }, { kind: 'network' }, { kind: 'update-needed' }, { kind: 'bad-response' },
+      { kind: 'not-configured' }, { kind: 'network' }, { kind: 'match-lost' }, { kind: 'update-needed' }, { kind: 'bad-response' },
       { kind: 'resting', retryAfterSec: 0 }, { kind: 'resting', retryAfterSec: 90 },
     ];
     for (let code = 0; code <= 14; code++) fs.push({ kind: 'server', code, retryAfterSec: 0, status: 0 });

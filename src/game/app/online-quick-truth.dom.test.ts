@@ -133,3 +133,33 @@ describe('Your name when storage refuses writes', () => {
     done(r);
   });
 });
+
+describe('a redial that reaches the service but cannot resume the match', () => {
+  it('does not claim the service could not be reached', async () => {
+    const r = rig();
+    const [a] = await play(r);
+    r.h.svc.resumeSessions = false;
+    (r.h.svc.sockets[0] as TestWs).drop(1006);
+    await run(r, 5000);
+    expect(say(a)).toBe('Reconnected, but the match could not be resumed. Try again to find a new one.');
+    expect(shown(a, 'quickRetry')).toBe(true);
+    const sockets = r.h.svc.sockets.length;
+    click(a, 'quickRetry');
+    await run(r, 200);
+    expect(r.h.svc.sockets.length).toBe(sockets + 1); // the old connection was closed: Try again starts over
+    done(r);
+  });
+});
+
+describe('a queue time the service does not know', () => {
+  it('shows no number', async () => {
+    const r = rig();
+    const a = r.mount();
+    click(a, 'quickFind');
+    await run(r, 100);
+    (r.h.svc.sockets[0] as TestWs).serve(Uint8Array.of(0x12, 0xff, 0xff));
+    await run(r, 100);
+    expect(say(a)).toBe('Looking for an opponent...');
+    done(r);
+  });
+});
