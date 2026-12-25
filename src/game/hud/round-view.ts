@@ -14,7 +14,7 @@ import {
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
 import { onSceneEnd } from '../views/scene-end';
-import { eventsFor, localSideOf, pairFor } from '../platform/local-side';
+import { eventsFor, localSideOf, localTwoOf, pairFor } from '../platform/local-side';
 import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
@@ -324,7 +324,7 @@ export function mountRoundView(
       Object.assign(banner, { main, sub, from, until, reduced: prefs().reduceMotion, hc: prefs().highContrast });
     },
     say,
-  }, () => view.arcade()?.sudden === true, () => results.result.detail());
+  }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena));
   const a = view.arcade();
   if (a) announcer.sync(fromSide(a), view.tick);
 

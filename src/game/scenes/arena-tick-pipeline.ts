@@ -22,6 +22,8 @@ export interface TickPipelineHost {
   swapNotice: () => SwapFeedback | undefined;
   /** The local lockstep side (online guest is 1); absent means 0. */
   side?: () => 0 | 1;
+  /** Two players at one screen; absent means no. */
+  localTwo?: () => boolean;
   audio: () => ArenaAudio | undefined;
   announcer: () => Announcer | undefined;
   rounds: () => EventSink | undefined;
@@ -63,7 +65,7 @@ export class TickPipeline {
       // The match end cue is picked by winner 0, so the audio hears the events from the local side.
       h.audio()?.audio.consume(eventsFor(events, side));
       playCasts(this.casts, h.audio(), h.view());
-      announceEvents(h.announcer(), h.world(), events, side);
+      announceEvents(h.announcer(), h.world(), events, side, h.localTwo?.() ?? false);
     }
     h.rounds()?.(events);
     h.terrain()?.(events);

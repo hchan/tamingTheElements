@@ -56,7 +56,9 @@ describe('slotTip', () => {
     expect(slotTip({ kind: 'super', cmd: 0 })).toEqual({ title: 'Super', text: COMMON_EFFECT.super });
     expect(slotTip({ kind: 'guard', cmd: 0 })).toEqual({ title: 'Guard', text: COMMON_EFFECT.guard });
     expect(slotTip({ kind: 'dash', cmd: 0 })).toEqual({ title: 'Dash', text: COMMON_EFFECT.dash });
-    expect(slotTip({ kind: 'weather', cmd: 0 })).toEqual({ title: 'Weather', text: COMMON_EFFECT.weather });
+    // Help's sentence points at its weather cards; a fight has none.
+    expect(slotTip({ kind: 'weather', cmd: 0 })).toEqual({ title: 'Weather', text: 'Needs a full weather charge. Calls the weather of your element for the whole stage.' });
+    expect(COMMON_EFFECT.weather).toContain('See the weather cards below.');
     expect(slotTip({ kind: 'charge', cmd: 0 })).toEqual({ title: 'Charge', text: COMMON_EFFECT.charge });
     expect(slotTip({ kind: 'cleanse', cmd: 0 })).toEqual({ title: 'Cleanse', text: COMMON_EFFECT.cleanse });
   });

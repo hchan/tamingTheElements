@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
-import { LOCAL_SIDE_KEY, eventsFor, localSideOf, teamFor } from './local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY, eventsFor, localSideOf, localTwoOf, teamFor } from './local-side';
 
 /** Built here, not with the a11y kit: src/game/platform (tests too) may import only core and itself. */
 const ev = (kind: SimEvent['kind'], fields: Partial<SimEvent> = {}): SimEvent => ({ kind, tick: 1, sourceId: 0, ...fields }) as SimEvent;
@@ -28,5 +28,13 @@ describe('local side', () => {
     expect(out[1]).toMatchObject({ team: 1, sourceId: 0 });
     expect(out[2]).toEqual(events[2]);
     expect(events[0]).toMatchObject({ winner: 1, won0: 1, won1: 2 });
+  });
+});
+
+describe('local two-player', () => {
+  it('is false unless it was published', () => {
+    expect(localTwoOf({})).toBe(false);
+    expect(localTwoOf({ registry: { get: () => undefined } })).toBe(false);
+    expect(localTwoOf({ registry: { get: (k: string) => k === LOCAL_TWO_KEY } })).toBe(true);
   });
 });

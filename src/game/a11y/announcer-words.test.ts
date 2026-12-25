@@ -1,7 +1,7 @@
 import { METER_BARS, SimEventKind, StatusId, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { ev } from './a11y-event-kit';
-import { announcementsFor, LOW_HEALTH, MATCH_START, tagNotReady } from './announcer';
+import { announcementsFor, LOW_HEALTH, MATCH_START, MATCH_START_ONLINE, tagNotReady } from './announcer';
 
 // Mirrors src/ui/forbidden-words-testkit (src/game may not import src/ui: game-layering): CLAUDE.md "Player-facing words".
 const FORBIDDEN_WORDS_RE = /\b(classic|arcade|ruleset|capture)\b/i;
@@ -46,5 +46,12 @@ describe('announcer texts carry no banned player words', () => {
       expect(t, t).not.toMatch(FORBIDDEN_WORDS_RE);
       expect(t, t).not.toMatch(/undefined|NaN/);
     }
+  });
+});
+
+describe('the match start line', () => {
+  it('names the pause key only where a match can be paused', () => {
+    expect(MATCH_START.text).toBe('Match started. Press Shift P to pause.');
+    expect(MATCH_START_ONLINE.text).toBe('Match started.');
   });
 });
