@@ -31,4 +31,13 @@ describe('tutorial setup', () => {
     const launch = tutorialLaunch(1, 'fire', { onResult: () => undefined });
     expect(launch.enemy).toBe(IDLE_AGENT);
   });
+  // "Give up" there only restarted the lesson fight, and did nothing once the lessons were done.
+  it('a lesson and a hero drill offer no Give up in the pause menu; Restart stays', () => {
+    const onRestart = (): void => undefined;
+    for (const scene of ['fire', { hero: 'curomo', foe: 'fiara', stage: 'water' }] as const) {
+      const launch = tutorialLaunch(1, scene, { onRestart, onResult: () => undefined });
+      expect(launch.onConcede).toBeUndefined();
+      expect(launch.onRestart).toBe(onRestart);
+    }
+  });
 });
