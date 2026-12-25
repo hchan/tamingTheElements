@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { START, collectErrors, goToHash, newGameToGarrison, startBattle, waitForRoute } from './parity/helpers';
+import { START, characters, collectErrors, goToHash, newGameToGarrison, startBattle, waitForRoute } from './parity/helpers';
 import { frames, waitFor, waitForArena } from './support/wait';
 
 // TEMPORARY (fight-screen-moves-1224): every arena screen reached from another one in the same tab. Deleted before the final check.
@@ -23,6 +23,7 @@ const SNAP = `(() => {
   };
 })()`;
 
+interface Text { text: string; x: number; y: number; w: number; h: number }
 interface Snap { canvases: string[]; menu: string[]; dialogs: string[]; pause: number; pauseBtn: number; cards: number; tick: number }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -196,5 +197,34 @@ test('quick second moves while an arena is still loading', async ({ page }) => {
   await goToHash(page, '#main');
   await calm(page, '29-main-after-all');
   expect(await page.evaluate<number>(`window.__TTE__.listeners()`), 'listeners left').toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('one-player round card with a fourth line ends above the action bar titles', async ({ page }) => {
+  test.setTimeout(150_000);
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#versus`);
+  await page.getByLabel('Your race').selectOption('sindarosa');
+  await page.getByLabel('AI race').selectOption('pax');
+  await versusFight(page);
+  await waitForArena(page);
+  await page.evaluate(`window.__TTE__.arena.step(91)`);
+  const [me] = await characters(page, 0);
+  const [foe] = await characters(page, 1);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(me?.id)}, 300, 360, 0); a.place(${String(foe?.id)}, 900, 360, 4); a.setMeter(0, 1000); a.setHp(${String(foe?.id)}, 1); a.step(1, [${String(1 << 13)}, 0]); })()`);
+  let texts: Text[] = [];
+  for (let i = 0; i < 60 && !texts.some((t) => t.text.includes('SUPERS')); i++) {
+    await page.evaluate(`window.__TTE__.arena.step(10)`);
+    texts = await page.evaluate<Text[]>(`window.__TTE__.arena.hudTextSizes()`);
+  }
+  await page.evaluate(`window.__TTE__.arena.step(20)`);
+  await shot(page, '30-one-player-round-card');
+  texts = await page.evaluate<Text[]>(`window.__TTE__.arena.hudTextSizes()`);
+  console.log(`TEXTS ${JSON.stringify(texts)}`);
+  const body = texts.find((t) => t.text.includes('SUPERS'));
+  const titles = texts.filter((t) => /^(TEAM|MOVES)/.test(t.text));
+  expect(body, 'card body with a SUPERS line').toBeDefined();
+  expect.soft(body?.text.split('\n'), 'four lines').toHaveLength(4);
+  for (const t of titles) expect.soft((body?.y ?? 0) + (body?.h ?? 0), `card body above ${t.text}`).toBeLessThanOrEqual(t.y);
   expect(errors).toEqual([]);
 });

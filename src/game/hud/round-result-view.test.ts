@@ -82,6 +82,32 @@ describe('round result view', () => {
     expect(spacing).toEqual([0]);
   });
 
+  it('sets a one-player card with a fourth line tighter too, and the next three-line card back', () => {
+    const hud = fakeScene();
+    (hud.scene.scale as unknown as { height: number }).height = 720;
+    const spacing = recordText(hud, 'setLineSpacing');
+    const chars = [{ id: 0, team: 0, hp: 80, maxHp: 100 }, { id: 1, team: 1, hp: 25, maxHp: 100 }];
+    const view = {
+      tick: 100,
+      arcade: () => undefined,
+      forEachCharacter: (visit: (c: unknown) => void) => { for (const c of chars) visit(c); },
+    } as unknown as RenderView;
+    const { result } = mountResultView(hud.scene, view, () => ({ reduceMotion: true }));
+    result.consume([
+      ev(SimEventKind.hitConfirmed, 100, { target: 1, amount: 75, combo: 3 }),
+      ev(SimEventKind.superStarted, 100, { caster: 0 }),
+      ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 }),
+    ]);
+    result.state();
+    expect(result.state().lines).toHaveLength(4);
+    expect(result.state().lines[3]).toBe('SUPERS 1');
+    expect(spacing).toEqual([0]);
+    result.consume([ev(SimEventKind.roundStarted, 200), ev(SimEventKind.roundEnded, 200, { winner: 0, won0: 2, won1: 0 })]);
+    result.state();
+    expect(result.state().lines.length).toBeLessThan(4);
+    expect(spacing).toEqual([0, 6]);
+  });
+
   it('tells the shared registry while the card is up, so overlapping strips can step aside', () => {
     const s = setup();
     const up = (): unknown => s.hud.scene.registry.get('tte.resultUp');
