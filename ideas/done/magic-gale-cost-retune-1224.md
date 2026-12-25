@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 class: balance
 added: 2026-12-24
 priority: high
@@ -23,4 +23,9 @@ With `withMagic` on, 2v2 balance fails its rule: Lavax +6.2 pp, Treenoc -5.4 pp 
 ## Progress
 
 - DONE slice: data, HUD orb count, tests and docs.
-- OPEN slice: measure 2v2 with magic on against off (coordinator).
+- DONE slice: measured 2v2 and 1v1 with magic on against off, GO on 2026-12-25 (`ideas/done/magic-measure-golive-1224.md`).
+
+## Outcome
+
+Shipped dark with Gale at one orb. With the Cleanse fix the 2v2 rule passes on the average of two seed bases (Lavax +3.7 pp, Treenoc -2.7 pp).
+Test: `src/core/sim/systems/arcade/magic-spells.test.ts`.

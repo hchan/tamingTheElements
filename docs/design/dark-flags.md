@@ -44,7 +44,7 @@ One switch for the whole magic system. It sets the `withMagic` sim flag in the A
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
-| `MAGIC_ENABLED` | `src/core/data/arcade-magic.ts` | [archon-magic-resource](../../ideas/brainstorm/archon-magic-resource.md) | Needs a fresh run (the last 1v1 run predates the Stoneskin and Ember retunes; [magic-measure-golive-1224](../../ideas/brainstorm/magic-measure-golive-1224.md)) | [magic-live-switch-1224](../../ideas/done/magic-live-switch-1224.md) | Bar locks, spell names, refusal lines, Help guide and the measurement; then flip, SIM bump, goldens ([magic-m11-flip-1224](../../ideas/brainstorm/magic-m11-flip-1224.md)) |
+| `MAGIC_ENABLED` | `src/core/data/arcade-magic.ts` | [archon-magic-resource](../../ideas/brainstorm/archon-magic-resource.md) | GO 2026-12-25, 2v2 and 1v1 ([magic-measure-golive-1224](../../ideas/done/magic-measure-golive-1224.md)) | [magic-live-switch-1224](../../ideas/done/magic-live-switch-1224.md) | Bar locks, spell names, refusal lines, Help guide and the measurement; then flip, SIM bump, goldens ([magic-m11-flip-1224](../../ideas/brainstorm/magic-m11-flip-1224.md)) |
 
 ## Stun and Snag streak levers (all parked)
 
