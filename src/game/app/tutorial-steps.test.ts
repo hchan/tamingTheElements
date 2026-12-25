@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterId, getCharacter, heroStyleOf } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
-import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, tutorialSteps, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, TRAP_HIT_ABILITY, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
@@ -17,7 +17,7 @@ describe('tutorial steps', () => {
   });
 
   it('points the slot lessons at a slot and leaves the arena lessons alone', () => {
-    expect(TUTORIAL_STEPS.map((s) => s.target?.kind ?? null)).toEqual(['ability', null, 'super', null, 'weather', 'cleanse', 'guard', null, null, null, null]);
+    expect(TUTORIAL_STEPS.map((s) => s.target?.kind ?? null)).toEqual(['ability', 'trap', 'super', null, 'weather', 'cleanse', 'guard', null, null, null, null]);
   });
 
   it('fights each patch lesson with a hero of the stage element (the rock lesson with a non-earth hero)', () => {
@@ -99,7 +99,7 @@ describe('tutorial steps', () => {
     expect(ARCADE_RACES).toContain(characterId(TUTORIAL_FOE));
   });
 
-  it('walks the lessons: a hit, a different ability, a super, then the element hits', () => {
+  it('walks the lessons: a hit, the trap burst, a super, then the element hits', () => {
     let p = initialProgress();
     p = advance(p, SUPER);
     expect(currentStep(p)?.id).toBe('attack');
@@ -108,6 +108,8 @@ describe('tutorial steps', () => {
     p = advance(p, hit(3));
     expect(currentStep(p)?.id).toBe('ability');
     p = advance(p, hit(4));
+    expect(currentStep(p)?.id).toBe('ability');
+    p = advance(p, hit(TRAP_HIT_ABILITY));
     expect(currentStep(p)?.id).toBe('super');
     p = advance(p, hit(4));
     expect(currentStep(p)?.id).toBe('super');
@@ -125,14 +127,13 @@ describe('tutorial steps', () => {
 
 describe('Lesson 2 prompt keys', () => {
   const lesson2 = (s: readonly { id: string; prompt: string }[]): string => s.find((x) => x.id === 'ability')?.prompt ?? '';
-  it('asks for the other of the two attacks: the lesson hero is ranged, so Charge does nothing and no ring is drawn', () => {
+  it('names the trap and its key: the lesson hero is ranged and her other ability box is a heal', () => {
     expect(heroStyleOf(characterId(TUTORIAL_SCENES.fire.hero))).toBe('ranged');
     const p = lesson2(TUTORIAL_STEPS);
-    expect(p).toBe('Use a different attack from the one you just landed, and land it too: your two attacks are on 1 and 2.');
-    expect(p).not.toMatch(/charge|ring|walk up/i);
+    expect(p).toBe('Now press the highlighted slot, Ember Flutter on 3. It costs a little health, flies at the foe and bursts. If it fades before it arrives, move closer and try again.');
   });
   it('shows the rebound keys', () => {
-    const p = lesson2(tutorialSteps(rebind(rebind(DEFAULT_BINDINGS, 'slot1', ['KeyJ']), 'slot2', ['KeyK'])));
-    expect(p).toContain('your two attacks are on J and K.');
+    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'trap', ['KeyJ'])));
+    expect(p).toContain('Ember Flutter on J.');
   });
 });

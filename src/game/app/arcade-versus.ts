@@ -117,7 +117,8 @@ function battleLaunch(
 /** First-run hint and touch buttons on top of a freshly created battle host. */
 function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
+  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
+  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
   if (firstRun) host.append(firstRun);
   host.append(...inVisualOrder(buttons));
 }
@@ -168,14 +169,15 @@ function buildBattle(
 ): void {
   // Inside the chain so a throwing clock reaches the error screen.
   const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
-  const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+  const team = pick.partner2 ? 3 : pick.partner ? 2 : 1;
+  const buttons = touchButtons(team, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
   const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
   const host = el('div');
   host.id = 'game';
   battle.replaceChildren(host);
   const game = createGame(host, launch);
   hooks.onGame(game);
-  if (pick.local) host.append(keysHint());
+  if (pick.local) host.append(keysHint(undefined, team));
   if (canJoinIn(pick) && seed === undefined) hooks.onHost(host, matchSeed);
   appendBattleExtras(host, game, pick, buttons);
 }
