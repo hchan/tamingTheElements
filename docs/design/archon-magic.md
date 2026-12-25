@@ -1,14 +1,14 @@
 # Archon magic resource (slow-regen pool for utility spells): design
 
-Status: design decided 2026-12-14 (owner delegated design decisions); slice M2a built (SIM_VERSION 168): the dark `withMagic` flag and `ArcadeT.magic` exist, nothing reads or writes magic yet. Idea:
+Status: live since SIM_VERSION 181 (2026-12-25): `MAGIC_ENABLED` is true, so production Arcade matches set `withMagic`; players see the pool as "orbs". Design decided 2026-12-14 (owner delegated design decisions); slice M2a built the dark `withMagic` flag first (SIM_VERSION 168). The slice list below is the build plan as it was written. Idea:
 `ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/done/archon-freeze-heal-remove.md`,
 `ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
-All numbers are estimates until the M10 measurement.
+The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/magic-measure-golive-1224.md`; AI fights, 3v3 not measured); the live values are in `src/core/data/arcade-magic.ts`.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 180 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix, so the magic go-live below takes the next free version).
+- SIM_VERSION is 181 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
@@ -94,7 +94,7 @@ All numbers are estimates until the M10 measurement.
   hashes and the header move; `balance:compare` +0.0 pp for all heroes (re-record baselines only for a header).
 - M2b..M9: behaviour changes only under `withMagic`, which no launcher, golden or baseline sets yet: no bump, existing
   fixtures untouched (golden suite green proves it). M9 ADDS a new golden at 166.
-- M11 go-live: SIM_VERSION 167, reason "magic go-live: production Arcade sets withMagic; balance measured GO first
+- M11 go-live (done at SIM_VERSION 181, not 167 as planned): reason "magic go-live: production Arcade sets withMagic; balance measured GO first
   (M10 note)". `record-golden.ts` production-like sets and `run-match-sim.ts` add `withMagic`, so those Arcade goldens
   and the Arcade baselines (1v1, full roster, 2v2) are re-recorded; hand-authored goldens keep their own flags.
 - GO bar for M10 (repo precedent): 1v1 and 2v2 64-seed, no hero beyond 5.0 pp; otherwise tune `MAGIC_SPELLS` (data,

@@ -32,11 +32,11 @@ jobs:
       # fun bands. Neither fails the job until WP-arcade-gates-tight agrees the bands; the reports are uploaded.
       - name: Arcade balance compare (report only)
         continue-on-error: true
-        run: corepack pnpm balance:compare --ruleset arcade --out out/arcade-balance-report.json
+        run: corepack pnpm balance:compare --ruleset arcade --seeds 16 --allow-seed-mismatch --out out/arcade-balance-report.json
       # Report only: all 24 heroes (hidden ones included) against the full-roster baseline.
       - name: Arcade full-roster balance compare (report only)
         continue-on-error: true
-        run: corepack pnpm balance:compare --ruleset arcade --roster full --out out/arcade-full-balance-report.json
+        run: corepack pnpm balance:compare --ruleset arcade --seeds 16 --allow-seed-mismatch --roster full --out out/arcade-full-balance-report.json
       - name: Arcade fun report (report only)
         continue-on-error: true
         run: corepack pnpm fun:report --ruleset arcade --all --seeds 8

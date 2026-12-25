@@ -49,7 +49,8 @@ test('sim-driven heal and cleanse show on the benched partner chip, and a same-t
   expect(Number(Object.values(heal)[0]), 'heal number is the HP healed').toBeGreaterThan(0);
 
   // Cleanse + entry boost with a same-tick swap: the partner was benched when it landed, so the chip stays team 0 slot 0.
-  await page.evaluate('window.__TTE__.arena.step(400)');
+  // 500 ticks: the heal spent the round's one orb, and the partner cleanse needs a whole orb again.
+  await page.evaluate('window.__TTE__.arena.step(500)');
   await chord(page, CLEANSE, SWAP2);
   await page.evaluate('window.__TTE__.arena.step(6)');
   await frames(page);

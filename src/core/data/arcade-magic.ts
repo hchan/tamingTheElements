@@ -1,13 +1,13 @@
 /**
- * Arcade magic pool data (design: docs/design/archon-magic.md, slice M1). One pool per team, integers only.
- * Every number is an estimate until the M10 measurement. Nothing in the sim reads this file yet.
+ * Arcade magic pool data (design: docs/design/archon-magic.md). One pool per team, integers only. The numbers
+ * passed the magic-on vs magic-off balance measurement (2026-12-25, ideas/done/magic-measure-golive-1224.md).
  */
 
 /**
  * The one live switch: it sets the `withMagic` sim flag in every production-like match setup (Arcade launch, dev demo,
  * match runner, AI-played Arcade goldens). `DEFAULT_SIM_FLAGS.withMagic` stays false and does not read it.
  */
-export const MAGIC_ENABLED: boolean = false;
+export const MAGIC_ENABLED: boolean = true;
 
 /** Pool cap: 3 orbs. */
 export const MAGIC_MAX = 3000;

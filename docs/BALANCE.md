@@ -41,7 +41,8 @@ The Arcade ruleset ([FUN-DESIGN.md](FUN-DESIGN.md) section 2.13, WP-arcade-numbe
 (`ARCADE_RACE_NUMBERS` in `src/core/sim/arcade-numbers.ts`), tuned on the Arcade round robin; Classic data is untouched.
 
 - `pnpm balance:compare --ruleset arcade` and `pnpm balance:record --ruleset arcade` play `ARCADE_PARAMS` (`tools/sim/balance.ts`):
-  the same 66 pairings x 16 seeds, under `rulesetArcade`, scripted Arcade AI at Normal (`aiLevel` 3) with its personality
+  all 276 pairings of the 24 heroes x 64 seeds (16 until SIM 181: over 368 matches a hero's rate has a standard error near
+  2.6 points, 1.3 at 64), about an hour on the PC in chunks (`--chunk-seeds auto`), under `rulesetArcade`, scripted Arcade AI at Normal (`aiLevel` 3) with its personality
   drawn per match, an 18000-tick tooling cap (`ARCADE_MAX_TICKS`: a best of 3 always ends by its round timers, but three
   long rounds outlast 9000) and the same stalemate rule. Baseline: `tests/fixtures/balance/arcade-baseline.json`, compared
   with the same 5 pp tolerance. The nightly workflow (manual dispatch only since 2026-11-17; run locally) runs it and `pnpm fun:report --ruleset arcade --all --seeds 8` REPORT ONLY

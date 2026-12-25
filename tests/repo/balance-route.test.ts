@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LONG_SEEDS, balanceRoute, fallsBackToMac, stripRouteFlags } from '../../tools/ci/balance-route';
+import { LONG_SEEDS, balanceRoute, fallsBackToMac, pcArgs, stripRouteFlags } from '../../tools/ci/balance-route';
 
 describe('balance route', () => {
   it('keeps short runs on the Mac', () => {
@@ -11,6 +11,8 @@ describe('balance route', () => {
   it('sends long runs to the PC', () => {
     expect(balanceRoute(['--seeds', '32'])).toBe('pc');
     expect(balanceRoute(['--seeds=64'])).toBe('pc');
+    expect(balanceRoute(['--ruleset', 'arcade'])).toBe('pc');
+    expect(balanceRoute(['--ruleset', 'arcade', '--roster', 'full'])).toBe('pc');
     expect(balanceRoute(['--ruleset', 'arcade', '--team-size', '2'])).toBe('pc');
     expect(balanceRoute(['--ruleset', 'arcade', '--team-size', '2', '--seeds-2v2', '4'])).toBe('pc');
   });
@@ -18,6 +20,9 @@ describe('balance route', () => {
     expect(balanceRoute(['--seeds', '64', '--local'])).toBe('mac');
     expect(balanceRoute(['--seeds', '64'], { TTE_BALANCE_LOCAL: '1' })).toBe('mac');
     expect(balanceRoute(['--seeds', '4', '--pc'])).toBe('pc');
+  });
+  it('splits a routed run into jobs, since 64 seeds in one job is refused', () => {
+    expect(pcArgs(['--ruleset', 'arcade'])).toEqual(['--ruleset', 'arcade', '--chunk-seeds', 'auto']);
   });
   it('strips route flags and falls back to the Mac only when the PC did not run', () => {
     expect(stripRouteFlags(['--', '--seeds', '64', '--local', '--pc'])).toEqual(['--seeds', '64']);

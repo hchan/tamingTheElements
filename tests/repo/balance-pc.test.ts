@@ -5,6 +5,9 @@ import { balanceReportFor, baselinePathFor, buildBalanceCommand, runBalancePc, t
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { scratchDir } from './helpers/scratch-root';
 
+/** A tournament short enough for one PC job (the default 64 seeds needs --chunk-seeds). */
+const ONE_JOB = ['--ruleset', 'arcade', '--seeds', '16', '--allow-seed-mismatch'];
+
 let dir: string;
 beforeEach(() => { dir = scratchDir('balance-pc-'); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
@@ -40,7 +43,7 @@ describe('balance:pc', () => {
   });
   it('submits the overrides, and exits 2 without a submit on an unknown one or with --record', async () => {
     const a = mk();
-    await runBalancePc(['--ruleset', 'arcade'], { ...a.d, env: { TTE_AI_KNOBS: 'hyperChain' } });
+    await runBalancePc(ONE_JOB, { ...a.d, env: { TTE_AI_KNOBS: 'hyperChain' } });
     expect(a.cmds[0]).toContain('TTE_AI_KNOBS=');
     for (const [args, env] of [
       [[], { TTE_AI_KNOBS: 'nope; rm x' }], [[], { TTE_SIM_FLAGS: 'nope' }],
@@ -57,9 +60,15 @@ describe('balance:pc', () => {
     expect(baselinePathFor(['--ruleset', 'arcade', '--team-size', '2'])).toContain('2v2');
     expect(baselinePathFor(['--baseline', 'x.json'])).toBe('x.json');
   });
+  it('refuses the default 64-seed tournament as one job and names --chunk-seeds', async () => {
+    const { d, lines, submits } = mk();
+    expect(await runBalancePc(['--ruleset', 'arcade'], d)).toBe(2);
+    expect(submits).toEqual([]);
+    expect(lines.join('')).toContain('--chunk-seeds auto');
+  });
   it('exits 90 on a dirty tree without submitting', async () => {
     const { d, submits } = mk({ dirty: ['src/a.ts'] });
-    expect(await runBalancePc(['--ruleset', 'arcade'], d)).toBe(90);
+    expect(await runBalancePc(ONE_JOB, d)).toBe(90);
     expect(submits).toEqual([]);
   });
   it('exits 94 with no Mac run when the PC is not usable', async () => {
@@ -70,7 +79,7 @@ describe('balance:pc', () => {
   });
   it('exits 94 when the job was not run, and rejects unknown flags and --record with --seeds', async () => {
     const a = mk();
-    expect(await runBalancePc(['--ruleset', 'arcade'], a.d)).toBe(94);
+    expect(await runBalancePc(ONE_JOB, a.d)).toBe(94);
     expect(a.cmds[0]).toContain('--out');
     expect(await runBalancePc(['--bogus'], mk().d)).toBe(2);
     expect(await runBalancePc(['--record', '--seeds', '4'], mk().d)).toBe(2);
@@ -92,19 +101,19 @@ describe('balance:pc', () => {
     it('gives each job its own report file, so one job cannot return another job\'s report', async () => {
       expect(balanceReportFor('a')).not.toBe(balanceReportFor('b'));
       const m = finished(0, [balanceReportFor('u1')]);
-      expect(await runBalancePc(['--ruleset', 'arcade'], m.d)).toBe(0);
+      expect(await runBalancePc(ONE_JOB, m.d)).toBe(0);
       expect(m.cmds[0]).toContain(`--out ${balanceReportFor('u1')}`);
       expect(JSON.parse(readFileSync(saved(), 'utf8'))).toEqual(report);
     });
     it.each([0, 1])('shows no result when a job (exit %i) left only an older run\'s report', async (rc) => {
       const m = finished(rc, ['.scratch/balance/report.json', balanceReportFor('older')]);
-      expect(await runBalancePc(['--ruleset', 'arcade'], m.d)).toBe(1);
+      expect(await runBalancePc(ONE_JOB, m.d)).toBe(1);
       expect(m.lines.join('')).toContain('no report fetched');
       expect(existsSync(saved())).toBe(false);
     });
     it.each([[2, 2], [124, 1], [137, 1]])('shows no result when the job exits %i, even with a report', async (rc, want) => {
       const m = finished(rc, [balanceReportFor('u1')]);
-      expect(await runBalancePc(['--ruleset', 'arcade'], m.d)).toBe(want);
+      expect(await runBalancePc(ONE_JOB, m.d)).toBe(want);
       expect(m.lines.join('')).not.toContain('balance:pc: report ');
       expect(existsSync(saved())).toBe(false);
     });
