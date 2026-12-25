@@ -200,7 +200,7 @@ function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   keys.append(
     keyList('Player 1 keys', 'vsP1', P1_PICK, p1Keys(p1)),
     keyList('Player 2 keys', 'vsP2', P2_PICK, P2_KEYS),
-    el('p', 'vsPads', 'Gamepads work too: the first one connected is Player 1, the second Player 2. A picks, B cancels, Y picks a random hero, Start fights.'),
+    el('p', 'vsPads', 'Gamepads work too: the first one connected is Player 1, the second Player 2. A picks, B cancels, Y picks a random hero, Start fights. LB and RB reach the other choices.'),
   );
   // The summary says so too: the sheet is folded, and a silently dead key looks like a fault.
   if (lost.length > 0) {

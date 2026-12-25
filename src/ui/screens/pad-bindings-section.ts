@@ -12,6 +12,7 @@ import {
   setPadOverrides,
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { claimPad } from '../../game/platform/input/pad-owner';
 import { percentWords } from '../../game/platform/text';
 import { el, statusEl } from '../dom';
 import { bindingTable } from './binding-table';
@@ -238,7 +239,10 @@ export function padBindingsSection(onCaptureStart?: () => void): PadSection {
       finish(btn.id);
     }, POLL_MS);
     window.addEventListener('keydown', onKey, true);
+    // The next pad press is the answer, not a menu move.
+    const releasePad = claimPad();
     stop = () => {
+      releasePad();
       clearInterval(timer);
       window.removeEventListener('keydown', onKey, true);
     };
