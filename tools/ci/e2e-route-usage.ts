@@ -8,6 +8,8 @@ export const USAGE = `usage: pnpm e2e [router flags] [specs] [playwright flags] 
   specs            tests/e2e/x.spec.ts or x.spec.ts:LINE; none = the full suite on the PC
   --repeat-each N  run each test N times (e2e:flake: --repeat N)
   --grep RE, -g RE only matching tests
+  --workers N      also --workers=N and -j N; 1 to 6, default set by the lane (not e2e:flake)
+  --retries N      also --retries=N; 0 to 3. Every router flag with a value takes both forms
   -h, --help       this text; nothing is submitted. Unknown flags are refused (exit 98)
 env: TTE_E2E_SHORT_BUSY_WAIT_SEC  queue wait of a short run before exit 95 (default ${String(SHORT_BUSY_WAIT_SEC)} s)
 exit: 0 pass, 1 tests failed, 93 job lost, 94 PC unreachable, 95 PC busy, 98 refused arguments, 99 tested another sha than HEAD

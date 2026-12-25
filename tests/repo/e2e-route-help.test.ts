@@ -85,7 +85,7 @@ describe('an unknown flag is refused with exit 98, not submitted', () => {
     ['run', '--halp'],
     ['run', '--', '--dry-run'],
     ['run', '-z'],
-    ['run', '--pc-lane=short'],
+    ['run', '--pc-lanes=short'],
     ['run', '--repeat', '3'],
     ['smoke', '--version'],
     ['pages', '--nope=1'],
