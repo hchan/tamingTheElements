@@ -3,6 +3,7 @@ import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
 import { faceUrl } from './hero-panel';
 import { heroSelectBackdrop } from './hero-select-backdrop';
+import { selectValues, type KeptPick } from './kept-pick';
 import { raceLabel, rosterView } from './roster-view';
 import '../styles/tour-pick.css';
 import '../styles/picker-min-text.css';
@@ -244,9 +245,13 @@ export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Yo
 export interface TourPickOptions {
   readonly races: readonly CharacterId[];
   readonly current: readonly [string, string, string];
+  /** The selects in `current` whose hero the player chose; the rest show as suggestions. */
+  readonly mine?: readonly string[];
+  /** Called after every change with the picker as it now stands. */
+  readonly onKeep?: (pick: KeptPick) => void;
   readonly onStart: (v: { hero1: string; hero2: string; hero3: string }) => void;
-  /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty) and all three, to restore them on Back. */
-  readonly onChallenges?: (lead: string, team: TourPickOptions['current']) => void;
+  /** Adds a Challenges button that calls this with the Hero 1 slot's value ('' when empty). */
+  readonly onChallenges?: (lead: string) => void;
 }
 
 const NAMES = ['hero1', 'hero2', 'hero3'] as const;
@@ -288,6 +293,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     fields: () => fields,
     sides: [NAMES, []],
     single: true,
+    ...(o.mine ? { mine: o.mine } : {}),
     rowId: (n) => `tourSlot${String(NAMES.indexOf(n as (typeof NAMES)[number]) + 1)}`,
     changed: () => form.dispatchEvent(new Event('change')),
     fight: () => {
@@ -306,8 +312,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
     const b = el('button', 'menuButton', 'Challenges');
     b.type = 'button';
     b.id = 'tourChallenges';
-    const value = (n: (typeof NAMES)[number]): string => fields[n]?.value ?? '';
-    b.addEventListener('click', () => { challenges(value('hero1'), [value('hero1'), value('hero2'), value('hero3')]); });
+    b.addEventListener('click', () => { challenges(fields['hero1']?.value ?? ''); });
     actions.append(random, start, hint, b, back);
   } else actions.append(random, start, hint, back);
   const scroll = el('div', 'pickScroll');
@@ -328,6 +333,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
   form.addEventListener('change', (e) => {
     if (e.target instanceof HTMLSelectElement) roster.confirm(e.target.name);
     sync();
+    o.onKeep?.({ values: selectValues(form), mine: roster.mine() });
   });
   form.addEventListener('submit', (e) => {
     e.preventDefault();

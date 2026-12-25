@@ -33,11 +33,11 @@ describe('docs/legacy/ARCHIVE.md claims', () => {
     expect(existsSync('tests/legacy/fixtures.test.ts')).toBe(true);
     expect(existsSync('src/testing/legacy/load-legacy.ts')).toBe(true);
   });
-  it('accepted differences U14 and U15 are rows in PARITY.md; END_DELAY_MS is 1200', () => {
+  it('accepted differences U14 and U15 are rows in PARITY.md; END_DELAY_MS is 1600', () => {
     const parity = read('docs/PARITY.md');
     expect(parity).toMatch(/^\| U14 \|/m);
     expect(parity).toMatch(/^\| U15 \|/m);
-    expect(read('src/game/scenes/arena-match-end.ts')).toContain('const END_DELAY_MS = 1200;');
+    expect(read('src/game/scenes/arena-match-end.ts')).toContain('const END_DELAY_MS = 1600;');
   });
   it('the cited PARITY test files exist', () => {
     expect(existsSync('tests/oracle/known-bugs.characterization.test.ts')).toBe(true);

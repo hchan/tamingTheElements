@@ -58,6 +58,8 @@ export interface ResultState {
   readonly compact: boolean;
   /** The short phone layout is the one in use. */
   readonly short: boolean;
+  /** How strongly the card is drawn now: 1 is full strength, 0 is hidden. */
+  readonly alpha: number;
 }
 
 interface ResultView {
@@ -77,10 +79,11 @@ interface CardWindow {
 }
 
 /** The slab's five Phaser objects (made on the first card, reused), their layout and per-frame fade and slide. */
-function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindow): { ensure: () => void; draw: () => void; compact: () => boolean; destroy: () => void } {
+function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindow): { ensure: () => void; draw: () => void; compact: () => boolean; alpha: () => number; destroy: () => void } {
   let parts: { bg: Phaser.GameObjects.Graphics; kicker: Phaser.GameObjects.Text; title: Phaser.GameObjects.Text; head: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | undefined;
   let shown: ResultCard | undefined;
   let compact = false;
+  let alpha = 0;
   /** Slab top and the y offsets of the four texts, for the layout in use. */
   const place = (): { y: number; h: number; kicker: number; title: number; head: number; body: number } =>
     compact
@@ -118,8 +121,8 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     parts.head.setText(c.headline).setColor(BONE);
     // Phone: the two headline stats on one small line (health left, damage), the rest stays in the live region.
     parts.body.setFontSize(compact ? 14 : 17).setText(compact ? c.lines.slice(0, 2).join('    '): c.lines.join('\n')).setColor(BONE);
-    // Two players at one screen keep both action bars under the card: a fourth line at the usual spacing ends behind them.
-    if (localTwoOf(hud)) parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
+    // The action bar titles sit just under the slab: a fourth line at the usual spacing ends below it, behind them.
+    parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
     // Two players' numbers side by side are wider than one's: the slab grows to hold them.
     const w = Math.max(SLAB_W, (parts.body.width || 0) + BODY_PAD);
     parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - w / 2, 0, w, p.h)
@@ -138,11 +141,14 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     }
     for (const o of Object.values(parts)) o.setVisible(on);
     hud.registry.set(RESULT_UP_KEY, on);
+    alpha = 0;
     if (!on) return;
-    const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
+    // The match card (held) comes with the sim's last tick: a fade counted in ticks would stop part-way, so it shows at once.
+    const fadeIn = until === HOLD ? 1 : Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
     const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
     const slide = reduced ? 0 : Math.round((1 - fadeIn) * SLIDE_PX);
     for (const o of Object.values(parts)) o.setAlpha(k);
+    alpha = k;
     const p = place();
     parts.bg.setY(p.y + slide);
     parts.kicker.setY(p.y + p.kicker + slide);
@@ -159,7 +165,7 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     parts = undefined;
     shown = undefined;
   };
-  return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, destroy };
+  return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, alpha: () => alpha, destroy };
 }
 
 /** The local side's fighters' health, for the result card's health percentage. */
@@ -236,7 +242,7 @@ export function mountResultView(
     state(): ResultState {
       draw();
       const on = card !== undefined && view.tick >= from && view.tick < until;
-      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && slab.compact() };
+      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && slab.compact(), alpha: on ? slab.alpha() : 0 };
     },
   };
 
