@@ -43,7 +43,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      expect(p.style.bottom).toBe('34%');
+      expect(p.style.bottom).toBe('40%');
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
@@ -143,6 +143,8 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
       const card = ctx.host.querySelector('#firstRunHint')?.textContent ?? '';
       expect(card).toContain('Dash 7');
       expect(card).not.toContain('Dash L');
+      // Raised clear of Player 2's action bar (tests/repo/first-run-hint-css.test.ts).
+      expect(ctx.host.querySelector('#firstRunHint')?.classList.contains('firstRunTwo')).toBe(true);
     } finally {
       setBindings(DEFAULT_BINDINGS);
       window.localStorage.clear();
@@ -196,6 +198,8 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     await flush();
     lastOpts().onResult(result());
     expect(ctx.host.textContent).toContain('Press to join in');
+    // Beside the winner's picture, not on it.
+    expect(ctx.host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style.left).toBe('2%');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
     expect(ctx.host.textContent).toContain('Pick your hero');
     (ctx.host.querySelector(`#${JOIN_IN_ID} button`) as HTMLElement).click();

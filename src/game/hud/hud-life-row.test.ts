@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { METER_BAR, METER_BARS } from '@core/index';
 import type { ArcadeHudModel } from './arcade-hud';
 import { newHudFlags, type HudFlags } from './hud-ctx';
+import { benchPortraitRect } from './hud-math';
 import { HudLifeRow } from './hud-life-row';
 
 vi.mock('phaser', () => ({ default: {} }));
@@ -108,5 +109,26 @@ describe('HudLifeRow full meter motion', () => {
     const t = row.meterTexts[0] as unknown as FakeText;
     expect(t.text).toBe('SUPER 0%');
     expect(t.color).toBe('#e0d8c6');
+  });
+});
+
+describe('HudLifeRow story labels', () => {
+  it('wraps the words short of the bench picture on each side', () => {
+    const made: { x: number; width: number }[] = [];
+    const scene = {
+      time: { now: 0 },
+      scale: { width: 1280, height: 720, displaySize: { width: 1280, height: 720 } },
+      add: {
+        text: (x: number, _y: number, _s: string, style: { wordWrap?: { width: number } }) => {
+          made.push({ x, width: style.wordWrap?.width ?? Infinity });
+          return fakeText();
+        },
+      },
+    } as unknown as Phaser.Scene;
+    new HudLifeRow(scene, newHudFlags(), () => undefined).createLabels(false);
+    expect(made).toHaveLength(2);
+    made.forEach((t, team) => {
+      expect(t.x + t.width, `side ${String(team)}`).toBeLessThanOrEqual(benchPortraitRect(team, 0).x);
+    });
   });
 });

@@ -16,6 +16,8 @@ import { HUD_TEXT } from './hud-depths';
 /** Hyper meter fill (high contrast: white) and the gap between the meter and its bar-count label. */
 const METER_COLOR = 0x4fc3ff;
 const METER_LABEL_GAP = 8;
+/** Wrap width of the story health words: they start at x 120 (and 760), the bench pictures at x 215 (and 855). */
+const STORY_LABEL_WRAP = 90;
 /** Largest phone boost for the slim Arcade HUD text (life line, SUPER label): about 12 CSS px at 844x390 (qa-r15: was 1.4 and an unboosted SUPER, 6 px), still clear of the bars. */
 const PHONE_ARCADE_BOOST = 1.7;
 /** Canvas width (CSS px of the 1280 box) from which the slim Arcade HUD text needs no boost. */
@@ -45,7 +47,7 @@ export class HudLifeRow {
   /** One text per side next to the bar: health state in words, so it never depends on red versus green. */
   createLabels(arcade: boolean): void {
     const scene = this.scene;
-    // Larger on phones (the canvas is drawn about 0.3x there), wrapped to the free column left of the bench bars, and outlined so it
+    // Larger on phones (the canvas is drawn about 0.3x there), wrapped to the free column left of the bench pictures, and outlined so it
     // reads on bright arenas without touching the bars beside it.
     const boost = arcade ? this.arcadeBoost() : phoneBoost(scene, 2);
     this.labels = TEAMS.map((team) =>
@@ -61,7 +63,7 @@ export class HudLifeRow {
             fontStyle: 'bold',
             stroke: '#0a0806',
             strokeThickness: 2,
-            ...(arcade ? {} : { wordWrap: { width: 150 } }),
+            ...(arcade ? {} : { wordWrap: { width: STORY_LABEL_WRAP } }),
           }),
         )
         .setOrigin(arcade && team === 1 ? 1 : 0, 0)
