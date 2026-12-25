@@ -19,7 +19,7 @@ import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT
 import { groupSlots, readoutTop } from './bar-groups';
 import { publishBar } from './bar-spot';
 import { RESULT_UP_KEY } from './banner-lanes';
-import { twoPlayerStunY } from './swap-notice';
+import { playerLine, twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
@@ -31,6 +31,8 @@ const UNSNAGGABLE = CHARACTERS.find((c) => c.id === 'eternal-void')?.sprite;
 
 /** Scenes that also carry Player 2's readout (local two-player): Player 1's stun line goes above it there. */
 const twoPlayerScenes = new WeakSet<Phaser.Scene>();
+/** Local two-player: Player 2's stun line takes its own row, this far above Player 1's. */
+const STUN_ROW = 46;
 
 /** Phaser renderer for the bar. Call `update()` each frame; clicks go to `emit` as Commands. */
 export class ActionBarView extends ActionBarSlotArt {
@@ -166,7 +168,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.slots = this.mirror ? mirrorSlots(built, readoutTop(extras ? k : undefined)) : grouped ? grouped.slots : built;
     const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
     this.panelTop = top;
-    if (!this.mirror) publishBar(this.scene, this.slots);
+    publishBar(this.scene, this.slots, this.mirror);
     // QA r105 P3: landscape phones name the ability on the Strike circles too (CSS shows the third line only on coarse pointers).
     if (!this.mirror && extras && bar && this.frame % 10 === 1) showStrikeCues(strikeCues(bar.abilities));
     const g = this.gfx;
@@ -194,9 +196,10 @@ export class ActionBarView extends ActionBarSlotArt {
       }
     }
     this.drawHeaders(g, grouped?.headers ?? []);
+    if (!this.mirror) this.drawHint(bar?.tick ?? 0, noSnag);
+    // Player 2's readout says its own fighter's stun too.
+    this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
     if (!this.mirror) {
-      this.drawHint(bar?.tick ?? 0, noSnag);
-      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -312,9 +315,9 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   destroy(): void {
+    publishBar(this.scene, [], this.mirror);
     if (this.mirror) twoPlayerScenes.delete(this.scene);
     else {
-      publishBar(this.scene, []);
       this.scene.input.off('pointerdown', this.onPointer);
       this.scene.input.off('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -408,8 +411,8 @@ export class ActionBarView extends ActionBarSlotArt {
 
   /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
   private drawStun(extras: ArcadeBar | undefined, hasTag: boolean, silence?: string): void {
-    const line = stunLine(extras, hasTag) ?? silence;
-    if (line === undefined) {
+    const said = stunLine(extras, hasTag) ?? silence;
+    if (said === undefined) {
       this.stunText?.setVisible(false);
       return;
     }
@@ -417,8 +420,11 @@ export class ActionBarView extends ActionBarSlotArt {
       0, 0, '',
       crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
     ).setDepth(104).setOrigin(0.5, 1);
-    // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them.
-    const bottom = twoPlayerScenes.has(this.scene) ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) : this.panelTop - 6;
+    // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them,
+    // named, Player 2's on a row of its own.
+    const two = twoPlayerScenes.has(this.scene);
+    const line = two ? playerLine(this.mirror ? 1 : 0, said) : said;
+    const bottom = two ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) - (this.mirror ? STUN_ROW : 0) : this.panelTop - 6;
     this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(bottom)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
   }

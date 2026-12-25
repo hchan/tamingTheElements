@@ -54,8 +54,9 @@ describe('Super ready in the final seconds with two players', () => {
 
 describe('the result card when Player 2 wins', () => {
   const base: ResultInput = {
-    round: 2, winner: 1, won: [0, 2], how: 'ko', perfect: true, healthPct: 0, localTwo: true,
+    round: 2, winner: 1, won: [0, 2], how: 'ko', perfect: true, healthPct: 0,
     tally: { dealt: 10, taken: 100, hits: 1, combo: 1, snags: 0, traps: 0, supers: 0 },
+    player2: { healthPct: 40, tally: { dealt: 100, taken: 10, hits: 12, combo: 3, snags: 0, traps: 0, supers: 0 } },
   };
 
   it('wears the winning colour and calls the knockout perfect', () => {
@@ -64,16 +65,24 @@ describe('the result card when Player 2 wins', () => {
     expect(resultCard({ ...base, round: 0 }).tone).toBe('win');
   });
 
-  it('says on every stat line that the numbers are Player 1\'s', () => {
-    const { lines } = resultCard({ ...base, tally: { ...base.tally, supers: 1 } });
-    expect(lines).toHaveLength(4);
-    for (const line of lines) expect(line).toMatch(/^P1: /);
-    expect(resultCard({ ...base, localTwo: false }).lines.join(' ')).not.toContain('P1');
+  it('gives both players their own numbers, on the card and aloud', () => {
+    const card = resultCard(base);
+    expect(card.lines).toEqual(['HEALTH LEFT  P1 0%  /  P2 40%', 'DAMAGE DEALT  P1 10  /  P2 100', 'COMBO  P1 1 (1 HIT)  /  P2 3 (12 HITS)']);
+    expect(card.detail).toBe('Perfect knockout. Health left: Player 1 0 percent, Player 2 40 percent. Damage dealt: Player 1 10, Player 2 100. Longest combo: Player 1 1, Player 2 3.');
+  });
+
+  it('adds one line of snags, traps and supers, by player, when there were any', () => {
+    const card = resultCard({ ...base, tally: { ...base.tally, supers: 1 }, player2: { healthPct: 40, tally: { ...base.tally, snags: 1, traps: 2, supers: 2 } } });
+    expect(card.lines).toHaveLength(4);
+    expect(card.lines[3]).toBe('SNAGS P1 0 P2 1  /  TRAPS P1 0 P2 2  /  SUPERS P1 1 P2 2');
+    expect(card.detail).toContain('Player 1: 1 super. Player 2: 1 snag, 2 traps sprung, 2 supers.');
   });
 
   it('keeps a draw and the one-player loss as they were', () => {
+    const alone: ResultInput = { ...base, player2: undefined };
     expect(resultCard({ ...base, winner: -1 }).tone).toBe('draw');
-    expect(resultCard({ ...base, localTwo: false })).toMatchObject({ tone: 'lose', headline: 'K.O.' });
+    expect(resultCard(alone)).toMatchObject({ tone: 'lose', headline: 'K.O.' });
+    expect(resultCard(alone).lines.join(' ')).not.toContain('P1');
   });
 });
 

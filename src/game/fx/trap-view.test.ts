@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TRAP_BOX_PX, TrapKind, arcadePlayfield, type RenderArcade, type RenderView } from '@core/index';
 import { fakeScene } from './terrain-view-testkit';
 import { trapLabel } from './trap-fx';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { mountTrapView, trapState } from './trap-view';
 
 const TEXT_W = 120;
@@ -19,9 +19,10 @@ interface FakeText {
 }
 
 /** Mounts the trap view on a fake scene; `traps` is the flat RenderArcade.traps block (stride TRAP_VIEW_STRIDE). */
-function mount(traps: number[], side: 0 | 1 = 0) {
+function mount(traps: number[], side: 0 | 1 = 0, two = false) {
   const arena = fakeScene();
   arena.scene.registry.set(LOCAL_SIDE_KEY, side);
+  arena.scene.registry.set(LOCAL_TWO_KEY, two);
   // The testkit's text fake has no displayWidth or x (its proxy would hand back functions), so give each text real geometry.
   const texts: FakeText[] = [];
   (arena.scene.add as unknown as { text: () => unknown }).text = () => {
@@ -80,6 +81,12 @@ describe('trap view probe', () => {
       return trapState(m.scene)?.map((mk) => [mk.team, mk.label]);
     });
     expect(labels).toEqual([[[1, 'Fire Bomb (arming)']], [[0, 'Foe Fire Bomb (arming)']]]);
+  });
+
+  it('local two-player labels each trap P1 or P2, never "Foe"', () => {
+    const m = mount([...slot(TrapKind.fireBomb, 600, 400, 0, 0, 500), ...slot(TrapKind.fireBomb, 900, 400, 1, 0, 500)], 0, true);
+    m.frame();
+    expect(trapState(m.scene)?.map((mk) => mk.label)).toEqual(['P1 Fire Bomb', 'P2 Fire Bomb']);
   });
 
   // Was trap-art.spec.ts "a trap laid against the left/right wall is not cut off": the drawn extent (decal, ring, label) stays inside 0..1920 while arming and armed.

@@ -1,4 +1,5 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { playerName } from '../platform/local-side';
 import { plural } from '../platform/text';
 import { FreezeRoots } from './freeze-root';
 
@@ -28,7 +29,7 @@ export type Tone = 'win' | 'lose' | 'draw';
 /** How a round ended. */
 export type How = '' | 'ko' | 'double' | 'time';
 
-/** What team 0 did to its foe, and the foe to it, from the events of one round (or of the match). */
+/** What one team (team 0 unless said) did to its foe, and the foe to it, from the events of one round (or of the match). */
 export interface Tally {
   dealt: number;
   taken: number;
@@ -49,7 +50,8 @@ export class ResultTally {
   perfect = false;
   private readonly freezes: FreezeRoots;
 
-  constructor(magic: () => boolean = () => false) {
+  /** `me`: whose numbers these are (two players at one screen have a tally each). */
+  constructor(magic: () => boolean = () => false, private readonly me: 0 | 1 = 0) {
     this.freezes = new FreezeRoots(magic);
   }
 
@@ -67,25 +69,25 @@ export class ResultTally {
     } else if (e.kind === HIT) {
       const amount = Math.max(0, e['amount'] ?? 0);
       const victim = teamOf(e['target'] ?? -1);
-      if (victim === 1) {
+      if (victim === 1 - this.me) {
         this.add((t) => {
           t.dealt += amount;
           t.hits++;
           t.combo = Math.max(t.combo, e['combo'] ?? 0);
         });
-      } else if (victim === 0) {
+      } else if (victim === this.me) {
         this.add((t) => {
           t.taken += amount;
         });
       }
     } else if (e.kind === SNAG) {
       const freeze = this.freezes.record(e, batch);
-      if (!freeze && e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1) this.add((t) => t.snags++);
+      if (!freeze && e['reason'] === SNAG_ROOTED && teamOf(e['id'] ?? -1) === 1 - this.me) this.add((t) => t.snags++);
     } else if (e.kind === TRAP_TRIGGERED) {
       // `team` is the trap owner's; only one that caught a foe counts.
-      if (e['team'] === 0 && e['reason'] === TRAP_OVERLAP) this.add((t) => t.traps++);
+      if (e['team'] === this.me && e['reason'] === TRAP_OVERLAP) this.add((t) => t.traps++);
     } else if (e.kind === SUPER) {
-      if (teamOf(e['caster'] ?? -1) === 0) this.add((t) => t.supers++);
+      if (teamOf(e['caster'] ?? -1) === this.me) this.add((t) => t.supers++);
     }
   }
 
@@ -116,8 +118,11 @@ export interface ResultInput {
   readonly perfect: boolean;
   readonly healthPct: number;
   readonly tally: Tally;
-  /** Two players at one screen: the card names the winner, and the numbers below are Player 1's. */
-  readonly localTwo?: boolean;
+  /**
+   * Two players at one screen: Player 2's numbers (`healthPct` and `tally` above are then Player 1's). The card names the
+   * winner and gives both.
+   */
+  readonly player2?: { readonly healthPct: number; readonly tally: Tally } | undefined;
 }
 
 export interface ResultCard {
@@ -142,9 +147,66 @@ const HOW: Readonly<Record<How, string>> = { '': '', ko: 'K.O.', double: 'DOUBLE
 export const toneOf = (winner: number): Tone => (winner === 0 ? 'win' : winner === 1 ? 'lose' : 'draw');
 
 
+type Side = { readonly healthPct: number; readonly tally: Tally };
+
+const hitsWord = (n: number): string => (n === 1 ? 'HIT' : 'HITS');
+
+/** The kinds counted on the extras line, with their words on the card and aloud. */
+const EXTRAS = [
+  { key: 'snags', label: 'SNAGS', said: (n: number) => plural(n, 'snag') },
+  { key: 'traps', label: 'TRAPS', said: (n: number) => `${plural(n, 'trap')} sprung` },
+  { key: 'supers', label: 'SUPERS', said: (n: number) => plural(n, 'super') },
+] as const;
+
+/** The stat lines and spoken sentences for the one player at this screen. */
+function oneStats({ healthPct: health, tally: t }: Side): { lines: string[]; said: string[] } {
+  const extras = EXTRAS.filter((x) => t[x.key] > 0);
+  const dealt = Math.round(t.dealt);
+  const taken = Math.round(t.taken);
+  return {
+    lines: [
+      `HEALTH LEFT ${String(health)}%`,
+      `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
+      `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${hitsWord(t.hits)}`,
+      ...(extras.length > 0 ? [extras.map((x) => `${x.label} ${String(t[x.key])}`).join('  /  ')] : []),
+    ],
+    said: [
+      `Health left ${String(health)} percent.`,
+      `Dealt ${String(dealt)} damage, took ${String(taken)}.`,
+      `Longest combo ${String(t.combo)}.`,
+      ...extras.map((x) => `${x.said(t[x.key])}.`),
+    ],
+  };
+}
+
+/** The same for two players at one screen: both players' numbers, side by side. What one dealt is what the other took. */
+function twoStats(one: Side, two: Side): { lines: string[]; said: string[] } {
+  const sides = [one, two];
+  const each = (f: (s: Side) => string): string => sides.map((s, n) => `P${String(n + 1)} ${f(s)}`).join('  /  ');
+  const aloud = (f: (s: Side) => string): string => sides.map((s, n) => `${playerName(n)} ${f(s)}`).join(', ');
+  const extras = EXTRAS.filter((x) => sides.some((s) => s.tally[x.key] > 0));
+  return {
+    lines: [
+      `HEALTH LEFT  ${each((s) => `${String(s.healthPct)}%`)}`,
+      `DAMAGE DEALT  ${each((s) => String(Math.round(s.tally.dealt)))}`,
+      `COMBO  ${each((s) => `${String(s.tally.combo)} (${String(s.tally.hits)} ${hitsWord(s.tally.hits)})`)}`,
+      ...(extras.length > 0 ? [extras.map((x) => `${x.label} ${sides.map((s, n) => `P${String(n + 1)} ${String(s.tally[x.key])}`).join(' ')}`).join('  /  ')] : []),
+    ],
+    said: [
+      `Health left: ${aloud((s) => `${String(s.healthPct)} percent`)}.`,
+      `Damage dealt: ${aloud((s) => String(Math.round(s.tally.dealt)))}.`,
+      `Longest combo: ${aloud((s) => String(s.tally.combo))}.`,
+      ...sides.map((s, n) => {
+        const own = EXTRAS.filter((x) => s.tally[x.key] > 0).map((x) => x.said(s.tally[x.key]));
+        return own.length > 0 ? `${playerName(n)}: ${own.join(', ')}.` : '';
+      }),
+    ],
+  };
+}
+
 /** The card for a finished round (`round` > 0) or match (`round` 0). */
 export function resultCard(i: ResultInput): ResultCard {
-  const two = i.localTwo === true;
+  const two = i.player2 !== undefined;
   // Two players at one screen: a player won whoever it was, so the card wears the winning colour.
   const tone = two && i.winner === 1 ? 'win' : toneOf(i.winner);
   const t = i.tally;
@@ -152,31 +214,11 @@ export function resultCard(i: ResultInput): ResultCard {
   const perfect = i.perfect && (i.winner === 0 || (two && i.winner === 1)); // a foe's flawless win is no praise for you
   const how = match ? '' : perfect && i.how === 'ko' ? 'PERFECT K.O.' : HOW[i.how];
   const score = `${match ? 'FINAL ' : ''}ROUNDS ${String(i.won[0])} - ${String(i.won[1])}`;
-  const extras: string[] = [];
-  if (t.snags > 0) extras.push(`SNAGS ${String(t.snags)}`);
-  if (t.traps > 0) extras.push(`TRAPS ${String(t.traps)}`);
-  if (t.supers > 0) extras.push(`SUPERS ${String(t.supers)}`);
-  const dealt = Math.round(t.dealt);
-  const taken = Math.round(t.taken);
   const named = i.winner < 0 ? 'DRAW' : `PLAYER ${String(i.winner + 1)} WINS`;
-  const stats = [
-    `HEALTH LEFT ${String(i.healthPct)}%`,
-    `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
-    `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${t.hits === 1 ? 'HIT' : 'HITS'}`,
-    ...(extras.length > 0 ? [extras.join('  /  ')] : []),
-  ];
-  // Every number is Player 1's: say so on each line, with no extra line on the card.
-  const lines = two ? stats.map((x) => `P1: ${x}`) : stats;
+  const own: Side = { healthPct: i.healthPct, tally: t };
+  const { lines, said } = i.player2 ? twoStats(own, i.player2) : oneStats(own);
   const how_ = match ? '' : i.how === 'ko' ? (perfect ? 'Perfect knockout' : 'Knockout') : i.how === 'double' ? 'Double knockout' : i.how === 'time' ? 'Time over' : '';
-  const detail = [
-    how_ === '' ? '' : `${how_}.`,
-    `${two ? 'Player 1 health' : 'Health'} left ${String(i.healthPct)} percent.`,
-    `Dealt ${String(dealt)} damage, took ${String(taken)}.`,
-    `Longest combo ${String(t.combo)}.`,
-    t.snags > 0 ? `${plural(t.snags, 'snag')}.` : '',
-    t.traps > 0 ? `${plural(t.traps, 'trap')} sprung.` : '',
-    t.supers > 0 ? `${plural(t.supers, 'super')}.` : '',
-  ].filter((x) => x !== '').join(' ');
+  const detail = [how_ === '' ? '' : `${how_}.`, ...said].filter((x) => x !== '').join(' ');
   return {
     tone,
     kicker: match ? 'MATCH' : two ? `ROUND ${String(i.round)}  -  ${score}` : score,

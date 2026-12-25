@@ -18,6 +18,9 @@ export function localTwoOf(scene: { readonly registry?: { get(key: string): unkn
   return scene.registry?.get(LOCAL_TWO_KEY) === true;
 }
 
+/** What a team is called when two players share the screen. */
+export const playerName = (team: number): string => `Player ${String(team + 1)}`;
+
 /** A team (or winner) number seen from `side`: 0 is "mine". Anything but 0 and 1 (a draw's -1) is kept. */
 export function teamFor(team: number, side: 0 | 1): number {
   return side === 1 && (team === 0 || team === 1) ? 1 - team : team;

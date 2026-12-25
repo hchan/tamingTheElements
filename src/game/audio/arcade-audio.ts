@@ -7,6 +7,7 @@ import { createSynth, type SfxContext, type Synth } from './element-sfx';
 import { heroCueOf, playHeroCue, heroResolverOf, type HeroResolver, type HeroView } from './hero-voice';
 import { onSceneEnd } from '../views/scene-end';
 import { FreezeRoots } from '../hud/freeze-root';
+import { localTwoOf } from '../platform/local-side';
 import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, ChimeRippleWatch, Voices, WAVES, pickCues, type CueName, type IsRolling, type IsSuperJump, type Layer, type RippleTrap, type ChimeRingView, chimeRipples } from './arcade-cues';
 
 /**
@@ -175,7 +176,7 @@ function installHoldRise(audio: AudioManager, synth: SynthContext, out: AudioNod
 }
 
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
-export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number, gameClock?: () => RenderView['gameClock'], magic?: () => boolean): () => void {
+export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1, heroes?: HeroResolver, jumping?: IsSuperJump, rolling?: IsRolling, chimeTraps?: () => readonly RippleTrap[] | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number, gameClock?: () => RenderView['gameClock'], magic?: () => boolean, both: () => boolean = () => false): () => void {
   const synth = audio.ctx as unknown as SynthContext;
   const out = synth.createGain();
   out.gain.value = LEVEL;
@@ -186,7 +187,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   let played = 0;
   let cutUntil = 0;
   let nextBeat = 0;
-  const reload = new ReloadChime();
+  // One reload chime per player: Player 2's is armed only when two people share the screen (`both`).
+  const reloads = [new ReloadChime(), new ReloadChime()];
   let lastEventTick = 0;
   const ripple = new ChimeRippleWatch();
   // A Freeze root (magic on) is no rope: its cast has its own cue, so the rope sound stays off its start and end.
@@ -239,19 +241,23 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       }
       // The cut-in freezes the sim longer than the manager's own duck lasts: hold the dip through it.
       if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
-      if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) {
+      const reload = e.kind === ELEMENTAL_CAST && (e['team'] === READY_TEAM || (e['team'] === 1 && both())) ? reloads[e['team']] : undefined;
+      if (reload) {
         // Read by the caster's id: a tag on the cast tick has already changed the active hero.
         if (clock) reload.armAt(clock.elementalReadyAt(e.sourceId));
         else reload.arm(e['element'] ?? 0, e.tick);
-      } else if (e.kind === ROUND_STARTED) reload.reset();
+      } else if (e.kind === ROUND_STARTED) for (const r of reloads) r.reset();
       const freeze = freezes.record(e, events); // kept while muted too, so an unmuted end of a Freeze stays silent
       if (on && !freeze) pickCues(e, play, sudden, jumping, rolling, leech, heroes && ((id) => heroes.ofEntity(id)), tusks, urchin, maw);
       // Per-hero signature (hurt, KO, tag-in) over the element's voice, on the same sfx bus node.
       const hc = on && heroes && heroVoice ? heroCueOf(e, heroes) : undefined;
       if (hc && heroVoice) playHeroCue(heroVoice, hc.hero, hc.cue, hc.cue === 'hurt' ? 0.7 : 1);
     }
-    // Reload chime: the player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
-    if (reload.due(tick) && on) play('ready', 1, 1);
+    // Reload chime: a player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
+    // Player 2's sounds lower, as their ability-ready chime does.
+    reloads.forEach((r, team) => {
+      if (r.due(tick) && on) play('ready', READY_PITCH[team] ?? 1, 1);
+    });
     // Resonance Chime stage 2 (view-detected; the provider is optional and a flag-off match never reports a stage).
     if (chimeTraps && ripple.step(chimeTraps()) && on) play('chimeRipple', 1, 1);
     // Low-life heartbeat: the gap shortens as the active hero's life runs down (`life` reads 1 outside a fight).
@@ -297,7 +303,9 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
  */
 export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, held: ArenaAudio | undefined, sudden?: () => boolean, life?: () => number, heroView?: HeroView & Partial<Pick<RenderView, 'gameClock' | 'magicCleanse'>>, jumping?: IsSuperJump, rolling?: IsRolling, chimeView?: () => ChimeRingView | undefined, leech: boolean = false, tusks: boolean = false, urchin: boolean = false, maw: boolean = false, simTick?: () => number): void {
   if (!held || arena.audio !== held) return;
-  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined);
+  // Two players at one screen: the heartbeat cannot say whose life is low, so it is left out.
+  const two = localTwoOf(arena);
+  const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, two ? undefined : life, heroView && heroResolverOf(heroView), jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined, () => two);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();

@@ -1,6 +1,7 @@
 import { TICK_MS, CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { FreezeRoots } from '../hud/freeze-root';
+import { playerName } from '../platform/local-side';
 import { clamp01 } from '../views/pose-math';
 
 /**
@@ -81,6 +82,8 @@ interface DefenceOptions {
   readonly reducedMotion: () => boolean;
   /** Team of a fighter as the local player sees it (0 is theirs, so an online guest passes it mirrored), for the live-region wording. */
   readonly teamOf: (id: number) => number;
+  /** Two players at one screen: the lines name Player 1 or 2. */
+  readonly localTwo?: boolean;
   /** Whether fighter `id`'s dash is a super jump (read at the `dashed` event; `RenderArcade.superJump`); absent: never. */
   readonly superJump?: (id: number) => boolean;
   /** Whether fighter `id`'s dash is a roll (read at the `dashed` event; `RenderArcade.roll`, gated by `ROLL_ENABLED`); absent: never. */
@@ -130,7 +133,7 @@ export class DefenceFx {
         // Speed lines are the afterimage trail (normal motion only); the word and the live-region line always show.
         if (!reduced) sink.ghosts(e.sourceId, e.tick, e.tick + CHARGE_TICKS);
         sink.pop(e.sourceId, CHARGE_WORD, BREAK_COLOR, reduced);
-        sink.say({ key: 'charge', text: this.opts.teamOf(e.sourceId) === 0 ? 'You charged.' : 'The enemy charged.', important: false });
+        this.say({ key: 'charge', text: this.opts.teamOf(e.sourceId) === 0 ? 'You charged.' : 'The enemy charged.', important: false }, e.sourceId, ' charged.');
         break;
       case SimEventKind.snag:
         this.snag(e, events);
@@ -154,14 +157,24 @@ export class DefenceFx {
         sink.pop(target, PARRY_WORD, PARRY_COLOR, reduced);
         // The reflected projectile is the event's source: a spark where it turns.
         if (e['reflected'] === 1) sink.sparks(e.sourceId, reduced ? 1 : REFLECT_SPARKS, PARRY_COLOR, SPARK_TICKS, reduced);
-        sink.say(mine ? LINES.parryMine : LINES.parryFoe);
+        this.say(mine ? LINES.parryMine : LINES.parryFoe, target, ' parried.');
         break;
       default: // guardBroken
         sink.sparks(target, reduced ? 1 : SHATTER_SHARDS, GUARD_COLOR, SHARD_TICKS, reduced);
         sink.ring(target, BREAK_COLOR, reduced);
         sink.pop(target, BREAK_WORD, BREAK_COLOR, reduced);
-        sink.say(mine ? LINES.breakMine : LINES.breakFoe);
+        this.say(mine ? LINES.breakMine : LINES.breakFoe, target, "'s guard broke.");
     }
+  }
+
+  /** Says `line`, or with two players the named form of it (`rest` after "Player N"), under that player's own repeat key. */
+  private say(line: Announcement, id: number, rest: string): void {
+    if (this.opts.localTwo !== true) {
+      this.sink.say(line);
+      return;
+    }
+    const n = this.opts.teamOf(id) === 1 ? 1 : 0;
+    this.sink.say({ ...line, key: `${line.key}${String(n + 1)}`, text: `${playerName(n)}${rest}` });
   }
 
   /**
@@ -180,7 +193,7 @@ export class DefenceFx {
     } else if (reason === SnagEvent.rooted) {
       sink.ring(id, ROPE_COLOR, reduced);
       sink.pop(id, ROOTED_WORD, ROPE_COLOR, reduced);
-      sink.say({ key: 'snag', text: this.opts.teamOf(id) === 0 ? 'You are rooted.' : 'Enemy rooted.', important: false });
+      this.say({ key: 'snag', text: this.opts.teamOf(id) === 0 ? 'You are rooted.' : 'Enemy rooted.', important: false }, id, ' is rooted.');
     } else if (reason === SnagEvent.guarded) sink.sparks(id, reduced ? 1 : CHIP_SPARKS, GUARD_COLOR, SPARK_TICKS, reduced);
     else if (reason === SnagEvent.freed) {
       sink.sparks(id, reduced ? 1 : CHIP_SPARKS, BREAK_COLOR, SPARK_TICKS, reduced);

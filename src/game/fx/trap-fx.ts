@@ -18,10 +18,11 @@ export const TRAP_BLINK_TICKS = 40;
 export const TRAP_RANGE_PX = TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX;
 
 /** "Fire Bomb" for the first side's trap and "Foe Fire Bomb" for the other's (no "P1"/"P2" debug prefix, qa-r3); "(arming)" while it still arms; '' for a free slot. */
-export function trapLabel(kind: number, team: number, armLeft: number): string {
+export function trapLabel(kind: number, team: number, armLeft: number, localTwo = false): string {
   const word = TRAP_WORDS[kind];
   if (word === undefined || kind === TrapKind.none) return '';
-  return `${team === 0 ? '' : 'Foe '}${word}${armLeft > 0 ? ' (arming)' : ''}`;
+  const owner = localTwo ? (team === 0 ? 'P1 ' : 'P2 ') : team === 0 ? '' : 'Foe ';
+  return `${owner}${word}${armLeft > 0 ? ' (arming)' : ''}`;
 }
 
 /** Marker alpha: dim while arming, full once armed, blinking over the last TRAP_BLINK_TICKS (steady when `reduced`). */

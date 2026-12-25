@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { MINION_HERO_ROWS, MINION_ROWS, TRAP_BOX_PX, TRAP_LIFE_TICKS, TrapKind, type RenderView } from '@core/index';
 import { publishBar } from '../hud/bar-spot';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { HEADER_H, groupSlots } from '../hud/bar-groups';
 import { MAX_SLOTS, type ActionSlot, type SlotKind } from '../hud/action-bar';
 import { TRAP_BLINK_TICKS } from './trap-fx';
@@ -231,6 +231,24 @@ describe('the marks beside the action bar', () => {
         }
       }
     }
+  });
+
+  it('local two-player marks the live traps of each player beside their own bar', () => {
+    const s = fakeScenes();
+    (s.arena as unknown as { registry: unknown }).registry = { get: (k: string) => k === LOCAL_TWO_KEY };
+    publishBar(s.arena, [{ kind: 'ability', x: 100, y: 600, size: 80 } as ActionSlot]);
+    publishBar(s.arena, [{ kind: 'ability', x: 900, y: 600, size: 80 } as ActionSlot], true);
+    mountTrapLifePips(s.arena, s.hud, stubView([...slot(TrapKind.gust, 0, 0, 50), ...slot(TrapKind.gust, 1, 0, 50)]), () => false);
+    s.emit('postupdate');
+    const xs = backings(s.calls).map((m) => m.x);
+    expect(xs).toHaveLength(2);
+    expect(xs[0]).toBeLessThan(640);
+    expect(xs[1]).toBeGreaterThan(900);
+    // Player 2's bar is emptied while the result card covers it: no mark floats without a bar.
+    publishBar(s.arena, [], true);
+    s.calls.length = 0;
+    s.emit('postupdate');
+    expect(backings(s.calls)).toHaveLength(1);
   });
 
   it('go over the titles at the right end when the top row is full', () => {
