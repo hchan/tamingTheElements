@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 class: bug
 added: 2026-12-24
 priority: medium
@@ -30,4 +30,9 @@ The non-core gaps left by [saved-progress-truth-check-1224](../done/saved-progre
 ## Progress
 
 - DONE: all five, with the tests above.
-- OPEN: the layout has not been seen in a real browser (Board, main menu, World Tour picker and Settings at 1280x720).
+- DONE: seen in a real browser on the PC (Chromium, 1280x720, temporary spec, 4 of 4 passed): Board, main menu, World Tour picker and Settings, each with one and two notices. Nothing is hidden behind the banner and the main buttons stay in view.
+
+## Outcome
+
+All five fixed. The banner publishes its height, so window-sized screens shrink to fit and two notices are shown together; the Board warns about another tab (`src/game/scenes/board-scene.dom.test.ts`); blocked storage says "Not saved"; a damaged record falls back to the newest good backup.
+Not tried in a browser: blocked storage and a damaged record (unit tests only).
