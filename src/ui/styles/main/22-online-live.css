@@ -81,13 +81,14 @@
 #menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickLink.onlineChip {
   top: calc(max(0.5em, env(safe-area-inset-top)) + var(--panel-drop));
 }
-#menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickStatus {
-  top: calc(max(0.5em, env(safe-area-inset-top)) + var(--panel-drop) + 2em);
-}
+/* Order: link, Leave, status. The status line wraps and its length varies, so it goes last: nothing is under it to cover it. */
 #menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickLeave {
-  top: calc(max(0.5em, env(safe-area-inset-top)) + var(--panel-drop) + 4.2em);
+  top: calc(max(0.5em, env(safe-area-inset-top)) + var(--panel-drop) + 2.6em);
   min-height: 44px;
   width: auto;
+}
+#menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickStatus {
+  top: calc(max(0.5em, env(safe-area-inset-top)) + var(--panel-drop) + 2.6em + 52px);
 }
 #menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickStatus[hidden],
 #menu .menuPage.onlineQuick.onlineLive.panelOpen > #quickLink[hidden],

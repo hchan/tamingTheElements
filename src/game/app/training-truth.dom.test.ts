@@ -90,7 +90,7 @@ describe('Training: menu and panel', () => {
     expect(onPause).toHaveBeenCalledTimes(1);
     dialog.destroy();
     press(); // no match to pause (still loading, or no WebGL): Escape goes back as on any screen
-    expect(navigate).toHaveBeenCalledWith('#main');
+    expect(navigate).toHaveBeenCalledWith('#help');
     off();
   });
 

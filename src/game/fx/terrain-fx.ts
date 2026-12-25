@@ -1,5 +1,6 @@
 import { TICK_MS, SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { playerName } from '../platform/local-side';
 import { progress } from './defence-fx';
 import { STAGE_ELEMENTS } from './element-colors';
 
@@ -63,10 +64,14 @@ export function swapLine(stage: number): Announcement {
 
 export const BLOCKED_LINE: Announcement = { key: 'rockBlock', text: 'Rock blocks the shot.', important: false };
 
-/** The player standing on a patch of its own element: what it gives. */
-export function enteredLine(stage: number): Announcement {
+/** The player standing on a patch of its own element: what it gives. With two players at one screen `player` (0 or 1) is named. */
+export function enteredLine(stage: number, player?: number): Announcement {
   const gives = ['damage doubled', 'healing', 'rocks do not stop you', 'speed doubled'][stage - 1] ?? 'a bonus';
-  return { key: `patchIn${String(stage)}`, text: `You stand on a ${STAGE_NAMES[stage - 1] ?? ''} patch: ${gives}.`, important: false };
+  const element = STAGE_NAMES[stage - 1];
+  const patch = element === undefined ? 'a patch' : `${/^[aeiou]/.test(element) ? 'an' : 'a'} ${element} patch`;
+  const key = `patchIn${String(stage)}`;
+  if (player === undefined) return { key, text: `You stand on ${patch}: ${gives}.`, important: false };
+  return { key: `${key}P${String(player + 1)}`, text: `${playerName(player)} stands on ${patch}: ${gives.replace(' you', ' them')}.`, important: false };
 }
 
 /** Where the terrain effects land; the Phaser implementation is in `terrain-view.ts`. */
@@ -95,7 +100,7 @@ export class TerrainFx {
   private lastSeq = -1;
   private stage = 0;
 
-  constructor(private readonly sink: TerrainSink) {}
+  constructor(private readonly sink: TerrainSink, private readonly localTwo = false) {}
 
   /** The stage drawn before any event (a view that mounts after the layout was drawn). */
   start(stage: number): void {
@@ -134,7 +139,8 @@ export class TerrainFx {
         case SimEventKind.patchLeft: {
           const on = e.kind === SimEventKind.patchEntered;
           this.sink.stood(e['team'] ?? 0, e['stage'] ?? 0, on);
-          if (on && e['team'] === 0) this.sink.say(enteredLine(e['stage'] ?? 0));
+          if (on && this.localTwo) this.sink.say(enteredLine(e['stage'] ?? 0, e['team'] ?? 0));
+          else if (on && e['team'] === 0) this.sink.say(enteredLine(e['stage'] ?? 0));
           break;
         }
         default:

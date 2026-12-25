@@ -52,6 +52,22 @@ const status = (): string => root.querySelector('.padBindings [role="status"]')?
 const tick = (): void => void vi.advanceTimersByTime(60);
 
 describe('gamepad bindings section', () => {
+  it('says what Y and RB do in a Garrison fight, where they are not Trap and Dash', () => {
+    for (const [id, name, note] of [
+      ['capture', 'Trap', 'Snag in a Garrison fight'],
+      ['swap2', 'Dash', 'Tag 2 in a Garrison fight'],
+    ] as const) {
+      const button = btn(`pad-${id}`);
+      const header = button.closest('tr')?.querySelector('th');
+      expect(header?.firstChild?.textContent).toBe(name);
+      const described = document.getElementById(button.getAttribute('aria-describedby') ?? '');
+      expect(described?.textContent).toBe(note);
+      expect(header?.contains(described)).toBe(true);
+    }
+    expect(btn('pad-primary').getAttribute('aria-describedby')).toBeNull();
+    expect(btn('pad-primary').closest('tr')?.querySelector('th small')).toBeNull();
+  });
+
   it('lists every action with the button in words and a descriptive aria-label', () => {
     expect(root.querySelector('.padBindings h2')?.textContent).toBe('Gamepad buttons');
     expect(btn('pad-primary').textContent).toBe('A');

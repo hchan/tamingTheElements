@@ -23,7 +23,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },
   { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
-  { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, gale pushes shots. Watch the SKY badge.' },
+  { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, wind pushes shots. Watch the SKY badge.' },
   { title: 'Over time', text: 'BURN, VENOM, BLEED, SHOCK hurt; MEND heals.' },
   { title: 'Super', text: `Hits dealt or taken fill it. Cast on 1 bar; late on, hold ${String(METER_BARS)} to hit all foes.` },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
@@ -79,8 +79,8 @@ export function actionBarKeys(b: Bindings): readonly BarKey[] {
 /** Building a team on the hero picker, step by step (text only). */
 export const PICKER_STEPS: readonly string[] = [
   'Select a hero tile (click or Enter) to fill the next slot.',
-  'Select it again, the x button on its slot, or Delete to take it out.',
-  'Drag a slot off the team, or press B on a gamepad, to remove it.',
+  'To take a hero out, select its slot (marked Remove), or focus it and press Delete or Backspace.',
+  'B on a gamepad, or Q on the keyboard (Player 2: O), takes out your last pick.',
   'Fight starts once every slot holds a hero.',
 ];
 
@@ -102,17 +102,14 @@ export const KEY_WORDS: Readonly<Record<string, string>> = {
 export const MODES_COPY: readonly string[] = [
   'World Tour: three heroes, nine stages; Challenges adds Daily Challenge, Survival, Ladder.',
   'Versus: one fight your way: heroes, opponent, level and arena.',
-  'Online: play a friend on another device. One hosts, the other joins.',
+  'Online: Find an opponent, or play a friend on another device: one hosts, the other joins.',
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
 
 /** Practice (Help > Practice, route `tutorial`): lessons over a real fight with an idle foe. The page links it by name. */
 export const PRACTICE_COPY = 'Practice: learn the moves against an idle foe that never hits back.';
-/** Under the action bar: the pad has no numbered boxes, so point at its table. */
-export const GAMEPAD_NOTE = 'On a gamepad: A attacks, right bumper dashes. The Gamepad table in Controls has the rest.';
-
 /** The "Reading the arena" section: shapes, floor patches, badges, weather and meters. */
-export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';
+export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air two zigzags, Eternal Void a hollow diamond.';
 export const ARENA_PATCH_INTRO = 'Floor tiles help only a hero of the same element:';
 export const ARENA_PATCHES: readonly string[] = [
   'FIRE x2: double damage.',

@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
+import { characterId, getCharacter, heroStyleOf } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
-import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, tutorialSteps, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, SUPER_HIT_ABILITY, TRAP_HIT_ABILITY, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
 
 describe('tutorial steps', () => {
-  it('asks for a ring at the Melee reach on the Melee lesson only', () => {
-    expect(MELEE_REACH_PX).toBe(CHARGE_TICKS * 30);
-    expect(TUTORIAL_STEPS.filter((s) => s.reachRing).map((s) => s.id)).toEqual(['ability']);
-    expect(TUTORIAL_STEPS.find((s) => s.id === 'ability')?.reachRing).toEqual({ kind: 'melee', radiusPx: MELEE_REACH_PX });
-  });
-
   it('has the lessons in order, each with words and no banned player-facing terms', () => {
     expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['attack', 'ability', 'super', 'element', 'weather', 'cleanse', 'guard', 'patchFire', 'patchWater', 'patchAir', 'patchEarth']);
     for (const s of TUTORIAL_STEPS) {
@@ -23,7 +17,7 @@ describe('tutorial steps', () => {
   });
 
   it('points the slot lessons at a slot and leaves the arena lessons alone', () => {
-    expect(TUTORIAL_STEPS.map((s) => s.target?.kind ?? null)).toEqual(['ability', null, 'super', null, 'weather', 'cleanse', 'guard', null, null, null, null]);
+    expect(TUTORIAL_STEPS.map((s) => s.target?.kind ?? null)).toEqual(['ability', 'trap', 'super', null, 'weather', 'cleanse', 'guard', null, null, null, null]);
   });
 
   it('fights each patch lesson with a hero of the stage element (the rock lesson with a non-earth hero)', () => {
@@ -105,7 +99,7 @@ describe('tutorial steps', () => {
     expect(ARCADE_RACES).toContain(characterId(TUTORIAL_FOE));
   });
 
-  it('walks the lessons: a hit, a different ability, a super, then the element hits', () => {
+  it('walks the lessons: a hit, the trap burst, a super, then the element hits', () => {
     let p = initialProgress();
     p = advance(p, SUPER);
     expect(currentStep(p)?.id).toBe('attack');
@@ -114,6 +108,8 @@ describe('tutorial steps', () => {
     p = advance(p, hit(3));
     expect(currentStep(p)?.id).toBe('ability');
     p = advance(p, hit(4));
+    expect(currentStep(p)?.id).toBe('ability');
+    p = advance(p, hit(TRAP_HIT_ABILITY));
     expect(currentStep(p)?.id).toBe('super');
     p = advance(p, hit(4));
     expect(currentStep(p)?.id).toBe('super');
@@ -129,16 +125,25 @@ describe('tutorial steps', () => {
   });
 });
 
+describe('Lesson 4 hits', () => {
+  it('does not count the Super of lesson 3 still landing', () => {
+    let p = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'element') };
+    for (let i = 0; i < ELEMENT_HITS + 1; i++) p = advance(p, hit(SUPER_HIT_ABILITY));
+    expect(currentStep(p)?.id).toBe('element');
+    for (let i = 0; i < ELEMENT_HITS; i++) p = advance(p, hit(3));
+    expect(currentStep(p)?.id).toBe('weather');
+  });
+});
+
 describe('Lesson 2 prompt keys', () => {
   const lesson2 = (s: readonly { id: string; prompt: string }[]): string => s.find((x) => x.id === 'ability')?.prompt ?? '';
-  it('names Charge and its box number (8, as on the action bar), never a Melee action', () => {
+  it('names the trap and its key: the lesson hero is ranged and her other ability box is a heal', () => {
+    expect(heroStyleOf(characterId(TUTORIAL_SCENES.fire.hero))).toBe('ranged');
     const p = lesson2(TUTORIAL_STEPS);
-    expect(p).toContain('Charge (8)');
-    expect(p).not.toContain('Melee (H)');
+    expect(p).toBe('Now press the highlighted slot, Ember Flutter on 3. It costs a little health, flies at the foe and bursts. If it fades before it arrives, move closer and try again.');
   });
-  it('shows the rebound key when Charge is moved to J', () => {
-    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'charge', ['KeyJ'])));
-    expect(p).toContain('Charge (J)');
-    expect(p).not.toContain('(H)');
+  it('shows the rebound keys', () => {
+    const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'trap', ['KeyJ'])));
+    expect(p).toContain('Ember Flutter on J.');
   });
 });

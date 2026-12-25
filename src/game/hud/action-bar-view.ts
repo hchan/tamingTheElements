@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { StatusId, type Command, type RenderView } from '@core/index';
+import { CHARACTERS, StatusId, type Command, type RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
@@ -18,15 +18,21 @@ import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
 import { groupSlots, readoutTop } from './bar-groups';
 import { publishBar } from './bar-spot';
-import { twoPlayerStunY } from './swap-notice';
+import { RESULT_UP_KEY } from './banner-lanes';
+import { playerLine, twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
 
+/** A Snag never takes the last boss (core systems/capture.ts). */
+const UNSNAGGABLE = CHARACTERS.find((c) => c.id === 'eternal-void')?.sprite;
+
 /** Scenes that also carry Player 2's readout (local two-player): Player 1's stun line goes above it there. */
 const twoPlayerScenes = new WeakSet<Phaser.Scene>();
+/** Local two-player: Player 2's stun line takes its own row, this far above Player 1's. */
+const STUN_ROW = 46;
 
 /** Phaser renderer for the bar. Call `update()` each frame; clicks go to `emit` as Commands. */
 export class ActionBarView extends ActionBarSlotArt {
@@ -144,7 +150,9 @@ export class ActionBarView extends ActionBarSlotArt {
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     if (this.frame++ % 30 === 0) this.refreshReduced();
-    const raw = this.view.actionBar(this.team);
+    // Player 2's strip sits where the result card does: it steps aside while the card is up.
+    const covered = this.mirror && this.scene.game.registry.get(RESULT_UP_KEY) === true;
+    const raw = covered ? undefined : this.view.actionBar(this.team);
     const ar = this.view.arcade();
     if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
     const bar = raw && barForMagic(raw, this.magicSeen);
@@ -152,12 +160,15 @@ export class ActionBarView extends ActionBarSlotArt {
     const clock = cleanseClockOf(this.view);
     if (bar && ar) clock.sync(ar.round, bar.tick);
     const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick), this.magicSeen, (id) => clock.totalOf(id)) : undefined;
-    const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
+    let built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
+    // Against a foe no Snag can take, neither the ready highlight nor the hint may offer one.
+    const noSnag = built.some((s) => s.kind === 'capture') && !this.foeSnaggable();
+    if (noSnag) built = built.map((s) => (s.kind === 'capture' ? { ...s, highlight: false } : s));
     const grouped = !this.mirror && extras ? groupSlots(built, k) : undefined;
     this.slots = this.mirror ? mirrorSlots(built, readoutTop(extras ? k : undefined)) : grouped ? grouped.slots : built;
     const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
     this.panelTop = top;
-    if (!this.mirror) publishBar(this.scene, this.slots);
+    publishBar(this.scene, this.slots, this.mirror);
     // QA r105 P3: landscape phones name the ability on the Strike circles too (CSS shows the third line only on coarse pointers).
     if (!this.mirror && extras && bar && this.frame % 10 === 1) showStrikeCues(strikeCues(bar.abilities));
     const g = this.gfx;
@@ -185,9 +196,10 @@ export class ActionBarView extends ActionBarSlotArt {
       }
     }
     this.drawHeaders(g, grouped?.headers ?? []);
+    if (!this.mirror) this.drawHint(bar?.tick ?? 0, noSnag);
+    // Player 2's readout says its own fighter's stun too.
+    this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
     if (!this.mirror) {
-      this.drawHint(bar?.tick ?? 0);
-      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -303,9 +315,9 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   destroy(): void {
+    publishBar(this.scene, [], this.mirror);
     if (this.mirror) twoPlayerScenes.delete(this.scene);
     else {
-      publishBar(this.scene, []);
       this.scene.input.off('pointerdown', this.onPointer);
       this.scene.input.off('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -399,8 +411,8 @@ export class ActionBarView extends ActionBarSlotArt {
 
   /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
   private drawStun(extras: ArcadeBar | undefined, hasTag: boolean, silence?: string): void {
-    const line = stunLine(extras, hasTag) ?? silence;
-    if (line === undefined) {
+    const said = stunLine(extras, hasTag) ?? silence;
+    if (said === undefined) {
       this.stunText?.setVisible(false);
       return;
     }
@@ -408,8 +420,11 @@ export class ActionBarView extends ActionBarSlotArt {
       0, 0, '',
       crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
     ).setDepth(104).setOrigin(0.5, 1);
-    // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them.
-    const bottom = twoPlayerScenes.has(this.scene) ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) : this.panelTop - 6;
+    // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them,
+    // named, Player 2's on a row of its own.
+    const two = twoPlayerScenes.has(this.scene);
+    const line = two ? playerLine(this.mirror ? 1 : 0, said) : said;
+    const bottom = two ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) - (this.mirror ? STUN_ROW : 0) : this.panelTop - 6;
     this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(bottom)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
   }
@@ -424,8 +439,14 @@ export class ActionBarView extends ActionBarSlotArt {
     return label;
   }
 
-  private drawHint(tick: number): void {
-    const h = captureHint(this.slots, tick);
+  private foeSnaggable(): boolean {
+    let any = false;
+    this.view.forEachCharacter((c) => { any ||= c.team !== this.team && c.sprite !== UNSNAGGABLE; });
+    return any;
+  }
+
+  private drawHint(tick: number, noSnag: boolean): void {
+    const h = noSnag ? null : captureHint(this.slots, tick);
     if (h === null) {
       this.hint?.setVisible(false);
       return;

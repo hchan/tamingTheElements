@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadeHeroScale } from '../views/hero-scale';
-import { localSideOf } from '../platform/local-side';
+import { localSideOf, localTwoOf } from '../platform/local-side';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 
 /**
@@ -50,14 +50,14 @@ export function insidePlayfield(y: number): boolean {
   return y - ARROW_REACH_PX >= pf.y && y + ARROW_REACH_PX <= pf.y + pf.h;
 }
 
-/** Mounts the indicator in the Arena `scene` (ArenaLaunch.arcadeView); it removes itself when the scene shuts down. */
-export function mountAimIndicator(scene: Phaser.Scene, view: RenderView, alpha: () => number): void {
-  const g = scene.add.graphics().setName(AIM_NAME).setDepth(AIM_DEPTH).setVisible(false);
+/** One arrow following `team`'s first fighter in play; returns its per-frame draw and its teardown. */
+function createArrow(scene: Phaser.Scene, view: RenderView, alpha: () => number, team: () => number, name: string): { draw: () => void; destroy: () => void } {
+  const g = scene.add.graphics().setName(name).setDepth(AIM_DEPTH).setVisible(false);
   g.lineStyle(3, 0x101010, 1).fillStyle(0xffffff, 0.95);
   g.fillTriangle(14, 0, -8, -11, -8, 11).strokeTriangle(14, 0, -8, -11, -8, 11);
   const pose: AimPose & { shown: boolean } = { x: 0, y: 0, angle: 0, shown: false };
   const visit = (c: RenderCharacter): void => {
-    if (pose.shown || c.team !== localSideOf(scene) || (c.flags & BENCHED_OR_DEAD) !== 0) return;
+    if (pose.shown || c.team !== team() || (c.flags & BENCHED_OR_DEAD) !== 0) return;
     pose.shown = true;
     aimPose(c, view.arcade()?.aim(c.id) ?? c.dir, alpha(), pose, arcadeHeroScale(c.h));
   };
@@ -67,10 +67,20 @@ export function mountAimIndicator(scene: Phaser.Scene, view: RenderView, alpha: 
     // Hidden without a player character in play (the last pose is kept, never shown) and outside the playfield.
     g.setVisible((pose.shown as boolean) && insidePlayfield(pose.y)).setPosition(pose.x, pose.y).setAngle(pose.angle);
   };
+  return { draw, destroy: () => { g.destroy(); } };
+}
+
+/** Mounts the indicator in the Arena `scene` (ArenaLaunch.arcadeView), one per player at this screen; it removes itself when the scene shuts down. */
+export function mountAimIndicator(scene: Phaser.Scene, view: RenderView, alpha: () => number): void {
+  const arrows = [createArrow(scene, view, alpha, () => localSideOf(scene), AIM_NAME)];
+  if (localTwoOf(scene)) arrows.push(createArrow(scene, view, alpha, () => 1, `${AIM_NAME}-2`));
+  const draw = (): void => {
+    for (const a of arrows) a.draw();
+  };
   scene.events.on('postupdate', draw);
   const off = (): void => {
     scene.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
-    g.destroy();
+    for (const a of arrows) a.destroy();
   };
   scene.events.once('shutdown', off);
   scene.events.once('destroy', off);

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
-import { benchRows, Cmd, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
-import { Announcer, MATCH_START, announcerOptionsFor, createLiveRegion, withHistory } from '../a11y/announcer';
+import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type SimWorld } from '@core/index';
+import { Announcer, MATCH_START, MATCH_START_ONLINE, announcerOptionsFor, createLiveRegion, withHistory } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { ActionBarView } from '../hud/action-bar-view';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
@@ -89,24 +89,21 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
 }
 
 /**
- * Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). In a match
- * with magic, a refused press gets Player 2's own line.
+ * Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). A refused
+ * press gets Player 2's own line.
  */
 function createSecondPlayer(ctx: ArenaInputContext): KeyboardAgent {
-  const { arcade } = ctx;
-  const magic = arcade && flagsFromBits(ctx.world.state.world[World.flags] ?? 0).withMagic;
+  const { view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: P2_BINDINGS,
     gamepad: ((pin) => () => pin(padsOrNull()))(createPinnedPad(1)),
     cheatsEnabled: false,
     arcade,
-    ...(magic ? { onSwap: (swaps: number) => { ctx.swapNotice()?.noteSwap(swaps, 1); } } : {}),
-    // With magic off Player 2 hears only the full-trap-cap line, as before for everything else.
-    onAction: (bits: number) => {
-      const told = magic ? bits : bits & Cmd.trap;
-      if (told !== 0) ctx.swapNotice()?.noteAction(told, false, 1);
-    },
+    // As Player 1: a swap sent on a tick where the game clock stood still is sent again on the next one.
+    clock: () => view.actionBar(1)?.tick ?? 0,
+    onSwap: (swaps) => { ctx.swapNotice()?.noteSwap(swaps, 1); },
+    onAction: (bits) => { ctx.swapNotice()?.noteAction(bits, false, 1); },
   });
 }
 
@@ -156,7 +153,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   if (hook) hook.announcerLog = [];
   const announcer = new Announcer(withHistory((text, assertive) => { live.speak(text, assertive); }, hook?.announcerLog), () => performance.now(), announcerOptionsFor(window.location.search, devOrTest));
   cleanups.push(() => { pauseDialog.destroy(); live.destroy(); });
-  announcer.say(MATCH_START);
+  announcer.say(ctx.online ? MATCH_START_ONLINE : MATCH_START);
   let second: KeyboardAgent | undefined;
   if (launch.local2) {
     second = createSecondPlayer(ctx);

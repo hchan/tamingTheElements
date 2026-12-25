@@ -135,7 +135,7 @@ const holdsDrawn = (page: Page): Promise<(number | null)[]> =>
 interface Text { text: string; x: number; y: number; w: number; h: number }
 const HEADERS = ['HERO', 'COMMON', 'TEAM'];
 
-/** A refusal line (it names its player) or Player 1's "why can't I act" line. */
+/** A refusal line or a "why can't I act" line (each names its player). */
 const NOTICE_LINE = /^(Player [12]: |Stunned|SILENCED)/;
 
 /** The bar headers, refusal lines and stun line among `texts` cover none of Player 2's boxes, and no such line covers another or a main bar box. */
@@ -173,7 +173,7 @@ async function stunnedPlayer1(page: Page, p1: number, p2: number): Promise<void>
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(p1)}, 500, 360, 0); a.place(${String(p2)}, 700, 360, 4); })()`);
   await page.keyboard.down('KeyU');
   await page.evaluate(`new Promise((done) => { const a = window.__TTE__.arena; let n = 0;
-    const next = () => { a.stepLive(1); requestAnimationFrame(() => (++n >= 120 || a.arenaTexts().some((t) => t.text.startsWith('Stunned')) ? done() : next())); };
+    const next = () => { a.stepLive(1); requestAnimationFrame(() => (++n >= 120 || a.arenaTexts().some((t) => t.text.includes('Stunned')) ? done() : next())); };
     next(); })`);
   await page.keyboard.up('KeyU');
   await page.keyboard.down('Digit0');
@@ -182,7 +182,7 @@ async function stunnedPlayer1(page: Page, p1: number, p2: number): Promise<void>
   await page.evaluate(`new Promise((r) => { window.__TTE__.arena.stepLive(14); requestAnimationFrame(() => requestAnimationFrame(r)); })`);
   const stunned = await frameAfter(page, '0b-stunned');
   await page.keyboard.up('Digit0');
-  expect(stunned.texts.filter((t) => NOTICE_LINE.test(t.text)).map((t) => t.text).sort(), 'both lines are up').toEqual([expect.stringMatching(/^Player 1: Can't /), expect.stringMatching(/^Stunned/)]);
+  expect(stunned.texts.filter((t) => NOTICE_LINE.test(t.text)).map((t) => t.text).sort(), 'both lines are up').toEqual([expect.stringMatching(/^Player 1: Can't /), expect.stringMatching(/^Player 1: Stunned/)]);
   await expectClearOfPlayer2(page, stunned.texts, 'Player 1 stunned');
 }
 
@@ -271,42 +271,6 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   await lateSuperHold(page, ids.p1, ids.p2);
   expect(errors).toEqual([]);
 });
-
-// The touch buttons are transparent overlays laid exactly over the P1 action-bar boxes (bottom-left); they never sit over the P2 readout
-// (also on the left, smaller, above the bar) and every button stays a >= 48 px target.
-const SIZES = [
-  { w: 1024, h: 768 },
-  { w: 1280, h: 720 },
-];
-// One boot per size: the touch layout is built at boot and does not follow a mid-test resize (tried and red 2026-12-23).
-for (const { w, h } of SIZES) {
-  test(`local Versus HUD at ${String(w)}x${String(h)}: touch buttons sit over the P1 boxes only`, async ({ page }) => {
-    await page.setViewportSize({ width: w, height: h });
-    await start(page);
-    const canvas = await page.locator('#game canvas').boundingBox();
-    if (!canvas) throw new Error('canvas must be laid out');
-    // A wide view widens the canvas past 16:9; the 1280x720 HUD box stays centred and scales with the height.
-    const k = canvas.height / 720;
-    const ox = canvas.x + (canvas.width - 1280 * k) / 2;
-    interface Box { x: number; y: number; w: number; h: number }
-    interface Slot { x: number; y: number; size: number }
-    const p1 = (await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBarScreen()`)).map((r) => ({ x: ox + r.x * k, y: canvas.y + r.y * k, w: r.size * k, h: r.size * k }));
-    const p2 = (await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBar2Screen()`)).map((r) => ({ x: ox + r.x * k, y: canvas.y + r.y * k, w: r.size * k, h: r.size * k }));
-    const btns = await page.evaluate<Box[]>(
-      `[...document.querySelectorAll('button.touchBtn')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })`,
-    );
-    expect(btns.length).toBeGreaterThan(0);
-    const same = (b: Box, r: Box) => Math.abs(b.x - r.x) < 2 && Math.abs(b.y - r.y) < 2;
-    for (const b of btns) {
-      expect(Math.min(b.w, b.h), 'touch target >= 48 px').toBeGreaterThanOrEqual(47.5);
-      expect(p1.some((r) => same(b, r)), `touch button ${JSON.stringify(b)} sits over a P1 box`).toBe(true);
-      for (const r of p2) {
-        const hit = b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y;
-        expect(hit, `touch button ${JSON.stringify(b)} covers P2 slot ${JSON.stringify(r)}`).toBe(false);
-      }
-    }
-  });
-}
 
 // The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
 // (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars

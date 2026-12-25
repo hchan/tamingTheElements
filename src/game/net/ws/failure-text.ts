@@ -5,7 +5,9 @@ export function friendlyMessage(f: OnlineFailure): string {
   switch (f.kind) {
     case 'not-configured': return 'Online play is not available in this build.';
     case 'network': return 'Could not reach the online service. Check your connection and try again.';
+    case 'closed': return 'The online service closed the connection. Try again.';
     case 'unstable-link': return 'Your connection keeps dropping. Try a steadier connection, then try again.';
+    case 'match-lost': return 'Reconnected, but the match could not be resumed. Try again to find a new one.';
     case 'update-needed': return 'Update needed, reload the page.';
     case 'bad-response': return 'The online service sent something unexpected. Try again in a minute.';
     case 'resting': {
@@ -26,7 +28,8 @@ const WRONG_ORIGIN_TEXT = 'The online service does not accept this page. Open th
 
 const SERVER_WORDS: Readonly<Record<number, string>> = {
   4: 'The sign-in expired. Try again.',
-  5: 'You are already waiting or in a room.',
+  // The relay sends 5 for a player who is not idle and for a full queue alike.
+  5: 'The queue is full, or you are already waiting or playing. Try again in a minute.',
   6: 'That room code was not found. Check it, or ask your friend for a new one.',
   7: 'That room already has two players.',
   8: 'The online service is full right now. Try again in a minute.',

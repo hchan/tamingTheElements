@@ -1,9 +1,37 @@
 /** Menu keyboard support: Escape goes back, Space activates a focused link, new screens take focus. */
 
+/** Screens opened from a page other than the main menu: Back and Escape return there. A typed address still goes to the main menu. */
+const RETURNS_TO: Readonly<Partial<Record<string, readonly string[]>>> = {
+  about: ['help'],
+  storyMode: ['help'],
+  keyBindings: ['help', 'settings'],
+  replay: ['settings'],
+  // A hero drill is opened from a hero picker (World Tour, Versus); the lessons from Help.
+  tutorial: ['tour', 'arcade', 'help'],
+};
+const openedFrom = new Map<string, string>();
+
+/** The router reports every screen change. */
+export function noteRouteChange(from: string, to: string): void {
+  if (from === to) return;
+  if (RETURNS_TO[to]?.includes(from) === true) openedFrom.set(to, from);
+  else openedFrom.delete(to);
+}
+
+/** The route `route` was opened from, when it is one it returns to; else `fallback` (a typed address). */
+export function returnRoute(route: string, fallback: string): string {
+  return openedFrom.get(route) ?? fallback;
+}
+
+/** Where a screen's Back link points: `backHash`, or the main menu for a screen with no Escape target. */
+export function backTarget(route: string): string {
+  return backHash(route) ?? '#main';
+}
+
 /**
  * Route name to the hash Escape returns to, or null where Escape does nothing (main, and the battle hosts, which pause instead).
  * Placeholder sub-screens and the results screens leave to the main menu like every other sub-screen.
- * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results); `tutorial` (Practice) leaves for Help or Versus itself.
+ * `arcade` hosts its own battle, so it handles Escape itself (on its fighter picker and results); `tutorial` (Practice) leaves for `returnRoute` itself.
  */
 export function backHash(route: string): string | null {
   switch (route) {
@@ -13,12 +41,15 @@ export function backHash(route: string): string | null {
     case 'tour':
     case 'tutorial':
       return null;
+    case 'training':
+      return '#help';
     case 'character':
       return '#garrison';
     case 'guide':
+    case 'wiki':
       return '#help';
     default:
-      return '#main';
+      return `#${returnRoute(route, 'main')}`;
   }
 }
 

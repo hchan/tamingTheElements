@@ -53,19 +53,30 @@ function resultCard(): HTMLElement {
 
 describe('bonus result card medals', () => {
   it('shows the medal just earned and the totals in words, above the buttons', () => {
-    const card = withBonusRewards(resultCard(), 'silver', { gold: 2, silver: 1, bronze: 0 });
+    const card = withBonusRewards(resultCard(), 'silver', { totals: { gold: 2, silver: 1, bronze: 0 }, saved: true });
     const lines = [...card.querySelectorAll('p')].map((p) => p.textContent);
     expect(lines).toEqual(['Silver: 1100 points, 8 smashed.', 'Silver medal earned. Medals so far: 2 gold, 1 silver, 0 bronze.']);
     expect(card.querySelector('div')?.previousElementSibling?.textContent).toBe(lines[1]);
   });
 
   it('says so when no medal was earned', () => {
-    const card = withBonusRewards(resultCard(), 'none', { gold: 0, silver: 0, bronze: 3 });
+    const card = withBonusRewards(resultCard(), 'none', { totals: { gold: 0, silver: 0, bronze: 3 }, saved: true });
     expect(card.querySelectorAll('p')[1]?.textContent).toBe('No medal this time. Medals so far: 0 gold, 0 silver, 3 bronze.');
   });
 
+  it('says plainly that the medal could not be saved, beside the totals that are saved', () => {
+    const refusing: TourStorage = {
+      getItem: () => '{"gold":1,"silver":0,"bronze":2}',
+      setItem: () => { throw new Error('quota'); },
+      removeItem: () => undefined,
+    };
+    const card = withBonusRewards(resultCard(), 'silver', grantReward(refusing, 'silver'));
+    expect(card.querySelectorAll('p')[1]?.textContent)
+      .toBe('Silver medal earned, but it could not be saved in this browser. Saved medals: 1 gold, 0 silver, 2 bronze.');
+  });
+
   it('is read out with Continue, which takes the focus', () => {
-    const card = withBonusRewards(resultCard(), 'silver', { gold: 2, silver: 1, bronze: 0 });
+    const card = withBonusRewards(resultCard(), 'silver', { totals: { gold: 2, silver: 1, bronze: 0 }, saved: true });
     const ids = card.querySelector('#bonusContinue')?.getAttribute('aria-describedby')?.split(' ') ?? [];
     expect(ids.map((id) => card.querySelector(`#${id}`)?.textContent).join(' '))
       .toBe('Silver: 1100 points, 8 smashed. Silver medal earned. Medals so far: 2 gold, 1 silver, 0 bronze.');
@@ -79,7 +90,7 @@ describe('bonus rewards store', () => {
     grantReward(s, 'gold');
     grantReward(s, 'gold');
     grantReward(s, 'none');
-    expect(grantReward(s, 'bronze')).toEqual({ gold: 2, silver: 0, bronze: 1 });
+    expect(grantReward(s, 'bronze').totals).toEqual({ gold: 2, silver: 0, bronze: 1 });
     s.setItem(BONUS_KEY, 'nope');
     expect(loadRewards(s).gold).toBe(0);
   });

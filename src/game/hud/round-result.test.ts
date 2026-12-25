@@ -89,6 +89,16 @@ describe('resultCard', () => {
     expect(m).toMatchObject({ kicker: 'MATCH', title: 'YOU WIN', headline: 'FINAL ROUNDS 2 - 1' });
   });
 
+  it('names the winning player in a local two-player match and gives the numbers of both', () => {
+    const two = { ...base, player2: { healthPct: 0, tally: base.tally } };
+    const round = resultCard({ ...two, winner: 1 });
+    expect(round).toMatchObject({ title: 'PLAYER 2 WINS', kicker: `ROUND ${String(base.round)}  -  ROUNDS ${String(base.won[0])} - ${String(base.won[1])}` });
+    expect(round.lines[0]).toBe(`HEALTH LEFT  P1 ${String(base.healthPct)}%  /  P2 0%`);
+    expect(round.detail).toContain(`Health left: Player 1 ${String(base.healthPct)} percent, Player 2 0 percent.`);
+    expect(resultCard({ ...two, round: 0, winner: 0 })).toMatchObject({ kicker: 'MATCH', title: 'PLAYER 1 WINS' });
+    expect(resultCard({ ...two, winner: -1 }).title).toBe('DRAW');
+  });
+
   it('never uses the words players must not see', () => {
     const all = JSON.stringify([0, 1, -1].map((winner) => [resultCard({ ...base, winner }), resultCard({ ...base, winner, round: 0 })]));
     expect(all).not.toMatch(/classic|arcade|ruleset|capture/i);

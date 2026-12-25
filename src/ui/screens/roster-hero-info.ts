@@ -4,12 +4,13 @@ const lifeCache = new Map<string, number>();
 
 /**
  * The life `id` starts an Arcade match with on a team of `size` (1 to 3): the sim's own max HP, read from a tick-0 world built
- * like `arcadeSetup` (Arcade on, difficulty 1, 0 XP), so the picker can never drift from the HUD. It depends only on the hero and
- * the roster length, so the team is `size` copies of the hero; cached per (hero, size).
+ * like `arcadeSetup` (Arcade on, 0 XP), so the picker can never drift from the HUD. It depends only on the hero, the roster
+ * length (the team is `size` copies of the hero) and `difficulty`, which the sim applies to Player 1's side only (a Versus
+ * handicap; 1 for the other side); cached per (hero, size, difficulty).
  */
-export function heroLife(id: CharacterId, size: number): number {
+export function heroLife(id: CharacterId, size: number, difficulty = 1): number {
   const n = Math.min(3, Math.max(1, size));
-  const key = `${id}:${String(n)}`;
+  const key = `${id}:${String(n)}:${String(difficulty)}`;
   const hit = lifeCache.get(key);
   if (hit !== undefined) return hit;
   const hero = { character: id, xp: 0 };
@@ -18,7 +19,7 @@ export function heroLife(id: CharacterId, size: number): number {
     seed: 1,
     flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
     chapter: 1,
-    difficulty: 1,
+    difficulty,
     p1: Array.from({ length: n }, () => hero),
     p2: [hero],
   });

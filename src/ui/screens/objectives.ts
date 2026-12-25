@@ -1,4 +1,4 @@
-import { advanceChapter, objectivesMet, progress } from '@core/menu-index';
+import { CAPTURE_HEALTH_FRACTION, advanceChapter, objectivesMet, progress } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
@@ -14,10 +14,21 @@ export interface ObjectivesView {
   readonly advanceLabel: string;
 }
 
+/**
+ * The core keeps the legacy wording ("level(s)", "0 level(s)" once met and a negative count past level 5, "1 more characters"):
+ * read it as English here.
+ */
+function plainLine(line: string): string {
+  return line
+    .replace(/^You need to level this elemental (?:0|-\d+) level\(s\).*$/, 'This elemental has reached level 5 - objective complete')
+    .replace(/ (\d+) level\(s\)/, (_, n: string) => ` ${n} level${n === '1' ? '' : 's'}`)
+    .replace(/ 1 more characters\b/, ' 1 more character');
+}
+
 /** Pure view-model for the objectives screen. */
 export function objectivesView(save: SaveV2 | null): ObjectivesView {
   const started = save !== null && save.chapter !== 0;
-  const lines = started ? progress(save).map((l) => l.text) : [];
+  const lines = started ? progress(save).map((l) => plainLine(l.text)) : [];
   return {
     title: started ? `Chapter ${String(save.chapter)} Objectives` : 'Current Objectives',
     lines: started && lines.length === 0 ? ['No objectives at this time.'] : lines,
@@ -42,7 +53,7 @@ export function captureNotice(chapter: number, keyLabel: string): AbilityNotice 
   if (chapter < 2) return null;
   return {
     title: chapter === 2 ? 'Snag unlocked!' : 'Snag ability',
-    text: `${chapter === 2 ? 'New ability gained: Snag. ' : ''}Press ${keyLabel} when the enemy is at 25% health or less to add it to your garrison.`,
+    text: `${chapter === 2 ? 'New ability gained: Snag. ' : ''}Press ${keyLabel} when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less: if the shot hits and you win the fight, it joins your garrison.`,
     sprite: 'capture',
   };
 }
@@ -123,7 +134,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         const notice = captureNotice(save?.chapter ?? 0, (d.captureKey ?? liveCaptureKey)());
         if (notice) page.append(noticeBox(notice));
         if (view.canAdvance && save !== null) {
-          const btn = el('button', 'clickable', view.advanceLabel);
+          const btn = el('button', 'menuButton clickable', view.advanceLabel);
           btn.type = 'button';
           const saveStatus = el('p', 'saveStatus');
           saveStatus.id = 'saveStatus';

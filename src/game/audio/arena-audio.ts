@@ -2,6 +2,7 @@ import manifest from '../assets/manifest.generated.json';
 import { readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
 import { SFX_MUTE_KEY } from './mute-key';
+import { sharedTail, type TailPlayer } from './sfx';
 
 export const MUTE_STORAGE_KEY = SFX_MUTE_KEY;
 
@@ -63,11 +64,14 @@ interface ArenaAudioDeps {
   readonly buffer: (id: string) => unknown;
   readonly gestures: GestureTarget;
   readonly storage?: MiniStorage;
+  /** The page-long player for the match-end sound (tests inject one). */
+  readonly tail?: TailPlayer;
 }
 
 /**
  * Builds the battle's AudioManager from the sounds Phaser already loaded and decoded, restores the saved mute
- * choice and arms the first-gesture unlock. Returns undefined when the browser has no Web Audio.
+ * choice and unlocks: at once when the browser already runs audio (a menu click led here), else on the first
+ * gesture. Stops the last battle's match-end sound. Returns undefined when the browser has no Web Audio.
  */
 export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
   if (!deps.ctx) return undefined;
@@ -77,9 +81,12 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
     if (b !== undefined && b !== null) buffers.set(s.id, b);
   }
   const storage = deps.storage;
+  const tail = deps.tail ?? sharedTail;
+  tail.stop();
   const audio = new AudioManager({
     ctx: deps.ctx,
     buffers,
+    tail: tail.play,
     muted: readMuted(storage),
     onMuteChange: (m) => {
       try {
@@ -93,6 +100,7 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
   audio.setBusVolume('music', vol.music);
   audio.setBusVolume('sfx', vol.sfx);
   const off = unlockOnFirstGesture(audio, deps.gestures);
+  if (deps.ctx.state === 'running') void audio.unlock();
   return {
     audio,
     dispose: () => {

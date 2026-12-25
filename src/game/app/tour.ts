@@ -29,7 +29,8 @@ import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
 import { todayUtc } from './daily-pick';
-import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
+import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
+import { browserTourStorage, clearRun, loadRun, type TourStorage } from './tour-store';
 
 /**
  * The `#tour` route (FUN-DESIGN 2.18, WP-tour-shell), its own lazy chunk: pick three heroes, then nine stage cards, each leading
@@ -66,7 +67,11 @@ class TourController {
   /** The last Ladder rung reached on this page, so the climb holds when the browser blocks storage. */
   private climbed: { readonly season: string; readonly rung: number } | undefined;
 
-  constructor(private readonly deps: TourDeps) {}
+  private readonly saves: TourSaveState;
+
+  constructor(private readonly deps: TourDeps) {
+    this.saves = new TourSaveState(deps.storage);
+  }
 
   private readonly show = (next: HTMLElement): void => {
     this.epoch++;
@@ -75,6 +80,7 @@ class TourController {
     else this.view?.remove();
     this.game = undefined;
     this.view = next;
+    this.saves.mark(next);
     this.container?.append(next);
     focusHeading(next);
   };
@@ -88,7 +94,7 @@ class TourController {
   private readonly set = (next: TourRun): void => {
     this.countClear(next);
     this.run = next;
-    saveRun(this.deps.storage, next);
+    this.saves.save(next);
     this.showRun();
   };
   /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
@@ -108,13 +114,13 @@ class TourController {
     }
     this.countClear(next);
     this.run = next;
-    saveRun(this.deps.storage, next);
+    this.saves.save(next);
     const stage = bonusStageView({
       element: bonusElementFor(wins),
       onDone: (final) => {
         const tier = bonusTier(final.score);
-        const totals = grantReward(this.deps.storage, tier);
-        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, totals));
+        const grant = grantReward(this.deps.storage, tier);
+        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, grant));
         document.getElementById('bonusContinue')?.focus();
       },
     });
@@ -122,12 +128,12 @@ class TourController {
     this.offSplash = stage.stop;
   }
 
-  private showPick(picked?: Parameters<typeof pickCard>[2]): void {
+  private showPick(): void {
     this.show(
       pickCard((v) => {
         const team = parseCompleteTeam(v);
         if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
-      }, (lead, team) => { this.showChallenges(leadHero(lead), () => { this.showPick(team); }); }, picked),
+      }, (lead) => { this.showChallenges(leadHero(lead), () => { this.showPick(); }); }),
     );
   }
 
@@ -283,6 +289,7 @@ class TourController {
     this.show(victory);
     void appendEarnedTitle(victory);
     void appendTourClearTitle(victory, this.clearCounted);
+    void this.clearCounted.then((n) => { if (n === null) addTourNote(victory, TOUR_TITLE_NOT_SAVED); });
     victory.querySelector<HTMLElement>(`#${TOUR_AGAIN_ID}`)?.focus();
   }
 
@@ -412,6 +419,7 @@ class TourController {
     this.container = c;
     this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle');
     const saved = loadRun(this.deps.storage);
+    this.saves.open(saved, () => this.view);
     if (saved && (saved.status === 'playing' || saved.status === 'lost')) this.showResume(saved);
     else if (saved?.status === 'won') {
       // A finished tour reopens its victory screen, not the team picker.
@@ -422,6 +430,7 @@ class TourController {
 
   unmount(): void {
     this.epoch++;
+    this.saves.close();
     this.offSplash?.();
     this.offKeys?.();
     this.offKeys = undefined;

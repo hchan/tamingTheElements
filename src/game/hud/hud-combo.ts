@@ -5,6 +5,7 @@ import { CHIP_RECTS_KEY, COMBO_RECTS_KEY, comboAlpha, comboLabel, comboScale, pr
 import { HUD_WIDTH } from './bars';
 import { comboCutFadeOf } from './combo-cut';
 import { styleCombatText } from './combat-text';
+import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
@@ -17,6 +18,8 @@ import { HUD_LABEL, HUD_TEXT } from './hud-depths';
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
 const COMBO_MARGIN = 24;
+/** No counter row reaches below this: chrome that starts lower (the training page's fullscreen button) is not in the way. */
+const COMBO_ROWS_BOTTOM = 360;
 const TEAMS = [0, 1] as const;
 
 interface ComboTrace { headX: number; headY: number; ax: number; ay: number; s: number; baseX: number; baseY: number; fresh: boolean }
@@ -138,6 +141,7 @@ export class HudCombo {
       obs.push(peerComboRect(o.targetX, o.targetY, this.texts[0]?.width ?? 0, this.texts[0]?.height ?? 0, this.spots[0]));
     }
     if (hudAvoid) for (const list of hudAvoid) for (const r of list) obs.push(r);
+    for (const r of this.orbRows() ?? []) obs.push(r);
     const fresh = this.serials[team] !== c.serial || !this.wasAnchored[team];
     const out = placeCombo(this.placeStates[team], this.fillPlaceIn(headX, b0, t, frame, obs, fresh, reduced), lane, this.placeOuts[team]);
     this.serials[team] = c.serial;
@@ -153,11 +157,20 @@ export class HudCombo {
     }
     const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
     const alpha = comboAlpha(c) * dim;
-    t.setPosition(out.x, out.y)
-      .setScale(Math.min(comboScale(c, reduced), out.popMax))
+    const scale = Math.min(comboScale(c, reduced), out.popMax);
+    // A counter that fits nowhere (or is still easing) is drawn where it is, so it is moved off the orbs here, and past the numbers there.
+    const orbs = this.orbRows();
+    const down = orbs ? orbDrop(orbs, out.x - (t.width * scale) / 2, out.y - t.height * scale, t.width * scale, t.height * scale, ORB_CLEAR_GAP, obs.slice(0, numbers.popCount)) : 0;
+    t.setPosition(out.x, out.y + down)
+      .setScale(scale)
       .setAlpha(stuckAlpha(alpha, mix))
       .setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+  }
+
+  /** The drawn magic orb rows, one per team; undefined while no orbs are drawn (then nothing moves). */
+  private orbRows(): readonly HudRect[] | undefined {
+    return this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
   }
 
   /** Fill the shared placement input for one counter (reused every frame). */
@@ -179,7 +192,8 @@ export class HudCombo {
 
   /** Put a counter in its fixed band slot under the bars (position, scale, alpha times `dim`, cut fade). */
   private placeBand(t: Phaser.GameObjects.Text, team: 0 | 1, c: ArcadeHudModel['combos'][0 | 1], dim: number, reduced: boolean): void {
-    t.setPosition(comboBandX(team, this.pauseLeft()), COMBO_Y);
+    const orbs = this.orbRows()?.[team];
+    t.setPosition(comboBandX(team, this.pauseLeft()), orbs ? orbs.y + orbs.h + ORB_CLEAR_GAP : COMBO_Y);
     t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
   }
@@ -262,7 +276,7 @@ export class HudCombo {
       if (!b || getComputedStyle(b).display === 'none') continue;
       const r = b.getBoundingClientRect();
       if (r.bottom <= hudTop + 0.5) continue; // in the strip above the canvas (portrait play)
-      if (id === 'fullscreenToggle' && (r.bottom - hudTop) / k <= COMBO_Y) continue;
+      if (id === 'fullscreenToggle' && ((r.bottom - hudTop) / k <= COMBO_Y || (r.top - hudTop) / k >= COMBO_ROWS_BOTTOM)) continue;
       const l = (r.left - hudLeft) / k;
       left = left === undefined ? l : Math.min(left, l);
     }

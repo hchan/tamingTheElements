@@ -32,7 +32,7 @@ describe('ABOUT_LINES', () => {
   it('is a non-empty list of non-blank sentences', () => {
     expect(ABOUT_LINES).toEqual([
       'Taming the Elements is a top-down elemental arena game.',
-      'Pick an elemental, fight an opponent, win XP and snag weakened opponents into your garrison.',
+      'Pick your heroes and fight: a run of nine fights in World Tour, or one match in Versus or Online.',
     ]);
   });
 });

@@ -238,5 +238,29 @@
     "assertion": "reduced-motion mark; super burst carries the attacker element",
     "newHome": "src/game/fx/super-runner-elements.test.ts",
     "note": "moved to unit tests (hit-streak-view-elements.test.ts reduced-motion still mark; super-runner-elements.test.ts burst element); the full-motion saturated-pixel check stays"
+  },
+  {
+    "spec": "tests/e2e/arcade-charge.spec.ts",
+    "assertion": "the touch Charge button holds the charge key: CHARGE! pop and afterimages",
+    "newHome": "tests/e2e/arcade-charge.spec.ts",
+    "note": "touch-only test removed (owner 2026-11-19: no touch support); the H-key test keeps the pop and afterimage checks"
+  },
+  {
+    "spec": "tests/e2e/arcade-trap.spec.ts",
+    "assertion": "the touch Trap button lays a trap",
+    "newHome": "tests/e2e/arcade-trap.spec.ts",
+    "note": "touch-only test removed (owner 2026-11-19: no touch support); the Z-key test lays the same trap"
+  },
+  {
+    "spec": "tests/e2e/arcade.spec.ts",
+    "assertion": "#arcadeSuper is visible before it is pressed",
+    "newHome": "tests/e2e/arcade-defence.spec.ts",
+    "note": "the shared-page test now casts the Super with the X key; arcade-defence still checks the button is shown"
+  },
+  {
+    "spec": "tests/e2e/support/victory-still-rotation.ts",
+    "assertion": "none: pure UTC-day rotation helper with no expect calls",
+    "newHome": "tests/e2e/arcade-trap.spec.ts",
+    "note": "deleted with its only remaining user, the rotating touch Trap test"
   }
 ]

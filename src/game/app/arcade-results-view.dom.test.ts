@@ -9,7 +9,12 @@ import { loadResultFx, resultsScreenView } from './arcade-results-view';
 // sim's; this pins the render path from a finished ArcadeResult to the DOM, with the real results view and the real lazy fx chunks.
 
 const id = (s: string): CharacterId => s as CharacterId;
-const result = (outcome: ArcadeResult['outcome'], player: string, enemy: string): ArcadeResult => ({ outcome, pick: { player: id(player), enemy: id(enemy), level: 'hard' } });
+/** `knockout` defaults to true: the loser's side was wiped out, the only ending that may show knockout art. */
+const result = (outcome: ArcadeResult['outcome'], player: string, enemy: string, knockout = true): ArcadeResult => ({
+  outcome,
+  pick: { player: id(player), enemy: id(enemy), level: 'hard' },
+  ...(knockout && outcome !== 'draw' ? { knockout: true } : {}),
+});
 
 const made: HTMLImageElement[] = [];
 const requests = (part: string): HTMLImageElement[] => made.filter((i) => i.src.includes(part));
@@ -49,6 +54,22 @@ describe('victory still on the results screen', () => {
     expect(still?.style.cssText).toMatch(/max-height/); // hyalia results fit: a still is capped by height, never pushes the buttons off a 720p fold
   });
 
+  // The original heroes with a still are released: they need no flag, unlike an unreleased appended hero.
+  it.each(['curomo', 'ishimi', 'sindarosa', 'morblass', 'wispera', 'glimmaw'])('%s wins on a page with no flag: the victory still still shows', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    const { root } = await show(result('win', hero, 'fiara'));
+    expect(requests('/assets/img/victory/')).toHaveLength(1);
+    load(requests('/assets/img/victory/')[0]);
+    expect(root.querySelector<HTMLElement>('.matchEndMain .matchEndStill')?.dataset['hero']).toBe(hero);
+  });
+
+  it.each(['curomo', 'ishimi', 'sindarosa', 'morblass', 'wispera'])('%s loses or draws on a page with no flag: no victory still', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    await show(result('lose', hero, 'fiara'));
+    await show(result('draw', hero, 'fiara'));
+    expect(requests('/assets/img/victory/')).toHaveLength(0);
+  });
+
   it('keeps the portrait when the image never loads, and fetches nothing for a hero without a still', async () => {
     const a = await show(result('win', 'glimmaw', 'fiara'));
     expect(a.root.querySelector('.matchEndMain .matchEndFace')).not.toBeNull();
@@ -68,6 +89,15 @@ describe('KO still on the results screen', () => {
     expect(root.querySelector<HTMLElement>('.matchEndSide .matchEndKoStill')?.dataset['hero']).toBe(hero);
     expect(root.querySelector('.matchEndSide .matchEndFace')).toBeNull();
     expect(root.querySelector('.matchEndMain .matchEndKoStill')).toBeNull();
+  });
+
+  // The four original heroes are released: they need no flag, unlike an unreleased appended hero.
+  it.each(['sindarosa', 'curomo', 'pax', 'treenoc'])('%s loses on a page with no flag: the KO still still shows', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    const { root } = await show(result('win', 'fiara', hero));
+    expect(requests('/assets/img/ko/')).toHaveLength(1);
+    load(requests('/assets/img/ko/')[0]);
+    expect(root.querySelector<HTMLElement>('.matchEndSide .matchEndKoStill')?.dataset['hero']).toBe(hero);
   });
 
   it('a player loss vs the AI puts the KO still on the main card', async () => {
@@ -92,5 +122,22 @@ describe('KO collapse on the results screen', () => {
     expect(requests('/assets/img/map/')).toHaveLength(0);
     expect(root.querySelector('.matchEndSide .matchEndFace')).not.toBeNull();
     expect(root.querySelector('.matchEndKoCollapse')).toBeNull();
+  });
+});
+
+describe('a loser who was not knocked out (time over, giving up, the computer conceding)', () => {
+  const team = (r: ArcadeResult): ArcadeResult => ({ ...r, pick: { ...r.pick, partner: id('pax') }, heroes: [] });
+  it.each<[string, ArcadeResult, string]>([
+    ['1v1, the player wins', result('win', 'fiara', 'umbrel', false), '.matchEndSide'],
+    ['1v1, the player loses', result('lose', 'rokcore', 'fiara', false), '.matchEndMain'],
+    ['a team match the player wins', team(result('win', 'fiara', 'rokcore', false)), '.matchEndSide'],
+    ['a team match the player loses', team(result('lose', 'umbrel', 'fiara', false)), '.matchEndMain'],
+  ])('%s: the plain face stays and no knockout art is fetched', async (_name, r, card) => {
+    const { root } = await show(r);
+    for (const img of made) load(img);
+    expect(requests('/assets/img/ko/')).toHaveLength(0);
+    expect(requests('/assets/img/map/')).toHaveLength(0);
+    expect(root.querySelector(`${card} .matchEndFace`)).not.toBeNull();
+    expect(root.querySelector('.matchEndKoStill, .matchEndKoCollapse, .matchEndKo')).toBeNull();
   });
 });

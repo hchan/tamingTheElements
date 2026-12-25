@@ -1,7 +1,7 @@
-import { METER_BARS, SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { elementalShown } from '../platform/cleanse-info';
-import { eventsFor, teamFor } from '../platform/local-side';
+import { eventsFor, playerName, teamFor } from '../platform/local-side';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -31,6 +31,10 @@ export function announcementsFor(
   magic = false,
   /** The local side: its lines are "Your", the other's "Enemy" (an online guest is 1). */
   side: 0 | 1 = 0,
+  /** Two players at one screen: nobody is "you", so every line names Player 1 or 2, and both get their own lines. */
+  localTwo = false,
+  /** The bar count last heard per team; the caller keeps it for the match, this call updates it. */
+  meterBars: number[] = [0, 0],
 ): Announcement[] {
   // From here on team 0 is "mine".
   const events = eventsFor(simEvents, side);
@@ -46,7 +50,8 @@ export function announcementsFor(
         const mine = (e['team'] ?? 0) === 0;
         // An auto-swap after a death follows "defeated": "Pax steps in." reads better than "Tagged in Pax." (nobody pressed tag).
         const afterDeath = events.some((o) => o.kind === SimEventKind.died && (o['team'] ?? 0) === (e['team'] ?? 0));
-        const text = afterDeath ? (mine ? `${to} steps in.` : `The enemy sends in ${to}.`) : mine ? `Tagged in ${to}.` : `The enemy tagged in ${to}.`;
+        const one = afterDeath ? (mine ? `${to} steps in.` : `The enemy sends in ${to}.`) : mine ? `Tagged in ${to}.` : `The enemy tagged in ${to}.`;
+        const text = localTwo ? `${playerName(e['team'] ?? 0)} ${afterDeath ? 'sends' : 'tagged'} in ${to}.` : one;
         out.push({ key: `swapped${mine ? 'Mine' : 'Foe'}`, text, important: false });
         break;
       }
@@ -61,8 +66,8 @@ export function announcementsFor(
         if (events.some((o) => o.kind === SimEventKind.tagIn && o['from'] === e.sourceId)) break;
         out.push(
           e['team'] === 0
-            ? { key: 'heroDied', text: 'Your elemental was defeated.', important: false }
-            : { key: 'foeDied', text: 'Enemy elemental defeated.', important: false },
+            ? { key: 'heroDied', text: `${possessive(0, localTwo)} elemental was defeated.`, important: false }
+            : { key: 'foeDied', text: localTwo ? `${possessive(1, true)} elemental was defeated.` : 'Enemy elemental defeated.', important: false },
         );
         break;
       case SimEventKind.matchEnded: {
@@ -71,7 +76,7 @@ export function announcementsFor(
         const rounds = e['won0'] === undefined ? '' : ` Rounds ${String(e['won0'])} to ${String(e['won1'] ?? 0)}.`;
         out.push({
           key: 'matchEnded',
-          text: (w === 0 ? 'Victory. You won the match.' : w === 1 ? 'Defeat. You lost the match.' : 'The match ended in a draw.') + rounds,
+          text: (w < 0 ? 'The match ended in a draw.' : localTwo ? `Player ${String(w + 1)} wins the match.` : w === 0 ? 'Victory. You won the match.' : 'Defeat. You lost the match.') + rounds,
           important: true,
         });
         break;
@@ -81,17 +86,17 @@ export function announcementsFor(
       case SimEventKind.trapTriggered: {
         // A swarm the other side's Cleanse scattered is told by the Cleanse line, not twice.
         if (isScatteredSwarm(e) && events.some((o) => o.kind === SimEventKind.cleanse && (o['team'] ?? 0) !== e['team'])) break;
-        const a = trapAnnouncement(e, teamOf, heroIdOf);
+        const a = trapAnnouncement(e, teamOf, heroIdOf, localTwo);
         if (a) out.push(a);
         break;
       }
       case SimEventKind.gemTaken: {
-        const a = gemAnnouncement(e);
+        const a = gemAnnouncement(e, localTwo);
         if (a) out.push(a);
         break;
       }
       case SimEventKind.elementalCast: {
-        const a = elementalAnnouncement(e, magic);
+        const a = elementalAnnouncement(e, magic, localTwo);
         if (a) out.push(a);
         break;
       }
@@ -99,30 +104,42 @@ export function announcementsFor(
         const cleared = e['cleared'] ?? 0;
         const mine = (e['team'] ?? 0) === 0;
         const what = plural(cleared, 'debuff');
-        const who = mine ? 'You' : 'Enemy';
+        const who = localTwo ? playerName(e['team'] ?? 0) : mine ? 'You' : 'Enemy';
+        const theirs = localTwo ? possessive(mine ? 1 : 0, true) : mine ? 'the enemy' : 'your';
+        const nothing = localTwo ? `${who} cleansed, nothing was on them.` : mine ? 'You cleansed, nothing was on you.' : 'Enemy cleansed, nothing was on them.';
         // A Cleanse also breaks up an enemy Mote Swarm in reach (the sim emits that first, in the same tick): say so.
         const text = events.some((o) => isScatteredSwarm(o) && o['team'] !== (e['team'] ?? 0))
-          ? `${who} cleansed ${cleared > 0 ? `${what} and ` : 'and '}scattered ${mine ? 'the enemy' : 'your'} ${TRAP_WORDS[TrapKind.minion] ?? ''}.`
-          : cleared > 0 ? `${who} cleansed ${what}.` : mine ? 'You cleansed, nothing was on you.' : 'Enemy cleansed, nothing was on them.';
+          ? `${who} cleansed ${cleared > 0 ? `${what} and ` : 'and '}scattered ${theirs} ${TRAP_WORDS[TrapKind.minion] ?? ''}.`
+          : cleared > 0 ? `${who} cleansed ${what}.` : nothing;
         out.push({ key: `cleanse${mine ? 'Mine' : 'Foe'}`, text, important: false });
         break;
       }
-      case SimEventKind.otPulse:
+      case SimEventKind.otPulse: {
         // `status` is a StatusId (over-time.ts emits the status id). Only a damage pulse of burning on your own fighter; the foe's burn and heal pulses stay silent.
-        if (e['status'] === StatusId.burning && e['heal'] === 0 && teamOf(e['id'] ?? -1) === 0) out.push({ key: 'burningMine', text: 'You are burning.', important: false, low: true });
+        if (e['status'] !== StatusId.burning || e['heal'] !== 0) break;
+        const team = teamOf(e['id'] ?? -1);
+        if (team === 0) out.push({ key: 'burningMine', text: localTwo ? 'Player 1 is burning.' : 'You are burning.', important: false, low: true });
+        else if (localTwo && team === 1) out.push({ key: 'burningFoe', text: 'Player 2 is burning.', important: false, low: true });
         break;
+      }
       case SimEventKind.superStarted: {
         const name = SUPER_SPECS[e['superId'] ?? 0]?.name;
         if (name === undefined) break;
-        const mine = teamOf(e['caster'] ?? -1) === 0;
+        const team = teamOf(e['caster'] ?? -1);
+        const mine = team === 0;
         const title = name.toLowerCase().replace(/(^| )([a-z])/g, (_m, sp: string, c: string) => sp + c.toUpperCase());
-        out.push({ key: mine ? 'superMine' : 'superFoe', text: `${mine ? 'Your' : 'Enemy'} super: ${title}.`, important: false });
+        out.push({ key: mine ? 'superMine' : 'superFoe', text: `${possessive(team, localTwo)} super: ${title}.`, important: false });
         break;
       }
-      case SimEventKind.meterLevel:
-        // Only your own full meter; lower levels, the foe's meter, hits and combos stay silent.
-        if ((e['team'] ?? 0) === 0 && e['bars'] === METER_BARS) out.push({ key: 'superReady', text: 'Super ready.', important: false });
+      case SimEventKind.meterLevel: {
+        // One bar pays for a Super, so speak when your meter first holds one; the foe, hits and combos stay silent. Two players: each their own.
+        const team = e['team'] ?? 0;
+        const had = meterBars[team] ?? 0;
+        meterBars[team] = e['bars'] ?? 0;
+        if (had > 0 || meterBars[team] === 0 || (team !== 0 && !localTwo)) break;
+        out.push({ key: team === 0 ? 'superReady' : 'superReady2', text: localTwo ? `${playerName(team)}: super ready.` : 'Super ready.', important: false });
         break;
+      }
       default:
         break;
     }
@@ -130,42 +147,48 @@ export function announcementsFor(
   return out;
 }
 
+
+/** Whose thing it is: "Your" / "Enemy" from the local side, or "Player N's" with two players at one screen. */
+const possessive = (team: number, localTwo: boolean): string => (localTwo ? `${playerName(team)}'s` : team === 0 ? 'Your' : 'Enemy');
+
 /** A Mote Swarm a hit or a Cleanse broke up (not one that ran out or lost its owner). */
 function isScatteredSwarm(e: SimEvent): boolean {
   return e.kind === SimEventKind.trapTriggered && e['trap'] === TrapKind.minion && e['reason'] === TrapReason.broken;
 }
 
 /** The Mote Swarm moves and never "arms": its own words for coming out and for each way of ending (the other trap lines are unchanged). */
-function swarmAnnouncement(e: SimEvent, who: string, name: string, mine: boolean, side: string): Announcement | undefined {
+function swarmAnnouncement(e: SimEvent, who: string, name: string, own: boolean, side: string): Announcement | undefined {
   if (e.kind === SimEventKind.trapPlaced) return { key: `${side}Placed`, text: `${who} ${name} is loose.`, important: false, low: true };
   if (e.kind === SimEventKind.trapArmed) return undefined;
   const reason = e['reason'] ?? TrapReason.overlap;
-  if (reason === TrapReason.timeout) return mine ? { key: `${side}Expired`, text: `Your ${name} ran out.`, important: false, low: true } : undefined;
+  if (reason === TrapReason.timeout) return own ? { key: `${side}Expired`, text: `${who} ${name} ran out.`, important: false, low: true } : undefined;
   const [step, end] = reason === TrapReason.broken ? ['Broken', 'was scattered'] : reason === TrapReason.doused ? ['Doused', 'faded'] : ['Triggered', 'triggered'];
   return { key: `${side}${step}`, text: `${who} ${name} ${end}.`, important: false, low: true };
 }
 
 /**
  * Word-only trap lines (polite, never important). Your own traps: placed, armed, triggered, expired, doused, broken; the foe's: placed,
- * triggered, doused and broken, not armed or expired (chatter). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
+ * triggered, doused and broken, not armed or expired (chatter; with two players at one screen both are "own"). Keys carry the side, the trap kind and the step (two kinds never silence each other), so the Announcer's repeat window
  * (6 s per key) and 3-line queue keep a trap spam quiet.
  */
-function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroIdOf: (entity: number) => string | undefined): Announcement | undefined {
+function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroIdOf: (entity: number) => string | undefined, localTwo: boolean): Announcement | undefined {
   // trapArmed carries no team: its sourceId is the owner entity.
-  const mine = (e['team'] ?? teamOf(e.sourceId)) === 0;
+  const team = e['team'] ?? teamOf(e.sourceId);
+  const mine = team === 0;
+  const own = mine || localTwo;
   // A live signature trap wears the name the bar and hero panel show (Fiara's is the Fire Bomb kind, so the kind alone would say "Fire Bomb").
   const hero = heroIdOf(e.sourceId);
   const name = (hero === undefined ? undefined : signatureTrapName(hero)) ?? TRAP_WORDS[e['trap'] ?? 0] ?? 'trap';
-  const who = mine ? 'Your' : 'Enemy';
+  const who = possessive(team, localTwo);
   const kind = String(e['trap'] ?? 0);
   const side = mine ? `trapMine${kind}` : `trapFoe${kind}`;
-  if (e['trap'] === TrapKind.minion) return swarmAnnouncement(e, who, name, mine, side);
+  if (e['trap'] === TrapKind.minion) return swarmAnnouncement(e, who, name, own, side);
   if (e.kind === SimEventKind.trapPlaced) return { key: `${side}Placed`, text: `${who} ${name} placed.`, important: false, low: true };
-  if (e.kind === SimEventKind.trapArmed) return mine ? { key: `${side}Armed`, text: `Your ${name} is armed.`, important: false, low: true } : undefined;
+  if (e.kind === SimEventKind.trapArmed) return own ? { key: `${side}Armed`, text: `${who} ${name} is armed.`, important: false, low: true } : undefined;
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
   if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
-  if (reason === TrapReason.timeout) return mine ? { key: `${side}Expired`, text: `Your ${name} expired.`, important: false, low: true } : undefined;
+  if (reason === TrapReason.timeout) return own ? { key: `${side}Expired`, text: `${who} ${name} expired.`, important: false, low: true } : undefined;
   return { key: `${side}Triggered`, text: `${who} ${name} triggered.`, important: false, low: true };
 }
 
@@ -179,19 +202,19 @@ const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
 ];
 
 /** "Your Fire gem: Homing shot." / "Enemy Earth gem fizzled." Polite; words carry the element and the power-up, never colour alone. */
-function gemAnnouncement(e: SimEvent): Announcement | undefined {
+function gemAnnouncement(e: SimEvent, localTwo: boolean): Announcement | undefined {
   const v = gemTakenView(e);
   if (!v) return undefined;
   const mine = v.team === 0;
   const label = `${v.element.slice(0, 1).toUpperCase()}${v.element.slice(1)} gem`;
   const power = GEM_POWERUPS[v.element]?.find((p) => p.id === v.powerUpId)?.name;
-  const who = mine ? 'Your' : 'Enemy';
+  const who = possessive(v.team, localTwo);
   const text = power === undefined ? `${who} ${label} fizzled.` : `${who} ${label}: ${power}.`;
   return { key: `gem${mine ? 'Mine' : 'Foe'}${v.element}${power === undefined ? 'Fizzle' : ''}`, text, important: false };
 }
 
 /** "Your Gale: speed up." / "Enemy Tidecall: 2 debuffs cleared." (with magic, "Your Freeze: foe rooted."). Polite; the key carries the side and the element. */
-function elementalAnnouncement(e: SimEvent, magic: boolean): Announcement | undefined {
+function elementalAnnouncement(e: SimEvent, magic: boolean, localTwo: boolean): Announcement | undefined {
   const kind = e['element'] ?? 0;
   const line = ELEMENTAL_LINES[kind];
   if (!line || line[0] === '') return undefined;
@@ -200,9 +223,10 @@ function elementalAnnouncement(e: SimEvent, magic: boolean): Announcement | unde
   // With magic the sim emits water's cast only when the Freeze lands, and it roots the other side's hero.
   const freeze = magic && kind === 2;
   const name = freeze ? elementalShown('Cleanse', true) : line[0];
-  const what = freeze ? (mine ? 'foe rooted' : 'you are rooted')
+  const rooted = localTwo ? `${playerName(mine ? 1 : 0)} is rooted` : mine ? 'foe rooted' : 'you are rooted';
+  const what = freeze ? rooted
     : kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
-  return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${name}: ${what}.`, important: false };
+  return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${possessive(e['team'] ?? 0, localTwo)} ${name}: ${what}.`, important: false };
 }
 
 /** A Tag press during the bench cooldown: "Tag ready in 3 seconds." `ticksLeft` is in 50 Hz ticks; undefined when it is ready. */
@@ -218,16 +242,28 @@ export const MATCH_START: Announcement = {
   important: true,
 };
 
+/** The same line for an online match, which neither side can pause. */
+export const MATCH_START_ONLINE: Announcement = { ...MATCH_START, text: 'Match started.' };
+
 export const LOW_HEALTH: Announcement = { key: 'lowHealth', text: 'Low health.', important: false };
+
+/** The same line for one of two players at one screen; a key each, so neither silences the other. */
+export const lowHealthOf = (team: 0 | 1): Announcement => ({ ...LOW_HEALTH, key: team === 0 ? 'lowHealth' : 'lowHealth2', text: `${playerName(team)}: low health.` });
 
 /** Fires once when health drops to the critical line and re-arms only after it recovers past `rearmAbove`. */
 export class LowHealthWatch {
   private armed = true;
+  private second: LowHealthWatch | undefined;
 
   constructor(
     private readonly criticalAt = 0.25,
     private readonly rearmAbove = 0.4,
   ) {}
+
+  /** Player 2's own watch (two players at one screen), with the same thresholds. */
+  get playerTwo(): LowHealthWatch {
+    return (this.second ??= new LowHealthWatch(this.criticalAt, this.rearmAbove));
+  }
 
   /** `fraction` is 0..1, or undefined when there is no active hero. True exactly when to announce. */
   update(fraction: number | undefined): boolean {
@@ -285,6 +321,8 @@ export function isBoardCursorLine(text: string): boolean {
  * queue cap. Time is injected.
  */
 export class Announcer {
+  /** `announcementsFor`'s memory of the meters: one Announcer lives as long as one arena. */
+  readonly meterBars: number[] = [0, 0];
   private lastSent = Number.NEGATIVE_INFINITY;
   private readonly lastByKey = new Map<string, number>();
   /** When a heal was last reported, spoken or not (see `say`). */

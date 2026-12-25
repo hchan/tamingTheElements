@@ -1,4 +1,4 @@
-import type { SimEvent } from '@core/index';
+import { SimEventKind, type SimEvent } from '@core/index';
 
 /**
  * Which side the player at this screen is on. View modules word and tint things as "team 0 is me"; an online guest is side 1,
@@ -10,6 +10,16 @@ export const LOCAL_SIDE_KEY = 'tte-local-side';
 export function localSideOf(scene: { readonly registry?: { get(key: string): unknown } | undefined }): 0 | 1 {
   return scene.registry?.get(LOCAL_SIDE_KEY) === 1 ? 1 : 0;
 }
+
+/** Set while two players share the screen (side 0 is then "Player 1", not "you"): verdicts name the player. */
+export const LOCAL_TWO_KEY = 'tte-local-two';
+
+export function localTwoOf(scene: { readonly registry?: { get(key: string): unknown } | undefined }): boolean {
+  return scene.registry?.get(LOCAL_TWO_KEY) === true;
+}
+
+/** What a team is called when two players share the screen. */
+export const playerName = (team: number): string => `Player ${String(team + 1)}`;
 
 /** A team (or winner) number seen from `side`: 0 is "mine". Anything but 0 and 1 (a draw's -1) is kept. */
 export function teamFor(team: number, side: 0 | 1): number {
@@ -32,4 +42,13 @@ export function eventsFor(events: readonly SimEvent[], side: 0 | 1): readonly Si
     if (won0 !== undefined && won1 !== undefined) Object.assign(out, { won0: won1, won1: won0 });
     return out as SimEvent;
   });
+}
+
+/**
+ * The events as the speakers should play them. The match and round cues are picked by winner 0 ("mine"), so with two
+ * players at one screen a Player 2 win is told as a win too: somebody at this screen won. A draw is unchanged.
+ */
+export function cueEventsFor(events: readonly SimEvent[], side: 0 | 1, localTwo: boolean): readonly SimEvent[] {
+  if (!localTwo) return eventsFor(events, side);
+  return events.map((e) => ((e.kind === SimEventKind.matchEnded || e.kind === SimEventKind.roundEnded) && e['winner'] === 1 ? { ...e, winner: 0 } : e));
 }

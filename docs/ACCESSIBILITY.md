@@ -26,7 +26,9 @@ and a per-screen `document.title` (`routeTitle` in `src/ui/router.ts`).
   element and name are text. On small canvases the Phaser HUD labels, key labels, Capture hint and Skip scale up (`phoneBoost`).
 - Every screen except the main menu, battle, cinematics and results goes back on **Escape** (`backHash`,
   `src/ui/keyboard.ts`). Space also activates a focused link. Escape is left alone inside text fields, inside the pause
-  dialog and while a key is being captured for rebinding.
+  dialog and while a key is being captured for rebinding. Back and Escape return to the page a screen was opened from
+  (About, Story and Training to Help; Key Bindings to Help or Settings; Replay viewer to Settings); a typed address goes to
+  the main menu.
 - After each navigation the new screen's `h1` takes focus, so the screen is announced and Tab starts at the top.
 - `:focus-visible` draws a 3 px outline on every control (4 px white and amber in high contrast).
 - No keyboard traps: Tab leaves key capture, and the only modal (pause) cycles Tab inside it and closes on Escape.
@@ -173,7 +175,9 @@ a battle starts.
 
 Gamepad (Gamepad API, standard mapping) maps to the same `Command` bits as the keyboard
 (`src/game/input/gamepad.ts`, polled by `KeyboardAgent.observe`): left stick or d-pad moves (stick deadzone is a slider from 0.1 to 0.8, default 0.4, stored under `tte.padDeadzone`), A is the
-primary and B the secondary ability, Y snags (only when snaggable), LB, RB, LT and RT swap, Start pauses. These are the
+primary and B the secondary ability and, in a match from the menu, X calls the weather, Y lays a Trap, LB tags, RB
+dashes, LT guards, RT is the super and Start pauses. In 3v3, holding the right stick to any side (past half way, so drift
+does not count) while pressing Tag brings in the second benched hero; with assist on the right stick stays its flick. These are the
 defaults: the Key Bindings screen also has a "Gamepad controls" table with one rebindable row per `PAD_ROWS` entry
 (choose a row, press the new button; Escape cancels). Pressing a button another action already uses swaps the two
 (`padBind`), and **Reset gamepad buttons** restores the defaults. The choices are stored device-locally under
@@ -230,4 +234,4 @@ Classic name, so Classic menus are unchanged.
 ## Not done
 
 Minor axe findings are not gated; moderate ones are a per-screen ratchet (`tests/e2e/fixtures/axe-moderate.json`, a count may not rise). There is no text-scaling control beyond the Size setting, and the Phaser canvas has a label (`role="img"`, `src/game/a11y/canvas-label.ts`) but no per-object semantics (the
-live regions and the HUD text cue stand in for it). (Music and sound effects volume sliders and gamepad button remapping are built: see the Settings screen and its Gamepad controls table.) Hits and combos are not announced in the live region (round events are). A super's start ("Your super: <Name>.") and your full meter ("Super ready.") are.
+live regions and the HUD text cue stand in for it). (Music and sound effects volume sliders and gamepad button remapping are built: see the Settings screen and its Gamepad controls table.) Hits and combos are not announced in the live region (round events are). A super's start ("Your super: <Name>.") and your meter filling its first bar, which pays for a Super ("Super ready.") are.

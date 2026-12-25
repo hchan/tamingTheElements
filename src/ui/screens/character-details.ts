@@ -2,16 +2,18 @@ import {
   ALL_ABILITIES,
   ABILITY_NAMES,
   BEATS,
+  CAPTURE_HEALTH_FRACTION,
   CHARACTERS,
   CHARACTER_TEXT,
+  DEFAULT_DIFFICULTY,
   ELEMENTS,
+  SNAG_NAME,
   abilitiesFor,
+  combatantStats,
   describeAbility,
-  levelFromXp,
   renderAbilityDescription,
-  scaledMaxHealth,
 } from '@core/menu-index';
-import type { AbilityDef, AbilityDefB, ChapterNumber, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
+import type { AbilityDef, AbilityDefB, ChapterNumber, CombatantStats, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { el } from '../dom';
 import { avatarCss } from './garrison';
@@ -44,9 +46,35 @@ const ABILITY_DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(
   ALL_ABILITIES.map((a) => [a.id as string, a]),
 );
 
-/** Plain-text lines from the legacy HTML-ish description (no markup reaches the DOM). */
-export function descriptionLines(def: AbilityDef | AbilityDefB, level: number): string[] {
-  return renderAbilityDescription(describeAbility(def, level))
+/** What one hero's battle multiplies an ability's damage and heal by (`combatantStats`: level, then difficulty). */
+type Scale = Pick<CombatantStats, 'damageMultiplier' | 'healMultiplier'>;
+
+/** The garrison's Snag (core id `capture`): the legacy string names neither the health rule nor the victory rule. */
+const SNAG_LINE = `Fire it when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less: if the shot hits and you win the fight, that enemy joins your garrison. The Eternal Void cannot be snagged.`;
+
+/**
+ * Steal Health heals the damage done times the caster's heal multiplier (`meleeSystem`, `computeHeal`), which the legacy string
+ * leaves out. Kept as it is when the multiplier rounds to 1.
+ */
+function stealHealthWords(healMultiplier: number): { additional?: string } {
+  const times = Math.round(healMultiplier * 10) / 10;
+  return times === 1 ? {} : { additional: `Will heal you for ${String(times)} times the damage done` };
+}
+
+/** Plain-text lines from the legacy HTML-ish description (no markup reaches the DOM). `scale`: the battle's multipliers. */
+export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, scale?: Scale): string[] {
+  if (def.kind === 'capture') return [SNAG_LINE, `Cooldown : ${String(def.cooldownMs)}ms`];
+  const d = describeAbility(def, level);
+  const scaled =
+    scale === undefined
+      ? d
+      : {
+          ...d,
+          ...(d.damage !== undefined && { damage: Math.floor((def.damage ?? 0) * scale.damageMultiplier) }),
+          ...(d.heal !== undefined && { heal: Math.floor((def.heal ?? 0) * scale.healMultiplier) }),
+          ...((def.id as string) === 'steal-health' && stealHealthWords(scale.healMultiplier)),
+        };
+  return renderAbilityDescription(scaled)
     .split('<br/>')
     .map((s) => s.trim())
     .filter((s) => s !== '');
@@ -77,17 +105,26 @@ export function findGarrisonEntry(
   return id === null ? undefined : save.garrison.find((g) => g.id === id);
 }
 
-/** Pure view-model; undefined when the character name is not in the data tables. */
-export function characterDetails(entry: Member, chapter: ChapterNumber): CharacterDetailsView | undefined {
+/**
+ * Pure view-model; undefined when the character name is not in the data tables. Health, damage and heal are what the hero
+ * brings into a garrison battle, so they take the save's difficulty like `createMatch` does for the player side.
+ */
+export function characterDetails(
+  entry: Member,
+  chapter: ChapterNumber,
+  difficulty: number = DEFAULT_DIFFICULTY,
+): CharacterDetailsView | undefined {
   const slug = entry.characterName.toLowerCase().replace(/ /g, '-');
   const def = CHARACTERS.find((c) => c.id === slug);
   if (def === undefined) return undefined;
-  const level = levelFromXp(entry.experience);
+  const stats = combatantStats(def, entry.experience, 'player', difficulty);
+  const { level } = stats;
   const abilities: AbilityView[] = [];
   for (const id of abilitiesFor(def, chapter, 'player')) {
     const a = ABILITY_DEFS.get(id);
     if (a === undefined) continue;
-    abilities.push({ id, name: ABILITY_NAMES.get(id) ?? id, lines: descriptionLines(a, level) });
+    const name = a.kind === 'capture' ? SNAG_NAME : (ABILITY_NAMES.get(id) ?? id);
+    abilities.push({ id, name, lines: descriptionLines(a, level, stats) });
   }
   return {
     name: CHARACTER_TEXT.get(def.id)?.name ?? entry.characterName,
@@ -96,7 +133,8 @@ export function characterDetails(entry: Member, chapter: ChapterNumber): Charact
     xp: entry.experience,
     element: def.element,
     alignment: def.alignment,
-    maxHealth: scaledMaxHealth(def.maxHealth, level),
+    // Rounded as the battle's "Life" readout rounds it.
+    maxHealth: Math.round(stats.maxHealth),
     speed: def.speed,
     abilities,
     ...elementRelations(def.element),
@@ -149,7 +187,7 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
             return;
           }
           const entry = save === null ? undefined : findGarrisonEntry(save, param);
-          const v = save === null || entry === undefined ? undefined : characterDetails(entry, save.chapter as ChapterNumber);
+          const v = save === null || entry === undefined ? undefined : characterDetails(entry, save.chapter as ChapterNumber, save.difficulty);
           if (v === undefined) {
             page.append(el('h1', 'heading', 'Unknown character'));
           } else {

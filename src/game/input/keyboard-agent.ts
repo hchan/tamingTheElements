@@ -36,7 +36,7 @@ interface KeyboardAgentOptions {
   readonly clock?: () => number;
   /** Called once per swap press with its bits, on the observation that sends it (view-only refusal feedback hangs here). */
   readonly onSwap?: (swaps: Command) => void;
-  /** Called with the Super, Weather, Charge (and in Arcade elemental, Cleanse and Trap) bits that went from up to down on this observation (view-only refusal feedback). */
+  /** Called with the Super, Weather, Charge (and in Arcade elemental, Cleanse, Trap and Run) bits that went from up to down on this observation (view-only refusal feedback). */
   readonly onAction?: (bits: Command) => void;
   /**
    * Arcade, Player 1 in a live match only: a bare Tab (no Shift, Ctrl, Alt or Meta) pressed while focus is on the page or the canvas
@@ -60,7 +60,7 @@ export function isTabRunTarget(t: EventTarget | null): boolean {
   return n.tagName === 'BODY' || n.tagName === 'CANVAS';
 }
 
-/** The Super, Weather and Charge bits, whose press edge feeds `onAction`. */
+/** The Super, Weather and Charge bits, whose press edge feeds `onAction` in every game (Arcade adds its own in `observe`). */
 const ACTION_MASK: Command = Cmd.super | Cmd.weather | Cmd.charge;
 
 /** The Tab pseudo-code `attach` feeds in for a Run Tab (see `tabRun`); never bindable. */
@@ -72,6 +72,12 @@ export const SWAP_MASK: Command = Cmd.swap1 | Cmd.swap2 | Cmd.swap3 | Cmd.swap4;
 export const SWAP_RETRY_TICKS = 25;
 
 type KeyEventSource = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+
+/** How far the right stick must be pushed to turn Tag into Tag 2: fixed and wide, so a drifting stick never does. */
+const TAG2_STICK_PUSH = 0.5;
+
+const rightStickHeld = (p: PadSnapshot | null): boolean =>
+  p !== null && p.connected !== false && (Math.abs(p.axes[2] ?? 0) > TAG2_STICK_PUSH || Math.abs(p.axes[3] ?? 0) > TAG2_STICK_PUSH);
 
 export class KeyboardAgent implements Agent {
   readonly id = 'keyboard';
@@ -86,6 +92,8 @@ export class KeyboardAgent implements Agent {
   private lastActions: Command = 0;
   /** Pad buttons held at the last poll, so only a fresh press latches a swap. */
   private padSwapDown: Command = 0;
+  /** The waiting pad Tag press was made with the right stick held: it asks for the second benched hero. */
+  private tag2Latched = false;
   /** The swap bits sent last, the game clock they were sent on and how many times they were retried. */
   private sent: { bits: Command; clock: number; retries: number } | undefined;
   private readonly cheatsEnabled: boolean;
@@ -113,6 +121,7 @@ export class KeyboardAgent implements Agent {
     if (input.type === 'blur') {
       this.tapped = new Set();
       this.swapLatched = 0;
+      this.tag2Latched = false;
       this.sent = undefined;
     }
     this.state = r.state;
@@ -134,13 +143,14 @@ export class KeyboardAgent implements Agent {
 
   /** Latches a pad swap button's press edge, so a tap shorter than a frame is still sent on the next tick. */
   private latchPad(): Command {
-    if (this.opts.assist === true) {
-      const p = this.opts.gamepad?.() ?? null;
-      if (p !== null && p.connected !== false && this.flick.update(p.axes[2] ?? 0, p.axes[3] ?? 0)) this.flickLatched = true;
-    }
-    const arcade = this.opts.arcade;
-    const down = commandFromPad(this.opts.gamepad?.() ?? null, true, padConfigFor(arcade === true)) & this.swapMask();
-    this.swapLatched |= down & ~this.padSwapDown;
+    const p = this.opts.gamepad?.() ?? null;
+    const assist = this.opts.assist === true;
+    if (assist && p !== null && p.connected !== false && this.flick.update(p.axes[2] ?? 0, p.axes[3] ?? 0)) this.flickLatched = true;
+    const down = commandFromPad(p, true, padConfigFor(this.opts.arcade === true)) & this.swapMask();
+    const fresh = down & ~this.padSwapDown;
+    this.swapLatched |= fresh;
+    // With assist on the right stick is its flick, so Tag stays Tag 1.
+    if ((fresh & Cmd.swap1) !== 0 && !assist && rightStickHeld(p)) this.tag2Latched = true;
     this.padSwapDown = down;
     return down;
   }
@@ -168,8 +178,12 @@ export class KeyboardAgent implements Agent {
     const swapMask = this.swapMask();
     const snagCmd = arcade ? snagCommand(view.arcade?.snagSlot) : 0;
     const taps = commandFromHeld(this.bindings, this.tapped, capturable, arcade, snagCmd) & swapMask;
-    let swaps = this.swapLatched | taps | (this.pressed & swapMask);
+    // Only while a second benched hero can come in (3v3, both benched heroes up); otherwise Tag is Tag 1 as ever.
+    const tag2 = this.tag2Latched && (view.arcade?.partner2Pm ?? -1) >= 0;
+    const padSwaps = tag2 ? (this.swapLatched & ~Cmd.swap1) | Cmd.swap2 : this.swapLatched;
+    let swaps = padSwaps | taps | (this.pressed & swapMask);
     this.swapLatched = 0;
+    this.tag2Latched = false;
     const fresh = swaps;
     const clock = this.opts.clock?.();
     const was = this.sent;
@@ -185,7 +199,7 @@ export class KeyboardAgent implements Agent {
     this.pressed = 0;
     if (swaps !== 0 && clock !== undefined) this.sent = { bits: swaps, clock, retries: was && swaps === was.bits ? was.retries + 1 : 0 };
     if (fresh !== 0) this.opts.onSwap?.(fresh);
-    const actions = arcade ? ACTION_MASK | Cmd.elemental | Cmd.cleanse | Cmd.trap : ACTION_MASK;
+    const actions = arcade ? ACTION_MASK | Cmd.elemental | Cmd.cleanse | Cmd.trap | Cmd.run : ACTION_MASK;
     const edge = cmd & actions & ~this.lastActions;
     this.lastActions = cmd & actions;
     if (edge !== 0) this.opts.onAction?.(edge);

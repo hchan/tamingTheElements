@@ -21,7 +21,7 @@ export function victoryStillFor(hero: string, won: boolean, search: string, devB
 }
 
 /** Swaps the winner card's face for the still once it has loaded (a failed load keeps the face). `root` is the results view. */
-function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
+export function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
   const img = new Image();
   img.onload = () => {
     const face = root.querySelector<HTMLElement>('.matchEndMain .matchEndFace');

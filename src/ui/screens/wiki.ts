@@ -47,7 +47,7 @@ export function wikiScreen(): Screen {
       node.append(list);
       node.append(el('p', 'wikiLine', 'Void elementals are neutral against every element.'));
       const back = el('a', 'menuLink', 'Back');
-      back.setAttribute('href', '#main');
+      back.setAttribute('href', '#help');
       node.append(back);
       container.append(node);
     },

@@ -11,7 +11,7 @@ const rec = (name: string, ...args: unknown[]): void => {
 vi.mock('./arena-feeds', () => ({
   feedCleanse: (_v: unknown, events: unknown, sound: unknown, _fx: unknown, _notice: unknown, side: unknown) => { rec('cleanse', events, sound, side); },
   playCasts: (casts: unknown) => { rec('casts', casts); },
-  announceEvents: (_a: unknown, _w: unknown, events: unknown, side: unknown) => { rec('announce', events, side); },
+  announceEvents: (_a: unknown, _w: unknown, events: unknown, side: unknown, localTwo: unknown) => { rec('announce', events, side, localTwo); },
   feedCcDr: (_t: unknown, events: unknown) => { rec('ccDr', events); },
   feedMotion: (_m: unknown, events: unknown) => { rec('motion', events); },
 }));
@@ -65,8 +65,13 @@ describe('TickPipeline', () => {
     const events = [{ tick: 1, sourceId: 0, seq: 0, kind: 0, winner: 1 }] as unknown as SimEvent[];
     new TickPipeline(makeHost({ side: () => 1 })).consume(events, LIVE_TICK);
     expect((got.audio?.[0] as SimEvent[])[0]?.['winner']).toBe(0);
-    expect(got.announce).toEqual([events, 1]);
+    expect(got.announce).toEqual([events, 1, false]);
     expect(got.rounds?.[0]).toBe(events);
+  });
+
+  it('tells the announcer when two players share the screen', () => {
+    new TickPipeline(makeHost({ localTwo: () => true })).consume([], LIVE_TICK);
+    expect(got.announce?.[2]).toBe(true);
   });
 
   it('live passes sound=true to cleanse', () => {

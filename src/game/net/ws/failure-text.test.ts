@@ -30,7 +30,7 @@ describe('friendlyMessage', () => {
     expect(m(500, 99)).toContain('had a problem');
   });
   it('gives each non-server kind a different non-empty message', () => {
-    const kinds = ['not-configured', 'network', 'unstable-link', 'update-needed', 'bad-response'] as const;
+    const kinds = ['not-configured', 'network', 'closed', 'unstable-link', 'match-lost', 'update-needed', 'bad-response'] as const;
     const set = new Set(kinds.map((kind) => friendlyMessage({ kind })));
     expect(set.size).toBe(kinds.length);
   });

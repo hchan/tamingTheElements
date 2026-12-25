@@ -21,6 +21,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
 import { el, statusEl } from '../dom';
+import { backTarget } from '../keyboard';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { bindingTable } from './binding-table';
 import { loadSave } from './main-menu';
@@ -109,7 +110,7 @@ function appendHeader(page: HTMLElement): void {
   page.append(el('h1', 'heading', 'Key Bindings'));
   // Back first, in the sticky top bar (as on Settings): 60 controls follow, so Back must not be the last Tab stop.
   const back = el('a', 'menuLink', 'Back');
-  back.setAttribute('href', '#main');
+  back.setAttribute('href', backTarget('keyBindings'));
   const bar = el('div', 'settingsBar');
   bar.append(back);
   page.append(bar);

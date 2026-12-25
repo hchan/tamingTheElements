@@ -1,4 +1,3 @@
-import { Cmd } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
 import type { RenderView, SimWorld } from '@core/index';
 
@@ -24,6 +23,7 @@ vi.mock('../input/keyboard-agent', () => ({
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => { order.push('dialog'); } }) }));
 vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
+  MATCH_START_ONLINE: 'start-online',
   withHistory: <T>(fn: T): T => fn,
   createLiveRegion: () => ({ speak: () => undefined, destroy: () => { order.push('live'); } }),
   Announcer: class { say(): void { /* none */ } },
@@ -41,7 +41,6 @@ vi.mock('@core/index', () => ({
   benchRows: (_w: unknown, team: number) => { benchTeams.push(team); return []; },
   flagsFromBits: (bits: number) => ({ withMagic: bits === 1, yAssist: false }),
   World: { flags: 0 },
-  Cmd: { super: 8, trap: 64 },
 }));
 
 vi.stubGlobal('window', { location: { search: '' } });
@@ -102,7 +101,7 @@ describe('mountArenaInput cleanups', () => {
 describe('mountArenaInput local two-player refusal lines', () => {
   const noteSwap = vi.fn();
   const noteAction = vi.fn();
-  function pressAsPlayerTwo(flags: number, action = 8): void {
+  function pressAsPlayerTwo(flags: number): void {
     agents.length = 0;
     noteSwap.mockClear();
     noteAction.mockClear();
@@ -110,29 +109,20 @@ describe('mountArenaInput local two-player refusal lines', () => {
       scene: {} as never,
       launch: { local2: true } as never,
       world: { state: { arcade: new Int32Array(1), world: [flags] } } as unknown as SimWorld,
-      view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
+      view: { actionBar: (t: number) => ({ tick: 100 + t }) } as unknown as RenderView,
       arcade: true, online: false,
       swapNotice: () => ({ noteSwap, noteAction }) as never, audio: () => undefined, togglePause: () => undefined, cheat: () => undefined,
       clicks: [], cleanups: [],
     });
-    const p2 = agents.find((a) => a.cheatsEnabled === false && a.clock === undefined);
+    const p2 = agents[1]; // Player 1's agent is built first
     p2?.onSwap?.(4);
-    p2?.onAction?.(action);
+    p2?.onAction?.(8);
   }
 
-  it('routes the presses of Player 2 as team 1 in a match with magic', () => {
-    pressAsPlayerTwo(1);
+  it.each([0, 1])('routes the presses of Player 2 as team 1, with its own clock (magic %i)', (flags) => {
+    pressAsPlayerTwo(flags);
     expect(noteSwap).toHaveBeenCalledWith(4, 1);
     expect(noteAction).toHaveBeenCalledWith(8, false, 1);
-  });
-  it('leaves Player 2 as before with magic off', () => {
-    pressAsPlayerTwo(0);
-    expect(noteSwap).not.toHaveBeenCalled();
-    expect(noteAction).not.toHaveBeenCalled();
-  });
-  it('tells Player 2 about a Trap press with magic off too, and only the Trap bit', () => {
-    pressAsPlayerTwo(0, Cmd.trap | Cmd.super);
-    expect(noteAction).toHaveBeenCalledWith(Cmd.trap, false, 1);
-    expect(noteSwap).not.toHaveBeenCalled();
+    expect(agents[1]?.clock?.()).toBe(101);
   });
 });

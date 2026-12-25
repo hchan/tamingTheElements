@@ -1,6 +1,6 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
@@ -63,7 +63,7 @@ import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
 import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
-import { announceEarlyTag, pollLowHealth } from './arena-feeds';
+import { announceEarlyTags, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
@@ -216,6 +216,7 @@ export class Arena extends Phaser.Scene {
     const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
+    this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -329,6 +330,7 @@ export class Arena extends Phaser.Scene {
     audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
     ccFeed: () => this.ccFeed, gemFx: () => this.gemFx, trapFx: () => this.trapFx, ccDr: () => this.ccDr, motion: () => this.motion, benchSupport: () => this.benchFeed,
     side: () => this.localSide(),
+    localTwo: () => !!this.launch?.local2,
   });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
@@ -357,7 +359,7 @@ export class Arena extends Phaser.Scene {
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
       const side = this.localSide();
-      announceEarlyTag(this.announcer, this.view, final[side], side);
+      announceEarlyTags(this.announcer, this.view, final, side, !!this.launch?.local2);
       const tester = this.launch?.tester?.session;
       const cheats = tester ? tester.tickCheats() : this.launch?.tickCheats?.();
       if (cheats) applyTickCheats(world, cheats);
@@ -467,6 +469,7 @@ export class Arena extends Phaser.Scene {
     this.gemFx = this.trapFx = undefined;
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
+    this.registry.remove(LOCAL_TWO_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;

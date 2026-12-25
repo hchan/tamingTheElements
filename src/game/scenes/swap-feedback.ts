@@ -95,7 +95,8 @@ export class SwapFeedback {
   private watchOtherTagIn(): void {
     const arcade = this.ctx.view()?.arcade();
     const other = this.side() === 0 ? 1 : 0;
-    if (!arcade || this.ctx.bothPlayers?.() !== true || this.magicOf(arcade, other) === undefined) return;
+    if (!arcade || this.ctx.bothPlayers?.() !== true) return;
+    this.magicOf(arcade, other); // latches "magic on" every frame, for the orbs lines
     const hero = arcade.active(other);
     if (this.otherHero !== undefined && hero !== this.otherHero) {
       this.otherNotice?.clear();
@@ -210,7 +211,7 @@ export class SwapFeedback {
         const bar = this.ctx.view()?.actionBar(side);
         return bar ? elementalNotice(true, bar.tick, bar.elemental, magic) : undefined;
       },
-      () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side) : undefined; },
+      () => { const v = this.ctx.view(); return v ? runLineFor(v, arcade, side, this.ctx.inputDelay()) : undefined; },
       () => this.cleanseLine(arcade, side, magic),
       () => this.trapLine(arcade, side),
     );

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, bindSteal } from '../../game/platform/input/bindings';
 import { padBind, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '../forbidden-words-testkit';
-import { PAD_SHARED_NOTES, controlSections, gamepadRows, player1Rows } from './help-controls';
+import { controlSections, gamepadRows, player1Rows } from './help-controls';
 
 
 describe('help controls', () => {
@@ -42,16 +42,16 @@ describe('help controls', () => {
 
 describe('help gamepad rows follow rebinds', () => {
   const by = (o: PadOverrides): Record<string, string> => Object.fromEntries(gamepadRows(o).map((r) => [r.action, r.keys]));
-  it('shows the default buttons, with Snag and Tag 2 rows', () => {
+  it('shows the default buttons, with Snag on the two attacks and Tag 2 on the right stick plus Tag', () => {
     const r = by({});
     expect(r['Attack']).toBe('A');
-    expect(r['Snag (some heroes)']).toMatch(/^Y \(/);
+    expect(r['Snag (some heroes)']).toBe("A or B, whichever attack is your hero's Snag");
     expect(r['Tag']).toBe('Left bumper');
-    expect(r['Tag 2']).toMatch(/^Right bumper \(/);
+    expect(r['Tag 2']).toBe('Left bumper while the right stick is held to any side');
     expect(r['Move']).toBe('Left stick or d-pad');
   });
-  it('lists Bench Heal on button 17 and follows a rebind', () => {
-    expect(by({})['Bench Heal']).toBe('Button 17');
+  it('says the Bench Heal chord by default, not a button pads lack, and follows a rebind', () => {
+    expect(by({})['Bench Heal']).toBe('With a partner, hold Down and press Element');
     expect(by(padBind({}, 'benchHeal', 20).overrides)['Bench Heal']).toBe('Button 20');
   });
   it('shows a rebound button', () => {
@@ -59,22 +59,16 @@ describe('help gamepad rows follow rebinds', () => {
     expect(by(padBind({}, 'primary', 2).overrides)['Attack']).toBe('X');
     expect(by(padBind({}, 'primary', 2).overrides)['Weather']).toBe('A');
   });
-  it('shows a rebound Snag and Tag 2', () => {
-    expect(by(padBind({}, 'capture', 20).overrides)['Snag (some heroes)']).toMatch(/^Button 20 \(/);
-    expect(by(padBind({}, 'swap2', 21).overrides)['Tag 2']).toMatch(/^Button 21 \(/);
+  it('a rebound attack moves Snag with it, and a rebound Dash moves only Dash', () => {
+    expect(by(padBind({}, 'primary', 20).overrides)['Snag (some heroes)']).toMatch(/^Button 20 or B,/);
+    const dash = by(padBind({}, 'swap2', 21).overrides);
+    expect(dash['Dash']).toBe('Button 21');
+    expect(dash['Tag 2']).toBe('Left bumper while the right stick is held to any side');
+    expect(by(padBind({}, 'swap1', 20).overrides)['Tag 2']).toBe('Button 20 while the right stick is held to any side');
   });
-});
-
-describe('help gamepad shared buttons say so', () => {
-  const r = Object.fromEntries(gamepadRows({}).map((x) => [x.action, x.keys]));
-  it('Snag and Trap, Tag 2 and Dash share a button and each row names the other job', () => {
-    expect(r['Snag (some heroes)']).toContain('Trap');
-    expect(r['Trap']).toContain('Snag');
-    expect(r['Dash']).toContain('Tag 2');
-    expect(r['Tag 2']).toContain('Dash');
-  });
-  it('the notes avoid banned words', () => {
-    expect(Object.values(PAD_SHARED_NOTES).join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
+  it('with assist on the right stick is taken, so Help gives no pad button for Tag 2', () => {
+    const rows = Object.fromEntries(gamepadRows({}, true).map((r) => [r.action, r.keys]));
+    expect(rows['Tag 2']).toBe('No gamepad button. Tag brings in your first benched hero');
   });
 });
 

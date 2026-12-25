@@ -1,6 +1,6 @@
 import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
-import { focusHeading } from '@ui/keyboard';
+import { focusHeading, returnRoute } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
 import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
@@ -20,7 +20,8 @@ import { advance, initialProgress, tutorialSteps, type TutorialEvent, type Tutor
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
  * the slot to use and a Skip button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
- * hero against a fixed foe, one step per ability box, then Super; Skip and the end go back to Versus. No save store, no recording. If the match ends before the lessons are done
+ * hero against a fixed foe, one step per ability box, then Super; Skip, Escape and the end go back to the screen the drill was opened from
+ * (World Tour, Versus or Help; Versus for a typed address). No save store, no recording. If the match ends before the lessons are done
  * (the foe is knocked out for good), the fight restarts and the lesson progress is kept.
  */
 export const SIM_EVENT = 'tte:sim-event';
@@ -40,20 +41,44 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
   return slots.findIndex((s) => s.kind === target.kind);
 }
 
+/**
+ * What the action bar shows for the current step, where no sim event comes: the Guard slot lit, or a `use` step's slot going from
+ * ready to cooling. Only a cast seen start while that step is current counts.
+ */
+export function barWatcher(): (step: TutorialStep, index: number, slots: readonly ActionSlot[]) => TutorialEvent | undefined {
+  let readyAt = -1;
+  return (step, index, slots) => {
+    if (step.id === 'guard') return slots.some((s) => s.kind === 'guard' && s.highlight) ? { kind: 'guard' } : undefined;
+    const slot = step.use && step.target ? slots[slotIndex(slots, step.target)] : undefined;
+    if (!slot) return undefined;
+    if (slot.progress >= 1) readyAt = index;
+    else if (readyAt === index) return { kind: 'used' };
+    return undefined;
+  };
+}
+
 /** Saves the end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip. */
 function saveDone(hero: CharacterId | undefined): void {
   if (hero) markHeroLessonDone(hero);
   else setTutorialDone(true);
 }
 
-/** Shows the done card (a hero drill's button goes back to Versus). */
+/** Where leaving goes (the screen this one was opened from) and what players call it. */
+function exitPlace(hero: CharacterId | undefined): { readonly route: string; readonly name: string } {
+  const route = returnRoute('tutorial', hero ? 'arcade' : 'help');
+  return { route, name: route === 'tour' ? 'World Tour' : route === 'arcade' ? 'Versus' : 'Help' };
+}
+
+/** Shows the done card; its button goes where Escape does. */
 function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
-  const done = hero ? 'Drill done. Pick this hero in Versus and try it for real.' : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
-  overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
+  const { route, name } = exitPlace(hero);
+  // Heroes are picked in World Tour and Versus, so a drill opened from Help points at Versus.
+  const done = hero ? `Drill done. Pick this hero in ${route === 'tour' ? name : 'Versus'} and try it for real.` : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
+  overlay?.showDone(done, `Back to ${name}`);
 }
 
 /** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
-function parseSimEvent(e: Event): TutorialEvent | undefined {
+export function parseSimEvent(e: Event): TutorialEvent | undefined {
   const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
   if (d.kind === 'hit') return { kind: 'hit', ability: d.ability ?? -1 };
   return EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
@@ -136,7 +161,8 @@ export function mountTutorial(container: HTMLElement): void {
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
   const drill = drillHeroFromHash(window.location.hash);
-  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(getBindings());
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill, getBindings()) : tutorialSteps(getBindings());
+  const seenOnBar = barWatcher();
   const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
   const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
   let progress: TutorialProgress = initialProgress();
@@ -166,8 +192,9 @@ export function mountTutorial(container: HTMLElement): void {
       overlay?.setRing(null);
       return;
     }
-    if (step.id === 'guard' && bar.currentSlots.some((s) => s.kind === 'guard' && s.highlight)) {
-      feed({ kind: 'guard' });
+    const seen = seenOnBar(step, progress.index, bar.currentSlots);
+    if (seen) {
+      feed(seen);
       return;
     }
     overlay.setRing(ringForTarget(bar, step.target, canvas, canvasHost));
@@ -185,10 +212,17 @@ export function mountTutorial(container: HTMLElement): void {
 
   const onSim = (e: Event): void => { const ev = parseSimEvent(e); if (ev) feed(ev); };
 
-  const leave = (): void => { navigateHash(drill ? 'versus' : 'help'); };
+  const leave = (): void => { navigateHash(exitPlace(drill).route); };
+
+  /** The card goes at once: the old battle node only leaves on Phaser's next frame, and two lesson cards must never be up. */
+  const dropCard = (): void => {
+    overlay?.root.remove();
+    overlay = undefined;
+  };
 
   const startBattle = (): void => {
     const mine = ++epoch;
+    dropCard();
     if (game) destroyGame(game, battle);
     else battle?.remove();
     game = bar = registry = undefined;
@@ -229,8 +263,9 @@ export function mountTutorial(container: HTMLElement): void {
     window.removeEventListener(SIM_EVENT, onSim);
     window.clearInterval(timer); timer = undefined;
     publishCardAvoid(registry, undefined, undefined);
+    dropCard();
     destroyGame(game, battle);
-    game = battle = overlay = bar = registry = undefined;
+    game = battle = bar = registry = undefined;
     stop = undefined;
   };
 }

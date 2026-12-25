@@ -19,6 +19,7 @@ const agents: { opts: AgentOpts; pressed: number[] }[] = [];
 const pauses: PauseOpts[] = [];
 const barPress: ((cmd: number) => void)[] = [];
 const barCount: { n: number } = { n: 0 };
+const said: string[] = [];
 
 vi.mock('../hud/action-bar-view', () => ({
   ActionBarView: class {
@@ -38,9 +39,10 @@ vi.mock('../input/keyboard-agent', () => ({
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: (o: PauseOpts) => { pauses.push(o); return { destroy: () => undefined }; } }));
 vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
+  MATCH_START_ONLINE: 'start-online',
   withHistory: <T>(fn: T): T => fn,
   createLiveRegion: () => ({ speak: () => undefined, destroy: () => undefined }),
-  Announcer: class { say(): void { /* none */ } },
+  Announcer: class { say(line: string): void { said.push(line); } },
   announcerOptionsFor: () => ({}),
 }));
 vi.mock('../platform/input/bindings', async (importOriginal) => {
@@ -88,6 +90,7 @@ beforeEach(() => {
   pauses.length = 0;
   barPress.length = 0;
   barCount.n = 0;
+  said.length = 0;
 });
 
 describe('mountArenaInput effects', () => {
@@ -131,6 +134,12 @@ describe('mountArenaInput effects', () => {
     const local = mount({ online: false });
     pauses[1]?.onPause?.();
     expect(local.pause).toBe(1);
+  });
+
+  it('does not tell an online player to press a pause key: an online match cannot be paused', () => {
+    mount({ online: true });
+    mount({ online: false });
+    expect(said).toEqual(['start-online', 'start']);
   });
 
   it('forwards restart, concede and tester panel only when the launch supplies them', () => {

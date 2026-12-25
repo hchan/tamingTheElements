@@ -3,6 +3,7 @@ import type { CharacterId } from '@core/index';
 import type { ArcadePick } from './arcade-pick';
 import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
+import { CUTIN_HEROES } from '../fx/cutin-gate';
 
 /** The Versus results block (match-end view, summary text, result art), split from `arcade-versus.ts`. */
 export const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -36,19 +37,29 @@ function resultSummary(r: ArcadeResult): string {
 
 /** Render-only result art (lazy chunks, each gated inside its own module): victory still, KO fallback, KO still, KO collapse. */
 export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
-  // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
+  // Victory still for the winner and KO still for the loser (render only, lazy chunks). The release gate inside those fx modules
+  // only knows the appended heroes (CUTIN_HEROES lists them); the originals with a still are released too, so theirs is applied
+  // directly.
+  const base = import.meta.env.BASE_URL;
   if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) {
     const hero = heroesOf(r).winner.id;
-    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
+    void import('../fx/victory-still').then((m) => {
+      if (m.VICTORY_HEROES.has(hero) && !CUTIN_HEROES.has(hero)) m.applyVictoryStill(root, hero, m.victoryStillUrl(base, hero));
+      else m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', base);
+    }, () => undefined);
   }
   // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
-  if (r.outcome === 'win' || r.outcome === 'lose') {
+  // Only after a knockout: a loser on time, one who gave up or a computer that conceded keeps the plain card.
+  if ((r.outcome === 'win' || r.outcome === 'lose') && r.knockout === true) {
     const win = r.outcome === 'win';
     const loser = win ? r.pick.enemy : r.pick.player;
     const side = !win && !r.pick.local ? 'main' : 'side';
     void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
-    // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
+    // KO still for the loser (the 16 approved heroes, see fx/ko-still.ts).
+    void import('../fx/ko-still').then((m) => {
+      if (m.KO_STILL_HEROES.has(loser) && !CUTIN_HEROES.has(loser)) m.applyKoStill(root, loser, side, m.koStillUrl(base, loser));
+      else m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', base);
+    }, () => undefined);
     // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
     void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }

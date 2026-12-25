@@ -241,3 +241,30 @@ describe('pip size and captions', () => {
     expect(TICK_MS).toBe(CORE_TICK_MS);
   });
 });
+
+describe('RoundAnnouncer in a local two-player match', () => {
+  const run = (winner: 0 | 1): ReturnType<typeof fake> => {
+    const f = fake();
+    const a = new RoundAnnouncer(f.sink, undefined, undefined, true);
+    a.consume([ev(1, SimEventKind.roundStarted, { round: 1 }), ev(400, SimEventKind.ko, { team: 1 - winner }), ev(550, SimEventKind.roundEnded, { winner, won0: 1 - winner, won1: winner })]);
+    return f;
+  };
+
+  it('names the player who won, so Player 2 is not told they lost', () => {
+    const f = run(1);
+    expect(f.lines.map((l) => l.text)).toEqual(['Round 1.', 'K.O. Player 2 knocked out Player 1.', 'Player 2 wins round 1. Rounds 0 to 1.']);
+    expect(last(f.banners)?.sub).toBe('PLAYER 2 WINS ROUND 1');
+    const one = run(0);
+    expect(one.lines[1]?.text).toBe('K.O. Player 1 knocked out Player 2.');
+    expect(last(one.banners)?.sub).toBe('PLAYER 1 WINS ROUND 1');
+  });
+
+  it('names the match winner on the banner and keeps a draw a draw', () => {
+    const f = fake();
+    const a = new RoundAnnouncer(f.sink, undefined, undefined, true);
+    a.consume([ev(10, SimEventKind.matchEnded, { winner: 1, won0: 0, won1: 2 })]);
+    expect(last(f.banners)).toMatchObject({ main: 'PLAYER 2 WINS', sub: '0 - 2' });
+    a.consume([ev(20, SimEventKind.matchEnded, { winner: -1, won0: 1, won1: 1 })]);
+    expect(last(f.banners)?.main).toBe('DRAW');
+  });
+});

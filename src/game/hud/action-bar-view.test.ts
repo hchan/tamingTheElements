@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
+import { CAPTURE_HEALTH_FRACTION, Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { readoutTop } from './bar-groups';
@@ -51,7 +51,7 @@ function asScene(stub: object): Phaser.Scene {
 
 type PointerFn = (p: { x: number; y: number; worldX: number; worldY: number }) => void;
 
-function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; statuses?: { id: number; startTick: number; expireTick: number }[]; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number } }) {
+function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?: () => ScreenBox; width?: number; haveTexture?: boolean; arcade?: unknown; statuses?: { id: number; startTick: number; expireTick: number }[]; cam?: { zoom: number; scrollX: number; scrollY: number; width: number; height: number }; foe?: string; registry?: Map<string, unknown> }) {
   const gfx: Fake[] = [];
   const images: Fake[] = [];
   const texts: Fake[] = [];
@@ -62,7 +62,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
   const state = { bar: opts.bar };
   const canvas = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1280 }) };
   const scene = asScene({
-    game: { canvas, registry: { get: () => undefined } },
+    game: { canvas, registry: { get: (k: string) => opts.registry?.get(k) } },
     // Height 720 x the resolution; the canvas is drawn 1:1 in CSS px (1280 wide, or the wide view's width).
     scale: { width: opts.width ?? 1280, height: opts.cam?.height ?? ((opts.width ?? 1280) * 720) / 1280, displaySize: { width: ((opts.width ?? 1280) * 720) / (opts.cam?.height ?? ((opts.width ?? 1280) * 720) / 1280) } },
     cameras: { main: opts.cam ?? { zoom: 1, scrollX: 0, scrollY: 0, width: 1280, height: 720 } },
@@ -81,7 +81,7 @@ function rig(opts: { bar: RenderActionBar | undefined; styled?: boolean; place?:
     },
   });
   const emitted: Command[] = [];
-  const view = { tick: 100, actionBar: () => state.bar, arcade: () => opts.arcade, forEachStatus: (_id: number, f: (s: { id: number; startTick: number; expireTick: number }) => void) => { (opts.statuses ?? []).forEach(f); } } as unknown as RenderView;
+  const view = { tick: 100, forEachCharacter: (f: (c: { team: number; sprite: string }) => void) => { f({ team: 0, sprite: 'fire' }); f({ team: 1, sprite: opts.foe ?? 'air' }); }, actionBar: () => state.bar, arcade: () => opts.arcade, forEachStatus: (_id: number, f: (s: { id: number; startTick: number; expireTick: number }) => void) => { (opts.statuses ?? []).forEach(f); } } as unknown as RenderView;
   const v = new ActionBarView(scene, view, (c) => { emitted.push(c); }, 0, undefined, opts.styled ?? false, opts.place);
   return {
     v, gfx, images, texts, emitted, frames, state, scene, view,
@@ -224,10 +224,39 @@ describe('ActionBarView', () => {
     r.v.update();
     const hint = r.texts[r.texts.length - 1];
     expect(hint?.visible).toBe(true);
-    expect(hint?.text).toBe('Snag unlocked! Press C when the enemy is at 25% health');
+    // capturable() is health <= max * CAPTURE_HEALTH_FRACTION, so the words are "or less".
+    expect(hint?.text).toBe(`Snag unlocked! Press C when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less`);
     r.state.bar = bar({ tick: CAPTURE_NOTICE_TICKS, capture: cap });
     r.v.update();
     expect(hint?.visible).toBe(false);
+  });
+
+  it('offers no Snag against Eternal Void, which can never be snagged: no hint and no ready highlight', () => {
+    const cap = { sprite: 'air', readyTick: 0, cooldownTicks: 10, capturable: true };
+    const boss = rig({ bar: bar({ tick: 5, capture: cap }), foe: 'eternalVoid' });
+    boss.v.update();
+    expect(boss.texts.some((t) => t.visible && t.text.startsWith('Snag unlocked!'))).toBe(false);
+    expect(boss.v.currentSlots.find((s) => s.kind === 'capture')?.highlight).toBe(false);
+    const other = rig({ bar: bar({ tick: 5, capture: cap }), foe: 'air' });
+    other.v.update();
+    expect(other.texts.some((t) => t.visible && t.text.startsWith('Snag unlocked!'))).toBe(true);
+    expect(other.v.currentSlots.find((s) => s.kind === 'capture')?.highlight).toBe(true);
+  });
+
+  it('keeps Player 2\'s strip off the result card: it steps aside while the card is up and returns after', () => {
+    const registry = new Map<string, unknown>();
+    const r = rig({ bar: bar(), registry });
+    const p2 = new ActionBarView(r.scene, r.view, () => undefined, 1, undefined, false, undefined, true);
+    p2.update();
+    expect(p2.currentSlots.length).toBeGreaterThan(0);
+    registry.set('tte.resultUp', true);
+    p2.update();
+    r.v.update();
+    expect(p2.currentSlots).toEqual([]);
+    expect(r.v.currentSlots.length).toBeGreaterThan(0); // Player 1's bar sits below the card and stays
+    registry.set('tte.resultUp', false);
+    p2.update();
+    expect(p2.currentSlots.length).toBeGreaterThan(0);
   });
 
   it('hides leftover slot objects when the bar shrinks or disappears, and draws nothing without a bar', () => {
@@ -313,7 +342,7 @@ describe('silence banner (cast-lock)', () => {
     const r = rig({ bar: bar(), arcade: ar(), statuses: silenced });
     const y = (): number | undefined => {
       r.v.update();
-      return r.texts.find((t) => t.visible && t.text.startsWith('SILENCED'))?.y;
+      return r.texts.find((t) => t.visible && t.text.includes('SILENCED'))?.y;
     };
     const alone = y();
     expect(alone).toBe(r.v.panelTop - 6);
@@ -322,6 +351,17 @@ describe('silence banner (cast-lock)', () => {
     expect(y()).toBeLessThanOrEqual(readoutTop(1) - 10 - 30);
     second.destroy();
     expect(y()).toBe(alone);
+  });
+  it('local two-player says the stun of each player on their own line, named', () => {
+    // Both teams have a fighter in play here (the shared stub gives Player 2 none).
+    const r = rig({ bar: bar(), arcade: ar({ active: (t: number) => t + 1, stunned: () => true, stunLeft: () => 30 }) });
+    const second = new ActionBarView(r.scene, r.view, () => undefined, 1, undefined, false, undefined, true);
+    r.v.update();
+    second.update();
+    const lines = r.texts.filter((t) => t.visible && t.text.includes('Stunned'));
+    expect(lines.map((t) => t.text.split(':')[0]).sort()).toEqual(['Player 1', 'Player 2']);
+    expect(new Set(lines.map((t) => t.y)).size).toBe(2);
+    second.destroy();
   });
   it('keeps the stun line when stunned and silenced', () => {
     const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });

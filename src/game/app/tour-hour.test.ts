@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LUMINANCE_SIM_ON, Weather, WEATHER_ELEMENTS } from '@core/index';
 import { tourHour } from './tour-hour';
 
 describe('tourHour', () => {
@@ -16,7 +17,13 @@ describe('tourHour', () => {
   it('makes the Void stage an eclipse with no favourite', () => {
     const h = tourHour(8, 'void');
     expect(h.favours).toBeUndefined();
-    expect(h.hint).toContain('no element');
+    // The Eclipse weather does favour an element (void), so the card must not claim that none is favoured.
+    expect(WEATHER_ELEMENTS[Weather.eclipse - 1]?.[0]).toBe('void');
+    expect(h.hint).not.toContain('no element');
+  });
+  it('says the hour is scenery while no hour changes a fight', () => {
+    expect(LUMINANCE_SIM_ON).toBe(false);
+    for (let i = 0; i <= 8; i++) expect(tourHour(i, i === 8 ? 'void' : 'fire').hint).toContain('(scenery only)');
   });
   it('is deterministic', () => {
     expect(tourHour(3, 'air')).toEqual(tourHour(3, 'air'));

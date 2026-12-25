@@ -8,10 +8,13 @@ describe('backHash', () => {
     expect(ROUTE_NAMES.filter((r) => backHash(r) === null).sort()).toEqual(['arcade', 'loading', 'main', 'tour', 'tutorial']);
   });
   it('info and settings screens go back to the main menu; a character goes back to the garrison', () => {
-    for (const r of ['newGame', 'storyMode', 'battleground', 'victory', 'defeat', 'exit', 'settings', 'about', 'wiki', 'keyBindings', 'currentObjectives', 'garrison', 'race', 'gameMaster']) {
+    for (const r of ['newGame', 'storyMode', 'battleground', 'victory', 'defeat', 'exit', 'settings', 'about', 'keyBindings', 'currentObjectives', 'garrison', 'race', 'gameMaster']) {
       expect(backHash(r)).toBe('#main');
     }
     expect(backHash('character')).toBe('#garrison');
+  });
+  it('the Guide and the Wiki, opened from Help, go back to Help', () => {
+    expect([backHash('guide'), backHash('wiki')]).toEqual(['#help', '#help']);
   });
   it('every route has a defined answer (a hash or null)', () => {
     for (const r of ROUTE_NAMES) {

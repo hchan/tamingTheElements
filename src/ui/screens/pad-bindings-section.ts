@@ -33,6 +33,15 @@ export const RESET_PAD_BINDINGS_ID = 'resetPadBindings';
 
 const POLL_MS = 50;
 
+/**
+ * Rows are named for a match from the menu; a fight started from the Garrison reads these two buttons differently (`ROW_CMDS` in
+ * input/gamepad.ts).
+ */
+const GARRISON_NOTES: Readonly<Record<string, string>> = {
+  capture: 'Snag in a Garrison fight',
+  swap2: 'Tag 2 in a Garrison fight',
+};
+
 function pads(): readonly (Gamepad | null)[] {
   try {
     return typeof navigator.getGamepads === 'function' ? Array.from(navigator.getGamepads()) : [];
@@ -125,6 +134,13 @@ function padRow(
   const tr = el('tr');
   const th = el('th', undefined, row.label);
   th.scope = 'row';
+  const note = GARRISON_NOTES[row.id];
+  if (note !== undefined) {
+    const small = el('small', undefined, note);
+    small.id = `pad-${row.id}-note`;
+    btn.setAttribute('aria-describedby', small.id);
+    th.append(el('br'), small);
+  }
   const td = el('td');
   td.append(btn);
   tr.append(th, td);

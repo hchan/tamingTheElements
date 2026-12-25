@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
-import { localSideOf, teamFor } from '../platform/local-side';
+import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
+import { RESULT_UP_KEY } from './banner-lanes';
 import {
   RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
@@ -21,6 +22,8 @@ const DEPTH = 108;
 /** Under the banner's "K.O." (y 304) and its "YOU WIN ROUND n" line (y 346), clear of the centre pad label above them. */
 const SLAB_Y = 392;
 const SLAB_W = 440;
+/** Room left beside the widest stat line. */
+const BODY_PAD = 32;
 const SLAB_H = 228;
 /**
  * Phone card (qa-r27: the full slab covered both fighters at 844x390): a short slab in the free band between the weather label and the
@@ -55,6 +58,8 @@ export interface ResultState {
   readonly compact: boolean;
   /** The short phone layout is the one in use. */
   readonly short: boolean;
+  /** How strongly the card is drawn now: 1 is full strength, 0 is hidden. */
+  readonly alpha: number;
 }
 
 interface ResultView {
@@ -74,10 +79,11 @@ interface CardWindow {
 }
 
 /** The slab's five Phaser objects (made on the first card, reused), their layout and per-frame fade and slide. */
-function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindow): { ensure: () => void; draw: () => void; compact: () => boolean; destroy: () => void } {
+function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindow): { ensure: () => void; draw: () => void; compact: () => boolean; alpha: () => number; destroy: () => void } {
   let parts: { bg: Phaser.GameObjects.Graphics; kicker: Phaser.GameObjects.Text; title: Phaser.GameObjects.Text; head: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | undefined;
   let shown: ResultCard | undefined;
   let compact = false;
+  let alpha = 0;
   /** Slab top and the y offsets of the four texts, for the layout in use. */
   const place = (): { y: number; h: number; kicker: number; title: number; head: number; body: number } =>
     compact
@@ -110,14 +116,18 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     const x = LOGICAL_WIDTH / 2;
     compact = phoneBoost(hud, 2, 1100) >= COMPACT_BOOST;
     const p = place();
-    parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - SLAB_W / 2, 0, SLAB_W, p.h)
-      .lineStyle(2, 0x3a352c, 1).strokeRect(x - SLAB_W / 2, 0, SLAB_W, p.h)
-      .fillStyle(a.hex, 1).fillRect(x - SLAB_W / 2, 0, SLAB_W, 5);
     parts.kicker.setText(c.kicker).setColor(BONE);
     parts.title.setText(c.title).setColor(a.css);
     parts.head.setText(c.headline).setColor(BONE);
     // Phone: the two headline stats on one small line (health left, damage), the rest stays in the live region.
     parts.body.setFontSize(compact ? 14 : 17).setText(compact ? c.lines.slice(0, 2).join('    '): c.lines.join('\n')).setColor(BONE);
+    // The action bar titles sit just under the slab: a fourth line at the usual spacing ends below it, behind them.
+    parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
+    // Two players' numbers side by side are wider than one's: the slab grows to hold them.
+    const w = Math.max(SLAB_W, (parts.body.width || 0) + BODY_PAD);
+    parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - w / 2, 0, w, p.h)
+      .lineStyle(2, 0x3a352c, 1).strokeRect(x - w / 2, 0, w, p.h)
+      .fillStyle(a.hex, 1).fillRect(x - w / 2, 0, w, 5);
   }
 
   function draw(): void {
@@ -130,11 +140,15 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
       layout(card);
     }
     for (const o of Object.values(parts)) o.setVisible(on);
+    hud.registry.set(RESULT_UP_KEY, on);
+    alpha = 0;
     if (!on) return;
-    const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
+    // The match card (held) comes with the sim's last tick: a fade counted in ticks would stop part-way, so it shows at once.
+    const fadeIn = until === HOLD ? 1 : Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
     const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
     const slide = reduced ? 0 : Math.round((1 - fadeIn) * SLIDE_PX);
     for (const o of Object.values(parts)) o.setAlpha(k);
+    alpha = k;
     const p = place();
     parts.bg.setY(p.y + slide);
     parts.kicker.setY(p.y + p.kicker + slide);
@@ -144,11 +158,14 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   }
 
   const destroy = (): void => {
-    if (parts) for (const o of Object.values(parts)) o.destroy();
+    if (parts) {
+      for (const o of Object.values(parts)) o.destroy();
+      hud.registry.set(RESULT_UP_KEY, false);
+    }
     parts = undefined;
     shown = undefined;
   };
-  return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, destroy };
+  return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, alpha: () => alpha, destroy };
 }
 
 /** The local side's fighters' health, for the result card's health percentage. */
@@ -165,7 +182,8 @@ export function mountResultView(
   view: RenderView,
   prefs: () => { readonly reduceMotion: boolean },
 ): { result: ResultView; destroy: () => void } {
-  const tally = new ResultTally(() => view.magicCleanse !== undefined);
+  const magic = (): boolean => view.magicCleanse !== undefined;
+  const tally = new ResultTally(magic);
   const team: number[] = [];
   const teamOf = (id: number): number => team[id] ?? -1;
   let card: ResultCard | undefined;
@@ -185,7 +203,12 @@ export function mountResultView(
   }
 
   const side = localSideOf(hud);
+  const localTwo = localTwoOf(hud);
   const roster = (): { hp: number; maxHp: number }[] => rosterOf(view, side);
+  // Two players at one screen: Player 2's numbers are counted too (`side` is then Player 1's, 0).
+  const second = localTwo ? new ResultTally(magic, 1) : undefined;
+  const player2 = (of: 'round' | 'match'): { healthPct: number; tally: ResultTally['round'] } | undefined =>
+    second && { healthPct: healthPct(rosterOf(view, 1)), tally: second[of] };
 
   const result: ResultView = {
     consume(events): void {
@@ -196,17 +219,18 @@ export function mountResultView(
       });
       for (const e of events) {
         tally.consume(e, teamOf, events);
+        second?.consume(e, teamOf, events);
         if (e.kind === SimEventKind.roundEnded) {
           const c = resultCard({
             round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],
-            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round,
+            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round, player2: player2('round'),
           });
           lastDetail = c.detail;
           start(c, e.tick, RESULT_TICKS);
         } else if (e.kind === SimEventKind.matchEnded) {
           start(resultCard({
             round: 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0], how: tally.how,
-            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match,
+            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match, player2: player2('match'),
           }), e.tick, HOLD);
         } else if (e.kind === SimEventKind.roundStarted && card && until === HOLD) {
           // a new match on the same scene: drop the old match card
@@ -218,7 +242,7 @@ export function mountResultView(
     state(): ResultState {
       draw();
       const on = card !== undefined && view.tick >= from && view.tick < until;
-      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && slab.compact() };
+      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && slab.compact(), alpha: on ? slab.alpha() : 0 };
     },
   };
 

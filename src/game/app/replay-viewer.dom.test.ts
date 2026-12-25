@@ -12,7 +12,7 @@ vi.mock('@core/lazy-index', () => lazyIndexMock());
 import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
 import { SHARE_PREFIX } from './replay-share';
 import { flush } from './flow-kit';
-import { focusHeading } from '@ui/keyboard';
+import { focusHeading, noteRouteChange } from '@ui/keyboard';
 import { INPUT_DISPLAY_ID } from './input-display';
 import { chooseFile, host, mount, replayOf, status, useViewerHarness } from './replay-viewer-testkit';
 
@@ -35,6 +35,13 @@ describe('replay viewer screen', () => {
     expect($<HTMLInputElement>('replayFile').accept).toContain('.json');
     expect($<HTMLInputElement>('replayFile').getAttribute('aria-label')).toBe('Replay file');
     expect(host.querySelector('a[href="#main"]')).not.toBeNull();
+  });
+
+  it('opened from Settings, Back returns to Settings', () => {
+    noteRouteChange('settings', 'replay');
+    mount();
+    expect([...host.querySelectorAll('a')].find((a) => a.textContent === 'Back')?.getAttribute('href')).toBe('#settings');
+    noteRouteChange('main', 'replay');
   });
 
   it('control buttons do nothing before a replay plays', async () => {

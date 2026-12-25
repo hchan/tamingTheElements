@@ -4,7 +4,7 @@ import { JOIN_IN_ID } from './join-in-screen';
 import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
-import { DEFAULT_BINDINGS, setBindings } from '../platform/input/bindings';
+import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
 import { arcadeVersusScreen, mountArcade, unmountArcade } from './arcade-versus';
 import { flush } from './flow-kit';
 import { ctx, deps, h, installArcadeHooks, lastOpts, result, setSel, submit } from './arcade-versus-test-helpers';
@@ -43,7 +43,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      expect(p.style.bottom).toBe('34%');
+      expect(p.style.bottom).toBe('40%');
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
@@ -132,6 +132,25 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     expect(ctx.host.querySelector('#arcadeKeysLost')).toBeNull();
   });
 
+  it('the two-player first-fight card names the keys Player 1 has in this mode, not ones Player 2 took', async () => {
+    window.localStorage.clear();
+    setBindings(SF_PRESET_BINDINGS);
+    try {
+      arcadeVersusScreen(deps()).mount(ctx.host);
+      setSel('arcadeMode', 'local');
+      submit();
+      await flush();
+      const card = ctx.host.querySelector('#firstRunHint')?.textContent ?? '';
+      expect(card).toContain('Dash 7');
+      expect(card).not.toContain('Dash L');
+      // Raised clear of Player 2's action bar (tests/repo/first-run-hint-css.test.ts).
+      expect(ctx.host.querySelector('#firstRunHint')?.classList.contains('firstRunTwo')).toBe(true);
+    } finally {
+      setBindings(DEFAULT_BINDINGS);
+      window.localStorage.clear();
+    }
+  });
+
   it('local two-player: key hint, player headings and summaries', async () => {
     arcadeVersusScreen(deps()).mount(ctx.host);
     setSel('arcadeMode', 'local');
@@ -179,6 +198,8 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     await flush();
     lastOpts().onResult(result());
     expect(ctx.host.textContent).toContain('Press to join in');
+    // Beside the winner's picture, not on it.
+    expect(ctx.host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style.left).toBe('2%');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
     expect(ctx.host.textContent).toContain('Pick your hero');
     (ctx.host.querySelector(`#${JOIN_IN_ID} button`) as HTMLElement).click();

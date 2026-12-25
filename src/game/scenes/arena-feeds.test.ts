@@ -11,7 +11,8 @@ const collectSide = vi.fn();
 vi.mock('../hud/bars', () => ({ collectSide: (...a: unknown[]): unknown => collectSide(...a) }));
 vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }));
 
-import { LOW_HEALTH } from '../a11y/announcer';
+import { LOW_HEALTH, lowHealthOf } from '../a11y/announcer';
+import { LOCAL_TWO_KEY } from '../platform/local-side';
 import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 
 // Test doubles are partial shapes; one cast site instead of repeated double casts.
@@ -88,6 +89,13 @@ describe('announceEvents', () => {
     };
     expect(line(flagBit('withMagic'))).toMatchObject({ text: 'Your Freeze: foe rooted.' });
     expect(line(0)).toMatchObject({ text: 'Your Tidecall: nothing to clear.' });
+  });
+
+  it('remembers the meter across ticks, so Super ready is not repeated while a bar is held', () => {
+    say.mockClear();
+    const kept = { say, meterBars: [0, 0] } as never;
+    for (const bars of [1, 2, 1]) announceEvents(kept, undefined, [asEvent({ kind: SimEventKind.meterLevel, team: 0, bars })]);
+    expect(say.mock.calls.map((c) => (c[0] as { text: string }).text)).toEqual(['Super ready.']);
   });
 });
 
@@ -257,6 +265,19 @@ describe('pollLowHealth', () => {
     const v = stubs(false);
     pollLowHealth({} as never, a, {} as RenderView, stubs(false) as never, v as never, 1);
     expect(v.set).toHaveBeenCalledWith(0.5);
+    collectSide.mockReset();
+  });
+
+  it('local two-player leaves the screen-edge darkening out and says whose health is low', () => {
+    collectSide.mockImplementation((_v: unknown, side: number) => ({ active: { hp: side === 1 ? 20 : 90, maxHp: 100 } }));
+    const { say, a } = fakeAnnouncer();
+    const v = stubs(false);
+    const watch = { update: vi.fn(() => false), playerTwo: { update: vi.fn(() => true) } };
+    const scene = { registry: { get: (k: string) => k === LOCAL_TWO_KEY }, cameras: { main: {} } };
+    expect(pollLowHealth(scene as never, a, {} as RenderView, watch as never, undefined)).toBeUndefined();
+    pollLowHealth(scene as never, a, {} as RenderView, watch as never, v as never);
+    expect(v.set).not.toHaveBeenCalled();
+    expect(say).toHaveBeenCalledWith(lowHealthOf(1));
     collectSide.mockReset();
   });
 

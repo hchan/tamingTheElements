@@ -199,7 +199,7 @@ describe('helpScreen (DOM)', () => {
     expect(rows).toContain('H / 8 Charge');
     expect(rows).toContain('X / 5 Super');
     expect(rows).toContain('E / 7 Dash');
-    expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
+    expect(root.querySelector('.helpPicker')?.textContent).toMatch(/marked Remove/);
   });
 
   it('announces a symbol alt key on the action bar as a word', () => {
@@ -286,6 +286,15 @@ describe('helpScreen (DOM)', () => {
     for (const w of ['World Tour', 'Versus', 'Online', '2v2', '3v3', SNAG_NAME, SNAG_DESCRIPTION, 'FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2', 'HEAL', 'ROCK PASS', FIRE_BLAST_FALLOFF]) {
       expect(text).toContain(w);
     }
+  });
+
+  it('says two-player takes Player 2\'s keys from Player 1, and names Find an opponent on the Online line', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    expect(root.querySelector('.helpControls p')?.textContent).toBe('Player 1 keys follow your Key Bindings. In a two-player fight, keys Player 2 uses are off for Player 1.');
+    const online = [...root.querySelectorAll('.helpModes p')].map((p) => p.textContent).find((t) => t.startsWith('Online:'));
+    expect(online).toBe('Online: Find an opponent, or play a friend on another device: one hosts, the other joins.');
   });
 
   it('MENU-D: a one-line plain intro sits under the heading and every section line is short', () => {

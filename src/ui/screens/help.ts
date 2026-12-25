@@ -5,7 +5,7 @@ import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
-import { controlSections } from './help-controls';
+import { controlSections, gamepadNote } from './help-controls';
 import {
   ARENA_NOTES,
   ARENA_PATCHES,
@@ -13,7 +13,6 @@ import {
   ARENA_SHAPES,
   KEY_WORDS,
   lessons,
-  GAMEPAD_NOTE,
   MODES_COPY,
   PRACTICE_COPY,
   PICKER_STEPS,
@@ -222,7 +221,7 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
     li.append(` ${k.name}`);
     bar.append(li);
   }
-  body.push(bar, el('p', 'helpGamepadNote', GAMEPAD_NOTE));
+  body.push(bar, el('p', 'helpGamepadNote', gamepadNote()));
   return collapsible('helpPanel helpLessons', 'helpLessonsHeading', 'How to fight', true, body);
 }
 
@@ -271,7 +270,7 @@ function pickerSection(): HTMLElement {
 
 /** The Controls section of Help: one captioned table per input method (text only, so no colour-only cues). */
 function controlsSection(b: Bindings = getBindings()): HTMLElement {
-  const body: Node[] = [el('p', undefined, 'Player 1 keys follow your Key Bindings.')];
+  const body: Node[] = [el('p', undefined, 'Player 1 keys follow your Key Bindings. In a two-player fight, keys Player 2 uses are off for Player 1.')];
   for (const s of controlSections(b)) {
     const table = el('table', 'helpControlsTable');
     table.append(el('caption', undefined, s.title));

@@ -241,6 +241,7 @@ describe('a whole World Tour', () => {
     team.forEach((id, i) => {
       const slot = $(`#arcadeHero${String(i + 1)}`) as HTMLSelectElement;
       slot.value = id;
+      slot.dispatchEvent(new Event('change', { bubbles: true }));
     });
     $('#tourChallenges').click();
     $('#tourChallengesBack').click();

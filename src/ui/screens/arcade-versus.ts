@@ -5,6 +5,7 @@ import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { codeLabel, getBindings, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { heroSelectBackdrop } from './hero-select-backdrop';
+import { selectValues, type KeptPick } from './kept-pick';
 import { leadBackdrop } from './select-backdrop';
 import { fightHintText, stageHintText } from './arcade-versus-hints';
 import { heroLife, raceLabel, rosterView } from './roster-view';
@@ -67,9 +68,15 @@ interface PickViewOptions {
   readonly races: readonly CharacterId[];
   readonly levels: readonly { readonly value: string; readonly label: string }[];
   readonly current: PickValues;
+  /** The selects in `current` whose hero the player chose; the rest show as suggestions. */
+  readonly mine?: readonly string[];
+  /** Called after every change with the picker as it now stands. */
+  readonly onKeep?: (pick: KeptPick) => void;
   readonly onStart: (v: PickValues) => void;
   /** The Board toggle to show in the options grid (null or absent: none). */
   readonly boardOption?: BoardToggleSpec | null;
+  /** The sim difficulty of a Handicap choice, so the picker shows the life Player 1 will have; absent = 1. */
+  readonly handicapDifficulty?: (handicap: string) => number;
   /** Player 1's keys in a two-player fight (those Player 2 owns dropped); absent: the bindings in use. */
   readonly p1Bindings?: Bindings;
   /** Names of Player 1's keys that are off in a two-player fight because Player 2 uses them. */
@@ -302,11 +309,14 @@ export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another 
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
 const STAGE_BASE_HINT = 'Starts here, then follows the Weather.';
+const TEAM_HINT = 'Tag team: partners share the fight. The bench heals.';
+/** Against the computer only its starter is chosen here; the rest are drawn from the match seed. At most 60 characters (idea-b67). */
+const TEAM_HINT_AI = 'Tag team: the bench heals. The computer draws its partners.';
 
 function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HTMLElement } {
   const stageHint = el('p', 'heroHint', STAGE_BASE_HINT);
   stageHint.id = ARCADE_STAGE_HINT_ID;
-  const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
+  const teamHint = el('p', 'heroHint', TEAM_HINT);
   teamHint.id = ARCADE_TEAM_HINT_ID;
   const hints = el('div', 'vsHints');
   hints.append(stageHint, teamHint);
@@ -350,6 +360,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     sides: SIDE_NAMES,
     assistFields: ['assistLead', 'assistPartner', 'assistPartner2'],
     panelAfterPick: true,
+    ...(o.mine ? { mine: o.mine } : {}),
+    difficulty: (side) => (side === 0 && !sel(f, 'handicap').disabled ? (o.handicapDifficulty?.(sel(f, 'handicap').value) ?? 1) : 1),
     changed: () => form.dispatchEvent(new Event('change')),
     fight: () => {
       if (!start.disabled) form.requestSubmit();
@@ -371,7 +383,9 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     // A board run draws both teams and the computer plays the other side: every choice it ignores is off while the toggle is ticked.
     const board = isBoardOn(form, o.boardOption) === true;
     const { size } = syncFields(form, f, board);
-    for (const n of BOARD_IGNORES) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board);
+    // A resumed Board game keeps its own AI level, so that choice is off too.
+    const resumes = o.boardOption?.resumes === true;
+    for (const n of [...BOARD_IGNORES, 'level']) sel(f, n).closest('.settingsOption')?.toggleAttribute('data-locked', board && (n !== 'level' || resumes));
     roster.setLocked(board);
     random.disabled = board;
     const local = !board && f['mode']?.value === 'local';
@@ -379,6 +393,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     intro.textContent = local ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
     hints.hidden = board;
     teamHint.hidden = board || size === '1';
+    teamHint.textContent = local ? TEAM_HINT : TEAM_HINT_AI;
     stageHint.hidden = board;
     leadBackdrop(page, f['player']?.value ?? '');
     heroSelectBackdrop(page, f['player']?.value ?? ''); // the hero splash group wins over the team one
@@ -401,6 +416,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     // A hero chosen through its (hidden) pulldown counts as picked.
     if (e.target instanceof HTMLSelectElement && (HERO_NAMES as readonly string[]).includes(e.target.name)) roster.confirm(e.target.name);
     sync();
+    const board = isBoardOn(form, o.boardOption);
+    o.onKeep?.({ values: selectValues(form), mine: roster.mine(), ...(board === undefined ? {} : { board }) });
     if (o.boardOption && e.target instanceof HTMLInputElement && e.target.id === o.boardOption.id) roster.announce(boardAnnouncement(o.boardOption, e.target.checked));
   });
   form.addEventListener('submit', (e) => {

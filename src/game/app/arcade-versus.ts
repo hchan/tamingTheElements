@@ -2,6 +2,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, raceLabel } from '@ui/screens/arcade-versus';
+import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
@@ -11,8 +12,10 @@ import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
-import { BOARD_MENU_OPTION } from './board-menu-option';
+import { boardMenuOption } from './board-menu-option';
 import { routeForStart } from './board-route';
+import { loadBoardRun } from './board-run';
+import { browserTourStorage } from './tour-store';
 import { launchBoard } from './board-open';
 import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
@@ -25,13 +28,13 @@ import { requestOpenTesterPanel } from '@ui/tester/install';
 import { getCharacter, type CharacterId } from '@core/index';
 import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
-import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, HANDICAP_DIFFICULTY, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcade-results-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
-import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
+import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -45,14 +48,14 @@ export interface ArcadeVersusDeps {
   readonly replays: Pick<ReplayStore, 'add'>;
 }
 
-/** The last pick, kept for Rematch and the next visit in this tab (memory only, never stored). */
+/** The last pick fought, for Rematch (memory only, never stored). The picker itself keeps its own state (`kept-pick.ts`). */
 let lastPick: ArcadePick = DEFAULT_PICK;
 /** Dev and test builds only: `?foe=eternal-void` is allowed. */
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
 let flagStarted = false;
 
-/** The picker's current selection, derived from the last pick (partners fall back to defaults). */
+/** A picker nobody has changed yet, derived from the last pick (partners fall back to defaults). */
 function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['current'] {
   return {
     ...p,
@@ -66,14 +69,18 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
-/** The picker view, wired to the last pick; `onStart` receives the raw form values. */
-function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
+/** The picker view, as it was last left (else the last pick); `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, freshBoard: boolean): HTMLElement {
+  const kept = keptPick('versus');
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
-    current: pickCurrent(lastPick),
+    current: { ...pickCurrent(lastPick), ...kept?.values, ...(kept?.board === true ? { board: true } : {}) },
+    ...(kept ? { mine: kept.mine } : {}),
+    onKeep: (p) => { keepPick('versus', p); },
     onStart,
-    boardOption: BOARD_MENU_OPTION,
+    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
+    handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),
   });
@@ -106,7 +113,10 @@ function battleLaunch(
 /** First-run hint and touch buttons on top of a freshly created battle host. */
 function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
+  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
+  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
+  // Two players: Player 2's bar sits above the action bar, so the card is raised (10-help-first-run.css).
+  if (firstRun && pick.local) firstRun.classList.add('firstRunTwo');
   if (firstRun) host.append(firstRun);
   host.append(...inVisualOrder(buttons));
 }
@@ -157,14 +167,15 @@ function buildBattle(
 ): void {
   // Inside the chain so a throwing clock reaches the error screen.
   const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
-  const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+  const team = pick.partner2 ? 3 : pick.partner ? 2 : 1;
+  const buttons = touchButtons(team, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
   const launch = battleLaunch(arcadeLaunch, deps, pick, matchSeed, buttons, hooks);
   const host = el('div');
   host.id = 'game';
   battle.replaceChildren(host);
   const game = createGame(host, launch);
   hooks.onGame(game);
-  if (pick.local) host.append(keysHint());
+  if (pick.local) host.append(keysHint(undefined, team));
   if (canJoinIn(pick) && seed === undefined) hooks.onHost(host, matchSeed);
   appendBattleExtras(host, game, pick, buttons);
 }
@@ -250,22 +261,25 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
 
   const showPick = (): void => {
     show(pickScreenView((v) => {
-      // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
+      // The Board draws its own teams, so it starts with empty slots too.
       const complete = isCompletePick(v);
       if (complete) lastPick = parsePick(v);
       if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard(v.level);
       else if (complete) startBattle();
-    }));
+    }, deps.flags.seed !== null));
     listenEscape();
   };
 
   /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
-  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number): (() => void) =>
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number, place?: JoinInPlace): (() => void) =>
     mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
       if (epoch !== mine) return;
       lastPick = joinedPick(base, hero);
+      // The picker follows: two players, and the hero who joined is that player's own pick.
+      const kept = keptPick('versus');
+      keepPick('versus', { ...kept, values: { ...kept?.values, mode: 'local', enemy: hero }, mine: [...new Set([...(kept?.mine ?? []), 'enemy'])] });
       startBattle(matchSeed);
-    });
+    }, place);
 
   const showResults = (r: ArcadeResult): void => {
     show(resultsScreenView(r, () => { startBattle(); }, showPick));
@@ -273,7 +287,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     const word = view?.querySelector<HTMLElement>('.matchEndWord');
     if (word) offMontage = wireMatchEndMontage(word, r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'lose', r.outcome === 'draw' ? undefined : heroesOf(r).winner.id);
     // Join-in from the results: a second player presses the join key, picks a hero, and the rematch starts with them on the AI's side.
-    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick, undefined, 'results');
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
@@ -282,7 +296,6 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** Board toggle on: the Board scene replaces the fight; leaving goes through the same teardown as a battle. */
   function startBoard(picked: string | undefined): void {
     const level = ARCADE_AI_LEVELS.find((l) => l === picked);
-    if (level) lastPick = { ...lastPick, level }; // kept for the next visit even with an empty hero slot
     const battle = el('div');
     battle.id = 'battle';
     show(battle);

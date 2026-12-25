@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { METER_BARS, SimEventKind, StatusId, TrapKind } from '@core/index';
+import { SimEventKind, StatusId, TrapKind } from '@core/index';
 import { ev } from './a11y-event-kit';
 import { announcementsFor } from './announcer';
 
@@ -13,7 +13,7 @@ describe('announcer lines from the local side', () => {
     ev(SimEventKind.matchEnded, { winner: 1, won0: 1, won1: 2 }),
     ev(SimEventKind.died, { team: 1 }),
     ev(SimEventKind.otPulse, { status: StatusId.burning, heal: 0, id: 1 }),
-    ev(SimEventKind.meterLevel, { team: 1, bars: METER_BARS }),
+    ev(SimEventKind.meterLevel, { team: 1, bars: 1 }),
     ev(SimEventKind.trapPlaced, { team: 1, trap: TrapKind.spike }),
     ev(SimEventKind.cleanse, { team: 1, cleared: 1 }),
   ];
@@ -44,5 +44,15 @@ describe('announcer lines from the local side', () => {
     const armed = { ...ev(SimEventKind.trapArmed, { trap: TrapKind.spike }), sourceId: 1 };
     expect(said(1, armed)[0]).toMatch(/^Your .* is armed\.$/);
     expect(said(0, armed)).toEqual([]);
+  });
+});
+
+describe('announcementsFor in a local two-player match', () => {
+  it('names the match winner instead of telling Player 2 they were defeated', () => {
+    const line = (winner: number): string | undefined =>
+      announcementsFor([ev(SimEventKind.matchEnded, { winner, won0: 1, won1: 2 })], teamOf, undefined, undefined, false, 0, true)[0]?.text;
+    expect(line(1)).toBe('Player 2 wins the match. Rounds 1 to 2.');
+    expect(line(0)).toBe('Player 1 wins the match. Rounds 1 to 2.');
+    expect(line(-1)).toBe('The match ended in a draw. Rounds 1 to 2.');
   });
 });

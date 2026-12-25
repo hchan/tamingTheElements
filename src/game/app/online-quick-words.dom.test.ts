@@ -5,6 +5,8 @@ import {
   ONLINE_INTRO, ONLINE_LINE_MAX, OPPONENT_AWAY_TEXT, rejectText, RESULT_DISAGREE_TEXT, UPDATE_TEXT, WAITING_PICK_TEXT,
 } from './online-quick-model';
 import { createQuickView, QUICK_STATUS_ID } from './online-quick-view';
+import { click, rig, say, shown } from './online-quick-kit';
+import type { TestWs } from '../../testing/net/fake-online-service';
 import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 const noop = (): void => undefined;
@@ -56,5 +58,20 @@ describe('Online screen copy and Back link', () => {
     expect(status?.hidden).toBe(true);
     v.say(CONNECTING_TEXT);
     expect(status?.hidden).toBe(false);
+  });
+});
+
+describe('a connection that closes without an error', () => {
+  it('says the service closed it, not that it could not be reached, and offers Try again', async () => {
+    const r = rig();
+    const a = r.mount();
+    click(a, 'quickFind');
+    await r.h.flush();
+    (r.h.svc.sockets[0] as TestWs).close(1000);
+    await r.h.flush();
+    expect(say(a)).toBe('The online service closed the connection. Try again.');
+    expect(shown(a, 'quickRetry')).toBe(true);
+    r.unmounts.forEach((u) => { u(); });
+    document.body.replaceChildren();
   });
 });

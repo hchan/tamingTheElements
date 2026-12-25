@@ -8,7 +8,7 @@ added: 2026-12-24
 
 ## Problem
 
-Ideas whose blocked-by names work already merged on main stay blocked, e.g. mvc-snapback and mvc-variable-counter are blocked by mvc-assists-and-tag, merged as f78abd5c0.
+Ideas whose blocked-by names work already merged on main stay blocked, e.g. mvc-snapback was blocked by mvc-assists-and-tag, whose last slice is on main (f78abd5c0). (mvc-variable-counter is blocked by a different idea, mvc-assist-sim-chain, which is still open.)
 
 ## Proposed fix
 

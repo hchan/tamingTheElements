@@ -38,6 +38,8 @@ export interface RoundSink {
 
 const RESULT: Readonly<Record<string, string>> = { '0': 'YOU WIN', '1': 'YOU LOSE', '-1': 'DRAW' };
 const MATCH: Readonly<Record<string, string>> = { '0': 'VICTORY', '1': 'DEFEAT', '-1': 'DRAW' };
+/** Two players at one screen: "you" would be Player 1 only, so the winner is named. */
+const TWO_RESULT: Readonly<Record<string, string>> = { '0': 'PLAYER 1 WINS', '1': 'PLAYER 2 WINS', '-1': 'DRAW' };
 
 export class RoundAnnouncer {
   /** Last event delivered (tick, seq): events arrive in order, so an older or repeated one is skipped. */
@@ -57,6 +59,8 @@ export class RoundAnnouncer {
     private readonly sudden: () => boolean = () => false,
     /** The round's summary (`round-result.ts`), spoken after the verdict and the score; '' says nothing more. */
     private readonly detail: (winner: number) => string = () => '',
+    /** Local two-player: banners and lines name the player, never "you". */
+    private readonly localTwo = false,
   ) {}
 
   /**
@@ -71,14 +75,16 @@ export class RoundAnnouncer {
 
   /**
    * Once per round, the first frame the fight timer is in its final seconds: a live-region line, with "Super ready" when
-   * the player's team (0) holds a full bar. View-only; the sim has no event for it.
+   * the player's team (0) holds a full bar (two players: whichever do, by name). View-only; the sim has no event for it.
    */
   finalSeconds(a: Pick<RenderArcade, 'round' | 'phase' | 'timer' | 'meter'>): void {
     if (!finalSecondsActive(a.timer, a.phase, a.round)) return;
     const key = `final${String(a.round)}`;
     if (this.finalKey === key) return;
     this.finalKey = key;
-    this.sink.say({ key, text: finalSecondsLine(a.meter[0] >= METER_BAR), important: false });
+    const ready = a.meter[0] >= METER_BAR;
+    const text = this.localTwo ? finalSecondsTwoLine(ready, a.meter[1] >= METER_BAR) : finalSecondsLine(ready);
+    this.sink.say({ key, text, important: false });
   }
 
   consume(events: readonly SimEvent[]): void {
@@ -131,10 +137,12 @@ export class RoundAnnouncer {
         // `team` is the KO'd team (-1: both); `perfect` when the winner is still at full HP.
         const team = e['team'] ?? -1;
         // PERFECT is praise: only for the player's own flawless win (the KO'd team is the foe's), never on a round that was lost.
-        this.perfect = e['perfect'] === 1 && team === 1;
+        // Two players at one screen: both are players, so whichever wins flawlessly.
+        this.perfect = e['perfect'] === 1 && (team === 1 || (this.localTwo && team === 0));
         const tail = this.perfect ? ' Perfect.' : '';
         this.show(team < 0 ? 'DOUBLE K.O.' : 'K.O.', this.perfect ? 'PERFECT' : '', t, HOLD);
-        const who = team < 0 ? 'Double K.O.' : team === 1 ? 'K.O. You knocked out the enemy.' : 'K.O. You were knocked out.';
+        const one = this.localTwo ? `K.O. Player ${String(2 - team)} knocked out Player ${String(team + 1)}.` : team === 1 ? 'K.O. You knocked out the enemy.' : 'K.O. You were knocked out.';
+        const who = team < 0 ? 'Double K.O.' : one;
         this.sink.say({ key: `ko${n}`, text: who + tail, important: true });
         return;
       }
@@ -145,9 +153,10 @@ export class RoundAnnouncer {
       case SimEventKind.roundEnded: {
         const w = e['winner'] ?? -1;
         this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
-        const result = w < 0 ? `ROUND ${n} DRAW` : `${RESULT[String(w)] ?? ''} ROUND ${n}`;
+        const result = w < 0 ? `ROUND ${n} DRAW` : `${(this.localTwo ? TWO_RESULT : RESULT)[String(w)] ?? ''} ROUND ${n}`;
         this.show(this.perfect ? 'PERFECT' : this.main || 'TIME', result, t, HOLD);
-        const said = w < 0 ? `Round ${n} is a draw.` : w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
+        const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
+        const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
         const more = this.detail(w);
         this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false });
         return;
@@ -155,7 +164,7 @@ export class RoundAnnouncer {
       default: {
         // matchEnded: the live line is the shared one (announcementsFor), which carries the round score in Arcade.
         const w = e['winner'] ?? -1;
-        this.show(MATCH[String(w)] ?? 'DRAW', `${String(e['won0'] ?? this.won[0])} - ${String(e['won1'] ?? this.won[1])}`, t, HOLD);
+        this.show((this.localTwo ? TWO_RESULT : MATCH)[String(w)] ?? 'DRAW', `${String(e['won0'] ?? this.won[0])} - ${String(e['won1'] ?? this.won[1])}`, t, HOLD);
       }
     }
   }
@@ -243,4 +252,9 @@ export function timerPulse(tick: number, active: boolean, reduced: boolean): num
 /** The screen-reader line for the final seconds. */
 export function finalSecondsLine(superReady: boolean): string {
   return superReady ? 'Final seconds. Super ready.' : 'Final seconds.';
+}
+
+/** The same line with two players at one screen: "Super ready" names who holds a full bar. */
+export function finalSecondsTwoLine(one: boolean, two: boolean): string {
+  return `Final seconds.${one ? ' Player 1: super ready.' : ''}${two ? ' Player 2: super ready.' : ''}`;
 }

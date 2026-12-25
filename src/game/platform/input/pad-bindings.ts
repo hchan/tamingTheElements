@@ -10,15 +10,18 @@ interface PadRow {
   readonly def: number;
 }
 
-/** Defaults mirror DEFAULT_PAD / ARCADE_PAD in src/game/input/gamepad.ts (src/game/input/pad-bindings.test.ts pins that). */
+/**
+ * Defaults mirror DEFAULT_PAD / ARCADE_PAD in src/game/input/gamepad.ts (src/game/input/pad-bindings.test.ts pins that).
+ * A row is named for what its button does in a match from the menu (ARCADE_PAD), as the Help table names it.
+ */
 export const PAD_ROWS: readonly PadRow[] = [
   { id: 'primary', label: 'Primary Ability', def: 0 },
   { id: 'secondary', label: 'Secondary Ability', def: 1 },
-  { id: 'capture', label: 'Snag', def: 3 },
+  { id: 'capture', label: 'Trap', def: 3 },
   { id: 'swap1', label: 'Tag 1', def: 4 },
-  { id: 'swap2', label: 'Tag 2 or Dash', def: 5 },
-  { id: 'swap3', label: 'Tag 3 or Guard', def: 6 },
-  { id: 'swap4', label: 'Swap 4 or Super', def: 7 },
+  { id: 'swap2', label: 'Dash', def: 5 },
+  { id: 'swap3', label: 'Guard', def: 6 },
+  { id: 'swap4', label: 'Super', def: 7 },
   { id: 'weather', label: 'Weather', def: 2 },
   { id: 'charge', label: 'Charge', def: 11 },
   { id: 'elemental', label: 'Element', def: 10 },

@@ -20,6 +20,8 @@ describe('character details player-facing words', () => {
       for (const line of lines) {
         expect(line.trim()).not.toBe('');
         expect(line).not.toMatch(FORBIDDEN_WORDS_RE);
+        // The legacy misspelling ("Caputures") slips past the word list.
+        expect(line).not.toMatch(/caputu/i);
       }
       checked += 1;
     }

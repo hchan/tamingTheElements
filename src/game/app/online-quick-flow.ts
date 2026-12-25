@@ -196,7 +196,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
         case 'note': h.view?.say(h.base); break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
-        case 'lost': h.failWith({ kind: 'network' }); break;
+        case 'lost': h.failWith({ kind: 'match-lost' }); break;
         default: break;
       }
       break;
@@ -212,7 +212,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.connected = false;
       if (h.state === 'playing') h.reporter?.noteLink(END_DETAIL.relayClosed);
       if (h.state === 'playing' || h.state === 'ended' || h.state === 'idle') break;
-      h.failWith(e.failure ?? { kind: 'network' });
+      h.failWith(e.failure ?? { kind: 'closed' }); // no failure = a clean close: the service was reached
       break;
     default:
       break;
