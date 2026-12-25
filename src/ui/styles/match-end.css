@@ -214,18 +214,16 @@
     font-size: 1.1em;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .matchEndFace {
-    animation: matchEndPop 0.45s ease-out both;
-  }
-  #arcadeResults h1.matchEndWord {
-    animation: matchEndPop 0.5s 0.1s ease-out both;
-  }
-  @keyframes matchEndPop {
-    from {
-      transform: scale(1.5);
-      opacity: 0;
-    }
+.matchEndFace {
+  animation: matchEndPop 0.45s ease-out both;
+}
+#arcadeResults h1.matchEndWord {
+  animation: matchEndPop 0.5s 0.1s ease-out both;
+}
+@keyframes matchEndPop {
+  from {
+    transform: scale(1.5);
+    opacity: 0;
   }
 }
 

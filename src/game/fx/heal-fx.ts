@@ -125,8 +125,8 @@ export function drawHealLayer(g: Phaser.GameObjects.Graphics, watch: HealWatch, 
   drawFrozenRim(g, held, box, highContrast, watch.drawn);
 }
 
-/** What a detected heal says: the live-region line and the chime (the Arena's audio, when it has one). The HEAL word is the ability cast's own pop (ability-aura-view), so none is added here. With two players at one screen `player` (0 or 1) is who healed. */
+/** What a detected heal says: the live-region line and the chime (`Arena.audio` is the ArenaAudio wrapper; the chime hangs on its AudioManager, `audio.audio`). The HEAL word is the ability cast's own pop (ability-aura-view), so none is added here. With two players at one screen `player` (0 or 1) is who healed. */
 export function announceHeal(scene: object, mine: boolean, say: (line: Announcement) => void, player?: number): void {
   say(player === undefined ? HEALED : { ...HEALED, key: `healed${String(player + 1)}`, text: `${playerName(player)} healed.` });
-  (scene as { audio?: { healed?: (mine: boolean) => void } }).audio?.healed?.(mine);
+  (scene as { audio?: { audio?: { healed?: (mine: boolean) => void } } }).audio?.audio?.healed?.(mine);
 }

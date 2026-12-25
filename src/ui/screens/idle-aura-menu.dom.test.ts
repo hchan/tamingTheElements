@@ -42,13 +42,10 @@ describe('hero select idle aura: CSS contract', () => {
     const css = await readCss('src/ui/styles/idle-aura.css');
     for (const e of ['fire', 'air', 'earth', 'water']) expect(css, e).toContain(`.heroPanel[data-element='${e}'] .heroPortrait::before`);
   });
-  it('animations exist only inside the no-preference media block (static under reduced motion)', async () => {
+  it('animates without asking the system, so the saved Reduce motion choice alone decides', async () => {
     const css = (await readCss('src/ui/styles/idle-aura.css')).replace(/\/\*[\s\S]*?\*\//g, '');
-    const start = css.indexOf('@media (prefers-reduced-motion: no-preference)');
-    expect(start).toBeGreaterThanOrEqual(0);
-    const outside = css.slice(0, start);
-    expect(outside).not.toMatch(/animation:\s*(?!none)/);
-    expect(css.slice(start)).toMatch(/animation:\s*idleLick 1\.3s/);
+    expect(css).not.toContain('prefers-reduced-motion');
+    expect(css).toMatch(/animation:\s*idleLick 1\.3s/);
   });
   it('the in-app Reduce motion switch zeroes animations globally', async () => {
     // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
