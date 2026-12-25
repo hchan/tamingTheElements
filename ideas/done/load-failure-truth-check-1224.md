@@ -54,6 +54,7 @@ A temporary Playwright spec (never committed) then ran seven cases against the b
 
 ## Outcome
 
-All five fixed; each test above failed before its change. Seen in a real browser with the built game (seven of seven): missing
+All five fixed; each test above failed before its change (`src/game/boot/game-guard.dom.test.ts`,
+`src/game/boot/error-screen.dom.test.ts`, `src/game/app/replay-viewer.dom.test.ts`). Seen in a real browser with the built game (seven of seven): missing
 code file, error in a frame, lost and restored graphics, slow loading, no WebGL, failed sounds, failed pictures. Pictures were
 looked at for lost graphics and failed pictures; the latter still shows Phaser's green missing-picture boxes (leftover, case 2).
