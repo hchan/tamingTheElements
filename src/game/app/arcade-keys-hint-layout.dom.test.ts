@@ -36,9 +36,14 @@ describe('local Versus key hint: text, floor and band', () => {
 
 // The first-fight card (10-help-first-run.css) against both action bars and the key list above it.
 const fsSpecifier: string = 'node:fs';
-async function cardCss(): Promise<string> {
+const read = async (path: string): Promise<string> => {
   const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (p: string, encoding: 'utf8') => string };
-  return readFileSync('src/ui/styles/main/10-help-first-run.css', 'utf8');
+  return readFileSync(path, 'utf8');
+};
+/** The main sheet is an import list: read each partial it names. */
+async function cardCss(): Promise<string> {
+  const names = [...(await read('src/ui/styles/main.css')).matchAll(/@import '\.\/([^']+)';/g)].map((m) => m[1] ?? '');
+  return (await Promise.all(names.map((n) => read(`src/ui/styles/${n}`)))).join('\n');
 }
 /** The `bottom: calc(N% + Mpx)` of a rule, in logical px above the foot of the 720 high arena. */
 const lift = (css: string, rule: RegExp): number => {
