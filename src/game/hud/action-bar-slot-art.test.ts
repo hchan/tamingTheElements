@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
 import { COOLDOWN_COLOR, READY_FLASH_COLOR, slotParts, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
+import { setSavedPrefs } from '../platform/a11y/prefs';
 
 interface Fake {
   text: string;
@@ -127,6 +128,23 @@ describe('ActionBarSlotArt', () => {
     expect(f.log).toEqual([
       `fillStyle:${String(READY_FLASH_COLOR)},0.3`, 'fillRect:100,200,64,64', `lineStyle:2,${String(READY_FLASH_COLOR)},0.5`, 'strokeRect:100,200,64,64',
     ]);
+  });
+
+  it('in high contrast frames a ready slot in thick white and a waiting one in thin grey, leaving the Snag frame', () => {
+    const none: CooldownLook = { fill: undefined, fillAlpha: 0, flashAlpha: 0, pulse: 0 };
+    const frame = (over: Partial<ActionSlot>, hc = true): string[] => {
+      setSavedPrefs({ highContrast: hc });
+      const { g, log } = gfxLog();
+      new Art(rig().scene, true, false, g).cooldown(none, slot(over));
+      setSavedPrefs({});
+      return log;
+    };
+    const rect = 'strokeRoundedRect:101,201,62,62,2';
+    expect(frame({})).toEqual([`lineStyle:4,${String(0xffffff)},1`, rect]);
+    expect(frame({ progress: 0.5 })).toEqual([`lineStyle:2,${String(0x9a9a9a)},1`, rect]);
+    expect(frame({ disabled: true })).toEqual([`lineStyle:2,${String(0x9a9a9a)},1`, rect]);
+    expect(frame({ highlight: true })).toEqual([]);
+    expect(frame({}, false)).toEqual([]);
   });
 
   it('dressed text centres the key in its badge and the word in its strip, lit only when ready and enabled', () => {

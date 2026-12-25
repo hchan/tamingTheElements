@@ -176,10 +176,13 @@
 #menu .settingsTransfer {
   margin: 0.6em 0;
 }
+/* Name, kind and blurb wrap: in one unbreakable row they ran off a narrow hero panel (the kind chip at 1024px, the blurb at 640px). */
 #menu .heroHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.4em;
+  min-width: 0;
 }
 #menu .heroMark,
 #menu .heroAbilityMark {

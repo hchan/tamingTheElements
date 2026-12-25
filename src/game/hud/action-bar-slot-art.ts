@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { crisp, phoneBoost } from '../boot/viewport';
+import { getPrefs } from '../platform/a11y/prefs';
 import { lookup } from '../views/projectile-view';
 import { wearAiIcon } from './ability-icon-art';
 import { HUD_FONT } from './hud-ctx';
@@ -14,6 +15,9 @@ export interface ScreenBox {
   readonly scale: number;
 }
 export const IDENTITY: ScreenBox = { x: 0, y: 0, scale: 1 };
+/** High contrast slot frames: ready is white and thick, waiting is grey and thin, so width and brightness both say it. */
+const READY_FRAME_HC = 0xffffff;
+const WAIT_FRAME_HC = 0x9a9a9a;
 
 /** Slot art (icons, key/label text, cooldown shading, group headers) split out of `ActionBarView`; the view extends this and supplies `gfx`. */
 export abstract class ActionBarSlotArt {
@@ -32,6 +36,8 @@ export abstract class ActionBarSlotArt {
   protected readonly icons: Phaser.GameObjects.Image[] = [];
   protected readonly headerTexts: Phaser.GameObjects.Text[] = [];
   protected reduced = false;
+  /** Read once: a bar is made anew for each fight. */
+  private readonly contrast = getPrefs().highContrast;
 
   /** Logical (screen) x/y to world, through the current screen box. */
   protected box: ScreenBox = IDENTITY;
@@ -85,6 +91,12 @@ export abstract class ActionBarSlotArt {
       g.fillRect(s.x, s.y, s.size, s.size);
       g.lineStyle(1 + Math.round(2 * look.pulse), READY_FLASH_COLOR, look.pulse);
       g.strokeRect(s.x, s.y, s.size, s.size);
+    }
+    // Over the view's own frame (dim on the panel while waiting); the highlighted (Snag ready) frame stays.
+    if (this.contrast && !s.highlight) {
+      const ready = s.progress >= 1 && !s.disabled;
+      g.lineStyle(ready ? 4 : 2, ready ? READY_FRAME_HC : WAIT_FRAME_HC, 1);
+      g.strokeRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
     }
   }
 
