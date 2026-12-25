@@ -61,7 +61,7 @@ export function splashView(r: TourRun, stage: TourStage): HTMLElement {
     const id = ids[0] as CharacterId;
     return { ...member(id), who, bench: ids.slice(1).map(member) };
   };
-  const title = tourTitleCard(stage);
+  const title = tourTitleCard(stage, r.continues);
   const view = tourSplashView(
     title.kicker,
     lead(r.hero, 'You'),

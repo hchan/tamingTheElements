@@ -46,8 +46,8 @@ function stageCard(stage: number): HTMLElement {
 
 describe('World Tour stage card hour', () => {
   it.each([
-    [0, 'Dawn: the air hour', 'dawn'],
-    [6, 'Midnight: the water hour', 'midnight'],
+    [0, 'Dawn: the air hour (scenery only)', 'dawn'],
+    [6, 'Midnight: the water hour (scenery only)', 'midnight'],
   ] as const)('stage %i shows %s with a data-hour and tint', (stage, hint, hour) => {
     const card = stageCard(stage);
     expect(card.querySelector('[data-fact="hour"] .tourFactValue')?.textContent).toBe(hint);

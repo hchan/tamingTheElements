@@ -2,7 +2,8 @@ import type { Element } from '@core/index';
 
 /**
  * World Tour hour of the day (ideas/done/archon-luminance-tour-view.md): view only, no sim number reads it. Each stage has an
- * hour with a light tint and a one-line hint naming the element the hour favours (a flavour hint; fights are not changed).
+ * hour with a light tint and a one-line hint naming an element. No fight is changed by it (`LUMINANCE_SIM_ON` is false), and
+ * the hint says so: "scenery only".
  * Pure and deterministic: the hour is a function of the stage index. The tint is static, so reduced motion needs no special case.
  */
 interface TourHour {
@@ -20,7 +21,7 @@ const H = (label: string, clock: number, favours: Element, tint: string): TourHo
   clock,
   favours,
   tint,
-  hint: `${label}: the ${favours} hour`,
+  hint: `${label}: the ${favours} hour (scenery only)`,
 });
 
 /** Eight hours, three apart, then the Void's eclipse. */
@@ -40,7 +41,8 @@ const ECLIPSE: TourHour = {
   clock: 12,
   favours: undefined,
   tint: 'rgb(10 0 20 / 0.60)',
-  hint: 'Eclipse: no element is favoured',
+  // Not "no element is favoured": the Void boss can call Eclipse weather, which favours void (`WEATHER_ELEMENTS`).
+  hint: "Eclipse: the Void's hour (scenery only)",
 };
 
 /** The hour of stage `index` (0-based); the ninth stage, the Void, is always the eclipse. */

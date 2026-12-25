@@ -41,7 +41,9 @@ describe('tour cards', () => {
     const last = splashView(r, stages[TOUR_STAGES - 1] as TourStage);
     expect(last.querySelector('h1')?.textContent).toBe('Final stage');
     expect(last.dataset['boss']).toBe('true');
-    expect(last.querySelector('.vsStageSub')?.textContent).toBe('The last boss waits alone. There is no second chance.');
+    expect(last.querySelector('.vsStageSub')?.textContent).toBe('The last boss waits alone.');
+    const spent = splashView({ ...r, continues: 0 }, stages[TOUR_STAGES - 1] as TourStage);
+    expect(spent.querySelector('.vsStageSub')?.textContent).toBe('The last boss waits alone. There is no second chance.');
   });
 
   it('splashView names the stage number and both sides', () => {

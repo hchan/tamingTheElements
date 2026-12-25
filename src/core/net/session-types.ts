@@ -73,6 +73,8 @@ export interface SessionStats {
   updates: number;
   /** Updates that could not step because a remote input was missing. */
   stalls: number;
+  /** The part of `stalls` waited out for a pause the peer announced (and its tail); not the link's fault. Never sent. */
+  pausedStalls: number;
   maxStallRun: number;
   packetsSent: number;
   packetsReceived: number;
@@ -119,6 +121,7 @@ export function newSessionStats(): SessionStats {
   return {
     updates: 0,
     stalls: 0,
+    pausedStalls: 0,
     maxStallRun: 0,
     packetsSent: 0,
     packetsReceived: 0,
