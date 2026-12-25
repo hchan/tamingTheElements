@@ -24,4 +24,8 @@ Fixed, each with a test that failed first:
 Also found here, fixed by other branches: a lost graphics context (`load-failure-truth-check-1224`) and fullscreen
 hiding the pause dialog (`size-options-truth-check-1224`).
 
-Left: `ideas/brainstorm/fight-interruptions-leftovers-1224.md`. Browser behaviour is not yet run.
+Left: `ideas/brainstorm/fight-interruptions-leftovers-1224.md`.
+
+Seen in a real browser (temporary Playwright spec, never committed; all 4 tests passed, two after moving them to Training, where
+the dummy never hits): a held walk key stops when the window loses focus (under 3 px of drift), and Control with a game key
+moves the hero 0 px where the plain key walks 93 px.
