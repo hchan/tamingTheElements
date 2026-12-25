@@ -52,6 +52,15 @@ type Scale = Pick<CombatantStats, 'damageMultiplier' | 'healMultiplier'>;
 /** The garrison's Snag (core id `capture`): the legacy string names neither the health rule nor the victory rule. */
 const SNAG_LINE = `Fire it when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less: if the shot hits and you win the fight, that enemy joins your garrison. The Eternal Void cannot be snagged.`;
 
+/**
+ * Steal Health heals the damage done times the caster's heal multiplier (`meleeSystem`, `computeHeal`), which the legacy string
+ * leaves out. Kept as it is when the multiplier rounds to 1.
+ */
+function stealHealthWords(healMultiplier: number): { additional?: string } {
+  const times = Math.round(healMultiplier * 10) / 10;
+  return times === 1 ? {} : { additional: `Will heal you for ${String(times)} times the damage done` };
+}
+
 /** Plain-text lines from the legacy HTML-ish description (no markup reaches the DOM). `scale`: the battle's multipliers. */
 export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, scale?: Scale): string[] {
   if (def.kind === 'capture') return [SNAG_LINE, `Cooldown : ${String(def.cooldownMs)}ms`];
@@ -63,6 +72,7 @@ export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, s
           ...d,
           ...(d.damage !== undefined && { damage: Math.floor((def.damage ?? 0) * scale.damageMultiplier) }),
           ...(d.heal !== undefined && { heal: Math.floor((def.heal ?? 0) * scale.healMultiplier) }),
+          ...((def.id as string) === 'steal-health' && stealHealthWords(scale.healMultiplier)),
         };
   return renderAbilityDescription(scaled)
     .split('<br/>')
