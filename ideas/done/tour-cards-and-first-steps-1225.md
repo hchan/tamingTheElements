@@ -27,3 +27,7 @@ The cards between World Tour fights and a new player's first steps say what is t
   the next card (`src/game/hud/round-result.ts`, `src/game/scenes/arena-match-end.ts`).
 - **Versus splash with a gamepad:** A skips it, and the hint names A while a pad is connected. Test:
   `src/ui/screens/tour-splash-pad.dom.test.ts`.
+
+Seen in a real browser (temporary Playwright spec, never committed): the cards, the second press on Give up, A on the splash, and the
+menu line before and after a won fight. The first run found the title screen 25 px too tall at 1280x720 with the line showing; the
+crest is smaller there now, and `tests/e2e/all-screens-fit-viewport.spec.ts` passes. No real gamepad was tried.
