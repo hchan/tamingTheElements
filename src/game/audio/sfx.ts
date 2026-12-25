@@ -2,6 +2,7 @@ import type { Element } from '@core/index';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
 import { SFX_MUTE_KEY } from './mute-key';
+import { limiterFor, type Limiter, type LimiterContext } from './limiter';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
 import type { SampleContext, Sampler } from './sample-sfx';
 
@@ -32,9 +33,9 @@ const page = (): Page | undefined => (globalThis as { window?: Page }).window;
 export interface SfxDeps {
   /** Creates the AudioContext (undefined where Web Audio is missing). */
   readonly makeContext: () => Ctx | undefined;
-  readonly loadSynth: () => Promise<{ createSynth(ctx: SfxContext): Synth }>;
-  /** Optional: loads the sampled cues for the context (absent: synth only). */
-  readonly loadSamples?: (ctx: Ctx) => Promise<Sampler>;
+  readonly loadSynth: () => Promise<{ createSynth(ctx: SfxContext, dest?: unknown): Synth }>;
+  /** Optional: loads the sampled cues for the context, playing into `dest` (absent: synth only). */
+  readonly loadSamples?: (ctx: Ctx, dest: unknown) => Promise<Sampler>;
   readonly storage: Pick<Storage, 'getItem'> | undefined;
   readonly target: Target | undefined;
   /** The window, watched for focus and route (absent: never out of focus, and the main menu never cuts the tail). */
@@ -73,6 +74,9 @@ export function createSfx(deps: SfxDeps): Sfx {
   const attach = (): void => { if (!disposed) for (const g of GESTURES) deps.target?.addEventListener(g, unlock, { capture: true }); };
   let ctx: Ctx | undefined;
   let contextFailures = 0;
+  /** The one limiter of this context: the synth, the samples and the tail all leave through it. */
+  let limiter: Limiter | undefined;
+  const output = (c: Ctx): unknown => (limiter ??= limiterFor(c as LimiterContext)).input;
   /** Asks the one context to run. `gesture` listeners are detached while it is pending and re-armed if the resume is refused. */
   const resume = (gesture: boolean): void => {
     if (!ctx) return;
@@ -94,12 +98,12 @@ export function createSfx(deps: SfxDeps): Sfx {
     loading = true;
     const c = ctx;
     resume(true);
-    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(c); }).catch(() => {
+    deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(c, output(c)); }).catch(() => {
       // Offline or a stale deploy hash: allow the next gesture (not a loop) to retry the chunk import.
       loading = false;
       attach();
     });
-    deps.loadSamples?.(c).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
+    deps.loadSamples?.(c, output(c)).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }
   attach();
   let tail: { stop(): void } | undefined;
@@ -139,7 +143,7 @@ export function createSfx(deps: SfxDeps): Sfx {
       gain.gain.value = readVolumes(deps.storage).sfx;
       source.buffer = buffer;
       source.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(output(ctx));
       source.start();
       tail = source;
       return true;
@@ -163,7 +167,7 @@ function sharedSfx(): Sfx {
       return C ? new C() : undefined;
     },
     loadSynth: () => import('./element-sfx'),
-    loadSamples: (ctx) => import('./sample-sfx').then((m) => m.createSampler(ctx as unknown as SampleContext, m.fetchAsset)),
+    loadSamples: (ctx, dest) => import('./sample-sfx').then((m) => m.createSampler(ctx as unknown as SampleContext, m.fetchAsset, undefined, dest)),
     storage: safeLocalStorage(),
     target: page(),
     page: page(),
