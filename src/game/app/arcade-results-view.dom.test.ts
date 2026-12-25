@@ -9,7 +9,12 @@ import { loadResultFx, resultsScreenView } from './arcade-results-view';
 // sim's; this pins the render path from a finished ArcadeResult to the DOM, with the real results view and the real lazy fx chunks.
 
 const id = (s: string): CharacterId => s as CharacterId;
-const result = (outcome: ArcadeResult['outcome'], player: string, enemy: string): ArcadeResult => ({ outcome, pick: { player: id(player), enemy: id(enemy), level: 'hard' } });
+/** `knockout` defaults to true: the loser's side was wiped out, the only ending that may show knockout art. */
+const result = (outcome: ArcadeResult['outcome'], player: string, enemy: string, knockout = true): ArcadeResult => ({
+  outcome,
+  pick: { player: id(player), enemy: id(enemy), level: 'hard' },
+  ...(knockout && outcome !== 'draw' ? { knockout: true } : {}),
+});
 
 const made: HTMLImageElement[] = [];
 const requests = (part: string): HTMLImageElement[] => made.filter((i) => i.src.includes(part));
@@ -92,5 +97,22 @@ describe('KO collapse on the results screen', () => {
     expect(requests('/assets/img/map/')).toHaveLength(0);
     expect(root.querySelector('.matchEndSide .matchEndFace')).not.toBeNull();
     expect(root.querySelector('.matchEndKoCollapse')).toBeNull();
+  });
+});
+
+describe('a loser who was not knocked out (time over, giving up, the computer conceding)', () => {
+  const team = (r: ArcadeResult): ArcadeResult => ({ ...r, pick: { ...r.pick, partner: id('pax') }, heroes: [] });
+  it.each<[string, ArcadeResult, string]>([
+    ['1v1, the player wins', result('win', 'fiara', 'umbrel', false), '.matchEndSide'],
+    ['1v1, the player loses', result('lose', 'rokcore', 'fiara', false), '.matchEndMain'],
+    ['a team match the player wins', team(result('win', 'fiara', 'rokcore', false)), '.matchEndSide'],
+    ['a team match the player loses', team(result('lose', 'umbrel', 'fiara', false)), '.matchEndMain'],
+  ])('%s: the plain face stays and no knockout art is fetched', async (_name, r, card) => {
+    const { root } = await show(r);
+    for (const img of made) load(img);
+    expect(requests('/assets/img/ko/')).toHaveLength(0);
+    expect(requests('/assets/img/map/')).toHaveLength(0);
+    expect(root.querySelector(`${card} .matchEndFace`)).not.toBeNull();
+    expect(root.querySelector('.matchEndKoStill, .matchEndKoCollapse, .matchEndKo')).toBeNull();
   });
 });
