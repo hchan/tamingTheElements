@@ -27,6 +27,23 @@ describe('tutorial mount', () => {
     expect(container.querySelectorAll('#battle')).toHaveLength(1);
   });
 
+  it('leaves on Escape again after leaving and coming back, and not in between', () => {
+    const container = document.createElement('div');
+    const escape = (): void => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); };
+    const visit = (): void => { window.location.hash = 'tutorial'; mountTutorial(container); };
+    visit();
+    escape();
+    expect(window.location.hash).toBe('#help');
+    unmountTutorial();
+    window.location.hash = 'menu';
+    escape();
+    expect(window.location.hash).toBe('#menu');
+    visit();
+    escape();
+    expect(window.location.hash).toBe('#help');
+    window.location.hash = '';
+  });
+
   it('slotIndex finds a slot by kind', () => {
     expect(slotIndex([{ kind: 'attack', cmd: 0 }, { kind: 'guard', cmd: 1 }] as never, { kind: 'guard' } as never)).toBe(1);
   });
