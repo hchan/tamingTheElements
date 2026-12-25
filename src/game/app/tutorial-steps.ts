@@ -19,6 +19,8 @@ export interface TutorialStep {
   readonly prompt: string;
   /** The slot to ring, or null when the lesson is about the arena itself. */
   readonly target: TutorialTarget | null;
+  /** A drill step for a heal or a boost: it lands no hit, so casting it is enough (`used`). */
+  readonly use?: true;
 }
 
 export type TutorialSceneKey = 'fire' | 'water' | 'air' | 'earth';
@@ -38,12 +40,13 @@ export const TUTORIAL_SCENES: Readonly<Record<TutorialSceneKey, TutorialScene>> 
 };
 
 /**
- * What the sim told us, as bridged by `simEventBridge` and `lessonBridge` in `fx/sim-event-bridge.ts`, plus `guard` (the Guard
- * slot lit up, seen by `tutorial.ts` from the action bar: a practice foe never hits, so there is no `guarded` event to wait for).
+ * What the sim told us, as bridged by `simEventBridge` and `lessonBridge` in `fx/sim-event-bridge.ts`, plus two seen by `tutorial.ts`
+ * on the action bar, where no event comes: `guard` (the Guard slot lit up; a practice foe never hits, so there is no `guarded` event)
+ * and `used` (the slot of a `use` step went on cooldown: a heal or boost was cast).
  */
 export type TutorialEvent =
   | { readonly kind: 'hit'; readonly ability: number }
-  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' };
+  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'used' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' };
 
 export interface TutorialProgress {
   /** Index into `TUTORIAL_STEPS`; equal to its length once every lesson is done. */
@@ -61,6 +64,8 @@ export const TUTORIAL_HERO = TUTORIAL_SCENES.fire.hero;
 export const TUTORIAL_FOE = TUTORIAL_SCENES.fire.foe;
 /** `hitConfirmed.ability` of a fire trap's burst (core's `TRAP_BOMB_DEF`, not exported from `@core/index`; the real-sim test in tutorial-lessons-sim.dom.test.ts holds them together). */
 export const TRAP_HIT_ABILITY = 0x102;
+/** `hitConfirmed.ability` of every Super hit (core's `SUPER_DEF`, not exported either; held by the same test). */
+export const SUPER_HIT_ABILITY = 0x100;
 /** Lesson 4: how many hits on the weaker element show the bonus. */
 export const ELEMENT_HITS = 2;
 
@@ -96,7 +101,7 @@ const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: { kind: 'trap' } },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
-  { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
+  { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. Move close to the foe and keep casting: from far away your shots grow and knock it out before the bar is full. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
   { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: 'Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown. Press the highlighted Cleanse slot.', target: { kind: 'cleanse' } },
   { id: 'guard', scene: 'fire', title: 'Lesson 7: Guard', prompt: 'Guard cuts the damage you take while it is held, and the bar drains as it takes hits. Hold the highlighted Guard slot.', target: { kind: 'guard' } },
   { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: patchFirePrompt(FIRE_BURN_VIEW_ENABLED), target: null },
@@ -136,7 +141,8 @@ export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress
     case 'super':
       return e.kind === 'super' ? next(p) : p;
     case 'element': {
-      if (e.kind !== 'hit') return p;
+      // The Super of lesson 3 is still landing when this lesson starts; its hits are not the player's two.
+      if (e.kind !== 'hit' || e.ability === SUPER_HIT_ABILITY) return p;
       const hits = p.hits + 1;
       return hits >= ELEMENT_HITS ? next(p) : { ...p, hits };
     }

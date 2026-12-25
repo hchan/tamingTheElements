@@ -20,13 +20,44 @@ describe('objectivesView', () => {
     expect(v.title).toBe('Chapter 1 Objectives');
     expect(v.lines).toEqual([
       'Current level of your elemental in your Garrison : 1',
-      'You need to level this elemental 4 level(s) to meet the objectives of this chapter',
+      'You need to level this elemental 4 levels to meet the objectives of this chapter',
     ]);
     expect(v.canAdvance).toBe(false);
   });
 
   it('allows advance when met', () => {
     expect(objectivesView(met).canAdvance).toBe(true);
+  });
+
+  it('says the chapter 1 objective is done once it is met', () => {
+    expect(objectivesView(met).lines).toEqual([
+      'Current level of your elemental in your Garrison : 5',
+      'This elemental has reached level 5 - objective complete',
+    ]);
+  });
+
+  // The core prints `5 - level`, so a chapter 1 elemental past level 5 (an edited or granted save) reads as a negative count.
+  it.each([8, 20])('never asks for a negative number of levels (experience %d)', (experience) => {
+    const v = objectivesView({ ...base, garrison: [{ id: 'a', experience, characterName: 'Fiara' }] });
+    expect(v.lines[1]).toBe('This elemental has reached level 5 - objective complete');
+    expect(v.canAdvance).toBe(false); // the core's legacy rule advances at exactly level 5
+  });
+
+  it('uses the singular for one level and one character', () => {
+    const at = (experience: number, i: number): (typeof base.garrison)[number] => ({ id: String(i), experience, characterName: 'Fiara' });
+    expect(objectivesView({ ...base, garrison: [at(4, 0)] }).lines[1]).toBe(
+      'You need to level this elemental 1 level to meet the objectives of this chapter',
+    );
+    expect(objectivesView({ ...base, chapter: 2, garrison: [at(20, 0), at(20, 1)] }).lines).toEqual([
+      'Garrison size: 2 - you need to snag 1 more character',
+      'Number of Level 10 Characters: 2 - you need to level 1 more character to Level 10',
+    ]);
+    expect(objectivesView({ ...base, chapter: 3, garrison: [at(50, 0), at(50, 1)] }).lines).toEqual([
+      'Number of Level 15 Characters: 2 - you need to level 1 more character to Level 15',
+    ]);
+    expect(objectivesView({ ...base, chapter: 2, garrison: [at(1, 0)] }).lines[0]).toBe(
+      'Garrison size: 1 - you need to snag 2 more characters',
+    );
   });
 });
 
