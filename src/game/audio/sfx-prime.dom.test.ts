@@ -69,6 +69,26 @@ describe('primeSfx', () => {
     expect(created).toBe(1);
   });
 
+  it('primes and plays when the browser blocks storage (the localStorage getter throws)', async () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, 'localStorage') as PropertyDescriptor;
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    });
+    try {
+      const primeSfx = await freshPrime();
+      const { playSfx } = await import('./sfx');
+      expect(primeSfx).not.toThrow();
+      window.dispatchEvent(new Event('keydown'));
+      expect(() => { playSfx('cast', 'fire'); }).not.toThrow();
+      expect(created).toBe(1);
+    } finally {
+      Object.defineProperty(globalThis, 'localStorage', real);
+    }
+  });
+
   it('unlocks on a first pointerdown (click) as well', async () => {
     const primeSfx = await freshPrime();
     primeSfx();

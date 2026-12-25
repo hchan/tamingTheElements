@@ -1,8 +1,10 @@
 import { openDB, type DBSchema } from 'idb';
 import type { ReplayFile } from '@core/menu-index';
+import { notify } from './notices';
 
 const REPLAY_DB = 'tte-replays';
 export const MAX_REPLAYS = 5;
+export const REPLAY_NOT_SAVED = "That match's replay could not be saved. Your browser's storage may be blocked or full.";
 
 interface StoredReplay {
   readonly savedAt: number;
@@ -52,12 +54,17 @@ export function createReplayStore(now: () => number, max: number = MAX_REPLAYS, 
   };
   return {
     async add(replay) {
-      const d = await db();
-      const tx = d.transaction('replays', 'readwrite');
-      await tx.store.add({ savedAt: now(), replay });
-      const keys = await tx.store.getAllKeys();
-      for (const k of keys.slice(0, Math.max(0, keys.length - max))) await tx.store.delete(k);
-      await tx.done;
+      try {
+        const d = await db();
+        const tx = d.transaction('replays', 'readwrite');
+        await tx.store.add({ savedAt: now(), replay });
+        const keys = await tx.store.getAllKeys();
+        for (const k of keys.slice(0, Math.max(0, keys.length - max))) await tx.store.delete(k);
+        await tx.done;
+      } catch (e) {
+        notify(REPLAY_NOT_SAVED);
+        throw e;
+      }
     },
     async list() {
       const d = await db();
