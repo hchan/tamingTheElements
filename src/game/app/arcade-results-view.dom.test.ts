@@ -54,6 +54,22 @@ describe('victory still on the results screen', () => {
     expect(still?.style.cssText).toMatch(/max-height/); // hyalia results fit: a still is capped by height, never pushes the buttons off a 720p fold
   });
 
+  // The original heroes with a still are released: they need no flag, unlike an unreleased appended hero.
+  it.each(['curomo', 'ishimi', 'sindarosa', 'morblass', 'wispera', 'glimmaw'])('%s wins on a page with no flag: the victory still still shows', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    const { root } = await show(result('win', hero, 'fiara'));
+    expect(requests('/assets/img/victory/')).toHaveLength(1);
+    load(requests('/assets/img/victory/')[0]);
+    expect(root.querySelector<HTMLElement>('.matchEndMain .matchEndStill')?.dataset['hero']).toBe(hero);
+  });
+
+  it.each(['curomo', 'ishimi', 'sindarosa', 'morblass', 'wispera'])('%s loses or draws on a page with no flag: no victory still', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    await show(result('lose', hero, 'fiara'));
+    await show(result('draw', hero, 'fiara'));
+    expect(requests('/assets/img/victory/')).toHaveLength(0);
+  });
+
   it('keeps the portrait when the image never loads, and fetches nothing for a hero without a still', async () => {
     const a = await show(result('win', 'glimmaw', 'fiara'));
     expect(a.root.querySelector('.matchEndMain .matchEndFace')).not.toBeNull();
@@ -73,6 +89,15 @@ describe('KO still on the results screen', () => {
     expect(root.querySelector<HTMLElement>('.matchEndSide .matchEndKoStill')?.dataset['hero']).toBe(hero);
     expect(root.querySelector('.matchEndSide .matchEndFace')).toBeNull();
     expect(root.querySelector('.matchEndMain .matchEndKoStill')).toBeNull();
+  });
+
+  // The four original heroes are released: they need no flag, unlike an unreleased appended hero.
+  it.each(['sindarosa', 'curomo', 'pax', 'treenoc'])('%s loses on a page with no flag: the KO still still shows', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    const { root } = await show(result('win', 'fiara', hero));
+    expect(requests('/assets/img/ko/')).toHaveLength(1);
+    load(requests('/assets/img/ko/')[0]);
+    expect(root.querySelector<HTMLElement>('.matchEndSide .matchEndKoStill')?.dataset['hero']).toBe(hero);
   });
 
   it('a player loss vs the AI puts the KO still on the main card', async () => {

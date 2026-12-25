@@ -51,7 +51,8 @@
   /* A wide, low strip centred just above the action bar: the top holds the HUD and the fighters start left and right, so none is covered. Fades on its own or at the first input. */
   position: absolute;
   top: auto;
-  bottom: 12%;
+  /* Above the action bar's group titles (80px bar plus 16px titles of 720: 13.2%). */
+  bottom: calc(13.2% + 4px);
   right: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -109,8 +110,8 @@
     grid-template-columns: 1fr auto;
     column-gap: 0.8em;
     align-items: center;
-    /* 80/720 is the action bar's share of the canvas; the 12px keeps the card clear of it (qa-r65). */
-    bottom: calc(11.12% + 12px);
+    /* Above the action bar and its group titles (qa-r65; 13.2% of the canvas). */
+    bottom: calc(13.2% + 4px);
     max-width: min(90em, 92%);
     font-size: 16px;
     padding: 0.3em 0.7em;
@@ -135,6 +136,10 @@
     line-height: 1.25;
     padding: 0.3em 0.7em;
   }
+}
+/* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up), so the card goes above both. */
+.firstRunHint.firstRunTwo:not(.firstRunWait) {
+  bottom: calc(21.5% + 8px);
 }
 
 /* Replay viewer input display: the last commands of both fighters, in the bottom corners, above the control bar (the top is the HUD). */

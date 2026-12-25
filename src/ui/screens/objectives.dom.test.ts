@@ -291,6 +291,12 @@ describe('objectives screen in the DOM', () => {
       expect(retry?.type).toBe('button');
     });
 
+    // `clickable` alone only turns the text white: on the browser's light button that is unreadable. `menuButton` paints the dark fill.
+    it('the advance button is painted like the other menu buttons', async () => {
+      const h = await mount({ store: store({ ok: true, value: chapter2Met() }), navigate: vi.fn(), captureKey: () => 'C' });
+      expect(advance(h)?.classList.contains('menuButton')).toBe(true);
+    });
+
     it('the advance button takes focus and activates by click after focus', async () => {
       const s = store({ ok: true, value: chapter2Met() });
       const navigate = vi.fn();

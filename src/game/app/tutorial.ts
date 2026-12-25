@@ -40,6 +40,22 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
   return slots.findIndex((s) => s.kind === target.kind);
 }
 
+/**
+ * What the action bar shows for the current step, where no sim event comes: the Guard slot lit, or a `use` step's slot going from
+ * ready to cooling. Only a cast seen start while that step is current counts.
+ */
+export function barWatcher(): (step: TutorialStep, index: number, slots: readonly ActionSlot[]) => TutorialEvent | undefined {
+  let readyAt = -1;
+  return (step, index, slots) => {
+    if (step.id === 'guard') return slots.some((s) => s.kind === 'guard' && s.highlight) ? { kind: 'guard' } : undefined;
+    const slot = step.use && step.target ? slots[slotIndex(slots, step.target)] : undefined;
+    if (!slot) return undefined;
+    if (slot.progress >= 1) readyAt = index;
+    else if (readyAt === index) return { kind: 'used' };
+    return undefined;
+  };
+}
+
 /** Saves the end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip. */
 function saveDone(hero: CharacterId | undefined): void {
   if (hero) markHeroLessonDone(hero);
@@ -136,7 +152,8 @@ export function mountTutorial(container: HTMLElement): void {
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
   const drill = drillHeroFromHash(window.location.hash);
-  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(getBindings());
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill, getBindings()) : tutorialSteps(getBindings());
+  const seenOnBar = barWatcher();
   const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
   const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
   let progress: TutorialProgress = initialProgress();
@@ -166,8 +183,9 @@ export function mountTutorial(container: HTMLElement): void {
       overlay?.setRing(null);
       return;
     }
-    if (step.id === 'guard' && bar.currentSlots.some((s) => s.kind === 'guard' && s.highlight)) {
-      feed({ kind: 'guard' });
+    const seen = seenOnBar(step, progress.index, bar.currentSlots);
+    if (seen) {
+      feed(seen);
       return;
     }
     overlay.setRing(ringForTarget(bar, step.target, canvas, canvasHost));
@@ -187,8 +205,15 @@ export function mountTutorial(container: HTMLElement): void {
 
   const leave = (): void => { navigateHash(drill ? 'versus' : 'help'); };
 
+  /** The card goes at once: the old battle node only leaves on Phaser's next frame, and two lesson cards must never be up. */
+  const dropCard = (): void => {
+    overlay?.root.remove();
+    overlay = undefined;
+  };
+
   const startBattle = (): void => {
     const mine = ++epoch;
+    dropCard();
     if (game) destroyGame(game, battle);
     else battle?.remove();
     game = bar = registry = undefined;
@@ -229,8 +254,9 @@ export function mountTutorial(container: HTMLElement): void {
     window.removeEventListener(SIM_EVENT, onSim);
     window.clearInterval(timer); timer = undefined;
     publishCardAvoid(registry, undefined, undefined);
+    dropCard();
     destroyGame(game, battle);
-    game = battle = overlay = bar = registry = undefined;
+    game = battle = bar = registry = undefined;
     stop = undefined;
   };
 }

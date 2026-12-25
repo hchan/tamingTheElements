@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noteRouteChange } from '@ui/keyboard';
 import { createRigs, fakeGame, flush } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -162,6 +163,19 @@ describe('cinematic screens', () => {
     expect(g.destroy).toHaveBeenCalledWith(true);
     await flush();
     expect(r.host.querySelector(`#${CINEMATIC_ID}`)).toBeNull();
+  });
+
+  it('story mode opened from Help returns to Help when the chain ends', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    noteRouteChange('help', 'storyMode');
+    const s = r.screens.storyMode(null);
+    s.mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    expect(r.navigate).toHaveBeenCalledExactlyOnceWith('help');
+    s.unmount();
+    noteRouteChange('main', 'storyMode');
   });
 
   it('ignores onEnd after unmount', async () => {

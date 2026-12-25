@@ -57,6 +57,15 @@ describe('join-in screen', () => {
     expect(css).not.toMatch(/(^|;\s*)color:\s*(#fff|white|rgb\(255, 255, 255\))/);
     off();
   });
+  it('on the results page sits in the left margin, clear of the winner picture and names in the middle', () => {
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn(), 'results');
+    const s = host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style;
+    // The winner's column (name first, then the picture) starts about 27 percent across the 1280x720 results panel.
+    expect(parseFloat(s?.left ?? '50') + parseFloat(s?.width ?? '100')).toBeLessThanOrEqual(26);
+    expect(s?.transform ?? '').toBe('');
+    off();
+  });
   it('sits below the round timer band, not over it', () => {
     const host = document.createElement('div');
     const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
