@@ -20,5 +20,5 @@ go to the leftovers idea with their evidence.
 Two gaps fixed in text only. Stage hazards (lava, tide, rockfall, gust) were explained nowhere: Help "Reading the arena" now
 lists them with their times, damage and what does not stop them. Nothing said that a cast Weather turns the arena and leaves
 it turned: Help and the Guide weather section now say so. Tests: `tests/repo/help-arena-hazards.test.ts` and
-`src/ui/screens/help-arena-hazards.dom.test.ts`. No screenshot was taken by the builder. Smaller findings are in
+`src/ui/screens/help-arena-hazards.dom.test.ts`. Browser run on the PC, 2026-12-24: 5 passed; the Help and Guide texts were viewed and fit. Smaller findings are in
 [arena-hazards-weather-leftovers-1224](../brainstorm/arena-hazards-weather-leftovers-1224.md).
