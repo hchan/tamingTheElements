@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
 
-import { DISPLAY_SCALE } from '../../src/core/menu-index';
-import { StatusId } from '../../src/core/index';
-import { CHIP_BOTTOM } from '../../src/game/hud/slim-hud';
-import { CHIP_FONT, CHIP_MAX, collectStatusChips } from '../../src/game/hud/status-icons';
-import { canvasFraction } from '../../src/ui/display-scale';
-import { readCssNoComments } from './css-source';
+import { DISPLAY_SCALE } from '../../core/menu-index';
+import { StatusId } from '../../core/index';
+import { CHIP_BOTTOM } from '../hud/slim-hud';
+import { CHIP_FONT, CHIP_MAX, collectStatusChips } from '../hud/status-icons';
+import { canvasFraction } from '@ui/display-scale';
 
 // The online match's panel (link line first) is DOM laid over the canvas HUD: it covered a status chip (screenshot 2026-12-24).
 // No layout engine here, so the stylesheet's --panel-drop is worked out and compared with where the HUD really puts the chips.
-const BASE = readCssNoComments('src/ui/styles/main/22-online-live.css');
-const SCREEN = readCssNoComments('src/ui/styles/online-screen.css');
+const readCss = async (path: string): Promise<string> => {
+  const fsSpecifier = 'node:fs';
+  const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (p: string, encoding: 'utf8') => string };
+  return readFileSync(path, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+};
+// The main sheet is an import list: read each partial it names.
+const partials = [...(await readCss('src/ui/styles/main.css')).matchAll(/@import '\.\/([^']+)';/g)].map((m) => readCss(`src/ui/styles/${m[1] ?? ''}`));
+const BASE = (await Promise.all(partials)).join('\n');
+const SCREEN = await readCss('src/ui/styles/online-screen.css');
 
 /** The `--panel-drop` value that wins: the lazy screen sheet's more specific rule, else the main sheet's. */
 function panelDropExpr(): string {

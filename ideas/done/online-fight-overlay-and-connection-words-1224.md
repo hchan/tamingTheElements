@@ -24,7 +24,7 @@ online fight.
 
 1. The panel's fixed `--panel-drop: max(46px, 12vh)` put the link line over the status chip row and Leave over the
    intro nameplate at 1280x720. `src/ui/styles/online-screen.css` now places the panel from the canvas height and the
-   Display Size, below the longest chip stack. Test: `tests/repo/online-live-panel-clears-hud-css.test.ts`.
+   Display Size, below the longest chip stack. Test: `src/game/app/online-live-panel-clears-hud.test.ts`.
 2. A redial the relay could not resume said "Could not reach the online service". It now has its own failure
    (`match-lost`) and sentence. A failed first connect and a spent reconnect budget keep the old sentence, which is true
    there. Test: `src/game/app/online-quick-truth.dom.test.ts`.
