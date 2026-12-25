@@ -17,6 +17,7 @@ With a partner, the press lets go of Down for that tick and the bench heal waits
 `src/core/agents/scripted-ai/arcade-smarter.test.ts` ("the Cleanse press lets go of Down").
 
 ## Outcome
+- Pinned by `src/core/agents/scripted-ai/arcade-smarter.test.ts`, which fails on the old code.
 - Live at SIM_VERSION 180. Goldens re-recorded: only `arcade-roster24-b2` and `-b3` change in content.
 - 2v2 balance with Orbs off, 64 seeds, 17,664 matches a side: no hero moves more than 3.6 pp (Morblass, down); limit 5.0.
 - `arcade-2v2-baseline.json` re-recorded (2,208 matches). In that small sample Lavax (-7.1) and Vortigal (+6.0) pass 5 pp; the 64-seed runs put them at +1.3 and -0.1, so it is noise.
