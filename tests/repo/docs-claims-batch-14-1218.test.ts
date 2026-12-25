@@ -148,9 +148,9 @@ describe('docs/PARITY.md', () => {
     const ids = rows.map((r) => r[1]);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it('U15 end delay: doc and arena-match-end source both say 1200 ms', () => {
-    expect(read('src/game/scenes/arena-match-end.ts')).toContain('END_DELAY_MS = 1200');
-    expect(parity).toContain('`END_DELAY_MS` 1200');
+  it('U15 end delay: doc and arena-match-end source both say 1600 ms', () => {
+    expect(read('src/game/scenes/arena-match-end.ts')).toContain('END_DELAY_MS = 1600');
+    expect(parity).toContain('`END_DELAY_MS` 1600');
   });
   it('V05 doc says the play field is 1280x620 (DEFAULT_ARENA), not the 1280x720 of its legacy column', () => {
     expect(parity).toContain('`DEFAULT_ARENA` 1280x620');
