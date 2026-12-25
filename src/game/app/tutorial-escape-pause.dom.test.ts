@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isPauseDialogOpen, PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
+import { createPauseDialog, isPauseDialogOpen, PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { leaveOnEscape } from '@ui/screens/tutorial-overlay';
 
 let off: (() => void) | undefined;
@@ -45,5 +45,17 @@ describe('tutorial Escape and the pause dialog', () => {
     esc();
     esc({ repeat: true });
     expect(onLeave).not.toHaveBeenCalled();
+  });
+
+  // The lesson's listener is added before the fight's pause dialog exists, so it sees the key first.
+  it('the Escape that leaves does not also pause the fight being closed', () => {
+    const onPause = vi.fn();
+    const onLeave = vi.fn();
+    off = leaveOnEscape(document, onLeave, isPauseDialogOpen);
+    const dialog = createPauseDialog({ onPause, onResume: () => undefined });
+    esc();
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onPause).not.toHaveBeenCalled();
+    dialog.destroy();
   });
 });
