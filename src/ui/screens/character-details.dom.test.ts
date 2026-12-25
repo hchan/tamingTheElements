@@ -43,7 +43,8 @@ describe('character details screen in the DOM', () => {
       'XP 20',
       'Element: fire',
       'Alignment: good',
-      `Health: ${String(scaledMaxHealth(130, levelFromXp(20)))}`,
+      // The player side of a garrison battle has its health divided by the save's difficulty.
+      `Health: ${String(Math.round(scaledMaxHealth(130, levelFromXp(20)) / newEmptyState().difficulty))}`,
       'Speed: 7',
     ]);
     expect(host.querySelector('.characterStats .element-fire')?.textContent).toBe('Element: fire');
@@ -55,6 +56,11 @@ describe('character details screen in the DOM', () => {
     expect(portrait?.getAttribute('aria-hidden')).toBe('true');
     expect(portrait?.style.backgroundImage).toContain('assets/img/map/fiara.png');
     expect(host.querySelector('p.raceDescription')?.textContent).toContain('A cousin of phoenixes');
+  });
+
+  it('takes the difficulty from the save', async () => {
+    const host = await mount({ ...save(1, ['Fiara']), difficulty: 1 }, 'h0');
+    expect(lines(host, '.characterStats div')).toContain(`Health: ${String(scaledMaxHealth(130, levelFromXp(10)))}`);
   });
 
   it('lists one box per ability with its name heading and stat lines, as plain text', async () => {
@@ -72,7 +78,7 @@ describe('character details screen in the DOM', () => {
     expect(host.innerHTML).not.toMatch(/<script/i);
   });
 
-  it('shows the Capture ability only after chapter 1 (the chapter comes from the save)', async () => {
+  it('shows the Snag ability only after chapter 1 (the chapter comes from the save)', async () => {
     const count = async (chapter: number): Promise<number> =>
       (await mount(save(chapter, ['Fiara']), 'h0')).querySelectorAll('.characterAbility').length;
     const c1 = await count(1);
