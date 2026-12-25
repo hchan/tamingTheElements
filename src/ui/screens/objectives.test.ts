@@ -36,6 +36,13 @@ describe('objectivesView', () => {
     ]);
   });
 
+  // The core prints `5 - level`, so a chapter 1 elemental past level 5 (an edited or granted save) reads as a negative count.
+  it.each([8, 20])('never asks for a negative number of levels (experience %d)', (experience) => {
+    const v = objectivesView({ ...base, garrison: [{ id: 'a', experience, characterName: 'Fiara' }] });
+    expect(v.lines[1]).toBe('This elemental has reached level 5 - objective complete');
+    expect(v.canAdvance).toBe(false); // the core's legacy rule advances at exactly level 5
+  });
+
   it('uses the singular for one level and one character', () => {
     const at = (experience: number, i: number): (typeof base.garrison)[number] => ({ id: String(i), experience, characterName: 'Fiara' });
     expect(objectivesView({ ...base, garrison: [at(4, 0)] }).lines[1]).toBe(
