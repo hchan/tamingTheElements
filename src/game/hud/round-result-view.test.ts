@@ -19,6 +19,26 @@ function setup(reduceMotion = false) {
   return { hud, view, ...mounted, setTick: (t: number) => { tick = t; } };
 }
 
+/** Records the arguments of every call of `method` on the texts made after this. */
+function recordText(hud: ReturnType<typeof fakeScene>, method: string): unknown[] {
+  const seen: unknown[] = [];
+  const add = hud.scene.add as unknown as { text: (...a: unknown[]) => object };
+  const make = add.text.bind(add);
+  const wrap = (obj: Record<string, unknown>): object => new Proxy(obj, {
+    get: (t, k: string) => {
+      const v = t[k];
+      if (typeof v !== 'function') return v;
+      return (...x: unknown[]) => {
+        if (k === method) seen.push(x[0]);
+        const r = (v as (...y: unknown[]) => unknown).apply(t, x);
+        return r === t ? wrap(t) : r;
+      };
+    },
+  });
+  add.text = (...a: unknown[]) => wrap(make(...a) as Record<string, unknown>);
+  return seen;
+}
+
 describe('round result view', () => {
   it('is hidden with no detail before any result and creates no objects', () => {
     const s = setup();
@@ -43,6 +63,7 @@ describe('round result view', () => {
     const hud = fakeScene();
     (hud.scene.scale as unknown as { height: number }).height = 720;
     hud.scene.registry.set(LOCAL_TWO_KEY, true);
+    const spacing = recordText(hud, 'setLineSpacing');
     const chars = [{ id: 0, team: 0, hp: 80, maxHp: 100 }, { id: 1, team: 1, hp: 25, maxHp: 100 }];
     const view = {
       tick: 100,
@@ -57,6 +78,8 @@ describe('round result view', () => {
       ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 }),
     ]);
     expect(result.state().lines).toEqual(['HEALTH LEFT  P1 80%  /  P2 25%', 'DAMAGE DEALT  P1 75  /  P2 20', 'COMBO  P1 3 (1 HIT)  /  P2 2 (1 HIT)', 'SUPERS P1 0 P2 1']);
+    // Four lines at the usual spacing end under the action bars: they are set tighter.
+    expect(spacing).toEqual([0]);
   });
 
   it('tells the shared registry while the card is up, so overlapping strips can step aside', () => {
@@ -88,21 +111,7 @@ describe('round result view', () => {
   it('colours the draw title with the same bone tone as the other text', () => {
     const hud = fakeScene();
     (hud.scene.scale as unknown as { height: number }).height = 720;
-    const colours: string[] = [];
-    const add = hud.scene.add as unknown as { text: (...a: unknown[]) => object };
-    const make = add.text.bind(add);
-    const wrap = (obj: Record<string, unknown>): object => new Proxy(obj, {
-      get: (t, k: string) => {
-        const v = t[k];
-        if (typeof v !== 'function') return v;
-        return (...x: unknown[]) => {
-          if (k === 'setColor') colours.push(x[0] as string);
-          const r = (v as (...y: unknown[]) => unknown).apply(t, x);
-          return r === t ? wrap(t) : r;
-        };
-      },
-    });
-    add.text = (...a: unknown[]) => wrap(make(...a) as Record<string, unknown>);
+    const colours = recordText(hud, 'setColor');
     const view = { tick: 100, arcade: () => undefined, forEachCharacter: () => undefined } as unknown as RenderView;
     const mounted = mountResultView(hud.scene, view, () => ({ reduceMotion: false }));
     mounted.result.consume([ev(SimEventKind.roundEnded, 100, { winner: -1, won0: 0, won1: 0 })]);
