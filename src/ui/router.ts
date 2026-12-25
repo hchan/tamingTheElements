@@ -1,6 +1,6 @@
-import { el, navigateHash } from './dom';
+import { backLink, el, navigateHash } from './dom';
 import { installTabWrap } from './tab-wrap';
-import { focusHeading, installMenuKeys } from './keyboard';
+import { focusHeading, installMenuKeys, noteRouteChange } from './keyboard';
 import { settingsScreen } from './screens/settings';
 import { mainMenuScreen } from './screens/main-menu';
 import type { Screen, ScreenFactory } from './screens/screen';
@@ -101,7 +101,7 @@ function placeholderScreen(title: string): ScreenFactory {
     return {
       mount(container) {
         node = el('div', 'menuPage');
-        node.append(el('h1', 'heading', param === null ? title : `${title}: ${param}`));
+        node.append(el('h1', 'heading', param === null ? title : `${title}: ${param}`), backLink());
         container.append(node);
       },
       unmount() {
@@ -195,6 +195,7 @@ export function startRouter(
   let current: RouteName = 'main';
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
+    noteRouteChange(current, route.name);
     current = route.name;
     // Old #arcade / #tour links keep working, but the address bar shows the neutral name.
     if (CANONICAL_HASH[route.name] !== undefined && window.location.hash !== routeHash(route.name)) {

@@ -1,4 +1,5 @@
 import { backLink, el } from '../dom';
+import { backTarget } from '../keyboard';
 import { versionStamp } from '../version';
 import { screenBackdrop } from './screen-backdrop';
 import type { Screen } from './screen';
@@ -17,7 +18,7 @@ export interface AboutModel {
 
 export const ABOUT_LINES: readonly string[] = [
   'Taming the Elements is a top-down elemental arena game.',
-  'Pick an elemental, fight an opponent, win XP and snag weakened opponents into your garrison.',
+  'Pick your heroes and fight: a run of nine fights in World Tour, or one match in Versus or Online.',
 ];
 
 /** Pure view-model. Contact is the GitHub repository (no personal email address). */
@@ -61,7 +62,7 @@ export function aboutScreen(): Screen {
       const ver = el('div', 'versionStamp', m.version);
       ver.id = 'aboutVersion';
       node.append(ver);
-      node.append(backLink());
+      node.append(backLink(backTarget('about')));
       container.append(node);
     },
     unmount() {

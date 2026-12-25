@@ -1,5 +1,6 @@
 import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
+import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
 import { showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -127,7 +128,7 @@ function buildBar(
   // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
   const toggle = inputsToggle(inputs, view);
   const back = el('a', 'menuButton', 'Back');
-  back.href = '#main';
+  back.href = backTarget('replay');
   bar.append(
     input,
     button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
