@@ -13,7 +13,7 @@ import { styleCombatText } from './combat-text';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeHeroScale } from '../views/hero-scale';
 import { onSceneEnd } from '../views/scene-end';
-import { localSideOf, teamFor } from '../platform/local-side';
+import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { TAG_CALL_EVENT } from '../platform/battle-window-events';
 
 /**
@@ -365,7 +365,7 @@ export function mountTagView(
         const c = parts.call.setFontSize(ko ? CALL_KO_PX : CALL_PX).setPosition(teamX(team) + 320, CALL_Y).setVisible(true);
         publishCallPop(callRect(arena.registry), c, ko, ctx.reduced);
       }
-      say(tagLine(teamFor(team, localSideOf(arena)), from, to, ko)); // the words are the local side's; positions stay by team
+      say(tagLine(teamFor(team, localSideOf(arena)), from, to, ko, localTwoOf(arena))); // the words are the local side's; positions stay by team
     }
     then?.(events);
   };

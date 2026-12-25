@@ -1,4 +1,4 @@
-import type { SimEvent } from '@core/index';
+import { SimEventKind, type SimEvent } from '@core/index';
 
 /**
  * Which side the player at this screen is on. View modules word and tint things as "team 0 is me"; an online guest is side 1,
@@ -39,4 +39,13 @@ export function eventsFor(events: readonly SimEvent[], side: 0 | 1): readonly Si
     if (won0 !== undefined && won1 !== undefined) Object.assign(out, { won0: won1, won1: won0 });
     return out as SimEvent;
   });
+}
+
+/**
+ * The events as the speakers should play them. The match and round cues are picked by winner 0 ("mine"), so with two
+ * players at one screen a Player 2 win is told as a win too: somebody at this screen won. A draw is unchanged.
+ */
+export function cueEventsFor(events: readonly SimEvent[], side: 0 | 1, localTwo: boolean): readonly SimEvent[] {
+  if (!localTwo) return eventsFor(events, side);
+  return events.map((e) => ((e.kind === SimEventKind.matchEnded || e.kind === SimEventKind.roundEnded) && e['winner'] === 1 ? { ...e, winner: 0 } : e));
 }
