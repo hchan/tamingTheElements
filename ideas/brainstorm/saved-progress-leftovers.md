@@ -13,11 +13,14 @@ rough order of harm.
    the player has no progress until the save is mended. Only matters if a hero is ever renamed or removed (`sim: yes`, src/core).
 2. With localStorage full, the mirror of the real save stays stale, so start-up can apply the old text size, accessibility choices or
    keys (`platform/storage/`).
-3. A `saves` record in IndexedDB that is not an object reads as empty, without trying the backups.
 4. A reload between the World Tour run save and the clear counter write loses that clear (`app/tour-clears.ts`).
-5. The Board game open in two tabs is last write wins, with no warning (the World Tour now warns).
 6. A replay is written after the match, so a reload at once can drop it.
-7. With neither IndexedDB nor localStorage, `createSaveStore` keeps the save in memory and the save screens can read as saved.
-8. The storage notice banner is in the page flow (all notices, not only the new ones): over the Board at 1280x720 it pushes the page
-   39 px past the window, so the bottom row is cut off until Dismiss is pressed (seen in the browser run).
-9. The World Tour save note on the team picker sits flush left while the page is centred (cosmetic).
+
+Items 3, 5, 7, 8 and 9 moved to [save-notices-layout-1224](../done/save-notices-layout-1224.md). Found while doing them, from
+code only:
+
+10. Each `createSaveStore` call makes its own memory store (for example `ui/screens/garrison.ts`), so with blocked storage the
+    screens do not share progress.
+11. Tab wraps inside the screen, so the storage notice's Dismiss button is reached from the keyboard only by Shift+Tab from the
+    focused heading.
+12. In a live online match the pinned storage notice still lies over the left edge of the arena.
