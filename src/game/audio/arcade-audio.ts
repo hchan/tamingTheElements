@@ -16,7 +16,7 @@ import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, Reloa
  * chunk `arcade-audio`, loaded by Arcade Versus with the battle (`app/arcade-versus.ts`); Classic never downloads it
  * and its sound map is unchanged. It wraps the battle AudioManager's `consume`, so it hears exactly the events the sound
  * map does (each live tick once; replays play no sound), plays into the same `sfx` bus (bus volume, master and Ctrl-M
- * mute apply), stays silent until the first gesture unlocks audio, while muted and while the tab is hidden, and comes
+ * mute apply), stays silent until audio is unlocked, while muted, held (window out of focus) or hidden, and comes
  * off with the Arena. Imports are type-only except `arcade-cues`, so the chunk needs no preload list.
  */
 
@@ -116,20 +116,20 @@ function wireVoice(src: Source, f: AudioNodeLike, env: AudioNodeLike, out: Audio
 }
 
 function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => void, hidden: () => boolean, play: (name: CueName, pitch: number, gain: number) => void): void {
-  /** The Arena calls this for an action the sim will refuse; silent while muted, locked or hidden like the other cues. */
+  /** The Arena calls this for an action the sim will refuse; silent while muted, locked, held or hidden like the other cues. */
   (audio as RefusalAudio).refuse = (): void => {
     stamp();
-    if (!audio.muted && audio.isUnlocked && !hidden()) play('denied', 1, 1);
+    if (audio.canPlay && !hidden()) play('denied', 1, 1);
   };
 
   (audio as RefusalAudio).abilityReady = (team: number): void => {
     stamp();
-    if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
+    if (audio.canPlay && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
   };
 
   (audio as RefusalAudio).healed = (mine: boolean): void => {
     stamp();
-    if (!audio.muted && audio.isUnlocked && !hidden()) play('heal', mine ? 1 : 0.8, mine ? 1 : 0.5);
+    if (audio.canPlay && !hidden()) play('heal', mine ? 1 : 0.8, mine ? 1 : 0.5);
   };
 }
 
@@ -151,7 +151,7 @@ function installHoldRise(audio: AudioManager, synth: SynthContext, out: AudioNod
     tone = undefined;
   };
   (audio as RefusalAudio).holdRise = (progress: number | undefined): void => {
-    if (progress === undefined || progress >= 1 || audio.muted || !audio.isUnlocked || hidden()) {
+    if (progress === undefined || progress >= 1 || !audio.canPlay || hidden()) {
       stop();
       return;
     }
@@ -228,7 +228,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     base(events);
     now = synth.currentTime;
     const ms = now * 1000;
-    const on = !audio.muted && audio.isUnlocked && !hidden();
+    const on = audio.canPlay && !hidden();
     for (const e of events) lastEventTick = Math.max(lastEventTick, e.tick);
     // The reload chime counts the view's game clock, as the sim's lock does; without one (no view) the sim tick, or the
     // newest event tick without a provider.

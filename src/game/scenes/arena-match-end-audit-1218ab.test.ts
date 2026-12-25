@@ -25,11 +25,11 @@ describe('arena-match-end audit 1218ab', () => {
       return { cleanups, onEnd, fadeOut };
     };
     const a = mk(false);
-    expect(set.map((s) => s.ms)).toEqual([1200]);
+    expect(set.map((s) => s.ms)).toEqual([1600]);
     expect(set[0]?.fn).toBe(a.onEnd);
     expect(a.cleanups).toHaveLength(1);
     const b = mk(true);
-    expect(set.map((s) => s.ms)).toEqual([1200, 1200 - STAGE_FADE_MS]);
+    expect(set.map((s) => s.ms)).toEqual([1600, 1600 - STAGE_FADE_MS]);
     expect(set[1]?.fn).toBe(b.fadeOut);
     for (const c of b.cleanups) c();
     expect(cleared).toEqual([1, 2]);

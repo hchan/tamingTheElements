@@ -166,6 +166,20 @@ describe('round result view', () => {
     expect(s.result.state().visible).toBe(false);
   });
 
+  it('draws the match card at full strength at once: the sim stops with the match, so no later tick would fade it in', () => {
+    const s = setup();
+    s.result.consume([ev(SimEventKind.matchEnded, 100, { winner: 0, won0: 2, won1: 0 })]);
+    expect(s.result.state().alpha).toBe(1); // the view tick stays at 100 from here on
+  });
+
+  it('fades a round card in over the ticks that follow', () => {
+    const s = setup();
+    s.result.consume([ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 })]);
+    expect(s.result.state().alpha).toBeLessThan(0.5);
+    s.setTick(120);
+    expect(s.result.state().alpha).toBe(1);
+  });
+
   it('destroy removes the update listener and destroys every object', () => {
     const s = setup();
     s.result.consume([ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 })]);
