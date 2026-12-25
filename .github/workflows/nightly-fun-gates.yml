@@ -32,7 +32,7 @@ jobs:
       - name: Ranged spacing gate (slot-1 ranged heroes, median hit distance)
         run: corepack pnpm exec tsx tools/ci/ranged-spacing-gates.ts --seeds 4 --out out/ranged-spacing-gates.json
       - name: Arcade balance compare
-        run: corepack pnpm balance:compare --ruleset arcade --out out/arcade-balance-report.json
+        run: corepack pnpm balance:compare --ruleset arcade --seeds 16 --allow-seed-mismatch --out out/arcade-balance-report.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

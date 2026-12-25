@@ -1,6 +1,7 @@
 /**
  * `pnpm balance:compare -- <balance.ts args>`: routes a long balance run to the 4060 (balance:pc) and keeps a short one on the Mac.
- * Long = `--seeds` >= LONG_SEEDS, `--seeds-2v2` (a 2v2 sweep), or `--team-size 2`. A 4-seed PC run was slower than the Mac (queueing),
+ * Long = `--seeds` >= LONG_SEEDS, `--seeds-2v2` (a 2v2 sweep), `--team-size 2`, or `--ruleset arcade` at its own 64 seeds. PC runs are
+ * split into jobs (`--chunk-seeds auto`), since one job of 64 seeds is over the lane's limit. A 4-seed PC run was slower than the Mac (queueing),
  * so short runs stay local. `--local` / TTE_BALANCE_LOCAL=1 force the Mac; `--pc` forces the PC (no fallback). When the PC cannot run
  * (balance:pc exit 90 dirty tree or 94 not usable) an auto-routed run falls back to the Mac: balance is not e2e. Placement row:
  * `balance:compare-long` in tools/ci/offload-routes.json.
@@ -17,6 +18,7 @@ export function balanceRoute(argv: readonly string[], env: Readonly<Record<strin
   if (argv.includes('--pc')) return 'pc';
   if (intFlagValue(argv, '--seeds') >= LONG_SEEDS) return 'pc';
   if (flagValue(argv, '--seeds-2v2') !== undefined || flagValue(argv, '--team-size') === '2') return 'pc';
+  if (flagValue(argv, '--ruleset') === 'arcade' && flagValue(argv, '--seeds') === undefined) return 'pc';
   return 'mac';
 }
 
@@ -25,13 +27,18 @@ export function stripRouteFlags(argv: readonly string[]): string[] {
   return argv.filter((a) => a !== '--local' && a !== '--pc' && a !== '--');
 }
 
+/** Pure: balance:pc args of a routed run. */
+export function pcArgs(args: readonly string[]): string[] {
+  return [...args, '--chunk-seeds', 'auto'];
+}
+
 /** Pure: exit codes of balance:pc after which an auto-routed run reruns on the Mac. */
 export function fallsBackToMac(rc: number): boolean {
   return rc === 90 || rc === 94;
 }
 
 function run(script: string, args: readonly string[]): number {
-  const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', script, ...args], { stdio: 'inherit', timeout: 3_600_000 });
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'tsx', script, ...args], { stdio: 'inherit', timeout: 10_800_000 });
   return r.status ?? 1;
 }
 
@@ -44,7 +51,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
   if (bad) return bad;
   const args = stripRouteFlags(argv);
   if (balanceRoute(argv, process.env) === 'mac') return run('tools/sim/balance.ts', args);
-  const rc = run('tools/ci/balance-pc.ts', args);
+  const rc = run('tools/ci/balance-pc.ts', pcArgs(args));
   if (!fallsBackToMac(rc) || argv.includes('--pc')) return rc;
   process.stdout.write(`balance:compare: PC did not run (exit ${String(rc)}); running on the Mac\n`);
   return run('tools/sim/balance.ts', args);

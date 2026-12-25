@@ -24,8 +24,10 @@ export const FULL_PARAMS = {
 /**
  * The Arcade tournament (FUN-DESIGN 2.13, WP-arcade-numbers): the same round robin under `rulesetArcade`, the Arcade AI
  * at Normal (`aiLevel` 3) with its personality drawn per match, so every race meets every personality.
+ * 64 seeds, not 16 (SIM 181): a hero's rate over 368 matches has a standard error near 2.6 points (1.3 at 64), enough to push one that sits inside the
+ * 40-60 band across its edge.
  */
-export const ARCADE_PARAMS = { ...FULL_PARAMS, maxTicks: ARCADE_MAX_TICKS, ruleset: 'arcade', aiLevel: 3 } as const;
+export const ARCADE_PARAMS = { ...FULL_PARAMS, seeds: 64, maxTicks: ARCADE_MAX_TICKS, ruleset: 'arcade', aiLevel: 3 } as const;
 
 /**
  * The Arcade 2v2 (tag team) tournament (WP-arcade-2v2-tune): the Arcade round robin with a fixed partner per race
