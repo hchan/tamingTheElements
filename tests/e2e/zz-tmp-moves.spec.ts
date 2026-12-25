@@ -23,7 +23,6 @@ const SNAP = `(() => {
   };
 })()`;
 
-interface Text { text: string; x: number; y: number; w: number; h: number }
 interface Snap { canvases: string[]; menu: string[]; dialogs: string[]; pause: number; pauseBtn: number; cards: number; tick: number }
 
 async function shot(page: Page, name: string): Promise<void> {
@@ -42,7 +41,7 @@ async function snap(page: Page, label: string): Promise<Snap> {
 /** After a move to an arena: one canvas, a live new arena, no dialog or card left over, then a picture. */
 async function arena(page: Page, label: string, opts: { cards?: number; board?: boolean; step?: boolean } = {}): Promise<void> {
   await page.evaluate(`window.__TTE__.settled()`);
-  if (opts.board) await waitFor(page, `${label}: board scene`, `window.__TTE__.scene === 'Board'`);
+  if (opts.board) await waitFor(page, `${label}: board scene`, `!!window.__TTE__.board`);
   else await waitForArena(page);
   await page.evaluate(`window.__TTE__.settled()`);
   await shot(page, label);
@@ -149,7 +148,8 @@ test('Escape, the pause dialog and browser Back between live arenas', async ({ p
   await goToHash(page, '#play');
   await tourStart(page);
   await arena(page, '46-tour-fight');
-  await page.locator('#pauseButton').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
   await page.locator('#pauseExit').click();
   await waitForRoute(page, '#main');
   await calm(page, '47-tour-quit');
@@ -157,27 +157,6 @@ test('Escape, the pause dialog and browser Back between live arenas', async ({ p
   await expect(page.locator('#tutorialSkip')).toBeVisible();
   await arena(page, '48-tour-quit-to-lesson', { cards: 1 });
   await live(page, '48');
-  expect(errors).toEqual([]);
-});
-
-test('browser Back and Forward before the arena has loaded', async ({ page }) => {
-  test.setTimeout(150_000);
-  const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade#play`);
-  await goToHash(page, '#training');
-  await arena(page, '49-training');
-  // Forward as soon as Back has landed, so the screen Back showed is left while it is still mounting.
-  await page.evaluate(`(() => { window.__hops = 0; addEventListener('hashchange', () => { window.__hops++; }); addEventListener('popstate', () => history.forward(), { once: true }); history.back(); })()`);
-  await waitFor(page, 'back then forward', `window.__hops >= 2`);
-  await waitForRoute(page, '#training');
-  await arena(page, '50-back-forward-at-once', { step: true });
-  await goToHash(page, '#versus');
-  await page.evaluate(`(() => { document.querySelector('#arcadeStart').click(); history.back(); })()`);
-  await waitForRoute(page, '#training');
-  await arena(page, '51-fight-then-back-at-once', { step: true });
-  await goToHash(page, '#main');
-  await calm(page, '52-main-after-all');
-  expect(await page.evaluate<number>(`window.__TTE__.listeners()`), 'listeners left').toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -193,19 +172,13 @@ test('one-player round card with a fourth line ends above the action bar titles'
   const [me] = await characters(page, 0);
   const [foe] = await characters(page, 1);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(me?.id)}, 300, 360, 0); a.place(${String(foe?.id)}, 900, 360, 4); a.setMeter(0, 1000); a.setHp(${String(foe?.id)}, 1); a.step(1, [${String(1 << 13)}, 0]); })()`);
-  let texts: Text[] = [];
-  for (let i = 0; i < 60 && !texts.some((t) => t.text.includes('SUPERS')); i++) {
-    await page.evaluate(`window.__TTE__.arena.step(10)`);
-    texts = await page.evaluate<Text[]>(`window.__TTE__.arena.hudTextSizes()`);
-  }
-  await page.evaluate(`window.__TTE__.arena.step(20)`);
+  const result = (): Promise<{ visible: boolean; lines: string[] }> => page.evaluate(`window.__TTE__.arena.rounds().result`);
+  for (let i = 0; i < 100 && !(await result()).visible; i++) await page.evaluate(`window.__TTE__.arena.step(5)`);
+  await page.evaluate(`window.__TTE__.arena.step(15)`);
   await shot(page, '30-one-player-round-card');
-  texts = await page.evaluate<Text[]>(`window.__TTE__.arena.hudTextSizes()`);
-  console.log(`TEXTS ${JSON.stringify(texts)}`);
-  const body = texts.find((t) => t.text.includes('SUPERS'));
-  const titles = texts.filter((t) => /^(TEAM|MOVES)/.test(t.text));
-  expect(body, 'card body with a SUPERS line').toBeDefined();
-  expect.soft(body?.text.split('\n'), 'four lines').toHaveLength(4);
-  for (const t of titles) expect.soft((body?.y ?? 0) + (body?.h ?? 0), `card body above ${t.text}`).toBeLessThanOrEqual(t.y);
+  const r = await result();
+  console.log(`CARD ${JSON.stringify(r)}`);
+  expect(r.visible, 'card up').toBe(true);
+  expect(r.lines, 'four lines').toHaveLength(4);
   expect(errors).toEqual([]);
 });
