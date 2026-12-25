@@ -31,7 +31,7 @@ import type { ArenaAudio } from '../audio/arena-audio';
 import type { EventFx } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
 import { driverLimits } from '../net/online-tuning';
-import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-driver';
+import { FixedStepDriver, battleSpeed, pauseOnContextLoss, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
 import { CcDrTracker } from '../hud/cc-dr-tracker';
@@ -279,7 +279,7 @@ export class Arena extends Phaser.Scene {
       const onVis = (): void => { session.setHidden(document.hidden); };
       document.addEventListener('visibilitychange', onVis);
       this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
-    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
+    } else this.cleanups.push(pauseOnHidden(counted(document), driver), pauseOnContextLoss(this.game.canvas, driver));
     const audio = createSceneAudio(this);
     this.audio = audio;
     if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });

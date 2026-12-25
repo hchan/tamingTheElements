@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FixedStepDriver, pauseOnHidden, type PauseReason } from './fixed-step-driver';
+import { FixedStepDriver, pauseOnContextLoss, pauseOnHidden, type PauseReason } from './fixed-step-driver';
 
 function make() {
   let t = 0;
@@ -63,6 +63,28 @@ describe('FixedStepDriver pause reasons', () => {
     d.resume('overlay');
     expect(d.isPaused).toBe(true);
     d.resume('user');
+    expect(d.isPaused).toBe(false);
+  });
+});
+
+describe('pauseOnContextLoss', () => {
+  it('holds the sim while the graphics context is lost, without catching up, and leaves a user pause alone', () => {
+    const { d, ticks, set } = make();
+    const canvas = new EventTarget();
+    const off = pauseOnContextLoss(canvas, d);
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    expect(d.isPaused).toBe(true);
+    set(60_000);
+    d.frame(60_000);
+    expect(ticks()).toBe(0);
+    d.pause('user');
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(d.isPaused).toBe(true);
+    d.resume('user');
+    d.frame(60_040);
+    expect(ticks()).toBe(2);
+    off();
+    canvas.dispatchEvent(new Event('webglcontextlost'));
     expect(d.isPaused).toBe(false);
   });
 });
