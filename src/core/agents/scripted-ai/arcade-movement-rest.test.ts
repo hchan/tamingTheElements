@@ -306,49 +306,49 @@ describe('slide', () => {
 
   it('leaves a clear move, guard and super alone', () => {
     const mem = freshMem();
-    expect(slide(AI_NORMAL, mem, 0, SELF, FAR, [], Cmd.right, false)).toBe(Cmd.right);
-    expect(slide(AI_NORMAL, mem, 0, SELF, FAR, [rock(585, 300, 60, 80)], Cmd.guard | Cmd.right, false)).toBe(Cmd.guard | Cmd.right);
-    expect(slide(AI_HARD, mem, 0, SELF, FAR, [rock(585, 300, 60, 80)], Cmd.super | Cmd.right, false)).toBe(Cmd.super | Cmd.right);
+    expect(slide(mem, 0, SELF, FAR, [], Cmd.right, false)).toBe(Cmd.right);
+    expect(slide(mem, 0, SELF, FAR, [rock(585, 300, 60, 80)], Cmd.guard | Cmd.right, false)).toBe(Cmd.guard | Cmd.right);
+    expect(slide(mem, 0, SELF, FAR, [rock(585, 300, 60, 80)], Cmd.super | Cmd.right, false)).toBe(Cmd.super | Cmd.right);
     expect(mem[Mem.slideBits]).toBe(0);
   });
 
   it('leaves a fighter already inside a rock alone', () => {
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(520, 320, 20, 20), rock(585, 300, 60, 80)], Cmd.right, false)).toBe(Cmd.right);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(520, 320, 20, 20), rock(585, 300, 60, 80)], Cmd.right, false)).toBe(Cmd.right);
   });
 
   it('leaves a command with no move and no attack alone', () => {
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(585, 300, 60, 80)], 0, false)).toBe(0);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(585, 300, 60, 80)], 0, false)).toBe(0);
   });
 
   it('slides along the free axis towards the nearer side of the rock, holding it for ARCADE_AI_SLIDE_TICKS', () => {
     const mem = freshMem();
     // Rock to the right, spanning y 280..400 evenly: a tie goes up.
-    expect(slide(AI_NORMAL, mem, 10, SELF, FAR, [rock(585, 280, 60, 120)], Cmd.right, false)).toBe(Cmd.up);
+    expect(slide(mem, 10, SELF, FAR, [rock(585, 280, 60, 120)], Cmd.right, false)).toBe(Cmd.up);
     expect(mem[Mem.slideBits]).toBe(Cmd.up);
     expect(mem[Mem.slideUntil]).toBe(10 + ARCADE_AI_SLIDE_TICKS);
   });
 
   it('slides down round a rock whose nearer free side is below', () => {
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(585, 220, 60, 120)], Cmd.right, false)).toBe(Cmd.down);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(585, 220, 60, 120)], Cmd.right, false)).toBe(Cmd.down);
   });
 
-  it('keeps the blocked move together with the slide when that step is free', () => {
-    // The rock's top is at 378: up-right clears it (8 px up), plain right does not.
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(585, 378, 60, 100)], Cmd.right, false)).toBe(Cmd.right | Cmd.up);
+  it('drops the blocked move while sliding: a rock just under the right side sends the fighter straight up', () => {
+    // The rock's top is at 378: up-right ends above it, but the swept box of a diagonal holds the whole right step.
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(585, 378, 60, 100)], Cmd.right, false)).toBe(Cmd.up);
   });
 
-  it('slides along the other axis for a vertical move', () => {
+  it('slides along the other axis for a vertical move: straight left or right, without the blocked down', () => {
     // Rock below (x 575..635, top 385): down is blocked; the rock overlaps self only on its left, so left is the nearer way.
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(575, 385, 60, 60)], Cmd.down, false)).toBe(Cmd.down | Cmd.left);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(575, 385, 60, 60)], Cmd.down, false)).toBe(Cmd.left);
     // Rock below spanning x 480..560: the nearer side is right (toHi 60 < toLo 100).
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(480, 385, 80, 60)], Cmd.down, false)).toBe(Cmd.right); // down|right still touches the rock: the bare slide
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(480, 385, 80, 60)], Cmd.down, false)).toBe(Cmd.right);
   });
 
   it('holds the slide on later ticks even when the command changes and no rock is in sight', () => {
     const mem = freshMem();
-    slide(AI_NORMAL, mem, 10, SELF, FAR, [rock(585, 280, 60, 120)], Cmd.right, false);
-    expect(slide(AI_NORMAL, mem, 15, SELF, FAR, [], Cmd.left | Cmd.primary, false)).toBe(Cmd.up | Cmd.primary);
-    expect(slide(AI_NORMAL, mem, 10 + ARCADE_AI_SLIDE_TICKS, SELF, FAR, [], Cmd.left, false)).toBe(Cmd.left); // expired
+    slide(mem, 10, SELF, FAR, [rock(585, 280, 60, 120)], Cmd.right, false);
+    expect(slide(mem, 15, SELF, FAR, [], Cmd.left | Cmd.primary, false)).toBe(Cmd.up | Cmd.primary);
+    expect(slide(mem, 10 + ARCADE_AI_SLIDE_TICKS, SELF, FAR, [], Cmd.left, false)).toBe(Cmd.left); // expired
     expect(mem[Mem.slideBits]).toBe(0);
   });
 
@@ -357,46 +357,45 @@ describe('slide', () => {
     mem[Mem.slideBits] = Cmd.up;
     mem[Mem.slideUntil] = 100;
     const atTop = fighter(500, PF.y);
-    expect(slide(AI_NORMAL, mem, 50, atTop, FAR, [], Cmd.right, false)).toBe(Cmd.right);
+    expect(slide(mem, 50, atTop, FAR, [], Cmd.right, false)).toBe(Cmd.right);
     expect(mem[Mem.slideBits]).toBe(0);
   });
 
   it('weighs the rock against the whole fighter height when picking the side', () => {
     // Rock y 260..380: the fighter (300..380) is 120 px from clearing it upwards and 80 px downwards.
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(585, 260, 60, 120)], Cmd.right, false)).toBe(Cmd.down);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(585, 260, 60, 120)], Cmd.right, false)).toBe(Cmd.down);
   });
 
   it('leaves a fighter that already overlaps a rock to walk on as it is', () => {
     // A small rock under the fighter's bottom-left corner: sliding up would clear it, yet the fighter keeps its own move.
     const corner = rock(490, 376, 20, 20);
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [corner], Cmd.right, false)).toBe(Cmd.right);
+    expect(slide(freshMem(), 0, SELF, FAR, [corner], Cmd.right, false)).toBe(Cmd.right);
   });
 
   it('treats the bottom and left walls as blocked slide steps', () => {
     const bottom = fighter(500, PF.y + PF.h - 80);
-    expect(slide(AI_NORMAL, freshMem(), 0, bottom, FAR, [rock(585, 500, 60, 140)], Cmd.right, false)).toBe(Cmd.up);
-    expect(slide(AI_HARD, freshMem(), 0, bottom, FAR, [rock(585, 500, 60, 140)], Cmd.right, false)).toBe(Cmd.up);
+    expect(slide(freshMem(), 0, bottom, FAR, [rock(585, 500, 60, 140)], Cmd.right, false)).toBe(Cmd.up);
+    expect(slide(freshMem(), 0, bottom, FAR, [rock(585, 500, 60, 140)], Cmd.right, false)).toBe(Cmd.up);
     const edge = fighter(3, 300);
-    expect(slide(AI_NORMAL, freshMem(), 0, edge, FAR, [rock(-50, 378, 52, 100)], Cmd.left, false)).toBe(Cmd.up);
+    expect(slide(freshMem(), 0, edge, FAR, [rock(-50, 378, 52, 100)], Cmd.left, false)).toBe(Cmd.up);
   });
 
   it('weighs the rock against the whole fighter width when sliding past a vertical move', () => {
     // Rock x 520..720 below the fighter (500..580): 60 px to clear it leftwards, 220 rightwards.
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, [rock(520, 385, 200, 60)], Cmd.down, false)).toBe(Cmd.left);
+    expect(slide(freshMem(), 0, SELF, FAR, [rock(520, 385, 200, 60)], Cmd.down, false)).toBe(Cmd.left);
   });
 
-  it('Hard needs only 3 px of room at the left wall where Normal needs the full step', () => {
-    const edge = fighter(3, 300);
+  it('needs only 3 px of room at the left wall: 3 px off it, the slide still goes left', () => {
     const below = [rock(30, 385, 100, 60)];
-    expect(slide(AI_HARD, freshMem(), 0, edge, FAR, below, Cmd.down, false)).toBe(Cmd.left);
-    expect(slide(AI_NORMAL, freshMem(), 0, edge, FAR, below, Cmd.down, false)).toBe(Cmd.right);
+    expect(slide(freshMem(), 0, fighter(3, 300), FAR, below, Cmd.down, false)).toBe(Cmd.left);
+    expect(slide(freshMem(), 0, fighter(2, 300), FAR, below, Cmd.down, false)).toBe(Cmd.right);
   });
 
   it('returns cmd and holds nothing when every slide is blocked', () => {
     const mem = freshMem();
     const top = fighter(500, PF.y);
     // Wall above, rock in front, rock below.
-    const out = slide(AI_NORMAL, mem, 0, top, FAR, [rock(585, PF.y, 60, 80), rock(480, PF.y + 85, 100, 60)], Cmd.right, false);
+    const out = slide(mem, 0, top, FAR, [rock(585, PF.y, 60, 80), rock(480, PF.y + 85, 100, 60)], Cmd.right, false);
     expect(out).toBe(Cmd.right);
     expect(mem[Mem.slideBits]).toBe(0);
   });
@@ -405,33 +404,30 @@ describe('slide', () => {
     const mem = freshMem();
     const foe = fighter(1100, 300);
     const cut = rock(800, 300, 40, 80);
-    expect(slide(AI_NORMAL, mem, 0, SELF, foe, [cut], Cmd.primary, false)).toBe(Cmd.right | Cmd.up); // attack dropped, faces the foe's side
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, foe, [], Cmd.primary, false)).toBe(Cmd.primary);
+    expect(slide(mem, 0, SELF, foe, [cut], Cmd.primary, false)).toBe(Cmd.right | Cmd.up); // attack dropped, faces the foe's side
+    expect(slide(freshMem(), 0, SELF, foe, [], Cmd.primary, false)).toBe(Cmd.primary);
   });
 
   it('a tag team shoots on past a cut line from tick 64 of every 256', () => {
     const foe = fighter(1100, 300);
     const cut = rock(800, 300, 40, 80);
-    expect(slide(AI_NORMAL, freshMem(), 63, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.right | Cmd.up);
-    expect(slide(AI_NORMAL, freshMem(), 64, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.primary);
-    expect(slide(AI_NORMAL, freshMem(), 255, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.primary);
-    expect(slide(AI_NORMAL, freshMem(), 256, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.right | Cmd.up);
-    expect(slide(AI_NORMAL, freshMem(), 64, SELF, foe, [cut], Cmd.primary, false)).toBe(Cmd.right | Cmd.up);
+    expect(slide(freshMem(), 63, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.right | Cmd.up);
+    expect(slide(freshMem(), 64, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.primary);
+    expect(slide(freshMem(), 255, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.primary);
+    expect(slide(freshMem(), 256, SELF, foe, [cut], Cmd.primary, true)).toBe(Cmd.right | Cmd.up);
+    expect(slide(freshMem(), 64, SELF, foe, [cut], Cmd.primary, false)).toBe(Cmd.right | Cmd.up);
   });
 
-  it('Normal and Easy let a dash through; Hard walks a dash into a rock round it', () => {
+  it('walks a dash into a rock round it and lets a clear dash through', () => {
     const wall = [rock(585, 280, 60, 120)];
-    expect(slide(AI_NORMAL, freshMem(), 0, SELF, FAR, wall, Cmd.dash | Cmd.right, false)).toBe(Cmd.dash | Cmd.right);
-    expect(slide(AI_EASY, freshMem(), 0, SELF, FAR, wall, Cmd.dash | Cmd.right, false)).toBe(Cmd.dash | Cmd.right);
-    expect(slide(AI_HARD, freshMem(), 0, SELF, FAR, wall, Cmd.dash | Cmd.right, false)).toBe(Cmd.up);
-    expect(slide(AI_HARD, freshMem(), 0, SELF, FAR, [], Cmd.dash | Cmd.right, false)).toBe(Cmd.dash | Cmd.right);
+    expect(slide(freshMem(), 0, SELF, FAR, wall, Cmd.dash | Cmd.right, false)).toBe(Cmd.up);
+    expect(slide(freshMem(), 0, SELF, FAR, [], Cmd.dash | Cmd.right, false)).toBe(Cmd.dash | Cmd.right);
   });
 
-  it('Hard needs only 3 px of room at a wall where Normal needs the full 8 px step', () => {
-    const nearTop = fighter(500, PF.y + 3);
+  it('needs only 3 px of room at the top wall: 3 px under it, the slide takes the nearer side up', () => {
     const block = [rock(585, PF.y + 60, 60, 80)];
-    expect(slide(AI_HARD, freshMem(), 0, nearTop, FAR, block, Cmd.right, false)).toBe(Cmd.up);
-    expect(slide(AI_NORMAL, freshMem(), 0, nearTop, FAR, block, Cmd.right, false)).toBe(Cmd.down);
+    expect(slide(freshMem(), 0, fighter(500, PF.y + 3), FAR, block, Cmd.right, false)).toBe(Cmd.up);
+    expect(slide(freshMem(), 0, fighter(500, PF.y + 2), FAR, block, Cmd.right, false)).toBe(Cmd.down);
   });
 });
 

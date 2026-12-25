@@ -31,6 +31,16 @@ describe('guide screen (DOM)', () => {
     expect(root.children).toHaveLength(0);
   });
 
+  it('does not claim every fighter has every common move (Charge is melee, Snag some heroes, Tag teams)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const s = guideContent();
+    s.mount(root);
+    expect(root.textContent).not.toMatch(/every fighter has these/i);
+    expect(root.textContent).toContain('Some are only for some heroes or for team fights.');
+    s.unmount();
+  });
+
   it('lists what each element plants on the Trap card, in element order, then the live signature traps', () => {
     const root = document.createElement('div');
     document.body.append(root);

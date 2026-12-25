@@ -8,7 +8,7 @@ All numbers are estimates until the M10 measurement.
 
 ## Facts the design rests on
 
-- SIM_VERSION is 178 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live, so the magic go-live below takes the next free version).
+- SIM_VERSION is 179 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix, so the magic go-live below takes the next free version).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.

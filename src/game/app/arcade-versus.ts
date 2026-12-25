@@ -11,8 +11,10 @@ import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
-import { BOARD_MENU_OPTION } from './board-menu-option';
+import { boardMenuOption } from './board-menu-option';
 import { routeForStart } from './board-route';
+import { loadBoardRun } from './board-run';
+import { browserTourStorage } from './tour-store';
 import { launchBoard } from './board-open';
 import { keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
@@ -25,7 +27,7 @@ import { requestOpenTesterPanel } from '@ui/tester/install';
 import { getCharacter, type CharacterId } from '@core/index';
 import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
-import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, HANDICAP_DIFFICULTY, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { LEVEL_LABELS, heroesOf, loadResultFx, resultsScreenView } from './arcade-results-view';
 import { destroyGame, type GameHandle } from './game-handle';
@@ -47,6 +49,13 @@ export interface ArcadeVersusDeps {
 
 /** The last pick, kept for Rematch and the next visit in this tab (memory only, never stored). */
 let lastPick: ArcadePick = DEFAULT_PICK;
+/** A two-player fight has no AI level or handicap: the last ones used against the computer stay for the picker. */
+let vsComputer: Pick<ArcadePick, 'level' | 'handicap'> | undefined;
+
+function rememberPick(next: ArcadePick): void {
+  if (!next.local) vsComputer = { level: next.level, ...(next.handicap ? { handicap: next.handicap } : {}) };
+  lastPick = next;
+}
 /** Dev and test builds only: `?foe=eternal-void` is allowed. */
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
@@ -56,6 +65,7 @@ let flagStarted = false;
 function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['current'] {
   return {
     ...p,
+    ...(p.local ? vsComputer : {}),
     mode: p.local ? 'local' : 'ai',
     stage: p.stage ?? '',
     size: p.partner2 ? '3' : p.partner ? '2' : '1',
@@ -66,14 +76,15 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
-/** The picker view, wired to the last pick; `onStart` receives the raw form values. */
-function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void): HTMLElement {
+/** The picker view, wired to the last pick; `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
+function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, freshBoard: boolean): HTMLElement {
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: pickCurrent(lastPick),
     onStart,
-    boardOption: BOARD_MENU_OPTION,
+    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
+    handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),
   });
@@ -252,10 +263,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     show(pickScreenView((v) => {
       // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
       const complete = isCompletePick(v);
-      if (complete) lastPick = parsePick(v);
+      if (complete) rememberPick(parsePick(v));
       if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard(v.level);
       else if (complete) startBattle();
-    }));
+    }, deps.flags.seed !== null));
     listenEscape();
   };
 
@@ -283,6 +294,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   function startBoard(picked: string | undefined): void {
     const level = ARCADE_AI_LEVELS.find((l) => l === picked);
     if (level) lastPick = { ...lastPick, level }; // kept for the next visit even with an empty hero slot
+    if (level && vsComputer) vsComputer = { ...vsComputer, level };
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
