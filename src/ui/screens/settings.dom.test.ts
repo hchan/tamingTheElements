@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { buildExport } from '../../game/platform/storage/export-import';
 import {
   DIFFICULTY,
@@ -176,14 +176,14 @@ describe('settingsScreen (DOM)', () => {
     expect(buttons).toContain('Import save');
     expect(buttons).not.toContain('Export save');
     expect(h.root.querySelector('form')).toBeNull();
-    vi.stubGlobal('confirm', () => true);
     const input = h.root.querySelector<HTMLInputElement>('input[type=file]');
     if (!input) throw new Error('no file input');
     const file = new File([buildExport(good).text], 'save.json', { type: 'application/json' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
     await flush();
-    vi.unstubAllGlobals();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await flush();
     expect(h.root.querySelector('form')).not.toBeNull();
     expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('Save imported.');
   });

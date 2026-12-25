@@ -1,6 +1,7 @@
 import { seedSfc32 } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { backLink, el, navigateHash } from '../dom';
+import { showNotice } from '../in-page-dialog';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { createPortalFx, type PortalFx } from './portal-fx';
 import type { ScreenFactory } from './screen';
@@ -34,6 +35,11 @@ export interface GarrisonDeps {
   readonly testerTeam?: () => boolean;
 }
 
+/** Why a mode cannot start yet, as an in-page dialog (a gamepad cannot answer the browser's alert box). */
+export function showTeamNotice(message: string): void {
+  void showNotice('Team not ready', message);
+}
+
 /** CSS background-image for a character's map sprite (Vite base aware; the files live under assets/img/map). */
 export function avatarCss(sprite: string): string {
   return `url("${import.meta.env.BASE_URL}assets/img/map/${encodeURIComponent(sprite)}.png")`;
@@ -50,9 +56,7 @@ function browserDeps(): GarrisonDeps {
         (): LoadFailure => FAILED,
       ),
     navigate: navigateHash,
-    alert: (m) => {
-      window.alert(m);
-    },
+    alert: showTeamNotice,
     seed: () => Math.floor(Math.random() * 0x100000000),
     onMatch: () => undefined,
     avatarUrl: avatarCss,
