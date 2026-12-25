@@ -14,10 +14,18 @@ export interface ObjectivesView {
   readonly advanceLabel: string;
 }
 
+/** The core keeps the legacy wording ("level(s)", "0 level(s)" once met, "1 more characters"): read it as English here. */
+function plainLine(line: string): string {
+  return line
+    .replace(/^You need to level this elemental 0 level\(s\).*$/, 'This elemental has reached level 5 - objective complete')
+    .replace(/ (\d+) level\(s\)/, (_, n: string) => ` ${n} level${n === '1' ? '' : 's'}`)
+    .replace(/ 1 more characters\b/, ' 1 more character');
+}
+
 /** Pure view-model for the objectives screen. */
 export function objectivesView(save: SaveV2 | null): ObjectivesView {
   const started = save !== null && save.chapter !== 0;
-  const lines = started ? progress(save).map((l) => l.text) : [];
+  const lines = started ? progress(save).map((l) => plainLine(l.text)) : [];
   return {
     title: started ? `Chapter ${String(save.chapter)} Objectives` : 'Current Objectives',
     lines: started && lines.length === 0 ? ['No objectives at this time.'] : lines,

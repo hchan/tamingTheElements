@@ -3,6 +3,7 @@ import type { CharacterId } from '@core/index';
 import type { ArcadePick } from './arcade-pick';
 import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
+import { CUTIN_HEROES } from '../fx/cutin-gate';
 
 /** The Versus results block (match-end view, summary text, result art), split from `arcade-versus.ts`. */
 export const LEVEL_LABELS: Readonly<Record<ArcadePick['level'], string>> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
@@ -48,8 +49,12 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
     const loser = win ? r.pick.enemy : r.pick.player;
     const side = !win && !r.pick.local ? 'main' : 'side';
     void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
-    // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
+    // KO still for the loser (the 16 approved heroes, see fx/ko-still.ts; lazy chunk). The module's release gate only knows the
+    // appended heroes (CUTIN_HEROES lists them); the originals with a still are released too, so theirs is applied directly.
+    void import('../fx/ko-still').then((m) => {
+      if (m.KO_STILL_HEROES.has(loser) && !CUTIN_HEROES.has(loser)) m.applyKoStill(root, loser, side, m.koStillUrl(import.meta.env.BASE_URL, loser));
+      else m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL);
+    }, () => undefined);
     // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
     void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }

@@ -75,6 +75,15 @@ describe('KO still on the results screen', () => {
     expect(root.querySelector('.matchEndMain .matchEndKoStill')).toBeNull();
   });
 
+  // The four original heroes are released: they need no flag, unlike an unreleased appended hero.
+  it.each(['sindarosa', 'curomo', 'pax', 'treenoc'])('%s loses on a page with no flag: the KO still still shows', async (hero) => {
+    window.history.replaceState(null, '', '/');
+    const { root } = await show(result('win', 'fiara', hero));
+    expect(requests('/assets/img/ko/')).toHaveLength(1);
+    load(requests('/assets/img/ko/')[0]);
+    expect(root.querySelector<HTMLElement>('.matchEndSide .matchEndKoStill')?.dataset['hero']).toBe(hero);
+  });
+
   it('a player loss vs the AI puts the KO still on the main card', async () => {
     const { root } = await show(result('lose', 'hyalia', 'fiara'));
     load(requests('/assets/img/ko/')[0]);
