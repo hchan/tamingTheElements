@@ -47,7 +47,7 @@ Fixes (each seen failing first): `src/ui/return-to.dom.test.ts`, `src/game/app/f
 
 About also said you snag opponents "into your garrison", a screen the menu does not lead to; the sentence now says what World Tour, Versus and Online are (`src/ui/screens/ui-pure-exports.test.ts`).
 
-Browser check on the PC (temporary spec, 1 passed): `.scratch/shots/exit-typed.png`, `about-from-help.png`, `help-after-about.png`, `key-bindings-from-settings.png`, `replay-from-settings.png`.
+Browser check on the PC (temporary spec, 1 passed): `.scratch/shots/exit-typed.png`, `about-from-help.png`, `help-after-about.png`, `key-bindings-from-settings.png`, `replay-from-settings.png`, and on the merged tree `about-new-words.png` (with the Wiki going back to Help).
 
 Left as is:
 
