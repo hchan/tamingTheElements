@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderArcade, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { LOCAL_TWO_KEY } from '../platform/local-side';
 import { mountTerrainView, terrainState } from './terrain-view';
 
 
@@ -121,7 +122,7 @@ export const PAINT = 'arenafloor';
 /** Two patches: a 80x80 at (100, 300) and a 120x100 at (500, 320). */
 export const PATCHES = [100, 300, 80, 80, 500, 320, 120, 100];
 
-export function mount(opts: { reduceMotion?: boolean; stage?: number; element?: string; x?: number; y?: number; atlas?: boolean; camera?: Record<string, unknown>; patches?: number[]; count?: number } = {}) {
+export function mount(opts: { reduceMotion?: boolean; stage?: number; element?: string; x?: number; y?: number; atlas?: boolean; camera?: Record<string, unknown>; patches?: number[]; count?: number; localTwo?: boolean; others?: RenderCharacter[] } = {}) {
   let tick = 100;
   const patches = new Array<number>(20).fill(0);
   (opts.patches ?? PATCHES).forEach((v, i) => { patches[i] = v; });
@@ -130,10 +131,11 @@ export function mount(opts: { reduceMotion?: boolean; stage?: number; element?: 
   const view = {
     get tick() { return tick; },
     arcade: () => arcade,
-    forEachCharacter: (visit: (c: RenderCharacter) => void) => { visit(hero); },
+    forEachCharacter: (visit: (c: RenderCharacter) => void) => { for (const c of [hero, ...(opts.others ?? [])]) visit(c); },
   } as unknown as RenderView;
   const arena = fakeScene(opts.atlas ? [...BGS, TILES, PAINT] : BGS, opts.camera);
   const hud = fakeScene();
+  if (opts.localTwo === true) arena.scene.registry.set(LOCAL_TWO_KEY, true);
   const lines: Announcement[] = [];
   const prefs = { reduceMotion: opts.reduceMotion ?? false, highContrast: false };
   const consume = mountTerrainView(arena.scene, hud.scene, view, (l) => lines.push(l), () => prefs);

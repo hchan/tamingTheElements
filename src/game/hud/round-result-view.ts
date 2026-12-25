@@ -22,6 +22,8 @@ const DEPTH = 108;
 /** Under the banner's "K.O." (y 304) and its "YOU WIN ROUND n" line (y 346), clear of the centre pad label above them. */
 const SLAB_Y = 392;
 const SLAB_W = 440;
+/** Room left beside the widest stat line. */
+const BODY_PAD = 32;
 const SLAB_H = 228;
 /**
  * Phone card (qa-r27: the full slab covered both fighters at 844x390): a short slab in the free band between the weather label and the
@@ -111,14 +113,18 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     const x = LOGICAL_WIDTH / 2;
     compact = phoneBoost(hud, 2, 1100) >= COMPACT_BOOST;
     const p = place();
-    parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - SLAB_W / 2, 0, SLAB_W, p.h)
-      .lineStyle(2, 0x3a352c, 1).strokeRect(x - SLAB_W / 2, 0, SLAB_W, p.h)
-      .fillStyle(a.hex, 1).fillRect(x - SLAB_W / 2, 0, SLAB_W, 5);
     parts.kicker.setText(c.kicker).setColor(BONE);
     parts.title.setText(c.title).setColor(a.css);
     parts.head.setText(c.headline).setColor(BONE);
     // Phone: the two headline stats on one small line (health left, damage), the rest stays in the live region.
     parts.body.setFontSize(compact ? 14 : 17).setText(compact ? c.lines.slice(0, 2).join('    '): c.lines.join('\n')).setColor(BONE);
+    // Two players at one screen keep both action bars under the card: a fourth line at the usual spacing ends behind them.
+    if (localTwoOf(hud)) parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
+    // Two players' numbers side by side are wider than one's: the slab grows to hold them.
+    const w = Math.max(SLAB_W, (parts.body.width || 0) + BODY_PAD);
+    parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - w / 2, 0, w, p.h)
+      .lineStyle(2, 0x3a352c, 1).strokeRect(x - w / 2, 0, w, p.h)
+      .fillStyle(a.hex, 1).fillRect(x - w / 2, 0, w, 5);
   }
 
   function draw(): void {
@@ -170,7 +176,8 @@ export function mountResultView(
   view: RenderView,
   prefs: () => { readonly reduceMotion: boolean },
 ): { result: ResultView; destroy: () => void } {
-  const tally = new ResultTally(() => view.magicCleanse !== undefined);
+  const magic = (): boolean => view.magicCleanse !== undefined;
+  const tally = new ResultTally(magic);
   const team: number[] = [];
   const teamOf = (id: number): number => team[id] ?? -1;
   let card: ResultCard | undefined;
@@ -192,6 +199,10 @@ export function mountResultView(
   const side = localSideOf(hud);
   const localTwo = localTwoOf(hud);
   const roster = (): { hp: number; maxHp: number }[] => rosterOf(view, side);
+  // Two players at one screen: Player 2's numbers are counted too (`side` is then Player 1's, 0).
+  const second = localTwo ? new ResultTally(magic, 1) : undefined;
+  const player2 = (of: 'round' | 'match'): { healthPct: number; tally: ResultTally['round'] } | undefined =>
+    second && { healthPct: healthPct(rosterOf(view, 1)), tally: second[of] };
 
   const result: ResultView = {
     consume(events): void {
@@ -202,17 +213,18 @@ export function mountResultView(
       });
       for (const e of events) {
         tally.consume(e, teamOf, events);
+        second?.consume(e, teamOf, events);
         if (e.kind === SimEventKind.roundEnded) {
           const c = resultCard({
             round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],
-            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round, localTwo,
+            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round, player2: player2('round'),
           });
           lastDetail = c.detail;
           start(c, e.tick, RESULT_TICKS);
         } else if (e.kind === SimEventKind.matchEnded) {
           start(resultCard({
             round: 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0], how: tally.how,
-            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match, localTwo,
+            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match, player2: player2('match'),
           }), e.tick, HOLD);
         } else if (e.kind === SimEventKind.roundStarted && card && until === HOLD) {
           // a new match on the same scene: drop the old match card

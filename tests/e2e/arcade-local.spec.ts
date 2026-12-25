@@ -135,7 +135,7 @@ const holdsDrawn = (page: Page): Promise<(number | null)[]> =>
 interface Text { text: string; x: number; y: number; w: number; h: number }
 const HEADERS = ['HERO', 'COMMON', 'TEAM'];
 
-/** A refusal line (it names its player) or Player 1's "why can't I act" line. */
+/** A refusal line or a "why can't I act" line (each names its player). */
 const NOTICE_LINE = /^(Player [12]: |Stunned|SILENCED)/;
 
 /** The bar headers, refusal lines and stun line among `texts` cover none of Player 2's boxes, and no such line covers another or a main bar box. */
@@ -173,7 +173,7 @@ async function stunnedPlayer1(page: Page, p1: number, p2: number): Promise<void>
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(p1)}, 500, 360, 0); a.place(${String(p2)}, 700, 360, 4); })()`);
   await page.keyboard.down('KeyU');
   await page.evaluate(`new Promise((done) => { const a = window.__TTE__.arena; let n = 0;
-    const next = () => { a.stepLive(1); requestAnimationFrame(() => (++n >= 120 || a.arenaTexts().some((t) => t.text.startsWith('Stunned')) ? done() : next())); };
+    const next = () => { a.stepLive(1); requestAnimationFrame(() => (++n >= 120 || a.arenaTexts().some((t) => t.text.includes('Stunned')) ? done() : next())); };
     next(); })`);
   await page.keyboard.up('KeyU');
   await page.keyboard.down('Digit0');
@@ -182,7 +182,7 @@ async function stunnedPlayer1(page: Page, p1: number, p2: number): Promise<void>
   await page.evaluate(`new Promise((r) => { window.__TTE__.arena.stepLive(14); requestAnimationFrame(() => requestAnimationFrame(r)); })`);
   const stunned = await frameAfter(page, '0b-stunned');
   await page.keyboard.up('Digit0');
-  expect(stunned.texts.filter((t) => NOTICE_LINE.test(t.text)).map((t) => t.text).sort(), 'both lines are up').toEqual([expect.stringMatching(/^Player 1: Can't /), expect.stringMatching(/^Stunned/)]);
+  expect(stunned.texts.filter((t) => NOTICE_LINE.test(t.text)).map((t) => t.text).sort(), 'both lines are up').toEqual([expect.stringMatching(/^Player 1: Can't /), expect.stringMatching(/^Player 1: Stunned/)]);
   await expectClearOfPlayer2(page, stunned.texts, 'Player 1 stunned');
 }
 

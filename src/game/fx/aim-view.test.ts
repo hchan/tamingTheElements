@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, type RenderArcade, type RenderCharacter, type RenderView } from '@core/index';
 import type Phaser from 'phaser';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { AIM_DEPTH, AIM_NAME, AIM_RADIUS_PX, aimPose, insidePlayfield, mountAimIndicator } from './aim-view';
 
 const box = { x: 500, y: 300, px: 490, py: 300, w: 80, h: 80 };
@@ -93,6 +93,23 @@ describe('mountAimIndicator', () => {
     mountAimIndicator(scene, fakeView([{ team: 0, x: 900 }, { id: 1, team: 1 }], 0), () => 1);
     emit('postupdate');
     expect(Math.round(g['x'] as number)).toBe(540 + 64 * 2);
+  });
+
+  it('local two-player draws one arrow for each player', () => {
+    const first = fakeScene();
+    const second = fakeScene();
+    const graphics = [first, second].map((m) => (m.scene as unknown as { add: { graphics: () => unknown } }).add.graphics());
+    const scene = first.scene as unknown as { add: { graphics: () => unknown }; registry: unknown };
+    let next = 0;
+    scene.add.graphics = () => graphics[next++];
+    scene.registry = { get: (k: string) => k === LOCAL_TWO_KEY };
+    mountAimIndicator(first.scene, fakeView([{ team: 0, x: 500, px: 500 }, { id: 1, team: 1, x: 900, px: 900 }], 0), () => 1);
+    first.emit('postupdate');
+    expect(next).toBe(2);
+    expect([first.g['visible'], second.g['visible']]).toEqual([true, true]);
+    expect((second.g['x'] as number) - (first.g['x'] as number)).toBe(400);
+    first.emit('shutdown');
+    expect([first.g['destroyed'], second.g['destroyed']]).toEqual([true, true]);
   });
 
   it('hides without a player character in play', () => {

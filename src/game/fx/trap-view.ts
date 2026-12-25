@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { MAW_OWNER, CHIME_OWNER, SLIME_OWNER, TRAP_BOX_PX, TRAP_MOMENT_HOLD, TRAP_MOMENT_STRIDE, TRAP_VIEW_STRIDE, TrapKind, TrapMoment, URCHIN_OWNER, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
 import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
-import { localSideOf, teamFor } from '../platform/local-side';
+import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { mute } from './grim-fx';
 import { TRAP_DECAL_R, paintTrap } from './trap-paint';
 import { slimeBurstLatched } from './bloat-slime-paint';
@@ -97,7 +97,7 @@ export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotio
         parts.labels[i]?.setVisible(false);
         continue;
       }
-      const words = trapLabel(kind, teamFor(team, localSideOf(arena)), armLeft);
+      const words = trapLabel(kind, teamFor(team, localSideOf(arena)), armLeft, localTwoOf(arena));
       const alpha = trapAlpha(armLeft, lifeLeft, view.tick, reduced);
       // At a side wall the decal tucks in (max 7 px) and the ring and label are cut at the wall instead of running off screen.
       const cx = x + TRAP_BOX_PX / 2;

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { LOCAL_TWO_KEY } from '../platform/local-side';
 import { SimEventKind, type SimEvent } from '@core/index';
 import { addArcadeLayer, arcadeAudioState, mountArcadeAudio, type RefusalAudio } from './arcade-audio';
 import { KO_CUT_MS, KO_DUCK_MS, MAX_VOICES } from './arcade-cues';
@@ -202,6 +203,43 @@ describe('reload chime on the sim clock', () => {
     s.audio.consume([]);
     expect(arcadeAudioState(s.audio).played).toBe(before + 1);
     s.dispose();
+  });
+});
+
+describe('two players at one screen', () => {
+  it('gives Player 2 a reload chime too', () => {
+    const chimes = (both: boolean): number => {
+      let tick = 100;
+      const s = setup({ tick: () => tick, both });
+      s.audio.consume([ev(SimEventKind.elementalCast, { team: 1, element: 1, cleared: 0 }, 100)]);
+      const before = arcadeAudioState(s.audio).played;
+      tick = 100 + 1750;
+      s.audio.consume([]);
+      const after = arcadeAudioState(s.audio).played;
+      s.dispose();
+      return after - before;
+    };
+    expect(chimes(true)).toBe(1);
+    expect(chimes(false)).toBe(0);
+  });
+
+  it('leaves the low-life heartbeat out, as it cannot say whose life is low', () => {
+    vi.stubGlobal('document', { hidden: false });
+    const beats = (two: boolean): number => {
+      const { ctx } = fakeCtx();
+      const held: ArenaAudio = { audio: new AudioManager({ ctx, buffers: new Map() }), dispose: () => undefined };
+      void held.audio.unlock();
+      const events = new Emitter();
+      const arena = { events, audio: held, registry: { get: (k: string) => two && k === LOCAL_TWO_KEY } };
+      mountArcadeAudio(arena as unknown as Phaser.Scene & { audio?: ArenaAudio }, held, undefined, () => 0.1);
+      held.audio.consume([]);
+      const played = arcadeAudioState(held.audio).played;
+      events.emit('shutdown');
+      return played;
+    };
+    expect(beats(false)).toBe(1);
+    expect(beats(true)).toBe(0);
+    vi.unstubAllGlobals();
   });
 });
 

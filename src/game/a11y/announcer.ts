@@ -1,7 +1,7 @@
 import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
 import { elementalShown } from '../platform/cleanse-info';
-import { eventsFor, teamFor } from '../platform/local-side';
+import { eventsFor, playerName, teamFor } from '../platform/local-side';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -147,7 +147,6 @@ export function announcementsFor(
   return out;
 }
 
-const playerName = (team: number): string => `Player ${String(team + 1)}`;
 
 /** Whose thing it is: "Your" / "Enemy" from the local side, or "Player N's" with two players at one screen. */
 const possessive = (team: number, localTwo: boolean): string => (localTwo ? `${playerName(team)}'s` : team === 0 ? 'Your' : 'Enemy');

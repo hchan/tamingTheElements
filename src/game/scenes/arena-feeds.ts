@@ -9,7 +9,7 @@ import type { RefusalAudio } from '../audio/arcade-audio';
 import type Phaser from 'phaser';
 import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor, lowHealthOf } from '../a11y/announcer';
 import { localTwoOf } from '../platform/local-side';
-import { announceEarlyTag } from './early-tag';
+import { announceEarlyTag, announceEarlyTags } from './early-tag';
 import { LowLifeVignette } from '../fx/low-life-vignette';
 import { collectSide } from '../hud/bars';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -95,18 +95,21 @@ export function pollLowHealth(
 ): LowLifeVignette | undefined {
   if (!announcer) return vignette;
   const fraction = activeFraction(view, side);
+  // Two players at one screen: the darkened screen edge cannot say whose health is low, so both are only told by name.
+  if (localTwoOf(scene)) {
+    if (watch.update(fraction)) announcer.say(lowHealthOf(0));
+    if (watch.playerTwo.update(activeFraction(view, 1))) announcer.say(lowHealthOf(1));
+    return vignette;
+  }
   const lowLife = vignette ?? new LowLifeVignette(scene.cameras.main, () => getPrefs().reduceMotion, (st) => {
     (scene.scene.get(HUD_SCENE) as Hud | undefined)?.edgeGrain(st);
   });
   lowLife.set(fraction);
-  // Two players at one screen: `side` is Player 1's, and Player 2 is watched too. The vignette stays Player 1's.
-  const two = localTwoOf(scene);
-  if (watch.update(fraction)) announcer.say(two ? lowHealthOf(0) : LOW_HEALTH);
-  if (two && watch.playerTwo.update(activeFraction(view, 1))) announcer.say(lowHealthOf(1));
+  if (watch.update(fraction)) announcer.say(LOW_HEALTH);
   return lowLife;
 }
 
-export { announceEarlyTag };
+export { announceEarlyTag, announceEarlyTags };
 
 /** Sim step: events to the motion smoother (before the views are placed); a new round drops every ramp. */
 export function feedMotion(m: MotionSmoother | undefined, events: readonly SimEvent[]): void {
