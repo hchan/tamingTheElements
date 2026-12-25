@@ -121,8 +121,8 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     parts.head.setText(c.headline).setColor(BONE);
     // Phone: the two headline stats on one small line (health left, damage), the rest stays in the live region.
     parts.body.setFontSize(compact ? 14 : 17).setText(compact ? c.lines.slice(0, 2).join('    '): c.lines.join('\n')).setColor(BONE);
-    // Two players at one screen keep both action bars under the card: a fourth line at the usual spacing ends behind them.
-    if (localTwoOf(hud)) parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
+    // The action bar titles sit just under the slab: a fourth line at the usual spacing ends below it, behind them.
+    parts.body.setLineSpacing(c.lines.length > 3 ? 0 : 6);
     // Two players' numbers side by side are wider than one's: the slab grows to hold them.
     const w = Math.max(SLAB_W, (parts.body.width || 0) + BODY_PAD);
     parts.bg.clear().fillStyle(0x0c0a08, 0.88).fillRect(x - w / 2, 0, w, p.h)

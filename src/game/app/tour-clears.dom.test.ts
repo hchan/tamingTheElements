@@ -10,6 +10,7 @@ import { TOUR_KEY } from './tour-store';
 import { TOUR_STAGES, serializeRun, startRun } from './tour-model';
 import { tourScreen } from './tour';
 import { appendTourClearTitle, recordTourClear } from './tour-clears';
+import { TOUR_NOTE_ID, TOUR_TITLE_NOT_SAVED } from './tour-save-note';
 
 const h = vi.hoisted(() => ({
   onResult: undefined as undefined | ((r: { outcome: string }) => void),
@@ -111,5 +112,40 @@ describe('World Tour clear through the Bonus Stage', () => {
     const loaded = await saves.load();
     expect(loaded.ok && loaded.value.tourClears).toBe(1);
     screen.unmount();
+  });
+
+  it('says on the victory card when the win could not be added to the save', async () => {
+    const [A, B, C] = ARCADE_RACES;
+    if (!A || !B || !C) throw new Error('need three arcade races');
+    const earlier = h.onResult;
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (q: string) => ({ matches: q.includes('reduce'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
+    );
+    const full = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    const data = new Map([[TOUR_KEY, serializeRun({ ...startRun([A, B, C], 7), stage: TOUR_STAGES - 1 })]]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = tourScreen({
+      flags: { ...DEFAULT_UI_FLAGS },
+      navigate: vi.fn(),
+      storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) },
+      randomSeed: () => 1,
+    });
+    try {
+      screen.mount(host);
+      document.getElementById('tourResumeRun')?.click();
+      document.getElementById('tourFight')?.click();
+      // The mock keeps the last fight's callback, so wait for this fight's own.
+      await vi.waitFor(() => { expect(h.onResult).not.toBe(earlier); });
+      h.onResult?.({ outcome: 'win' });
+      h.onDone?.(bonusStageStart('ice'));
+      document.getElementById('bonusContinue')?.click();
+      await vi.waitFor(() => { expect(document.getElementById(TOUR_NOTE_ID)?.textContent).toBe(TOUR_TITLE_NOT_SAVED); });
+    } finally {
+      full.mockRestore();
+      screen.unmount();
+    }
   });
 });

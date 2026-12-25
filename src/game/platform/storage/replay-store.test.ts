@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayFile } from '@core/index';
 import { getRecordSetting, setRecordSetting } from '../record-setting';
-import { createReplayStore, MAX_REPLAYS } from './replay-store';
+import { onNotice, resetNotices } from './notices';
+import { createReplayStore, MAX_REPLAYS, REPLAY_NOT_SAVED } from './replay-store';
 
 const fake = (n: number): ReplayFile => ({ header: { tickCount: n } as ReplayFile['header'], inputs: [[], []], hashes: [], finalHash: n });
 
@@ -37,6 +38,24 @@ describe('replay store', () => {
     });
     await store.add(fake(2));
     expect(await store.list()).toHaveLength(1);
+  });
+});
+
+describe('a replay that cannot be saved', () => {
+  it('is reported to the player and still rejects', async () => {
+    resetNotices();
+    const heard: string[] = [];
+    const off = onNotice((m) => heard.push(m));
+    const add = vi.spyOn(IDBObjectStore.prototype, 'add').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      await expect(createReplayStore(() => 1).add(fake(1))).rejects.toThrow();
+      expect(heard).toEqual([REPLAY_NOT_SAVED]);
+    } finally {
+      add.mockRestore();
+      off();
+    }
   });
 });
 
