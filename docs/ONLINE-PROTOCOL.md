@@ -130,7 +130,7 @@ Details:
 - **MATCH_START** fixes everything both sides must agree on: the shared `seed`, slot (0 = host/first joiner = side 0), `inputDelay` (2 by default, adaptive
   up to 4 in the session [fact]) and `batchEvery`. Rosters still go through SETUP (the existing handshake, `MatchSetup` equality check [fact]) before tick 0.
 - **Heartbeat.** PING every 2 s [choice]; the client keeps the last 5 round trips and grades the link with `link-quality.ts` (median, `>=100 ms` fair,
-  `>=200 ms` poor, stall share `>=1%` fair, `>=5%` poor [fact]). PONG also keeps the connection alive through idle timeouts of the platform.
+  `>=200 ms` poor, stall share `>=1%` fair, `>=5%` poor [fact]; waits during a pause the opponent announced do not count [fact]). PONG also keeps the connection alive through idle timeouts of the platform.
 
 ### 4a. CHAT (`0x70`)
 

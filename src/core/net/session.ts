@@ -91,6 +91,7 @@ export class LockstepSession {
   private remotePaused = false;
   private hidden = false;
   private stallRun = 0;
+  private pauseRun = false;
   private windowStalls = 0;
   private forfeited = false;
   private ended = false;
@@ -313,6 +314,8 @@ export class LockstepSession {
   }
 
   private noteStall(): void {
+    this.pauseRun = this.remotePaused || (this.stallRun > 0 && this.pauseRun); // a wait that met an announced pause stays the peer's until a step
+    if (this.pauseRun) this.stats.pausedStalls++;
     this.stats.stalls++;
     this.stallRun++;
     this.stats.maxStallRun = Math.max(this.stats.maxStallRun, this.stallRun);
