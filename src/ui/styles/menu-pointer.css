@@ -15,3 +15,10 @@
   padding: 0.3em 0.2em;
   color: var(--color-gold);
 }
+
+/* Short desktop windows (720p): the crest gives up the line's height, so the title screen still fits without scrolling. */
+@media (max-height: 800px) and (min-height: 501px) {
+  .menuPage:has(.menuPracticePointer) > .mainMenuList::before {
+    height: 3.2em;
+  }
+}
