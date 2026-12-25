@@ -127,7 +127,7 @@ describe('help gamepad rows (more)', () => {
       'Bench Heal=With a partner, hold Down and press Element',
       'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
-      'Tag 2=No gamepad button. Tag brings in your first benched hero',
+      'Tag 2=Left bumper while the right stick is held to any side',
       'Run Away / Run Towards=Home (the guide button)',
       'Pause=Start',
     ]);

@@ -8,6 +8,7 @@ import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
 import { readRows, markOrphaned } from './builder-gate-ledger';
 import { jobIdSubmittedAt, orphanReason } from './pc-gate-orphan';
+import { openUnverified, unverifiedLine } from './repo-unverified';
 import type { Deps } from './pc-gate';
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
@@ -92,6 +93,8 @@ export async function status(d: Deps): Promise<number> {
   const bad = unreadableLine(st);
   if (bad) d.out(`${bad}\n`);
   d.out(`${describe(st, head)}\n`);
+  const owed = unverifiedLine(openUnverified(d.dir, st.lastGreenSha, d.isAncestor), d.dir, head, d.isAncestor);
+  if (owed) d.out(`${owed}\n`);
   if (st.sentPriority) {
     let ahead: number | undefined;
     if (!down && st.state === 'pending' && st.rawId && d.queue.ahead) {

@@ -112,14 +112,14 @@ const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
 ];
 
 /** The rows whose words are not just their one button. */
-function padSpecial(o: PadOverrides): Readonly<Record<string, string>> {
+function padSpecial(o: PadOverrides, assistOn: boolean): Readonly<Record<string, string>> {
   const words = (id: string): string => padWords(padButtonFor(o, id));
   const chord = padButtonFor(o, 'benchHeal');
   return {
     // A hero's Snag is one of their two attacks (ARCADE_SNAG_SLOT), so it has no button of its own.
     'Snag (some heroes)': `${words('primary')} or ${words('secondary')}, whichever attack is your hero's Snag`,
-    // No pad button brings in the second benched hero.
-    'Tag 2': 'No gamepad button. Tag brings in your first benched hero',
+    // Tag with the right stick held (KeyboardAgent); while assist is on the stick is its flick and there is no way.
+    'Tag 2': assistOn ? 'No gamepad button. Tag brings in your first benched hero' : `${words('swap1')} while the right stick is held to any side`,
     // The default is a button most pads lack; the two-button chord works on any pad.
     'Bench Heal': chord === padButtonFor({}, 'benchHeal') ? 'With a partner, hold Down and press Element' : words('benchHeal'),
   };
@@ -132,11 +132,11 @@ export function gamepadNote(o: PadOverrides = getPadOverrides()): string {
 }
 
 /** The gamepad controls, read from the live pad overrides so rebinds in Settings show. */
-export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly ControlRow[] {
+export function gamepadRows(o: PadOverrides = getPadOverrides(), assistOn: boolean = ASSIST_ENABLED): readonly ControlRow[] {
   const dirs = ['up', 'down', 'left', 'right'].map((id) => padButtonFor(o, id));
   const moved = dirs.some((b, i) => b !== 12 + i);
   const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
-  const special = padSpecial(o);
+  const special = padSpecial(o, assistOn);
   const rows: ControlRow[] = PAD_HELP_ROWS.map(([action, id]) => ({ action, keys: special[action] ?? padWords(padButtonFor(o, id)) }));
   rows.splice(rows.findIndex((r) => r.action === 'Bench Heal') + 1, 0, PARTNER_CLEANSE_ROW);
   return [{ action: 'Move', keys: move }, ...rows];
@@ -184,7 +184,7 @@ export function controlSections(
   return [
     { title: 'Keyboard, Player 1', rows: assistKey ? [...player1Rows(b), ASSIST_P1_ROW] : player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
-    { title: 'Gamepad', rows: assistOn ? [...gamepadRows(), ASSIST_PAD_ROW] : gamepadRows() },
+    { title: 'Gamepad', rows: assistOn ? [...gamepadRows(undefined, true), ASSIST_PAD_ROW] : gamepadRows(undefined, false) },
     { title: 'Shortcuts', rows: SYSTEM_ROWS },
     ...(magicOn ? [{ title: 'Magic', heads: ['Spell', 'Cost and effect'] as const, rows: MAGIC_ROWS }] : []),
   ];
