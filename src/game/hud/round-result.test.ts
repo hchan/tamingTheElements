@@ -89,12 +89,12 @@ describe('resultCard', () => {
     expect(m).toMatchObject({ kicker: 'MATCH', title: 'YOU WIN', headline: 'FINAL ROUNDS 2 - 1' });
   });
 
-  it('names the winning player in a local two-player match and says whose numbers are shown', () => {
-    const two = { ...base, localTwo: true };
+  it('names the winning player in a local two-player match and gives the numbers of both', () => {
+    const two = { ...base, player2: { healthPct: 0, tally: base.tally } };
     const round = resultCard({ ...two, winner: 1 });
     expect(round).toMatchObject({ title: 'PLAYER 2 WINS', kicker: `ROUND ${String(base.round)}  -  ROUNDS ${String(base.won[0])} - ${String(base.won[1])}` });
-    expect(round.lines[0]).toBe(`P1: HEALTH LEFT ${String(base.healthPct)}%`);
-    expect(round.detail).toContain(`Player 1 health left ${String(base.healthPct)} percent.`);
+    expect(round.lines[0]).toBe(`HEALTH LEFT  P1 ${String(base.healthPct)}%  /  P2 0%`);
+    expect(round.detail).toContain(`Health left: Player 1 ${String(base.healthPct)} percent, Player 2 0 percent.`);
     expect(resultCard({ ...two, round: 0, winner: 0 })).toMatchObject({ kicker: 'MATCH', title: 'PLAYER 1 WINS' });
     expect(resultCard({ ...two, winner: -1 }).title).toBe('DRAW');
   });

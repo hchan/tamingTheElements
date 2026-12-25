@@ -342,7 +342,7 @@ describe('silence banner (cast-lock)', () => {
     const r = rig({ bar: bar(), arcade: ar(), statuses: silenced });
     const y = (): number | undefined => {
       r.v.update();
-      return r.texts.find((t) => t.visible && t.text.startsWith('SILENCED'))?.y;
+      return r.texts.find((t) => t.visible && t.text.includes('SILENCED'))?.y;
     };
     const alone = y();
     expect(alone).toBe(r.v.panelTop - 6);
@@ -351,6 +351,17 @@ describe('silence banner (cast-lock)', () => {
     expect(y()).toBeLessThanOrEqual(readoutTop(1) - 10 - 30);
     second.destroy();
     expect(y()).toBe(alone);
+  });
+  it('local two-player says the stun of each player on their own line, named', () => {
+    // Both teams have a fighter in play here (the shared stub gives Player 2 none).
+    const r = rig({ bar: bar(), arcade: ar({ active: (t: number) => t + 1, stunned: () => true, stunLeft: () => 30 }) });
+    const second = new ActionBarView(r.scene, r.view, () => undefined, 1, undefined, false, undefined, true);
+    r.v.update();
+    second.update();
+    const lines = r.texts.filter((t) => t.visible && t.text.includes('Stunned'));
+    expect(lines.map((t) => t.text.split(':')[0]).sort()).toEqual(['Player 1', 'Player 2']);
+    expect(new Set(lines.map((t) => t.y)).size).toBe(2);
+    second.destroy();
   });
   it('keeps the stun line when stunned and silenced', () => {
     const r = rig({ bar: bar(), arcade: ar({ stunned: () => true, stunLeft: () => 30 }), statuses: silenced });

@@ -30,6 +30,16 @@ export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
 /** Top of the prompt in percent of the host: just below the timer band (timer, pips) with a 1 percent gap, so it never overlaps it. */
 export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEIGHT) + 1;
 
+/**
+ * Where the box sits: over the fight it is centred under the timer; on the results page it keeps to the empty left margin (2 to 24
+ * percent of the panel), where the winner's picture and names are not, and the hero buttons wrap inside it.
+ */
+const PLACE = {
+  fight: 'left:50%;transform:translateX(-50%)',
+  results: 'left:2%;width:22%;box-sizing:border-box',
+} as const;
+export type JoinInPlace = keyof typeof PLACE;
+
 /** Only a 1v1 against a normal AI can be joined (benches and the boss fight are not offered). */
 export const canJoinIn = (pick: ArcadePick): boolean => !pick.local && !pick.partner && !pick.partner2 && pick.enemy !== VOID_BOSS;
 
@@ -53,11 +63,12 @@ export function mountJoinIn(
   heroes: readonly CharacterId[],
   label: (h: CharacterId) => string,
   onJoin: (hero: CharacterId) => void,
+  place: JoinInPlace = 'fight',
 ): () => void {
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
-  root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;left:50%;transform:translateX(-50%);z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
+  root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;${PLACE[place]};z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
   const render = (): void => {

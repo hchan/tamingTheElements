@@ -72,6 +72,22 @@ export function heroBadge(h: HeroFinder, view: RenderView, stage: number, rects:
   return found() ? badgeText(stage, h.stage, rects, count, h.x, h.y) : '';
 }
 
+/** Two players at one screen: the badge names who has the buff (the word is the arena's, so it is the same for both). */
+function pairBadge(one: string, two: string): string {
+  if (two === '') return one === '' ? '' : `P1 ${one}`;
+  return one === '' ? `P2 ${two}` : `P1 + P2 ${two}`;
+}
+
+/** The badge for who is at this screen: the local side's hero, or with two players both of theirs, named. */
+export function createBadge(side: 0 | 1, localTwo: boolean): (view: RenderView, stage: number, rects: readonly number[], count: number) => string {
+  const one = createHeroFinder(side);
+  const two = localTwo ? createHeroFinder(1) : undefined;
+  return (view, stage, rects, count) => {
+    const own = heroBadge(one, view, stage, rects, count);
+    return two ? pairBadge(own, heroBadge(two, view, stage, rects, count)) : own;
+  };
+}
+
 /** The banner and crowd clocks the event feed sets and the frame reads. */
 export interface EventClocks {
   /** The FIGHT! banner's last tick (the floor words stay hidden until then). */

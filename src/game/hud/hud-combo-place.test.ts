@@ -120,6 +120,18 @@ describe('HudCombo.placeComboText (band mode, no anchor)', () => {
     expect(hud.texts[1]?.x).toBe(1192);
   });
 
+  it('ignores a fullscreen toggle at the foot of the arena (the training page puts it there)', () => {
+    const { hud } = newHud();
+    vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
+    vi.stubGlobal('document', {
+      getElementById: (id: string) => (id === 'fullscreenToggle'
+        ? { getBoundingClientRect: () => ({ left: 1232, right: 1276, top: 672, bottom: 716 }) }
+        : null),
+    });
+    hud.placeAll(model(combo(), combo()), undefined, FRAME, undefined, 1, false);
+    expect(hud.texts[1]?.x).toBe(HUD_WIDTH - MARGIN);
+  });
+
   it('keeps the plain right margin when the Pause button is hidden', () => {
     const { hud } = newHud();
     vi.stubGlobal('getComputedStyle', () => ({ display: 'none' }));

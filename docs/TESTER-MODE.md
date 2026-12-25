@@ -19,6 +19,10 @@ turning tester mode on any other way (Konami code, `?cheats=1`) leaves it OFF un
 in view while the options scroll.
 Turn it off with **Turn tester mode off** in the panel, or reload the page.
 
+Some controls only act on the old story screens (the Garrison and its battles), which no menu opens. The panel shows them only when
+it is opened on one of those screens (by typed address, for example `#garrison`): **Unlock all abilities**, **3-hero team** and the
+whole **Hero and save** group.
+
 ## What each option does
 
 **Full cheat** (button at the top of the panel): one click turns on every option below (unlock all abilities, 3-hero team,
@@ -69,7 +73,7 @@ On the save (applies to the active slot, usually the throwaway one):
 ## 5-minute playtest checklist
 
 1. Open the site with a chapter-1 save (or press New Game). Enter the code on the main menu (or use Settings > Advanced > Cheats); check the TESTER MODE badge.
-2. Open **Tester options**, click **Add every race to the garrison**, **Close**.
+2. Type `#garrison` after the address, open **Tester options**, click **Add every race to the garrison**, **Close**.
 3. Garrison: pick three different heroes, **Enter Battleground**.
 4. **Snag**: the action bar shows Snag with its key (C by default) and "Snag unlocked! Press C ..." for 10 seconds. Open the panel
    (pause, then Tester options), click **Enemy HP to 25%**, resume, walk up and press C: the enemy leaves the field and, after the

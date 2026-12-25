@@ -4,7 +4,7 @@ import type { Announcement } from '../a11y/announcer';
 import { mountTagView, tagState, type TagFighters } from '../hud/tag-view';
 import { BAND_KEY } from '../hud/banner-lanes';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
-import { eventsFor, localSideOf } from '../platform/local-side';
+import { eventsFor, localSideOf, localTwoOf } from '../platform/local-side';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
 import { hex } from './color-css';
@@ -78,7 +78,7 @@ export function mountWeatherView(
 ): (events: readonly SimEvent[]) => void {
   // The tag-team view (WP-arcade-tag-view, its own chunk) rides on this one: it builds nothing in 1v1.
   then = mountTagView(arena, hud, view, say, prefs, then, fighters);
-  const side = localSideOf(arena);
+  const side = localSideOf(arena), localTwo = localTwoOf(arena);
   const flags = { reduced: prefs().reduceMotion, highContrast: prefs().highContrast };
   let parts: WeatherParts | undefined;
 
@@ -120,6 +120,7 @@ export function mountWeatherView(
       say,
     },
     () => prefs().reduceMotion,
+    localTwo,
   );
 
   function draw(_time: number, delta: number): void {
@@ -136,7 +137,8 @@ export function mountWeatherView(
     for (const o of [p.badge, p.label, p.call]) o.setAlpha(a);
     const ar = view.arcade();
     // An empty charge draws no chip: "WEATHER 0%" hung over the arena's top edge and read as a debug box (QA r77). It appears once the charge starts to fill.
-    const shown = (ar?.weatherCharge[side] ?? 0) > 0 ? a : 0;
+    // Two players: each action bar has its own Weather box, so the one-player chip stays off.
+    const shown = !localTwo && (ar?.weatherCharge[side] ?? 0) > 0 ? a : 0;
     p.bar.setAlpha(shown);
     p.chip.setAlpha(shown);
     const kind = ar?.weather ?? 0;
