@@ -6,12 +6,12 @@ priority: low
 
 # Accessibility options: smaller gaps left after the in-fight check
 
-Found by [access-options-in-fight-truth-check-1224](../done/access-options-in-fight-truth-check-1224.md), read from code only
-(no test yet). None hides information.
+Found by [access-options-in-fight-truth-check-1224](../done/access-options-in-fight-truth-check-1224.md). None hides information.
 
-1. High contrast does not change the Board (sides differ by shape, squares carry element marks, so nothing is colour-only), the
-   action bar slots, or the results page panels (only buttons and menu links get outlines).
-2. Under Reduce motion the Sting cast still throws 3 moving particles (`src/game/fx/sting-fx.ts`, on purpose), although the setting
+1. Under Reduce motion the Sting cast still throws 3 moving particles (`src/game/fx/sting-fx.ts`, on purpose), although the setting
    says it turns off particles.
-3. Style files that animate only under the system's "no preference" rule ignore a saved "Reduce motion: off" when the system asks
-   for reduced motion.
+2. Four small fades still follow only the system's preference, so a saved "off" does not win: the match-end step fades
+   (`vs-montage.css`, pinned by `tests/repo/vs-montage-css.test.ts`), the online chat button, the team-stack row and the first-run
+   hint. The list is in `tests/repo/css-reduced-motion.test.ts` and may only shrink.
+3. High contrast leaves the key art behind menu text as it is (computed from the art: white text 4.4:1 on the brightest twentieth,
+   1.7:1 on the single brightest pixel).
