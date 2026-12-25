@@ -3,7 +3,7 @@ import { OnlineClient } from '../net/ws/online-client';
 import { Harness, type TestWs } from '../../testing/net/fake-online-service';
 import { FakeRelay } from '../../testing/net/fake-relay';
 import type { ReportSession } from '../net/ws/match-report';
-import { quickMatchScreen } from './online-quick';
+import { quickMatchScreen, type QuickDeps } from './online-quick';
 import { QUICK_STATUS_ID } from './online-quick-view';
 import type { LobbyDeps } from './online-lobby';
 
@@ -30,7 +30,7 @@ export interface Rig {
   unmounts: Array<() => void>;
 }
 
-export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage): Rig {
+export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage, deployedSim?: QuickDeps['deployedSim']): Rig {
   const h = new Harness();
   h.svc.simVersion = SIM_VERSION;
   h.svc.relay = new FakeRelay(h.clock, 3);
@@ -54,6 +54,7 @@ export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string
       lobby,
       liveLobby,
       nameStorage,
+      deployedSim,
     });
     s.mount(node);
     unmounts.push(() => { s.unmount(); });
