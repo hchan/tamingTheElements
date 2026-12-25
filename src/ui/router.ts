@@ -1,5 +1,6 @@
 import { backLink, el, navigateHash } from './dom';
 import { installTabWrap } from './tab-wrap';
+import { installPadNav } from './pad-nav';
 import { focusHeading, installMenuKeys, noteRouteChange } from './keyboard';
 import { settingsScreen } from './screens/settings';
 import { mainMenuScreen } from './screens/main-menu';
@@ -216,11 +217,14 @@ export function startRouter(
   const removeKeys = installMenuKeys(document, () => current, navigateHash);
   // Backstop for every route (About, Guide, Garrison, Wiki, Key Bindings, ...): Tab wraps inside the screen and never falls to the BODY stop.
   const removeTab = installTabWrap(() => container);
+  // Before the first screen: its poll must run ahead of the hero picker's in every frame.
+  const removePad = installPadNav(document);
   show();
   return () => {
     window.removeEventListener('hashchange', show);
     removeKeys();
     removeTab();
+    removePad();
     active?.unmount();
     active = null;
   };

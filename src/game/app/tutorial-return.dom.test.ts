@@ -87,6 +87,17 @@ describe.each([
   });
 });
 
+// A bare "Skip" beside "1 of 11" read as skipping one step, but it leaves all of them.
+describe('the leave button says what it leaves', () => {
+  it.each([
+    ['#tutorial', 'Skip practice'],
+    [DRILL, 'Skip drill'],
+  ])('on %s it reads "%s"', async (hash, label) => {
+    await open('#help', hash);
+    expect(skip().textContent).toBe(label);
+  });
+});
+
 describe('the plain lessons', () => {
   it.each([['#help'], [null]])('opened from %s still leave for Help', async (from) => {
     await open(from, '#tutorial');

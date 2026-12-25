@@ -19,7 +19,7 @@ import { advance, initialProgress, tutorialSteps, type TutorialEvent, type Tutor
 
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
- * the slot to use and a Skip button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
+ * the slot to use and a Skip practice / Skip drill button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
  * hero against a fixed foe, one step per ability box, then Super; Skip, Escape and the end go back to the screen the drill was opened from
  * (World Tour, Versus or Help; Versus for a typed address). No save store, no recording. If the match ends before the lessons are done
  * (the foe is knocked out for good), the fight restarts and the lesson progress is kept.
@@ -139,11 +139,12 @@ function bootGame(
   launch: Launch,
   capture: (bar: BarProbe | undefined, registry: Registry | undefined) => void,
   onSkip: () => void,
+  skipLabel: string,
   reducedMotion: boolean,
 ): { game: GameHandle; host: HTMLElement; overlay: TutorialOverlay } {
   const host = newGameHost(node);
   const game = createGame(host, withBarProbe(launch, capture));
-  const overlay = tutorialOverlay({ onSkip, reducedMotion });
+  const overlay = tutorialOverlay({ onSkip, skipLabel, reducedMotion });
   host.append(overlay.root);
   return { game, host, overlay };
 }
@@ -242,7 +243,7 @@ export function mountTutorial(container: HTMLElement): void {
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
-        ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, reduced()));
+        ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, drill ? 'Skip drill' : 'Skip practice', reduced()));
         refresh();
       })
       .catch((err: unknown) => {
