@@ -25,3 +25,7 @@ Nobody has listened to any of it. What is still open is in `ideas/brainstorm/sou
    Test: `src/game/scenes/arena-duck-pause.dom.test.ts`.
 3. `src/game/audio/limiter.ts`, one per audio context. Wiring only is tested: `src/game/audio/limiter.test.ts`.
 - The heal chime plays again: the view called it on the audio wrapper instead of its manager, and the tests faked the wrong shape (`src/game/fx/heal-fx.test.ts`).
+- Checked in Chromium on 2026-12-24 with two pages in one online match (temporary spec, deleted): the FIGHT! cue played
+  exactly once on each side. Two copies of the ice shock cast at once would peak at 2.14 and came out of the limiter at
+  0.77. Not covered there: the KO, round-end and match-end cues. The test match ended on its tick limit, which gives no
+  `matchEnded` event and so no cue.

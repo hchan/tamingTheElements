@@ -12,8 +12,8 @@ sim: no
 Found by `ideas/done/sound-truth-check-1224.md` and `ideas/done/online-sounds-and-headroom-1224.md`. Nobody has
 listened by ear.
 
-1. **The limiter has not been heard or measured in a browser.** Settings in `src/game/audio/limiter.ts` (threshold
-   -3 dB, ratio 20, attack 2 ms, release 100 ms) are estimates; only the wiring is tested. The battle context and the
+1. **The limiter has been measured once and never heard.** In Chromium two casts at once (peak 2.14) came out at 0.77.
+   Settings in `src/game/audio/limiter.ts` (threshold -3 dB, ratio 20, attack 2 ms, release 100 ms) are estimates. The battle context and the
    page context (element hits, casts, match-end tail) each have their own limiter, so their sum is still not limited.
 2. **Online, a corrected tick can still sound twice.** Round, FIGHT!, KO, round-end and match-end synth stingers are
    played once (`MovedStingers`), but a hit, block or dash that a rollback moves to another tick has a new event id and
