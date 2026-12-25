@@ -308,7 +308,7 @@ export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaA
   const side = localSideOf(arena);
   // The events reach the layers as this side hears them (0 is "mine"); the view still counts in sim teams.
   const named = heroView && heroResolverOf(heroView);
-  const heroes: HeroResolver | undefined = named && { ofEntity: named.ofEntity, ofTeam: (team) => named.ofTeam(teamFor(team, side)) };
+  const heroes: HeroResolver | undefined = named && { ofEntity: (id) => named.ofEntity(id), ofTeam: (team) => named.ofTeam(teamFor(team, side)) };
   const dispose = addArcadeLayer(held.audio, () => document.hidden, sudden, two ? undefined : life, heroes, jumping, rolling, chimeView && (() => chimeRipples(chimeView())), leech, tusks, urchin, maw, simTick, () => heroView?.gameClock, () => heroView?.magicCleanse !== undefined, () => two, side);
   const off = (): void => {
     arena.events.off('shutdown', off).off('destroy', off);

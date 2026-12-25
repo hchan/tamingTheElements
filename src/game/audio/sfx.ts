@@ -2,7 +2,7 @@ import type { Element } from '@core/index';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
 import { SFX_MUTE_KEY } from './mute-key';
-import { limiterFor, type Limiter, type LimiterContext } from './limiter';
+import { limiterFor, type Limiter } from './limiter';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
 import type { SampleContext, Sampler } from './sample-sfx';
 
@@ -76,7 +76,7 @@ export function createSfx(deps: SfxDeps): Sfx {
   let contextFailures = 0;
   /** The one limiter of this context: the synth, the samples and the tail all leave through it. */
   let limiter: Limiter | undefined;
-  const output = (c: Ctx): unknown => (limiter ??= limiterFor(c as LimiterContext)).input;
+  const output = (c: Ctx): unknown => (limiter ??= limiterFor(c)).input;
   /** Asks the one context to run. `gesture` listeners are detached while it is pending and re-armed if the resume is refused. */
   const resume = (gesture: boolean): void => {
     if (!ctx) return;

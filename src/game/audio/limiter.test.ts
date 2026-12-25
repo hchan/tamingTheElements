@@ -5,7 +5,7 @@ import { ev, fakeCtx, SOUNDS, synthSources, type FakeNode } from './arcade-audio
 import { AudioManager } from './audio-manager';
 import { settle } from './audio-testkit';
 import { createSynth, type SfxContext } from './element-sfx';
-import { LIMITER, LIMITER_TRIM, limiterFor, type LimiterContext } from './limiter';
+import { LIMITER, LIMITER_TRIM, limiterFor } from './limiter';
 import { createSampler, type SampleContext } from './sample-sfx';
 import { createSfx } from './sfx';
 
@@ -51,7 +51,7 @@ function expectOneLimiter(t: ReturnType<typeof limitedCtx>): { squash: Squash; t
 describe('output limiter', () => {
   it('is a fast, hard compressor just under full scale, with the make-up gain taken off again', () => {
     const t = limitedCtx();
-    limiterFor(t.ctx as unknown as LimiterContext);
+    limiterFor(t.ctx);
     const { squash, trim } = expectOneLimiter(t);
     for (const [key, value] of Object.entries(LIMITER)) expect(squash[key as keyof typeof LIMITER].value, key).toBe(value);
     expect(LIMITER.threshold).toBeGreaterThanOrEqual(-6);

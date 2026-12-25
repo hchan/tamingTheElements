@@ -118,7 +118,7 @@ describe('online battle sound', () => {
   it('gives the guest (side 1) its own chime pitch, heartbeat and hero voice', async () => {
     const { view, asked } = twoHeroes();
     const b = await onlineBattle(1, view);
-    const base = CUES.readyAbility[0]?.[1] ?? 0;
+    const base = CUES.readyAbility[0][1];
     const chime = (team: number): number | undefined => {
       b.ctx.currentTime += 2;
       const from = b.nodes.length;
@@ -161,7 +161,7 @@ describe('online battle sound', () => {
       const world = createMatch(setup);
       const session = new LockstepSession({ world, side: s, transport: s === 0 ? net.a : net.b, adaptive: false, inputDelay: 2, rollbackWindow: ROLLBACK_WINDOW });
       // The held direction flips every few ticks, so the peer's prediction is wrong again and again.
-      const agent = { observe: (_view: unknown, tick: number): Command => (Math.floor(tick / 7) % 2 === 0 ? Cmd.left : Cmd.right) };
+      const agent = { id: 'flip', save: () => null, load: () => undefined, observe: (_view: unknown, tick: number): Command => (Math.floor(tick / 7) % 2 === 0 ? Cmd.left : Cmd.right) };
       const deps: OnlineStepDeps = { world, session, agent, pacer: new FramePacer(), pacing: false, playOnce: new PlayOnce(), launch: undefined, pause: () => undefined };
       return { world, session, deps };
     });
