@@ -289,6 +289,31 @@ a.menuLink {
 #storeNotice[hidden] {
   display: none;
 }
+#storeNotice span {
+  white-space: pre-line;
+}
+/* The banner is in the page flow: every screen sized to the window takes its height (--notice-h, set by notice-banner.ts) off,
+   so nothing is pushed below the fold and nothing is covered. */
+body:has(> #storeNotice:not([hidden])) #game {
+  --view-h: calc(100dvh - var(--safe-y) - var(--notice-h, 0px));
+}
+body:has(> #storeNotice:not([hidden])) #arcadePick,
+body:has(> #storeNotice:not([hidden])) #menu .menuPage:has(.heroSelect) {
+  max-height: calc(100dvh - 16px - var(--notice-h, 0px));
+}
+body:has(> #storeNotice:not([hidden])) #battle:has(> .montageVs) > .heading[data-montage-step] {
+  min-height: calc(100dvh - var(--notice-h, 0px));
+}
+@media (min-height: 501px) {
+  body:has(> #storeNotice:not([hidden])) #menu .menuPage:has(> .settingsForm),
+  body:has(> #storeNotice:not([hidden])) #menu .menuPage:has(> .aboutPanel) {
+    height: calc(100dvh - 36px - var(--notice-h, 0px));
+  }
+}
+/* The World Tour save note sits under a centred heading. */
+#tourSaveNote {
+  text-align: center;
+}
 
 /* Tester mode (docs/TESTER-MODE.md): badge, bench panel, tester panel, capture notice. */
 .testerBadge {
