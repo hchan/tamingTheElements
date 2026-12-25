@@ -6,7 +6,6 @@ import {
   CHARACTERS,
   Cmd,
   DEFAULT_SIM_FLAGS,
-  MAGIC_ENABLED,
   METER_BAR,
   RandomBot,
   SIM_VERSION,
@@ -60,7 +59,7 @@ describe('Arcade Versus setup', () => {
     expect(s).toEqual({
       simVersion: SIM_VERSION,
       seed: 0xffffffff,
-      flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
+      flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true, withOverTime: true, withWeather: true },
       chapter: 1,
       difficulty: 1,
       p1: [{ character: 'sindarosa', xp: 0 }],

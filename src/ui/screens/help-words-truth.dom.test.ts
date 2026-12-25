@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
-  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, CHARACTERS, CHARACTER_TEXT, Cmd, DEFAULT_SIM_FLAGS, METER_BAR, METER_BARS,
-  RACE_SUPERS, RANGED, SIM_VERSION, STATUS_SLOTS, STATUS_STRIDE, SimEventKind, StatusId, SuperShape, WEATHER_CHARGE_FULL, characterId, createMatch,
+  ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, CHARACTERS, CHARACTER_TEXT, Cmd, DEFAULT_SIM_FLAGS, MAGIC_ENABLED, METER_BAR, METER_BARS,
+  RACE_SUPERS, RANGED, SIM_VERSION, STATUS_SLOTS, STATUS_STRIDE, SimEventKind, SnagEvent, StatusId, SuperShape, WEATHER_CHARGE_FULL, characterId, createMatch,
   isLegacyCharacter, isReleased, step, type CharacterId, type SimEvent, type SimWorld,
 } from '@core/index';
 import { COMMON_EFFECT, HERO_EFFECT } from '../../game/platform/ability-text';
@@ -18,7 +18,7 @@ const RELEASED = CHARACTERS.filter((c) => c.element !== 'void' && (isLegacyChara
 function match(one: CharacterId, two: CharacterId = one, gap = 40): SimWorld {
   const w = createMatch({
     simVersion: SIM_VERSION, seed: 1,
-    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true },
+    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
     chapter: 1, difficulty: 1, p1: [{ character: one, xp: 0 }], p2: [{ character: two, xp: 0 }],
   });
   run(w, 100);
@@ -63,6 +63,18 @@ function burningVictim(two: CharacterId = characterId('curomo')): SimWorld {
 const lesson = (title: string): string => LESSONS.find((l) => l.title === title)?.text ?? '';
 const card = (word: string): string | undefined => statusWordCards().find((c) => c.word === word)?.text;
 
+/** Whether a water hero with a full pool can put a Freeze (a root that wears the FREEZE chip) on the foe. */
+function freezeInPlay(): boolean {
+  const water = CHARACTERS.find((c) => c.element === 'water' && RELEASED.includes(c.id));
+  if (!water) throw new Error('no released water hero');
+  const w = match(water.id, characterId('fiara'));
+  w.state.arcade[teamAt(0) + ArcadeT.magic] = 3000; // Freeze costs more than the pool a round starts with
+  const events = run(w, 30, Cmd.elemental);
+  // A Freeze is a water cast that lands with a root: the pairing the HUD reads to put the FREEZE chip on (game/hud/freeze-root).
+  return events.some((e) => e.kind === SimEventKind.snag && e['reason'] === SnagEvent.rooted
+    && events.some((c) => c.kind === SimEventKind.elementalCast && c['element'] === 2 && c.sourceId === e.sourceId && c.tick === e.tick));
+}
+
 /** Every timed status that some hero's own two moves can put on the foe or on themself. */
 function statusesInPlay(): Set<number> {
   const seen = new Set<number>();
@@ -84,10 +96,14 @@ describe('status word cards', () => {
   const seen = statusesInPlay();
 
   it.each<[string, number]>([
-    ['FREEZE', StatusId.tornado], ['SLOW', StatusId.iceBlast], ['DAZED', StatusId.dazed], ['ICED', StatusId.iced],
+    ['SLOW', StatusId.iceBlast], ['DAZED', StatusId.dazed], ['ICED', StatusId.iced],
     ['DOWN', StatusId.downed], ['SILENCED', StatusId.silenced], ['BLIND', StatusId.blinded], ['FROZEN', StatusId.frozen],
   ])('%s has a card only if a match can show it', (word, id) => {
     expect(card(word) !== undefined).toBe(seen.has(id));
+  });
+
+  it('FREEZE has a card only if a match can show it (a Tornado hit, or a Freeze with magic on)', () => {
+    expect(card('FREEZE') !== undefined).toBe(seen.has(StatusId.tornado) || freezeInPlay());
   });
 
   it('SAFE does not claim that no damage lands while a burn still ticks', () => {

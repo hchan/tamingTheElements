@@ -523,5 +523,7 @@
  *    Re-record reason: owner-visible frozen computer hero; Easy and Normal behaviour changes on purpose, so Arcade goldens and the Arcade baselines that change are re-recorded; Classic goldens change only in the simVersion header.
  * 180: Arcade only (Classic hashes unchanged). The AI lets go of Down when it cleanses itself in 2v2 (ai-cleanse-clears-down-1224): Down + Cleanse is the partner Cleanse, so its own debuff stayed and the cast went to a partner with nothing to clear; the bench heal waits for that tick. 1v1 is unchanged. No state layout change.
  *    Re-record reason: AI bug fix, measured GO first (2v2, 64 seeds, max move 3.6 pp morblass); Arcade goldens and the Arcade 2v2 baseline are re-recorded where they change; other goldens change only in the simVersion header.
+ * 181: Arcade only (Classic hashes unchanged). Orbs go live (magic-m11-flip-1224): `MAGIC_ENABLED` is true, so production Arcade setups set `withMagic`: spells cost orbs from a shared team pool, Water's element press casts Freeze, and Cleanse and the element spells use the magic locks. No state layout change.
+ *    Re-record reason: Orbs go live, measured GO first (64 seeds per base, bases 1 and 5000, ideas/done/magic-measure-golive-1224.md); the AI-played Arcade goldens and the Arcade baselines change on purpose; other goldens change only in the simVersion header.
  */
-export const SIM_VERSION = 180;
+export const SIM_VERSION = 181;

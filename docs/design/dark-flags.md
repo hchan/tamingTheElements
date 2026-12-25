@@ -38,14 +38,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | `LIGHT_CYCLE_ENABLED` | `src/core/sim/systems/arcade/light-cycle.ts` | [archon-light-dark-cycle](../../ideas/brainstorm/archon-light-dark-cycle.md) | NO-GO (1v1 pax and treenoc under 40 %; 2v2 seven heroes past 5 pp) | [dark-flags-light-terrain-measure](../../ideas/done/dark-flags-light-terrain-measure.md) | Retune the day and night damage swing, re-measure, then flip, SIM bump, goldens |
 | `LUMINANCE_SIM_ON` | `src/core/sim/systems/arcade/luminance.ts` | [archon-luminance-sim-slot](../../ideas/brainstorm/archon-luminance-sim-slot.md) | Not measured | [archon-luminance-dark-phase-1223](../../ideas/done/archon-luminance-dark-phase-1223.md) | ArcadeW slot, measure, then flip, SIM bump, goldens |
 
-## Magic orbs
-
-One switch for the whole magic system. It sets the `withMagic` sim flag in the Arcade launch setup, the dev demo, the match runner (`TTE_SIM_FLAGS` still overrides it) and the four AI-played Arcade goldens. `DEFAULT_SIM_FLAGS.withMagic` stays false. The other probe tools in `tools/sim/` build their own Arcade flags and do not read the switch.
-
-| Flag | File | Parent idea | Latest verdict | Done note | Left |
-| --- | --- | --- | --- | --- | --- |
-| `MAGIC_ENABLED` | `src/core/data/arcade-magic.ts` | [archon-magic-resource](../../ideas/brainstorm/archon-magic-resource.md) | GO 2026-12-25, 2v2 and 1v1 ([magic-measure-golive-1224](../../ideas/done/magic-measure-golive-1224.md)) | [magic-live-switch-1224](../../ideas/done/magic-live-switch-1224.md) | Bar locks, spell names, refusal lines, Help guide and the measurement; then flip, SIM bump, goldens ([magic-m11-flip-1224](../../ideas/brainstorm/magic-m11-flip-1224.md)) |
-
 ## Stun and Snag streak levers (all parked)
 
 Every lever failed the streak target (about 96 game ticks longest Snag streak), so none went on to the balance gate. Flags stay false by design.

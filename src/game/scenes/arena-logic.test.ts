@@ -1,4 +1,4 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_ENABLED, METER_BAR, RoundPhase, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RoundPhase, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { actionRefusal, activeHeroOf, buildMatchEnd, chargeBlockedBy, chargeLineFor, demoMatch, effectsHeld, firstBackdropElement, playbackFrame, runLineFor, syncArcadeBg } from './arena-logic';
 
@@ -155,7 +155,7 @@ describe('demoMatch', () => {
     expect(demoMatch(base, null, false, 'rokcore').p1).toBe(base.p1);
   });
   it('turns the Arcade ruleset on', () => {
-    expect(demoMatch(base, null, true).flags).toEqual({ ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true });
+    expect(demoMatch(base, null, true).flags).toEqual({ ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true, withOverTime: true, withWeather: true });
     expect(base.flags.rulesetArcade).toBeFalsy();
   });
 });

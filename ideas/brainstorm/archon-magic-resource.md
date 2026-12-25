@@ -75,3 +75,5 @@ Verdict: GO for M11 on the 5.0 pp bar (fiara -5.1 -> -0.4; no fire hero gains, l
 
 ## Go-live plan 2026-12-23 (magic-golive-ideas-1224)
 The Ember retune is on main (cost 1000, lock 750); the audit note above saying 2000 is stale. Not safe to flip yet: the bar shows a 10 s Cleanse cooldown that is really 2 s, water's Freeze is still called Tidecall, Help hides the spell table, and the balance GO runs predate SIM 177. One setup site feeds 1v1, 2v2, 3v3, Tour and online, so it goes live everywhere at once. Slices: magic-live-switch-1224 first; then magic-bar-locks, magic-spell-names, magic-refusal-lines, magic-help-guide and magic-measure-golive; then magic-m11-flip; then magic-golive-proof (all -1224).
+
+M11 (go-live) built at SIM_VERSION 181, 2026-12-25 (magic-m11-flip-1224): `MAGIC_ENABLED` is true. Left: real-game screenshots (magic-golive-proof-1224).
