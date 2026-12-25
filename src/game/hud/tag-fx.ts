@@ -144,13 +144,16 @@ export function pillFrame(team: number): { readonly x: number; readonly y: numbe
 export const callText = (to: string, ko: boolean): string => (ko ? `${heroName(to).toUpperCase()} IN!` : 'TAG!');
 
 /** The live-region line for a tag (`team` 0 is the player) or a KO entrance. */
-export function tagLine(team: number, from: string, to: string, ko: boolean): Announcement {
+export function tagLine(team: number, from: string, to: string, ko: boolean, localTwo = false): Announcement {
   const a = heroName(from);
   const b = heroName(to);
   const mine = team === 0;
-  const text = ko
+  const one = ko
     ? `${mine ? '' : 'Enemy '}${a} is down. ${b} steps in.`
     : mine ? `Tag! ${b} is in, ${a} rests.` : `The enemy tagged in ${b}.`;
+  // Two players at one screen: neither is "the enemy", so the line names the player.
+  const two = `Player ${String(team + 1)}: ${ko ? `${a} is down. ${b} steps in.` : `tag! ${b} is in, ${a} rests.`}`;
+  const text = localTwo ? two : one;
   return { key: `${ko ? 'koIn' : 'tag'}${String(team)}`, text, important: false };
 }
 

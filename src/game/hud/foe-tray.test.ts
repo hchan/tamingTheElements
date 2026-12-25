@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { RenderActionBar } from '@core/index';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { FOE_COOLING_COLOR, FOE_LABEL_ALPHA, FOE_LABEL_COLOR, FOE_OK_COLOR, FOE_TRAY_ALPHA, FoeTray, foeChipText, foeChips, foeSegments } from './foe-tray';
 import { slimBar } from './slim-hud';
 
@@ -25,9 +25,9 @@ vi.mock('./hud-ctx', () => ({
 }));
 
 /** Draws the tray in a Hud scene whose match has `side` as the local side; each text with its left and right edge, in creation order. */
-function drawn(side: 0 | 1): { text: string; left: number; right: number }[] {
+function drawn(side: 0 | 1, localTwo = false): { text: string; left: number; right: number }[] {
   made.length = 0;
-  const scene = { registry: { get: (k: string) => (k === LOCAL_SIDE_KEY ? side : undefined) } } as unknown as Phaser.Scene;
+  const scene = { registry: new Map<string, unknown>([[LOCAL_SIDE_KEY, side], [LOCAL_TWO_KEY, localTwo]]) } as unknown as Phaser.Scene;
   new FoeTray(scene).draw([{ name: 'Lance', left: 100 }, { name: 'Dash', left: 0 }], false);
   return made.map((t) => ({ text: t.text, left: t.x - t.originX * t.width, right: t.x + (1 - t.originX) * t.width }));
 }
@@ -73,6 +73,10 @@ describe('where the foe tray hangs', () => {
     expect(got.map((t) => t.text)).toEqual(['FOE', 'Lance 2s', 'Dash ok']);
     expect(got.at(-1)?.right).toBe(slimBar(1).maxX);
     expect(got.every((t) => t.left >= slimBar(1).minX)).toBe(true);
+  });
+
+  it('is labelled P2, not FOE, with two players at one screen', () => {
+    expect(drawn(0, true).map((t) => t.text)).toEqual(['P2', 'Lance 2s', 'Dash ok']);
   });
 
   it('starts at the left bar for side 1, whose foe is on the left', () => {
