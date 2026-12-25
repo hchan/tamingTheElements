@@ -44,9 +44,9 @@ function loadingFight(doc: Document): boolean {
   return [...doc.querySelectorAll('#battle > h1')].some((h) => h.textContent === 'Loading...');
 }
 
-/** Where the pad may move: an open dialog, else the page; null while something else reads the pad. */
+/** Where the pad may move: the topmost open dialog (the last in the page), else the page; null while something else reads the pad. */
 function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean } | null {
-  const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].find((m) => m.closest('[hidden], [inert]') === null);
+  const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((m) => m.closest('[hidden], [inert]') === null).at(-1);
   if (modal) return { root: modal, dialog: true };
   if (padClaimed()) return null;
   // A fight keeps its (hidden) pause overlay mounted. Online keeps the finished arena behind its end panel, so it says when it is live.

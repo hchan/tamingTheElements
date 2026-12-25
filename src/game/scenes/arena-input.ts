@@ -5,7 +5,7 @@ import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { ActionBarView } from '../hud/action-bar-view';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
 import { screenBox } from '../hud/screen-box';
-import { createPinnedPad, type PadSnapshot } from '../platform/input/pad-select';
+import { createPinnedPad, type PadSeats, type PadSnapshot } from '../platform/input/pad-select';
 import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
@@ -56,9 +56,15 @@ function inUse(pad: PadSnapshot): boolean {
   return pad.buttons.some((b) => b.pressed || (b.value ?? 0) > 0.5) || pad.axes.slice(0, 4).some((a) => Math.abs(a) > getPadDeadzone());
 }
 
-/** A player's `n`th pad, pinned; `held` collects the `Gamepad.index` of each pad this fight's players have used. */
-function playerPad(n: number, held: Set<number>): () => PadSnapshot | null {
-  const pin = createPinnedPad(n);
+/** What this fight's players share: the pad each one holds, and the `Gamepad.index` of each pad they have used. */
+interface FightPads {
+  readonly seats: PadSeats;
+  readonly held: Set<number>;
+}
+
+/** A player's `n`th pad, pinned. */
+function playerPad(n: number, { seats, held }: FightPads): () => PadSnapshot | null {
+  const pin = createPinnedPad(n, seats);
   return () => {
     const pad = pin(padsOrNull());
     if (pad?.index !== undefined && inUse(pad)) held.add(pad.index);
@@ -77,12 +83,12 @@ function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, held: Reado
 }
 
 /** Player 1's keyboard and pad; pause, mute and cheats route through the context. */
-function createPlayerOne(ctx: ArenaInputContext, held: Set<number>, dialog: PauseDialog): KeyboardAgent {
+function createPlayerOne(ctx: ArenaInputContext, pads: FightPads, dialog: PauseDialog): KeyboardAgent {
   const { launch, view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: launch.local2 ? playerOneForLocalTwo(getBindings()) : getBindings(),
-    gamepad: playerPad(0, held),
+    gamepad: playerPad(0, pads),
     dialogOpen: () => dialog.isOpen,
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
@@ -119,12 +125,12 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
  * Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). A refused
  * press gets Player 2's own line.
  */
-function createSecondPlayer(ctx: ArenaInputContext, held: Set<number>): KeyboardAgent {
+function createSecondPlayer(ctx: ArenaInputContext, pads: FightPads): KeyboardAgent {
   const { view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: P2_BINDINGS,
-    gamepad: playerPad(1, held),
+    gamepad: playerPad(1, pads),
     cheatsEnabled: false,
     arcade,
     // As Player 1: a swap sent on a tick where the game clock stood still is sent again on the next one.
@@ -166,9 +172,9 @@ function createActionBar2(ctx: ArenaInputContext): ActionBarView {
 /** Live (not replay) play: Player 1's keyboard and pad, Player 2 in local two-player, the action bars, pause dialog and announcer. */
 export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const { launch, world, cleanups } = ctx;
-  const held = new Set<number>();
+  const pads: FightPads = { seats: new Map(), held: new Set<number>() };
   const pauseDialog = createPause(ctx);
-  const keyboard = createPlayerOne(ctx, held, pauseDialog);
+  const keyboard = createPlayerOne(ctx, pads, pauseDialog);
   const tester = launch.tester;
   if (tester) {
     cleanups.push(
@@ -180,12 +186,12 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const hook = devOrTest ? window.__TTE__ : undefined; // only installed in dev/test builds
   if (hook) hook.announcerLog = [];
   const announcer = new Announcer(withHistory((text, assertive) => { live.speak(text, assertive); }, hook?.announcerLog), () => performance.now(), announcerOptionsFor(window.location.search, devOrTest));
-  const unwatchPads = pauseOnPadLoss(ctx, pauseDialog, held);
+  const unwatchPads = pauseOnPadLoss(ctx, pauseDialog, pads.held);
   cleanups.push(() => { unwatchPads(); pauseDialog.destroy(); live.destroy(); });
   announcer.say(ctx.online ? MATCH_START_ONLINE : MATCH_START);
   let second: KeyboardAgent | undefined;
   if (launch.local2) {
-    second = createSecondPlayer(ctx, held);
+    second = createSecondPlayer(ctx, pads);
     cleanups.push(second.attach(counted(window)));
   }
   const actionBar = createActionBar(ctx, keyboard);

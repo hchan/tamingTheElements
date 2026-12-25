@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ARCADE_INTRO_ID, ARCADE_STAGE_HINT_ID, ARCADE_TEAM_HINT_ID, arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
+import { ARCADE_INTRO_ID, ARCADE_PAD_HINT_ID, ARCADE_STAGE_HINT_ID, ARCADE_TEAM_HINT_ID, arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
 import { change, mount, sel } from './arcade-versus-kit';
 import type { CharacterId } from '@core/index';
 
@@ -65,6 +65,20 @@ describe('arcadePickView (DOM)', () => {
     expect(help.open).toBe(false);
     expect(document.getElementById('arcadeOnlineLink')).toBeNull();
     expect(document.getElementById('arcadePick')?.textContent).not.toMatch(/Classic|Arcade|ruleset|Capture/);
+  });
+
+  it('names LB and RB against the computer too; two players read them in the key sheet', () => {
+    mount();
+    const pad = document.getElementById(ARCADE_PAD_HINT_ID);
+    expect(pad?.textContent).toContain('LB and RB');
+    expect(pad?.closest('[hidden], details')).toBeNull();
+    change(sel('arcadeMode'), 'local');
+    expect(pad?.hidden).toBe(true);
+    const sheet = document.getElementById('arcadeLocalHelp');
+    expect(sheet?.hidden).toBe(false);
+    expect(sheet?.textContent).toContain('LB and RB');
+    change(sel('arcadeMode'), 'ai');
+    expect(pad?.hidden).toBe(false);
   });
 
   it('says in one line that same-screen play is not online, and follows the Who plays choice', () => {
