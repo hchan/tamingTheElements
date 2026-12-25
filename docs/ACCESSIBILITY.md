@@ -26,7 +26,9 @@ and a per-screen `document.title` (`routeTitle` in `src/ui/router.ts`).
   element and name are text. On small canvases the Phaser HUD labels, key labels, Capture hint and Skip scale up (`phoneBoost`).
 - Every screen except the main menu, battle, cinematics and results goes back on **Escape** (`backHash`,
   `src/ui/keyboard.ts`). Space also activates a focused link. Escape is left alone inside text fields, inside the pause
-  dialog and while a key is being captured for rebinding.
+  dialog and while a key is being captured for rebinding. Back and Escape return to the page a screen was opened from
+  (About, Story and Training to Help; Key Bindings to Help or Settings; Replay viewer to Settings); a typed address goes to
+  the main menu.
 - After each navigation the new screen's `h1` takes focus, so the screen is announced and Tab starts at the top.
 - `:focus-visible` draws a 3 px outline on every control (4 px white and amber in high contrast).
 - No keyboard traps: Tab leaves key capture, and the only modal (pause) cycles Tab inside it and closes on Escape.

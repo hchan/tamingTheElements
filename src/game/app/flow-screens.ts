@@ -8,6 +8,7 @@ import {
   type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
+import { backTarget } from '@ui/keyboard';
 import { defaultScreens, type ScreenTable } from '@ui/router';
 import { objectivesScreen } from '@ui/screens/objectives';
 import { keyBindingsScreen } from '@ui/screens/key-bindings';
@@ -45,7 +46,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     ...base,
     newGame: () => newGameScreen(ctx),
     storyMode: () => cinematicScreen(ctx, 'Story', () => {
-      navigate('main');
+      navigate(backTarget('storyMode').slice(1));
     }),
     battleground: () => redirect(navigate, 'garrison'),
     currentObjectives: () => objectivesScreen({ store: ctx.deps.store, navigate }),
