@@ -425,7 +425,7 @@ export class ArcadeTactics {
 
   /** Rock slide (`slide` in arcade-movement.ts); kept as a method for the rock tests. */
   private slide(tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
-    return slide(this.level, this.mem, tick, self, opp, rocks, cmd, tagTeam);
+    return slide(this.mem, tick, self, opp, rocks, cmd, tagTeam);
   }
 
   save(): AgentState {

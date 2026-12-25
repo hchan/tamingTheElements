@@ -131,26 +131,24 @@ export function hazard(level: ArcadeAiLevel, mem: Memory, view: ObservationView,
  * the move along the blocked axis and held ARCADE_AI_SLIDE_TICKS ticks (so the base AI's alignment cannot pull it
  * straight back), ending early when the step is not free. A fighter already inside a rock walks out as it is. Guard
  * and super commands are left alone; a dash that would run into a rock loses its dash bit and is slid as a walk.
- * SIM_VERSION 83 (Hard only; Normal and Easy keep the point test): a step is tested as the box swept over the whole look-ahead (a real step of 1-3 px can touch a rock corner
+ * Every level tests a step as the box swept over the whole look-ahead (a real step of 1-3 px can touch a rock corner
  * the 8 px end box clears, which wedged fighters), and a wall only needs ARCADE_AI_WALL_PROBE px of room (walls slide).
  */
-export function slide(level: ArcadeAiLevel, mem: Memory, tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
-  // Normal and Easy keep the SIM 82 point test (the balance numbers are tuned on it); only Hard sweeps.
-  const hard = level >= AI_HARD;
-  if ((cmd & (hard ? Cmd.guard | Cmd.super : Cmd.guard | Cmd.dash | Cmd.super)) !== 0 || rocks.some((r) => hitsRock(r, self.x, self.y, self.w, self.h))) return cmd;
-  const [cx, cy] = stepOf(cmd & MOVE);
+export function slide(mem: Memory, tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
+  if ((cmd & (Cmd.guard | Cmd.super)) !== 0 || rocks.some((r) => hitsRock(r, self.x, self.y, self.w, self.h))) return cmd;
+  const [sx, sy] = stepOf(cmd & MOVE);
   if ((cmd & Cmd.dash) !== 0) {
-    // A dash into a rock is reverted every tick (SIM_VERSION 83): walk it round the rock instead.
-    if (!rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, cx, cy))) return cmd;
+    // A dash into a rock is reverted every tick: walk it round the rock instead.
+    if (!rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, sx, sy))) return cmd;
     cmd &= ~Cmd.dash;
   }
   const m = mem;
   const pf = arcadePlayfield();
   const free = (bits: Command): boolean => {
     const [dx, dy] = stepOf(bits);
-    const x = self.x + (hard ? Math.sign(dx) * ARCADE_AI_WALL_PROBE : dx);
-    const y = self.y + (hard ? Math.sign(dy) * ARCADE_AI_WALL_PROBE : dy);
-    return x >= pf.x && y >= pf.y && x + self.w <= pf.x + pf.w && y + self.h <= pf.y + pf.h && !rocks.some((r) => (hard ? sweptHits(r, self.x, self.y, self.w, self.h, dx, dy) : hitsRock(r, x, y, self.w, self.h)));
+    const x = self.x + Math.sign(dx) * ARCADE_AI_WALL_PROBE;
+    const y = self.y + Math.sign(dy) * ARCADE_AI_WALL_PROBE;
+    return x >= pf.x && y >= pf.y && x + self.w <= pf.x + pf.w && y + self.h <= pf.y + pf.h && !rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, dx, dy));
   };
   // A tag team (a living partner) shoots on from SHOOT_FROM of every 256 ticks even along a line a rock cuts: two sides
   // that both refuse a wasted shot and slide about can otherwise never trade a hit (2v2 stalemates).
@@ -159,8 +157,7 @@ export function slide(level: ArcadeAiLevel, mem: Memory, tick: number, self: Fig
   const out = (bits: Command): Command => (cmd & ~(MOVE | (wasted !== undefined ? ATTACK : 0))) | bits;
   if (m[Mem.slideBits] !== 0 && tick < m[Mem.slideUntil] && free(m[Mem.slideBits])) return out(m[Mem.slideBits]);
   m[Mem.slideBits] = 0;
-  const [sx, sy] = [cx, cy];
-  const blocker = sx === 0 && sy === 0 ? undefined : rocks.find((r) => (hard ? sweptHits(r, self.x, self.y, self.w, self.h, sx, sy) : hitsRock(r, self.x + sx, self.y + sy, self.w, self.h)));
+  const blocker = sx === 0 && sy === 0 ? undefined : rocks.find((r) => sweptHits(r, self.x, self.y, self.w, self.h, sx, sy));
   const rock = blocker ?? wasted;
   if (rock === undefined) return cmd;
   // The axis of the move (the opponent's side when standing still) and the other axis to slide along.
