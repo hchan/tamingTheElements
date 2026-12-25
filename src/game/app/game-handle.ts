@@ -1,3 +1,4 @@
+import { isDeadGame } from '../boot/game-guard';
 import { teardown } from '../platform/test-hook';
 
 export type GameHandle = {
@@ -7,7 +8,7 @@ export type GameHandle = {
 
 /** Phaser destroys on its next frame; keep the DOM until then so the canvas is removed by Phaser itself. */
 export function destroyGame(doomed: GameHandle | undefined, doomedNode: HTMLElement | undefined): void {
-  if (!doomed) {
+  if (!doomed || isDeadGame(doomed)) {
     doomedNode?.remove();
     return;
   }
