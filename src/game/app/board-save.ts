@@ -1,10 +1,12 @@
 import { BOARD_KEY, clearBoardRun, loadBoardRun, newBoardRun, saveBoardRun, type BoardRun } from './board-run';
 import { browserTourStorage, type TourStorage } from './tour-store';
+import { watchStoredKey } from '../platform/storage/local-save-store';
 import { notify } from '../platform/storage/notices';
 
 /** When the Board reads and writes its saved game (docs/design/archon-board.md "Saving"). Storage that is missing or refuses never stops play. */
 
 export const BOARD_NOT_SAVED = 'Your Board game is not being saved: browser storage is blocked or full. Keep this tab open.';
+export const BOARD_OTHER_TAB = 'Your Board game was changed in another tab. Reload this page to avoid overwriting it.';
 export const BOARD_UNREADABLE = 'Your saved Board game could not be read, so a new one has started.';
 
 /** The game the Board opens with: the saved unfinished one, unless `fresh` (an explicit `?seed=`) or there is none. */
@@ -38,6 +40,11 @@ export class BoardKeeper {
 
   constructor(storage: () => TourStorage | undefined = browserTourStorage) {
     this.storage = storage;
+  }
+
+  /** Tells the player when another tab writes the saved game, which this one would overwrite. Returns the function that stops. */
+  watch(): () => void {
+    return watchStoredKey(BOARD_KEY, () => { notify(BOARD_OTHER_TAB); });
   }
 
   /** A game just put on screen: remembered, not written, so only looking at a board leaves the save alone. */

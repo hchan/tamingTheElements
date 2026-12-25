@@ -29,6 +29,17 @@ export function readStoredJson(store: Pick<Storage, 'getItem'> | undefined, key:
   }
 }
 
+/** Calls `onChange` when another tab writes or removes `key`. Returns a function that stops watching. */
+export function watchStoredKey(key: string, onChange: () => void): () => void {
+  const changed = (e: StorageEvent): void => {
+    if (e.key === key) onChange();
+  };
+  window.addEventListener('storage', changed);
+  return () => {
+    window.removeEventListener('storage', changed);
+  };
+}
+
 /** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
 export function browserStorage(): StorageAdapter | undefined {
   return safeLocalStorage();

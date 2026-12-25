@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { watchStoredKey } from '../platform/storage/local-save-store';
 import type { TourRun } from './tour-model';
 import { TOUR_KEY, saveRun, type TourStorage } from './tour-store';
 
@@ -44,14 +45,11 @@ export class TourSaveState {
   /** On mount. A stored run that did not load is noted and left as it is. `current` is the view on screen. */
   open(loaded: TourRun | undefined, current: () => HTMLElement | undefined): void {
     this.unreadable = !loaded && this.hasStoredRun();
-    const changed = (e: StorageEvent): void => {
-      if (e.key !== TOUR_KEY) return;
+    this.stop = watchStoredKey(TOUR_KEY, () => {
       this.otherTab = true;
       const view = current();
       if (view) this.mark(view);
-    };
-    window.addEventListener('storage', changed);
-    this.stop = () => { window.removeEventListener('storage', changed); };
+    });
   }
 
   close(): void {
