@@ -23,7 +23,7 @@ const sim = (page: Page, detail: object): Promise<unknown> =>
 async function toLesson8(page: Page, title: Locator): Promise<void> {
   await sim(page, { kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 2');
-  await sim(page, { kind: 'hit', ability: 4 });
+  await sim(page, { kind: 'hit', ability: 0x102 }); // lesson 2 waits for the trap burst (TRAP_HIT_ABILITY)
   await expect(title).toContainText('Lesson 3');
   await sim(page, { kind: 'super', caster: 0 });
   await expect(title).toContainText('Lesson 4');

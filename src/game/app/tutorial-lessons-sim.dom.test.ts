@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd, createMatch, step, type Command } from '@core/index';
-import { TRAP_BOMB_DEF } from '../../core/sim/systems/arcade/hit';
 import { EventFx } from '../fx/event-fx';
 import { actionKeyOrUnbound, DEFAULT_BINDINGS } from '../platform/input/bindings';
 import { parseSimEvent, SIM_EVENT } from './tutorial';
 import { tutorialLaunch } from './tutorial-setup';
-import { advance, initialProgress, TRAP_HIT_ABILITY, TUTORIAL_STEPS, type TutorialProgress } from './tutorial-steps';
+import { advance, initialProgress, TUTORIAL_STEPS, type TutorialProgress } from './tutorial-steps';
 
 /** The fire scene run headless, its sim events taken through the real bridge and lesson rule. */
 function practice(from: Partial<TutorialProgress> = {}) {
   const world = createMatch(tutorialLaunch(7, 'fire', { onResult: () => undefined }).setup);
-  const fx = new EventFx(new Proxy({}, { get: () => () => undefined }) as never, { arcade: true, reducedMotion: () => true } as never);
+  const fx = new EventFx(new Proxy({}, { get: () => () => undefined }) as never, { arcade: true, reducedMotion: () => true });
   let progress: TutorialProgress = { ...initialProgress(), ...from };
   const onSim = (e: Event): void => {
     const ev = parseSimEvent(e);
@@ -49,10 +48,6 @@ describe('tutorial lessons on the real sim', () => {
     expect(p.lesson()).toBe(3);
     expect(card?.prompt).toContain('Ember Flutter');
     expect(card?.target).toEqual({ kind: 'trap' });
-  });
-
-  it('the trap id the rule waits for is the sim one', () => {
-    expect(TRAP_HIT_ABILITY).toBe(TRAP_BOMB_DEF);
   });
 
   it('after Ember Flutter in lesson 1, a Fireball is not lesson 2 and another Ember Flutter is', () => {

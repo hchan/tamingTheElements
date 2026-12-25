@@ -59,7 +59,7 @@ export const ELEMENT_LINE = 'Fire beats air, air beats earth, earth beats water,
 
 export const TUTORIAL_HERO = TUTORIAL_SCENES.fire.hero;
 export const TUTORIAL_FOE = TUTORIAL_SCENES.fire.foe;
-/** `hitConfirmed.ability` of a fire trap's burst (core's `TRAP_BOMB_DEF`, not exported from `@core/index`; a test pins them). */
+/** `hitConfirmed.ability` of a fire trap's burst (core's `TRAP_BOMB_DEF`, not exported from `@core/index`; the real-sim test in tutorial-lessons-sim.dom.test.ts holds them together). */
 export const TRAP_HIT_ABILITY = 0x102;
 /** Lesson 4: how many hits on the weaker element show the bonus. */
 export const ELEMENT_HITS = 2;
