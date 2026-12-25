@@ -21,4 +21,13 @@ The non-core gaps left by [saved-progress-truth-check-1224](../done/saved-progre
 
 ## Test
 
-Listed per item when done. The layout itself needs a real browser at 1280x720.
+1. `src/game/app/notice-banner.dom.test.ts`, `src/game/app/notice-layout-css.dom.test.ts`
+2. `src/game/app/notice-layout-css.dom.test.ts`
+3. `src/game/scenes/board-scene.dom.test.ts` ("warns when another tab changes the saved game")
+4. `src/game/platform/storage/create-save-store.test.ts`
+5. `src/game/platform/storage/idb-recovery.test.ts`
+
+## Progress
+
+- DONE: all five, with the tests above.
+- OPEN: the layout has not been seen in a real browser (Board, main menu, World Tour picker and Settings at 1280x720).
