@@ -27,7 +27,9 @@ const real = current(golden);
 const withHeader = (over: Record<string, unknown>): string => JSON.stringify({ ...real, header: { ...real.header, ...over } });
 const line = (): string => $(REPLAY_STATUS_ID).textContent;
 const otherVersion = (v: number): string =>
-  `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(SIM_VERSION)}).`;
+  `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(SIM_VERSION)}).`
+  // A newer replay means this tab is the old one, and a reload is what fixes that.
+  + (v > SIM_VERSION ? ' Reload the page, then open it again.' : '');
 
 async function paste(text: string): Promise<void> {
   $<HTMLTextAreaElement>('replayPaste').value = text;

@@ -92,6 +92,10 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 | update | Another protocol or sim version | Reload, Back |
 | busy, failed | Plain-words message | Try again, Back |
 
+A tab from before a deploy would only be paired with tabs as old as itself, so each build writes `sim-version.json` (the Vite config does it). The screen reads it
+(`online-stale-build.ts`, past the browser cache) when it opens, on Find, on Play again and when the open games are asked for; a higher number than the tab's own shows
+"update" unless a match is on screen. Missing or lower answers are ignored (dev server, CDN lag).
+
 Flow: Find connects (guests only), joins the queue, and on MATCH_START (checked: sim version, slot, input delay 0..8, batch 1..8 **[choice]**) both sides swap
 hero picks and run the setup handshake on the control pipe with the server seed, then the arena starts with the announced timing capped for the client: input delay at 3 (`ONLINE_MAX_START_INPUT_DELAY`) and batch every at 2 (`ONLINE_MAX_BATCH_EVERY`), see `checkMatch` in `online-quick-model.ts`. A dropped socket that was only
 queued re-queues after `reconnected` with `resumed = 0`. A resting notice during a match is shown when the match ends. The words Classic, Arcade, ruleset, Capture,
