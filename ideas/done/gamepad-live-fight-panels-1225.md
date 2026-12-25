@@ -25,4 +25,7 @@ All five claims were true in the code.
 
 Tests (each fails with its fix reverted): `src/game/app/pad-live-fight.dom.test.ts`, `src/game/app/tutorial-pad.dom.test.ts`.
 
-Not proven: no real gamepad and no browser run.
+Seen in a real browser with an imitated pad (temporary Playwright spec, never committed; 3 passed): the lesson card names the button,
+"Skip practice" and "Training options" are reached in the pause dialog, and Start opens the online Leave prompt while the match goes on.
+
+Not proven: no real gamepad was tried.
