@@ -19,7 +19,6 @@ In rough order of how soon a gamepad-only player meets them.
 6. **Native alert and confirm boxes** cannot be answered by pad: `src/ui/screens/garrison.ts:54`, `src/game/app/flow-screens.ts:74`, `src/ui/screens/settings-sections.ts:79` (`src/ui/tester/install.ts:43` is tester only). A on a locked Garrison mode opens one. Proposed: in-page dialogs with `aria-modal`, which the menu keys already handle.
 7. **Join mid-fight is keyboard only** (`src/game/app/join-in-screen.ts:115`); a second pad cannot join, and the prompt names only the key. Two players can still be chosen before the fight.
 8. **Pause hint names keys only** (`src/game/a11y/pause-dialog.ts:21`).
-9. **Versus splash in World Tour** says "Press Enter, Space or tap to skip" (`src/ui/screens/tour.ts:237`); A does not skip it (it ends by itself after 1.2 s).
 10. **A pad that comes back with a different index** is not picked up again in the same fight or picker (`src/game/platform/input/pad-select.ts:36`).
 11. **Typing and files.** The display name, chat, replay paste box and the file choosers need a keyboard or mouse.
 12. **A pad press is not a browser user gesture**, so it may not start audio, fullscreen or a file chooser.

@@ -5,6 +5,8 @@ import type { touchButtons } from './touch-controls';
 
 const mountWindupCue = vi.hoisted(() => vi.fn());
 const openingRush = vi.hoisted(() => vi.fn());
+const retirePracticePointer = vi.hoisted(() => vi.fn());
+vi.mock('../platform/practice-pointer', () => ({ retirePracticePointer }));
 
 vi.mock('./tour-windup', () => ({ mountWindupCue }));
 vi.mock('./tour-match', () => ({ openingRush }));
@@ -20,7 +22,7 @@ type LaunchOpts = Parameters<typeof ArcadeLaunchFn>[2];
 
 const rushAgent = { id: 'rush', windupLeft: () => 5 };
 
-function run(rush: boolean, enemy: unknown = { id: 'foe' }) {
+function run(rush: boolean, enemy: unknown = { id: 'foe' }, onResult = vi.fn()) {
   const arcadeView = vi.fn();
   let opts: LaunchOpts | undefined;
   const arcadeLaunch = vi.fn((_pick: ArcadePick, _seed: number, o: LaunchOpts) => {
@@ -29,7 +31,7 @@ function run(rush: boolean, enemy: unknown = { id: 'foe' }) {
   }) as unknown as typeof ArcadeLaunchFn;
   const launch = launchArena({
     arcadeLaunch, pick: {} as ArcadePick, seed: 7, rush, cc: false,
-    buttons: {} as ReturnType<typeof touchButtons>, onResult: vi.fn(),
+    buttons: {} as ReturnType<typeof touchButtons>, onResult,
   });
   return { launch, opts: opts as NonNullable<LaunchOpts> & { replays: NonNullable<NonNullable<LaunchOpts>['replays']> }, arcadeLaunch, arcadeView };
 }
@@ -45,6 +47,16 @@ describe('launchArena', () => {
     expect(arcadeLaunch).toHaveBeenCalledOnce();
     expect(opts.record).toBe(false);
     await expect(opts.replays.add({} as never)).rejects.toThrow('The Tour does not record replays');
+  });
+
+  it('passes each result on, and only a win ends the menu pointer for new players', () => {
+    const onResult = vi.fn();
+    const { opts } = run(false, { id: 'foe' }, onResult);
+    opts.onResult({ outcome: 'lose' } as never);
+    expect(retirePracticePointer).not.toHaveBeenCalled();
+    opts.onResult({ outcome: 'win' } as never);
+    expect(retirePracticePointer).toHaveBeenCalledOnce();
+    expect(onResult.mock.calls).toEqual([[{ outcome: 'lose' }], [{ outcome: 'win' }]]);
   });
 
   it('fades the stage and keeps the plain enemy without a rush', () => {

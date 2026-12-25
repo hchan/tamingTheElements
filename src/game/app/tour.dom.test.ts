@@ -206,6 +206,8 @@ describe('defeat flow', () => {
     const r = mount(lost(1));
     $('tourResumeRun').click();
     $('tourGiveUp').click();
+    expect(saved(r)).toMatchObject({ status: 'lost', continues: 1 });
+    $('tourGiveUp').click();
     expect(saved(r)?.status).toBe('over');
     expect(r.host.querySelector('#tourOver')).not.toBeNull();
     expect(heading(r.host)).toBe('Game over');

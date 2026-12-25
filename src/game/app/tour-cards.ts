@@ -1,4 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
+import { el } from '@ui/dom';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
@@ -109,18 +110,40 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
   return view;
 }
 
+/** Give up asks twice, as the pause menu's does: the first press asks on the button (and says so), the second ends the run. */
+function askTwice(view: HTMLElement, onGiveUp: () => void): void {
+  const button = view.querySelector<HTMLButtonElement>('#tourGiveUp');
+  if (!button) return;
+  const status = el('p', 'srOnly');
+  status.setAttribute('role', 'status');
+  view.append(status);
+  let armed = false;
+  button.addEventListener('click', () => {
+    if (armed) {
+      onGiveUp();
+      return;
+    }
+    armed = true;
+    button.textContent = 'Really give up?';
+    status.textContent = 'Press Give up again to confirm.';
+  });
+}
+
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
   const none = r.continues === 0;
   const left = none ? 'No continues left: the tour is over.' : `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left.`;
-  return tourCardView({
+  const view = tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
     lines: [left],
     actions: [
       { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
-      { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
+      // With none left the tour is already over: the button only shows the summary, so there is nothing to ask.
+      { id: 'tourGiveUp', label: none ? 'See results' : 'Give up', onClick: none ? onGiveUp : () => undefined },
     ],
   });
+  if (!none) askTwice(view, onGiveUp);
+  return view;
 }
 
 export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void, onChallenges?: () => void): HTMLElement {

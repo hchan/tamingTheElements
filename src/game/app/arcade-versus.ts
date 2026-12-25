@@ -27,6 +27,7 @@ import { createReplayStore, type ReplayStore } from '../platform/storage/replay-
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { getCharacter, type CharacterId } from '@core/index';
 import { tester } from '../platform/tester/session';
+import { retirePracticePointer } from '../platform/practice-pointer';
 import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_AI_LEVELS, ARCADE_RACES, DEFAULT_PICK, arcadeRacesFor, HANDICAP_DIFFICULTY, VOID_BOSS, flagFallbackWarnings, isCompletePick, parsePick, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
@@ -282,6 +283,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     }, place);
 
   const showResults = (r: ArcadeResult): void => {
+    // Someone at this keyboard won a fight: the main menu's pointer for new players is done.
+    if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) retirePracticePointer();
     show(resultsScreenView(r, () => { startBattle(); }, showPick));
     if (view) loadResultFx(view, r);
     const word = view?.querySelector<HTMLElement>('.matchEndWord');

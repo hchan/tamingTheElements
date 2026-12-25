@@ -137,7 +137,7 @@ test('World Tour: no continues left shows the Game Over card with the summary, a
   await page.goto(`${START}&ff=arcade#tour`);
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.locator('#tourContinue')).toBeDisabled();
-  await page.getByRole('button', { name: 'Give up' }).click();
+  await page.getByRole('button', { name: 'See results' }).click();
   const over = page.locator('#tourOver');
   await expect(over.getByRole('heading', { name: 'Game over' })).toBeVisible();
   await expect(over).toContainText('Stages cleared: 2 of 9.');

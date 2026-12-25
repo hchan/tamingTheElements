@@ -1,6 +1,7 @@
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { getPrefs } from '../platform/a11y/prefs';
 import { playSfx } from '../audio/sfx';
+import { retirePracticePointer } from '../platform/practice-pointer';
 import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { ArcadePick } from './arcade-pick';
@@ -30,7 +31,11 @@ export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, butt
     record: false,
     // Never recording, so the store is never written: the Tour keeps only its own run.
     replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
-    onResult,
+    // A won fight ends the main menu's pointer for new players.
+    onResult: (res) => {
+      if (res.outcome === 'win') retirePracticePointer();
+      onResult(res);
+    },
   });
   const faded: ArenaLaunch = { ...base, stageFade: true };
   const rush = wantRush && base.enemy ? openingRush(base.enemy) : undefined;

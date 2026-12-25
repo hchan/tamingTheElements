@@ -73,21 +73,38 @@ describe('tour cards', () => {
     expect(onAgain).toHaveBeenCalledTimes(1);
   });
 
-  it('lostCard fires Continue and Give up, and disables Continue with none left', () => {
+  it('lostCard fires Continue, and Give up asks twice as the pause menu does', () => {
     const onContinue = vi.fn();
     const onGiveUp = vi.fn();
     const card = lostCard(run({ status: 'lost', continues: 2 }), 'Stage 2', onContinue, onGiveUp);
     expect(card.querySelector('h1')?.textContent).toBe('Defeat at Stage 2');
     expect(card.textContent).toContain('2 of 3 continues left.');
     btn(card, 'tourContinue').click();
-    btn(card, 'tourGiveUp').click();
     expect(onContinue).toHaveBeenCalledTimes(1);
+    const giveUp = btn(card, 'tourGiveUp');
+    const status = card.querySelector('[role="status"]');
+    expect(giveUp.textContent).toBe('Give up');
+    expect(status?.textContent).toBe('');
+    giveUp.click();
+    expect(onGiveUp).not.toHaveBeenCalled();
+    expect(giveUp.textContent).toBe('Really give up?');
+    expect(status?.textContent).toBe('Press Give up again to confirm.');
+    giveUp.click();
     expect(onGiveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no continues left the defeat card says See results, on one press, and disables Continue', () => {
+    const onContinue = vi.fn();
+    const onGiveUp = vi.fn();
     const none = lostCard(run({ status: 'lost', continues: 0 }), 'Stage 2', onContinue, onGiveUp);
-    expect(btn(none, 'tourContinue').disabled).toBe(true);
     expect(none.textContent).toContain('No continues left: the tour is over.');
+    expect(none.textContent).not.toContain('Give up');
+    expect(btn(none, 'tourContinue').disabled).toBe(true);
     btn(none, 'tourContinue').click();
-    expect(onContinue).toHaveBeenCalledTimes(1);
+    expect(onContinue).not.toHaveBeenCalled();
+    expect(btn(none, 'tourGiveUp').textContent).toBe('See results');
+    btn(none, 'tourGiveUp').click();
+    expect(onGiveUp).toHaveBeenCalledTimes(1);
   });
 
   it('resumeCard describes the saved run and fires Resume and New tour', () => {
