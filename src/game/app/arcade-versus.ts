@@ -117,7 +117,8 @@ function battleLaunch(
 /** First-run hint and touch buttons on top of a freshly created battle host. */
 function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
+  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
+  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
   if (firstRun) host.append(firstRun);
   host.append(...inVisualOrder(buttons));
 }

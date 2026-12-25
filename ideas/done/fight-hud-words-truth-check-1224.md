@@ -14,7 +14,7 @@ test seen failing first.
 
 ## Outcome (2026-12-24)
 
-Seven claims wrong, all fixed on the screen side, each with a unit or dom test seen failing against the old source.
+Eight claims wrong, all fixed on the screen side, each with a unit or dom test seen failing against the old source.
 
 | Claim the player read or heard | Truth | Fix | Test (under `src/game/`) |
 |---|---|---|---|
@@ -25,10 +25,11 @@ Seven claims wrong, all fixed on the screen side, each with a unit or dom test s
 | First-run card: "Fill the Super meter, then press ..." | One of the three bars pays | "Fill one bar of the Super meter, ..." | `app/first-run-hint-card.dom.test.ts` |
 | Two players on one screen: "YOU WIN" / "YOU LOSE", "VICTORY" / "DEFEAT", "You knocked out the enemy" | Those are Player 1's view; a winning Player 2 was told they lost | Banners, result card and spoken lines name Player 1 or Player 2 | `hud/round-announcer.test.ts`, `hud/round-result.test.ts`, `a11y/announcer-side.test.ts`, `hud/round-view.test.ts`, `scenes/arena-tick-pipeline.test.ts`, `platform/local-side.test.ts` |
 | Two players, key list: "9 tag, 0 tag 2" and ". tag, , tag 2" in every fight | 1v1 has no partner and 2v2 has one | Tag keys listed only for a team that has the partner | `app/arcade-keys-hint.dom.test.ts` |
+| Two players, first-fight card under a preset that shares keys with Player 2 ("Dash L", "Super O") | Those keys drive Player 2 in this mode | The card names Player 1's two-player keys | `app/arcade-versus-hint-mount.dom.test.ts` |
 
 Shown in a real browser (PC, throwaway specs, not committed), under `.scratch/shots/`: `snag-hint.png`,
 `weather-tip.png`, `lesson2.png`, `first-run.png`, `p2-ko.png`, `p2-round.png`, `p2-match.png`, `p2-keys-1v1.png`,
-`p2-match-card.png`. The online start line is spoken only, so it has no picture.
+`p2-match-card.png` (mid-fade). The online start line is spoken only, so it has no picture.
 
 Seen, not changed:
 
