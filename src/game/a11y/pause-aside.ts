@@ -8,12 +8,14 @@ export interface PauseAside {
   end(): void;
 }
 
-const MODAL = ['role', 'aria-modal'] as const;
+const MODAL = ['role', 'aria-modal', 'aria-label'] as const;
 
 export function pauseAside(backdrop: HTMLElement, target: HTMLElement, onBack: () => void): PauseAside {
   const was = MODAL.map((name) => [name, target.getAttribute(name)] as const);
   target.setAttribute('role', 'dialog');
   target.setAttribute('aria-modal', 'true');
+  // A dialog needs a name; a panel that has its own keeps it.
+  if (!target.hasAttribute('aria-label') && !target.hasAttribute('aria-labelledby')) target.setAttribute('aria-label', 'Options');
   const back = document.createElement('button');
   back.type = 'button';
   back.id = 'pauseBack';
