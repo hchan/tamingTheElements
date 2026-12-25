@@ -8,6 +8,7 @@ import { Cinematic, CINEMATIC_SCENE, type CinematicLaunch } from '../scenes/Cine
 import { Hud } from '../scenes/Hud';
 import type { ArenaLaunch } from '../scenes/launch';
 import { Preload, PRELOAD_READY } from '../scenes/Preload';
+import { guardGame } from './game-guard';
 import { installPresentation } from './presentation';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, pickResolution } from './viewport';
 
@@ -49,16 +50,23 @@ export function createGame(
   const game = new Phaser.Game(createGameConfig(parent));
   const host = typeof parent === 'string' ? document.getElementById(parent) : parent;
   if (host) installPresentation(game, host);
+  const waits = arena !== false || !!cinematic || !!board;
+  const guard = host ? guardGame(game, host, { online: typeof arena === 'object' && arena.net !== undefined, loading: waits }) : undefined;
   labelCanvas(game.canvas);
   game.events.once('ready', () => {
     labelCanvas(game.canvas);
   });
-  if (arena !== false || cinematic || board) {
+  if (waits) {
     game.events.once(PRELOAD_READY, () => {
-      game.scene.stop('Preload');
-      if (board) game.scene.start('Board', board);
-      else if (cinematic) game.scene.start(CINEMATIC_SCENE, cinematic === true ? undefined : cinematic);
-      else game.scene.start(ARENA_SCENE, arena === true || arena === false ? undefined : arena);
+      const start = (): void => {
+        game.scene.stop('Preload');
+        if (board) game.scene.start('Board', board);
+        else if (cinematic) game.scene.start(CINEMATIC_SCENE, cinematic === true ? undefined : cinematic);
+        else game.scene.start(ARENA_SCENE, arena === true || arena === false ? undefined : arena);
+      };
+      guard?.loaded();
+      if (guard) guard.run(start);
+      else start();
     });
   }
   return game;

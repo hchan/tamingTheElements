@@ -2,7 +2,7 @@ import { SIM_VERSION, TICK_MS, type ReplayFile } from '@core/menu-index';
 import { el } from '@ui/dom';
 import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
-import { showWebglError } from '../boot/error-screen';
+import { isMissingPart, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { mmss } from '../platform/text';
 import type { ReplayStore } from '../platform/storage/replay-store';
@@ -174,7 +174,9 @@ function buildShare(): ShareParts {
 }
 
 function reportInvalid(status: StatusLine, e: unknown): void {
-  status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
+  const message = e instanceof Error ? e.message : String(e);
+  // A code file that did not load says nothing about the replay.
+  status.textContent = isMissingPart(message) ? MISSING_PART_TEXT : `Invalid replay: ${message}`;
 }
 
 function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open): void {
