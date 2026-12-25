@@ -1,21 +1,32 @@
-/** Replaces the container content with a plain message; used when WebGL is unavailable. */
-export function showWebglError(root: HTMLElement): void {
-  const box = document.createElement('div');
-  box.setAttribute('role', 'alert');
-  const h = document.createElement('h1');
-  h.textContent = 'WebGL is required';
-  const p = document.createElement('p');
-  p.textContent =
-    'Taming the Elements needs WebGL. Enable hardware acceleration or try a recent version of Chrome, Firefox, Edge or Safari.';
-  box.append(h, p);
-  root.replaceChildren(box);
+/** A code file that did not load (a newer deploy removed it, or the connection dropped), as Chrome, Firefox, Safari and Vite word it. */
+const MISSING_PART = /dynamically imported module|Importing a module script failed|Unable to preload CSS/i;
+
+export const MISSING_PART_TEXT = 'Part of the game did not load. Reload the page to fix it.';
+
+/** True when an error message means a part of the game is missing, which only a page reload can fix. */
+export function isMissingPart(message: string): boolean {
+  return MISSING_PART.test(message);
 }
 
-/**
- * Replaces the container content with an error and a way out. `action` is a link to a route
- * (default: back to the main menu) so a failed screen never leaves the player stuck.
- */
-export function showErrorScreen(root: HTMLElement, title: string, message: string, backHref = '#main'): void {
+export function reloadButton(reload: () => void = () => { window.location.reload(); }): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'menuButton';
+  b.textContent = 'Reload page';
+  b.addEventListener('click', () => { reload(); });
+  return b;
+}
+
+export function menuLink(href = '#main'): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.className = 'menuButton';
+  a.href = href;
+  a.textContent = 'Back to menu';
+  return a;
+}
+
+/** Puts one alert page with a focused heading in place of the container content. */
+function showPage(root: HTMLElement, title: string, message: string, actions: readonly HTMLElement[]): void {
   const box = document.createElement('div');
   box.setAttribute('role', 'alert');
   box.className = 'menuPage';
@@ -24,14 +35,30 @@ export function showErrorScreen(root: HTMLElement, title: string, message: strin
   h.textContent = title;
   const p = document.createElement('p');
   p.textContent = message;
-  const back = document.createElement('a');
-  back.className = 'menuButton';
-  back.href = backHref;
-  back.textContent = 'Back to menu';
-  box.append(h, p, back);
+  box.append(h, p, ...actions);
   root.replaceChildren(box);
   // The replace drops the focused element; focus the heading so keyboard players start here
   // (same as the router's focusHeading; boot must not import src/ui).
   h.tabIndex = -1;
   h.focus({ preventScroll: true });
+}
+
+/** Replaces the container content with a plain message and a way out; used when WebGL is unavailable. */
+export function showWebglError(root: HTMLElement): void {
+  showPage(
+    root,
+    'WebGL is required',
+    'Taming the Elements needs WebGL. Enable hardware acceleration or try a recent version of Chrome, Firefox, Edge or Safari.',
+    [menuLink()],
+  );
+}
+
+/**
+ * Replaces the container content with an error and a way out. `action` is a link to a route
+ * (default: back to the main menu) so a failed screen never leaves the player stuck. A missing code file is said in plain
+ * words (not the browser's message with its file address) and offers a reload, as trying again cannot work.
+ */
+export function showErrorScreen(root: HTMLElement, title: string, message: string, backHref = '#main', reload?: () => void): void {
+  const missing = isMissingPart(message);
+  showPage(root, title, missing ? MISSING_PART_TEXT : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
 }
