@@ -24,7 +24,7 @@ describe('tutorial lessons can be finished by following their cards', () => {
     const p = practice(undefined, seed);
     while (p.step()) expect(followCard(p), `lesson ${String(p.index() + 1)}`).toBe(true);
     expect(p.index()).toBe(p.steps.length);
-  }, 60_000);
+  });
 
   it('lesson 5 (Weather) card says to stand close: from the start spot the foe is knocked out before the bar ever fills', () => {
     const p = practice();
