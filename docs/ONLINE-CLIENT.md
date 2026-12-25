@@ -92,7 +92,7 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 | update | Another protocol or sim version | Reload, Back |
 | busy, failed | Plain-words message | Try again, Back |
 
-A tab from before a deploy would only be paired with tabs as old as itself, so each build writes `sim-version.json` (`vite.config.ts`). The screen reads it
+A tab from before a deploy would only be paired with tabs as old as itself, so each build writes `sim-version.json` (the Vite config does it). The screen reads it
 (`online-stale-build.ts`, past the browser cache) when it opens, on Find, on Play again and when the open games are asked for; a higher number than the tab's own shows
 "update" unless a match is on screen. Missing or lower answers are ignored (dev server, CDN lag).
 
