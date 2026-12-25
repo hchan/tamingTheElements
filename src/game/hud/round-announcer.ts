@@ -75,14 +75,16 @@ export class RoundAnnouncer {
 
   /**
    * Once per round, the first frame the fight timer is in its final seconds: a live-region line, with "Super ready" when
-   * the player's team (0) holds a full bar. View-only; the sim has no event for it.
+   * the player's team (0) holds a full bar (two players: whichever do, by name). View-only; the sim has no event for it.
    */
   finalSeconds(a: Pick<RenderArcade, 'round' | 'phase' | 'timer' | 'meter'>): void {
     if (!finalSecondsActive(a.timer, a.phase, a.round)) return;
     const key = `final${String(a.round)}`;
     if (this.finalKey === key) return;
     this.finalKey = key;
-    this.sink.say({ key, text: finalSecondsLine(a.meter[0] >= METER_BAR), important: false });
+    const ready = a.meter[0] >= METER_BAR;
+    const text = this.localTwo ? finalSecondsTwoLine(ready, a.meter[1] >= METER_BAR) : finalSecondsLine(ready);
+    this.sink.say({ key, text, important: false });
   }
 
   consume(events: readonly SimEvent[]): void {
@@ -135,7 +137,8 @@ export class RoundAnnouncer {
         // `team` is the KO'd team (-1: both); `perfect` when the winner is still at full HP.
         const team = e['team'] ?? -1;
         // PERFECT is praise: only for the player's own flawless win (the KO'd team is the foe's), never on a round that was lost.
-        this.perfect = e['perfect'] === 1 && team === 1;
+        // Two players at one screen: both are players, so whichever wins flawlessly.
+        this.perfect = e['perfect'] === 1 && (team === 1 || (this.localTwo && team === 0));
         const tail = this.perfect ? ' Perfect.' : '';
         this.show(team < 0 ? 'DOUBLE K.O.' : 'K.O.', this.perfect ? 'PERFECT' : '', t, HOLD);
         const one = this.localTwo ? `K.O. Player ${String(2 - team)} knocked out Player ${String(team + 1)}.` : team === 1 ? 'K.O. You knocked out the enemy.' : 'K.O. You were knocked out.';
@@ -249,4 +252,9 @@ export function timerPulse(tick: number, active: boolean, reduced: boolean): num
 /** The screen-reader line for the final seconds. */
 export function finalSecondsLine(superReady: boolean): string {
   return superReady ? 'Final seconds. Super ready.' : 'Final seconds.';
+}
+
+/** The same line with two players at one screen: "Super ready" names who holds a full bar. */
+export function finalSecondsTwoLine(one: boolean, two: boolean): string {
+  return `Final seconds.${one ? ' Player 1: super ready.' : ''}${two ? ' Player 2: super ready.' : ''}`;
 }
