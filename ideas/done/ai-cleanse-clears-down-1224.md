@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-12-24
 class: bug
@@ -16,6 +16,8 @@ With a partner, the press lets go of Down for that tick and the bench heal waits
 ## Test
 `src/core/agents/scripted-ai/arcade-smarter.test.ts` ("the Cleanse press lets go of Down").
 
-## Still to do
-- 2v2 balance, 64 seeds, Orbs off and on (limit for Orbs: no hero moves more than 5.0 pp).
-- Re-record the 2v2 baseline; goldens only if they move. Lands after tour-hero-blocks-74s-1224.
+## Outcome
+- Live at SIM_VERSION 180. Goldens re-recorded: only `arcade-roster24-b2` and `-b3` change in content.
+- 2v2 balance with Orbs off, 64 seeds, 17,664 matches a side: no hero moves more than 3.6 pp (Morblass, down); limit 5.0.
+- `arcade-2v2-baseline.json` re-recorded (2,208 matches). In that small sample Lavax (-7.1) and Vortigal (+6.0) pass 5 pp; the 64-seed runs put them at +1.3 and -0.1, so it is noise.
+- Orbs stay off. With Orbs on this fix brings Lavax back in range, and Pax (-5.1) is the one hero over the limit; that go-live is decided in magic-measure-golive-1224.
