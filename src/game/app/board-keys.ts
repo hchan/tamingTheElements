@@ -1,3 +1,4 @@
+import { claimPad } from '../platform/input/pad-owner';
 import { dirFromKeys, dirFromPad, type BoardDir } from './board-cursor';
 
 /** Board input mapping (docs/design/archon-board.md "Input"). Pure: no Phaser, no DOM. */
@@ -26,10 +27,12 @@ export const CONCEDE_ASK_MS = 4000;
 
 let escapeHolder: (() => boolean) | undefined;
 
-/** The running Board claims Escape while `holds` says so; returns the release. */
+/** The running Board claims Escape while `holds` says so, and the gamepad while it runs; returns the release. */
 export function holdEscape(holds: () => boolean): () => void {
   escapeHolder = holds;
+  const releasePad = claimPad();
   return () => {
+    releasePad();
     if (escapeHolder === holds) escapeHolder = undefined;
   };
 }

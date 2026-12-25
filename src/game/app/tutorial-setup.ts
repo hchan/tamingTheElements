@@ -27,8 +27,13 @@ interface TutorialLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView' | 'on
   readonly onResult: (r: ArcadeResult) => void;
 }
 
-/** The Versus launch with the foe swapped for the idle agent; nothing is recorded and no store is reachable. The seed is steered to the scene's stage. */
+/**
+ * The Versus launch with the foe swapped for the idle agent; nothing is recorded and no store is reachable. The seed is steered
+ * to the scene's stage. No "Give up" in the pause menu: a lesson has no loss, it only restarted the fight (Restart does that).
+ */
 export function tutorialLaunch(seed: number, scene: TutorialSceneKey | TutorialScene, o: TutorialLaunchOptions): ArenaLaunch {
   const base = arcadeLaunch(tutorialPick(scene), seedForStage(seed, typeof scene === 'string' ? scene : scene.stage), { ...o, record: false, replays: { add: () => Promise.resolve() } });
-  return { ...base, enemy: IDLE_AGENT };
+  const launch: { -readonly [K in keyof ArenaLaunch]: ArenaLaunch[K] } = { ...base, enemy: IDLE_AGENT };
+  delete launch.onConcede;
+  return launch;
 }

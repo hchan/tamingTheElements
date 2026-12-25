@@ -16,10 +16,8 @@
 .teamStack .tsRow[data-reveal='earth'] {
   --reveal: #b08a52;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .teamStack .tsRow.tsReveal {
-    animation: tsRevealIn 520ms ease-out both;
-  }
+.teamStack .tsRow.tsReveal {
+  animation: tsRevealIn 520ms ease-out both;
 }
 @keyframes tsRevealIn {
   0% {

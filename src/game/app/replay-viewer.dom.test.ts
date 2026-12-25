@@ -136,6 +136,15 @@ describe('replay viewer screen', () => {
     expect(h.created).toHaveLength(0);
   });
 
+  it('does not call a replay invalid when a code file of the game did not load', async () => {
+    mount();
+    h.parse = () => {
+      throw new TypeError('Failed to fetch dynamically imported module: assets/lazy-index-abc.js');
+    };
+    await chooseFile('junk');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Part of the game did not load. Reload the page to fix it.');
+  });
+
   it('shows both fighters inputs up to the current tick and toggles the display', async () => {
     mount();
     const rep = { ...replayOf(), inputs: [[0, 2, 24, 3], [8, 5]] };

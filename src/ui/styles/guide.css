@@ -224,16 +224,6 @@
   .guideWheel { flex-basis: min(15em, 54vh); }
 }
 
-/* The OS reduced-motion preference freezes the weather previews too (the Settings switch is handled globally). */
-@media (prefers-reduced-motion: reduce) {
-  .guidePreview i,
-  .preview-sun i,
-  .preview-sandstorm i,
-  .preview-gale i {
-    animation: none;
-  }
-}
-
 /* Status words: a hostile chip word gets a red edge, a helpful one a green edge (the word itself always names it). */
 .guideStatusCards { margin-top: 0.5em; }
 .guideStatus { border-left-width: 4px; }

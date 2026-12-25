@@ -26,6 +26,12 @@ export function installPresentation(game: Phaser.Game, host: HTMLElement): void 
   const win = window;
 
   if (game.scale.fullscreen.available) {
+    // The whole page, not Phaser's default wrapper around the canvas alone: the layers over a fight are DOM
+    // (pause dialog, this button, keys hint, join-in box, help cards) and would not be shown at all.
+    const page = document.documentElement;
+    game.scale.fullscreenTarget = page;
+    // Leaving the fight leaves fullscreen. Asked of the document: Phaser's ScaleManager is already destroyed here.
+    cleanups.push(() => { if (document.fullscreenElement === page) void document.exitFullscreen().catch(() => undefined); });
     const fs = button('fullscreenToggle', 'Toggle fullscreen', '⛶');
     const toggle = (): void => {
       game.scale.toggleFullscreen();

@@ -6,6 +6,7 @@ import type Phaser from 'phaser';
 import { PieceLabelPool, paintItems, paintOverlay } from './board-paint';
 import type { DrawItem } from '../app/board-draw';
 import { labelColor, type PieceLabel } from '../app/board-piece-label';
+import { setSavedPrefs } from '../platform/a11y/prefs';
 
 interface FakeText {
   setOrigin: () => FakeText; setDepth: () => FakeText; setText: (s: string) => FakeText;
@@ -227,5 +228,55 @@ describe('paintItems', () => {
     expect(m.fillStyle).toHaveBeenCalledWith(0x777777, 0.5);
     expect(m.fillRect).toHaveBeenCalledWith(100, 200, 50, 50);
     expect(m.lineStyle).not.toHaveBeenCalled();
+  });
+});
+
+describe('paintItems in high contrast', () => {
+  const rect = { x: 0, y: 0, w: 80, h: 80 };
+  const INK = 0x0a0806;
+  const WHITE = 0xffffff;
+  const target: DrawItem = { kind: 'target', rect, color: 0x654321 };
+
+  it('draws a legal move as a white frame and dot, each on a wider ink one', () => {
+    const { g, calls } = fakeGfx();
+    paintItems(g, [target], -1, true);
+    expect(calls.slice(1)).toEqual([
+      `lineStyle(9,${String(INK)},1)`, 'strokeRect(6,6,68,68)',
+      `lineStyle(4,${String(WHITE)},1)`, 'strokeRect(6,6,68,68)',
+      `fillStyle(${String(INK)},1)`, 'fillEllipse(40,40,22,22,24)',
+      `fillStyle(${String(WHITE)},1)`, 'fillEllipse(40,40,16,16,24)',
+    ]);
+  });
+
+  it('puts each element mark in solid white on an ink disc', () => {
+    const { g, calls } = fakeGfx();
+    paintItems(g, [{ kind: 'cell', rect, color: 0x123456, cx: 0, cy: 0 }], -1, true);
+    const disc = calls.indexOf('fillCircle(12,12,11)');
+    expect(calls[disc - 1]).toBe(`fillStyle(${String(INK)},1)`);
+    expect(calls[disc + 1]).toBe(`fillStyle(${String(WHITE)},1)`);
+  });
+
+  it('brackets the four corners of a reach square, over any token on it', () => {
+    const { g, m, calls } = fakeGfx();
+    const reach: DrawItem = { kind: 'reach', rect, color: 0x777777, contest: true };
+    const piece: DrawItem = { kind: 'piece', rect, color: 0x00bb00, text: 'x 1', pieceId: 1, side: 0 };
+    paintItems(g, [reach, piece], -1, true);
+    expect(m.strokePath).toHaveBeenCalledTimes(8);
+    expect(m.moveTo).toHaveBeenCalledWith(22, 6);
+    expect(m.lineTo).toHaveBeenCalledWith(6, 6);
+    expect(m.lineTo).toHaveBeenCalledWith(74, 58);
+    expect(calls.indexOf('moveTo(22,6)')).toBeGreaterThan(calls.indexOf('strokeEllipse(40,40,72,72,32)'));
+    expect(calls).toContain(`lineStyle(4,${String(WHITE)},1)`);
+  });
+
+  it('takes the saved High contrast choice when the Board passes none', () => {
+    setSavedPrefs({ highContrast: true });
+    const on = fakeGfx();
+    paintItems(on.g, [target]);
+    setSavedPrefs({});
+    expect(on.m.lineStyle).toHaveBeenCalledWith(4, WHITE, 1);
+    const off = fakeGfx();
+    paintItems(off.g, [target]);
+    expect(off.m.lineStyle).not.toHaveBeenCalledWith(4, WHITE, 1);
   });
 });

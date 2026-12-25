@@ -109,6 +109,7 @@ class QuickScreen implements Screen, QuickHost {
   dropPending = false;
   readonly dropMatch = (): void => {
     this.dropPending = false;
+    this.restAfter = false; // "rest when this match ends" belongs to this match only; the rest itself is already stored
     this.rematch.disarm();
     this.lastEnd = this.reporter?.end ?? this.lastEnd;
     this.reporter = undefined;
