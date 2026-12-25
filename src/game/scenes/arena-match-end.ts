@@ -1,8 +1,8 @@
 import { SimEventKind, type SimEvent } from '../../core';
 import { STAGE_FADE_MS } from './scene-wipe';
 
-/** Beat between the final blow and the results route. */
-const END_DELAY_MS = 1200;
+/** Beat between the final blow and the results route; the match result card is up for all of it, so it is long enough to read. */
+const END_DELAY_MS = 1600;
 
 interface MatchEndOutcome {
   /** The sim's `matchEnded` event, absent when only the online session's tick limit ended the match. */

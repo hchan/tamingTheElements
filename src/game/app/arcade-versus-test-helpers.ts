@@ -1,6 +1,7 @@
 // Shared setup for the arcade-versus DOM tests (arcade-versus-*.dom.test.ts). Not a test file.
 import { beforeEach, afterEach, vi } from 'vitest';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
+import { forgetPicks } from '@ui/screens/kept-pick';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { ArcadeLaunchOptions, ArcadeResult } from './arcade-setup';
 import { unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
@@ -63,6 +64,7 @@ export const deps = (over: Partial<ArcadeVersusDeps> = {}): ArcadeVersusDeps => 
 
 export const installArcadeHooks = (): void => {
   beforeEach(() => {
+    forgetPicks();
     h.webgl = true;
     h.created.length = 0;
     h.launches.length = 0;
