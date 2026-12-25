@@ -35,7 +35,6 @@ describe('transferControls', () => {
 
   it('calls onImported with the saved result after a confirmed import', async () => {
     const save = await freshSave();
-    vi.stubGlobal('confirm', () => true);
     const onImported = vi.fn();
     const box = transferControls(stubStore(save), onImported);
     document.body.append(box);
@@ -44,6 +43,11 @@ describe('transferControls', () => {
     const file = new File([JSON.stringify(save)], 'save.json', { type: 'application/json' });
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role=alertdialog]')).not.toBeNull();
+    });
+    expect(onImported).not.toHaveBeenCalled();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
     await vi.waitFor(() => {
       expect(onImported).toHaveBeenCalledTimes(1);
     });

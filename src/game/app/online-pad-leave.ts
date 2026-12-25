@@ -1,0 +1,133 @@
+import { el } from '@ui/dom';
+import '@ui/styles/online-leave.css';
+import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { firstPad } from '../platform/input/pad-select';
+
+/**
+ * A gamepad's way out of a live online match: the pause button opens a small Leave prompt. An online match never pauses, so
+ * the prompt is only DOM over the arena: the fight keeps reading the pad and stepping, and the opponent plays on. The menu
+ * keys (ui/pad-nav) work in it because it is a modal.
+ */
+export interface PadLeave {
+  readonly isOpen: boolean;
+  /** Watches the pad while a match is live; off closes the prompt. */
+  watch(live: boolean): void;
+}
+
+export const LEAVE_PROMPT_ID = 'onlineLeavePrompt';
+
+function pauseDown(): boolean {
+  try {
+    const b = firstPad(typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [])?.buttons[padButtonFor(getPadOverrides(), 'pause')];
+    return b !== undefined && (b.pressed || (b.value ?? 0) > 0.5);
+  } catch {
+    return false; // the browser refuses the read
+  }
+}
+
+interface Prompt {
+  readonly root: HTMLElement;
+  readonly stay: HTMLButtonElement;
+}
+
+function button(id: string, text: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', 'menuButton', text);
+  b.type = 'button';
+  b.id = id;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+/** Leave takes two presses, as Give up does: A is also an attack, and the d-pad that walks also moves focus. */
+function buildPrompt(onStay: () => void, onLeave: () => void): Prompt {
+  const root = el('div', 'onlineLeavePrompt');
+  root.id = LEAVE_PROMPT_ID;
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-labelledby', 'onlineLeaveTitle');
+  root.setAttribute('aria-describedby', 'onlineLeaveHint');
+  const title = el('h2', undefined, 'Leave the match?');
+  title.id = 'onlineLeaveTitle';
+  const start = padButtonFor(getPadOverrides(), 'pause');
+  const close = start > 1 ? `${padButtonLabel(start)} or B` : 'B';
+  const hint = el('p', undefined, `The match goes on while this is open. ${close} closes it.`);
+  hint.id = 'onlineLeaveHint';
+  const stay = button('onlineStay', 'Stay', onStay);
+  let armed = false;
+  const leave = button('onlineLeaveNow', 'Leave', () => {
+    if (armed) {
+      onLeave();
+      return;
+    }
+    armed = true;
+    leave.textContent = 'Really leave?';
+  });
+  leave.setAttribute('aria-live', 'polite');
+  root.append(title, hint, stay, leave);
+  return { root, stay };
+}
+
+export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLeave {
+  let prompt: Prompt | undefined;
+  let returnTo: Element | null = null;
+  let raf: number | undefined;
+  let wasDown = true;
+
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape') return;
+    // Taken before the router's Back, which would leave the match.
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) close();
+  };
+  const close = (): void => {
+    if (!prompt) return;
+    document.removeEventListener('keydown', onKey, true);
+    prompt.root.remove();
+    prompt = undefined;
+    if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+    returnTo = null;
+  };
+  const open = (): void => {
+    returnTo = document.activeElement;
+    prompt = buildPrompt(close, () => { close(); onLeave(); });
+    document.body.append(prompt.root);
+    document.addEventListener('keydown', onKey, true);
+    prompt.stay.focus({ focusVisible: true });
+  };
+  const stop = (): void => {
+    if (raf !== undefined) cancelAnimationFrame(raf);
+    raf = undefined;
+    close();
+  };
+  const poll = (): void => {
+    // The screen was left without a last show() (teardown removes it).
+    if (!screen.isConnected) {
+      stop();
+      return;
+    }
+    raf = requestAnimationFrame(poll);
+    const down = pauseDown();
+    const pressed = down && !wasDown;
+    wasDown = down;
+    if (!pressed) return;
+    if (!prompt) open();
+    // A pause button rebound to A or B is a menu key while the prompt is up.
+    else if (padButtonFor(getPadOverrides(), 'pause') > 1) close();
+  };
+
+  return {
+    get isOpen() {
+      return prompt !== undefined;
+    },
+    watch(live) {
+      if (!live) {
+        stop();
+        return;
+      }
+      if (raf !== undefined || typeof requestAnimationFrame !== 'function' || typeof navigator.getGamepads !== 'function') return;
+      wasDown = true; // a button still held from the pick is not a press
+      raf = requestAnimationFrame(poll);
+    },
+  };
+}

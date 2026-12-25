@@ -2,9 +2,9 @@
  * Picker input for the two-player hero picker: keyboard and gamepad, mapped to side-based handlers.
  * Same rules as the arcade-versus onKey and pad poll: P1 WASD / Space / Q / E, P2 IJKL / U / O / P;
  * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; the first
- * connected pad is P1 and the second P2 (pinned to its Gamepad.index, as in the match), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
+ * connected pad is P1 and the second P2 (pinned to its Gamepad.index, as in the match; a pad that comes back keeps its side), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
-import { createPinnedPad, type PadSnapshot } from '../../game/platform/input/pad-select';
+import { createPinnedPad, type PadSeats, type PadSnapshot } from '../../game/platform/input/pad-select';
 import { padOnOtherControls } from '../pad-nav';
 
 export type Side = 0 | 1;
@@ -105,7 +105,8 @@ function makePadPoll(h: PickInputHandlers): () => void {
   const read = (): readonly (Gamepad | null)[] => (typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : []);
   // Buttons already down at creation (carried over from the previous screen) count as held.
   const initial = read();
-  const slots = [createPinnedPad(0), createPinnedPad(1)] as const;
+  const seats: PadSeats = new Map();
+  const slots = [createPinnedPad(0, seats), createPinnedPad(1, seats)] as const;
   for (const side of [0, 1] as const) {
     const pad = slots[side](initial);
     if (pad) for (const [name, on] of padStates(pad)) held.set(`${String(side)}${name}`, on);

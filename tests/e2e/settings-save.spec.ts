@@ -37,12 +37,12 @@ test('importing a save and then saving settings keeps the imported data', async 
     savedAt: 1,
     data: { ...cur, chapter: 4 },
   });
-  page.once('dialog', (d) => void d.accept());
   await page.locator('input[type=file]').setInputFiles({
     name: 'save.json',
     mimeType: 'application/json',
     buffer: Buffer.from(imported),
   });
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Overwrite save' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Save imported.' })).toBeVisible();
   await page.getByLabel('High contrast').check();
   await saveSettings(page);

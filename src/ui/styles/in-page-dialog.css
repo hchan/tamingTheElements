@@ -1,0 +1,36 @@
+/* The in-page alert and confirm dialog (src/ui/in-page-dialog.ts): above every menu layer and the tester panel. */
+.askBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1em;
+  background: rgba(0, 0, 0, 0.8);
+}
+.askDialog {
+  box-sizing: border-box;
+  width: min(26em, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.5em;
+  text-align: center;
+  color: #fff;
+  background: #26263c;
+  border: 3px solid #fff;
+  border-radius: 12px;
+}
+.askDialog h2 {
+  margin-top: 0;
+}
+.askDialog .menuButton {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.5em 0 0;
+}
+.askDialog .menuButton:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}

@@ -1,3 +1,7 @@
+import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
+import { padUsed } from '../platform/input/pad-used';
+import { pauseAside, type PauseAside } from './pause-aside';
+
 /** Pure focus-trap step: the index to focus after Tab (or Shift+Tab) among `count` focusables. */
 export function nextFocusIndex(count: number, current: number, backwards: boolean): number {
   if (count <= 0) return -1;
@@ -17,9 +21,70 @@ export function isPauseDialogOpen(): boolean {
 
 const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** The pause hint: the keyboard line. */
+/** The pause hint: the keyboard line, and the pad's once a pad is in use. */
 export function pauseHint(): string {
-  return 'Press Escape or Shift P to resume.';
+  const keys = 'Press Escape or Shift P to resume.';
+  if (!padUsed()) return keys;
+  // In the dialog B goes back. A pause button rebound to A or B is a menu key there, so only B resumes (keyboard-agent).
+  const start = padButtonFor(getPadOverrides(), 'pause');
+  return `${keys} On a gamepad, press ${start > 1 ? `${padButtonLabel(start)} or B` : 'B'}.`;
+}
+
+/** One more button a screen adds to the pause dialog, for what a gamepad cannot reach while the fight runs. */
+export interface PauseExtra {
+  readonly id: string;
+  /** Read each time the dialog opens. */
+  readonly label: () => string;
+  /** `aside` hides the dialog, still paused, and hands the menu keys to `target`; Escape comes back. */
+  readonly run: (aside: (target: HTMLElement) => void) => void;
+}
+
+let extra: PauseExtra | undefined;
+
+/** Offers `x` in every pause dialog opened from now; returns the remover. One screen is up at a time, so one extra. */
+export function setPauseExtra(x: PauseExtra): () => void {
+  extra = x;
+  return () => {
+    if (extra === x) extra = undefined;
+  };
+}
+
+/** The extra button of one dialog and the aside it may open. */
+function extraSlot(backdrop: HTMLElement, box: HTMLElement) {
+  let aside: PauseAside | undefined;
+  let added: HTMLButtonElement | undefined;
+  const end = (): void => {
+    aside?.end();
+    aside = undefined;
+  };
+  const back = (): void => {
+    end();
+    added?.focus();
+  };
+  return {
+    /** Where Tab cycles: the aside's target while one is up. */
+    scope: (): HTMLElement => aside?.root ?? box,
+    /** Escape in an aside returns to the dialog; false when there is none. */
+    back(): boolean {
+      if (!aside) return false;
+      back();
+      return true;
+    },
+    end,
+    /** The hint and the extra button as they are now: a pad may have been used, or the screen's words changed, since the mount. */
+    dress(): void {
+      const hint = box.querySelector('#pauseHint');
+      if (hint) hint.textContent = pauseHint();
+      added?.remove();
+      added = undefined;
+      const x = extra;
+      if (!x) return;
+      added = menuButton(x.id, x.label(), () => {
+        x.run((target) => { aside = pauseAside(backdrop, target, back); });
+      });
+      box.querySelector('#pauseExit')?.before(added);
+    },
+  };
 }
 
 export interface PauseDialogOptions {
@@ -148,10 +213,10 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
 
   let open = false;
   let returnTo: Element | null = null;
+  const slot = extraSlot(backdrop, box);
 
   const button = opts.onPause ? buildPauseButton(opts.onPause) : null;
   if (button) host.append(button);
-
 
   const onKey = (e: KeyboardEvent): void => {
     if (!open) {
@@ -165,11 +230,11 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (!e.repeat) opts.onResume();
+      if (!e.repeat && !slot.back()) opts.onResume();
       return;
     }
     if (e.key !== 'Tab') return;
-    const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+    const items = [...slot.scope().querySelectorAll<HTMLElement>(FOCUSABLE)];
     const at = items.indexOf(document.activeElement as HTMLElement);
     const to = items[nextFocusIndex(items.length, at, e.shiftKey)];
     e.preventDefault();
@@ -190,12 +255,14 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       open = true;
       returnTo = document.activeElement;
       disarmGiveUp(box);
+      slot.dress();
       backdrop.hidden = false;
       resume.focus();
     },
     close() {
       if (!open) return;
       open = false;
+      slot.end();
       backdrop.hidden = true;
       disarmGiveUp(box);
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
@@ -203,6 +270,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     },
     destroy() {
       document.removeEventListener('keydown', onKey);
+      slot.end();
       backdrop.remove();
       button?.remove();
       // Torn down while open (Restart or Give up): hand focus back like close() does, not to <body>.
