@@ -44,6 +44,8 @@ export interface TutorialOverlay {
 export interface OverlayOptions {
   readonly onSkip: () => void;
   readonly reducedMotion: boolean;
+  /** The leave button's words; it leaves every lesson, not one step, so it names what it leaves. */
+  readonly skipLabel?: string;
 }
 
 /** DOM id of the prompt card (the game layer looks it up to keep the HUD clear of it). */
@@ -73,7 +75,7 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
   prompt.style.margin = '0 0 8px';
   // Screen readers hear each new lesson.
   prompt.setAttribute('aria-live', 'polite');
-  const skip = el('button', 'menuButton clickable', 'Skip');
+  const skip = el('button', 'menuButton clickable', o.skipLabel ?? 'Skip practice');
   skip.id = 'tutorialSkip';
   skip.setAttribute('type', 'button');
   skip.addEventListener('click', o.onSkip);
@@ -133,7 +135,10 @@ export function leaveOnEscape(
 ): () => void {
   const h = (e: Event): void => {
     const k = e as KeyboardEvent;
-    if (k.key === 'Escape' && !k.defaultPrevented && !k.repeat && !blocked()) onLeave();
+    if (k.key !== 'Escape' || k.defaultPrevented || k.repeat || blocked()) return;
+    // Handled here: the fight's pause dialog listens after this and would open over the screen being closed.
+    k.preventDefault();
+    onLeave();
   };
   target.addEventListener('keydown', h);
   return () => {

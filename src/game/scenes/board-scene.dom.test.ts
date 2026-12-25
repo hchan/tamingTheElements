@@ -6,7 +6,9 @@ vi.mock('phaser', () => ({
 
 import type { Board } from './Board';
 import { contestFor, make } from './board-scene-testkit';
-import { newBoardRun, playMove, serializeBoardRun, type BoardRun } from '../app/board-run';
+import { BOARD_KEY, newBoardRun, playMove, serializeBoardRun, type BoardRun } from '../app/board-run';
+import { BOARD_OTHER_TAB } from '../app/board-save';
+import { onNotice, resetNotices } from '../platform/storage/notices';
 import { AI_BEAT_MS } from '../app/board-ai-turn';
 import type { BoardFrameModel } from '../app/board-frame';
 import { chooseBoardMove, legalMoves, seedSfc32, type Move, type Piece } from '../../core';
@@ -20,6 +22,23 @@ describe('Board scene', () => {
     scene.shutdown();
     expect(listeners()).toBe(0);
     expect(gfx.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('warns when another tab changes the saved game, until shutdown', () => {
+    const { scene } = make();
+    const seen: string[] = [];
+    resetNotices();
+    const off = onNotice((m) => seen.push(m));
+    const change = (key: string): boolean => window.dispatchEvent(new StorageEvent('storage', { key }));
+    scene.create(newBoardRun(1));
+    change('tte.tour.v1');
+    expect(seen).toEqual([]);
+    change(BOARD_KEY);
+    expect(seen).toEqual([BOARD_OTHER_TAB]);
+    scene.shutdown();
+    change(BOARD_KEY);
+    expect(seen).toEqual([BOARD_OTHER_TAB]);
+    off();
   });
 
   describe('game destroy', () => {
