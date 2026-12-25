@@ -279,6 +279,19 @@ a.menuLink {
   padding: 4px 8px;
   background: rgba(0, 0, 0, 0.75);
 }
+/* At 200% zoom (640x360) the bar was 273px tall and covered Copy replay text / link: a small heading, and the bar scrolls rather than
+   climbing over the buttons at the top of the page. */
+@media (max-height: 500px) {
+  #replayViewer .replayBar {
+    box-sizing: border-box;
+    max-height: calc(100dvh - 128px);
+    overflow-y: auto;
+  }
+  #replayViewer .replayBar .heading {
+    margin: 0;
+    font-size: 1.1em;
+  }
+}
 
 #storeNotice {
   padding: 0.5em 1em;

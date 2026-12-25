@@ -1,4 +1,9 @@
 /* Play (tour) team picker: one clear Start tour button and a one-line intro (WP MENU-D). */
+/* The page cap is 44em of the Display Size font, but the three columns are 16px-based: at the smaller sizes the cap left the
+   six hero tiles about 40px each and their names clipped, so the picker never goes under 1200px when the window has it. */
+#menu #tourPick {
+  max-width: min(100%, max(44em, 1200px));
+}
 #menu #tourPick .tourIntro {
   text-align: center;
   white-space: nowrap;

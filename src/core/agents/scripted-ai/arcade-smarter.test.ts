@@ -146,6 +146,15 @@ describe('the Arcade AI uses its elemental ability (FUN-DESIGN 2.24)', () => {
     expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(view({ ...held, selfStun: 4 }), 0) & Cmd.cleanse).toBe(0);
   });
 
+  it('with a partner, the Cleanse press lets go of Down (Down + Cleanse is the partner version) and the bench heal waits', () => {
+    const held = { cleanseIn: 0, selfRooted: 20, partnerPm: 900 };
+    const bits = Cmd.cleanse | Cmd.down;
+    expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(view(held), Cmd.down) & bits).toBe(Cmd.cleanse);
+    const healToo = new ArcadeTactics(AI_NORMAL, ZONER, false, ['none', 'none'], true).apply(view({ ...held, benchHealIn: 0, partnerPm: 250 }), 0);
+    expect(healToo & (bits | Cmd.elemental)).toBe(Cmd.cleanse);
+    expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(view({ ...held, partnerPm: -1 }), Cmd.down) & bits).toBe(bits); // 1v1: unchanged
+  });
+
   it('apply adds Cmd.elemental on a fresh edge in the fight only', () => {
     const gale = { elemKind: 4, elemIn: 0 }; // the default fighters are 500 px apart
     expect(new ArcadeTactics(AI_NORMAL, ZONER).apply(view(gale), 0) & Cmd.elemental).toBe(Cmd.elemental);
