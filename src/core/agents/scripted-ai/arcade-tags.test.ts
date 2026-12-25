@@ -125,7 +125,7 @@ describe('the Arcade AI tags (WP-arcade-tag)', () => {
         if (e.kind === SimEventKind.matchEnded) ended = true;
       }
     }
-    expect(tags).toBe(7); // 10 before Hard ease A2 (SIM_VERSION 172); was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
+    expect(tags).toBe(5); // 7 before the AI let go of Down to Cleanse itself (ai-cleanse-clears-down-1224); 10 before Hard ease A2 (SIM_VERSION 172); was 8 before Dust Devil went live (SIM_VERSION 169), 6 before Magma Vent (167)
     expect(ended).toBe(true);
   });
 });
