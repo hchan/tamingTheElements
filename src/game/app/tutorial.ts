@@ -2,17 +2,19 @@ import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading, returnRoute } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
-import { isPauseDialogOpen } from '../a11y/pause-dialog';
+import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
 import { markHeroLessonDone } from '../platform/hero-lesson-done';
+import { onPadUsed, padUsed } from '../platform/input/pad-used';
 import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
 import { advanceDrill, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { publishCardAvoid } from './tutorial-avoid';
+import { leaveLabel, padHint } from './tutorial-pad';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
 import { getBindings } from '../platform/input/bindings';
 import { advance, initialProgress, tutorialSteps, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
@@ -74,7 +76,7 @@ function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | 
   const { route, name } = exitPlace(hero);
   // Heroes are picked in World Tour and Versus, so a drill opened from Help points at Versus.
   const done = hero ? `Drill done. Pick this hero in ${route === 'tour' ? name : 'Versus'} and try it for real.` : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
-  overlay?.showDone(done, `Back to ${name}`);
+  overlay?.showDone(done, leaveLabel(name));
 }
 
 /** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
@@ -177,9 +179,18 @@ export function mountTutorial(container: HTMLElement): void {
 
   const reduced = (): boolean => getPrefs().reduceMotion;
 
+  const skipLabel = drill ? 'Skip drill' : 'Skip practice';
+  /** The leave button's words now: the card's, and the pause dialog's (the pad's way to it). */
+  const leaveWords = (): string => (isFinished(progress) ? leaveLabel(exitPlace(drill).name) : skipLabel);
+
   const refresh = (): void => {
-    overlay?.setLesson(currentStep(progress) ?? null, progress.index, steps.length);
-    if (!isFinished(progress)) return;
+    const step = currentStep(progress);
+    overlay?.setPadHint(padUsed() ? padHint(step, leaveWords()) : '');
+    // Only while lessons are left: the sim goes on after the last one, and an empty lesson would take the done card away.
+    if (!isFinished(progress)) {
+      overlay?.setLesson(step ?? null, progress.index, steps.length);
+      return;
+    }
     // Save once, and show the card once per overlay (a restarted battle has a fresh one); later hits must not refocus Skip.
     if (!saved) { saved = true; saveDone(drill); }
     if (overlay && cardOn !== overlay) { cardOn = overlay; showDoneCard(drill, overlay); }
@@ -243,7 +254,7 @@ export function mountTutorial(container: HTMLElement): void {
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
-        ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, drill ? 'Skip drill' : 'Skip practice', reduced()));
+        ({ game, host: canvasHost, overlay } = bootGame(node, createGame, launch, (b, r) => { bar = b; registry = r; }, leave, skipLabel, reduced()));
         refresh();
       })
       .catch((err: unknown) => {
@@ -254,6 +265,8 @@ export function mountTutorial(container: HTMLElement): void {
   };
 
   const offEscape = leaveOnEscape(document, leave, isPauseDialogOpen);
+  const offExtra = setPauseExtra({ id: 'pauseSkip', label: leaveWords, run: leave });
+  const offPad = onPadUsed(refresh);
   window.addEventListener(SIM_EVENT, onSim);
   timer = window.setInterval(place, RING_POLL_MS);
   startBattle();
@@ -261,6 +274,8 @@ export function mountTutorial(container: HTMLElement): void {
   stop = () => {
     epoch++;
     offEscape();
+    offExtra();
+    offPad();
     window.removeEventListener(SIM_EVENT, onSim);
     window.clearInterval(timer); timer = undefined;
     publishCardAvoid(registry, undefined, undefined);

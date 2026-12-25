@@ -7,6 +7,7 @@ import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { ONLINE_LIVE_CLASS } from './online-arena';
+import { createPadLeave } from './online-pad-leave';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
 /** Id of the failure notice box. */
@@ -159,6 +160,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   back.id = QUICK_BACK_ID;
 
   const { menu, setPanel } = matchMenuToggle(root);
+  const padLeave = createPadLeave(root, h.leave);
 
   const subs = [
     withSub(buttons.quickFind, 'quickFind', 'Find an opponent', 'Starts the search'),
@@ -199,6 +201,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       root.classList.toggle(ONLINE_LIVE_CLASS, live);
       root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
+      padLeave.watch(live);
       intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;
@@ -206,7 +209,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       if (first) {
         first = false;
         focusHeading(root);
-      } else if (lead !== undefined && !root.querySelector('[data-keep-focus]:focus-within')) {
+      } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within')) {
         const target = state === 'matched' ? sels[0] : control(lead);
         target?.focus();
       }

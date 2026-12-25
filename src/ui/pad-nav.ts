@@ -6,6 +6,7 @@
  */
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { firstPad, nthPad, type PadSnapshot } from '../game/platform/input/pad-select';
+import { notePadUsed } from '../game/platform/input/pad-used';
 import { tabStops } from './tab-wrap';
 
 export const REPEAT_DELAY_MS = 400;
@@ -216,6 +217,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
     // Buttons already down at the first sight of a pad are not presses.
     const was = held;
     held = read(pad);
+    if (held.size > 0 || pad.buttons.some((b) => b.pressed)) notePadUsed();
     const scope = scopeOf(doc);
     if (!scope) taken = true;
     if (!scope || !was) {

@@ -1,6 +1,6 @@
 import { el } from '@ui/dom';
 import { TICK_MS } from '@core/menu-index';
-import { isPauseDialogOpen } from '../a11y/pause-dialog';
+import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
@@ -304,6 +304,8 @@ export function createTrainingPage(
   }, () => undefined);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);
+  // With a fight up, a pad reaches the panel from the pause dialog, with the fight held.
+  const offExtra = match ? setPauseExtra({ id: 'pauseTraining', label: () => 'Training options', run: (aside) => { aside(panel.root); } }) : undefined;
   if (match) {
     arena.dataset['fight'] = ''; // pad menu keys stand down, from the first moment of loading (ui/pad-nav)
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
@@ -329,6 +331,7 @@ export function createTrainingPage(
     dispose: () => {
       disposed = true;
       clearInterval(sampler);
+      offExtra?.();
       session = undefined;
       match?.stop();
       detach();
