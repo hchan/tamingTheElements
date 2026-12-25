@@ -4,7 +4,7 @@ import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type S
 import type { Announcement } from '../a11y/announcer';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
-import { LOCAL_SIDE_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { PILL_BAR_H, tagPill } from './slim-hud';
 import { tagOutPose } from './tag-out-fx';
 import { mountTagView, tagScale, tagState } from './tag-view';
@@ -161,6 +161,13 @@ describe('tag view (Phaser side, fake scenes)', () => {
     // The Hud graphics drew the red life (dashed lines), the active frame and the tag bars.
     const g = s.hud.made.find((m) => m.kind === 'graphics');
     expect(g?.calls).toEqual(expect.arrayContaining(['lineBetween', 'strokeRect', 'fillRect']));
+  });
+
+  it('with two players at one screen the spoken line names the player', () => {
+    const s = setup();
+    Object.assign(s.arena.scene, { registry: new Map([[LOCAL_TWO_KEY, true]]) });
+    s.consume?.([s.tagIn(2, 3, 1)]);
+    expect(s.said.map((l) => l.text)).toEqual(['Player 2: tag! Lavax is in, Fiara rests.']);
   });
 
   it('a tag shows TAG!, flashes at the entrance and speaks; a KO entrance calls the name in gold and is marked', () => {

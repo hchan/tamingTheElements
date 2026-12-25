@@ -4,7 +4,7 @@ import { JOIN_IN_ID } from './join-in-screen';
 import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
-import { DEFAULT_BINDINGS, setBindings } from '../platform/input/bindings';
+import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
 import { arcadeVersusScreen, mountArcade, unmountArcade } from './arcade-versus';
 import { flush } from './flow-kit';
 import { ctx, deps, h, installArcadeHooks, lastOpts, result, setSel, submit } from './arcade-versus-test-helpers';
@@ -130,6 +130,23 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     setSel('arcadeMode', 'local');
     expect(ctx.host.querySelector('#arcadeLocalHelp > summary')?.textContent).toBe('Keys for two players');
     expect(ctx.host.querySelector('#arcadeKeysLost')).toBeNull();
+  });
+
+  it('the two-player first-fight card names the keys Player 1 has in this mode, not ones Player 2 took', async () => {
+    window.localStorage.clear();
+    setBindings(SF_PRESET_BINDINGS);
+    try {
+      arcadeVersusScreen(deps()).mount(ctx.host);
+      setSel('arcadeMode', 'local');
+      submit();
+      await flush();
+      const card = ctx.host.querySelector('#firstRunHint')?.textContent ?? '';
+      expect(card).toContain('Dash 7');
+      expect(card).not.toContain('Dash L');
+    } finally {
+      setBindings(DEFAULT_BINDINGS);
+      window.localStorage.clear();
+    }
   });
 
   it('local two-player: key hint, player headings and summaries', async () => {

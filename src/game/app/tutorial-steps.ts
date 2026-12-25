@@ -1,4 +1,5 @@
 import type { SlotKind } from '../hud/action-bar';
+import { signatureTrapName } from '../hud/kit-names';
 import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
 
 /**
@@ -18,15 +19,7 @@ export interface TutorialStep {
   readonly prompt: string;
   /** The slot to ring, or null when the lesson is about the arena itself. */
   readonly target: TutorialTarget | null;
-  /** A reach ring drawn around the hero for the lesson (px radius), or absent. Melee lesson: how far a charge reaches. */
-  readonly reachRing?: { readonly kind: 'melee'; readonly radiusPx: number };
 }
-
-/**
- * The Melee reach the ring shows: a Melee (Charge) press rushes CHARGE_TICKS ticks at CHARGE_MAX_STEP_PX per tick, 360 px in all
- * (`CHARGE_MAX_STEP_PX` in core/data/arcade.ts, which core's index does not export; a test pins it to CHARGE_TICKS x 30).
- */
-export const MELEE_REACH_PX = 360;
 
 export type TutorialSceneKey = 'fire' | 'water' | 'air' | 'earth';
 export interface TutorialScene {
@@ -55,8 +48,6 @@ export type TutorialEvent =
 export interface TutorialProgress {
   /** Index into `TUTORIAL_STEPS`; equal to its length once every lesson is done. */
   readonly index: number;
-  /** The ability of the first landed hit, so lesson 2 can tell "a different ability" from "the same one again". */
-  readonly firstAbility: number | null;
   /** Hits landed in the current lesson (lesson 4 wants two). */
   readonly hits: number;
   /** The hero stands on a patch of its element (patch lessons). */
@@ -68,6 +59,8 @@ export const ELEMENT_LINE = 'Fire beats air, air beats earth, earth beats water,
 
 export const TUTORIAL_HERO = TUTORIAL_SCENES.fire.hero;
 export const TUTORIAL_FOE = TUTORIAL_SCENES.fire.foe;
+/** `hitConfirmed.ability` of a fire trap's burst (core's `TRAP_BOMB_DEF`, not exported from `@core/index`; the real-sim test in tutorial-lessons-sim.dom.test.ts holds them together). */
+export const TRAP_HIT_ABILITY = 0x102;
 /** Lesson 4: how many hits on the weaker element show the bonus. */
 export const ELEMENT_HITS = 2;
 
@@ -90,9 +83,9 @@ export function patchFirePrompt(burn: boolean): string {
   return burn ? `${base} ${FIRE_BURN_LINE}` : base;
 }
 
-/** Lesson 2 text from the live bindings: the Charge key as bound (Charge is the Melee rush; the tutorial runs the Arcade rules, so it is usable). */
+/** Lesson 2 text from the live bindings. The lesson hero's other ability box is a heal and Charge does nothing for her, so it teaches her trap. */
 export function abilityPrompt(b: Bindings): string {
-  return `Use a different attack and land it too. Walk up close to the foe and use Charge (${actionKeyOrUnbound(b, 'charge')}); the ring shows how far it reaches.`;
+  return `Now press the highlighted slot, ${signatureTrapName(TUTORIAL_HERO) ?? 'your trap'} on ${actionKeyOrUnbound(b, 'trap')}. It costs a little health, flies at the foe and bursts. If it fades before it arrives, move closer and try again.`;
 }
 
 /** The lessons with their key-bearing text built from `b`. */
@@ -100,7 +93,7 @@ export const tutorialSteps = (b: Bindings): readonly TutorialStep[] => TUTORIAL_
 
 const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
-  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: null, reachRing: { kind: 'melee', radiusPx: MELEE_REACH_PX } },
+  { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: { kind: 'trap' } },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
@@ -115,7 +108,7 @@ const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
 /** The lessons under the default keys; the live screen uses `tutorialSteps(getBindings())`. */
 export const TUTORIAL_STEPS: readonly TutorialStep[] = tutorialSteps(DEFAULT_BINDINGS);
 
-export const initialProgress = (): TutorialProgress => ({ index: 0, firstAbility: null, hits: 0, onPatch: false });
+export const initialProgress = (): TutorialProgress => ({ index: 0, hits: 0, onPatch: false });
 export const isFinished = (p: TutorialProgress): boolean => p.index >= TUTORIAL_STEPS.length;
 export const currentStep = (p: TutorialProgress): TutorialStep | undefined => TUTORIAL_STEPS[p.index];
 
@@ -137,9 +130,9 @@ export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress
   else if (e.kind === 'patchLeft') p = { ...p, onPatch: false };
   switch (step.id) {
     case 'attack':
-      return e.kind === 'hit' ? next(p, { firstAbility: e.ability }) : p;
+      return e.kind === 'hit' ? next(p) : p;
     case 'ability':
-      return e.kind === 'hit' && e.ability !== p.firstAbility ? next(p) : p;
+      return e.kind === 'hit' && e.ability === TRAP_HIT_ABILITY ? next(p) : p;
     case 'super':
       return e.kind === 'super' ? next(p) : p;
     case 'element': {

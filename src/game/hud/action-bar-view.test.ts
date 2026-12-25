@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
+import { CAPTURE_HEALTH_FRACTION, Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { readoutTop } from './bar-groups';
@@ -224,7 +224,8 @@ describe('ActionBarView', () => {
     r.v.update();
     const hint = r.texts[r.texts.length - 1];
     expect(hint?.visible).toBe(true);
-    expect(hint?.text).toBe('Snag unlocked! Press C when the enemy is at 25% health');
+    // capturable() is health <= max * CAPTURE_HEALTH_FRACTION, so the words are "or less".
+    expect(hint?.text).toBe(`Snag unlocked! Press C when the enemy is at ${String(CAPTURE_HEALTH_FRACTION * 100)}% health or less`);
     r.state.bar = bar({ tick: CAPTURE_NOTICE_TICKS, capture: cap });
     r.v.update();
     expect(hint?.visible).toBe(false);

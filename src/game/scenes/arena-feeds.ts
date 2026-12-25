@@ -7,7 +7,8 @@ import type { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { RefusalAudio } from '../audio/arcade-audio';
 import type Phaser from 'phaser';
-import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor } from '../a11y/announcer';
+import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor, lowHealthOf } from '../a11y/announcer';
+import { localTwoOf } from '../platform/local-side';
 import { announceEarlyTag } from './early-tag';
 import { LowLifeVignette } from '../fx/low-life-vignette';
 import { collectSide } from '../hud/bars';
@@ -65,7 +66,7 @@ export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, 
 }
 
 /** Feeds the screen-reader live region with match events. */
-export function announceEvents(announcer: Announcer | undefined, world: SimWorld | undefined, events: readonly SimEvent[], side: 0 | 1 = 0): void {
+export function announceEvents(announcer: Announcer | undefined, world: SimWorld | undefined, events: readonly SimEvent[], side: 0 | 1 = 0, localTwo = false): void {
   if (!announcer) return;
   const team = world?.state.team;
   const defId = world?.state.defId;
@@ -74,7 +75,13 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     return sprite === undefined ? undefined : heroName(sprite);
   };
   const magic = ((world?.state.world[World.flags] ?? 0) & flagBit('withMagic')) !== 0;
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side)) announcer.say(a);
+  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo)) announcer.say(a);
+}
+
+/** The share of health the side's active hero has left; undefined without one. */
+function activeFraction(view: RenderView, side: 0 | 1): number | undefined {
+  const hero = collectSide(view, side).active;
+  return hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
 }
 
 /** Low-health watch: polled every few frames rather than every 50 Hz tick; returns the (lazily made) vignette. */
@@ -87,13 +94,15 @@ export function pollLowHealth(
   side: 0 | 1 = 0,
 ): LowLifeVignette | undefined {
   if (!announcer) return vignette;
-  const hero = collectSide(view, side).active;
-  const fraction = hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
+  const fraction = activeFraction(view, side);
   const lowLife = vignette ?? new LowLifeVignette(scene.cameras.main, () => getPrefs().reduceMotion, (st) => {
     (scene.scene.get(HUD_SCENE) as Hud | undefined)?.edgeGrain(st);
   });
   lowLife.set(fraction);
-  if (watch.update(fraction)) announcer.say(LOW_HEALTH);
+  // Two players at one screen: `side` is Player 1's, and Player 2 is watched too. The vignette stays Player 1's.
+  const two = localTwoOf(scene);
+  if (watch.update(fraction)) announcer.say(two ? lowHealthOf(0) : LOW_HEALTH);
+  if (two && watch.playerTwo.update(activeFraction(view, 1))) announcer.say(lowHealthOf(1));
   return lowLife;
 }
 
