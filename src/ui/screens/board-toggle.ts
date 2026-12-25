@@ -7,6 +7,8 @@ export interface BoardToggleSpec {
   readonly sub: string;
   /** Replaces `sub` while ticked. */
   readonly subOn: string;
+  /** A saved game is waiting: ticking opens it, so none of the screen's choices count, the AI level included. */
+  readonly resumes?: boolean;
 }
 
 /**
@@ -38,7 +40,8 @@ export function boardToggleRow(spec: BoardToggleSpec, on: boolean): HTMLElement 
 
 /** What a screen reader hears when the toggle flips. */
 export function boardAnnouncement(spec: BoardToggleSpec, on: boolean): string {
-  return on ? `Board on. ${spec.subOn}. Only the AI level still counts.` : 'Board off. Your choices are back.';
+  if (!on) return 'Board off. Your choices are back.';
+  return `Board on. ${spec.subOn}. ${spec.resumes === true ? 'The choices here are not used.' : 'Only the AI level still counts.'}`;
 }
 
 /** The toggle's current state, or undefined when the screen shows none. */

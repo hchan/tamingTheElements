@@ -19,23 +19,28 @@ describe('bonus stage rewards store', () => {
 
   it('grants and persists one tier at a time', () => {
     const s = mem();
-    expect(grantReward(s, 'gold')).toEqual({ gold: 1, silver: 0, bronze: 0 });
-    expect(grantReward(s, 'gold')).toEqual({ gold: 2, silver: 0, bronze: 0 });
-    expect(grantReward(s, 'bronze')).toEqual({ gold: 2, silver: 0, bronze: 1 });
+    expect(grantReward(s, 'gold')).toEqual({ totals: { gold: 1, silver: 0, bronze: 0 }, saved: true });
+    expect(grantReward(s, 'gold').totals).toEqual({ gold: 2, silver: 0, bronze: 0 });
+    expect(grantReward(s, 'bronze').totals).toEqual({ gold: 2, silver: 0, bronze: 1 });
     expect(loadRewards(s)).toEqual({ gold: 2, silver: 0, bronze: 1 });
   });
 
   it('leaves totals unchanged for none and caps at 9999', () => {
     const s = mem('{"gold":9999,"silver":0,"bronze":0}');
-    expect(grantReward(s, 'none')).toEqual({ gold: 9999, silver: 0, bronze: 0 });
-    expect(grantReward(s, 'gold').gold).toBe(9999);
+    expect(grantReward(s, 'none')).toEqual({ totals: { gold: 9999, silver: 0, bronze: 0 }, saved: true });
+    expect(grantReward(s, 'gold').totals.gold).toBe(9999);
   });
 
-  it('returns the old totals when storage throws on write', () => {
+  it('returns the old totals, marked unsaved, when storage throws on write', () => {
     const s = {
       getItem: () => '{"gold":1,"silver":0,"bronze":0}',
       setItem: () => { throw new Error('full'); },
     } as unknown as TourStorage;
-    expect(grantReward(s, 'silver')).toEqual({ gold: 1, silver: 0, bronze: 0 });
+    expect(grantReward(s, 'silver')).toEqual({ totals: { gold: 1, silver: 0, bronze: 0 }, saved: false });
+  });
+
+  it('marks a medal unsaved when there is no storage at all, and none as nothing to save', () => {
+    expect(grantReward(undefined, 'gold')).toEqual({ totals: NO_REWARDS, saved: false });
+    expect(grantReward(undefined, 'none')).toEqual({ totals: NO_REWARDS, saved: true });
   });
 });

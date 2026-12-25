@@ -113,8 +113,8 @@ class TourController {
       element: bonusElementFor(wins),
       onDone: (final) => {
         const tier = bonusTier(final.score);
-        const totals = grantReward(this.deps.storage, tier);
-        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, totals));
+        const grant = grantReward(this.deps.storage, tier);
+        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, grant));
         document.getElementById('bonusContinue')?.focus();
       },
     });

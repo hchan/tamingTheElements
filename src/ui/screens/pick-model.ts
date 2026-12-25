@@ -37,6 +37,21 @@ export function setSize(team: Team, size: number, suggestions: readonly string[]
   team.ready = false;
 }
 
+/**
+ * A suggestion never repeats a hero on its own team (the match would swap it for another): each repeat becomes the first of
+ * `preferred` that is not on the team. Returns true when a slot changed.
+ */
+export function replaceRepeats(team: Team, preferred: readonly string[]): boolean {
+  let changed = false;
+  team.slots.forEach((slot, i) => {
+    if (slot === null || slot.mine || !team.slots.some((o, k) => k !== i && o?.hero === slot.hero && (o.mine || k < i))) return;
+    const hero = preferred.find((h) => !team.slots.some((o) => o?.hero === h));
+    team.slots[i] = suggestion(hero);
+    changed = true;
+  });
+  return changed;
+}
+
 export function createTeam(size: number, suggestions: readonly string[] = []): Team {
   const team: Team = { slots: [], ready: false };
   setSize(team, size, suggestions);

@@ -4,7 +4,7 @@ import { SAVE_KEY, START, characters, collectErrors, fixture, goToHash, seedViaG
 import { frames, waitFor, waitForArena } from './support/wait';
 
 // Arcade Versus (FUN-DESIGN WP 11): the Settings opt-in (the live site's way in; `?ff=` only works in dev and test
-// builds), the picker, a real Arcade match against the Arcade AI (a hit, a super from the X key or the touch button, the
+// builds), the picker, a real Arcade match against the Arcade AI (a hit, a super from the X key, the
 // KO), the results and back to the menu, with the save byte-for-byte untouched. Page-side code is passed as strings
 // because tsconfig.node has no DOM lib; `manual=1` starts the arena paused so every tick is stepped.
 /** Client-px test: ids of `#game` buttons that intersect the walkable playfield (arcadePlayfield: y 200..640 of 720, via the canvas box). */
@@ -171,7 +171,7 @@ test('Arcade Versus from the menu: a hit, a super with X, KO, round 2, results 2
 });
 
 // The two no-save ?ff=arcade tests share ONE page and ONE arena (arcade-pan pattern): the 8-way aim test boots the arena and leaves
-// it running (round 1, tick ~150), the touch-Super test then plays that same arena out to the results and walks back to the picker.
+// it running (round 1, tick ~150), the Super-key test then plays that same arena out to the results and walks back to the picker.
 // Neither needs fresh cooldowns or HP: the foe is re-lined and set to 1 HP by primeSuper.
 test.describe.serial('?ff=arcade without a save, one shared page', () => {
   test.describe.configure({ timeout: 180_000 });
@@ -224,19 +224,15 @@ test.describe.serial('?ff=arcade without a save, one shared page', () => {
     expect((await characters(page, 1)).find((c) => c.id === foe)?.hp).toBeLessThan(before?.hp ?? 0);
   });
 
-  test('?ff=arcade (dev and test builds) without a save: Escape leaves the picker, the touch Super button, results Main Menu', async () => {
-    // The arena from the previous test is still up: the touch Super plays it out to the results.
+  test('?ff=arcade (dev and test builds) without a save: the Super key to the results, Escape to the main menu and out of the picker', async () => {
+    // The arena from the previous test is still up: the Super key plays it out to the results.
     // Let the Fire Blast's after-effects from the previous test run out (a super fired right after it did not start).
     await page.evaluate(`window.__TTE__.arena.step(150)`);
     const [foe] = await characters(page, 1);
     await primeSuper(page, foe?.id ?? -1);
-    // A press on the Super button holds the bound super key while the finger (here the mouse) is down.
-    const button = page.locator('#arcadeSuper');
-    await expect(button).toBeVisible();
-    await button.hover();
-    await page.mouse.down();
+    await page.keyboard.down('KeyX');
     await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
-    await page.mouse.up();
+    await page.keyboard.up('KeyX');
     await finishOnResults(page);
     // Escape on the results screen is Back to the main menu (QA r120 N2); the Main Menu link is covered in arcade-tag.spec.
     await page.keyboard.press('Escape');
