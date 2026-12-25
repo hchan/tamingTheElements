@@ -59,6 +59,7 @@ export function applyArenaStatus(p: {
   const t = netStatusText(st, sess.forfeitReason);
   if (t !== undefined && stopped) p.set('ended', t); // a stopped match is over: Play again and Back, like a finished one
   else if (t !== undefined) view?.say(t);
+  else if (st === 'running' || st === 'waiting') view?.unsay(netStatusText('remote-paused', undefined) ?? ''); // they are back
   if (st === 'desync') view?.reportButton(true);
   return { stopped };
 }

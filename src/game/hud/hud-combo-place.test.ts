@@ -5,6 +5,8 @@ import type { ArcadeHudModel, ComboShown } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
 import { HUD_WIDTH } from './bars';
 import { CHIP_RECTS_KEY, COMBO_RECTS_KEY } from './arcade-hud';
+import { orbRect } from './magic-orbs-view';
+import { ORB_RECTS_KEY } from './orb-clear';
 
 /** Left margin of the combo counters in HUD px (the module's COMBO_MARGIN). */
 const MARGIN = 24;
@@ -42,8 +44,8 @@ function fakeScene(): { scene: Phaser.Scene; made: ReturnType<typeof fakeText>[]
   return { scene: scene as unknown as Phaser.Scene, made };
 }
 
-const deps = (): HudComboDeps => ({
-  numbers: { popCount: 0, obstacles: [], numberH: 40 } as unknown as HudComboDeps['numbers'],
+const deps = (pops: { x: number; y: number; w: number; h: number }[] = []): HudComboDeps => ({
+  numbers: { popCount: pops.length, obstacles: pops, numberH: 40 } as unknown as HudComboDeps['numbers'],
   viewFrame: { x: 0, y: 0, w: 1280, h: 720 },
   benchCount: [0, 0],
   eachCeilText: () => undefined,
@@ -54,9 +56,9 @@ const flags = { frameMs: 16 } as unknown as HudFlags;
 const FRAME = { x: 0, y: 0, w: 1280, h: 720 };
 
 /** A fresh counter on a fake scene (the constructor only stores its arguments and reads `deps.viewFrame`, so it can be built before any stubbing). */
-function newHud(): { hud: HudCombo; scene: Phaser.Scene; made: ReturnType<typeof fakeText>[] } {
+function newHud(pops?: { x: number; y: number; w: number; h: number }[]): { hud: HudCombo; scene: Phaser.Scene; made: ReturnType<typeof fakeText>[] } {
   const { scene, made } = fakeScene();
-  return { hud: new HudCombo(scene, flags, deps()), scene, made };
+  return { hud: new HudCombo(scene, flags, deps(pops)), scene, made };
 }
 
 /** A combo that is live, has a settled pop (no scale) and is fully opaque. */
@@ -232,5 +234,43 @@ describe('HudCombo anchored follow, ceiling, published rects and cleanup', () =>
     expect(scene.registry.get(COMBO_RECTS_KEY)).toBeUndefined();
     place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
     expect(made).toHaveLength(3);
+  });
+});
+
+describe('HudCombo and the magic orbs', () => {
+  const rows = [orbRect(0), orbRect(1)];
+  const FROM = { x: 0, y: 0, w: 1280, h: 720 };
+  /** Both counters' boxes; `anchored` puts each over a head at the top of the field, beside its orb row. */
+  const place = (orbs: boolean, anchored: boolean): { x: number; y: number; w: number; h: number }[] => {
+    const { hud, scene } = newHud();
+    if (orbs) scene.registry.set(ORB_RECTS_KEY, rows);
+    const at = (ax: number): ReturnType<typeof combo> => combo(anchored ? { anchored: true, ax, ay: 190, laneX: ax } : {});
+    hud.placeAll(model(at(80), at(1200)), anchored ? FROM : undefined, FRAME, undefined, 1, true);
+    return hud.texts.map((t) => ({ x: (t?.x ?? 0) - (t?.originX ?? 0) * 60, y: (t?.y ?? 0) - (t?.originY ?? 0) * 40, w: 60, h: 40 }));
+  };
+  const onOrbs = (b: { x: number; y: number; w: number; h: number }): boolean => rows.some((r) => b.x < r.x + r.w && b.x + b.w > r.x && b.y < r.y + r.h && b.y + b.h > r.y);
+
+  it('with no orbs drawn the counters keep their places', () => {
+    expect(place(false, false).map((b) => b.y)).toEqual([110, 110]);
+    expect(place(false, true).every(onOrbs)).toBe(true);
+  });
+
+  it('an anchored counter is solved clear of the orbs', () => {
+    expect(place(true, true).some(onOrbs)).toBe(false);
+  });
+
+  it('a counter that fits nowhere is drawn under the orbs and the numbers there, and in its old place with no orbs', () => {
+    const stuck = (orbs: boolean): number => {
+      const { hud, scene } = newHud([{ x: 0, y: 0, w: 1280, h: 250 }]);
+      if (orbs) scene.registry.set(ORB_RECTS_KEY, rows);
+      hud.placeAll(model(combo({ anchored: true, ax: 180, ay: 190, laneX: 180 }), combo({ hits: 0, damage: 0 })), FROM, FRAME, undefined, 1, true);
+      return hud.texts[0]?.y ?? NaN;
+    };
+    expect(stuck(false)).toBe(160);
+    expect(stuck(true)).toBe(250 + 6 + 40);
+  });
+
+  it('the fixed slot drops under the orbs', () => {
+    expect(place(true, false).map((b) => b.y)).toEqual([150, 150]);
   });
 });
