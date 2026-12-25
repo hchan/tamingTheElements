@@ -65,7 +65,7 @@ export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, 
 }
 
 /** Feeds the screen-reader live region with match events. */
-export function announceEvents(announcer: Announcer | undefined, world: SimWorld | undefined, events: readonly SimEvent[], side: 0 | 1 = 0): void {
+export function announceEvents(announcer: Announcer | undefined, world: SimWorld | undefined, events: readonly SimEvent[], side: 0 | 1 = 0, localTwo = false): void {
   if (!announcer) return;
   const team = world?.state.team;
   const defId = world?.state.defId;
@@ -74,7 +74,7 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     return sprite === undefined ? undefined : heroName(sprite);
   };
   const magic = ((world?.state.world[World.flags] ?? 0) & flagBit('withMagic')) !== 0;
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side)) announcer.say(a);
+  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo)) announcer.say(a);
 }
 
 /** Low-health watch: polled every few frames rather than every 50 Hz tick; returns the (lazily made) vignette. */

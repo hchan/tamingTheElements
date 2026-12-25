@@ -116,6 +116,8 @@ export interface ResultInput {
   readonly perfect: boolean;
   readonly healthPct: number;
   readonly tally: Tally;
+  /** Two players at one screen: the card names the winner, and the numbers below are Player 1's. */
+  readonly localTwo?: boolean;
 }
 
 export interface ResultCard {
@@ -154,8 +156,10 @@ export function resultCard(i: ResultInput): ResultCard {
   if (t.supers > 0) extras.push(`SUPERS ${String(t.supers)}`);
   const dealt = Math.round(t.dealt);
   const taken = Math.round(t.taken);
+  const two = i.localTwo === true;
+  const named = i.winner < 0 ? 'DRAW' : `PLAYER ${String(i.winner + 1)} WINS`;
   const lines = [
-    `HEALTH LEFT ${String(i.healthPct)}%`,
+    `${two ? 'PLAYER 1: ' : ''}HEALTH LEFT ${String(i.healthPct)}%`,
     `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
     `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${t.hits === 1 ? 'HIT' : 'HITS'}`,
     ...(extras.length > 0 ? [extras.join('  /  ')] : []),
@@ -163,7 +167,7 @@ export function resultCard(i: ResultInput): ResultCard {
   const how_ = match ? '' : i.how === 'ko' ? (perfect ? 'Perfect knockout' : 'Knockout') : i.how === 'double' ? 'Double knockout' : i.how === 'time' ? 'Time over' : '';
   const detail = [
     how_ === '' ? '' : `${how_}.`,
-    `Health left ${String(i.healthPct)} percent.`,
+    `${two ? 'Player 1 health' : 'Health'} left ${String(i.healthPct)} percent.`,
     `Dealt ${String(dealt)} damage, took ${String(taken)}.`,
     `Longest combo ${String(t.combo)}.`,
     t.snags > 0 ? `${plural(t.snags, 'snag')}.` : '',
@@ -172,8 +176,8 @@ export function resultCard(i: ResultInput): ResultCard {
   ].filter((x) => x !== '').join(' ');
   return {
     tone,
-    kicker: match ? 'MATCH' : score,
-    title: match ? TITLE[tone] : `ROUND ${String(i.round)} ${ROUND_VERDICT[tone]}`,
+    kicker: match ? 'MATCH' : two ? `ROUND ${String(i.round)}  -  ${score}` : score,
+    title: two ? named : match ? TITLE[tone] : `ROUND ${String(i.round)} ${ROUND_VERDICT[tone]}`,
     headline: match ? score : how,
     lines, detail,
   };

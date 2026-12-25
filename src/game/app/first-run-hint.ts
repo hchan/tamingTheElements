@@ -76,7 +76,7 @@ export function firstRunLines(b: Bindings, snag = true, snagSlot?: number, partn
   return [
     `Move with ${moveKeys(b)}; your hero faces the enemy on its own. Hold a direction to aim by hand.`,
     `${strike}${rope}Dash with ${key(b, 'dash')}; hold ${key(b, 'guard')} to Guard.`,
-    `Fill the Super meter, then press ${key(b, 'super')}. ${partner ? `Tag with ${key(b, 'slot3')} to send in a rested hero; p` : 'P'}ress ${key(b, 'cleanse')} to Cleanse a root or slow.`,
+    `Fill one bar of the Super meter, then press ${key(b, 'super')}. ${partner ? `Tag with ${key(b, 'slot3')} to send in a rested hero; p` : 'P'}ress ${key(b, 'cleanse')} to Cleanse a root or slow.`,
   ];
 }
 

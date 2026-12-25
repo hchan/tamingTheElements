@@ -46,3 +46,13 @@ describe('announcer lines from the local side', () => {
     expect(said(0, armed)).toEqual([]);
   });
 });
+
+describe('announcementsFor in a local two-player match', () => {
+  it('names the match winner instead of telling Player 2 they were defeated', () => {
+    const line = (winner: number): string | undefined =>
+      announcementsFor([ev(SimEventKind.matchEnded, { winner, won0: 1, won1: 2 })], teamOf, undefined, undefined, false, 0, true)[0]?.text;
+    expect(line(1)).toBe('Player 2 wins the match. Rounds 1 to 2.');
+    expect(line(0)).toBe('Player 1 wins the match. Rounds 1 to 2.');
+    expect(line(-1)).toBe('The match ended in a draw. Rounds 1 to 2.');
+  });
+});
