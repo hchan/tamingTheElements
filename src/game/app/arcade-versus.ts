@@ -2,6 +2,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, raceLabel } from '@ui/screens/arcade-versus';
+import { keepPick, keptPick } from '@ui/screens/kept-pick';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { screenBackdrop } from '@ui/screens/screen-backdrop';
@@ -47,25 +48,17 @@ export interface ArcadeVersusDeps {
   readonly replays: Pick<ReplayStore, 'add'>;
 }
 
-/** The last pick, kept for Rematch and the next visit in this tab (memory only, never stored). */
+/** The last pick fought, for Rematch (memory only, never stored). The picker itself keeps its own state (`kept-pick.ts`). */
 let lastPick: ArcadePick = DEFAULT_PICK;
-/** A two-player fight has no AI level or handicap: the last ones used against the computer stay for the picker. */
-let vsComputer: Pick<ArcadePick, 'level' | 'handicap'> | undefined;
-
-function rememberPick(next: ArcadePick): void {
-  if (!next.local) vsComputer = { level: next.level, ...(next.handicap ? { handicap: next.handicap } : {}) };
-  lastPick = next;
-}
 /** Dev and test builds only: `?foe=eternal-void` is allowed. */
 const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 /** `?hero=` / `?foe=` (dev and test builds) start the real Versus fight once per page load, on the hero's own stage. */
 let flagStarted = false;
 
-/** The picker's current selection, derived from the last pick (partners fall back to defaults). */
+/** A picker nobody has changed yet, derived from the last pick (partners fall back to defaults). */
 function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['current'] {
   return {
     ...p,
-    ...(p.local ? vsComputer : {}),
     mode: p.local ? 'local' : 'ai',
     stage: p.stage ?? '',
     size: p.partner2 ? '3' : p.partner ? '2' : '1',
@@ -76,12 +69,15 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
   };
 }
 
-/** The picker view, wired to the last pick; `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
+/** The picker view, as it was last left (else the last pick); `onStart` receives the raw form values. `freshBoard` (a `?seed=`) ignores a saved Board game. */
 function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => void, freshBoard: boolean): HTMLElement {
+  const kept = keptPick('versus');
   return arcadePickView({
     races: arcadeRacesFor(window.location.search),
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
-    current: pickCurrent(lastPick),
+    current: { ...pickCurrent(lastPick), ...kept?.values, ...(kept?.board === true ? { board: true } : {}) },
+    ...(kept ? { mine: kept.mine } : {}),
+    onKeep: (p) => { keepPick('versus', p); },
     onStart,
     boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
     handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
@@ -265,9 +261,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
 
   const showPick = (): void => {
     show(pickScreenView((v) => {
-      // The Board draws its own teams, so it starts with empty slots too; a complete pick is still remembered for next time.
+      // The Board draws its own teams, so it starts with empty slots too.
       const complete = isCompletePick(v);
-      if (complete) rememberPick(parsePick(v));
+      if (complete) lastPick = parsePick(v);
       if (routeForStart(v as { readonly board?: boolean }) === 'board') startBoard(v.level);
       else if (complete) startBattle();
     }, deps.flags.seed !== null));
@@ -279,6 +275,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
       if (epoch !== mine) return;
       lastPick = joinedPick(base, hero);
+      // The picker follows: two players, and the hero who joined is that player's own pick.
+      const kept = keptPick('versus');
+      keepPick('versus', { ...kept, values: { ...kept?.values, mode: 'local', enemy: hero }, mine: [...new Set([...(kept?.mine ?? []), 'enemy'])] });
       startBattle(matchSeed);
     }, place);
 
@@ -297,8 +296,6 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** Board toggle on: the Board scene replaces the fight; leaving goes through the same teardown as a battle. */
   function startBoard(picked: string | undefined): void {
     const level = ARCADE_AI_LEVELS.find((l) => l === picked);
-    if (level) lastPick = { ...lastPick, level }; // kept for the next visit even with an empty hero slot
-    if (level && vsComputer) vsComputer = { ...vsComputer, level };
     const battle = el('div');
     battle.id = 'battle';
     show(battle);

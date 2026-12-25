@@ -30,9 +30,9 @@ describe('scheduleMatchEnd', () => {
     expect(() => { for (const c of cleanups) c(); }).not.toThrow();
   });
 
-  it('fires onEnd once at 1200 ms, not 1199', () => {
+  it('keeps the match card up at least 1.5 s: fires onEnd once at 1600 ms, not 1599', () => {
     const { onEnd } = setup(false);
-    vi.advanceTimersByTime(1199);
+    vi.advanceTimersByTime(1599);
     expect(onEnd).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(onEnd).toHaveBeenCalledTimes(1);
@@ -40,10 +40,10 @@ describe('scheduleMatchEnd', () => {
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('fades out at 1200 - STAGE_FADE_MS only with stageFade', () => {
+  it('fades out at 1600 - STAGE_FADE_MS only with stageFade', () => {
     const on = setup(true);
     const off = setup(false);
-    vi.advanceTimersByTime(1200 - STAGE_FADE_MS - 1);
+    vi.advanceTimersByTime(1600 - STAGE_FADE_MS - 1);
     expect(on.fadeOut).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(on.fadeOut).toHaveBeenCalledTimes(1);

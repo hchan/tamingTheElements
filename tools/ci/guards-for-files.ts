@@ -49,6 +49,14 @@ export function hygieneGuards(changed: readonly string[]): string[] {
   return [...out].sort();
 }
 
+const MAIN_CSS = /^src\/ui\/styles\/main(?:\.css$|\/)/;
+
+/** Pure: sorted tests that read main.css and its partials through css-source.ts, which name no partial (touch-css, 2026-12-24). */
+export function mainCssGuards(changed: readonly string[], tests: Readonly<Record<string, string>>): string[] {
+  if (!changed.some((c) => MAIN_CSS.test(c))) return [];
+  return Object.keys(tests).filter((t) => !changed.includes(t) && /\bread(?:MainCss|CssBundle)\(/.test(tests[t] ?? '')).sort();
+}
+
 function readRepoTests(root: string): Record<string, string> {
   const dir = join(root, 'tests', 'repo');
   const tests: Record<string, string> = {};
@@ -59,7 +67,7 @@ function readRepoTests(root: string): Record<string, string> {
 /** The guard tests of `root` for `files`: the one selection behind this CLI (which mq-add runs) and check:pc. */
 export function mappedGuards(files: readonly string[], root: string): string[] {
   const tests = readRepoTests(root);
-  return [...new Set([...guardsForFiles(files, tests), ...hygieneGuards(files).filter((t) => t in tests)])].sort();
+  return [...new Set([...guardsForFiles(files, tests), ...mainCssGuards(files, tests), ...hygieneGuards(files).filter((t) => t in tests)])].sort();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

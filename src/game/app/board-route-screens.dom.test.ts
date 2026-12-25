@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetPicks } from '@ui/screens/kept-pick';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { ARCADE_RACES } from './arcade-pick';
 
@@ -34,6 +35,7 @@ const [A, B, C] = ARCADE_RACES;
 let host: HTMLElement;
 
 beforeEach(() => {
+  forgetPicks();
   h.boards.length = 0;
   h.fresh.length = 0;
   h.levels.length = 0;
