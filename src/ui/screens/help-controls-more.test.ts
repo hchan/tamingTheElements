@@ -2,7 +2,7 @@ import { MAGIC_ENABLED } from '@core/menu-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { padBind } from '../../game/platform/input/pad-bindings';
-import { GAMEPAD_ROWS, MAGIC_ROWS, P2_KEYS, PAD_SHARED_NOTES, SYSTEM_ROWS, controlSections, gamepadRows, player1Rows } from './help-controls';
+import { GAMEPAD_ROWS, MAGIC_ROWS, P2_KEYS, SYSTEM_ROWS, controlSections, gamepadRows, player1Rows } from './help-controls';
 
 describe('help controls (more)', () => {
   it('pins the full default Player 1 table, order and chips', () => {
@@ -115,19 +115,19 @@ describe('help gamepad rows (more)', () => {
       'Move=Left stick or d-pad',
       'Attack=A',
       'Second attack=B',
-      'Snag (some heroes)=Y (with a partner this button is Trap)',
-      'Dash=Right bumper (the same button as Tag 2; Tag 2 is for one-hero matches)',
+      "Snag (some heroes)=A or B, whichever attack is your hero's Snag",
+      'Dash=Right bumper',
       'Guard (hold)=Left trigger',
       'Weather=X',
       'Charge=Press the right stick',
       'Super=Right trigger',
-      'Trap=Y (the same button as Snag; Snag is for one-hero matches)',
+      'Trap=Y',
       'Element=Press the left stick',
       'Cleanse=Back',
-      'Bench Heal=Button 17',
+      'Bench Heal=With a partner, hold Down and press Element',
       'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
-      'Tag 2=Right bumper (with a partner this button is Dash)',
+      'Tag 2=Left bumper while the right stick is held to any side',
       'Run Away / Run Towards=Home (the guide button)',
       'Pause=Start',
     ]);
@@ -162,14 +162,6 @@ describe('help gamepad rows (more)', () => {
 
   it('leaves the Move row on the default wording when nothing moved', () => {
     expect(gamepadRows({})[0]?.keys).toBe('Left stick or d-pad');
-  });
-
-  it('only the four shared rows carry a note, with the pinned wording', () => {
-    expect(Object.keys(PAD_SHARED_NOTES).sort()).toEqual(['Dash', 'Snag (some heroes)', 'Tag 2', 'Trap']);
-    for (const r of GAMEPAD_ROWS) {
-      const note = PAD_SHARED_NOTES[r.action];
-      expect(r.keys.endsWith(note === undefined ? '\u0000' : ` (${note})`), r.action).toBe(note !== undefined);
-    }
   });
 
   it('shows the magic lines only with magic on', () => {

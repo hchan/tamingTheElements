@@ -48,6 +48,12 @@ describe('guide data', () => {
     expect(card?.key).toBe(on.find((c) => c.id === 'super')?.key);
   });
 
+  it('mentions an assist on the Delayed Hyper card only when assists are on', () => {
+    const effect = (assist: boolean) => commonAbilities(DEFAULT_BINDINGS, undefined, true, assist).find((c) => c.id === 'delayed-hyper')?.effect ?? '';
+    expect(effect(false)).not.toMatch(/assist/i);
+    expect(effect(true)).toMatch(/assist/i);
+  });
+
   it('lists the Assist card only when its flag is on, with the passed key and derived cooldown', () => {
     const cards = (on: boolean) => commonAbilities(DEFAULT_BINDINGS, undefined, false, on, 'V');
     expect(cards(false).map((c) => c.id)).not.toContain('assist');

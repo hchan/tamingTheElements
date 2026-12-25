@@ -41,6 +41,12 @@ export type ArcadeAiLevel = (typeof ARCADE_AI_LEVELS)[number];
 const ARCADE_HANDICAPS = ['even', 'player-up', 'enemy-up'] as const;
 export type ArcadeHandicap = (typeof ARCADE_HANDICAPS)[number];
 
+/**
+ * The sim divides Player 1's life, damage and heal by `difficulty` (`combatantStats`): 1 is even, 0.8 gives Player 1 +25 %,
+ * 1.25 gives the other side +25 % (Player 1 at 80 %).
+ */
+export const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
+
 /** An assist variant index: 0 alpha, 1 beta, 2 gamma. */
 export type AssistVariant = 0 | 1 | 2;
 

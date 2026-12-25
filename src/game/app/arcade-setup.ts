@@ -31,7 +31,7 @@ import { mountAiConcede } from './ai-concede';
 import { PlaytestRecorder } from '../replay/playtest-recorder';
 import type { ArenaLaunch } from '../scenes/launch';
 import { survivalCarryLifePm } from './survival-run';
-import { ARCADE_AI_LEVELS, type ArcadeHandicap, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, type ArcadePick } from './arcade-pick';
+import { ARCADE_AI_LEVELS, type AssistVariant, ARCADE_RACES, DEFAULT_PICK, HANDICAP_DIFFICULTY, type ArcadePick } from './arcade-pick';
 
 /**
  * Arcade Versus (FUN-DESIGN WP 11, 2v2 in WP 20), the Phaser-free match builder: the sim setup, the Arcade AI and the
@@ -60,12 +60,6 @@ export function enemyPartners(pick: ArcadePick, seed: number): CharacterId[] {
   const free = ARCADE_RACES.filter((r) => r !== pick.player && r !== pick.partner && r !== pick.partner2 && r !== pick.enemy && r !== first);
   return [first, free[((seed >>> 0) >>> 8) % free.length] ?? pick.enemy];
 }
-
-/**
- * The sim divides Player 1's life, damage and heal by `difficulty` (`combatantStats`): 1 is even, 0.8 gives Player 1 +25 %,
- * 1.25 gives the other side +25 % (Player 1 at 80 %).
- */
-const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
 
 /**
  * The assist variant for each hero of both sides (FUN-DESIGN 2.31b): Player 1 uses the picked variant (alpha when none or
@@ -169,6 +163,8 @@ export interface ArcadeResult {
   readonly heroes?: readonly ArcadeHero[];
   /** 1v1: the player's remaining life in permille of max life (1..1000) when the match ended; Survival carries it on. */
   readonly lifePm?: number;
+  /** Set only when every hero of the losing side is down; absent after time over, giving up or the AI conceding. */
+  readonly knockout?: boolean;
 }
 
 export interface ArcadeLaunchOptions {
@@ -190,14 +186,28 @@ export interface ArcadeLaunchOptions {
   readonly aiConcede?: boolean;
 }
 
+const isDown = (c: { readonly flags: number; readonly hp: number }): boolean => (c.flags & EntityFlag.dead) !== 0 || c.hp <= 0;
+
+/** Whether the side that lost has no hero left standing (the last round's state, which the match end keeps). */
+function loserKnockedOut(view: RenderView, winner: number): boolean {
+  if (winner !== 0 && winner !== 1) return false;
+  let down = 0;
+  let up = 0;
+  view.forEachCharacter((c) => {
+    if (c.team === winner) return;
+    if (isDown(c)) down++;
+    else up++;
+  });
+  return down > 0 && up === 0;
+}
+
 /** Every hero's HP per cent off the render view, in roster (entity id) order. */
 export function heroesOf(view: RenderView, setup: MatchSetup): ArcadeHero[] {
   const races = [...setup.p1, ...setup.p2].map((m) => m.character);
   const out: ArcadeHero[] = [];
   view.forEachCharacter((c) => {
     const race = races[c.id];
-    const ko = (c.flags & EntityFlag.dead) !== 0 || c.hp <= 0;
-    if (race) out.push({ team: c.team, race, pct: ko ? 0 : Math.max(1, Math.ceil((c.hp * 100) / Math.max(1, c.maxHp))) });
+    if (race) out.push({ team: c.team, race, pct: isDown(c) ? 0 : Math.max(1, Math.ceil((c.hp * 100) / Math.max(1, c.maxHp))) });
   });
   return out;
 }
@@ -254,7 +264,8 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';
       const heroes = pick.partner && view ? heroesOf(view, setup) : undefined;
       const lifePm = pick.partner ? undefined : leadLifePm(view);
-      o.onResult({ outcome, pick, ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...(heroes ? { heroes } : {}) });
+      const knockout = view !== undefined && loserKnockedOut(view, end.winner);
+      o.onResult({ outcome, pick, ...(knockout ? { knockout } : {}), ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...(heroes ? { heroes } : {}) });
     },
   };
 }

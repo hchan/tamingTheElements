@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { POP_RECTS_KEY } from '../hud/arcade-hud';
 import { CUT_BAND_KEY } from '../hud/cut-numbers';
+import { ORB_RECTS_KEY } from '../hud/orb-clear';
 import { POP_MS, POP_POOL, SUPER_NUMBER_POOL } from './hit-feel';
 import { createNumberPool } from './shock-numbers';
 
@@ -179,5 +180,50 @@ describe('number pool: gold super numbers and rects', () => {
     expect(rects).toHaveLength(0);
     pool.release();
     expect(reg.has(POP_RECTS_KEY)).toBe(false);
+  });
+});
+
+describe('number pool: magic orbs', () => {
+  // The fake camera maps world px to HUD px 1:1; the fake text is 60 x 40, centred.
+  const rows = [{ x: 120, y: 124, w: 124, h: 20 }, { x: 1036, y: 124, w: 124, h: 20 }];
+  const play = (orbs: boolean): { ys: number[]; published: unknown } => {
+    const { scene, reg, texts } = fakeScene();
+    if (orbs) reg.set(ORB_RECTS_KEY, rows);
+    const pool = createNumberPool(scene);
+    pool.pop(180, 134, 8, 38);
+    pool.superHit(1100, 130, 250, 0.3, true);
+    pool.pop(600, 134, 9, 38);
+    pool.step(0);
+    return { ys: texts.map((t) => t.y), published: reg.get(POP_RECTS_KEY) };
+  };
+
+  it('with no orbs drawn (the switch off) every number stays at its spot', () => {
+    expect(play(false).ys).toEqual([134, 130, 134]);
+  });
+
+  it('draws a pop or gold number under the orbs, and publishes it where it is drawn', () => {
+    const { ys, published } = play(true);
+    // Under the row (124 + 20 + 6 gap), by the half height of the centred text.
+    expect(ys).toEqual([170, 170, 134]);
+    expect(published).toContainEqual({ x: 150, y: 150, w: 60, h: 40 });
+  });
+});
+
+describe('number pool: a reused slot', () => {
+  it('forgets that its last number was sent below the orbs', () => {
+    const { scene, reg, texts } = fakeScene();
+    reg.set(ORB_RECTS_KEY, [{ x: 120, y: 124, w: 124, h: 20 }]);
+    const pool = createNumberPool(scene);
+    pool.pop(180, 134, 8, 38);
+    pool.step(0);
+    expect(pool.pops[0]?.under).toBe(true);
+    pool.step(5000); // it ends
+    for (let i = 0; i < 40; i++) {
+      pool.pop(180, 60, 8, 38);
+      pool.step(0);
+      pool.step(5000);
+    }
+    expect(pool.pops.map((p) => p.under)).toEqual(pool.pops.map(() => false));
+    expect(texts.length).toBeGreaterThan(0);
   });
 });

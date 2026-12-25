@@ -5,6 +5,7 @@ import { CHIP_RECTS_KEY, COMBO_RECTS_KEY, comboAlpha, comboLabel, comboScale, pr
 import { HUD_WIDTH } from './bars';
 import { comboCutFadeOf } from './combo-cut';
 import { styleCombatText } from './combat-text';
+import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
@@ -138,6 +139,7 @@ export class HudCombo {
       obs.push(peerComboRect(o.targetX, o.targetY, this.texts[0]?.width ?? 0, this.texts[0]?.height ?? 0, this.spots[0]));
     }
     if (hudAvoid) for (const list of hudAvoid) for (const r of list) obs.push(r);
+    for (const r of this.orbRows() ?? []) obs.push(r);
     const fresh = this.serials[team] !== c.serial || !this.wasAnchored[team];
     const out = placeCombo(this.placeStates[team], this.fillPlaceIn(headX, b0, t, frame, obs, fresh, reduced), lane, this.placeOuts[team]);
     this.serials[team] = c.serial;
@@ -153,11 +155,20 @@ export class HudCombo {
     }
     const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
     const alpha = comboAlpha(c) * dim;
-    t.setPosition(out.x, out.y)
-      .setScale(Math.min(comboScale(c, reduced), out.popMax))
+    const scale = Math.min(comboScale(c, reduced), out.popMax);
+    // A counter that fits nowhere (or is still easing) is drawn where it is, so it is moved off the orbs here, and past the numbers there.
+    const orbs = this.orbRows();
+    const down = orbs ? orbDrop(orbs, out.x - (t.width * scale) / 2, out.y - t.height * scale, t.width * scale, t.height * scale, ORB_CLEAR_GAP, obs.slice(0, numbers.popCount)) : 0;
+    t.setPosition(out.x, out.y + down)
+      .setScale(scale)
       .setAlpha(stuckAlpha(alpha, mix))
       .setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+  }
+
+  /** The drawn magic orb rows, one per team; undefined while no orbs are drawn (then nothing moves). */
+  private orbRows(): readonly HudRect[] | undefined {
+    return this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
   }
 
   /** Fill the shared placement input for one counter (reused every frame). */
@@ -179,7 +190,8 @@ export class HudCombo {
 
   /** Put a counter in its fixed band slot under the bars (position, scale, alpha times `dim`, cut fade). */
   private placeBand(t: Phaser.GameObjects.Text, team: 0 | 1, c: ArcadeHudModel['combos'][0 | 1], dim: number, reduced: boolean): void {
-    t.setPosition(comboBandX(team, this.pauseLeft()), COMBO_Y);
+    const orbs = this.orbRows()?.[team];
+    t.setPosition(comboBandX(team, this.pauseLeft()), orbs ? orbs.y + orbs.h + ORB_CLEAR_GAP : COMBO_Y);
     t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
   }
