@@ -43,18 +43,35 @@ let freshSeq = 0;
 /** Unique per call (clock plus a process counter), so two `--fresh` runs never share a job key. */
 export const freshNonce = (): string => `${Date.now().toString(36)}-${(freshSeq++).toString(36)}`;
 
-/** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
+/** Router flags that take a value, as `--flag value` or `--flag=value`. */
+const VALUED = ['--retries', '--pc-lane', '--pc-include', '--pc-fetch', '--pc-fallback', '--pc-attach', '--pc-cancel', '--workers'];
+/** Flags that flake (its own tool) and vitest-browser get as typed instead. */
+const PASSED_THROUGH: Partial<Record<Kind, readonly string[]>> = { flake: ['--retries', '--workers'], 'vitest-browser': ['--retries'] };
+
+/** A valued router flag read from one token (`--flag`, `--flag=value`, and Playwright's `-j` / `-jN` for --workers), else undefined. */
+function valuedFlag(a: string): { name: string; inline?: string } | undefined {
+  if (a.startsWith('-j')) return a === '-j' ? { name: '--workers' } : { name: '--workers', inline: a.slice(2) };
+  const eq = a.indexOf('=');
+  const name = eq < 0 ? a : a.slice(0, eq);
+  if (!VALUED.includes(name)) return undefined;
+  return eq < 0 ? { name } : { name, inline: a.slice(eq + 1) };
+}
+
+/** Parse router flags (exact tokens, or `--flag=value`); everything else, minus bare `--`, belongs to Playwright. */
 export function parseArgs(argv: readonly string[]): Parsed {
   const [k, ...args] = argv;
   if (!KINDS.includes(k as Kind)) throw new UsageError(`usage: e2e-route.ts <${KINDS.join('|')}> [flags] [-- playwright args]`);
   const p: Parsed = { kind: k as Kind, mode: 'auto', full: false, include: [], fetch: [], detach: false, jobs: false, status: false, rest: [] };
-  const val = (i: number, flag: string): string => {
-    const v = args[i + 1];
-    if (v === undefined || v.startsWith('--')) throw new UsageError(`${flag} needs a value`);
-    return v;
-  };
   for (let i = 0; i < args.length; i++) {
     const a = args[i] as string;
+    const found = valuedFlag(a);
+    const f = found && !PASSED_THROUGH[p.kind]?.includes(found.name) ? found : undefined;
+    /** The value of the valued flag: the part after `=`, else the next token, which is then consumed. */
+    const val = (): string => {
+      const v = f?.inline ?? args[++i];
+      if (v === undefined || v === '' || v.startsWith('--')) throw new UsageError(`${f?.name ?? a} needs a value`);
+      return v;
+    };
     if (a === '--') continue;
     else if (a === '--pc' || a === '--local') {
       const mode = a === '--pc' ? 'pc' : 'local';
@@ -65,28 +82,27 @@ export function parseArgs(argv: readonly string[]): Parsed {
     else if (a === '--pc-only') p.pcOnly = true;
     else if (a === '--fresh') p.fresh = freshNonce();
     else if (a === '--allow-dirty') p.allowDirty = true;
-    else if (a === '--retries') {
-      const r = val(i++, a);
-      if (!/^[0-3]$/.test(r)) throw new UsageError('--retries is 0 to 3');
-      p.retries = Number(r);
-    }
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
-    else if (a === '--pc-lane') {
-      const v = val(i++, a);
+    else if (f?.name === '--retries') {
+      const r = val();
+      if (!/^[0-3]$/.test(r)) throw new UsageError('--retries is 0 to 3');
+      p.retries = Number(r);
+    } else if (f?.name === '--pc-lane') {
+      const v = val();
       if (v !== 'short' && v !== 'full') throw new UsageError('--pc-lane is short or full');
       p.lane = v;
-    } else if (a === '--pc-include') p.include.push(val(i++, a));
-    else if (a === '--pc-fetch') p.fetch.push(val(i++, a));
-    else if (a === '--pc-fallback') {
-      const v = val(i++, a);
+    } else if (f?.name === '--pc-include') p.include.push(val());
+    else if (f?.name === '--pc-fetch') p.fetch.push(val());
+    else if (f?.name === '--pc-fallback') {
+      const v = val();
       if (v !== 'mac' && v !== 'wait' && v !== 'fail') throw new UsageError('--pc-fallback is mac, wait or fail');
       p.fallback = v;
-    } else if (a === '--pc-attach') p.attach = val(i++, a);
-    else if (a === '--pc-cancel') p.cancel = val(i++, a);
-    else if (a === '--workers' && p.kind !== 'flake') {
-      const raw = val(i++, a);
+    } else if (f?.name === '--pc-attach') p.attach = val();
+    else if (f?.name === '--pc-cancel') p.cancel = val();
+    else if (f?.name === '--workers') {
+      const raw = val();
       const n = /^(0|[1-9]\d*)$/.test(raw) ? Number(raw) : -1;
       if (!Number.isSafeInteger(n) || n < 0) throw new UsageError('--workers needs a non-negative integer');
       p.workers = Math.min(WORKERS_MAX, Math.max(1, n)); // clamped 1..6; the PC has 12 cores
