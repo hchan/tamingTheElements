@@ -24,3 +24,5 @@ In rough order of how soon a gamepad-only player meets them.
 11. **Typing and files.** The display name, chat, replay paste box and the file choosers need a keyboard or mouse.
 12. **A pad press is not a browser user gesture**, so it may not start audio, fullscreen or a file chooser.
 13. **A swap button held as a fight starts counts as a swap** (`padSwapDown` in `src/game/input/keyboard-agent.ts` starts empty).
+14. **Tester panel over the pause dialog** (tester mode): the menu keys take the first visible modal (`src/ui/pad-nav.ts`, `scopeOf`), so they stay in the pause dialog under the panel (`src/ui/tester/panel.ts:206`). Proposed: take the topmost modal.
+15. **The LB/RB hint is hidden against the computer.** The gamepad line sits in the "Keys for two players" fold (`src/ui/screens/arcade-versus.ts:203`, `:392`). Proposed: show it in both modes.

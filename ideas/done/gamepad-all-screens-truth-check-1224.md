@@ -19,3 +19,9 @@ Four faults fixed. No `src/core` change. Not yet seen in a real browser.
 - **Versus picker.** Controls past the hero grid were out of reach, and the d-pad and A kept moving the hero cursor. Test: `src/game/app/pad-nav-screens.dom.test.ts`.
 - **A pad unplugged mid-fight** left the fight running; it now pauses. Test: `src/game/scenes/arena-input-pad-loss.test.ts`.
 - **Start still held from the picker** paused the new fight. Test: `src/game/input/keyboard-agent.test.ts`.
+
+Review follow-ups, also fixed:
+
+- An idle pad falling asleep paused a keyboard player's fight. Test: `src/game/scenes/arena-input-pad-loss.test.ts`.
+- On the two-player picker, Player 2's pad took over the menus when Player 1's went away; menu keys stayed live while a fight loaded; and the page was queried every frame with no pad. Tests: `src/ui/pad-nav-pads.dom.test.ts`.
+- With Pause rebound to A or B, that button always resumed from the pause dialog. Test: `src/game/input/keyboard-agent.test.ts`.
