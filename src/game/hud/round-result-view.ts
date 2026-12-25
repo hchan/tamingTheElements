@@ -143,7 +143,8 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
     hud.registry.set(RESULT_UP_KEY, on);
     alpha = 0;
     if (!on) return;
-    const fadeIn = Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
+    // The match card (held) comes with the sim's last tick: a fade counted in ticks would stop part-way, so it shows at once.
+    const fadeIn = until === HOLD ? 1 : Math.min(1, (tick - from + 1) / FADE_IN_TICKS);
     const k = reduced ? 1 : Math.max(0, Math.min(fadeIn, (until - tick) / FADE_OUT_TICKS));
     const slide = reduced ? 0 : Math.round((1 - fadeIn) * SLIDE_PX);
     for (const o of Object.values(parts)) o.setAlpha(k);
