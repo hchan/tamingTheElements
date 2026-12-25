@@ -5,7 +5,7 @@ import type { RenderView, SimWorld } from '@core/index';
 const readers: (() => unknown)[] = [];
 const dialog = { isOpen: false, destroy: (): void => undefined };
 
-vi.mock('../hud/action-bar-view', () => ({ ActionBarView: class {} }));
+vi.mock('../hud/action-bar-view', () => ({ ActionBarView: class { readonly shown = true; } }));
 vi.mock('../input/keyboard-agent', () => ({
   KeyboardAgent: class {
     constructor(o: { gamepad: () => unknown }) { readers.push(o.gamepad); }

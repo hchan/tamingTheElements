@@ -58,12 +58,12 @@ const gridOwns = (root: HTMLElement): boolean =>
 function stopsOf(root: HTMLElement, active: Element | null): HTMLElement[] {
   const all = tabStops(root);
   const grid = all.filter((e) => e.closest(ROSTER) !== null);
-  const entry = grid.find((e) => e === active) ?? grid.find((e) => e.matches('.vsCursor1')) ??grid.find((e) => e.matches('.heroTile')) ?? grid[0];
+  const entry = grid.find((e) => e === active) ?? grid.find((e) => e.matches('.vsCursor1')) ?? grid.find((e) => e.matches('.heroTile')) ?? grid[0];
   return all.filter((e) => e === entry || e.closest(ROSTER) === null);
 }
 
 function show(el: HTMLElement): void {
-  el.focus({ focusVisible: true } as FocusOptions);
+  el.focus({ focusVisible: true });
   if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
 }
 

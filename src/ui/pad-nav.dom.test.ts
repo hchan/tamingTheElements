@@ -46,7 +46,8 @@ const page = (html: string): void => {
   tick();
 };
 const focused = (): string => document.activeElement?.id ?? '';
-const byId = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
+const byId = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
+const inputById = (id: string): HTMLInputElement => byId(id) as HTMLInputElement;
 const clicks = (): string[] => {
   const seen: string[] = [];
   document.body.addEventListener('click', (e) => seen.push((e.target as HTMLElement).id));
@@ -156,12 +157,12 @@ describe('pad menu keys', () => {
     document.body.addEventListener('change', (e) => changes.push((e.target as HTMLElement).id));
     byId('r1').focus();
     press(RIGHT);
-    expect([focused(), byId<HTMLInputElement>('r2').checked]).toEqual(['r2', true]);
+    expect([focused(), inputById('r2').checked]).toEqual(['r2', true]);
     byId('s1').focus();
     press(RIGHT);
     expect([focused(), seen.at(-1)]).toEqual(['s2', 's2']);
     // happy-dom has no range stepping of its own.
-    const vol = byId<HTMLInputElement>('vol');
+    const vol = inputById('vol');
     vol.stepUp = () => { vol.value = String(Number(vol.value) + 5); };
     vol.stepDown = () => { vol.value = String(Number(vol.value) - 5); };
     vol.focus();
@@ -172,12 +173,12 @@ describe('pad menu keys', () => {
     expect(vol.value).toBe('0');
     byId('sel').focus();
     press(RIGHT);
-    expect(byId<HTMLSelectElement>('sel').value).toBe('y');
+    expect((byId('sel') as HTMLSelectElement).value).toBe('y');
     press(A);
-    expect(byId<HTMLSelectElement>('sel').value).toBe('x');
+    expect((byId('sel') as HTMLSelectElement).value).toBe('x');
     byId('box').focus();
     press(A);
-    expect(byId<HTMLInputElement>('box').checked).toBe(true);
+    expect(inputById('box').checked).toBe(true);
     expect(changes).toContain('vol');
     expect(changes).toContain('sel');
   });
