@@ -19,7 +19,7 @@ test('tour boss splash shows the final stage card and stays readable', async ({ 
   await expect(heading).toBeInViewport({ ratio: 1 });
   await expect(splash.locator('.vsStageName')).toBeInViewport({ ratio: 1 });
   await expect(splash.locator('.vsStageSub')).toBeInViewport({ ratio: 1 });
-  await expect(splash.locator('.vsStageSub')).toContainText('no second chance');
+  await expect(splash.locator('.vsStageSub')).toHaveText('The last boss waits alone.'); // two continues left in this save
   await info.attach('tour-boss-splash', { body: await page.screenshot(), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });

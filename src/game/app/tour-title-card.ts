@@ -14,10 +14,12 @@ interface TourTitleCard {
 }
 
 
-export function tourTitleCard(stage: TourStage): TourTitleCard {
+/** `continues` is what the run has left: a lost boss fight can be retried while any remain (`useContinue`). */
+export function tourTitleCard(stage: TourStage, continues: number): TourTitleCard {
   const boss = stage.index >= TOUR_STAGES - 1;
   if (boss) {
-    return { kicker: 'Final stage', title: 'The Eternal Void', subtitle: 'The last boss waits alone. There is no second chance.', boss };
+    const subtitle = `The last boss waits alone.${continues > 0 ? '' : ' There is no second chance.'}`;
+    return { kicker: 'Final stage', title: 'The Eternal Void', subtitle, boss };
   }
   const left = TOUR_STAGES - 1 - stage.index;
   return {
