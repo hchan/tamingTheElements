@@ -41,10 +41,14 @@ export interface AudioOptions {
   /** Called when mute changes, so the caller can persist it. */
   readonly onMuteChange?: (muted: boolean) => void;
   readonly deduper?: EventDeduper;
+  /** Plays a sound that must outlive the battle and its context (the match end); false if it cannot. */
+  readonly tail?: (buffer: unknown) => boolean;
 }
 
 export const DUCK_GAIN = 0.4;
 export const DUCK_MS = 600;
+/** Sounds that play on after the battle is torn down: it goes 1.2 s after the match ends, before either is heard out. */
+const MATCH_END: ReadonlySet<string> = new Set(['victory', 'death']);
 
 /** Plays sim events as sound through music/sfx/ui gain buses. View-only; never touches sim state. */
 export class AudioManager {
@@ -110,6 +114,14 @@ export class AudioManager {
     return this.unlocked;
   }
 
+  /**
+   * Whether a sound started now is heard now: not muted, unlocked and the context running (or resuming from the
+   * unlock gesture). A held context (the window lost focus) would save every source up and burst them on return.
+   */
+  get canPlay(): boolean {
+    return !this.mutedFlag && this.unlocked && (this.ctx.state === 'running' || this.pendingUnlock !== undefined);
+  }
+
   /** Call from the first user gesture (pointerdown/keydown); resumes a suspended context once. */
   unlock(): Promise<void> {
     if (this.pendingUnlock) return this.pendingUnlock;
@@ -142,22 +154,24 @@ export class AudioManager {
       const cue = cueFor(e);
       if (!cue || !this.deduper.firstSeen(e)) continue;
       const buffer = this.opts.buffers.get(cue.id);
-      if (this.mutedFlag || !this.unlocked || buffer === undefined) continue;
-      const src = this.ctx.createBufferSource();
-      src.buffer = buffer;
-      if (cue.id === 'damage' && src.playbackRate) src.playbackRate.value = hitRate(e['amount'], this.hits++);
-      src.connect(this.buses[cue.bus]);
-      src.start();
+      if (!this.canPlay || buffer === undefined) continue;
+      if (!(MATCH_END.has(cue.id) && this.opts.tail?.(buffer))) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        if (cue.id === 'damage' && src.playbackRate) src.playbackRate.value = hitRate(e['amount'], this.hits++);
+        src.connect(this.buses[cue.bus]);
+        src.start();
+      }
       if (cue.duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
     }
     this.updateDuck();
   }
 
-  /** Plays one sound now (view-side cues such as ability casts); silent while muted, locked or unloaded. */
+  /** Plays one sound now (view-side cues such as ability casts); silent while muted, locked, held or unloaded. */
   playSfx(id: string, duck = false): void {
     if (this.disposed) return;
     const buffer = this.opts.buffers.get(id);
-    if (this.mutedFlag || !this.unlocked || buffer === undefined) return;
+    if (!this.canPlay || buffer === undefined) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(this.buses.sfx);

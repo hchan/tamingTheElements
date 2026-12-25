@@ -11,7 +11,8 @@ import type { SampleContext, Sampler } from './sample-sfx';
  * (autoplay policy): until then `playSfx` is a silent no-op, and the first pointer, key or touch creates and resumes
  * the AudioContext and loads the synth (that gesture's own cue is skipped). Honours the saved mute flag and the
  * Settings sound-effect volume. A cue with a generated sample (`sample-sfx.ts`, a second lazy chunk, tools/audio-gen) plays
- * that; every other cue, and any cue whose sample failed to load, falls back to the synth voice.
+ * that; every other cue, and any cue whose sample failed to load, falls back to the synth voice. This context lives as
+ * long as the page, so it also plays the battle's match-end sound (`sharedTail`), which outlasts the battle's own.
  */
 export type { SfxKind } from './element-sfx';
 
@@ -23,6 +24,9 @@ type Target = {
   addEventListener(t: string, l: () => void, o?: { capture?: boolean }): void;
   removeEventListener(t: string, l: () => void, o?: { capture?: boolean }): void;
 };
+/** The page's window, read through `globalThis`: node-side repo tests reach this file through `arena-audio.ts`. */
+type Page = Target & { readonly location: { readonly hash: string }; readonly __TTE__?: { sfxLog?: string[] } };
+const page = (): Page | undefined => (globalThis as { window?: Page }).window;
 
 export interface SfxDeps {
   /** Creates the AudioContext (undefined where Web Audio is missing). */
@@ -32,11 +36,25 @@ export interface SfxDeps {
   readonly loadSamples?: (ctx: Ctx) => Promise<Sampler>;
   readonly storage: Pick<Storage, 'getItem'> | undefined;
   readonly target: Target | undefined;
+  /** The window, watched for focus and route (absent: never out of focus, and the main menu never cuts the tail). */
+  readonly page?: Target & { readonly location: { readonly hash: string } };
+}
+
+/** A sound that outlives the screen that started it: one at a time, at the effects volume. */
+export interface TailPlayer {
+  /** False when there is no context yet (no gesture, no Web Audio), so the caller plays it itself. */
+  readonly play: (buffer: unknown) => boolean;
+  readonly stop: () => void;
 }
 
 export interface Sfx {
   play(kind: SfxKind, element: Element): void;
-  /** Removes the gesture listeners (test teardown). */
+  /** A menu control was clicked: cuts the tail (the player has moved on from the results), then plays. */
+  menu(kind: SfxKind, element: Element): void;
+  /** Plays a decoded buffer on this page-long context (see `TailPlayer`); a menu click or the main menu cuts it. */
+  playTail(buffer: unknown): boolean;
+  stopTail(): void;
+  /** Removes the listeners (test teardown). */
   dispose(): void;
   /** True once the synth is loaded. */
   readonly ready: boolean;
@@ -83,20 +101,55 @@ export function createSfx(deps: SfxDeps): Sfx {
     deps.loadSamples?.(c).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }
   attach();
+  let tail: { stop(): void } | undefined;
+  const stopTail = (): void => { tail?.stop(); tail = undefined; };
+  const onRoute = (): void => { const h = deps.page?.location.hash; if (h === '#main' || h === '') stopTail(); };
+  const muted = (): boolean => {
+    try { return deps.storage?.getItem(SFX_MUTE_KEY) === '1'; } catch { return false; /* treat as unmuted */ }
+  };
+  // Out of focus: Phaser holds the battle's context, so this one says nothing either (the fight goes on behind).
+  let away = false;
+  const onBlur = (): void => { away = true; };
+  const onFocus = (): void => { away = false; };
+  const watched = [['hashchange', onRoute], ['blur', onBlur], ['focus', onFocus]] as const;
+  for (const [t, l] of watched) deps.page?.addEventListener(t, l);
+  /** Safari can suspend or interrupt the context after unlock (tab switch); nothing else would resume it. */
+  const wake = (): void => { if (ctx && (ctx as { state?: string }).state !== 'running') resume(false); };
+  const play = (kind: SfxKind, element: Element): void => {
+    if (away) return;
+    wake();
+    if (!synth && !sampler) return;
+    if (muted()) return;
+    const volume = readVolumes(deps.storage).sfx;
+    if (sampler?.play(kind, element, volume)) return;
+    synth?.play(kind, element, volume);
+  };
   return {
     get ready() { return synth !== undefined; },
-    play(kind, element) {
-      // Safari can suspend or interrupt the context after unlock (tab switch); nothing else would resume it.
-      if (ctx && (ctx as { state?: string }).state !== 'running') resume(false);
-      if (!synth && !sampler) return;
-      let muted = false;
-      try { muted = deps.storage?.getItem(SFX_MUTE_KEY) === '1'; } catch { /* treat as unmuted */ }
-      if (muted) return;
-      const volume = readVolumes(deps.storage).sfx;
-      if (sampler?.play(kind, element, volume)) return;
-      synth?.play(kind, element, volume);
+    play,
+    menu(kind, element) { stopTail(); play(kind, element); },
+    playTail(buffer) {
+      if (!ctx) return false;
+      wake();
+      stopTail();
+      if (away || muted()) return true;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = readVolumes(deps.storage).sfx;
+      source.buffer = buffer;
+      source.connect(gain);
+      gain.connect(ctx.destination);
+      source.start();
+      tail = source;
+      return true;
     },
-    dispose() { disposed = true; detach(); },
+    stopTail,
+    dispose() {
+      disposed = true;
+      detach();
+      stopTail();
+      for (const [t, l] of watched) deps.page?.removeEventListener(t, l);
+    },
   };
 }
 
@@ -111,21 +164,34 @@ function sharedSfx(): Sfx {
     loadSynth: () => import('./element-sfx'),
     loadSamples: (ctx) => import('./sample-sfx').then((m) => m.createSampler(ctx as unknown as SampleContext, m.fetchAsset)),
     storage: typeof localStorage === 'undefined' ? undefined : localStorage,
-    target: typeof window === 'undefined' ? undefined : window,
+    target: page(),
+    page: page(),
   });
   return shared;
 }
+
+/** The page-long context's tail player, for the battle's match-end sound. */
+export const sharedTail: TailPlayer = {
+  play: (buffer) => sharedSfx().playTail(buffer),
+  stop: () => { sharedSfx().stopTail(); },
+};
 
 /** Arms the first-gesture unlock now, so the very first click of a session already unlocks audio for the next cue. */
 export function primeSfx(): void {
   sharedSfx();
 }
 
-/** Plays the elemental cue; silent before the first gesture, while muted, or without Web Audio. */
+/** `playSfx` for a clicked menu control (`installUiSfx`): also cuts the last match's end sound. */
+export function playMenuSfx(kind: SfxKind, element: Element): void {
+  sharedTail.stop();
+  playSfx(kind, element);
+}
+
+/** Plays the elemental cue; silent before the first gesture, while muted, out of focus, or without Web Audio. */
 export function playSfx(kind: SfxKind, element: Element): void {
   // Test builds only (statically dead in production): e2e asserts what was asked for, whatever the audio device does.
   if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-    const log = (window as { __TTE__?: { sfxLog?: string[] } }).__TTE__?.sfxLog;
+    const log = page()?.__TTE__?.sfxLog;
     log?.push(`${kind}:${element}`);
   }
   sharedSfx().play(kind, element);
