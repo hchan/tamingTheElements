@@ -1,7 +1,10 @@
-import { characterId, createMatch, DEFAULT_SIM_FLAGS, LockstepSession, type MatchSetup } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { FakeNetwork, PERFECT_NET } from '../../testing/net/fake-transport';
-import { linkQuality } from './link-quality';
+import { characterId } from '../../core/data/ids';
+import { DEFAULT_SIM_FLAGS } from '../../core/flags';
+import { LockstepSession } from '../../core/net/session';
+import { createMatch, type MatchSetup } from '../../core/sim/match';
+import { linkQuality } from '../../game/net/link-quality';
+import { FakeNetwork, PERFECT_NET } from './fake-transport';
 
 const SETUP: MatchSetup = {
   simVersion: 1,
