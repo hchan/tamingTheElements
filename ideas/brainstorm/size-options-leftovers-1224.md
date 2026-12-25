@@ -16,3 +16,5 @@ Goal: what `size-options-truth-check-1224` found and did not fix. Items 1 and 2 
 4. 640x360 World Tour picker: the action bar wraps to two rows and leaves a small scrolling area above it.
 5. 640x360 Smallest: the first-fight card's heading is cut at the top (`src/ui/styles/main/10-help-first-run.css`).
 6. 640x360 Smallest Versus: a team row's stats line (`span.tsStats`) is cut off with an ellipsis.
+7. 640x360 Versus: some hero names are wider than their tile (about 35px) and are cut.
+8. 1280x720 Smallest and 1024x768 Versus: the "Suggested" badge pokes a few pixels out of its team box.

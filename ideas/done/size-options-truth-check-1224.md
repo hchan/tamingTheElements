@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-12-24
 class: bug
@@ -22,4 +22,13 @@ Acceptance: each fix has a test that fails without it; layout cells are measured
 - Versus picker at 1024x768 Largest: option labels overlapped and hero names clipped. Fix in `src/ui/styles/picker-compact.css`.
 - Replay Viewer at 640x360: the bar covered Copy replay text and Copy replay link. Fix in `src/ui/styles/main/02-menu-controls.css`.
 - Hero panel name row ran off the panel (640x360, 1024x768). Fix in `src/ui/styles/main/23-help-polish.css`.
-- The four CSS fixes are pinned by `tests/repo/size-options-narrow-css.test.ts`; unproven until a browser run shows them.
+- The four CSS fixes are pinned by `tests/repo/size-options-narrow-css.test.ts`.
+
+## Outcome (2026-12-24)
+
+Five fixes, listed above. Tests: `src/game/boot/presentation.dom.test.ts` (fullscreen) and
+`tests/repo/size-options-narrow-css.test.ts` (the four layout fixes). A browser run on the PC passed 20 of 20 checks at
+640x360, 853x480, 1024x768, 1280x720, 1920x1080 and 2560x1080: the pickers and the Replay Viewer no longer overlap, the
+pause dialog shows in fullscreen, fullscreen ends on leaving a fight, and clicks on a 2560x1080 fight land, also after a
+resize. Still clipped: some hero names at 640x360 (see
+[size-options-leftovers-1224](../brainstorm/size-options-leftovers-1224.md)).
