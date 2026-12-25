@@ -30,5 +30,6 @@ All four claims held on the old code.
   down while the browser is offline. Tests: `src/game/app/notice-banner.dom.test.ts`, `src/game/boot/error-screen.dom.test.ts`,
   `src/ui/screens/help-board-lost.dom.test.ts`.
 
-Not checked in a real browser here: the look of the messages, the stand-in and the Back link.
+Seen in a real browser (temporary Playwright spec, never committed; 9 passed): each failure page, its offline wording and Reload
+button, the missing-fighter page, the notice, and the Back link while loading; with nothing missing the arena draws as before.
 
