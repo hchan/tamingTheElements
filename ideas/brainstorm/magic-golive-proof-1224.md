@@ -20,3 +20,4 @@ Acceptance: orbs readable, no overlap
 ## Progress
 
 - 2026-12-24: the round/match result card no longer counts a Freeze root as a Snag (`src/game/hud/round-result-freeze.test.ts`); the screenshot part is still open.
+- 2026-12-25: screenshots of full orbs, the dimmed Element button and a cast Freeze were checked in a real game (readable, no overlaps). With Orbs on, the browser run found the combo counter falling back to its fixed slot beside a lesson card and Help 12 px over its height budget; both fixed (`src/game/hud/combo-anchor-beside-orbs.test.ts`, `tests/e2e/tutorial.spec.ts`, `tests/e2e/help-controls.spec.ts`). Still open: a picture of the refused-press message, and the docs touch-ups.
