@@ -57,6 +57,7 @@ export class Board extends Phaser.Scene {
   /** Buttons down at the last poll; undefined after a sleep, so one still held on wake is not a new press. */
   private padDown: boolean[] | undefined = [];
   private releaseEscape: (() => void) | undefined;
+  private stopWatch: (() => void) | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
   private bannerText: Phaser.GameObjects.Text | undefined;
@@ -169,6 +170,7 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keyup', this.onUp);
     this.game.events.on('blur', this.onBlur);
     this.releaseEscape = holdEscape(this.holdsEscape);
+    this.stopWatch = this.keeper.watch();
     // game.destroy(true) sends DESTROY and never SHUTDOWN: run the teardown once for either (as Hud.ts does).
     const teardown = (): void => {
       this.events.off('shutdown', teardown);
@@ -408,6 +410,8 @@ export class Board extends Phaser.Scene {
     this.game.events.off('blur', this.onBlur);
     this.releaseEscape?.();
     this.releaseEscape = undefined;
+    this.stopWatch?.();
+    this.stopWatch = undefined;
     this.events.off('board-line', this.onLine);
     this.events.off('sleep', this.onSleep);
     this.events.off('wake', this.onWake);
