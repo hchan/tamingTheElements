@@ -73,7 +73,7 @@
 #menu .helpLessons .helpSteps li:first-child,
 #menu .helpLessons .helpSteps li:nth-child(n) {
   break-inside: avoid;
-  margin: 0 0 0.3em;
+  margin: 0 0 0.1em;
   padding: 0;
 }
 /* Label for the page-link chips (help-more-help-chip-label); the slim short-window layout drops it. */
