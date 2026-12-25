@@ -159,12 +159,14 @@ export function resultCard(i: ResultInput): ResultCard {
   const dealt = Math.round(t.dealt);
   const taken = Math.round(t.taken);
   const named = i.winner < 0 ? 'DRAW' : `PLAYER ${String(i.winner + 1)} WINS`;
-  const lines = [
-    `${two ? 'PLAYER 1: ' : ''}HEALTH LEFT ${String(i.healthPct)}%`,
+  const stats = [
+    `HEALTH LEFT ${String(i.healthPct)}%`,
     `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
     `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${t.hits === 1 ? 'HIT' : 'HITS'}`,
     ...(extras.length > 0 ? [extras.join('  /  ')] : []),
   ];
+  // Every number is Player 1's: say so on each line, with no extra line on the card.
+  const lines = two ? stats.map((x) => `P1: ${x}`) : stats;
   const how_ = match ? '' : i.how === 'ko' ? (perfect ? 'Perfect knockout' : 'Knockout') : i.how === 'double' ? 'Double knockout' : i.how === 'time' ? 'Time over' : '';
   const detail = [
     how_ === '' ? '' : `${how_}.`,

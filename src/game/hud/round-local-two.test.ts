@@ -64,6 +64,13 @@ describe('the result card when Player 2 wins', () => {
     expect(resultCard({ ...base, round: 0 }).tone).toBe('win');
   });
 
+  it('says on every stat line that the numbers are Player 1\'s', () => {
+    const { lines } = resultCard({ ...base, tally: { ...base.tally, supers: 1 } });
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(line).toMatch(/^P1: /);
+    expect(resultCard({ ...base, localTwo: false }).lines.join(' ')).not.toContain('P1');
+  });
+
   it('keeps a draw and the one-player loss as they were', () => {
     expect(resultCard({ ...base, winner: -1 }).tone).toBe('draw');
     expect(resultCard({ ...base, localTwo: false })).toMatchObject({ tone: 'lose', headline: 'K.O.' });
