@@ -36,7 +36,7 @@ const connections = new WeakMap<IDBFactory, Map<string, Db>>();
 
 function connect(name: string): Db {
   let byName = connections.get(globalThis.indexedDB);
-  if (!byName) connections.set(globalThis.indexedDB, (byName = new Map()));
+  if (!byName) connections.set(globalThis.indexedDB, (byName = new Map<string, Db>()));
   const open = byName;
   const cached = open.get(name);
   if (cached) return cached;
