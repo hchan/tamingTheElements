@@ -11,7 +11,7 @@ export const MAX_STEPS_PER_FRAME = 5;
  * Why the sim is held. Reasons are tracked separately so lifting one (the tab becoming visible again)
  * never resumes a sim another reason (the user's pause dialog) still holds.
  */
-export type PauseReason = 'user' | 'hidden' | 'overlay' | 'replay' | 'ended' | 'context';
+export type PauseReason = 'user' | 'hidden' | 'overlay' | 'replay' | 'ended';
 
 export interface FixedStepDriverOptions {
   readonly tick: () => void;
@@ -152,17 +152,5 @@ export function pauseOnHidden(
   doc.addEventListener('visibilitychange', onChange);
   return () => {
     doc.removeEventListener('visibilitychange', onChange);
-  };
-}
-
-/** Holds the sim while `canvas` has no graphics context, so no fight runs on behind a frozen picture; returns an unsubscribe function. */
-export function pauseOnContextLoss(canvas: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>, driver: FixedStepDriver): () => void {
-  const lost = (): void => { driver.pause('context'); };
-  const restored = (): void => { driver.resume('context'); };
-  canvas.addEventListener('webglcontextlost', lost);
-  canvas.addEventListener('webglcontextrestored', restored);
-  return () => {
-    canvas.removeEventListener('webglcontextlost', lost);
-    canvas.removeEventListener('webglcontextrestored', restored);
   };
 }

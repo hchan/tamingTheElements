@@ -8,6 +8,7 @@ import {
   setPadDeadzone,
   setPadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { padClaimed } from '../../game/platform/input/pad-owner';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
 import {
@@ -84,6 +85,14 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-primary').classList.contains('keyCapturing')).toBe(false);
     expect(btn('pad-pause').textContent).toBe('Press a button...');
     expect(btn('pad-pause').classList.contains('keyCapturing')).toBe(true);
+  });
+
+  it('keeps the pad from the menu keys while it waits for a button', () => {
+    btn('pad-primary').click();
+    expect(padClaimed()).toBe(true);
+    down = [18];
+    tick();
+    expect(padClaimed()).toBe(false);
   });
 
   it('captures the next pad button, announces it, persists and refocuses', () => {

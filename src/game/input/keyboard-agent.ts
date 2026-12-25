@@ -24,6 +24,8 @@ interface KeyboardAgentOptions {
   readonly onEffect?: (effect: KeyEffect) => void;
   /** Current gamepad (e.g. `() => firstPad(navigator.getGamepads())`); mapped to the same Commands as the keys. */
   readonly gamepad?: () => PadSnapshot | null;
+  /** True while the pause dialog is up, where the pad's A and B belong to the menu keys. */
+  readonly dialogOpen?: () => boolean;
   /**
    * Arcade match: the super (X, pad RT), dash (E, RB), guard (Q, LT) weather (R, pad X) and charge (H, pad R3) send their Arcade bits (and run, on the Backquote key or Tab with `tabRun`);
    * Classic never sends them (RB, LT and RT stay the second, third and fourth swap; pad X does nothing).
@@ -86,7 +88,8 @@ export class KeyboardAgent implements Agent {
   private pressed: Command = 0;
   /** Keys pressed since the last observation, so a tap that is released before the next tick still counts once. */
   private tapped = new Set<string>();
-  private startDown = false;
+  /** True at first: a Start still held from the screen that started the fight is not a press. */
+  private startDown = true;
   /** Swap presses waiting for the next observation (a press shorter than a tick, or a retry after a held clock). */
   private swapLatched: Command = 0;
   private lastActions: Command = 0;
@@ -117,7 +120,8 @@ export class KeyboardAgent implements Agent {
   handle(input: KeyInput): void {
     const r = reduceKey(this.state, input, this.bindings, this.cheatsEnabled);
     // OS key repeat is not a press: it must not re-latch a swap (or any tap) while the key is held.
-    if (input.type === 'down' && r.effect === undefined && !input.repeat) this.tapped.add(input.code);
+    // Only a key the state took: a browser shortcut (Ctrl+S) is not a press.
+    if (input.type === 'down' && r.state.held.has(input.code) && !input.repeat) this.tapped.add(input.code);
     if (input.type === 'blur') {
       this.tapped = new Set();
       this.swapLatched = 0;
@@ -158,9 +162,12 @@ export class KeyboardAgent implements Agent {
   /** Call once per rendered frame (also while paused): Start on the pad toggles pause on its press edge. */
   pollPad(): void {
     this.latchPad();
-    const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, padConfigFor(this.opts.arcade === true));
+    const cfg = padConfigFor(this.opts.arcade === true);
+    const e = pauseEdge(this.startDown, this.opts.gamepad?.() ?? null, cfg);
     this.startDown = e.down;
-    if (e.pressed) this.opts.onEffect?.('pause');
+    // In the pause dialog A presses a button and B goes back (ui/pad-nav): Pause rebound to either must not resume over them.
+    const menuKey = (cfg.pauseButton === 0 || cfg.pauseButton === 1) && this.opts.dialogOpen?.() === true;
+    if (e.pressed && !menuKey) this.opts.onEffect?.('pause');
   }
 
   /** Drops held keys, e.g. when a dialog takes focus so a key held across it is not replayed. */

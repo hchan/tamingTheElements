@@ -16,12 +16,12 @@ context, resize and fullscreen, browser dialogs and shortcuts, Pause at awkward 
 
 Fixed, each with a test that failed first:
 
-- Fullscreen showed only the canvas, so the pause dialog, prompts and hints were off screen. The page is now the
-  target, and leaving the fight still ends fullscreen (`src/game/boot/phaser-config.dom.test.ts`).
-- A lost graphics context froze the picture while an offline fight ran on. The fight is now held and a message shows
-  (`src/game/scenes/arena-context-loss.dom.test.ts`, `src/game/boot/context-loss-notice.dom.test.ts`).
 - The computer's give-up timer counted while paused (`src/game/app/ai-concede.test.ts`).
 - Ctrl or Command shortcuts held game keys, and a key let go under Command could stay held
-  (`src/game/input/key-map.test.ts`).
+  (`src/game/input/key-map.test.ts`); the shortcut no longer sends its game key for one tick either
+  (`src/game/input/keyboard-agent.test.ts`).
+
+Also found here, fixed by other branches: a lost graphics context (`load-failure-truth-check-1224`) and fullscreen
+hiding the pause dialog (`size-options-truth-check-1224`).
 
 Left: `ideas/brainstorm/fight-interruptions-leftovers-1224.md`. Browser behaviour is not yet run.

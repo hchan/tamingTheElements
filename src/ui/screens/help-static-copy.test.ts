@@ -25,7 +25,7 @@ describe('help static copy and tables', () => {
   });
 
   it('system rows list the global shortcuts', () => {
-    expect(SYSTEM_ROWS.map((r) => r.action)).toEqual(['Pause (in a fight)', 'Mute (in a fight)', 'Fullscreen', 'Back (menus)']);
+    expect(SYSTEM_ROWS.map((r) => r.action)).toEqual(['Pause (in a fight)', 'Mute (in a fight)', 'Fullscreen', 'Back (menus)', 'Gamepad in menus']);
     expect(controlSections(DEFAULT_BINDINGS).map((s) => s.title)).not.toContain('Anywhere');
   });
 

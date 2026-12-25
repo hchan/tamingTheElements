@@ -14,7 +14,7 @@ import { Board } from '../scenes/Board';
 import { Cinematic } from '../scenes/Cinematic';
 import { Hud } from '../scenes/Hud';
 import { Preload } from '../scenes/Preload';
-import { createGameConfig, endFullscreenWithGame, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './phaser-config';
+import { createGameConfig, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './phaser-config';
 
 describe('createGameConfig', () => {
   it('sizes the backing store to the logical 1280x720 times the resolution', () => {
@@ -39,27 +39,6 @@ describe('createGameConfig', () => {
     const scale = cfg.scale as { mode: number; autoCenter: number };
     expect(scale.mode).toBe(Phaser.Scale.FIT);
     expect(scale.autoCenter).toBe(Phaser.Scale.CENTER_BOTH);
-  });
-
-  it('makes the whole page fullscreen, so the pause dialog, prompts and hints stay on screen', () => {
-    const cfg = createGameConfig(document.body, 1);
-    const scale = cfg.scale as { fullscreenTarget?: unknown };
-    // Without a target Phaser wraps only the canvas, and nothing outside that wrapper is drawn in fullscreen.
-    expect(scale.fullscreenTarget).toBe(document.documentElement);
-  });
-
-  it('leaves fullscreen when the game is destroyed, as leaving a fight always has', () => {
-    const exit = vi.fn(() => Promise.resolve());
-    const run = (fullscreenElement: Element | null): number => {
-      exit.mockClear();
-      let destroy = (): void => undefined;
-      endFullscreenWithGame({ once: (_e: string, f: () => void) => { destroy = f; } } as never, { documentElement: document.documentElement, fullscreenElement, exitFullscreen: exit });
-      destroy();
-      return exit.mock.calls.length;
-    };
-    expect(run(document.documentElement)).toBe(1);
-    expect(run(null)).toBe(0);
-    expect(run(document.body)).toBe(0);
   });
 
   it('boots first and registers Preload, Arena, Hud, Cinematic and Board in that order', () => {

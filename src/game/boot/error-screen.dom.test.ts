@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { showErrorScreen, showWebglError } from './error-screen';
 
 describe('showWebglError', () => {
@@ -13,6 +13,42 @@ describe('showWebglError', () => {
     expect(alert.getAttribute('role')).toBe('alert');
     expect(alert.querySelector('h1')?.textContent).toBe('WebGL is required');
     expect(alert.querySelector('p')?.textContent).toMatch(/hardware acceleration/);
+  });
+
+  it('has a way back to the menu and puts focus on the heading', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    showWebglError(root);
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('#main');
+    expect(document.activeElement).toBe(root.querySelector('h1'));
+    root.remove();
+  });
+});
+
+describe('showErrorScreen for a code file that did not load', () => {
+  // The words Chrome, Firefox, Safari and Vite use when a file of an older build is gone.
+  it.each([
+    'Failed to fetch dynamically imported module: assets/Arena-abc.js',
+    'error loading dynamically imported module: assets/Arena-abc.js',
+    'Importing a module script failed.',
+    'Unable to preload CSS for /assets/roster-abc.css',
+  ])('says it plainly and offers a page reload: %s', (message) => {
+    const root = document.createElement('div');
+    const reload = vi.fn();
+    showErrorScreen(root, 'The battle could not start', message, '#main', reload);
+    expect(root.querySelector('p')?.textContent).toBe('Part of the game did not load. Reload the page to fix it.');
+    expect(root.textContent).not.toContain('assets/');
+    const button = root.querySelector('button');
+    expect(button?.textContent).toBe('Reload page');
+    button?.click();
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(root.querySelector('a')?.getAttribute('href')).toBe('#main');
+  });
+
+  it('offers no reload for any other error', () => {
+    const root = document.createElement('div');
+    showErrorScreen(root, 'The battle could not start', 'boom');
+    expect(root.querySelector('button')).toBeNull();
   });
 });
 
