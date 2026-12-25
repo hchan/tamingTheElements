@@ -143,7 +143,7 @@ function patchRows(root: HTMLElement, next: readonly HTMLElement[]): void {
     return o;
   });
   const focused = root.contains(document.activeElement) ? document.activeElement : null;
-  for (const c of [...root.children]) if (!rows.includes(c)) c.remove();
+  for (const c of [...root.children]) if (!rows.includes(c) && !c.hasAttribute('data-keep')) c.remove();
   // A row already in place is never moved: moving a focused element drops its focus.
   rows.forEach((n, i) => { if (root.children[i] !== n) root.insertBefore(n, root.children[i] ?? null); });
   // Only "Clear clip" can vanish under the focus: hand it to the Record button.

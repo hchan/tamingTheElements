@@ -37,6 +37,8 @@ export interface TutorialOverlay {
   readonly root: HTMLElement;
   setLesson(lesson: OverlayLesson | null, index: number, total: number): void;
   setRing(box: Box | null): void;
+  /** The line naming the gamepad buttons; empty hides it. */
+  setPadHint(text: string): void;
   /** Lessons finished: shows the closing card. */
   showDone(message: string, backLabel?: string): void;
 }
@@ -75,11 +77,15 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
   prompt.style.margin = '0 0 8px';
   // Screen readers hear each new lesson.
   prompt.setAttribute('aria-live', 'polite');
+  const pad = el('p', undefined, '');
+  pad.id = 'tutorialPad';
+  pad.style.cssText = 'margin:0 0 8px;font-size:13px;color:#ffd84a';
+  pad.hidden = true;
   const skip = el('button', 'menuButton clickable', o.skipLabel ?? 'Skip practice');
   skip.id = 'tutorialSkip';
   skip.setAttribute('type', 'button');
   skip.addEventListener('click', o.onSkip);
-  card.append(step, title, prompt, skip);
+  card.append(step, title, prompt, pad, skip);
 
   const ring = el('div');
   ring.id = 'tutorialRing';
@@ -99,6 +105,10 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
       step.textContent = `${String(index + 1)} of ${String(total)}`;
       title.textContent = lesson.title;
       prompt.textContent = lesson.prompt;
+    },
+    setPadHint(text) {
+      if (pad.textContent !== text) pad.textContent = text;
+      pad.hidden = text === '';
     },
     setRing(box) {
       if (!box) {

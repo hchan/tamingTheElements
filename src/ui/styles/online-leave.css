@@ -1,0 +1,27 @@
+/* The gamepad's Leave prompt over a live online match: small and at the top, so the fight stays in view. */
+.onlineLeavePrompt {
+  position: fixed;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(360px, 90vw);
+  box-sizing: border-box;
+  padding: 0.8em 1.2em 1.2em;
+  text-align: center;
+  color: #fff;
+  background: rgba(38, 38, 60, 0.94);
+  border: 3px solid #fff;
+  border-radius: 12px;
+}
+
+.onlineLeavePrompt h2 {
+  margin: 0.2em 0;
+}
+
+.onlineLeavePrompt .menuButton {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0.5em 0 0;
+}
