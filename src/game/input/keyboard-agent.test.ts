@@ -37,6 +37,14 @@ describe('KeyboardAgent', () => {
     expect(agent.observe(view)).toBe(0);
   });
 
+  it('a browser shortcut on a game key sends nothing', () => {
+    const { agent } = make();
+    agent.handle({ ...key('down', 'KeyS'), ctrlKey: true });
+    expect(agent.observe(view)).toBe(0);
+    agent.handle(key('down', 'KeyS'));
+    expect(agent.observe(view)).toBe(Cmd.down);
+  });
+
   it('maps Space, Enter and digits to slots', () => {
     const { agent } = make();
     agent.handle(key('down', 'Space'));
