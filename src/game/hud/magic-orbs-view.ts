@@ -3,6 +3,7 @@ import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { MAGIC_ORB_COUNT, MAGIC_PER_ORB, magicSeen } from './magic-orbs';
+import { ORB_RECTS_KEY } from './orb-clear';
 
 /**
  * Magic orbs in the Hud scene (docs/design/archon-magic.md, M6b): three orbs per team under the bar, read only from
@@ -55,6 +56,8 @@ export class MagicOrbsView {
   private gfx: Phaser.GameObjects.Graphics | undefined;
   private readonly texts: (Phaser.GameObjects.Text | undefined)[] = [];
   private seen = false;
+  /** The drawn orb rows, published for the damage numbers (orb-clear.ts). */
+  private readonly rows: HudRect[] = [];
 
   constructor(private readonly scene: Phaser.Scene) {}
 
@@ -65,7 +68,9 @@ export class MagicOrbsView {
     g.clear();
     for (let team = 0; team < 2; team++) {
       const v = magic[team] ?? 0;
-      const oy = orbY((this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined)?.[team]);
+      const chips = (this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined)?.[team];
+      const oy = orbY(chips);
+      this.rows[team] = orbRect(team, chips);
       const whole = Math.min(MAGIC_ORB_COUNT, Math.floor(Math.max(0, v) / MAGIC_PER_ORB));
       const partial = whole >= MAGIC_ORB_COUNT ? 0 : Math.max(0, v) / MAGIC_PER_ORB - whole;
       for (let i = 0; i < MAGIC_ORB_COUNT; i++) {
@@ -79,6 +84,7 @@ export class MagicOrbsView {
       if (!t) {
         t = hudText(this.scene, ORB_FONT_PX).setOrigin(team === 0 ? 0 : 1, 0.5);
         this.texts[team] = t;
+        this.scene.registry.set(ORB_RECTS_KEY, this.rows);
       }
       const word = orbsWord(whole);
       if (t.text !== word) t.setText(word);
@@ -87,6 +93,8 @@ export class MagicOrbsView {
   }
 
   destroy(): void {
+    if (this.rows.length > 0) this.scene.registry.remove(ORB_RECTS_KEY);
+    this.rows.length = 0;
     this.gfx?.destroy();
     this.gfx = undefined;
     for (const t of this.texts) t?.destroy();

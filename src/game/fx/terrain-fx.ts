@@ -66,7 +66,9 @@ export const BLOCKED_LINE: Announcement = { key: 'rockBlock', text: 'Rock blocks
 /** The player standing on a patch of its own element: what it gives. */
 export function enteredLine(stage: number): Announcement {
   const gives = ['damage doubled', 'healing', 'rocks do not stop you', 'speed doubled'][stage - 1] ?? 'a bonus';
-  return { key: `patchIn${String(stage)}`, text: `You stand on a ${STAGE_NAMES[stage - 1] ?? ''} patch: ${gives}.`, important: false };
+  const element = STAGE_NAMES[stage - 1];
+  const patch = element === undefined ? 'a patch' : `${/^[aeiou]/.test(element) ? 'an' : 'a'} ${element} patch`;
+  return { key: `patchIn${String(stage)}`, text: `You stand on ${patch}: ${gives}.`, important: false };
 }
 
 /** Where the terrain effects land; the Phaser implementation is in `terrain-view.ts`. */
