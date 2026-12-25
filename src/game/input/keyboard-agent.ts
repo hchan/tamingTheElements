@@ -86,7 +86,8 @@ export class KeyboardAgent implements Agent {
   private pressed: Command = 0;
   /** Keys pressed since the last observation, so a tap that is released before the next tick still counts once. */
   private tapped = new Set<string>();
-  private startDown = false;
+  /** True at first: a Start still held from the screen that started the fight is not a press. */
+  private startDown = true;
   /** Swap presses waiting for the next observation (a press shorter than a tick, or a retry after a held clock). */
   private swapLatched: Command = 0;
   private lastActions: Command = 0;

@@ -132,6 +132,23 @@ describe('KeyboardAgent', () => {
     expect(effects).toEqual(['pause', 'pause']);
   });
 
+  it('a Start still held from the screen before does not pause the new fight', () => {
+    const effects: KeyEffect[] = [];
+    let start = true;
+    const agent = new KeyboardAgent({
+      capturable: () => false,
+      onEffect: (e) => effects.push(e),
+      gamepad: () => ({ axes: [], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 9 && start })) }),
+    });
+    agent.pollPad();
+    expect(effects).toEqual([]);
+    start = false;
+    agent.pollPad();
+    start = true;
+    agent.pollPad();
+    expect(effects).toEqual(['pause']);
+  });
+
   it('releaseAll drops held keys', () => {
     const { agent } = make();
     agent.handle(key('down', 'Enter'));
