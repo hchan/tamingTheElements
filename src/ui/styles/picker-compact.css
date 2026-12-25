@@ -37,9 +37,16 @@
   font-size: 0.78em;
   white-space: nowrap;
 }
+/* A row that does not fit its column (1024px wide at Largest) takes a second line; nowrap cut the labels and ran them into the next column. */
 #menu #arcadePick .vsOptGrid .vsSegmented {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 3px;
+}
+/* At 1001-1239px the four stage columns leave six tiles 40-60px each and the hero names clip: three per row, as the World Tour picker does. */
+@media (min-width: 1001px) and (max-width: 1239px) {
+  #menu #arcadePick .heroGrid[data-cols='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 /* The Board toggle's control column: the checkbox, then its description. It shares the Arena row, so the text must fit one line at 1280
    (two lines pushed the 2v2 partner slot under the Fight bar at 1280x720). */
@@ -160,13 +167,10 @@
   margin: 4px 8px 0;
 }
 
-/* Narrow windows: one column, buttons may wrap again. */
+/* Narrow windows: one column. */
 @media (max-width: 1000px) {
   #menu #arcadePick .vsFieldset > .vsOptGrid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  #menu #arcadePick .vsOptGrid .vsSegmented {
-    flex-wrap: wrap;
   }
 }
 
