@@ -1,6 +1,6 @@
 import { BOARD_KEY, clearBoardRun, loadBoardRun, newBoardRun, saveBoardRun, type BoardRun } from './board-run';
 import { browserTourStorage, type TourStorage } from './tour-store';
-import { watchStoredKey } from '../platform/storage/local-save-store';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import { notify } from '../platform/storage/notices';
 
 /** When the Board reads and writes its saved game (docs/design/archon-board.md "Saving"). Storage that is missing or refuses never stops play. */

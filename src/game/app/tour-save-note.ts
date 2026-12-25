@@ -1,5 +1,5 @@
 import { el } from '@ui/dom';
-import { watchStoredKey } from '../platform/storage/local-save-store';
+import { watchStoredKey } from '../platform/storage/watch-stored-key';
 import type { TourRun } from './tour-model';
 import { TOUR_KEY, saveRun, type TourStorage } from './tour-store';
 
