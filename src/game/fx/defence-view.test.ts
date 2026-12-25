@@ -216,7 +216,7 @@ describe('defence view: an online guest (side 1)', () => {
     const s = fakeScene();
     s.reg.set(LOCAL_SIDE_KEY, 1);
     const healed: boolean[] = [];
-    (s.scene as unknown as { audio: unknown }).audio = { healed: (mine: boolean) => healed.push(mine) };
+    (s.scene as unknown as { audio: unknown }).audio = { audio: { healed: (mine: boolean) => healed.push(mine) } };
     const lines: Announcement[] = [];
     const consume = mountDefenceView(s.scene, w.view, (l) => lines.push(l), () => ({ reduceMotion: false, highContrast: false }), w.fighters);
     consume([
