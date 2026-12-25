@@ -35,6 +35,7 @@ Everything the client touches is injected through `OnlineDeps`: `config`, `fetch
 | --- | --- | --- |
 | `not-configured` | no `VITE_ONLINE_URL` | "Online play is not available in this build." |
 | `network` | fetch rejected, socket would not open or no WELCOME in 10 s [choice] | "Could not reach the online service..." |
+| `match-lost` | the Online screen's own: `reconnected` with `resumed = 0` while it held a match | "Reconnected, but the match could not be resumed..." |
 | `update-needed` | ERROR `0x0003`, close 4003 (a hint when no frame came), or WELCOME with another version; never retried | "Update needed, reload the page." |
 | `resting` | HTTP 503 from /session or /ticket (the only way a connecting client is told), a close 4011 hint with no frame, or ERROR `0x000B` while connected; `retryAfterSec` (0 = unknown) | "The game is resting. Please look again in about 1 h." (default 1 h when 0) |
 | `server` | any other code of section 5 (`code`, `retryAfterSec`, HTTP `status`, 0 for a frame) | per code (room not found, room full, ...) |

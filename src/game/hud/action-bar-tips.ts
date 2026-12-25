@@ -70,6 +70,9 @@ function elementalTip(kind: number, magic: boolean): { title: string; text: stri
   return { title: elementalTitle(kind, magic) || KIND_TITLE.elemental, text: elementalEffect(ELEMENT_BY_KIND[kind] ?? 'void', magic) + cost };
 }
 
+/** Help's weather text ends by pointing at its weather cards; a fight has none, so the tip stops before that sentence. */
+const WEATHER_TIP = COMMON_EFFECT.weather.replace(' See the weather cards below.', '');
+
 /** The tooltip for a box: its plain name and a one-line effect (the Guide's own text, so the two never disagree). */
 export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapName' | 'trapText'> & { sprite?: string; runAway?: boolean }, magic = false): { title: string; text: string } {
   switch (s.kind) {
@@ -91,7 +94,7 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element' | 'trapNa
     case 'super': return { title: KIND_TITLE.super, text: COMMON_EFFECT.super };
     case 'guard': return { title: KIND_TITLE.guard, text: COMMON_EFFECT.guard };
     case 'dash': return { title: KIND_TITLE.dash, text: COMMON_EFFECT.dash };
-    case 'weather': return { title: KIND_TITLE.weather, text: COMMON_EFFECT.weather };
+    case 'weather': return { title: KIND_TITLE.weather, text: WEATHER_TIP };
     case 'charge': return { title: KIND_TITLE.charge, text: COMMON_EFFECT.charge };
     case 'cleanse': return { title: KIND_TITLE.cleanse, text: magic ? COMMON_EFFECT.cleanse + costSentence(MagicSpell.Cleanse) : COMMON_EFFECT.cleanse };
     case 'run': return s.runAway === false ? { title: RUN_TOWARDS_NAME, text: RUN_TOWARDS_DESCRIPTION } : { title: RUN_AWAY_NAME, text: RUN_AWAY_DESCRIPTION };

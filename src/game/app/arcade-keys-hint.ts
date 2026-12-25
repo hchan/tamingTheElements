@@ -1,6 +1,6 @@
 import { el } from '@ui/dom';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
-import { getBindings } from '../platform/input/bindings';
+import { getBindings, type Bindings } from '../platform/input/bindings';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 
 /** DOM id of the battle key hint paragraph. */
@@ -12,12 +12,14 @@ const KEYS_HINT_FALLBACK_MS = 30000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
- * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`.
+ * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`. `team` is the heroes
+ * a side: a Tag key is listed only where there is a partner for it (Tag from 2, Tag 2 from 3).
  */
-export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
+export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
+  const forTeam = (b: Bindings): Bindings => ({ ...b, slot3: team >= 2 ? b.slot3 : [], slot4: team >= 3 ? b.slot4 : [] });
   // One line per player, core keys only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
   const p = el('p', undefined, '');
-  p.append(el('span', undefined, controlsHint('Player 1', playerOneForLocalTwo(getBindings()), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', P2_BINDINGS, true)));
+  p.append(el('span', undefined, controlsHint('Player 1', forTeam(playerOneForLocalTwo(getBindings())), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', forTeam(P2_BINDINGS), true)));
   p.id = ARCADE_KEYS_HINT_ID;
   p.style.cssText =
     'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';

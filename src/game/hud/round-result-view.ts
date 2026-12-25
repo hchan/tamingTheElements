@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
-import { localSideOf, teamFor } from '../platform/local-side';
+import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
@@ -185,6 +185,7 @@ export function mountResultView(
   }
 
   const side = localSideOf(hud);
+  const localTwo = localTwoOf(hud);
   const roster = (): { hp: number; maxHp: number }[] => rosterOf(view, side);
 
   const result: ResultView = {
@@ -199,14 +200,14 @@ export function mountResultView(
         if (e.kind === SimEventKind.roundEnded) {
           const c = resultCard({
             round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],
-            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round,
+            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round, localTwo,
           });
           lastDetail = c.detail;
           start(c, e.tick, RESULT_TICKS);
         } else if (e.kind === SimEventKind.matchEnded) {
           start(resultCard({
             round: 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0], how: tally.how,
-            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match,
+            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match, localTwo,
           }), e.tick, HOLD);
         } else if (e.kind === SimEventKind.roundStarted && card && until === HOLD) {
           // a new match on the same scene: drop the old match card

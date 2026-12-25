@@ -21,7 +21,7 @@ export function restText(ms: number): string {
 /** Failure decision. A resting view shows as `failed` here; the rest timer path is separate (`restText`). */
 export function failurePlan(f: OnlineFailure): FailurePlan {
   const v = failureView(f);
-  const closeClient = v.state === 'update' || f.kind === 'network' || f.kind === 'bad-response' || f.kind === 'not-configured';
+  const closeClient = v.state === 'update' || f.kind === 'network' || f.kind === 'match-lost' || f.kind === 'bad-response' || f.kind === 'not-configured';
   return { state: v.state === 'resting' ? 'failed' : v.state, text: v.text, closeClient };
 }
 

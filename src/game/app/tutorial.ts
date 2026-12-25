@@ -53,7 +53,7 @@ function showDoneCard(hero: CharacterId | undefined, overlay: TutorialOverlay | 
 }
 
 /** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
-function parseSimEvent(e: Event): TutorialEvent | undefined {
+export function parseSimEvent(e: Event): TutorialEvent | undefined {
   const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
   if (d.kind === 'hit') return { kind: 'hit', ability: d.ability ?? -1 };
   return EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
