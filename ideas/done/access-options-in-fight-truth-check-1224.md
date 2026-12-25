@@ -36,3 +36,6 @@ Reduce motion is honoured by the shake, particle, flash, cut-in, banner, weather
 The system's reduced-motion and more-contrast preferences apply when no choice is saved, a Settings change applies to the
 next fight, and hit flashes are capped at 3 a second (all by reading the code). Smaller gaps:
 [access-options-in-fight-leftovers-1224](../brainstorm/access-options-in-fight-leftovers-1224.md).
+
+A browser run on the PC passed 4 of 4 checks: the Board, action bar, bench chips and results page were pictured with High
+contrast on, and a saved "Reduce motion: off" kept the menu mist moving on a system that asks for less motion.
