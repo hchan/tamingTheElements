@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { collectErrors, START } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // world-tour-stage-screen-fits-viewport-1220: the whole stage screen (header, briefing, map, stage-card row with labels) fits a desktop
 // viewport with no page scroll. Shots are saved when SHOT_DIR is set. Long gate: layout, 4 viewports.
@@ -23,7 +24,9 @@ for (const { width, height } of SIZES) {
     await expect(page.getByRole('heading', { name: 'Stage 1 of 9' })).toBeVisible();
     await expect(page.locator('#tourPins li').last()).toBeVisible();
     await expect(page.locator('#tourStage .tsRoster .tsFace').first()).toBeVisible();
-    await page.evaluate(`window.__TTE__.settled()`);
+    // The layout comes from two stylesheets the stage chunk links at run time (tour-select.ts). A face has a size once tour-select.css is in, so
+    // the waits above can pass before tour-stage-fit.css has arrived, and the page still scrolls then.
+    await waitFor(page, 'tour stage stylesheets loaded', `['tourSelectCss', 'tourStageFitCss'].every((id) => !!document.getElementById(id)?.sheet)`);
     const dir = process.env['SHOT_DIR'];
     if (dir) {
       mkdirSync(dir, { recursive: true });
