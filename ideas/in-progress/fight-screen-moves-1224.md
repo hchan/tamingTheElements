@@ -13,4 +13,4 @@ Goal, part 1: every arena screen shows a working arena, exactly one canvas and n
 
 Lead (seen once, not investigated): changing the hash from an old story fight straight to `#training` showed no training arena; a fresh load of `#training` did.
 
-Goal, part 2: apply the two-player round card line spacing rule to one player ([round-card-fourth-line-one-player-1224](../brainstorm/round-card-fourth-line-one-player-1224.md)), only if the two-player branch is on main.
+Goal, part 2: apply the two-player round card line spacing rule to one player (`round-card-fourth-line-one-player-1224`), only if the two-player branch is on main.
