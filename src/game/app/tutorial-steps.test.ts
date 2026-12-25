@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterId, getCharacter, heroStyleOf } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
-import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, TRAP_HIT_ABILITY, tutorialSteps, type TutorialEvent } from './tutorial-steps';
+import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, SUPER_HIT_ABILITY, TRAP_HIT_ABILITY, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
@@ -122,6 +122,16 @@ describe('tutorial steps', () => {
     p = advance(p, hit(3));
     expect(currentStep(p)?.id).toBe('weather');
     expect(advance(p, hit(3))).toBe(p);
+  });
+});
+
+describe('Lesson 4 hits', () => {
+  it('does not count the Super of lesson 3 still landing', () => {
+    let p = { ...initialProgress(), index: TUTORIAL_STEPS.findIndex((s) => s.id === 'element') };
+    for (let i = 0; i < ELEMENT_HITS + 1; i++) p = advance(p, hit(SUPER_HIT_ABILITY));
+    expect(currentStep(p)?.id).toBe('element');
+    for (let i = 0; i < ELEMENT_HITS; i++) p = advance(p, hit(3));
+    expect(currentStep(p)?.id).toBe('weather');
   });
 });
 

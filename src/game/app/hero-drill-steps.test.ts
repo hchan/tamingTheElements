@@ -4,6 +4,7 @@ import { ABILITY_LESSONS, SNAG_LESSON } from '@ui/screens/ability-lessons';
 import { ARCADE_RACES } from './arcade-pick';
 import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
+import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
 import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '@ui/forbidden-words-testkit';
 
 const titleCase = (id: string): string =>
@@ -58,7 +59,8 @@ describe('hero drill steps', () => {
         const lesson = snagSlot === box ? SNAG_LESSON : ABILITY_LESSONS.get(abilityId ?? '');
         expect(lesson, `${hero} ${String(abilityId)} lesson`).toMatchObject({ abilityId });
         expect(lesson?.abilityId, hero).toBe(abilityId);
-        expect(s.prompt, hero).toBe(`${lesson?.line ?? ''} Try: ${lesson?.tip ?? ''}`);
+        const finish = `To finish this step, ${s.use ? 'use it once' : 'land one hit with it'}: press ${String(box + 1)}.`;
+        expect(s.prompt, hero).toBe(`${lesson?.line ?? ''} Try: ${lesson?.tip ?? ''} ${finish}`);
         expect(s.title, hero).toBe(`Drill ${String(i + 1)}: ${snagSlot === box ? 'Snag' : titleCase(abilityId ?? '')}`);
         allowed.add(abilityId ?? '');
       });
@@ -83,7 +85,7 @@ describe('hero drill steps', () => {
   });
 
   it('advances on the box ability, ignores other hits, and Super only on its step', () => {
-    const hero = characterId('fiara');
+    const hero = ARCADE_RACES.find((h) => ARCADE_SNAG_SLOT[h] === undefined && heroDrillSteps(h).every((s) => !s.use)) ?? characterId('fiara');
     const slugAt = slugs(getCharacter(hero).abilities);
     const steps = heroDrillSteps(hero);
     expect(steps).toHaveLength(3);
@@ -114,6 +116,20 @@ describe('hero drill steps', () => {
     p = advanceDrill(p, hero, steps, hit(99), slugAt);
     expect(steps[p.index]?.title).toMatch(/^Drill 3: Super/);
     expect(steps[p.index]?.title).not.toContain('Drill 4');
+  });
+
+  it('completes a heal or boost box when it is cast, not on a hit, and names the rebound key', () => {
+    const hero = characterId('fiara');
+    const steps = heroDrillSteps(hero, rebind(DEFAULT_BINDINGS, 'slot1', ['KeyJ']));
+    expect(steps[0]).toMatchObject({ use: true });
+    expect(steps[0]?.prompt).toContain('use it once: press J.');
+    expect(steps[0]?.prompt).not.toContain('land one hit');
+    expect(steps[1]?.use).toBeUndefined();
+    const slugAt = slugs(getCharacter(hero).abilities);
+    expect(advanceDrill(initialProgress(), hero, steps, hit(0), slugAt).index).toBe(0);
+    const p = advanceDrill(initialProgress(), hero, steps, { kind: 'used' }, slugAt);
+    expect(p.index).toBe(1);
+    expect(advanceDrill(p, hero, steps, { kind: 'used' }, slugAt).index).toBe(1);
   });
 
   it('completes a Snag box on a rope hit', () => {
