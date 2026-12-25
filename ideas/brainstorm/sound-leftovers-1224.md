@@ -18,7 +18,10 @@ listened by ear.
    `audio/arcade-audio.ts`.
 2. **A music duck or KO cut in force at pause lasts the whole pause.** `updateDuck` and the KO cut only run when the
    sim hands events over (`src/game/audio/audio-manager.ts`, `arcade-audio.ts`).
-3. **Four shipped sounds are over full scale in the file:** `iceShock` 1.023, `iceBlast` 1.010, `swap` 1.010, `stick`
-   1.147. The battle has no limiter.
+3. **Loud moments can clip.** The battle has no limiter and every gain is 1. Offline at default volumes: `iceShock` +
+   `damage` sums to 1.30, `whoosh` + `iceShock` + `damage` to 1.27, two identical casts to about 2.0, before synth cues
+   and music. `iceShock` 1.023, `iceBlast` 1.010, `swap` 1.010 and `stick` 1.147 are over full scale in the file.
+   Options: a limiter before the destination, or about 6 dB of headroom on battle sound. Either changes the mix, so
+   judge it by ear and check peaks in a browser with `?ff=audio`.
 4. **Unused files, nothing deleted:** `board_room_applause`, `candy_dish_lid`, `cirmsonFire` (copy of `crimsonFire`),
    `door_knock_3x`, `fade`, `fadeIn`.

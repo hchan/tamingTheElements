@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-24
 priority: medium
 class: bug
@@ -13,7 +13,8 @@ Check sound as a whole (cues and states), write the tables here, then fix at mos
 
 ## Marks
 
-T = proven by an existing test. N = proven by a new test (this work). M = measured (files, or the real page on the PC).
+T = proven by an existing test. N = proven by a new test (this work). M = the behaviour as found was measured (files, or
+the real page on the PC). The fixes were not re-measured in a browser.
 C = read from code only. Paths are under `src/game/`. Nobody listened by ear.
 
 Three sound paths: **arena** (AudioManager, one context per battle: samples and stage music), **synth layer**
@@ -84,3 +85,26 @@ Three sound paths: **arena** (AudioManager, one context per battle: samples and 
   between 1.25 and 1.5 s (M). The battle's context is closed about 1.2 s after the match ends, so the defeat
   sound is never heard and the fanfare stops before its peak (D1).
 - The arena has no limiter; master gain is 1.
+- Sample sums rendered offline, default volumes, both starting together (M): one cast plus a hit up to 1.30
+  (`iceShock` + `damage`, 425 samples over), super `whoosh` + cast + hit up to 1.27, two identical casts up to 2.2,
+  two element hits on the page context up to 1.05. Synth cues and music add to these. In the real page, without
+  battle samples loaded, arena contexts peaked at 0.69 and the page context reached 1.075 (2 samples over).
+
+## Outcome
+
+Three defects fixed, each with tests in `src/game/audio/sound-truth.test.ts` that failed before the fix:
+
+- **D1** the match-end sound outlives the battle: `victory` and `death` play on the page context (`sharedTail`), and are
+  cut by the next battle, a menu click or the main menu.
+- **D2** a battle started from a menu click is heard from its first tick: the arena audio unlocks at once when the
+  context is already running.
+- **D3** nothing is saved up while the window is out of focus: the arena starts no cue on a held context, and the page
+  context says nothing between blur and focus.
+
+Not fixed (see `ideas/brainstorm/sound-leftovers-1224.md`): clipping in loud moments (a mix decision that needs ears),
+online without synth cues, a duck lasting through pause, unused files.
+
+Browser check on the PC: one run before the fixes covered fight, pause, blur, leaving, rematch and both results, without
+battle samples loaded. The run after the fixes passed `arcade-audio`, `audio-mute` and `sfx-wiring`, but the temporary
+probe failed on its own faults (it mashed the join key `J`, and ran out of its time limit), so it recorded nothing.
+Nobody listened by ear.
