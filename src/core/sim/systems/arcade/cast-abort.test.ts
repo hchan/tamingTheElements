@@ -34,10 +34,53 @@ function windup(): SimWorld {
   return w;
 }
 
-describe('cast abort (dark)', () => {
-  it('ships disabled', () => {
-    expect(CAST_ABORT_ENABLED).toBe(false);
+/** A second tick passes for the input slot alone, so the melee slot's own abort does not run in between. */
+const laterTick = (w: SimWorld): void => {
+  w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.gameTick] = now(w.state) + 1;
+};
+
+/** Guard held since before the cast. A state edit: `step` cannot cast under a held Guard (canAct). */
+const holdGuardSinceBefore = (w: SimWorld): void => {
+  w.state.arcade[ARCADE_TEAM_BASE + ArcadeT.prevCmd] = Cmd.guard;
+  w.state.arcade[ARCADE_TEAM_BASE + ArcadeT.pressTick + Press.guard] = now(w.state) - 1;
+};
+
+describe('Guard feint through step, with the shipped flag', () => {
+  it('ships enabled', () => {
+    expect(CAST_ABORT_ENABLED).toBe(true);
   });
+
+  it('a fresh Guard press cancels a swing wind-up and the caster walks again', () => {
+    const w = windup();
+    expect(swings(w)).toBe(1);
+    run(w, 1, [Cmd.guard, 0]);
+    expect(swings(w)).toBe(0);
+    expect((w.state.flags[0] ?? 0) & EntityFlag.frozen).toBe(0);
+    const x = w.state.x[0] ?? 0;
+    run(w, 5, [Cmd.right, 0]);
+    expect(w.state.x[0]).toBeGreaterThan(x);
+  });
+
+  it('a held Guard cancels nothing: the swing stays and the caster stays in recovery', () => {
+    const w = windup();
+    holdGuardSinceBefore(w);
+    run(w, 3, [Cmd.guard, 0]);
+    expect(swings(w)).toBe(1);
+    expect((w.state.flags[0] ?? 0) & EntityFlag.frozen).not.toBe(0);
+  });
+
+  it('a fresh Guard press removes a shot just fired; a held Guard leaves it flying', () => {
+    const fresh = fired();
+    run(fresh, 1, [Cmd.guard, 0]);
+    expect(shots(fresh)).toHaveLength(0);
+    const held = fired();
+    holdGuardSinceBefore(held);
+    run(held, 3, [Cmd.guard, 0]);
+    expect(shots(held)).toHaveLength(1);
+  });
+});
+
+describe('cast abort', () => {
 
   it('flag on: Guard cancels an unhit wind-up and the caster is free', () => {
     const w = windup();
@@ -63,11 +106,10 @@ describe('cast abort (dark)', () => {
     expect(swings(w)).toBe(1);
   });
 
-  it('flag off (default): Guard leaves the swing and the caster stays frozen', () => {
+  it('flag off: Guard leaves the swing and the caster stays frozen', () => {
     const w = windup();
     input(w, Cmd.guard);
-    expect(abortSwings(w, 0, Cmd.guard)).toBe(0);
-    run(w, 1, [Cmd.guard, 0]);
+    expect(abortSwings(w, 0, Cmd.guard, false)).toBe(0);
     expect(swings(w)).toBe(1);
     expect((w.state.flags[0] ?? 0) & EntityFlag.frozen).not.toBe(0);
   });
@@ -85,7 +127,7 @@ function fired(): SimWorld {
   return w;
 }
 
-describe('cast abort for shots (dark)', () => {
+describe('cast abort for shots', () => {
   it('window is a named positive constant', () => {
     expect(CAST_ABORT_SHOT_WINDOW_TICKS).toBeGreaterThan(0);
   });
@@ -121,11 +163,10 @@ describe('cast abort for shots (dark)', () => {
     expect(abortShots(w, 0, Cmd.guard, true)).toBe(0);
   });
 
-  it('flag off (default): Guard leaves the shot', () => {
+  it('flag off: Guard leaves the shot', () => {
     const w = fired();
     input(w, Cmd.guard);
-    expect(abortShots(w, 0, Cmd.guard)).toBe(0);
-    run(w, 1, [Cmd.guard, 0]);
+    expect(abortShots(w, 0, Cmd.guard, false)).toBe(0);
     expect(shots(w)).toHaveLength(1);
   });
 });
@@ -153,10 +194,7 @@ describe.each(CASES)('cast abort needs a fresh Guard press: $name', ({ hero, abo
 
   it('flag on: Guard held since before the cast cancels nothing, and release then press is fresh', () => {
     const w = cast(3);
-    // A state edit outside `step` (no cast can start under a held Guard): the press edge is one tick older than the cast.
-    const b = ARCADE_TEAM_BASE;
-    w.state.arcade[b + ArcadeT.prevCmd] = Cmd.guard;
-    w.state.arcade[b + ArcadeT.pressTick + Press.guard] = now(w.state) - 1;
+    holdGuardSinceBefore(w);
     input(w, Cmd.guard);
     expect(abort(w, 0, Cmd.guard, true)).toBe(0);
     expect(left(w)).toBe(1);
@@ -168,7 +206,8 @@ describe.each(CASES)('cast abort needs a fresh Guard press: $name', ({ hero, abo
 
   it('flag on: a Guard still held on the tick after its press is not fresh', () => {
     const w = cast();
-    run(w, 1, [Cmd.guard, 0]); // the press tick (the flag is off inside `step`)
+    input(w, Cmd.guard); // the press tick
+    laterTick(w);
     input(w, Cmd.guard);
     expect(abort(w, 0, Cmd.guard, true)).toBe(0);
     expect(left(w)).toBe(1);
@@ -193,7 +232,8 @@ describe.each(CASES)('cast abort needs a fresh Guard press: $name', ({ hero, abo
     s.x[two] = 1500; s.y[two] = 500; s.dir[two] = 4;
     run(w, 1, [Cmd.primary, Cmd.primary]);
     expect([left(w, 0), left(w, 1)]).toEqual([1, 1]);
-    run(w, 1, [0, Cmd.guard]); // team 1 starts holding a tick before team 0 presses
+    input(w, 0, Cmd.guard); // team 1 starts holding a tick before team 0 presses
+    laterTick(w);
     input(w, Cmd.guard, Cmd.guard);
     expect(abort(w, 1, Cmd.guard, true)).toBe(0);
     expect(abort(w, 0, Cmd.guard, true)).toBe(1);

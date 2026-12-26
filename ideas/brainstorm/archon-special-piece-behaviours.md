@@ -29,7 +29,7 @@ Result: every missing or partial row is sim work. The one presentation-only gap,
 
 ## Next step (2026-12-24)
 
-One step is left for this year: [cast-abort-fresh-press-measure-1224](../done/cast-abort-fresh-press-measure-1224.md), the 1v1 and 2v2 measurement of the Firebird abort (the Guard feint). When it has a verdict, close this file with it.
+Nothing is left for this year. The measurement ([cast-abort-fresh-press-measure-1224](../done/cast-abort-fresh-press-measure-1224.md)) said GO and the Guard feint (Firebird abort, swing and shot) is live at SIM_VERSION 182 ([cast-abort-golive-1225](../done/cast-abort-golive-1225.md)).
 
 Not planned this year, and not finished: the Siren stand-still and Kraken falloff are built but switched off (`STILL_CAST_ENABLED`, `PROJECTILE_FALLOFF_ENABLED`, both false) and were never measured. The Chimera style switch and the Gorgon speed transfer were never built. To pick one up: choose the real hero entries, measure, then flip with a SIM_VERSION bump, golden:record and balance:record.
 
