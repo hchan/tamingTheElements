@@ -18,7 +18,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
   { title: 'Attack', text: 'Two attacks, the first two boxes on the bar. Mix them; each has a cooldown.' },
   { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
-  { title: 'Guard', text: 'Hold to soften hits; it can break.' },
+  { title: 'Guard', text: 'Hold to soften hits; it can break. A fresh press cancels your unlanded swing or new shot.' },
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },

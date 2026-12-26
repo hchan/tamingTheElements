@@ -9,11 +9,11 @@ import { ALL_ABILITIES } from '../../../data/abilities-all';
 import { Press, pressAge } from './buffer';
 
 /**
- * Firebird abort (slice of archon-special-piece-behaviours), built DARK: while false nothing changes and goldens stay.
- * With it on, a fresh Guard press during a melee wind-up cancels the swing if it has not hit yet (the swing is removed and the
- * caster can move again). The cooldown stays spent. Arcade only; no state slot.
+ * Guard feint (Firebird abort, slice of archon-special-piece-behaviours), live since SIM_VERSION 182. A fresh Guard press
+ * cancels your own melee wind-up if it has not hit yet (the swing is removed and the caster can move again), or a shot you
+ * have just fired. A held Guard cancels nothing. The cooldown stays spent. Arcade only; no state slot.
  */
-export const CAST_ABORT_ENABLED = false;
+export const CAST_ABORT_ENABLED = true;
 
 /**
  * True when `team`'s Guard press began on this game tick: down now, and the input slot recorded its rising edge (the

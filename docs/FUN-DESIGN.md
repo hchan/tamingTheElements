@@ -1894,20 +1894,21 @@ Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap 
 meter short of the cost. The forced swap books no cooldown on the victim. Nothing in `src/core/sim` imports it, so there is no
 SIM_VERSION bump and goldens are unchanged.
 
-### 2.33 Dark Archon quirk flags (all off; idea `archon-special-piece-behaviours`)
+### 2.33 Archon quirk flags (one live, two off; idea `archon-special-piece-behaviours`)
 
-Three quirks from Archon II are built dark: each flag is `false`, so nothing changes, there is no SIM_VERSION bump and goldens are
-unchanged. Turning one on is a sim change (bump and re-record, with a stated reason). All are Arcade only.
-`tests/repo/archon-quirks-doc.test.ts` pins the names, the `false` values and the tick count below.
+Three quirks from Archon II were built dark. The Guard feint is live; the other two flags are `false`, so they change
+nothing. Turning one on is a sim change (bump and re-record, with a stated reason). All are Arcade only.
+`tests/repo/archon-quirks-doc.test.ts` pins the names, the values and the tick counts below.
 
 - **Siren stand-still: `STILL_CAST_ENABLED`** (`src/core/sim/arcade-numbers.ts`, about line 283). When on, the caster of an
   ability with the data field `stillCastTicks` cannot walk or start a Dash for that many game ticks from the cast (read by
   `movementSystem` and `startDash`). Current entries: Fire Blast only, `STILL_CAST_TICKS` = 25 ticks (0.5 s, an ESTIMATE, not
   measured; defined in `src/core/data/abilities-a.ts`). Off.
-- **Firebird abort: `CAST_ABORT_ENABLED`** (`src/core/sim/systems/arcade/cast-abort.ts`, about line 15). When on, a Guard press
-  during a melee wind-up cancels the swing if it has not hit yet: the swing is removed, the caster can move again, and the
-  cooldown stays spent. It applies to any melee ability with a wind-up (`delayAfterAttackTicks` above 0); there is no per-ability
-  table. Off.
+- **Guard feint (Firebird abort): `CAST_ABORT_ENABLED`** (`src/core/sim/systems/arcade/cast-abort.ts`). Live since
+  SIM_VERSION 182. A fresh Guard press (a held Guard cancels nothing) cancels your own melee wind-up if it has not hit yet:
+  the swing is removed and you can move again. It also removes your own shot at most `CAST_ABORT_SHOT_WINDOW_TICKS` = 6 ticks
+  (120 ms, an ESTIMATE, not tuned) after you fired it. The cooldown stays spent. It applies to any melee ability with a
+  wind-up (`delayAfterAttackTicks` above 0); there is no per-ability table. Measured GO at 64 seeds (AI fights only). On.
 - **Kraken distance falloff: `PROJECTILE_FALLOFF_ENABLED` + `PROJECTILE_FALLOFF`** (`arcade-numbers.ts`, about lines 217-218).
   When on, projectile damage in Arcade fades by ability slug after `fullTicks` steps, at `decayPm` per step down to `floorPm`
   (`falloffPm`); the render view fades the sprite alpha to match (`falloffAlphaPm`). Current entries: `icicles` only (30 full

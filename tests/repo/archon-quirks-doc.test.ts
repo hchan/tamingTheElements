@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PROJECTILE_FALLOFF, PROJECTILE_FALLOFF_ENABLED, STILL_CAST_ENABLED, STILL_CAST_TICKS } from '../../src/core/sim/arcade-numbers';
-import { CAST_ABORT_ENABLED } from '../../src/core/sim/systems/arcade/cast-abort';
+import { CAST_ABORT_ENABLED, CAST_ABORT_SHOT_WINDOW_TICKS } from '../../src/core/sim/systems/arcade/cast-abort';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const FULL = readFileSync(`${ROOT}docs/FUN-DESIGN.md`, 'utf8');
@@ -13,14 +13,20 @@ function bullet(text: string, flag: string): string {
   return text.split(/^- /m).find((b) => b.includes(`\`${flag}\``)) ?? '';
 }
 
-describe('FUN-DESIGN 2.33 matches the dark Archon quirk flags', () => {
+describe('FUN-DESIGN 2.33 matches the Archon quirk flags', () => {
   it('the section exists', () => {
     expect(SECTION.length).toBeGreaterThan(0);
   });
 
+  it('the live Guard feint is documented as on, with its shot window', () => {
+    expect(CAST_ABORT_ENABLED).toBe(true);
+    const b = bullet(SECTION, 'CAST_ABORT_ENABLED');
+    expect(b).toMatch(/On\.\s*$/);
+    expect(b).toContain(`\`CAST_ABORT_SHOT_WINDOW_TICKS\` = ${String(CAST_ABORT_SHOT_WINDOW_TICKS)} ticks`);
+  });
+
   it.each([
     ['STILL_CAST_ENABLED', STILL_CAST_ENABLED],
-    ['CAST_ABORT_ENABLED', CAST_ABORT_ENABLED],
     ['PROJECTILE_FALLOFF_ENABLED', PROJECTILE_FALLOFF_ENABLED],
   ])('%s is documented and is off', (name, value) => {
     expect(value).toBe(false);
@@ -37,6 +43,6 @@ describe('FUN-DESIGN 2.33 matches the dark Archon quirk flags', () => {
   });
 
   it('a flipped flag in the doc text is detected', () => {
-    expect(bullet(SECTION, 'CAST_ABORT_ENABLED').replace('Off.', 'On.')).not.toMatch(/Off\.\s*$/);
+    expect(bullet(SECTION, 'STILL_CAST_ENABLED').replace('Off.', 'On.')).not.toMatch(/Off\.\s*$/);
   });
 });

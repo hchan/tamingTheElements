@@ -6,16 +6,16 @@ describe("fun-report exact arcade 1v1 sample (audit 1218x)", () => {
 
   it("overall counters", () => {
     const o = r.overall;
-    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 58, 5, 177, 508]); // SIM_VERSION 181 (Orbs live), was 62, 6, 197, 584; re-recorded at SIM_VERSION 179 (Easy and Normal walk round rocks), was 62, 5, 200, 586; at 177 (Stone Husk live), was 64, 5, 209, 605; SIM_VERSION 176 (Resonance Chime live), was 205, 597; SIM_VERSION 175 (Gnarlroot live); was 63, 5, 204, 652; was supers 203, dashes 632 before SIM_VERSION 169 (Dust Devil live)
-    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([275, 129, 124, 472, 37, 200, 0]); // SIM_VERSION 181, was 192, 119, 127, 481, 45, 225; re-recorded at SIM_VERSION 179, was 185, 123, 129, 475, 42, 227; at 177, was 263, 139, 128, 562, 42, 225; at 176, was 264, 148, 129, 563, 39, 214; at 175, was 265, 143, 130, 563, 43, 218; re-recorded at SIM_VERSION 169; // was 303, 147, 114, 608, 44, 213 (trapsPlaced 213) before SIM_VERSION 167
-    expect([o.stalemateRate, o.timeoutRate, o.timeOverRate, o.maxComboHits, o.medianComboHits]).toEqual([0, 0, 0, 11, 1]); // SIM_VERSION 181, max combo was 13
+    expect([r.pairs.length, o.matches, o.rounds, o.perfects, o.supers, o.dashes]).toEqual([12, 24, 60, 2, 188, 506]); // SIM_VERSION 182 (Guard feint live), was 58, 5, 177, 508; SIM_VERSION 181 (Orbs live), was 62, 6, 197, 584; re-recorded at SIM_VERSION 179 (Easy and Normal walk round rocks), was 62, 5, 200, 586; at 177 (Stone Husk live), was 64, 5, 209, 605; SIM_VERSION 176 (Resonance Chime live), was 205, 597; SIM_VERSION 175 (Gnarlroot live); was 63, 5, 204, 652; was supers 203, dashes 632 before SIM_VERSION 169 (Dust Devil live)
+    expect([o.guards, o.parries, o.dodges, o.clashes, o.weathers, o.trapsPlaced, o.tags]).toEqual([274, 137, 124, 479, 36, 201, 0]); // SIM_VERSION 182, was 275, 129, 124, 472, 37, 200; SIM_VERSION 181, was 192, 119, 127, 481, 45, 225; re-recorded at SIM_VERSION 179, was 185, 123, 129, 475, 42, 227; at 177, was 263, 139, 128, 562, 42, 225; at 176, was 264, 148, 129, 563, 39, 214; at 175, was 265, 143, 130, 563, 43, 218; re-recorded at SIM_VERSION 169; // was 303, 147, 114, 608, 44, 213 (trapsPlaced 213) before SIM_VERSION 167
+    expect([o.stalemateRate, o.timeoutRate, o.timeOverRate, o.maxComboHits, o.medianComboHits]).toEqual([0, 0, 0, 12, 1]); // SIM_VERSION 182, max combo was 11; SIM_VERSION 181, max combo was 13
   });
 
   it("timing metrics", () => {
     expect(r.overall.medianSeconds).toBeCloseTo(87.48, 2); // SIM_VERSION 181, was 106.14; SIM_VERSION 179, was 106.02; 177, was 106.72
-    expect(r.overall.medianRoundSeconds).toBeCloseTo(32.1, 2); // SIM_VERSION 181, was 35.82; SIM_VERSION 179 (was 35.44 at 177; was 35.24 at 176; 33.44 at 175) (was 32.96 before SIM_VERSION 167
-    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.56, 2); // SIM_VERSION 181, was 1.34; SIM_VERSION 179 (was 1.52 at 176); was 1.48 before SIM_VERSION 167
-    expect(r.overall.hitsPerMinute).toBeCloseTo(70.69, 3); // SIM_VERSION 181, was 70.901; SIM_VERSION 179, was 70.33; 177, was 67.434; // was 66.587 before SIM_VERSION 167
+    expect(r.overall.medianRoundSeconds).toBeCloseTo(32.62, 2); // SIM_VERSION 182, was 32.1; SIM_VERSION 181, was 35.82; SIM_VERSION 179 (was 35.44 at 177; was 35.24 at 176; 33.44 at 175) (was 32.96 before SIM_VERSION 167
+    expect(r.overall.medianFirstHitSeconds).toBeCloseTo(1.68, 2); // SIM_VERSION 182, was 1.56; SIM_VERSION 181, was 1.34; SIM_VERSION 179 (was 1.52 at 176); was 1.48 before SIM_VERSION 167
+    expect(r.overall.hitsPerMinute).toBeCloseTo(69.437, 3); // SIM_VERSION 182, was 70.69; SIM_VERSION 181, was 70.901; SIM_VERSION 179, was 70.33; 177, was 67.434; // was 66.587 before SIM_VERSION 167
   });
 
   it("per-race win rates", () => {
