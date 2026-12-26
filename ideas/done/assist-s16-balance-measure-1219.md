@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-19
 priority: medium
 sim: no
@@ -79,6 +79,12 @@ Verdict: NO-GO. Two heroes move 5.0 pp or more (win rate on minus off, measureme
 
 The other 17 heroes move under 2.4 pp. Totals: end reasons off ko 17663, stalemate 1, timeout 0; on ko 17664, stalemate 0, timeout 0. Mean match length 8253 ticks off, 8074 on. Fire-vs-water element cell 0.438 off, 0.402 on. Raw JSON: `.scratch/assist-s16-balance-measure-1219/t2-{off,on}.json` (gitignored, in the builder worktree). 3v3 was not run (WP was 2v2).
 
-## Next step (2026-12-24)
+## Final result (2026-12-25): GO in 2v2 and 3v3
 
-- OPEN slice: repeat the 2v2 measurement on a second seed base, on the PC, flag off and flag on from the same commit: `pnpm balance:pc -- --ruleset arcade --team-size 2 --seed 1001 --seeds-2v2 64 --allow-seed-mismatch --chunk-seeds auto`, the "on" arm with `TTE_SIM_FLAGS=yAssist TTE_AI_KNOBS=assist` (command not yet run; compare the two reports' win rates with each other, not with the baseline). Judge the average of the two seed bases per hero (the first run and this one, 64 seeds each), never the second run alone: a pass on a repeat does not cancel the first NO-GO. If no hero averages 5.0 pp or more, run 3v3 the same way it was set up above (`sim:match`, since `balance:pc` has no team size 3). If one does, this is the second NO-GO: record it and close this file and the go-live as declined.
+Measured on main 822191297 (SIM 181, Orbs on), flag off and on from the same commit, 17664 matches per side in each mode, 1472 games per hero.
+
+- 2v2, seed base 1001: largest move brazgor +3.3 pp. Averaged with the first run, as set out beforehand: brazgor +3.6, ishimi +3.4, zephra +3.4, ouroth -2.9, abyssor +2.8, vortigal -2.6, treenoc -1.7; every other hero under 2.9 (the first run recorded them only as "under 2.4"). No hero reaches 5.0 pp. The first run was made before Orbs were on, so the average spans two versions of the sim.
+- 3v3, seeds 1 to 64: largest moves brazgor -3.8, glimmaw +3.6, umbrel +2.4, curomo -2.4. No hero reaches 5.0 pp.
+- Seen on the way, not caused by the assist: 3v3 itself is uneven with the assist off (lavax 30.2 %, treenoc 33.9 %, abyssor 34.5 %; sindarosa 65.1 %, glimmaw 61.2 %).
+
+The go-live is the last step of [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md).

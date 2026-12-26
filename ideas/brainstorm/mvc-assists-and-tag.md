@@ -29,7 +29,7 @@ The "Remaining: sim wiring, input bit, the call, go-live, balance" lines above a
 What exists:
 - A tag while the opponent is stunned keeps the combo running (`src/core/sim/systems/arcade/tag.test.ts`, "a tag while the opponent is stunned keeps the combo running").
 - The partner's super can chain after your own, and this is live (`DELAYED_HYPER_ENABLED = true`, SIM_VERSION 174, b94c371a2).
-- Assist calls are built and switched off (`yAssist`, `ASSIST_ENABLED = false` in `src/core/data/arcade-assist.ts`). The 2v2 measurement at 64 seeds is NO-GO, zephra +5.2 pp and ishimi +5.1 pp ([assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md)).
+- Assist calls are built and switched off (`yAssist`, `ASSIST_ENABLED = false` in `src/core/data/arcade-assist.ts`). The 2v2 measurement at 64 seeds is NO-GO, zephra +5.2 pp and ishimi +5.1 pp ([assist-s16-balance-measure-1219](../done/assist-s16-balance-measure-1219.md)).
 
 What was never built: cancelling your own move into a tag. A tag is still refused during a dash, a charge, a super and the recovery after a melee attack (`SwapBlock` in `src/core/sim/systems/swap.ts`; the only exception is the counter-swap out of block stun, also switched off).
 
