@@ -267,7 +267,7 @@ describe('an Arcade match is Classic shifted by its freezes', () => {
       ),
       { numRuns: 40, seed: 0xa4c },
     );
-    expect(hits).toBe(31); // was 35 before Dust Devil (169), 34 before Gnarlroot (175), 32 before the Resonance Chime went live (176)
+    expect(hits).toBe(29); // was 31 before the Guard feint went live (182), 35 before Dust Devil (169), 34 before Gnarlroot (175), 32 before the Resonance Chime went live (176)
   });
 
   it('Hurricane hit intervals (hitMask) run on the game clock across a freeze', () => {
