@@ -28,6 +28,6 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 
 - Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): the slice list above is mostly built, dark behind `yAssist` / `ASSIST_ENABLED = false` (`src/core/data/arcade-assist.ts:9`). Done on main: S12 AI rules (assist-s12-ai-rules-1223) and its per-kind trigger (assist-s12b-kind-trigger-1223, which the S12 line above still lists as left), S14 input binding (assist-input-binding, mvc-assist-launcher-roster), S15 HUD, S17a golden (assist-yassist-golden-1223, assist-golden-script-1223 generator), plus assist audio, fx, Guide card, online-off and the no-hyper-chain-during-assist rule. S16 2v2 64 seeds is NO-GO (zephra +5.2, ishimi +5.1, dbdb5366b; see assist-s16-balance-measure-1219.md). The hit-interrupt golden case is done ([assist-golden-hit-interrupt-1223](../done/assist-golden-hit-interrupt-1223.md)).
 
-## Next step (2026-12-24)
+## Next step (2026-12-25)
 
-One step is left here: S17b go-live (`ASSIST_ENABLED` true, 2v2 baseline re-record, PC e2e), only if the repeat measurement in [assist-s16-balance-measure-1219](assist-s16-balance-measure-1219.md) passes (both seed bases averaged). If it fails, close this file as declined with the assist left switched off.
+One step is left: S17b go-live (`ASSIST_ENABLED` true, SIM_VERSION bump, goldens, 2v2 baseline re-record, PC e2e). The balance bar is met in 2v2 and 3v3 ([assist-s16-balance-measure-1219](../done/assist-s16-balance-measure-1219.md)).
