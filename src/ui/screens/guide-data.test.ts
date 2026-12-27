@@ -23,7 +23,7 @@ describe('guide data', () => {
   });
 
   it('common abilities cover the nine actions, with icons', () => {
-    const cards = commonAbilities(DEFAULT_BINDINGS, undefined, false);
+    const cards = commonAbilities(DEFAULT_BINDINGS, undefined, false, false);
     expect(cards.map((c) => c.id)).toEqual(['dash', 'guard', 'charge', 'super', 'trap', 'cleanse', 'weather', 'tag', 'snag']);
     for (const c of cards) {
       expect(ICON_NAMES).toContain(c.icon);
@@ -52,6 +52,12 @@ describe('guide data', () => {
     const effect = (assist: boolean) => commonAbilities(DEFAULT_BINDINGS, undefined, true, assist).find((c) => c.id === 'delayed-hyper')?.effect ?? '';
     expect(effect(false)).not.toMatch(/assist/i);
     expect(effect(true)).toMatch(/assist/i);
+  });
+
+  it('names the assist key and flick on the Assist card by default, and only the flick when G is bound to an action', () => {
+    const key = (b: typeof DEFAULT_BINDINGS) => commonAbilities(b).find((c) => c.id === 'assist')?.key;
+    expect(key(DEFAULT_BINDINGS)).toBe('G / right stick flick');
+    expect(key({ ...DEFAULT_BINDINGS, trap: ['KeyG'] })).toBe('right stick flick (gamepad)');
   });
 
   it('lists the Assist card only when its flag is on, with the passed key and derived cooldown', () => {

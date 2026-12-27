@@ -1,12 +1,12 @@
 /**
- * Assist call tuning (dark slice of ideas/brainstorm/mvc-assists-and-tag.md; design in docs/FUN-DESIGN.md 2.31).
- * Data only: `ASSIST_ENABLED` is false. `arcade/assist.ts` (assistStep, flag yAssist) imports these rows and the call
- * command bit (17) exists, but everything stays dark unless yAssist is on, so no hash moves and SIM_VERSION is unchanged.
+ * Assist call tuning (idea ideas/brainstorm/mvc-assists-and-tag.md; design in docs/FUN-DESIGN.md 2.31).
+ * Live since SIM_VERSION 183: `ASSIST_ENABLED` is the launcher and UI switch (team fights set the sim flag yAssist);
+ * `arcade/assist.ts` (assistStep, flag yAssist) imports these rows and reads the call command bit (17).
  * All integers, game ticks (50 Hz) and per mille.
  *
- * ESTIMATE: every number below is a design estimate, not a measurement. Balance and go-live are later slices.
+ * ESTIMATE: every number below is a design estimate; the 2v2 and 3v3 balance bar was measured with them (assist-s16).
  */
-export const ASSIST_ENABLED = false;
+export const ASSIST_ENABLED: boolean = true;
 
 /** Cooldown in game ticks after an assist call (shared by the team, 12 s). ESTIMATE. */
 export const ASSIST_COOLDOWN_TICKS = 600;

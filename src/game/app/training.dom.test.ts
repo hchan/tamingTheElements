@@ -155,8 +155,14 @@ describe('training page Assist row', () => {
     return page;
   };
 
-  it('has no row with the real rules, even with a partner', async () => {
+  it('shows the partner row with the real rules', async () => {
     const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never });
+    expect(row(page)?.textContent).toMatch(/^Assist: /);
+    page.dispose();
+  });
+
+  it('has no row when the rules have assists off, even with a partner', async () => {
+    const page = await open({ pick: { player: 'sindarosa', enemy: 'rokcore', level: 'normal', partner: 'fiara' } as never, assistRules: { enabled: false, cooldownTicks: 0, table: [] } });
     expect(row(page)).toBeNull();
     page.dispose();
   });

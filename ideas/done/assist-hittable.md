@@ -6,7 +6,7 @@ sim: yes
 size: L
 ---
 
-# Assist is hittable (S9 of the assist chain, see [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md))
+# Assist is hittable (S9 of the assist chain, see [mvc-assist-sim-chain](mvc-assist-sim-chain.md))
 
 While a team's assist is entering or staying, the assistant is a second hurtbox for the other team's melee and projectiles.
 

@@ -1,4 +1,4 @@
-import { MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, METER_BARS, MagicSpell, TICK_MS } from '@core/menu-index';
+import { ASSIST_ENABLED, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, METER_BARS, MagicSpell, TICK_MS } from '@core/menu-index';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
 /** The short "how to fight" lessons, the numbered action bar and the hero picker steps, as words (Help page). */
@@ -16,17 +16,19 @@ const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
   { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
-  { title: 'Attack', text: 'Two attacks, the first two boxes on the bar. Mix them; each has a cooldown.' },
+  { title: 'Attack', text: 'The first two boxes on the bar. Each has a cooldown.' },
   { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
   { title: 'Guard', text: 'Hold to soften hits; it can break. A fresh press cancels your unlanded swing or new shot.' },
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },
-  { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
+  { title: 'Sky', text: 'Your Weather cast takes over the SKY badge.' },
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, wind pushes shots. Watch the SKY badge.' },
   { title: 'Over time', text: 'BURN, VENOM, BLEED, SHOCK hurt; MEND heals.' },
   { title: 'Super', text: `Hits dealt or taken fill it. Cast on 1 bar; late on, hold ${String(METER_BARS)} to hit all foes.` },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
+  // Team fights against the computer only: 1v1 has no partner, and online and two players on one keyboard play without it.
+  ...(ASSIST_ENABLED ? [{ title: 'Assist', text: 'Team fight vs the computer: G or a right stick flick calls your partner for one move.' }] : []),
   { title: 'Trap and Element', text: "Trap: some wait, some hunt, some shield. Element: your hero's own power." },
   { title: 'Repeat stuns', text: 'Each extra STUN in a combo is shorter.' },
   { title: 'Cleanse', text: `${CLEANSE_ENDS} Ready in 10 s.` },

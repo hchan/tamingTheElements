@@ -43,7 +43,8 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = tru
   `from`, puts `to` at `from`'s spot, writes SimState.teams TeamField.activeSlot + swapCooldownUntil (TAG_COOLDOWN_TICKS), then
   `tagEntrance` (arcade/tag.ts, 41 lines) casts the free primary entrance attack and emits tagIn.
 - `tagTargets` = living teammates in roster order (so after A->B it lists A first: a DHC needs its own cyclic pick).
-- Assists are dark (arcade/assist.ts `assistCallAllowed`, no SimState field); `duringAssist` stays false until they ship.
+- Assists are live since SIM_VERSION 183; `duringAssist` is true while the team's assistant is on screen (`SimState.assist`,
+  `arcade/delayed-hyper.ts`), so that hero cannot chain.
 
 ## Decisions (owner-delegated, one line each)
 - D1 METER_BAR stays 1000, METER_BARS 3 (METER_MAX 3000): no rescale; Super 1, Snapback 1, Counter Swap 2, Apocalypse full keep their meaning; HUD already draws 3 bars.

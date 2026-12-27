@@ -16,7 +16,7 @@ export const VS_CURSORS_CLASS = 'vsCursors';
 
 /** The part of the picker state the renderers read. */
 export interface RenderView {
-  readonly o: { readonly sides: readonly [readonly string[], readonly string[]]; readonly rowId?: (name: string) => string; readonly difficulty?: (side: SideIx) => number };
+  readonly o: { readonly sides: readonly [readonly string[], readonly string[]]; readonly rowId?: (name: string) => string; readonly difficulty?: (side: SideIx) => number; readonly assistFields?: readonly string[] };
   readonly teams: readonly [model.Team, model.Team];
   readonly cursor: readonly [number, number];
   readonly aim: SideIx;
@@ -31,9 +31,14 @@ export const sideNameOf = (local: boolean, s: SideIx): string => (local ? `Playe
 
 const SIDES = [0, 1] as const;
 
-export function stackRows(c: RenderView, s: SideIx): StackRow[] {
+/**
+ * The rows of one side's stack. The assist line shows only where a picked variant is read: Player 1's side of a Versus team fight
+ * (`assistFields`, 2 or more heroes), never in 1v1 or local two-player (no assist there, `arcadeSetup`).
+ */
+export function stackRows(c: RenderView, s: SideIx, local = false): StackRow[] {
   const team = c.teams[s];
   const size = Math.max(1, team.slots.length);
+  const assists = s === 0 && c.o.assistFields !== undefined && size > 1 && !local;
   const target = team.ready || c.aim !== s ? -1 : team.slots.findIndex((x) => x === null || !x.mine);
   return c.o.sides[s].map((name, i): StackRow => {
     const id = c.o.rowId?.(name) ?? `roster-${name}`;
@@ -52,8 +57,8 @@ export function stackRows(c: RenderView, s: SideIx): StackRow[] {
         stats: `HP ${String(heroLife(hero, size, c.o.difficulty?.(s) ?? 1))} · Spd ${String(getCharacter(hero).speed)}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
-        assist: assistLabel(hero),
-        assistVariants: assistVariantCount(hero),
+        assist: assists ? assistLabel(hero) : undefined,
+        assistVariants: assists ? assistVariantCount(hero) : 0,
       },
     };
   });

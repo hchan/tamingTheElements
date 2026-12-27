@@ -137,7 +137,7 @@ export class ArcadeTactics {
     private readonly noStillDodge: boolean = ARCADE_AI_HARD_NO_STILL_DODGE_ON,
     /** Hard-only movement pieces switched off, a bitmask (default `ARCADE_AI_HARD_MOVE_OFF`, 0: none; idea hard-ai-spread). */
     private readonly hardMoveOff: number = ARCADE_AI_HARD_MOVE_OFF,
-    /** Whether Normal and Hard call an assist (default `ARCADE_AI_ASSIST_ON`, dark; assist-s12-ai-rules-1223). */
+    /** Whether Normal and Hard call an assist (default `ARCADE_AI_ASSIST_ON`, on since SIM_VERSION 183; assist-s12-ai-rules-1223). */
     private readonly assistCallOn: boolean = ARCADE_AI_ASSIST_ON,
     /** Whether Normal and Hard chain the partner's super after their own (default `ARCADE_AI_HYPER_CHAIN_ON`, dark; ai-hyper-chain-knob-override-1224). */
     private readonly hyperChainOn: boolean = ARCADE_AI_HYPER_CHAIN_ON,

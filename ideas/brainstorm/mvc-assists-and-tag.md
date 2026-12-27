@@ -33,6 +33,6 @@ What exists:
 
 What was never built: cancelling your own move into a tag. A tag is still refused during a dash, a charge, a super and the recovery after a melee attack (`SwapBlock` in `src/core/sim/systems/swap.ts`; the only exception is the counter-swap out of block stun, also switched off).
 
-To pick it up again: the assist measurement and go-live are tracked in [mvc-assist-sim-chain](mvc-assist-sim-chain.md) and are not declined. A tag cancel would need a design, a sim change with a SIM_VERSION bump, goldens and a balance run.
+To pick it up again: the assist measurement and go-live are tracked in [mvc-assist-sim-chain](../done/mvc-assist-sim-chain.md) and are not declined. A tag cancel would need a design, a sim change with a SIM_VERSION bump, goldens and a balance run.
 
 Move this file to ideas/done with the next branch that edits `src/core/data/arcade-assist.ts`.
