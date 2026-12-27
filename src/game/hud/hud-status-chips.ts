@@ -9,7 +9,7 @@ import { BUFF_SLOT, collectBuffs } from './buffs';
 import { CC_BUCKETS, type CcDrState, type CcDrTracker } from './cc-dr-tracker';
 import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips, fitChipFont } from './status-icons';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
-import { dashSegments, type HudCharacter } from './bars';
+import { dashSegments, sideOffset, type HudCharacter } from './bars';
 import { CHIP_BOTTOM, SLIM_H, getChipDrop } from './slim-hud';
 import { HUD_FONT, type HudFlags } from './hud-ctx';
 import { chipRowTop } from './hud-math';
@@ -54,9 +54,10 @@ export class HudStatusChips {
     this.chipTexts = [];
   }
 
-  /** Classic buffs: a row of plus or cross squares in the free column under the health words. */
-  drawLegacyBuffs(gfx: Phaser.GameObjects.Graphics, view: RenderView, c: HudCharacter, x: number): void {
-    for (const b of collectBuffs(view, c.id, x, this.flags.highContrast)) {
+  /** Classic buffs: a row of plus or cross squares in the free column under the health words (as measured). */
+  drawLegacyBuffs(gfx: Phaser.GameObjects.Graphics, view: RenderView, c: HudCharacter, team: number): void {
+    const label = this.deps.label(team);
+    for (const b of collectBuffs(view, c.id, sideOffset(team), this.flags.highContrast, label ? label.y + label.height : 0)) {
       gfx.lineStyle(this.flags.highContrast ? 2 : 1, this.flags.highContrast ? 0xffffff : 0x111111, 1);
       gfx.strokeRect(b.x, b.y, BUFF_SLOT, BUFF_SLOT);
       // Remaining-time fill: the slot drains as the status runs out.
