@@ -47,11 +47,14 @@ export function elapsedFraction(tick: number, startTick: number, expireTick: num
   return clamp01((tick - startTick) / duration);
 }
 
-/** Buff slots left to right below the health bar, one per active status. */
-export function collectBuffs(view: RenderView, id: number, xOffset: number, highContrast = false): BuffSlot[] {
+/**
+ * Buff slots left to right below the health bar, one per active status. `textBottom` is where the hero's words end: they
+ * wrap to several lines in the same column, so the row moves under them instead of covering the health word.
+ */
+export function collectBuffs(view: RenderView, id: number, xOffset: number, highContrast = false, textBottom = 0): BuffSlot[] {
   const out: BuffSlot[] = [];
   const minX = mainBar(xOffset).minX;
-  const y = HUD_HEIGHT - BUFF_PADDING - BUFF_SLOT;
+  const y = Math.max(HUD_HEIGHT - BUFF_PADDING - BUFF_SLOT, Math.ceil(textBottom) + BUFF_PADDING);
   const tick = view.tick;
   view.forEachStatus(id, (st) => {
     const hostile = isHostile(st.id);
