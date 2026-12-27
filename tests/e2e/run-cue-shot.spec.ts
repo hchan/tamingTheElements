@@ -51,8 +51,8 @@ async function stun(page: Page): Promise<void> {
 for (const v of ['normal', 'contrast', 'reduced'] as const) {
   test(`boosted run towards and away, ${v}`, async ({ page }) => {
     // A melee hero runs towards the foe, a ranged one away from it.
-    // High on the floor, clear of the rock patches, which would stop the hero.
-    await demo(page, v, 'boost', 200, 950, 'brazgor', 'fiara', 150);
+    // Between the two rock patches, which would stop the hero.
+    await demo(page, v, 'boost', 580, 1250, 'brazgor', 'fiara');
     await step(page, 3, RIGHT);
     await step(page, 1, RIGHT | RUN);
     await step(page, 18, RIGHT);
