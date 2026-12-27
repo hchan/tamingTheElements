@@ -13,6 +13,12 @@ export const FrameType = {
   roomCreated: 0x21,
   roomJoin: 0x22,
   roomPeer: 0x23,
+  lobbyList: 0x24,
+  lobbyRows: 0x25,
+  roomOpen: 0x26,
+  roomLeave: 0x27,
+  rematchOffer: 0x28,
+  rematchNotice: 0x29,
   matchStart: 0x30,
   setup: 0x31,
   batch: 0x40,
@@ -41,6 +47,7 @@ export const ErrorCode = {
   simMismatch: 0x000a,
   resting: 0x000b,
   internal: 0x000c,
+  noRematch: 0x000f,
 } as const;
 export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
 
@@ -79,5 +86,9 @@ export const REORDER_SKIP_MS = 40;
 export const MATCH_RECORD_TTL_MS = 2 * 60 * 60_000;
 /** A frame whose seq is more than this far ahead of the next expected one is dropped, so one hostile frame cannot poison the stream [choice]. */
 export const REORDER_LEAD_MAX = 512;
+/** WELCOME caps bit 2 (value 4): rematch (spec 4.7). */
+export const REMATCH_CAP_BIT = 4;
+/** A match ended less than this long ago still has a rematch pair (spec 4.7). */
+export const REMATCH_WINDOW_MS = 60_000;
 /** Max players waiting in the quick-match queue; a join beyond it is ERROR busy [choice]. */
 export const MAX_QUEUE = 2000;
