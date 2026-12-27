@@ -35,5 +35,7 @@ Tests: `tests/repo/help-new-moves-texts.test.ts` (numbers against core), `src/ui
 
 Counter swap is not live (`COUNTER_SWAP_ENABLED` is false), so no text mentions it. No rule looked like a bug.
 
-Still not written in the game: the Settings key screen does not say that binding G stops the keyboard Assist call; the
+The key screen now says that binding G stops the keyboard Assist call (`src/ui/screens/key-bindings.dom.test.ts`).
+
+Still not written in the game: the
 last-10-seconds Super is only hinted at ("late on"), without its damage or hold time.
