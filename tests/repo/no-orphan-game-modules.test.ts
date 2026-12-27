@@ -69,6 +69,8 @@ const ALLOWED: Record<string, string> = {
     'test helper (kit/rig), imported only by tests by design',
   'src/game/app/replay-viewer-mocks-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/online-new-moves-kit.ts':
+    'test helper (kit/rig): two Online peers over a bad link, imported only by tests by design',
   'src/game/fx/cc-view-painters-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/game/fx/trap-paint-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
@@ -84,8 +86,6 @@ const ALLOWED: Record<string, string> = {
   'src/game/fx/record-gfx-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/fx/terrain-view-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/hud/action-bar-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
-  'src/game/hud/assist-slot.ts':
-    'deliberate helper with no importer yet: assist action-bar slot model, a later slice wires it into the action bar',
   'src/game/input/key-input-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/platform/memory-store-kit.ts':
     'test helper (kit/rig), imported only by tests by design',

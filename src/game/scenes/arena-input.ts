@@ -3,6 +3,7 @@ import { benchRows, flagsFromBits, World, type ArenaCheat, type RenderView, type
 import { Announcer, MATCH_START, MATCH_START_ONLINE, announcerOptionsFor, createLiveRegion, withHistory } from '../a11y/announcer';
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { ActionBarView } from '../hud/action-bar-view';
+import { ASSIST_OWNER_KEY, type AssistOwner } from '../hud/assist-owner';
 import { labelsFromBindings, shortLabels, type KeyLabels } from '../hud/action-bar';
 import { screenBox } from '../hud/screen-box';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from '../platform/input/pad-select';
@@ -82,6 +83,16 @@ function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, held: Reado
   return () => { window.removeEventListener('gamepaddisconnected', lost); };
 }
 
+/** Assist (G, right-stick flick) only when the match was built with yAssist (the launcher sets it only while ASSIST_ENABLED). */
+const assistOn = ({ arcade, world }: ArenaInputContext): boolean => arcade && flagsFromBits(world.state.world[World.flags] ?? 0).yAssist;
+
+/** Tells the HUD which team is the live player's, so their assist chip names the keys their agent reads; returns the remover. */
+function nameAssistKeys({ scene, side }: ArenaInputContext, keyboard: KeyboardAgent): () => void {
+  const owner: AssistOwner = { team: side ?? 0, bindings: () => keyboard.currentBindings() };
+  scene.registry.set(ASSIST_OWNER_KEY, owner);
+  return () => { scene.registry.remove(ASSIST_OWNER_KEY); };
+}
+
 /** Player 1's keyboard and pad; pause, mute and cheats route through the context. */
 function createPlayerOne(ctx: ArenaInputContext, pads: FightPads, dialog: PauseDialog): KeyboardAgent {
   const { launch, view, arcade } = ctx;
@@ -93,8 +104,7 @@ function createPlayerOne(ctx: ArenaInputContext, pads: FightPads, dialog: PauseD
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
-    // Assist (G, right-stick flick) only when the match was built with yAssist (the launcher sets it only while ASSIST_ENABLED).
-    assist: arcade && flagsFromBits(ctx.world.state.world[World.flags] ?? 0).yAssist,
+    assist: assistOn(ctx),
     tabRun: true, // bare Tab on the page or canvas is Run (Player 1 only; docs/ACCESSIBILITY.md)
     // A swap sent on a tick where the game clock stood still (hit-stop, KO slow motion) is sent again on the next one.
     clock: () => view.actionBar(ctx.side ?? 0)?.tick ?? 0,
@@ -196,6 +206,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   }
   const actionBar = createActionBar(ctx, keyboard);
   const actionBar2 = second ? createActionBar2(ctx) : undefined;
+  if (assistOn(ctx)) cleanups.push(nameAssistKeys(ctx, keyboard));
   cleanups.push(keyboard.attach(counted(window)));
   return { keyboard, second, actionBar, actionBar2, pauseDialog, announcer };
 }

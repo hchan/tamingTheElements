@@ -15,6 +15,8 @@ type EventFeed = (events: readonly SimEvent[]) => void;
 export interface LazyViewDeps {
   scene: Phaser.Scene;
   view: RenderView;
+  /** `view` with a called assist partner on screen (views/assist-stage.ts); the pose layer draws from it. */
+  stageView: RenderView;
   /** Arcade HUD model of this match (undefined in Classic). */
   hud: ArcadeHudModel | undefined;
   pool: EntityViewPool<CharacterView>;
@@ -124,6 +126,6 @@ export function mountLazyViews(d: LazyViewDeps): void {
   });
   // The pose layer (lazy chunk): smooth walking, leans, Arcade poses, projectile easing (docs/ARCHITECTURE.md).
   optional(import('../views/pose-layer'), (m) => {
-    if (d.viewCurrent()) d.setPoses(m.mountPoseLayer(scene, view, pool, projPool, getPrefs));
+    if (d.viewCurrent()) d.setPoses(m.mountPoseLayer(scene, d.stageView, pool, projPool, getPrefs));
   });
 }

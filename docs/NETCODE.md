@@ -18,6 +18,8 @@ Groundwork for player-vs-player. The pure protocol lives in `src/core/net/`, is 
 - Bots/agents may run on a peer's own copy of the shared world: `SimState` is mutated only by `step`, and an agent keeps its random stream (`AgentRng`, `seedSfc32(seed, 'ai.p1' | 'ai.p2')`) and memory to itself, so consulting it never changes the hash. Only the commands it returns travel. `src/testing/net/lockstep.test.ts` plays a live bot on one peer and checks every checkpoint.
 - Wire format: `src/core/net/packet.ts` (`match u8, flags u8, ack u32, firstTick u32, n u8, n*u32 inputs, m u8, m*(tick u32, hash u32)`), about 20 bytes in steady state.
 
+When a session raises its input delay after stalls (`raiseInputDelay`), the ticks it adds hold what the previous tick held and the player still holds, tags apart, and travel to the peer as ordinary inputs. An added tick therefore never presses a button, and never releases one that is still down.
+
 ## Rollback (the online default, `LockstepOptions.rollbackWindow`)
 
 Lockstep hides latency only through input delay. With `rollbackWindow > 0` (the session default is 0 = plain lockstep; the Arena uses 8 (was 6; owner auto-approve 2026-11-26, see below) unless `?ff=lockstep` in a dev/test build) the session predicts a missing remote input (repeats the last remote command), steps ahead, and when the real input differs restores the snapshot of that tick and re-simulates to the present.

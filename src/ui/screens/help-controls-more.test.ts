@@ -89,7 +89,7 @@ describe('help controls (more)', () => {
       ]);
       expect(s[0]?.rows).toEqual(player1Rows(DEFAULT_BINDINGS));
       expect(s[1]?.rows).toBe(P2_KEYS);
-      expect(s[2]?.rows).toEqual(gamepadRows({}, false));
+      expect(s[2]?.rows).toEqual(gamepadRows({}));
       expect(s[3]?.rows).toBe(SYSTEM_ROWS);
       expect(s[4]?.rows).toBe(magic ? MAGIC_ROWS : undefined);
     }
@@ -128,7 +128,7 @@ describe('help gamepad rows (more)', () => {
       'Bench Heal=With a partner, hold Down and press Element',
       'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
-      'Tag 2=Left bumper while the right stick is held to any side (not against the computer)',
+      'Tag 2=Left bumper while the right stick is held to any side',
       'Run Away / Run Towards=Home (the guide button)',
       'Pause=Start',
     ]);
