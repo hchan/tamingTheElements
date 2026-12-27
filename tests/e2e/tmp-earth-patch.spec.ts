@@ -29,8 +29,8 @@ async function run(page: Page, name: string, hero: string, stage: number, old: b
   const t = await page.evaluate<{ stage: number; rects: readonly number[] }>('window.__TTE__.arena.terrain()');
   expect(t.stage).toBe(stage);
   console.log(`${name} rects ${JSON.stringify(t.rects)}`);
-  // Both fighters far to the sides, so the camera shows the whole arena and no patch is covered.
-  await page.evaluate('(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 260, 360, 0); a.place(foe.id, 1680, 360, 4); })()');
+  // Both fighters low and far to the sides, so the camera shows the whole arena and no patch or gem is covered.
+  await page.evaluate('(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 260, 640, 0); a.place(foe.id, 1680, 640, 4); })()');
   await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
   await shoot(page, `${name}-open`);
   // The hero standing on the first patch, so the fighter can be judged against it.

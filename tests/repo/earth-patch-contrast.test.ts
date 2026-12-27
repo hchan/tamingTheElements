@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { drawGem, GEM_ELEMENTS } from '../../src/game/fx/gem-shapes';
 import { canvasOf, rasterize, type Canvas } from '../../src/game/fx/raster-gfx-testkit';
 import { recordGfx } from '../../src/game/fx/record-gfx-testkit';
 import { drawPad } from '../../src/game/fx/terrain-pad';
@@ -14,6 +15,8 @@ import { repoRoot as ROOT } from './helpers/repo-root';
  * vanished into the earth floor although the sim treats the patch as a full rock (idea earth-floor-patches-hard-to-see-1227).
  * This paints the real drawing calls over the real floor pixels and counts the pixels that differ from the bare floor under
  * them by a WCAG luminance ratio of at least 1.3. The old art measured 1-2 % on the edge band and 2-4 % on the whole patch.
+ * In play the earth floor is lit far brighter than the painted atlas, so both are measured: the atlas pixels, and the flat colour
+ * sampled from a real 1280x720 game picture. The same applies to the earth element gem, a square pickup of the same tan.
  * The patch colours, floor veils and layer depth are pinned in src/game/fx/terrain-props.test.ts (their modules need DOM types).
  */
 const FLOOR_W = 1920;
@@ -24,14 +27,20 @@ const FLOOR_Y = 184;
 const EDGE = 18;
 const SEEN = 1.3;
 
-/** Three patch rects on the start spots, as seen in a real earth fight. */
+/** Patch rects seen in real earth fights: three on the start spots, then two elsewhere (boulders). */
 const RECTS = [[408, 344, 120, 160], [890, 350, 140, 140], [1392, 332, 120, 160]] as const;
+const FIELD_RECTS = [[193, 419, 160, 80], [1567, 341, 160, 80]] as const;
+/** The lit earth floor as a player sees it (mean RGB round the middle of a real game picture, 2026-12-27). */
+const LIT_FLOOR = [178, 142, 83] as const;
+const litFloor = (): readonly number[] => LIT_FLOOR;
+type Pixels = (x: number, y: number) => readonly number[];
+const FLOORS: readonly (readonly [string, Pixels])[] = [['painted', earthFloorAt], ['lit', litFloor]];
 
 const atlas = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
-const earthFloor = (x: number, y: number): number[] => {
+function earthFloorAt(x: number, y: number): number[] {
   const k = ((EARTH_ROW * FLOOR_H + y - FLOOR_Y) * FLOOR_W + x) * 4;
   return [atlas.rgba[k] ?? 0, atlas.rgba[k + 1] ?? 0, atlas.rgba[k + 2] ?? 0];
-};
+}
 
 const lumAt = (c: Canvas, p: number): number => lum(c.rgb[p * 3] ?? 0, c.rgb[p * 3 + 1] ?? 0, c.rgb[p * 3 + 2] ?? 0);
 
@@ -41,10 +50,10 @@ const paintRock = (x: number, y: number, w: number, h: number, i: number, highCo
   return r.calls;
 };
 
-function measure(rect: readonly [number, number, number, number], i: number): { edge: number; all: number; floorLum: number; artLum: number } {
+function measure(rect: readonly [number, number, number, number], i: number, pixels: Pixels): { edge: number; all: number; floorLum: number; artLum: number } {
   const [x, y, w, h] = rect;
-  const floor = canvasOf(x, y, w, h, earthFloor);
-  const art = rasterize(canvasOf(x, y, w, h, earthFloor), paintRock(x, y, w, h, i));
+  const floor = canvasOf(x, y, w, h, pixels);
+  const art = rasterize(canvasOf(x, y, w, h, pixels), paintRock(x, y, w, h, i));
   let edge = 0;
   let edgeSeen = 0;
   let allSeen = 0;
@@ -67,16 +76,25 @@ function measure(rect: readonly [number, number, number, number], i: number): { 
   return { edge: edgeSeen / edge, all: allSeen / (w * h), floorLum: floorLum / (w * h), artLum: artLum / (w * h) };
 }
 
-describe('earth rock patch on a start spot reads against the earth floor', () => {
-  it.each(RECTS.map((rect, i) => ({ rect, i })))('patch $i: edge and body stand out, and the ground gets no brighter', ({ rect, i }) => {
+describe.each(FLOORS)('earth rock patches read against the %s earth floor', (_name, pixels) => {
+  it.each(RECTS.map((rect, i) => ({ rect, i })))('start spot patch $i: edge and body stand out, and the ground gets no brighter', ({ rect, i }) => {
     expect(overlapsSpawn(rect[0], rect[1], rect[2], rect[3])).toBe(true);
-    const m = measure(rect, i);
+    const m = measure(rect, i, pixels);
     expect(m.edge).toBeGreaterThanOrEqual(0.4);
     expect(m.all).toBeGreaterThanOrEqual(0.55);
     // Darker on the whole than the bare floor, so a fighter standing on it loses no contrast.
     expect(m.artLum).toBeLessThan(m.floorLum);
   });
 
+  it.each(FIELD_RECTS.map((rect, i) => ({ rect, i: i + 1 })))('boulder patch $i: edge and body stand out', ({ rect, i }) => {
+    expect(overlapsSpawn(rect[0], rect[1], rect[2], rect[3])).toBe(false);
+    const m = measure(rect, i, pixels);
+    expect(m.edge).toBeGreaterThanOrEqual(0.4);
+    expect(m.all).toBeGreaterThanOrEqual(0.55);
+  });
+});
+
+describe('earth rock patch drawing', () => {
   it('stays muted, has no thick or boxed outline, and lies flat inside its footprint', () => {
     const [x, y, w, h] = RECTS[0];
     const calls = paintRock(x, y, w, h, 0);
@@ -112,6 +130,38 @@ describe('earth rock patch on a start spot reads against the earth floor', () =>
   });
 });
 
+/** Share of the gem's square (side 1.6 x radius 32, as gem-view.ts draws it) that differs from the floor by the ratio above. */
+function gemSeen(pixels: Pixels, tick: number, reducedMotion: boolean): number {
+  const side = 52;
+  const box = [934, 500] as const;
+  const floor = canvasOf(box[0], box[1], side, side, pixels);
+  const r = recordGfx();
+  drawGem(r.gfx, 'earth', box[0] + side / 2, box[1] + side / 2, 32, tick, reducedMotion);
+  const art = rasterize(canvasOf(box[0], box[1], side, side, pixels), r.calls);
+  let seen = 0;
+  for (let p = 0; p < side * side; p++) if (ratio(lumAt(art, p), lumAt(floor, p)) >= SEEN) seen++;
+  return seen / (side * side);
+}
+
+describe('earth element gem', () => {
+  it.each([[0, false], [60, false], [0, true]] as const)('stands out on the lit floor at tick %i (reduced motion %s)', (tick, reduced) => {
+    expect(gemSeen(litFloor, tick, reduced)).toBeGreaterThanOrEqual(0.8);
+  });
+
+  /** sha256 (first 16 hex) of the drawing calls, taken before the earth gem was redrawn. */
+  it('leaves the fire, water and air gems as they were', () => {
+    const hashes = GEM_ELEMENTS.filter((e) => e !== 'earth').map((element) => {
+      const r = recordGfx();
+      drawGem(r.gfx, element, 400, 300, 32, 30, false);
+      return [element, hashOf(r.calls)];
+    });
+    expect(hashes).toEqual([['fire', 'c82fcf727b84c53e'], ['air', '84e22b8a1312cd69'], ['water', '5b883bce65c7dc66']]);
+  });
+});
+
+const hashOf = (calls: readonly unknown[]): string =>
+  createHash('sha256').update(JSON.stringify(calls, (_k, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))).digest('hex').slice(0, 16);
+
 describe('fire, water and air floor art is unchanged', () => {
   /** sha256 (first 16 hex) of the drawing calls, numbers rounded to 2 decimals; taken before the earth patch was redrawn. */
   it.each([
@@ -121,8 +171,7 @@ describe('fire, water and air floor art is unchanged', () => {
   ] as const)('pad of stage %i (high contrast %s)', (stage, highContrast, hash) => {
     const r = recordGfx();
     drawPad(r.gfx, stage, 400, 300, 140, 120, 1, highContrast);
-    const json = JSON.stringify(r.calls, (_k, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v));
-    expect(createHash('sha256').update(json).digest('hex').slice(0, 16)).toBe(hash);
+    expect(hashOf(r.calls)).toBe(hash);
   });
 
 });
