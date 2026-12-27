@@ -8,7 +8,7 @@ size: S
 
 # Counter-swap measured again in 2v2: GO
 
-Follow-up of [mvc-variable-counter](../brainstorm/mvc-variable-counter.md): the 2026-12-23 measure was NO-GO on a small sample (2v2 ishimi -5.4 pp).
+Follow-up of [mvc-variable-counter](mvc-variable-counter.md): the 2026-12-23 measure was NO-GO on a small sample (2v2 ishimi -5.4 pp).
 
 ## Outcome
 

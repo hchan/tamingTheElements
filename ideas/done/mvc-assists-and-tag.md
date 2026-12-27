@@ -1,7 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
-sim: yes (assist call state, AI; SIM_VERSION bump) | size: large | blocked-by: declined 2026-12-24 (the file stays here because src/core/data/arcade-assist.ts:2 cites this path)
+sim: yes (assist call state, AI; SIM_VERSION bump) | size: large | blocked-by: declined 2026-12-24
 priority: medium
 ---
 
@@ -35,4 +35,4 @@ What was never built: cancelling your own move into a tag. A tag is still refuse
 
 To pick it up again: the assist measurement and go-live are tracked in [mvc-assist-sim-chain](../done/mvc-assist-sim-chain.md) and are not declined. A tag cancel would need a design, a sim change with a SIM_VERSION bump, goldens and a balance run.
 
-Move this file to ideas/done with the next branch that edits `src/core/data/arcade-assist.ts`.
+Update 2026-12-27: the assist call went live at SIM_VERSION 183 in team fights against the computer ([assist-golive-1227 closed mvc-assist-sim-chain](../done/mvc-assist-sim-chain.md)). The tag cancel is what stays declined.

@@ -11,7 +11,7 @@ import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, hudText, poseCall, publishCallRect, type Flash, type HudBox } from './tag-view-draw';
 import { styleCombatText } from './combat-text';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
-import { arcadeHeroScale } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { onSceneEnd } from '../views/scene-end';
 import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { TAG_CALL_EVENT } from '../platform/battle-window-events';
@@ -240,7 +240,7 @@ function trackCall(arena: Phaser.Scene, view: RenderView, call: Phaser.GameObjec
   let callAt = at0;
   view.forEachCharacter((c) => {
     if (c.id !== callAt.id) return;
-    callAt = { id: c.id, x: c.x + c.w / 2, y: c.y - c.h * (arcadeHeroScale(c.h) - 1) };
+    callAt = { id: c.id, x: c.x + c.w / 2, y: c.y - c.h * (arcadeBodyScale(c.sprite, c.h) - 1) };
   });
   const cam = (arena.cameras as Phaser.Cameras.Scene2D.CameraManager | undefined)?.main;
   if (!cam) return { at: callAt };
