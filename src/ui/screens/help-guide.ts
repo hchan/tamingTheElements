@@ -133,7 +133,7 @@ export const ARENA_HAZARD_INTRO: readonly string[] = [
 ];
 export const ARENA_HAZARDS: readonly string[] = [
   'LAVA (fire): after 1 second a lane bursts and takes 4% of max health.',
-  'TIDE (water): after 1 second both fighters are pushed one way for 3 seconds.',
+  'RIPTIDE (water): after 1 second both fighters are pushed one way for 3 seconds.',
   'ROCKFALL (earth): after 2 seconds rocks hit where a fighter stood and take 5% of max health.',
   'GUST (air): after 1 second a wind band pushes for 2 seconds, harder on a dash or knockback.',
 ];

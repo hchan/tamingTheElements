@@ -1,21 +1,26 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  HAZARD_ACTIVE_TICKS, HAZARD_DAMAGE_PM, HAZARD_FIRST_TICKS, HAZARD_JITTER_TICKS, HAZARD_PERIOD_TICKS, hazardWarnTicks,
+  HAZARD_ACTIVE_TICKS, HAZARD_DAMAGE_PM, HAZARD_FIRST_TICKS, HAZARD_JITTER_TICKS, HAZARD_PERIOD_TICKS, hazardWarnTicks, OtKind,
 } from '../../src/core/data/arcade';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { Cmd } from '../../src/core/sim/commands';
-import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
+import { EventSink, SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { EntityFlag, ARCADE_WORLD_BASE, ArcadeW, HAZARD_BASE, HazardF } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
+import { LIGHT_CYCLE_ENABLED } from '../../src/core/sim/systems/arcade/light-cycle';
+import { LUMINANCE_SIM_ON } from '../../src/core/sim/systems/arcade/luminance';
+import { applyOt } from '../../src/core/sim/systems/arcade/over-time';
 import { chargedWeather, skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
+import { run, terrain } from '../../src/core/sim/systems/arcade/terrain-testkit';
+import { hasStatus, StatusId } from '../../src/core/sim/systems/status';
 import type { SimWorld } from '../../src/core/sim/world';
 import { SIM_VERSION } from '../../src/core/version';
 import { ARENA_HAZARD_INTRO, ARENA_HAZARD_SAFETY, ARENA_HAZARDS, ARENA_WEATHER_TURNS } from '../../src/ui/screens/help-guide';
 
-// Help tells players about the stage hazards and about a cast Weather turning the arena. The words and numbers are
+// Help, the Practice lessons and the Guide tell players about the stage hazards and about a cast Weather turning the arena. The words and numbers are
 // written out in the ui layer, so they are pinned here to the chip words, the hazard data and what a match does.
 const FIRE = 1;
 const WATER = 2;
@@ -27,11 +32,11 @@ const STAGE = ARCADE_WORLD_BASE + ArcadeW.stage;
 const seconds = (ticks: number): string => `${String(ticks / 50)} second${ticks === 50 ? '' : 's'}`;
 const lineOf = (word: string): string => ARENA_HAZARDS.find((l) => l.startsWith(word)) ?? '';
 
-/** Player 1 (Fiara) against Pax in the fight, on a bare stage of `stage`. */
-function duel(stage: number): SimWorld {
+/** Player 1 (`hero`, Fiara unless said) against Pax in the fight, on a bare stage of `stage`. */
+function duel(stage: number, hero = 'fiara'): SimWorld {
   const w = skipIntro(createMatch({
     simVersion: SIM_VERSION, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true, withWeather: true },
-    chapter: 1, difficulty: 1, p1: [{ character: characterId('fiara'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
+    chapter: 1, difficulty: 1, p1: [{ character: characterId(hero), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
   }));
   w.state.arcade[STAGE] = stage;
   w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.patchCount] = 0;
@@ -69,9 +74,9 @@ describe('Help on stage hazards', () => {
   it('gives the times and damage of the hazard data', () => {
     expect(ARENA_HAZARD_INTRO.join(' ')).toContain(`about ${seconds(HAZARD_FIRST_TICKS)} into a round`);
     expect(ARENA_HAZARD_INTRO.join(' ')).toContain(`every ${String(HAZARD_PERIOD_TICKS / 50)} to ${seconds(Math.round((HAZARD_PERIOD_TICKS + HAZARD_JITTER_TICKS) / 50) * 50)}`);
-    const words: readonly [string, number][] = [['LAVA', FIRE], ['TIDE', WATER], ['ROCKFALL', EARTH], ['GUST', AIR]];
+    const words: readonly [string, number][] = [['LAVA', FIRE], ['RIPTIDE', WATER], ['ROCKFALL', EARTH], ['GUST', AIR]];
     for (const [word, kind] of words) expect(lineOf(word)).toContain(`after ${seconds(hazardWarnTicks(kind))}`);
-    expect(lineOf('TIDE')).toContain(`for ${seconds(HAZARD_ACTIVE_TICKS[WATER] ?? 0)}`);
+    expect(lineOf('RIPTIDE')).toContain(`for ${seconds(HAZARD_ACTIVE_TICKS[WATER] ?? 0)}`);
     expect(lineOf('GUST')).toContain(`for ${seconds(HAZARD_ACTIVE_TICKS[AIR] ?? 0)}`);
     expect(lineOf('LAVA')).toContain(`${String((HAZARD_DAMAGE_PM[FIRE] ?? 0) / 10)}% of max health`);
     expect(lineOf('ROCKFALL')).toContain(`${String((HAZARD_DAMAGE_PM[EARTH] ?? 0) / 10)}% of max health`);
@@ -97,5 +102,26 @@ describe('Help on a cast Weather turning the arena', () => {
     for (let t = 0; t < 700; t++) step(w, [0, 0]);
     expect(w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.weather]).toBe(0);
     expect(w.state.arcade[STAGE]).toBe(element || start);
+  });
+});
+
+describe('the facts the Practice lessons and the Guide state', () => {
+  it('a water patch puts out burning (lesson 9 says so; tutorial-steps.test.ts pins the words)', () => {
+    const burningAfter = (patchX: number): boolean => {
+      const w = duel(WATER, 'curomo');
+      w.state.x[0] = 300;
+      w.state.y[0] = 300;
+      terrain(w, WATER, [[patchX, 260, 160, 160]]);
+      expect(applyOt(w, new EventSink(0), 1, 0, OtKind.burning)).toBe(true);
+      run(w, 50);
+      return hasStatus(w.state, 0, StatusId.burning);
+    };
+    expect(burningAfter(260)).toBe(false);
+    expect(burningAfter(700)).toBe(true);
+  });
+
+  it('no light or dark rule is live, so the Guide may call the DAY / NIGHT badge scenery', () => {
+    // Turning either rule on must rewrite SKY_LIGHT_LINE (guide-data.ts).
+    expect([LUMINANCE_SIM_ON, LIGHT_CYCLE_ENABLED]).toEqual([false, false]);
   });
 });
