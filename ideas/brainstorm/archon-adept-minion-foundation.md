@@ -14,18 +14,23 @@ Live since 2026-12-27 (SIM_VERSION 184) for Wispera's Mote Swarm; every other he
 
 ## OPEN
 
+The player line and the design tables name the first two as they are.
+
 - Tidal Wave does no damage to a minion (needs a once-per-minion mark).
 - The Ember Flutter burst does no damage to a minion.
-- Snag does not hold a minion (T2, owner choice).
 
 Board-form summoning is not part of this idea; it stays in epic AR-2.
 
 ## Settled 2026-12-24
 
-One-off tithe with no upkeep drain; hero-to-row map (`MINION_HERO_ROWS`); live minions stay on their own trap kinds; a benched owner's minion stays until expiry, KO or round reset; the name is Mote Swarm.
+One-off tithe with no upkeep drain; hero-to-row map (`MINION_HERO_ROWS`); live minions stay on their own trap kinds; a benched owner's minion stays until expiry, KO or round reset; the name is Mote Swarm. Snag does not hold a minion: kept as designed (2026-12-27).
 
 ## Progress 2026-12-27 (go-live)
 
 `MINIONS_ENABLED` and `ARCADE_AI_STRIKE_MINION_ON` are on, SIM_VERSION 184. Measured first with 64 seeds: biggest move 0.8 pp in 1v1 and 1.7 pp in 2v2 (Curomo +1.7, Umbrel -1.5, Wispera -1.0), limit 5.0, no timeouts in 2v2. No golden fixture has Wispera in it, so all 17 changed only in the simVersion header. Tests: `src/core/sim/systems/arcade/trap-minion.test.ts`, `src/core/agents/scripted-ai/arcade-kit-usage.test.ts`, `tests/repo/minion-foundation-dark.test.ts`.
+
+The 8-seed 2v2 baseline moved Umbrel -9.8, Cyclonius -6.0 and Hyalia -6.0; that is sample noise, not balance. The team-bot rock fix recorded with it
+(`team-ai-walks-into-rock-1227`) was measured on 64 seeds (17,664 matches): biggest move 1.4 pp, Cyclonius 43.3 to 43.3, Hyalia 52.1 to 50.7. The baseline
+commit's message says the fix has no 64-seed measurement; that is out of date.
 
 This idea stays open only for the list above.
