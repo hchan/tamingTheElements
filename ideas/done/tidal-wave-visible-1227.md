@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: medium
 class: visual
@@ -32,3 +32,12 @@ Curomo's super hits for 120s but no wave can be made out.
 - `src/game/fx/super-area.test.ts`
 - `src/game/fx/super-area-view.test.ts`
 - `src/game/fx/tide-crest.test.ts`
+
+## Outcome
+
+- The wall and a ragged foam crest are drawn over the cut-in until the wave hits. From the hit on the wall is under the fighters and damage numbers, and the spent wave rolls on for 24 game ticks, fading. The sim is unchanged.
+- The spent part has no hit area (the sim has freed the wave). The rim and the high-contrast outline are drawn only while it can hurt.
+- Beam, vortex and quake do not share the cause (they are not freed on contact), so they are unchanged.
+- Tests: `src/game/fx/super-area.test.ts`, `src/game/fx/super-area-view.test.ts`, `src/game/fx/tide-crest.test.ts`.
+- Real-game picture (local, not committed): `.scratch/remote-e2e/20261227-224749-short-46ccde/fetch/.scratch/shots/tide-plain-right-2mid.png` (the other directions, frames and the high-contrast set are beside it).
+- Not checked: the other tide heroes (morblass, ishimi, nykra, glimmaw, abyssor) in a real game, and how the motion feels at full speed.
