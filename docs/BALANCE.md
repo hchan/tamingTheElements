@@ -41,7 +41,7 @@ Baseline parameters (`FULL_PARAMS` in `tools/sim/balance.ts`): 66 pairings x 16 
 corepack pnpm balance:pc -- --ruleset arcade --team-size 3 --roster released --seeds-3v3 64 --chunk-seeds auto
 ```
 
-Run it from a committed HEAD. It plays the same line-ups and match seeds as `pnpm sim:match --tournament --ruleset arcade --team-size 3 --roster released --seeds 64` (276 pairings, 1472 games per hero at 64 seeds), split into PC jobs and merged into one per-hero table. `--seeds-3v3` defaults to 8 (as `--seeds-2v2`); `--seed`, `--chunk-seeds`, `--sec-per-match` and `--allow-seed-mismatch` work as for 2v2. `--roster released` is optional: it is the default set.
+Run it from a committed HEAD. It plays the same line-ups and match seeds as `pnpm sim:match --tournament --ruleset arcade --team-size 3 --roster released --seeds 64` (276 pairings, 1472 games per hero at 64 seeds), split into PC jobs and merged into one per-hero table. At 0.61 to 0.63 s per match (PC, measured 2026-12-27) 64 seeds are about 3 hours of match time in 13 jobs, plus queue waits; a job that is not done 60 minutes after submit is cancelled, and the same command resumes. `--seeds-3v3` defaults to 8 (as `--seeds-2v2`); `--seed`, `--chunk-seeds`, `--sec-per-match` and `--allow-seed-mismatch` work as for 2v2. `--roster released` is optional: it is the default set.
 
 No 3v3 baseline is recorded, so the run prints the win rates alone, compares nothing, writes no baseline and exits 0. Exit 1 means drift only when a baseline exists (otherwise it can still be a failed or timed-out chunk, which the output names). The report is under `.scratch/balance/chunks/`, its path is printed, and its `current` block holds the win rates.
 

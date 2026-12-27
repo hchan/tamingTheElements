@@ -19,10 +19,10 @@ export const TARGET_SEC = Math.floor(LIMIT_SEC * 0.6);
  * Measured seconds per match, the slow end of what the repo records (there is no 2v2 PC timing, so this is an estimate):
  * 1v1: PC, `--ruleset arcade --seeds 4` = 1104 matches in 289 s from submit to result (ideas/done/balance-on-pc-1223.md).
  * 2v2: Mac under load, 17664 matches in up to 110 min (ideas/done/echo-chime-retune-sweep-2026-12-12.md; idle Mac 65 min).
- * 3v3: no PC timing recorded; set well above the Mac's 75 min for 17664 matches, as its matches run longest.
+ * 3v3: PC, 2026-12-27, two one-seed chunks of 276 matches took 168 and 174 s of match time (`--seeds-3v3 2`).
  * Classic has no recorded timing and takes the 1v1 (arcade) rate, far too high for it: give it --sec-per-match or auto.
  */
-export const REFERENCE_SEC_PER_MATCH = { solo: 289 / 1104, team: (110 * 60) / 17664, team3: 0.6 } as const;
+export const REFERENCE_SEC_PER_MATCH = { solo: 289 / 1104, team: (110 * 60) / 17664, team3: 174 / 276 } as const;
 
 export interface Range { readonly from: number; readonly count: number }
 
