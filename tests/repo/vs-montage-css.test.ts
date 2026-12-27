@@ -11,7 +11,8 @@ describe('vs-montage.css', () => {
     const css = readFileSync(join(root, 'src/ui/styles/vs-montage.css'), 'utf8');
     for (const k of ['backdrop', 'reveal', 'intro']) expect(css).toContain(`montage-step-${k}`);
     for (const a of ['data-montage-element', 'data-montage-side']) expect(css).toContain(a);
-    expect(css).toContain('prefers-reduced-motion: no-preference');
+    // Motion is stopped by the shared `html[data-reduce-motion]` rule (css-reduced-motion.test.ts), which follows the saved choice.
+    expect(css).toContain('animation: montageFade');
   });
 });
 

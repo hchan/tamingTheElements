@@ -136,6 +136,28 @@
     line-height: 1.25;
     padding: 0.3em 0.7em;
   }
+  /* 640x360 at Smallest: the arena is 400x225, so Got it shares the heading's row or the heading is cut off at the top. It sits next to the
+     heading, not at the right: the fullscreen toggle covers that corner. */
+  .firstRunHint:not(.firstRunWait) {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    column-gap: 0.8em;
+    align-items: center;
+  }
+  .firstRunHint h2 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint p {
+    grid-column: 1 / -1;
+    margin: 0.1em 0;
+  }
+  .firstRunHint .firstRunDone {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
 }
 /* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up), so the card goes above both. */
 .firstRunHint.firstRunTwo:not(.firstRunWait) {
@@ -184,12 +206,4 @@
   font-weight: bold;
   border-left: 3px solid #ffd54a;
   padding-left: 4px;
-}
-
-
-/* OS reduced motion: the first-run card appears and fades without the opacity transition (the Settings switch is handled globally). */
-@media (prefers-reduced-motion: reduce) {
-  .firstRunHint {
-    transition: none;
-  }
 }
