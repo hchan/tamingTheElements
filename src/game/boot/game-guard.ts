@@ -75,21 +75,47 @@ function graphicsNotice(): HTMLElement {
   return box;
 }
 
+/**
+ * While the notice covers the screen no key reaches what is under it (the fight, or a pause dialog nobody can see, which
+ * would hold Tab inside itself). Tab walks the notice's own two controls; browser shortcuts are left alone.
+ */
+function noticeKeys(box: HTMLElement): () => void {
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.stopPropagation();
+    const own = [...box.querySelectorAll<HTMLElement>('button, a')];
+    const at = own.indexOf(document.activeElement as HTMLElement);
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      own[(at + 1) % own.length]?.focus();
+    } else if (at < 0 && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault(); // a button under the cover may still have the focus
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  return () => { window.removeEventListener('keydown', onKey, true); };
+}
+
 export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptions): GameGuard {
   const frame = game.step.bind(game);
   let broken = false;
   let gone = false;
   let notice: HTMLElement | undefined;
+  let freeKeys: (() => void) | undefined;
   let endLoading = opts.loading ? loadingExit(host) : undefined;
 
   const loaded = (): void => {
     endLoading?.();
     endLoading = undefined;
   };
-  const clear = (): void => {
-    loaded();
+  const dropNotice = (): void => {
+    freeKeys?.();
     notice?.remove();
     notice = undefined;
+  };
+  const clear = (): void => {
+    loaded();
+    dropNotice();
   };
 
   const fail = (e: unknown): void => {
@@ -137,15 +163,12 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
     if (gone || broken || notice || game.pendingDestroy) return;
     notice = graphicsNotice();
     host.append(notice);
-  };
-  const onRestored = (): void => {
-    notice?.remove();
-    notice = undefined;
+    freeKeys = noticeKeys(notice);
   };
   // Phaser added its own listeners first (they rebuild the textures), so these run after them.
   game.events.once('ready', () => {
     game.canvas?.addEventListener('webglcontextlost', onLost);
-    game.canvas?.addEventListener('webglcontextrestored', onRestored);
+    game.canvas?.addEventListener('webglcontextrestored', dropNotice);
   });
   game.events.once('destroy', () => {
     gone = true;

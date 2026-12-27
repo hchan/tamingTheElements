@@ -175,6 +175,42 @@ describe('a lost graphics context', () => {
     expect(game.frames).toBe(1);
   });
 
+  it('keeps the keys to the notice: none reaches what is under it, and Tab walks Reload and Back to menu', () => {
+    const game = started();
+    game.events.emit(PRELOAD_READY);
+    // What a pause dialog is to the guard: a listener on the document and a focused button under the notice.
+    const under = vi.fn();
+    document.addEventListener('keydown', under);
+    const hidden = document.createElement('button');
+    document.body.append(hidden);
+    hidden.focus();
+    const press = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      (document.activeElement ?? document.body).dispatchEvent(e);
+      return e;
+    };
+    const focused = (): string | undefined => document.activeElement?.textContent;
+    lose(game);
+    press('Escape');
+    expect(press('Enter').defaultPrevented).toBe(true);
+    expect(press(' ').defaultPrevented).toBe(true);
+    press('Tab');
+    expect(focused()).toBe('Reload page');
+    expect(press('Enter').defaultPrevented).toBe(false);
+    press('Tab');
+    expect(focused()).toBe('Back to menu');
+    press('Tab', { shiftKey: true });
+    expect(focused()).toBe('Reload page');
+    expect(under).not.toHaveBeenCalled();
+    // Browser shortcuts are not the guard's business.
+    expect(press('r', { ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(under).toHaveBeenCalledTimes(1);
+    restore(game);
+    press('Escape');
+    expect(under).toHaveBeenCalledTimes(2);
+    document.removeEventListener('keydown', under);
+  });
+
   it('keeps an online match running', () => {
     const game = started({ net: {} } as Parameters<typeof createGame>[1]);
     lose(game);
@@ -191,6 +227,9 @@ describe('a lost graphics context', () => {
     game.step(0, 20);
     expect(destroyed).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="alert"]')).toBeNull();
+    const tab = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(tab);
+    expect(tab.defaultPrevented).toBe(false);
   });
 });
 
