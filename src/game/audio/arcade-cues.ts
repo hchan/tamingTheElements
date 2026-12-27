@@ -31,7 +31,7 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
   55: 'ko', 57: 'roundEnd', 67: 'dash', 90: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
-  73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
+  73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist', 93: 'chimeRipple',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
 const DASHED: Kinds['dashed'] = 46;
@@ -99,7 +99,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
   assistCast: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
   assistEnded: 'dark (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
-  luminancePhase: 'dark (flag LUMINANCE_SIM_ON); luminance audio is a later slice',
 };
 
 /** Hit thump gain by strength (light, medium, heavy, super); a light hit was 0.35 and read as a tap (QA r34). */
@@ -174,15 +173,29 @@ const FIGHT: Kinds['fight'] = 54;
 /** The kinds that happen once a round, so two within `MOVED_TICKS` are one event that a rollback moved. */
 const ONCE: ReadonlySet<number> = new Set<number>([MATCH_END, ROUND_STARTED, FIGHT, KO, ROUND_ENDED]);
 
+const PHASE_TURN: Kinds['luminancePhase'] = 93;
+/** Game ticks of one day phase (`LUMINANCE_PHASE_TICKS`, pinned by a test): an earlier phase event opens the match, it turns nothing. */
+export const OPENING_PHASE_TICKS = 750;
+
 /**
  * Online, a corrected remote input can move a KO or a round's end by a few ticks, which gives it a new event id that the
  * Arena's play-once filter lets through. The stingers must not sound twice for it. Offline nothing ever moves.
+ * The day phase cue goes by the phase instead: a corrected hit-stop can move its event further than `MOVED_TICKS`.
  */
 export class MovedStingers {
   private readonly at = new Map<number, number>();
+  private phase: number | undefined;
 
-  /** True when event `e` is a once-a-round one already heard a few ticks away. */
+  /**
+   * True when event `e` must not sound: a once-a-round one already heard a few ticks away, the phase the match opens in
+   * (the round stinger has that moment) or a day phase already heard.
+   */
   repeat(e: SimEvent): boolean {
+    if (e.kind === PHASE_TURN) {
+      const heard = e.tick < OPENING_PHASE_TICKS || e['phase'] === this.phase;
+      this.phase = e['phase'];
+      return heard;
+    }
     if (!ONCE.has(e.kind)) return false;
     const last = this.at.get(e.kind);
     this.at.set(e.kind, e.tick);
