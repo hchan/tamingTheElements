@@ -16,10 +16,10 @@ const run = (traps: TrapView[], cmd: number, ai = true, sim = true, extra = {}) 
   return minionStrike(v, v.arcade, cmd, ai, sim);
 };
 
-describe('minionStrike (dark)', () => {
-  it('ships off', () => {
-    expect(ARCADE_AI_STRIKE_MINION_ON).toBe(false);
-    expect(run([minion(300, 312)], 0, ARCADE_AI_STRIKE_MINION_ON)).toBe(0);
+describe('minionStrike', () => {
+  it('ships on (SIM_VERSION 184)', () => {
+    expect(ARCADE_AI_STRIKE_MINION_ON).toBe(true);
+    expect(run([minion(300, 312)], 0, ARCADE_AI_STRIKE_MINION_ON)).toBe(Cmd.right | Cmd.primary);
   });
 
   it('faces and attacks a foe minion in reach', () => {

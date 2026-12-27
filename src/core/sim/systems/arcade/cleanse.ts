@@ -25,7 +25,7 @@ import { kindOf } from './terrain';
  * `ArcadeE.cleanseReadyAt`. Cleansable: the Snag root (the usual post-root immunity follows), the Puddle slow and the Ice
  * Blast and tidal slows; with the flags on also silence (withCrowdControl) and burning and venom (withOverTime). Stun is
  * not a debuff Cleanse can end. Either form of the cast also takes CLEANSE_MINION_DAMAGE off every armed foe minion whose touch
- * reaches the caster's box (MINION_TOUCH_REACH_PX; this disperses the Mote Swarm; none is planted while the minion flag is off).
+ * reaches the caster's box (MINION_TOUCH_REACH_PX; this disperses the Mote Swarm).
  *
  * Partner cleanse (support slice D): the press with `Cmd.down` held, while a living bench partner exists, cleanses the
  * PARTNER with the same helpers instead of the caster. The caster is open to hits for SUPPORT_CAST_TICKS (`supportCastUntil`,

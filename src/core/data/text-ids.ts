@@ -101,7 +101,7 @@ export const FIRE_BLAST_FALLOFF = 'Hits hardest up close: the flame spreads wide
 /** Wispera's minion ability (data/arcade-minions.ts): its owner, its name and its one line. */
 export const MOTE_SWARM_OWNER = 'wispera';
 export const MOTE_SWARM_NAME = 'Mote Swarm';
-const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and drains up to 10 of their health into you, ending early if it takes 10 damage, they Cleanse while it is on them, or you are knocked out.';
+const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and drains up to 10 of their health into you, ending early if attacks deal it 10 damage (a Tidal Wave and most traps pass over it), they Cleanse while it is on them, or you are knocked out.';
 /** Whether players may read of the Mote Swarm on her hero: the sim's own minion flag. */
 export const MOTE_SWARM_SHOWN: boolean = MINIONS_ENABLED;
 

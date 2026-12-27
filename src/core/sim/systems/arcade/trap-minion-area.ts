@@ -13,9 +13,9 @@ export function minionBoxOverlaps(tx: number, ty: number, reach: number, x: numb
 }
 
 /**
- * Area and Charge damage to minions (dark, minion-charge-area-kills-dark-1223): every armed minion of the team opposing `team` whose box
+ * Area and Charge damage to minions (minion-charge-area-kills-dark-1223, live since SIM_VERSION 184): every armed minion of the team opposing `team` whose box
  * (grown by `reach` px; 0 for attacks) overlaps the rectangle (`x`, `y`, `w`, `h`) loses `damage` (whole number, at least 1) of its hp (the slot's `armAt` holds -hp) and ends
- * `broken` (`trapTriggered`) at 0. Own-team and unarmed minions are skipped; with no minion planted (the flag off) nothing changes.
+ * `broken` (`trapTriggered`) at 0. Own-team and unarmed minions are skipped; with no minion planted nothing changes.
  * Arcade only (a zero-length `arcade` array returns at once). Integer maths. Returns true when it hit at least one minion.
  */
 export function minionAreaHit(s: SimState, sink: EventSink, team: number, x: number, y: number, w: number, h: number, damage: number, reach = 0): boolean {

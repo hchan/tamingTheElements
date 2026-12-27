@@ -84,6 +84,11 @@ function ellipseEl(e: KoEllipse): HTMLElement {
   return d;
 }
 
+/** Stage width: the loser size of the result screen, 220 px where nothing sets it. */
+const KO_STAGE_SIZE = 'var(--matchEndLoserSize, min(220px, 50vw))';
+/** `floor` is in px of a 220 px stage; scaled so the pile keeps its place on the name line at any stage size. */
+const koFloorOffset = (floor: number): string => `calc(var(--matchEndLoserSize, 220px) * ${(floor / 220).toFixed(3)})`;
+
 /** Swaps the loser card's face for the collapsing portrait once it has loaded. `side` 'main' = `.matchEndMain`, 'side' = `.matchEndSide`. */
 function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side', spec: KoCollapseSpec, url: string, reduced: boolean): void {
   const img = new Image();
@@ -94,13 +99,14 @@ function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side',
     stage.className = 'matchEndKoCollapse';
     stage.dataset['hero'] = hero;
     stage.setAttribute('aria-hidden', 'true');
-    stage.style.cssText = 'position:relative;width:min(220px,50vw);aspect-ratio:1;';
+    // The result screen sets the loser's size (match-end.css), so the fallen hero never outsizes the winner.
+    stage.style.cssText = `position:relative;width:${KO_STAGE_SIZE};aspect-ratio:1;`;
     img.className = 'matchEndKoPortrait';
     img.alt = '';
     img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 100%;filter:drop-shadow(0 6px 10px rgba(0,0,0,0.6))';
     // One floor anchor for every hero: the stage drops by spec.floor so the end state rests on the name label line, and the label paints over it.
     if (spec.floor) {
-      stage.style.top = `${String(spec.floor)}px`;
+      stage.style.top = koFloorOffset(spec.floor);
       const name = face.parentElement?.querySelector<HTMLElement>('.matchEndName');
       if (name) { name.style.position = 'relative'; name.style.zIndex = '1'; }
     }
