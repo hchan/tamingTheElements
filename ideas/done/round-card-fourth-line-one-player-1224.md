@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: medium
 added: 2026-12-24
 sim: no
@@ -20,3 +20,5 @@ Acceptance: a PC picture of a one-player card with "SUPERS 1" shows all lines in
 
 Code and the failing-first test are done (`src/game/hud/round-result-view.ts`, `src/game/hud/round-result-view.test.ts`). Only the PC picture is owed. To take it: Versus with seed 7 in manual mode, knock the foe out with a SUPER (which adds "SUPERS 1"), then step until `(await window.__TTE__.arena.rounds()).result.visible` (`rounds()` returns a promise; the card stays 60 ticks).
 
+
+Outcome (2026-12-27): closed. PC picture at 1280x720, `docs/qa/round-card-supers-1227.png` (scripted one-player fight against the CPU, seed 7, foe knocked out by a super): the card's four lines, "SUPERS 1" last, sit inside the slab and above the action bar titles (about 2 px of slab under the last line). Checked for Fiara and Curomo. No further code change was needed.
