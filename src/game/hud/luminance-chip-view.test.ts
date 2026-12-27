@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { RoundPhase, luminancePhaseIndexAt, type RenderView } from '@core/index';
+import { HUD_AVOID_KEY, type HudRect } from './arcade-hud';
 import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
@@ -33,6 +34,8 @@ function fake() {
     const t = { text: '', shown: false, destroyed: 0, on };
     texts.push(t);
     return {
+      width: 250,
+      height: 24,
       setText: (s) => { t.text = s; },
       setVisible: (v) => { t.shown = v; },
       destroy: () => { t.destroyed++; },
@@ -108,6 +111,27 @@ describe('mountLuminanceChip', () => {
     clock.phase = RoundPhase.fight;
     a.emit('postupdate');
     expect(f.texts[0]?.shown).toBe(true);
+  });
+
+  it('publishes its box for the combo counter to steer clear of, and takes it back while hidden and on shutdown', () => {
+    registry.clear();
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
+    // Array.from turns holes into undefined: the counter walks every list, so there must be none.
+    const lists = (): (HudRect[] | undefined)[] => Array.from((registry.get(HUD_AVOID_KEY) ?? []) as HudRect[][]);
+    const published = (): HudRect[] => lists().flatMap((l) => l ?? []);
+    a.emit('postupdate');
+    expect(published()).toEqual([{ x: 310, y: 146, w: 250, h: 24 }]);
+    expect(lists().every(Array.isArray)).toBe(true);
+    clock.phase = RoundPhase.intro;
+    a.emit('postupdate');
+    expect(published()).toEqual([]);
+    clock.phase = RoundPhase.fight;
+    a.emit('postupdate');
+    expect(published()).toHaveLength(1);
+    a.emit('shutdown');
+    expect(published()).toEqual([]);
   });
 
   it.each(['shutdown', 'destroy'])('removes the text and its listeners on %s, and a restart mounts a fresh one', (end) => {
