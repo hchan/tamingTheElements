@@ -4,10 +4,11 @@ import { EntityFlag } from '../../sim/state';
 import type { ArcadeView, FighterView, ObservationView, RockView } from '../agent';
 import { footsieStep } from './arcade-footsies';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_EASY_TRAP_BLIND, ARCADE_AI_KNOBS, RUSHDOWN, centreDist, hazardExit, hazardKeepOut, toward, trapDashable, trapNudge, trapOnStep, wallHold, zoneStep, type ArcadeAiLevel } from './arcade-ai';
+import { reachHold, rockSideFits } from './arcade-stand-still';
 import { chimeEscape } from './arcade-chime';
 import { Mem, type Memory } from './arcade-memory';
 import { ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS, HARD_MOVE_FOOTSIES, HARD_MOVE_WALL_HOLD_STEP } from './arcade-ai-knobs';
-import { ARCADE_AI_RUN_FAR_PX, ARCADE_AI_RUN_NEAR_PX, ARCADE_AI_RUN_STILL_TICKS, ARCADE_AI_SLIDE_TICKS, ARCADE_AI_STALE_TICKS, ARCADE_AI_WALL_PROBE, ATTACK, MOVE, hitsRock, rockOnLine, runCornered, stepOf, sweptHits } from './arcade-steer';
+import { ARCADE_AI_RUN_FAR_PX, ARCADE_AI_RUN_NEAR_PX, ARCADE_AI_RUN_STILL_TICKS, ARCADE_AI_SLIDE_TICKS, ARCADE_AI_STALE_TICKS, ARCADE_AI_WALL_PROBE, ATTACK, MOVE, boxesOverlap, hitsRock, rockOnLine, runCornered, stepOf, sweptHits } from './arcade-steer';
 
 /** Movement rules (zone, footsies, wall hold, run, hazard, rock slide, trap avoidance) of the Arcade scripted AI (split from arcade.ts, no logic change). */
 
@@ -53,7 +54,7 @@ export function footsies(level: ArcadeAiLevel, mem: Memory, view: ObservationVie
  * intro, while stunned, frozen or in a super, after ARCADE_AI_STALE_TICKS without damage (the stalemate escape), and for a dash,
  * guard, super, charge or trap command. No draw and no memory, so the other rules draw as before; Normal and Easy are untouched.
  */
-export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command, hardMoveOff = 0): Command {
+export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command, hardMoveOff = 0, wallReach = false): Command {
   const self = view.self;
   const opp = view.opponent;
   if (self === undefined || opp === undefined || level < AI_HARD || (hardMoveOff & HARD_MOVE_WALL_HOLD_STEP) !== 0 || a.phase !== RoundPhase.fight) return cmd;
@@ -62,7 +63,10 @@ export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: Observatio
   // (an unbounded hold re-created the nykra vs vortigal clinch stalemate); ranged keeps the 8 s escape.
   const staleAfter = a.chargeIn !== -1 ? ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS : ARCADE_AI_STALE_TICKS;
   if (view.tick - mem[Mem.hpChangeAt] >= staleAfter || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
-  return wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
+  const held = wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
+  // Dark (ARCADE_AI_WALL_REACH_ON); overlapped boxes still step apart, and a ranged hero reaches from anywhere. The Snag slot has its own rules.
+  if (!wallReach || a.chargeIn === -1 || boxesOverlap(self, opp)) return held;
+  return reachHold(a.selfHero, self, opp, cmd, held, arcadePlayfield(), (k) => k !== a.snagSlot && (view.cooldowns[k] ?? 1) === 0);
 }
 
 /**
@@ -133,8 +137,10 @@ export function hazard(level: ArcadeAiLevel, mem: Memory, view: ObservationView,
  * and super commands are left alone; a dash that would run into a rock loses its dash bit and is slid as a walk.
  * Every level tests a step as the box swept over the whole look-ahead (a real step of 1-3 px can touch a rock corner
  * the 8 px end box clears, which wedged fighters), and a wall only needs ARCADE_AI_WALL_PROBE px of room (walls slide).
+ * With `rockRoom` (dark, ARCADE_AI_ROCK_ROOM_ON) a side the hero is too big for is no way round; with none left it stops walking
+ * into the rock and shoots on, since a foe that steps out from behind it is hit.
  */
-export function slide(mem: Memory, tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
+export function slide(mem: Memory, tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean, rockRoom = false): Command {
   if ((cmd & (Cmd.guard | Cmd.super)) !== 0 || rocks.some((r) => hitsRock(r, self.x, self.y, self.w, self.h))) return cmd;
   const [sx, sy] = stepOf(cmd & MOVE);
   if ((cmd & Cmd.dash) !== 0) {
@@ -168,8 +174,10 @@ export function slide(mem: Memory, tick: number, self: FighterView, opp: Fighter
   const toLo = horizontal ? self.y + self.h - rock.y : self.x + self.w - rock.x;
   const toHi = horizontal ? rock.y + rock.h - self.y : rock.x + rock.w - self.x;
   const [first, second] = toLo <= toHi ? [lo, hi] : [hi, lo];
+  const fits = (side: Command): boolean => !rockRoom || rockSideFits(self, rock, side, pf, ARCADE_AI_WALL_PROBE);
+  if (!fits(first) && !fits(second)) return blocker === undefined ? cmd : cmd & ~keep;
   for (const bits of [keep | first, first, keep | second, second]) {
-    if (!free(bits)) continue;
+    if (!fits(bits & ~keep) || !free(bits)) continue;
     m[Mem.slideBits] = bits;
     m[Mem.slideUntil] = tick + ARCADE_AI_SLIDE_TICKS;
     return out(bits);
