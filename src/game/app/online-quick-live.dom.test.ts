@@ -41,6 +41,24 @@ describe('openQuickLive', () => {
     expect(startQuickLobby).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['Find an opponent', false],
+    ['Back, when Find an opponent is hidden', true],
+  ])('clicking the list button keeps keyboard focus in the screen: %s', (_name, findHidden) => {
+    const { root, back, opts } = setup(false);
+    const find = document.createElement('button');
+    find.id = 'quickFind';
+    find.hidden = findHidden;
+    root.prepend(find);
+    document.body.append(root);
+    openQuickLive(opts);
+    const btn = root.querySelector<HTMLButtonElement>('#lobbyShow');
+    btn?.focus();
+    btn?.click();
+    expect(document.activeElement).toBe(findHidden ? back : find);
+    root.remove();
+  });
+
   it('wanted:true starts the quick lobby and places its holder before the back button', () => {
     const holder = document.createElement('div');
     startQuickLobby.mockReturnValue({ holder, stop: vi.fn() });
