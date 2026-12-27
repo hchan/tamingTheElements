@@ -1,4 +1,4 @@
-import { SIM_VERSION } from '@core/menu-index';
+import { SIM_VERSION, type SaveV2 } from '@core/menu-index';
 import { el, navigateHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
 import '@ui/styles/main.css';
@@ -15,7 +15,7 @@ import { createReplayStore } from '../platform/storage/replay-store';
 import { setBindings } from '../platform/input/bindings';
 import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
-import { finishPendingBindings } from '../platform/storage/pending-bindings';
+import { finishPendingBindings, withKeyRecord } from '../platform/storage/pending-bindings';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
 import { installTestHook } from '../platform/test-hook';
@@ -58,15 +58,34 @@ async function enterPlay(app: HTMLElement): Promise<void> {
   }
 }
 
+/**
+ * The first screen is set up from the localStorage mirror, which stays behind when localStorage is full. The store holds
+ * the truth: apply its settings and keys when it is newer. `keepKeys` keeps a key change still being written.
+ */
+function catchUpWithStore(applied: SaveV2, keepKeys: boolean): void {
+  void store
+    .load()
+    .then((r) => {
+      if (!r.ok || !(r.value.savedAt > applied.savedAt)) return;
+      const save = keepKeys ? withKeyRecord(r.value, applied.keyBindings) : r.value;
+      applyA11y(save);
+      applyUiScale(save.displaySettings);
+      setBindings(bindingsFromSave(save));
+    })
+    .catch(() => undefined);
+}
+
 /** Saved reduce-motion, high-contrast and key bindings take effect before the first screen; the OS is followed live while unset. */
 function initAccessibility(): void {
   // A key change the last page did not finish writing is applied and written now.
-  const save = finishPendingBindings(loadSave(), realStore);
+  const mirrored = loadSave();
+  const save = finishPendingBindings(mirrored, realStore);
   applyA11y(save);
   applyUiScale(save.displaySettings);
   decideKeysMovedNote(save.keyBindings);
   setBindings(bindingsFromSave(save));
   applyTouchLayout();
+  catchUpWithStore(save, save !== mirrored);
   for (const q of ['(prefers-reduced-motion: reduce)', '(prefers-contrast: more)']) {
     window.matchMedia(q).addEventListener('change', () => {
       applyPrefsToDocument(getPrefs());

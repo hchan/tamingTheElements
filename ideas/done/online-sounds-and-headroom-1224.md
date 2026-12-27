@@ -7,7 +7,7 @@ sim: no
 ---
 # Online sounds and headroom
 
-Items 1 to 3 of `ideas/brainstorm/sound-leftovers-1224.md`:
+Items 1 to 3 of `ideas/done/sound-leftovers-1224.md`:
 
 1. Online matches play the same synth cues as a local fight, for the local side, once each through a rollback.
 2. A music duck or KO cut ends in real time while the game is paused.
@@ -15,7 +15,7 @@ Items 1 to 3 of `ideas/brainstorm/sound-leftovers-1224.md`:
 
 ## Outcome
 
-Nobody has listened to any of it. What is still open is in `ideas/brainstorm/sound-leftovers-1224.md`.
+Nobody has listened to any of it. What is still open is in `ideas/done/sound-leftovers-1224.md`.
 
 1. `src/game/app/battle-sound.ts` mounts the synth layer for local and online fights. The cues follow the local side.
    Online events come through the same play-once filter as samples and sparks; once-a-round stingers that a rollback

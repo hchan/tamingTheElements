@@ -104,8 +104,10 @@ button.touchBtn#arcadeRun[aria-label$=', on'] {
 
 
 /* A storage notice ("Your save was changed in another tab", shown after a result saves in the other page) is a block above #menu; in a match or on the finished arena it
-   pushed the arena down 39 px (PC e2e 2026-12-02, online-result spec sibling dump: DIV#storeNotice height 39 above #menu). Pin it over the bottom edge there instead; it stays dismissible. */
-body:has(#menu .menuPage.onlineQuick.onlineLive) #storeNotice,
+   pushed the arena down 39 px (PC e2e 2026-12-02, online-result spec sibling dump: DIV#storeNotice height 39 above #menu). Hide it while the match runs; pin it over the bottom edge of the finished arena, where it stays dismissible. */
+body:has(#menu .menuPage.onlineQuick.onlineLive) #storeNotice {
+  display: none; /* a pinned card sat over the arena mid-match; it comes back on the finished arena (rule below) */
+}
 body:has(#menu .menuPage.onlineQuick.onlineEnded > #game:not(:empty)) #storeNotice {
   position: fixed;
   left: 0;

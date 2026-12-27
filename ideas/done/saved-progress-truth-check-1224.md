@@ -76,5 +76,5 @@ storage (start-up, the stage card note and a running fight), an unreadable World
 Pictures, in the builder's worktree: `.scratch/shots/saves/blocked-stage.png`, `blocked-fight.png`, `tour-unreadable.png`,
 `tour-other-tab.png`, `board-unreadable.png`. Full storage, replay failure and the victory card note were not checked in a browser.
 
-Left over: [saved-progress-leftovers](../brainstorm/saved-progress-leftovers.md). No defect was found in the pickers' remembered
+Left over: [saved-progress-leftovers](saved-progress-leftovers.md). No defect was found in the pickers' remembered
 choices (memory only) or the arena mount code.

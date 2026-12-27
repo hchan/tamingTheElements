@@ -246,7 +246,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
       const reload = e.kind === ELEMENTAL_CAST && (e['team'] === READY_TEAM || (e['team'] === 1 && both())) ? reloads[e['team']] : undefined;
       if (reload) {
         // Read by the caster's id: a tag on the cast tick has already changed the active hero.
-        if (clock) reload.armAt(clock.elementalReadyAt(e.sourceId));
+        if (clock) reload.armAt(clock.elementalReadyAt(e.sourceId), e.sourceId);
         else reload.arm(e['element'] ?? 0, e.tick);
       } else if (e.kind === ROUND_STARTED) for (const r of reloads) r.reset();
       const freeze = freezes.record(e, events); // kept while muted too, so an unmuted end of a Freeze stays silent
@@ -258,7 +258,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     // Reload chime: a player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
     // Player 2's sounds lower, as their ability-ready chime does.
     reloads.forEach((r, team) => {
-      if (r.due(tick) && on) play('ready', READY_PITCH[team] ?? 1, 1);
+      if (r.due(tick, clock && ((id) => clock.elementalReadyAt(id))) && on) play('ready', READY_PITCH[team] ?? 1, 1);
     });
     // Resonance Chime stage 2 (view-detected; the provider is optional and a flag-off match never reports a stage).
     if (chimeTraps && ripple.step(chimeTraps()) && on) play('chimeRipple', 1, 1);

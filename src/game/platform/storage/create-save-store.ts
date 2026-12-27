@@ -24,13 +24,15 @@ function sessionOnly(store: SaveStore): SaveStore {
  * Keyed by what it was built on, so swapped browser storage (tests) gets its own.
  */
 let shared: { readonly idb: IDBFactory; readonly mirror: StorageAdapter | undefined; readonly store: SaveStore } | undefined;
+/** With storage blocked: the one in-memory storage of the page, so every screen sees what another saved. */
+let memory: StorageAdapter | undefined;
 /** The clock of the latest caller. */
 let clock: () => number;
 
 /** Best available store: IndexedDB (mirrored to localStorage) when present, else localStorage, else memory. */
 export function createSaveStore(now: () => number): SaveStore {
   const ls = browserStorage();
-  if (!idbAvailable()) return ls ? createLocalSaveStore(ls, now) : sessionOnly(createLocalSaveStore(createMemoryStorage(), now));
+  if (!idbAvailable()) return ls ? createLocalSaveStore(ls, now) : sessionOnly(createLocalSaveStore((memory ??= createMemoryStorage()), now));
   clock = now;
   if (shared?.idb !== globalThis.indexedDB || shared.mirror !== ls) {
     shared = { idb: globalThis.indexedDB, mirror: ls, store: createIdbSaveStore(ls, () => clock()) };
