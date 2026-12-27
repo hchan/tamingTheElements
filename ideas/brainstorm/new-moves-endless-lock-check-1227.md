@@ -48,7 +48,8 @@ Loops (full meter, fighters 8 px apart, a passive victim; "wait" means the next 
   cyclonius, echo, wispera, hyalia 63. At 2 bars: brazgor 76, fiara, lavax, sindarosa 71, kindrel 68.
   One bar never passes 47 % in 1v1 or 62 % in 2v2.
 - Escapes, replaying the same attacker commands: every single answer (8-way dash, 8-way run, guard, parry, Super,
-  tag, elemental, Cleanse, Charge, weather, attack) from every start tick. Once the first hit lands none changes
+  tag, elemental, Cleanse, Charge, weather, attack) from every start tick up to 40 after the lock began. Once the
+  first hit lands none changes
   the result, with or without victim meter. A dash held from before the first press makes the Super miss, but that
   is a guess; dash, run or the victim's own Super begun after the press (during the freeze) change nothing.
 - Plain `super` alone is enough, so this does not depend on the new moves (not re-run on an older build). Ember and
