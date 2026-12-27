@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { ARCADE_P1_START_X, ARCADE_P2_START_X } from '@core/index';
 import { hash01, toPts } from './grim-fx';
+import { outline, rune } from './terrain-pad';
 import { TAU } from './tau';
 
 /**
@@ -198,25 +199,70 @@ export function overlapsSpawn(x: number, y: number, w: number, h: number): boole
   return false;
 }
 
-/** The flat stand-in for a prop in a spawn zone: a scatter of low pebbles and a faint dust ring, nothing tall to hide a fighter behind. */
-function scree(g: Gfx, x: number, y: number, w: number, h: number, seed: number): void {
+/** Seven directions of a broken slab, clockwise from the right (screen y grows downward), as unit vectors. */
+const SLAB_DIRS = Array.from({ length: 7 }, (_, k) => [Math.cos((k / 7) * TAU), Math.sin((k / 7) * TAU)] as const);
+
+/** One flat broken stone lying on the floor: a ragged slab, its shadow cast down and right, lit along its upper left edges. */
+function slab(g: Gfx, cx: number, cy: number, rx: number, ry: number, seed: number, tone: number): void {
+  const pts = SLAB_DIRS.flatMap(([ux, uy], k) => {
+    const j = 0.74 + hash01(k, seed) * 0.34;
+    return [cx + ux * rx * j, cy + uy * ry * j];
+  });
+  g.fillStyle(0x0a0806, 0.8).fillPoints(toPts(pts.map((v, k) => v + (k % 2 === 0 ? 3 : 4))), true);
+  g.fillStyle(ch(STONE, tone), 1).fillPoints(toPts(pts), true);
+  g.lineStyle(1.5, ch(STONE, tone * 1.35), 0.75).strokePoints(toPts(pts.slice(6)), false); // lit edge, no black outline
+  g.fillStyle(ch(STONE, tone * 0.7), 0.6).fillEllipse(cx + rx * 0.2, cy + ry * 0.25, rx * 0.8, ry * 0.5);
+}
+
+/**
+ * The flat stand-in for a prop in a spawn zone: nothing tall to hide a fighter behind (qa-r38), but the sim treats it as a full rock,
+ * so it has to read at a glance. A bed of broken stone in the look of the fire, water and air pads (terrain-pad.ts): a dark ragged
+ * stain that fills the footprint, a kerb of flat slabs round its edge, cracks, grit, moss and a small rune.
+ */
+function rubbleBed(g: Gfx, x: number, y: number, w: number, h: number, seed: number): void {
   const cx = x + w / 2;
-  const cy = y + h * 0.6;
-  g.fillStyle(ch(STONE, 0.7), 0.35).fillEllipse(cx, cy, w * 0.95, h * 0.4);
-  for (let k = 0; k < 9; k++) {
-    const px = x + w * (0.08 + 0.84 * hash01(k, seed + 200));
-    const py = y + h * (0.35 + 0.5 * hash01(k, seed + 201));
-    const r = 2.5 + hash01(k, seed + 202) * 3.5;
-    g.fillStyle(ch(STONE, 0.6 + hash01(k, seed + 203) * 0.5), 0.9).fillEllipse(px, py, r * 2.2, r * 1.3);
+  const cy = y + h / 2;
+  for (const [s, a] of [[1, 0.3], [0.95, 0.24], [0.86, 0.18], [0.64, 0.12]] as const) g.fillStyle(0x120d09, a).fillPoints(toPts(outline(x, y, w, h, seed, s)), true);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * TAU + hash01(k, seed + 200) * 0.9;
+    crack(g, cx + Math.cos(a) * 14, cy + Math.sin(a) * 14, cx + Math.cos(a) * w * 0.34, cy + Math.sin(a) * h * 0.34, seed + 201 + k * 3);
   }
-  moss(g, cx, cy, w * 0.3, seed + 210);
+  for (let n = 0; n < 40; n++) {
+    const px = x + w * (0.1 + 0.8 * hash01(n, seed + 220));
+    const py = y + h * (0.1 + 0.8 * hash01(n, seed + 221));
+    g.fillStyle(ch(STONE, 0.55 + hash01(n, seed + 222) * 0.6), 0.85).fillEllipse(px, py, 3 + (n % 4), 2 + (n % 3));
+  }
+  // The kerb: broken slabs of uneven size round the four edges, so the footprint's reach shows without a drawn box.
+  const across = Math.max(3, Math.round(w / 29));
+  const down = Math.max(3, Math.round(h / 29));
+  const stone = (px: number, py: number, n: number): void => {
+    const size = 0.62 + hash01(n, seed + 232) * 0.62;
+    const jx = (hash01(n, seed + 230) - 0.5) * 8;
+    const jy = (hash01(n, seed + 231) - 0.5) * 7;
+    slab(g, px + jx, py + jy, 14 * size, 10 * size, seed + 240 + n, 0.56 + hash01(n, seed + 234) * 0.36);
+    // A chip broken off beside it.
+    g.fillStyle(ch(STONE, 0.6), 0.9).fillEllipse(px + (hash01(n, seed + 235) - 0.5) * 30, py + (hash01(n, seed + 236) - 0.5) * 18, 7, 4);
+  };
+  const stepX = (w - 38) / (across - 1);
+  const stepY = (h - 32) / (down - 1);
+  for (let k = 0; k < across; k++) stone(x + 19 + stepX * k, y + 16, k);
+  for (let k = 1; k < down - 1; k++) {
+    stone(x + 19, y + 16 + stepY * k, 20 + k);
+    stone(x + w - 19, y + 16 + stepY * k, 40 + k);
+  }
+  for (let k = 0; k < across; k++) stone(x + 19 + stepX * k, y + h - 18, 60 + k);
+  // A few pieces fallen inside, round the rune.
+  for (const [n, [fx, fy]] of ([[0.34, 0.32], [0.68, 0.36], [0.3, 0.68], [0.66, 0.7]] as const).entries()) stone(x + w * fx, y + h * fy, 80 + n);
+  moss(g, x + w * 0.3, y + h * 0.82, w * 0.16, seed + 210);
+  moss(g, x + w * 0.74, y + h * 0.2, w * 0.12, seed + 215);
+  rune(g, 3, cx, cy, 0xc8b48a);
 }
 
 /** Draws the prop of patch `i` in its footprint (x, y, w, h). */
 export function drawRock(g: Gfx, x: number, y: number, w: number, h: number, i: number, highContrast: boolean): void {
   const seed = i * 29 + 7;
   if (overlapsSpawn(x, y, w, h)) {
-    scree(g, x, y, w, h, seed);
+    rubbleBed(g, x, y, w, h, seed);
     if (highContrast) g.lineStyle(3, 0xffffff, 1).strokeRect(x - 1, y - 1, w + 2, h + 2);
     return;
   }
