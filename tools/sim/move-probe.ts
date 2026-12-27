@@ -1,4 +1,4 @@
-// Headless movement measurements for the Arcade ruleset (ideas/brainstorm/mvc-dash-roll-cancel.md): walk start/stop, dash, turn.
+// Headless movement measurements for the Arcade ruleset (ideas/done/mvc-dash-roll-cancel.md): walk start/stop, dash, turn.
 // Run: pnpm exec tsx tools/sim/move-probe.ts
 import { pathToFileURL } from 'node:url';
 import { characterId } from '../../src/core/data/ids';

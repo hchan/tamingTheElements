@@ -1889,7 +1889,7 @@ The variant layer on top of the 2.31 call (live with it, flag yAssist). All numb
 
 ### 2.32 Snapback (data plus an unwired helper, dark; idea `mvc-snapback`)
 
-Status: still planned for go-live. `forceSnapback` (`src/core/sim/systems/arcade/snapback.ts`) exists but nothing in `step.ts` calls it and no input triggers it; `SNAPBACK_ENABLED` is false.
+Status: declined, no go-live planned (idea `mvc-snapback`). `forceSnapback` (`src/core/sim/systems/arcade/snapback.ts`) exists but nothing in `step.ts` calls it and no input triggers it; `SNAPBACK_ENABLED` is false.
 
 A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
 Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:

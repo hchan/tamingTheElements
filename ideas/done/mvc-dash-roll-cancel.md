@@ -1,7 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
-sim: yes (go-live flip only: SIM_VERSION bump and goldens; the roll-cross and super jump are built dark since 2026-12-10) | size: small | blocked-by: declined 2026-12-24 (the file stays here because src/core/version.ts:236 cites this path)
+sim: yes (go-live flip only: SIM_VERSION bump and goldens; the roll-cross and super jump are built dark since 2026-12-10) | size: small | blocked-by: declined 2026-12-24
 priority: medium
 ---
 
@@ -57,4 +57,4 @@ Measured (win-rate change against flags off; the bar is under 5.0 pp for every h
 
 Never tried: a per-hero roll change for kindrel and durrok, a per-hero super jump change for zephra, and a 64-seed super jump run.
 
-To pick it up again: build one of those per-hero changes, measure 1v1 and 2v2 with the flags on, and only on GO flip the flags with a SIM_VERSION bump, golden:record and balance:record. Move this file to ideas/done with the next branch that edits the comment in `src/core/version.ts`.
+To pick it up again: build one of those per-hero changes, measure 1v1 and 2v2 with the flags on, and only on GO flip the flags with a SIM_VERSION bump, golden:record and balance:record.

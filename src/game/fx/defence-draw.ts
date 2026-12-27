@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale, bodyAnchor, fitToBox, visualBox } from '../views/hero-scale';
+import { bodyAnchor, fitToBox, visualBox } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { EntityFlag, arcadePlayfield, GUARD_MAX, type RenderCharacter, type RenderProjectile, type RenderView } from '@core/index';
 import type { DefenceTrail } from './defence-trail';
@@ -42,7 +43,7 @@ export function createLocator(view: RenderView): { pt: Spot; at: (id: number) =>
     found++;
     // Fighters: the drawn body (Arcade draws heroes bigger than their sim box, scaled about the feet; the same as event-fx headTop).
     if ('flags' in e) {
-      bodyAnchor(e.x, e.y, e.w, e.h, view.arcade() ? arcadeHeroScale(e.h) : 1, pt, view.arcade() ? arcadePlayfield().w : undefined);
+      bodyAnchor(e.x, e.y, e.w, e.h, view.arcade() ? arcadeBodyScale(e.sprite, e.h) : 1, pt, view.arcade() ? arcadePlayfield().w : undefined);
       return;
     }
     pt.x = e.x + e.w / 2;
@@ -218,7 +219,7 @@ export class DashGhosts {
       if (d[o] !== c.id || tick > (d[o + 2] ?? 0) || (tick - (d[o + 1] ?? 0)) % AFTERIMAGE_GAP !== 0) continue;
       const src = src0(c.id);
       if (!src?.visible) continue;
-      const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
+      const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
       const n = AFTERIMAGE_ALPHA.length;
       const oldest = this.image(slot, n - 1);
       for (let k = n - 1; k > 0; k--) this.images[slot * n + k] = this.image(slot, k - 1);

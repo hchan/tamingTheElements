@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderProjectile, type RenderStatus, type RenderView } from '@core/index';
-import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { visualBox, type Box } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import {
   MAX_CC_PARTS_TOTAL, ccParts, ccReleaseParts, releaseTicks,
   type CcKindOrNone, type CcOut, type CcRead, type CcRelease, type CcState, type CcTracker,
@@ -220,7 +221,7 @@ export function visitHero(s: CcPaint, c: RenderCharacter, alpha: () => number, p
   const x = c.px + (c.x - c.px) * p;
   const y = c.py + (c.y - c.py) * p;
   const ar = view.arcade();
-  visualBox(x, y, c.w, c.h, ar ? arcadeHeroScale(c.h) : 1, box, ar ? arcadePlayfield().w : undefined);
+  visualBox(x, y, c.w, c.h, ar ? arcadeBodyScale(c.sprite, c.h) : 1, box, ar ? arcadePlayfield().w : undefined);
   const foe = 1 - (c.team & 1);
   const st = readHero(s, c, slot, foe);
   latchCues(s, c, slot, foe, st);
