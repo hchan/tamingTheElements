@@ -184,8 +184,9 @@ export interface Replayed {
 }
 
 /** The confirmed match, stepped once from the command log: what really happened, with no prediction in it. */
-export function replayLog(setup: MatchSetup, log: readonly [readonly number[], readonly number[]]): Replayed {
+export function replayLog(setup: MatchSetup, log: readonly [readonly number[], readonly number[]], prepare?: (world: SimWorld) => void): Replayed {
   const world = createMatch(setup);
+  prepare?.(world);
   const s = world.state;
   const events: SimEvent[] = [];
   const feints: [number[], number[]] = [[], []];

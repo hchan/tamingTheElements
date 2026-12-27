@@ -1,5 +1,5 @@
 import { flagsFromBits } from '../flags';
-import { type Command, inputMaskFor, NO_COMMAND } from '../sim/commands';
+import { Cmd, type Command, inputMaskFor, NO_COMMAND } from '../sim/commands';
 import type { SimEvent } from '../sim/events';
 import { hash } from '../sim/hash';
 import { matchWinner, hasEnded } from '../sim/systems/end';
@@ -63,6 +63,11 @@ export class LockstepSession {
   private readonly world: SimWorld;
   /** Command bits this match accepts (inputMaskFor its world flags); the rest are dropped on both sides. */
   private readonly inputMask: number;
+  /** The tag bits: the input layer sends one per press and the sim swaps on any tick that holds it, so a gap tick never repeats them. */
+  private readonly tagBits: number;
+  /** Our newest stamped command, and what the newest `update` saw held: a delay raise fills its ticks from both. */
+  private stamped: Command = NO_COMMAND;
+  private seen: Command = NO_COMMAND;
   private readonly transport: Transport;
   private readonly match: number;
   private readonly maxDelay: number;
@@ -118,7 +123,10 @@ export class LockstepSession {
 
   constructor(opts: LockstepOptions) {
     this.world = opts.world;
-    this.inputMask = inputMaskFor(flagsFromBits(opts.world.state.world[World.flags] ?? 0));
+    const flags = flagsFromBits(opts.world.state.world[World.flags] ?? 0);
+    this.inputMask = inputMaskFor(flags);
+    // Arcade reads bits 9 and 10 as Cleanse and the elemental ability: held buttons, not tags.
+    this.tagBits = Cmd.swap1 | Cmd.swap2 | (flags.rulesetArcade ? 0 : Cmd.swap3 | Cmd.swap4);
     this.side = opts.side;
     this.transport = opts.transport;
     this.match = (opts.match ?? 0) & 0xff;
@@ -209,12 +217,16 @@ export class LockstepSession {
     this.sendPacket();
   }
 
-  /** Raises the delay (never lowers it, to keep stamped ticks unique). Gap ticks carry no input. */
+  /**
+   * Raises the delay (never lowers it, to keep stamped ticks unique). An added tick holds what the tick before it held and
+   * the newest `update` still saw, tags apart: it presses nothing, and does not release a button that is still down.
+   */
   raiseInputDelay(to: number): void {
     const target = Math.min(to, this.maxDelay);
     while (this.delay < target) {
       this.delay++;
-      this.local.push(NO_COMMAND);
+      this.stamped &= this.seen & ~this.tagBits;
+      this.local.push(this.stamped);
       this.stats.delayRaises++;
     }
   }
@@ -234,8 +246,10 @@ export class LockstepSession {
     const retracted: SimEvent[] = [];
 
     if (live) {
+      this.seen = localCommand & this.inputMask;
       if (this.local.length <= this.simTick + this.delay) {
-        this.local.push(localCommand & this.inputMask);
+        this.stamped = this.seen;
+        this.local.push(this.stamped);
         inputAccepted = true;
       }
       if (this.ring !== undefined) {

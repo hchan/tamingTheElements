@@ -137,7 +137,7 @@ describe("session forfeit, delay and input intake", () => {
     expect(s.winner).toBe(1);
   });
 
-  it("raiseInputDelay clamps to maxInputDelay, never lowers, and pads with empty ticks", () => {
+  it("raiseInputDelay clamps to maxInputDelay, never lowers, and pads with empty ticks before any command", () => {
     const { s } = mk({ inputDelay: 2, maxInputDelay: 4 });
     expect(s.nextStampTick).toBe(2);
     s.raiseInputDelay(10);
