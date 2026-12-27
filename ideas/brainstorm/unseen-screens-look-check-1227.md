@@ -31,3 +31,7 @@ Goal: a real-game picture of each; fix what a player would call wrong, each with
 - `src/game/hud/action-bar-view.ts`
 - `src/game/hud/action-bar-tips.ts`
 - `src/ui/screens/tutorial-overlay.ts`
+- `src/game/fx/camera-shake.ts`
+- `src/game/hud/screen-box.ts`
+- `src/game/hud/screen-box.test.ts`
+- `src/game/hud/hud-numbers.test.ts`

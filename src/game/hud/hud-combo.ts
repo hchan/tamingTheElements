@@ -9,8 +9,8 @@ import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
-import { JOIN_IN_ID, hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
-import type { HudNumbers } from './hud-numbers';
+import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
+import { joinPromptRect, type HudNumbers } from './hud-numbers';
 import { benchChipCeil, coveredBy, comboProbeEntry, textBox } from './hud-combo-probe';
 import { chipSize, tagPill } from './slim-hud';
 import { HUD_LABEL, HUD_TEXT } from './hud-depths';
@@ -231,11 +231,8 @@ export class HudCombo {
 
   /** The DOM "Press to join in" prompt in HUD px, while it shows (it is hidden under the super cut-in band). */
   private addPrompt(add: (x: number, y: number, w: number, h: number) => void): void {
-    const prompt = typeof document === 'undefined' ? null : document.getElementById(JOIN_IN_ID);
-    if (!prompt || prompt.style.visibility === 'hidden') return;
-    const { hudLeft, hudTop, k } = hudOnPage(this.scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(this.scene), viewHeight(this.scene));
-    const r = prompt.getBoundingClientRect();
-    add((r.left - hudLeft) / k, (r.top - hudTop) / k, r.width / k, r.height / k);
+    const r = joinPromptRect(this.scene);
+    if (r) add(r.x, r.y, r.w, r.h);
   }
 
   /** Test probe: one entry per visible combo counter with its placement, the lane, ceiling and obstacles, in Hud px (and `css` in page px). */

@@ -175,8 +175,10 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
   const lo = frame.x + NUMBER_MARGIN + halfW;
   const hi = frame.x + frame.w - NUMBER_MARGIN - halfW;
   const centre = frame.x + frame.w / 2;
+  // Solve from the spot that is drawn: a number above the HUD band is floored to it, so it must be spaced there.
+  const floor = NUMBER_TOP + h;
   let x = cx;
-  let y = bottomY;
+  let y = Math.max(bottomY, floor);
   const gapOf = (r: NumberObstacle): number => (r.number ? numberGapX(h, r.h) : NUMBER_POP_GAP);
   const onIt = (r: NumberObstacle): boolean => x + halfW + gapOf(r) > r.x && x - halfW - gapOf(r) < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h;
   for (let pass = 0; pass < 3; pass++) {
@@ -211,9 +213,25 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
     }
     if (!lifted) break;
   }
-  // Stay inside the frame: a tall stack of obstacles may not push the number above the HUD band (overlap beats leaving the frame).
+  // A number may not go above the HUD band: with no room up there it drops under whatever is in the way instead.
+  if (y < floor) {
+    y = floor;
+    for (let round = 0; round < count; round++) {
+      let dropped = false;
+      for (let i = 0; i < count; i++) {
+        const r = obstacles[i];
+        if (r && onIt(r)) {
+          y = r.y + r.h + NUMBER_POP_GAP + h;
+          dropped = true;
+        }
+      }
+      if (!dropped) break;
+    }
+    // Obstacles from the HUD band to the action bar: stay just under the band (overlap beats leaving the frame).
+    if (y > NUMBER_BOTTOM) y = floor;
+  }
   out.x = x;
-  out.y = Math.max(y, NUMBER_TOP + h);
+  out.y = y;
   return out;
 }
 

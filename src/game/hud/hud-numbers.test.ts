@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
+import { JOIN_IN_ID } from './hud-math';
 import { HudNumbers } from './hud-numbers';
 import { ArcadeHudModel, NUMBER_MERGE_MS, NUMBER_MS, NUMBER_SLOTS, POP_RECTS_KEY, type HudRect } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
@@ -249,5 +250,63 @@ describe('HudNumbers pops', () => {
       expect(b.y).toBeGreaterThanOrEqual(FRAME.y);
       expect(b.y + b.h).toBeLessThanOrEqual(FRAME.y + FRAME.h);
     }
+  });
+});
+
+describe('HudNumbers near the top of the arena', () => {
+  /** `n` grey (combo-scaled) hits on one fighter at `y`, too far apart in time to merge. */
+  const greyAt = (y: number, n: number): HudRect[] => {
+    const { hud, model } = setup();
+    for (let i = 0; i < n; i++) {
+      if (i > 0) model.update(NUMBER_MERGE_MS + 10, NO_HITS, NO_HITS);
+      model.spawn(640, y, 32, true, false);
+      frame(hud, model);
+    }
+    return hud.boxes();
+  };
+
+  // Seen in a real fight: the fourth number was solved above the HUD band, then floored back onto the first one.
+  it('does not stack one grey number on another when the floor under the HUD band applies', () => {
+    for (const y of [100, 150]) {
+      const boxes = greyAt(y, 4);
+      expect(boxes).toHaveLength(4);
+      for (const [i, p] of boxes.entries()) {
+        expect(p.y).toBeGreaterThanOrEqual(120);
+        for (const q of boxes.slice(i + 1)) expect(overlaps(p, q), `y ${String(y)}: ${JSON.stringify(p)} on ${JSON.stringify(q)}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe('HudNumbers and the join-in prompt', () => {
+  /** "Press to join in" at 1280x720, in Hud px (measured in the real game). */
+  const PROMPT: HudRect = { x: 579, y: 101, w: 121, h: 47 };
+
+  /** A number hit under the prompt, with the DOM prompt up (`visibility` as join-in-screen.ts sets it) on a half-size canvas. */
+  const hitUnderPrompt = (visibility: string): HudRect[] => {
+    const { hud, model } = setup();
+    const scene = (hud as unknown as { scene: Record<string, unknown> }).scene;
+    scene['game'] = { canvas: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 640, height: 360 }) } };
+    scene['scale'] = { width: 1280, height: 720, displaySize: { width: 640, height: 360 } };
+    const prompt = { style: { visibility }, getBoundingClientRect: () => ({ left: 100 + PROMPT.x / 2, top: 50 + PROMPT.y / 2, width: PROMPT.w / 2, height: PROMPT.h / 2 }) };
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === JOIN_IN_ID ? prompt : null) });
+    try {
+      model.spawn(640, 100, 32, true, false);
+      frame(hud, model);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    return hud.boxes();
+  };
+
+  it('keeps a damage number out from behind the prompt', () => {
+    const boxes = hitUnderPrompt('');
+    expect(boxes).toHaveLength(1);
+    expect(overlaps(boxes[0] as HudRect, PROMPT), JSON.stringify(boxes[0])).toBe(false);
+  });
+
+  it('leaves the number where it was while the prompt is hidden', () => {
+    const [box] = hitUnderPrompt('hidden');
+    expect((box?.x ?? 0) + (box?.w ?? 0) / 2).toBe(640);
   });
 });
