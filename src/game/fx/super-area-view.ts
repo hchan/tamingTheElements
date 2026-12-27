@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { SimEventKind, SuperShape, arcadePlayfield, superOf, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { onWithdrawn } from '../net/withdrawn';
 import { ELEMENT_COLORS } from './element-colors';
 import { createSuperAreas, type SuperArea } from './super-area';
 import { createSuperAreaArt, type SuperAreaArt } from './super-area-art';
@@ -205,6 +206,7 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
   destroy(): void;
 } {
   const areas = createSuperAreas(view);
+  const offWithdrawn = onWithdrawn(scene, (gone) => { areas.withdraw(gone); });
   const art = createSuperAreaArt(scene);
   const field = arcadePlayfield();
   const slots: Slot[] = [];
@@ -256,6 +258,7 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
       }
     },
     destroy(): void {
+      offWithdrawn();
       for (const slot of slots) {
         slot.body?.destroy();
         slot.wisp?.destroy();

@@ -5,6 +5,7 @@ import {
 } from '@core/index';
 import { forgetSuperAreaPaint } from './super-area-art';
 import { mountSuperAreaView } from './super-area-view';
+import { Emitter } from './terrain-view-testkit';
 
 /**
  * Painting a super area's texture takes several frames' worth of time, so the fight makes what its heroes can cast ahead of
@@ -22,6 +23,7 @@ function fakeScene() {
   };
   const pixels = (w: number, h: number): { data: Uint8ClampedArray } => ({ data: new Uint8ClampedArray(w * h * 4).fill(128) });
   const scene = {
+    events: new Emitter(),
     textures: {
       exists: (key: string) => textures.has(key),
       get: () => ({ getSourceImage: () => ({ width: 128, height: 16 }) }),

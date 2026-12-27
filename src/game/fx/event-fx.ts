@@ -37,6 +37,11 @@ export class EventDeduper {
     return true;
   }
 
+  /** The id may fire again (a rollback took the event back). */
+  forget(e: SimEvent): void {
+    this.seen.delete(eventKey(e));
+  }
+
   get size(): number {
     return this.seen.size;
   }
@@ -128,6 +133,20 @@ export class EventFx {
   ) {
     this.rng = opts.rng ?? new CosmeticRng();
     this.deduper = opts.deduper ?? new EventDeduper();
+  }
+
+  /** Ends what shown events started when an online rollback takes them back (short sparks are left to finish). */
+  withdraw(gone: readonly SimEvent[]): void {
+    for (const e of gone) {
+      this.deduper.forget(e);
+      if (e.kind === SimEventKind.hitStop) {
+        if (e['cause'] === SUPER_CAUSE) this.sink.cancelSuper?.();
+        else if (e['cause'] === KO_CAUSE) this.sink.cancelKo?.();
+      } else if (e.kind === SimEventKind.superStarted && e['chained'] === 1) {
+        this.hyper.undo(this.opts.teamOf?.(e['caster'] ?? e.sourceId) ?? 0);
+        this.sink.cancelBanner?.();
+      }
+    }
   }
 
   consume(events: readonly SimEvent[]): void {
