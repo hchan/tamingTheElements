@@ -21,7 +21,8 @@ export const HEALED: Announcement = { key: 'healed', text: 'Healed.', important:
 
 /** Watches hp per fighter slot between ticks; one reusable instance, no allocation per call. */
 export class HealWatch {
-  private readonly prev = new Int32Array(HEAL_SLOTS).fill(-1);
+  /** Last hp per slot. Hp is fractional in the sim: an integer array would drop the fraction and read a heal on every frame. */
+  private readonly prev = new Float64Array(HEAL_SLOTS).fill(-1);
   /** Tick each slot's pulse began, -1 for none. */
   readonly since = new Float64Array(HEAL_SLOTS).fill(-1);
 

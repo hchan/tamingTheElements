@@ -16,6 +16,11 @@ describe('HealWatch', () => {
     expect(w.observe(1, 60, false, 2)).toBe(10);
     expect(w.observe(1, 60, false, 3)).toBe(0);
   });
+  it('unchanged fractional hp never reads as a heal, however often it is drawn', () => {
+    const w = new HealWatch();
+    for (let frame = 0; frame < 5; frame++) expect(w.observe(0, 215.37088, false, 7)).toBe(0);
+    expect(w.observe(0, 215.87088, false, 8)).toBeCloseTo(0.5); // a small real heal still counts
+  });
   it('a fall, or a rise on a tick with a hit, is not a heal', () => {
     const w = new HealWatch();
     w.observe(1, 50, false, 1);
