@@ -27,6 +27,7 @@ Out of scope (changed on another branch): the World Tour game-over, Challenges a
 - `src/ui/styles/main/15-picker-720p.css`
 - `tests/repo/versus-frame-foot-css.test.ts`
 - `tests/e2e/picker-bar.spec.ts`
+- `tools/ci/e2e-durations.json`
 
 ## Acceptance
 
