@@ -35,7 +35,7 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
-| `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | Not measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
+| `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | 2v2 failed at 650 pm (2026-12-27); team limit now 900 pm, not re-measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
 
 ## Terrain and light
 
@@ -63,6 +63,7 @@ Every lever failed the streak target (about 96 game ticks longest Snag streak), 
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
+| `MINION_AREA_HITS_ON` | `src/core/data/arcade-minions.ts` | [archon-adept-minion-foundation](../../ideas/brainstorm/archon-adept-minion-foundation.md) | Not measured | none yet (built 2026-12-27) | Tidal Wave and Ember Flutter burst hurt a minion: measure Wispera on 64 seeds (1v1 and 2v2), then flip, SIM bump, goldens, fix the Mote Swarm help line |
 | `COUNTER_SWAP_ENABLED` | `src/core/data/arcade-counter-swap.ts` | [mvc-variable-counter](../../ideas/done/mvc-variable-counter.md) | NO-GO together with the assist and the Guard feint (2v2 brazgor -5.1 pp; GO alone), see [team-moves-together-measure-1226](../../ideas/done/team-moves-together-measure-1226.md) | [counter-swap-sim-wiring-dark](../../ideas/done/counter-swap-sim-wiring-dark.md) | Stay off; retune the cost and measure again first |
 | `ARCADE_AI_COUNTER_SWAP_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [mvc-variable-counter](../../ideas/done/mvc-variable-counter.md) | NO-GO together with the assist and the Guard feint (2v2 brazgor -5.1 pp; GO alone), see [team-moves-together-measure-1226](../../ideas/done/team-moves-together-measure-1226.md) | [counter-swap-ai-dark](../../ideas/done/counter-swap-ai-dark.md) | Stay off; retune the cost and measure again first |
 | `SNAPBACK_ENABLED` | `src/core/data/arcade-snapback.ts` | [mvc-assists-and-tag](../../ideas/done/mvc-assists-and-tag.md) | Not measured | [snapback-forced-swap-dark](../../ideas/done/snapback-forced-swap-dark.md) | `forceSnapback` exists in `systems/arcade/snapback.ts` but is not called from `step.ts`; declined 2026-12-27 ([mvc-snapback](../../ideas/done/mvc-snapback.md)) |
