@@ -1,5 +1,6 @@
 import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_ENABLED, METER_BAR,RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
+import { runBreakReady } from '../hud/run-break';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
@@ -71,6 +72,7 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   const left = arcade.runIn(hero.id);
   const wait = Math.max(left, stunned ? arcade.stunLeft(hero.id) : 0, rooted ? arcade.rootLeft(hero.id) : 0);
   if (wait <= PRESS_HELD_TICKS + inputDelay) return undefined; // the run still starts: not a refusal
+  if (stunned && runBreakReady(arcade, hero.id)) return undefined; // the press breaks free
   if (stunned) return "Can't run while stunned";
   if (rooted) return "Can't run while rooted";
   return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
