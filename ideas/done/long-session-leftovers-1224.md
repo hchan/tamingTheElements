@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: low
 ---
@@ -16,3 +16,13 @@ Found by [long-session-truth-check-1224](../done/long-session-truth-check-1224.m
 4. The local two-player key hint (`app/arcade-keys-hint.ts`) keeps its round-over listener after a mid-round quit, until the next
    round ends anywhere.
 5. The Daily Challenge record (`platform/daily-challenge-record.ts`) adds one small entry per day played and has no cap.
+
+## Outcome
+
+Closed 2026-12-27 (WP saves-update-sound-leftovers-1227).
+
+- 4 fixed: leaving a two-player battle mid-round removes the key hint's listener
+  (`src/game/app/arcade-versus-hint-mount.dom.test.ts`).
+- 1 declined: a measurement, not a known defect. Measure when a long session is reported slow.
+- 2 and 3 declined: inside Phaser, both small, and the browser reclaims the WebGL context itself.
+- 5 declined: one small entry per day played stays far below the storage limit for years.

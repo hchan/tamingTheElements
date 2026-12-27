@@ -29,6 +29,14 @@ describe('replay viewer screen', () => {
     expect((h.created[0]?.launch.playback?.replay.header as { tickCount: number }).tickCount).toBe(80);
   });
 
+  it('marks replays from another version before the click', async () => {
+    const list = () => Promise.resolve([{ replay: replayOf(SIM_VERSION - 1, 40) }, { replay: replayOf(SIM_VERSION, 80) }, { replay: replayOf(SIM_VERSION + 1, 90) }]);
+    mount({ replays: { list } as unknown as ReplayStore });
+    await flush();
+    const buttons = [...host.querySelectorAll('button')].filter((b) => b.textContent.startsWith('#'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (40 ticks, older version)', '#2 (80 ticks)', '#3 (90 ticks, newer version)']);
+  });
+
   it('shows no recent list when empty or after unmount', async () => {
     mount({ replays: { list: () => Promise.resolve([]) } as unknown as ReplayStore });
     await flush();

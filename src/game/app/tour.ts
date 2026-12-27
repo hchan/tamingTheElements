@@ -21,7 +21,7 @@ import { bonusStageView, withBonusRewards } from './bonus-stage-view';
 import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
-import { appendTourClearTitle, recordTourClear } from './tour-clears';
+import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
 import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, survivalRoundSeed } from './tour-challenges';
 import { climbMove, climbShareLine } from './climb-model';
 import { climbRung, recordClimbRung } from '../platform/climb-record';
@@ -420,6 +420,8 @@ class TourController {
     this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle');
     const saved = loadRun(this.deps.storage);
     this.saves.open(saved, () => this.view);
+    // A win the last page stored but did not finish counting.
+    this.clearCounted = finishPendingTourClear() ?? this.clearCounted;
     if (saved && (saved.status === 'playing' || saved.status === 'lost')) this.showResume(saved);
     else if (saved?.status === 'won') {
       // A finished tour reopens its victory screen, not the team picker.
