@@ -43,10 +43,11 @@ export function mountShakeScroll(scene: Phaser.Scene): void {
     dy = 0;
   };
   scene.events.on('prerender', before);
-  scene.events.on('postrender', after);
+  // 'render' is the scene's after-drawing event. 'postrender' is only a game event: on a scene it never fires, and the offset stayed in the scroll.
+  scene.events.on('render', after);
   // game.destroy emits 'destroy' on a running scene without 'shutdown', so both events clean up (idempotent).
   const off = (): void => {
-    scene.events.off('prerender', before).off('postrender', after).off('shutdown', off).off('destroy', off);
+    scene.events.off('prerender', before).off('render', after).off('shutdown', off).off('destroy', off);
   };
   scene.events.once('shutdown', off);
   scene.events.once('destroy', off);
