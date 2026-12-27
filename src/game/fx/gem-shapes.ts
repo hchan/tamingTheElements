@@ -75,6 +75,12 @@ interface GemGraphicsLike {
   strokePath(): unknown;
 }
 
+/**
+ * The earth gem's tan square all but vanished into the lit earth floor (idea earth-floor-patches-hard-to-see-1227), so it alone
+ * sits on a dark bed with a dark halo, under a bone-pale rim.
+ */
+const EARTH_GEM_BED = { haloWidth: 7, dark: 0x140e08, haloAlpha: 0.7, bedAlpha: 0.85, fillShare: 0.6, rim: 0xd8c294 } as const;
+
 /** Draw one gem (glow fill plus a solid outline) onto a Graphics-like object. */
 export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy: number, radius: number, tick: number, reducedMotion: boolean): void {
   const pts = gemOutline(element, cx, cy, radius);
@@ -83,7 +89,15 @@ export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy:
   g.beginPath();
   pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
   g.closePath();
+  const earth = element === 'earth';
+  if (earth) {
+    g.lineStyle(EARTH_GEM_BED.haloWidth, EARTH_GEM_BED.dark, EARTH_GEM_BED.haloAlpha);
+    g.strokePath();
+    g.fillStyle(EARTH_GEM_BED.dark, EARTH_GEM_BED.bedAlpha);
+    g.fillPath();
+    g.fillStyle(color, gemGlowAlpha(tick, reducedMotion) * EARTH_GEM_BED.fillShare);
+  }
   g.fillPath();
-  g.lineStyle(2, color, 1);
+  g.lineStyle(2, earth ? EARTH_GEM_BED.rim : color, 1);
   g.strokePath();
 }
