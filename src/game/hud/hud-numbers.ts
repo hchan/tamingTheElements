@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { coreDisplayWidth, viewHeight } from '../boot/viewport';
-import { CALLOUT_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
+import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
 import { bottomCentreRect, originRect } from './avoid-rects';
 import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
@@ -17,6 +17,21 @@ export function joinPromptRect(scene: Phaser.Scene): HudRect | undefined {
   const { hudLeft, hudTop, k } = hudOnPage(scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(scene), viewHeight(scene));
   const r = prompt.getBoundingClientRect();
   return { x: (r.left - hudLeft) / k, y: (r.top - hudTop) / k, w: r.width / k, h: r.height / k };
+}
+
+/** The CHIP_RECTS_KEY slot of the prompt: 0 and 1 are the teams' status chips, 2 the charge chip and sky badge. */
+const PROMPT_SLOT = 3;
+
+/** Publishes the join-in prompt with the chip rects, so the word call-outs over a fighter (CHARGE!, ROOTED, SNAG) stay under it. */
+function publishPrompt(registry: Phaser.Data.DataManager, prompt: HudRect | undefined): void {
+  let all = registry.get(CHIP_RECTS_KEY) as (HudRect[] | undefined)[] | undefined;
+  if (!prompt) {
+    if (all && all.length > PROMPT_SLOT) all[PROMPT_SLOT] = [];
+    return;
+  }
+  if (!all) registry.set(CHIP_RECTS_KEY, (all = [[], []]));
+  all[2] ??= []; // no holes: the readers walk every slot
+  (all[PROMPT_SLOT] ??= [])[0] = prompt;
 }
 
 /** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs, the join-in prompt and each other (DMGNUM-1). */
@@ -80,6 +95,8 @@ export class HudNumbers {
 
   /** Place this frame's numbers, after the combo counters (`comboTexts`), which they keep clear of. */
   draw(model: ArcadeHudModel, from: HudRect | undefined, frame: HudRect, dim: number, comboTexts: readonly (Phaser.GameObjects.Text | undefined)[]): void {
+    const prompt = joinPromptRect(this.scene);
+    publishPrompt(this.scene.registry, prompt);
     if (!this.flags.showNumbers) {
       for (const t of this.texts) t?.setVisible(false);
       return;
@@ -95,7 +112,6 @@ export class HudNumbers {
     const total = model.numbers.length;
     const orbs = this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
     // The join-in prompt covers the canvas: a number under it is hidden. Not one of the `popCount` pops.
-    const prompt = model.numbers.some((n) => n.live) ? joinPromptRect(this.scene) : undefined;
     if (prompt) this.obstacles[this.obstacleCount++] = { ...prompt, number: false };
     // Oldest first, so a newer number moves clear of an older one and an older number never jumps.
     for (let k = 0; k < total; k++) {

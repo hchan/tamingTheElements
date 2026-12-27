@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import { JOIN_IN_ID } from './hud-math';
 import { HudNumbers } from './hud-numbers';
-import { ArcadeHudModel, NUMBER_MERGE_MS, NUMBER_MS, NUMBER_SLOTS, POP_RECTS_KEY, type HudRect } from './arcade-hud';
+import { ArcadeHudModel, CHIP_RECTS_KEY, NUMBER_MERGE_MS, NUMBER_MS, NUMBER_SLOTS, POP_RECTS_KEY, type HudRect } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
+import { popCeil, POP_CEIL_FLOOR } from '../fx/pop-lanes';
 import { orbRect } from './magic-orbs-view';
 import { ORB_RECTS_KEY } from './orb-clear';
 
@@ -283,8 +284,8 @@ describe('HudNumbers and the join-in prompt', () => {
   const PROMPT: HudRect = { x: 579, y: 101, w: 121, h: 47 };
 
   /** A number hit under the prompt, with the DOM prompt up (`visibility` as join-in-screen.ts sets it) on a half-size canvas. */
-  const hitUnderPrompt = (visibility: string): HudRect[] => {
-    const { hud, model } = setup();
+  const hitUnderPrompt = (visibility: string, rig = setup()): HudRect[] => {
+    const { hud, model } = rig;
     const scene = (hud as unknown as { scene: Record<string, unknown> }).scene;
     scene['game'] = { canvas: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 640, height: 360 }) } };
     scene['scale'] = { width: 1280, height: 720, displaySize: { width: 640, height: 360 } };
@@ -303,6 +304,17 @@ describe('HudNumbers and the join-in prompt', () => {
     const boxes = hitUnderPrompt('');
     expect(boxes).toHaveLength(1);
     expect(overlaps(boxes[0] as HudRect, PROMPT), JSON.stringify(boxes[0])).toBe(false);
+  });
+
+  /** The HUD y a word call-out ("CHARGE!") centred at 580 must stay below, read as the pop views read it. */
+  const wordCeil = (rig: ReturnType<typeof setup>): number => popCeil(rig.store.get(CHIP_RECTS_KEY) as HudRect[][] | undefined, 520, 640);
+
+  it('keeps the word call-outs under the prompt, and lets them back up once it goes', () => {
+    const rig = setup();
+    hitUnderPrompt('', rig);
+    expect(wordCeil(rig)).toBeGreaterThanOrEqual(PROMPT.y + PROMPT.h);
+    hitUnderPrompt('hidden', rig);
+    expect(wordCeil(rig)).toBe(POP_CEIL_FLOOR);
   });
 
   it('leaves the number where it was while the prompt is hidden', () => {
