@@ -5,6 +5,7 @@ import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
 import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
+import { createRunCue } from './run-cue-view';
 import { mountClashView } from './clash-view';
 import { mountSuperAreaView } from './super-area-view';
 import { ELEMENT_COLORS } from './element-colors';
@@ -22,7 +23,7 @@ import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx'
  * in typed-array pools redrawn into the Graphics each frame, so nothing allocates per frame. Effects run on the view
  * tick (smoothed by frame time between ticks), so they hold while the sim is paused. One Arena `postupdate` listener;
  * everything goes with the Arena (shutdown or destroy). It mounts the clash burst (`clash-view.ts`) and the
- * live super's damage area (`super-area-view.ts`) and feeds them too.
+ * live super's damage area (`super-area-view.ts`) and feeds them too, as it does the Run cues (`run-cue-view.ts`).
  */
 
 /** Trails under the fighters (0) and over the background (-1); afterimages just under the fighters. */
@@ -32,6 +33,8 @@ const GHOST_DEPTH = -0.25;
 const OVER_DEPTH = 3;
 /** Far half of a Snag wrap: behind the fighter (0), over the trails and afterimages. */
 const ROPE_BACK_DEPTH = -0.2;
+/** The bone colour of the BREAK FREE call-out. */
+const BREAK_COLOR = 0xded7c4;
 /** Pool size: sparks in flight. */
 export const SPARK_POOL = 64;
 /** Entity slots (MAX_ENTITIES); the projectile trail data lives in defence-trail. */
@@ -124,7 +127,7 @@ export function mountDefenceView(
 
   // The clash burst (WP-arcade-clash), its own chunk: projectile effects come with the defence view.
   const clash = mountClashView(scene, view, prefs);
-  const echo = mountEchoAfterimage(scene, view, fighters, prefs), superArea = mountSuperAreaView(scene, view, prefs);
+  const echo = mountEchoAfterimage(scene, view, fighters, prefs), superArea = mountSuperAreaView(scene, view, prefs), runCue = createRunCue(view, fighters);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
   const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf: (id) => teamFor(teamOf(id), side), localTwo, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true, magic: () => view.magicCleanse !== undefined });
 
@@ -183,7 +186,7 @@ export function mountDefenceView(
     heal.startFrame();
     ar = view.arcade();
     view.forEachCharacter(drawFighter);
-    echo.frame(); superArea.frame();
+    echo.frame(); superArea.frame(); runCue.draw(under, over, clock, reduced, highContrast); // boost streak, stun-break shards
     // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
     if (!reduced) view.forEachProjectile(drawProjectile);
     drawn.ghosts = dash.draw(clock);
@@ -214,10 +217,10 @@ export function mountDefenceView(
     tick = view.tick;
     sub = 0;
     // A new round starts clean: no pop from the last one rides under the ROUND / FIGHT! banners.
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) { pops.reset(); pops.publish(); }
-    heal.consume(events);
-    fx.consume(events);
+    if (events.some((e) => e.kind === SimEventKind.roundStarted)) { pops.reset(); pops.publish(); runCue.reset(); }
+    heal.consume(events); fx.consume(events);
     clash(events); superArea.consume(events);
+    for (const id of runCue.consume(events)) sink.pop(id, 'BREAK FREE', BREAK_COLOR, reduced);
     onTick();
   };
 }
