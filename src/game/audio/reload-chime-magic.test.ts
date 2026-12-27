@@ -110,4 +110,13 @@ describe.each([['off', false], ['on', true]])('reload chime against the sim read
     freeze(world, 60, feed);
     expect(chimeTick(world, feed)).toBe(readyAt);
   });
+
+  it('stays silent for a cast that a rollback removed', () => {
+    const world = fight([heroOf('fire')], withMagic);
+    const { feed } = mount(world);
+    const { id } = cast(world, feed);
+    // What a resimulation without the cast leaves behind: the caster was never locked.
+    world.state.arcade[id * ARCADE_E + ArcadeE.elemReadyAt] = 0;
+    expect(chimeTick(world, feed)).toBe(-1);
+  });
 });

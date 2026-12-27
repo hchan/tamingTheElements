@@ -101,7 +101,7 @@ Three defects fixed, each with tests in `src/game/audio/sound-truth.test.ts` tha
 - **D3** nothing is saved up while the window is out of focus: the arena starts no cue on a held context, and the page
   context says nothing between blur and focus.
 
-Not fixed (see `ideas/brainstorm/sound-leftovers-1224.md`): clipping in loud moments (a mix decision that needs ears),
+Not fixed (see `ideas/done/sound-leftovers-1224.md`): clipping in loud moments (a mix decision that needs ears),
 online without synth cues, a duck lasting through pause, unused files.
 
 Browser check on the PC: one run before the fixes covered fight, pause, blur, leaving, rematch and both results, without
