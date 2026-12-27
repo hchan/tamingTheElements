@@ -102,12 +102,14 @@ function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<st
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
+  doc.addEventListener('visibilitychange', clear);
   return {
     held,
     detach: () => {
       doc.removeEventListener('keydown', down);
       doc.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
+      doc.removeEventListener('visibilitychange', clear);
     },
   };
 }

@@ -21,6 +21,8 @@ const SAFE = new Set([
   'src/game/net/ws/lobby-protocol', 'src/game/net/ws/rematch-protocol', 'src/game/app/online-rematch',
   // Reads the published sim version through an injected fetcher; no imports, no DOM globals (checked 2026-12-24).
   'src/game/app/online-stale-build',
+  // Floor painters that draw through a passed-in Graphics (Phaser is a type-only import) and their recorder; no DOM globals (checked 2026-12-27).
+  'src/game/fx/gem-shapes', 'src/game/fx/raster-gfx-testkit', 'src/game/fx/record-gfx-testkit', 'src/game/fx/terrain-pad', 'src/game/fx/terrain-props',
   'src/ui/screens/showcase-data','src/game/hud/kit-names', 'src/ui/screens/signature-traps', 'src/game/fx/cutin-gate',
 ]);
 const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;

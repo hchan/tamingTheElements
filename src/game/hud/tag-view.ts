@@ -10,6 +10,7 @@ import { coreDisplayWidth, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, hudText, poseCall, publishCallRect, type Flash, type HudBox } from './tag-view-draw';
 import { styleCombatText } from './combat-text';
+import { ORB_RECTS_KEY } from './orb-clear';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeBodyScale } from '../views/display-scale';
 import { onSceneEnd } from '../views/scene-end';
@@ -249,8 +250,10 @@ function trackCall(arena: Phaser.Scene, view: RenderView, call: Phaser.GameObjec
   const frame = hudFrame(viewWidth(arena), undefined, viewHeight(arena));
   const hx = frame.x + ((callAt.x - v.x) / (v.w || 1)) * frame.w;
   const hy = ((callAt.y - v.y) / (v.h || 1)) * frame.h;
-  const avoid = (arena.registry as Phaser.Data.DataManager | undefined)?.get(COMBO_RECTS_KEY) as HudBox[] | undefined;
-  const at = placeCall(hx, hy, call.displayWidth / 2, call.displayHeight, avoid ?? [], callPos, frame.x + frame.w / 2);
+  const registry = arena.registry as Phaser.Data.DataManager | undefined;
+  const avoid = registry?.get(COMBO_RECTS_KEY) as HudBox[] | undefined;
+  const orbs = registry?.get(ORB_RECTS_KEY) as HudBox[] | undefined;
+  const at = placeCall(hx, hy, call.displayWidth / 2, call.displayHeight, avoid ?? [], callPos, frame.x + frame.w / 2, orbs);
   call.setPosition(at.x, at.y);
   // The chevron waits with the call (held under a banner).
   if (!held) drawChevron(fx, hx, hy, ko);
@@ -328,12 +331,13 @@ export function mountTagView(
     if (held) callFrom += dt;
     const age = now - callFrom;
     fx.clear();
+    // Scale first: the call is then placed at the size it is drawn at, so the pop-in does not reach over the orb row.
+    if (call?.visible) poseCall(call, age, held, callReduced, callKo);
     if (call?.visible && callAt) {
       const tr = trackCall(arena, view, call, callAt, held, callKo, fx);
       callAt = tr.at;
       if (tr.head) [headX, headY] = [tr.head.x, tr.head.y];
     }
-    if (call?.visible) poseCall(call, age, held, callReduced, callKo);
     if (call?.visible) clampCall(call);
     publishCallRect(callRect(arena.registry), call);
     drawFlashes(fx, flashes, now, ctx.reduced);

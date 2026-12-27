@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LUMINANCE_PHASES, luminancePhaseIndexAt, type LuminancePhase } from '@core/index';
+import { LUMINANCE_PHASES, LUMINANCE_PHASE_TICKS, luminancePhaseIndexAt, type LuminancePhase } from '@core/index';
 import { HALF_CYCLE_TICKS, LIGHT_BLEND_FULL, LIGHT_CROSSFADE_TICKS, PHASE_TINTS, darkness, lightPhaseAt, lightTint, phaseTint, type SkyTint } from './light-cycle';
 
 describe('lightPhaseAt', () => {
@@ -78,12 +78,58 @@ describe('phaseTint (seeded day phase)', () => {
   });
 });
 
+describe('the phase crossfade, tick by tick', () => {
+  /** The channel (0 blue, 8 green, 16 red) of the floor as seen through the tint. */
+  const seen = (floor: number, t: SkyTint, shift: number): number => ((floor >> shift) & 255) * (1 - t.alpha) + ((t.color >> shift) & 255) * t.alpha;
+  const SHIFTS = [16, 8, 0];
+
+  it('moves one way from the old phase to the new one, with no jump, at every phase change of the cycle', () => {
+    const floors = [0x000000, 0x404a70, 0x4d2e25, 0x49728f, 0x808080, 0xffffff];
+    const bad: string[] = [];
+    // Eight changes from one seed walk the whole cycle, the wrap included.
+    for (let change = 1; change <= LUMINANCE_PHASES.length; change++) {
+      const start = change * LUMINANCE_PHASE_TICKS;
+      const ticks = Array.from({ length: LIGHT_CROSSFADE_TICKS + 2 }, (_, i) => phaseTint(3, start - 1 + i, false));
+      const from = ticks[0] as SkyTint;
+      const to = ticks[ticks.length - 1] as SkyTint;
+      expect(from).not.toEqual(to);
+      const series: [string, (t: SkyTint) => number][] = [
+        ['alpha', (t) => t.alpha],
+        ...SHIFTS.map((s): [string, (t: SkyTint) => number] => [`colour ${String(s)}`, (t) => (t.color >> s) & 255]),
+      ];
+      for (const [name, read] of series) {
+        const way = Math.sign(read(to) - read(from));
+        const most = Math.abs(read(to) - read(from)) / LIGHT_CROSSFADE_TICKS + (name === 'alpha' ? 1e-9 : 1);
+        ticks.slice(1).forEach((t, i) => {
+          const d = read(t) - read(ticks[i] as SkyTint);
+          if (d * way < -1e-9 || Math.abs(d) > most) bad.push(`change ${String(change)} ${name} tick ${String(i)}: ${String(d)}`);
+        });
+      }
+      // Over a floor the two linear mixes multiply: still under one level of 255 a tick, and never 3 levels outside the two ends.
+      for (const floor of floors) {
+        for (const s of SHIFTS) {
+          const lo = Math.min(seen(floor, from, s), seen(floor, to, s)) - 3;
+          const hi = Math.max(seen(floor, from, s), seen(floor, to, s)) + 3;
+          ticks.slice(1).forEach((t, i) => {
+            const v = seen(floor, t, s);
+            if (v < lo || v > hi || Math.abs(v - seen(floor, ticks[i] as SkyTint, s)) >= 1) bad.push(`change ${String(change)} floor ${floor.toString(16)} shift ${String(s)} tick ${String(i)}`);
+          });
+        }
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});
+
 /**
- * Legibility of the eight tints over the floor the player sees. The floors are the mean open-floor colour of the air, fire and
- * water arenas, measured from 1280x720 screenshots; colour differences are CIELAB (CIE76), where about 2 is barely visible.
+ * Legibility of the eight tints over the floor the player sees. The floors are the mean open-floor colour of the four element
+ * arenas and the Void slab under the sky tint, measured from 1280x720 screenshots (earth without its gold wash, which is added
+ * above the tint); colour differences are CIELAB (CIE76), where about 2 is barely visible.
  */
 describe('the eight phase tints over real arena floors', () => {
-  const FLOORS = { air: 0x404a70, fire: 0x4d2e25, water: 0x49728f } as const;
+  const FLOORS = { air: 0x404a70, fire: 0x4d2e25, water: 0x49728f, earth: 0x4e4b2b } as const;
+  /** Kept out of the wash-out check: the slab is near black, so any tint lifts it a lot and it stays dark. */
+  const VOID_SLAB = 0x171026;
   const lin = (c: number): number => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
   const lab = (floor: number, tint: SkyTint): [number, number, number] => {
     const [r = 0, g = 0, b = 0] = [16, 8, 0].map((s) => lin(((floor >> s) & 255) * (1 - tint.alpha) + ((tint.color >> s) & 255) * tint.alpha));
@@ -95,7 +141,7 @@ describe('the eight phase tints over real arena floors', () => {
   };
   const phases: readonly LuminancePhase[] = LUMINANCE_PHASES;
 
-  it.each(Object.entries(FLOORS))('every phase looks different from every other on the %s floor', (_arena, floor) => {
+  it.each(Object.entries({ ...FLOORS, void: VOID_SLAB }))('every phase looks different from every other on the %s floor', (_arena, floor) => {
     const close: string[] = [];
     phases.forEach((a, i) => {
       for (const b of phases.slice(i + 1)) {
