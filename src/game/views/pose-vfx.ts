@@ -106,6 +106,13 @@ export class PoseVfx {
     this.gAcc[slot] = 0;
   }
 
+  /** Ends a super's wind-up glow with no ring or burst (the super was not cast). */
+  stopSuper(slot: number): void {
+    if (this.gMode[slot] !== GlowMode.charge || this.gSuper[slot] !== 1) return;
+    this.gMode[slot] = GlowMode.none;
+    this.gImg[slot]?.setVisible(false);
+  }
+
   /** The release flare at a cast (does not interrupt a charge in progress). */
   release(slot: number): void {
     if (this.gMode[slot] === GlowMode.charge) return;

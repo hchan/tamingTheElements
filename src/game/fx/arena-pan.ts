@@ -57,6 +57,14 @@ export function koPunch(scene: Phaser.Scene, at?: { x: number; y: number }): voi
   s.punchAt = { x: vb.x + a * vb.scale, y: at.y };
 }
 
+/** Ends the punch-in at once (the K.O. did not happen). */
+export function cancelKoPunch(scene: Phaser.Scene): void {
+  const s = state(scene);
+  s.punchAge = -1;
+  s.punchAt = null;
+  if (!s.hold) applyCamera(scene);
+}
+
 /** Drawn half-width (world px) of a KO'd hero, for the punch-in anchor. */
 const KO_DRAWN_HALF = 96;
 
