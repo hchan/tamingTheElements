@@ -162,6 +162,35 @@ test('keys while the notice is up', async ({ page }) => {
   report(log);
 });
 
+test('paused and lost: Enter and Space do nothing unseen, and the keyboard alone leaves', async ({ page }) => {
+  const log = record(page);
+  await enterFight(page);
+  await page.keyboard.press('Escape');
+  await waitFor(page, 'paused', `window.__TTE__.state().paused === true`);
+  await lose(page);
+  await frames(page);
+  say('kb.lost', await snap(page));
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Space');
+  await framesN(page, 10);
+  say('kb.afterEnterSpace', await snap(page));
+  say('kb.tabs', await tabbed(page));
+  await shot(page, 'kb-1-tabbed');
+  await restore(page);
+  await framesN(page, 10);
+  say('kb.restored', await snap(page));
+  await page.keyboard.press('Escape');
+  await waitFor(page, 'resumed by Escape', `window.__TTE__.state().paused === false`);
+  await lose(page);
+  await frames(page);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await waitFor(page, 'main menu', `window.__TTE__.state().mountedRoute === '#main'`);
+  say('kb.left', await snap(page));
+  report(log);
+});
+
 test('Back to menu while lost, then a new fight', async ({ page }) => {
   const log = record(page);
   await enterFight(page);
