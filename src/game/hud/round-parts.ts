@@ -55,7 +55,7 @@ export function buildParts(hud: Phaser.Scene): RoundParts {
     sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
     timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0).setAlign('center'),
     // Centred on the WINS captions' row, which it takes over while it shows: beside the timer it lay on the left life bar.
-    cue: (globalThis as { tteTmpBefore?: boolean }).tteTmpBefore === true ? text(16, TIMER_Y + 10, 3, false, TIMER_X - 110).setOrigin(1, 0).setColor(LOW_TIMER_COLOR).setVisible(false) : text(16, PIP_Y + PIP_R + 3, 3).setOrigin(0.5, 0).setColor(LOW_TIMER_COLOR).setVisible(false),
+    cue: text(16, PIP_Y + PIP_R + 3, 3).setOrigin(0.5, 0).setColor(LOW_TIMER_COLOR).setVisible(false),
     pips: hud.add.graphics().setDepth(DEPTH),
     // One WINS caption centred under each side's pair, so a count is never read as super charge.
     pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setFontSize(Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100))).setText('WINS')).map((t, team) => placePipLabel(t, team === 0 ? 0 : 1)),

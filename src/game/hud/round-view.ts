@@ -239,7 +239,7 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
   if (cue !== c.shownCue) {
     c.shownCue = cue;
     parts.cue.setText(cue).setVisible(final);
-    for (const t of parts.pipLabels) t.setVisible(!final || (globalThis as { tteTmpBefore?: boolean }).tteTmpBefore === true);
+    for (const t of parts.pipLabels) t.setVisible(!final);
   }
   parts.timer.setScale(timerPulse(c.view.tick, final, c.prefs().reduceMotion));
   if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1]) {

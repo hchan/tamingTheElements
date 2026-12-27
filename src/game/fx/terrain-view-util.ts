@@ -58,7 +58,6 @@ export function tallyOver(arena: Phaser.Scene, hud: Phaser.Scene, box: Float64Ar
 
 /** True when the world rect (a floor chip's plate) meets an element gem drawn in `arena`, which draws above the chips. */
 export function onGem(arena: Phaser.Scene, l: number, t: number, w: number, h: number): boolean {
-  if ((globalThis as { tteTmpBefore?: boolean }).tteTmpBefore === true) return false;
   return gemMeets(arena.registry.get(GEM_SPOTS_KEY) as readonly { x: number; y: number }[] | undefined, l, t, w, h);
 }
 
