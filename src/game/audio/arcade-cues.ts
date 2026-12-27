@@ -97,8 +97,8 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
-  assistCast: 'dark (flag yAssist), nothing emits it yet; assist audio is a later slice',
-  assistEnded: 'dark (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
+  assistCast: 'live in team fights (flag yAssist); assist audio is a later slice',
+  assistEnded: 'live in team fights (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
   luminancePhase: 'dark (flag LUMINANCE_SIM_ON); luminance audio is a later slice',
 };
 

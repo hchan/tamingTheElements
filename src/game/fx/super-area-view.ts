@@ -1,17 +1,30 @@
 import type Phaser from 'phaser';
-import { SuperShape, type RenderView, type SimEvent } from '@core/index';
+import { SuperShape, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from './element-colors';
 import { createSuperAreas, type SuperArea } from './super-area';
+import { createSuperAreaArt, type SuperAreaArt } from './super-area-art';
+import { QUAKE_PX, STRIP_WIDE, VORTEX_FRAMES, VORTEX_PX } from './super-area-paint';
 
 /**
  * Draws the box a live super damages with: the beam band, the vortex, the quake ground and the tidal wave. Without it the
- * cut-in ends and the damage comes from nothing. Muted element colour with a torn edge; behind the fighters, so both stay
- * readable. Reduced motion holds the edge still. The defence view mounts and feeds it.
+ * cut-in ends and the damage comes from nothing. Painted textures (`super-area-art.ts`) on pooled tile sprites, clipped to
+ * the playfield, with a thin uneven rim at the box edge; a plain fill stands in when the art is not loaded. Behind the
+ * fighters, so both stay readable. Reduced motion holds it still. The defence view mounts and feeds it.
  */
 
-/** Over the trails and afterimages, under the fighters (0). */
+/** Over the trails and afterimages, under the fighters (0); the rim sits just above the paint. */
 const DEPTH = -0.15;
-/** Px between the points of a torn edge, and how far they stray. */
+const RIM_DEPTH = -0.14;
+/** Px at the caster's end of a beam over which it fades in, and how faint it starts. */
+const HEAD = 72;
+const HEAD_ALPHA = 0.1;
+/** Screen px a tick the beam, its bright wisps and the tide's churn run. */
+const BEAM_SPEED = 9;
+const WISP_SPEED = 17;
+const CHURN_SPEED = 3;
+/** Game ticks each vortex frame holds. */
+const VORTEX_HOLD = 4;
+/** Px between the points of the rim and of a plain fill's torn edge, and how far the latter's stray. */
 const TOOTH = 40;
 const TEAR = 14;
 const GRIME = 0x1c1a18;
@@ -20,6 +33,14 @@ const BONE = 0xe8e0d0;
 export interface SuperAreaPrefs {
   readonly reduceMotion: boolean;
   readonly highContrast: boolean;
+}
+
+type Box = { x: number; y: number; w: number; h: number };
+type Sprite = Phaser.GameObjects.TileSprite | undefined;
+interface Slot {
+  body: Sprite;
+  wisp: Sprite;
+  head: Sprite;
 }
 
 function mix(a: number, b: number, k: number): number {
@@ -40,17 +61,18 @@ function torn(g: Phaser.GameObjects.Graphics, x: number, y: number, length: numb
   }
 }
 
-function draw(g: Phaser.GameObjects.Graphics, a: SuperArea, prefs: SuperAreaPrefs): void {
+/** The plain fill, for when there is no art to paint with. `at` is the area's box, clipped. */
+function plain(g: Phaser.GameObjects.Graphics, a: SuperArea, at: Box, still: boolean): void {
   const color = ELEMENT_COLORS[a.element];
   const body = mix(color, GRIME, 0.4);
   const edge = mix(color, BONE, 0.35);
-  const frame = prefs.reduceMotion ? 0 : a.age >> 1;
-  const { x, y, w, h } = a;
+  const frame = still ? 0 : a.age >> 1;
+  const { x, y, w, h } = at;
   if (a.shape === SuperShape.vortex) {
     const r = Math.min(w, h) / 4;
     g.fillStyle(body, 0.34).fillRoundedRect(x, y, w, h, r);
     g.lineStyle(6, edge, 0.7);
-    const turn = prefs.reduceMotion ? 0 : a.age * 0.35;
+    const turn = still ? 0 : a.age * 0.35;
     for (let ring = 1; ring <= 3; ring++) {
       const radius = (Math.min(w, h) / 2) * (ring / 3.2);
       for (let arm = 0; arm < 2; arm++) {
@@ -58,27 +80,110 @@ function draw(g: Phaser.GameObjects.Graphics, a: SuperArea, prefs: SuperAreaPref
         g.beginPath().arc(x + w / 2, y + h / 2, radius, from, from + 2.1).strokePath();
       }
     }
-    g.lineStyle(3, edge, 0.55).strokeRoundedRect(x, y, w, h, r);
-  } else {
-    g.fillStyle(body, a.shape === SuperShape.quake ? 0.3 : 0.5).fillRect(x, y, w, h);
-    g.fillStyle(edge, 0.75);
-    const tideAcross = a.shape === SuperShape.tide && (a.dir === 2 || a.dir === 6);
-    if (a.shape === SuperShape.quake || (a.shape === SuperShape.beam && (a.dir === 0 || a.dir === 4)) || tideAcross) {
-      torn(g, x, y, w, true, 1, frame);
-      torn(g, x, y + h, w, true, -1, frame + 1);
-    }
-    if (a.shape === SuperShape.quake || (a.shape === SuperShape.beam && (a.dir === 2 || a.dir === 6)) || (a.shape === SuperShape.tide && !tideAcross)) {
-      torn(g, x, y, h, false, 1, frame + 2);
-      torn(g, x + w, y, h, false, -1, frame + 3);
-    }
-    if (a.shape === SuperShape.beam) {
-      const across = a.dir === 0 || a.dir === 4;
-      g.fillStyle(mix(color, BONE, 0.6), 0.55);
-      if (across) g.fillRect(x, y + h * 0.4, w, h * 0.2);
-      else g.fillRect(x + w * 0.4, y, w * 0.2, h);
-    }
+    return;
   }
-  if (prefs.highContrast) g.lineStyle(4, 0xffffff, 0.95).strokeRect(x, y, w, h);
+  g.fillStyle(body, a.shape === SuperShape.quake ? 0.3 : 0.5).fillRect(x, y, w, h);
+  g.fillStyle(edge, 0.75);
+  const tideAcross = a.shape === SuperShape.tide && (a.dir === 2 || a.dir === 6);
+  if (a.shape === SuperShape.quake || (a.shape === SuperShape.beam && (a.dir === 0 || a.dir === 4)) || tideAcross) {
+    torn(g, x, y, w, true, 1, frame);
+    torn(g, x, y + h, w, true, -1, frame + 1);
+  }
+  if (a.shape === SuperShape.quake || (a.shape === SuperShape.beam && (a.dir === 2 || a.dir === 6)) || (a.shape === SuperShape.tide && !tideAcross)) {
+    torn(g, x, y, h, false, 1, frame + 2);
+    torn(g, x + w, y, h, false, -1, frame + 3);
+  }
+  if (a.shape === SuperShape.beam) {
+    g.fillStyle(mix(color, BONE, 0.6), 0.55);
+    if (a.dir === 0 || a.dir === 4) g.fillRect(x, y + h * 0.4, w, h * 0.2);
+    else g.fillRect(x + w * 0.4, y, w * 0.2, h);
+  }
+}
+
+/** One rough side of the rim from (x, y), `length` px along x or y, wandering 0..4 px toward `inward`. */
+function side(g: Phaser.GameObjects.Graphics, x: number, y: number, length: number, across: boolean, inward: number, seed: number): void {
+  g.beginPath();
+  const steps = Math.ceil(length / TOOTH);
+  for (let i = 0; i <= steps; i++) {
+    const along = Math.min(length, i * TOOTH);
+    const off = inward * (grain(i, seed) * 5 - 1);
+    const px = across ? x + along : x + off;
+    const py = across ? y + off : y + along;
+    if (i === 0) g.moveTo(px, py);
+    else g.lineTo(px, py);
+  }
+  g.strokePath();
+}
+
+/** The box edge, thin, uneven and dark; a side the playfield cuts off is left open. */
+function rim(g: Phaser.GameObjects.Graphics, a: SuperArea, at: Box): void {
+  g.lineStyle(3, mix(ELEMENT_COLORS[a.element], 0x000000, 0.68), 0.55);
+  if (at.y === a.y) side(g, at.x, at.y, at.w, true, 1, 1);
+  if (at.y + at.h === a.y + a.h) side(g, at.x, at.y + at.h, at.w, true, -1, 2);
+  if (at.x === a.x) side(g, at.x, at.y, at.h, false, 1, 3);
+  if (at.x + at.w === a.x + a.w) side(g, at.x + at.w, at.y, at.h, false, -1, 4);
+}
+
+/** Puts a tile sprite over `at`, its texture scaled by (sx, sy) and pinned to the area's corner, then shifted by (ox, oy) texels. */
+function lay(scene: Phaser.Scene, sprite: Sprite, key: string, a: SuperArea, at: Box, sx: number, sy: number, ox: number, oy: number): Phaser.GameObjects.TileSprite {
+  const s = sprite ?? scene.add.tileSprite(0, 0, 1, 1, key).setOrigin(0, 0).setDepth(DEPTH);
+  if (s.texture.key !== key) s.setTexture(key);
+  s.setPosition(at.x, at.y).setSize(at.w, at.h).setTileScale(sx, sy);
+  s.setTilePosition((at.x - a.x) / sx + ox, (at.y - a.y) / sy + oy).setVisible(true);
+  return s;
+}
+
+/** A beam: the stream and its wisps run away from the caster, fading in over the first `HEAD` px. */
+function beam(scene: Phaser.Scene, slot: Slot, a: SuperArea, at: Box, keys: readonly [string, string], t: number, rest: Box, head: Box): void {
+  const across = a.dir === 0 || a.dir === 4;
+  const k = (across ? a.h : a.w) / STRIP_WIDE;
+  const len = Math.min(HEAD, (across ? at.w : at.h) / 2);
+  // The end the caster is at: left for right-going, right for left-going, bottom for up, top for down.
+  const atStart = a.dir === 0 || a.dir === 6;
+  // Paint moves away from the caster: a falling tile position moves it toward +x or +y.
+  const sign = atStart ? -1 : 1;
+  Object.assign(head, at, across ? { w: len, x: atStart ? at.x : at.x + at.w - len } : { h: len, y: atStart ? at.y : at.y + at.h - len });
+  Object.assign(rest, at, across ? { w: at.w - len, x: atStart ? at.x + len : at.x } : { h: at.h - len, y: atStart ? at.y + len : at.y });
+  const run = (sign * t * BEAM_SPEED) / k;
+  const fast = (sign * t * WISP_SPEED) / k;
+  slot.head = lay(scene, slot.head, keys[0], a, head, k, k, across ? run : 0, across ? 0 : run);
+  // Corners top-left, top-right, bottom-left, bottom-right: the two at the caster's end fade out.
+  const corner = (first: number, second: number): number => (a.dir === first || a.dir === second ? HEAD_ALPHA : 1);
+  slot.head.setAlpha(corner(0, 6), corner(4, 6), corner(0, 2), corner(4, 2));
+  slot.body = lay(scene, slot.body, keys[0], a, rest, k, k, across ? run : 0, across ? 0 : run);
+  slot.wisp = lay(scene, slot.wisp, keys[1], a, rest, k, k, across ? fast : 200, across ? 200 : fast);
+}
+
+function hide(slot: Slot): void {
+  slot.body?.setVisible(false);
+  slot.wisp?.setVisible(false);
+  slot.head?.setVisible(false);
+}
+
+/** Paints one area with its art; false when there is none to paint with. */
+function paint(scene: Phaser.Scene, art: SuperAreaArt, slot: Slot, a: SuperArea, at: Box, t: number, rest: Box, head: Box): boolean {
+  if (a.shape === SuperShape.beam) {
+    const body = art.texture('beam', a.element, a.dir, 0);
+    const wisp = art.texture('wisp', a.element, a.dir, 0);
+    if (body === undefined || wisp === undefined) return false;
+    beam(scene, slot, a, at, [body, wisp], t, rest, head);
+    return true;
+  }
+  const kind = a.shape === SuperShape.vortex ? 'vortex' : a.shape === SuperShape.quake ? 'quake' : 'tide';
+  const frame = kind === 'vortex' ? Math.floor(t / VORTEX_HOLD) % VORTEX_FRAMES : 0;
+  const key = art.texture(kind, a.element, a.dir, frame);
+  if (key === undefined) return false;
+  hide(slot);
+  if (kind === 'tide') {
+    const sideways = a.dir === 0 || a.dir === 4;
+    const k = (sideways ? a.w : a.h) / STRIP_WIDE;
+    const churn = (t * CHURN_SPEED) / k;
+    slot.body = lay(scene, slot.body, key, a, at, k, k, sideways ? 0 : churn, sideways ? churn : 0);
+  } else {
+    const size = kind === 'vortex' ? VORTEX_PX : QUAKE_PX;
+    slot.body = lay(scene, slot.body, key, a, at, a.w / size, a.h / size, 0, 0);
+  }
+  return true;
 }
 
 export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs: () => SuperAreaPrefs): {
@@ -87,21 +192,56 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
   destroy(): void;
 } {
   const areas = createSuperAreas(view);
+  const art = createSuperAreaArt(scene);
+  const field = arcadePlayfield();
+  const slots: Slot[] = [];
+  // Scratch boxes, reused every frame.
+  const at: Box = { x: 0, y: 0, w: 0, h: 0 };
+  const rest: Box = { x: 0, y: 0, w: 0, h: 0 };
+  const head: Box = { x: 0, y: 0, w: 0, h: 0 };
   let g: Phaser.GameObjects.Graphics | undefined;
+  /** The part of the area inside the playfield, into `at`; false when none of it is. */
+  const clip = (a: SuperArea): boolean => {
+    at.x = Math.max(a.x, field.x);
+    at.y = Math.max(a.y, field.y);
+    at.w = Math.min(a.x + a.w, field.x + field.w) - at.x;
+    at.h = Math.min(a.y + a.h, field.y + field.h) - at.y;
+    return at.w > 0 && at.h > 0;
+  };
   return {
     consume: (events) => { areas.consume(events); },
     frame(): void {
       const live = areas.areas();
+      for (let i = live.length; i < slots.length; i++) hide(slots[i] as Slot);
       if (live.length === 0) {
         g?.clear();
         return;
       }
-      g ??= scene.add.graphics().setDepth(DEPTH);
+      g ??= scene.add.graphics().setDepth(RIM_DEPTH);
       g.clear();
       const p = prefs();
-      for (const a of live) draw(g, a, p);
+      for (let i = 0; i < live.length; i++) {
+        const a = live[i] as SuperArea;
+        const slot = (slots[i] ??= { body: undefined, wisp: undefined, head: undefined });
+        if (!clip(a)) {
+          hide(slot);
+          continue;
+        }
+        if (paint(scene, art, slot, a, at, p.reduceMotion ? 0 : a.age, rest, head)) rim(g, a, at);
+        else {
+          hide(slot);
+          plain(g, a, at, p.reduceMotion);
+        }
+        if (p.highContrast) g.lineStyle(4, 0xffffff, 0.95).strokeRect(at.x, at.y, at.w, at.h);
+      }
     },
     destroy(): void {
+      for (const slot of slots) {
+        slot.body?.destroy();
+        slot.wisp?.destroy();
+        slot.head?.destroy();
+      }
+      slots.length = 0;
       g?.destroy();
       g = undefined;
     },
