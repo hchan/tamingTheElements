@@ -52,7 +52,7 @@ describe('hazardState reader', () => {
 
 // Was stage-hazards.spec.ts: the probe reads kind and phase 'warn' with the countdown chip label, then phase 'active' with an empty label.
 describe('hazardState markers (warn then active)', () => {
-  it.each([[1, 'LAVA'], [2, 'TIDE'], [3, 'ROCKFALL'], [4, 'GUST']] as const)('hazard %i reads warn with its chip label, then active with none', (kind, word) => {
+  it.each([[1, 'LAVA'], [2, 'RIPTIDE'], [3, 'ROCKFALL'], [4, 'GUST']] as const)('hazard %i reads warn with its chip label, then active with none', (kind, word) => {
     const { arena, emit } = fakeArena();
     let hazard = [kind, 400, 200, 120, 120, 0, 50, 70];
     const view = { arcade: () => ({ hazard }), tick: 0, forEachCharacter: () => undefined } as unknown as RenderView;

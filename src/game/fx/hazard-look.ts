@@ -67,7 +67,7 @@ export function chevronShift(tick: number, dir: number, gap: number, reduced: bo
 
 /** Screen-reader line for a hazard warning (no words on screen; this is the audible twin of the telegraph). */
 export function hazardAnnouncement(kind: number): string {
-  return ['', 'Lava lane warning', 'Tide shift', 'Rockfall warning', 'Gust warning'][kind] ?? '';
+  return ['', 'Lava lane warning', 'Riptide warning', 'Rockfall warning', 'Gust warning'][kind] ?? '';
 }
 /** Where an edge chevron sits when part of a warned box is outside the camera's view. */
 export interface EdgeCue {
@@ -117,8 +117,11 @@ export function publishAvoidSlot(all: HudRect[][], slot: number, rect: HudRect |
   list.length = rect ? 1 : 0;
   if (rect) list[0] = rect;
 }
-/** Short on-screen warning word per hazard kind (index 0 unused): fire lava lane, water tide, earth rockfall, air gust. */
-export const HAZARD_WORDS: readonly string[] = ['', 'LAVA', 'TIDE', 'ROCKFALL', 'GUST'];
+/**
+ * Short on-screen warning word per hazard kind (index 0 unused): fire lava lane, water tide, earth rockfall, air gust. The water
+ * one is RIPTIDE: TIDE is already the status chip that slows a hero, and this hazard pushes.
+ */
+export const HAZARD_WORDS: readonly string[] = ['', 'LAVA', 'RIPTIDE', 'ROCKFALL', 'GUST'];
 
 /** The warning chip text: the hazard word and the whole seconds left (50 ticks a second, rounded up), e.g. `ROCKFALL 2s`; a non-finite `warnLeft` gives the bare word. */
 export function hazardLabel(kind: number, warnLeft: number): string {

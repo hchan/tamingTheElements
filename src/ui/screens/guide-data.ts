@@ -294,6 +294,9 @@ interface WeatherCard {
 const WEATHER_NAMES: readonly string[] = ['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'];
 const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', 'Puts out all burning.', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
 
+/** The arena's DAY / NIGHT badge is the sky's look only; a repo test fails once a light/dark rule goes live. */
+export const SKY_LIGHT_LINE = 'The DAY and NIGHT badge is scenery: it changes no rule.';
+
 /** One card per weather, favoured and countered elements and multipliers from WEATHER_ELEMENTS and WEATHER_PM. */
 export function weatherCards(): readonly WeatherCard[] {
   const up = WEATHER_PM / 1000;

@@ -344,7 +344,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     if (dust) drawDust(g, glow, box, dust);
     rock = kind === 3 && warnLeft <= 0 ? box : undefined;
     if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
-    // The rockfall chip rides the stage-edge band like TIDE and GUST (the clamp), so it never covers the ground marks.
+    // The rockfall chip rides the stage-edge band like RIPTIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);
     markers.push({ kind, phase: warnLeft > 0 ? 'warn' : 'active', x, y, w, h, dir, alpha, chevrons: drawn, label: warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', chip: chipProbe });
   };
