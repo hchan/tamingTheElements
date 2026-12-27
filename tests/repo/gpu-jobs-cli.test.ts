@@ -163,6 +163,17 @@ describe('gpu CLI against the fake PC', () => {
     expect([c.code, c.out]).toEqual([0, `${id}: cancelled\n`]);
   });
 
+  it('status says when the gpu group is paused with no recorded reason', async () => {
+    await setup();
+    await gpu(['submit', queueFile()]);
+    expect((await gpu(['status'])).out).not.toContain('no recorded reason');
+    const file = join(root, 'pueue-state.json');
+    const st = JSON.parse(readFileSync(file, 'utf8')) as { groups: Record<string, { status?: string }> };
+    st.groups['gpu'] = { status: 'Paused' };
+    writeFileSync(file, JSON.stringify(st));
+    expect((await gpu(['status'])).out).toContain('gpu 0 running 1 queued, cpu-short 0 running 0 queued, cpu-full 0 running 0 queued, cpu-unit 0 running 0 queued, gpu lane paused, no recorded reason');
+  });
+
   it('--now and admin verbs need the admin token', async () => {
     const adm = await setup();
     expect((await gpu(['submit', queueFile(), '--now'])).code).toBe(77);
