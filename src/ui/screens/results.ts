@@ -1,6 +1,6 @@
 import { levelFromXp } from '@core/menu-index';
 import type { MatchReport } from '@core/menu-index';
-import { el } from '../dom';
+import { announceLater, el, statusEl } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { resultsRankRow, resultsTitleRow } from './results-title';
 import type { Screen } from './screen';
@@ -110,9 +110,9 @@ function renderView(page: HTMLElement, view: ResultsView, victory: boolean, chap
     for (const c of view.captured) page.append(el('p', 'resultCaptured', c.text));
   }
   if (view.banner !== null) {
-    const banner = el('p', RESULT_BANNER_CLASS, view.banner);
-    banner.setAttribute('role', 'status');
+    const banner = statusEl('p', RESULT_BANNER_CLASS);
     page.append(banner);
+    announceLater(banner, view.banner);
   }
   const cont = el('a', 'menuLink', 'Continue');
   cont.setAttribute('href', view.continueHref);

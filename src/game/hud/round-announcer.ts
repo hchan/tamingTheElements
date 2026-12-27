@@ -244,7 +244,7 @@ export function pips(won: readonly [number, number]): Pip[] {
   return out;
 }
 
-/** The cue shown next to the timer in the final seconds. */
+/** The cue shown under the round pips in the final seconds. */
 export const FINAL_SECONDS_CUE = 'FINAL SECONDS';
 /** One pulse of the timer lasts this many view ticks (1 s); it grows by up to FINAL_PULSE_SCALE. */
 const FINAL_PULSE_TICKS = 50;

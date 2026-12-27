@@ -3,8 +3,9 @@ import { COMBO_RECTS_KEY, HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } 
 import { viewHeight, viewWidth } from '../boot/viewport';
 import { projectToHud } from '../hud/damage-number-math';
 import { ARENA_W } from './terrain-view-consts';
+import { GEM_SPOTS_KEY, gemMeets } from './gem-boxes';
 
-/** Camera span, HUD avoid-rect and combo-tally cover helpers of the terrain view. */
+/** Camera span, HUD avoid-rect, combo-tally cover and drawn-gem helpers of the terrain view. */
 
 /** Writes the camera's view in world px (x and w) into `out`, kept inside the arena; the whole arena when the camera reports no zoom (unit fakes). */
 export function cameraSpan(arena: Phaser.Scene, out: { x: number; w: number }): void {
@@ -53,4 +54,15 @@ export function tallyOver(arena: Phaser.Scene, hud: Phaser.Scene, box: Float64Ar
   projectToHud(x, y, camView, hudView, topLeft);
   projectToHud(x + (box[i * 4 + 2] ?? 0), y + (box[i * 4 + 3] ?? 0), camView, hudView, bottomRight);
   return tally.some((r) => r.x < bottomRight.x && topLeft.x < r.x + r.w && r.y < bottomRight.y && topLeft.y < r.y + r.h);
+}
+
+/** True when the world rect (a floor chip's plate) meets an element gem drawn in `arena`, which draws above the chips. */
+export function onGem(arena: Phaser.Scene, l: number, t: number, w: number, h: number): boolean {
+  return gemMeets(arena.registry.get(GEM_SPOTS_KEY) as readonly { x: number; y: number }[] | undefined, l, t, w, h);
+}
+
+/** True while the combo tally or an element gem lies over chip `i` (`box` as in `tallyOver`), so its words step aside. */
+export function chipCovered(arena: Phaser.Scene, hud: Phaser.Scene, box: Float64Array, i: number): boolean {
+  if (i < 0) return false;
+  return tallyOver(arena, hud, box, i) || onGem(arena, box[i * 4] ?? 0, box[i * 4 + 1] ?? 0, box[i * 4 + 2] ?? 0, box[i * 4 + 3] ?? 0);
 }

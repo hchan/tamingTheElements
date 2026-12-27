@@ -128,3 +128,6 @@ export function fitPortrait(fw: number, fh: number, x: number, y: number, size: 
   const f = fitInBox(fw, fh, size);
   return { x: x + (size - f.w) / 2, y: y + (size - f.h) / 2, w: f.w, h: f.h };
 }
+
+/** DOM id of the "Press to join in" prompt (app/join-in-screen.ts), which lies over the canvas: the combo counter stays off it. */
+export const JOIN_IN_ID = 'joinIn';
