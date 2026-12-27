@@ -103,6 +103,31 @@ describe('Play again with the same opponent (RematchWire)', () => {
     r.unmounts.forEach((u) => { u(); });
   });
 
+  it('says why it is looking again when no rematch came, and keeps saying it as the wait grows', async () => {
+    const { r, a, ws } = await ended(REMATCH_CAP_BIT);
+    click(a, 'quickAgain');
+    await run(r, REMATCH_OFFER_TIMEOUT_MS + 1500);
+    expect(say(a)).toBe('No rematch this time. Looking for an opponent... 0:03');
+    ws.serve(Uint8Array.of(0x12, 0, 5));
+    await run(r, 100);
+    expect(say(a)).toBe('No rematch this time. Looking for an opponent... 0:05');
+    click(a, 'quickCancel');
+    click(a, 'quickFind');
+    await run(r, 100);
+    expect(say(a)).not.toContain('No rematch');
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('says the opponent left when the relay reports that, instead of only starting a new search', async () => {
+    const { r, a, ws } = await ended(REMATCH_CAP_BIT);
+    click(a, 'quickAgain');
+    await run(r, 100);
+    ws.serve(Uint8Array.of(0x29, 2));
+    await run(r, 100);
+    expect(say(a)).toBe('Your opponent left. Looking for an opponent... 0:03');
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('the no-rematch ERROR re-queues without failing the screen', async () => {
     const { r, a, ws } = await ended(REMATCH_CAP_BIT);
     const queued = frames(ws, 0x10);

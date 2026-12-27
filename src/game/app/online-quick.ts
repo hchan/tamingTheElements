@@ -59,6 +59,8 @@ class QuickScreen implements Screen, QuickHost {
   client: OnlineClient | undefined;
   connected = false;
   queueConfirmed = false;
+  /** Why this search started, in front of the queue line (Play again that found no rematch). */
+  queueNote = '';
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
   base = IDLE_TEXT;
   private ticker: (() => void) | undefined;
@@ -284,6 +286,7 @@ class QuickScreen implements Screen, QuickHost {
       return;
     }
     const g = ++this.gen;
+    this.queueNote = '';
     this.dropMatch();
     this.closeClient();
     this.view?.fail('');
@@ -310,6 +313,7 @@ class QuickScreen implements Screen, QuickHost {
     if (this.connected && this.client !== undefined && this.state === 'busy') {
       this.view?.fail('');
       this.queueConfirmed = false;
+      this.queueNote = '';
       this.set('queued', waitText(0));
       this.client.joinQueue();
       return;
@@ -324,11 +328,12 @@ class QuickScreen implements Screen, QuickHost {
     this.set('idle', IDLE_TEXT);
     this.startLive();
   };
-  private readonly requeue = (): void => {
+  private readonly requeue = (note = ''): void => {
     if (this.connected && this.client !== undefined) {
       this.dropPending = this.current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
       this.queueConfirmed = false;
-      this.set('queued', waitText(0));
+      this.queueNote = note;
+      this.set('queued', note + waitText(0));
       this.client.joinQueue();
       this.checkBuild();
     } else {
@@ -371,7 +376,7 @@ class QuickScreen implements Screen, QuickHost {
     this.store = restStore(deps.storage);
     this.pickWait = createPickWait((ms, fn) => deps.after(ms, fn), this.offerNewSearch);
     this.rematch = createQuickRematch({
-      now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: () => { this.requeue(); },
+      now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: (note) => { this.requeue(note); },
       say: (t) => { if (this.state === 'ended') this.set('ended', t); },
     });
   }

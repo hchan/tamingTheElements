@@ -138,6 +138,15 @@ describe('firstRunHint', () => {
     expect(firstRunShortLine(DEFAULT_BINDINGS, false, false)).not.toMatch(/Snag|Tag/);
   });
 
+  it('names a hero\'s own Snag box once in the one-line form, with both keys (Treenoc: not "Snag 1 ... Snag C")', () => {
+    const treenoc = firstRunShortLine(DEFAULT_BINDINGS, true, true, ['Snag', 'Branches'], 0);
+    expect(treenoc).toContain('Snag C or 1, Branches 2, Dash 7');
+    expect(treenoc.match(/Snag/g)).toHaveLength(1);
+    const curomo = firstRunShortLine(DEFAULT_BINDINGS, true, true, ['Bolt', 'Snag'], 1);
+    expect(curomo).toContain('Bolt 1, Snag C or 2, Dash 7');
+    expect(curomo.match(/Snag/g)).toHaveLength(1);
+  });
+
   it('names the live keys', () => {
     expect(firstRunLines({ ...DEFAULT_BINDINGS, dash: ['KeyV'] }).join(' ')).toContain('Dash with V');
   });

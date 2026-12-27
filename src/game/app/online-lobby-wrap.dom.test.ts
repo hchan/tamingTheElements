@@ -17,6 +17,13 @@ const rule = (css: string, selector: string): string => {
   return out.join('\n');
 };
 
+describe('online lobby panel on a short window', () => {
+  it('drops the intro line while the list is shown, so Back stays on a 1280x720 screen', async () => {
+    const css = await loadCss();
+    expect(css).toMatch(/@media \(max-height: 800px\) \{(?:[^{}]*\{[^{}]*\})*[^{}]*#menu \.onlineScreen:has\(\.onlineLobby\) > p\.onlineIntro \{\s*display: none;/);
+  });
+});
+
 describe('online lobby panel in a narrow container', () => {
   it('lets a game row wrap instead of overflowing', async () => {
     expect(rule(await loadCss(), '#menu .onlineLobby .onlineLobbyRow')).toMatch(/flex-wrap:\s*wrap/);

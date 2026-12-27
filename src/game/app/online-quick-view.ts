@@ -7,7 +7,7 @@ import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { ONLINE_LIVE_CLASS } from './online-arena';
-import { createPadLeave } from './online-pad-leave';
+import { createPadLeave, LEAVE_PROMPT_ID } from './online-pad-leave';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
 /** Id of the failure notice box. */
@@ -101,7 +101,7 @@ function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
 }
 
 /** In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel. */
-function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel: (open: boolean) => void } {
+function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel: (open: boolean) => void; watchEscape: (live: boolean) => void } {
   const menu = el('button', 'onlineMenuToggle', '≡');
   menu.type = 'button';
   menu.id = 'quickMenu';
@@ -115,14 +115,26 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     menu.setAttribute('aria-expanded', String(open));
   };
   menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
-  // Escape closes the open panel and returns focus to the icon; closed, it is left alone for the global back handler.
-  root.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !root.classList.contains('panelOpen')) return;
+  // In a live match Escape opens and closes this panel. Left to the router it is Back, which drops the match with no question,
+  // and Escape is what pauses a local fight, so players press it. Capture: the router listens on the document too.
+  const onKey = (e: KeyboardEvent): void => {
+    if (!root.isConnected) {
+      document.removeEventListener('keydown', onKey, true); // the screen was left without a last show()
+      return;
+    }
+    if (e.key !== 'Escape') return;
+    // The chat dock and the gamepad's Leave prompt close themselves.
+    if ((e.target instanceof Element && e.target.closest('#chatDock') !== null) || document.getElementById(LEAVE_PROMPT_ID) !== null) return;
     e.preventDefault();
-    setPanel(false);
+    if (e.repeat) return;
+    setPanel(!root.classList.contains('panelOpen'));
     menu.focus();
-  });
-  return { menu, setPanel };
+  };
+  const watchEscape = (live: boolean): void => {
+    if (live) document.addEventListener('keydown', onKey, true);
+    else document.removeEventListener('keydown', onKey, true);
+  };
+  return { menu, setPanel, watchEscape };
 }
 
 function byControl(id: ControlId, picker: HTMLElement, link: HTMLElement, back: HTMLElement, buttons: Record<ButtonId, HTMLButtonElement>): HTMLElement {
@@ -163,7 +175,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   back.setAttribute('href', '#main');
   back.id = QUICK_BACK_ID;
 
-  const { menu, setPanel } = matchMenuToggle(root);
+  const { menu, setPanel, watchEscape } = matchMenuToggle(root);
   const padLeave = createPadLeave(root, h.leave);
 
   const subs = [
@@ -207,6 +219,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
       padLeave.watch(live);
+      watchEscape(live);
       intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;

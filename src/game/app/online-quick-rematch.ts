@@ -1,15 +1,15 @@
 import type { OnlineClient } from '../net/ws/online-client';
 import { decodeFrame } from '../net/ws/wire';
 import { OPPONENT_LEFT_TEXT } from './online-quick-model';
-import { RematchWire, rematchLine, type RematchState } from './online-rematch';
+import { RematchWire, rematchLine, requeueNote, type RematchState } from './online-rematch';
 
 export interface QuickRematchOptions {
   readonly now: () => number;
   readonly after: (ms: number, fn: () => void) => () => void;
   /** The line for the ended state ("Waiting for your opponent..."). */
   readonly say: (text: string) => void;
-  /** The same-opponent path is over (or was never there): run the normal queue. */
-  readonly requeue: () => void;
+  /** The same-opponent path is over: run the normal queue, with `note` (why) in front of its line. */
+  readonly requeue: (note: string) => void;
 }
 
 export interface QuickRematch {
@@ -41,7 +41,7 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
         if (s.phase !== 'requeue') { o.say(rematchLine(s)); return; }
         disarm();
         // Only a player who pressed Play again is searched for again; anyone else keeps the result screen and its buttons.
-        if (pressed) o.requeue(); else o.say(OPPONENT_LEFT_TEXT);
+        if (pressed) o.requeue(requeueNote(s.reason)); else o.say(OPPONENT_LEFT_TEXT);
       };
       const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now, o.after);
       wire = w;
