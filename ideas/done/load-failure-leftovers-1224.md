@@ -15,4 +15,4 @@ Left over from [load-failure-truth-check-1224](../done/load-failure-truth-check-
 - Declined, low value: the information views are separate chunks that fail only if the download breaks after the game has
   already loaded; a reload recovers, and no player report exists.
 - Fixed: on a loading view with its Back link, B goes back; A and the d-pad stay ignored
-  (`src/ui/pad-nav-pads.dom.test.ts`). Not tried with a real gamepad.
+  (`src/game/app/loading-back.dom.test.ts`). Not tried with a real gamepad.

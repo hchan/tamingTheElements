@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPadNav, SETTLE_MS } from '../../ui/pad-nav';
 import { showErrorScreen } from '../boot/error-screen';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { arcadeVersusScreen } from './arcade-versus';
@@ -110,5 +111,54 @@ describe('leaving Versus while the battle code downloads', () => {
     await vi.dynamicImportSettled();
     expect(late.createGame).not.toHaveBeenCalled();
     expect(document.querySelector('#game')).toBeNull();
+  });
+});
+
+describe('a gamepad alone on a loading view', () => {
+  let down: number[] = [];
+  let now = 0;
+  let poll: (nowMs: number) => boolean;
+  const tick = (): void => {
+    now += 16;
+    poll(now);
+  };
+  const press = (button: number): void => {
+    down = [button];
+    tick();
+    down = [];
+    tick();
+  };
+  const [A, B, DOWN] = [0, 1, 13] as const;
+
+  beforeEach(() => {
+    down = [];
+    vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, connected: true, axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: 0 })) }] });
+    poll = createPadNav(document);
+    tick();
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('goes back with B, and A and the d-pad stay ignored', async () => {
+    loading('battle', 'Loading...');
+    await vi.waitFor(() => { expect(back()).not.toBeNull(); });
+    now += SETTLE_MS;
+    press(A);
+    press(DOWN);
+    press(DOWN);
+    expect(document.activeElement).toBe(document.body);
+    expect(window.location.hash).toBe('#versus');
+    press(B);
+    expect(window.location.hash).toBe('#main');
+  });
+
+  it('ignores a B already held when the view appears', async () => {
+    down = [B];
+    tick();
+    loading('battle', 'Loading...');
+    await vi.waitFor(() => { expect(back()).not.toBeNull(); });
+    tick();
+    down = [];
+    tick();
+    expect(window.location.hash).toBe('#versus');
   });
 });
