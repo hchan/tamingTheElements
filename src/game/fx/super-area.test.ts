@@ -5,7 +5,7 @@ import {
 } from '@core/index';
 import { mountDefenceView } from './defence-view';
 import { fakeScene, type Fake } from './defence-view-rig';
-import { createSuperAreas, type SuperArea } from './super-area';
+import { TIDE_FOLLOW_TICKS, TIDE_SPEED_PX, createSuperAreas, type SuperArea } from './super-area';
 
 /**
  * A live super's damage area is an `effect` entity, which `RenderView` does not expose, so the fight scene draws it from the
@@ -56,7 +56,8 @@ function compare(c: Cast, hero: string): number {
     started ||= events.some((e) => e.kind === SimEventKind.superStarted);
     areas.consume(events);
     const sim = simBox(c.world, c.view.gameClock?.tick ?? 0);
-    const mine = areas.areas().map(boxOf);
+    // A spent tide (`after`) is drawn but has no hit area: the block below covers it.
+    const mine = areas.areas().filter((a) => a.after === undefined).map(boxOf);
     expect(mine, `tick ${String(i)}`).toEqual(sim ? [sim] : []);
     if (sim) {
       shown++;
@@ -83,6 +84,42 @@ describe('the live super area matches the sim box it damages with', () => {
       expect(compare(cast(hero, 2, 700, 460, 1850, FAR_Y), hero)).toBeGreaterThan(5);
       expect(compare(cast(hero, 6, 700, 260, 1850, FAR_Y), hero)).toBeGreaterThan(5);
     }
+  });
+});
+
+describe('a tidal wave that lands is still seen travelling', () => {
+  /** The wave as the view holds it on each view tick from the cast, with whether the sim still has its box. */
+  function watch(dir: number, x: number, y: number, foeX: number, foeY: number): { a: SuperArea; sim: boolean; clock: number }[] {
+    const c = cast('curomo', dir, x, y, foeX, foeY);
+    const areas = createSuperAreas(c.view);
+    const seen: { a: SuperArea; sim: boolean; clock: number }[] = [];
+    for (let i = 0; i < 200; i++) {
+      areas.consume(c.next(i === 0));
+      const clock = c.view.gameClock?.tick ?? 0;
+      const [a] = areas.areas();
+      if (a) seen.push({ a: { ...a }, sim: simBox(c.world, clock) !== undefined, clock });
+    }
+    return seen;
+  }
+
+  it.each([
+    ['right', 0, 700, 360, 1000, 360, 1, 0],
+    ['left', 4, 1180, 360, 850, 360, -1, 0],
+    ['up', 2, 860, 500, 860, 230, 0, -1],
+    ['down', 6, 860, 230, 860, 500, 0, 1],
+  ])('cast %s: rolls on past its hit, the same way, then goes', (_name, dir, x, y, foeX, foeY, dx, dy) => {
+    const seen = watch(dir, x, y, foeX, foeY);
+    const live = seen.filter((s) => s.a.after === undefined);
+    const spent = seen.filter((s) => s.a.after !== undefined);
+    expect(live.every((s) => s.sim)).toBe(true);
+    // The sim has dropped the wave a few ticks after it set off.
+    expect(new Set(live.map((s) => s.clock)).size).toBeLessThan(TIDE_FOLLOW_TICKS / 2);
+    expect(spent.every((s) => !s.sim && s.a.struck)).toBe(true);
+    expect(new Set(spent.map((s) => s.a.after)).size).toBe(TIDE_FOLLOW_TICKS + 1);
+    const first = spent[0]?.a as SuperArea;
+    const last = spent[spent.length - 1]?.a as SuperArea;
+    expect([last.x - first.x, last.y - first.y]).toEqual([dx * TIDE_SPEED_PX * TIDE_FOLLOW_TICKS, dy * TIDE_SPEED_PX * TIDE_FOLLOW_TICKS]);
+    expect(seen[0]?.a.struck).toBe(false);
   });
 });
 
