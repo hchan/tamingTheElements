@@ -203,6 +203,12 @@ describe('redsAreUnrelated (pure)', () => {
     expect(redsAreUnrelated(['docs/x.md'], [], read)).toBe(false);
     expect(redsAreUnrelated(['pnpm-lock.yaml'], ['tests/e2e/b.spec.ts'], read)).toBe(false);
   });
+  it('a change to what the browser loads is related although no spec imports it; unit tests and docs are not', () => {
+    for (const f of ['src/ui/screens/help.ts', 'src/ui/styles/guide.css', 'src/core/flags.ts', 'public/assets/a.png', 'index.html']) {
+      expect(redsAreUnrelated([f], ['tests/e2e/b.spec.ts'], read), f).toBe(false);
+    }
+    expect(redsAreUnrelated(['src/ui/screens/help.test.ts', 'src/game/a.dom.test.ts', 'docs/index.html'], ['tests/e2e/b.spec.ts'], read)).toBe(true);
+  });
   it('one related red among unrelated ones makes the set related', () => {
     expect(redsAreUnrelated(['src/ui/menu.ts'], ['tests/e2e/b.spec.ts', 'tests/e2e/a.spec.ts'], read)).toBe(false);
   });
