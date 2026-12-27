@@ -20,7 +20,10 @@ Found in the 2026-12-27 audit of old branches and the Online link check. Each is
 
 ## Files
 
-`src/game/app/online-*.ts`, `src/ui/`, `src/game/platform/storage/`, `src/game/net/play-once.ts`, `src/game/hud/` health colour.
+- `src/game/app/online-pick-wait.ts`, `src/game/app/online-quick.ts`, `src/game/app/online-quick-live.ts`
+- `src/game/app/online-quick-model.ts`, `src/game/app/online-quick-view.ts`, `docs/ONLINE-CLIENT.md`
+- `src/ui/`, `src/game/platform/storage/`
+- `src/game/net/play-once.ts`, `src/game/hud/` (health colour, checked and not changed)
 
 ## Test
 
