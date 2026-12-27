@@ -16,7 +16,11 @@ const press = (right: readonly [number, number], ...buttons: number[]): void => 
 const TAGS = Cmd.swap1 | Cmd.swap2;
 const three = { arcade: { partner2Pm: 500 } } as ObservationView;
 const two = { arcade: { partner2Pm: -1 } } as ObservationView;
-const make = (assist = false): KeyboardAgent => new KeyboardAgent({ capturable: () => false, cheatsEnabled: false, arcade: true, assist, gamepad });
+const make = (assist = false): KeyboardAgent => {
+  const agent = new KeyboardAgent({ capturable: () => false, cheatsEnabled: false, arcade: true, assist, gamepad });
+  agent.pollPad(); // the pad at rest: a button held at the first look is not a press
+  return agent;
+};
 const tags = (agent: KeyboardAgent, view: ObservationView = three): number => agent.observe(view) & TAGS;
 
 afterEach(() => {

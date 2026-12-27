@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BONUS_STAGE_TICKS, bonusTotalTargets, type BonusStageState } from './bonus-stage-model';
 import { BONUS_KEY, grantReward, loadRewards } from './bonus-stage-store';
 import { bonusResultLines, bonusStageView, withBonusRewards } from './bonus-stage-view';
@@ -29,6 +29,36 @@ describe('bonus stage view', () => {
     expect(final?.smashed).toBe(targets.length);
     expect(final?.score).toBe(6 * 100 + 4 * 250);
     expect(bonusResultLines(final as BonusStageState)[0]).toMatch(/^Gold: 1600 points/);
+  });
+
+  it('holds the clock while the window is out of focus', () => {
+    const t = manual();
+    let final: BonusStageState | undefined;
+    const { view, stop } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
+    const status = (): string => view.querySelector('.bonusStatus')?.textContent ?? '';
+    const start = status();
+    window.dispatchEvent(new Event('blur'));
+    t.tick(BONUS_STAGE_TICKS * 2);
+    expect(final).toBeUndefined();
+    expect(status()).toBe(`${start}, paused`);
+    window.dispatchEvent(new Event('focus'));
+    expect(status()).toBe(start);
+    t.tick(BONUS_STAGE_TICKS);
+    expect(final?.ticksLeft).toBe(0);
+    stop();
+  });
+
+  it('takes its focus listeners off the window when it ends or stops', () => {
+    const removed = vi.spyOn(window, 'removeEventListener');
+    const names = (): unknown[] => removed.mock.calls.map((c) => c[0]).sort();
+    bonusStageView({ element: 'fire', schedule: manual().schedule, onDone: () => undefined }).stop();
+    expect(names()).toEqual(['blur', 'focus']);
+    removed.mockClear();
+    const t = manual();
+    bonusStageView({ element: 'fire', schedule: t.schedule, onDone: () => undefined });
+    t.tick(BONUS_STAGE_TICKS);
+    expect(names()).toEqual(['blur', 'focus']);
+    removed.mockRestore();
   });
 
   it('ends on the timer with a partial score', () => {

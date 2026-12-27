@@ -7,12 +7,21 @@ priority: medium
 
 # Luminance as a sim slot (Arcade)
 
-Split from archon-bits. Only if the view-only version reads well: one ArcadeW slot, a deterministic tick-driven cycle (integer
-phase, no trig, LUT), a small per-element damage pm (cap shared with 2.14/2.15 `capDamage`), an event for the phase change, SIM_VERSION
-bump, golden and balance re-record with a stated reason. Needs an Opus plan first (sim and goldens).
+Split from archon-bits. Only if the view-only version reads well: a deterministic tick-driven cycle (integer phase, no trig,
+LUT), a small per-element damage pm (cap shared with 2.14/2.15 `capDamage`), an event for the phase change, SIM_VERSION bump,
+golden and balance re-record with a stated reason.
+
+No state slot (decided 2026-12-24; replaces the ArcadeW slot in the older notes below): the phase is a pure function of the
+game tick and the match seed (start phase from the `luminance.start` stream, a change every 750 game ticks).
 
 - 2026-12-17: blocked-by cleared (owner removed the NOT PUSHED sim hold, 29aef5aaf); stale-night-hold-blockers-1217.
 - 2026-12-23: dark phase wiring done (`systems/arcade/luminance.ts`, `LUMINANCE_SIM_ON` false, call in `arcadeHitAmount`; archon-luminance-dark-phase-1223). Next: phase-change event, ArcadeW slot, SIM bump, goldens.
 - 2026-12-18: data slice done (`src/core/data/arcade-luminance.ts`, phase and pm LUT, not read by the sim); archon-luminance-lut.
 
 - Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): the "Next: phase-change event" above is stale. Phase-change event shipped dark in e67cc1baf (`luminancePhaseChangedAt`, `emitLuminancePhase`, event kind 93, behind `LUMINANCE_SIM_ON`; luminance-phase-event-dark-1223). The arena chip view-model and HUD wiring are also on main, dark (5bccfb609, d848a7535). Real next slice: the ArcadeW slot (phase stored in sim state), then the SIM_VERSION bump, goldens and the balance measurement with `LUMINANCE_SIM_ON` flipped (sim yes).
+
+- Progress 2026-12-23 (luminance-step-dark-1223, slice 1 done, dark): `stepLuminance(world, sink, enabled = LUMINANCE_SIM_ON)` in `systems/arcade/luminance.ts`, called from `arcadeTrapSystem` right after `stepAmbientWeather`. It derives the phase change from the game tick (no state slot), emits event 93 on the first game tick of each phase (8 per 6000 game ticks), runs only in Arcade and never while the clock is held (the traps slot does not run then); flag off does nothing. Test: `luminance-step.test.ts`.
+  Remaining plan: slice 2 = balance measure (local flag flip, `balance:compare --ruleset arcade --seeds 64` and `--team-size 2 --seeds 64`, same seeds in both arms; GO = no hero moves more than 5 pp, stalemates and timeouts unchanged). Slice 3 = `LUMINANCE_SLOT = HAZARD_BASE + HAZARD_STRIDE` in state.ts (ARCADE_W +1), edge-detect from the slot, flag on, SIM_VERSION bump, golden and balance re-record, chip HUD reads `ar.luminance`.
+  Coordinator decisions: the cycle runs across the whole match (no per-round reset); bump order is Ember retune, then Rokcore, then luminance; values 1100/950 pm stay; the audio cue is a later slice.
+
+- Progress 2026-12-27 (luminance-seeded-exact-1227, dark): start phase from the match seed (`luminanceStartPhase`), exact damage (8 becomes 8.8 or 7.6, no floor), phase index without a floor. This replaces "Slice 3 = `LUMINANCE_SLOT`" above: no slot, no `ARCADE_W` change. Next: chip and sky show the seeded phase, World Tour hour matches the fight, balance measure, then flag on with a SIM_VERSION bump and re-record.

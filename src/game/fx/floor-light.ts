@@ -65,6 +65,10 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
   let enabled = false;
   const burning: LightObj[] = [];
   const keys: string[] = [];
+  // A restored WebGL context gives the drawn textures back empty: forget the stage, so the next update builds the sheet again.
+  const renderer = (scene as unknown as { sys?: { game?: { renderer?: { on?(e: string, f: () => void): unknown; off?(e: string, f: () => void): unknown } } } }).sys?.game?.renderer;
+  const rebuild = (): void => { kind = 0; };
+  renderer?.on?.('restorewebgl', rebuild);
 
   const dropTextures = (): void => {
     for (const k of keys.splice(0)) (scene.textures as { remove(k: string): unknown }).remove(k);
@@ -155,6 +159,7 @@ export function mountFloorLight(scene: Phaser.Scene, w: number, h: number): Floo
     },
     probe: () => ({ made: sheet !== undefined, visible, alpha: alphaNow, lights: burning.length }),
     destroy(): void {
+      renderer?.off?.('restorewebgl', rebuild);
       const host = hostOf(scene);
       if (host) {
         clearLights(host.lights);

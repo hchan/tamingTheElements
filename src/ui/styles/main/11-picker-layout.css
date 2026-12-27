@@ -101,6 +101,29 @@ html[data-high-contrast='true'] .pickScroll[data-more] + .heroActions::before {
   margin-block: 0;
 }
 
+/* 200% zoom (640x360): the cue covered part of Back, and at Largest the four World Tour buttons took two rows. The buttons sit left in one
+   slimmer row and the cue is shorter, so it has its own room at the right. */
+@media (max-height: 500px) and (max-width: 700px) {
+  #menu #arcadePick .vsActions,
+  #menu .heroSelect > .heroActions {
+    justify-content: flex-start;
+    gap: 0.25em;
+    padding-inline: 0.5em;
+  }
+  #menu #arcadePick .vsActions .menuButton,
+  #menu .heroSelect > .heroActions .menuButton {
+    margin-inline: 0;
+    padding-inline: 0.35em;
+  }
+  #menu .pickScroll[data-more] + .vsActions::before,
+  #menu .pickScroll[data-more] + .heroActions::before {
+    content: 'More \25BE';
+    content: 'More \25BE' / '';
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+
 /* Versus option pickers (Opponent, Team, AI level): a radio group of buttons over the hidden native select. The selected one is
    also bold with a check mark, so colour is never the only cue. */
 /* The real select stays laid out at touch-target size but unseen and untouchable (labels, probes and form data keep working). */

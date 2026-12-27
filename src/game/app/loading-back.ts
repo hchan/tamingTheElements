@@ -29,6 +29,7 @@ export function watchLoadingViews(doc: Document = document): () => void {
     if (!view || link) return;
     startHash = window.location.hash;
     link = menuLink();
+    link.dataset['loadingBack'] = ''; // ui/pad-nav: B takes a pad-only player back from here
     link.style.cssText = 'position:fixed;top:12px;left:12px;z-index:30';
     view.append(link);
   };

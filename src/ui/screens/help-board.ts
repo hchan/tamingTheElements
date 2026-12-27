@@ -59,6 +59,7 @@ export function helpBoardBody(): Node[] {
       'Backspace (gamepad: Back) asks to give up the whole game; press it again to do it.',
       'Gamepad: left stick or D-pad moves, A picks, B drops the pick, Y shows reach.',
       'Esc drops a picked hero. With none picked it leaves the Board, and the game is kept.',
+      'Gamepad: Start also leaves, once no hero is picked.',
       'Start the Board again to carry on.',
     ]],
   ];
