@@ -232,6 +232,7 @@ export class HudCombo {
   /** The DOM "Press to join in" prompt in HUD px, while it shows (it is hidden under the super cut-in band). */
   private addPrompt(add: (x: number, y: number, w: number, h: number) => void): void {
     const prompt = typeof document === 'undefined' ? null : document.getElementById(JOIN_IN_ID);
+    if ((globalThis as { tteTmpBefore?: boolean }).tteTmpBefore === true) return;
     if (!prompt || prompt.style.visibility === 'hidden') return;
     const { hudLeft, hudTop, k } = hudOnPage(this.scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(this.scene), viewHeight(this.scene));
     const r = prompt.getBoundingClientRect();
