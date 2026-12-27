@@ -213,6 +213,8 @@ html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] > .hea
   color: #fff3c4;
   -webkit-text-fill-color: #fff3c4;
   text-shadow: none;
+  /* The end-of-match montage (vs-montage.css) puts an inset glow on the game-over heading: a solid bar on this panel. */
+  box-shadow: none;
   filter: drop-shadow(0 2px 0 #0e0a2a) drop-shadow(0 0 7px rgba(0, 0, 0, 0.6));
   margin: 0.2em 0 0.6em;
   padding-bottom: 0.35em;

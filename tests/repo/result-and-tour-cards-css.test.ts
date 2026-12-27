@@ -64,6 +64,10 @@ describe('World Tour card panel', () => {
     expect(tour).toMatch(/#menu \.tourPanelCard button\.menuButton:disabled[^{}]*\{[^}]*opacity:\s*0\.4/);
   });
 
+  it('drops the end-of-match glow from the heading, which showed as a solid bar behind Game over', () => {
+    expect(block(tour, '#menu .tourPanelCard h1.heading')).toContain('box-shadow: none');
+  });
+
   it('keeps the long Challenges card on a laptop screen: it starts at the top and its short buttons share one row', () => {
     expect(block(tour, '#menu #tourChallengesCard .tourPanelActions .menuButton:not(.tourPanelCta)')).toContain('flex-basis: 6em');
     expect(tour).toMatch(/@media \(max-height: 820px\)\s*\{\s*#menu #tourChallengesCard\.tourPanelCard\s*\{\s*margin-block-start: 8px;/);
