@@ -6,7 +6,7 @@ size: S
 sim: no
 ---
 
-# Late Super hold test fails at 3 workers, and the arena wait hides the real message (late-super-hold-flake-1227)
+# Late Super hold test waits for drawn frames, and the arena wait shows the real error (late-super-hold-flake-1227)
 
 ## Problem
 
