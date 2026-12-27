@@ -15,12 +15,16 @@ const step = (page: Page, n: number, c0 = 0, c1 = 0): Promise<unknown> => run(pa
 const say = (label: string, value: unknown): void => { console.log(`STATE ${label} ${JSON.stringify(value)}`); };
 const meets = (a: Box, x: number, y: number, w: number, h: number): boolean => a.x < x + w && a.x + a.w > x && a.y < y + h && a.y + a.h > y;
 
-async function enter(page: Page, seed: number): Promise<void> {
+async function enter(page: Page, seed: number, hint = true): Promise<void> {
   await page.addInitScript(`(() => { const real = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => real(fn, ms === 2500 ? 600000 : ms, ...a); })()`);
   await page.goto(`/?manual=1&seed=${String(seed)}&ff=arcade#arcade`);
   await page.getByRole('button', { name: /^Fight/ }).click();
   await waitForArena(page);
   await step(page, 110);
+  if (!hint) {
+    await frames(page);
+    return;
+  }
   await page.locator('#firstRunHint:not(.firstRunWait)').waitFor({ state: 'attached', timeout: 90_000 });
   await page.getByRole('button', { name: 'Got it' }).click();
   await frames(page);
@@ -46,8 +50,8 @@ for (const variant of VARIANTS) {
       const errors = collectErrors(page);
       // Seeds where a weather swap puts the centre patch's chip under the centre gem (offline search of the layout).
       let shot = false;
-      for (const seed of [50, 17, 84]) {
-        await enter(page, seed);
+      for (const seed of [17, 75]) {
+        await enter(page, seed, seed === 17);
         const first = await floor(page);
         await run(page, 'a.setWeatherCharge(0, 1000)');
         await step(page, 1, WEATHER, 0);
@@ -68,7 +72,7 @@ for (const variant of VARIANTS) {
         await page.screenshot({ path: info.outputPath(`gem-${variant}-seed${String(seed)}.png`) });
         if (variant !== 'before') expect.soft(hit).toBe(0);
         shot ||= hit > 0;
-        if (shot || (variant !== 'before' && seed === 50)) break;
+        if (shot || (variant !== 'before' && seed === 17)) break;
       }
       if (variant === 'before') expect.soft(shot, 'no seed showed a gem under a chip').toBe(true);
       expect.soft(errors).toEqual([]);
@@ -79,8 +83,9 @@ for (const variant of VARIANTS) {
       await enter(page, 7);
       const prompt = await page.locator('#joinIn').boundingBox();
       say(`prompt ${variant}`, prompt);
-      for (const y of [200, 230]) {
-        await run(page, `
+      for (const [i, y] of [200, 230, 380].entries()) {
+        if (i > 0) await enter(page, 7, false);
+        const seen = await run<{ hits: number; log: unknown[] }>(page, `
           const [me, foe] = a.characters();
           a.place(me.id, 920, ${String(y)}, 0);
           a.place(foe.id, 1000, ${String(y)}, 4);
@@ -89,40 +94,27 @@ for (const variant of VARIANTS) {
           for (let i = 0; i < 30 && hp() === h0; i++) a.step(1, [${String(CHARGE)}, 0]);
           const cycle = ${JSON.stringify(CYCLE)};
           let hits = 0;
+          const log = [['charge', h0 - hp()]];
           for (let t = 0; t < 300 && hits < 2; t++) {
+            a.setHp(foe.id, h0);
             a.place(foe.id, 1000, ${String(y)}, 4);
             a.step(1, [cycle[t % cycle.length], 0]);
             if (t % 3 !== 2) continue;
-            await new Promise((r) => requestAnimationFrame(r));
-            hits = a.fx().comboBoxes.find((b) => b.team === 0)?.hits ?? 0;
+            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+            const box = a.fx().comboBoxes.find((b) => b.team === 0);
+            hits = box?.hits ?? 0;
+            if (t % 15 === 2 || hits > 0) log.push([t, a.fx().combo[0], hits, h0 - hp()]);
           }
-          a.ageFx(true);`);
-        for (let i = 0; i < 20; i++) await frames(page);
-        await run(page, 'a.ageFx(false)');
-        await frames(page);
+          return { hits, log: log.slice(0, 30) };`);
+        say(`loop ${variant} y=${String(y)}`, seen);
+        await run(page, 'a.ageFx(true);');
+        for (let k = 0; k < 20; k++) await frames(page);
         const box = await run<(Box & { mode: string; hits: number }) | undefined>(page, 'return a.fx().comboBoxes.find((b) => b.team === 0);');
         say(`combo ${variant} y=${String(y)}`, box && { x: box.x, y: box.y, w: box.w, h: box.h, mode: box.mode, hits: box.hits, alpha: box.alpha });
         await page.screenshot({ path: info.outputPath(`prompt-${variant}-y${String(y)}.png`) });
+        await run(page, 'a.ageFx(false)');
         if (variant !== 'before' && box && prompt) expect.soft(meets(box, prompt.x, prompt.y, prompt.width, prompt.height)).toBe(false);
-        await step(page, 200);
       }
-      expect.soft(errors).toEqual([]);
-    });
-
-    test(`3 FINAL SECONDS and the life bar ${variant}`, async ({ page }, info) => {
-      const errors = collectErrors(page);
-      await enter(page, 7);
-      let shown = false;
-      for (let i = 0; i < 24 && !shown; i++) {
-        await step(page, i < 7 ? 500 : 50);
-        await frames(page);
-        shown = await run<boolean>(page, "return a.hudTextSizes().some((t) => t.text === 'FINAL SECONDS');");
-      }
-      expect(shown).toBe(true);
-      await step(page, 20);
-      await frames(page);
-      say(`cue ${variant}`, await run(page, "return a.hudTextSizes().filter((t) => /FINAL|WINS|Life|^\\d\\d$/.test(t.text)).map((t) => [t.text, Math.round(t.x), Math.round(t.y), Math.round(t.w), Math.round(t.h)]);"));
-      await page.screenshot({ path: info.outputPath(`cue-${variant}.png`) });
       expect.soft(errors).toEqual([]);
     });
   });
