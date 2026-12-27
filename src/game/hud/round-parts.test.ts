@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { PIP_R, PIP_Y, TIMER_X, pipPairCentre } from './round-announcer';
+import { JOIN_IN_TOP_PCT } from '../app/join-in-screen';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
+import { hudBarRects, type HudRect } from './hud-bar-rects';
 import { BANNER_BAND_COLOR } from './round-cards';
-import { PIP_LABEL_GAP, drawPips, fillStrips, placePipLabel } from './round-parts';
+import { PIP_LABEL_GAP, buildParts, drawPips, fillStrips, placePipLabel } from './round-parts';
 
 type Call = [string, ...unknown[]];
 
@@ -28,7 +31,40 @@ function fakeText(width: number): { t: Phaser.GameObjects.Text; state: { origin:
   return { t: t as unknown as Phaser.GameObjects.Text, state };
 }
 
+/** A hud scene whose texts record where they are put; every other setter just chains. */
+function placingHud(): Phaser.Scene {
+  const obj = (x = 0, y = 0): unknown => {
+    const state = { x, y, originX: 0, originY: 0, width: 40 };
+    const proxy: unknown = new Proxy(state, {
+      get: (target, k: string) => {
+        if (k in target) return target[k as keyof typeof state];
+        return (a: number, b: number) => {
+          if (k === 'setOrigin') Object.assign(target, { originX: a, originY: b });
+          if (k === 'setPosition') Object.assign(target, { x: a, y: b });
+          return proxy;
+        };
+      },
+    });
+    return proxy;
+  };
+  return { add: { text: obj, graphics: () => obj() }, scale: { width: 1280, height: 720, displaySize: { width: 1280, height: 720 } } } as unknown as Phaser.Scene;
+}
+
+/** Drawn size of "FINAL SECONDS" in its 16 px bold serif with the 3 px stroke, rounded up. */
+const CUE_W = 150;
+const CUE_H = 24;
+
 describe('round-parts', () => {
+  it('keeps FINAL SECONDS off both life bars and SUPER meters, between the pips and the "Press to join in" prompt', () => {
+    const cue = buildParts(placingHud()).cue;
+    const box = { x: cue.x - cue.originX * CUE_W, y: cue.y - cue.originY * CUE_H, w: CUE_W, h: CUE_H };
+    const meets = (r: HudRect): boolean => box.x < r.x + r.w && box.x + box.w > r.x && box.y < r.y + r.h && box.y + box.h > r.y;
+    const rects = hudBarRects(true).flatMap((side) => (side.super ? [side.life, side.super] : [side.life]));
+    expect(rects.filter(meets)).toEqual([]);
+    expect(box.y).toBeGreaterThanOrEqual(PIP_Y + PIP_R);
+    expect(box.y + box.h).toBeLessThanOrEqual((JOIN_IN_TOP_PCT * LOGICAL_HEIGHT) / 100);
+  });
+
   it('fillStrips paints only the first n strips', () => {
     const { g, calls } = fakeGraphics();
     const strips = [{ x: 1, y: 2, w: 3, h: 4, a: 0.5 }, { x: 5, y: 6, w: 7, h: 8, a: 0.25 }];

@@ -4,6 +4,7 @@ import { CHIP_MARGIN, SLOT_HOLD } from './terrain-fx';
 import { CHIP_DEPTH, LABEL_DEPTH } from './terrain-view';
 import { PAINT, PATCHES, TILES, ev, mount } from './terrain-view-testkit';
 import { COMBO_RECTS_KEY } from '../hud/arcade-hud';
+import { GEM_RADIUS, GEM_SPOTS_KEY } from './gem-boxes';
 
 describe('terrain view (fake scenes)', () => {
   it('hides the chips while the super cut-in band is up and brings them back after', () => {
@@ -39,6 +40,37 @@ describe('terrain view (fake scenes)', () => {
     m.frame();
     expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0);
   });
+
+  it.each([{ reduceMotion: false, highContrast: false }, { reduceMotion: true, highContrast: true }])(
+    'a floor chip never lies under a drawn element gem, so a gem is never drawn over its words (%o)',
+    (opts) => {
+      const m = mount({ reduceMotion: opts.reduceMotion, x: 1500, y: 100 });
+      m.prefs.highContrast = opts.highContrast;
+      m.feed(100);
+      for (let i = 0; i < 400; i++) m.frame(16);
+      const home = m.state().chips[1];
+      if (!home) throw new Error('no chip');
+      expect(home.alpha).toBeGreaterThan(0);
+      const gem = { x: home.x + home.w / 2, y: home.y + home.h / 2 };
+      const under = (): boolean => {
+        const c = m.state().chips[1];
+        return c !== undefined && c.alpha > 0 && c.x < gem.x + GEM_RADIUS && c.x + c.w > gem.x - GEM_RADIUS && c.y < gem.y + GEM_RADIUS && c.y + c.h > gem.y - GEM_RADIUS;
+      };
+      m.arena.scene.registry.set(GEM_SPOTS_KEY, [gem]);
+      m.frame();
+      expect(under()).toBe(false);
+      expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0); // it moved to the patch's other side
+      // A second gem on that other side: nowhere left, so the words step aside.
+      const other = m.state().chips[1];
+      if (!other) throw new Error('no chip');
+      m.arena.scene.registry.set(GEM_SPOTS_KEY, [gem, { x: other.x + other.w / 2, y: other.y + other.h / 2 }]);
+      m.frame();
+      expect(m.state().chips[1]?.alpha).toBe(0);
+      m.arena.scene.registry.set(GEM_SPOTS_KEY, []);
+      for (let i = 0; i < 120; i++) m.frame(16);
+      expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0);
+    },
+  );
 
   it('only one chip shows (the patch nearest the middle): repeated plates are hidden, the labels and layout stay (qa-r112)', () => {
     const m = mount();

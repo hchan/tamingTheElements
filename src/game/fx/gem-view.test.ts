@@ -4,6 +4,7 @@ import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, Gem
 import { burstLife } from './gem-burst';
 import { BURST_DEPTH, BURST_VIEW_SCALE, gemViewState, mountGemView, untakenGems } from './gem-view';
 import { drawGem } from './gem-shapes';
+import { GEM_SPOTS_KEY } from './gem-boxes';
 import { recordGfx } from './record-gfx-testkit';
 
 type Fn = () => void;
@@ -29,7 +30,9 @@ function setup(): { scene: Phaser.Scene; events: Emitter; calls: { fills: number
     fillPath: () => { calls.fills++; return g; },
     destroy: () => { calls.destroyed = true; },
   };
-  const scene = { events, add: { graphics: () => { calls.made++; return g; } } } as unknown as Phaser.Scene;
+  const store = new Map<string, unknown>();
+  const registry = { get: (k: string) => store.get(k), set: (k: string, v: unknown) => { store.set(k, v); } };
+  const scene = { events, registry, add: { graphics: () => { calls.made++; return g; } } } as unknown as Phaser.Scene;
   return { scene, events, calls };
 }
 
@@ -104,6 +107,15 @@ describe('mountGemView', () => {
     v.tick = 100;
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.rings).toBe(0);
+  });
+
+  it('publishes where the gems are drawn, for the floor chips to keep clear, and clears it on shutdown', () => {
+    const a = setup();
+    mountGemView(a.scene, view, () => block(1, [0, 1, 0]), () => false);
+    a.events.emit('postupdate');
+    expect(a.scene.registry.get(GEM_SPOTS_KEY)).toEqual([{ x: 100, y: 200 }, { x: 102, y: 200 }]);
+    a.events.emit('shutdown');
+    expect(a.scene.registry.get(GEM_SPOTS_KEY)).toEqual([]);
   });
 
   it('cleans up on shutdown', () => {

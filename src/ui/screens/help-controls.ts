@@ -1,5 +1,5 @@
 import { ASSIST_ENABLED, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/menu-index';
-import { FREEZE_TEXT } from '../../game/platform/cleanse-info';
+import { CLEANSE_COOLDOWN, FREEZE_TEXT, ORB_CAP, ORB_REGEN_TICKS, ORB_START, SUPPORT_HEAL_COOLDOWN } from '../../game/platform/cleanse-info';
 import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
@@ -168,14 +168,14 @@ const spellRow = (action: string, spell: MagicSpell, text: string): ControlRow =
  * (the Element of the story-only void characters) has no row.
  */
 export const MAGIC_ROWS: readonly ControlRow[] = [
-  { action: 'Magic orbs', keys: 'Spells cost magic orbs. Orbs refill slowly during a fight.' },
+  { action: 'Magic orbs', keys: `Spells cost magic orbs. Your team holds up to ${String(ORB_CAP)}, starts each round with ${String(ORB_START)} and gains 1 every ${String(ORB_REGEN_TICKS / 50)} s.` },
   spellRow('Freeze', MagicSpell.Freeze, `Water's Element. ${FREEZE_TEXT}`),
   spellRow('Ember', MagicSpell.Ember, "Fire's Element."),
   spellRow('Gale', MagicSpell.Gale, "Air's Element."),
   spellRow('Stoneskin', MagicSpell.Stoneskin, "Earth's Element."),
-  spellRow('Cleanse', MagicSpell.Cleanse, 'Ends your own roots and slows.'),
-  spellRow('Partner Cleanse', MagicSpell.PartnerCleanse, 'With a partner, hold down and press Cleanse to clear them instead.'),
-  spellRow('Bench Heal', MagicSpell.Heal, 'With a partner, hold down and press Element to heal them on the bench.'),
+  spellRow('Cleanse', MagicSpell.Cleanse, 'Ends your own roots, slows, burn, venom, bleed and shock.'),
+  spellRow('Partner Cleanse', MagicSpell.PartnerCleanse, `With a partner, hold down and press Cleanse to clear them instead. Then Cleanse and Bench Heal wait ${String(CLEANSE_COOLDOWN / 50)} s.`),
+  spellRow('Bench Heal', MagicSpell.Heal, `With a partner, hold down and press Element to heal them on the bench. Then Bench Heal and Partner Cleanse wait ${String(SUPPORT_HEAL_COOLDOWN / 50)} s.`),
 ];
 
 export function controlSections(
