@@ -252,7 +252,8 @@ function trackCall(arena: Phaser.Scene, view: RenderView, call: Phaser.GameObjec
   const hy = ((callAt.y - v.y) / (v.h || 1)) * frame.h;
   const registry = arena.registry as Phaser.Data.DataManager | undefined;
   const avoid = registry?.get(COMBO_RECTS_KEY) as HudBox[] | undefined;
-  const orbs = registry?.get(ORB_RECTS_KEY) as HudBox[] | undefined;
+  // TEMPORARY (screenshot run only): lets one run picture the call with and without the orb row floor.
+  const orbs = (window as { tteTmpBefore?: boolean }).tteTmpBefore ? undefined : (registry?.get(ORB_RECTS_KEY) as HudBox[] | undefined);
   const at = placeCall(hx, hy, call.displayWidth / 2, call.displayHeight, avoid ?? [], callPos, frame.x + frame.w / 2, orbs);
   call.setPosition(at.x, at.y);
   // The chevron waits with the call (held under a banner).
