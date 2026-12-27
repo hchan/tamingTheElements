@@ -6,6 +6,8 @@
  */
 export { ScriptedAI, scriptedProfileFor, type ScriptedAIOptions, type ScriptedProfile } from './agents/scripted-ai/index';
 export { getCharacter } from './data/characters';
+/** What a team bot sends when its hero's own agent sends nothing (`teamAgent` in the app's arcade setup). */
+export { rowStep } from './agents/row-step';
 export { RandomBot } from './agents/random-bot';
 export { parseReplayChecked, validateReplay } from './replay/validate';
 export { serializeReplay, setupFromHeader } from './replay/format';
