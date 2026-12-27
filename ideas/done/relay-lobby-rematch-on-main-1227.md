@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 ---
@@ -21,3 +21,7 @@ The relay's lobby (open games list) and rematch code was only ever released from
 ## Acceptance
 
 The relay tests pass on main with both features present and off by default; the client and relay frame layouts agree.
+
+## Outcome
+
+The release branch behind `relay-v1.3.0` is merged; the server code equals that release. Package version is 1.3.0, both features stay off unless the operator turns them on. Two pinned lists in `src/core/relay/constants-audit-1218ab.test.ts` and the version pin in `tests/repo/docs-claims-batch-13-1218.test.ts` were updated. No new tag.
