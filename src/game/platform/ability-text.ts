@@ -42,7 +42,7 @@ export const COMMON_EFFECT = {
 
 /** What the hero's own two attack boxes do (the exact moves differ per hero; the Guide lists them). */
 export const HERO_EFFECT = {
-  primary: 'Your hero\'s main attack. Your hero turns to face the foe; hold a direction to aim by hand.',
+  primary: 'Your hero\'s main attack. Your hero turns to face the foe; hold a diagonal to aim by hand.',
   secondary: 'Your hero\'s second attack, with its own cooldown. The shape differs per hero.',
 } as const;
 
