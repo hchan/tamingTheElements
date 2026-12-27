@@ -31,6 +31,9 @@ async function hudTexts(page: Page): Promise<Box[]> {
 /** The chips' words, left side first. */
 const chipWords = async (page: Page): Promise<string[]> => (await hudTexts(page)).filter((t) => CHIP.test(t.text)).sort((a, b) => a.x - b.x).map((t) => t.text);
 
+/** How many fighter body images are on screen. */
+const drawnBodies = (page: Page): Promise<number> => page.evaluate<number>('window.__TTE__.arena.fx().tints.length');
+
 async function enterTeamFight(page: Page, query: string): Promise<void> {
   // The first-run card times itself out after a wall-clock 2500 ms; stretch that one timer so the Got it tap cannot miss
   // (as fight-hud-shots.spec.ts).
@@ -84,6 +87,11 @@ test('2v2: the assist chips are clear of the HUD text, and a called partner come
   expect((await chipWords(page))[0]).toMatch(/^ASSIST (IN|ON)$/);
   await expectClearChips(page);
   await shot(page, info, 'assist-2v2');
+  // The partner's body is really drawn (team-fight-play-check-1227: it stayed hidden as a benched hero), and gone once it leaves.
+  expect(await drawnBodies(page), 'both point heroes and the called partner').toBe(3);
+  await page.evaluate('window.__TTE__.arena.step(100)');
+  await frames(page);
+  expect(await drawnBodies(page), 'the partner has left').toBe(2);
   await page.evaluate('window.__TTE__.settled()');
   expect(errors).toEqual([]);
 });
