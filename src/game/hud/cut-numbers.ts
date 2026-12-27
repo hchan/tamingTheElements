@@ -34,5 +34,6 @@ export function cutNumberFadeOf(r: Registry, top: number, bottom: number): numbe
 export function setCutBand(r: { set(key: string, v: unknown): void }, band: CutBand | undefined): void {
   r.set(CUT_KEY, band !== undefined);
   r.set(CUT_BAND_KEY, band);
-  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(SUPER_BAND_EVENT, { detail: band }));
+  // Through globalThis: this module is also type-checked without the DOM lib.
+  (globalThis as { window?: { dispatchEvent(e: Event): boolean } }).window?.dispatchEvent(new CustomEvent(SUPER_BAND_EVENT, { detail: band }));
 }
