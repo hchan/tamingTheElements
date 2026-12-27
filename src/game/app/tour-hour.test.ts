@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LUMINANCE_SIM_ON, Weather, WEATHER_ELEMENTS } from '@core/index';
+import { LUMINANCE_FAVOURS, LUMINANCE_PHASES, LUMINANCE_SIM_ON, Weather, WEATHER_ELEMENTS, luminancePhaseIndexAt } from '@core/index';
 import { tourHour } from './tour-hour';
 
 describe('tourHour', () => {
@@ -23,9 +23,26 @@ describe('tourHour', () => {
   });
   it('says the hour is scenery while no hour changes a fight', () => {
     expect(LUMINANCE_SIM_ON).toBe(false);
-    for (let i = 0; i <= 8; i++) expect(tourHour(i, i === 8 ? 'void' : 'fire').hint).toContain('(scenery only)');
+    for (let i = 0; i <= 8; i++) expect(tourHour(i, i === 8 ? 'void' : 'fire', 1).hint).toContain('(scenery only)');
   });
   it('is deterministic', () => {
     expect(tourHour(3, 'air')).toEqual(tourHour(3, 'air'));
+  });
+  it('with the day phase off ignores the fight seed', () => {
+    for (let seed = 0; seed < 20; seed++) expect(tourHour(3, 'air', seed, false).label).toBe('Afternoon');
+  });
+  it('with the day phase on names the phase the fight starts in, at every stage, the Void too', () => {
+    const labels = new Set<string>();
+    for (let seed = 0; seed < 100; seed++) {
+      const phase = LUMINANCE_PHASES[luminancePhaseIndexAt(0, seed)] ?? 'dawn';
+      for (const [stage, location] of [[0, 'fire'], [5, 'water'], [8, 'void']] as const) {
+        const h = tourHour(stage, location, seed, true);
+        labels.add(h.label);
+        expect(h.label.toLowerCase().replace(' ', '')).toBe(phase.toLowerCase());
+        expect(h.favours).toBe(LUMINANCE_FAVOURS[phase]);
+        expect(h.hint).toBe(`${h.label}: the ${LUMINANCE_FAVOURS[phase]} hour`);
+      }
+    }
+    expect(labels.size).toBe(LUMINANCE_PHASES.length);
   });
 });

@@ -11,6 +11,7 @@ import {
   commonAbilities,
   elementalAbilities,
   GEM_GUIDE_INTRO,
+  SKY_LIGHT_LINE,
   gemCards,
   multText,
   statusWordCards,
@@ -147,7 +148,7 @@ function abilitySection(): HTMLElement {
 }
 
 function weatherSection(): HTMLElement {
-  const s = section('guideWeatherHeading', 'Weather', 'Ranged heroes fill the weather charge by casting, melee heroes by walking. When full, call your element\'s weather over the whole stage. ' + ARENA_WEATHER_TURNS.join(' '));
+  const s = section('guideWeatherHeading', 'Weather', 'Ranged heroes fill the weather charge by casting, melee heroes by walking. When full, call your element\'s weather over the whole stage. ' + [...ARENA_WEATHER_TURNS, SKY_LIGHT_LINE].join(' '));
   const list = el('ul', 'guideCards guideWeatherCards');
   for (const w of weatherCards()) {
     const li = el('li', `guideCard guideWeather el-${w.caster}`);

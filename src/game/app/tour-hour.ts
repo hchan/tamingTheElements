@@ -1,10 +1,11 @@
-import type { Element } from '@core/index';
+import { LUMINANCE_SIM_ON, luminancePhaseIndexAt, type Element } from '@core/index';
 
 /**
  * World Tour hour of the day (ideas/done/archon-luminance-tour-view.md): view only, no sim number reads it. Each stage has an
- * hour with a light tint and a one-line hint naming an element. No fight is changed by it (`LUMINANCE_SIM_ON` is false), and
- * the hint says so: "scenery only".
- * Pure and deterministic: the hour is a function of the stage index. The tint is static, so reduced motion needs no special case.
+ * hour with a light tint and a one-line hint naming an element. While `LUMINANCE_SIM_ON` is false the hour is a function of
+ * the stage index, changes no fight and the hint says so: "scenery only". While it is true the hour is the day phase the
+ * fight starts in, read from the fight's match seed with the sim's own function (the Void fight has one too).
+ * Pure and deterministic. The tint is static, so reduced motion needs no special case.
  */
 interface TourHour {
   readonly label: string;
@@ -24,7 +25,7 @@ const H = (label: string, clock: number, favours: Element, tint: string): TourHo
   hint: `${label}: the ${favours} hour (scenery only)`,
 });
 
-/** Eight hours, three apart, then the Void's eclipse. */
+/** Eight hours, three apart and in the order of the sim's LUMINANCE_PHASES, then the Void's eclipse. */
 const HOURS: readonly TourHour[] = [
   H('Dawn', 6, 'air', 'rgb(255 190 150 / 0.38)'),
   H('Morning', 9, 'air', 'rgb(255 236 170 / 0.34)'),
@@ -45,8 +46,15 @@ const ECLIPSE: TourHour = {
   hint: "Eclipse: the Void's hour (scenery only)",
 };
 
-/** The hour of stage `index` (0-based); the ninth stage, the Void, is always the eclipse. */
-export function tourHour(index: number, location?: Element): TourHour {
+/**
+ * The hour of stage `index` (0-based): its own, or the eclipse for the ninth stage, the Void. With the day phase on and the
+ * fight's match seed given, the phase at that fight's first tick instead.
+ */
+export function tourHour(index: number, location?: Element, fightSeed?: number, dayPhase: boolean = LUMINANCE_SIM_ON): TourHour {
+  if (dayPhase && fightSeed !== undefined) {
+    const hour = HOURS[luminancePhaseIndexAt(0, fightSeed)] as TourHour;
+    return { ...hour, hint: hour.hint.replace(' (scenery only)', '') };
+  }
   if (location === 'void') return ECLIPSE;
   return HOURS[((index % HOURS.length) + HOURS.length) % HOURS.length] as TourHour;
 }

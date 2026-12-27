@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HALF_CYCLE_TICKS, LIGHT_BLEND_FULL, LIGHT_CROSSFADE_TICKS, darkness, lightPhaseAt, lightTint } from './light-cycle';
+import { LUMINANCE_PHASES, luminancePhaseIndexAt } from '@core/index';
+import { HALF_CYCLE_TICKS, LIGHT_BLEND_FULL, LIGHT_CROSSFADE_TICKS, PHASE_DARKNESS, darkness, lightPhaseAt, lightTint, phaseDarkness } from './light-cycle';
 
 describe('lightPhaseAt', () => {
   it('starts at day, settled', () => {
@@ -44,5 +45,31 @@ describe('darkness and tint', () => {
     expect(lightTint(0).alpha).toBeCloseTo(0.05);
     expect(lightTint(LIGHT_BLEND_FULL).alpha).toBeCloseTo(0.32);
     expect(lightTint(LIGHT_BLEND_FULL).color).toBe(0x0c1440);
+  });
+});
+
+describe('phaseDarkness (seeded day phase)', () => {
+  /** The sky darkness of the phase the sim is in. */
+  const simDark = (seed: number, tick: number): number => PHASE_DARKNESS[LUMINANCE_PHASES[luminancePhaseIndexAt(tick, seed)] ?? 'dawn'];
+
+  it('is that of the phase the sim is in, for several seeds, at and around a phase change', () => {
+    const opening = new Set<number>();
+    for (const seed of [0, 1, 7, 99, 0xfedcba98]) {
+      opening.add(phaseDarkness(seed, 0, false));
+      for (const tick of [0, 749, 750, 1500]) expect(phaseDarkness(seed, tick, true), `seed ${String(seed)} tick ${String(tick)}`).toBe(simDark(seed, tick));
+      for (const tick of [0, 749, 750 + LIGHT_CROSSFADE_TICKS]) expect(phaseDarkness(seed, tick, false)).toBe(simDark(seed, tick));
+    }
+    expect(opening.size).toBeGreaterThan(2);
+  });
+
+  it('eases from the phase before into the new one', () => {
+    for (const seed of [0, 1, 7]) {
+      const from = simDark(seed, 749);
+      const to = simDark(seed, 750);
+      expect(from).not.toBe(to);
+      expect(phaseDarkness(seed, 750, false)).toBe(from);
+      expect(phaseDarkness(seed, 750 + LIGHT_CROSSFADE_TICKS / 2, false)).toBe(from + Math.floor((to - from) / 2));
+      expect(phaseDarkness(seed, 750 + LIGHT_CROSSFADE_TICKS, false)).toBe(to);
+    }
   });
 });
