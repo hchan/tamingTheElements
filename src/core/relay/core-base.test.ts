@@ -44,6 +44,9 @@ const matchRec = (): MatchRec => ({
   hashes: [],
   results: [null, null],
   live: true,
+  endedMs: -1,
+  offers: [0, 0],
+  first: -1,
 });
 const make = (options: RelayOptions = {}, sender: Sender = new LoopbackSender()) => {
   const store = new InMemoryStore(() => 1000);
