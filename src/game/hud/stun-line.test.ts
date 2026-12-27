@@ -16,6 +16,12 @@ describe('stunLine', () => {
     // 1v1 has no Tag slot: the line must not mention it.
     expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s', stunTicks: 30 }, false)).toBe('Stunned 0.6s: actions locked');
   });
+  it('says Run breaks free only when the bar says the press would be accepted', () => {
+    const stunned: ArcadeBar = { ...base, runBlock: 'stunned', stunTicks: 30, runBreak: true };
+    expect(stunLine(stunned)).toBe('Stunned 0.6s: Run breaks free');
+    expect(stunLine({ ...stunned, swapBlock: 'STUN 0.6s' })).toBe('Stunned 0.6s: tag locked, Run breaks free');
+    expect(stunLine({ ...base, runBlock: 'stunned', stunTicks: 30 })).toBe('Stunned 0.6s: actions locked');
+  });
   it('treats non-finite stun ticks like 0 (no seconds)', () => {
     for (const stunTicks of [Infinity, NaN, -Infinity]) {
       expect(stunLine({ ...base, runBlock: 'stunned', stunTicks })).toBe('Stunned: actions locked');
