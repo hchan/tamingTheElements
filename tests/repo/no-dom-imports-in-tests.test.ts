@@ -24,6 +24,8 @@ const SAFE = new Set([
   // Floor painters that draw through a passed-in Graphics (Phaser is a type-only import) and their recorder; no DOM globals (checked 2026-12-27).
   'src/game/fx/gem-shapes', 'src/game/fx/raster-gfx-testkit', 'src/game/fx/record-gfx-testkit', 'src/game/fx/terrain-pad', 'src/game/fx/terrain-props',
   'src/ui/screens/showcase-data','src/game/hud/kit-names', 'src/ui/screens/signature-traps', 'src/game/fx/cutin-gate',
+  // Number copies and help strings; no imports, no DOM globals (checked 2026-12-27).
+  'src/game/platform/cleanse-info',
 ]);
 const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;
