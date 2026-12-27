@@ -45,6 +45,8 @@ export interface TourCardOptions {
   readonly facts?: readonly TourFact[];
   /** Shown between the paragraphs and the buttons (the Tour map). */
   readonly extra?: HTMLElement;
+  /** Puts the card on a panel like the stage card's, textured with this element's tile; the first enabled button is the main one. */
+  readonly panelElement?: string;
 }
 
 const mainMenuLink = (): HTMLAnchorElement => {
@@ -57,6 +59,10 @@ const mainMenuLink = (): HTMLAnchorElement => {
 export function tourCardView(o: TourCardOptions): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = o.id;
+  if (o.panelElement !== undefined) {
+    page.classList.add('tourPanelCard');
+    page.dataset['element'] = o.panelElement;
+  }
   page.append(el('h1', 'heading', o.heading), ...o.lines.map((t) => el('p', undefined, t)));
   for (const f of o.facts ?? []) {
     const p = el('p', 'tourFact');
@@ -83,8 +89,10 @@ export function tourCardView(o: TourCardOptions): HTMLElement {
   }
   if (o.extra) page.append(o.extra);
   const actions = el('div');
+  const main = o.panelElement === undefined ? undefined : o.actions.find((a) => a.disabled !== true);
+  if (o.panelElement !== undefined) actions.className = 'tourPanelActions';
   for (const a of o.actions) {
-    const b = el('button', 'menuButton', a.label);
+    const b = el('button', a === main ? 'menuButton tourPanelCta' : 'menuButton', a.label);
     b.type = 'button';
     b.id = a.id;
     b.disabled = a.disabled === true;
