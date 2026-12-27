@@ -88,3 +88,6 @@ It proves that something the fight loads reads the event, entity kind or read-ou
 Done 2026-12-27. The main gap (super damage areas never drawn) and the team-blind hyper chain counter are fixed; `tests/repo/presentation-coverage.test.ts` fails on a new live event or entity kind with neither a presentation nor an exemption. `src/game/fx/super-area.test.ts` pins the drawn boxes to the sim's and that the fight's defence view paints them. The two "Left" rows above stay open with their reasons.
 
 Pictures, taken on the PC (local, not committed): `.scratch/shots/super-area-fiara-before.png` and `.scratch/shots/super-area-fiara-after.png`, with the same pair for cyclonius, rokcore and curomo. "Before" is this build with the new layer pushed behind the backdrop.
+
+Art round (verdict super-area-1227, REVISE: flat fills and regular teeth): the areas are now painted textures on pooled tile sprites (`fx/super-area-paint.ts`, `-pictures.ts`, `-art.ts`), made at run time from the element's arena floor `bg:<element>` with stamps of the `cinderSprayLoop` and `hurlRockLoop` strips for fire and earth, clipped to the playfield, with a thin uneven rim at the box edge and the old plain fill when the art is missing. `src/game/fx/super-area-view.test.ts` pins clipping, reuse, fallback and teardown. New pictures: `.scratch/shots/super-area-<name>-painted.png`.
+
