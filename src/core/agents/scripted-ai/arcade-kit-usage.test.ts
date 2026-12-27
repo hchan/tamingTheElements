@@ -59,20 +59,15 @@ const LIVE: ReadonlyArray<readonly [string, number, string]> = [
   ['treenoc', TrapKind.spike, 'rokcore'],
   ['echo', TrapKind.gust, 'rokcore'],
   ['rokcore', TrapKind.spike, 'pax'],
+  ['wispera', TrapKind.minion, 'rokcore'],
 ];
 
-/** Dark or not started (docs/design/action-bar-hero-kits.md section 3): nothing to plant under the default flags. */
-const DARK: ReadonlyArray<readonly [string, string]> = [
-  ['wispera', 'Mote Swarm: not started, no flag'],
-];
-
-describe('every live slot-3 hero plants its own trap kind (scripted Arcade AI, live defaults)', () => {
+describe('every slot-3 hero plants its own trap kind (scripted Arcade AI, live defaults)', () => {
   for (const [hero, kind, foe] of LIVE) {
     it(`${hero} plants TrapKind ${String(kind)} at least once`, () => {
       expect(placedKinds(hero, foe).filter((k) => k === kind).length).toBeGreaterThanOrEqual(1);
     });
   }
-  for (const [hero, reason] of DARK) it.skip(`${hero} plants its own thing (${reason})`, () => undefined);
 });
 
 /**

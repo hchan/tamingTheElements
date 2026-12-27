@@ -100,9 +100,9 @@ describe('docs/design/archon-magic.md claims', () => {
     }
   });
 
-  it('dark flags named in the doc are still false', () => {
-    expect(magic).toContain('`MINIONS_ENABLED = false`');
-    expect(read('src/core/data/arcade-minions.ts')).toContain('export const MINIONS_ENABLED = false;');
+  it('flags named in the doc have the stated state (minions live since SIM_VERSION 184)', () => {
+    expect(magic).toContain('`MINIONS_ENABLED = true`');
+    expect(read('src/core/data/arcade-minions.ts')).toContain('export const MINIONS_ENABLED = true;');
     expect(magic).toContain('`FREEZE_RIDER_ENABLED`');
     expect(read('src/core/data/arcade.ts')).toMatch(/export const FREEZE_RIDER_ENABLED(: boolean)? = false;/);
   });
