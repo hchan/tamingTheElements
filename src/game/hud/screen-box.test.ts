@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
+import { mountShakeScroll } from '../fx/camera-shake';
 import { screenBox } from './screen-box';
 
 type Cam = { zoom: number; scrollX: number; scrollY: number; width: number; height: number };
@@ -38,6 +39,26 @@ describe('screenBox', () => {
     // 1642 logical px wide at resolution 2: the camera is 3284 x 1440 device px, centred on (640, 360) at zoom 2.
     const b = screenBox(scene({ zoom: 2, scrollX: 640 - 3284 / 2, scrollY: 360 - 1440 / 2, width: 3284, height: 1440 }, 3284, 1440));
     expect(b).toEqual({ x: 0, y: 0, scale: 1 });
+  });
+});
+
+describe('screenBox during a camera shake', () => {
+  // camera-shake.ts draws the frame with the scroll taken down by the shake offset. A screen-fixed layer has to move with it, or it
+  // shakes with the world and the action bar's first slot is cut off at the left edge.
+  it('stays put in the view the renderer then draws', () => {
+    const handlers = new Map<string, () => void>();
+    const shakeEffect = { isRunning: true, _offsetX: 24, _offsetY: -12, preRender: (): void => undefined };
+    const cam = { zoom: 2, scrollX: 100, scrollY: 50, width: 1280, height: 720, shakeEffect };
+    const on = (e: string, f: () => void): void => { handlers.set(e, f); };
+    const s = scene(cam, LOGICAL_WIDTH);
+    Object.assign(s, { events: { on, once: on, off: (): void => undefined }, registry: { get: () => undefined, set: () => undefined } });
+    mountShakeScroll(s);
+    const box = screenBox(s); // the Arena's update
+    handlers.get('prerender')?.(); // the render
+    const left = cam.scrollX + cam.width / 2 - cam.width / 2 / cam.zoom;
+    const top = cam.scrollY + cam.height / 2 - cam.height / 2 / cam.zoom;
+    expect((box.x - left) * cam.zoom).toBe(0);
+    expect((box.y - top) * cam.zoom).toBe(0);
   });
 });
 

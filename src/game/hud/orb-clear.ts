@@ -55,8 +55,8 @@ export interface WorldNumber {
 }
 
 /**
- * The same rule for the arena's own numbers (the white pops and the gold super number), which the HUD draws its orbs over: the orb
- * rows are mapped from HUD px (`frame`) into the camera's world view. A pop shrinks and rises as it ages, so one sent below the
+ * The same rule for the arena's own numbers (the white pops and the gold super number), which the HUD draws its orbs and the rest
+ * of its top over (`orbs`, top to bottom, is every rect to stay under): the rects are mapped from HUD px (`frame`) into the camera's world view. A pop shrinks and rises as it ages, so one sent below the
  * orbs stays there for its life rather than jumping back over them. Numbers that never cross the orbs keep their place.
  */
 export function dropTextsBelowOrbs(numbers: readonly WorldNumber[], orbs: readonly HudRect[], view: HudRect, frame: HudRect): void {
