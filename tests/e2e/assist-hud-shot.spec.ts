@@ -3,7 +3,8 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { frames, waitForArena } from './support/wait';
 
 // Real-match shot of the partner assist in a 2v2 (assist-hud-shot, assist-golive-1227): no test flag, the launcher sets yAssist
-// for a team fight. Words ASSIST ok / 3s / IN / ON sit at y 80 under each bar; the chip must not overlap any other HUD text.
+// for a team fight. Words ASSIST ok / 3s / IN / ON sit at y 80 under each bar; the player's own chip also names the key ("· G"),
+// the computer's does not; the chip must not overlap any other HUD text.
 // Same helpers as cc-dr-chip-shot.spec.ts.
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
@@ -18,7 +19,7 @@ type Box = { text: string; x: number; y: number; w: number; h: number; ox: numbe
 // Measured Phaser text boxes include a 2 px stroke pad on every side; compare the glyph areas (box shrunk by that pad).
 const PAD = 2;
 const overlap = (a: { l: number; t: number; r: number; b: number }, b: { l: number; t: number; r: number; b: number }): boolean => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-const CHIP = /^ASSIST (ok|\d+s|IN|ON)$/;
+const CHIP = /^ASSIST (ok|\d+s|IN|ON)( · .+)?$/;
 /** Cmd.assist (command bit 17). */
 const ASSIST = 1 << 17;
 
@@ -78,17 +79,21 @@ test('2v2: the assist chips are clear of the HUD text, and a called partner come
   await page.locator('#firstRunHint:not(.firstRunWait)').waitFor({ state: 'attached', timeout: 90_000 });
   await page.getByRole('button', { name: 'Got it' }).click();
   await frames(page);
-  expect(await chipWords(page)).toEqual(['ASSIST ok', 'ASSIST ok']);
+  expect(await chipWords(page)).toEqual(['ASSIST ok · G', 'ASSIST ok']);
   await expectClearChips(page);
 
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(ASSIST)}, 0])`);
   await page.evaluate('window.__TTE__.arena.step(24)');
   await frames(page);
-  expect((await chipWords(page))[0]).toMatch(/^ASSIST (IN|ON)$/);
+  expect((await chipWords(page))[0]).toMatch(/^ASSIST (IN|ON) · G$/);
   await expectClearChips(page);
   await shot(page, info, 'assist-2v2');
   // The partner's body is really drawn (team-fight-play-check-1227: it stayed hidden as a benched hero), and gone once it leaves.
   expect(await drawnBodies(page), 'both point heroes and the called partner').toBe(3);
+  await page.setViewportSize({ width: 1024, height: 720 });
+  await frames(page);
+  await expectClearChips(page);
+  await shot(page, info, 'assist-2v2-1024');
   await page.evaluate('window.__TTE__.arena.step(100)');
   await frames(page);
   expect(await drawnBodies(page), 'the partner has left').toBe(2);
@@ -103,5 +108,5 @@ test('2v2: the G key calls the partner', async ({ page }) => {
   // The press is refused during the round intro, so press until Player 1's (left) chip leaves "ok".
   await expect
     .poll(async () => { await page.keyboard.press('g', { delay: 100 }); return (await chipWords(page))[0]; }, { message: 'Player 1 chip after pressing G', timeout: 90_000 })
-    .toMatch(/^ASSIST (\d+s|IN|ON)$/);
+    .toMatch(/^ASSIST (\d+s|IN|ON) · G$/);
 });

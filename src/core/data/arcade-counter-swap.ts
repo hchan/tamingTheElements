@@ -1,5 +1,5 @@
 /**
- * Variable counter tuning (dark slice of ideas/brainstorm/mvc-variable-counter.md). Wired dark in sim/systems/swap.ts: `COUNTER_SWAP_ENABLED` is false and no command bit,
+ * Variable counter tuning (dark slice of ideas/done/mvc-variable-counter.md). Wired dark in sim/systems/swap.ts: `COUNTER_SWAP_ENABLED` is false and no command bit,
  * SimState field or event is new, so no hash moves and SIM_VERSION is unchanged.
  *
  * Rules: a counter-swap is the only tag that ignores `isFree` for block-stun (a blocking, stunned hero may tag out); it

@@ -1,5 +1,5 @@
 import { Cmd, type Agent, type AgentState, type Command, type ObservationView } from '@core/index';
-import { createStickFlick, type StickFlick } from './stick-flick';
+import { createAssistFlick, type AssistFlick } from './assist-flick';
 import { commandFromPad, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
   type Bindings,
@@ -48,6 +48,7 @@ interface KeyboardAgentOptions {
   readonly tabRun?: boolean;
   /**
    * Arcade match with the sim flag yAssist (the launcher sets it only while ASSIST_ENABLED): G or a right-stick flick sends Cmd.assist.
+   * While a second benched hero can come in, the flick is sent when the stick comes back (see assist-flick), so stick plus Tag is Tag 2.
    * Off (the default): neither does anything, so default play is unchanged.
    */
   readonly assist?: boolean;
@@ -100,7 +101,9 @@ export class KeyboardAgent implements Agent {
   /** The swap bits sent last, the game clock they were sent on and how many times they were retried. */
   private sent: { bits: Command; clock: number; retries: number } | undefined;
   private readonly cheatsEnabled: boolean;
-  private readonly flick: StickFlick = createStickFlick();
+  private readonly assistFlick: AssistFlick = createAssistFlick();
+  /** As of the last observation: both benched heroes are up (3v3), so Tag 2 is on offer. */
+  private partner2Up = false;
   /** A right-stick flick seen since the last observation, so a flick shorter than a tick is still sent once. */
   private flickLatched = false;
 
@@ -127,6 +130,8 @@ export class KeyboardAgent implements Agent {
       this.swapLatched = 0;
       this.tag2Latched = false;
       this.sent = undefined;
+      this.assistFlick.cancel();
+      this.flickLatched = false;
     }
     this.state = r.state;
     if (r.effect !== undefined) this.opts.onEffect?.(r.effect);
@@ -149,12 +154,14 @@ export class KeyboardAgent implements Agent {
   private latchPad(): Command {
     const p = this.opts.gamepad?.() ?? null;
     const assist = this.opts.assist === true;
-    if (assist && p !== null && p.connected !== false && this.flick.update(p.axes[2] ?? 0, p.axes[3] ?? 0)) this.flickLatched = true;
+    if (assist && this.assistFlick.sample(p, this.partner2Up)) this.flickLatched = true;
     const down = commandFromPad(p, true, padConfigFor(this.opts.arcade === true)) & this.swapMask();
     const fresh = down & ~this.padSwapDown;
     this.swapLatched |= fresh;
-    // With assist on the right stick is its flick, so Tag stays Tag 1.
-    if ((fresh & Cmd.swap1) !== 0 && !assist && rightStickHeld(p)) this.tag2Latched = true;
+    if ((fresh & Cmd.swap1) !== 0) {
+      if (rightStickHeld(p)) this.tag2Latched = true;
+      this.assistFlick.cancel(); // the stick was Tag's modifier, not a flick
+    }
     this.padSwapDown = down;
     return down;
   }
@@ -178,7 +185,9 @@ export class KeyboardAgent implements Agent {
   observe(view: ObservationView): Command {
     const capturable = this.opts.capturable(view);
     const arcade = this.opts.arcade;
+    this.partner2Up = (view.arcade?.partner2Pm ?? -1) >= 0;
     this.latchPad();
+    this.assistFlick.tick();
     const pad = commandFromPad(this.opts.gamepad?.() ?? null, capturable, padConfigFor(arcade === true));
     // Movement and abilities follow the held keys; a swap is an edge: only keys pressed since the last tick (not repeats).
     const held = this.tapped.size === 0 ? this.state.held : new Set([...this.state.held, ...this.tapped]);
@@ -186,7 +195,7 @@ export class KeyboardAgent implements Agent {
     const snagCmd = arcade ? snagCommand(view.arcade?.snagSlot) : 0;
     const taps = commandFromHeld(this.bindings, this.tapped, capturable, arcade, snagCmd) & swapMask;
     // Only while a second benched hero can come in (3v3, both benched heroes up); otherwise Tag is Tag 1 as ever.
-    const tag2 = this.tag2Latched && (view.arcade?.partner2Pm ?? -1) >= 0;
+    const tag2 = this.tag2Latched && this.partner2Up;
     const padSwaps = tag2 ? (this.swapLatched & ~Cmd.swap1) | Cmd.swap2 : this.swapLatched;
     let swaps = padSwaps | taps | (this.pressed & swapMask);
     this.swapLatched = 0;

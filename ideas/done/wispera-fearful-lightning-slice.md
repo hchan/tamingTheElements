@@ -14,4 +14,4 @@ Done: src/game/fx/wispera-storm.ts (look data, deterministic bolt polylines, fla
 
 - Render the bolts and darker glow on the Wispera burst (view code, reduced-motion static), set the flag.
 - Side-by-side gate: original, restored, modified shown in chat before shipping.
-- Parent idea: ideas/brainstorm/wispera-fearful-lightning.md stays open.
+- Parent idea: ideas/done/wispera-fearful-lightning.md stays open.

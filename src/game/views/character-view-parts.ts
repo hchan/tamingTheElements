@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import { StatusId, type RenderView } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
-import { WisperaStormView, stormPlan } from '../fx/wispera-storm-view';
 import { floorRim } from './floor-rim';
 import { brightFloorNow, floorElementNow } from './floor-state';
 /** Classic draws sprites this much larger than their hitbox, anchored at the feet centre (display only; the box is unchanged). */
@@ -249,7 +248,6 @@ export interface PlaceParts {
   glow?: Phaser.GameObjects.Image;
   halo?: Phaser.GameObjects.Image;
   aura?: Phaser.GameObjects.Image;
-  storm?: WisperaStormView;
   foeRim?: Phaser.GameObjects.Image;
   foePip?: Phaser.GameObjects.Image;
   foeFloor?: Phaser.GameObjects.Image;
@@ -284,12 +282,6 @@ export function placeGlow(p: PlaceParts, sprite: string, x: number, y: number, w
   p.halo ??= p.scene.add.image(0, 0, p.glow.texture.key).setTint(GLOW_TINT).setAlpha(HALO_ALPHA).setBlendMode(1);
   p.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(p.image.depth - 0.4);
   p.halo.setPosition(x + w / 2, y + h * 0.5).setDisplaySize(w * (sprite === 'lavax' ? 1.75 : 1.5), h * (sprite === 'lavax' ? 1.5 : 1.35));
-}
-
-export function placeStorm(p: PlaceParts, sprite: string, cx: number, cy: number, r: number, tick: number, reduceMotion: boolean): void {
-  const plan = stormPlan(sprite, cx, cy, r, tick, reduceMotion);
-  if (!plan && !p.storm) return;
-  (p.storm ??= new WisperaStormView(p.scene)).apply(plan, cx, cy, r, p.image.depth - 0.2);
 }
 
 /** A soft dark halo hugging the body (normal blend, above the additive glow) so every hero reads on a bright floor. */

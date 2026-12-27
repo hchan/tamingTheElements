@@ -2,15 +2,15 @@ import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type Element, type RenderCharacter } from '@core/index';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-feel';
-import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
-import { displayScaleOf } from './display-scale';
+import { HERO_IMAGE_NAME, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
+import { arcadeBodyScale, displayScaleOf } from './display-scale';
 import { getPrefs } from '../platform/a11y/prefs';
 import { localSideOf } from '../platform/local-side';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import {
   FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT,
   JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
-  frameName, lerp, liftToWhite, placeAura, placeFoeCue, placeGlow, placeShadow, placeStorm, shadowPose, tintStage, type MapSprite, type PlaceParts,
+  frameName, lerp, liftToWhite, placeAura, placeFoeCue, placeGlow, placeShadow, shadowPose, tintStage, type MapSprite, type PlaceParts,
 } from './character-view-parts';
 export {
   CLASSIC_SPRITE_SCALE, FLASH_FILL_FRAMES, FLASH_TAIL_ALPHA, FLASH_TINT_FRAMES, FLASH_WASH_ALPHA, FROZEN_TINT, GLOW_SPRITES, JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES,
@@ -63,12 +63,14 @@ export class CharacterView {
   /** The sim box's x edges this frame (for the wall settle). */
   private simMin = 0;
   private simMax = 0;
+  /** The scale `apply` last drew the body at over its sim box, display scale included; the pose layer re-fits each frame to it. */
+  drawnScale = 1;
 
   /**
-   * `scale` is the display scale over the sim box (feet-anchored). With `fit` (Arcade) it is chosen per body from its box
-   * height (`arcadeHeroScale`) so a giant does not fill the screen, and the hero gets a ground shadow.
+   * `scale` is the display scale over the sim box (feet-anchored). With `fit` (Arcade) it is instead chosen per body from its box
+   * height (`arcadeBodyScale`) so a giant does not fill the screen, and the hero gets a ground shadow.
    */
-  constructor(private readonly scene: Phaser.Scene, public scale = 1, private readonly fit = false) {
+  constructor(private readonly scene: Phaser.Scene, private readonly scale = 1, private readonly fit = false) {
     this.image = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setVisible(false);
     // Tagged so the super cut can find every fighter's body on the display list (a plain field: view tests stub the image).
     this.image.name = HERO_IMAGE_NAME;
@@ -121,7 +123,6 @@ export class CharacterView {
       this.pt.glow?.setVisible(false);
       this.pt.halo?.setVisible(false);
       this.pt.aura?.setVisible(false);
-      this.pt.storm?.apply(null, 0, 0, 0, 0);
       this.pt.foeRim?.setVisible(false);
       this.pt.foePip?.setVisible(false);
       this.pt.foeFloor?.setVisible(false);
@@ -151,8 +152,8 @@ export class CharacterView {
       x += JITTER_PX * this.jitterSign;
       y -= JITTER_PX * this.jitterSign;
     }
-    if (this.fit) this.scale = arcadeHeroScale(c.h);
-    const k = this.scale * displayScaleOf(c.sprite);
+    const k = this.fit ? arcadeBodyScale(c.sprite, c.h) : this.scale * displayScaleOf(c.sprite);
+    this.drawnScale = k;
     const vb = visualBox(x, y, c.w, c.h, k, this.vbScratch, this.fit ? arcadePlayfield().w : undefined);
     // `shift` (throw/pull smoothing, MotionSmoother.shiftFor) moves the drawn body only; attachments, hit boxes and the sim stay put.
     this.simMin = x;
@@ -169,7 +170,6 @@ export class CharacterView {
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     placeGlow(this.pt, c.sprite, ax, ay, c.w * k, c.h * k);
     placeAura(this.pt, ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
-    placeStorm(this.pt, c.sprite, ax + (c.w * k) / 2, ay + (c.h * k) / 2, Math.max(c.w, c.h) * k, tick, getPrefs().reduceMotion);
     placeFoeCue(this.pt, ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
     placeShadow(this.pt, this.fit ? vb.x + vb.w / 2 : x + c.w / 2, y + c.h, c.w, k, (c.flags & EntityFlag.translucent) !== 0);
     if (this.fit) this.ensureHook();
@@ -287,7 +287,6 @@ export class CharacterView {
     this.pt.glow?.setVisible(false);
     this.pt.halo?.setVisible(false);
     this.pt.aura?.setVisible(false);
-    this.pt.storm?.apply(null, 0, 0, 0, 0);
     this.pt.foeRim?.setVisible(false);
     this.pt.foePip?.setVisible(false);
     this.pt.foeFloor?.setVisible(false);
@@ -308,7 +307,6 @@ export class CharacterView {
     this.pt.glow?.destroy();
     this.pt.halo?.destroy();
     this.pt.aura?.destroy();
-    this.pt.storm?.destroy();
     this.pt.foeRim?.destroy();
     this.pt.foePip?.destroy();
     this.pt.foeFloor?.destroy();

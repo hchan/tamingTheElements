@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale, visualBox } from '../views/hero-scale';
+import { visualBox } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { EntityFlag, arcadePlayfield, type RenderView } from '@core/index';
 
 /**
@@ -92,7 +93,7 @@ export function mountStingFx(arena: Phaser.Scene, view: RenderView, reduceMotion
       if (!stingSpawnsOn(prev, slot.readyTick)) continue;
       view.forEachCharacter((c) => {
         if (c.team !== team || (c.flags & BENCHED_OR_DEAD) !== 0) return;
-        const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
+        const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
         queue = stingFanAngles(stingCastDir(view.arcade(), c), reduceMotion() ? 3 : STING_COUNT, STING_SPREAD_DEG);
         emitter ??= build();
         emitter.explode(queue.length, vb.x + vb.w / 2, vb.y + vb.h / 2);

@@ -13,7 +13,7 @@ import { SPARK_POOL, createSparkPool } from './spark-pool';
 import { koPunch } from './arena-pan';
 import { superCutFx } from './super-cut';
 import { createHyperBanner } from './hyper-banner-view';
-import { arcadeHeroScale } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 
 /** The Phaser-backed `FxSink` of `EventFx` (split out of event-fx.ts to keep it under its size cap; re-exported there). */
 
@@ -63,7 +63,7 @@ export function createPhaserFxSink(
 ): FxSink {
   const centre = at;
   // Top of the drawn head: Arcade sprites are the sim box grown about the feet, so the sim top is mid-body (WP-HC1).
-  const headTop = (p: { y: number; h: number }): number => p.y - p.h / 2 - (numberAt ? p.h * (arcadeHeroScale(p.h) - 1) : 0);
+  const headTop = (id: number, p: { y: number; h: number }): number => p.y - p.h / 2 - (numberAt ? p.h * (arcadeBodyScale(heroOf(id) ?? '', p.h) - 1) : 0);
   const gate = new FlashGate();
   const impacts = createImpactLayer(scene, paused);
   const streakLayer = createStreakLayer(scene, paused, highContrast);
@@ -143,11 +143,11 @@ export function createPhaserFxSink(
     },
     pop(target, amount, size): void {
       const p = centre(target);
-      if (p && size > 0) shock.pop(p.x, headTop(p) - 34, amount, size);
+      if (p && size > 0) shock.pop(p.x, headTop(target, p) - 34, amount, size);
     },
     number(target, amount, scaled, counter): void {
       const p = centre(target);
-      if (p && numberAt) numberAt(p.x, headTop(p), amount, scaled, counter);
+      if (p && numberAt) numberAt(p.x, headTop(target, p), amount, scaled, counter);
     },
     banner(text): void {
       hyperBanner.show(text, reducedMotion());

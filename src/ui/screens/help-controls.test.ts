@@ -41,9 +41,6 @@ describe('help controls', () => {
   });
 });
 
-/** The live default: the right stick is the partner call against the computer, so Tag 2 says so. */
-const STICK_CALLS = ' (not against the computer)';
-
 describe('help gamepad rows follow rebinds', () => {
   const by = (o: PadOverrides): Record<string, string> => Object.fromEntries(gamepadRows(o).map((r) => [r.action, r.keys]));
   it('shows the default buttons, with Snag on the two attacks and Tag 2 on the right stick plus Tag', () => {
@@ -51,7 +48,7 @@ describe('help gamepad rows follow rebinds', () => {
     expect(r['Attack']).toBe('A');
     expect(r['Snag (some heroes)']).toBe("A or B, whichever attack is your hero's Snag");
     expect(r['Tag']).toBe('Left bumper');
-    expect(r['Tag 2']).toBe(`Left bumper while the right stick is held to any side${STICK_CALLS}`);
+    expect(r['Tag 2']).toBe(`Left bumper while the right stick is held to any side`);
     expect(r['Move']).toBe('Left stick or d-pad');
   });
   it('says the Bench Heal chord by default, not a button pads lack, and follows a rebind', () => {
@@ -67,12 +64,14 @@ describe('help gamepad rows follow rebinds', () => {
     expect(by(padBind({}, 'primary', 20).overrides)['Snag (some heroes)']).toMatch(/^Button 20 or B,/);
     const dash = by(padBind({}, 'swap2', 21).overrides);
     expect(dash['Dash']).toBe('Button 21');
-    expect(dash['Tag 2']).toBe(`Left bumper while the right stick is held to any side${STICK_CALLS}`);
-    expect(by(padBind({}, 'swap1', 20).overrides)['Tag 2']).toBe(`Button 20 while the right stick is held to any side${STICK_CALLS}`);
+    expect(dash['Tag 2']).toBe(`Left bumper while the right stick is held to any side`);
+    expect(by(padBind({}, 'swap1', 20).overrides)['Tag 2']).toBe(`Button 20 while the right stick is held to any side`);
   });
-  it('with assists off, Tag 2 does not mention the partner call', () => {
-    const rows = Object.fromEntries(gamepadRows({}, false).map((r) => [r.action, r.keys]));
-    expect(rows['Tag 2']).toBe('Left bumper while the right stick is held to any side');
+  it('gives the same Tag 2 words with assists on and off: a pad brings in the second partner against the computer too', () => {
+    for (const assistOn of [true, false]) {
+      const rows = controlSections(DEFAULT_BINDINGS, assistOn).find((s) => s.title === 'Gamepad')?.rows ?? [];
+      expect(rows.find((r) => r.action === 'Tag 2')?.keys).toBe('Left bumper while the right stick is held to any side');
+    }
   });
 });
 

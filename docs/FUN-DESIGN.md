@@ -1845,7 +1845,9 @@ With `DELAYED_HYPER_ENABLED`, the delayed hyper chained from the bench hero (a h
 
 - **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
   reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard: G (not read when an action already claims G);
-  pad: a right-stick flick (RB is Dash), so in a fight with assists the stick no longer picks Tag 2; no touch button. The
+  pad: a right-stick flick (RB is Dash); no touch button. The stick also picks Tag 2 (stick held plus Tag), so while both benched
+  heroes are up the flick is sent only when the stick returns to the centre within 12 sim ticks (`ASSIST_TAP_MAX_OBSERVATIONS`,
+  `src/game/input/assist-flick.ts`) with no Tag press; a longer hold sends nothing. With no second benched hero it is sent on the push. The
   press is an edge latched until the next tick, like the tag press (2.6).
 - **What is called.** The first living benched hero of the caller's team (2v2: the partner). It appears at the screen edge
   nearest its team start, casts the ability slot named in its table row once, stays `stayTicks` game ticks and leaves. It is not
@@ -1887,7 +1889,7 @@ The variant layer on top of the 2.31 call (live with it, flag yAssist). All numb
 
 ### 2.32 Snapback (data plus an unwired helper, dark; idea `mvc-snapback`)
 
-Status: still planned for go-live. `forceSnapback` (`src/core/sim/systems/arcade/snapback.ts`) exists but nothing in `step.ts` calls it and no input triggers it; `SNAPBACK_ENABLED` is false.
+Status: declined, no go-live planned (idea `mvc-snapback`). `forceSnapback` (`src/core/sim/systems/arcade/snapback.ts`) exists but nothing in `step.ts` calls it and no input triggers it; `SNAPBACK_ENABLED` is false.
 
 A meter move that forces the opponent to swap to their next Tag hero, breaking momentum or saving a low-life partner. It follows
 Tag rule 4 in section 2.31 (written by the assists and Tag slice; read the swap and cooldown rules there). This slice is data only:

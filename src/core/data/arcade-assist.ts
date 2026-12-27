@@ -1,5 +1,5 @@
 /**
- * Assist call tuning (idea ideas/brainstorm/mvc-assists-and-tag.md; design in docs/FUN-DESIGN.md 2.31).
+ * Assist call tuning (idea ideas/done/mvc-assists-and-tag.md; design in docs/FUN-DESIGN.md 2.31).
  * Live since SIM_VERSION 183: `ASSIST_ENABLED` is the launcher and UI switch (team fights set the sim flag yAssist);
  * `arcade/assist.ts` (assistStep, flag yAssist) imports these rows and reads the call command bit (17).
  * All integers, game ticks (50 Hz) and per mille.

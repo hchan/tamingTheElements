@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, enableWideView, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { arcadeHeroScale } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { cameraTarget, punchAnchor, type CameraFraming } from './arena-camera';
 import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
 
@@ -99,7 +99,7 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   const visit = (c: RenderCharacter): void => {
     if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
     const x = c.px + (c.x - c.px) * pos() + c.w / 2;
-    mid.reach = Math.max(mid.reach, (arcadeHeroScale(c.h) * c.w) / 2);
+    mid.reach = Math.max(mid.reach, (arcadeBodyScale(c.sprite, c.h) * c.w) / 2);
     if (c.team === 0 && mid.n1++ === 0) mid.x1 = x;
     else if (c.team !== 0 && mid.n2++ === 0) mid.x2 = x;
   };
