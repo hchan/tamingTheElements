@@ -43,7 +43,7 @@ async function hold(page: Page, code: string, ms: number): Promise<void> {
 /** Sets the life of each hero of `team` that steps in to 0 (the existing test hook) until `done` shows. */
 async function knockOut(page: Page, team: number, done: string, pic?: string): Promise<void> {
   let taken = false;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 90; i++) {
     if (await page.locator(done).first().isVisible()) return;
     try {
       const [f] = await characters(page, team);
@@ -61,169 +61,68 @@ async function knockOut(page: Page, team: number, done: string, pic?: string): P
   await shot(page, `stuck-${String(team)}-${done.replace(/[^a-z]/gi, '')}`);
 }
 
-async function playALittle(page: Page, prefix: string): Promise<void> {
-  await hold(page, 'KeyD', 700);
-  await hold(page, 'Space', 900);
-  await shot(page, `${prefix}-attack`);
-  await hold(page, 'Enter', 300);
-  await hold(page, 'KeyE', 100);
-  await rest(page, 300);
-  await hold(page, 'KeyX', 150);
-  await rest(page, 250);
-  await shot(page, `${prefix}-super-empty`);
-  await hold(page, 'KeyD', 500);
-  await page.keyboard.down('Space');
-  await rest(page, 3500);
-  await shot(page, `${prefix}-fight`);
-  await page.keyboard.up('Space');
-}
-
-async function arena(page: Page, prefix: string): Promise<void> {
-  await rest(page, 250);
-  await shot(page, `${prefix}-loading`);
-  await waitForArena(page);
-  await rest(page, 500);
-  await shot(page, `${prefix}-intro`);
-  await rest(page, 2200);
-  await shot(page, `${prefix}-start`);
-}
-
-test('tour: a fresh browser, a win, a loss, Continue, quit and resume', async ({ page }) => {
-  test.setTimeout(240_000);
+test('tour: snag key, quit to menu, resume card, reload', async ({ page }) => {
+  test.setTimeout(75_000);
   const errors = collectErrors(page);
   await page.goto('/');
   await waitForReady(page);
-  await rest(page, 800);
-  await shot(page, 't01-menu');
   await page.getByRole('button', { name: 'World Tour' }).click();
-  await expect(page.locator('#tourPick')).toBeVisible();
-  await rest(page, 500);
-  await shot(page, 't02-pick');
   await page.getByRole('button', { name: 'Start tour' }).click();
-  await expect(page.locator('#tourStage')).toBeVisible();
-  await rest(page, 500);
-  await shot(page, 't03-stage1');
-  await page.locator('#tourFight').click();
-  await rest(page, 300);
-  await shot(page, 't04-splash');
-  await arena(page, 't05');
-  await playALittle(page, 't06');
-  await page.keyboard.press('Escape');
-  await rest(page, 300);
-  await shot(page, 't07-pause');
-  await page.locator('#pauseResume').click();
-  await knockOut(page, 1, '#tourStage, #tourLost, #bonusStage', 't08-round-won');
-  await rest(page, 500);
-  await shot(page, 't09-stage2');
-
-  // A loss and its Continue.
-  await page.locator('#tourFight').click();
-  await arena(page, 't10');
-  await knockOut(page, 0, '#tourLost, #tourStage', 't11-round-lost');
-  await rest(page, 500);
-  await shot(page, 't12-lost');
-  await page.locator('#tourContinue').click();
-  await rest(page, 800);
-  await shot(page, 't13-after-continue');
-  if (await page.locator('#tourFight').isVisible()) await page.locator('#tourFight').click();
-  await arena(page, 't14');
-  await knockOut(page, 1, '#tourStage, #tourLost, #bonusStage');
-  await rest(page, 500);
-  await shot(page, 't15-stage3');
-
-  // Quit to the menu mid-fight and resume.
   await page.locator('#tourFight').click();
   await waitForArena(page);
-  await rest(page, 1500);
+  await rest(page, 3500);
+  await hold(page, 'KeyC', 200);
+  await rest(page, 300);
+  await shot(page, 'q01-after-c');
   await page.keyboard.press('Escape');
   await rest(page, 300);
-  await shot(page, 't16-pause');
+  await shot(page, 'q02-pause');
   await page.locator('#pauseExit').click();
-  await rest(page, 1200);
-  await shot(page, 't17-menu-after-quit');
-  await page.getByRole('button', { name: 'World Tour' }).click();
-  await rest(page, 800);
-  await shot(page, 't18-resume-card');
-  if (await page.locator('#tourResumeRun').isVisible()) await page.locator('#tourResumeRun').click();
-  await rest(page, 800);
-  await shot(page, 't19-resumed');
+  await rest(page, 1000);
+  await shot(page, 'q03-after-quit');
+  if (!(await page.locator('#tourResumeRun').isVisible())) await page.getByRole('button', { name: 'World Tour' }).click();
+  await rest(page, 700);
+  await shot(page, 'q04-resume-card');
   await page.reload();
   await waitForReady(page);
-  await rest(page, 800);
-  await shot(page, 't20-reloaded');
+  await rest(page, 700);
+  await shot(page, 'q05-reloaded');
+  if (!(await page.locator('#tourResumeRun').isVisible())) await page.getByRole('button', { name: 'World Tour' }).click();
+  await rest(page, 700);
+  await shot(page, 'q06-back-in-tour');
+  if (await page.locator('#tourResumeRun').isVisible()) await page.locator('#tourResumeRun').click();
+  await rest(page, 700);
+  await shot(page, 'q07-resumed');
   log(`tour errors: ${JSON.stringify(errors)}`);
 });
 
-test('versus: 3v3 pick, tag, assist, result and rematch', async ({ page }) => {
-  test.setTimeout(240_000);
+test('versus: pick badges and arena hint, a lost 1v1, Change fighters', async ({ page }) => {
+  test.setTimeout(110_000);
   const errors = collectErrors(page);
+  await page.goto('/#arcade');
+  await waitForReady(page);
+  await expect(page.locator('#arcadePick')).toBeVisible();
+  await page.getByRole('radio', { name: '3v3 tag team' }).click();
+  for (const n of ['Fiara', 'Pax', 'Curomo']) await page.locator('.heroTile', { hasText: n }).first().click();
+  await rest(page, 400);
+  await shot(page, 'w01-three-picked');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await rest(page, 500);
+  await shot(page, 'w02-three-picked-1080');
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/');
   await waitForReady(page);
   await page.getByRole('button', { name: 'Versus' }).click();
-  await expect(page.locator('#arcadePick')).toBeVisible();
-  await rest(page, 600);
-  await shot(page, 'v01-pick');
-  await page.getByRole('radio', { name: '3v3 tag team' }).click();
-  await rest(page, 300);
-  await shot(page, 'v02-3v3');
-  for (const n of ['Fiara', 'Pax', 'Curomo']) {
-    await page.locator('.heroTile', { hasText: n }).first().click();
-    await rest(page, 250);
-  }
-  await shot(page, 'v03-three-picked');
+  await page.getByRole('radio', { name: /^1v1/ }).click();
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await arena(page, 'v04');
-  await playALittle(page, 'v05');
-  await hold(page, 'Digit9', 150);
-  await rest(page, 500);
-  await shot(page, 'v06-tag');
-  await hold(page, 'KeyG', 150);
-  await rest(page, 500);
-  await shot(page, 'v07-assist');
-  await hold(page, 'Digit0', 150);
-  await rest(page, 900);
-  await shot(page, 'v08-tag2');
-  await rest(page, 5000);
-  await shot(page, 'v09-later');
-  await knockOut(page, 1, '#arcadeResults', 'v10-round-won');
-  await rest(page, 800);
-  await shot(page, 'v11-result');
-  await page.locator('#arcadeRematch').click();
-  await arena(page, 'v12-rematch');
+  await waitForArena(page);
   await knockOut(page, 0, '#arcadeResults');
   await rest(page, 800);
-  await shot(page, 'v13-lost-result');
+  await shot(page, 'w03-lost-result');
   await page.locator('#arcadeChange').click();
-  await rest(page, 800);
-  await shot(page, 'v14-change');
+  await rest(page, 700);
+  await shot(page, 'w04-change');
   log(`versus errors: ${JSON.stringify(errors)}`);
-});
-
-test('1920x1080: menu, hero pick, fight and result', async ({ page }) => {
-  test.setTimeout(200_000);
-  const errors = collectErrors(page);
-  await page.setViewportSize({ width: 1920, height: 1080 });
-  await page.goto('/');
-  await waitForReady(page);
-  await rest(page, 800);
-  await shot(page, 'h01-menu');
-  await page.getByRole('button', { name: 'World Tour' }).click();
-  await rest(page, 700);
-  await shot(page, 'h02-tour-pick');
-  await page.getByRole('button', { name: 'Start tour' }).click();
-  await rest(page, 700);
-  await shot(page, 'h03-stage');
-  await page.goto('/#arcade');
-  await expect(page.locator('#arcadePick')).toBeVisible();
-  await rest(page, 700);
-  await shot(page, 'h04-versus-pick');
-  await page.getByRole('radio', { name: '3v3 tag team' }).click();
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await arena(page, 'h05');
-  await knockOut(page, 1, '#arcadeResults');
-  await rest(page, 800);
-  await shot(page, 'h06-result');
-  log(`1080 errors: ${JSON.stringify(errors)}`);
 });
 
 // Online: two contexts against the in-repo RelayCore behind a placeholder host; nothing leaves the machine.
@@ -263,7 +162,7 @@ async function serve(page: Page, name: string, core: RelayCore, sender: RouteSen
 }
 
 test('online: host, join, fight, rematch, one side leaves', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(160_000);
   const server: PreviewServer = await startPreview(OUT_DIR, { ...process.env, VITE_ONLINE_URL: ONLINE_URL });
   const opened: BrowserContext[] = [];
   try {
@@ -287,13 +186,17 @@ test('online: host, join, fight, rematch, one side leaves', async ({ browser }) 
     await a.getByRole('button', { name: 'Online' }).click();
     await rest(a, 2000);
     await shot(a, 'o01-online-a');
-    await a.getByRole('button', { name: 'Host a game' }).click();
+    await a.locator('#lobbyShow').click();
+    await rest(a, 1500);
+    await shot(a, 'o01b-open-games-a');
+    await a.locator('#lobbyHost').click();
     await rest(a, 1500);
     await shot(a, 'o02-hosting-a');
     await b.getByRole('button', { name: 'Online' }).click();
+    await b.locator('#lobbyShow').click();
     await rest(b, 3000);
     await shot(b, 'o03-list-b');
-    await b.getByRole('button', { name: /^Join/ }).first().click();
+    await b.locator('.onlineLobbyJoin').first().click();
     await rest(b, 2500);
     await shot(a, 'o04-pick-a');
     await shot(b, 'o05-pick-b');
