@@ -1,5 +1,5 @@
 ---
-status: done
+status: idea
 added: 2026-11-30
 priority: medium
 ---
@@ -47,3 +47,4 @@ Declined on 2026-12-27 for the one step left, making the evidence binding the de
 - Not done: binding is off by default and no night is recorded as run with it on.
 - Why not now: turning on a new push blocker four days before the year-end deadline risks stopping the nightly push, for no player benefit.
 - The branch `worktree-agent-a2edfe70fd935592c` holds no work for this idea (it is [e2e-ledger-per-spec-files-1224](../done/e2e-ledger-per-spec-files-1224.md)); it was not merged, moved or deleted.
+- Not moved to done yet: `tests/repo/pool-next-unmoved-sweep.test.ts` pins this file in an open folder, and this docs-only triage may not edit tests. Whoever moves it must drop that test in the same commit.
