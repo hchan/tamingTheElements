@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIMB_RUNGS, climbFloor, climbFoes, climbMove, climbSeason, climbShareLine, climbTier } from './climb-model';
+import { CLIMB_RUNGS, climbFloor, climbFoes, climbMove, climbSeason, climbShareLine, climbTier, climbYouUp } from './climb-model';
 
 describe('climb model', () => {
   it('has tiers easy 1-6, normal 7-14, hard 15-20', () => {
@@ -8,6 +8,10 @@ describe('climb model', () => {
     expect(tiers.filter((t) => t === 'normal')).toHaveLength(8);
     expect(tiers.filter((t) => t === 'hard')).toHaveLength(6);
     expect([climbTier(6), climbTier(7), climbTier(14), climbTier(15)]).toEqual(['easy', 'normal', 'normal', 'hard']);
+  });
+  it('gives the player the edge on the first two Normal rungs only', () => {
+    const rungs = Array.from({ length: CLIMB_RUNGS }, (_, i) => i + 1);
+    expect(rungs.filter(climbYouUp)).toEqual([7, 8]);
   });
   it('floors are 1, 7 and 15 (the first rung of each tier)', () => {
     expect([1, 6, 7, 14, 15, 20].map(climbFloor)).toEqual([1, 1, 7, 7, 15, 15]);

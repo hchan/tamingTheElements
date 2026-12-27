@@ -9,7 +9,7 @@ import { dailyPick } from './daily-pick';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
 import { survivalFoes } from './survival-run';
-import { CLIMB_RUNGS, climbFoes, climbSeason, climbTier } from './climb-model';
+import { CLIMB_RUNGS, climbFoes, climbSeason, climbTier, climbYouUp } from './climb-model';
 import { fnv1a } from './daily-challenge';
 import { dailyTwist } from './daily-twist';
 
@@ -42,13 +42,14 @@ export const survivalRoundSeed = (seed: number, round: number): number => (seed 
 /** The Ladder season of a date ("2026-S4"); falls back to a fixed id for text that is not a date. */
 export const ladderSeason = (date: string): string => climbSeason(date) ?? 'season';
 
-/** The Ladder fight on `rung`: the season's fixed foe for that rung at the rung's tier, and a seed fixed by season and rung (never the lead as foe). */
+/** The Ladder fight on `rung`: the season's fixed foe for that rung at the rung's tier (with the player edge where `climbYouUp` says), and a seed fixed by season and rung (never the lead as foe). */
 export function ladderFight(lead: CharacterId, season: string, rung: number): { readonly pick: ArcadePick; readonly seed: number } {
   const races = ARCADE_RACES;
   const foes = climbFoes(season, races.map((_, i) => i), races.indexOf(lead));
   const r = Math.min(CLIMB_RUNGS, Math.max(1, Math.floor(rung)));
   const enemy = races[foes[r - 1] as number] as CharacterId;
-  return { pick: { player: lead, enemy, level: climbTier(r) }, seed: survivalRoundSeed(fnv1a(season), r) };
+  const pick: ArcadePick = { player: lead, enemy, level: climbTier(r), ...(climbYouUp(r) ? { handicap: 'player-up' as const } : {}) };
+  return { pick, seed: survivalRoundSeed(fnv1a(season), r) };
 }
 
 const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
@@ -78,7 +79,8 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   // The just-played result is shown on its own row; do not print it a second time in the intro.
   const best = dailyBest === o.result ? '' : dailyBest;
   const survivalBest = survivalBestCaption(o.survivalBest ?? 0) ?? '';
-  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(o.ladderRung ?? 1)} of ${String(CLIMB_RUNGS)}.`;
+  const rung = o.ladderRung ?? 1;
+  const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
   const card = tourCardView({
     id: 'tourChallengesCard',
     heading: 'Challenges',

@@ -1,5 +1,49 @@
+import { runInNewContext } from 'node:vm';
+import type { Page } from '@playwright/test';
 import { describe, expect, it } from 'vitest';
-import { ARENA_WAIT_MS, arenaTimeoutDetail } from '../e2e/support/wait';
+import { ARENA_WAIT_MS, arenaTimeoutDetail, waitForArena } from '../e2e/support/wait';
+
+/** A page that runs the wait predicate against a fake document, as `waitForFunction` does: a throw or a false ends in a rejection. */
+function fakePage(over: { heading?: string; ready?: boolean; closed?: boolean }): Page {
+  const h = over.heading === undefined ? null : { textContent: over.heading, nextElementSibling: { textContent: 'Part of the game did not load.' } };
+  const __TTE__ = over.ready ? { scene: 'Arena', arena: { viewsReady: () => true } } : {};
+  const context = { window: { __TTE__ }, document: { querySelector: () => h } };
+  return {
+    isClosed: () => over.closed === true,
+    evaluate: () => Promise.resolve('{}'),
+    waitForFunction: (predicate: string) =>
+      new Promise<void>((resolve, reject) => {
+        if (over.closed) reject(new Error('page.waitForFunction: Target page, context or browser has been closed'));
+        else if (runInNewContext(predicate, context)) resolve();
+        else reject(new Error('page.waitForFunction: Timeout 55000ms exceeded.'));
+      }),
+  } as unknown as Page;
+}
+
+const message = (p: Promise<void>): Promise<string> => p.then(() => 'resolved', (e: unknown) => (e as Error).message);
+
+describe('waitForArena', () => {
+  it('passes a ready arena, also with some other alert on screen', async () => {
+    expect(await message(waitForArena(fakePage({ ready: true })))).toBe('resolved');
+    expect(await message(waitForArena(fakePage({ ready: true, heading: 'Could not save progress' })))).toBe('resolved');
+  });
+  it('fails with the words on screen when the battle could not start', async () => {
+    const m = await message(waitForArena(fakePage({ heading: 'The battle could not start' })));
+    expect(m.split('\n')[0]).toBe('The battle could not start: Part of the game did not load.');
+    expect(m).not.toContain('timed out');
+    expect(m).not.toContain('never became active');
+  });
+  it('says the page is closed instead of guessing at the scene', async () => {
+    const m = await message(waitForArena(fakePage({ closed: true })));
+    expect(m).toContain('the page is already closed');
+    expect(m).not.toContain('never became active');
+  });
+  it('keeps the diagnosis on a plain timeout', async () => {
+    const m = await message(waitForArena(fakePage({})));
+    expect(m).toContain('timed out after 55000 ms');
+    expect(m).toContain('scene=unknown');
+  });
+});
 
 describe('arenaTimeoutDetail', () => {
   it('names load and a scene that never became Arena', () => {
