@@ -19,8 +19,8 @@ export const HUD_EDGE_DIM = 0x6b6558;
 
 /** Classic portrait: the active monster beside its health bar (left of the player's, right of the enemy's). */
 export const PORTRAIT = 52;
-/** Below the fullscreen button in the top-right corner. */
-export const PORTRAIT_Y = 44;
+/** Below the fullscreen button in the top-right corner: the button is 48 CSS px deep, 60 logical on a 1024 px wide canvas, and the frame starts 4 above the portrait. */
+export const PORTRAIT_Y = 64;
 /** Lowest the top of a bench portrait may sit: just under the main bar. */
 export const BENCH_TOP = 24;
 

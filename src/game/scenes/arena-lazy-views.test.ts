@@ -43,6 +43,7 @@ function deps(over: Partial<LazyViewDeps> = {}): LazyViewDeps {
   return {
     scene: { scene: { get: () => ({}) } },
     view: {},
+    stageView: { stage: true },
     hud: {},
     pool: {},
     projPool: {},
@@ -88,6 +89,14 @@ describe('mountLazyViews', () => {
     expect(d.setCleanseFx).toHaveBeenCalledWith('CLEANSE');
     expect(d.setPoses).toHaveBeenCalledWith('POSE');
     expect(d.setMotion).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the pose layer the stage view, so a called assist partner is posed', async () => {
+    const { mountPoseLayer } = await import('../views/pose-layer');
+    const d = deps();
+    mountLazyViews(d);
+    await settle();
+    expect(vi.mocked(mountPoseLayer).mock.calls.at(-1)?.[1]).toBe(d.stageView);
   });
 
   it('skips the HUD-only chunks without a HUD model', async () => {

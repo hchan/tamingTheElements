@@ -1,14 +1,18 @@
 import { Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, characterId, collectCommands, createMatch, step, type Agent, type ObservationView } from '@core/index';
 import { afterEach, describe, expect, it } from 'vitest';
 import { padBind, setPadOverrides } from '../platform/input/pad-bindings';
+import { ASSIST_TAP_MAX_OBSERVATIONS } from './assist-flick';
 import type { PadSnapshot } from './gamepad';
 import { keyInput as key } from './key-input-testkit';
 import { KeyboardAgent } from './keyboard-agent';
 
 /** A gamepad's way to the second benched hero (3v3): the right stick held to any side plus Tag. */
 const TAG_BUTTON = 4;
-const state = { axes: [0, 0, 0, 0], held: new Set<number>() };
-const gamepad = (): PadSnapshot => ({ axes: state.axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: state.held.has(i) })) });
+const state = { axes: [0, 0, 0, 0], held: new Set<number>(), link: 'on' as 'on' | 'off' | 'gone' };
+const gamepad = (): PadSnapshot | null =>
+  state.link === 'gone'
+    ? null
+    : { connected: state.link === 'on', axes: state.axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: state.held.has(i) })) };
 const press = (right: readonly [number, number], ...buttons: number[]): void => {
   state.axes = [0, 0, ...right];
   state.held = new Set(buttons);
@@ -25,6 +29,7 @@ const tags = (agent: KeyboardAgent, view: ObservationView = three): number => ag
 
 afterEach(() => {
   press([0, 0]);
+  state.link = 'on';
   setPadOverrides({});
 });
 
@@ -112,14 +117,6 @@ describe('gamepad Tag 2 (gamepad-third-hero-and-knockout-art-1224)', () => {
     expect(tags(agent)).toBe(Cmd.swap1);
   });
 
-  it('with assist on the right stick stays the assist flick and Tag stays Tag 1', () => {
-    const agent = make(true);
-    press([1, 0], TAG_BUTTON);
-    const cmd = agent.observe(three);
-    expect(cmd & TAGS).toBe(Cmd.swap1);
-    expect(cmd & Cmd.assist).toBe(Cmd.assist);
-  });
-
   it('in a real 3v3 match it brings in the third hero, with nobody knocked out', () => {
     const roster = [{ character: characterId('sindarosa'), xp: 0 }, { character: characterId('fiara'), xp: 0 }, { character: characterId('curomo'), xp: 0 }];
     const world = createMatch({ simVersion: SIM_VERSION, seed: 1, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1, p1: roster, p2: roster });
@@ -135,5 +132,164 @@ describe('gamepad Tag 2 (gamepad-third-hero-and-knockout-art-1224)', () => {
     run(200);
     press([0, -1], TAG_BUTTON);
     expect(run(5)).toEqual([2]);
+  });
+});
+
+describe('gamepad Tag 2 with assists on (pad-tag2-with-assist-1227)', () => {
+  const SENT = TAGS | Cmd.assist;
+  /** The Tag and assist bits of each of `n` observations, the empty ones left out. */
+  const sent = (agent: KeyboardAgent, n = 1, view: ObservationView = three): number[] =>
+    Array.from({ length: n }, () => agent.observe(view) & SENT).filter((bits) => bits !== 0);
+  const MAX = ASSIST_TAP_MAX_OBSERVATIONS;
+
+  it.each([0, 1, 5, MAX + 20])('3v3: stick held for %i ticks, then Tag, sends Tag 2 and never the assist', (hold) => {
+    const agent = make(true);
+    press([1, 0]);
+    expect(sent(agent, hold)).toEqual([]);
+    press([1, 0], TAG_BUTTON);
+    expect(sent(agent, 3)).toEqual([Cmd.swap2]);
+    press([0, 0]);
+    expect(sent(agent, 3)).toEqual([]);
+  });
+
+  it('3v3: stick and Tag seen only by the frame poll, both released before the tick, is still Tag 2 alone', () => {
+    const agent = make(true);
+    expect(sent(agent)).toEqual([]);
+    press([0, 1], TAG_BUTTON);
+    agent.pollPad();
+    press([0, 0]);
+    expect(sent(agent, 3)).toEqual([Cmd.swap2]);
+  });
+
+  it.each<[string, readonly [number, number]]>([['left', [-1, 0]], ['right', [1, 0]], ['up', [0, -1]], ['down', [0, 1]]])(
+    '3v3: a quick flick %s calls the assist once, when the stick comes back', (_name, stick) => {
+      const agent = make(true);
+      for (let again = 0; again < 2; again++) {
+        press(stick);
+        expect(sent(agent, 3)).toEqual([]);
+        press([0, 0]);
+        expect(sent(agent, 3)).toEqual([Cmd.assist]);
+      }
+    });
+
+  it('3v3: a flick shorter than a tick is sent once', () => {
+    const agent = make(true);
+    expect(sent(agent)).toEqual([]);
+    press([1, 0]);
+    agent.pollPad();
+    press([0, 0]);
+    agent.pollPad();
+    expect(sent(agent, 3)).toEqual([Cmd.assist]);
+  });
+
+  it.each<[number, number[]]>([[MAX, [Cmd.assist]], [MAX + 1, []]])('3v3: a stick out for %i ticks then released sends %j', (hold, want) => {
+    const agent = make(true);
+    press([1, 0]);
+    expect(sent(agent, hold)).toEqual([]);
+    press([0, 0]);
+    expect(sent(agent, 3)).toEqual(want);
+  });
+
+  it('counts ticks, not frames: many frame polls during a flick do not expire it', () => {
+    const agent = make(true);
+    expect(sent(agent)).toEqual([]);
+    press([1, 0]);
+    for (let frame = 0; frame < MAX * 10; frame++) agent.pollPad();
+    press([0, 0]);
+    expect(sent(agent, 3)).toEqual([Cmd.assist]);
+  });
+
+  it.each([['2v2 or a partner down', two], ['no partner view', {} as ObservationView]])(
+    'with no second benched hero (%s) the assist goes on the push and Tag is Tag 1', (_name, view) => {
+      const agent = make(true);
+      press([1, 0]);
+      expect(sent(agent, MAX + 5, view)).toEqual([Cmd.assist]);
+      press([1, 0], TAG_BUTTON);
+      expect(sent(agent, 2, view)).toEqual([Cmd.swap1]);
+      press([0, 0]);
+      expect(sent(agent, 2, view)).toEqual([]);
+      press([1, 0], TAG_BUTTON);
+      expect(sent(agent, 1, view)).toEqual([Cmd.swap1 | Cmd.assist]);
+    });
+
+  it.each(['off', 'gone'] as const)('a pad unplugged mid-hold (%s) leaves no late assist', (link) => {
+    const agent = make(true);
+    press([1, 0]);
+    expect(sent(agent, 2)).toEqual([]);
+    state.link = link;
+    press([0, 0]);
+    expect(sent(agent, 2)).toEqual([]);
+    state.link = 'on';
+    expect(sent(agent, 2)).toEqual([]);
+  });
+
+  it('dropping held input mid-hold, or with a flick not yet sent, leaves no late assist; the next flick works', () => {
+    const agent = make(true);
+    press([1, 0]);
+    expect(sent(agent, 2)).toEqual([]);
+    agent.releaseAll();
+    expect(sent(agent, 2)).toEqual([]);
+    press([0, 0]);
+    expect(sent(agent, 2)).toEqual([]);
+    press([1, 0]);
+    agent.pollPad();
+    press([0, 0]);
+    agent.pollPad();
+    agent.releaseAll();
+    expect(sent(agent, 2)).toEqual([]);
+    press([1, 0]);
+    expect(sent(agent)).toEqual([]);
+    press([0, 0]);
+    expect(sent(agent)).toEqual([Cmd.assist]);
+  });
+
+  it('a second benched hero falling mid-hold: Tag is Tag 1 with no assist, and a long hold sends nothing', () => {
+    const tagged = make(true);
+    press([1, 0]);
+    expect(sent(tagged, 2)).toEqual([]);
+    press([1, 0], TAG_BUTTON);
+    expect(sent(tagged, 2, two)).toEqual([Cmd.swap1]);
+    press([0, 0]);
+    expect(sent(tagged, 2, two)).toEqual([]);
+
+    const held = make(true);
+    press([1, 0]);
+    expect(sent(held, 2)).toEqual([]);
+    expect(sent(held, MAX + 5, two)).toEqual([]);
+    press([0, 0]);
+    expect(sent(held, 2, two)).toEqual([]);
+  });
+
+  it('a second benched hero falling during a quick flick still calls the assist once', () => {
+    const agent = make(true);
+    press([1, 0]);
+    expect(sent(agent, 2)).toEqual([]);
+    expect(sent(agent, 2, two)).toEqual([]);
+    press([0, 0]);
+    expect(sent(agent, 3, two)).toEqual([Cmd.assist]);
+  });
+
+  it('in a real 3v3 match with assists, stick held plus Tag brings in the third hero and calls nobody', () => {
+    const roster = [{ character: characterId('sindarosa'), xp: 0 }, { character: characterId('fiara'), xp: 0 }, { character: characterId('curomo'), xp: 0 }];
+    const world = createMatch({ simVersion: SIM_VERSION, seed: 1, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, yAssist: true }, chapter: 1, difficulty: 1, p1: roster, p2: roster });
+    const idle: Agent = { id: 'idle', observe: () => 0, save: () => null, load: () => undefined };
+    const player = make(true);
+    let called = 0;
+    const tap: Agent = { ...idle, id: 'tap', observe: (view) => { const cmd = player.observe(view); called |= cmd & Cmd.assist; return cmd; } };
+    const run = (ticks: number): number[] => {
+      const to: number[] = [];
+      for (let i = 0; i < ticks; i++) {
+        for (const e of step(world, collectCommands(world, [tap, idle]))) if (e.kind === SimEventKind.tagIn && e['team'] === 0) to.push(e['to'] ?? -1);
+      }
+      return to;
+    };
+    run(200);
+    press([0, -1]);
+    run(20);
+    press([0, -1], TAG_BUTTON);
+    expect(run(5)).toEqual([2]);
+    press([0, 0]);
+    run(20);
+    expect(called).toBe(0);
   });
 });

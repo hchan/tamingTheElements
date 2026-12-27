@@ -10,7 +10,7 @@ import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import {
   FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT,
   JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
-  frameName, lerp, liftToWhite, placeAura, placeFoeCue, placeGlow, placeShadow, placeStorm, shadowPose, tintStage, type MapSprite, type PlaceParts,
+  frameName, lerp, liftToWhite, placeAura, placeFoeCue, placeGlow, placeShadow, shadowPose, tintStage, type MapSprite, type PlaceParts,
 } from './character-view-parts';
 export {
   CLASSIC_SPRITE_SCALE, FLASH_FILL_FRAMES, FLASH_TAIL_ALPHA, FLASH_TINT_FRAMES, FLASH_WASH_ALPHA, FROZEN_TINT, GLOW_SPRITES, JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES,
@@ -123,7 +123,6 @@ export class CharacterView {
       this.pt.glow?.setVisible(false);
       this.pt.halo?.setVisible(false);
       this.pt.aura?.setVisible(false);
-      this.pt.storm?.apply(null, 0, 0, 0, 0);
       this.pt.foeRim?.setVisible(false);
       this.pt.foePip?.setVisible(false);
       this.pt.foeFloor?.setVisible(false);
@@ -171,7 +170,6 @@ export class CharacterView {
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     placeGlow(this.pt, c.sprite, ax, ay, c.w * k, c.h * k);
     placeAura(this.pt, ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
-    placeStorm(this.pt, c.sprite, ax + (c.w * k) / 2, ay + (c.h * k) / 2, Math.max(c.w, c.h) * k, tick, getPrefs().reduceMotion);
     placeFoeCue(this.pt, ax, ay, c.w * k, c.h * k, (c.flags & EntityFlag.translucent) !== 0);
     placeShadow(this.pt, this.fit ? vb.x + vb.w / 2 : x + c.w / 2, y + c.h, c.w, k, (c.flags & EntityFlag.translucent) !== 0);
     if (this.fit) this.ensureHook();
@@ -289,7 +287,6 @@ export class CharacterView {
     this.pt.glow?.setVisible(false);
     this.pt.halo?.setVisible(false);
     this.pt.aura?.setVisible(false);
-    this.pt.storm?.apply(null, 0, 0, 0, 0);
     this.pt.foeRim?.setVisible(false);
     this.pt.foePip?.setVisible(false);
     this.pt.foeFloor?.setVisible(false);
@@ -310,7 +307,6 @@ export class CharacterView {
     this.pt.glow?.destroy();
     this.pt.halo?.destroy();
     this.pt.aura?.destroy();
-    this.pt.storm?.destroy();
     this.pt.foeRim?.destroy();
     this.pt.foePip?.destroy();
     this.pt.foeFloor?.destroy();

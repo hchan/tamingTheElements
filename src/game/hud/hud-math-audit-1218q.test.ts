@@ -3,7 +3,7 @@ import { BENCH_TOP, HUD_EDGE_DIM, HUD_GRAIN_LIGHT, HUD_INK, HUD_INK_CSS, PORTRAI
 
 describe('hud-math exact values (audit 1218q)', () => {
   it('pins constants and portrait anchors', () => {
-    expect([HUD_INK, HUD_INK_CSS, HUD_GRAIN_LIGHT, HUD_EDGE_DIM, PORTRAIT, PORTRAIT_Y, BENCH_TOP]).toEqual([0x0a0806, '#0a0806', 0xcfc4a8, 0x6b6558, 52, 44, 24]);
+    expect([HUD_INK, HUD_INK_CSS, HUD_GRAIN_LIGHT, HUD_EDGE_DIM, PORTRAIT, PORTRAIT_Y, BENCH_TOP]).toEqual([0x0a0806, '#0a0806', 0xcfc4a8, 0x6b6558, 52, 64, 24]);
     expect([portraitX(0), portraitX(1)]).toEqual([30, 1208]);
   });
   it('comboKey packs hits and rounded damage', () => {
