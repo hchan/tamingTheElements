@@ -122,11 +122,14 @@ describe('the phase crossfade, tick by tick', () => {
 });
 
 /**
- * Legibility of the eight tints over the floor the player sees. The floors are the mean open-floor colour of the air, fire and
- * water arenas, measured from 1280x720 screenshots; colour differences are CIELAB (CIE76), where about 2 is barely visible.
+ * Legibility of the eight tints over the floor the player sees. The floors are the mean open-floor colour of the four element
+ * arenas and the Void slab under the sky tint, measured from 1280x720 screenshots (earth without its gold wash, which is added
+ * above the tint); colour differences are CIELAB (CIE76), where about 2 is barely visible.
  */
 describe('the eight phase tints over real arena floors', () => {
-  const FLOORS = { air: 0x404a70, fire: 0x4d2e25, water: 0x49728f } as const;
+  const FLOORS = { air: 0x404a70, fire: 0x4d2e25, water: 0x49728f, earth: 0x4e4b2b } as const;
+  /** Kept out of the wash-out check: the slab is near black, so any tint lifts it a lot and it stays dark. */
+  const VOID_SLAB = 0x171026;
   const lin = (c: number): number => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
   const lab = (floor: number, tint: SkyTint): [number, number, number] => {
     const [r = 0, g = 0, b = 0] = [16, 8, 0].map((s) => lin(((floor >> s) & 255) * (1 - tint.alpha) + ((tint.color >> s) & 255) * tint.alpha));
@@ -138,7 +141,7 @@ describe('the eight phase tints over real arena floors', () => {
   };
   const phases: readonly LuminancePhase[] = LUMINANCE_PHASES;
 
-  it.each(Object.entries(FLOORS))('every phase looks different from every other on the %s floor', (_arena, floor) => {
+  it.each(Object.entries({ ...FLOORS, void: VOID_SLAB }))('every phase looks different from every other on the %s floor', (_arena, floor) => {
     const close: string[] = [];
     phases.forEach((a, i) => {
       for (const b of phases.slice(i + 1)) {
