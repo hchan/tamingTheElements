@@ -57,7 +57,7 @@ describe('help gamepad table names only buttons that do that move (help-screens-
     // Snag is one of the two attacks, never the Trap button; no button of its own tags the second partner.
     expect(rows['Snag (some heroes)']).toContain(`${wordsFor(Cmd.primary)} or ${wordsFor(Cmd.secondary)}`);
     expect(live.some(([, b]) => b === Cmd.swap2)).toBe(false);
-    expect(rows['Tag 2']).toBe(`${wordsFor(Cmd.swap1)} while the right stick is held to any side`);
+    expect(rows['Tag 2']).toBe(`${wordsFor(Cmd.swap1)} while the right stick is held to any side. Not against the computer: there the stick calls your partner`);
     expect(gamepadNote(o)).toContain(`Attack is ${wordsFor(Cmd.primary)}, Dash is ${wordsFor(Cmd.dash)}.`);
   });
 });

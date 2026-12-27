@@ -153,9 +153,9 @@ describe('trainingPanel assist row', () => {
     p.setAssistFrameData(assistFrameData('fiara', rules));
     expect(p.root.querySelector('[data-row=frameDataAssist]')?.textContent).toBe('Assist: Startup n/a / Active 80f / Recovery 300f (total 380f)');
   });
-  it('has no Assist row with the real rules (assists off)', () => {
+  it('has no Assist row when the rules have assists off', () => {
     const { p } = make();
-    p.setAssistFrameData(assistFrameData('fiara'));
+    p.setAssistFrameData(assistFrameData('fiara', { ...rules, enabled: false }));
     expect(p.root.querySelector('[data-row=frameDataAssist]')).toBeNull();
   });
 });

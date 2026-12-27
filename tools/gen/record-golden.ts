@@ -15,6 +15,7 @@ import { step } from '../../src/core/sim/step';
 import { SIM_VERSION } from '../../src/core/version';
 import { type AtomicFs, writeAtomic } from '../assets/write-atomic';
 import { makeAgent } from '../sim/run-match';
+import { assistScript } from './arcade-assist';
 import { magicScript } from './arcade-magic';
 import { arcadeScripts, recordArcadeScript } from './arcade-moves';
 
@@ -49,7 +50,7 @@ const OUT_ARCADE = new URL('../../tests/fixtures/replays/arcade-1v1.replay.json'
 const SETUP_ROSTER24: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b1,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, yAssist: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('kindrel'), xp: 1 }, { character: characterId('quarrak'), xp: 1 }],
@@ -61,7 +62,7 @@ const OUT_ROSTER24 = new URL('../../tests/fixtures/replays/arcade-roster24-b1.re
 const SETUP_ROSTER24_B2: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b2,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, yAssist: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('brazgor'), xp: 1 }, { character: characterId('zephra'), xp: 1 }],
@@ -73,7 +74,7 @@ const OUT_ROSTER24_B2 = new URL('../../tests/fixtures/replays/arcade-roster24-b2
 const SETUP_ROSTER24_B3: MatchSetup = {
   simVersion: SIM_VERSION,
   seed: 0x24b3,
-  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
+  flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, yAssist: true },
   chapter: 1,
   difficulty: 1,
   p1: [{ character: characterId('ouroth'), xp: 1 }, { character: characterId('umbrel'), xp: 1 }],
@@ -116,8 +117,9 @@ export function buildOutputs(ruleset: 'classic' | 'arcade'): GoldenOutput[] {
       outs.push({ url, text: serializeReplay(recordScripted(setup, ticks, a, b)), ticks });
     }
     // The scripted goldens (hand-authored inputs, see arcade-moves.ts) that reach every Arcade mechanic.
-    // arcade-magic (withMagic flag, archon-magic M9) is built by tools/gen/arcade-magic.ts.
-    for (const script of [...arcadeScripts(), magicScript()]) {
+    // arcade-magic (withMagic flag, archon-magic M9) is built by tools/gen/arcade-magic.ts, arcade-assist (flag yAssist)
+    // by tools/gen/arcade-assist.ts. The three 2v2 goldens above set yAssist, as a team fight against the computer does.
+    for (const script of [...arcadeScripts(), magicScript(), assistScript()]) {
       assertNoTesterFlags(script.setup.flags);
       const url = new URL(`../../tests/fixtures/replays/${script.file}.replay.json`, import.meta.url);
       outs.push({ url, text: serializeReplay(recordArcadeScript(script)), ticks: script.inputs[0].length });

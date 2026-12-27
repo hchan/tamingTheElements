@@ -85,7 +85,7 @@ function healthOf(view: RenderView | undefined): [number, number] {
 export async function boardArenaLaunch(
   req: FightRequest,
   attackerSide: 0 | 1,
-  flags: Pick<UiFlags, 'cc' | 'assist'>,
+  flags: Pick<UiFlags, 'cc'>,
   done: (result: BoardFightResult) => void,
 ): Promise<ArenaLaunch> {
   const [{ arcadeLaunch }, { seedForStage }] = await Promise.all([import('../app/arcade-setup'), import('../app/tour-match')]);
@@ -102,7 +102,6 @@ export async function boardArenaLaunch(
     record: false,
     replays: { add: () => Promise.resolve() },
     cc: flags.cc,
-    assist: flags.assist,
     aiConcede: true,
     onView: (v) => { view = v; },
     onResult: (r) => {

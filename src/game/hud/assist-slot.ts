@@ -5,7 +5,7 @@ const TICKS_PER_SECOND = 50;
 const VARIANT_NAMES = ['Alpha', 'Beta', 'Gamma'] as const;
 
 export interface AssistSlotInput {
-  /** Feature flag; defaults to ASSIST_ENABLED (false today). */
+  /** Feature flag; defaults to ASSIST_ENABLED. */
   readonly enabled?: boolean;
   readonly hero: string;
   /** 0 alpha, 1 beta, 2 gamma. */

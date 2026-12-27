@@ -1727,7 +1727,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
      it.
   3. Each sim WP bumps the version, so old local playtest replays stop loading (already the policy; the replay store
      keeps 5).
-  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) uses the new bit 17, which widens `CMD_MAX` to 0x3ffff. No SIM_VERSION bump until the go-live (S17b): the bit is masked off unless Arcade runs with the flag yAssist, so no hash moves while it is dark.
+  4. Command bit reuse: bit 14 is `weather` (WP 29); bit 15 is `charge` (2.17) and bit 16 is `run` (2.29); the assist call (2.31) uses the new bit 17, which widens `CMD_MAX` to 0x3ffff. The go-live (S17b) bumped SIM_VERSION to 183; the bit stays masked off unless Arcade runs with the flag yAssist.
   5. Design risk: stun plus freeze abilities could make infinites. The juggle and stun caps and the property test guard
      against it.
   6. The fun gates can be gamed by tuning bots instead of the game. Rule: a WP that changes the AI and the gates must not
@@ -1833,17 +1833,19 @@ acceptance of the rules. GO for `archon-board-ai` only after the layer exists (t
 Not verified: that real fights honour the weighted coin used here (a 50 Hz measurement is a later step), and whether people enjoy the
 board turns at all (needs a human paper game).
 
-### 2.31 Assist call (built dark, flag `yAssist`; `ASSIST_ENABLED` false; idea `mvc-assists-and-tag`)
+### 2.31 Assist call (live since SIM_VERSION 183, sim flag `yAssist`; idea `mvc-assists-and-tag`)
 
-Status: built dark (flag yAssist). Code: `src/core/sim/systems/arcade/assist.ts` (`assistStep`, called from `src/core/sim/step.ts`), `assist-phase.ts`, `assist-hit.ts`, data in `src/core/data/arcade-assist.ts`, AI call in `src/core/agents/scripted-ai/arcade-assist-call.ts`. Online keeps assists off. Not live: go-live is a flag flip, a SIM_VERSION bump and a new golden.
+Status: live since SIM_VERSION 183 (assist-golive-1227). Team fights against the computer (2v2, 3v3: Versus, World Tour, Training) set the sim flag yAssist; 1v1, local two-player and online do not. Code: `src/core/sim/systems/arcade/assist.ts` (`assistStep`, called from `src/core/sim/step.ts`), `assist-phase.ts`, `assist-hit.ts`, data in `src/core/data/arcade-assist.ts`, AI call in `src/core/agents/scripted-ai/arcade-assist-call.ts`. `ASSIST_ENABLED` is the launcher and UI switch; online keeps assists off.
 
 Source: Marvel vs Capcom 2. The benched partner jumps in for one move while the active hero stays in control. Data lives in
-`src/core/data/arcade-assist.ts` (dark: no sim system imports it). All numbers are ESTIMATES until a balance slice measures them.
+`src/core/data/arcade-assist.ts`. The numbers are ESTIMATES; the S16 measurement (idea `assist-s16-balance-measure-1219`, 64 seeds,
+2v2 and 3v3) found no hero's win rate moving 5.0 pp or more.
 
-Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the bench hero (a hero on screen as an assist cannot chain it, tag rule 6) is specified in [design/delayed-hyper.md](design/delayed-hyper.md).
+With `DELAYED_HYPER_ENABLED`, the delayed hyper chained from the bench hero (a hero on screen as an assist cannot chain it, tag rule 6) is specified in [design/delayed-hyper.md](design/delayed-hyper.md).
 
 - **Input.** A new Arcade-only command bit 17 (`assist`). Bits 15 (`charge`) and 16 (`run`) are taken, so the old "bit 15
-  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard: the first free key of F, G, Q, T, C when the binding slice lands (`4` is Tag 2, so it is not used); pad: a right-stick flick (RB is Dash); touch button "Assist". The
+  reserved for assist" line is gone. Masked off in Classic by `inputMaskFor`. Keyboard: G (not read when an action already claims G);
+  pad: a right-stick flick (RB is Dash), so in a fight with assists the stick no longer picks Tag 2; no touch button. The
   press is an edge latched until the next tick, like the tag press (2.6).
 - **What is called.** The first living benched hero of the caller's team (2v2: the partner). It appears at the screen edge
   nearest its team start, casts the ability slot named in its table row once, stays `stayTicks` game ticks and leaves. It is not
@@ -1864,15 +1866,15 @@ Dark, when `DELAYED_HYPER_ENABLED` (false): the delayed hyper chained from the b
   (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
   tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
   runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
-- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls. Built dark (S12, `assist-s12-ai-rules-1223`): `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` false; the call also needs the bench partner at 400 permille or more and no shot due within the lookahead (ESTIMATES); per-kind trigger is `assist-s12b-kind-trigger-1223`.
+- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls. Built (S12, `assist-s12-ai-rules-1223`): `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` true since 183; the call also needs the bench partner at 400 permille or more and no shot due within the lookahead (ESTIMATES); per-kind trigger is `assist-s12b-kind-trigger-1223`.
 - **Training mode** (`mvc-training-mode-assists`; its real blocker was `delayed-hyper-core-export`, done) records the assist as an ordinary command bit; the clip model needs no change
   beyond showing the cooldown.
-- **Remaining.** Sim wiring, the command bit and mask, the view, AI, go-live and balance. Turning the flag on is a SIM_VERSION
-  bump with new goldens.
+- **Remaining.** No action bar slot and no in-fight key hint names G yet (the HUD chip and Help do); local two-player and
+  online have no assist.
 
 ### 2.31b Variable assist (design; idea `mvc-variable-assist`; plan in `ideas/brainstorm/mvc-assist-sim-chain.md`)
 
-The variant layer on top of the 2.31 call (built dark, flag yAssist). All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
+The variant layer on top of the 2.31 call (live with it, flag yAssist). All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
 
 - **Variants (D1-D6).** Each hero has 2 or 3: alpha is today's `ASSIST_TABLE` row, unchanged and pinned by a test; beta is the other ability slot; gamma is a projectile fired up (anti-air), only for heroes with a non-anti-air projectile. A data test derives each row's kind from the ability's cast path. Trap rows are relabelled (trap assists are a follow-up).
 - **Choice (D7-D9, D19-D20).** Picked once at team select, not per press: one assist button. Stored as optional `assist?: 0|1|2` per roster member (absent = alpha) in MatchSetup and ReplayHeader, validated. 3v3 calls the first living benched hero. Easy AI uses alpha; Normal and Hard draw once from `seedSfc32(matchSeed, 'assist.pick')` in the match builder. Chip reads "Assist α Projectile", cycled left/right.
@@ -1881,7 +1883,7 @@ The variant layer on top of the 2.31 call (built dark, flag yAssist). All number
 - **Built, dark (S9, `assist-hittable`).** While entering or staying, the assistant (alive, benched, not dead, not translucent, not invulnerable: `enemyAssistant` in `arcade/assist-hit.ts`) is a second hurtbox for the other team's melee and projectiles, checked only after the active hero was not hit (the active hero is hit first). `hitAssistant` removes the plain Arcade hit amount (`arcadeHitAmount`, no combo scale) x `ASSIST_DAMAGE_TAKEN_PM`, floored at 1 HP, emits `damage`, gives the hitter's team meter (the assistant's team none) and ends the assist (`assistEnded` hit; a hit while entering means no `assistCast`). No guard, parry, Bubble, stun, combo, knockback, hit-stop or riders; a Snag does damage only; a shot that hits it skips `onProjectileHit`, split and pierce; uncounted bullets (super icicles, gem shards) and supers, traps, hazards, charge, clash and apocalypse never hit it. No new event kind. Flag yAssist only; SIM_VERSION unchanged.
 - **Damage and cost (D13-D17).** Any hit ends the assist at once (a hit before the cast stuffs it), takes x1.5 from its own HP, floors at 1 HP, no stun, combo or juggle; meter goes to the hitter. One team cooldown of 600 ticks, no meter cost. Tag wins a same-tick press and is refused while an assist is on screen; a KO auto-swap ends it first. Rest heal pauses for the assistant.
 - **AI (D18).** Easy never calls; Normal and Hard call on a free, ready tick with a per-kind trigger, as a pure function of the view (no RNG draw).
-- **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `yAssist` (not the data constant; it sorts last among the flags, so no existing flag bit moves and the Arcade goldens stay identical); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live is one flag flip, a SIM_VERSION bump and a new golden; every dark slice keeps hashes identical, so the early slices re-record no golden.
+- **Go-live (D21, G1-G4).** Gated by a new default-off sim flag `yAssist` (not the data constant; it sorts last among the flags, so no existing flag bit moves and the Arcade goldens stay identical); `ASSIST_ENABLED` stays the launcher and UI switch. Command bit 17, `CMD_MAX` widens to 0x3ffff. Online never sets the flag in v1. Go-live done at SIM_VERSION 183 (flag flip, golden `arcade-assist`, 2v2 baseline); the dark slices before it kept hashes identical.
 
 ### 2.32 Snapback (data plus an unwired helper, dark; idea `mvc-snapback`)
 

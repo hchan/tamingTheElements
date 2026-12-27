@@ -28,9 +28,9 @@ describe('assistCallAllowed', () => {
     expect(ok(w, now(w.state))).toBe(true);
     expect(hash(w.state)).toBe(h);
   });
-  it('is refused when the flag is off (default)', () => {
+  it('defaults to ASSIST_ENABLED (on since SIM_VERSION 183) and is refused when passed off', () => {
     const w = duel();
-    expect(assistCallAllowed(w, 1, 0)).toBe(false);
+    expect(assistCallAllowed(w, 1, 0)).toBe(true);
     expect(ok(w, 0, false)).toBe(false);
   });
   it('is refused when the active hero is not free', () => {

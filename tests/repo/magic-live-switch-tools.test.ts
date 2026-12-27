@@ -72,3 +72,19 @@ describe.each([false, true])('magic live switch %s in the tools', (on) => {
     }
   });
 });
+
+describe('assist in the match runner (live since SIM_VERSION 183)', () => {
+  it('sets yAssist in an Arcade team fight only, and TTE_SIM_FLAGS still wins', async () => {
+    const { runMatch } = await import('../../tools/sim/run-match-sim');
+    const flag = (ruleset: 'classic' | 'arcade', teamSize: 1 | 2, env = ''): boolean => {
+      hook.setups.length = 0;
+      vi.stubEnv('TTE_SIM_FLAGS', env);
+      runMatch({ ...options, ruleset, teamSize });
+      return hook.setups[0]?.flags.yAssist === true;
+    };
+    expect(flag('arcade', 2)).toBe(true);
+    expect(flag('arcade', 1)).toBe(false);
+    expect(flag('classic', 2)).toBe(false);
+    expect(flag('arcade', 2, 'yAssist=0')).toBe(false);
+  });
+});

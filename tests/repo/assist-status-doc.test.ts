@@ -8,8 +8,9 @@ const FULL = readFileSync(`${ROOT}docs/FUN-DESIGN.md`, 'utf8');
 const SECTION = FULL.split(/^### 2\.31 /m)[1]?.split(/^#{2,3} /m)[0] ?? '';
 
 describe('FUN-DESIGN 2.31 states the assist status', () => {
-  it('says built dark and names the flag', () => {
-    expect(SECTION).toContain('built dark');
+  it('says live and names the flag', () => {
+    expect(SECTION).toContain('live since SIM_VERSION 183');
+    expect(SECTION).not.toContain('Not live');
     expect(SECTION).toContain('yAssist');
   });
   it('the yAssist flag exists in src/core', () => {

@@ -42,7 +42,7 @@ import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
 import { CLEANSE_COOLDOWN } from '../../game/platform/cleanse-info';
 import { elementalShown } from '../../game/platform/cleanse-info';
-import { orbsText } from './help-controls';
+import { assistKeyFree, orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
 export const WHEEL_ORDER: readonly Element[] = ['fire', 'air', 'earth', 'water'];
@@ -140,7 +140,7 @@ export function commonAbilities(
   flags: SignatureFlags = REAL_SIGNATURE_FLAGS,
   delayedHyper: boolean = DELAYED_HYPER_ENABLED,
   assist: boolean = ASSIST_ENABLED,
-  assistKey: string = 'unbound',
+  assistKey: string = assistKeyFree(b) ? 'G / right stick flick' : 'right stick flick (gamepad)',
   magic: boolean = MAGIC_ENABLED,
 ): readonly AbilityCard[] {
   return [
@@ -252,7 +252,7 @@ function assistCard(key: string): AbilityCard {
     name: 'Assist',
     key,
     cooldown: `${secs(ASSIST_COOLDOWN_TICKS)} shared by the team`,
-    effect: 'Call your partner in for one quick move, then they step off again. While they are out they take extra damage.',
+    effect: 'In a team fight against the computer, call your partner in for one quick move, then they step off again. While they are out they take extra damage.',
     icon: 'tag',
   };
 }

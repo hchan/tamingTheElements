@@ -57,9 +57,12 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
   ['Tag 2', 'slot4'],
 ];
 
-/** Assist call (dark, flag yAssist): shown in Help only while `ASSIST_ENABLED` is on. Key G mirrors ASSIST_KEY in src/game/input/key-map.ts. */
+/** Assist call (flag yAssist): shown in Help only while `ASSIST_ENABLED` is on. Key G mirrors ASSIST_KEY in src/game/input/key-map.ts. */
 const ASSIST_P1_ROW: ControlRow = { action: 'Assist', keys: 'G', chips: ['G'] };
 const ASSIST_PAD_ROW: ControlRow = { action: 'Assist', keys: 'Flick the right stick' };
+
+/** G is not rebindable and only calls the assist while no action is bound to it. */
+export const assistKeyFree = (b: Bindings): boolean => !(Object.values(b) as readonly (readonly string[])[]).some((codes) => codes.includes('KeyG'));
 
 const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ') || 'unbound';
 
@@ -118,8 +121,8 @@ function padSpecial(o: PadOverrides, assistOn: boolean): Readonly<Record<string,
   return {
     // A hero's Snag is one of their two attacks (ARCADE_SNAG_SLOT), so it has no button of its own.
     'Snag (some heroes)': `${words('primary')} or ${words('secondary')}, whichever attack is your hero's Snag`,
-    // Tag with the right stick held (KeyboardAgent); while assist is on the stick is its flick and there is no way.
-    'Tag 2': assistOn ? 'No gamepad button. Tag brings in your first benched hero' : `${words('swap1')} while the right stick is held to any side`,
+    // Tag with the right stick held (KeyboardAgent); in a fight with assists (against the computer) the stick is its flick instead.
+    'Tag 2': `${words('swap1')} while the right stick is held to any side${assistOn ? '. Not against the computer: there the stick calls your partner' : ''}`,
     // The default is a button most pads lack; the two-button chord works on any pad.
     'Bench Heal': chord === padButtonFor({}, 'benchHeal') ? 'With a partner, hold Down and press Element' : words('benchHeal'),
   };
@@ -180,8 +183,7 @@ export function controlSections(
   assistOn: boolean = ASSIST_ENABLED,
   magicOn: boolean = MAGIC_ENABLED,
 ): readonly ControlSection[] {
-  // G is not rebindable and only works while no action is bound to it, so the row is left out when the player took the key.
-  const assistKey = assistOn && !(Object.values(b) as readonly (readonly string[])[]).some((codes) => codes.includes('KeyG'));
+  const assistKey = assistOn && assistKeyFree(b);
   return [
     { title: 'Keyboard, Player 1', rows: assistKey ? [...player1Rows(b), ASSIST_P1_ROW] : player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },

@@ -5,9 +5,9 @@ import { assistSlot, type AssistSlotInput } from './assist-slot';
 const base: AssistSlotInput = { enabled: true, hero: 'fiara', variant: 0, partner: true, cooldownTicks: 0, onScreen: false };
 
 describe('assistSlot', () => {
-  it('is hidden while the feature flag is off (default)', () => {
-    expect(ASSIST_ENABLED).toBe(false);
-    expect(assistSlot({ hero: 'fiara', variant: 0, partner: true, cooldownTicks: 0, onScreen: false })).toBeNull();
+  it('follows the live feature switch by default', () => {
+    expect(ASSIST_ENABLED).toBe(true);
+    expect(assistSlot({ hero: 'fiara', variant: 0, partner: true, cooldownTicks: 0, onScreen: false })?.state).toBe('ready');
   });
 
   it.each([

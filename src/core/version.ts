@@ -527,5 +527,7 @@
  *    Re-record reason: Orbs go live, measured GO first (64 seeds per base, bases 1 and 5000, ideas/done/magic-measure-golive-1224.md); the AI-played Arcade goldens and the Arcade baselines change on purpose; other goldens change only in the simVersion header.
  * 182: Arcade only (Classic hashes unchanged). The Guard feint goes live (cast-abort-golive-1225): `CAST_ABORT_ENABLED` is true, so a fresh Guard press removes your own unhit melee wind-up, or your own shot at most CAST_ABORT_SHOT_WINDOW_TICKS 6 ticks after it was fired; the cooldown stays spent and a held Guard cancels nothing. No state layout change.
  *    Re-record reason: Guard feint go-live, measured GO first (64 seeds, max move 1.5 pp in 1v1 and 2.5 pp in 2v2, ideas/done/cast-abort-fresh-press-measure-1224.md); goldens that never feint change only in the simVersion header.
+ * 183: Arcade only (Classic hashes unchanged). The partner assist goes live (assist-golive-1227): `ASSIST_ENABLED` is true, so Arcade team fights (2v2, 3v3; not local two-player, not online) set the sim flag `yAssist`, and the Arcade AI knob `ARCADE_AI_ASSIST_ON` is true, so Normal and Hard call their partner. 1v1 setups are unchanged. No state layout change.
+ *    Re-record reason: the AI calls assists, so Arcade team goldens and the 2v2 balance baseline move; the arcade-assist golden is new; goldens with no assist change only in the simVersion header.
  */
-export const SIM_VERSION = 182;
+export const SIM_VERSION = 183;

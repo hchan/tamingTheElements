@@ -89,12 +89,12 @@ describe('help controls (more)', () => {
       ]);
       expect(s[0]?.rows).toEqual(player1Rows(DEFAULT_BINDINGS));
       expect(s[1]?.rows).toBe(P2_KEYS);
-      expect(s[2]?.rows).toEqual(GAMEPAD_ROWS);
+      expect(s[2]?.rows).toEqual(gamepadRows({}, false));
       expect(s[3]?.rows).toBe(SYSTEM_ROWS);
       expect(s[4]?.rows).toBe(magic ? MAGIC_ROWS : undefined);
     }
     // The default follows the live switch.
-    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, false, MAGIC_ENABLED));
+    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, true, MAGIC_ENABLED));
   });
 
   it('appends Assist as the last row of each table when on, only when G is free', () => {
@@ -128,7 +128,7 @@ describe('help gamepad rows (more)', () => {
       'Bench Heal=With a partner, hold Down and press Element',
       'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
-      'Tag 2=Left bumper while the right stick is held to any side',
+      'Tag 2=Left bumper while the right stick is held to any side. Not against the computer: there the stick calls your partner',
       'Run Away / Run Towards=Home (the guide button)',
       'Pause=Start',
     ]);
