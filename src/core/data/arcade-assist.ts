@@ -6,7 +6,7 @@
  *
  * ESTIMATE: every number below is a design estimate; the 2v2 and 3v3 balance bar was measured with them (assist-s16).
  */
-export const ASSIST_ENABLED = true;
+export const ASSIST_ENABLED: boolean = true;
 
 /** Cooldown in game ticks after an assist call (shared by the team, 12 s). ESTIMATE. */
 export const ASSIST_COOLDOWN_TICKS = 600;

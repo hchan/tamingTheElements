@@ -32,6 +32,12 @@ async function hudTexts(page: Page): Promise<Box[]> {
 const chipWords = async (page: Page): Promise<string[]> => (await hudTexts(page)).filter((t) => CHIP.test(t.text)).sort((a, b) => a.x - b.x).map((t) => t.text);
 
 async function enterTeamFight(page: Page, query: string): Promise<void> {
+  // The first-run card times itself out after a wall-clock 2500 ms; stretch that one timer so the Got it tap cannot miss
+  // (as fight-hud-shots.spec.ts).
+  await page.addInitScript(`(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...a) => real(fn, ms === 2500 ? 600000 : ms, ...a);
+  })()`);
   await page.goto(`/?${query}#arcade`);
   await page.getByLabel('Team').selectOption('2');
   await page.getByLabel('Your race').selectOption('sindarosa');
@@ -67,8 +73,7 @@ test('2v2: the assist chips are clear of the HUD text, and a called partner come
   await enterTeamFight(page, 'manual=1&seed=7&ff=arcade');
   await page.evaluate('window.__TTE__.arena.step(110)');
   await page.locator('#firstRunHint:not(.firstRunWait)').waitFor({ state: 'attached', timeout: 90_000 });
-  const card = page.getByRole('button', { name: 'Got it' });
-  if (await card.isVisible()) await card.click();
+  await page.getByRole('button', { name: 'Got it' }).click();
   await frames(page);
   expect(await chipWords(page)).toEqual(['ASSIST ok', 'ASSIST ok']);
   await expectClearChips(page);
