@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { cameraSpan, publishAvoid } from './terrain-view-util';
+import { cameraSpan, publishAvoid, tallyOver } from './terrain-view-util';
 import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import {
@@ -173,7 +173,7 @@ function refreshChips(
 }
 
 interface ChipFadeIn {
-  p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; owner: number; alpha: number;
+  p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; covered: boolean; owner: number; alpha: number;
   near: Uint8Array; shown: Uint8Array; fade: Float64Array; out: Float64Array;
 }
 
@@ -182,7 +182,7 @@ function fadeChips(f: ChipFadeIn): void {
   f.p.labels.forEach((t, i) => {
     // Ease toward faint while a fighter stands on or beside the chip, back up when it leaves.
     // Hidden under the ROUND / FIGHT! banners so the chip words never bleed through their letters.
-    const on = f.hint > 0 && f.stage !== 3 && i < f.count && i === f.owner && !f.bannerUp && !f.cut; // not under the super cut-in band (qa-r98)
+    const on = f.hint > 0 && f.stage !== 3 && i < f.count && i === f.owner && !f.bannerUp && !f.cut && !f.covered; // not under the super cut-in band (qa-r98) or the combo tally
     // A chip that appears (round start, after a banner) with a fighter already on it starts faint instead of fading down in plain view.
     if (on && !f.shown[i] && f.near[i]) f.fade[i] = 0.15;
     f.shown[i] = on ? 1 : 0;
@@ -301,7 +301,7 @@ export function mountTerrainView(
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
     layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count(), bodyTrack.lit); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
-    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
+    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), covered: tallyOver(arena, hud, chipBox, chipOwnerIdx), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
