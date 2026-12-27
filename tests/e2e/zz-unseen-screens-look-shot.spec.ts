@@ -43,7 +43,7 @@ test('supers tide curomo', async ({ page }, info) => {
     await step(page, 1, SUPER, 0);
     await step(page, 16 + 2);
     // The frames right after the hit, while the camera shakes: each drawn picture is read in the frame it is rendered.
-    const hit = await run<{ frames: unknown[]; png: string }>(page, `
+    const hit = await run<{ frames: unknown[]; png: string; next: string }>(page, `
       const hp = () => a.characters().find((c) => c.team === 1).hp;
       const h0 = hp();
       for (let t = 0; t < 40 && hp() === h0; t++) a.step(1);
@@ -51,16 +51,19 @@ test('supers tide curomo', async ({ page }, info) => {
       const seen = [];
       let png = '';
       let worst = 0;
+      let next = '';
       for (let i = 0; i < 8; i++) {
         await new Promise((r) => requestAnimationFrame(r));
         const s = a.hitFx();
+        if (i === 1) next = canvas.toDataURL('image/png');
         const now = Math.abs(s.shakeX) + Math.abs(s.shakeY);
         if (now > worst) { worst = now; png = canvas.toDataURL('image/png'); }
         seen.push({ shake: [s.shakeX, s.shakeY], slot0: a.actionBarScreen()[0] });
       }
-      return { frames: seen, png };`);
+      return { frames: seen, png, next };`);
     say(`super tide ${name}`, hit.frames);
     if (hit.png) writeFileSync(`${DIR}/unseen-super-tide-${name}-shaking.png`, Buffer.from(hit.png.split(',')[1] ?? '', 'base64'));
+    if (hit.next) writeFileSync(`${DIR}/unseen-super-tide-${name}-next.png`, Buffer.from(hit.next.split(',')[1] ?? '', 'base64'));
     // Age the cut-in away (the sim stands still, so the wave itself stays) and look at the wave.
     await run(page, 'a.ageFx(true); const t0 = performance.now(); while (performance.now() - t0 < 700) await new Promise((r) => requestAnimationFrame(r)); a.ageFx(false);');
     await shot(page, info, `super-tide-${name}-wave`);
