@@ -2,7 +2,7 @@
 // command loops of one attacker against the escape policies of lock-run.ts, per released hero, wall and mid-arena.
 // Stage 1 tries every 2-move loop (1v1) or random ones (2v2), stage 2 mutates the longest to 3-4 moves;
 // `againstAll` replays one against every escape. One process, one core.
-// Usage: pnpm exec tsx tools/sim/lock-search.ts 1v1|2v2 <out.json>
+// Usage: pnpm exec tsx tools/sim/lock-search.ts 1v1|2v2 [out.json]
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { runLock, VICTIMS, type LockResult, type LockSetup, type Move, type Victim } from './lock-run';
@@ -95,5 +95,10 @@ export function againstAll(setup: LockSetup): { victim: Victim; result: LockResu
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  search(process.argv[2] === '2v2' ? '2v2' : '1v1', process.argv[3] ?? '.scratch/lock-search.json');
+  const [mode, out = '.scratch/lock-search.json', ...rest] = process.argv.slice(2);
+  if ((mode !== '1v1' && mode !== '2v2') || out.startsWith('-') || rest.length > 0) {
+    process.stderr.write('usage: pnpm exec tsx tools/sim/lock-search.ts 1v1|2v2 [out.json]\n');
+    process.exit(2);
+  }
+  search(mode, out);
 }
