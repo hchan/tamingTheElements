@@ -164,6 +164,25 @@ describe('KeyboardAgent', () => {
     agent.releaseAll();
     expect(agent.observe(view)).toBe(0);
   });
+
+  it('a context menu that opens releases held keys; one the canvas cancelled keeps them', () => {
+    const { agent } = make();
+    const target = new EventTarget();
+    const detach = agent.attach(target);
+    agent.handle(key('down', 'Enter'));
+    const held = agent.observe(view);
+    expect(held).not.toBe(0);
+    const cancelled = new Event('contextmenu', { cancelable: true });
+    cancelled.preventDefault();
+    target.dispatchEvent(cancelled);
+    expect(agent.observe(view)).toBe(held);
+    target.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+    expect(agent.observe(view)).toBe(0);
+    detach();
+    agent.handle(key('down', 'Enter'));
+    target.dispatchEvent(new Event('contextmenu', { cancelable: true }));
+    expect(agent.observe(view)).toBe(held);
+  });
 });
 
 describe('KeyboardAgent: Pause rebound to a menu button', () => {

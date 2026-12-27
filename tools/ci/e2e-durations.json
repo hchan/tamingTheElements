@@ -118,7 +118,7 @@
     "own-element-fx.spec.ts": { "sec": 81, "tests": 7, "srcTests": 3 },
     "pad-deadzone.spec.ts": { "sec": 4, "tests": 1, "srcTests": 1 },
     "parity/golden-paths.spec.ts": { "sec": 68, "tests": 13, "srcTests": 12 },
-    "pause-menu.spec.ts": { "sec": 27, "tests": 3, "srcTests": 3 },
+    "pause-menu.spec.ts": { "sec": 27, "tests": 3, "srcTests": 4 },
     "pause-reasons.spec.ts": { "sec": 9, "tests": 2, "srcTests": 2 },
     "perf.spec.ts": { "sec": 15, "tests": 3, "srcTests": 3 },
     "picker-1920.spec.ts": { "sec": 3, "tests": 1, "srcTests": 1 },

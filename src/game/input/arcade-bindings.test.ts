@@ -91,10 +91,16 @@ describe('super pad button: RT in Arcade, Classic pad unchanged', () => {
   });
   it('the keyboard agent reads RT, RB and LT through the Arcade pad only in Arcade', () => {
     for (const arcade of [true, false]) {
-      const agent = new KeyboardAgent({ capturable: () => false, arcade, gamepad: () => pad([PadButton.rt]) });
-      expect(agent.observe(view)).toBe(arcade ? Cmd.super : Cmd.swap4);
-      const both = new KeyboardAgent({ capturable: () => false, arcade, gamepad: () => pad([PadButton.rb, PadButton.lt]) });
-      expect(both.observe(view)).toBe(arcade ? Cmd.dash | Cmd.guard : Cmd.swap2 | Cmd.swap3);
+      // A swap button counts from its press, so each pad is first seen at rest.
+      const pressed = (buttons: readonly number[]) => {
+        let held: readonly number[] = [];
+        const agent = new KeyboardAgent({ capturable: () => false, arcade, gamepad: () => pad([...held]) });
+        agent.pollPad();
+        held = buttons;
+        return agent.observe(view);
+      };
+      expect(pressed([PadButton.rt])).toBe(arcade ? Cmd.super : Cmd.swap4);
+      expect(pressed([PadButton.rb, PadButton.lt])).toBe(arcade ? Cmd.dash | Cmd.guard : Cmd.swap2 | Cmd.swap3);
     }
   });
   it('Classic never sends a dash or guard bit from the pad', () => {

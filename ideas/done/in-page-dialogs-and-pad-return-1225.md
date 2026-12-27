@@ -11,7 +11,7 @@ size: M
 
 ## Problem
 
-Items 6, 10, 14 and 15 of `ideas/brainstorm/gamepad-screens-leftovers-1224.md`:
+Items 6, 10, 14 and 15 of `ideas/done/gamepad-screens-leftovers-1224.md`:
 
 - The Garrison and Settings import use the browser's alert and confirm boxes, which a gamepad cannot answer and which look foreign.
 - A pad that comes back under a different index is not picked up again in the same fight or picker.
