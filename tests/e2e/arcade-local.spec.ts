@@ -284,6 +284,9 @@ const HINT_SIZES = [
   { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
 ];
 test('local Versus HUD at 960x540 (smallest) and 1280x720 (full): the key hint covers no action bar and no HUD bar', async ({ page }) => {
+  // One arena boot, yet 36-50 s in the PC full lane beside the two-page online matches, and over 60 s once (in start(),
+  // raw-20261227-162059-full-f0a276). A hung arena still fails: the wait in start() stops at ARENA_WAIT_MS and names what it saw.
+  test.slow();
   // One boot, small size first (the hint stays hidden there), then the full size on the same arena (a boot per size cost ~7 s each).
   await page.setViewportSize({ width: HINT_SIZES[0]?.w ?? 960, height: HINT_SIZES[0]?.h ?? 540 });
   await start(page);
