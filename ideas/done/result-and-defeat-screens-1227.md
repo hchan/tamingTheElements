@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 class: visual
@@ -35,3 +35,11 @@ DOM and CSS guard tests that pin winner and loser roles, the size relation betwe
 
 The winner is clearly the larger figure for a win and a loss, a draw shows two equals, everything fits 1280x720 without scrolling,
 and both tour cards sit on a panel like the stage card with Continue or Resume the most prominent button.
+
+## Outcome
+
+The result screen marks who won (`data-result`) and sizes each figure from it: the winner uses the painted 400 px portrait, the loser is less than half that, and a draw shows two equals. The defeat and resume cards sit on a panel textured with the stage element, with one large main button.
+
+Tests (unit and DOM, no new e2e spec): `src/ui/screens/result-winner-size.dom.test.ts`, `src/game/app/tour-card-panel.dom.test.ts`, `tests/repo/result-and-tour-cards-css.test.ts`.
+
+Pictures: `.scratch/remote-e2e/20261227-194734-short-c89cc1/fetch/.scratch/shots/rds/win-720.png` (and the other variants beside it).
