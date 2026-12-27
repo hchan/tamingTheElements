@@ -119,6 +119,8 @@
   margin-top: 0.4em;
 }
 .matchEndActions .menuButton {
+  /* The menu button's right margin pushed the whole column left, onto the panel's edge. */
+  margin-inline: 0;
   flex: 1 1 9em;
   min-height: 48px;
   box-sizing: border-box;
@@ -305,6 +307,10 @@
 @media (min-width: 481px) and (min-height: 481px) {
   #arcadeResults.matchEnd {
     padding-bottom: 24px;
+  }
+  .matchEndActions {
+    padding-inline: 16px;
+    box-sizing: border-box;
   }
   .matchEndSummary {
     max-width: 44em;
