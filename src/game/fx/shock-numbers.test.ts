@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { POP_RECTS_KEY } from '../hud/arcade-hud';
+import { NUMBER_TOP, POP_RECTS_KEY } from '../hud/arcade-hud';
 import { CUT_BAND_KEY } from '../hud/cut-numbers';
 import { ORB_RECTS_KEY } from '../hud/orb-clear';
-import { POP_MS, POP_POOL, SUPER_NUMBER_POOL } from './hit-feel';
+import { POP_MS, POP_POOL, SUPER_NUMBER_MERGE_MS, SUPER_NUMBER_POOL } from './hit-feel';
 import { createNumberPool } from './shock-numbers';
 
 interface Rec {
@@ -18,6 +18,9 @@ interface Rec {
   displayHeight: number;
   originX: number;
   originY: number;
+  /** The unscaled box, from the label and font size (Georgia Bold digits, 8 px outline). */
+  readonly width: number;
+  readonly height: number;
 }
 
 /** A scene stub: Proxy text objects that record what was set on them, a Map-backed registry, a 1280x720 canvas (resolution 1). */
@@ -25,7 +28,11 @@ function fakeScene(withRegistry = true): { scene: Phaser.Scene; reg: Map<string,
   const reg = new Map<string, unknown>();
   const texts: Rec[] = [];
   const text = (): unknown => {
-    const t: Rec = { text: '', x: 0, y: 0, alpha: 1, visible: true, scale: 1, fontSize: 0, displayWidth: 60, displayHeight: 40, originX: 0.5, originY: 0.5 };
+    const t: Rec = {
+      text: '', x: 0, y: 0, alpha: 1, visible: true, scale: 1, fontSize: 0, displayWidth: 60, displayHeight: 40, originX: 0.5, originY: 0.5,
+      get width() { return this.text.length * this.fontSize * 0.626 + 8; },
+      get height() { return this.fontSize * 1.14 + 8; },
+    };
     texts.push(t);
     const chain: unknown = new Proxy(t, {
       get: (o, k: string) =>
@@ -180,6 +187,52 @@ describe('number pool: gold super numbers and rects', () => {
     expect(rects).toHaveLength(0);
     pool.release();
     expect(reg.has(POP_RECTS_KEY)).toBe(false);
+  });
+});
+
+describe('number pool: gold numbers keep a digit apart', () => {
+  /** Sideways and vertical space between two centred gold numbers, negative when they overlap on that axis. */
+  const space = (a: Rec, b: Rec): { x: number; y: number } => ({ x: Math.abs(a.x - b.x) - (a.width + b.width) / 2, y: Math.abs(a.y - b.y) - (a.height + b.height) / 2 });
+  const digits = (a: Rec, b: Rec): number => (0.626 * (a.fontSize + b.fontSize)) / 2;
+
+  // Measured in seeded fights (damage-number-merge-1227): gold "149" (89 px) and "22" (51 px) 150 px apart, 26 to 39 px of space.
+  it('moves a second gold number sideways to at least a digit from the first', () => {
+    const { scene, texts } = fakeScene();
+    const pool = createNumberPool(scene);
+    pool.superHit(500, 400, 149, 0.28, false);
+    pool.step(200);
+    expect(pool.superHit(650, 400, 22, 0.04, false)).toBe('started');
+    pool.step(1);
+    const [a, b] = texts;
+    expect(a && b).toBeTruthy();
+    if (a && b) expect(space(a, b).x).toBeGreaterThanOrEqual(digits(a, b));
+    expect(pool.nums[1]?.x).toBe(650); // the spot stays, so a later hit still merges by it
+  });
+
+  // Measured: "175" printed over "157" on the same x once the first was past its 600 ms merge window.
+  it('puts a gold number on an old one a line apart, inside the view and below the HUD band', () => {
+    const { scene, texts } = fakeScene();
+    const pool = createNumberPool(scene);
+    pool.superHit(600, 400, 157, 0.27, false);
+    pool.step(SUPER_NUMBER_MERGE_MS + 40);
+    expect(pool.superHit(600, 400, 175, 0.3, false)).toBe('started');
+    pool.step(1);
+    const [a, b] = texts;
+    expect(a && b).toBeTruthy();
+    if (!a || !b) return;
+    const s = space(a, b);
+    expect(Math.max(s.x - digits(a, b), s.y)).toBeGreaterThanOrEqual(0);
+    expect(b.y - b.height / 2).toBeGreaterThanOrEqual(NUMBER_TOP);
+    expect(b.x - b.width / 2).toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width / 2).toBeLessThanOrEqual(1280);
+  });
+
+  it('leaves a gold number that is well clear where it was asked for', () => {
+    const { scene } = fakeScene();
+    const pool = createNumberPool(scene);
+    pool.superHit(200, 400, 40, 0.1, false);
+    pool.superHit(900, 400, 40, 0.1, false);
+    expect([pool.nums[1]?.dx, pool.nums[1]?.dy]).toEqual([0, 0]);
   });
 });
 
