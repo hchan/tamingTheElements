@@ -23,12 +23,16 @@ export interface QuickHost {
   state: QuickState;
   base: string;
   stoppedMatch: number;
+  /** The match whose opponent the service gave up on: it has no result of theirs to compare ours with. */
+  goneMatch: number;
   client: OnlineClient | undefined;
   connected: boolean;
   queueConfirmed: boolean;
   dropPending: boolean;
   restAfter: boolean;
   peerAway: boolean;
+  /** Our own link: 'resumed' is back on the match with no input from the opponent seen yet. */
+  ownLink: 'up' | 'down' | 'resumed';
   current: MatchEvent | undefined;
   setup: MatchSetup | undefined;
   side: 0 | 1;
@@ -107,7 +111,11 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (g !== h.gen || h.current !== m) return;
       const first = h.session === undefined;
       h.session = sess;
-      if (first && h.peerAway) sess.setPeerAway(true);
+      if (first && (h.peerAway || h.ownLink !== 'up')) sess.setPeerAway(true);
+      else if (h.ownLink === 'resumed' && st === 'running') {
+        h.ownLink = 'up';
+        sess.setPeerAway(h.peerAway);
+      }
       rep.update(sess);
       if (st === 'forfeit') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
@@ -167,17 +175,21 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       if (h.state === 'queued') h.set('queued', waitText(e.waitingSec));
       break;
     case 'match':
-      if (!e.resumed && e.matchId !== h.current?.matchId) h.rematch.matchStart(); // a resumed or duplicate MATCH_START is not a new match
+      if (!e.resumed && e.matchId !== h.current?.matchId) { // a resumed or duplicate MATCH_START is not a new match
+        h.rematch.matchStart();
+        h.goneMatch = -1; // match numbers start again with a new opponent
+      }
       h.onMatch(e, g);
       break;
     case 'peer':
+      if (e.status === 'gone') h.goneMatch = e.matchId; // noted even after the end, where applyPeer changes nothing
       applyPeer(h, e);
       break;
     case 'result-ack':
       // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
       if (h.current === undefined || e.matchId !== h.current.matchId || h.dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
-      // After a timeout or forfeit the peer never sent a RESULT (a gone peer is answered "disagreed"): nothing differed, so the end line stays.
-      if (e.status === ACK_STATUS.disagreed && h.session?.status !== 'forfeit') {
+      // A peer who timed out, forfeited or is gone sent no RESULT (the service answers "disagreed"): nothing differed, so the end line stays.
+      if (e.status === ACK_STATUS.disagreed && h.session?.status !== 'forfeit' && h.goneMatch !== e.matchId) {
         h.view?.say(RESULT_DISAGREE_TEXT);
         h.view?.reportButton(true);
       }
@@ -188,11 +200,15 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       break;
     case 'reconnecting':
       h.chat?.reconnecting();
+      // Silence is now ours to explain: without this the match times out in 5 s, half of what the service holds it for.
+      h.ownLink = 'down';
+      h.session?.setPeerAway(true);
       if (h.state === 'ended') break; // a redial note after the end must not replace the end line
       h.view?.say(reconnectText(e.attempt));
       break;
     case 'reconnected':
       h.chat?.reconnected();
+      h.ownLink = 'resumed'; // the opponent may be cut too, and the service does not say: keep waiting until their input shows
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
         case 'note': h.view?.say(h.base); break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
