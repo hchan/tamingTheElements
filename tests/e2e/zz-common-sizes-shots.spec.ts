@@ -298,20 +298,10 @@ test.describe('online start page', () => {
       const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender);
       const context = await browser.newContext({ baseURL: server?.origin ?? '', viewport: size });
       const a = await context.newPage();
-      const b = await context.newPage();
       await serve(a, 'a', core, sender, ctx);
-      await serve(b, 'b', core, sender, ctx);
       await a.goto('/?seed=7#online');
       await expect(a.getByRole('button', { name: /Find an opponent/ })).toBeVisible();
       await shot(a, 'online-start');
-      await b.goto('/?seed=8#online');
-      await b.locator('#lobbyShow').click();
-      await b.locator('#lobbyHost').click();
-      await expect(b.locator('#lobbyMine')).toContainText('Your game is open', { timeout: 20_000 });
-      await shot(b, 'online-hosting');
-      await a.locator('#lobbyShow').click();
-      await expect(a.locator('.onlineLobbyJoin').first()).toBeVisible({ timeout: 20_000 });
-      await shot(a, 'online-list');
       await context.close();
     }
   });

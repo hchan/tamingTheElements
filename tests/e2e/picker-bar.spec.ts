@@ -104,9 +104,11 @@ test.describe('Versus 2v2 at 1280x720', () => {
     expect(need(t).y + need(t).height).toBeLessThanOrEqual(need(bar).top + 1);
   });
 
+  // A 1v1 fits 1280x720 whole, so the two More below tests take a shorter window.
   test('the More below strip shows while the region continues and goes at its end', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto(`${START}&ff=arcade#arcade`);
     const box = page.locator('.pickScroll');
     await expect(box).toHaveAttribute('data-more', '');
@@ -117,6 +119,7 @@ test.describe('Versus 2v2 at 1280x720', () => {
   });
 
   test('the More below pill sits inside the bar at the right, small, and covers no card or button (WP-HF1)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
     await page.goto(`${START}&ff=arcade#arcade`);
     await expect(page.locator('.pickScroll')).toHaveAttribute('data-more', '');
     const tab = await page.evaluate<{ top: number; bottom: number; barTop: number; barBottom: number; right: number; width: number; barRight: number; content: string; hits: boolean[]; clash: boolean }>(`(() => {
