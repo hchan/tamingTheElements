@@ -182,7 +182,9 @@ export function tidePainter(grain: Grain, element: Element): Painter {
         const foam = clamp(roll * (0.3 + 1.1 * clump) + second * clump * 0.75 + spray * 0.4);
         const body = ease(wake, wake + 0.2, s) * ease(-0.04, 0.035, back);
         const t = 0.14 + 0.34 * water + 0.14 * s - 0.16 * trough + 0.66 * foam;
-        put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.62 + 0.22 * water + 0.36 * foam));
+        // The water behind the roll is darker than the front, so the wall has a heavy tail and a lit head.
+        const depthShade = 0.5 + 0.5 * ease(0.2, 0.8, s + 0.4 * foam);
+        put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.74 + 0.2 * water + 0.36 * foam), depthShade);
       }
     }
   };

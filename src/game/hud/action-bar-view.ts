@@ -9,6 +9,7 @@ import { HUD_LABEL, HUD_TIP } from './hud-depths';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
 import { castLockOf } from './cast-lock';
+import { shakeOffset } from '../fx/camera-shake';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
@@ -341,10 +342,11 @@ export class ActionBarView extends ActionBarSlotArt {
     const cam = this.scene.cameras.main;
     const res = resolutionOf(this.scene);
     const k = this.gfx.scaleX * cam.zoom / res;
+    const shake = shakeOffset(cam);
     // Relative to the central 1280 box: the wide view adds (viewWidth - 1280) / 2 logical px left of it.
-    const sx = (this.gfx.x - (cam.scrollX + cam.width / 2 - cam.width / 2 / cam.zoom)) * cam.zoom / res - (viewWidth(this.scene) - LOGICAL_W) / 2;
+    const sx = (this.gfx.x - (cam.scrollX - shake.x + cam.width / 2 - cam.width / 2 / cam.zoom)) * cam.zoom / res - (viewWidth(this.scene) - LOGICAL_W) / 2;
     // Relative to the bottom-anchored 720 box: the tall view (portrait play) adds (viewHeight - 720) logical px above it.
-    const sy = (this.gfx.y - (cam.scrollY + cam.height / 2 - cam.height / 2 / cam.zoom)) * cam.zoom / res - (viewHeight(this.scene) - LOGICAL_HEIGHT);
+    const sy = (this.gfx.y - (cam.scrollY - shake.y + cam.height / 2 - cam.height / 2 / cam.zoom)) * cam.zoom / res - (viewHeight(this.scene) - LOGICAL_HEIGHT);
     const hold = this.drawnHold;
     return this.slots.map((s) => ({ x: sx + s.x * k, y: sy + s.y * k, size: s.size * k, ...(s.kind === 'super' && hold !== undefined ? { hold } : {}) }));
   }

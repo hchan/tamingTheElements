@@ -83,6 +83,8 @@ describe('join-in screen', () => {
     // The winner's column (name first, then the picture) starts about 27 percent across the 1280x720 results panel.
     expect(parseFloat(s?.left ?? '50') + parseFloat(s?.width ?? '100')).toBeLessThanOrEqual(26);
     expect(s?.transform ?? '').toBe('');
+    // Top strip, beside the centred ribbon: a draw's left portrait starts about 70 px down and 22 percent across.
+    expect(s?.top).toBe('8px');
     off();
   });
   it('sits below the round timer band, not over it', () => {

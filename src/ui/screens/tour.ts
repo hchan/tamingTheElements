@@ -47,6 +47,8 @@ export interface TourCardOptions {
   readonly extra?: HTMLElement;
   /** Puts the card on a panel like the stage card's, textured with this element's tile; the first enabled button is the main one. */
   readonly panelElement?: string;
+  /** Puts that panel on a box inside the page instead of on the page: the game-over page draws its lose art on its own `::before`. */
+  readonly panelInset?: boolean;
 }
 
 const mainMenuLink = (): HTMLAnchorElement => {
@@ -59,11 +61,12 @@ const mainMenuLink = (): HTMLAnchorElement => {
 export function tourCardView(o: TourCardOptions): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = o.id;
+  const box = o.panelElement !== undefined && o.panelInset === true ? el('div') : page;
   if (o.panelElement !== undefined) {
-    page.classList.add('tourPanelCard');
-    page.dataset['element'] = o.panelElement;
+    box.classList.add('tourPanelCard');
+    box.dataset['element'] = o.panelElement;
   }
-  page.append(el('h1', 'heading', o.heading), ...o.lines.map((t) => el('p', undefined, t)));
+  box.append(el('h1', 'heading', o.heading), ...o.lines.map((t) => el('p', undefined, t)));
   for (const f of o.facts ?? []) {
     const p = el('p', 'tourFact');
     p.dataset['fact'] = f.key;
@@ -85,9 +88,9 @@ export function tourCardView(o: TourCardOptions): HTMLElement {
       }
     } else value.textContent = f.value;
     p.append(el('span', 'tourFactLabel', `${f.label}:`), ' ', value);
-    page.append(p);
+    box.append(p);
   }
-  if (o.extra) page.append(o.extra);
+  if (o.extra) box.append(o.extra);
   const actions = el('div');
   const main = o.panelElement === undefined ? undefined : o.actions.find((a) => a.disabled !== true);
   if (o.panelElement !== undefined) actions.className = 'tourPanelActions';
@@ -100,7 +103,8 @@ export function tourCardView(o: TourCardOptions): HTMLElement {
     actions.append(b);
   }
   if (o.menu !== false) actions.append(mainMenuLink());
-  page.append(actions);
+  box.append(actions);
+  if (box !== page) page.append(box);
   return page;
 }
 

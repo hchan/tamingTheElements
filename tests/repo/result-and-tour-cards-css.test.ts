@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readCssNoComments } from './css-source';
 
 // Two looks that a DOM test cannot see: the winner outsizing the loser on the result screen, and the panel behind the two
-// World Tour cards. Both live in CSS only.
+// World Tour cards without a look of their own. Both live in CSS only.
 
 const matchEnd = readCssNoComments('src/ui/styles/match-end.css');
 const tour = readCssNoComments('src/ui/styles/tour-pick.css');
@@ -47,14 +47,30 @@ describe('result screen sizes', () => {
   });
 });
 
-describe('World Tour defeat and resume panel', () => {
+const PANEL = ':is(.menuPage.tourPanelCard, .menuPage > .tourPanelCard)';
+
+describe('World Tour card panel', () => {
   it('has a solid ground, a frame, and the stage element tile under a scrim', () => {
-    const panel = block(tour, '#menu .menuPage.tourPanelCard');
+    const panel = block(tour, `#menu ${PANEL}`);
     expect(panel).toMatch(/background:\s*#[0-9a-f]{6}/);
     expect(panel).toMatch(/border:\s*2px solid/);
     for (const element of ['fire', 'water', 'earth', 'air', 'void']) {
       expect(block(tour, `#menu .tourPanelCard[data-element='${element}']`)).toContain(`/assets/img/tour/${element}.webp`);
     }
+  });
+
+  it('a panel inside the page is centred, and its disabled buttons look disabled', () => {
+    expect(block(tour, `#menu ${PANEL}`)).toContain('margin-inline: auto');
+    expect(tour).toMatch(/#menu \.tourPanelCard button\.menuButton:disabled[^{}]*\{[^}]*opacity:\s*0\.4/);
+  });
+
+  it('drops the end-of-match glow from the heading, which showed as a solid bar behind Game over', () => {
+    expect(block(tour, '#menu .tourPanelCard h1.heading')).toContain('box-shadow: none');
+  });
+
+  it('keeps the long Challenges card on a laptop screen: it starts at the top and its short buttons share one row', () => {
+    expect(block(tour, '#menu #tourChallengesCard .tourPanelActions .menuButton:not(.tourPanelCta)')).toContain('flex-basis: 6em');
+    expect(tour).toMatch(/@media \(max-height: 820px\)\s*\{\s*#menu #tourChallengesCard\.tourPanelCard\s*\{\s*margin-block-start: 8px;/);
   });
 
   it('gives the main button its own row, taller and with larger text than the others', () => {

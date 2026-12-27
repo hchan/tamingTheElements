@@ -1,10 +1,13 @@
 import type Phaser from 'phaser';
 import { SimEventKind, SuperShape, arcadePlayfield, superOf, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { onWithdrawn } from '../net/withdrawn';
+import { CUTIN_DEPTH, CUTIN_MS } from './cutin-gate';
 import { ELEMENT_COLORS } from './element-colors';
-import { createSuperAreas, type SuperArea } from './super-area';
+import { TIDE_FOLLOW_TICKS, createSuperAreas, type SuperArea } from './super-area';
 import { createSuperAreaArt, type SuperAreaArt } from './super-area-art';
 import { QUAKE_PX, STRIP_WIDE, VORTEX_FRAMES, VORTEX_PX } from './super-area-paint';
+import { TICK_MS } from './super-cinematic';
+import { drawCrest } from './tide-crest';
 
 /**
  * Draws the box a live super damages with: the beam band, the vortex, the quake ground and the tidal wave. Without it the
@@ -12,11 +15,20 @@ import { QUAKE_PX, STRIP_WIDE, VORTEX_FRAMES, VORTEX_PX } from './super-area-pai
  * the playfield, with a thin uneven rim at the box edge; a plain fill stands in when the art is not loaded. Behind the
  * fighters, so both stay readable. Reduced motion holds it still. The defence view mounts and feeds it. The textures the
  * match's heroes can need are painted ahead, a slice a frame, so a first cast does not stall the fight.
+ *
+ * The tidal wave is the exception to "behind the fighters": it often lands while the cut-in still covers the fight, so
+ * until it hits, the wall and its crest (`tide-crest.ts`) are drawn over the cut-in. From the hit on the wall is under the
+ * fighters and the damage numbers again, and the spent wave rolls on, fading.
  */
 
 /** Over the trails and afterimages, under the fighters (0); the rim sits just above the paint. */
 const DEPTH = -0.15;
 const RIM_DEPTH = -0.14;
+/** A tide still on its way while the cut-in is up. */
+const OVER_CUTIN = CUTIN_DEPTH + 0.1;
+const CUTIN_TICKS = CUTIN_MS / TICK_MS;
+/** Crest opacity over the cut-in once the hit's damage number is up. */
+const STRUCK_CREST = 0.45;
 /** Px at the caster's end of a beam over which it fades in, and how faint it starts. */
 const HEAD = 72;
 const HEAD_ALPHA = 0.1;
@@ -43,6 +55,8 @@ interface Slot {
   body: Sprite;
   wisp: Sprite;
   head: Sprite;
+  /** A tide's own rim and crest: it changes depth, the shared rim does not. */
+  crest?: Phaser.GameObjects.Graphics | undefined;
 }
 
 function mix(a: number, b: number, k: number): number {
@@ -130,7 +144,7 @@ function rim(g: Phaser.GameObjects.Graphics, a: SuperArea, at: Box): void {
 function lay(scene: Phaser.Scene, sprite: Sprite, key: string, a: SuperArea, at: Box, sx: number, sy: number, ox: number, oy: number): Phaser.GameObjects.TileSprite {
   const s = sprite ?? scene.add.tileSprite(0, 0, 1, 1, key).setOrigin(0, 0).setDepth(DEPTH);
   if (s.texture.key !== key) s.setTexture(key);
-  s.setPosition(at.x, at.y).setSize(at.w, at.h).setTileScale(sx, sy);
+  s.setPosition(at.x, at.y).setSize(at.w, at.h).setTileScale(sx, sy).setDepth(DEPTH).setAlpha(1);
   s.setTilePosition((at.x - a.x) / sx + ox, (at.y - a.y) / sy + oy).setVisible(true);
   return s;
 }
@@ -172,6 +186,7 @@ function hide(slot: Slot): void {
   slot.body?.setVisible(false);
   slot.wisp?.setVisible(false);
   slot.head?.setVisible(false);
+  slot.crest?.clear();
 }
 
 /** Paints one area with its art; false when there is none to paint with. */
@@ -198,6 +213,26 @@ function paint(scene: Phaser.Scene, art: SuperAreaArt, slot: Slot, a: SuperArea,
     slot.body = lay(scene, slot.body, key, a, at, a.w / size, a.h / size, 0, 0);
   }
   return true;
+}
+
+/**
+ * A tide over its wall: the rim and crest on the slot's own graphics, the depth of both set by whether the wave is still on
+ * its way under the cut-in, and the fade of a spent one. `painted` is false when the plain fill stands in (no rim then).
+ */
+function surge(scene: Phaser.Scene, slot: Slot, a: SuperArea, at: Box, p: SuperAreaPrefs, painted: boolean): void {
+  const g = (slot.crest ??= scene.add.graphics());
+  const covered = (a.sinceCast ?? CUTIN_TICKS) < CUTIN_TICKS;
+  const ahead = covered && a.struck !== true && a.after === undefined;
+  const fade = a.after === undefined ? 1 : Math.max(0, 1 - (a.after / (TIDE_FOLLOW_TICKS + 1)) ** 2);
+  g.clear().setDepth(covered ? OVER_CUTIN : RIM_DEPTH);
+  if (painted) {
+    slot.body?.setDepth(ahead ? OVER_CUTIN : DEPTH).setAlpha(fade);
+    if (a.after === undefined) rim(g, a, at);
+  }
+  const frame = p.reduceMotion ? 0 : (a.age + (a.after ?? 0)) >> 2;
+  drawCrest(g, { box: a, at, dir: a.dir, frame, alpha: covered && !ahead ? STRUCK_CREST : fade, highContrast: p.highContrast });
+  // The white outline says "this hurts": only while it can.
+  if (p.highContrast && a.after === undefined) g.lineStyle(4, 0xffffff, 0.95).strokeRect(at.x, at.y, at.w, at.h);
 }
 
 export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs: () => SuperAreaPrefs): {
@@ -245,15 +280,21 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
       for (let i = 0; i < live.length; i++) {
         const a = live[i] as SuperArea;
         const slot = (slots[i] ??= { body: undefined, wisp: undefined, head: undefined });
+        slot.crest?.clear();
         if (!clip(a)) {
           hide(slot);
           continue;
         }
-        if (paint(scene, art, slot, a, at, p.reduceMotion ? 0 : a.age, rest, head)) rim(g, a, at);
-        else {
-          hide(slot);
-          plain(g, a, at, p.reduceMotion);
+        const painted = paint(scene, art, slot, a, at, p.reduceMotion ? 0 : a.age, rest, head);
+        if (!painted) hide(slot);
+        if (a.shape === SuperShape.tide) {
+          // A spent wave with no art is the crest alone: the plain fill marks a hit area.
+          if (!painted && a.after === undefined) plain(g, a, at, p.reduceMotion);
+          surge(scene, slot, a, at, p, painted);
+          continue;
         }
+        if (painted) rim(g, a, at);
+        else plain(g, a, at, p.reduceMotion);
         if (p.highContrast) g.lineStyle(4, 0xffffff, 0.95).strokeRect(at.x, at.y, at.w, at.h);
       }
     },
@@ -263,6 +304,7 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
         slot.body?.destroy();
         slot.wisp?.destroy();
         slot.head?.destroy();
+        slot.crest?.destroy();
       }
       slots.length = 0;
       g?.destroy();

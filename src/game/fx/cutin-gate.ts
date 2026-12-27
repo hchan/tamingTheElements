@@ -37,6 +37,8 @@ const CUTIN_IN_MS = 120;
 const CUTIN_OUT_MS = 180;
 export const CUTIN_ALPHA = 0.92;
 export const CUTIN_SLIDE = 32;
+/** The composite's scene depth: over the whole fight. */
+export const CUTIN_DEPTH = 20;
 
 
 /** One frame `ms` into the cut-in: opacity and the horizontal offset (logical px, towards `side` -1 left or 1 right while sliding in). Reduced motion fades only. */
