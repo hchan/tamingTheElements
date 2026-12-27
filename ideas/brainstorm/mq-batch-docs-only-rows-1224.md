@@ -17,3 +17,8 @@ Batch adjacent docs-only rows into one scan.
 ## Test
 
 merge-queue test: two adjacent docs-only rows trigger one repo scan.
+
+## Outcome
+
+Declined on 2026-12-27. A working version exists on an unmerged branch, but it changes how the merge queue lands commits. With the
+ideas list closing this month there are few docs-only merges left to speed up, so the saving does not justify that risk.

@@ -40,4 +40,18 @@ describe('scripted opponent versus an idle player', () => {
       }
     });
   }
+
+  // KNOWN-BUG:ai-buff-primary-immobile (docs/legacy/KNOWN-BUGS.md): Pax's primary is a buff, the legacy doMovement ignores it, so it never moves.
+  it('pax (buff primary) never closes in, so an idle fiara keeps its hp (legacy, replicated)', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = lowestPlayerHp('fiara', 'pax', seed);
+      expect(r.min, `pax vs fiara seed ${String(seed)}`).toBe(r.start);
+    }
+  });
+  it.fails('pax hurts an idle fiara within 3000 ticks, on every seed', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = lowestPlayerHp('fiara', 'pax', seed);
+      expect(r.min, `pax vs fiara seed ${String(seed)}`).toBeLessThan(r.start);
+    }
+  });
 });
