@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { NO_COMMAND, rleEncode, type ReplayFile } from '../../core';
+import { NO_COMMAND, rleEncode, SIM_VERSION, type ReplayFile } from '../../core';
 import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { TrainingDummy } from './training-dummy';
+import { ghostReplayLabel } from './training-panel-model';
 
 const p1 = [0, 5, 5, 9];
 const p2 = [3, 3, 0, 7];
@@ -36,5 +37,15 @@ describe('training ghost pick', () => {
       expect(a).toBeInstanceOf(TrainingDummy);
       expect((a as TrainingDummy).getMode()).toBe('stand');
     }
+  });
+});
+
+describe('training ghost picks from another game version', () => {
+  it('says so in the row label', () => {
+    const at = (simVersion: number): ReplayFile => ({ ...replay, header: { simVersion } }) as unknown as ReplayFile;
+    const day = 2_000_000_000_000;
+    const list = listGhostChoices([{ id: 1, savedAt: day, replay: at(SIM_VERSION - 1) }, { id: 2, savedAt: day, replay: at(SIM_VERSION) }]);
+    expect(ghostReplayLabel(list, 1)).toBe('Newest (2033\u201105\u201118, older version)');
+    expect(ghostReplayLabel(list, 2)).toBe('Replay 2 of 2 (2033\u201105\u201118)');
   });
 });

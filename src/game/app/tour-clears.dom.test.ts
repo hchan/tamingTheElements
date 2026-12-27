@@ -9,7 +9,7 @@ import { bonusStageStart, type BonusStageState } from './bonus-stage-model';
 import { TOUR_KEY } from './tour-store';
 import { TOUR_STAGES, serializeRun, startRun } from './tour-model';
 import { tourScreen } from './tour';
-import { appendTourClearTitle, recordTourClear } from './tour-clears';
+import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
 import { TOUR_NOTE_ID, TOUR_TITLE_NOT_SAVED } from './tour-save-note';
 
 const h = vi.hoisted(() => ({
@@ -52,6 +52,56 @@ describe('recordTourClear', () => {
     const { store, saved } = stub(newEmptyState(), true);
     expect(await recordTourClear(store)).toBeNull();
     expect(saved).toHaveLength(0);
+  });
+});
+
+describe('a reload between storing the won run and counting it', () => {
+  afterEach(() => { localStorage.clear(); document.body.replaceChildren(); });
+  /** A store whose page goes away before the load or the save finishes. */
+  const dying = (s: SaveStore, at: 'load' | 'save'): SaveStore => ({ ...s, [at]: () => new Promise(() => undefined) });
+
+  it.each(['load', 'save'] as const)('counts the win on the next visit when the page died during the %s', async (at) => {
+    const { store, saved } = stub({ ...newEmptyState(), tourClears: 2 });
+    void recordTourClear(dying(store, at));
+    await Promise.resolve();
+    expect(await finishPendingTourClear(store)).toBe(3);
+    expect(saved.at(-1)?.tourClears).toBe(3);
+    expect(finishPendingTourClear(store)).toBeUndefined();
+  });
+
+  it('does not count twice when the save had landed', async () => {
+    const { store, saved } = stub({ ...newEmptyState(), tourClears: 2 });
+    const lands: SaveStore = { ...store, save: (s) => { void store.save(s); return new Promise(() => undefined); } };
+    void recordTourClear(lands);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(await finishPendingTourClear(store)).toBe(3);
+    expect(saved).toHaveLength(1);
+  });
+
+  it('leaves nothing pending after a finished write', async () => {
+    const { store } = stub(newEmptyState());
+    await recordTourClear(store);
+    expect(finishPendingTourClear(store)).toBeUndefined();
+  });
+
+  it('opening the World Tour finishes it and the won card shows the title', async () => {
+    const [A, B, C] = ARCADE_RACES;
+    if (!A || !B || !C) throw new Error('need three arcade races');
+    const { store } = stub(newEmptyState());
+    void recordTourClear(dying(store, 'load'));
+    const won = serializeRun({ ...startRun([A, B, C], 7), stage: TOUR_STAGES - 1, status: 'won' });
+    const data = new Map([[TOUR_KEY, won]]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = tourScreen({
+      flags: { ...DEFAULT_UI_FLAGS },
+      navigate: vi.fn(),
+      storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) },
+      randomSeed: () => 1,
+    });
+    screen.mount(host);
+    await vi.waitFor(() => { expect(host.querySelector('#tourClearTitle')).not.toBeNull(); });
+    screen.unmount();
   });
 });
 
