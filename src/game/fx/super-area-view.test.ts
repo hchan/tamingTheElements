@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuperShape, arcadePlayfield, type RenderView } from '@core/index';
 import type { SuperArea } from './super-area';
+import { forgetSuperAreaPaint } from './super-area-art';
 import { mountSuperAreaView, type SuperAreaPrefs } from './super-area-view';
 
 /** The painted look of the super areas: clipped to the playfield, pooled, still under reduced motion, plain without art. */
@@ -91,12 +92,15 @@ const beamAt = (dir: number): SuperArea =>
 
 function mount(loaded: readonly string[] = ART, prefs: SuperAreaPrefs = { reduceMotion: false, highContrast: false }) {
   const s = fakeScene(loaded);
-  const v = mountSuperAreaView(s.scene, {} as RenderView, () => prefs);
+  const v = mountSuperAreaView(s.scene, { forEachCharacter: () => undefined } as unknown as RenderView, () => prefs);
   const show = (...areas: SuperArea[]): void => { live.splice(0, live.length, ...areas); v.frame(); };
   return { ...s, v, show };
 }
 
-beforeEach(() => { live.length = 0; });
+beforeEach(() => {
+  live.length = 0;
+  forgetSuperAreaPaint();
+});
 
 describe('clipped to the playfield', () => {
   it('cuts a quake that reaches over the crowd wall, and leaves the cut sides without a rim', () => {

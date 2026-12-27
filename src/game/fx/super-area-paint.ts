@@ -113,96 +113,108 @@ function put(out: Pixels, i: number, element: Element, t: number, alpha: number,
   out.data[i + 3] = clamp(alpha) * 255;
 }
 
+/** A picture being painted: `rows` fills its rows from `from` up to `to`, so a long paint can be cut into slices. */
+export interface Painter {
+  readonly out: Pixels;
+  readonly rows: (from: number, to: number) => void;
+}
+
 /**
  * The beam along +x, looping in x: a stream of streaked matter with a lit core. `wisps` is the thinner bright layer that
  * runs faster over it.
  */
-export function paintBeam(grain: Grain, element: Element, wisps: boolean): Pixels {
+export function beamPainter(grain: Grain, element: Element, wisps: boolean): Painter {
   const out = blank(STRIP_LONG, STRIP_WIDE);
   const seed = wisps ? 40 : 0;
   const thin = element === 'air';
-  for (let y = 0; y < STRIP_WIDE; y++) {
-    const s = (y + 0.5) / STRIP_WIDE;
-    for (let x = 0; x < STRIP_LONG; x++) {
-      const s2 = s + (noise(x / 64, s * 3 + seed, 8) - 0.5) * 0.22;
-      const d = Math.abs(s2 - 0.5) * 2;
-      const long = looped(grain, x * 0.28 + seed * 9, STRIP_LONG * 0.28, s2 * STRIP_WIDE * 2.6 + seed);
-      const fine = looped(grain, x * 0.6, STRIP_LONG * 0.6, s2 * STRIP_WIDE * 5 + 190 + seed);
-      const flow = noise(x / 128, s2 * 11 + seed, 4);
-      const n = clamp((long * 0.45 + fine * 0.2 + flow * 0.35 - 0.22) * 1.9);
-      // The torn edge: how far the stream reaches on this side of the axis, never past the box.
-      const side = s < 0.5 ? 1 : 9;
-      const reach = 0.99 - 0.3 * noise(x / 64, side + seed, 8) - 0.16 * noise(x / 16, side + 3 + seed, 32) * (1 - n);
-      const edge = ease(reach, reach - 0.22, Math.max(d, Math.abs(s - 0.5) * 2));
-      const core = Math.exp(-((d / 0.34) ** 2)) * (0.55 + 0.7 * noise(x / 64, 5 + seed, 8));
-      const i = (y * STRIP_LONG + x) * 4;
-      if (wisps) {
-        put(out, i, element, 0.45 + 0.55 * n, edge * ease(0.5, 0.95, n) * (thin ? 0.45 : 0.6));
-        continue;
+  const rows = (from: number, to: number): void => {
+    for (let y = from; y < to; y++) {
+      const s = (y + 0.5) / STRIP_WIDE;
+      for (let x = 0; x < STRIP_LONG; x++) {
+        const s2 = s + (noise(x / 64, s * 3 + seed, 8) - 0.5) * 0.22;
+        const d = Math.abs(s2 - 0.5) * 2;
+        const long = looped(grain, x * 0.28 + seed * 9, STRIP_LONG * 0.28, s2 * STRIP_WIDE * 2.6 + seed);
+        const fine = looped(grain, x * 0.6, STRIP_LONG * 0.6, s2 * STRIP_WIDE * 5 + 190 + seed);
+        const flow = noise(x / 128, s2 * 11 + seed, 4);
+        const n = clamp((long * 0.45 + fine * 0.2 + flow * 0.35 - 0.22) * 1.9);
+        // The torn edge: how far the stream reaches on this side of the axis, never past the box.
+        const side = s < 0.5 ? 1 : 9;
+        const reach = 0.99 - 0.3 * noise(x / 64, side + seed, 8) - 0.16 * noise(x / 16, side + 3 + seed, 32) * (1 - n);
+        const edge = ease(reach, reach - 0.22, Math.max(d, Math.abs(s - 0.5) * 2));
+        const core = Math.exp(-((d / 0.34) ** 2)) * (0.55 + 0.7 * noise(x / 64, 5 + seed, 8));
+        const i = (y * STRIP_LONG + x) * 4;
+        if (wisps) {
+          put(out, i, element, 0.45 + 0.55 * n, edge * ease(0.5, 0.95, n) * (thin ? 0.45 : 0.6));
+          continue;
+        }
+        const t = 0.08 + 0.62 * n + 0.38 * core;
+        const alpha = edge * (0.6 + 0.34 * n + 0.3 * core) * (thin ? 0.8 : 1);
+        put(out, i, element, t, alpha, 1 - 0.45 * ease(reach - 0.4, reach, d));
       }
-      const t = 0.08 + 0.62 * n + 0.38 * core;
-      const alpha = edge * (0.6 + 0.34 * n + 0.3 * core) * (thin ? 0.8 : 1);
-      put(out, i, element, t, alpha, 1 - 0.45 * ease(reach - 0.4, reach, d));
     }
-  }
-  return out;
+  };
+  return { out, rows };
 }
 
 /**
  * The tide's wall going +x: `STRIP_WIDE` px across the way it travels (the foam crest at the right, a ragged wake at the
  * left) by `STRIP_LONG` along the wall, looping in y.
  */
-export function paintTide(grain: Grain, element: Element): Pixels {
+export function tidePainter(grain: Grain, element: Element): Painter {
   const out = blank(STRIP_WIDE, STRIP_LONG);
-  for (let y = 0; y < STRIP_LONG; y++) {
-    // Billows bulging forward, no two the same width or depth, ragged along their fronts.
-    const phase = (y / STRIP_LONG) * Math.PI * 4 + 6 * noise(y / 64, 1, 8);
-    const billow = Math.sqrt(Math.sqrt(Math.sin(phase) ** 2 + 0.05));
-    const depth = 0.05 + 0.2 * noise(y / 128, 3, 4);
-    const lead = 0.93 - depth * (1 - billow) - 0.09 * noise(y / 16, 2, 32) - 0.05 * noise(y / 4, 12, 128) + 0.03;
-    const wake = 0.14 * noise(y / 32, 3, 16) + 0.08 * noise(y / 8, 4, 64);
-    for (let x = 0; x < STRIP_WIDE; x++) {
-      const s = (x + 0.5) / STRIP_WIDE;
-      const back = lead - s;
-      const water = looped(grain, y * 1.4 + 30 * noise(y / 64, s * 3 + 7, 8), STRIP_LONG * 1.4, x * 0.45);
-      const clump = ease(0.3, 0.75, noise(y / 8, x / 9, 64) * 0.6 + noise(y / 16, x / 23 + 9, 32) * 0.4);
-      const roll = Math.exp(-(((back - 0.085) / 0.085) ** 2));
-      const second = Math.exp(-(((back - 0.36 - 0.07 * noise(y / 32, 11, 16)) / 0.05) ** 2));
-      const spray = ease(0.55, 0.9, noise(y / 4, x / 40, 128)) * ease(0.6, 0.15, back);
-      const trough = Math.exp(-(((back - 0.23) / 0.08) ** 2));
-      const foam = clamp(roll * (0.3 + 1.1 * clump) + second * clump * 0.75 + spray * 0.4);
-      const body = ease(wake, wake + 0.2, s) * ease(-0.04, 0.035, back);
-      const t = 0.14 + 0.34 * water + 0.14 * s - 0.16 * trough + 0.66 * foam;
-      put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.62 + 0.22 * water + 0.36 * foam));
+  const rows = (from: number, to: number): void => {
+    for (let y = from; y < to; y++) {
+      // Billows bulging forward, no two the same width or depth, ragged along their fronts.
+      const phase = (y / STRIP_LONG) * Math.PI * 4 + 6 * noise(y / 64, 1, 8);
+      const billow = Math.sqrt(Math.sqrt(Math.sin(phase) ** 2 + 0.05));
+      const depth = 0.05 + 0.2 * noise(y / 128, 3, 4);
+      const lead = 0.93 - depth * (1 - billow) - 0.09 * noise(y / 16, 2, 32) - 0.05 * noise(y / 4, 12, 128) + 0.03;
+      const wake = 0.14 * noise(y / 32, 3, 16) + 0.08 * noise(y / 8, 4, 64);
+      for (let x = 0; x < STRIP_WIDE; x++) {
+        const s = (x + 0.5) / STRIP_WIDE;
+        const back = lead - s;
+        const water = looped(grain, y * 1.4 + 30 * noise(y / 64, s * 3 + 7, 8), STRIP_LONG * 1.4, x * 0.45);
+        const clump = ease(0.3, 0.75, noise(y / 8, x / 9, 64) * 0.6 + noise(y / 16, x / 23 + 9, 32) * 0.4);
+        const roll = Math.exp(-(((back - 0.085) / 0.085) ** 2));
+        const second = Math.exp(-(((back - 0.36 - 0.07 * noise(y / 32, 11, 16)) / 0.05) ** 2));
+        const spray = ease(0.55, 0.9, noise(y / 4, x / 40, 128)) * ease(0.6, 0.15, back);
+        const trough = Math.exp(-(((back - 0.23) / 0.08) ** 2));
+        const foam = clamp(roll * (0.3 + 1.1 * clump) + second * clump * 0.75 + spray * 0.4);
+        const body = ease(wake, wake + 0.2, s) * ease(-0.04, 0.035, back);
+        const t = 0.14 + 0.34 * water + 0.14 * s - 0.16 * trough + 0.66 * foam;
+        put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.62 + 0.22 * water + 0.36 * foam));
+      }
     }
-  }
-  return out;
+  };
+  return { out, rows };
 }
 
 /** One frame of the vortex: three arms of streaked wind wound round a calm eye, inside a soft rounded square. */
-export function paintVortex(grain: Grain, element: Element, frame: number): Pixels {
+export function vortexPainter(grain: Grain, element: Element, frame: number): Painter {
   const out = blank(VORTEX_PX, VORTEX_PX);
   const half = VORTEX_PX / 2;
   const phase = frame / VORTEX_FRAMES;
-  for (let y = 0; y < VORTEX_PX; y++) {
-    const py = (y + 0.5 - half) / half;
-    for (let x = 0; x < VORTEX_PX; x++) {
-      const px = (x + 0.5 - half) / half;
-      const r = Math.sqrt(px * px + py * py);
-      const turn = Math.atan2(py, px) / (Math.PI * 2);
-      const box = (Math.abs(px) ** 5 + Math.abs(py) ** 5) ** 0.2;
-      const rag = 0.1 * noise(turn * 24 + phase * 24, 2, 24) + 0.05 * noise(turn * 60, 5, 60);
-      const mask = ease(1 - rag * 0.6, 0.78 - rag, box);
-      const u = mod(turn * 3 + r * 1.7 - phase, 1);
-      const wind = looped(grain, u * 300, 300, r * 420);
-      const arm = (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
-      const streak = clamp((noise(u * 4, r * 22, 4) - 0.35) * 2.2);
-      const t = 0.1 + 0.36 * wind + 0.3 * arm + 0.34 * streak * arm;
-      const eye = 0.35 + 0.65 * ease(0.08, 0.4, r);
-      put(out, (y * VORTEX_PX + x) * 4, element, t, mask * eye * (0.22 + 0.2 * wind + 0.3 * arm + 0.22 * streak), 1 - 0.3 * ease(0.75, 1, box));
+  const rows = (from: number, to: number): void => {
+    for (let y = from; y < to; y++) {
+      const py = (y + 0.5 - half) / half;
+      for (let x = 0; x < VORTEX_PX; x++) {
+        const px = (x + 0.5 - half) / half;
+        const r = Math.sqrt(px * px + py * py);
+        const turn = Math.atan2(py, px) / (Math.PI * 2);
+        const box = (Math.abs(px) ** 5 + Math.abs(py) ** 5) ** 0.2;
+        const rag = 0.1 * noise(turn * 24 + phase * 24, 2, 24) + 0.05 * noise(turn * 60, 5, 60);
+        const mask = ease(1 - rag * 0.6, 0.78 - rag, box);
+        const u = mod(turn * 3 + r * 1.7 - phase, 1);
+        const wind = looped(grain, u * 300, 300, r * 420);
+        const arm = (0.5 + 0.5 * Math.cos(u * Math.PI * 2)) ** 2;
+        const streak = clamp((noise(u * 4, r * 22, 4) - 0.35) * 2.2);
+        const t = 0.1 + 0.36 * wind + 0.3 * arm + 0.34 * streak * arm;
+        const eye = 0.35 + 0.65 * ease(0.08, 0.4, r);
+        put(out, (y * VORTEX_PX + x) * 4, element, t, mask * eye * (0.22 + 0.2 * wind + 0.3 * arm + 0.22 * streak), 1 - 0.3 * ease(0.75, 1, box));
+      }
     }
-  }
-  return out;
+  };
+  return { out, rows };
 }
 
 /** Side of one broken slab in the quake picture, px. */
@@ -268,34 +280,36 @@ function fissure(ways: Float32Array, r: number, turn: number, half: number): num
 }
 
 /** The quake: ground broken into tilted slabs, long fissures from the middle and a heaved ring, inside a rough square. */
-export function paintQuake(grain: Grain, element: Element): Pixels {
+export function quakePainter(grain: Grain, element: Element): Painter {
   const out = blank(QUAKE_PX, QUAKE_PX);
   const half = QUAKE_PX / 2;
   const slab: Slab = { edge: 0, lee: 0, tone: 0 };
   const ways = fissureWays();
-  for (let y = 0; y < QUAKE_PX; y++) {
-    const py = (y + 0.5 - half) / half;
-    for (let x = 0; x < QUAKE_PX; x++) {
-      const px = (x + 0.5 - half) / half;
-      const r = Math.sqrt(px * px + py * py);
-      const turn = Math.atan2(py, px) / (Math.PI * 2) + 0.5;
-      const box = Math.sqrt(Math.sqrt(Math.sqrt((px * px) ** 4 + (py * py) ** 4)));
-      const rag = 0.09 * noise(turn * 32, 6, 32) + 0.05 * noise(turn * 96, 8, 96);
-      const mask = ease(1 - rag * 0.5, 0.88 - rag, box);
-      const soil = at(grain, x * 1.6, y * 1.6) * 0.6 + noise(x / 9, y / 9, 4096) * 0.2 + noise(x / 31, y / 31, 4096) * 0.2;
-      slabAt(x + (noise(x / 17, y / 17, 4096) - 0.5) * 22, y + (noise(x / 17, y / 17 + 40, 4096) - 0.5) * 22, slab);
-      // The ground is broken hardest in the middle and only here and there further out.
-      const broken = ease(1.05, 0.35, r + (noise(x / 40, y / 40, 4096) - 0.5) * 0.7);
-      const gap = slab.edge + 3.4 * (1 - broken);
-      const split = Math.max(ease(3.6, 0.6, gap), ease(4.2, 1.2, fissure(ways, r, turn, half)));
-      const lip = ease(9, 2.5, slab.edge) * broken * (1 - split);
-      const heave = Math.exp(-(((box - 0.8 + rag * 0.5) / 0.1) ** 2)) * (0.35 + 0.65 * noise(x / 14, y / 14, 4096));
-      const t = 0.1 + 0.44 * soil + 0.3 * heave + (slab.tone - 0.5) * 0.24 * broken - slab.lee * lip * 0.34 - 0.42 * split;
-      const alpha = mask * (0.3 + 0.34 * soil + 0.26 * heave + 0.14 * broken + 0.5 * split);
-      put(out, (y * QUAKE_PX + x) * 4, element, t, alpha, 1 - 0.34 * split);
+  const rows = (from: number, to: number): void => {
+    for (let y = from; y < to; y++) {
+      const py = (y + 0.5 - half) / half;
+      for (let x = 0; x < QUAKE_PX; x++) {
+        const px = (x + 0.5 - half) / half;
+        const r = Math.sqrt(px * px + py * py);
+        const turn = Math.atan2(py, px) / (Math.PI * 2) + 0.5;
+        const box = Math.sqrt(Math.sqrt(Math.sqrt((px * px) ** 4 + (py * py) ** 4)));
+        const rag = 0.09 * noise(turn * 32, 6, 32) + 0.05 * noise(turn * 96, 8, 96);
+        const mask = ease(1 - rag * 0.5, 0.88 - rag, box);
+        const soil = at(grain, x * 1.6, y * 1.6) * 0.6 + noise(x / 9, y / 9, 4096) * 0.2 + noise(x / 31, y / 31, 4096) * 0.2;
+        slabAt(x + (noise(x / 17, y / 17, 4096) - 0.5) * 22, y + (noise(x / 17, y / 17 + 40, 4096) - 0.5) * 22, slab);
+        // The ground is broken hardest in the middle and only here and there further out.
+        const broken = ease(1.05, 0.35, r + (noise(x / 40, y / 40, 4096) - 0.5) * 0.7);
+        const gap = slab.edge + 3.4 * (1 - broken);
+        const split = Math.max(ease(3.6, 0.6, gap), ease(4.2, 1.2, fissure(ways, r, turn, half)));
+        const lip = ease(9, 2.5, slab.edge) * broken * (1 - split);
+        const heave = Math.exp(-(((box - 0.8 + rag * 0.5) / 0.1) ** 2)) * (0.35 + 0.65 * noise(x / 14, y / 14, 4096));
+        const t = 0.1 + 0.44 * soil + 0.3 * heave + (slab.tone - 0.5) * 0.24 * broken - slab.lee * lip * 0.34 - 0.42 * split;
+        const alpha = mask * (0.3 + 0.34 * soil + 0.26 * heave + 0.14 * broken + 0.5 * split);
+        put(out, (y * QUAKE_PX + x) * 4, element, t, alpha, 1 - 0.34 * split);
+      }
     }
-  }
-  return out;
+  };
+  return { out, rows };
 }
 
 export interface Stamp {

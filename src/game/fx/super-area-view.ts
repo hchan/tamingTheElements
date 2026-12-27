@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { SuperShape, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
+import { SimEventKind, SuperShape, arcadePlayfield, superOf, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from './element-colors';
 import { createSuperAreas, type SuperArea } from './super-area';
 import { createSuperAreaArt, type SuperAreaArt } from './super-area-art';
@@ -9,7 +9,8 @@ import { QUAKE_PX, STRIP_WIDE, VORTEX_FRAMES, VORTEX_PX } from './super-area-pai
  * Draws the box a live super damages with: the beam band, the vortex, the quake ground and the tidal wave. Without it the
  * cut-in ends and the damage comes from nothing. Painted textures (`super-area-art.ts`) on pooled tile sprites, clipped to
  * the playfield, with a thin uneven rim at the box edge; a plain fill stands in when the art is not loaded. Behind the
- * fighters, so both stay readable. Reduced motion holds it still. The defence view mounts and feeds it.
+ * fighters, so both stay readable. Reduced motion holds it still. The defence view mounts and feeds it. The textures the
+ * match's heroes can need are painted ahead, a slice a frame, so a first cast does not stall the fight.
  */
 
 /** Over the trails and afterimages, under the fighters (0); the rim sits just above the paint. */
@@ -220,9 +221,16 @@ export function mountSuperAreaView(scene: Phaser.Scene, view: RenderView, prefs:
     at.h = Math.min(a.y + a.h, field.y + field.h) - at.y;
     return at.w > 0 && at.h > 0;
   };
+  /** Every fighter of the match, benched partners too. */
+  const want = (c: RenderCharacter): void => { art.want(superOf(c.sprite).shape, c.element); };
+  view.forEachCharacter(want);
   return {
-    consume: (events) => { areas.consume(events); },
+    consume(events): void {
+      areas.consume(events);
+      if (events.some((e) => e.kind === SimEventKind.roundStarted)) view.forEachCharacter(want);
+    },
     frame(): void {
+      art.warm();
       const live = areas.areas();
       for (let i = live.length; i < slots.length; i++) hide(slots[i] as Slot);
       if (live.length === 0) {

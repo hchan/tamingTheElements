@@ -1,5 +1,5 @@
 import type { Element } from '@core/index';
-import { QUAKE_PX, STRIP_LONG, STRIP_WIDE, paintBeam, paintQuake, paintTide, paintVortex, scatter, stamp, type Grain, type Pixels, type Stamp } from './super-area-paint';
+import { QUAKE_PX, STRIP_LONG, STRIP_WIDE, beamPainter, quakePainter, scatter, stamp, tidePainter, vortexPainter, type Grain, type Painter, type Pixels, type Stamp } from './super-area-paint';
 
 /** Which painting a super's area uses: each texture is one of these for one element, facing and frame. */
 export type PictureKind = 'beam' | 'wisp' | 'tide' | 'vortex' | 'quake';
@@ -53,15 +53,57 @@ function stampsOf(kind: PictureKind): Stamp[] {
   });
 }
 
-/** The finished picture. `debris` is the element's strip, when its sprite is loaded. */
+/**
+ * Rows each slice of a paint covers: a slice is all the painting one frame does ahead of need. In Node one takes about 5 ms
+ * once its painter is warm and about 16 ms the first time.
+ */
+const SLICE_ROWS: Readonly<Record<PictureKind, number>> = { beam: 40, wisp: 40, tide: 128, vortex: 96, quake: 24 };
+/** Debris stamps blended in one slice. */
+const SLICE_STAMPS = 8;
+
+/** True for the pictures that look the same whichever way the caster faces. */
+export const unturned = (kind: PictureKind): boolean => kind === 'vortex' || kind === 'quake';
+
+/** A picture painted going +x (`orient` turns it), a slice at a time. */
+export interface Painting {
+  readonly pixels: Pixels;
+  /** Does the next slice; true once the picture is finished. */
+  step(): boolean;
+}
+
+function painterOf(kind: PictureKind, element: Element, frame: number, grain: Grain): Painter {
+  if (kind === 'vortex') return vortexPainter(grain, element, frame);
+  if (kind === 'quake') return quakePainter(grain, element);
+  return kind === 'tide' ? tidePainter(grain, element) : beamPainter(grain, element, kind === 'wisp');
+}
+
+/** Starts a picture. `debris` is the element's strip, when its sprite is loaded. */
+export function painting(kind: PictureKind, element: Element, frame: number, grain: Grain, debris: Pixels | undefined): Painting {
+  const { out, rows } = painterOf(kind, element, frame, grain);
+  const strip = DEBRIS[element] && kind !== 'wisp' ? debris : undefined;
+  const stamps = strip ? stampsOf(kind) : [];
+  const loop = kind === 'beam' ? 'x' : kind === 'tide' ? 'y' : 'none';
+  let row = 0;
+  let stamped = 0;
+  return {
+    pixels: out,
+    step(): boolean {
+      if (row < out.h) {
+        rows(row, Math.min(out.h, row + SLICE_ROWS[kind]));
+        row += SLICE_ROWS[kind];
+      } else if (strip) {
+        for (const end = Math.min(stamps.length, stamped + SLICE_STAMPS); stamped < end; stamped++) {
+          stamp(out, frameOf(strip, stamped % DEBRIS_FRAMES), element, [stamps[stamped] as Stamp], loop);
+        }
+      }
+      return row >= out.h && stamped >= stamps.length;
+    },
+  };
+}
+
+/** The finished picture, painted in one go. */
 export function picture(kind: PictureKind, element: Element, dir: number, frame: number, grain: Grain, debris: Pixels | undefined): Pixels {
-  if (kind === 'vortex') return paintVortex(grain, element, frame);
-  const painted = kind === 'quake' ? paintQuake(grain, element)
-    : kind === 'tide' ? paintTide(grain, element)
-      : paintBeam(grain, element, kind === 'wisp');
-  if (debris && DEBRIS[element] && kind !== 'wisp') {
-    const loop = kind === 'beam' ? 'x' : kind === 'tide' ? 'y' : 'none';
-    stampsOf(kind).forEach((s, i) => { stamp(painted, frameOf(debris, i % DEBRIS_FRAMES), element, [s], loop); });
-  }
-  return kind === 'quake' ? painted : orient(painted, dir);
+  const p = painting(kind, element, frame, grain, debris);
+  while (!p.step());
+  return unturned(kind) ? p.pixels : orient(p.pixels, dir);
 }

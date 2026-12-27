@@ -1,11 +1,14 @@
 import type Phaser from 'phaser';
-import type { Element } from '@core/index';
-import { grainOf, type Grain, type Pixels } from './super-area-paint';
-import { DEBRIS, picture, type PictureKind } from './super-area-pictures';
+import { SuperShape, type Element, type SuperSpec } from '@core/index';
+import { VORTEX_FRAMES, grainOf, type Grain, type Pixels } from './super-area-paint';
+import { DEBRIS, orient, painting, unturned, type Painting, type PictureKind } from './super-area-pictures';
 
 /**
- * The painted textures of super damage areas, baked from textures the fight has already loaded (the element's arena floor
- * `bg:<element>` and a debris strip) the first time each is shown, then kept in the game's texture cache for later fights.
+ * The painted textures of super damage areas, made from textures the fight has already loaded (the element's arena floor
+ * `bg:<element>` and a debris strip). Painting one takes several frames' worth of time, so the fight asks for what its heroes
+ * can cast (`want`) and `warm` does one slice of that work a frame, from the arena setup on; `texture` finishes on the spot
+ * whatever is still missing when it is first shown. The painted pixels are kept for the page's life, so a rematch (a new game
+ * with an empty texture cache) only uploads them again.
  */
 
 /** Size the floor is read at for its grain. */
@@ -13,9 +16,45 @@ const GRAIN_W = 512;
 const GRAIN_H = 288;
 const READ_KEY = 'superarea:read';
 const KINDS: readonly PictureKind[] = ['beam', 'wisp', 'tide', 'vortex', 'quake'];
+const KINDS_OF: Readonly<Record<SuperSpec['shape'], readonly PictureKind[]>> = {
+  [SuperShape.beam]: ['beam', 'wisp'],
+  [SuperShape.tide]: ['tide'],
+  [SuperShape.vortex]: ['vortex'],
+  [SuperShape.quake]: ['quake'],
+};
+/** Side casts first: they are what a fight on a wide floor mostly throws. */
+const DIRS: readonly number[] = [0, 4, 2, 6];
+
+interface Base {
+  readonly painting: Painting;
+  done: boolean;
+}
+
+/** The read and painted pixels, which outlive the game. */
+const kept = { grains: new Map<Element, Grain>(), debris: new Map<Element, Pixels>(), bases: new Map<string, Base>() };
+
+/** Drops the kept pixels (tests). */
+export function forgetSuperAreaPaint(): void {
+  kept.grains.clear();
+  kept.debris.clear();
+  kept.bases.clear();
+}
+
+interface Picture {
+  readonly kind: PictureKind;
+  readonly element: Element;
+  /** 0 for the pictures that are never turned. */
+  readonly dir: number;
+  /** The vortex's frame, else 0. */
+  readonly frame: number;
+}
 
 export interface SuperAreaArt {
-  /** The key of the painted texture; undefined when the floor it is painted from is not loaded. `frame` is the vortex's. */
+  /** Queues the textures a super of `shape` and `element` can show, whichever way it is cast. */
+  want(shape: SuperSpec['shape'], element: Element): void;
+  /** One slice of the queued work: at most one texture is uploaded. */
+  warm(): void;
+  /** The key of the painted texture, made now if need be; undefined when the floor it is painted from is not loaded. */
   texture(kind: PictureKind, element: Element, dir: number, frame: number): string | undefined;
 }
 
@@ -45,33 +84,83 @@ function bake(scene: Phaser.Scene, key: string, p: Pixels): boolean {
   return true;
 }
 
-export function createSuperAreaArt(scene: Phaser.Scene): SuperAreaArt {
-  const grains = new Map<Element, Grain>();
-  // Keyed by a number, so asking again each frame builds no string.
-  const keys = new Map<Element, Map<number, string>>();
-  const paint = (kind: PictureKind, element: Element, dir: number, frame: number, key: string): boolean => {
-    if (scene.textures.exists(key)) return true;
-    let grain = grains.get(element);
+const keyOf = (p: Picture): string => `superarea:${p.kind}:${p.element}:${String(p.dir)}:${String(p.frame)}`;
+
+/** One slice of the way to `p`'s texture: `more` while there is work left, `none` when its floor is not loaded. */
+function advance(scene: Phaser.Scene, p: Picture, key: string): 'more' | 'done' | 'none' {
+  const { kind, element, dir, frame } = p;
+  const baseKey = `${kind}:${element}:${String(frame)}`;
+  let base = kept.bases.get(baseKey);
+  if (!base) {
+    const grain = kept.grains.get(element);
     if (!grain) {
       const floor = read(scene, `bg:${element}`, GRAIN_W, GRAIN_H);
-      if (!floor) return false;
-      grain = grainOf(floor);
-      grains.set(element, grain);
+      if (!floor) return 'none';
+      kept.grains.set(element, grainOf(floor));
+      return 'more';
     }
     const strip = DEBRIS[element];
-    return bake(scene, key, picture(kind, element, dir, frame, grain, strip ? read(scene, strip) : undefined));
-  };
+    if (strip && !kept.debris.has(element)) {
+      const pixels = read(scene, strip);
+      if (pixels) {
+        kept.debris.set(element, pixels);
+        return 'more';
+      }
+    }
+    base = { painting: painting(kind, element, frame, grain, kept.debris.get(element)), done: false };
+    kept.bases.set(baseKey, base);
+  }
+  if (!base.done) {
+    base.done = base.painting.step();
+    return 'more';
+  }
+  const { pixels } = base.painting;
+  return bake(scene, key, unturned(kind) ? pixels : orient(pixels, dir)) ? 'done' : 'none';
+}
+
+export function createSuperAreaArt(scene: Phaser.Scene): SuperAreaArt {
+  // Keyed by a number, so asking again each frame builds no string.
+  const keys = new Map<Element, Map<number, string>>();
+  const wanted = new Set<string>();
+  const queue: Picture[] = [];
+  let next = 0;
   return {
+    want(shape, element): void {
+      const id = `${String(shape)}:${element}`;
+      if (wanted.has(id)) return;
+      wanted.add(id);
+      for (const dir of DIRS) {
+        for (const kind of KINDS_OF[shape]) {
+          if (unturned(kind) && dir !== 0) continue;
+          for (let frame = 0; frame < (kind === 'vortex' ? VORTEX_FRAMES : 1); frame++) queue.push({ kind, element, dir: unturned(kind) ? 0 : dir, frame });
+        }
+      }
+    },
+    warm(): void {
+      while (next < queue.length) {
+        const p = queue[next] as Picture;
+        const key = keyOf(p);
+        // Already there (the scene restarted): nothing to do, so on to the next at no cost.
+        if (!scene.textures.exists(key)) {
+          if (advance(scene, p, key) !== 'more') next++;
+          return;
+        }
+        next++;
+      }
+    },
     texture(kind, element, dir, frame) {
-      const turned = kind === 'vortex' || kind === 'quake' ? 0 : dir;
-      const step = kind === 'vortex' ? frame : 0;
-      const id = (KINDS.indexOf(kind) * 8 + turned) * 16 + step;
+      const p: Picture = { kind, element, dir: unturned(kind) ? 0 : dir, frame: kind === 'vortex' ? frame : 0 };
+      const id = (KINDS.indexOf(kind) * 8 + p.dir) * 16 + p.frame;
       let made = keys.get(element);
       if (!made) keys.set(element, (made = new Map<number, string>()));
       let key = made.get(id);
       if (key !== undefined) return key;
-      key = `superarea:${kind}:${element}:${String(turned)}:${String(step)}`;
-      if (!paint(kind, element, turned, step, key)) return undefined;
+      key = keyOf(p);
+      if (!scene.textures.exists(key)) {
+        let state = advance(scene, p, key);
+        while (state === 'more') state = advance(scene, p, key);
+        if (state === 'none') return undefined;
+      }
       made.set(id, key);
       return key;
     },
