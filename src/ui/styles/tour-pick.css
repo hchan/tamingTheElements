@@ -258,6 +258,16 @@ html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] > .hea
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
+/* Challenges has the most words and four buttons, plus a result row after a Daily Challenge: at laptop heights it starts at the
+   top and the three short buttons share the row with Main Menu, so it all stays on screen at 1280x720. */
+#menu #tourChallengesCard .tourPanelActions .menuButton:not(.tourPanelCta) {
+  flex-basis: 6em;
+}
+@media (max-height: 820px) {
+  #menu #tourChallengesCard.tourPanelCard {
+    margin-block-start: 8px;
+  }
+}
 html[data-high-contrast='true'] #menu :is(.menuPage.tourPanelCard, .menuPage > .tourPanelCard) {
   background: #000;
   border-color: #fff;
