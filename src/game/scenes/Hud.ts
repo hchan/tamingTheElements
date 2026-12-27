@@ -208,7 +208,7 @@ export class Hud extends Phaser.Scene {
         if (this.arcade) this.portraitView.drawArcadeAvatar(gfx, team, side.active);
         else this.portraitView.drawPortrait(gfx, team, side.active, side.bench);
         if (this.arcade) this.statusChips.drawStatusChips(gfx, this.view, team, side.active, x, side.bench.length > 0);
-        else this.statusChips.drawLegacyBuffs(gfx, view, side.active, x);
+        else this.statusChips.drawLegacyBuffs(gfx, view, side.active, team);
       } else {
         if (this.arcade) {
           // K.O. gap: keep the last hero's name greyed over an empty bar, instead of a blank label (qa-r64/r65).

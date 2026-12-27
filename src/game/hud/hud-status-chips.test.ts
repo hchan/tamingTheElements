@@ -10,7 +10,7 @@ import { HudStatusChips } from './hud-status-chips';
 import { BUFF_SLOT, FRIENDLY_COLOR, HOSTILE_COLOR, HC_FRIENDLY_COLOR } from './buffs';
 import { CHIP_RECTS_KEY } from './arcade-hud';
 import { newHudFlags } from './hud-ctx';
-import type { HudCharacter } from './bars';
+import { mainBar, sideOffset, type HudCharacter } from './bars';
 import type { HudRect } from './arcade-hud';
 import { CC_STARTED_KIND, CcDrTracker } from './cc-dr-tracker';
 
@@ -79,6 +79,19 @@ describe('HudStatusChips.drawLegacyBuffs', () => {
   it('high contrast outlines with a 2 px white line, normal with 1 px dark', () => {
     expect(draw([hostile], 1, true).find((c) => c[0] === 'lineStyle')).toEqual(['lineStyle', 2, 0xffffff, 1]);
     expect(draw([hostile], 1, false).find((c) => c[0] === 'lineStyle')).toEqual(['lineStyle', 1, 0x111111, 1]);
+  });
+
+  it('puts the row under the health words, however many lines they wrap to, and never over them', () => {
+    // Name, element, "HP 100%", "OK", "cap 100%": the words end well below the old fixed row (y 75), which crossed "OK".
+    const words = { y: 22, height: 96 };
+    for (const team of [0, 1]) {
+      const { gfx, calls } = fakeGfx();
+      const chips = new HudStatusChips({} as Phaser.Scene, newHudFlags(), { label: () => words as unknown as Phaser.GameObjects.Text });
+      chips.drawLegacyBuffs(gfx, view(1, [friendly]), hero, team);
+      const box = calls.find((c) => c[0] === 'strokeRect');
+      expect(box?.[2]).toBeGreaterThan(words.y + words.height);
+      expect(box?.[1]).toBe(mainBar(sideOffset(team)).minX);
+    }
   });
 
   it('draws nothing without statuses', () => {
