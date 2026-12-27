@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPadNav, SETTLE_MS } from '../../ui/pad-nav';
+import { createPadNav, SETTLE_MS } from '@ui/pad-nav';
 import { showErrorScreen } from '../boot/error-screen';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { arcadeVersusScreen } from './arcade-versus';
