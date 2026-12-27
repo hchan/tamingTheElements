@@ -59,6 +59,7 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/core/sim/systems/arcade/run-stun-break.test.ts`
 - `src/core/agents/scripted-ai/arcade-run.test.ts`
 - `tests/repo/super-chain-one-lock.test.ts`
+- `tests/repo/presentation-coverage.test.ts`
 - `docs/FUN-DESIGN.md`
 - `docs/design/archon-magic.md`
 - `src/core/sim/sim-property-kit.ts`
