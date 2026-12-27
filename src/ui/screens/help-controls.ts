@@ -122,7 +122,7 @@ function padSpecial(o: PadOverrides, assistOn: boolean): Readonly<Record<string,
     // A hero's Snag is one of their two attacks (ARCADE_SNAG_SLOT), so it has no button of its own.
     'Snag (some heroes)': `${words('primary')} or ${words('secondary')}, whichever attack is your hero's Snag`,
     // Tag with the right stick held (KeyboardAgent); in a fight with assists (against the computer) the stick is its flick instead.
-    'Tag 2': `${words('swap1')} while the right stick is held to any side${assistOn ? '. Not against the computer: there the stick calls your partner' : ''}`,
+    'Tag 2': `${words('swap1')} while the right stick is held to any side${assistOn ? ' (not against the computer)' : ''}`,
     // The default is a button most pads lack; the two-button chord works on any pad.
     'Bench Heal': chord === padButtonFor({}, 'benchHeal') ? 'With a partner, hold Down and press Element' : words('benchHeal'),
   };

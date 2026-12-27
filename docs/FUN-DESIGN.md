@@ -1251,12 +1251,12 @@ One more button for every hero, picked by the hero's element and always there: n
 | Element | Name | Effect | Cooldown |
 | --- | --- | --- | --- |
 | Fire | Ember | deals 1250 pm damage for 250 ticks (5 s) | 1750 ticks (35 s) |
-| Water | Cleanse | at once ends its own Snag root, Puddle slow, and Ice Blast and tidal slows | 1250 ticks (25 s) |
+| Water | Freeze (section 8; a Cleanse without magic) | 40-tick root on a foe within 480 px across and 160 px up or down | 2 orbs, 500 ticks (10 s) |
 | Earth | Stoneskin | takes 800 pm damage for 250 ticks | 1750 ticks |
 | Air | Gale | walks at 1300 pm for 250 ticks | 1750 ticks |
 
-- **Void: none.** Only the training dummy and the Eternal Void boss are void, neither has a natural self-buff, and the
-  boss's damage is tuned on its own. A press on a void hero is refused ("No element ability for this hero").
+- **Void: no self-buff (with magic its Element is Remove, section 8).** Only the training dummy and the Eternal Void boss are void, neither has a natural self-buff, and the
+  boss's damage is tuned on its own. Without magic a press on a void hero is refused ("No element ability for this hero").
 - **State:** Arcade only (`ArcadeE.elemReadyAt`, `ArcadeE.elemUntil`, per entity, reset each round); `Cmd.elemental` is
   bit 10 (the fourth swap's bit, which Arcade never uses), buffered like the other presses. Refused outside the fight,
   while not free (stunned, dashing, charging, in a super), or on cooldown; a rooted or guarding hero may cast, since
@@ -1289,7 +1289,7 @@ One more button for every hero, picked by the hero's element and always there: n
 
 A common button for all 12 heroes, the same whatever the element (idea file `ideas/done/elemental-cleanse.md`):
 `Cmd.cleanse` (bit 9, the third swap's bit, which a 3-hero Arcade team never uses; buffered as Press 9) ends the caster's
-own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/systems/arcade/cleanse.ts`, number in `data/arcade.ts`.
+own debuffs at once, for 1 orb and a 100-tick (2 s) lock (section 8; a 500-tick cooldown without magic). Cast in `src/core/sim/systems/arcade/cleanse.ts`, number in `data/arcade.ts`.
 
 - **Cleared:** the Snag root (the usual 75-tick post-root immunity follows), the Puddle slow, and Ice Blast and tidal slows. The sim has no
   burn, silence or freeze debuff to clear; stun is not cleansable.
@@ -1298,7 +1298,7 @@ own debuffs at once, on a 500-tick (10 s) cooldown. Cast in `src/core/sim/system
 - **Event:** `cleanse {element, team, cleared}` (element: the hero's kind 1 fire, 2 water, 3 earth, 4 air, 5 void) for the later view and audio (`playSfx('cleanse', element)`).
 - **AI:** Normal and Hard press it when rooted or slowed (`cleanseSensible`); water's elemental Cleanse defers to it while it is ready.
 - **Slot:** a common slot beside Trap and Tag, not a hero-kit slot (see `ideas/done/action-bar-rethink-hero-kits.md`). No key, HUD box or animation yet (view WP).
-- **Overlap:** water's elemental (2.24) is also called Cleanse; a later WP renames it.
+- **Overlap:** resolved by magic (section 8): water's Element casts Freeze, so only this button is called Cleanse.
 
 ### 2.25 Giant heroes (Arcade, sim, SIM_VERSION 41)
 

@@ -128,7 +128,7 @@ describe('help gamepad rows (more)', () => {
       'Bench Heal=With a partner, hold Down and press Element',
       'Partner Cleanse=With a partner, hold Down and press Cleanse',
       'Tag=Left bumper',
-      'Tag 2=Left bumper while the right stick is held to any side. Not against the computer: there the stick calls your partner',
+      'Tag 2=Left bumper while the right stick is held to any side (not against the computer)',
       'Run Away / Run Towards=Home (the guide button)',
       'Pause=Start',
     ]);

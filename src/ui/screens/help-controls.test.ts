@@ -42,7 +42,7 @@ describe('help controls', () => {
 });
 
 /** The live default: the right stick is the partner call against the computer, so Tag 2 says so. */
-const STICK_CALLS = '. Not against the computer: there the stick calls your partner';
+const STICK_CALLS = ' (not against the computer)';
 
 describe('help gamepad rows follow rebinds', () => {
   const by = (o: PadOverrides): Record<string, string> => Object.fromEntries(gamepadRows(o).map((r) => [r.action, r.keys]));

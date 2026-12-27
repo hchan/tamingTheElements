@@ -21,4 +21,4 @@ Measurement only: rerun the same variants at seed 6000 and report per-variant fi
 
 None (measurement); results in archon-magic-resource.md.
 
-Outcome: drop confirmed at seed 6000 (fiara -7.6 pp on vs off, combined with seed 5000 -6.4 pp; Ember cost 1000/lock 750 gives -0.7, combined -0.4). Table in ideas/brainstorm/archon-magic-resource.md (Fiara second seed block).
+Outcome: drop confirmed at seed 6000 (fiara -7.6 pp on vs off, combined with seed 5000 -6.4 pp; Ember cost 1000/lock 750 gives -0.7, combined -0.4). Table in ideas/done/archon-magic-resource.md (Fiara second seed block).
