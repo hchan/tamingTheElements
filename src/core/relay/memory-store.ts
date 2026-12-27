@@ -1,4 +1,4 @@
-import type { Json, PutOptions, Store, StoreItem } from './store';
+import type { Json, PutOptions, Store, StoreItem, StoreListItem } from './store';
 
 interface Entry {
   value: string;
@@ -52,6 +52,15 @@ export class InMemoryStore implements Store {
     const out: string[] = [];
     for (const k of [...this.items.keys()])
       if (k.startsWith(prefix) && this.live(k) !== undefined) out.push(k);
+    return Promise.resolve(out);
+  }
+
+  list(prefix: string): Promise<readonly StoreListItem[]> {
+    const out: StoreListItem[] = [];
+    for (const k of [...this.items.keys()]) {
+      const e = k.startsWith(prefix) ? this.live(k) : undefined;
+      if (e !== undefined) out.push({ key: k, value: JSON.parse(e.value) as Json, version: e.version });
+    }
     return Promise.resolve(out);
   }
 
