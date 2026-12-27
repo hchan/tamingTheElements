@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { RenderView, SimEvent } from '@core/index';
+import { MISSING_PART_TEXT } from '../boot/error-screen';
 import { getPrefs } from '../platform/a11y/prefs';
+import { notify } from '../platform/storage/notices';
 import type { ArcadeHudModel } from '../hud/arcade-hud';
 import type { CharacterView } from '../views/character-view';
 import type { EntityViewPool } from '../views/entity-view-pool';
@@ -42,9 +44,12 @@ export interface LazyViewDeps {
   setMotion: (m: MotionSmoother) => void;
 }
 
-/** Runs `use` once an optional view chunk loads; a failed chunk load is swallowed (every view is decoration). */
+/**
+ * Runs `use` once an optional view chunk loads. A failed load never stops the fight, but the player is told to reload: after an
+ * update the old files are gone, and the fight would otherwise run with traps, terrain and poses silently missing.
+ */
 function optional<T>(chunk: Promise<T>, use: (m: T) => void): void {
-  void chunk.then(use, () => undefined);
+  void chunk.then(use, () => { notify(MISSING_PART_TEXT); });
 }
 
 /** Starts every lazy view chunk (each its own Vite chunk) and wires its feed back to the Arena; view only. */

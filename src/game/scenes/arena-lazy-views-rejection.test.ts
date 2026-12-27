@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { onNotice } from '../platform/storage/notices';
 import { mountLazyViews, type LazyViewDeps } from './arena-lazy-views';
 
 const calls: string[] = [];
@@ -25,6 +26,8 @@ const proc = (globalThis as unknown as { process: Proc }).process;
 describe('mountLazyViews with a failing chunk', () => {
   it('raises no unhandled rejection and still mounts the other views', async () => {
     const unhandled: unknown[] = [];
+    const notices: string[] = [];
+    const stopNotices = onNotice((m) => notices.push(m));
     const onUnhandled = (e: unknown): void => void unhandled.push(e);
     proc.on('unhandledRejection', onUnhandled);
     const d = {
@@ -52,5 +55,8 @@ describe('mountLazyViews with a failing chunk', () => {
     proc.off('unhandledRejection', onUnhandled);
     expect(unhandled).toEqual([]);
     expect(calls.sort()).toEqual(['aura', 'cc', 'cleanse', 'idle', 'motion', 'pose', 'status']);
+    stopNotices();
+    // A tab left open across an update loses these files: the player is told, not left with a half-drawn fight.
+    expect(notices).toEqual(['Part of the game did not load. Reload the page to fix it.']);
   });
 });
