@@ -54,14 +54,20 @@ const clock = { tick: 1600, gameTick: 1400 };
 const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick }) } as unknown as RenderView;
 
 describe('mountLuminanceChip', () => {
-  it('draws nothing with the flag off, given or by default', () => {
-    for (const flag of [false, undefined]) {
-      const a = arenaFake();
-      const f = fake();
-      mountLuminanceChip(a.scene, hud, view, DAWN_SEED, flag, f.make);
-      expect(f.texts).toHaveLength(0);
-      expect(a.count()).toBe(0);
-    }
+  it('draws by default', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, undefined, f.make);
+    a.emit('postupdate');
+    expect(f.texts[0]).toMatchObject({ shown: true, text: 'Morning: Air favoured' });
+  });
+
+  it('draws nothing when turned off', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, false, f.make);
+    expect(f.texts).toHaveLength(0);
+    expect(a.count()).toBe(0);
   });
 
   it('reads the phase from the game clock, not the view tick, on the Hud scene', () => {

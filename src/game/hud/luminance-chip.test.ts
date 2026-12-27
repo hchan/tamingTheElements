@@ -10,9 +10,9 @@ function seedStartingAt(phase: number): number {
 const DAWN_SEED = seedStartingAt(0);
 
 describe('luminanceChipAt', () => {
-  it('is hidden while the flag is off (default)', () => {
-    expect(luminanceChipAt(0, DAWN_SEED)).toEqual({ visible: false, label: '', favours: null });
-    expect(luminanceChipAt(0, DAWN_SEED, false).visible).toBe(false);
+  it('shows by default, and is hidden when turned off', () => {
+    expect(luminanceChipAt(0, DAWN_SEED)).toEqual({ visible: true, label: 'Dawn: Air favoured', favours: 'air' });
+    expect(luminanceChipAt(0, DAWN_SEED, false)).toEqual({ visible: false, label: '', favours: null });
   });
   it('shows the phase and favoured element when enabled', () => {
     expect(luminanceChipAt(0, DAWN_SEED, true)).toEqual({ visible: true, label: 'Dawn: Air favoured', favours: 'air' });

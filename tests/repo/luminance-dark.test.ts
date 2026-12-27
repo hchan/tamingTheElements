@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { characterId } from '../../src/core/data/ids';
 import { LUMINANCE_CYCLE_TICKS, LUMINANCE_PHASES, LUMINANCE_PHASE_TICKS } from '../../src/core/data/arcade-luminance';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
-import { Cmd } from '../../src/core/sim/commands';
-import { hash } from '../../src/core/sim/hash';
 import { createMatch } from '../../src/core/sim/match';
-import { step } from '../../src/core/sim/step';
-import { skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
+import { arcadeHitAmount } from '../../src/core/sim/systems/arcade/hit';
 import { TERRAIN_CAP_PM } from '../../src/core/sim/arcade-numbers';
 import { EventSink, SimEventKind } from '../../src/core/sim/events';
 import { ARCADE_WORLD_BASE, ArcadeW, type SimState } from '../../src/core/sim/state';
@@ -31,9 +28,9 @@ function stateAt(tick: number, seed = DAWN_SEED): SimState {
   return s;
 }
 
-describe('luminance (dark)', () => {
-  it('ships off', () => {
-    expect(LUMINANCE_SIM_ON).toBe(false);
+describe('luminance', () => {
+  it('ships on', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
   });
 
   it('the seed picks the start phase: all 8 are reached, and the same seed gives the same phases', () => {
@@ -73,16 +70,16 @@ describe('luminance (dark)', () => {
     expect(n).toBe(LUMINANCE_PHASES.length);
   });
 
-  it('emit path: nothing while the flag is false; with it on, one event every 750 ticks, from the seeded start', () => {
+  it('emit path: one event every 750 ticks, from the seeded start; nothing when turned off', () => {
     const seed = seedStartingAt(6);
     const off = new EventSink(LUMINANCE_PHASE_TICKS);
-    expect(emitLuminancePhase(off, LUMINANCE_PHASE_TICKS, seed)).toBe(false);
+    expect(emitLuminancePhase(off, LUMINANCE_PHASE_TICKS, seed, false)).toBe(false);
     expect(off.events).toHaveLength(0);
     const at: number[] = [];
     const phases: number[] = [];
     for (let t = 0; t <= LUMINANCE_CYCLE_TICKS; t++) {
       const sink = new EventSink(t);
-      if (!emitLuminancePhase(sink, t, seed, true)) continue;
+      if (!emitLuminancePhase(sink, t, seed)) continue;
       expect(sink.events).toHaveLength(1);
       expect(sink.events[0]).toMatchObject({ kind: SimEventKind.luminancePhase, sourceId: 0 });
       at.push(t);
@@ -100,9 +97,17 @@ describe('luminance (dark)', () => {
     expect(luminanceElementPm(0, seedStartingAt(2), 'fire')).toBe(1100);
   });
 
-  it('flag off is an identity', () => {
-    expect(luminanceDamage(stateAt(NOON), 37, 'fire', 37)).toBe(37);
-    expect(luminanceDamage(stateAt(NOON), 8, 'water', 8)).toBe(8);
+  // The hero panel asks for plain numbers (ui/screens/hero-facts.ts), so the off rule stays in use.
+  it('turned off it is an identity', () => {
+    expect(luminanceDamage(stateAt(NOON), 37, 'fire', 37, false)).toBe(37);
+    expect(luminanceDamage(stateAt(NOON), 8, 'water', 8, false)).toBe(8);
+  });
+
+  it('a hit takes the day phase unless the caller turns it off', () => {
+    const s = stateAt(NOON);
+    const hit = (luminance?: boolean): number => arcadeHitAmount(s, 0, 1, 40, 0, false, 1000, 1000, luminance);
+    expect(hit()).toBe(hit(true));
+    expect(hit()).toBeCloseTo(hit(false) * 1.1, 9);
   });
 
   it('on: an 8 damage hit is exactly 8.8 favoured and 7.6 opposed, also in the Float64 HP', () => {
@@ -129,15 +134,5 @@ describe('luminance (dark)', () => {
     expect(luminanceDamage(s, 100, 'earth', 100, true)).toBe(100);
     expect(luminanceDamage(s, 100, 'fire', 10, true)).toBe(100);
     expect(luminanceDamage(s, 100, 'fire', 100, true)).toBeLessThanOrEqual((100 * TERRAIN_CAP_PM) / 1000);
-  });
-
-  it('flag off: a seeded arcade match hashes as on main', () => {
-    const world = skipIntro(createMatch({
-      simVersion: 13, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
-      p1: [{ character: characterId('sindarosa'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
-    }));
-    world.state.x[0] = 800; world.state.y[0] = 600; world.state.x[1] = 860; world.state.y[1] = 600;
-    for (let i = 0; i < 1600; i++) step(world, [Cmd.primary | Cmd.right, i % 7 === 0 ? Cmd.secondary : Cmd.primary]);
-    expect(hash(world.state)).toBe(232751721); // measured on main's hit.ts before this slice
   });
 });
