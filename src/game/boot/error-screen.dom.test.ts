@@ -45,6 +45,21 @@ describe('showErrorScreen for a code file that did not load', () => {
     expect(root.querySelector('a')?.getAttribute('href')).toBe('#main');
   });
 
+  it('keeps the browser message, which names the file, for a report: console and data-cause, not on screen', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const root = document.createElement('div');
+    const message = 'Failed to fetch dynamically imported module: assets/playtest-recorder-abc.js';
+    showErrorScreen(root, 'The battle could not start', message);
+    expect(warn).toHaveBeenCalledWith(`The battle could not start: ${message}`);
+    expect(root.querySelector('[role="alert"]')?.getAttribute('data-cause')).toBe(message);
+    expect(root.textContent).not.toContain('playtest-recorder');
+    warn.mockClear();
+    showErrorScreen(root, 'The battle could not start', 'boom');
+    expect(warn).not.toHaveBeenCalled();
+    expect(root.querySelector('[role="alert"]')?.hasAttribute('data-cause')).toBe(false);
+    warn.mockRestore();
+  });
+
   it('offers no reload for any other error', () => {
     const root = document.createElement('div');
     showErrorScreen(root, 'The battle could not start', 'boom');

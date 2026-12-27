@@ -35,7 +35,7 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
-| `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | Not measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
+| `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | 2v2 failed at 650 pm (2026-12-27); team limit now 900 pm, not re-measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
 
 ## Terrain and light
 

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { ARENA_WAIT_MS, arenaTimeoutDetail, waitForArena } from '../e2e/support/wait';
 
 /** A page that runs the wait predicate against a fake document, as `waitForFunction` does: a throw or a false ends in a rejection. */
-function fakePage(over: { heading?: string; ready?: boolean; closed?: boolean }): Page {
-  const h = over.heading === undefined ? null : { textContent: over.heading, nextElementSibling: { textContent: 'Part of the game did not load.' } };
+function fakePage(over: { heading?: string; dataCause?: string; ready?: boolean; closed?: boolean }): Page {
+  const h = over.heading === undefined ? null : { textContent: over.heading, nextElementSibling: { textContent: 'Part of the game did not load.' }, parentElement: { getAttribute: () => over.dataCause ?? null } };
   const __TTE__ = over.ready ? { scene: 'Arena', arena: { viewsReady: () => true } } : {};
   const context = { window: { __TTE__ }, document: { querySelector: () => h } };
   return {
@@ -32,6 +32,11 @@ describe('waitForArena', () => {
     expect(m.split('\n')[0]).toBe('The battle could not start: Part of the game did not load.');
     expect(m).not.toContain('timed out');
     expect(m).not.toContain('never became active');
+  });
+  it('names the file that did not load, from the data-cause of the error page', async () => {
+    const dataCause = 'Failed to fetch dynamically imported module: assets/playtest-recorder-abc.js';
+    const m = await message(waitForArena(fakePage({ heading: 'The battle could not start', dataCause })));
+    expect(m.split('\n')[0]).toBe(`The battle could not start: Part of the game did not load. [cause: ${dataCause}]`);
   });
   it('says the page is closed instead of guessing at the scene', async () => {
     const m = await message(waitForArena(fakePage({ closed: true })));

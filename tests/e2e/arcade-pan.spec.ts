@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { waitForArena } from './support/wait';
+import { framesN, waitForArena } from './support/wait';
 import { START, collectErrors } from './parity/helpers';
 
 // The panning Arcade camera in the browser (WP 38f; camera rules in FUN-DESIGN 2.1). The sim is paused (`manual=1`), so
@@ -11,7 +11,7 @@ const VIEW = 1280;
 const ZOOM_MIN = 1280 / 1920;
 const MARGIN = 160;
 
-// Under SwiftShader load a settle (30 s poll) plus the two KO polls (30 s each) outrun the 60 s default test timeout.
+// Under SwiftShader load the settles and the two KO waits, each counted in frames, outrun the 60 s default test timeout.
 test.describe.configure({ timeout: 180_000 });
 const HERO_W = 80;
 const EPS = 0.5;
@@ -24,6 +24,23 @@ interface Cam {
 }
 
 const camera = (page: Page): Promise<Cam> => page.evaluate<Cam>(`window.__TTE__.arena.camera()`);
+
+/**
+ * How many rendered frames the camera gets to reach a state. Counted in frames, not seconds: it eases by frame time, and Phaser can count a
+ * slow frame as only 16.7 ms, so on a starved host a 30 s poll ran out one frame short (22 frames, 2026-12-27). A settle needs about 30
+ * such frames at most, the 700 ms KO punch about 42.
+ */
+const CAMERA_FRAMES = 90;
+
+/** Looks at the camera every other frame until `done` or CAMERA_FRAMES; returns the last reading, which the caller asserts on. */
+async function cameraWhen(page: Page, done: (c: Cam) => boolean): Promise<Cam> {
+  let c = await camera(page);
+  for (let f = 0; f < CAMERA_FRAMES && !done(c); f += 2) {
+    await framesN(page, 2);
+    c = await camera(page);
+  }
+  return c;
+}
 
 /** Places the first two fighters (left edge x each) and waits until the camera has eased onto the ideal framing for them. */
 async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> {
@@ -43,20 +60,13 @@ async function placeAndSettle(page: Page, x1: number, x2: number): Promise<Cam> 
     return Math.min(WORLD - half, Math.max(half, mid));
   };
   const centerX = centerFor(zoom);
-  // The camera eases on real frames; poll the hook (waitForFunction would treat its promise as truthy at once).
-  // 30 s: on a busy PC (load 12-19) the SwiftShader frame rate drops and the zoom ease overran 10 s (reds 2026-12-14; green in 12 s on an idle PC).
-  let seen = '';
-  await expect
-    .poll(async () => {
-      const c = await camera(page);
-      seen = `camera ${JSON.stringify(c)} target centerX ${String(centerX)} zoom ${String(zoom)} (x1 ${String(x1)}, x2 ${String(x2)}, w ${String(wMe)}/${String(wFoe)}, h ${String(hMe)}/${String(hFoe)})`;
-      return Math.abs(c.centerX - centerFor(c.camZoom)) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004; // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
-    }, { message: 'camera settles on the framing target', timeout: 30_000 })
-    .toBe(true)
-    .catch((e: unknown) => {
-      throw new Error(`${seen}\n${String(e)}`);
-    });
-  return camera(page);
+  // tighter than the callers' toBeCloseTo(.., 2) (0.005); 0.01 flaked 1 in 5
+  const onTarget = (c: Cam): boolean => Math.abs(c.centerX - centerFor(c.camZoom)) < 1 && Math.abs(c.zoom - zoom) < 0.004 && Math.abs(c.camZoom - zoom) < 0.004;
+  // The camera eases on real frames; the hook returns a promise, so waitForFunction cannot watch it.
+  const settled = await cameraWhen(page, onTarget);
+  const seen = `camera ${JSON.stringify(settled)} target centerX ${String(centerX)} zoom ${String(zoom)} (x1 ${String(x1)}, x2 ${String(x2)}, w ${String(wMe)}/${String(wFoe)}, h ${String(hMe)}/${String(hFoe)})`;
+  expect(onTarget(settled), `camera settles on the framing target within ${String(CAMERA_FRAMES)} frames: ${seen}`).toBe(true);
+  return settled;
 }
 
 /** The visible world span at this framing. */
@@ -162,11 +172,13 @@ test.describe('Arcade camera', () => {
     const page = arcade;
     const before = await placeAndSettle(page, 760, 960);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [, foe] = a.characters(); a.setHp(foe.id, 0); a.step(1); })()`);
-    // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so poll until it clears the pan zoom by a visible margin.
-    await expect.poll(async () => (await camera(page)).camZoom, { message: 'camera zooms in past 1.08x', timeout: 30_000 }).toBeGreaterThan(before.camZoom * 1.08);
+    // The punch-in is a ~700 ms bell on real frames (slow under SwiftShader), so wait until it clears the pan zoom by a visible margin.
+    const punched = await cameraWhen(page, (c) => c.camZoom > before.camZoom * 1.08);
+    expect(punched.camZoom, 'camera zooms in past 1.08x').toBeGreaterThan(before.camZoom * 1.08);
     // `before` only settled to within 0.004 of the target and the final zoom lands within the same band on the other side (seen 0.9978 vs
-    // 1.0029, a 0.0052 gap that failed toBeCloseTo(.., 2) and held for 30 s), so "back to the pan framing" is 0.02, far under the 1.12 punch.
-    await expect.poll(async () => Math.abs((await camera(page)).camZoom - before.camZoom), { message: 'camera zoom returns to the start value', timeout: 30_000 }).toBeLessThan(0.02);
+    // 1.0029, a 0.0052 gap that failed toBeCloseTo(.., 2) and stayed), so "back to the pan framing" is 0.02, far under the 1.12 punch.
+    const back = await cameraWhen(page, (c) => Math.abs(c.camZoom - before.camZoom) < 0.02);
+    expect(Math.abs(back.camZoom - before.camZoom), 'camera zoom returns to the start value').toBeLessThan(0.02);
     expect(arcadeErrors).toEqual([]);
   });
 });
