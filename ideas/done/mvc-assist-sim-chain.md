@@ -44,7 +44,7 @@ Done 2026-12-27 (S17b, assist-golive-1227). The partner assist is live at SIM_VE
   `arcade-assist` replay). Classic hashes unchanged. Arcade 2v2 balance baseline re-recorded on the PC.
 - Tests: `tests/repo/arcade-assist-ai-dark.test.ts` (now live, name kept), `tests/repo/magic-live-switch-tools.test.ts`,
   `tests/e2e/assist-hud-shot.spec.ts`.
-- Not done: no action-bar slot and no in-fight key hint ([assist-in-fight-key-hint](../brainstorm/assist-in-fight-key-hint.md)).
+- Not done: no action-bar slot and no in-fight key hint ([assist-in-fight-key-hint](assist-in-fight-key-hint.md)).
   A pad player cannot pick Tag 2 in a team fight against the computer (the right stick flick calls the partner).
 - Baseline at 183 (8 seeds, PC job `raw-20261227-073753-unit-aadbff`, measurement): every hero is within 38.0 to 60.3 %, inside the
   35 to 65 % band. Largest moves against the 182 baseline: cyclonius +11.9 pp, fiara -11.4, ishimi +9.8, ouroth -8.2, kindrel -6.5,
