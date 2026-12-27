@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 priority: medium
 class: process
@@ -35,3 +35,7 @@ Fix 2026-12-23: [online-peer-gone-sweep-race-1223](../done/online-peer-gone-swee
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 The "Next: a builder captures the relay sweep timing and fixes the race" line above is stale: the fix is on main (online-peer-gone-sweep-race-1223, noted in the Fix line). Real next slice: none to build; watch only. Close the known-red entry when the spec has 5 green nightlies after the fix, or reopen with the sweep timing if it fails again.
+
+## Outcome
+
+Closed 2026-12-27. After the fix in [online-peer-gone-sweep-race-1223](online-peer-gone-sweep-race-1223.md) the test passed without a retry in all 13 completed full runs up to b690fe9 (`.git/tte-gate/nightly-history.jsonl`), three of them at the 22:00 nightly start and the rest on demand. Before the fix it failed or was flaky in 4 of 5. The bar was 5 green runs.
