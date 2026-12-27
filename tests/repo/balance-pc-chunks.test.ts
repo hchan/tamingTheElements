@@ -215,3 +215,36 @@ describe('a chunked run', () => {
     expect(auto.text()).toContain('did not run');
   });
 });
+
+describe('a chunked 3v3 run', () => {
+  const TRIO = ['--ruleset', 'arcade', '--team-size', '3', '--roster', 'released', '--seeds-3v3', '64'];
+  const missing = (): string => { throw Object.assign(new Error('no such file'), { code: 'ENOENT' }); };
+
+  it('sizes its chunks from the 3v3 rate', async () => {
+    const pc = fakePc({ rcs: [94] });
+    expect(await runBalancePc([...TRIO, '--chunk-seeds', 'auto'], { ...pc.deps, readBaseline: missing })).toBe(94);
+    expect(ranges(pc.commands)).toEqual([`0:${String(chunkSizeFor(pairCount(24), REFERENCE_SEC_PER_MATCH.team3))}`]);
+    expect(pc.commands[0]).toContain("'--seeds-3v3' '64'");
+  });
+
+  it('without a baseline prints the merged win rates, exits 0 and writes no baseline', async () => {
+    const pc = fakePc();
+    const written: string[] = [];
+    const deps = { ...pc.deps, readBaseline: missing, writeBaseline: (p: string) => { written.push(p); } };
+    expect(await runBalancePc([...TRIO, '--chunk-seeds', 'auto'], deps)).toBe(0);
+    expect(pc.text()).toContain('no baseline: nothing compared');
+    expect(pc.text()).toMatch(/lavax +\d+\.\d%\n/);
+    const report = JSON.parse(readFileSync(reportPathOf(pc.text()), 'utf8')) as { noBaseline: boolean; current: BalanceReport };
+    expect(report.noBaseline).toBe(true);
+    expect(report.current.matches).toBe(pairCount(24) * 64);
+    expect(written).toEqual([]);
+  });
+
+  it('still exits 2 on a missing --baseline file, and on a missing 2v2 baseline', async () => {
+    const pc = fakePc();
+    const deps = { ...pc.deps, readBaseline: missing };
+    expect(await runBalancePc([...TRIO, '--baseline', 'gone.json', '--chunk-seeds', 'auto'], deps)).toBe(2);
+    expect(await runBalancePc([...BIG, '--chunk-seeds', 'auto'], deps)).toBe(2);
+    expect(pc.commands).toEqual([]);
+  });
+});

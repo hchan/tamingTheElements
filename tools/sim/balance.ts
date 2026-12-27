@@ -36,6 +36,12 @@ export const ARCADE_PARAMS = { ...FULL_PARAMS, seeds: 64, maxTicks: ARCADE_MAX_T
 export const ARCADE_2V2_PARAMS = { ...ARCADE_PARAMS, seeds: 8, maxTicks: ARCADE_MAX_TICKS * 2, teamSize: 2 } as const;
 
 /**
+ * The Arcade 3v3 tournament (`--team-size 3`): the line-ups, match seeds and match cap of
+ * `sim:match --tournament --ruleset arcade --team-size 3 --roster released`. No baseline is recorded yet (report only).
+ */
+export const ARCADE_3V3_PARAMS = { ...ARCADE_PARAMS, seeds: 8, maxTicks: ARCADE_MAX_TICKS * 3, teamSize: 3 } as const;
+
+/**
  * The report-only full-roster Arcade 1v1 tournament (`--roster full`): all 24 non-void heroes, hidden ones included. A separate
  * object so the three released-set params above (serialized and pinned by tests) stay as they are.
  */
@@ -49,7 +55,8 @@ export const ARCADE_FULL_PARAMS = { ...ARCADE_PARAMS, roster: 'full' } as const;
 export const ARCADE_HARD_PARAMS = { ...ARCADE_FULL_PARAMS, aiLevel: 5 } as const;
 
 export type BalanceParams =
-  | typeof FULL_PARAMS | typeof ARCADE_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
+  | typeof FULL_PARAMS | typeof ARCADE_PARAMS | (Omit<typeof ARCADE_2V2_PARAMS, 'seeds'> & { readonly seeds: number })
+  | (Omit<typeof ARCADE_3V3_PARAMS, 'seeds'> & { readonly seeds: number }) | typeof ARCADE_FULL_PARAMS | typeof ARCADE_HARD_PARAMS;
 
 /** Params as stored in a report: `simFlags` is present only when TTE_SIM_FLAGS forced flags for the run. */
 export type ReportParams = BalanceParams & { readonly simFlags?: string; readonly aiKnobs?: string };
@@ -75,6 +82,9 @@ export const BASELINE_PATH = 'tests/fixtures/balance/baseline.json';
 export const ARCADE_BASELINE_PATH = 'tests/fixtures/balance/arcade-baseline.json';
 
 export const ARCADE_2V2_BASELINE_PATH = 'tests/fixtures/balance/arcade-2v2-baseline.json';
+
+/** Not recorded yet: a 3v3 run without this file prints the win rates and compares nothing. */
+export const ARCADE_3V3_BASELINE_PATH = 'tests/fixtures/balance/arcade-3v3-baseline.json';
 
 export const ARCADE_FULL_BASELINE_PATH = 'tests/fixtures/balance/arcade-full-baseline.json';
 
@@ -140,6 +150,27 @@ export function comparisonOf(base: BalanceReport, current: BalanceReport, tolera
   return { tolerance, failed: deltas.some((r) => r.exceeds), paramsMatch: JSON.stringify(base.params) === JSON.stringify(current.params), baseline: base, current, deltas };
 }
 
+/** The report of a run with nothing to compare with: the win rates, never failed. */
+export function reportOnlyOf(current: BalanceReport, tolerance: number) {
+  return { tolerance, failed: false, paramsMatch: true, noBaseline: true as const, current, deltas: [] as RaceDelta[] };
+}
+
+/**
+ * The parsed baseline. undefined only for a 3v3 run whose default baseline file does not exist; a missing `--baseline` file
+ * or a missing 1v1 or 2v2 baseline still throws.
+ */
+export function readBaselineFor(
+  values: { readonly baseline?: string | undefined }, params: object, path: string, read: (p: string) => string,
+): BalanceReport | undefined {
+  try {
+    return JSON.parse(read(path)) as BalanceReport;
+  } catch (e) {
+    const optional = values.baseline === undefined && (params as { readonly teamSize?: number }).teamSize === 3;
+    if (optional && (e as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw e;
+  }
+}
+
 const pct = (x: number): string => (Number.isNaN(x) ? 'n/a' : `${(x * 100).toFixed(1)}%`);
 
 export function formatDeltas(rows: readonly RaceDelta[], tolerance: number): string {
@@ -151,6 +182,12 @@ export function formatDeltas(rows: readonly RaceDelta[], tolerance: number): str
   return [head, ...lines].join('\n');
 }
 
+/** The per-hero table of a run without a baseline. */
+export function formatWinRates(winRates: Readonly<Record<string, number>>): string {
+  const rows = Object.keys(winRates).sort().map((race) => `${race.padEnd(12)}${pct(winRates[race] ?? Number.NaN).padStart(8)}`);
+  return [`${'race'.padEnd(12)}${'now'.padStart(8)}  (no baseline: nothing compared)`, ...rows].join('\n');
+}
+
 /** `--tolerance` value: a plain decimal (no empty, hex, exponent or sign); undefined gives the default. */
 export function parseTolerance(raw: string | undefined): number {
   if (raw === undefined) return DEFAULT_TOLERANCE;
@@ -160,8 +197,17 @@ export function parseTolerance(raw: string | undefined): number {
 
 /** `--seeds-2v2` value: a positive integer; undefined keeps the fixed ARCADE_2V2_PARAMS seeds. */
 export function parseSeeds2v2(raw: string | undefined): number {
-  if (raw === undefined) return ARCADE_2V2_PARAMS.seeds;
-  if (!/^[1-9]\d*$/.test(raw)) throw new Error(`--seeds-2v2 must be a positive integer, got "${raw}"`);
+  return parseTeamSeeds(raw, '--seeds-2v2', ARCADE_2V2_PARAMS.seeds);
+}
+
+/** `--seeds-3v3` value, as `--seeds-2v2`; undefined keeps the fixed ARCADE_3V3_PARAMS seeds. */
+export function parseSeeds3v3(raw: string | undefined): number {
+  return parseTeamSeeds(raw, '--seeds-3v3', ARCADE_3V3_PARAMS.seeds);
+}
+
+function parseTeamSeeds(raw: string | undefined, flag: string, fallback: number): number {
+  if (raw === undefined) return fallback;
+  if (!/^[1-9]\d*$/.test(raw)) throw new Error(`${flag} must be a positive integer, got "${raw}"`);
   return Number(raw);
 }
 
@@ -212,7 +258,7 @@ export function recordTargetPath(out: string | undefined, baselinePath: string):
 
 const BALANCE_OPTIONS = {
   record: { type: 'boolean' }, out: { type: 'string' }, baseline: { type: 'string' }, tolerance: { type: 'string' },
-  ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' }, 'allow-seed-mismatch': { type: 'boolean' },
+  ruleset: { type: 'string' }, seeds: { type: 'string' }, 'ai-level': { type: 'string' }, 'team-size': { type: 'string' }, 'seeds-2v2': { type: 'string' }, 'seeds-3v3': { type: 'string' }, roster: { type: 'string' }, seed: { type: 'string' }, 'allow-seed-mismatch': { type: 'boolean' },
   'seed-range': { type: 'string' }, 'counts-out': { type: 'string' },
 } as const;
 
@@ -228,9 +274,11 @@ export function selectRun(values: ReturnType<typeof parseBalanceArgs>): { params
   }
   const arcade = values.ruleset === 'arcade';
   const teamSize = values['team-size'] ?? '1';
-  if (teamSize !== '1' && teamSize !== '2') throw new Error('--team-size must be 1 or 2');
-  if (teamSize === '2' && !arcade) throw new Error('--team-size 2 needs --ruleset arcade');
-  if (values.roster !== undefined && values.roster !== 'default' && values.roster !== 'full') {
+  if (teamSize !== '1' && teamSize !== '2' && teamSize !== '3') throw new Error('--team-size must be 1, 2 or 3');
+  if (teamSize !== '1' && !arcade) throw new Error(`--team-size ${teamSize} needs --ruleset arcade`);
+  // `released` is sim:match's name for the Arcade default set; only 3v3 takes it, as its numbers are compared with sim:match.
+  const released = values.roster === 'released' && teamSize === '3';
+  if (values.roster !== undefined && values.roster !== 'default' && values.roster !== 'full' && !released) {
     throw new Error(`--roster must be default|full, got "${values.roster}"`);
   }
   const full = values.roster === 'full';
@@ -243,14 +291,18 @@ export function selectRun(values: ReturnType<typeof parseBalanceArgs>): { params
   const tag = arcade && teamSize === '2';
   const seeds2v2 = parseSeeds2v2(values['seeds-2v2']);
   if (values['seeds-2v2'] !== undefined && !tag) throw new Error('--seeds-2v2 needs --ruleset arcade --team-size 2');
+  const trio = arcade && teamSize === '3';
+  const seeds3v3 = parseSeeds3v3(values['seeds-3v3']);
+  if (values['seeds-3v3'] !== undefined && !trio) throw new Error('--seeds-3v3 needs --ruleset arcade --team-size 3');
   const seedBase = parseSeedBase(values.seed);
   if (seedBase !== undefined && values.record === true) throw new Error('--seed is report-only: balance:record refuses it (a baseline is recorded with the default seed base)');
   const seedCount = parseSeeds(values.seeds);
   if (seedCount !== undefined && values.record === true) throw new Error('--seeds is report-only: balance:record refuses it (a baseline is recorded with the default seed count)');
   if (seedCount !== undefined && values['seeds-2v2'] !== undefined) throw new Error('--seeds and --seeds-2v2 are exclusive');
-  const params = withSeeds(withSeedBase(hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? { ...ARCADE_2V2_PARAMS, seeds: seeds2v2 } : arcade ? ARCADE_PARAMS : FULL_PARAMS, seedBase), seedCount);
+  if (seedCount !== undefined && values['seeds-3v3'] !== undefined) throw new Error('--seeds and --seeds-3v3 are exclusive');
+  const params = withSeeds(withSeedBase(hard ? ARCADE_HARD_PARAMS : full ? ARCADE_FULL_PARAMS : tag ? { ...ARCADE_2V2_PARAMS, seeds: seeds2v2 } : trio ? { ...ARCADE_3V3_PARAMS, seeds: seeds3v3 } : arcade ? ARCADE_PARAMS : FULL_PARAMS, seedBase), seedCount);
   const baselinePath =
-    values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
+    values.baseline ?? (hard ? ARCADE_HARD_BASELINE_PATH : full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : trio ? ARCADE_3V3_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
   return { params, races: full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, baselinePath };
 }
 
@@ -288,15 +340,29 @@ function runChunk(values: ReturnType<typeof parseBalanceArgs>, params: BalancePa
   return 0;
 }
 
+/** The notes of a forced-flag or forced-knob run. */
+function warnForced(): void {
+  const forced = simFlagOverrideLabel();
+  if (forced !== undefined) console.log(forcedFlagsWarning(forced));
+  const knobs = aiKnobOverrideLabel();
+  if (knobs !== undefined) console.log(`WARN: forced AI knobs (${AI_KNOBS_ENV}=${knobs}); the deltas below are not against the default AI`);
+}
+
 export function main(argv: readonly string[]): number {
   try {
     const values = parseBalanceArgs(argv);
     const { params, races, baselinePath } = selectRun(values);
     if (values['seed-range'] !== undefined || values['counts-out'] !== undefined) return runChunk(values, params, races);
     const tolerance = parseTolerance(values.tolerance);
+    const read = (p: string): string => readFileSync(p, 'utf8');
+    const writeOut = (report: object): void => {
+      if (values.out === undefined) return;
+      mkdirSync(dirname(values.out), { recursive: true });
+      writeAtomic(values.out, `${JSON.stringify(report, null, 2)}\n`);
+    };
     if (values.record !== true && values['allow-seed-mismatch'] !== true) {
-      const early = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
-      const refusal = seedMismatchMessage(early.params, withForcedFlags(params));
+      const early = readBaselineFor(values, params, baselinePath, read);
+      const refusal = seedMismatchMessage(early?.params, withForcedFlags(params));
       if (refusal !== undefined) {
         console.error(refusal);
         return 2;
@@ -312,13 +378,18 @@ export function main(argv: readonly string[]): number {
       console.log(`recorded ${target} (${String(current.matches)} matches)`);
       return 0;
     }
-    const base = JSON.parse(readFileSync(baselinePath, 'utf8')) as BalanceReport;
+    const base = readBaselineFor(values, params, baselinePath, read);
+    if (base === undefined) {
+      warnForced();
+      console.log(`no baseline at ${baselinePath}`);
+      console.log(formatWinRates(current.winRates));
+      console.log(`stalemates ${String(current.stalemates)}, timeouts ${String(current.timeouts)}`);
+      writeOut(reportOnlyOf(current, tolerance));
+      return 0;
+    }
     const comparison = comparisonOf(base, current, tolerance);
     const { deltas: rows, failed, paramsMatch } = comparison;
-    const forced = simFlagOverrideLabel();
-    if (forced !== undefined) console.log(forcedFlagsWarning(forced));
-    const knobs = aiKnobOverrideLabel();
-    if (knobs !== undefined) console.log(`WARN: forced AI knobs (${AI_KNOBS_ENV}=${knobs}); the deltas below are not against the default AI`);
+    warnForced();
     if (!paramsMatch) {
       console.error(`warning: baseline params differ from current params (keys: ${paramDiffKeys(base.params ?? {}, current.params).join(', ')}); the comparison is not like for like`);
     }
@@ -330,12 +401,9 @@ export function main(argv: readonly string[]): number {
       console.log(formatStyleDeltas(base.styleSummary, current.styleSummary));
       for (const f of styleGateFindings(current.styleSummary)) console.log(`style finding (report only): ${f}`);
     }
-    if (values.out !== undefined) {
-      mkdirSync(dirname(values.out), { recursive: true });
-      writeAtomic(values.out, `${JSON.stringify(comparison, null, 2)}\n`);
-    }
+    writeOut(comparison);
     if (failed) {
-      const tag = 'teamSize' in params ? ' --ruleset arcade --team-size 2' : 'ruleset' in params ? ' --ruleset arcade' : '';
+      const tag = 'teamSize' in params ? ` --ruleset arcade --team-size ${String(params.teamSize)}` : 'ruleset' in params ? ' --ruleset arcade' : '';
       const full = 'roster' in params ? ` --ruleset arcade --roster full${params.aiLevel === 5 ? ' --ai-level hard' : ''}` : '';
       const record = `pnpm balance:record${full || tag}`;
       console.error(`Balance moved beyond tolerance. If intended, run \`${record}\` and say why in the commit.`);
@@ -343,7 +411,7 @@ export function main(argv: readonly string[]): number {
     return failed ? 1 : 0;
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
-    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2] [--seeds-2v2 N] [--roster default|full] [--ai-level normal|hard] [--seed BASE] [--seeds N] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2]');
+    console.error('usage: pnpm balance:compare [--ruleset classic|arcade] [--team-size 1|2|3] [--seeds-2v2 N] [--seeds-3v3 N] [--roster default|full|released] [--ai-level normal|hard] [--seed BASE] [--seeds N] [--out report.json] [--tolerance 0.05] | pnpm balance:record [--ruleset classic|arcade] [--team-size 1|2|3]');
     return 2;
   }
 }
