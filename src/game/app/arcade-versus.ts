@@ -100,7 +100,6 @@ function battleLaunch(
     onView: (v) => { watchTouch(buttons, v); },
     cheats: tester.enabled,
     cc: deps.flags.cc,
-    assist: deps.flags.assist,
     aiConcede: pick.local !== true,
     record: deps.flags.record || getRecordSetting(),
     replays: deps.replays,

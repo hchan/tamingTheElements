@@ -88,10 +88,11 @@ describe('TTE_AI_KNOBS', () => {
     expect(withForcedFlags(FULL_PARAMS, undefined, 'assist')).toEqual({ ...FULL_PARAMS, aiKnobs: 'assist' });
   });
 
-  it('ScriptedAI calls an assist with the override and never without', () => {
-    expect(assistCalls()).toBe(0);
+  it('ScriptedAI calls an assist with or without the override (the knob ships on since SIM_VERSION 183)', () => {
+    const shipped = assistCalls();
+    expect(shipped).toBeGreaterThan(0);
     vi.stubEnv(AI_KNOBS_ENV, 'assist');
-    expect(assistCalls()).toBeGreaterThan(0);
+    expect(assistCalls()).toBe(shipped);
   });
 
   it('ScriptedAI chains the partner super with the override and never without, and Easy never', () => {

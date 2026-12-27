@@ -6,10 +6,10 @@ import { centreDist, soonestShot } from './arcade-ai';
 import { AI_NORMAL, ARCADE_AI_LOOKAHEAD, type ArcadeAiLevel } from './arcade-ai-knobs';
 
 /**
- * Assist call (assist-s12-ai-rules-1223, FUN-DESIGN 2.31b; DARK: the knob is false, so nothing changes). Own knob, kept here so
+ * Assist call (assist-s12-ai-rules-1223, FUN-DESIGN 2.31b; live since SIM_VERSION 183). Own knob, kept here so
  * arcade-ai-knobs.ts stays untouched. The sim side is gated by the flag yAssist, not by ASSIST_ENABLED (assistStep passes `enabled`).
  */
-export const ARCADE_AI_ASSIST_ON: boolean = false;
+export const ARCADE_AI_ASSIST_ON: boolean = true;
 
 /** The bench partner needs at least this many permille of hp before the AI calls it. A tuning ESTIMATE, not measured. */
 export const ARCADE_AI_ASSIST_PARTNER_MIN_PM = 400;

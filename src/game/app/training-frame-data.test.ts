@@ -284,8 +284,9 @@ describe('assistFrameData', () => {
   const first = ASSIST_TABLE[0];
   if (!first) throw new Error('empty assist table');
   const on = { enabled: true, cooldownTicks: ASSIST_COOLDOWN_TICKS, table: ASSIST_TABLE };
-  it('is hidden with the real rules (ASSIST_ENABLED is false)', () => {
-    expect(assistFrameData(first.hero)).toBeUndefined();
+  it('is a row with the real rules, and hidden when the rules have assists off', () => {
+    expect(assistFrameData(first.hero)).toEqual(assistFrameData(first.hero, on));
+    expect(assistFrameData(first.hero, { ...on, enabled: false })).toBeUndefined();
   });
   it('is a row with startup unknown, stay as active and the team cooldown as recovery when enabled', () => {
     expect(assistFrameData(first.hero, on)).toEqual({ startup: 0, active: first.stayTicks, recovery: ASSIST_COOLDOWN_TICKS, startupKnown: false });

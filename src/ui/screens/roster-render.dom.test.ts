@@ -78,9 +78,26 @@ describe('roster-render', () => {
 });
 
 describe('roster-render assist chip', () => {
-  it('sets no assist text on stack rows under the real (off) flag', () => {
-    const v = view();
+  const picked = (size: 1 | 2, fields: boolean): RenderView => {
+    const v = view({
+      teams: [createTeam(size), createTeam(size)],
+      o: { sides: [['a0', 'a1'], ['b0', 'b1']], ...(fields ? { assistFields: ['assistLead', 'assistPartner'] } : {}) },
+    });
     v.teams[0].slots[0] = { hero: IDS[0] as string, mine: true };
-    expect(stackRows(v, 0)[0]?.hero?.assist).toBeUndefined();
+    v.teams[1].slots[0] = { hero: IDS[1] as string, mine: true };
+    return v;
+  };
+  it('names the assist on Player 1\'s side of a Versus team fight', () => {
+    expect(stackRows(picked(2, true), 0)[0]?.hero?.assist).toMatch(/^Assist: /);
+  });
+  it.each([
+    ['in 1v1', 1, true, 0, false],
+    ['on the computer side', 2, true, 1, false],
+    ['in local two-player', 2, true, 0, true],
+    ['where no variant is read (World Tour)', 2, false, 0, false],
+  ] as const)('shows no assist text %s', (_, size, fields, side, local) => {
+    const hero = stackRows(picked(size, fields), side, local)[0]?.hero;
+    expect(hero).toBeDefined();
+    expect(hero?.assist).toBeUndefined();
   });
 });
