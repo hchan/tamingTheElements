@@ -1,0 +1,33 @@
+// Scripted lock attempts under the live Arcade rules (tools/sim/lock-run.ts; ideas new-moves-endless-lock-check-1227, super-chain-damage-cap-1227).
+// Nothing found locks a victim or shields an attacker for ever; repeated Supers do take most of a life in one lock.
+import { describe, expect, it } from 'vitest';
+
+import { runLock, type LockSetup } from '../../tools/sim/lock-run';
+
+const base = { where: 'mid', delay: 0, mash: false, victim: 'passive', ticks: 260 } as const;
+const solo: LockSetup = { ...base, team0: ['fiara'], team1: ['pax'], loop: ['super'] };
+/** An Orbs Ember between the Supers. */
+const soloEmber: LockSetup = { ...solo, loop: ['super', 'elem'] };
+/** The team Super chain (delayed hyper): a second Super queued while the first runs. */
+const chain: LockSetup = { ...base, team0: ['brazgor', 'echo'], team1: ['pax', 'rokcore'], where: 'wall', loop: ['super'], delay: 6, mash: true, assist: 0 };
+
+describe('scripted locks', () => {
+  // The longest found by tools/sim/lock-search.ts were 72 locked and 83 untouchable game ticks (1.44 s and 1.66 s).
+  it('the longest lock and untouchable stretch found stay short in game time', () => {
+    const lock = runLock({ team0: ['hyalia'], team1: ['pax'], where: 'wall', loop: ['b', 'af', 'super'], delay: 10, mash: true, victim: 'block' });
+    expect(lock.lockGame).toBeGreaterThan(40);
+    expect(lock.lockGame).toBeLessThanOrEqual(80);
+    const safe = runLock({ team0: ['sindarosa', 'echo'], team1: ['pax', 'rokcore'], where: 'wall', loop: ['bf', 'super', 'assist'], delay: 0, mash: false, victim: 'passive' });
+    expect(safe.safeGame).toBeLessThan(100); // under the 150 ticks of one fade
+  });
+
+  it('a repeated Super lands in each of these setups', () => {
+    for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeGreaterThan(20);
+  });
+
+  // Known: the next Super starts while the victim is still stunned by the last one, so all of them land in one
+  // combo with no free tick (measured 85 %, 95 % and 96 % inside one lock). One 1-bar Super takes at most 62 %.
+  it.fails('one lock of repeated Supers takes no more than 65 % of a life', () => {
+    for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeLessThanOrEqual(65);
+  });
+});
