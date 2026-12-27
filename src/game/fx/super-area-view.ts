@@ -117,7 +117,7 @@ function side(g: Phaser.GameObjects.Graphics, x: number, y: number, length: numb
 
 /** The box edge, thin, uneven and dark; a side the playfield cuts off is left open. */
 function rim(g: Phaser.GameObjects.Graphics, a: SuperArea, at: Box): void {
-  g.lineStyle(3, mix(ELEMENT_COLORS[a.element], 0x000000, 0.68), 0.55);
+  g.lineStyle(4, mix(ELEMENT_COLORS[a.element], 0x000000, 0.72), 0.68);
   if (at.y === a.y) side(g, at.x, at.y, at.w, true, 1, 1);
   if (at.y + at.h === a.y + a.h) side(g, at.x, at.y + at.h, at.w, true, -1, 2);
   if (at.x === a.x) side(g, at.x, at.y, at.h, false, 1, 3);

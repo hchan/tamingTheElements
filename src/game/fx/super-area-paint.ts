@@ -141,7 +141,7 @@ export function paintBeam(grain: Grain, element: Element, wisps: boolean): Pixel
         continue;
       }
       const t = 0.08 + 0.62 * n + 0.38 * core;
-      const alpha = edge * (0.34 + 0.45 * n + 0.28 * core) * (thin ? 0.78 : 1);
+      const alpha = edge * (0.6 + 0.34 * n + 0.3 * core) * (thin ? 0.8 : 1);
       put(out, i, element, t, alpha, 1 - 0.45 * ease(reach - 0.4, reach, d));
     }
   }
@@ -155,22 +155,25 @@ export function paintBeam(grain: Grain, element: Element, wisps: boolean): Pixel
 export function paintTide(grain: Grain, element: Element): Pixels {
   const out = blank(STRIP_WIDE, STRIP_LONG);
   for (let y = 0; y < STRIP_LONG; y++) {
-    const swell = Math.sin((y / STRIP_LONG) * Math.PI * 10) * 0.04;
-    const lead = 0.95 - 0.19 * noise(y / 64, 1, 8) - 0.07 * noise(y / 16, 2, 32) + swell;
-    const wake = 0.13 * noise(y / 32, 3, 16) + 0.07 * noise(y / 8, 4, 64);
-    const spray = ease(0.45, 0.85, noise(y / 8, 9, 64));
+    // Billows bulging forward, no two the same width or depth, ragged along their fronts.
+    const phase = (y / STRIP_LONG) * Math.PI * 4 + 6 * noise(y / 64, 1, 8);
+    const billow = Math.sqrt(Math.sqrt(Math.sin(phase) ** 2 + 0.05));
+    const depth = 0.05 + 0.2 * noise(y / 128, 3, 4);
+    const lead = 0.93 - depth * (1 - billow) - 0.09 * noise(y / 16, 2, 32) - 0.05 * noise(y / 4, 12, 128) + 0.03;
+    const wake = 0.14 * noise(y / 32, 3, 16) + 0.08 * noise(y / 8, 4, 64);
     for (let x = 0; x < STRIP_WIDE; x++) {
       const s = (x + 0.5) / STRIP_WIDE;
-      const bend = 26 * noise(y / 64, s * 2 + 7, 8);
-      const water = looped(grain, y * 0.55 + bend, STRIP_LONG * 0.55, x * 1.7 + bend);
-      const fleck = noise(y / 8, x / 9, 64);
-      const roll = Math.exp(-(((s - (lead - 0.1)) / 0.1) ** 2));
-      const second = Math.exp(-(((s - (lead - 0.42) - swell) / 0.06) ** 2));
-      const finger = spray * ease(lead - 0.55, lead - 0.12, s);
-      const foam = clamp(roll * (0.35 + 0.9 * fleck * (0.5 + water)) + second * fleck * 0.55 + finger * fleck * water * 0.8);
-      const body = ease(wake, wake + 0.2, s) * ease(lead + 0.04, lead - 0.03, s);
-      const t = 0.12 + 0.42 * water + 0.18 * s + 0.62 * foam;
-      put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.56 + 0.26 * water + 0.36 * foam));
+      const back = lead - s;
+      const water = looped(grain, y * 1.4 + 30 * noise(y / 64, s * 3 + 7, 8), STRIP_LONG * 1.4, x * 0.45);
+      const clump = ease(0.3, 0.75, noise(y / 8, x / 9, 64) * 0.6 + noise(y / 16, x / 23 + 9, 32) * 0.4);
+      const roll = Math.exp(-(((back - 0.085) / 0.085) ** 2));
+      const second = Math.exp(-(((back - 0.36 - 0.07 * noise(y / 32, 11, 16)) / 0.05) ** 2));
+      const spray = ease(0.55, 0.9, noise(y / 4, x / 40, 128)) * ease(0.6, 0.15, back);
+      const trough = Math.exp(-(((back - 0.23) / 0.08) ** 2));
+      const foam = clamp(roll * (0.3 + 1.1 * clump) + second * clump * 0.75 + spray * 0.4);
+      const body = ease(wake, wake + 0.2, s) * ease(-0.04, 0.035, back);
+      const t = 0.14 + 0.34 * water + 0.14 * s - 0.16 * trough + 0.66 * foam;
+      put(out, (y * STRIP_WIDE + x) * 4, element, t, body * (0.62 + 0.22 * water + 0.36 * foam));
     }
   }
   return out;
