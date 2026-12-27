@@ -37,6 +37,11 @@ export class EventDeduper {
     return true;
   }
 
+  /** The id may fire again (a rollback took the event back). */
+  forget(e: SimEvent): void {
+    this.seen.delete(eventKey(e));
+  }
+
   get size(): number {
     return this.seen.size;
   }
@@ -130,6 +135,20 @@ export class EventFx {
     this.deduper = opts.deduper ?? new EventDeduper();
   }
 
+  /** Ends what shown events started when an online rollback takes them back (short sparks are left to finish). */
+  withdraw(gone: readonly SimEvent[]): void {
+    for (const e of gone) {
+      this.deduper.forget(e);
+      if (e.kind === SimEventKind.hitStop) {
+        if (e['cause'] === SUPER_CAUSE) this.sink.cancelSuper?.();
+        else if (e['cause'] === KO_CAUSE) this.sink.cancelKo?.();
+      } else if (e.kind === SimEventKind.superStarted && e['chained'] === 1) {
+        this.hyper.undo(this.opts.teamOf?.(e['caster'] ?? e.sourceId) ?? 0);
+        this.sink.cancelBanner?.();
+      }
+    }
+  }
+
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
       const k = e.kind; lessonBridge(e);
@@ -209,7 +228,7 @@ export class EventFx {
     const popped = dealt && !this.opts.reducedMotion() && strength < 3 && (e['scalePm'] ?? 1000) >= 1000 && this.sink.pop !== undefined;
     if (dealt && !(strength === 3 && this.sink.superHit) && !popped) this.sink.number(target, e['amount'] ?? 0, (e['scalePm'] ?? 1000) < 1000, e['counter'] === 1);
     const reduced = this.opts.reducedMotion();
-    if (strength === 3) this.superHit(e, target, reduced);
+    if (strength === 3 && dealt) this.superHit(e, target, reduced); // no gold 0 when the combo life limit left nothing
     if (reduced) {
       this.sink.spark(target, color, rake ? undefined : this.opts.elementOf?.(e['attacker'] ?? -1), e['attacker'] ?? -1);
       return;

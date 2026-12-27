@@ -13,8 +13,8 @@ import { wireMatchEndMontage } from './vs-montage-wire';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
-import { locationName, matchSeed } from './tour-match';
-import { TOUR_CONTINUES, TOUR_STAGES, buildTour, type TourRun, type TourStage } from './tour-model';
+import { currentStage, locationName, matchSeed } from './tour-match';
+import { TOUR_CONTINUES, TOUR_STAGES, buildTour, useContinue, type TourRun, type TourStage } from './tour-model';
 import { tourTitleCard } from './tour-title-card';
 import { tourHour } from './tour-hour';
 import { bonusTierLabel, type bonusTier } from './bonus-stage-model';
@@ -42,7 +42,11 @@ export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () =
       { key: 'location', label: 'Location', value: locationName(stage) },
       { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
       { key: 'hour', label: 'Hour', value: hour.hint },
-      { key: 'difficulty', label: 'Difficulty', value: `${ELEMENT_WORD(stage.aiLevel)}${stage.youUp ? ', You up' : ''}` },
+      {
+        key: 'difficulty',
+        label: 'Difficulty',
+        value: `${ELEMENT_WORD(stage.aiLevel)}${stage.youUp ? ', You up' : ''}${stage.eased ? ' (easier for this retry)' : ''}`,
+      },
       { key: 'continues', label: 'Continues', value: leftStage },
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
       ...(firstRunSeen()
@@ -129,13 +133,27 @@ function askTwice(view: HTMLElement, onGiveUp: () => void): void {
   });
 }
 
+/** What Continue changes about the lost fight, in words; undefined when the retry is no easier than the first try. */
+function retryLine(r: TourRun): string | undefined {
+  const lost = currentStage(r);
+  const next = currentStage(useContinue(r));
+  const changes = [
+    ...(next.youUp && !lost.youUp ? ['your team gets "You up" (more life, damage and healing)'] : []),
+    ...(next.aiLevel === lost.aiLevel ? [] : [`the opponent plays on ${ELEMENT_WORD(next.aiLevel)} instead of ${ELEMENT_WORD(lost.aiLevel)}`]),
+  ];
+  if (changes.length > 0) return `Continue makes this fight easier: ${changes.join(' and ')}.`;
+  return next.eased ? 'Continue replays this fight at its easiest.' : undefined;
+}
+
 export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
   const none = r.continues === 0;
   const left = none ? 'No continues left: the tour is over.' : `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left.`;
+  const retry = none ? undefined : retryLine(r);
   const view = tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
-    lines: [left],
+    panelElement: currentStage(r).location,
+    lines: retry === undefined ? [left] : [left, retry],
     actions: [
       { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
       // With none left the tour is already over: the button only shows the summary, so there is nothing to ask.
@@ -151,6 +169,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
   return tourCardView({
     id: 'tourResume',
     heading: 'World Tour',
+    panelElement: currentStage(saved).location,
     lines: [
       `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
     ],

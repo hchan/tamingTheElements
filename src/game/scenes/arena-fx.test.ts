@@ -25,7 +25,7 @@ function deps(over: Partial<ArenaFxDeps> = {}, chars: Chars = []): ArenaFxDeps {
   const pool = { peek: (id: number) => (id === 1 ? { element: 'fire' } : undefined) };
   return {
     scene: {} as Phaser.Scene,
-    world: { state: { maxHp: [0, 120, 80] } } as unknown as SimWorld,
+    world: { state: { maxHp: [0, 120, 80], team: [0, 0, 1] } } as unknown as SimWorld,
     view: view as unknown as RenderView,
     pool: pool as unknown as ArenaFxDeps['pool'],
     hud: undefined,
@@ -37,7 +37,7 @@ function deps(over: Partial<ArenaFxDeps> = {}, chars: Chars = []): ArenaFxDeps {
 
 type AnyFn = (...a: unknown[]) => unknown;
 const sinkFn = (i: number): AnyFn => h.sinkArgs[0]?.[i] as AnyFn;
-interface Opts { reducedMotion: () => boolean; arcade: boolean; elementOf: (id: number) => string | undefined; maxLifeOf: (id: number) => number | undefined; sfx: unknown }
+interface Opts { reducedMotion: () => boolean; arcade: boolean; elementOf: (id: number) => string | undefined; maxLifeOf: (id: number) => number | undefined; teamOf: (id: number) => number; sfx: unknown }
 const opts = (): Opts => h.fxArgs[0]?.[1] as Opts;
 
 describe('createArenaFx', () => {
@@ -97,5 +97,11 @@ describe('createArenaFx', () => {
     expect(opts().elementOf(5)).toBeUndefined();
     expect(opts().maxLifeOf(2)).toBe(80);
     expect(opts().sfx).toBe(h.sfx);
+  });
+
+  // Without this the hyper chain counter keys both teams as one, so the other side's super restarts your chain.
+  it('tells EventFx which team an entity is on', () => {
+    createArenaFx(deps({ arcade: true }));
+    expect([opts().teamOf(1), opts().teamOf(2)]).toEqual([0, 1]);
   });
 });

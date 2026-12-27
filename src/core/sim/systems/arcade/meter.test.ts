@@ -181,6 +181,6 @@ describe('meter properties', () => {
       }),
       { numRuns: 30, seed: 0x3e7e },
     );
-    expect(gained).toBe(13230); // 13524 before the Guard feint went live (182)
+    expect(gained).toBe(13430); // 13230 before Wispera's Mote Swarm went live (184), 13524 before the Guard feint (182)
   });
 });

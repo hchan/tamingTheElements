@@ -39,6 +39,23 @@ export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
 export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
 
 /**
+ * Standing still, pressing into walls and pacing behind rocks (idea computer-opponent-stands-still-1227), built dark: four switches, read
+ * through `standStillFixes` (arcade-stand-still.ts has the rules). Off: byte-identical. They go on together after a balance measure.
+ * Buff walk: a hero whose first ability is a buff, heal, omni or debuff walks to where its second one lands (Echo, Pax, Ishimi, Morblass, Fiara, Rokcore).
+ */
+export const ARCADE_AI_BUFF_WALK_ON: boolean = false;
+/** Hard's wall hold strikes a pinned foe that is in a strike's real reach, holds only there, and drops a step into a wall. */
+export const ARCADE_AI_WALL_REACH_ON: boolean = false;
+/** The step away before a Snag throw goes where the wall leaves room for it. */
+export const ARCADE_AI_SNAG_ROOM_ON: boolean = false;
+/** The walk round a rock skips a side the hero is too big for; with no side left it stops walking into the rock and shoots on. */
+export const ARCADE_AI_ROCK_ROOM_ON: boolean = false;
+/** Buff walk: px inside the edge of the press test or the firing line where the walk ends. Estimate. */
+export const ARCADE_AI_BUFF_WALK_EDGE_PX = 12;
+/** Buff walk: a hero with a shot walks in from beyond this centre distance, px. Estimate. */
+export const ARCADE_AI_BUFF_WALK_FAR_PX = 480;
+
+/**
  * Hard AI move-off bitmask (idea hard-ai-spread, slice A), built dark: each set bit disables one Hard-only movement piece.
  * Measurement only; 0 is the shipped behaviour. The swept rock slide is deliberately not a bit.
  */
@@ -217,7 +234,7 @@ export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined
 }
 
 /**
- * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223), built dark: a SEPARATE flag from the other AI knobs (coordinator
+ * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223), live since SIM_VERSION 184: a SEPARATE flag from the other AI knobs (coordinator
  * decision, owner may overrule; also needs MINIONS_ENABLED). When on, the AI faces and attacks an armed foe minion in melee reach.
  */
-export const ARCADE_AI_STRIKE_MINION_ON: boolean = false;
+export const ARCADE_AI_STRIKE_MINION_ON: boolean = true;

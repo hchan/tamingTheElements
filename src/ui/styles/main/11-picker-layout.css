@@ -26,6 +26,22 @@
 #menu .menuPage:has(.heroSelect) > .heading {
   flex: none;
 }
+/* team-select-and-tag-text-overlap-1227: the line under "Versus" stays put while the picker scrolls under it. Its backing was only as wide as its
+   words, so the cut-off rows met bare art on both sides. It is a full-width opaque strip like the action bar; the edge is a shadow, so it adds no
+   height to a page that fits 1280x720 by a few pixels. Three IDs outrank the splash plate in vs-montage.css. */
+#menu #arcadePick > #arcadeIntro {
+  align-self: stretch;
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  background: rgb(28 24 62);
+  box-shadow: 0 2px 0 rgb(255 214 120 / 0.55);
+  border-radius: 0;
+}
+html[data-high-contrast='true'] #menu #arcadePick > #arcadeIntro {
+  background: #000;
+  box-shadow: 0 2px 0 #fff;
+}
 #arcadePick .vsForm,
 .heroSelect {
   display: flex;

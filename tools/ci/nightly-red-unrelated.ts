@@ -10,17 +10,20 @@ export type ReadImports = (file: string) => readonly string[] | undefined;
 
 /** Changes that can affect every spec; any of these makes every red related. */
 const GLOBAL = /^(package\.json|pnpm-lock\.yaml|playwright\.config\.[cm]?[jt]s|tsconfig[^/]*\.json|vite\.config\.[cm]?[jt]s|tests\/e2e\/(fixtures|support|helpers)\/)/;
+/** What the browser loads. A spec drives the built game without importing it, so any such change makes every red related (2026-12-27: ada9a57 went out with two new reds). */
+const GAME = /^(src\/|public\/|index\.html$)/;
+const UNIT_TEST = /\.test\.tsx?$/;
 const EXTS = ['', '.ts', '.tsx', '.js', '.json', '/index.ts'];
 
 function norm(p: string): string {
   return normalize(p).replace(/\\/g, '/');
 }
 
-/** True when `redSpecs` (repo-relative paths) share nothing with `changedFiles` (spec file or direct relative import). */
+/** True when `redSpecs` (repo-relative paths) share nothing with `changedFiles` (game code or assets, the spec file, or a direct relative import). */
 export function redsAreUnrelated(changedFiles: readonly string[], redSpecs: readonly string[], readImports: ReadImports): boolean {
   if (redSpecs.length === 0) return false;
   const changed = new Set(changedFiles.map(norm));
-  if ([...changed].some((f) => GLOBAL.test(f))) return false;
+  if ([...changed].some((f) => GLOBAL.test(f) || (GAME.test(f) && !UNIT_TEST.test(f)))) return false;
   for (const spec of redSpecs) {
     const file = norm(spec);
     if (changed.has(file)) return false;

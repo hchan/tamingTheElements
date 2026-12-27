@@ -1,6 +1,7 @@
 // The scripted, idle and team agents of the headless match runner (split from run-match.ts; pure move).
 import { type Agent, type AgentState, type FighterView, stateRecord } from '../../src/core/agents/agent';
 import { RandomBot } from '../../src/core/agents/random-bot';
+import { rowStep } from '../../src/core/agents/row-step';
 import { ArcadeTactics } from '../../src/core/agents/scripted-ai/arcade';
 import { ArcadeTactics as ArcadeTacticsV1 } from './arcade-ai-v1/arcade';
 import { AI_EASY, AI_HARD, AI_NORMAL, type ArcadeAiLevel, type Style } from '../../src/core/agents/scripted-ai/arcade-ai';
@@ -205,7 +206,8 @@ export function makeAgent(kind: AgentKind, race: string, opponent = race, aiLeve
  * race, and the one whose hero is in play answers (entity ids follow roster order from `first`), so a tagged-in partner
  * is not played with the first hero's abilities. A tag drops the partner on the outgoing hero's spot, often off every
  * firing line, where the ranged bots (which only shoot along a shared axis and never walk to one) would stand idle for
- * good; so when its hero's agent sends nothing, the team bot steps onto the opponent's row. With one hero it is that
+ * good; so when its hero's agent sends nothing, the team bot steps onto the opponent's row (`rowStep`, shared with the
+ * app: round a rock, never into it). With one hero it is that
  * hero's agent itself (1v1 runs and baselines are unchanged).
  */
 export function makeTeamAgent(kind: AgentKind, races: readonly string[], opponent: string, first: number, aiLevel = 3, frozenV1 = false): Agent {
@@ -217,9 +219,7 @@ export function makeTeamAgent(kind: AgentKind, races: readonly string[], opponen
     id: lead.id,
     observe: (view, tick) => {
       const cmd = (heroes[(view.self?.id ?? first) - first] ?? lead).observe(view, tick);
-      const dy = (view.opponent?.y ?? 0) - (view.self?.y ?? 0);
-      if (cmd !== NO_COMMAND || Math.abs(dy) <= (view.opponent?.h ?? 0) / 2) return cmd;
-      return dy > 0 ? Cmd.down : Cmd.up;
+      return cmd !== NO_COMMAND ? cmd : rowStep(view);
     },
     save: () => heroes.map((h) => h.save()),
     load: (state) => {

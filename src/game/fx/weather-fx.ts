@@ -69,6 +69,8 @@ export interface WeatherSink {
   call(kind: number, reduced: boolean): void;
   /** Weather `kind` ended (the badge, tint and particles follow `RenderView.arcade().weather` and go with it). */
   end(kind: number): void;
+  /** Takes the called line down at once (the cast did not happen). */
+  uncall?(): void;
   say(line: Announcement): void;
 }
 
@@ -86,6 +88,15 @@ export class WeatherFx {
     /** Two players at one screen: the called line names Player 1 or 2. */
     private readonly localTwo = false,
   ) {}
+
+  /** An online rollback took shown events back: the badge and tint follow the state, the called line does not. */
+  withdraw(gone: readonly SimEvent[]): void {
+    if (!gone.some((e) => e.kind === SimEventKind.weatherChanged)) return;
+    // The cast that does happen may be on an earlier tick than the one taken back.
+    this.lastTick = -1;
+    this.lastSeq = -1;
+    this.sink.uncall?.();
+  }
 
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {

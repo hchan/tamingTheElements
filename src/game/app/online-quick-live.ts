@@ -22,8 +22,15 @@ export interface LiveOptions {
 export function openQuickLive(o: LiveOptions): QuickLobby {
   const { deps, view } = o;
   let live: QuickLobby;
+  /** A list button removes itself when pressed: keep keyboard focus on a control, not on the page body. */
+  const askAgain = (gone: HTMLElement): void => {
+    const hadFocus = gone.contains(document.activeElement);
+    gone.remove();
+    o.onAsk();
+    if (hadFocus) view.root.querySelector<HTMLElement>(`#quickFind:not([hidden]), #${QUICK_BACK_ID}`)?.focus({ preventScroll: true });
+  };
   if (!o.wanted) {
-    const ask = showListButton(() => { ask.remove(); o.onAsk(); });
+    const ask = showListButton(() => { askAgain(ask); });
     live = { holder: ask, stop: () => { ask.remove(); } };
   } else {
     let note: HTMLElement | undefined;
@@ -39,7 +46,7 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
       onFail: () => {
         // The list is gone (connect failed or the socket closed): say so and offer it again; Find an opponent still works.
         const n = el('div', 'onlineNote', 'Open games unavailable');
-        n.append(showListButton(() => { n.remove(); note = undefined; o.onAsk(); }));
+        n.append(showListButton(() => { note = undefined; askAgain(n); }));
         note = n;
         view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(n);
       },

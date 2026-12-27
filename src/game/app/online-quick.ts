@@ -13,7 +13,7 @@ import { destroyGame } from './game-handle';
 import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
   checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, MATCHED_TEXT,
-  GENERIC_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  GENERIC_TEXT, PICK_SILENT_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
@@ -21,6 +21,7 @@ import {
 } from './online-quick-logic';
 import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
+import { createPickWait } from './online-pick-wait';
 import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { LobbyChatDock } from './lobby-chat-dock';
@@ -72,6 +73,8 @@ class QuickScreen implements Screen, QuickHost {
   session: Session | undefined;
   /** The relay said the peer is disconnected; applied to the session (now, or on its first status if the arena is not up yet). */
   peerAway = false;
+  goneMatch = -1;
+  ownLink: QuickHost['ownLink'] = 'up';
   reporter: MatchReporter | undefined;
   /** How the last match ended; survives dropMatch (which clears the live reporter). */
   lastEnd: MatchEndRecord | undefined;
@@ -95,12 +98,22 @@ class QuickScreen implements Screen, QuickHost {
   readonly set = (s: QuickState, text?: string): void => {
     if (s !== 'ended') { this.offMontage?.(); this.offMontage = undefined; }
     this.state = s;
+    this.pickWait.watch(s);
     if (text !== undefined) this.base = text;
     this.view?.say(this.base);
     this.view?.show(s);
     this.chat?.show(s);
   };
   readonly rematch: ReturnType<typeof createQuickRematch>;
+  private readonly pickWait: ReturnType<typeof createPickWait>;
+  /** False while the status line tells of a dropped link (ours or theirs): the wait then runs again. */
+  private readonly offerNewSearch = (): boolean => {
+    if (this.peerAway || this.ownLink === 'down') return false;
+    this.base = PICK_SILENT_TEXT;
+    this.view?.say(this.base);
+    this.view?.offerNew();
+    return true;
+  };
   private readonly stopTicker = (): void => { this.ticker?.(); this.ticker = undefined; };
   private readonly stopArena = (): void => {
     this.linkTimer?.();
@@ -109,6 +122,7 @@ class QuickScreen implements Screen, QuickHost {
     this.arena = undefined;
     this.session = undefined;
     this.peerAway = false;
+    this.ownLink = 'up';
     this.view?.root.classList.remove(ONLINE_LIVE_CLASS);
     this.view?.reportButton(false);
   };
@@ -118,6 +132,7 @@ class QuickScreen implements Screen, QuickHost {
     this.dropPending = false;
     this.restAfter = false; // "rest when this match ends" belongs to this match only; the rest itself is already stored
     this.rematch.disarm();
+    this.pickWait.stop();
     this.lastEnd = this.reporter?.end ?? this.lastEnd;
     this.reporter = undefined;
     this.stopTicker();
@@ -354,6 +369,7 @@ class QuickScreen implements Screen, QuickHost {
 
   constructor(readonly deps: QuickDeps) {
     this.store = restStore(deps.storage);
+    this.pickWait = createPickWait((ms, fn) => deps.after(ms, fn), this.offerNewSearch);
     this.rematch = createQuickRematch({
       now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: () => { this.requeue(); },
       say: (t) => { if (this.state === 'ended') this.set('ended', t); },

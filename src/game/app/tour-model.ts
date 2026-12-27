@@ -1,5 +1,5 @@
 import { BEATS, CHARACTERS, seedSfc32, type CharacterId, type Element, type Sfc32 } from '@core/index';
-import { ARCADE_RACES, type ArcadeAiLevel } from './arcade-pick';
+import { ARCADE_AI_LEVELS, ARCADE_RACES, type ArcadeAiLevel } from './arcade-pick';
 
 /**
  * World Tour model (FUN-DESIGN 2.18, WP-tour-model): the deterministic ladder and the run state, pure (no Phaser, no DOM). The
@@ -32,6 +32,8 @@ export interface TourStage {
   readonly aiLevel: ArcadeAiLevel;
   /** The player's side gets the Versus "You up" handicap; the stage card says so. */
   readonly youUp: boolean;
+  /** A Continue has made this try easier than the first (`easedStage`); the stage card says so. */
+  readonly eased?: true;
 }
 
 const elementOf = (id: CharacterId): Element => CHARACTERS.find((c) => c.id === id)?.element ?? 'void';
@@ -81,6 +83,17 @@ export function buildTour(
   return stages;
 }
 
+/**
+ * The stage as it is replayed after `retries` continues spent on it: "You up", and the opponent one AI level lower for each
+ * (never below Easy). The first try is as the ladder has it. From bot fights (idea tour-retry-easier-1227): "You up" alone left
+ * the beginner and Easy bots at almost no wins against Normal, so the first retry has to lower the level too.
+ */
+export function easedStage(stage: TourStage, retries: number): TourStage {
+  if (retries <= 0) return stage;
+  const aiLevel = ARCADE_AI_LEVELS[Math.max(0, ARCADE_AI_LEVELS.indexOf(stage.aiLevel) - retries)] as ArcadeAiLevel;
+  return aiLevel === stage.aiLevel && stage.youUp ? stage : { ...stage, aiLevel, youUp: true, eased: true };
+}
+
 export type TourStatus = 'playing' | 'lost' | 'over' | 'won';
 const STATUSES: readonly TourStatus[] = ['playing', 'lost', 'over', 'won'];
 
@@ -92,6 +105,8 @@ export interface TourRun {
   /** 0-based stage to fight next (stays 8 once the Void is beaten). */
   readonly stage: number;
   readonly continues: number;
+  /** Continues spent on the current stage (absent in older saves and on a first try): what eases the retry. */
+  readonly retries?: number;
   /** `lost` awaits Continue or Game Over; `over` and `won` are final. */
   readonly status: TourStatus;
 }
@@ -109,12 +124,14 @@ export const startRun = (hero: readonly CharacterId[], seed: number): TourRun =>
 export function advance(run: TourRun, win: boolean): TourRun {
   if (run.status !== 'playing') return run;
   if (!win) return { ...run, status: 'lost' };
-  return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1 };
+  return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1, retries: 0 };
 }
 
 /** Replays the lost fight, spending one continue; unchanged when not lost or none are left. */
 export const useContinue = (run: TourRun): TourRun =>
-  run.status === 'lost' && run.continues > 0 ? { ...run, continues: run.continues - 1, status: 'playing' } : run;
+  run.status === 'lost' && run.continues > 0
+    ? { ...run, continues: run.continues - 1, retries: (run.retries ?? 0) + 1, status: 'playing' }
+    : run;
 
 /** Ends the run after a loss. */
 export const gameOver = (run: TourRun): TourRun => (run.status === 'lost' ? { ...run, status: 'over' } : run);
@@ -142,7 +159,9 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
   if (!hero.every((h) => ARCADE_RACES.some((id) => id === h))) return undefined;
   const status = STATUSES.find((s) => s === r.status);
   if (status === undefined) return undefined;
-  const base = { seed: r.seed, hero: hero as CharacterId[], stage: r.stage, continues: r.continues, status };
+  const retries = r.retries;
+  if (retries !== undefined && !isInt(retries, 0, TOUR_CONTINUES - r.continues)) return undefined;
+  const base = { seed: r.seed, hero: hero as CharacterId[], stage: r.stage, continues: r.continues, status, ...(retries === undefined ? {} : { retries }) };
   if (r.v === 1) return base;
   const roster = r.roster;
   const known = (id: unknown): boolean => ARCADE_RACES.some((h) => h === id);

@@ -58,6 +58,8 @@ export default defineConfig({
           name: 'core',
           environment: 'node',
           testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS,
+          // For its few happy-dom files (`*.idb.test.ts` and others); it does nothing in a node environment.
+          setupFiles: ['tests/setup/dom-timers.ts'],
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.dom.test.ts'],
         },
@@ -65,7 +67,7 @@ export default defineConfig({
       {
         // DOM unit tests for src/ui and src/game (menus, pause dialog, touch controls): happy-dom, `*.dom.test.ts` next to the code.
         resolve: { alias },
-        test: { name: 'dom', environment: 'happy-dom', setupFiles: ['tests/setup/dom-no-network.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
+        test: { name: 'dom', environment: 'happy-dom', setupFiles: ['tests/setup/dom-no-network.ts', 'tests/setup/dom-timers.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
       },
       {
         resolve: { alias },

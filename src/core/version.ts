@@ -529,5 +529,7 @@
  *    Re-record reason: Guard feint go-live, measured GO first (64 seeds, max move 1.5 pp in 1v1 and 2.5 pp in 2v2, ideas/done/cast-abort-fresh-press-measure-1224.md); goldens that never feint change only in the simVersion header.
  * 183: Arcade only (Classic hashes unchanged). The partner assist goes live (assist-golive-1227): `ASSIST_ENABLED` is true, so Arcade team fights (2v2, 3v3; not local two-player, not online) set the sim flag `yAssist`, and the Arcade AI knob `ARCADE_AI_ASSIST_ON` is true, so Normal and Hard call their partner. 1v1 setups are unchanged. No state layout change.
  *    Re-record reason: the AI calls assists, so Arcade team goldens and the 2v2 balance baseline move; the arcade-assist golden is new; goldens with no assist change only in the simVersion header.
+ * 184: Arcade only (Classic hashes unchanged). Mote Swarm goes live (archon-adept-minion-foundation): `MINIONS_ENABLED` is true, so Wispera's slot-3 Gust becomes a chasing swarm (4 hp tithe, life 150 ticks, cooldown 650, cap 1; a touch every 14 ticks moves 1 hp to her with no hit or stun, never below 1; a Cleanse in reach or 10 damage ends it), and `ARCADE_AI_STRIKE_MINION_ON` is true, so the scripted AI strikes an armed foe swarm in melee reach. No state layout change.
+ *    Re-record reason: Mote Swarm go-live, measured GO first (64 seeds, max move 0.8 pp in 1v1 and 1.7 pp in 2v2, no 2v2 timeouts); goldens without Wispera change only in the simVersion header; the Arcade 1v1 and 2v2 baselines change on purpose.
  */
-export const SIM_VERSION = 183;
+export const SIM_VERSION = 184;

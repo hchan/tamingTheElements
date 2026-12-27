@@ -15,9 +15,9 @@ const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
-  { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
+  { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a diagonal to aim.' },
   { title: 'Attack', text: 'The first two boxes on the bar. Each has a cooldown.' },
-  { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
+  { title: 'Dash', text: 'A quick burst; or press a direction twice. It needs a moment to recover.' },
   { title: 'Guard', text: 'Hold to soften hits; it can break. A fresh press cancels your unlanded swing or new shot.' },
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
@@ -25,7 +25,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Sky', text: 'Your Weather cast takes over the SKY badge.' },
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, wind pushes shots. Watch the SKY badge.' },
   { title: 'Over time', text: 'BURN, VENOM, BLEED, SHOCK hurt; MEND heals.' },
-  { title: 'Super', text: `Hits dealt or taken fill it. Cast on 1 bar; late on, hold ${String(METER_BARS)} to hit all foes.` },
+  { title: 'Super', text: `Hits fill it. 1 bar: press it or both attacks. Late on, hold ${String(METER_BARS)} to hit all foes.` },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   // Team fights against the computer only: 1v1 has no partner, and online and two players on one keyboard play without it.
   ...(ASSIST_ENABLED ? [{ title: 'Assist', text: 'Team fight vs the computer: G or a right stick flick calls your partner for one move.' }] : []),
@@ -34,13 +34,17 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Cleanse', text: `${CLEANSE_ENDS} Ready in 10 s.` },
 ];
 
-/** `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data. */
-export function lessons(magicOn: boolean = MAGIC_ENABLED): readonly HelpLesson[] {
-  if (!magicOn) return LESSONS;
+/**
+ * `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data; with G bound to an
+ * action (`gFree` false) the Assist lesson names only the stick, since G then does not call the partner.
+ */
+export function lessons(magicOn: boolean = MAGIC_ENABLED, gFree = true): readonly HelpLesson[] {
+  const list = gFree ? LESSONS : LESSONS.map((l) => (l.title === 'Assist' ? { ...l, text: l.text.replace('G or a right stick flick', 'a right stick flick (gamepad)') } : l));
+  if (!magicOn) return list;
   const { cost, lockTicks } = MAGIC_SPELLS[MagicSpell.Cleanse];
   const orbs = cost / MAGIC_ORB;
   const text = `${CLEANSE_ENDS} It costs ${String(orbs)} ${orbs === 1 ? 'orb' : 'orbs'} and is ready again in ${String(lockTicks / TICKS_PER_SECOND)} s.`;
-  return LESSONS.map((l) => (l.title === 'Cleanse' ? { ...l, text } : l));
+  return list.map((l) => (l.title === 'Cleanse' ? { ...l, text } : l));
 }
 
 interface BarKey {

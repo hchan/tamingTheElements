@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
+import { chipHiddenByCut } from './combo-cut';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { MAGIC_ORB_COUNT, MAGIC_PER_ORB, magicSeen } from './magic-orbs';
 import { ORB_RECTS_KEY } from './orb-clear';
@@ -71,9 +72,10 @@ export class MagicOrbsView {
       const chips = (this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined)?.[team];
       const oy = orbY(chips);
       this.rows[team] = orbRect(team, chips);
+      const banded = chipHiddenByCut(this.scene.registry, oy - ORB_H / 2, ORB_H); // the super cut-in band has these rows
       const whole = Math.min(MAGIC_ORB_COUNT, Math.floor(Math.max(0, v) / MAGIC_PER_ORB));
       const partial = whole >= MAGIC_ORB_COUNT ? 0 : Math.max(0, v) / MAGIC_PER_ORB - whole;
-      for (let i = 0; i < MAGIC_ORB_COUNT; i++) {
+      for (let i = 0; i < MAGIC_ORB_COUNT && !banded; i++) {
         const x = orbX(team, i);
         g.fillStyle(EMPTY, 1).fillCircle(x, oy, ORB_RADIUS);
         if (i < whole) g.fillStyle(FULL, 1).fillCircle(x, oy, ORB_RADIUS);
@@ -88,7 +90,7 @@ export class MagicOrbsView {
       }
       const word = orbsWord(whole);
       if (t.text !== word) t.setText(word);
-      t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(true).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), oy);
+      t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(!banded).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), oy);
     }
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEBRIS_SHAPES, ELEMENT_DEBRIS, GEM_ELEMENTS, GEM_GLOW_STEADY, debrisOutline, drawGem, gemGlowAlpha, gemOutline } from './gem-shapes';
+import { recordGfx } from './record-gfx-testkit';
 
 describe('gem shapes', () => {
   it('the four outlines differ in vertex structure', () => {
@@ -28,10 +29,36 @@ describe('gem shapes', () => {
       };
       drawGem(g, e, 0, 0, 10, 0, false);
       const n = gemOutline(e, 0, 0, 10).length;
-      expect(ops.filter((o) => o === 'M')).toHaveLength(1);
-      expect(ops.filter((o) => o === 'L')).toHaveLength(n - 1);
-      expect(ops.indexOf('close')).toBeGreaterThan(ops.lastIndexOf('L'));
+      // The first path is the outline (facets and grain follow it).
+      const first = ops.slice(0, ops.indexOf('close') + 1);
+      expect(first.filter((o) => o === 'M')).toHaveLength(1);
+      expect(first.filter((o) => o === 'L')).toHaveLength(n - 1);
     }
+  });
+
+  it.each(['fire', 'water', 'air'] as const)('the %s gem is a muted cut stone on a dark bed, not one flat bright shape', (element) => {
+    const r = recordGfx();
+    drawGem(r.gfx, element, 400, 300, 32, 30, false);
+    const fills: number[] = [];
+    for (const { fn, args } of r.calls) {
+      if (fn !== 'fillStyle' && fn !== 'lineStyle') continue;
+      const color = Number(fn === 'fillStyle' ? args[0] : args[1]);
+      const rgb = [(color >> 16) & 255, (color >> 8) & 255, color & 255];
+      expect((Math.max(...rgb) - Math.min(...rgb)) / Math.max(1, ...rgb), color.toString(16)).toBeLessThanOrEqual(0.65);
+      if (fn === 'fillStyle') fills.push(color);
+    }
+    expect(new Set(fills).size).toBeGreaterThanOrEqual(3); // bed, lit face, shaded face
+    expect(Math.min(...fills.map((c) => Math.max((c >> 16) & 255, (c >> 8) & 255, c & 255)))).toBeLessThan(40); // the dark bed
+    expect(r.calls.filter((c) => c.fn === 'fillPath').length).toBeGreaterThanOrEqual(gemOutline(element, 0, 0, 1).length + 1);
+  });
+
+  it('paints the same stone for the same place', () => {
+    const paint = (): unknown => {
+      const r = recordGfx();
+      drawGem(r.gfx, 'water', 412, 318, 32, 30, false);
+      return r.calls;
+    };
+    expect(paint()).toEqual(paint());
   });
 
   it('reduced motion gives a constant glow; otherwise it pulses', () => {

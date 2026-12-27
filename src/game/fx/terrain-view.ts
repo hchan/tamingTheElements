@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { cameraSpan, publishAvoid } from './terrain-view-util';
+import { cameraSpan, chipCovered, onGem, publishAvoid } from './terrain-view-util';
 import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import {
@@ -68,14 +68,25 @@ function paintGusts(f: Phaser.GameObjects.Graphics, pool: ReturnType<typeof crea
   }
 }
 
-/** The drawn fighters' padded boxes (16 at most), rebuilt each frame; the chips keep clear of them. Preallocated. */
-function createBodyTracker(): { box: Float64Array; lit: Uint8Array; reset: () => void; count: () => number; collect: (c: RenderCharacter) => void; meets: (l: number, t: number, w: number, h: number) => boolean } {
+type Meets = (l: number, t: number, w: number, h: number) => boolean;
+
+/** The drawn fighters' padded boxes (16 at most), rebuilt each frame; the chips keep clear of them and of the gems. Preallocated. */
+function createBodyTracker(arena: Phaser.Scene): { box: Float64Array; lit: Uint8Array; reset: () => void; count: () => number; collect: (c: RenderCharacter) => void; meets: Meets; blocked: Meets } {
   const BODY_PAD = 8;
   const MAX_BODIES = 16;
   const box = new Float64Array(MAX_BODIES * 4);
   const lit = new Uint8Array(MAX_BODIES);
   let bodies = 0;
   const scratch: Box = { x: 0, y: 0, w: 0, h: 0 };
+  /** True when the chip rect (left, top, w, h) meets any drawn fighter box. */
+  const meets: Meets = (l, t, w, h) => {
+    for (let b = 0; b < bodies; b++) {
+      const bx = box[b * 4] ?? 0;
+      const by = box[b * 4 + 1] ?? 0;
+      if (l < bx + (box[b * 4 + 2] ?? 0) && l + w > bx && t < by + (box[b * 4 + 3] ?? 0) && t + h > by) return true;
+    }
+    return false;
+  };
   return {
     box,
     lit,
@@ -91,15 +102,9 @@ function createBodyTracker(): { box: Float64Array; lit: Uint8Array; reset: () =>
       lit[bodies] = c.sprite === 'wispera' ? 1 : 0; // dark mist body: a pale pool, not the umber one (stage-shade.ts)
       bodies++;
     },
-    /** True when the chip rect (left, top, w, h) meets any drawn fighter box. */
-    meets: (l: number, t: number, w: number, h: number): boolean => {
-      for (let b = 0; b < bodies; b++) {
-        const bx = box[b * 4] ?? 0;
-        const by = box[b * 4 + 1] ?? 0;
-        if (l < bx + (box[b * 4 + 2] ?? 0) && l + w > bx && t < by + (box[b * 4 + 3] ?? 0) && t + h > by) return true;
-      }
-      return false;
-    },
+    meets,
+    /** A fighter box or a drawn gem: the slot a chip does not take. */
+    blocked: (l, t, w, h) => meets(l, t, w, h) || onGem(arena, l, t, w, h),
   };
 }
 
@@ -160,20 +165,20 @@ function layoutChipLabels(
   return owner;
 }
 
-/** Per frame: collects the drawn fighters' boxes, lays the chips out clear of them and marks the chips a fighter stands over. */
+/** Per frame: collects the drawn fighters' boxes, lays the chips out clear of them and the gems, and marks the chips a fighter stands over. */
 function refreshChips(
   view: RenderView, p: TerrainParts, count: number, a: ChipArrays, chipNear: Uint8Array, bodies: ReturnType<typeof createBodyTracker>, viewRect: { x: number; w: number },
 ): void {
   bodies.reset();
   view.forEachCharacter(bodies.collect);
-  placeChipsIn(a, p, count, viewRect, bodies.meets);
+  placeChipsIn(a, p, count, viewRect, bodies.blocked);
   chipNear.fill(0);
   view.forEachCharacter((c) => { markNear(c, a.chipBox, chipNear); });
   for (let i = 0; i < count; i++) if (bodies.meets(a.chipBox[i * 4] ?? 0, a.chipBox[i * 4 + 1] ?? 0, a.chipBox[i * 4 + 2] ?? 0, a.chipBox[i * 4 + 3] ?? 0)) chipNear[i] = 1;
 }
 
 interface ChipFadeIn {
-  p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; owner: number; alpha: number;
+  p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; covered: boolean; owner: number; alpha: number;
   near: Uint8Array; shown: Uint8Array; fade: Float64Array; out: Float64Array;
 }
 
@@ -182,7 +187,7 @@ function fadeChips(f: ChipFadeIn): void {
   f.p.labels.forEach((t, i) => {
     // Ease toward faint while a fighter stands on or beside the chip, back up when it leaves.
     // Hidden under the ROUND / FIGHT! banners so the chip words never bleed through their letters.
-    const on = f.hint > 0 && f.stage !== 3 && i < f.count && i === f.owner && !f.bannerUp && !f.cut; // not under the super cut-in band (qa-r98)
+    const on = f.hint > 0 && f.stage !== 3 && i < f.count && i === f.owner && !f.bannerUp && !f.cut && !f.covered; // not under the super cut-in band (qa-r98) or the combo tally
     // A chip that appears (round start, after a banner) with a fighter already on it starts faint instead of fading down in plain view.
     if (on && !f.shown[i] && f.near[i]) f.fade[i] = 0.15;
     f.shown[i] = on ? 1 : 0;
@@ -241,7 +246,7 @@ export function mountTerrainView(
   /** How many fighters stand over each chip now (the chip fades out of their way). */
   const chipNear = new Uint8Array(MAX_PATCHES);
   const viewRect = { x: 0, y: 0, w: ARENA_W, h: ARENA_H };
-  const bodyTrack = createBodyTracker();
+  const bodyTrack = createBodyTracker(arena);
   const bodyBox = bodyTrack.box;
   /** The one patch whose chip shows (the others' chips stay laid out but hidden; see chipOwner). */
   let chipOwnerIdx = -1;
@@ -301,7 +306,7 @@ export function mountTerrainView(
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
     layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count(), bodyTrack.lit); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
-    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
+    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), covered: chipCovered(arena, hud, chipBox, chipOwnerIdx), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);

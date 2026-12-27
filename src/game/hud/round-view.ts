@@ -14,6 +14,7 @@ import {
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
 import { onSceneEnd } from '../views/scene-end';
+import { onWithdrawn } from '../net/withdrawn';
 import { eventsFor, localSideOf, localTwoOf, pairFor } from '../platform/local-side';
 import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
@@ -230,7 +231,7 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
     c.shownTimer = style.text;
     c.shownColor = style.color;
     // The number is the cue; the warning colour (and the word in sudden death) only adds to it.
-    parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px);
+    parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px).setLineSpacing(style.lineSpacing);
   }
   // Final seconds: a word (not only colour), and a pulse that reduced motion turns off.
   const final = finalSecondsActive(left, ar.phase, ar.round);
@@ -238,6 +239,7 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
   if (cue !== c.shownCue) {
     c.shownCue = cue;
     parts.cue.setText(cue).setVisible(final);
+    for (const t of parts.pipLabels) t.setVisible(!final);
   }
   parts.timer.setScale(timerPulse(c.view.tick, final, c.prefs().reduceMotion));
   if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1]) {
@@ -327,6 +329,10 @@ export function mountRoundView(
   }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena));
   const a = view.arcade();
   if (a) announcer.sync(fromSide(a), view.tick);
+  const offWithdrawn = onWithdrawn(arena, (gone) => {
+    results.result.withdraw(gone);
+    announcer.withdraw(gone);
+  });
 
   const update = (): void => {
     const ar = view.arcade();
@@ -342,6 +348,7 @@ export function mountRoundView(
   const off = (): void => {
     hud.events.off('create', build).off('update', update).off('shutdown', off).off('destroy', off);
     arena.events.off('shutdown', off).off('destroy', off);
+    offWithdrawn();
     states.delete(hud);
     destroyParts(c);
   };

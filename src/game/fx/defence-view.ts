@@ -6,6 +6,7 @@ import { createPopBoard } from './defence-pops';
 import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
+import { mountSuperAreaView } from './super-area-view';
 import { ELEMENT_COLORS } from './element-colors';
 import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { BENCHED_OR_DEAD, DashGhosts, drawGuardCues, resetDrawn, type Drawn, RingPool, SparkPool, createLocator, drawRoot, drawnBars, drawTrailDots } from './defence-draw';
@@ -20,7 +21,8 @@ import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx'
  * everything else over them), six afterimage Images and four pop Texts, on first use, and reuses them; the effects live
  * in typed-array pools redrawn into the Graphics each frame, so nothing allocates per frame. Effects run on the view
  * tick (smoothed by frame time between ticks), so they hold while the sim is paused. One Arena `postupdate` listener;
- * everything goes with the Arena (shutdown or destroy). It mounts the clash burst (`clash-view.ts`) and feeds it too.
+ * everything goes with the Arena (shutdown or destroy). It mounts the clash burst (`clash-view.ts`) and the
+ * live super's damage area (`super-area-view.ts`) and feeds them too.
  */
 
 /** Trails under the fighters (0) and over the background (-1); afterimages just under the fighters. */
@@ -122,7 +124,7 @@ export function mountDefenceView(
 
   // The clash burst (WP-arcade-clash), its own chunk: projectile effects come with the defence view.
   const clash = mountClashView(scene, view, prefs);
-  const echo = mountEchoAfterimage(scene, view, fighters, prefs);
+  const echo = mountEchoAfterimage(scene, view, fighters, prefs), superArea = mountSuperAreaView(scene, view, prefs);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
   const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf: (id) => teamFor(teamOf(id), side), localTwo, superJump: (id) => view.arcade()?.superJump(id) === true, roll: (id) => ROLL_ENABLED && view.arcade()?.roll(id) === true, magic: () => view.magicCleanse !== undefined });
 
@@ -181,7 +183,7 @@ export function mountDefenceView(
     heal.startFrame();
     ar = view.arcade();
     view.forEachCharacter(drawFighter);
-    echo.frame();
+    echo.frame(); superArea.frame();
     // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
     if (!reduced) view.forEachProjectile(drawProjectile);
     drawn.ghosts = dash.draw(clock);
@@ -202,7 +204,7 @@ export function mountDefenceView(
     states.delete(scene);
     for (const o of [under, over, ropeBack, ...dash.images]) o.destroy();
     dash.images.length = 0;
-    echo.destroy();
+    echo.destroy(); superArea.destroy();
     pops.destroy();
   };
   scene.events.on('postupdate', draw);
@@ -215,7 +217,7 @@ export function mountDefenceView(
     if (events.some((e) => e.kind === SimEventKind.roundStarted)) { pops.reset(); pops.publish(); }
     heal.consume(events);
     fx.consume(events);
-    clash(events);
+    clash(events); superArea.consume(events);
     onTick();
   };
 }

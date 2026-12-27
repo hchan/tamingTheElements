@@ -4,7 +4,10 @@ import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import type { CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
+import { JOIN_IN_ID } from '../hud/hud-math';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
+import type { CutBand } from '../hud/cut-numbers';
+import { SUPER_BAND_EVENT } from '../platform/battle-window-events';
 import { VOID_BOSS, type ArcadePick } from './arcade-pick';
 import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, type JoinInState } from './join-in-model';
 
@@ -13,7 +16,7 @@ import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, 
  * the match RESTARTS on the same seed with that player on the AI's side (`local`). No live swap, nothing in src/core.
  */
 export const JOIN_KEY = 'j';
-export const JOIN_IN_ID = 'joinIn';
+export { JOIN_IN_ID };
 
 /**
  * The key that joins: J, unless Player 1 has bound it (the fighting-game layout attacks with J, so every attack would open the
@@ -29,6 +32,9 @@ export const joinKeyFor = (p1: Bindings): string => {
 export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
 /** Top of the prompt in percent of the host: just below the timer band (timer, pips) with a 1 percent gap, so it never overlaps it. */
 export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEIGHT) + 1;
+/** The one-line prompt's rows in logical px (13 px words on the hint plate); the super cut-in band hides it while it covers them. */
+const PROMPT_TOP = (JOIN_IN_TOP_PCT * LOGICAL_HEIGHT) / 100;
+const PROMPT_H = 48;
 
 /**
  * Where the box sits: over the fight it is centred under the timer; on the results page it keeps to the empty left margin (2 to 24
@@ -71,6 +77,14 @@ export function mountJoinIn(
   root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;${PLACE[place]};z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
+  let banded = false;
+  // Only the prompt steps aside: the open hero picker keeps its buttons on screen.
+  const show = (): void => { root.style.visibility = banded && state.phase === 'open' ? 'hidden' : ''; };
+  const onBand = (e: Event): void => {
+    const band = (e as CustomEvent<CutBand | undefined>).detail ?? undefined;
+    banded = band !== undefined && band.top < PROMPT_TOP + PROMPT_H && band.bottom > PROMPT_TOP;
+    show();
+  };
   const render = (): void => {
     const wasPicking = root.querySelector('button') !== null;
     const text = joinInPrompt(state);
@@ -89,6 +103,7 @@ export function mountJoinIn(
       }
     }
     root.replaceChildren(...kids);
+    show();
     if (state.phase === 'picking' && !wasPicking) {
       returnFocus = document.activeElement;
       root.querySelector('button')?.focus();
@@ -113,10 +128,12 @@ export function mountJoinIn(
     step(ev);
   };
   document.addEventListener('keydown', onKey);
+  window.addEventListener(SUPER_BAND_EVENT, onBand);
   host.append(root);
   step({ type: 'fightStart', vsAi: true });
   return () => {
     document.removeEventListener('keydown', onKey);
+    window.removeEventListener(SUPER_BAND_EVENT, onBand);
     root.remove();
     state = joinInStep(state, { type: 'fightEnd' });
   };

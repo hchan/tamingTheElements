@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { MINIONS_ENABLED, NO_MINIONS } from '../../src/core/data/arcade-minions';
+import { MINION_HERO_ROWS, MINIONS_DEFAULT, MINIONS_ENABLED } from '../../src/core/data/arcade-minions';
 import { verifyReplayText } from '../../tools/replay-verify';
 
-// The minion map is every hero on row 1 when the flag is on: proves the flag (not the empty map) is the gate.
+// The minion foundation is live since SIM_VERSION 184, for wispera only (Mote Swarm). `flag.on` maps every hero to row 1, to prove
+// the map is what keeps the other heroes' traps. The file keeps its old name because done ideas cite it.
 const flag = vi.hoisted(() => ({ on: false }));
 vi.mock('../../src/core/data/arcade-minions', async (orig) => {
   const m = await orig<typeof import('../../src/core/data/arcade-minions')>();
@@ -14,22 +15,20 @@ vi.mock('../../src/core/data/arcade-minions', async (orig) => {
 const VERSION_TEXT = readFileSync(new URL('../../src/core/version.ts', import.meta.url), 'utf8');
 const TRAPS = new URL('../fixtures/replays/arcade-traps.replay.json', import.meta.url);
 
-describe('minion foundation stays dark (archon-adept-minion-foundation)', () => {
-  it('ships off with the version unchanged and no hero rows', () => {
-    expect(MINIONS_ENABLED).toBe(false);
-    expect(Object.keys(NO_MINIONS)).toHaveLength(0);
-    // No numbered version-history entry may claim the minion foundation went live (it is an unnumbered, dark entry).
-    const numbered = VERSION_TEXT.split('\n').filter((l) => /^ \* \d+:/.test(l));
-    expect(numbered.length).toBeGreaterThan(0);
-    for (const l of numbered) expect(l, l.slice(0, 60)).not.toMatch(/minion foundation[^.]*\b(go-live|live)\b/i);
+describe('minion foundation is live for wispera only (archon-adept-minion-foundation)', () => {
+  it('ships on with wispera as the only mapped hero, under its own version entry', () => {
+    expect(MINIONS_ENABLED).toBe(true);
+    expect(MINIONS_DEFAULT).toEqual(MINION_HERO_ROWS);
+    expect(Object.keys(MINION_HERO_ROWS)).toEqual(['wispera']);
+    expect(VERSION_TEXT).toMatch(/^ \* 184:.*Mote Swarm/m);
   });
 
-  it('flag off: the arcade-traps golden still verifies', () => {
+  it('the shipped map: the arcade-traps golden (no wispera) still verifies', () => {
     flag.on = false;
     expect(verifyReplayText(readFileSync(TRAPS, 'utf8'))).toMatchObject({ ok: true });
   });
 
-  it('flag on: the same golden diverges (a minion replaces the planted trap)', () => {
+  it('every hero mapped: the same golden diverges (a minion replaces the planted trap)', () => {
     flag.on = true;
     try {
       expect(verifyReplayText(readFileSync(TRAPS, 'utf8')).ok).toBe(false);

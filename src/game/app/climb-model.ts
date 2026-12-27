@@ -12,6 +12,14 @@ export function climbTier(rung: number): ClimbTier {
   return rung <= 6 ? 'easy' : rung <= 14 ? 'normal' : 'hard';
 }
 
+/**
+ * Rungs where the player gets the Versus "You up" handicap: the first two Normal ones, as World Tour does on its first Normal
+ * stage. Without it the step from rung 6 was far the biggest on the Ladder (idea ladder-rung7-step-1227).
+ */
+export function climbYouUp(rung: number): boolean {
+  return rung === 7 || rung === 8;
+}
+
 /** Lowest rung a loss can drop to, per tier: easy 1, normal 7, hard 15 (the first rung of each tier). */
 export function climbFloor(rung: number): number {
   return rung <= 6 ? 1 : rung <= 14 ? 7 : 15;

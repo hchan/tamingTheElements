@@ -36,13 +36,13 @@ This section describes the game as shipped; the rest of the file is the design r
 
 ## Facts the design rests on (before magic, when it was designed)
 
-- SIM_VERSION is 183 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live 182 to the Guard feint go-live and 183 to the partner assist go-live).
+- SIM_VERSION is 184 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live 182 to the Guard feint go-live 183 to the partner assist go-live and 184 to the Mote Swarm go-live).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.
 - Related ideas: `archon-freeze-heal-remove.md` (freeze rider dark behind `FREEZE_RIDER_ENABLED`, ally heal shipped
   as support-bench-heal, remove parked on minion kind 6 go-live), `archon-adept-minion-foundation.md` (minion kind 6
-  dark, `MINIONS_ENABLED = false`).
+  live since SIM_VERSION 184, `MINIONS_ENABLED = true`).
 - Template for a per-team integer resource: Arcade `weatherCharge` (0..1000 per mille, integer adds, spent to 0,
   reset each round; DETERMINISM.md "Weather").
 - Today's spell pacing (all free, cooldown only): Cleanse `CLEANSE_COOLDOWN_TICKS` 500 per character (`cleanseReadyAt`);
@@ -51,9 +51,9 @@ This section describes the game as shipped; the rest of the file is the design r
   (`ArcadeT.supportReadyAt`, heal 400). Water's elemental is a second Cleanse; void heroes have no elemental.
 - The hyper meter's only non-super spenders are snapback (`SNAPBACK_COST`, 1 bar) and counter swap (2 bars), both
   tag-team moves (`systems/arcade/snapback.ts`, `swapSystem` in `systems/swap.ts`).
-- SimFlags today (13, see `DEFAULT_SIM_FLAGS` in `src/core/flags.ts`): experimentalSpawnCurve, experimentalPathing,
-  elementalAdvantage, testerCapture, rulesetArcade, walkAboveActionBar, walkSwapInPlace, withCrowdControl, withOverTime,
-  withSummons, withWeather, xTrainingHitStun, yAssist (far under the 16-bit cap). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
+- SimFlags today (15, see `DEFAULT_SIM_FLAGS` in `src/core/flags.ts`): experimentalSpawnCurve, experimentalPathing,
+  elementalAdvantage, testerCapture, rulesetArcade, walkAboveActionBar, walkSwapInPlace, withCrowdControl, withMagic, withOverTime,
+  withSummons, withWeather, xTrainingHitStun, yAssist, zSuperComboCap (the cap is 16 bits). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;
   balance in `tools/sim/run-match-sim.ts`.
 - File sizes: `src/core/sim/view.ts` under 600 lines (already over 500), `src/core/agents/observation.ts` under 600 lines (already over 500: add reads

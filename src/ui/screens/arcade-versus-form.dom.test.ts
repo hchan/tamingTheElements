@@ -113,6 +113,13 @@ describe('arcadePickView (DOM)', () => {
     expect((document.getElementById(ARCADE_STAGE_HINT_ID)?.textContent ?? 'x'.repeat(99)).length).toBeLessThanOrEqual(40);
   });
 
+  it('says which choice the arena hint is about, since it sits away from the Arena row', () => {
+    mount();
+    const text = document.getElementById(ARCADE_STAGE_HINT_ID)?.textContent ?? '';
+    expect(text).toMatch(/arena/i);
+    expect(text).not.toMatch(/\bhere\b/i);
+  });
+
   it('keeps the team hint short enough to sit clear of the Fight bar at 1280x720 (idea-b67)', () => {
     mount();
     change(sel('arcadeSize'), '2');

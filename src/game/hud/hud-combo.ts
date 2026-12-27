@@ -9,7 +9,7 @@ import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
-import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
+import { JOIN_IN_ID, hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
 import type { HudNumbers } from './hud-numbers';
 import { benchChipCeil, coveredBy, comboProbeEntry, textBox } from './hud-combo-probe';
 import { chipSize, tagPill } from './slim-hud';
@@ -198,7 +198,7 @@ export class HudCombo {
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
   }
 
-  /** The HUD furniture an anchored counter stays under, in `ceilRects`: status chips, name/life labels, SUPER labels, bench chips and the tag pill. */
+  /** The HUD furniture an anchored counter stays under, in `ceilRects`: status chips, name/life labels, SUPER labels, bench chips, the tag pill and the join-in prompt. */
   buildCeil(): void {
     let n = 0;
     const add = (x: number, y: number, w: number, h: number): void => {
@@ -225,7 +225,17 @@ export class HudCombo {
         add(pill.x, pill.wordY - 6, pill.w, chipSize());
       }
     }
+    this.addPrompt(add);
     this.ceilCount = n;
+  }
+
+  /** The DOM "Press to join in" prompt in HUD px, while it shows (it is hidden under the super cut-in band). */
+  private addPrompt(add: (x: number, y: number, w: number, h: number) => void): void {
+    const prompt = typeof document === 'undefined' ? null : document.getElementById(JOIN_IN_ID);
+    if (!prompt || prompt.style.visibility === 'hidden') return;
+    const { hudLeft, hudTop, k } = hudOnPage(this.scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(this.scene), viewHeight(this.scene));
+    const r = prompt.getBoundingClientRect();
+    add((r.left - hudLeft) / k, (r.top - hudTop) / k, r.width / k, r.height / k);
   }
 
   /** Test probe: one entry per visible combo counter with its placement, the lane, ceiling and obstacles, in Hud px (and `css` in page px). */
