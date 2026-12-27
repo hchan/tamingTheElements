@@ -1872,7 +1872,7 @@ With `DELAYED_HYPER_ENABLED`, the delayed hyper chained from the bench hero (a h
 - **Remaining.** No action bar slot and no in-fight key hint names G yet (the HUD chip and Help do); local two-player and
   online have no assist.
 
-### 2.31b Variable assist (design; idea `mvc-variable-assist`; plan in `ideas/brainstorm/mvc-assist-sim-chain.md`)
+### 2.31b Variable assist (design; idea `mvc-variable-assist`; plan in `ideas/done/mvc-assist-sim-chain.md`)
 
 The variant layer on top of the 2.31 call (live with it, flag yAssist). All numbers are ESTIMATES. Arcade 2v2/3v3 only; Classic and 1v1 are unchanged.
 

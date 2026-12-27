@@ -8,7 +8,7 @@ priority: medium
 
 # Stepped 2v2 match test for AI assist calls
 
-Parent: [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md).
+Parent: [mvc-assist-sim-chain](mvc-assist-sim-chain.md).
 
 Add src/core/agents/scripted-ai/arcade-assist-call-match.test.ts: a stepped 2v2 Arcade match with `yAssist` on and `ArcadeTactics` built with `assistCallOn: true`. Assert the AI emits `assistCalled` at least once over a bounded number of ticks, and never with the knob off. Modelled on arcade-chime-match.test.ts. Test only: no src/core source, golden, baseline or SIM_VERSION change.
 

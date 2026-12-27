@@ -8,7 +8,7 @@ priority: medium
 
 # Assist call audio cue
 
-Parent: [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md).
+Parent: [mvc-assist-sim-chain](mvc-assist-sim-chain.md).
 
 Give the `assistCalled` sim event an audible cue in `src/game/audio/arcade-cues.ts`: reuse the swap-like whoosh (`dash` synth), remove `assistCalled` from the `SILENT` map. Only `assistCalled` becomes audible; it stays dark in practice because the event fires only under the `yAssist` knob.
 
