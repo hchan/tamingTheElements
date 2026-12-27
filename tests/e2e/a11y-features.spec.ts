@@ -117,7 +117,8 @@ test.describe('key rebinding', () => {
   test('rebind, detect a conflict, persist, reach the battle, then reset', async ({ page }) => {
     await seedViaGameMaster(page, fixture('v0-ch3'));
     await goToHash(page, '#keyBindings');
-    const status = page.getByRole('status').filter({ hasText: /\S/ });
+    // The rebind message only: a key on G also shows the Assist note, which is a second status (key-bindings.dom.test.ts).
+    const status = page.locator('.menuStatus[role="status"]');
 
     // A free key rebinds the Tag 2 action and is saved.
     await page.locator('#bind-slot4-0').click();
