@@ -48,6 +48,8 @@ export const CONNECTING_TEXT = 'Connecting...';
 export const MATCHED_TEXT = 'Opponent found. Choose your heroes, then press Ready.';
 export const WAITING_PICK_TEXT = 'Waiting for your opponent to choose...';
 export const CHECKING_TEXT = 'Checking that both games match...';
+/** The pick screen has waited a long time (online-pick-wait.ts). */
+export const PICK_SILENT_TEXT = 'Still waiting. Your opponent may have gone. Wait, or find a new one.';
 export const UPDATE_TEXT = 'Update needed, reload the page.';
 export const BUSY_TEXT = 'The online service is busy. Try again in a minute.';
 export const GENERIC_TEXT = 'Something went wrong online. Try again.';

@@ -26,6 +26,12 @@ export interface ReplayStore {
   list(): Promise<ReplayEntry[]>;
 }
 
+/** What the replay list, the viewer and Training read; a record without it (damaged storage) is left out, not crashed on. */
+function isStored(v: unknown): v is StoredReplay {
+  const r = v as { savedAt?: unknown; replay?: { header?: unknown; inputs?: unknown } | null } | null | undefined;
+  return Number.isFinite(r?.savedAt) && typeof r?.replay?.header === 'object' && r.replay.header !== null && Array.isArray(r.replay.inputs);
+}
+
 type Db = ReturnType<typeof openDB<ReplayDb>>;
 
 /**
@@ -82,7 +88,7 @@ export function createReplayStore(now: () => number, max: number = MAX_REPLAYS, 
       const out: ReplayEntry[] = [];
       for (const id of keys) {
         const v = await d.get('replays', id);
-        if (v) out.push({ id, ...v });
+        if (isStored(v)) out.push({ id, ...v });
       }
       return out.reverse();
     },

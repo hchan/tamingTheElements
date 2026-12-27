@@ -17,6 +17,15 @@ export function statusEl<K extends keyof HTMLElementTagNameMap>(tag: K, classNam
   return node;
 }
 
+/** How long a live region stays empty before it is filled. */
+const ANNOUNCE_DELAY_MS = 100;
+
+/** A screen reader reads a live region's changes, not what it arrives with: empty it now, fill it a moment later. */
+export function announceLater(node: HTMLElement, text: string): void {
+  node.textContent = '';
+  setTimeout(() => { node.textContent = text; }, ANNOUNCE_DELAY_MS);
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Create an SVG element with attributes and optional text (textContent, never innerHTML). */

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
 import { OPPONENT_QUOTES } from './win-quotes';
 import {
@@ -55,9 +55,23 @@ describe('results screens in the DOM', () => {
     s.unmount();
   });
 
+  it('puts the banner in the page empty and fills it later, so a screen reader reads it out', () => {
+    vi.useFakeTimers();
+    setPendingResult({ report: win, chapter: 1, objectivesMet: true });
+    const banner = mount(victoryScreen()).querySelector(`.${RESULT_BANNER_CLASS}`);
+    expect(banner?.getAttribute('role')).toBe('status');
+    expect(banner?.textContent).toBe('');
+    vi.runAllTimers();
+    expect(banner?.textContent).toContain('the Snag ability is unlocked');
+    vi.useRealTimers();
+  });
+
   it('victory renders the pending match, capped-XP note, capture and chapter banner', () => {
+    vi.useFakeTimers();
     setPendingResult({ report: win, chapter: 1, objectivesMet: true });
     const h = mount(victoryScreen());
+    vi.runAllTimers();
+    vi.useRealTimers();
     expect(h.querySelector('h1')?.textContent).toBe('Victory!');
     expect(h.querySelector('h1')?.className).toContain('victory');
     expect(h.querySelector<HTMLElement>('.resultAvatar')?.dataset['character']).toBe('Fiara');
