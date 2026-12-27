@@ -1,6 +1,6 @@
 import { type CharacterId } from '@core/index';
 import { el, statusEl } from '../dom';
-import { faceUrl } from './hero-panel';
+import { portraitUrl } from './hero-panel';
 import { resultBackdrop } from './select-backdrop';
 import '../styles/match-end.css';
 import '../styles/match-end-backdrop.css';
@@ -17,9 +17,9 @@ export interface ResultsViewOptions {
   readonly summary: string;
   readonly onRematch: () => void;
   readonly onChange: () => void;
-  /** The hero shown large (portrait and name): the winner, or the player's own hero on a loss or draw. */
+  /** The first hero (portrait and name): the winner, or the player's own hero on a loss or draw. */
   readonly winner?: { readonly id: CharacterId; readonly name: string };
-  /** The other side's hero, shown smaller beside the first (equal size on a draw). */
+  /** The other side's hero, beside the first. The winner of the two is shown large and the loser small; equal on a draw. */
   readonly opponent?: { readonly id: CharacterId; readonly name: string };
   /** Styles the result word; defaults to the neutral look. */
   readonly tone?: 'win' | 'loss' | 'draw';
@@ -40,12 +40,21 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
     const c = el('div', `matchEndCard ${cls}`);
     const face = el('span', 'heroFace matchEndFace');
     face.setAttribute('aria-hidden', 'true');
-    face.style.backgroundImage = faceUrl(h.id);
+    face.style.backgroundImage = portraitUrl(h.id);
     c.append(face, el('p', 'matchEndName', h.name));
     return c;
   };
-  if (o.winner) hero.append(card(o.winner, 'matchEndMain'));
-  if (o.opponent) hero.append(card(o.opponent, o.tone === 'draw' ? 'matchEndMain' : 'matchEndSide'));
+  // Main/Side say whose card it is (the result art is swapped by them); data-result says who won, which sets the size.
+  // On a loss the first card is the player's own hero, so the other one won. A draw has neither.
+  const [first, second] = o.tone === 'draw' ? [] : o.tone === 'loss' ? ['beaten', 'victor'] : ['victor', 'beaten'];
+  const add = (h: ResultsViewOptions['winner'], cls: string, result: string | undefined): void => {
+    if (!h) return;
+    const c = card(h, cls);
+    if (result) c.dataset['result'] = result;
+    hero.append(c);
+  };
+  add(o.winner, 'matchEndMain', first);
+  add(o.opponent, o.tone === 'draw' ? 'matchEndMain' : 'matchEndSide', second);
   if (o.tone) page.dataset['tone'] = o.tone;
   const stats = el('ul', 'matchEndStats');
   stats.setAttribute('aria-label', 'Match stats');
