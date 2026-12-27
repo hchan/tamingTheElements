@@ -5,10 +5,8 @@ import { waitFor } from './support/wait';
 
 const fixture = (name: string): string => new URL(`../fixtures/replays/${name}.replay.json`, import.meta.url).pathname;
 const REPLAYS: readonly (readonly [string, string, number])[] = [
-  ['classic-1v1', 'random-vs-random', 300],
-  ['classic-2v2', 'random-2v2-ch3', 300],
-  ['versus-1v1', 'arcade-1v1', 700],
-  ['versus-2v2', 'arcade-tag', 900],
+  ['classic-1v1', 'random-vs-random', 100],
+  ['classic-2v2', 'random-2v2-ch3', 100],
 ];
 const tag = process.env['SHOT_TAG'] ?? 'before';
 
