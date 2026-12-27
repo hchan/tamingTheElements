@@ -133,8 +133,22 @@ function lay(scene: Phaser.Scene, sprite: Sprite, key: string, a: SuperArea, at:
   return s;
 }
 
+const corner = (dir: number, first: number, second: number): number => (dir === first || dir === second ? HEAD_ALPHA : 1);
+
+/** Cuts `at` into the `len` px at the caster's end (`head`, its start when `atStart`) and the `rest`, writing into both. */
+function split(at: Box, across: boolean, atStart: boolean, len: number, head: Box, rest: Box): void {
+  head.x = across && !atStart ? at.x + at.w - len : at.x;
+  head.y = !across && !atStart ? at.y + at.h - len : at.y;
+  head.w = across ? len : at.w;
+  head.h = across ? at.h : len;
+  rest.x = across && atStart ? at.x + len : at.x;
+  rest.y = !across && atStart ? at.y + len : at.y;
+  rest.w = across ? at.w - len : at.w;
+  rest.h = across ? at.h : at.h - len;
+}
+
 /** A beam: the stream and its wisps run away from the caster, fading in over the first `HEAD` px. */
-function beam(scene: Phaser.Scene, slot: Slot, a: SuperArea, at: Box, keys: readonly [string, string], t: number, rest: Box, head: Box): void {
+function beam(scene: Phaser.Scene, slot: Slot, a: SuperArea, at: Box, stream: string, bright: string, t: number, rest: Box, head: Box): void {
   const across = a.dir === 0 || a.dir === 4;
   const k = (across ? a.h : a.w) / STRIP_WIDE;
   const len = Math.min(HEAD, (across ? at.w : at.h) / 2);
@@ -142,16 +156,14 @@ function beam(scene: Phaser.Scene, slot: Slot, a: SuperArea, at: Box, keys: read
   const atStart = a.dir === 0 || a.dir === 6;
   // Paint moves away from the caster: a falling tile position moves it toward +x or +y.
   const sign = atStart ? -1 : 1;
-  Object.assign(head, at, across ? { w: len, x: atStart ? at.x : at.x + at.w - len } : { h: len, y: atStart ? at.y : at.y + at.h - len });
-  Object.assign(rest, at, across ? { w: at.w - len, x: atStart ? at.x + len : at.x } : { h: at.h - len, y: atStart ? at.y + len : at.y });
+  split(at, across, atStart, len, head, rest);
   const run = (sign * t * BEAM_SPEED) / k;
   const fast = (sign * t * WISP_SPEED) / k;
-  slot.head = lay(scene, slot.head, keys[0], a, head, k, k, across ? run : 0, across ? 0 : run);
+  slot.head = lay(scene, slot.head, stream, a, head, k, k, across ? run : 0, across ? 0 : run);
   // Corners top-left, top-right, bottom-left, bottom-right: the two at the caster's end fade out.
-  const corner = (first: number, second: number): number => (a.dir === first || a.dir === second ? HEAD_ALPHA : 1);
-  slot.head.setAlpha(corner(0, 6), corner(4, 6), corner(0, 2), corner(4, 2));
-  slot.body = lay(scene, slot.body, keys[0], a, rest, k, k, across ? run : 0, across ? 0 : run);
-  slot.wisp = lay(scene, slot.wisp, keys[1], a, rest, k, k, across ? fast : 200, across ? 200 : fast);
+  slot.head.setAlpha(corner(a.dir, 0, 6), corner(a.dir, 4, 6), corner(a.dir, 0, 2), corner(a.dir, 4, 2));
+  slot.body = lay(scene, slot.body, stream, a, rest, k, k, across ? run : 0, across ? 0 : run);
+  slot.wisp = lay(scene, slot.wisp, bright, a, rest, k, k, across ? fast : 200, across ? 200 : fast);
 }
 
 function hide(slot: Slot): void {
@@ -166,7 +178,7 @@ function paint(scene: Phaser.Scene, art: SuperAreaArt, slot: Slot, a: SuperArea,
     const body = art.texture('beam', a.element, a.dir, 0);
     const wisp = art.texture('wisp', a.element, a.dir, 0);
     if (body === undefined || wisp === undefined) return false;
-    beam(scene, slot, a, at, [body, wisp], t, rest, head);
+    beam(scene, slot, a, at, body, wisp, t, rest, head);
     return true;
   }
   const kind = a.shape === SuperShape.vortex ? 'vortex' : a.shape === SuperShape.quake ? 'quake' : 'tide';
