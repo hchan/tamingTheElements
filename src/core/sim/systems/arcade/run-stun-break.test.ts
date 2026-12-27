@@ -9,7 +9,8 @@ import { EventSink, SimEventKind, type SimEvent } from '../../events';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
 import { createSnapshotBuf, restore, snapshot } from '../../snapshot';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag } from '../../state';
+import { createRenderView } from '../../view';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, EntityFlag } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { applyTimedStatus, StatusId } from '../status';
@@ -64,6 +65,9 @@ function hitP1(world: SimWorld): void {
   }
   throw new Error('P2 never hit P1');
 }
+
+/** The view's read-out for `id`. */
+const ready = (w: SimWorld, id = 0): boolean | undefined => createRenderView(w).arcade()?.runBreakReady(id);
 
 /** What a refused press must leave alone. */
 const runState = (w: SimWorld): number[] => [at(w, ArcadeE.stunUntil), at(w, ArcadeE.runUntil), at(w, ArcadeE.runReadyAt)];
@@ -140,6 +144,7 @@ describe('run breaks a stun', () => {
     while (isFrozen(world.state)) step(world, [0, 0]);
     expect(world.state.arcade[T(1, ArcadeT.superState)]).not.toBe(0);
     stun(world);
+    expect(ready(world)).toBe(false);
     const evs = step(world, [R, 0]);
     expect(ofKind(evs, SimEventKind.runStarted)).toHaveLength(0);
     expect(at(world, ArcadeE.runUntil)).toBe(0);
@@ -148,6 +153,7 @@ describe('run breaks a stun', () => {
     // Control: the same press breaks once no Super runs.
     world.state.arcade[T(1, ArcadeT.superState)] = 0;
     step(world, [0, 0]);
+    expect(ready(world)).toBe(true);
     expect(ofKind(step(world, [R, 0]), SimEventKind.runStarted)).toHaveLength(1);
   });
 
@@ -170,11 +176,13 @@ describe('run breaks a stun', () => {
         const before = runState(world);
         const buf = createSnapshotBuf(s);
         snapshot(s, buf);
+        expect(ready(world)).toBe(false);
         expect(ofKind(step(world, [R, 0]), SimEventKind.runStarted)).toHaveLength(0);
         expect(runState(world)).toEqual(before);
         // Control: only the raised cooldown refuses it.
         restore(s, buf);
         s.arcade[E(ArcadeE.runReadyAt)] = 0;
+        expect(ready(world)).toBe(true);
         expect(ofKind(step(world, [R, 0]), SimEventKind.runStarted)).toHaveLength(1);
         restore(s, buf);
       }
@@ -243,5 +251,62 @@ describe('after a break', () => {
   it('the observation offers the break to the AI only with the flag', () => {
     expect(createObservationView(duel(), 0).arcade?.runBreak).toBe(true);
     expect(createObservationView(duel({ flags: { experimentalRunStunBreak: false } }), 0).arcade?.runBreak).toBeUndefined();
+  });
+});
+
+describe('the view\'s runBreakReady against the Run press', () => {
+  interface Case {
+    readonly block?: (w: SimWorld) => void;
+    readonly stunned?: boolean;
+    /** Held before the read and with the press. */
+    readonly held?: Command;
+    readonly flags?: Partial<SimFlags>;
+  }
+  const flag = (id: number, bits: number) => (w: SimWorld): void => { w.state.flags[id] = (w.state.flags[id] ?? 0) | bits; };
+  const until = (f: number, ticks = 100) => (w: SimWorld): void => { w.state.arcade[E(f)] = now(w.state) + ticks; };
+  const KO = EntityFlag.dead | EntityFlag.benched;
+  const CASES: readonly (readonly [string, boolean, Case])[] = [
+    ['stunned with Run ready', true, {}],
+    ['the flag is off', false, { flags: { experimentalRunStunBreak: false } }],
+    ['not stunned (the press is a plain run)', false, { stunned: false }],
+    ['there is no foe', false, { block: flag(1, KO) }],
+    ['Run is on cooldown', false, { block: until(ArcadeE.runReadyAt) }],
+    ['rooted', false, { block: until(ArcadeE.rootUntil) }],
+    ['held by crowd control', false, { block: (w) => applyTimedStatus(w, 0, StatusId.dazed, 1, 30, 0), flags: { withCrowdControl: true } }],
+    ['guarding', false, { held: Cmd.guard }],
+    ['block-stunned', false, { block: until(ArcadeE.blockUntil) }],
+    ['already running', false, { block: until(ArcadeE.runUntil) }],
+    ['dead', false, { block: flag(0, KO) }],
+    ['in its own attack', false, { block: flag(0, EntityFlag.frozen) }],
+    ['recovering from a dash', false, { block: until(ArcadeE.dashUntil, 0) }],
+    ['charging', false, { block: until(ArcadeE.chargeUntil) }],
+    ['in a support cast', false, { block: until(ArcadeE.supportCastUntil) }],
+    ['outside the fight phase', false, { block: (w) => { w.state.arcade[ARCADE_WORLD_BASE + ArcadeW.phase] = 0; } }],
+  ];
+  it.each(CASES)('%s: %s', (_name, breaks, c) => {
+    const world = duel({ flags: c.flags ?? {} });
+    const held = c.held ?? 0;
+    step(world, [held, 0]);
+    if (c.stunned !== false) stun(world);
+    c.block?.(world);
+    const stunned = at(world, ArcadeE.stunUntil) > now(world.state);
+    const before = hash(world.state);
+    expect(ready(world)).toBe(breaks);
+    expect(hash(world.state)).toBe(before); // a read writes nothing and draws nothing
+    const started = ofKind(step(world, [held | R, 0]), SimEventKind.runStarted).length > 0;
+    expect(stunned && started).toBe(breaks);
+  });
+
+  it('is already true in the hit-stop after a real hit', () => {
+    const world = duel({ p2: 'brazgor', foeX: 520 });
+    hitP1(world);
+    expect(isFrozen(world.state)).toBe(true);
+    expect(ready(world)).toBe(true);
+  });
+
+  it('is false for a hero that is not stunned, and for no hero', () => {
+    const world = duel();
+    stun(world);
+    expect([ready(world, -1), ready(world, 1), ready(world, 7)]).toEqual([false, false, false]);
   });
 });
