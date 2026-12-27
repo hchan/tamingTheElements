@@ -9,12 +9,12 @@ import { createMatch } from '../../match';
 import { ARCADE_WORLD_BASE, ArcadeW } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
-import { LUMINANCE_SIM_ON, stepLuminance } from './luminance';
+import { LUMINANCE_SIM_ON, luminanceStartPhase, stepLuminance } from './luminance';
 import { skipIntro } from './round-testkit';
 
-function duel(arcade: boolean): SimWorld {
+function duel(arcade: boolean, seed = 7): SimWorld {
   const w = createMatch({
-    simVersion: 151, seed: 7, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: arcade }, chapter: 1, difficulty: 1,
+    simVersion: 151, seed, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: arcade }, chapter: 1, difficulty: 1,
     p1: [{ character: characterId('fiara'), xp: 1 }],
     p2: [{ character: characterId('pax'), xp: 1 }],
   });
@@ -40,10 +40,15 @@ describe('stepLuminance (dark)', () => {
     expect(LUMINANCE_SIM_ON).toBe(false);
   });
 
-  it('enabled: one event per phase, 8 per 6000 game ticks, in phase order', () => {
-    const got = phaseEvents(duel(true), LUMINANCE_CYCLE_TICKS);
-    expect(got).toHaveLength(LUMINANCE_PHASES.length);
-    expect(got).toEqual(LUMINANCE_PHASES.map((_, i) => i));
+  it('enabled: one event per phase, 8 per 6000 game ticks, in phase order from the start of the match seed', () => {
+    const starts = new Set<number>();
+    for (const seed of [7, 8]) {
+      const start = luminanceStartPhase(seed);
+      starts.add(start);
+      const got = phaseEvents(duel(true, seed), LUMINANCE_CYCLE_TICKS);
+      expect(got).toEqual(LUMINANCE_PHASES.map((_, i) => (start + i) % LUMINANCE_PHASES.length));
+    }
+    expect(starts.size).toBe(2);
   });
 
   it('enabled: nothing while the clock is held', () => {
