@@ -259,7 +259,7 @@ describe('Elemental and Trap casts', () => {
 });
 
 describe('Run casts', () => {
-  const runView = (id: number, run: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number }) =>
+  const runView = (id: number, run: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number; activeTicks?: number }) =>
     asView({
       actionBar: () => ({ abilities: [], run }),
       arcade: () => ({ weather: 0, weatherLeft: 0, weatherCharge: [0, 0], active: () => id, dashIn: () => 0, guarding: () => false, superJump: () => false }),
@@ -271,6 +271,11 @@ describe('Run casts', () => {
       startup: 0, active: RUN_TICKS, recovery: 400, startupKnown: false, label: 'Run Away', team: 0,
     });
     expect(t.poll(runView(3, { away: true, readyTick: 650, cooldownTicks: 400, activeUntil: 250 }))).toBeUndefined();
+  });
+  it('reads the run length the match reports (the speed boost is shorter than RUN_TICKS)', () => {
+    const t = new LastCastTracker();
+    t.poll(runView(3, { away: true, readyTick: 0, cooldownTicks: 250, activeUntil: 0, activeTicks: 150 }));
+    expect(t.poll(runView(3, { away: true, readyTick: 400, cooldownTicks: 250, activeUntil: 150, activeTicks: 150 }))).toMatchObject({ active: 150, recovery: 250 });
   });
   it('labels a melee hero run as Run Towards and ignores the run ending', () => {
     const t = new LastCastTracker();

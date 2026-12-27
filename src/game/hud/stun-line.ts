@@ -11,5 +11,6 @@ export function stunLine(bar: ArcadeBar | undefined, hasTag = true): string | un
   if (!tagStun && bar.runBlock !== 'stunned') return bar.runBlock === 'rooted' ? "Rooted: can't run" : undefined;
   const ticks = bar.stunTicks ?? 0;
   const secs = Number.isFinite(ticks) && ticks > 0 ? ` ${stunSecs(ticks)}` : '';
+  if (bar.runBreak === true) return tagStun ? `Stunned${secs}: tag locked, Run breaks free` : `Stunned${secs}: Run breaks free`;
   return tagStun ? `Stunned${secs}: tag and actions locked` : `Stunned${secs}: actions locked`;
 }
