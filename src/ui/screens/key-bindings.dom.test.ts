@@ -11,7 +11,7 @@ import {
 } from '../../game/platform/input/bindings';
 import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
-import { NOT_SAVED_NOTE, PRESET_STATUS, RESET_STATUS, keyBindingsScreen } from './key-bindings';
+import { ASSIST_G_NOTE, NOT_SAVED_NOTE, PRESET_STATUS, RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 import { fakeStore } from './settings-kit';
 
@@ -384,5 +384,20 @@ describe('key and gamepad capture are exclusive', () => {
     btn('bind-dash-0').click();
     btn('resetPadBindings').click();
     expect(capturing('bind-dash-0')).toBe(false);
+  });
+});
+
+describe('keyBindingsScreen: G and the Assist call', () => {
+  it('says G no longer calls the partner only while an action holds G', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    expect(root.textContent).not.toContain(ASSIST_G_NOTE);
+    btn('bind-dash-0').click();
+    press('KeyG');
+    const note = [...root.querySelectorAll('[role="status"]')].find((n) => n.textContent === ASSIST_G_NOTE);
+    expect(note?.className).toBe('settingsNote');
+    btn('resetBindings').click();
+    expect(note?.textContent).toBe('');
+    expect(note?.className).toBe('');
   });
 });

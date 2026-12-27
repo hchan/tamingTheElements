@@ -1,3 +1,4 @@
+import { MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/index';
 import type { SlotKind } from '../hud/action-bar';
 import { signatureTrapName } from '../hud/kit-names';
 import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
@@ -96,13 +97,17 @@ export function abilityPrompt(b: Bindings): string {
 /** The lessons with their key-bearing text built from `b`. */
 export const tutorialSteps = (b: Bindings): readonly TutorialStep[] => TUTORIAL_STEPS_BASE.map((s) => (s.id === 'ability' ? { ...s, prompt: abilityPrompt(b) } : s));
 
+const CLEANSE_ORBS = MAGIC_SPELLS[MagicSpell.Cleanse].cost / MAGIC_ORB;
+/** Practice fights run with magic when it is on (tutorial-setup.ts goes through the normal match setup). */
+const CLEANSE_PRICE = MAGIC_ENABLED ? ` It costs ${String(CLEANSE_ORBS)} ${CLEANSE_ORBS === 1 ? 'orb' : 'orbs'}.` : '';
+
 const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button. Stages have hazards too: here, step out of a lane marked LAVA.', target: { kind: 'ability', which: 'secondary' } },
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: { kind: 'trap' } },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
   { id: 'weather', scene: 'fire', title: 'Lesson 5: Weather', prompt: 'Casting attacks fills the Weather bar. Move close to the foe and keep casting: from far away your shots grow and knock it out before the bar is full. When the Weather slot lights up, press it: the sky changes for a while and favours one element.', target: { kind: 'weather' } },
-  { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: 'Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown. Press the highlighted Cleanse slot.', target: { kind: 'cleanse' } },
+  { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: `Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown.${CLEANSE_PRICE} Press the highlighted Cleanse slot.`, target: { kind: 'cleanse' } },
   { id: 'guard', scene: 'fire', title: 'Lesson 7: Guard', prompt: 'Guard cuts the damage you take while it is held, and the bar drains as it takes hits. Hold the highlighted Guard slot.', target: { kind: 'guard' } },
   { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: patchFirePrompt(FIRE_BURN_VIEW_ENABLED), target: null },
   { id: 'patchWater', scene: 'water', title: 'Lesson 9: Water patch', prompt: 'On a water stage, a water hero standing on a patch heals a little every second, and any burning goes out. Walk onto a patch.', target: null },

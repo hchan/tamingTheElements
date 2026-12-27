@@ -171,7 +171,7 @@ describe('help gamepad rows (more)', () => {
     expect(titles(false)).not.toContain('Magic');
     const magic = controlSections(DEFAULT_BINDINGS, false, true).find((x) => x.title === 'Magic');
     expect(magic?.rows.map((r) => r.action)).toEqual(['Magic orbs', 'Freeze', 'Ember', 'Gale', 'Stoneskin', 'Cleanse', 'Partner Cleanse', 'Bench Heal']);
-    expect(magic?.rows[0]?.keys).toBe('Spells cost magic orbs. Orbs refill slowly during a fight.');
+    expect(magic?.rows[0]?.keys).toBe('Spells cost magic orbs. Your team holds up to 3, starts each round with 1 and gains 1 every 10 s.');
     expect(JSON.stringify(MAGIC_ROWS)).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });

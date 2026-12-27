@@ -1,10 +1,14 @@
 // AI-knob override for the balance tools (`pnpm sim:match`, `pnpm balance:compare`): set TTE_AI_KNOBS to a comma list of
-// knob names (`assist`, `hyperChain`) to turn on dark Arcade AI knobs the tool's ScriptedAI leaves at their defaults, so a flag that
+// knob names (AI_KNOB_NAMES) to turn on dark Arcade AI knobs the tool's ScriptedAI leaves at their defaults, so a flag that
 // needs the AI to use it can be measured (`assist` ships on since SIM_VERSION 183, so naming it changes nothing). Absent or blank means no change
-// (outputs stay byte-identical). Parsed like tools/sim/sim-flag-override.ts.
+// (outputs stay byte-identical). `buffWalk`, `wallReach`, `snagRoom` and `rockRoom` are the four rules against standing still
+// (idea computer-opponent-stands-still-1227); `runMatch` applies them. Parsed like tools/sim/sim-flag-override.ts.
+import type { StandStillFixes } from '../../src/core/agents/scripted-ai/arcade-stand-still';
+
 export const AI_KNOBS_ENV = 'TTE_AI_KNOBS';
 
-export const AI_KNOB_NAMES = ['assist', 'hyperChain'] as const;
+const STAND_STILL_KNOBS = ['buffWalk', 'wallReach', 'snagRoom', 'rockRoom'] as const satisfies readonly (keyof StandStillFixes)[];
+export const AI_KNOB_NAMES = ['assist', 'hyperChain', ...STAND_STILL_KNOBS] as const;
 export type AiKnobName = (typeof AI_KNOB_NAMES)[number];
 
 /** The knob names in the list (duplicates and unknown names throw); an empty list when raw is absent or blank. */
@@ -27,6 +31,12 @@ export function assistCallOverride(raw: string | undefined = process.env[AI_KNOB
 /** Whether the chain knob (partner's super after its own) is forced on; false when there is no override. */
 export function hyperChainOverride(raw: string | undefined = process.env[AI_KNOBS_ENV]): boolean {
   return parseAiKnobOverride(raw).includes('hyperChain');
+}
+
+/** The rules against standing still that are forced on (for `overrideStandStillFixes`); empty, so the shipped values, without an override. */
+export function standStillOverride(raw: string | undefined = process.env[AI_KNOBS_ENV]): Partial<StandStillFixes> {
+  const names = parseAiKnobOverride(raw);
+  return Object.fromEntries(STAND_STILL_KNOBS.filter((k) => names.includes(k)).map((k) => [k, true]));
 }
 
 /** The override as a normalized comma list, or undefined when there is none: what reports record and print. */

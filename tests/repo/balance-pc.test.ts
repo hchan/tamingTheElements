@@ -38,6 +38,7 @@ describe('balance:pc', () => {
     const c = buildBalanceCommand(['--ruleset', 'arcade'], 'r.json', { TTE_AI_KNOBS: ' hyperChain ', TTE_SIM_FLAGS: 'withMagic', HOME: '/x' });
     expect(c).toMatch(/^env [^;]*TTE_SIM_FLAGS='?withMagic=1'? TTE_AI_KNOBS='?hyperChain'? corepack /);
     expect(c).not.toContain('HOME');
+    expect(buildBalanceCommand([], 'r.json', { TTE_SIM_FLAGS: 'zSuperComboCap' })).toMatch(/TTE_SIM_FLAGS='?zSuperComboCap=1'?/);
     expect(buildBalanceCommand([], 'r.json', { TTE_AI_KNOBS: ' ', TTE_SIM_FLAGS: '' })).toBe(buildBalanceCommand([], 'r.json', {}));
     expect(buildBalanceCommand([], 'r.json', {})).not.toMatch(/TTE_SIM_FLAGS|TTE_AI_KNOBS/);
   });
@@ -47,7 +48,7 @@ describe('balance:pc', () => {
     expect(a.cmds[0]).toContain('TTE_AI_KNOBS=');
     for (const [args, env] of [
       [[], { TTE_AI_KNOBS: 'nope; rm x' }], [[], { TTE_SIM_FLAGS: 'nope' }],
-      [['--record'], { TTE_AI_KNOBS: 'hyperChain' }], [['--record'], { TTE_SIM_FLAGS: 'withMagic' }],
+      [['--record'], { TTE_AI_KNOBS: 'hyperChain' }], [['--record'], { TTE_SIM_FLAGS: 'withMagic' }], [['--record'], { TTE_SIM_FLAGS: 'zSuperComboCap' }],
     ] as const) {
       const b = mk();
       expect(await runBalancePc(args, { ...b.d, env }), JSON.stringify([args, env])).toBe(2);

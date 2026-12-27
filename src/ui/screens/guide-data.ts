@@ -40,8 +40,7 @@ import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
-import { CLEANSE_COOLDOWN } from '../../game/platform/cleanse-info';
-import { elementalShown } from '../../game/platform/cleanse-info';
+import { ASSIST_EXTRA_DAMAGE_PCT, CLEANSE_COOLDOWN, elementalShown } from '../../game/platform/cleanse-info';
 import { assistKeyFree, orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
@@ -252,7 +251,7 @@ function assistCard(key: string): AbilityCard {
     name: 'Assist',
     key,
     cooldown: `${secs(ASSIST_COOLDOWN_TICKS)} shared by the team`,
-    effect: 'In a team fight against the computer, call your partner in for one quick move, then they step off again. While they are out they take extra damage.',
+    effect: `In a team fight against the computer, call your partner in for one quick move, then they step off again. While out they take ${String(ASSIST_EXTRA_DAMAGE_PCT)}% more damage, one hit sends them off and you cannot Tag.`,
     icon: 'tag',
   };
 }
