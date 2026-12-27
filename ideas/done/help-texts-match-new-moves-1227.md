@@ -13,8 +13,16 @@ Some texts may state the old rules, and some new rules may not be written anywhe
 
 ## Files
 
-Guide cards and tooltips (`src/game/platform/ability-text.ts`, `src/ui/screens/guide-data.ts`), Help
-(`src/ui/screens/help*.ts`), tutorial steps, refusal lines, first-run card. Not `src/core`.
+- `src/game/platform/ability-text.ts`
+- `src/game/platform/cleanse-info.ts`
+- `src/game/app/tutorial-steps.ts`
+- `src/ui/screens/guide-data.ts`
+- `src/ui/screens/help.ts`
+- `src/ui/screens/help-controls.ts`
+- `src/ui/screens/help-guide.ts`
+- `src/ui/screens/key-bindings.ts`
+
+Texts only; the rules in the core are not changed.
 
 ## Test
 
