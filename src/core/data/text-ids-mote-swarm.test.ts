@@ -25,7 +25,7 @@ describe('Mote Swarm text', () => {
     const drain = Math.floor((row.life - 1) / row.strikeEvery) * row.damage;
     expect([row.steal, row.chase]).toEqual([1, 1]);
     expect(SIGNATURE_TRAP_TEXT[MOTE_SWARM_OWNER]?.effect).toBe(
-      `Costs ${String(row.tithe)} health: a swarm chases the foe for ${String(row.life / 50)} s and drains up to ${String(drain)} of their health into you, ending early if it takes ${String(row.hp)} damage, they Cleanse while it is on them, or you are knocked out.`,
+      `Costs ${String(row.tithe)} health: a swarm chases the foe for ${String(row.life / 50)} s and drains up to ${String(drain)} of their health into you, ending early if attacks deal it ${String(row.hp)} damage (a Tidal Wave and most traps pass over it), they Cleanse while it is on them, or you are knocked out.`,
     );
   });
 

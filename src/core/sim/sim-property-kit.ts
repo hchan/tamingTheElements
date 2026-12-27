@@ -38,8 +38,8 @@ export const setupArb: fc.Arbitrary<MatchSetup> = fc.record({
   simVersion: fc.constant(1),
   seed: fc.integer({ min: 0, max: 0xffffffff }),
   flags: fc.record({
-    experimentalSpawnCurve: fc.boolean(),
-    experimentalPathing: fc.boolean(),
+    experimentalRunBoost: fc.boolean(),
+    experimentalRunStunBreak: fc.boolean(),
     elementalAdvantage: fc.boolean(),
     testerCapture: fc.constant(false),
     rulesetArcade: fc.boolean(),

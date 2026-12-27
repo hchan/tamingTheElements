@@ -1,5 +1,5 @@
 import {
-  ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, RUN_COOLDOWN_TICKS, TAG_COOLDOWN_TICKS, TRAP_TEAM_MAX,
+  ELEMENTAL_COOLDOWN_TICKS, ELEMENTAL_NAMES, GUARD_MAX, Q4_ONE, TAG_COOLDOWN_TICKS, TRAP_TEAM_MAX,
 } from '../data/arcade';
 import { MAGIC_SPELLS, MagicSpell } from '../data/arcade-magic';
 import { CHIME_OWNER, LAVA_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
@@ -19,7 +19,7 @@ import { RANGED } from './systems/arcade/meter';
 import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump, trapCooldownTicks } from './systems/arcade/stun';
 import { MINIONS_DEFAULT } from '../data/arcade-minions';
 import { isRooted } from './systems/arcade/snag';
-import { isRunning, runsAway } from './systems/arcade/run-move';
+import { isRunning, runBoostOn, runCooldownTicks, runsAway, runTicks } from './systems/arcade/run-move';
 import { kindOf } from './systems/arcade/terrain';
 import { trapCount } from './systems/arcade/trap';
 import { CAPTURE_GRANTED_BIT } from './systems/capture';
@@ -244,8 +244,8 @@ export interface RenderActionBar {
   swapCooldownTicks: number;
   /** Arcade Trap slot (WP 39): the first game tick it can plant again, its cooldown, the team's live traps and the cap. */
   trap: { readyTick: number; cooldownTicks: number; count: number; max: number } | undefined;
-  /** Arcade Run slot (FUN-DESIGN 2.29): Run Away (ranged hero) or Run Towards, the first game tick it can start again, its cooldown, and the tick a running run ends (0 = not running). */
-  run?: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number } | undefined;
+  /** Arcade Run slot (FUN-DESIGN 2.29): Run Away (ranged hero) or Run Towards, the first game tick it can start again, its cooldown, and the tick a running run ends (0 = not running). `activeTicks`: its length when that is not RUN_TICKS (flag experimentalRunBoost). */
+  run?: { away: boolean; readyTick: number; cooldownTicks: number; activeUntil: number; activeTicks?: number } | undefined;
   /**
    * Arcade elemental ability (FUN-DESIGN 2.24) of the active hero, undefined in Classic and for a void hero: its name
    * (Ember, Cleanse, Stoneskin, Gale), element kind (1 fire, 2 water, 3 earth, 4 air), the first game tick it can cast
@@ -426,8 +426,8 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
           : undefined,
         run: isArcade(s)
           ? {
-            away: runsAway(s, cur), readyTick: arcadeE(s, cur, ArcadeE.runReadyAt), cooldownTicks: RUN_COOLDOWN_TICKS,
-            activeUntil: arcadeE(s, cur, ArcadeE.runUntil),
+            away: runsAway(s, cur), readyTick: arcadeE(s, cur, ArcadeE.runReadyAt), cooldownTicks: runCooldownTicks(s),
+            activeUntil: arcadeE(s, cur, ArcadeE.runUntil), ...(runBoostOn(s) && { activeTicks: runTicks(s) }),
           }
           : undefined,
         elemental: elementalSlot(cur),

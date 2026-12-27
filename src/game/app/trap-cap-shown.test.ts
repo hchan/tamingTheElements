@@ -65,7 +65,7 @@ describe('the Trap box cap matches the sim', () => {
     const bar = createRenderView(w).actionBar(0);
     if (!bar?.trap) throw new Error('no trap');
     const trap = { ...bar.trap, count: 1, readyTick: 0 };
-    for (const hero of ['pax', 'lavax', 'rokcore']) {
+    for (const hero of ['pax', 'lavax', 'rokcore', 'wispera']) {
       expect(buildSlots({ ...bar, trap }, DEFAULT_KEY_LABELS, { ...arc, hero }).find((s) => s.kind === 'trap')?.note, hero).toMatch(/ full$/);
     }
   });

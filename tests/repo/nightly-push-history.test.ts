@@ -59,9 +59,17 @@ describe('secondChancePick (pick chain of pushLastGreen)', () => {
   });
 
   it('unrelated: tonight reds share nothing with the diff since the last green run', () => {
-    const p = secondChancePick([st(G, 'pass'), st(T, 'red', RED)], T, gitOf([`origin/main>${G}`], ['src/other.ts']));
+    const p = secondChancePick([st(G, 'pass'), st(T, 'red', RED)], T, gitOf([`origin/main>${G}`], ['docs/other.md']));
     expect(p.kind).toBe('unrelated');
     expect(p.sha).toBe(T);
+  });
+
+  it('a game code change is never unrelated: the last green run is the target, not the red sha (2026-12-27, ada9a57)', () => {
+    const p = secondChancePick([st(G, 'pass'), st(T, 'red', RED)], T, gitOf([`origin/main>${G}`], ['src/ui/screens/help.ts']));
+    expect(p.kind).toBe('last-green');
+    expect(p.sha).toBe(G);
+    const none = secondChancePick([st(G, 'pass'), st(T, 'red', RED)], T, gitOf([`${G}>origin/main`], ['src/ui/screens/help.ts']));
+    expect(none.kind).toBe('stale');
   });
 
   it('last-green: the newest clean run origin/main can fast-forward to', () => {

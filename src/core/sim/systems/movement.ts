@@ -1,4 +1,4 @@
-import { ChargeEnd, RUN_AWAY_SPEED_PM, RUN_TOWARDS_SPEED_PM } from '../../data/arcade';
+import { ChargeEnd } from '../../data/arcade';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../math/dir8';
 import { cmdAxisX, cmdAxisY, type Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
@@ -13,7 +13,7 @@ import { dirToward, isDiagonal8, setAim } from './arcade/aim';
 import { isRooted } from './arcade/snag';
 import { isStillCast } from './arcade/still-cast';
 import { STILL_CAST_ENABLED } from '../arcade-numbers';
-import { isRunning, runDirection, runsAway, runTick } from './arcade/run-move';
+import { isRunning, runDirection, runSpeedPm, runTick } from './arcade/run-move';
 import { chargeWeather } from './arcade/meter';
 import { rockStop, terrainSpeedPm } from './arcade/terrain';
 import { elementalSpeedPm } from './arcade/elemental-buff';
@@ -132,7 +132,7 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   const tw = gemSpeedPm(s, id);
   const pm00 = gale === 1000 ? tpm : (tpm * gale) / 1000;
   const pm0 = tw === 1000 ? pm00 : (pm00 * tw) / 1000;
-  const rpm: number = !running ? 1000 : runsAway(s, id) ? RUN_AWAY_SPEED_PM : RUN_TOWARDS_SPEED_PM;
+  const rpm = running ? runSpeedPm(s, id) : 1000;
   const pm = rpm === 1000 ? pm0 : (pm0 * rpm) / 1000;
   const speed = pm === 1000 ? (s.speed[id] ?? 0) : ((s.speed[id] ?? 0) * pm) / 1000;
   // Walk inertia (FUN-DESIGN 2.3a): velocity ramps towards the held direction (stale dash or charge speed is capped first).

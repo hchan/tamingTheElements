@@ -103,12 +103,12 @@ describe('docs/design claims', () => {
     expect(DELAYED_HYPER_COST).toBe(SUPER_COST);
   });
 
-  it('delayed-hyper: quoted line counts (doc says super.ts 290, swap.ts 243 lines; real values 315 and 245 pinned)', () => {
+  it('delayed-hyper: quoted line counts (doc says super.ts 290, swap.ts 243 lines; real values 319 and 245 pinned)', () => {
     const doc = read('docs/design/delayed-hyper.md');
     expect(doc).toContain('meter.ts (96 lines)');
     expect(doc).toContain('super.ts (290 lines)');
     expect(lines('src/core/sim/systems/arcade/meter.ts')).toBe(96);
-    expect(lines('src/core/sim/systems/arcade/super.ts')).toBe(315);
+    expect(lines('src/core/sim/systems/arcade/super.ts')).toBe(319);
     expect(doc).toContain('swap.ts, 243 lines');
     expect(lines('src/core/sim/systems/swap.ts')).toBe(245);
   });
@@ -123,10 +123,10 @@ describe('docs/design claims', () => {
     );
   });
 
-  it('signature-traps: minion kind is 6 and minions stay dark', () => {
+  it('signature-traps: minion kind is 6 and minions are live', () => {
     expect(TrapKind.minion).toBe(6);
-    expect(MINIONS_ENABLED).toBe(false);
-    expect(read('docs/design/signature-traps.md')).toContain('`MINIONS_ENABLED = false`');
+    expect(MINIONS_ENABLED).toBe(true);
+    expect(read('docs/design/signature-traps.md')).toContain('`MINIONS_ENABLED = true`');
   });
 
   it('element-gems: GEMS_ON is true as the status line says', () => {

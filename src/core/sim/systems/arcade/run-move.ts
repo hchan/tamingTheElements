@@ -1,8 +1,12 @@
-import { RUN_CONTACT_GAP_PX, RUN_COOLDOWN_TICKS, RUN_EDGE_PX, RunEnd } from '../../../data/arcade';
+import {
+  RUN_AWAY_SPEED_PM, RUN_BOOST_COOLDOWN_TICKS, RUN_BOOST_SPEED_PM, RUN_BOOST_TICKS, RUN_CONTACT_GAP_PX, RUN_COOLDOWN_TICKS, RUN_EDGE_PX,
+  RUN_TICKS, RUN_TOWARDS_SPEED_PM, RunEnd,
+} from '../../../data/arcade';
+import { flagBit } from '../../../flags';
 import { dir8FromSigns } from '../../../math/dir8';
 import { inFight, isArcade, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, type SimState } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, World as W, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { ccHeld } from './cc-state';
 import { RANGED } from './meter';
@@ -13,6 +17,32 @@ import { dashRecoveryTicks, inSuper, isStunned } from './stun';
  * Run Away / Run Towards (FUN-DESIGN 2.29), the leaf half: reads and ends a run, and picks its direction. It never imports
  * `../movement` (movement imports this). A ranged hero (`RANGED`, the boss and the dummy included) runs away, a melee hero towards.
  */
+
+const BOOST_BIT = flagBit('experimentalRunBoost');
+const BREAK_BIT = flagBit('experimentalRunStunBreak');
+
+/** The boosted Run is on (flag experimentalRunBoost). */
+export const runBoostOn = (s: SimState): boolean => ((s.world[W.flags] ?? 0) & BOOST_BIT) !== 0;
+/** Run breaks a stun (flag experimentalRunStunBreak; see run.ts). */
+export const runBreakOn = (s: SimState): boolean => ((s.world[W.flags] ?? 0) & BREAK_BIT) !== 0;
+/** How long a run lasts. */
+export const runTicks = (s: SimState): number => (runBoostOn(s) ? RUN_BOOST_TICKS : RUN_TICKS);
+/** The cooldown counted from a run's end. */
+export const runCooldownTicks = (s: SimState): number => (runBoostOn(s) ? RUN_BOOST_COOLDOWN_TICKS : RUN_COOLDOWN_TICKS);
+/** `id`'s running speed per mille of its walk speed. */
+export const runSpeedPm = (s: SimState, id: number): number =>
+  runBoostOn(s) ? RUN_BOOST_SPEED_PM : runsAway(s, id) ? RUN_AWAY_SPEED_PM : RUN_TOWARDS_SPEED_PM;
+
+/**
+ * Flag experimentalRunStunBreak: a Super's stun cannot be broken, so call this after a Super hit on `victim`: its Run is
+ * not ready before the stun it now has ends. No new state, only a later `runReadyAt`.
+ */
+export function holdRunThroughStun(s: SimState, victim: number): void {
+  if (!runBreakOn(s)) return;
+  const e = victim * ARCADE_E;
+  const until = s.arcade[e + ArcadeE.stunUntil] ?? 0;
+  if (until > now(s) && until > (s.arcade[e + ArcadeE.runReadyAt] ?? 0)) s.arcade[e + ArcadeE.runReadyAt] = until;
+}
 
 /** True while `id` is in a run (`runUntil` is the game tick it ends, 0 = none). Never true in Classic. */
 export function isRunning(s: SimState, id: number): boolean {
@@ -32,7 +62,7 @@ export function endRun(s: SimState, sink: EventSink, id: number, reason: number)
   if (!isRunning(s, id)) return;
   const e = id * ARCADE_E;
   s.arcade[e + ArcadeE.runUntil] = 0;
-  s.arcade[e + ArcadeE.runReadyAt] = now(s) + RUN_COOLDOWN_TICKS;
+  s.arcade[e + ArcadeE.runReadyAt] = now(s) + runCooldownTicks(s);
   sink.emit(id, SimEventKind.runEnded, { reason });
 }
 

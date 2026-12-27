@@ -102,6 +102,8 @@ test('host on one page, Join from the list on the other: MATCH_START on the list
   await b.locator('#lobbyShow').click();
   const join = b.locator('.onlineLobbyJoin').first();
   await expect(join).toBeVisible({ timeout: 20_000 });
+  // With the list open at 1280x720, hosting or choosing a game, Back is still on screen.
+  for (const p of pages) await expect(p.locator('#quickBack')).toBeInViewport({ ratio: 1 });
   await b.locator('#lobby').scrollIntoViewIfNeeded();
   await test.info().attach('online-open-games.png', { body: await b.screenshot(), contentType: 'image/png' });
 

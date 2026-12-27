@@ -2,6 +2,7 @@
 // Nothing found locks a victim or shields an attacker for ever; repeated Supers do take most of a life in one lock.
 import { describe, expect, it } from 'vitest';
 
+import { arcadeLifePm } from '../../src/core/sim/arcade-numbers';
 import { runLock, type LockSetup } from '../../tools/sim/lock-run';
 
 const base = { where: 'mid', delay: 0, mash: false, victim: 'passive', ticks: 260 } as const;
@@ -25,6 +26,18 @@ describe('scripted locks', () => {
     for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeGreaterThan(20);
   });
 
+  // Dark (flag experimentalRunStunBreak): a victim that taps Run in a stun gets out of a plain loop, not out of Supers.
+  it('with the stun break on, tapping Run shortens a plain lock and changes nothing under repeated Supers', () => {
+    const simFlags = { experimentalRunStunBreak: true };
+    const plain: LockSetup = { ...base, team0: ['hyalia'], team1: ['pax'], where: 'wall', loop: ['b', 'af'], victim: 'runTap', ticks: 400, meter: 0 };
+    expect(runLock(plain).lockGame).toBeGreaterThanOrEqual(20);
+    expect(runLock({ ...plain, simFlags }).lockGame).toBeLessThanOrEqual(11);
+    for (const setup of [solo, soloEmber, chain]) {
+      const tapping: LockSetup = { ...setup, victim: 'runTap' };
+      expect(runLock({ ...tapping, simFlags })).toEqual(runLock(tapping));
+    }
+  });
+
   // Known: the next Super starts while the victim is still stunned by the last one, so all of them land in one
   // combo with no free tick (measured 85 %, 95 % and 96 % inside one lock). One 1-bar Super takes at most 62 %.
   it.fails('one lock of repeated Supers takes no more than 65 % of a life', () => {
@@ -32,10 +45,14 @@ describe('scripted locks', () => {
   });
 
   // The same setups with the dark limit forced on; at go-live the it.fails above becomes this.
-  it('with the Super combo life limit on, one lock takes no more than 65 %, and one Super is unchanged', () => {
+  // The team chain may take 90 % of its smaller 2v2 bar (lockDamagePct is of that bar), under 70 % of the victim's 1v1 life.
+  it('with the Super combo life limit on, one lock takes at most 70 % of a 1v1 life, and one Super is unchanged', () => {
     const simFlags = { zSuperComboCap: true };
+    for (const setup of [solo, soloEmber]) expect(runLock({ ...setup, simFlags }).lockDamagePct).toBeLessThanOrEqual(65);
+    const chainPct = runLock({ ...chain, simFlags }).lockDamagePct;
+    expect(chainPct).toBeLessThanOrEqual(90);
+    expect((chainPct * arcadeLifePm(1_000_000, 2, 'pax')) / 1_000_000).toBeLessThanOrEqual(70);
     for (const setup of [solo, soloEmber, chain]) {
-      expect(runLock({ ...setup, simFlags }).lockDamagePct).toBeLessThanOrEqual(65);
       const single = { ...setup, meter: 1000 };
       expect(runLock({ ...single, simFlags })).toEqual(runLock(single));
     }

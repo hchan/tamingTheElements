@@ -80,6 +80,10 @@
   #menu .onlineScreen:has(.onlineLobbyLong) button#quickFind::after {
     content: none;
   }
+  /* With the open games list shown the intro line has been read: dropping it keeps Back on a 720 px tall screen. */
+  #menu .onlineScreen:has(.onlineLobby) > p.onlineIntro {
+    display: none;
+  }
 }
 
 /* Share code of my own private game. */

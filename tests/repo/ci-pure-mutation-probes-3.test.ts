@@ -33,7 +33,7 @@ describe('redsAreUnrelated probes', () => {
   const none = (): readonly string[] => [];
   it('a tsconfig change makes every red related', () => {
     expect(redsAreUnrelated(['tsconfig.app.json'], ['tests/e2e/a.spec.ts'], none)).toBe(false);
-    expect(redsAreUnrelated(['src/other.ts'], ['tests/e2e/a.spec.ts'], none)).toBe(true);
+    expect(redsAreUnrelated(['tools/other.ts'], ['tests/e2e/a.spec.ts'], none)).toBe(true);
   });
   it('a directory import resolves to its index.ts', () => {
     expect(redsAreUnrelated(['tests/e2e/lib/index.ts'], ['tests/e2e/a.spec.ts'], () => ['./lib'])).toBe(false);

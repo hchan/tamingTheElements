@@ -14,7 +14,7 @@ import { ccLevel, ccOn } from '../sim/systems/arcade/cc-state';
 import { otOn } from '../sim/systems/arcade/over-time';
 import { StatusField, StatusId, statusBase, statusSlot } from '../sim/systems/status';
 import { RANGED } from '../sim/systems/arcade/meter';
-import { isRunning, runsAway } from '../sim/systems/arcade/run-move';
+import { isRunning, runBreakOn, runsAway } from '../sim/systems/arcade/run-move';
 import { isGuarding } from '../sim/systems/arcade/stun';
 import { superSpecOf } from '../sim/systems/arcade/super';
 import { kindOf, patchRects, stageOf } from '../sim/systems/arcade/terrain';
@@ -115,6 +115,8 @@ export interface ArcadeView {
   readonly runIn?: number;
   readonly running?: boolean;
   readonly runAway?: boolean;
+  /** Present (true) only with flag experimentalRunStunBreak: a Run press ends a stun that is not a Super's. */
+  readonly runBreak?: boolean;
   /** This side's weather charge, 0..WEATHER_CHARGE_FULL; weather needs it full (FUN-DESIGN 2.14). */
   readonly weatherCharge: number;
   /**
@@ -401,6 +403,7 @@ function arcadeViewOf(
     runIn: left(self, ArcadeE.runReadyAt),
     running: self !== undefined && isRunning(s, self.id),
     runAway: self !== undefined && runsAway(s, self.id),
+    ...(runBreakOn(s) && { runBreak: true }),
     weatherCharge: team(side, ArcadeT.weatherCharge),
     tagIn: Math.max(0, (s.teams[side * TEAM_STRIDE + TeamField.swapCooldownUntil] ?? 0) - g),
     ...partnersPm(s, members, self),

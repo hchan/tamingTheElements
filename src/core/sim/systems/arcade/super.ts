@@ -25,11 +25,12 @@ import { applyTimedStatus, StatusId } from '../status';
 import { APOCALYPSE_HOLD_ENABLED, APOCALYPSE_HOLD_TICKS, apocalypseReady, castApocalypse } from './apocalypse';
 import { bufferedCmd, Press, pressAge, usePress } from './buffer';
 import { isSilenced } from './cc-state';
-import { minionAreaHit } from './trap-minion-area';
+import { minionAreaHit, waveMinionHit } from './trap-minion-area';
 import { chainPressReady, chainTarget, delayedHyperReady } from './delayed-hyper';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
 import { setKnockback } from './knockback';
 import { meterOf, spendMeter } from './meter';
+import { holdRunThroughStun } from './run-move';
 import { applyStun, canAct, isInvulnerable } from './stun';
 
 const stateIndex = (team: number): number => ARCADE_TEAM_BASE + team * ARCADE_T + ArcadeT.superState;
@@ -125,7 +126,9 @@ function strike(world: SimWorld, sink: EventSink, fx: number, victim: number, sp
 
 /** Extra stun (Overgrowth's root, Glacier Crash's freeze) on top of the hit's own, counted as stun. */
 function rootVictim(world: SimWorld, sink: EventSink, fx: number, victim: number, ticks: number): void {
-  if (ticks > 0 && (world.state.hp[victim] ?? 0) > 0) applyStun(world, sink, fx, victim, HIT_STUN_TICKS[3] + ticks, true);
+  if (ticks <= 0 || (world.state.hp[victim] ?? 0) <= 0) return;
+  applyStun(world, sink, fx, victim, HIT_STUN_TICKS[3] + ticks, true);
+  holdRunThroughStun(world.state, victim);
 }
 
 /** The victim a super hit can land on this tick, or -1 (none, translucent, invulnerable). */
@@ -158,6 +161,7 @@ function runTide(world: SimWorld, sink: EventSink, team: number, fx: number, spe
   if (spec.icicles > 0 && t % SUPER_ICICLE_EVERY === 0 && t / SUPER_ICICLE_EVERY < spec.icicles) {
     fireIcicle(world, fx, caster, t / SUPER_ICICLE_EVERY);
   }
+  waveMinionHit(s, sink, team, fx, spec.opener); // dark (MINION_AREA_HITS_ON): once per foe minion per wave
   if ((s.hp[fx] ?? 0) === 0) {
     const victim = targetOf(world, team);
     if (victim >= 0 && aabbOverlap(box(s, fx), box(s, victim))) {

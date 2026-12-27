@@ -74,3 +74,14 @@
 #menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] .heroTileName {
   letter-spacing: -0.01em;
 }
+/* First-evening rehearsal: on a ~64 px tile at 1280x720 the "You 1" pick badge, anchored 22 px from the right, lost its first letter off the
+   left edge. On six-column tiles the badges start at the left edge and wrap. */
+#menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] :is(.vsFlags, .vsCursors) {
+  left: 1px;
+  right: auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+#menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] .vsChip {
+  padding-inline: 0.15em;
+}

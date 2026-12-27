@@ -132,6 +132,15 @@ export const RUN_EDGE_PX = 8;
 /** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
 export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
+/**
+ * The boosted Run (flag experimentalRunBoost, default off): it replaces RUN_TICKS, RUN_COOLDOWN_TICKS and both speeds.
+ * Read through the helpers of systems/arcade/run-move.ts.
+ */
+export const RUN_BOOST_TICKS = 150;
+export const RUN_BOOST_COOLDOWN_TICKS = 250;
+export const RUN_BOOST_SPEED_PM = 1200;
+/** Flag experimentalRunStunBreak (default off): a Run press within the first ticks of a run does not stop it. */
+export const RUN_BREAK_HOLD_TICKS = 15;
 /** `assistEnded` reason (dark, flag yAssist): the assistant left, was hit, a KO swap replaced it, or the round reset. */
 export const AssistEnd = { left: 0, hit: 1, koSwap: 2, roundReset: 3 } as const;
 
@@ -163,11 +172,14 @@ export const COMBO_SCALE_FLOOR_PM = 500;
 export const SUPER_COMBO_FLOOR_PM = 600;
 /**
  * Super combo life limit (idea super-chain-damage-cap-1227), built dark: once one combo has taken SUPER_COMBO_LIFE_CAP_PM of
- * the victim's max life, further Super hits in it land but add no damage (`capSuperDamage`, sim/systems/arcade/combo.ts).
- * Off: byte-identical. The sim flag `zSuperComboCap` turns it on for one match, for measurement.
+ * the victim's max life (SUPER_COMBO_LIFE_CAP_TEAM_PM when the victim's team fields 2 or more heroes: 2v2 bars are smaller,
+ * and at 650 pm the limit moved heroes there by up to 10 pp), further Super hits in it land but add no damage
+ * (`capSuperDamage`, sim/systems/arcade/combo.ts). Off: byte-identical. The sim flag `zSuperComboCap` turns it on for one
+ * match, for measurement.
  */
 export const SUPER_COMBO_LIFE_CAP_ON: boolean = false;
 export const SUPER_COMBO_LIFE_CAP_PM = 650;
+export const SUPER_COMBO_LIFE_CAP_TEAM_PM = 900;
 
 /** Damage scale (pm) of combo hit `hit` (1-based) at `strength`. */
 export function comboScalePm(hit: number, strength: HitStrengthValue): number {

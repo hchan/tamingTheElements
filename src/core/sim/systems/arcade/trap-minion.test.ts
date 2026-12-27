@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MINION_HERO_ROWS, MINION_ROWS, type MinionRow } from '../../../data/arcade-minions';
+import { MINION_HERO_ROWS, MINION_ROWS, NO_MINIONS, type MinionRow } from '../../../data/arcade-minions';
 import { TRAP_ARM_TICKS, TRAP_CAST_TICKS, TRAP_COOLDOWN_TICKS, TrapKind, TrapReason } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
@@ -56,7 +56,7 @@ function armed(): SimWorld {
   return w;
 }
 
-describe('minion step (dark kind 6)', () => {
+describe('minion step (kind 6)', () => {
   it('finds a row only through the map', () => {
     const w = duel();
     expect(minionRowOf(w.state, 0, FIARA)).toBe(ROW);
@@ -111,7 +111,7 @@ describe('minion step (dark kind 6)', () => {
   });
 });
 
-describe('minion strike (dark)', () => {
+describe('minion strike', () => {
   /** Steps `n` ticks with the foe parked on the minion (or far away); returns the ticks (offset from arming) on which its hp dropped. */
   function strikes(near: boolean, n: number): { ticks: number[]; drops: number[] } {
     const w = armed();
@@ -142,7 +142,7 @@ describe('minion strike (dark)', () => {
   });
 });
 
-describe('minion cast wiring (dark)', () => {
+describe('minion cast wiring', () => {
   it('a row plants kind 6 with row life, cooldown and tithe', () => {
     const w = duel();
     const g = now(w.state);
@@ -197,7 +197,7 @@ describe('minion cast wiring (dark)', () => {
   });
 });
 
-describe('minionStrikeDue (dark strike rhythm)', () => {
+describe('minionStrikeDue (strike rhythm)', () => {
   it('strikes every strikeEvery ticks after arming, never on the arming tick', () => {
     expect(ROW.strikeEvery).toBe(50);
     const hits = [];
@@ -233,7 +233,7 @@ function wholeLife(w: SimWorld, map: Readonly<Record<string, number>>, near = tr
   return sink;
 }
 
-describe('Mote Swarm (wispera row, dark)', () => {
+describe('Mote Swarm (wispera row)', () => {
   const swarm = (): SimWorld => armedAs('wispera', MINION_HERO_ROWS);
   const foeBlock = (w: SimWorld): number[] => Array.from(w.state.arcade.slice(ARCADE_E, 2 * ARCADE_E));
 
@@ -286,10 +286,18 @@ describe('Mote Swarm (wispera row, dark)', () => {
     expect(w.state.hp[0]).toBe(50);
   });
 
-  it('flag off (shipped default map): wispera plants no swarm and pays nothing', () => {
+  it('the shipped default map: wispera plants the swarm and pays its tithe (live since SIM_VERSION 184)', () => {
     const w = duel('wispera');
     const hp = w.state.hp[0] ?? 0;
     plant(w);
+    expect(A(w, TrapF.kind)).toBe(TrapKind.minion);
+    expect(w.state.hp[0]).toBe(hp - 4);
+  });
+
+  it('with the empty map (the switch off) wispera plants no swarm and pays nothing', () => {
+    const w = duel('wispera');
+    const hp = w.state.hp[0] ?? 0;
+    plant(w, NO_MINIONS);
     expect(A(w, TrapF.kind)).not.toBe(TrapKind.minion);
     expect(w.state.hp[0]).toBe(hp);
   });
