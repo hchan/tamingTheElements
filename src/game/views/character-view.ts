@@ -2,8 +2,8 @@ import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type Element, type RenderCharacter } from '@core/index';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-feel';
-import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
-import { displayScaleOf } from './display-scale';
+import { HERO_IMAGE_NAME, boxSpanX, visualBox, wallSettleX, type Box, type SpanX } from './hero-scale';
+import { arcadeBodyScale, displayScaleOf } from './display-scale';
 import { getPrefs } from '../platform/a11y/prefs';
 import { localSideOf } from '../platform/local-side';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
@@ -63,12 +63,14 @@ export class CharacterView {
   /** The sim box's x edges this frame (for the wall settle). */
   private simMin = 0;
   private simMax = 0;
+  /** The scale `apply` last drew the body at over its sim box, display scale included; the pose layer re-fits each frame to it. */
+  drawnScale = 1;
 
   /**
-   * `scale` is the display scale over the sim box (feet-anchored). With `fit` (Arcade) it is chosen per body from its box
-   * height (`arcadeHeroScale`) so a giant does not fill the screen, and the hero gets a ground shadow.
+   * `scale` is the display scale over the sim box (feet-anchored). With `fit` (Arcade) it is instead chosen per body from its box
+   * height (`arcadeBodyScale`) so a giant does not fill the screen, and the hero gets a ground shadow.
    */
-  constructor(private readonly scene: Phaser.Scene, public scale = 1, private readonly fit = false) {
+  constructor(private readonly scene: Phaser.Scene, private readonly scale = 1, private readonly fit = false) {
     this.image = scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setVisible(false);
     // Tagged so the super cut can find every fighter's body on the display list (a plain field: view tests stub the image).
     this.image.name = HERO_IMAGE_NAME;
@@ -151,8 +153,8 @@ export class CharacterView {
       x += JITTER_PX * this.jitterSign;
       y -= JITTER_PX * this.jitterSign;
     }
-    if (this.fit) this.scale = arcadeHeroScale(c.h);
-    const k = this.scale * displayScaleOf(c.sprite);
+    const k = this.fit ? arcadeBodyScale(c.sprite, c.h) : this.scale * displayScaleOf(c.sprite);
+    this.drawnScale = k;
     const vb = visualBox(x, y, c.w, c.h, k, this.vbScratch, this.fit ? arcadePlayfield().w : undefined);
     // `shift` (throw/pull smoothing, MotionSmoother.shiftFor) moves the drawn body only; attachments, hit boxes and the sim stay put.
     this.simMin = x;

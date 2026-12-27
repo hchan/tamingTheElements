@@ -1,7 +1,8 @@
 import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LaneWait, centreBusy } from '../hud/banner-lanes';
-import { arcadeHeroScale, visualBox } from '../views/hero-scale';
+import { visualBox } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { popWordStyle } from './pop-word-style';
@@ -95,7 +96,7 @@ function drawAuras(view: RenderView, st: AuraState, gfx: Gfx, glow: Gfx, now: nu
   const pair = glowPair(gfx, glow);
   const visit = (c: RenderCharacter): void => {
     if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
-    const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
+    const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
     anchor.set(c.team, { x: vb.x + vb.w / 2, y: vb.y });
     st.aim.set(c.team, { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2, dir: c.dir });
     st.simBox.set(c.team, { x: c.x, y: c.y, w: c.w, h: c.h });

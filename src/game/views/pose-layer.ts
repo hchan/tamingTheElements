@@ -52,7 +52,7 @@ type ShadedDrawn = SheetDrawn & { shaded: boolean };
 export interface PoseLayerDeps {
   readonly scene: Phaser.Scene;
   readonly view: RenderView;
-  readonly characters: { peek(id: number): Pick<CharacterView, 'image' | 'scale' | 'shadowPose'> | undefined };
+  readonly characters: { peek(id: number): Pick<CharacterView, 'image' | 'drawnScale' | 'shadowPose'> | undefined };
   readonly projectiles: { peek(id: number): Pick<ProjectileView, 'image' | 'glow'> | undefined };
   readonly reduced: () => boolean;
   /** Sprite sheet lookup (default: the shipped manifest) and the URL base its atlases load from. */
@@ -240,8 +240,8 @@ export class PoseLayer {
     // The visual box CharacterView just drew (feet-anchored); every frame shown is fitted to it, so a frame swap never pops size.
     const bx = img.x;
     const by = img.y;
-    const bw = c.w * v.scale;
-    const bh = c.h * v.scale;
+    const bw = c.w * v.drawnScale;
+    const bh = c.h * v.drawnScale;
     const o = i * 4;
     this.s.base[o] = bx;
     this.s.base[o + 1] = by;

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
-import { arcadeHeroScale, visualBox } from '../views/hero-scale';
+import { visualBox } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { mute, toPts } from './grim-fx';
 import { StatusTracker, expireLook, loopAlpha, ringFraction } from './status-fx';
 import { RING_ART, WATER_STAGE, createRingArt, plateStyle } from './status-ring-art';
@@ -116,7 +117,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
     const heroStatuses = new Map<number, number[]>();
     view.forEachCharacter((c: RenderCharacter) => {
       if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
-      const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
+      const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
       view.forEachStatus(c.id, (st) => {
         if (!RING_STATUSES.includes(st.id)) return;
         current.set(`${String(c.id)}:${String(st.id)}`, { payload: { ...body, id: c.id, status: st.id, element: c.element }, start: st.startTick, expire: st.expireTick });
