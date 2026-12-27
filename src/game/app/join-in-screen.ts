@@ -38,11 +38,12 @@ const PROMPT_H = 48;
 
 /**
  * Where the box sits: over the fight it is centred under the timer; on the results page it keeps to the empty left margin (2 to 24
- * percent of the panel), where the winner's picture and names are not, and the hero buttons wrap inside it.
+ * percent of the panel), where the winner's picture and names are not, and the hero buttons wrap inside it. On the results page it
+ * also starts at the very top, beside the result ribbon: a draw puts a portrait at 22 percent, which the box covered lower down.
  */
 const PLACE = {
   fight: 'left:50%;transform:translateX(-50%)',
-  results: 'left:2%;width:22%;box-sizing:border-box',
+  results: 'left:2%;top:8px;width:22%;box-sizing:border-box',
 } as const;
 export type JoinInPlace = keyof typeof PLACE;
 
