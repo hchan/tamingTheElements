@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView } from '@core/index';
 import { orbRect } from './magic-orbs-view';
 import { ORB_CLEAR_GAP, ORB_RECTS_KEY } from './orb-clear';
 import { CALL_HEAD_GAP, placeCall } from './tag-fx';
@@ -87,9 +87,8 @@ describe('the "<NAME> IN!" call over the orb row', () => {
     const arena = fakeScene(registry);
     const consume = mountTagView(arena, fakeScene(registry), view, () => {}, () => ({ reduceMotion: false, highContrast: false }));
     // The entering hero was knocked in (from a dead one), so the call is the name.
-    const from = chars.find((c) => c.id === team * 3) as { flags: number };
-    from.flags = EntityFlag.alive | EntityFlag.dead;
-    consume?.([{ tick, sourceId: team * 3 + 1, kind: SimEventKind.tagIn, seq: 0, from: team * 3, to: team * 3 + 1, team, entrance: 1 } as SimEvent]);
+    Object.assign(chars[team * size] ?? {}, { flags: EntityFlag.alive | EntityFlag.dead });
+    consume?.([{ tick, sourceId: team * 3 + 1, kind: SimEventKind.tagIn, seq: 0, from: team * 3, to: team * 3 + 1, team, entrance: 1 }]);
     const row = ROWS[at][team] as { y: number; h: number };
     // From the pop-in (drawn larger) to settled.
     for (const age of [0, 1, 4, 8, 30]) {
