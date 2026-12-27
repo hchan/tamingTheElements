@@ -34,7 +34,7 @@ function fakeScene(active: boolean): { scene: Phaser.Scene; events: Emitter; mad
       setAlpha: chain((a: number) => { o.alpha = a; }),
       setColor: chain((c: string) => { o.color = c; }),
       setFontSize: chain(),
-      setLineSpacing: chain(),
+      setLineSpacing: chain(), setAlign: chain(),
       setStroke: chain(),
       destroy: () => { o.destroyed = true; },
     });
@@ -74,10 +74,10 @@ describe('round view (Phaser side, fake scenes)', () => {
     Object.assign(v.arcade, { round: 3, timer: 3000, sudden: true });
     v.setTick(5);
     hud.events.emit('update');
-    expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN 60', timerColor: '#c07ab0' });
+    expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN\n60', timerColor: '#c07ab0' });
     v.arcade.timer = 100;
     hud.events.emit('update');
-    expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN 02', timerColor: '#c07ab0' });
+    expect(roundState(hud.scene)).toMatchObject({ timer: 'SUDDEN\n02', timerColor: '#c07ab0' });
     v.arcade.sudden = false;
     hud.events.emit('update');
     expect(roundState(hud.scene)).toMatchObject({ timer: '02', timerColor: LOW_TIMER_COLOR });

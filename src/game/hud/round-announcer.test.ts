@@ -3,8 +3,9 @@ import { ROUND_INTRO_TICKS, RoundPhase, SimEventKind, TICK_MS as CORE_TICK_MS, t
 import { announcementsFor, type Announcement } from '../a11y/announcer';
 import {
   BANNER_IN_MS, FIGHT_BANNER_TICKS, FIGHT_CUT_TICKS, HOLD, PIP_INNER, PIP_STEP, ROUND_EVENT_KINDS, RoundAnnouncer, TICK_MS, TIMER_X, bannerScale, pipPairCentre, PIP_R, pips,
-  LOW_TIMER_COLOR, TIMER_COLOR, TIMER_LOW_TICKS, timerLabel, timerStyle, type RoundSink,
+  LOW_TIMER_COLOR, TIMER_COLOR, TIMER_LOW_TICKS, timerLabel, timerStyle, type RoundSink, FINAL_PULSE_SCALE, PIP_Y, TIMER_Y,
 } from './round-announcer';
+import { hudBarRects } from './hud-bar-rects';
 
 interface Shown {
   main: string;
@@ -196,8 +197,25 @@ describe('round HUD helpers', () => {
     expect(timerStyle(3000, false)).toMatchObject({ text: '60', color: TIMER_COLOR });
     expect(timerStyle(TIMER_LOW_TICKS, false)).toMatchObject({ text: '10', color: LOW_TIMER_COLOR });
     expect(timerStyle(TIMER_LOW_TICKS + 1, false).color).toBe(TIMER_COLOR);
-    expect(timerStyle(3000, true)).toMatchObject({ text: 'SUDDEN 60', color: '#c07ab0', px: 32 });
+    expect(timerStyle(3000, true)).toMatchObject({ text: 'SUDDEN\n60', color: '#c07ab0', px: 18 });
     expect(timerStyle(3000, true).color).not.toBe(timerStyle(500, false).color);
+  });
+
+  it.each([3000, 1450, 500, 0])('the sudden death timer (%i ticks) stays between the life bars and super meters and above the win pips', (ticks) => {
+    const style = timerStyle(ticks, true);
+    const lines = style.text.split('\n');
+    // A generous model of a Phaser bold serif text box: 0.75 em per character, 1.15 em plus the 5 px stroke per line.
+    const w = (Math.max(...lines.map((l) => l.length)) * 0.75 * style.px + 5) * (1 + FINAL_PULSE_SCALE);
+    const h = lines.length * (Math.ceil(1.15 * style.px) + 5) + (lines.length - 1) * style.lineSpacing;
+    const box = { x: TIMER_X - w / 2, y: TIMER_Y, w, h };
+    for (const side of hudBarRects(true)) {
+      for (const r of [side.life, side.super]) {
+        if (!r) throw new Error('no arcade super meter');
+        expect(box.x < r.x + r.w && r.x < box.x + box.w && box.y < r.y + r.h && r.y < box.y + box.h).toBe(false);
+      }
+    }
+    expect(box.y + box.h).toBeLessThanOrEqual(PIP_Y - PIP_R - 2);
+    expect(lines[0]).toBe('SUDDEN'); // the word, not only the colour
   });
 
   it('pips: two per team either side of the timer, filled once won', () => {
