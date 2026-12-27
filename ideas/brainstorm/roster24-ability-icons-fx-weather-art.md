@@ -2,8 +2,8 @@
 status: idea
 added: 2026-11-16
 sim: no
-size: big
-blocked-by: final roster24 hero art; shared asset manifest
+size: S
+blocked-by: none
 priority: medium
 ---
 
@@ -16,7 +16,7 @@ Why: roster24 art was scrapped and is being redone ([roster24-art-redo](../done/
 - Size: L.
 - Dependencies: final roster24 hero art; shares the asset manifest (one agent at a time).
 - GPU-suitable: yes for painted icons and sprite sheets; procedural particles for simple effects need no GPU.
-- Owner-gated: yes (new artwork; show a sheet first).
+- Art gate: the art director approves the sheet, not the owner (owner, 2026-11-18; the coordinator is the art director since 2026-12-17). This replaces the 2026-11-16 "show a sheet first" note.
 
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
