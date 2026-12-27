@@ -205,3 +205,25 @@
 #menu #arcadePick .teamStack .tsTag {
   padding-inline: 0.15em;
 }
+
+/* 3v3 at laptop heights: three stack rows with their ability chips ran past the Fight bar at 1280x720, so the third pick was out of
+   sight. Only a stack showing three rows drops the chips (the hero panel lists the abilities, a picked row's tooltip names them) and
+   tightens. 1v1, 2v2 and taller windows keep the chips. */
+@media (pointer: fine) and (min-width: 1001px) and (max-height: 820px) {
+  #menu #arcadePick .teamStack:has(.tsItem:nth-child(3):not([hidden])) {
+    gap: 0.15em;
+    padding-block: 0.2em;
+  }
+  #menu #arcadePick .teamStack:has(.tsItem:nth-child(3):not([hidden])) .tsList {
+    gap: 0.15em;
+  }
+  #menu #arcadePick .teamStack:has(.tsItem:nth-child(3):not([hidden])) .tsRow {
+    padding-block: 0.1em;
+  }
+  #menu #arcadePick .teamStack:has(.tsItem:nth-child(3):not([hidden])) .tsDetail {
+    row-gap: 0;
+  }
+  #menu #arcadePick .teamStack:has(.tsItem:nth-child(3):not([hidden])) .vsAbilities {
+    display: none;
+  }
+}
