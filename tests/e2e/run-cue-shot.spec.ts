@@ -20,10 +20,10 @@ const runSlot = async (page: Page): Promise<Slot | undefined> => {
   return (await page.evaluate<Slot[]>(`window.__TTE__.arena.actionSlots()`)).find((s) => s.kind === 'run');
 };
 
-async function demo(page: Page, v: Variant, tmprun: string, p1x: number, p2x: number): Promise<void> {
+async function demo(page: Page, v: Variant, tmprun: string, p1x: number, p2x: number, hero = 'fiara', foe = 'brazgor'): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ contrast: v === 'contrast' ? 'more' : 'no-preference', reducedMotion: v === 'reduced' ? 'reduce' : 'no-preference' });
-  await page.goto(`/?ff=arenaDemo,arcade&hero=fiara&foe=brazgor&manual=1&seed=7&tmprun=${tmprun}`);
+  await page.goto(`/?ff=arenaDemo,arcade&hero=${hero}&foe=${foe}&manual=1&seed=7&tmprun=${tmprun}`);
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await step(page, 91);
@@ -50,7 +50,8 @@ async function stun(page: Page): Promise<void> {
 
 for (const v of ['normal', 'contrast', 'reduced'] as const) {
   test(`boosted run towards and away, ${v}`, async ({ page }) => {
-    await demo(page, v, 'boost', 200, 950);
+    // A melee hero runs towards the foe, a ranged one away from it.
+    await demo(page, v, 'boost', 200, 950, 'brazgor', 'fiara');
     await step(page, 3, RIGHT);
     await step(page, 1, RIGHT | RUN);
     await step(page, 22, RIGHT);
