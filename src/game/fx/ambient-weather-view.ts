@@ -8,7 +8,7 @@ import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
-import { darkness, lightPhaseAt, lightTint, phaseDarkness, type LightSample } from './light-cycle';
+import { darkness, lightPhaseAt, lightTint, phaseTint, type LightSample, type SkyTint } from './light-cycle';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, sampleAmbient, type AmbientSim, type AmbientSample, type AmbientState } from './ambient-weather';
 
 /**
@@ -155,16 +155,15 @@ export function mountAmbientWeatherView(
     const f = fade.step(delta, active, r);
     // Day/night tint: every match with an arcade view, whatever the stage; a cast weather does not hide it.
     light = ar && !dayPhase ? lightPhaseAt(seed, tick) : undefined;
-    let dark: number | undefined;
-    if (ar && dayPhase) dark = phaseDarkness(seed, ar.gameTick, r);
-    else if (light) dark = darkness(light, r);
-    const lt = dark === undefined ? { color: 0, alpha: 0 } : lightTint(dark);
-    lightAlpha = lt.alpha;
-    const lk = dark === undefined ? '' : `${String(lt.color)}:${lt.alpha.toFixed(4)}`;
+    let lt: SkyTint | undefined;
+    if (ar && dayPhase) lt = phaseTint(seed, ar.gameTick, r);
+    else if (light) lt = lightTint(darkness(light, r));
+    lightAlpha = lt?.alpha ?? 0;
+    const lk = lt ? `${String(lt.color)}:${lt.alpha.toFixed(4)}` : '';
     if (lk !== lightKey) {
       lightKey = lk;
       lightSky.clear();
-      if (dark !== undefined) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
+      if (lt) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
     }
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
