@@ -47,6 +47,12 @@ describe('tourCardView', () => {
     expect(c?.querySelector('.tourKeyNote')?.textContent).toBe('(or arrows)');
   });
 
+  // Keys "9" and "0" set side by side were read as "90" (unpictured-screens-1227).
+  it('keeps the keys of one chip apart in the text', () => {
+    const page = card({ facts: [{ key: 'controls', label: 'Controls', rows: [[{ keys: ['9', '0'], action: 'Tag' }]] }] });
+    expect(page.querySelector('.tourKey')?.textContent).toBe('9 0 Tag');
+  });
+
   it('omits the Main Menu link when menu is false', () => {
     expect(card({ menu: false }).querySelector('a')).toBeNull();
   });
