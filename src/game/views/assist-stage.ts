@@ -9,7 +9,7 @@ export function assistStageView(view: RenderView, assist: () => readonly AssistT
   const shown = {} as RenderCharacter;
   const stage = Object.create(view) as RenderView;
   stage.forEachCharacter = (visit) => {
-    const teams = (globalThis as { tteTmpBefore?: boolean }).tteTmpBefore ? [] : assist(); // TEMPORARY before-shot switch
+    const teams = assist();
     view.forEachCharacter((c) => {
       const called = teams.some((t) => t.assistant === c.id);
       visit(called ? Object.assign(shown, c, { flags: c.flags & ~EntityFlag.benched }) : c);

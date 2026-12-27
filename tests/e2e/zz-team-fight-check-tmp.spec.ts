@@ -175,6 +175,8 @@ for (const [width, height] of [[1280, 720], [1024, 768]] as const) {
         console.log(`STATE pads ${size} ${w} ${clipped}`);
         await page.locator('#arcadeLocalHelp').scrollIntoViewIfNeeded();
         await shot(page, `g-local-${size}-help-${w}`);
+        await page.locator('.vsPads').scrollIntoViewIfNeeded();
+        await shot(page, `g-local-${size}-padline-${w}`);
       }
       await page.getByLabel('Who plays').selectOption('ai');
       await look_dom(page, `g-ai-3-${w}`);
