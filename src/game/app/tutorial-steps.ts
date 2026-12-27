@@ -97,7 +97,7 @@ export function abilityPrompt(b: Bindings): string {
 export const tutorialSteps = (b: Bindings): readonly TutorialStep[] => TUTORIAL_STEPS_BASE.map((s) => (s.id === 'ability' ? { ...s, prompt: abilityPrompt(b) } : s));
 
 const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
-  { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button.', target: { kind: 'ability', which: 'secondary' } },
+  { id: 'attack', scene: 'fire', title: 'Lesson 1: Attack', prompt: 'Hit the training foe with the highlighted attack: face it and press the key or button. Stages have hazards too: here, step out of a lane marked LAVA.', target: { kind: 'ability', which: 'secondary' } },
   { id: 'ability', scene: 'fire', title: 'Lesson 2: Abilities', prompt: abilityPrompt(DEFAULT_BINDINGS), target: { kind: 'trap' } },
   { id: 'super', scene: 'fire', title: 'Lesson 3: Super', prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } },
   { id: 'element', scene: 'fire', title: 'Lesson 4: Elements', prompt: `Your hero is fire and the foe is air. ${ELEMENT_LINE} Land two hits.`, target: null },
@@ -105,7 +105,7 @@ const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
   { id: 'cleanse', scene: 'fire', title: 'Lesson 6: Cleanse', prompt: 'Cleanse removes slows, roots and other debuffs from you, and it has its own cooldown. Press the highlighted Cleanse slot.', target: { kind: 'cleanse' } },
   { id: 'guard', scene: 'fire', title: 'Lesson 7: Guard', prompt: 'Guard cuts the damage you take while it is held, and the bar drains as it takes hits. Hold the highlighted Guard slot.', target: { kind: 'guard' } },
   { id: 'patchFire', scene: 'fire', title: 'Lesson 8: Fire patch', prompt: patchFirePrompt(FIRE_BURN_VIEW_ENABLED), target: null },
-  { id: 'patchWater', scene: 'water', title: 'Lesson 9: Water patch', prompt: 'On a water stage, a water hero standing on a patch heals a little every second. Walk onto a patch.', target: null },
+  { id: 'patchWater', scene: 'water', title: 'Lesson 9: Water patch', prompt: 'On a water stage, a water hero standing on a patch heals a little every second, and any burning goes out. Walk onto a patch.', target: null },
   { id: 'patchAir', scene: 'air', title: 'Lesson 10: Air patch', prompt: patchAirPrompt(AIR_DIVERT_VIEW_ENABLED), target: null },
   { id: 'patchEarth', scene: 'earth', title: 'Lesson 11: Rock patch', prompt: 'On an earth stage, the rocks block everyone but earth heroes: they stop walkers and shots. Fire an attack into a rock.', target: null },
 ];
