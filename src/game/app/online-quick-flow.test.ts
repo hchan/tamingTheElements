@@ -47,6 +47,19 @@ describe('handleQuickEvent', () => {
     expect(k.reportButton).toHaveBeenCalledWith(true);
   });
 
+  it('an opponent the service gave up on silences that match only, not the same match number with the next opponent', () => {
+    const k = kit('ended');
+    Object.assign(k.h, { onMatch: vi.fn(), rematch: { matchStart: vi.fn() } });
+    handleQuickEvent(k.h, ev({ t: 'peer', matchId: 7, status: 'gone' }), k.c, 1);
+    handleQuickEvent(k.h, ev({ t: 'result-ack', matchId: 7, status: ACK_STATUS.disagreed }), k.c, 1);
+    expect(k.say).not.toHaveBeenCalledWith(RESULT_DISAGREE_TEXT);
+    k.h.current = undefined; // dropped; the next pair's relay counts its matches from the start again
+    handleQuickEvent(k.h, ev({ t: 'match', matchId: 7, resumed: false }), k.c, 1);
+    k.h.current = { matchId: 7 } as QuickHost['current'];
+    handleQuickEvent(k.h, ev({ t: 'result-ack', matchId: 7, status: ACK_STATUS.disagreed }), k.c, 1);
+    expect(k.say).toHaveBeenCalledWith(RESULT_DISAGREE_TEXT);
+  });
+
   it('gateway notice is shown unless the match has ended', () => {
     const a = kit('playing');
     handleQuickEvent(a.h, ev({ t: 'gateway-notice' }), a.c, 1);
