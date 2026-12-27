@@ -39,7 +39,7 @@ export function assistCooldownLeft(world: SimWorld, team: number): number {
  * Who may call an assist (docs/FUN-DESIGN.md 2.31, idea `mvc-assists-and-tag`): `team`'s active hero is free (`isFree`), no
  * super freeze holds the clock (`isFrozen`; hit-stop does not block), a living benched hero exists (`tagTargets`; the
  * active hero is the one in play, so a benched hero is never the one entering), and `now >= cooldownReadyAt`. The cooldown is an
- * optional argument (default: the team's `AssistT.readyAt`, via `assistReadyAt`; `assistStep` passes it explicitly). `enabled` defaults to ASSIST_ENABLED (false); `assistStep` passes true, since
+ * optional argument (default: the team's `AssistT.readyAt`, via `assistReadyAt`; `assistStep` passes it explicitly). `enabled` defaults to ASSIST_ENABLED (the launcher and UI switch); `assistStep` passes true, since
  * it runs only with the flag yAssist. Pure: reads state only.
  */
 export function assistCallAllowed(

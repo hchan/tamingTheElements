@@ -172,3 +172,28 @@
   border: 1px solid #ffd678;
   border-radius: 4px;
 }
+/* Assist lines add one chip per row: tighten the stack so the partner row stays above the Fight bar at 1280x720 (picker-bar e2e). */
+.teamStack:has(.tsAssist:not([hidden])) {
+  gap: 0.2em;
+  padding-block: 0.25em;
+}
+.teamStack:has(.tsAssist:not([hidden])) .tsList {
+  gap: 0.15em;
+}
+#menu #arcadePick .teamStack .vsAbility.tsAssist {
+  line-height: 1.1;
+}
+/* The assist chip is a button: keep it in the stack's colours and font instead of the browser's grey default. */
+.teamStack .vsAbility.tsAssist {
+  color: inherit;
+  font-family: inherit;
+  background: #2a2234;
+  cursor: pointer;
+}
+.teamStack .vsAbility.tsAssist:disabled {
+  cursor: default;
+}
+.teamStack .vsAbility.tsAssist:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}

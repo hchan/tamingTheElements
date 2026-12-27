@@ -1,7 +1,7 @@
 # Archon magic resource (slow-regen pool for utility spells): design
 
 Status: live since SIM_VERSION 181 (2026-12-25): `MAGIC_ENABLED` is true, so production Arcade matches set `withMagic`; players see the pool as "orbs". Design decided 2026-12-14 (owner delegated design decisions); slice M2a built the dark `withMagic` flag first (SIM_VERSION 168). The slice list below is the build plan as it was written. Idea:
-`ideas/brainstorm/archon-magic-resource.md`. Related: `ideas/done/archon-freeze-heal-remove.md`,
+`ideas/done/archon-magic-resource.md`. Related: `ideas/done/archon-freeze-heal-remove.md`,
 `ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
 The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/magic-measure-golive-1224.md`; AI fights, 3v3 not measured); the live values are in `src/core/data/arcade-magic.ts`.
@@ -36,7 +36,7 @@ This section describes the game as shipped; the rest of the file is the design r
 
 ## Facts the design rests on (before magic, when it was designed)
 
-- SIM_VERSION is 182 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live and 182 to the Guard feint go-live).
+- SIM_VERSION is 183 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live 182 to the Guard feint go-live and 183 to the partner assist go-live).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
   `cleanse` (common slot, every hero) and bit 10 `elemental` (Ember / Cleanse / Gale / Stoneskin). A new spell
   button would widen the command to 18 bits (replay RLE, net codec, `inputMaskFor`, keyboard, pad, touch): avoid.

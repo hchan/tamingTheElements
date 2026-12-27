@@ -9,7 +9,7 @@ import { Cmd } from '../../src/core/sim/commands';
 import { assistScript } from '../../tools/gen/arcade-assist';
 import type { ArcadeScript } from '../../tools/gen/arcade-moves';
 
-// The input script for the future S17a assist golden (tools/gen/arcade-assist.ts, not registered in record-golden.ts):
+// The input script of the arcade-assist golden (tools/gen/arcade-assist.ts, registered in record-golden.ts):
 // run headless with yAssist on, the assist phase must go non-none and the run must be deterministic.
 
 interface Run {
@@ -48,7 +48,7 @@ function withoutAssist(script: ArcadeScript): ArcadeScript {
   return { ...script, inputs: [strip(script.inputs[0]), strip(script.inputs[1])] };
 }
 
-describe('arcade assist script (S17a golden input, dark)', () => {
+describe('arcade assist script (golden input)', () => {
   it('runs with yAssist on and the assist phase goes non-none', () => {
     const script = assistScript();
     expect(script.setup.flags.yAssist).toBe(true);

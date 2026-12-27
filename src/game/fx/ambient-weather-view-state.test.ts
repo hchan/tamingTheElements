@@ -8,7 +8,7 @@ vi.mock('./weather-particles-view', () => ({
 
 import { ambientState, mountAmbientWeatherView, STATE_INTENSITY } from './ambient-weather-view';
 import { BLEND_FULL, ambientAt } from './ambient-weather';
-import { PHASE_DARKNESS, darkness, lightPhaseAt, lightTint, phaseDarkness } from './light-cycle';
+import { PHASE_TINTS, darkness, lightPhaseAt, lightTint, phaseTint } from './light-cycle';
 
 type Handler = () => void;
 
@@ -134,12 +134,12 @@ describe('mounted view: the day phase drives the sky tint when the sim uses it',
       for (const gameTick of [0, 749, 750, 1500]) {
         const s = run(gameTick, seed, true);
         expect(s?.light).toBeUndefined();
-        expect(s?.lightAlpha, `seed ${String(seed)} tick ${String(gameTick)}`).toBe(lightTint(phaseDarkness(seed, gameTick, true)).alpha);
+        expect(s?.lightAlpha, `seed ${String(seed)} tick ${String(gameTick)}`).toBe(phaseTint(seed, gameTick, true).alpha);
         alphas.add(s?.lightAlpha ?? -1);
       }
     }
     expect(alphas.size).toBeGreaterThan(3);
-    expect(Object.keys(PHASE_DARKNESS)).toHaveLength(8);
+    expect(Object.keys(PHASE_TINTS)).toHaveLength(8);
   });
 
   it('off (given or by default): the old day / night sample on the view tick', () => {

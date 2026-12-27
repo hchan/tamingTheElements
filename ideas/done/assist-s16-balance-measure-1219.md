@@ -7,7 +7,7 @@ sim: no
 
 # Assist S16: balance measure of yAssist, 2v2 and 3v3, 64 seeds
 
-Source: [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md) slice S16. Measurement only, no code change. Bar: every hero within 5.0 pp of the flag-off control (docs/design/dark-flags.md).
+Source: [mvc-assist-sim-chain](mvc-assist-sim-chain.md) slice S16. Measurement only, no code change. Bar: every hero within 5.0 pp of the flag-off control (docs/design/dark-flags.md).
 
 ## Outcome (2026-12-22)
 
@@ -87,4 +87,4 @@ Measured on main 822191297 (SIM 181, Orbs on), flag off and on from the same com
 - 3v3, seeds 1 to 64: largest moves brazgor -3.8, glimmaw +3.6, umbrel +2.4, curomo -2.4. No hero reaches 5.0 pp.
 - Seen on the way, not caused by the assist: 3v3 itself is uneven with the assist off (lavax 30.2 %, treenoc 33.9 %, abyssor 34.5 %; sindarosa 65.1 %, glimmaw 61.2 %).
 
-The go-live is the last step of [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md).
+The go-live is the last step of [mvc-assist-sim-chain](mvc-assist-sim-chain.md).

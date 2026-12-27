@@ -7,7 +7,7 @@ sim: no
 
 # Assist HUD view S15 (assist-s15-hud-view-1219)
 
-Source: [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md), slice S15 (HUD view with a real-game screenshot).
+Source: [mvc-assist-sim-chain](mvc-assist-sim-chain.md), slice S15 (HUD view with a real-game screenshot).
 
 Check whether S15 is already built (indicator, slot model, wiring, `?ff=assist` spec); if so, run the spec for a fresh screenshot and record the evidence.
 

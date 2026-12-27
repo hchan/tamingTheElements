@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMBO_POP_MS, COMBO_POP_SCALE, NUMBER_MS, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, clearOfPops, comboAlpha, comboLabel, comboScale, numberAlpha,
-  numberHeld, numberLabel, numberRise, projectToHud, type ComboShown, type HudRect,
+  numberHeld, numberLabel, numberRise, projectToHud, numberGapX, spaceNumber, NUMBER_POP_GAP, type ComboShown, type HudRect,
 } from './damage-number-math';
 
 const FRAME: HudRect = { x: 0, y: 0, w: 1280, h: 720 };
@@ -85,5 +85,24 @@ describe('damage-number-math', () => {
     const out = { x: 0, y: 0 };
     clearOfPops(640, 300, 20, 30, FRAME, [{ x: 600, y: 250, w: 80, h: 60 }], 1, out);
     expect(out.x + 20 <= 600 - 8 || out.x - 20 >= 680 + 8 || out.y <= 250 - 8).toBe(true);
+  });
+});
+
+describe('number spacing', () => {
+  it('numberGapX is at least a digit of the mean size and never under the plain gap', () => {
+    expect(numberGapX(100, 100)).toBeGreaterThanOrEqual(0.626 * (100 / 1.15));
+    expect(numberGapX(4, 4)).toBe(NUMBER_POP_GAP);
+  });
+
+  it('clearOfPops keeps the wide gap from a number only, not from a word call-out', () => {
+    const at = (number: boolean): number => clearOfPops(300, 300, 20, 40, FRAME, [{ x: 332, y: 260, w: 60, h: 40, number }], 1, { x: 0, y: 0 }).x;
+    expect(at(false)).toBe(300);
+    expect(at(true)).toBe(332 - numberGapX(40, 40) - 20);
+  });
+
+  it('spaceNumber keeps the spot when the trigger boxes are clear or nothing fits', () => {
+    const box = { x: 500, y: 300, w: 100, h: 60 };
+    expect(spaceNumber(100, 330, 80, 60, [box], [box], FRAME)).toEqual({ x: 100, y: 330 });
+    expect(spaceNumber(550, 330, 80, 60, [box], [box], { x: 540, y: 320, w: 20, h: 20 })).toEqual({ x: 550, y: 330 });
   });
 });

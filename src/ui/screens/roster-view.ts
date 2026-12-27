@@ -141,7 +141,7 @@ function stackProps(c: Ctx, s: SideIx): TeamStackProps {
   return {
     side: local ? `Player ${String(s + 1)}` : s === 0 ? 'You' : 'Computer',
     label: local ? `Player ${String(s + 1)} heroes` : s === 0 ? 'Your heroes' : 'Computer heroes',
-    rows: stackRows(c, s),
+    rows: stackRows(c, s, local),
     aimed: c.aim === s,
     ready: c.teams[s].ready,
     ...(s === 0 && c.o.assistFields ? { assistFields: c.o.assistFields } : {}),

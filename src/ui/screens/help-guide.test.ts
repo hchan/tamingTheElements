@@ -6,6 +6,11 @@ describe('help guide data', () => {
   it('lesson text has no phone or touch wording (owner dropped phone work)', () => {
     expect(LESSONS.map((l) => l.text).join(' ')).not.toMatch(/phone|\btap\b|circle|touch/i);
   });
+  it('tells which key and pad input call the partner, and where it works', () => {
+    const text = LESSONS.find((l) => l.title === 'Assist')?.text ?? '';
+    expect(text).toContain(`${codeLabel('KeyG')} or a right stick flick`);
+    expect(text).toMatch(/^Team fight vs the computer: .*calls your partner for one move\.$/);
+  });
   it('has a Run lesson naming Run Away and Run Towards', () => {
     const run = LESSONS.find((l) => l.title === 'Run');
     expect(run?.text).toMatch(/Run Away/);

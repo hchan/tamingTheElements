@@ -16,7 +16,7 @@ export class HudNumbers {
   /** Per number slot: how far the pop/call-out solver moved it from its spot (kept while it lives, so it never jumps back). */
   private readonly shift = new Float32Array(NUMBER_SLOTS * 2);
   /** This frame's obstacles for a damage number (live pops and call-outs in Hud px, then the numbers already placed) and how many are set. */
-  readonly obstacles: { x: number; y: number; w: number; h: number }[] = [];
+  readonly obstacles: { x: number; y: number; w: number; h: number; number?: boolean }[] = [];
   private obstacleCount = 0;
   /** How many leading `obstacles` are live pops and call-outs. */
   popCount = 0;
@@ -58,6 +58,7 @@ export class HudNumbers {
           r.y = c.y;
           r.w = w.w * sx;
           r.h = w.h * sy;
+          r.number = key === POP_RECTS_KEY;
           k++;
         }
       }
@@ -115,6 +116,7 @@ export class HudNumbers {
       t.setPosition(at.x, y).setAlpha(numberAlpha(n.age) * dim * cutNumberFadeOf(this.scene.registry, y - h, y)).setVisible(true);
       const r = (this.obstacles[this.obstacleCount] ??= { x: 0, y: 0, w: 0, h: 0 });
       bottomCentreRect(r, at.x, y, halfW, h);
+      r.number = true;
       this.obstacleCount++;
     }
   }

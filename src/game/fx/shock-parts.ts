@@ -30,6 +30,9 @@ export interface Num {
   live: boolean;
   /** Drawn below the magic orbs (orb-clear.ts). */
   under?: boolean;
+  /** Offset from its spot (`x`, `y`, which merging goes by) that keeps it a digit clear of another gold number. */
+  dx?: number;
+  dy?: number;
 }
 export interface Pop {
   text: Phaser.GameObjects.Text;
@@ -129,7 +132,7 @@ export function stepNums(nums: readonly Num[], delta: number): boolean {
       continue;
     }
     live = true;
-    n.text.setPosition(n.x, n.y - f.rise).setScale(f.scale).setAlpha(f.alpha);
+    n.text.setPosition(n.x + (n.dx ?? 0), n.y + (n.dy ?? 0) - f.rise).setScale(f.scale).setAlpha(f.alpha);
   }
   return live;
 }
@@ -169,8 +172,8 @@ export function mergeSuper(nums: readonly Num[], x: number, y: number, amount: n
   return true;
 }
 
-/** Takes (or recycles) a gold number slot and starts it; returns false when there is no slot. */
-export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: number, y: number, amount: number, fraction: number, reduced: boolean): boolean {
+/** Takes (or recycles) a gold number slot and starts it, `space` then placing it; returns false when there is no slot. */
+export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: number, y: number, amount: number, fraction: number, reduced: boolean, space?: (n: Num) => void): boolean {
   let n = nums[cur.next];
   if (!n && nums.length < SUPER_NUMBER_POOL) {
     n = { text: numberText(scene, SUPER_NUMBER_COLOR, 8), x: 0, y: 0, size: 0, amount: 0, fraction: 0, age: 0, reduced, live: false };
@@ -188,7 +191,10 @@ export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: num
   n.reduced = reduced;
   n.live = true;
   n.under = false;
+  n.dx = 0;
+  n.dy = 0;
   n.text.setText(String(Math.round(amount))).setFontSize(n.size).setVisible(true);
+  space?.(n);
   return true;
 }
 

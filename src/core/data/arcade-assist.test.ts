@@ -13,9 +13,9 @@ import {
 } from './arcade-assist';
 import { CHARACTERS } from './characters';
 
-describe('assist table (dark data)', () => {
-  it('is off by default', () => {
-    expect(ASSIST_ENABLED).toBe(false);
+describe('assist table', () => {
+  it('is live', () => {
+    expect(ASSIST_ENABLED).toBe(true);
   });
 
   it('has exactly one row for each of the 24 playable heroes', () => {
@@ -35,7 +35,7 @@ describe('assist table (dark data)', () => {
   });
 });
 
-describe('assist variants (dark data)', () => {
+describe('assist variants', () => {
   const def = (hero: string, slot: number) => {
     const id = CHARACTERS.find((c) => (c.id as string) === hero)?.abilities[slot];
     return ALL_ABILITIES.find((a) => a.id === id);
