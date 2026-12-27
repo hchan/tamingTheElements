@@ -20,6 +20,8 @@ Groundwork for player-vs-player. The pure protocol lives in `src/core/net/`, is 
 
 When a session raises its input delay after stalls (`raiseInputDelay`), the ticks it adds hold what the previous tick held and the player still holds, tags apart, and travel to the peer as ordinary inputs. An added tick therefore never presses a button, and never releases one that is still down.
 
+The sim reads no commands while the game clock is held (hit-stop, KO slow motion). The input layer re-sends a Tag pressed then, but the input delay can carry a Tag into a hold that began after the press, so a session stamps its own Tag again when it steps it on a held tick. A repeat the sim has no use for is refused by the tag cooldown.
+
 ## Rollback (the online default, `LockstepOptions.rollbackWindow`)
 
 Lockstep hides latency only through input delay. With `rollbackWindow > 0` (the session default is 0 = plain lockstep; the Arena uses 8 (was 6; owner auto-approve 2026-11-26, see below) unless `?ff=lockstep` in a dev/test build) the session predicts a missing remote input (repeats the last remote command), steps ahead, and when the real input differs restores the snapshot of that tick and re-simulates to the present.
