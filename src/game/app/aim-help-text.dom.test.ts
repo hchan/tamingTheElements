@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { firstRunLines } from '../../game/app/first-run-hint';
-import { HERO_EFFECT } from '../../game/platform/ability-text';
-import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { LESSONS } from './help-guide';
+import { firstRunLines } from './first-run-hint';
+import { HERO_EFFECT } from '../platform/ability-text';
+import { DEFAULT_BINDINGS } from '../platform/input/bindings';
+import { LESSONS } from '../../ui/screens/help-guide';
 
 /** Only a held diagonal overrides the auto-faced aim (`isDiagonal8` in movement.ts, pinned by aim-audit-1218aw.test.ts). */
 describe('the aiming help says what the sim does', () => {

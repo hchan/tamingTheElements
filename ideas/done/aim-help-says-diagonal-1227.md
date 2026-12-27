@@ -11,5 +11,5 @@ faces the foe, and only a held diagonal overrides that; the four straight direct
 
 ## Outcome
 
-The three texts now say "hold a diagonal to aim". No change to the game rule. Test: `src/ui/screens/aim-help-text.dom.test.ts`
+The three texts now say "hold a diagonal to aim". No change to the game rule. Test: `src/game/app/aim-help-text.dom.test.ts`
 (fails on the old wording).
