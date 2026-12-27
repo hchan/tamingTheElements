@@ -2,8 +2,9 @@ import type { Element } from './elements';
 
 /**
  * Luminance LUT (ideas/brainstorm/archon-luminance-sim-slot.md): an integer day cycle driven by the tick and a per-element
- * damage table in per mille. Data only: nothing in the sim reads it yet. Phase names and favoured elements match the World
- * Tour hours (`src/game/app/tour-hour.ts`). Integers only, no trig.
+ * damage table in per mille. The sim reads it only behind `LUMINANCE_SIM_ON` (sim/systems/arcade/luminance.ts, dark), which
+ * adds a start phase drawn from the match seed; `luminancePhaseAt` here counts from dawn. Phase names and favoured elements
+ * match the World Tour hours (`src/game/app/tour-hour.ts`). Integers only, no trig.
  */
 
 /** Ticks one phase lasts (15 s at 50 Hz). */
