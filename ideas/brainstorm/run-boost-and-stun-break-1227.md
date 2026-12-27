@@ -62,6 +62,17 @@ fall back to a longer cooldown after a break before dropping it.
 - `docs/FUN-DESIGN.md`
 - `docs/design/archon-magic.md`
 - `src/core/sim/sim-property-kit.ts`
+- `src/game/fx/run-cue.ts`
+- `src/game/fx/run-cue-view.ts`
+- `src/game/fx/run-cue.test.ts`
+- `src/game/fx/defence-view.ts`
+- `src/game/hud/run-break.ts`
+- `src/game/hud/run-break.test.ts`
+- `src/game/hud/stun-line.ts`
+- `src/game/hud/stun-line.test.ts`
+- `src/game/scenes/arena-logic.ts`
+- `src/game/app/training-frame-data.ts`
+- `src/game/app/training-frame-data.test.ts`
 
 ## Rules as built (both off)
 
@@ -74,12 +85,16 @@ fall back to a longer cooldown after a break before dropping it.
 - A hero hit while running has spent that run, so cannot break until the cooldown ends.
 - A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
 - Echo, Treenoc and Wispera primaries root, and a root refuses the break.
-- To settle before switch-on: the Training frame data still shows the old run length with A on, and the Run button may
-  still show as blocked while stunned with B on.
+- To settle before switch-on: the view has no read-out for "a press would break this stun", so the Run tile, the fight
+  line and the refused-press line still say "Can't run: stunned" with B on. The HUD reads
+  `RenderArcade.runBreakReady(id)` when it exists (`src/game/hud/run-break.ts`): add it to `src/core/sim/view.ts`, backed
+  by a predicate `startRun` also uses.
 
 ## Progress
 
 - DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
 - OPEN slice: measure off / A / A+B in 1v1 and 2v2 (`TTE_SIM_FLAGS`), then switch on with SIM_VERSION, goldens,
   baselines, help text and the training frame data
-- OPEN slice: cues (speed streak and stun-break cue) with real-game screenshots
+- DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
+  chevrons with reduced motion), a shard burst and BREAK FREE at a stun break, the "Run: break free" words (waiting on
+  the view read-out above), and the Training frame data's run length
