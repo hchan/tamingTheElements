@@ -65,6 +65,8 @@ export interface ResultState {
 interface ResultView {
   /** Feeds the tick's events; call it before the announcer so `detail` is ready when `roundEnded` reaches it. */
   consume(events: readonly SimEvent[]): void;
+  /** Takes back the counts of shown events an online rollback removed. */
+  withdraw(gone: readonly SimEvent[]): void;
   /** The summary of the round just ended, for the live region ('' before the first). */
   detail(): string;
   state(): ResultState;
@@ -236,6 +238,12 @@ export function mountResultView(
           // a new match on the same scene: drop the old match card
           card = undefined;
         }
+      }
+    },
+    withdraw(gone): void {
+      for (const e of gone) {
+        tally.withdraw(e, teamOf);
+        second?.withdraw(e, teamOf);
       }
     },
     detail: () => lastDetail,

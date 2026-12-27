@@ -3,6 +3,7 @@ import { SimEventKind } from '@core/index';
 import { CHIP_MARGIN, SLOT_HOLD } from './terrain-fx';
 import { CHIP_DEPTH, LABEL_DEPTH } from './terrain-view';
 import { PAINT, PATCHES, TILES, ev, mount } from './terrain-view-testkit';
+import { COMBO_RECTS_KEY } from '../hud/arcade-hud';
 
 describe('terrain view (fake scenes)', () => {
   it('hides the chips while the super cut-in band is up and brings them back after', () => {
@@ -14,6 +15,27 @@ describe('terrain view (fake scenes)', () => {
     m.frame();
     expect(m.state().chips[1]?.alpha).toBe(0);
     m.hud.scene.registry.set('tte.cut', false);
+    m.frame();
+    expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0);
+  });
+
+  it('a floor chip hides while the combo tally is over it, so the tally never crosses its words', () => {
+    // A camera at zoom 1 showing world 0..1280: world px and HUD px are the same here.
+    const m = mount({ camera: { midPoint: { x: 640 }, scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1 } });
+    Object.assign(m.arena.scene.scale, { height: 720 });
+    m.feed(100);
+    for (let i = 0; i < 400; i++) m.frame(16);
+    const chip = m.state().chips[1];
+    if (!chip) throw new Error('no chip');
+    expect(chip.alpha).toBeGreaterThan(0);
+    const tally = { x: chip.x + chip.w / 2 - 70, y: chip.y - 40, w: 140, h: 66 };
+    m.hud.scene.registry.set(COMBO_RECTS_KEY, [tally]);
+    m.frame();
+    expect(m.state().chips[1]?.alpha).toBe(0);
+    m.hud.scene.registry.set(COMBO_RECTS_KEY, [{ ...tally, y: chip.y + chip.h + 4 }]); // just under it
+    m.frame();
+    expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0);
+    m.hud.scene.registry.set(COMBO_RECTS_KEY, []);
     m.frame();
     expect(m.state().chips[1]?.alpha ?? 0).toBeGreaterThan(0);
   });

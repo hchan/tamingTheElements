@@ -21,6 +21,8 @@ const DEPTH = 21;
 interface Banner {
   /** Shows `text` (restarting the clock). */
   show(text: string, reduced: boolean): void;
+  /** Takes it down at once. */
+  hide(): void;
   /** The text while it is live, '' otherwise. */
   text(): string;
 }
@@ -102,6 +104,11 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
         scene.events.once('shutdown', shutdown);
         scene.events.once('destroy', shutdown);
       }
+    },
+    hide(): void {
+      age = HYPER_BANNER_MS;
+      draw();
+      detach();
     },
     text: () => (age < HYPER_BANNER_MS && !held && text ? text.text : ''),
   };

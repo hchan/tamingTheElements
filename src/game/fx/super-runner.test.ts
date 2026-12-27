@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { superBurstState, superCut, superState } from './super-view';
+import { cancelSuperCut, superBurstState, superCut, superState } from './super-view';
 
 type Handler = (...a: unknown[]) => void;
 
@@ -60,6 +60,19 @@ describe('super cinematic runner (createRunner)', () => {
     for (const h of on.get('update') ?? []) h(0, 16);
     expect(superState(scene)).toBeUndefined();
     expect(snap).toMatchInlineSnapshot(`"{"dim":0,"bandAlpha":1,"slide":1,"zoom":1,"name":"HELLFIRE LANCE","sub":"FIRE","nameAlpha":1,"subAlpha":1,"camZoom":1,"band":{"y":200,"k":1,"ext":83,"cost":0,"side":-1,"portrait":{"x0":29,"y0":109,"x1":211,"y1":291},"name":{"x0":590,"y0":159,"x1":690,"y1":189},"avoid":[],"spans":[{"top":359,"bottom":648,"w":3}],"window":{"top":117,"bottom":603,"high":200},"viewHeight":720},"fighters":[{"x0":300,"x1":420,"top":400,"bottom":600,"caster":true}]}"`);
+  });
+
+  it('cancelSuperCut takes the band and the burst down at once (a super a rollback took back)', () => {
+    const { scene, on } = fakeScene();
+    superCut(scene, caster(), 10, 40, false, () => 12, () => false, 1);
+    for (const h of on.get('postupdate') ?? []) h();
+    expect(superBurstState(scene)?.element).toBe('fire');
+    cancelSuperCut(scene);
+    expect(superState(scene)).toBeUndefined();
+    expect(superBurstState(scene)).toBeUndefined();
+    expect([on.get('update'), on.get('postupdate')]).toEqual([[], []]);
+    superCut(scene, caster(), 20, 50, false, () => 21, () => false, 1);
+    expect(superState(scene)).toMatchObject({ sub: 'FIRE' });
   });
 
   it('drops everything on shutdown', () => {
