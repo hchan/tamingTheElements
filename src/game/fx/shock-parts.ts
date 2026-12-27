@@ -202,6 +202,7 @@ export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: num
   n.age = 0;
   n.reduced = reduced;
   n.live = true;
+  n.text.setDepth((globalThis as { __tteOldDepth?: boolean }).__tteOldDepth ? 13 : SUPER_NUMBER_DEPTH); // TEMPORARY picture hook
   n.under = false;
   n.dx = 0;
   n.dy = 0;
