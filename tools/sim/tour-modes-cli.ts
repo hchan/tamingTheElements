@@ -2,7 +2,7 @@
 // the builders the game itself uses (`dailyFight`, `ladderFight`, `beginTourSurvival`). Read-only tooling.
 // Run: `pnpm exec tsx --tsconfig tsconfig.app.json tools/sim/tour-modes-cli.ts daily|ladder|survival` with optional
 // `--players=masher,easy,hard`, daily `--from=2026-12-27 --dates=14`, ladder `--season=2026-S4 --rungs=1,7` and
-// `--handicap=player-up|enemy-up` (a what-if), survival `--seeds=2`. Each row is wins/fights, one column per player.
+// `--handicap=even|player-up|enemy-up` (a what-if in place of the rung's own), survival `--seeds=2`. Each row is wins/fights, one column per player.
 import { register } from 'node:module';
 import type { ArcadeHandicap } from '../../src/game/app/arcade-pick';
 import { parseIntArg } from './cli-int.mjs';
@@ -56,7 +56,7 @@ function daily(): void {
 function ladder(): void {
   const season = opts.get('season') ?? '2026-S4';
   const handicap = opts.get('handicap') as ArcadeHandicap | undefined;
-  if (handicap !== undefined && handicap !== 'player-up' && handicap !== 'enemy-up') usage(`unknown handicap "${String(handicap)}"`);
+  if (handicap !== undefined && handicap !== 'even' && handicap !== 'player-up' && handicap !== 'enemy-up') usage(`unknown handicap "${String(handicap)}"`);
   const rungs = opts.get('rungs')?.split(',').map((v) => parseIntArg(v, 'rung', { min: 1, fail: usage }))
     ?? Array.from({ length: CLIMB_RUNGS }, (_, i) => i + 1);
   for (const rung of rungs) {

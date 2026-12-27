@@ -14,7 +14,7 @@ runs as a whole. The Daily Challenge, the Ladder, the Bonus Stage and Versus Sur
 
 ## Files
 
-- `tools/sim/tour-modes-cli.ts` (new read-only runner; no game code or data changed)
+- `tools/sim/tour-modes-cli.ts` (new read-only runner; this measurement changed no game code or data)
 
 ## Test
 
@@ -27,8 +27,8 @@ layer with a test, or written down here with one recommendation.
 
 ## Outcome
 
-No game code or data changed. No mode has a fight nobody can win. The Ladder has a sharp step at rung 7, and the Bonus Stage is very
-likely a gold medal for anyone who tries; both need a design choice (recommendations below).
+No mode has a fight nobody can win. The Ladder had a sharp step at rung 7 (since eased, see the decisions below), and the Bonus Stage is
+very likely a gold medal for anyone who tries. All numbers here are from before the Ladder change.
 
 ### What the modes are (from the code)
 
@@ -109,11 +109,13 @@ stronger leads get further.
 - The Air version never appears: a Tour has wins 3, 6 and 9 only (Ice, Earth, Fire).
 - Medals are a saved tally only; nothing in the game reads them.
 
-### Recommendations (not made: design choices)
+### Decisions (2026-12-27)
 
-1. Ladder: give rungs 7 and 8 the player edge, as World Tour stage 4 does, and say so on the card. Measured (`ladder --rungs=7,8
-   --handicap=player-up`): rung 7 masher 1 to 9, hard 15 to 20; rung 8 masher 3 to 5, hard 14 to 18. `easy` stays at 0.
-2. Bonus Stage: if the medal should be earned, cut the timer from 20 s to about 8 s (an estimate; a person has to try it, keyboard too).
+1. Ladder: built. Rungs 7 and 8 now give the player the edge, as World Tour stage 4 does, and the card says "You up", because the step
+   from rung 6 was far the biggest on the Ladder and a player cannot drop back below rung 7. Numbers after the change:
+   ideas/done/ladder-rung7-step-1227.md.
+2. Bonus Stage: closed, not built. It is a reward round with no penalty, and the shorter timer that was suggested (about 8 s) is an
+   estimate nobody has tried.
 
 Not checked: a person playing, anything in a browser (also holding Enter in the Bonus Stage), more than two Ladder seasons, Daily dates
 after 2027-01-09.
