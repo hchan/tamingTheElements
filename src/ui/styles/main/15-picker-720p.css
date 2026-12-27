@@ -83,3 +83,15 @@
     font-size: 0.95em;
   }
 }
+
+/* screens-at-common-sizes-1227: the empty foot of the Versus frame (margin, padding, hint line margins) was 60 px at 1920x1080, so a page that showed
+   everything still scrolled and said "More below"; at 1366x768 it pushed the pad hint into the Fight bar. */
+@media (min-width: 1001px) and (pointer: fine) {
+  #menu #arcadePick .vsForm .vsFieldset {
+    margin-bottom: 0;
+    padding-bottom: 4px;
+  }
+  #menu #arcadePick .vsHints .heroHint:not([hidden]) {
+    margin-block: 0;
+  }
+}
