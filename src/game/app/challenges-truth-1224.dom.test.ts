@@ -212,6 +212,24 @@ describe('Ladder', () => {
     expect(cardText()).toContain('Rung 1 of 20');
   });
 
+  it('losses down onto rungs 8 and 7 keep the edge in the card and in the next fight', async () => {
+    stores.climb.setItem('tte.climb', JSON.stringify({ season: '2026-S4', rung: 9 }));
+    openChallenges();
+    const above = await start('#tourLadder');
+    expect(above.setup.difficulty).toBe(1);
+    finish(above, 1);
+    expect(cardText()).toContain('Rung 8 of 20, You up.');
+    // Two more losses: down to rung 7, then held there by the tier floor.
+    for (let i = 0; i < 2; i++) {
+      const next = await start('#tourLadder');
+      expect(next.setup.difficulty).toBe(0.8);
+      expect(next.onRestart).toBeUndefined();
+      finish(next, 1);
+      expect(cardText()).toContain('Rung 7 of 20, You up.');
+    }
+    expect((await start('#tourLadder')).setup.difficulty).toBe(0.8);
+  });
+
   it('holds at the top after winning the last rung, and drops one on a loss', async () => {
     stores.climb.setItem('tte.climb', JSON.stringify({ season: '2026-S4', rung: 20 }));
     openChallenges();
