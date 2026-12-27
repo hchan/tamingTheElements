@@ -225,7 +225,7 @@ export class ArcadeTactics {
   private canPlant(self: FighterView, opp: FighterView, a: ArcadeView): boolean {
     // An own Ember Moth (only exists with withSummons) still lives: no second one.
     if (a.traps.some((t) => t.own && t.kind === TrapKind.moth)) return false;
-    // A hero with a minion row (dark: none ships) turns every plant into a minion that costs a tithe: not at or below the hp floor.
+    // A hero with a minion row (wispera's Mote Swarm) turns every plant into a minion that costs a tithe: not at or below the hp floor.
     if (minionHpAtFloor(a.selfHero, self.hp)) return false;
     return a.trapIn === 0 && a.trapCount < TRAP_TEAM_MAX && (a.prevCmd & Cmd.trap) === 0 && trapSpotFree(self, opp, a.traps, arcadePlayfield());
   }
@@ -288,7 +288,7 @@ export class ArcadeTactics {
     if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
     if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime (dark, both flags)
     if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
-    if (free && minionPlantWanted(a.selfHero, self, opp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Minion (dark: no hero row ships)
+    if (free && minionPlantWanted(a.selfHero, self, opp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Minion (wispera's Mote Swarm)
     if (!threat) {
       m[Mem.threatSince] = -1;
       if (view.tick - m[Mem.fatigueAt] >= ARCADE_AI_FATIGUE_RESET_TICKS) m[Mem.fatigue] = 0;

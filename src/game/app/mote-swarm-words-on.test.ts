@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { Cmd, MINION_HERO_ROWS, MINION_ROWS, SIGNATURE_TRAP_TEXT, SimEventKind, TrapKind, TrapReason, type RenderActionBar, type SimEvent } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
 import { TRAP_WORDS } from '../fx/trap-fx';
@@ -7,12 +7,7 @@ import { DEFAULT_BINDINGS } from '../platform/input/bindings';
 import { commonAbilities } from '@ui/screens/guide-data';
 import { heroProfile } from '@ui/screens/hero-info';
 
-/** The same places with the sim's minion flag on (mocked in this file only; the shipped flag stays false): all say Mote Swarm. */
-vi.mock('../../core/data/arcade-minions', async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  MINIONS_ENABLED: true,
-}));
-
+/** The words as shipped (the sim's minion flag is on since SIM_VERSION 184): every place a player reads about her ability says Mote Swarm. */
 const bar: RenderActionBar = {
   tick: 100, abilities: [], capture: undefined, swaps: [], swapReadyTick: 0, swapCooldownTicks: 250,
   trap: { readyTick: 0, cooldownTicks: 500, count: 0, max: 2 },
@@ -21,7 +16,7 @@ const bar: RenderActionBar = {
 const arc: ArcadeBar = { meter: 0, weatherCharge: 0, guard: 0, guarding: false, dashIn: 0, chargeIn: -1, cleanseIn: 0, keepCharge: false, hero: 'wispera' };
 const effect = SIGNATURE_TRAP_TEXT.wispera?.effect;
 
-describe('Mote Swarm words once it is switched on', () => {
+describe('Mote Swarm words as shipped', () => {
   const trapSlot = buildSlots(bar, DEFAULT_KEY_LABELS, arc).find((s) => s.kind === 'trap');
 
   it('the action bar box and its tip say Mote Swarm and what it does', () => {

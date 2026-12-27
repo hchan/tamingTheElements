@@ -57,5 +57,5 @@ describe('Easy and Hard command streams do not move with the Normal footsies (SI
     expect(fnv(runPair(11, 'brazgor', 'sindarosa', AI_HARD, AI_HARD, 600).cmds)).toBe(HARD_HASH);
   });
 });
-const EASY_HASH = 1882012955; // re-pinned at 162: Sindarosa plants the Ash Maw (the AI rule is live)
+const EASY_HASH = 2598042327; // re-pinned at 184: Wispera plants the Mote Swarm (1882012955 before, still so with the minion map empty)
 const HARD_HASH = 2373959493; // re-pinned at 172: Hard AI ease A2 live

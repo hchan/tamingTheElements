@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Cmd, SimEventKind, type RenderActionBar, type SimEvent } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
 import { buildSlots, DEFAULT_KEY_LABELS, slotTip, type ArcadeBar } from '../hud/action-bar';
@@ -9,9 +9,15 @@ import { heroProfile } from '@ui/screens/hero-info';
 import { enabledSignatureHeroes, REAL_SIGNATURE_FLAGS, signatureTrapVariants } from '@ui/screens/signature-traps';
 
 /**
- * Wispera's Mote Swarm in words, as shipped (the sim's minion flag is off): every place a player reads about her ability keeps
- * saying Gust, her element's trap, and nothing says Mote Swarm. The switched-on half is mote-swarm-words-on.test.ts.
+ * Wispera's Mote Swarm in words with the sim's minion flag mocked off (it ships on since SIM_VERSION 184), so the switch stays safe
+ * to turn back: every place a player reads about her ability says Gust, her element's trap, and nothing says Mote Swarm. The
+ * shipped words are in mote-swarm-words-on.test.ts.
  */
+vi.mock('../../core/data/arcade-minions', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  MINIONS_ENABLED: false,
+}));
+
 const bar: RenderActionBar = {
   tick: 100, abilities: [], capture: undefined, swaps: [], swapReadyTick: 0, swapCooldownTicks: 250,
   trap: { readyTick: 0, cooldownTicks: 500, count: 0, max: 2 },
