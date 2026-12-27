@@ -1,4 +1,4 @@
-import type { CharacterId } from '@core/index';
+import { getCharacter, type CharacterId } from '@core/index';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { dailyResultRow } from '@ui/screens/daily-result-row';
 import { tourCardView } from '@ui/screens/tour';
@@ -84,6 +84,7 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const card = tourCardView({
     id: 'tourChallengesCard',
     heading: 'Challenges',
+    panelElement: o.lead ? getCharacter(o.lead).element : 'void',
     lines: [
       day
         ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()

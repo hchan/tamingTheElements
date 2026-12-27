@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SuperShape, arcadePlayfield, type RenderView } from '@core/index';
 import type { SuperArea } from './super-area';
+import { CUTIN_DEPTH } from './cutin-gate';
+import { TIDE_FOLLOW_TICKS } from './super-area';
 import { forgetSuperAreaPaint } from './super-area-art';
 import { mountSuperAreaView, type SuperAreaPrefs } from './super-area-view';
 import { Emitter } from './terrain-view-testkit';
@@ -9,7 +11,7 @@ import { Emitter } from './terrain-view-testkit';
 /** The painted look of the super areas: clipped to the playfield, pooled, still under reduced motion, plain without art. */
 
 const live: SuperArea[] = [];
-vi.mock('./super-area', () => ({ createSuperAreas: () => ({ consume: () => undefined, areas: () => live }) }));
+vi.mock('./super-area', () => ({ TIDE_FOLLOW_TICKS: 24, createSuperAreas: () => ({ consume: () => undefined, areas: () => live }) }));
 
 interface Sprite {
   texture: { key: string };
@@ -17,18 +19,20 @@ interface Sprite {
   tile: number[];
   scale: number[];
   alpha: number[];
+  depth: number;
   visible: boolean;
   destroyed: boolean;
 }
 
 function fakeSprite(key: string): Sprite {
-  const s: Sprite = { texture: { key }, box: [0, 0, 0, 0], tile: [0, 0], scale: [1, 1], alpha: [1, 1, 1, 1], visible: true, destroyed: false };
+  const s: Sprite = { texture: { key }, box: [0, 0, 0, 0], tile: [0, 0], scale: [1, 1], alpha: [1, 1, 1, 1], depth: 0, visible: true, destroyed: false };
   const set: Record<string, (...a: number[]) => void> = {
     setPosition: (x = 0, y = 0) => { s.box[0] = x; s.box[1] = y; },
     setSize: (w = 0, h = 0) => { s.box[2] = w; s.box[3] = h; },
     setTileScale: (x = 1, y = 1) => { s.scale = [x, y]; },
     setTilePosition: (x = 0, y = 0) => { s.tile = [x, y]; },
     setAlpha: (...a) => { s.alpha = a; },
+    setDepth: (d = 0) => { s.depth = d; },
   };
   const proxy: Sprite = new Proxy(s, {
     get(target, name: string) {
@@ -54,9 +58,11 @@ function fakeScene(loaded: readonly string[]) {
   const baked: string[] = [];
   let graphics = 0;
   let destroyed = 0;
+  const depths: number[] = [];
   const g: unknown = new Proxy({}, {
     get(_t, name: string) {
       return (...a: number[]) => {
+        if (name === 'setDepth') depths.push(a[0] ?? 0);
         if (name === 'clear') calls.length = 0;
         else if (name === 'destroy') destroyed++;
         else calls.push([name, ...a]);
@@ -83,7 +89,7 @@ function fakeScene(loaded: readonly string[]) {
       graphics: () => { graphics++; return g; },
     },
   } as unknown as Phaser.Scene;
-  return { scene, textures, sprites, calls, baked, shown: () => sprites.filter((s) => s.visible && !s.destroyed), made: () => graphics, destroyed: () => destroyed };
+  return { scene, textures, sprites, calls, depths, baked, shown: () => sprites.filter((s) => s.visible && !s.destroyed), made: () => graphics, destroyed: () => destroyed };
 }
 
 const ART = ['bg:fire', 'bg:water', 'bg:earth', 'bg:air', 'sprite:cinderSprayLoop', 'sprite:hurlRockLoop'];
@@ -173,6 +179,52 @@ describe('beams and tides', () => {
       };
       expect(tiles(1) === tiles(9)).toBe(reduceMotion);
     }
+  });
+});
+
+describe('a tidal wave against the cut-in', () => {
+  const tide = (a: Partial<SuperArea>): SuperArea => area({ shape: SuperShape.tide, element: 'water', dir: 0, x: 500, y: pf.y, w: 120, h: pf.h, ...a });
+  const wall = (s: ReturnType<typeof mount>, a: SuperArea): { depth: number; alpha: number; crest: number } => {
+    s.show(a);
+    const [body] = s.shown();
+    return { depth: body?.depth ?? 0, alpha: body?.alpha[0] ?? 0, crest: s.depths[s.depths.length - 1] ?? 0 };
+  };
+
+  it('is drawn over the cut-in until it hits, and under the fight from then on', () => {
+    const s = mount();
+    const coming = wall(s, tide({ sinceCast: 17, struck: false }));
+    expect(coming.depth).toBeGreaterThan(CUTIN_DEPTH);
+    expect(coming.crest).toBeGreaterThan(CUTIN_DEPTH);
+    // Damage numbers are up: the wall goes under them, only the thinned crest stays over the cut-in.
+    const hit = wall(s, tide({ sinceCast: 22, struck: true, after: 0 }));
+    expect(hit.depth).toBeLessThan(0);
+    expect(hit.crest).toBeGreaterThan(CUTIN_DEPTH);
+    const later = wall(s, tide({ sinceCast: 45, struck: true, after: 8 }));
+    expect(later.depth).toBeLessThan(0);
+    expect(later.crest).toBeLessThan(0);
+    expect(later.alpha).toBeGreaterThan(0.8);
+    expect(wall(s, tide({ sinceCast: 60, struck: true, after: TIDE_FOLLOW_TICKS })).alpha).toBeLessThan(0.2);
+    // A wave that is still out once the cut-in has gone is an ordinary area again.
+    expect(wall(s, tide({ sinceCast: 30, struck: false })).depth).toBeLessThan(0);
+  });
+
+  it('leaves the next super in its slot under the fighters and opaque', () => {
+    const s = mount();
+    s.show(tide({ sinceCast: 17 }));
+    s.show(tide({ sinceCast: 60, after: TIDE_FOLLOW_TICKS }));
+    s.show(area({}));
+    const [body] = s.shown();
+    expect(body?.depth).toBeLessThan(0);
+    expect(body?.alpha).toEqual([1]);
+  });
+
+  it('outlines in white only while the wave can still hurt', () => {
+    const s = mount(ART, { reduceMotion: true, highContrast: true });
+    s.show(tide({ sinceCast: 17 }));
+    expect(s.calls.filter(([n]) => n === 'strokeRect')).toHaveLength(1);
+    s.show(tide({ sinceCast: 45, after: 4 }));
+    expect(s.calls.filter(([n]) => n === 'strokeRect')).toEqual([]);
+    expect(s.calls.some(([n]) => n === 'fillPath')).toBe(true);
   });
 });
 

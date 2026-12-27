@@ -1,14 +1,40 @@
 import type Phaser from 'phaser';
-import { CALLOUT_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
+import { coreDisplayWidth, viewHeight } from '../boot/viewport';
+import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
 import { bottomCentreRect, originRect } from './avoid-rects';
 import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
 import { cutNumberFadeOf } from './cut-numbers';
 import { hudText, type HudFlags } from './hud-ctx';
 import { HUD_TEXT } from './hud-depths';
+import { JOIN_IN_ID, hudOnPage } from './hud-math';
 import { ORB_CLEAR_GAP, ORB_RECTS_KEY, orbDrop } from './orb-clear';
 
-/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs and each other (DMGNUM-1). */
+/** The DOM "Press to join in" prompt's box in Hud px (the page element covers the canvas), or undefined while none is up. */
+export function joinPromptRect(scene: Phaser.Scene): HudRect | undefined {
+  const prompt = typeof document === 'undefined' ? null : document.getElementById(JOIN_IN_ID);
+  if (!prompt || prompt.style.visibility === 'hidden') return undefined;
+  const { hudLeft, hudTop, k } = hudOnPage(scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(scene), viewHeight(scene));
+  const r = prompt.getBoundingClientRect();
+  return { x: (r.left - hudLeft) / k, y: (r.top - hudTop) / k, w: r.width / k, h: r.height / k };
+}
+
+/** The CHIP_RECTS_KEY slot of the prompt: 0 and 1 are the teams' status chips, 2 the charge chip and sky badge. */
+const PROMPT_SLOT = 3;
+
+/** Publishes the join-in prompt with the chip rects, so the word call-outs over a fighter (CHARGE!, ROOTED, SNAG) stay under it. */
+function publishPrompt(registry: Phaser.Data.DataManager, prompt: HudRect | undefined): void {
+  let all = registry.get(CHIP_RECTS_KEY) as (HudRect[] | undefined)[] | undefined;
+  if (!prompt) {
+    if (all && all.length > PROMPT_SLOT) all[PROMPT_SLOT] = [];
+    return;
+  }
+  if (!all) registry.set(CHIP_RECTS_KEY, (all = [[], []]));
+  all[2] ??= []; // no holes: the readers walk every slot
+  (all[PROMPT_SLOT] ??= [])[0] = prompt;
+}
+
+/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs, the top chips, the join-in prompt and each other (DMGNUM-1). */
 export class HudNumbers {
   /** Pooled texts, created on first use: one per damage-number slot. */
   private texts: (Phaser.GameObjects.Text | undefined)[] = [];
@@ -69,6 +95,8 @@ export class HudNumbers {
 
   /** Place this frame's numbers, after the combo counters (`comboTexts`), which they keep clear of. */
   draw(model: ArcadeHudModel, from: HudRect | undefined, frame: HudRect, dim: number, comboTexts: readonly (Phaser.GameObjects.Text | undefined)[]): void {
+    const prompt = joinPromptRect(this.scene);
+    publishPrompt(this.scene.registry, prompt);
     if (!this.flags.showNumbers) {
       for (const t of this.texts) t?.setVisible(false);
       return;
@@ -83,6 +111,10 @@ export class HudNumbers {
     model.callUp = callUp;
     const total = model.numbers.length;
     const orbs = this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
+    // Status chips, charge chip, sky badge and join-in prompt are drawn over the numbers. Not among the `popCount` pops.
+    for (const list of (this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? []) {
+      for (const c of list) Object.assign((this.obstacles[this.obstacleCount++] ??= { x: 0, y: 0, w: 0, h: 0 }), c, { number: false });
+    }
     // Oldest first, so a newer number moves clear of an older one and an older number never jumps.
     for (let k = 0; k < total; k++) {
       const i = (model.nextSlot + k) % total;

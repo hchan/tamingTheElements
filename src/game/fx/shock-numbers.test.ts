@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { NUMBER_TOP, POP_RECTS_KEY } from '../hud/arcade-hud';
+import { CHIP_RECTS_KEY, NUMBER_TOP, POP_RECTS_KEY } from '../hud/arcade-hud';
 import { CUT_BAND_KEY } from '../hud/cut-numbers';
 import { ORB_RECTS_KEY } from '../hud/orb-clear';
 import { POP_MS, POP_POOL, SUPER_NUMBER_MERGE_MS, SUPER_NUMBER_POOL } from './hit-feel';
@@ -272,11 +272,26 @@ describe('number pool: a reused slot', () => {
     expect(pool.pops[0]?.under).toBe(true);
     pool.step(5000); // it ends
     for (let i = 0; i < 40; i++) {
-      pool.pop(180, 60, 8, 38);
+      pool.pop(180, 300, 8, 38);
       pool.step(0);
       pool.step(5000);
     }
     expect(pool.pops.map((p) => p.under)).toEqual(pool.pops.map(() => false));
     expect(texts.length).toBeGreaterThan(0);
+  });
+});
+
+describe('number pool: the top of the screen', () => {
+  it('draws the numbers of a fighter near the top under the HUD band and the join-in prompt, not behind them', () => {
+    const { scene, reg, texts } = fakeScene();
+    // Chip slots: two status rows, the sky badge, the join-in prompt.
+    reg.set(CHIP_RECTS_KEY, [[], [], [], [{ x: 580, y: 101, w: 120, h: 47 }]]);
+    const pool = createNumberPool(scene);
+    pool.pop(180, 60, 8, 38);
+    pool.superHit(1100, 90, 250, 0.3, true);
+    pool.pop(640, 100, 32, 60);
+    pool.step(0);
+    // The box is 40 px, centred: its top stops 6 px under the band (102) or under the prompt (148).
+    expect(texts.map((t) => t.y)).toEqual([128, 128, 174]);
   });
 });

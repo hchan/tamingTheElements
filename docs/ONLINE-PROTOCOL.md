@@ -180,7 +180,7 @@ Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `s
 - **Errors.** An offer from a connection with no ended match, past the window, or whose pair is broken is `0x000F no-rematch` (the link stays up). An offer value other than 0 or 1 is `0x0001 bad-frame`.
 - **Rate limit is the host's.** `REMATCH_OFFER` is limited to 1 per second per connection (`0x0009 rate-limited`, link up; a withdraw inside that second of an offer is refused too) by the host's per-connection frame limiter, not by the core.
 - **Chat.** Chat to the last opponent keeps the 4a answers; once both have rematched, a line carrying the old `matchId` is dropped silently.
-- **Client timeouts.** There is no notice 3: the client's own 15 s offer and 5 s pairing timeouts end an offer client-side. On `0x000F` the client ends the offer and queues normally.
+- **Client timeouts.** There is no notice 3: the client's own 15 s offer and 5 s pairing timeouts end an offer client-side. The relay sends the peer nothing when an offerer withdraws or leaves after the window has closed, so a received offer also lapses client-side 18 s after its notice. On `0x000F` the client ends the offer and queues normally.
 
 ## 5. Error codes (`0x7F` and the HTTP body)
 

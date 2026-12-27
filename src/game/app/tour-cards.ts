@@ -106,6 +106,8 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
   const view = tourCardView({
     id: 'tourOver',
     heading: 'Game over',
+    panelElement: currentStage(r).location,
+    panelInset: true,
     lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
     actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
@@ -185,6 +187,8 @@ export function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], t
   return tourCardView({
     id: 'bonusResult',
     heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
+    // The panel has no ice tile: the ice stage wears water's.
+    panelElement: final.element === 'ice' ? 'water' : final.element,
     lines: bonusResultLines(final),
     actions: [{ id: 'bonusContinue', label: 'Continue', onClick: onContinue }],
     menu: false,

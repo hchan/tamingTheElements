@@ -1,13 +1,12 @@
 import type Phaser from 'phaser';
 import { TICK_MS } from './super-cinematic';
-import { CUTIN_MS, CUTIN_SLIDE, CUTIN_NATIVE_FACING, cutinFlipX, cutinFrame, cutinKey, cutinUrl } from './cutin-gate';
+import { CUTIN_DEPTH, CUTIN_MS, CUTIN_SLIDE, CUTIN_NATIVE_FACING, cutinFlipX, cutinFrame, cutinKey, cutinUrl } from './cutin-gate';
 
 /**
  * Phaser side of the roster24 super cut-in composite (cutin-gate.ts has the rules). Loaded on the first cut-in; the texture is
  * fetched on first use per hero (nothing is preloaded). One image per scene, reused, covering the visible window for CUTIN_MS
  * on the view tick (so it holds under manual stepping, like the super band). Dropped with the scene.
  */
-const DEPTH = 20;
 type Go = (hero: string, from: number, reduced: boolean, side: -1 | 1) => void;
 const runners = new WeakMap<Phaser.Scene, Go>();
 
@@ -52,7 +51,7 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
         sd = s;
         lastTick = -1;
         if (tick() - f >= CUTIN_MS / TICK_MS) return; // the first load came too late to show
-        img ??= scene.add.image(0, 0, key).setDepth(DEPTH);
+        img ??= scene.add.image(0, 0, key).setDepth(CUTIN_DEPTH);
         img.setTexture(key).setFlipX(cutinFlipX(CUTIN_NATIVE_FACING[h] ?? 0, s)).setVisible(true).setAlpha(0);
         scene.events.off('update', update);
         scene.events.on('update', update);

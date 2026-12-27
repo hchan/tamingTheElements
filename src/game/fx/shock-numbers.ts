@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { CHIP_RECTS_KEY, POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { ORB_RECTS_KEY, dropTextsBelowOrbs } from '../hud/orb-clear';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
 import { popFrame, superNumberFrame } from './hit-feel';
+import { POP_CEIL_FLOOR } from './pop-lanes';
 import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
 import type { Cursor, Num, Pop, Rect } from './shock-parts';
 
@@ -43,12 +44,21 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     return cutNumberFadeOf(scene.registry, sy - half, sy + half);
   };
   const frame = { x: 0, y: 0, w: 0, h: 0 };
-  /** The HUD draws the magic orbs over the arena, so a number crossing them is drawn under them (no orbs: nothing moves). */
-  const clearOrbs = (): void => {
-    const orbs = (scene as { registry?: Phaser.Data.DataManager }).registry?.get(ORB_RECTS_KEY) as HudRect[] | undefined;
-    if (!orbs) return;
+  /**
+   * The HUD draws its top band, the chips, the join-in prompt and the magic orbs over the arena, so a number crossing one of them
+   * is drawn under it: a fighter near the top had its damage hidden behind the prompt and the WINS pips.
+   */
+  const clearHud = (): void => {
+    const registry = (scene as { registry?: Phaser.Data.DataManager }).registry;
+    const cam = (scene as { cameras?: Phaser.Cameras.Scene2D.CameraManager }).cameras?.main;
+    if (!registry || !cam) return;
     const live = [...nums, ...pops].filter((n) => n.live);
-    if (live.length > 0) dropTextsBelowOrbs(live, orbs, viewOfCamera(scene.cameras.main, camView), hudFrame(viewWidth(scene), frame, viewHeight(scene)));
+    if (live.length === 0) return;
+    hudFrame(viewWidth(scene), frame, viewHeight(scene));
+    const band = { x: frame.x, y: frame.y - frame.h, w: frame.w, h: frame.h + POP_CEIL_FLOOR };
+    const chips = (registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? [];
+    const orbs = (registry.get(ORB_RECTS_KEY) as HudRect[] | undefined) ?? [];
+    dropTextsBelowOrbs(live, [band, ...chips.flat(), ...orbs], viewOfCamera(cam, camView), frame);
   };
   /** A new gold number that would sit within a digit of another gold one moves clear of it (and of the white pops). */
   const spaceGold = (n: Num): void => {
@@ -79,7 +89,7 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     step(delta): boolean {
       const numsLive = stepNums(nums, delta);
       const popsLive = stepPops(pops, delta, popCutFade);
-      clearOrbs();
+      clearHud();
       publish();
       return numsLive || popsLive;
     },
