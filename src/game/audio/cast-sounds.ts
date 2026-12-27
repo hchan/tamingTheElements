@@ -58,6 +58,9 @@ export function castSoundFor(sprite: string): SoundId | undefined {
  */
 export class CastDetector {
   private readonly seen = new Map<string, number>();
+  /** Casts already heard (`slot:readyTick`): an online rollback can take one out and then put the same one back. */
+  private readonly heard = new Set<string>();
+  private tick = 0;
   /** Ready-again chimes, fed from the same action bars. */
   readonly ready = new ReadyDetector();
 
@@ -68,6 +71,9 @@ export class CastDetector {
   /** As `detect`, with the casting team (for the elemental cue). */
   detectCasts(view: RenderView): { id: SoundId; team: number }[] {
     const out: { id: SoundId; team: number }[] = [];
+    // A clock that went back is another match (the Arena keeps one detector): none of its casts has been heard.
+    if (view.tick < this.tick) this.heard.clear();
+    this.tick = view.tick;
     for (const team of [0, 1]) {
       const bar = view.actionBar(team);
       if (!bar) continue;
@@ -77,7 +83,10 @@ export class CastDetector {
         this.seen.set(key, slot.readyTick);
         if (prev === undefined || slot.readyTick <= prev) return;
         const id = castSoundFor(slot.sprite);
-        if (id) out.push({ id, team });
+        const cast = `${key}:${String(slot.readyTick)}`;
+        if (!id || this.heard.has(cast)) return;
+        this.heard.add(cast);
+        out.push({ id, team });
       });
     }
     return out;

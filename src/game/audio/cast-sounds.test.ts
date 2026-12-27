@@ -4,8 +4,9 @@ import legacySounds from '../../../tests/fixtures/legacy/ability-sounds.json';
 import type { RenderView } from '@core/index';
 import { CastDetector, ReadyChimeThrottle, ReadyDetector, castSoundFor } from './cast-sounds';
 
-function viewWith(ready: number, sprite = 'fireBlast'): RenderView {
+function viewWith(ready: number, sprite = 'fireBlast', tick = 0): RenderView {
   return {
+    tick,
     actionBar: (team: number) => (team === 0 ? { abilities: [{ sprite, readyTick: ready, cooldownTicks: 30 }] } : undefined),
   } as unknown as RenderView;
 }
@@ -30,6 +31,25 @@ describe('CastDetector', () => {
     expect(d.detect(viewWith(30))).toEqual(['fireBreath']);
     expect(d.detect(viewWith(30))).toEqual([]);
     expect(d.detect(viewWith(60))).toEqual(['fireBreath']);
+  });
+
+  it('does not play a cast again when an online rollback takes it out and puts the same one back', () => {
+    const d = new CastDetector();
+    d.detect(viewWith(0));
+    expect(d.detect(viewWith(30))).toEqual(['fireBreath']);
+    expect(d.detect(viewWith(0))).toEqual([]); // corrected: no cast after all
+    expect(d.detect(viewWith(30))).toEqual([]); // corrected again: the cast already heard
+    expect(d.detect(viewWith(42))).toEqual(['fireBreath']); // a later one is its own cast
+    expect(d.detect(viewWith(30))).toEqual([]);
+    expect(d.detect(viewWith(42))).toEqual([]);
+  });
+
+  it('plays the same ready tick again in the next match on the same detector (rematch, replay watched again)', () => {
+    const d = new CastDetector();
+    d.detect(viewWith(0, 'fireBlast', 1));
+    expect(d.detect(viewWith(30, 'fireBlast', 2))).toEqual(['fireBreath']);
+    expect(d.detect(viewWith(0, 'fireBlast', 1))).toEqual([]);
+    expect(d.detect(viewWith(30, 'fireBlast', 2))).toEqual(['fireBreath']);
   });
 
   it('detectCasts reports the casting team with the sound', () => {
