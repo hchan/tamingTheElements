@@ -1,6 +1,6 @@
 """unittest for ctl.py with a fake pueue, fake nvidia-smi and fake gpu-queue.py. No network, no GPU, no real pueue.
 Run: python3 -m unittest discover -s tools/gpu-queue"""
-import io, json, os, shutil, signal, subprocess, sys, tarfile, tempfile, time, unittest
+import fcntl, io, json, os, shutil, signal, subprocess, sys, tarfile, tempfile, time, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from unittest import mock
 
@@ -684,6 +684,110 @@ class Watchdog(Base):
         self.call(["pause"], b"tok adm\n")
         ctl.watchdog_tick(1000)
         self.assertFalse(any(a[:1] == ["pause"] and a[2] in ("cpu-short", "cpu-full") for a in self.log()))
+
+    def gpu_starts(self):
+        return self.log().count(["start", "--group", "gpu"])
+
+    def test_gpu_group_paused_without_flag_is_started(self):
+        for info in ({"paused": True}, {"status": "Paused"}):
+            with self.subTest(info):
+                s = self.pstate()
+                s["groups"]["gpu"] = dict(info)
+                s["log"] = []
+                self.save_pstate(s)
+                ctl.save_pause({"ram": False})
+                ctl.watchdog_tick(1000)
+                self.assertEqual(self.gpu_starts(), 1)
+                self.assertFalse(any(a[:1] == ["start"] and a[1].isdigit() for a in self.log()))
+
+    def test_gpu_group_paused_under_a_recorded_hold_is_not_started(self):
+        for reason, temp, avail_gb in (("admin", "50", 16), ("thermal", "78", 16), ("ram", "50", 5)):
+            with self.subTest(reason):
+                self.set_group_paused("gpu")
+                self.setproc(avail_gb * 1024 * 1024)
+                ctl.save_pause({reason: True})
+                with mock.patch.dict(os.environ, {"TTE_JOBS_FAKE_TEMP": temp}):
+                    ctl.watchdog_tick(1000)
+                self.assertEqual(self.gpu_starts(), 0)
+                self.assertTrue(ctl.pause_state()[reason])
+
+    def test_gpu_group_is_not_started_while_hot_or_under_the_ram_floor(self):
+        for name, temp, avail_gb in (("ram", "50", 3), ("hot", "81", 16)):  # neither is a recorded gpu hold (yet)
+            with self.subTest(name):
+                self.set_group_paused("gpu")
+                self.setproc(avail_gb * 1024 * 1024)
+                with mock.patch.dict(os.environ, {"TTE_JOBS_FAKE_TEMP": temp}):
+                    ctl.watchdog_tick(1000)
+                self.assertEqual(self.gpu_starts(), 0)
+
+    def test_failed_gpu_start_is_retried_on_the_next_tick(self):
+        for flags in ({"paused_by_us": True}, {}):
+            with self.subTest(flags):
+                self.set_group_paused("gpu")
+                ctl.save_pause(flags)
+                real, calls = ctl.pq, []
+
+                def pq(*a, check=True):
+                    if a == ("start", "--group", "gpu"):
+                        calls.append(a)
+                        if len(calls) == 1:
+                            return subprocess.CompletedProcess(a, 1, "", "daemon busy")
+                    return real(*a, check=check)
+                with mock.patch.object(ctl, "pq", pq):
+                    self.assertTrue(ctl.watchdog_tick(1000)["paused_by_us"])
+                    self.assertFalse(ctl.watchdog_tick(1015)["paused_by_us"])
+                self.assertEqual(len(calls), 2)
+                self.assertFalse(self.pstate()["groups"]["gpu"]["paused"])
+
+    def admin_mid_tick(self, verb):
+        """Run the admin `verb` after the tick has taken its pause.json snapshot, before it saves."""
+        real = ctl.reap_queued
+
+        def reap(st, ts):
+            self.assertEqual(self.call([verb], b"tok adm\n")[0], 0)
+            return real(st, ts)
+        with mock.patch.object(ctl, "reap_queued", reap):
+            ctl.watchdog_tick(1000)
+
+    def test_admin_pause_made_mid_tick_is_neither_undone_nor_lost(self):
+        for flags in ({"paused_by_us": True}, {}):
+            with self.subTest(flags):
+                self.set_group_paused("gpu")  # the tick sees a paused group and would start it
+                ctl.save_pause(flags)
+                before = self.gpu_starts()
+                self.admin_mid_tick("pause")
+                self.assertTrue(ctl.pause_state()["admin"])
+                self.assertEqual(self.gpu_starts(), before)
+                self.assertTrue(self.pstate()["groups"]["gpu"]["paused"])
+
+    def test_admin_resume_made_mid_tick_is_not_overwritten(self):
+        self.call(["pause"], b"tok adm\n")
+        self.admin_mid_tick("resume")
+        self.assertFalse(ctl.pause_state()["admin"])
+        self.assertFalse(self.pstate()["groups"]["gpu"]["paused"])
+
+    def test_every_pause_json_writer_holds_the_pause_lock(self):
+        def locked():
+            fd = os.open(os.path.join(self.home, "pause.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return False
+            except OSError:
+                return True
+            finally:
+                os.close(fd)
+        real, held = ctl.save_pause, []
+
+        def save(p):
+            held.append(locked())
+            real(p)
+        with mock.patch.object(ctl, "save_pause", save):
+            for writer in (lambda: self.call(["pause"], b"tok adm\n"), lambda: self.call(["resume"], b"tok adm\n"),
+                           ctl.hold_cpu_if_low, lambda: ctl.watchdog_tick(1000)):
+                n = len(held)
+                writer()
+                self.assertGreater(len(held), n)
+        self.assertEqual(held, [True] * len(held))
 
     def test_heartbeat_in_status(self):
         ctl.watchdog_tick(time.time())
