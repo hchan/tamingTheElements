@@ -10,6 +10,7 @@ import { createWeatherParticles } from './weather-particles-view';
 import { hex } from './color-css';
 import { createWeatherPaint, makeParts, type WeatherParts } from './weather-paint';
 import { TICK_MS, WEATHER_COLORS, WEATHER_NAMES, WeatherFx, weatherAlpha } from './weather-fx';
+import { onWithdrawn } from '../net/withdrawn';
 
 /**
  * Phaser side of the Arcade weather view (WP-arcade-weather-view, FUN-DESIGN 2.14 and section 3): a light sky tint and a
@@ -117,6 +118,9 @@ export function mountWeatherView(
       end(): void {
         startedAt = Number.NEGATIVE_INFINITY;
       },
+      uncall(): void {
+        parts?.call.setVisible(false);
+      },
       say,
     },
     () => prefs().reduceMotion,
@@ -158,7 +162,9 @@ export function mountWeatherView(
     }
   }
 
+  const offWithdrawn = onWithdrawn(arena, (gone) => { fx.withdraw(gone); });
   const off = (): void => {
+    offWithdrawn();
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     hud.events.off('shutdown', off).off('destroy', off);
     states.delete(arena);

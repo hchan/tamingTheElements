@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { GEM_STRIDE, GEM_TEAM_BASE, GEM_WORLD_BASE, GEMS_LENGTH, GemF, GemT, GemW, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { burstLife } from './gem-burst';
 import { BURST_DEPTH, BURST_VIEW_SCALE, gemViewState, mountGemView, untakenGems } from './gem-view';
+import { drawGem } from './gem-shapes';
+import { recordGfx } from './record-gfx-testkit';
 
 type Fn = () => void;
 class Emitter {
@@ -55,7 +57,9 @@ describe('mountGemView', () => {
     mountGemView(a.scene, view, () => block(1, [0, 0, 0]), () => false);
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.gems).toHaveLength(3);
-    expect(a.calls.fills).toBe(3);
+    const one = recordGfx();
+    drawGem(one.gfx, 'fire', 0, 0, 32, 10, false); // stage 1 is the fire stage
+    expect(a.calls.fills).toBe(3 * one.calls.filter((c) => c.fn === 'fillPath').length);
     const b = setup();
     mountGemView(b.scene, view, () => undefined, () => false);
     b.events.emit('postupdate');

@@ -4,6 +4,8 @@
 export const ROUND_OVER_EVENT = 'tte:round-over';
 /** Fired on `window` when a super cut-in starts: the card leaves at once (quickly, not on the slow fade) so it never sits on the cut-in band. */
 export const SUPER_CUT_EVENT = 'tte:super-cut';
+/** Fired on `window` each frame the super cut-in band is up (`detail`: its rows in HUD units) and when it goes (`detail` undefined): DOM overlays on those rows step aside. */
+export const SUPER_BAND_EVENT = 'tte:super-band';
 /** Fired on `window` when a tag call starts (from the tag view): the card leaves at once so it never sits on the action bar mid-swap. */
 export const TAG_CALL_EVENT = 'tte:tag-call';
 /** Fired on `window` once the FIGHT! banner has run out (tick based, from the round view): the card may then appear. */

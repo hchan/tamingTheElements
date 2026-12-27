@@ -3,6 +3,7 @@ import { SimEventKind, type RenderCharacter, type RenderView, type SimEvent } fr
 import { mute } from './grim-fx';
 import { BLEND_ADD } from './blend';
 import { CLEANSE_TICKS, CleanseFx, CleanseShape, cleanseParts, elementOfCleanse, parts } from './cleanse-fx';
+import { onWithdrawn } from '../net/withdrawn';
 
 /**
  * Phaser side of the Cleanse animation (see cleanse-fx.ts). A lazy chunk the Arena mounts per match: returns an event consumer
@@ -120,7 +121,12 @@ export function mountCleanseView(arena: Phaser.Scene, view: RenderView, prefs: (
     }
   };
 
+  // An online rollback took a shown Cleanse back: its effect goes with it.
+  const offWithdrawn = onWithdrawn(arena, (gone) => {
+    for (const e of gone) if (e.kind === SimEventKind.cleanse) fx.stop(e.sourceId);
+  });
   const off = (): void => {
+    offWithdrawn();
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     states.delete(arena);
     under?.destroy();

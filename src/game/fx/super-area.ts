@@ -84,7 +84,12 @@ function advance(l: Live, c: RenderCharacter, from: Box): void {
   l.h = side;
 }
 
-export function createSuperAreas(view: RenderView): { consume(events: readonly SimEvent[]): void; areas(): readonly SuperArea[] } {
+export function createSuperAreas(view: RenderView): {
+  consume(events: readonly SimEvent[]): void;
+  /** Drops the boxes of the supers an online rollback took back. */
+  withdraw(gone: readonly SimEvent[]): void;
+  areas(): readonly SuperArea[];
+} {
   /** By caster id: the live record and the box it was cast with. */
   const live = new Map<number, { l: Live; from: Box }>();
   let shown: SuperArea[] = [];
@@ -122,6 +127,9 @@ export function createSuperAreas(view: RenderView): { consume(events: readonly S
         }
         shown.push(l);
       }
+    },
+    withdraw(gone): void {
+      for (const e of gone) if (e.kind === SimEventKind.superStarted) live.delete(e.sourceId);
     },
     areas: () => shown,
   };

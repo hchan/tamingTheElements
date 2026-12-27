@@ -96,6 +96,18 @@ describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
     expect(hyperBannerText(scene)).toBe('');
   });
 
+  it('cancelBanner takes it down at once, and the next call shows again (a rollback took the chain back)', () => {
+    const { scene, handlers, texts } = fakeScene();
+    const sink = sinkOf(scene);
+    sink.banner?.('HYPER x2');
+    sink.cancelBanner?.();
+    expect(texts[0]?.visible).toBe(false);
+    expect(hyperBannerText(scene)).toBe('');
+    expect(handlers.get('update')).toEqual([]);
+    sink.banner?.('HYPER x2');
+    expect(texts[0]?.visible).toBe(true);
+  });
+
   it('reduced motion draws it static: full alpha, no scale pop', () => {
     const { scene, texts } = fakeScene();
     sinkOf(scene, false, true).banner?.('HYPER x2');

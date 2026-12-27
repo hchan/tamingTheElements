@@ -44,4 +44,10 @@ export interface FxSink {
   superCut(caster: number, fromTick: number, untilTick: number, reduced: boolean, superId?: number): void;
   /** Short centre banner text (hyper chain: HYPER x2, HYPER x3, TEAM HYPER); optional, text only so reduced motion keeps it. */
   banner?(text: string): void;
+  /** An online rollback took the super back: the cut-in and its burst go at once. */
+  cancelSuper?(): void;
+  /** An online rollback took the K.O. back: the wash and the camera punch-in go at once. */
+  cancelKo?(): void;
+  /** Takes the `banner` text down at once. */
+  cancelBanner?(): void;
 }

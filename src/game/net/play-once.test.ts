@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ROLLBACK_WINDOW, type SimEvent } from '@core/index';
+import { ROLLBACK_WINDOW, SimEventKind, type SimEvent } from '@core/index';
 import { PlayOnce } from './play-once';
+
+/** `hitStop.cause` values (src/core/data/arcade.ts HitStopCause). */
+const CAUSE = { hit: 0, parry: 1, super: 2, ko: 3 } as const;
 
 const ev = (tick: number, seq: number, extra = 0): SimEvent => ({ tick, sourceId: 1, kind: 22, seq, amount: extra });
 
@@ -50,5 +53,118 @@ describe('PlayOnce', () => {
     p.fresh([ev(5, 1)]);
     p.fresh([], [ev(5, 1)]);
     expect(p.fresh([ev(5, 1)])).toEqual([]);
+  });
+});
+
+describe('PlayOnce: an event that leaves something on screen, taken back by a rollback', () => {
+  const of = (kind: number, seq: number, extra: Record<string, number> = {}): SimEvent => ({ tick: 10, sourceId: 1, kind, seq, ...extra }) as SimEvent;
+  const lasting = [
+    of(SimEventKind.ko, 1),
+    of(SimEventKind.died, 2),
+    of(SimEventKind.superStarted, 3),
+    of(SimEventKind.hitStop, 4, { cause: CAUSE.super }),
+    of(SimEventKind.hitStop, 5, { cause: CAUSE.ko }),
+  ];
+  const harness = () => {
+    const gone: number[] = [];
+    return { gone, p: new PlayOnce(16, (list) => gone.push(...list.map((e) => e.seq))) };
+  };
+
+  it('reports it once, and shows it again if it comes back', () => {
+    const { gone, p } = harness();
+    p.fresh(lasting);
+    p.fresh([], lasting);
+    expect(gone).toEqual([1, 2, 3, 4, 5]);
+    p.fresh([], lasting);
+    expect(gone).toHaveLength(5);
+    expect(p.fresh(lasting)).toEqual(lasting);
+  });
+
+  it('says nothing about a short effect, which still plays only once', () => {
+    const { gone, p } = harness();
+    const short = [of(SimEventKind.hitConfirmed, 1), of(SimEventKind.hitStop, 2, { cause: CAUSE.hit }), of(SimEventKind.hitStop, 3, { cause: CAUSE.parry })];
+    p.fresh(short);
+    p.fresh([], short);
+    expect(gone).toEqual([]);
+    expect(p.fresh(short)).toEqual([]);
+  });
+
+  it('says nothing when a rollback only renumbers it', () => {
+    const { gone, p } = harness();
+    p.fresh([of(SimEventKind.ko, 1)]);
+    expect(p.fresh([of(SimEventKind.ko, 4)], [of(SimEventKind.ko, 1)])).toEqual([]);
+    expect(gone).toEqual([]);
+  });
+
+  it('says nothing about an event that was never shown', () => {
+    const { gone, p } = harness();
+    p.fresh([], [of(SimEventKind.ko, 1)]);
+    expect(gone).toEqual([]);
+  });
+});
+
+describe('PlayOnce: a one-off that a rollback moves to another tick', () => {
+  const hit = (tick: number, extra: Record<string, number> = {}, kind: number = SimEventKind.hitConfirmed): SimEvent =>
+    ({ tick, sourceId: 1, kind, seq: 1, attacker: 1, target: 2, amount: 10, ...extra }) as SimEvent;
+  const harness = () => {
+    const gone: SimEvent[] = [];
+    return { gone, p: new PlayOnce(16, (list) => gone.push(...list)) };
+  };
+
+  it.each([['later', 12], ['earlier', 8]])('shows it once when it moves %s, even with another amount', (_how, tick) => {
+    const { p } = harness();
+    p.fresh([hit(10)]);
+    expect(p.fresh([hit(tick, { amount: 12 })], [hit(10)])).toEqual([]);
+  });
+
+  it('shows it once when it comes back on a later update', () => {
+    const { p } = harness();
+    p.fresh([hit(10, {}, SimEventKind.tagIn)]);
+    p.fresh([], [hit(10, {}, SimEventKind.tagIn)]);
+    expect(p.fresh([hit(10 + ROLLBACK_WINDOW, {}, SimEventKind.tagIn)])).toEqual([]);
+  });
+
+  it('keeps the count: two taken back and three returned shows one more', () => {
+    const { p } = harness();
+    p.fresh([hit(10), hit(14)]);
+    expect(p.fresh([hit(11), hit(15), hit(17)], [hit(10), hit(14)]).map((e) => e.tick)).toEqual([17]);
+  });
+
+  it('shows one on another target or beyond the rollback window', () => {
+    const { p } = harness();
+    p.fresh([hit(10)]);
+    expect(p.fresh([hit(12, { target: 3 })], [hit(10)])).toHaveLength(1);
+    expect(p.fresh([hit(10 + ROLLBACK_WINDOW + 1)])).toHaveLength(1);
+  });
+
+  it('shows a second one a few ticks on when the first was not taken back', () => {
+    const { p } = harness();
+    p.fresh([hit(10)]);
+    expect(p.fresh([hit(12)])).toHaveLength(1);
+  });
+
+  it('leaves round events alone: they steer the match flow', () => {
+    const { p } = harness();
+    p.fresh([hit(10, {}, SimEventKind.matchEnded)]);
+    expect(p.fresh([hit(12, {}, SimEventKind.matchEnded)], [hit(10, {}, SimEventKind.matchEnded)])).toHaveLength(1);
+  });
+
+  it('keeps what is on screen for a moved K.O., and takes it down when the moved one is taken back too', () => {
+    const { gone, p } = harness();
+    const ko = (tick: number): SimEvent => hit(tick, { team: 1 }, SimEventKind.ko);
+    p.fresh([ko(10)]);
+    expect(p.fresh([ko(12)], [ko(10)])).toEqual([]);
+    expect(gone).toEqual([]);
+    p.fresh([], [ko(12)]);
+    expect(gone).toEqual([ko(12)]);
+  });
+
+  it('a K.O. that stays away for an update is taken down and plays again on return', () => {
+    const { gone, p } = harness();
+    const ko = hit(10, { team: 1 }, SimEventKind.ko);
+    p.fresh([ko]);
+    p.fresh([], [ko]);
+    expect(gone).toEqual([ko]);
+    expect(p.fresh([{ ...ko, tick: 12 }])).toHaveLength(1);
   });
 });
