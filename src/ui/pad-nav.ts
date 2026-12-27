@@ -5,7 +5,7 @@
  * until focus leaves the grid. Start is never read here.
  */
 import { padClaimed } from '../game/platform/input/pad-owner';
-import { firstPad, nthPad, type PadSnapshot } from '../game/platform/input/pad-select';
+import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
 import { notePadUsed } from '../game/platform/input/pad-used';
 import { tabStops } from './tab-wrap';
 
@@ -44,14 +44,19 @@ function loadingFight(doc: Document): boolean {
   return [...doc.querySelectorAll('#battle > h1')].some((h) => h.textContent === 'Loading...');
 }
 
-/** Where the pad may move: the topmost open dialog (the last in the page), else the page; null while something else reads the pad. */
-function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean } | null {
+/**
+ * Where the pad may move: the topmost open dialog (the last in the page), else the page; null while something else reads the pad.
+ * `backOnly`: a view still loading with its Back link (app/loading-back.ts), where B is all a pad may press, so a mashed A or
+ * d-pad never leaves it.
+ */
+function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean; readonly backOnly?: boolean } | null {
   const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((m) => m.closest('[hidden], [inert]') === null).at(-1);
   if (modal) return { root: modal, dialog: true };
   if (padClaimed()) return null;
   // A fight keeps its (hidden) pause overlay mounted. Online keeps the finished arena behind its end panel, so it says when it is live.
   const fighting = doc.querySelector('.onlineQuick') ? doc.querySelector('.onlineLive') !== null : doc.getElementById('pauseOverlay') !== null || loadingFight(doc);
-  return fighting ? null : { root: doc.body, dialog: false };
+  if (!fighting) return { root: doc.body, dialog: false };
+  return doc.querySelector('[data-loading-back]') ? { root: doc.body, dialog: false, backOnly: true } : null;
 }
 
 const isControl = (el: Element | null): el is HTMLElement =>
@@ -172,18 +177,25 @@ function readPads(): readonly (Gamepad | null)[] | undefined {
   }
 }
 
-/** The pad the menus read: the first one, but a two-player picker's second pad stays Player 2's when the first goes away. */
+/**
+ * The pad the menus read: the first one, but a two-player picker's second pad stays Player 2's, also when the first goes away
+ * or it comes back under another index (both pins as in a match).
+ */
 function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => PadSnapshot | null {
-  let second: number | undefined;
+  let pins: readonly ReturnType<typeof createPinnedPad>[] | undefined;
   return (pads) => {
     const first = firstPad(pads);
     if (!first) return null;
     if (doc.querySelector('.vsCursor2') === null) {
-      second = undefined;
+      pins = undefined;
       return first;
     }
-    second ??= nthPad(pads, 1)?.index;
-    return second === undefined ? first : firstPad(Array.from(pads, (p) => (p?.index === second ? null : p)));
+    if (!pins) {
+      const seats: PadSeats = new Map();
+      pins = [createPinnedPad(0, seats), createPinnedPad(1, seats)];
+    }
+    const [, two] = pins.map((pin) => pin(pads));
+    return two ? firstPad(Array.from(pads, (p) => (p?.index === two.index ? null : p))) : first;
   };
 }
 
@@ -219,9 +231,17 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
     held = read(pad);
     if (held.size > 0 || pad.buttons.some((b) => b.pressed)) notePadUsed();
     const scope = scopeOf(doc);
-    if (!scope) taken = true;
+    if (!scope || scope.backOnly) taken = true;
     if (!scope || !was) {
       forget();
+      return true;
+    }
+    if (scope.backOnly) {
+      // Armed on null, so only a B pressed here goes back, and one held on into the next page does nothing there.
+      queued = undefined;
+      if (!held.has('b')) {
+        if (armed.get('b') === null && armed.delete('b')) back(doc);
+      } else if (!was.has('b')) armed.set('b', null);
       return true;
     }
     if (taken && !scope.dialog) quietUntil = now + SETTLE_MS;

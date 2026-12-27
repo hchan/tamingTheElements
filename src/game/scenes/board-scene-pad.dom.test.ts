@@ -58,3 +58,27 @@ describe('Board scene concede input', () => {
     expect(run.state.endedBy).toBeNull();
   });
 });
+
+describe('Board scene leave by pad', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('Start leaves for the menu once per press, and not while a hero is picked', () => {
+    stubPad(-1);
+    const { scene, run } = started();
+    const leave = vi.fn();
+    (scene as unknown as { leave: () => void }).leave = leave;
+    scene.update(0);
+    stubPad(9);
+    scene.update(16);
+    scene.update(32); // still held
+    expect(leave).toHaveBeenCalledTimes(1);
+    const piece = run.state.pieces.find((p) => p.side === run.state.turn);
+    if (piece === undefined) throw new Error('no piece');
+    (scene as unknown as { model: { cursor: object } }).model.cursor = { x: piece.x, y: piece.y, selected: piece.id, targets: [] };
+    stubPad(-1);
+    scene.update(48);
+    stubPad(9);
+    scene.update(64);
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+});

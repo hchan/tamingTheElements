@@ -36,6 +36,20 @@ test('Escape pauses a local fight and shows Resume, Restart and Quit to menu', {
   expect(errors).toEqual([]);
 });
 
+test('the fight pauses with the dialog when the window loses focus', async ({ page }) => {
+  const errors = collectErrors(page);
+  await enterFight(page);
+  // Playwright emulates focus, so the event is sent by hand.
+  await page.evaluate(`window.dispatchEvent(new Event('blur'))`);
+  await waitFor(page, 'game paused', `window.__TTE__.state().paused === true`);
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.evaluate(`window.dispatchEvent(new Event('blur'))`); // a second loss must not resume it
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.locator('#pauseResume').click();
+  await waitFor(page, 'game unpaused', `window.__TTE__.state().paused === false`);
+  expect(errors).toEqual([]);
+});
+
 test('Restart starts the fight again', async ({ page }) => {
   const errors = collectErrors(page);
   await enterFight(page);

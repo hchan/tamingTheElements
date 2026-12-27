@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: low
 class: bug
@@ -20,3 +20,18 @@ From `fight-interruptions-truth-check-1224`. Found by reading code; none is prov
 4. A context menu opened outside the canvas may swallow the keyup of a held key, leaving it held until the next
    press or focus change.
 5. F in Training now enlarges the whole page, not the arena alone.
+
+## Outcome
+
+Each item was checked in the code. Fixed items have a test that fails on the old main.
+
+1. Fixed: the floor sheet is rebuilt on `restorewebgl` (`src/game/fx/floor-light.test.ts`). Not tried with a real lost
+   context.
+2. Fixed: a local fight opens the pause dialog on window blur (`pauseOnBlur`; `src/game/scenes/arena-pause.test.ts`,
+   `tests/e2e/pause-menu.spec.ts`). A tab switch blurs too, so the fight now stays paused on return. Online never pauses.
+3. Fixed: the Bonus Stage clock holds while the window is out of focus and says "paused"
+   (`src/game/app/bonus-stage-view.dom.test.ts`).
+4. Fixed: a context menu that really opens releases held keys; one the canvas cancels does not
+   (`src/game/input/keyboard-agent.test.ts`).
+5. Declined, by design: `src/game/boot/presentation.ts` makes the whole page fullscreen on purpose, because the pause
+   dialog, fullscreen button, key hints, join-in box and help cards are page elements and would not show otherwise.

@@ -48,13 +48,22 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
 
   let finished = false;
+  // Out of focus (another window or tab) the timer holds: the stage has no pause dialog of its own.
+  let away = false;
   const render = (): void => {
-    status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}`;
+    status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${away ? ', paused' : ''}`;
+  };
+  const onBlur = (): void => { away = true; render(); };
+  const onFocus = (): void => { away = false; render(); };
+  const unwatch = (): void => {
+    window.removeEventListener('blur', onBlur);
+    window.removeEventListener('focus', onFocus);
   };
   const finish = (): void => {
     if (finished) return;
     finished = true;
     stopTimer();
+    unwatch();
     o.onDone(state);
   };
   for (const t of BONUS_TARGETS[o.element]) {
@@ -75,12 +84,15 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     }
   }
   render();
+  window.addEventListener('blur', onBlur);
+  window.addEventListener('focus', onFocus);
   const stopTimer = (o.schedule ?? realSchedule)(() => {
+    if (away || document.hidden) return;
     state = bonusStageTick(state);
     render();
     if (bonusStageDone(state)) finish();
   });
-  return { view: page, stop: () => { finished = true; stopTimer(); } };
+  return { view: page, stop: () => { finished = true; stopTimer(); unwatch(); } };
 }
 
 /**

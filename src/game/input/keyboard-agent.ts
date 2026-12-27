@@ -93,8 +93,8 @@ export class KeyboardAgent implements Agent {
   /** Swap presses waiting for the next observation (a press shorter than a tick, or a retry after a held clock). */
   private swapLatched: Command = 0;
   private lastActions: Command = 0;
-  /** Pad buttons held at the last poll, so only a fresh press latches a swap. */
-  private padSwapDown: Command = 0;
+  /** Pad buttons held at the last poll, so only a fresh press latches a swap. All set at first: a button still held from the screen that started the fight is not a press. */
+  private padSwapDown: Command = SWAP_MASK;
   /** The waiting pad Tag press was made with the right stick held: it asks for the second benched hero. */
   private tag2Latched = false;
   /** The swap bits sent last, the game clock they were sent on and how many times they were retried. */
@@ -242,10 +242,16 @@ export class KeyboardAgent implements Agent {
     const blur = () => {
       this.releaseAll();
     };
+    // A native context menu swallows the keyup of a held key. The canvas cancels its own (no menu opens), so keys stay held there.
+    const menu = (e: Event) => {
+      if (!e.defaultPrevented) this.releaseAll();
+    };
     source.addEventListener('keydown', down);
     source.addEventListener('keyup', up);
     source.addEventListener('blur', blur);
+    source.addEventListener('contextmenu', menu);
     return () => {
+      source.removeEventListener('contextmenu', menu);
       source.removeEventListener('keydown', down);
       source.removeEventListener('keyup', up);
       source.removeEventListener('blur', blur);

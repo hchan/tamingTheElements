@@ -64,6 +64,21 @@ describe('pad menu keys and a second pad', () => {
     expect(focused()).toBe('hero');
   });
 
+  it('stays Player 2\'s when it comes back under a lower index than Player 1\'s', () => {
+    slots = [null, [], []];
+    page(picker(' vsCursor2'));
+    document.getElementById('fight')?.focus();
+    slots[2] = null;
+    tick();
+    slots[0] = [];
+    tick();
+    press(DOWN, 0);
+    press(DOWN, 0);
+    expect(focused()).toBe('fight');
+    press(DOWN, 1);
+    expect(focused()).toBe('hero');
+  });
+
   it('takes over where no second player is picking', () => {
     slots = [[], []];
     page(picker(''));
