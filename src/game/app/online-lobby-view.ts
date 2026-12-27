@@ -149,8 +149,8 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       list.setAttribute('aria-busy', String(s.joining !== undefined));
       for (const r of rows) list.append(lobbyRow(s, r, nowMs, h.join));
       root.classList.toggle('onlineLobbyLong', rows.length >= LOBBY_LONG_ROWS);
-      if (usable && rows.length === 0) list.append(el('li', 'onlineLobbyEmpty', 'No open games yet. Host one and wait here.'));
       const hosting = s.hosted !== undefined || s.opening;
+      if (usable && rows.length === 0) list.append(el('li', 'onlineLobbyEmpty', hosting ? 'No other open games yet.' : 'No open games yet. Host one and wait here.'));
       mine.hidden = !hosting;
       mine.textContent = s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...';
       // Only my own private game shows its code (to hand to a friend); a public game is found in the list, no code.

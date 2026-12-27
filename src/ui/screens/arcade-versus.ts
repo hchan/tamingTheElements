@@ -309,7 +309,7 @@ export const ARCADE_RANDOM_ID = 'arcadeRandom';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
-const STAGE_BASE_HINT = 'Starts here, then follows the Weather.';
+const STAGE_BASE_HINT = 'Start arena. The Weather can change it.';
 const TEAM_HINT = 'Tag team: partners share the fight. The bench heals.';
 /** Against the computer only its starter is chosen here; the rest are drawn from the match seed. At most 60 characters (idea-b67). */
 const TEAM_HINT_AI = 'Tag team: the bench heals. The computer draws its partners.';
