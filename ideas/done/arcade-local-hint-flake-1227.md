@@ -6,7 +6,7 @@ size: S
 sim: no
 ---
 
-# arcade-local "key hint covers no HUD bar" flake: 60 s test timeout (arcade-local-hint-flake-1227)
+# arcade-local key hint test, 60 s timeout: headroom added with test.slow(), not a proven fix (arcade-local-hint-flake-1227)
 
 ## Problem
 
