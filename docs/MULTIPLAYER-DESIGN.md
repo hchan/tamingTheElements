@@ -127,7 +127,7 @@ sequenceDiagram
 ```
 
 Numbers [fact]: sim 50 Hz; checkpoint interval `HASH_INTERVAL` 50 ticks (1 s); rollback window 8 in the Arena (was 6) (0 = plain lockstep is the session
-default); `timeoutTicks` 250 (5 s) without a packet forfeits the peer; a hidden-tab pause is allowed 1500 ticks (30 s). A predicted tick is never
+default); `timeoutTicks` 250 (5 s) without a packet forfeits the peer (1500, 30 s, until its first input); a hidden-tab pause is allowed 1500 ticks (30 s). A predicted tick is never
 hashed, so a wrong guess cannot report a desync. Details: [NETCODE.md](NETCODE.md).
 
 ## 4. Transport options

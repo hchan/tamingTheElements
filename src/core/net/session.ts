@@ -16,6 +16,7 @@ import { decodePacket, encodePacket, MAX_INPUTS_PER_PACKET, PacketFlag } from '.
 import {
   DEFAULT_PAUSE_TIMEOUT_TICKS,
   DEFAULT_PEER_AWAY_TIMEOUT_TICKS,
+  DEFAULT_START_TIMEOUT_TICKS,
   DEFAULT_TIMEOUT_TICKS,
   checkOptions,
   newSessionStats,
@@ -68,6 +69,7 @@ export class LockstepSession {
   private readonly adaptive: boolean;
   private readonly hashInterval: number;
   private readonly timeoutTicks: number;
+  private readonly startTimeoutTicks: number;
   private readonly pauseTimeoutTicks: number;
   private readonly peerAwayTimeoutTicks: number;
   private readonly tickLimit: number;
@@ -125,6 +127,7 @@ export class LockstepSession {
     this.adaptive = opts.adaptive ?? true;
     this.hashInterval = opts.hashInterval ?? 50;
     this.timeoutTicks = opts.timeoutTicks ?? DEFAULT_TIMEOUT_TICKS;
+    this.startTimeoutTicks = opts.startTimeoutTicks ?? opts.timeoutTicks ?? DEFAULT_START_TIMEOUT_TICKS;
     this.pauseTimeoutTicks = opts.pauseTimeoutTicks ?? DEFAULT_PAUSE_TIMEOUT_TICKS;
     this.peerAwayTimeoutTicks = opts.peerAwayTimeoutTicks ?? DEFAULT_PEER_AWAY_TIMEOUT_TICKS;
     this.tickLimit = opts.tickLimit ?? Number.POSITIVE_INFINITY;
@@ -272,15 +275,9 @@ export class LockstepSession {
         this.stats.maxLagTicks,
         this.clock - this.startClock - this.simTick,
       );
-      if (
-        this.clock - this.lastProgress >
-          (this.remotePaused
-            ? this.pauseTimeoutTicks
-            : this.peerAway
-              ? Math.max(this.timeoutTicks, this.peerAwayTimeoutTicks)
-              : this.timeoutTicks) &&
-        !this.ended
-      ) {
+      const base = this.remoteNeeded === 0 ? this.startTimeoutTicks : this.timeoutTicks; // no input yet: the peer may still be loading
+      const limit = this.remotePaused ? this.pauseTimeoutTicks : this.peerAway ? Math.max(base, this.peerAwayTimeoutTicks) : base;
+      if (this.clock - this.lastProgress > limit && !this.ended) {
         this.forfeitReason = 'timeout';
         this.winner = null;
       }
