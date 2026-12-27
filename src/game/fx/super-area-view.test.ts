@@ -4,6 +4,7 @@ import { SuperShape, arcadePlayfield, type RenderView } from '@core/index';
 import type { SuperArea } from './super-area';
 import { forgetSuperAreaPaint } from './super-area-art';
 import { mountSuperAreaView, type SuperAreaPrefs } from './super-area-view';
+import { Emitter } from './terrain-view-testkit';
 
 /** The painted look of the super areas: clipped to the playfield, pooled, still under reduced motion, plain without art. */
 
@@ -65,6 +66,7 @@ function fakeScene(loaded: readonly string[]) {
   });
   const pixels = (w: number, h: number): { data: Uint8ClampedArray } => ({ data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => (i * 37) % 251) });
   const scene = {
+    events: new Emitter(),
     textures: {
       exists: (key: string) => textures.has(key),
       get: () => ({ getSourceImage: () => ({ width: 128, height: 16 }) }),

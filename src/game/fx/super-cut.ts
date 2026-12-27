@@ -14,6 +14,11 @@ export function sceneLive(scene: Phaser.Scene): boolean {
   return (sys.settings?.status ?? 0) < SCENE_SHUTDOWN && sys.displayList !== null;
 }
 
+/** Takes down the super band and burst. Queued on the same lazy chunk, so it follows a `superCutFx` still loading. */
+export function cancelSuperCutFx(scene: Phaser.Scene): void {
+  void import('./super-view').then((m) => { if (sceneLive(scene)) m.cancelSuperCut(scene); }, () => undefined);
+}
+
 /**
  * What a super freeze draws: the first-run card event, the super band (super-view, lazy) and, for a roster24 hero on
  * `?ff=roster24` in dev/test builds, the cut-in composite (cutin-view, lazy). Split out of event-fx.ts to keep it under its size cap.

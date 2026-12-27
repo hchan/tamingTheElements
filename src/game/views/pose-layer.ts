@@ -28,6 +28,7 @@ import { drawnFacing, nearestFoeX } from './foe-facing';
 import { TurnFlip } from './turn-flip';
 import { HeroShade } from '../fx/hero-shade';
 import { onSceneEnd } from './scene-end';
+import { onWithdrawn } from '../net/withdrawn';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { arcadePose, nearestCasterSlot, trackWalk, type WalkStep } from './pose-layer-steps';
 import { confirmHit } from './pose-layer-hit-confirm';
@@ -172,6 +173,18 @@ export class PoseLayer {
           for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
           break;
         default:
+      }
+    }
+  }
+
+  /** Events an online rollback took back: the long-lived effects they started end; poses correct themselves. */
+  withdraw(gone: readonly SimEvent[]): void {
+    for (const e of gone) {
+      if (e.kind === SimEventKind.died) this.ghosts.clearKo(e['team'] ?? -1);
+      else if (e.kind === SimEventKind.superStarted) {
+        const s = (e['caster'] ?? e.sourceId) & (SLOTS - 1);
+        this.vfx.stopSuper(s);
+        this.depth.reset(s);
       }
     }
   }
@@ -374,8 +387,10 @@ export function mountPoseLayer(
   });
   layers.set(scene, layer);
   const onFrame = (time: number, delta: number): void => { layer.frame(time, delta); };
+  const offWithdrawn = onWithdrawn(scene, (gone) => { layer.withdraw(gone); });
   const off = (): void => {
     scene.events.off('postupdate', onFrame).off('shutdown', off).off('destroy', off);
+    offWithdrawn();
     layers.delete(scene);
     layer.destroy();
   };
