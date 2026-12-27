@@ -114,6 +114,11 @@ export function bannerUp(reg: { get(key: string): unknown } | undefined): boolea
   return reg?.get(CARD_WAIT_KEYS.banner) === true;
 }
 
+/** `window.setTimeout` whose callback does nothing when the page is already gone (a test's DOM torn down before the timer fires). */
+function afterMs(fn: () => void, ms: number): number {
+  return window.setTimeout(() => { if (typeof window !== 'undefined') fn(); }, ms);
+}
+
 /** Calls `go` now when `blocked()` is false; otherwise re-checks every `pollMs` and calls it on the first idle check (or after `capPolls` checks). Returns cancel. */
 export function whenIdle(blocked: () => boolean, go: () => void, pollMs = IDLE_POLL_MS, capPolls = CARD_WAIT_CAP_POLLS): () => void {
   if (!blocked()) {
@@ -128,9 +133,9 @@ export function whenIdle(blocked: () => boolean, go: () => void, pollMs = IDLE_P
       go();
       return;
     }
-    timer = window.setTimeout(check, pollMs);
+    timer = afterMs(check, pollMs);
   };
-  timer = window.setTimeout(check, pollMs);
+  timer = afterMs(check, pollMs);
   return () => { window.clearTimeout(timer); };
 }
 
@@ -191,7 +196,7 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
             go(busy);
           });
         };
-        const fallback = window.setTimeout(reveal, INTRO_FALLBACK_MS);
+        const fallback = afterMs(reveal, INTRO_FALLBACK_MS);
         cancelIntro = stop;
         window.addEventListener(FIGHT_OVER_EVENT, reveal);
       };
@@ -247,7 +252,7 @@ function isNonMoveKey(e: Event): boolean {
 
 /** Removes the card once its opacity transition ends, or after FIRST_RUN_REMOVE_MS, whichever comes first. */
 function removeAfterFade(card: HTMLElement, removeCard: () => void): void {
-  const gone = window.setTimeout(removeCard, FIRST_RUN_REMOVE_MS);
+  const gone = afterMs(removeCard, FIRST_RUN_REMOVE_MS);
   card.addEventListener('transitionend', (e) => {
     if (e.target !== card || e.propertyName !== 'opacity') return;
     window.clearTimeout(gone);
@@ -260,9 +265,9 @@ function watchBusy(busy: () => boolean, ended: () => boolean, fadeNow: () => voi
   const watch = (): void => {
     if (ended()) return;
     if (busy()) fadeNow();
-    else window.setTimeout(watch, IDLE_POLL_MS);
+    else afterMs(watch, IDLE_POLL_MS);
   };
-  window.setTimeout(watch, IDLE_POLL_MS);
+  afterMs(watch, IDLE_POLL_MS);
 }
 
 /** The card, or null when it was already seen. */
@@ -339,7 +344,7 @@ export function firstRunHint(
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
     if (busy) watchBusy(busy, () => ended, fadeNow);
-    timer = window.setTimeout(fade, fadeMs);
+    timer = afterMs(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.
