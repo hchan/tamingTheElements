@@ -1,4 +1,5 @@
 import { flagsFromBits } from '../flags';
+import { clockHeld } from '../sim/clock';
 import { Cmd, type Command, inputMaskFor, NO_COMMAND } from '../sim/commands';
 import type { SimEvent } from '../sim/events';
 import { hash } from '../sim/hash';
@@ -68,6 +69,8 @@ export class LockstepSession {
   /** Our newest stamped command, and what the newest `update` saw held: a delay raise fills its ticks from both. */
   private stamped: Command = NO_COMMAND;
   private seen: Command = NO_COMMAND;
+  /** Our tags stamped on a tick the game clock held (hit-stop, KO slow motion), where the sim never reads them: stamped again. */
+  private unreadTags: Command = NO_COMMAND;
   private readonly transport: Transport;
   private readonly match: number;
   private readonly maxDelay: number;
@@ -249,7 +252,8 @@ export class LockstepSession {
       this.seen = localCommand & this.inputMask;
       if (this.local.length <= this.simTick + this.delay) {
         this.stamped = this.seen;
-        this.local.push(this.stamped);
+        this.local.push(this.stamped | this.unreadTags);
+        this.unreadTags = NO_COMMAND;
         inputAccepted = true;
       }
       if (this.ring !== undefined) {
@@ -277,6 +281,7 @@ export class LockstepSession {
         if (mine !== undefined && theirs !== undefined) {
           this.lastCommands = this.side === 0 ? [mine, theirs] : [theirs, mine];
           this.cmdLog.record(t, this.lastCommands);
+          this.noteUnreadTags(mine);
           events = step(this.world, this.lastCommands);
           stepped = true;
           this.stallRun = 0;
@@ -338,6 +343,14 @@ export class LockstepSession {
     if (this.clock % ADAPT_WINDOW === 0) this.windowStalls = 0;
   }
 
+  /**
+   * The input delay can carry a tag into a freeze that began after the press, too late for the input layer's own retry.
+   * A repeat the sim has no use for is refused by the tag cooldown.
+   */
+  private noteUnreadTags(mine: Command): void {
+    if ((mine & this.tagBits) !== 0 && clockHeld(this.world.state)) this.unreadTags |= mine & this.tagBits;
+  }
+
   /** Steps one tick, predicting the remote command if it is missing; surfaces the events once. */
   private stepOne(out: SimEvent[], retracted: SimEvent[]): boolean {
     const ring = this.ring as SnapshotRing;
@@ -350,6 +363,7 @@ export class LockstepSession {
     ring.push(this.world.state, t);
     this.lastCommands = this.side === 0 ? [mine, theirs] : [theirs, mine];
     this.cmdLog.record(t, this.lastCommands);
+    this.noteUnreadTags(mine);
     const evs = step(this.world, this.lastCommands);
     this.events.surface(t, evs, out, retracted);
     const now = this.simTick;

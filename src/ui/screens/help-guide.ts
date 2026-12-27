@@ -15,7 +15,7 @@ const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
-  { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
+  { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a diagonal to aim.' },
   { title: 'Attack', text: 'The first two boxes on the bar. Each has a cooldown.' },
   { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
   { title: 'Guard', text: 'Hold to soften hits; it can break. A fresh press cancels your unlanded swing or new shot.' },
