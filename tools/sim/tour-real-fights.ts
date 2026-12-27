@@ -21,7 +21,7 @@ import { arcadeBot, arcadeLaunch, arcadeSetup, type ArcadeResult } from '../../s
 import { survivalCarryLifePm } from '../../src/game/app/survival-run';
 import { launchArena } from '../../src/game/app/tour-arena';
 import { tourFight } from '../../src/game/app/tour-match';
-import { startRun, type TourRun } from '../../src/game/app/tour-model';
+import { TOUR_CONTINUES, TOUR_STAGES, advance, startRun, useContinue, type TourRun } from '../../src/game/app/tour-model';
 import { NaiveBot } from './naive-bot';
 import { longestGap, withRule, type FightStats, type StageRule } from './tour-real-fights-stats';
 
@@ -110,15 +110,41 @@ export function playFight(pick: ArcadePick, seed: number, player: PlayerKind, ru
   };
 }
 
-/** The fight of stage `stage` (0-based) of a run, as the Tour screen launches it (stage 1 opens with the rush). */
-export function playStage(run: TourRun, stage: number, player: PlayerKind, rule?: StageRule): FightStats {
-  const fight = tourFight({ ...run, stage });
+/** The run at stage `stage` (0-based) after `retry` continues spent there (and none before). */
+const atStage = (run: TourRun, stage: number, retry: number): TourRun => ({
+  ...run,
+  stage,
+  continues: TOUR_CONTINUES - retry,
+  ...(retry > 0 ? { retries: retry } : {}),
+});
+
+/** The fight of the run's current stage, as the Tour screen launches it (stage 1 opens with the rush). */
+function playCurrent(run: TourRun, player: PlayerKind, rule?: StageRule): FightStats {
+  const fight = tourFight(run);
   return playFight(rule ? withRule(fight.pick, rule) : fight.pick, fight.seed, player, fight.stage.index === 0);
 }
 
+/** The fight of stage `stage` (0-based) of a run: the first try, or the try after `retry` continues spent on it. */
+export function playStage(run: TourRun, stage: number, player: PlayerKind, rule?: StageRule, retry = 0): FightStats {
+  return playCurrent(atStage(run, stage, retry), player, rule);
+}
+
+/** A whole tour, continuing after each loss while continues last: the number of stages cleared (9 is a finished tour). */
+export function playTour(run: TourRun, player: PlayerKind): number {
+  let r = run;
+  for (;;) {
+    r = advance(r, playCurrent(r, player).outcome === 'win');
+    if (r.status === 'won') return TOUR_STAGES;
+    if (r.status === 'lost') {
+      r = useContinue(r);
+      if (r.status === 'lost') return r.stage;
+    }
+  }
+}
+
 /** Sum of the max life of every character on each side at the start of a stage (the yardstick for damage). */
-export function stageLife(run: TourRun, stage: number): [number, number] {
-  const fight = tourFight({ ...run, stage });
+export function stageLife(run: TourRun, stage: number, retry = 0): [number, number] {
+  const fight = tourFight(atStage(run, stage, retry));
   const world = createMatch(arcadeSetup(fight.pick, fight.seed));
   const out: [number, number] = [0, 0];
   for (let id = 0; id < MAX_ENTITIES; id++) {

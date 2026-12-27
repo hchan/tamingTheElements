@@ -220,6 +220,12 @@ describe('super hit impact', () => {
     expect(supers.filter((l) => l.startsWith('superHit'))).toHaveLength(1);
   });
 
+  it('shows no gold 0 for a super hit that did no damage (combo life limit)', () => {
+    const { sink, log, supers } = recorder();
+    superFx(sink).consume([confirmed(10, 3, { amount: 0 })]);
+    expect([...log, ...supers].filter((l) => l.startsWith('number') || l.startsWith('superHit'))).toEqual([]);
+  });
+
   it('keeps the still number but drops the flash and the extra sparks under reduced motion', () => {
     const { sink, supers } = recorder();
     superFx(sink, true).consume([confirmed(10, 3, { amount: 120 })]);

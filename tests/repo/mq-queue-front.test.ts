@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main } from '../../tools/ci/check-builder';
 import { queueFront, queueFrontFile } from '../../tools/ci/mq-queue-front';
 
@@ -34,6 +34,9 @@ describe('queueFrontFile', () => {
 });
 
 describe('check-builder --mq-subject args', () => {
+  // A busy machine (load refusal, exit 77) must not hide a usage error: this file went red on a loaded PC.
+  beforeEach(() => { vi.stubEnv('TTE_POOL_LOAD1', '40'); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   it('exits with the usage code without --pc-only', async () => {
     expect(await main(['--mq-subject', 'Merge a (a)'])).toBe(2);
   });
