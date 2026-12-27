@@ -65,7 +65,7 @@ export function lightTint(dark: number): SkyTint {
 export const PHASE_TINTS: Readonly<Record<LuminancePhase, SkyTint>> = {
   dawn: { color: 0xd8648c, alpha: 0.2 }, // rose
   morning: { color: 0xffe27a, alpha: 0.1 }, // pale gold
-  noon: { color: 0xfff4dc, alpha: 0.04 }, // nearly clear
+  noon: { color: 0xc8e0ff, alpha: 0.08 }, // cool white
   afternoon: { color: 0xff8410, alpha: 0.14 }, // amber
   dusk: { color: 0xb02c38, alpha: 0.28 }, // crimson
   evening: { color: 0x54208a, alpha: 0.28 }, // violet
