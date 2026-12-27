@@ -83,7 +83,7 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | Type | Name | Dir | Fields after `type` | Bytes (max) |
 | --- | --- | --- | --- | --- |
 | `0x01` | HELLO | C to S | `ver u8`, `simVersion u16`, `resumeSession u32` (0 = new; see 7) | 8 |
-| `0x02` | WELCOME | S to C | `ver u8`, `sessionId u32`, `resumed u8` (0/1), `caps u8` (bit0 = chat, 0 when chat is off), `serverHint u8` (max inputs per batch the server accepts, 64 [fact: `MAX_INPUTS_PER_PACKET`]; fits a u8) | 9 |
+| `0x02` | WELCOME | S to C | `ver u8`, `sessionId u32`, `resumed u8` (0/1), `caps u8` (bit0 = chat, bit1 = lobby, bit2 = rematch; each 0 when that feature is off), `serverHint u8` (max inputs per batch the server accepts, 64 [fact: `MAX_INPUTS_PER_PACKET`]; fits a u8) | 9 |
 | `0x10` | QUEUE_JOIN | C to S | `mode u8` (0 = quick match) | 2 |
 | `0x11` | QUEUE_LEAVE | C to S | none | 1 |
 | `0x12` | QUEUE_STATE | S to C | `waitingSec u16` (time in queue, 0xFFFF = unknown) | 3 |
@@ -95,8 +95,8 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | `0x25` | LOBBY_ROWS | S to C | `n u8` (0 to 20), then `n` rows: `code 6 x ASCII`, `element u8`, `pingHint u8`, `ageSec u16`, `nameLen u8`, `name` (UTF-8) | 2 to 542 |
 | `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `pingHint u8`, `nameLen u8` (1 to 16), `name` | 6 + `nameLen` (max 22) |
 | `0x27` | ROOM_LEAVE | C to S | none | 1 |
-| `0x28` | REMATCH_OFFER | C to S | `offer u8` (1 offer, 0 withdraw; caps bit 2 only, section 4c) | 2 |
-| `0x29` | REMATCH_NOTICE | S to C | `event u8` (0 peer offered, 1 peer withdrew, 2 peer left; section 4c) | 2 |
+| `0x28` | REMATCH_OFFER | C to S | `offer u8` (1 = offer, 0 = withdraw; any other value is `0x0001 bad-frame`, close 4001) | 2 |
+| `0x29` | REMATCH_NOTICE | S to C | `event u8` (0 = peer offered, 1 = peer withdrew, 2 = peer left) | 2 |
 | `0x30` | MATCH_START | S to C | `matchId u8` (relay-assigned, from 1, see section 2), `slot u8` (0 or 1), `seed u32`, `inputDelay u8`, `simVersion u16`, `batchEvery u8` (ticks between batches) | 11 |
 | `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY or REJECT, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
 | `0x40` | BATCH | both | `seq u32`, then **exactly one `Packet`** as `encodePacket` writes it | 1 + 4 + 300 = 305 |
@@ -158,24 +158,29 @@ Layout (both directions): `0x70 | matchId u8 | chatSeq u8 | n u8 | n bytes`, `n`
 
 ### 4b. Online lobby (`0x24`-`0x27`)
 
-Client codec: `src/game/net/ws/lobby-protocol.ts` (layouts match the relay codec at tag `relay-v1.2.0`). Capability-gated: WELCOME `caps` bit 1 (value 2) is set only when the relay's lobby is on; `PROTOCOL_VERSION` stays 3. With the lobby off, `0x24`-`0x27` are `0x0001` bad-frame and the socket closes (4001).
+Client codec: `src/game/net/ws/lobby-protocol.ts` (layouts match the relay codec). Capability-gated and off by default: WELCOME `caps` bit 1 (value 2) is set only when the relay's `lobby` option is on (`RelayOptions.lobby`). `PROTOCOL_VERSION` stays 3. With the lobby off, `0x24`-`0x27` are `0x0001 bad-frame` and the socket closes (4001), as an unknown type. `0x20`-`0x23` and the private room code are unchanged.
 
-- **Open.** `ROOM_OPEN` makes a public room and is answered by `ROOM_CREATED` as `0x20` is; the host is slot 0. A frame length other than `6 + nameLen`, or `nameLen` outside 1 to 16, closes with 4001. A bad name text (empty, all blank, bad UTF-8, controls) is a tagged `0x0001` ERROR, `detail 0x2600`, link stays up. About 200 public rooms at once; over it `0x0008`.
-- **List.** `LOBBY_LIST` is answered by `LOBBY_ROWS` (same `simVersion` and `flags`, newest first, at most 20, no paging). Limited to 1 per 2 s per connection: `0x0009` rate-limited with `retryAfterSec`, no close. Clients poll no faster than every 5 s.
-- **Join.** `ROOM_JOIN` with a row's code, unchanged.
-- **Leave.** `ROOM_LEAVE` by the host closes its open room (no reply); with no open room the answer is `0x0006` no-room, link stays up.
-- **Chat** is the existing `0x70` (4a).
+- **Open.** `ROOM_OPEN` makes a public room for an idle connection and is answered by `ROOM_CREATED` exactly as `0x20` is; the host is slot 0. `0x20` still makes a private room that is never listed. A second `ROOM_OPEN`, `ROOM_CREATE` or `ROOM_JOIN` on a connection that holds an open or joined room is `0x0005 busy`. About 200 public rooms may be open at once: at 200 (`MAX_PUBLIC_ROOMS`, inside the global `MAX_ROOMS`) `ROOM_OPEN` is `0x0008 full-house`.
+- **List.** `LOBBY_LIST` is answered by `LOBBY_ROWS`: only rooms whose host's `simVersion` (from its HELLO) and `flags` equal the requester's, newest first by open time, at most 20, no paging. A row whose host has not been heard from for 90 s, or whose room expired, is not listed. `ageSec` is seconds since the room opened (capped at 65535). `element`, `flags` and `pingHint` are opaque to the relay: it stores and returns them and filters only on `flags` equality. `pingHint` is the host client's own report (0 unknown, 1 under 50 ms, 2 under 100 ms, 3 under 200 ms, 4 slower), not trusted.
+- **Join.** `ROOM_JOIN` with a row's code, as today: the room compare-and-set admits one guest, the row is deleted, the host gets `ROOM_PEER` (joined) and both get `MATCH_START` at once. A room that already has its guest is `0x0007 full`; an unknown, expired or just-closed code is `0x0006 no-room`; a room of another `simVersion` is `0x000A`. No error code is added.
+- **Leave.** `ROOM_LEAVE` by the host closes its open, unjoined room and deletes its row; it has no reply. A connection with no open room gets `0x0006 no-room` and the link stays up. There is no guest leave: a guest's join starts the match. A host that disconnects takes its room and row with it.
+- **Names.** 1 to 16 UTF-8 bytes. A `nameLen` outside 1 to 16, or a frame length other than `6 + nameLen` (however long, never too-big), is `0x0001 bad-frame` (close 4001). The relay applies the chat text rules of 4a (strict UTF-8, no controls or C1 controls) and rejects an empty or all-blank name, or any other bad text, with a tagged `0x0001` ERROR of `detail 0x2600` (the link stays up, like a chat error); no room is opened. It does not filter words and keeps the name only as long as the row.
+- **Store.** A public room has the usual `room:<code>` record plus a row `lobby:<code>` = `{simVersion, flags, element, pingHint, name, openedMs, seenMs, expMs}` (`name` is the base64 text of its UTF-8 bytes), expiring with the room. The row is deleted on join, leave, close and disconnect; `sweep` also deletes rows whose `expMs` has passed (a backend's own TTL deletion can lag). A host frame rewrites `seenMs` only when the stored value is more than 30 s old, by compare-and-set on the row's version, so it never re-creates a deleted row. The core reads the rows through the optional `Store.list(prefix)` (key, value, version), or `keys()` plus `get()` when the store has none.
+- **Rate limit is the host's.** `LOBBY_LIST` is limited to 1 per 2 s per connection (`0x0009 rate-limited`, link stays up; clients poll no faster than every 5 s) by the host's per-connection frame limiter (hosting design 4.4), not by the core, which keeps no per-connection counters. The 200 frames a second per connection and the stage throttle apply unchanged.
+- **Pre-match chat** is the existing `0x70` under the real `matchId` after `MATCH_START`: no `matchId 0`, no new chat frame, no guest leave.
 
-### 4c. Rematch (`0x28`-`0x29`)
+### 4c. Rematch with the last opponent (`0x28`, `0x29`)
 
-Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `src/game/app/online-rematch.ts`. Capability-gated: WELCOME `caps` bit 2 (value 4); `PROTOCOL_VERSION` stays 3. Cap clear means the feature is off in the client; with it off the relay closes 4001 on `0x28`, so a client never sends it then.
+Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `src/game/app/online-rematch.ts`. Capability-gated and off by default: WELCOME `caps` bit 2 (value 4) is set only when the relay's `rematch` option is on (`RelayOptions.rematch`). `PROTOCOL_VERSION` stays 3. With rematch off, `0x28` is `0x0001 bad-frame` and the socket closes (4001), and a client treats the feature as off when the bit is clear. The setup handshake (`SETUP`) carries no rematch message: only the relay assigns `matchId` and the seed.
 
-- **`0x28` REMATCH_OFFER** (client to server, 2 bytes): `type`, `offer u8` (1 offer, 0 withdraw). Any other value is a bad-frame close 4001.
-- **`0x29` REMATCH_NOTICE** (server to client, 2 bytes): `type`, `event u8`: 0 peer offered, 1 peer withdrew, 2 peer left. There is no notice 3: the client's own 15 s offer and 5 s pairing timeouts end an offer client-side.
-- **`0x000F` no-rematch**: untagged ERROR (detail 0, link stays up): the connection is not paired with an ended match any more (never played, over 60 s since the match ended, or someone left the pair). A late offer gets it; the client ends the offer and queues normally.
-- **Pair lifetime.** Under 60 s after the match ends; a socket close ends it at once (the peer gets notice 2), no grace.
-- **Start.** When both offers stand the relay starts the match immediately: a new `matchId`, MATCH_START to both (handled as a normal match start), slot 0 is whoever offered first. Nothing else is sent. If an accepted offer races the peer queueing, the rematch wins and the peer's queue frame gets `0x0005` busy. Chat lines carrying the old `matchId` after both rematched are dropped silently.
-- **Limit.** 1 REMATCH_OFFER per second per connection (`0x0009`, link stays up); a withdraw inside that second is refused too.
+- **The pair.** Every path that ends a match (both RESULTs in, a DESYNC, a hash mismatch the relay finds) sets `endedMs` on the match record next to `live = false`. Two connections are a rematch pair while both still point at that one non-live match, less than 60 s (`REMATCH_WINDOW_MS`) have passed since `endedMs`, and neither has left. A close, `QUEUE_JOIN`, `ROOM_CREATE`, `ROOM_OPEN`, `ROOM_JOIN` or a new match breaks the pair; `LOBBY_LIST` does not. The window is checked when an offer arrives; nothing sweeps it.
+- **Offer.** `REMATCH_OFFER 1` is one compare-and-set on the match record: it sets the sender's slot in `offers` (and `first`, the slot that offered first, when no offer stood) and sends the peer `REMATCH_NOTICE 0`. A repeated offer is idempotent and sends nothing. `REMATCH_OFFER 0` clears the sender's offer and sends the peer `REMATCH_NOTICE 1`; a withdraw with no offer standing sends nothing.
+- **Start.** The one invocation whose write completes both offers alone starts the new match: a new `matchId` and seed, `MATCH_START` to both with slot 0 to `first` (never a clock) and the old match's `simVersion`. Both connections are claimed by compare-and-set, so a side that has left is not moved and the sender of the completing offer gets `0x000F`. When the rematch claims the peer before the peer's `QUEUE_JOIN` runs, that frame is `0x0005 busy`.
+- **Leaving.** A close of one side, or its leaving by `QUEUE_JOIN`, `ROOM_CREATE`, `ROOM_OPEN` or `ROOM_JOIN`, sends the other `REMATCH_NOTICE 2` while the window is open. No grace applies once a match is over, so a network blip after the end loses the rematch.
+- **Errors.** An offer from a connection with no ended match, past the window, or whose pair is broken is `0x000F no-rematch` (the link stays up). An offer value other than 0 or 1 is `0x0001 bad-frame`.
+- **Rate limit is the host's.** `REMATCH_OFFER` is limited to 1 per second per connection (`0x0009 rate-limited`, link up; a withdraw inside that second of an offer is refused too) by the host's per-connection frame limiter, not by the core.
+- **Chat.** Chat to the last opponent keeps the 4a answers; once both have rematched, a line carrying the old `matchId` is dropped silently.
+- **Client timeouts.** There is no notice 3: the client's own 15 s offer and 5 s pairing timeouts end an offer client-side. On `0x000F` the client ends the offer and queues normally.
 
 ## 5. Error codes (`0x7F` and the HTTP body)
 
