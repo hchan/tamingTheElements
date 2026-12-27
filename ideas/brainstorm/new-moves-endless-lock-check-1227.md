@@ -4,7 +4,7 @@ added: 2026-12-27
 priority: high
 class: bug
 ---
-# Search for endless locks and endless safety across the new moves
+# Searched the new moves for endless locks and endless safety: none found
 
 ## Problem
 
@@ -59,7 +59,7 @@ Proposed smallest rule change: limit what Super hits can add to one combo. In `s
 unguarded Super hit, take at most what is left of 650 per mille of the victim's max life after the combo's damage so
 far (`ArcadeT.comboDamageQ4`, already tracked and cleared when the combo ends, so no new state). Every single 1-bar
 Super keeps its damage. It also trims the delayed hyper, which is meant to hit hard, so the number needs a choice.
-Needs a SIM_VERSION bump and re-recorded goldens and baselines. Not done here: the sim slot was held.
+Needs a SIM_VERSION bump and re-recorded goldens and baselines. Tracked separately, see the Outcome.
 
 `tests/repo/super-chain-one-lock.test.ts` holds it as `it.fails`; turn it into `it` with the fix.
 
@@ -87,3 +87,9 @@ stretch the attacker cannot be hurt. `pnpm exec tsx tools/sim/lock-search.ts 1v1
 
 - One lock of repeated Supers takes no more than 65 % of a life (the `it.fails` test passes as `it`).
 - The longest lock and untouchable stretch stay short (the pin in the same file).
+
+## Outcome (2026-12-27)
+
+Done: the search ran and found no endless lock and no endless safety. Pinned by `tests/repo/super-chain-one-lock.test.ts`.
+The one real fault, several Supers taking a whole life in one combo, is held there as `it.fails` and is fixed under
+[super-chain-damage-cap-1227](../brainstorm/super-chain-damage-cap-1227.md).

@@ -1,4 +1,4 @@
-// Scripted lock attempts under the live Arcade rules (tools/sim/lock-run.ts; idea new-moves-endless-lock-check-1227).
+// Scripted lock attempts under the live Arcade rules (tools/sim/lock-run.ts; ideas new-moves-endless-lock-check-1227, super-chain-damage-cap-1227).
 // Nothing found locks a victim or shields an attacker for ever; repeated Supers do take most of a life in one lock.
 import { describe, expect, it } from 'vitest';
 
