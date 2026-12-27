@@ -10,7 +10,7 @@ interface Fake {
 function fakePage(over: { evaluate?: (s: string) => unknown; waitForFunction?: (...a: unknown[]) => unknown } = {}): Fake {
   const evaluate = vi.fn(over.evaluate ?? (() => Promise.resolve('ok')));
   const waitForFunction = vi.fn(over.waitForFunction ?? (() => Promise.resolve()));
-  return { page: { evaluate, waitForFunction } as unknown as Page, evaluate, waitForFunction };
+  return { page: { evaluate, waitForFunction, isClosed: () => false } as unknown as Page, evaluate, waitForFunction };
 }
 
 async function failure(p: Promise<void>): Promise<Error> {
