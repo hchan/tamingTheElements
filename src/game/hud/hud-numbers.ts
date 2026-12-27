@@ -34,7 +34,7 @@ function publishPrompt(registry: Phaser.Data.DataManager, prompt: HudRect | unde
   (all[PROMPT_SLOT] ??= [])[0] = prompt;
 }
 
-/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs, the join-in prompt and each other (DMGNUM-1). */
+/** Arcade damage numbers: pooled texts that float up, kept on screen and clear of the live pops, call-outs, combo counters, magic orbs, the top chips, the join-in prompt and each other (DMGNUM-1). */
 export class HudNumbers {
   /** Pooled texts, created on first use: one per damage-number slot. */
   private texts: (Phaser.GameObjects.Text | undefined)[] = [];
@@ -111,8 +111,10 @@ export class HudNumbers {
     model.callUp = callUp;
     const total = model.numbers.length;
     const orbs = this.scene.registry.get(ORB_RECTS_KEY) as HudRect[] | undefined;
-    // The join-in prompt covers the canvas: a number under it is hidden. Not one of the `popCount` pops.
-    if (prompt) this.obstacles[this.obstacleCount++] = { ...prompt, number: false };
+    // Status chips, charge chip, sky badge and join-in prompt are drawn over the numbers. Not among the `popCount` pops.
+    for (const list of (this.scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? []) {
+      for (const c of list) Object.assign((this.obstacles[this.obstacleCount++] ??= { x: 0, y: 0, w: 0, h: 0 }), c, { number: false });
+    }
     // Oldest first, so a newer number moves clear of an older one and an older number never jumps.
     for (let k = 0; k < total; k++) {
       const i = (model.nextSlot + k) % total;

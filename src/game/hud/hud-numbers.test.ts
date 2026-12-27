@@ -322,3 +322,26 @@ describe('HudNumbers and the join-in prompt', () => {
     expect((box?.x ?? 0) + (box?.w ?? 0) / 2).toBe(640);
   });
 });
+
+describe('HudNumbers and the top chips', () => {
+  /** The NIGHT sky badge and a team status chip, in Hud px (the badge as seen in a real fight). Both are drawn over the numbers. */
+  const BADGE: HudRect = { x: 798, y: 142, w: 64, h: 36 };
+  const STATUS: HudRect = { x: 300, y: 120, w: 90, h: 26 };
+
+  it.each([
+    ['the sky badge', 2, BADGE],
+    ['a status chip', 0, STATUS],
+  ])('keeps a damage number out from behind %s', (_name, slot, chip) => {
+    const { hud, model, store } = setup();
+    const all: HudRect[][] = [[], [], []];
+    all[slot] = [chip];
+    store.set(CHIP_RECTS_KEY, all);
+    model.spawn(chip.x + chip.w / 2, chip.y + chip.h, 20, false, false);
+    frame(hud, model);
+    const [box] = hud.boxes();
+    expect(box).toBeDefined();
+    if (box) expect(overlaps(box, chip), JSON.stringify(box)).toBe(false);
+    // Not one of the pops the probe reports.
+    expect(hud.popBoxes()).toHaveLength(0);
+  });
+});
