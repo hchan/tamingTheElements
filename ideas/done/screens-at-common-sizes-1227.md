@@ -7,7 +7,7 @@ sim: no
 class: visual
 ---
 
-# screens-at-common-sizes-1227
+# Versus pick and draw results fit the common desktop sizes
 
 Goal: menus and result screens have mostly been judged at 1280x720. Look at what a player sees at the common desktop sizes
 1366x768 and 1920x1080 and fix what a player would notice: cut or overlapping text, a main button off screen, a panel that looks
