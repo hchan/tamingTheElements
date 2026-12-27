@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { PORTRAIT_Y } from '../../src/game/hud/hud-math';
 import { readCssNoComments } from './css-source';
 
 const base = readCssNoComments('src/ui/styles/main/01-base.css');
 const matchEnd = readCssNoComments('src/ui/styles/match-end.css');
+// Read as text: tests/** may not import a module that reaches the DOM.
+const portraitY = Number(/export const PORTRAIT_Y = (\d+);/.exec(readFileSync(new URL('../../src/game/hud/hud-math.ts', import.meta.url), 'utf8'))?.[1]);
 
 // Both seen in real-game screenshots (hud-corner-overlaps-1227).
 describe('fullscreen button and the older HUD portrait', () => {
@@ -11,7 +13,7 @@ describe('fullscreen button and the older HUD portrait', () => {
   const top = Number(/top:\s*max\((\d+)px/.exec(rule)?.[1]);
   const height = Number(/min-height:\s*(\d+)px/.exec(rule)?.[1]);
   // The frame starts 3 logical px above the portrait and its 2 px ring 1 px above that.
-  const frameTop = PORTRAIT_Y - 4;
+  const frameTop = portraitY - 4;
 
   it('keeps the button at 44 px or more', () => {
     expect(height).toBeGreaterThanOrEqual(44);
