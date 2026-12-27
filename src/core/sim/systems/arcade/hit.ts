@@ -12,7 +12,7 @@ import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, Entity
 import type { SimWorld } from '../../world';
 import { damageDecreasePct, thornsDamageOf } from '../status';
 import { ccOnHit, ccRiders, spendKindled } from './cc';
-import { addComboDamage, comboHit, isCounterHit } from './combo';
+import { addComboDamage, capSuperDamage, comboHit, isCounterHit } from './combo';
 import { cornerPushback, knockbackDir, setKnockback } from './knockback';
 import { breakMending, otRiders } from './over-time';
 import { applyWound,displaceVictim, riderDef } from './wound';
@@ -173,7 +173,8 @@ export function applyArcadeHit(
   const scalePm = guard ? GUARD_CHIP_PM : comboScalePm(combo, strength);
   const trap = isTrapDef(defIdx);
   const gpm = gemHitPm(s, attacker); // read before the HP write (Giant also scales the knockback below)
-  const amount = arcadeHitAmount(s, attacker, victim, base, defIdx, sup, cc === null ? 1000 : cc.bonusPm, scalePm);
+  const full = arcadeHitAmount(s, attacker, victim, base, defIdx, sup, cc === null ? 1000 : cc.bonusPm, scalePm);
+  const amount = guard ? full : capSuperDamage(s, team, source, victim, combo, sup, full);
   const before = s.hp[victim] ?? 0;
   s.hp[victim] = before - amount;
   sink.emit(source, SimEventKind.damage, { target: victim, attacker, amount });
