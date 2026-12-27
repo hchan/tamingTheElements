@@ -29,7 +29,6 @@ const ALLOWLIST: Readonly<Record<string, string>> = {
   scShadow: 'showcase shadow span, a structural hook',
   tsRegion: 'tour map region list item, selector hook; list styling is inherited',
   tourHudStage: 'selector hook; also addressed by id in tour e2e',
-  tsItem: 'team stack list item, selector hook (team-stack dom tests)',
   tsAssistPick: 'team stack assist variant cycle button (dom tests, aria label); same element as tsAssist and takes its styling',
   tsPanel: 'tour select panel, selector hook (dom test)',
   tsFoe: 'tour select figure, selector hook; styled via tsMine and heroFace',

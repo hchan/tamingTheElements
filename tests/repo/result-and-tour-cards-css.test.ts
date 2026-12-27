@@ -61,7 +61,7 @@ describe('World Tour card panel', () => {
 
   it('a panel inside the page is centred, and its disabled buttons look disabled', () => {
     expect(block(tour, `#menu ${PANEL}`)).toContain('margin-inline: auto');
-    expect(tour).toMatch(/#menu \.tourPanelCard button\.menuButton:disabled\s*\{[^}]*opacity:\s*0\.4/);
+    expect(tour).toMatch(/#menu \.tourPanelCard button\.menuButton:disabled[^{}]*\{[^}]*opacity:\s*0\.4/);
   });
 
   it('gives the main button its own row, taller and with larger text than the others', () => {
