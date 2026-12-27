@@ -74,7 +74,7 @@ export function firstRunLines(b: Bindings, snag = true, snagSlot?: number, partn
   const rope = snag ? `Snag with ${snagSlot === 0 ? snagKey('slot1') : snagSlot === 1 ? snagKey('slot2') : key(b, 'capture')} to root the foe. ` : '';
   const strike = snag && snagSlot === 0 ? `${names?.[1] ?? 'Attack'} with ${keyAlso(b, 'slot2')}. ` : snag && snagSlot === 1 ? `${names?.[0] ?? 'Attack'} with ${keyAlso(b, 'slot1')}. ` : `${names?.[0] ?? 'Attack'} with ${keyAlso(b, 'slot1')}. ${names?.[1] ?? 'Second attack'} with ${keyAlso(b, 'slot2')}. `;
   return [
-    `Move with ${moveKeys(b)}; your hero faces the enemy on its own. Hold a direction to aim by hand.`,
+    `Move with ${moveKeys(b)}; your hero faces the enemy on its own. Hold a diagonal to aim by hand.`,
     `${strike}${rope}Dash with ${key(b, 'dash')}; hold ${key(b, 'guard')} to Guard.`,
     `Fill one bar of the Super meter, then press ${key(b, 'super')}. ${partner ? `Tag with ${key(b, 'slot3')} to send in a rested hero; p` : 'P'}ress ${key(b, 'cleanse')} to Cleanse a root or slow.`,
   ];
