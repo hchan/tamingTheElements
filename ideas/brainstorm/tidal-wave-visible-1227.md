@@ -27,6 +27,8 @@ Curomo's super hits for 120s but no wave can be made out.
 - `src/game/fx/super-area-view.ts`
 - `src/game/fx/super-area-paint.ts`
 - `src/game/fx/tide-crest.ts`
+- `src/game/fx/cutin-gate.ts`
+- `src/game/fx/cutin-view.ts`
 - `src/game/fx/super-area.test.ts`
 - `src/game/fx/super-area-view.test.ts`
 - `src/game/fx/tide-crest.test.ts`
