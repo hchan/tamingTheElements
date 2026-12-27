@@ -14,10 +14,24 @@ Live since 2026-12-27 (SIM_VERSION 184) for Wispera's Mote Swarm; every other he
 
 ## OPEN
 
-The player line and the design tables name the first two as they are.
+Only the switch-on below.
 
-- Tidal Wave does no damage to a minion (needs a once-per-minion mark).
-- The Ember Flutter burst does no damage to a minion.
+## Built, switched off (2026-12-27)
+
+`MINION_AREA_HITS_ON` (`src/core/data/arcade-minions.ts`, false). While it is off the player line and the design tables still hold as written.
+
+- Tidal Wave damages a foe minion once per wave, by the wave's own hit damage. The once-only mark is one bit per trap slot in the wave entity's `rollMark`, so no state layout change. A wave that hits the hero is spent, as before, so it never reaches a minion behind the hero.
+- The Ember Flutter burst (full, and the half burst of a popped one) damages a foe minion by the burst's damage, once. As with the Fire Bomb blast on a minion, terrain cover does not shield it.
+
+Tests: `src/core/sim/systems/arcade/trap-minion-spells.test.ts`.
+
+Switch-on steps:
+
+1. Set `MINION_AREA_HITS_ON` true and remove its row in `docs/design/dark-flags.md`.
+2. Bump `SIM_VERSION`, with its note.
+3. Re-record goldens and baselines, with the reason in the commit.
+4. Fix the words that say a Tidal Wave passes over it (`MOTE_SWARM_EFFECT` in `src/core/data/text-ids.ts` and its test) and the design tables (`docs/design/action-bar-hero-kits.md`, `docs/design/action-bar-kits.md`, `docs/design/signature-traps.md`).
+5. Measure Wispera on 64 seeds in 1v1 and 2v2 against a switched-off control (before the flip ships).
 
 Board-form summoning is not part of this idea; it stays in epic AR-2.
 
