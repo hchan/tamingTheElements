@@ -17,6 +17,7 @@ Environment (all optional; tests set them):
   TTE_JOBS_FAKE_TEMP  override GPU temp      TTE_JOBS_FAKE_FREE_GB  override free disk
   TTE_OFFLOAD_HOME  raw-job dir root (default ~/tte-offload; tests only)   TTE_JOBS_RAW_GRACE  TERM to KILL for raw jobs (default 20)
   TTE_JOBS_GRACE seconds between SIGTERM and kill on cancel (default 30)   TTE_JOBS_NO_WATCHDOG=1  do not auto-start it
+  TTE_JOBS_TICK_S watchdog tick seconds (default 15; tests)
 """
 import argparse, contextlib, fcntl, hmac, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, time
 from datetime import datetime, timedelta
@@ -685,6 +686,28 @@ def reap_queued(st, ts):
                 cancel_queued(m, "reaped: no follower polled for 15 min")
 
 
+def own_source():
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def reexec_if_changed(started):
+    """Between ticks only: once gpu:setup has rewritten this file, exec it in place of the running watchdog (same pid; the lock fd
+    closes on exec and the new image takes the lock again). Jobs belong to pueue and are not touched. Without this the old code
+    runs until the WSL VM restarts: only a client call starts a watchdog, and only when none holds the lock."""
+    new = own_source()
+    if new is None or new == started or not new.rstrip().endswith(b"sys.exit(main())"):  # no tail yet: half written
+        return
+    try:
+        compile(new, "ctl.py", "exec")
+    except (SyntaxError, ValueError):
+        return  # a broken upload: keep running the old code
+    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), "watchdog"])
+
+
 def cmd_watchdog(args):
     os.makedirs(home(), exist_ok=True)
     fd = os.open(os.path.join(home(), "watchdog.lock"), os.O_CREAT | os.O_RDWR, 0o600)
@@ -692,7 +715,7 @@ def cmd_watchdog(args):
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return {"running": True}
-    n = 0
+    n, started = 0, own_source()
     while True:
         try:
             watchdog_tick()
@@ -703,7 +726,8 @@ def cmd_watchdog(args):
         n += 1
         if args.once:
             return {"ticks": 1}
-        time.sleep(15)
+        time.sleep(float(os.environ.get("TTE_JOBS_TICK_S") or 15))
+        reexec_if_changed(started)
 
 
 # ---------- verbs ----------

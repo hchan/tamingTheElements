@@ -1,6 +1,6 @@
 """unittest for ctl.py with a fake pueue, fake nvidia-smi and fake gpu-queue.py. No network, no GPU, no real pueue.
 Run: python3 -m unittest discover -s tools/gpu-queue"""
-import fcntl, io, json, os, shutil, signal, subprocess, sys, tarfile, tempfile, time, unittest
+import argparse, contextlib, fcntl, io, json, os, shutil, signal, subprocess, sys, tarfile, tempfile, time, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from unittest import mock
 
@@ -792,6 +792,91 @@ class Watchdog(Base):
     def test_heartbeat_in_status(self):
         ctl.watchdog_tick(time.time())
         self.assertLess(self.call(["status"])[1]["watchdog_age_s"], 5)
+
+
+class Stop(Exception):
+    pass
+
+
+MAIN_TAIL = 'if __name__ == "__main__":\n    sys.exit(main())\n'
+
+
+class SelfReload(Base):
+    """The long-running watchdog replaces itself once gpu:setup has rewritten ctl.py."""
+
+    def setUp(self):
+        super().setUp()
+        self.src = os.path.join(self.tmp, "ctl.py")
+        self.code = rd(ctl.__file__)
+        wr(self.src, self.code)
+
+    def loop(self, *writes):
+        """Run the watchdog loop on the copy; writes[i] replaces it during tick i (None: untouched). Returns ticks and execs."""
+        events, todo = [], list(writes)
+        wr(self.src, self.code)
+
+        def tick():
+            if not todo:
+                raise Stop
+            events.append("tick")
+            text = todo.pop(0)
+            if text is not None:
+                wr(self.src, text)
+
+        def execv(path, argv):
+            events.append((path, argv))
+            raise Stop
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(os.path.join(self.home, "watchdog.lock"))  # an earlier loop left its flock behind
+        with mock.patch.object(ctl, "__file__", self.src), mock.patch.object(ctl, "watchdog_tick", tick), \
+                mock.patch.object(ctl, "gc"), mock.patch.object(ctl.time, "sleep"), mock.patch.object(ctl.os, "execv", execv):
+            with self.assertRaises(Stop):
+                ctl.cmd_watchdog(argparse.Namespace(once=False))
+        return events
+
+    def execed(self):
+        return (sys.executable, [sys.executable, self.src, "watchdog"])
+
+    def test_unchanged_file_keeps_the_process(self):
+        self.assertEqual(self.loop(None, None), ["tick", "tick"])
+
+    def test_changed_file_is_execed_between_ticks(self):
+        self.assertEqual(self.loop(self.code.replace("PROTO = 1", "PROTO = 1  # v2"), None), ["tick", self.execed()])
+
+    def test_half_written_file_waits_for_the_rest(self):
+        new = self.code.replace("PROTO = 1", "PROTO = 1  # v2")
+        half = new.split("def build_parser")[0]  # compiles, but the main block has not arrived
+        compile(half, "half", "exec")
+        self.assertEqual(self.loop(half, new, None), ["tick", "tick", self.execed()])
+
+    def test_broken_file_is_not_execed(self):
+        self.assertEqual(self.loop("def (:\n" + MAIN_TAIL, None), ["tick", "tick"])
+
+    def test_real_process_execs_the_new_file_and_takes_the_lock_again(self):
+        marker, beat = os.path.join(self.tmp, "reloaded"), os.path.join(self.home, "watchdog.beat")
+        p = subprocess.Popen([sys.executable, self.src, "watchdog"], env=dict(os.environ, TTE_JOBS_TICK_S="0.05"),
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.addCleanup(p.wait, 10)
+        self.addCleanup(p.kill)
+
+        def wait_for(path):
+            deadline = time.time() + 10
+            while not os.path.exists(path) and time.time() < deadline and p.poll() is None:
+                time.sleep(0.02)
+            self.assertTrue(os.path.exists(path), f"{os.path.basename(path)} never appeared (rc {p.poll()})")
+        wait_for(beat)
+        self.assertTrue(self.code.endswith(MAIN_TAIL))
+        ctl.atomic_text(self.src, self.code.replace(
+            MAIN_TAIL, MAIN_TAIL.replace("    sys.exit", f"    atomic_text({marker!r}, str(os.getpid()))\n    sys.exit")))
+        wait_for(marker)
+        os.unlink(beat)
+        wait_for(beat)  # the new image ticks, so it got the lock the old image held
+        self.assertEqual(rd(marker), str(p.pid))
+        self.assertIsNone(p.poll())
+        fd = os.open(os.path.join(self.home, "watchdog.lock"), os.O_RDWR)
+        self.addCleanup(os.close, fd)
+        with self.assertRaises(OSError):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
 
 class RunGpu(Base):
