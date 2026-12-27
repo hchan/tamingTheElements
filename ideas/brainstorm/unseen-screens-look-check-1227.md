@@ -39,3 +39,6 @@ Goal: a real-game picture of each; fix what a player would call wrong, each with
 - `src/game/fx/shock-numbers.ts`
 - `src/game/fx/shock-numbers.test.ts`
 - `src/game/hud/orb-clear.ts`
+- `src/game/fx/ability-aura-view.ts`
+- `src/game/fx/ability-aura-view.snag.test.ts`
+- `src/game/fx/pop-lanes.ts`

@@ -4,7 +4,7 @@
  */
 import { EntityFlag } from '@core/index';
 import { chipRect, tagPill } from '../hud/slim-hud';
-import { lift as liftAbove, type AvoidRect } from '../hud/avoid-rects';
+import { drop, lift as liftAbove, type AvoidRect } from '../hud/avoid-rects';
 
 export const POP_LANE_PX = 22;
 /** Two pops are "near" when their anchors are within this box (px). */
@@ -143,6 +143,16 @@ export function clearOfRectLists(cx: number, bottom: number, halfW: number, h: n
   for (let pass = 0; pass < lists.length + 1; pass++) {
     const before = bottom;
     for (const l of lists) if (l) bottom = liftAbove(cx, bottom, halfW, h, l, l.length, gap);
+    if (bottom === before) break;
+  }
+  return bottom;
+}
+
+/** For a word the top ceiling has pushed back down onto a rect: drops the box under every rect in `lists` it still touches. */
+export function dropUnderRectLists(cx: number, bottom: number, halfW: number, h: number, lists: readonly (readonly AvoidRect[] | undefined)[], gap: number): number {
+  for (let pass = 0; pass < lists.length + 1; pass++) {
+    const before = bottom;
+    for (const l of lists) if (l) bottom = drop(cx, bottom, halfW, h, l, l.length, gap, Infinity);
     if (bottom === before) break;
   }
   return bottom;
