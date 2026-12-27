@@ -10,8 +10,8 @@ const ATTACKS = Cmd.primary | Cmd.secondary | Cmd.super;
 const DIRS = Cmd.left | Cmd.right | Cmd.up | Cmd.down;
 
 /**
- * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223; DARK twice over: ARCADE_AI_STRIKE_MINION_ON and MINIONS_ENABLED are both
- * false, so `cmd` comes back untouched). When no attack is already chosen, the fighter is free and a foe-owned ARMED minion (kind 6,
+ * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223; live since SIM_VERSION 184; needs both ARCADE_AI_STRIKE_MINION_ON
+ * and MINIONS_ENABLED, else `cmd` comes back untouched). When no attack is already chosen, the fighter is free and a foe-owned ARMED minion (kind 6,
  * `minionHp` set) stands within ARCADE_AI_MELEE_PX (Chebyshev, centres), face it along the longer axis and press primary. The nearest minion
  * wins, ties to the earlier slot. Integer maths, no draw, no memory.
  */

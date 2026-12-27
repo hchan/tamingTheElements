@@ -10,22 +10,41 @@ priority: medium
 
 One `minion` trap-table kind with a `chase` flag, per-kind life and cooldown tables, summoner HP tithe as upkeep; no per-hero rows. Design: `docs/design/action-bar-kits.md:57-66`. Shares the sim slot with `signature-slot3-*` and `summon-temporary-minions`; do as one chain.
 
-Triage 2026-12-23: the dark foundation shipped, with no SIM_VERSION bump and goldens untouched (`MINIONS_ENABLED = false`; `TrapKind.minion` 6, `MinionRow`/`MINION_ROWS`, `stepMinion` with the touch strike wired, hp/blocks/melee hooks, AI plant rule, trap words, view cooldown via `trapCooldownTicks`, observed `minionHp`, painters and life pips skip kind 6; see `tests/repo/minion-foundation-dark.test.ts`, [archon-adept-minion-foundation-trap-words](../done/archon-adept-minion-foundation-trap-words.md), [archon-adept-minion-ai-and-hits](../done/archon-adept-minion-ai-and-hits.md)). Only the items below are open.
+Live since 2026-12-27 (SIM_VERSION 184) for Wispera's Mote Swarm; every other hero keeps its own trap. Rules: [mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md); words: [archon-adept-minion-foundation-trap-words](../done/archon-adept-minion-foundation-trap-words.md); AI and hits: [archon-adept-minion-ai-and-hits](../done/archon-adept-minion-ai-and-hits.md); play check: [mote-swarm-prelive-play-check-1224](../done/mote-swarm-prelive-play-check-1224.md).
 
 ## OPEN
 
-- Slice C (settled 2026-12-24): a minion costs only the one-off tithe; no upkeep drain.
-  - Progress 2026-12-24 ([mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md)): the dark drain of 2026-12-23 (minion-upkeep-drain-dark-1223) is deleted.
-- Snag hold on minions (T2, owner choice).
-- AI attacking foe minions.
-  - Progress 2026-12-23 ([minion-ai-strike-foe-minion-dark-1223](../done/minion-ai-strike-foe-minion-dark-1223.md)): dark rule `minionStrike` built behind a SEPARATE flag `ARCADE_AI_STRIKE_MINION_ON` (coordinator decision, owner may overrule; also needs `MINIONS_ENABLED`); test `src/core/agents/scripted-ai/arcade-minion-strike.test.ts`. Go-live flip still open.
-- Charge shove and area-attack kills of minions.
-  - Progress 2026-12-23 ([minion-charge-area-kills-dark-1223](../done/minion-charge-area-kills-dark-1223.md)): dark `minionAreaHit` wired into the Charge arrival, super pulses and Fire Bomb / Moth blasts; test `src/core/sim/systems/arcade/trap-minion-area.test.ts`. Still open: Tidal Wave (needs a once-per-minion mark) and the Ember Flutter burst.
-- Heroes map to rows (`MINION_HERO_ROWS`). Wispera's Mote Swarm row is built dark ([mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md)); the live minions stay as they are. Left for Mote Swarm: look, words, balance measure, flip. Board-form summoning stays in epic AR-2.
-- Still ignoring kind 6 before go-live: `trapToDouse` (`src/core/agents/scripted-ai/arcade-ai-trap.ts`) and `trapKindOf` (`src/core/sim/systems/arcade/trap.ts`).
-  - Progress 2026-12-23 ([minion-kind6-trap-helpers-1223](../done/minion-kind6-trap-helpers-1223.md)): both already handle kind 6 correctly (no douse, never returned); pinned by unit tests, no source change.
-- Settled 2026-12-24: one-off tithe; hero-to-row map; live minions stay on their own trap kinds; a benched owner's minion stays until expiry, KO or round reset; the name is Mote Swarm; the AI strike flag stays separate; one SIM_VERSION bump for both flags, after the AI super chain and Orbs flips.
+Only the switch-on below.
 
-## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
+## Built, switched off (2026-12-27)
 
-Checked against main (185b3c666) on 2026-12-23: the AI strike rule (a5d2952cd) and kind-6 helper pins (de0a6133a) are merged. Since the 2026-12-24 decisions the next slices are no longer blocked on them: the Mote Swarm look, words, measure and go-live.
+`MINION_AREA_HITS_ON` (`src/core/data/arcade-minions.ts`, false). While it is off the player line and the design tables still hold as written.
+
+- Tidal Wave damages a foe minion once per wave, by the wave's own hit damage. The once-only mark is one bit per trap slot in the wave entity's `rollMark`, so no state layout change. A wave that hits the hero is spent, as before, so it never reaches a minion behind the hero.
+- The Ember Flutter burst (full, and the half burst of a popped one) damages a foe minion by the burst's damage, once. As with the Fire Bomb blast on a minion, terrain cover does not shield it.
+
+Tests: `src/core/sim/systems/arcade/trap-minion-spells.test.ts`.
+
+Switch-on steps:
+
+1. Set `MINION_AREA_HITS_ON` true and remove its row in `docs/design/dark-flags.md`.
+2. Bump `SIM_VERSION`, with its note.
+3. Re-record goldens and baselines, with the reason in the commit.
+4. Fix the words that say a Tidal Wave passes over it (`MOTE_SWARM_EFFECT` in `src/core/data/text-ids.ts` and its test) and the design tables (`docs/design/action-bar-hero-kits.md`, `docs/design/action-bar-kits.md`, `docs/design/signature-traps.md`).
+5. Measure Wispera on 64 seeds in 1v1 and 2v2 against a switched-off control (before the flip ships).
+
+Board-form summoning is not part of this idea; it stays in epic AR-2.
+
+## Settled 2026-12-24
+
+One-off tithe with no upkeep drain; hero-to-row map (`MINION_HERO_ROWS`); live minions stay on their own trap kinds; a benched owner's minion stays until expiry, KO or round reset; the name is Mote Swarm. Snag does not hold a minion: kept as designed (2026-12-27).
+
+## Progress 2026-12-27 (go-live)
+
+`MINIONS_ENABLED` and `ARCADE_AI_STRIKE_MINION_ON` are on, SIM_VERSION 184. Measured first with 64 seeds: biggest move 0.8 pp in 1v1 and 1.7 pp in 2v2 (Curomo +1.7, Umbrel -1.5, Wispera -1.0), limit 5.0, no timeouts in 2v2. No golden fixture has Wispera in it, so all 17 changed only in the simVersion header. Tests: `src/core/sim/systems/arcade/trap-minion.test.ts`, `src/core/agents/scripted-ai/arcade-kit-usage.test.ts`, `tests/repo/minion-foundation-dark.test.ts`.
+
+The 8-seed 2v2 baseline moved Umbrel -9.8, Cyclonius -6.0 and Hyalia -6.0; that is sample noise, not balance. The team-bot rock fix recorded with it
+(`team-ai-walks-into-rock-1227`) was measured on 64 seeds (17,664 matches): biggest move 1.4 pp, Cyclonius 43.3 to 43.3, Hyalia 52.1 to 50.7. The baseline
+commit's message says the fix has no 64-seed measurement; that is out of date.
+
+This idea stays open only for the list above.
