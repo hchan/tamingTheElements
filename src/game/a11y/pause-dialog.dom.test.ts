@@ -37,6 +37,19 @@ describe('createPauseDialog (DOM)', () => {
     expect(active()).toBe('pauseResume');
   });
 
+  it('keeps the keyboard on its button when a click back into the window lands beside the buttons', () => {
+    dialog = open();
+    dialog.open();
+    // Not prevented, the browser moves focus to <body> and Enter and Space no longer work the menu.
+    const takesFocus = (selector: string): boolean => {
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      document.querySelector(selector)?.dispatchEvent(e);
+      return !e.defaultPrevented;
+    };
+    for (const beside of ['#pauseOverlay', '.pauseDialog', '#pauseTitle', '#pauseHint']) expect(takesFocus(beside), beside).toBe(false);
+    for (const control of ['#pauseResume', '#pauseExit']) expect(takesFocus(control), control).toBe(true);
+  });
+
   it('returns focus to the opener on close', () => {
     const opener = document.createElement('button');
     document.body.append(opener);
