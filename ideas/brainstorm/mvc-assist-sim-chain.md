@@ -31,3 +31,5 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 ## Next step (2026-12-25)
 
 One step is left: S17b go-live (`ASSIST_ENABLED` true, SIM_VERSION bump, goldens, 2v2 baseline re-record, PC e2e). The balance bar is met in 2v2 and 3v3 ([assist-s16-balance-measure-1219](../done/assist-s16-balance-measure-1219.md)).
+
+Measured again with the Guard feint on, 2v2, two seed bases: still GO, largest change quarrak -2.4 pp ([team-moves-together-measure-1226](../done/team-moves-together-measure-1226.md)).
