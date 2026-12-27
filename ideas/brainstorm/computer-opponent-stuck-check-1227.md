@@ -4,7 +4,7 @@ added: 2026-12-27
 priority: medium
 class: bug
 ---
-# The computer opponent never gets stuck or stands still
+# Measured where the computer opponent gets stuck or stands still
 
 Nobody has measured whether the computer opponent walks into rocks, walls or corners without getting anywhere, or stands doing nothing while it could act.
 
@@ -97,3 +97,8 @@ the wall hold, whose 24 s parking is already accepted in ideas/done/wall-hold-st
 
 Test (holds today): `src/core/agents/scripted-ai/computer-stuck.test.ts`: Cyclonius, Rokcore and Umbrel vs a passive Fiara, 1v1, all stages and
 levels, land a hit and never press one way in place for 8 s. It does not cover 2v2, rock placement, corners or other heroes.
+
+## Outcome
+
+Measured, with the test `src/core/agents/scripted-ai/computer-stuck.test.ts`. The faults found are fixed separately in
+`team-ai-walks-into-rock-1227` (case 1) and `computer-opponent-stands-still-1227` (cases 2 to 5).
