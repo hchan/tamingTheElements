@@ -60,6 +60,8 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/core/agents/scripted-ai/arcade-run.test.ts`
 - `tests/repo/super-chain-one-lock.test.ts`
 - `docs/FUN-DESIGN.md`
+- `docs/design/archon-magic.md`
+- `src/core/sim/sim-property-kit.ts`
 
 ## Rules as built (both off)
 
