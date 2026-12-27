@@ -33,6 +33,10 @@ export interface RelayOptions {
   readonly batchEvery?: number;
   /** Relay chat (0x70, WELCOME caps bit0). Off by default: a 0x70 frame is then a bad frame. */
   readonly chat?: boolean;
+  /** Online lobby (0x24-0x27, WELCOME caps bit1). Off by default: those frames are then bad frames. The host rate-limits LOBBY_LIST (1 per 2 s per connection). */
+  readonly lobby?: boolean;
+  /** Rematch with the last opponent (0x28/0x29, WELCOME caps bit2, spec 4.7). Off by default: a 0x28 frame is then a bad frame. The host rate-limits REMATCH_OFFER (1 per second per connection, ERROR 9, link up). */
+  readonly rematch?: boolean;
   readonly onEvent?: (e: RelayEvent) => void;
 }
 
@@ -78,6 +82,11 @@ export interface MatchRec {
   hashes: [tick: number, h0: number, h1: number][];
   results: [Res | null, Res | null];
   live: boolean;
+  /** When the match stopped being live (ms), -1 while live. Set with `live = false` in onResult, onDesync and the onHash mismatch path. */
+  endedMs: number;
+  /** Rematch offers by slot (1 = offered) and the slot that offered first, -1 = none. */
+  offers: [number, number];
+  first: number;
 }
 export type QueueEntry = [conn: string, sim: number, at: number];
 export interface QueueRec {

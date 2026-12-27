@@ -12,6 +12,10 @@ export interface StoreItem {
   readonly version: number;
 }
 
+export interface StoreListItem extends StoreItem {
+  readonly key: string;
+}
+
 export interface PutOptions {
   /** `'absent'`: write only if the key does not exist. A number: write only if the stored version is exactly that. Omitted: unconditional. */
   readonly ifVersion?: number | 'absent';
@@ -26,6 +30,11 @@ export interface Store {
   delete(key: string): Promise<void>;
   /** Maintenance only (`RelayCore.sweep`): keys with this prefix. A backend may implement it with a prefix query. */
   keys(prefix: string): Promise<readonly string[]>;
+  /**
+   * Optional: every live item whose key has this prefix, with its value and version (a backend may implement it as one prefix query,
+   * eventually consistent). A store without it is read through `keys()` plus `get()`. Read per frame by the lobby, not only by maintenance.
+   */
+  list?(prefix: string): Promise<readonly StoreListItem[]>;
 }
 
 /** Delivery to a connection. A send to a connection that is gone may reject or be ignored; the relay swallows it. */
