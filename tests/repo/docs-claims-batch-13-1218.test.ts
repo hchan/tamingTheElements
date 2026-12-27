@@ -148,8 +148,8 @@ describe('RELAY-PACKAGE.md', () => {
 
   it('package name, version and entrypoints', () => {
     expect(meta.name).toBe('@tamingtheelements/relay');
-    expect(meta.version).toBe('1.1.0');
-    expect(doc).toContain('**1.1.0**');
+    expect(meta.version).toBe('1.3.0');
+    expect(doc).toContain('**Rematch (1.3.0).**');
     expect(Object.keys(meta.exports)).toEqual([
       '.',
       './testing',
