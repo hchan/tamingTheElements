@@ -20,14 +20,14 @@ const runSlot = async (page: Page): Promise<Slot | undefined> => {
   return (await page.evaluate<Slot[]>(`window.__TTE__.arena.actionSlots()`)).find((s) => s.kind === 'run');
 };
 
-async function demo(page: Page, v: Variant, tmprun: string, p1x: number, p2x: number, hero = 'fiara', foe = 'brazgor'): Promise<void> {
+async function demo(page: Page, v: Variant, tmprun: string, p1x: number, p2x: number, hero = 'fiara', foe = 'brazgor', y = 360): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ contrast: v === 'contrast' ? 'more' : 'no-preference', reducedMotion: v === 'reduced' ? 'reduce' : 'no-preference' });
   await page.goto(`/?ff=arenaDemo,arcade&hero=${hero}&foe=${foe}&manual=1&seed=7&tmprun=${tmprun}`);
   await page.locator('#game canvas').waitFor();
   await waitForArena(page);
   await step(page, 91);
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(p1x)}, 360, 0); a.place(foe.id, ${String(p2x)}, 360, 4); })()`);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(p1x)}, ${String(y)}, 0); a.place(foe.id, ${String(p2x)}, ${String(y)}, 4); })()`);
   await step(page, 30);
 }
 
@@ -51,10 +51,14 @@ async function stun(page: Page): Promise<void> {
 for (const v of ['normal', 'contrast', 'reduced'] as const) {
   test(`boosted run towards and away, ${v}`, async ({ page }) => {
     // A melee hero runs towards the foe, a ranged one away from it.
-    await demo(page, v, 'boost', 200, 950, 'brazgor', 'fiara');
+    // High on the floor, clear of the rock patches, which would stop the hero.
+    await demo(page, v, 'boost', 200, 950, 'brazgor', 'fiara', 150);
     await step(page, 3, RIGHT);
     await step(page, 1, RIGHT | RUN);
-    await step(page, 22, RIGHT);
+    await step(page, 18, RIGHT);
+    const before = await page.evaluate<string>(`JSON.stringify(window.__TTE__.arena.characters())`);
+    await step(page, 1, RIGHT);
+    console.log(`MOVE ${before} -> ${await page.evaluate<string>(`JSON.stringify(window.__TTE__.arena.characters())`)}`);
     await shot(page, `boost-towards-${v}`);
     await demo(page, v, 'boost', 800, 1000);
     await step(page, 3, LEFT);
