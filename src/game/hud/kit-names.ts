@@ -87,7 +87,7 @@ export function trapTextOfElement(kind: number | undefined): string | undefined 
   return t === '' ? undefined : t;
 }
 
-/** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the sim flags (seven are live: tusks, leech, maw, slime, urchin, flutter, devil; lava, chime, shell, gnarl are dark). */
+/** Which signature-trap flags are on; `REAL_TRAP_FLAGS` mirrors the sim flags (all twelve are live). */
 export interface SignatureTrapFlags {
   readonly tusks: boolean; readonly leech: boolean; readonly maw: boolean; readonly lava: boolean; readonly slime: boolean; readonly urchin: boolean;
   /** Optional so callers that build the older six-flag object keep compiling; absent means off. */

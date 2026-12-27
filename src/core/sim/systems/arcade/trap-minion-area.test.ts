@@ -38,9 +38,9 @@ function duelWithMinion(team: number, x: number): SimWorld {
   return w;
 }
 
-describe('minion area hit (dark kind 6)', () => {
-  it('stays dark by default', () => {
-    expect(MINIONS_ENABLED).toBe(false);
+describe('minion area hit (kind 6)', () => {
+  it('is live by default (SIM_VERSION 184)', () => {
+    expect(MINIONS_ENABLED).toBe(true);
   });
 
   it('an area overlapping a foe minion takes its damage off the hp', () => {
@@ -75,7 +75,7 @@ describe('minion area hit (dark kind 6)', () => {
   });
 });
 
-describe('charge arrival on a minion (dark kind 6)', () => {
+describe('charge arrival on a minion (kind 6)', () => {
   const run = (team: number): { w: SimWorld; evs: SimEvent[] } => {
     const w = duelWithMinion(team, 560);
     let evs: SimEvent[] = [...step(w, [Cmd.charge, 0])];

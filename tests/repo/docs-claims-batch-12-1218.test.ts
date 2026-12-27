@@ -123,10 +123,10 @@ describe('docs/design claims', () => {
     );
   });
 
-  it('signature-traps: minion kind is 6 and minions stay dark', () => {
+  it('signature-traps: minion kind is 6 and minions are live', () => {
     expect(TrapKind.minion).toBe(6);
-    expect(MINIONS_ENABLED).toBe(false);
-    expect(read('docs/design/signature-traps.md')).toContain('`MINIONS_ENABLED = false`');
+    expect(MINIONS_ENABLED).toBe(true);
+    expect(read('docs/design/signature-traps.md')).toContain('`MINIONS_ENABLED = true`');
   });
 
   it('element-gems: GEMS_ON is true as the status line says', () => {

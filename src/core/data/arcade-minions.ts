@@ -7,7 +7,7 @@ export const MINION_CAP_PER_TEAM = 2;
 export const MINION_LIFE_TICKS = 300;
 export const MINION_HP = 40;
 export const MINION_DAMAGE = 8;
-/** Ticks between a minion's touch strikes (dark: no system applies it yet). */
+/** Ticks between a minion's touch strikes on the generic row 1 (no hero uses that row). */
 export const MINION_STRIKE_EVERY_TICKS = 50;
 /** Magic (energy) cost of a summon. */
 export const MINION_SUMMON_COST = 20;
@@ -30,13 +30,13 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
 }
 
 /**
- * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md, DARK slice): a minion is trap-table kind
+ * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md; live since SIM_VERSION 184): a minion is trap-table kind
  * `TrapKind.minion` (6) in the existing seven TrapF ints, whose per-hero row is looked up by owner hero id. `MINIONS_ENABLED` is
- * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. With it false
- * (the shipped value) the map is `NO_MINIONS` and nothing plants or steps a minion. `MINION_HERO_ROWS` maps only wispera (Mote Swarm).
+ * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. It is true:
+ * the map is `MINION_HERO_ROWS`, which holds only wispera (Mote Swarm). False would make it `NO_MINIONS`, and nothing would plant or step a minion.
  * A minion costs its owner the one-off tithe at cast and nothing after.
  */
-export const MINIONS_ENABLED = false;
+export const MINIONS_ENABLED = true;
 
 /** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp, touch damage and rhythm, steal on. */
 export interface MinionRow {
@@ -67,5 +67,5 @@ export const MINION_ROWS: readonly MinionRow[] = [
 export const MINION_HERO_ROWS: Readonly<Record<string, number>> = Object.freeze({ wispera: 2 });
 export const NO_MINIONS: Readonly<Record<string, number>> = Object.freeze({});
 /** The default of the `minions` parameter. */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the shipped flag is a constant false until go-live
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the shipped flag is a constant
 export const MINIONS_DEFAULT: Readonly<Record<string, number>> = MINIONS_ENABLED ? MINION_HERO_ROWS : NO_MINIONS;

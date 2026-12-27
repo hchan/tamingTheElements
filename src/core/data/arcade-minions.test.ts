@@ -22,12 +22,13 @@ describe('temporary minion helpers', () => {
   });
 });
 
-describe('minion foundation rows (dark)', () => {
-  it('adds TrapKind.minion as 6 and ships the flag off with only wispera mapped to a row', () => {
+describe('minion foundation rows', () => {
+  it('adds TrapKind.minion as 6 and ships the flag on with only wispera mapped to a row (live since SIM_VERSION 184)', () => {
     expect(TrapKind.minion).toBe(6);
-    expect(MINIONS_ENABLED).toBe(false);
+    expect(MINIONS_ENABLED).toBe(true);
     expect(MINION_HERO_ROWS).toEqual({ wispera: 2 });
-    expect(MINIONS_DEFAULT).toBe(NO_MINIONS);
+    expect(MINIONS_DEFAULT).toBe(MINION_HERO_ROWS);
+    expect(Object.keys(NO_MINIONS)).toHaveLength(0);
   });
 
   it('keeps every row integer, row 0 empty and the generic row in range', () => {
