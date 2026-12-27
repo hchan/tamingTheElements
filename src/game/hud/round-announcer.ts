@@ -186,13 +186,15 @@ export function timerLabel(ticks: number): string {
 const SUDDEN_TIMER_COLOR = '#c07ab0';
 export const TIMER_COLOR = '#e0dacb';
 export const LOW_TIMER_COLOR = '#d98a78';
-const SUDDEN_TIMER_PX = 32;
+/** Sudden death is two short lines: one 32 px line was wider than the gap between the life bars and drew over them. */
+const SUDDEN_TIMER_PX = 18;
+const SUDDEN_LINE_SPACING = -10;
 
 /** Text, colour and font size of the round timer: `SUDDEN 59` in magenta in the sudden-death round, red under 10 s otherwise. */
-export function timerStyle(ticks: number, sudden: boolean): { text: string; color: string; px: number } {
+export function timerStyle(ticks: number, sudden: boolean): { text: string; color: string; px: number; lineSpacing: number } {
   const label = timerLabel(ticks);
-  if (sudden) return { text: `SUDDEN ${label}`, color: SUDDEN_TIMER_COLOR, px: SUDDEN_TIMER_PX };
-  return { text: label, color: ticks <= TIMER_LOW_TICKS ? LOW_TIMER_COLOR : TIMER_COLOR, px: TIMER_PX };
+  if (sudden) return { text: `SUDDEN\n${label}`, color: SUDDEN_TIMER_COLOR, px: SUDDEN_TIMER_PX, lineSpacing: SUDDEN_LINE_SPACING };
+  return { text: label, color: ticks <= TIMER_LOW_TICKS ? LOW_TIMER_COLOR : TIMER_COLOR, px: TIMER_PX, lineSpacing: 0 };
 }
 
 /** Round-win pips under the timer: ROUNDS_TO_WIN per team, team 0 left of the centre, team 1 right; filled once won. */

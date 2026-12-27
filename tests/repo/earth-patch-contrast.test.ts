@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { drawGem, GEM_ELEMENTS } from '../../src/game/fx/gem-shapes';
+import { drawGem, GEM_ELEMENTS, type GemElement } from '../../src/game/fx/gem-shapes';
 import { canvasOf, rasterize, type Canvas } from '../../src/game/fx/raster-gfx-testkit';
 import { recordGfx } from '../../src/game/fx/record-gfx-testkit';
 import { drawPad } from '../../src/game/fx/terrain-pad';
@@ -132,12 +132,12 @@ describe('earth rock patch drawing', () => {
 });
 
 /** Share of the gem's square (side 1.6 x radius 32, as gem-view.ts draws it) that differs from the floor by the ratio above. */
-function gemSeen(pixels: Pixels, tick: number, reducedMotion: boolean): number {
+function gemSeen(pixels: Pixels, tick: number, reducedMotion: boolean, element: GemElement = 'earth'): number {
   const side = 52;
   const box = [934, 500] as const;
   const floor = canvasOf(box[0], box[1], side, side, pixels);
   const r = recordGfx();
-  drawGem(r.gfx, 'earth', box[0] + side / 2, box[1] + side / 2, 32, tick, reducedMotion);
+  drawGem(r.gfx, element, box[0] + side / 2, box[1] + side / 2, 32, tick, reducedMotion);
   const art = rasterize(canvasOf(box[0], box[1], side, side, pixels), r.calls);
   let seen = 0;
   for (let p = 0; p < side * side; p++) if (ratio(lumAt(art, p), lumAt(floor, p)) >= SEEN) seen++;
@@ -149,14 +149,19 @@ describe('earth element gem', () => {
     expect(gemSeen(litFloor, tick, reduced)).toBeGreaterThanOrEqual(0.8);
   });
 
-  /** sha256 (first 16 hex) of the drawing calls, taken before the earth gem was redrawn. */
-  it('leaves the fire, water and air gems as they were', () => {
+  /** Shares of the 52 px box; the air arrowhead is thin, so its whole shape is only about 0.4 of the box. */
+  it.each([['fire', 0.45], ['water', 0.8], ['air', 0.33]] as const)('the muted %s gem still stands out on the lit floor', (element, share) => {
+    expect(gemSeen(litFloor, 0, false, element)).toBeGreaterThanOrEqual(share);
+  });
+
+  /** sha256 (first 16 hex) of the drawing calls, re-pinned when the flat gems were repainted as muted cut stones (sudden-death-timer-covers-meters-1227). */
+  it('pins the fire, water and air gems', () => {
     const hashes = GEM_ELEMENTS.filter((e) => e !== 'earth').map((element) => {
       const r = recordGfx();
       drawGem(r.gfx, element, 400, 300, 32, 30, false);
       return [element, hashOf(r.calls)];
     });
-    expect(hashes).toEqual([['fire', 'c82fcf727b84c53e'], ['air', '84e22b8a1312cd69'], ['water', '5b883bce65c7dc66']]);
+    expect(hashes).toEqual([['fire', '7c1c53e55dfab36f'], ['air', '36b3447d5d16f74f'], ['water', '52a8986ae7208f09']]);
   });
 });
 

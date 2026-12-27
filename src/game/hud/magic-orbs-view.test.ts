@@ -6,6 +6,7 @@ import { slimBar } from './slim-hud';
 import { magicSeen, needsOrbsNote } from './magic-orbs';
 import { bar, arc } from './action-bar-testkit';
 import { ORB_RECTS_KEY } from './orb-clear';
+import { CUT_BAND_KEY } from './cut-numbers';
 import { buildSlots, DEFAULT_KEY_LABELS } from './action-bar';
 
 describe('action bar dims what the pool cannot pay', () => {
@@ -154,6 +155,29 @@ describe('orb rect clears the status-chip rows', () => {
     for (const team of [0, 1]) {
       const r = orbRect(team, chips);
       expect(r.y, `team ${String(team)}`).toBeGreaterThanOrEqual(bottom);
+    }
+  });
+});
+
+describe('orbs step aside for the super cut-in band', () => {
+  const draw = (band: { top: number; bottom: number } | undefined): Call[] => {
+    const log: Call[] = [];
+    const reg = new Map<string, unknown>([[CUT_BAND_KEY, band]]);
+    new MagicOrbsView(stubScene({ gfx: 0, text: 0, destroyed: 0 }, log, reg)).draw([1500, 1500], false);
+    return log;
+  };
+  it('draws no orb and no count word while the band covers the orb rows', () => {
+    const r = orbRect(0);
+    const band = { top: r.y - 7, bottom: r.y + 160 }; // the high slot: rows 117..283
+    const log = draw(band);
+    expect(log.filter((c) => c[0] === 'fillCircle' || c[0] === 'strokeCircle' || c[0] === 'slice')).toEqual([]);
+    expect(log.filter((c) => c[0] === 'setVisible').map((c) => c[1])).toEqual([false, false]);
+  });
+  it('keeps them for a band lower down and with no band', () => {
+    for (const band of [undefined, { top: ORB_Y + 100, bottom: ORB_Y + 260 }]) {
+      const log = draw(band);
+      expect(log.filter((c) => c[0] === 'strokeCircle')).toHaveLength(6);
+      expect(log.filter((c) => c[0] === 'setVisible').map((c) => c[1])).toEqual([true, true]);
     }
   });
 });

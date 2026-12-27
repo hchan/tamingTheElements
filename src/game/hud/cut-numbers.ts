@@ -1,4 +1,5 @@
 import { CUT_KEY } from './banner-lanes';
+import { SUPER_BAND_EVENT } from '../platform/battle-window-events';
 /**
  * qa-r119 #3: the big damage numbers drew over the super cut-in title and element word. While the cut-in band is up its rows
  * are published under `CUT_BAND_KEY`; a number whose box overlaps those rows fades to `CUT_NUMBER_ALPHA`. Pure, render-only.
@@ -33,4 +34,6 @@ export function cutNumberFadeOf(r: Registry, top: number, bottom: number): numbe
 export function setCutBand(r: { set(key: string, v: unknown): void }, band: CutBand | undefined): void {
   r.set(CUT_KEY, band !== undefined);
   r.set(CUT_BAND_KEY, band);
+  // Through globalThis: this module is also type-checked without the DOM lib.
+  (globalThis as { window?: { dispatchEvent(e: Event): boolean } }).window?.dispatchEvent(new CustomEvent(SUPER_BAND_EVENT, { detail: band }));
 }
