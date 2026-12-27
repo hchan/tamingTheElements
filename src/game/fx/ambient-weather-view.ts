@@ -8,6 +8,7 @@ import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
+import { tmpSkyTick } from './tmp-sky';
 import { darkness, lightPhaseAt, lightTint, phaseTint, type LightSample, type SkyTint } from './light-cycle';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, sampleAmbient, type AmbientSim, type AmbientSample, type AmbientState } from './ambient-weather';
 
@@ -122,7 +123,7 @@ export function ambientState(arena: Phaser.Scene): AmbientViewState | undefined 
 
 export function mountAmbientWeatherView(
   arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean, sim?: () => AmbientSim | undefined,
-  dayPhase: boolean = LUMINANCE_SIM_ON,
+  dayPhase: boolean = !LUMINANCE_SIM_ON,
 ): void {
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
   const lightSky = arena.add.graphics().setDepth(LIGHT_DEPTH);
@@ -156,7 +157,7 @@ export function mountAmbientWeatherView(
     // Day/night tint: every match with an arcade view, whatever the stage; a cast weather does not hide it.
     light = ar && !dayPhase ? lightPhaseAt(seed, tick) : undefined;
     let lt: SkyTint | undefined;
-    if (ar && dayPhase) lt = phaseTint(seed, ar.gameTick, r);
+    if (ar && dayPhase) lt = phaseTint(seed, tmpSkyTick(seed, ar.gameTick), r);
     else if (light) lt = lightTint(darkness(light, r));
     lightAlpha = lt?.alpha ?? 0;
     const lk = lt ? `${String(lt.color)}:${lt.alpha.toFixed(4)}` : '';
