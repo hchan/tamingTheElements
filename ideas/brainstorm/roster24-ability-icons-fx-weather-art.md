@@ -21,3 +21,12 @@ Why: roster24 art was scrapped and is being redone ([roster24-art-redo](../done/
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: no icon or effect-art commit on main since 2026-12-20; the idea has no Next/Remaining line. Still owner-gated art (show a sheet first), owned by the art session. Next slice: none for a builder.
+
+## Still owed (2026-12-27)
+
+One icon. The rest that a player sees is live: all 12 heroes are released, their 24 effect sprites are in `public/assets/img/fx/` and the manifest (`tests/repo/roster24-ability-art.test.ts`), and 23 of 24 action-bar icons are mapped in `src/game/hud/ability-icon-art.ts`. Nykra's Hoof Crash has no mapping, so the bar draws the small pale effect sprite. No separate weather or terrain art was made for these heroes, and it is not part of what is owed.
+
+- Art: generate a water-themed Hoof Crash icon (512 or 1024 px source) through the art-director gate. The older `public/assets/img/hud/ability-icons/hoof_crash.png` is not loaded by the game and shows an orange paw print, so do not reuse it.
+- Install with `tools/assets/icon-gen/install-ai-ability-icons.py` (add `hoof_crash` to `SLOTS`; its approval entry needs reviewer art-director and `beats_shipped` true). It writes `public/assets/img/hud/ability-icons-ai/hoof_crash.png` (128 px), `index.json` and `tools/assets/icon-gen/provenance/ai-approval.json`.
+- Code: in `src/game/hud/ability-icon-art.ts` add `'hoof_crash'` to `AI_ICON_SLOTS` and `hoofCrash: 'hoof_crash'` to `BY_SPRITE`.
+- Test: in `tests/repo/ability-icons-ai.test.ts` add `expect(aiIconKeyOfSprite('hoofCrash')).toBe('hud:ability:hoof_crash')` (fails today), then a real-game screenshot of Nykra's action bar.

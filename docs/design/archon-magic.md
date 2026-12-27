@@ -6,7 +6,35 @@ Status: live since SIM_VERSION 181 (2026-12-25): `MAGIC_ENABLED` is true, so pro
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
 The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/magic-measure-golive-1224.md`; AI fights, 3v3 not measured); the live values are in `src/core/data/arcade-magic.ts`.
 
-## Facts the design rests on
+## What is live
+
+This section describes the game as shipped; the rest of the file is the design record. Numbers come from
+`src/core/data/arcade-magic.ts`.
+
+- **Switch.** `MAGIC_ENABLED` is true, so World Tour, Versus and Online matches run with `withMagic`.
+- **Pool.** One per team, shared by tag partners: 3 orbs at most, 1 orb at every round start, 1 more per 500 unfrozen
+  fight ticks (10 s). Hit-stop, super freezes, KO slow motion and anything outside the fight hold it. Hits and casts
+  never add to it, and the super meter is untouched.
+
+| Spell | Cast with | Cost | Lock after a cast | Effect |
+| --- | --- | --- | --- | --- |
+| Cleanse | Cleanse | 1 orb | 100 ticks (2 s) | ends your own roots and slows |
+| Partner Cleanse | Down + Cleanse | 1 orb | team support pool | the same, for a partner |
+| Bench Heal | Down + Element | 1 orb | team support pool | heals the benched partner |
+| Freeze | a water hero's Element | 2 orbs | 500 ticks (10 s) | 40-tick root on a foe within 480 px across and 160 px up or down |
+| Ember | a fire hero's Element | 1 orb | 750 ticks (15 s) | 250-tick damage buff |
+| Gale | an air hero's Element | 1 orb | 1750 ticks (35 s) | 250-tick speed buff |
+| Stoneskin | an earth hero's Element | 1 orb | 1750 ticks (35 s) | 250-tick damage reduction |
+| Remove | a void hero's Element | 1 orb | 100 ticks (2 s) | destroys the nearest foe trap within 480 px |
+
+- **Remove reach.** No pickable hero is void, so only the Eternal Void boss can cast it; Help lists no row for it.
+- **Refusal.** A short pool refuses the cast, spends nothing and keeps the press. A line above the action bar says why
+  ("Freeze needs 2 orbs", "Cleanse needs 1 orb"), and the slot shows "Needs N orbs".
+- **HUD and Help.** Three orbs and a count word under each team's health bar (`src/game/hud/magic-orbs-view.ts`); Help has a
+  Magic table. Tester mode has full and empty orb cheats.
+- **Flag off.** `DEFAULT_SIM_FLAGS.withMagic` stays false: replays and tests without the flag keep the old cooldowns.
+
+## Facts the design rests on (before magic, when it was designed)
 
 - SIM_VERSION is 182 (`SIM_VERSION` in `src/core/version.ts`; 167 went to the Lavax Magma Vent go-live 168 to M2a 169 to the Dust Devil go-live 170 to the static go-live and 171 to the Homing gem fix and 172 to the Hard AI ease A2 and 173 to the Hard lunge press and 174 to the delayed hyper go-live and 175 to the Gnarlroot go-live and 176 to the Resonance Chime go-live and 177 to the Stone Husk go-live and 178 to the Apocalypse hold go-live and 179 to the Easy and Normal rock slide fix and 180 to the 2v2 AI self-Cleanse fix and 181 to the magic go-live and 182 to the Guard feint go-live).
 - All 17 original command bits are taken, and bit 17 `assist` (dark, `yAssist`) widened the mask (`src/core/sim/commands.ts`: `CMD_MAX = 0x3ffff`); Arcade already names bit 9
@@ -42,14 +70,14 @@ The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/ma
    (Down + 9); Heal = the bench heal (Down + 10); Freeze = water's elemental (replaces its duplicate Cleanse);
    Remove = void's elemental (void has none today); Ember, Gale, Stoneskin stay the fire, air, earth elementals and
    become spells too.
-6. Costs (estimates, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
+6. Costs (live values, one table `MAGIC_SPELLS` in src/core/data/arcade-magic.ts): Cleanse 1000, partner Cleanse
    1000, Heal 1000, Remove 1000, Freeze 2000, Ember 1000 (retuned from 2000), Gale 1000 (retuned from 2000), Stoneskin 1000.
-7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (estimates: Cleanse 100, Remove
+7. Pacing: with magic on, each spell's cooldown is replaced by its table `lockTicks` (live values: Cleanse 100, Remove
    100, Freeze 500, Ember 750, Gale and Stoneskin 1750); partner Cleanse and Heal keep the team support pool as today. With
    magic off every cooldown is today's, bit for bit.
 8. Refusal: short of magic is refused like a cooldown (press stays buffered <= 8 ticks, nothing spent, no event);
    magic is checked BEFORE `startSupport` stamps the support pool and before `usePress`.
-9. Freeze (the CC call): a 40-tick ROOT (estimate; can still attack, guard, Cleanse), written exactly like Snag's
+9. Freeze (the CC call): a 40-tick ROOT (live value; can still attack, guard, Cleanse), written exactly like Snag's
    root so `expireRoots` grants the usual `rootImmuneUntil`; refused (no spend) into root immunity, on an
    invulnerable or dashing target, or with the foe's controlled hero outside 480 px on x / 160 px on y (per-axis
    integer compares); guard and parry do not stop it; Cleanse ends it. It never chains with Snag or Kelp Lash.
@@ -100,7 +128,7 @@ The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/ma
 - GO bar for M10 (repo precedent): 1v1 and 2v2 64-seed, no hero beyond 5.0 pp; otherwise tune `MAGIC_SPELLS` (data,
   flag still off, no bump) and re-measure.
 
-## Slices (Sonnet, 3 source files or fewer; tests, fixtures and the version.ts bump line are companions)
+## Slices (all built; kept as written)
 
 Can start NOW, before any sim change (no hash change, nothing in the sim reads them):
 

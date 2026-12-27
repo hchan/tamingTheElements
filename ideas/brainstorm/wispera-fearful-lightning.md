@@ -28,3 +28,11 @@ Left open (art-session owned): `WISPERA_STORM_ENABLED` is still false in src/gam
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: `WISPERA_STORM_ENABLED` is still false (`src/game/fx/wispera-storm.ts:9`); the side-by-side gate has not been passed. Next slice: art session shows original, restored and modified side by side in chat, then flip the flag (one line plus its pin in wispera-storm.test.ts). Not a builder brief before the gate.
+
+## Still owed (2026-12-27)
+
+The owner asked for this, the code is built, and a player sees none of it: `WISPERA_STORM_ENABLED = false` in `src/game/fx/wispera-storm.ts`. The fight sheet (`public/assets/img/sheets/wispera.png`) shows a blue core with pale branches and no flicker; the large portrait already has lightning.
+
+- Take a real-game screenshot with the flag on, show original, restored and modified side by side in chat, and get the art-director's approval. If it is rejected, close this idea.
+- Change: set `WISPERA_STORM_ENABLED = true` and fix the stale "Nothing renders it yet" comment there. Drawing is already wired (`src/game/fx/wispera-storm-view.ts`, `placeStorm` in `src/game/views/character-view-parts.ts`).
+- Test: update `src/game/fx/wispera-storm.test.ts` (pins the flag false) and `src/game/fx/wispera-storm-view.test.ts` (expects no storm by default) so both expect it on.
