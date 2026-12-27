@@ -231,7 +231,7 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
     c.shownTimer = style.text;
     c.shownColor = style.color;
     // The number is the cue; the warning colour (and the word in sudden death) only adds to it.
-    parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px);
+    parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px).setLineSpacing(style.lineSpacing);
   }
   // Final seconds: a word (not only colour), and a pulse that reduced motion turns off.
   const final = finalSecondsActive(left, ar.phase, ar.round);
