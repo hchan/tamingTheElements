@@ -41,6 +41,11 @@ export type RematchInput =
 /** [choice] how long an unanswered offer waits before the normal queue, and how long the service gets to pair after both agreed. */
 export const REMATCH_OFFER_TIMEOUT_MS = 15_000;
 export const REMATCH_PAIR_TIMEOUT_MS = 5_000;
+/**
+ * [choice] how long the opponent's offer stands on my screen with no word from the service. Longer than their own timeout, so their
+ * withdraw normally arrives first. The service stays silent when they give up after its 60 s rematch window has closed.
+ */
+export const REMATCH_PEER_OFFER_LAPSE_MS = REMATCH_OFFER_TIMEOUT_MS + 3_000;
 
 export interface RematchState {
   readonly phase: RematchPhase;
@@ -99,7 +104,7 @@ export function stepRematch(
     case 'peerOffer': {
       if (s.peerOffered) return stay;
       if (s.iOffered) return { state: { ...s, phase: 'pairing', peerOffered: true, deadlineMs: nowMs + REMATCH_PAIR_TIMEOUT_MS }, send: null };
-      return { state: { ...s, phase: 'peer-offered', peerOffered: true }, send: null };
+      return { state: { ...s, phase: 'peer-offered', peerOffered: true, deadlineMs: nowMs + REMATCH_PEER_OFFER_LAPSE_MS }, send: null };
     }
     case 'paired':
       return { state: { ...s, phase: 'pairing', iOffered: true, peerOffered: true, deadlineMs: nowMs + REMATCH_PAIR_TIMEOUT_MS }, send: null };
