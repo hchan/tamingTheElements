@@ -9,7 +9,7 @@ sim: no
 # What the player sees when something fails to load or the graphics stop
 
 Check seven failure cases and fix at most the five worst real defects. Nobody should be left with a black screen, an endless
-loading state or a dead button. Leftovers: [load-failure-leftovers-1224](../brainstorm/load-failure-leftovers-1224.md).
+loading state or a dead button. Leftovers: [load-failure-leftovers-1224](load-failure-leftovers-1224.md).
 
 ## Cases
 

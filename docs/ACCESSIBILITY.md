@@ -162,7 +162,8 @@ the base "Your elemental was defeated." line; `tagLine` in `src/game/hud/tag-fx.
 
 Pause (Shift+P, gamepad Start, or the Resume button) opens a `role="dialog"` with `aria-modal`, moves focus to Resume,
 cycles Tab inside (`nextFocusIndex`), closes on Escape, restores the previous focus and drops held keys so a key held
-across the dialog is not replayed (`src/game/a11y/pause-dialog.ts`).
+across the dialog is not replayed (`src/game/a11y/pause-dialog.ts`). A local fight also opens it when the window loses
+focus (another window or tab), and stays paused on return; online fights never pause (`src/game/scenes/arena-pause.ts`).
 
 ## Key bindings and gamepad
 
