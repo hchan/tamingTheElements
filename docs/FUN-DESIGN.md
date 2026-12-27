@@ -979,9 +979,12 @@ final boss, the Eternal Void. Design (not built yet):
   location's element. The Void is the final boss, alone (the boss probe ruled out two shades), with the Arcade boss numbers (2.13: 580 HP,
   legacy damage; see "Void tuned" below).
 - **Presentation:** a world-map screen between fights (a stage backdrop per race, the next opponent highlighted, a "stage N of 9" line), the
-  versus splash, and an ending card after the Void. A loss offers Continue (replay that fight, up to 3 times) then Game Over.
+  versus splash, and an ending card after the Void. A loss offers Continue (replay that fight, up to 3 per run) then Game Over. A
+  Continue eases the fight it replays (2026-12-27, idea tour-retry-easier-1227): the player gets "You up" and the opponent plays
+  one AI level lower for each Continue spent on that stage (never below Easy). The first try of every stage is unchanged, the next
+  stage starts unchanged again, and the defeat and stage cards say what got easier.
   Reduced motion and keyboard, pad and touch all reach every button.
-- **State:** the run (hero, seed, stage, continues) lives in memory and in a small separate localStorage key so a reload resumes; it never
+- **State:** the run (hero, seed, stage, continues, continues spent on this stage) lives in memory and in a small separate localStorage key so a reload resumes; it never
   touches the Classic save (the section 1 out-of-scope rule stands). Same seed, same tour (deterministic ladder from `rng`).
 - **Work packages (proposed):** WP-tour-model (pure ladder and run state in `src/game/app`, unit tests), WP-tour-view (map, splash, ending, e2e).
   Needs no new art: the map is drawn procedurally.
