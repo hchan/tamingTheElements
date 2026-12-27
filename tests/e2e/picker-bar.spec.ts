@@ -175,7 +175,7 @@ test.describe('Versus at common desktop sizes', () => {
       await page.getByRole('radio', { name: who }).click();
       for (const n of ['2v2', '3v3']) {
         await team(page, n);
-        await expect.poll(() => hidden(page)).toBeLessThanOrEqual(2);
+        await expect.poll(() => hidden(page), { message: `px below the fold, ${n}` }).toBeLessThanOrEqual(2);
         await expect(page.locator('.pickScroll')).not.toHaveAttribute('data-more', '');
       }
     }
