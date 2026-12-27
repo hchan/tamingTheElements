@@ -72,6 +72,8 @@ class QuickScreen implements Screen, QuickHost {
   session: Session | undefined;
   /** The relay said the peer is disconnected; applied to the session (now, or on its first status if the arena is not up yet). */
   peerAway = false;
+  goneMatch = -1;
+  ownLink: QuickHost['ownLink'] = 'up';
   reporter: MatchReporter | undefined;
   /** How the last match ended; survives dropMatch (which clears the live reporter). */
   lastEnd: MatchEndRecord | undefined;
@@ -109,6 +111,7 @@ class QuickScreen implements Screen, QuickHost {
     this.arena = undefined;
     this.session = undefined;
     this.peerAway = false;
+    this.ownLink = 'up';
     this.view?.root.classList.remove(ONLINE_LIVE_CLASS);
     this.view?.reportButton(false);
   };
