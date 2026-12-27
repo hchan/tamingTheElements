@@ -18,7 +18,7 @@ const step = (page: Page, n: number, a = 0, b = 0): Promise<unknown> => run(page
 const chars = (page: Page): Promise<Char[]> => run<Char[]>(page, 'window.__TTE__.arena.characters()');
 const chip = (page: Page): Promise<string> =>
   run<string>(page, `window.__TTE__.arena.hudTextSizes().map((t) => t.text).filter((t) => /favoured|balance/i.test(t)).join('|')`);
-const banner = (page: Page): Promise<string> => run<string>(page, `String(window.__TTE__.arena.rounds()?.main ?? '')`);
+const banner = (page: Page): Promise<string> => run<string>(page, `window.__TTE__.arena.rounds().then((r) => String(r?.main ?? ''))`);
 const alive = (page: Page): Promise<unknown> => run(page, `(() => { const a = window.__TTE__.arena; for (const c of a.characters()) a.setHp(c.id, c.maxHp); })()`);
 const place = (page: Page, id: number, x: number, y: number, dir: number): Promise<unknown> =>
   run(page, `window.__TTE__.arena.place(${String(id)}, ${String(x)}, ${String(y)}, ${String(dir)})`);
@@ -158,11 +158,13 @@ test('2v2: the called partner on screen and the chip', async ({ page }) => {
 });
 
 /** Ends round 1 with the given rounds already won, then walks to the next round's intro. */
-async function toNextIntro(page: Page, won: readonly [number, number], everyone: boolean): Promise<void> {
+async function toNextIntro(page: Page, won: readonly [number, number], everyone: boolean, label: string): Promise<void> {
   await step(page, INTRO);
   await run(page, `(() => { const a = window.__TTE__.arena; a.setRoundsWon(${String(won[0])}, ${String(won[1])}); const cs = a.characters(); for (const c of ${everyone ? 'cs' : 'cs.slice(0, 1)'}) a.setHp(c.id, 0); a.step(1); })()`);
   await step(page, KO_TO_RESULT);
-  await step(page, 60);
+  await step(page, 20);
+  await shot(page, label);
+  await step(page, 40);
 }
 
 for (const [name, won, everyone, words] of [['39-final', [1, 0], false, 'FINAL ROUND'], ['42-sudden', [1, 1], true, 'SUDDEN DEATH']] as const) {
@@ -170,7 +172,7 @@ for (const [name, won, everyone, words] of [['39-final', [1, 0], false, 'FINAL R
     test.setTimeout(400_000);
     const errors = watch(page);
     await versus(page, {});
-    await toNextIntro(page, won, everyone);
+    await toNextIntro(page, won, everyone, `${name}-0-result`);
     expect(await banner(page)).toBe(words);
     await step(page, 5);
     await shot(page, `${name}-a-intro-early`);
