@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LUMINANCE_PHASES, luminancePhaseIndexAt, type LuminancePhase } from '@core/index';
+import { LUMINANCE_PHASES, LUMINANCE_PHASE_TICKS, luminancePhaseIndexAt, type LuminancePhase } from '@core/index';
 import { HALF_CYCLE_TICKS, LIGHT_BLEND_FULL, LIGHT_CROSSFADE_TICKS, PHASE_TINTS, darkness, lightPhaseAt, lightTint, phaseTint, type SkyTint } from './light-cycle';
 
 describe('lightPhaseAt', () => {
@@ -75,6 +75,49 @@ describe('phaseTint (seeded day phase)', () => {
       }
       expect(phaseTint(seed, 750 + LIGHT_CROSSFADE_TICKS, false)).toEqual(to);
     }
+  });
+});
+
+describe('the phase crossfade, tick by tick', () => {
+  /** The channel (0 blue, 8 green, 16 red) of the floor as seen through the tint. */
+  const seen = (floor: number, t: SkyTint, shift: number): number => ((floor >> shift) & 255) * (1 - t.alpha) + ((t.color >> shift) & 255) * t.alpha;
+  const SHIFTS = [16, 8, 0];
+
+  it('moves one way from the old phase to the new one, with no jump, at every phase change of the cycle', () => {
+    const floors = [0x000000, 0x404a70, 0x4d2e25, 0x49728f, 0x808080, 0xffffff];
+    const bad: string[] = [];
+    // Eight changes from one seed walk the whole cycle, the wrap included.
+    for (let change = 1; change <= LUMINANCE_PHASES.length; change++) {
+      const start = change * LUMINANCE_PHASE_TICKS;
+      const ticks = Array.from({ length: LIGHT_CROSSFADE_TICKS + 2 }, (_, i) => phaseTint(3, start - 1 + i, false));
+      const from = ticks[0] as SkyTint;
+      const to = ticks[ticks.length - 1] as SkyTint;
+      expect(from).not.toEqual(to);
+      const series: [string, (t: SkyTint) => number][] = [
+        ['alpha', (t) => t.alpha],
+        ...SHIFTS.map((s): [string, (t: SkyTint) => number] => [`colour ${String(s)}`, (t) => (t.color >> s) & 255]),
+      ];
+      for (const [name, read] of series) {
+        const way = Math.sign(read(to) - read(from));
+        const most = Math.abs(read(to) - read(from)) / LIGHT_CROSSFADE_TICKS + (name === 'alpha' ? 1e-9 : 1);
+        ticks.slice(1).forEach((t, i) => {
+          const d = read(t) - read(ticks[i] as SkyTint);
+          if (d * way < -1e-9 || Math.abs(d) > most) bad.push(`change ${String(change)} ${name} tick ${String(i)}: ${String(d)}`);
+        });
+      }
+      // Over a floor the two linear mixes multiply: still under one level of 255 a tick, and never 3 levels outside the two ends.
+      for (const floor of floors) {
+        for (const s of SHIFTS) {
+          const lo = Math.min(seen(floor, from, s), seen(floor, to, s)) - 3;
+          const hi = Math.max(seen(floor, from, s), seen(floor, to, s)) + 3;
+          ticks.slice(1).forEach((t, i) => {
+            const v = seen(floor, t, s);
+            if (v < lo || v > hi || Math.abs(v - seen(floor, ticks[i] as SkyTint, s)) >= 1) bad.push(`change ${String(change)} floor ${floor.toString(16)} shift ${String(s)} tick ${String(i)}`);
+          });
+        }
+      }
+    }
+    expect(bad).toEqual([]);
   });
 });
 
