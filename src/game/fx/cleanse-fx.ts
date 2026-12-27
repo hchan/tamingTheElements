@@ -203,10 +203,15 @@ export interface CleanseEffect {
 export class CleanseFx {
   readonly live: CleanseEffect[] = [];
 
-  start(id: number, element: Element, now: number): void {
+  /** Drops hero `id`'s effect at once. */
+  stop(id: number): void {
     const at = this.live.findIndex((e) => e.id === id);
     if (at >= 0) this.live.splice(at, 1);
-    else if (this.live.length >= CLEANSE_POOL) this.live.shift();
+  }
+
+  start(id: number, element: Element, now: number): void {
+    this.stop(id);
+    if (this.live.length >= CLEANSE_POOL) this.live.shift();
     this.live.push({ id, element, born: now });
   }
 

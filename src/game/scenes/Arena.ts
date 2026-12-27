@@ -4,7 +4,8 @@ import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
-import { PlayOnce } from '../net/play-once';
+import type { PlayOnce } from '../net/play-once';
+import { rollbackPlayOnce } from '../net/withdrawn';
 import Phaser from 'phaser';
 import {
   applyArenaCheat,
@@ -182,7 +183,7 @@ export class Arena extends Phaser.Scene {
     this.draw.holdLerp.reset();
     const net = this.launch?.net;
     const rollbackWindow = getUiFlags(window.location.search).lockstep ? 0 : ROLLBACK_WINDOW;
-    if (rollbackWindow > 0) this.playOnce = new PlayOnce();
+    if (rollbackWindow > 0) this.playOnce = rollbackPlayOnce(this, () => this.fx);
     this.pacing = rollbackWindow === 0;
     this.session = net && !playback ? new LockstepSession({ world, side: net.side, transport: net.input, match: net.match, rollbackWindow, ...(net.tickLimit === undefined ? {} : { tickLimit: net.tickLimit }), ...(net.timeoutTicks === undefined ? {} : { timeoutTicks: net.timeoutTicks }), ...(net.inputDelay === undefined ? {} : { inputDelay: net.inputDelay }), ...(net.batchEvery === undefined ? {} : { batchEvery: net.batchEvery }) }) : undefined;
     this.driver = new FixedStepDriver({ tick: () => {

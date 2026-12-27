@@ -5,6 +5,7 @@ import type { Announcement } from '../a11y/announcer';
 import { defenceState } from '../fx/defence-view';
 import { weatherState } from '../fx/weather-view';
 import { Emitter } from '../fx/terrain-view-testkit';
+import { rollbackPlayOnce } from '../net/withdrawn';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT } from '../platform/battle-window-events';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR, finalSecondsLine } from './round-announcer';
@@ -239,9 +240,9 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(weatherState(arena.scene)).toMatchObject({ kind: 0, call: '' });
     // The defence view's three Graphics (trail, rope back, over) in the Arena (the weather view makes its objects on the first weather); the
     // round view's shutdown and destroy listeners, and the defence, clash and weather views' postupdate, shutdown and
-    // destroy (the clash view makes its Graphics on the first clash).
+    // destroy (the clash view makes its Graphics on the first clash); and the round and weather views' rollback listeners.
     expect(arena.made).toHaveLength(3);
-    expect(arena.events.count).toBe(11);
+    expect(arena.events.count).toBe(13);
     feed([ev(1, SimEventKind.roundStarted, 0, { round: 1 }), ev(2, SimEventKind.weatherChanged, 0, { weather: 2, prev: 0, team: 1 })]);
     expect(lines.map((l) => l.text)).toEqual(['Round 1.', 'The enemy called Rain: water hits harder, fire softer.']);
     expect(weatherState(arena.scene)?.call).toBe('Rain!');
@@ -263,5 +264,59 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(arena.events.count + hud.events.count).toBe(0);
     hud.events.emit('create');
     expect(hud.made).toHaveLength(0);
+  });
+});
+
+describe('round view after a rollback takes events back', () => {
+  function online() {
+    const arena = fakeScene(true);
+    const hud = fakeScene(true);
+    const v = fakeView();
+    (v.view as { forEachCharacter: unknown }).forEachCharacter = (visit: (c: object) => void) => {
+      visit({ id: 0, team: 0, hp: 100, maxHp: 100, flags: 0, sprite: 'fiara', element: 'fire' });
+      visit({ id: 1, team: 1, hp: 80, maxHp: 100, flags: 0, sprite: 'treenoc', element: 'earth' });
+    };
+    const show = mountRoundView(arena.scene, hud.scene, v.view, () => undefined, prefs(false));
+    const once = rollbackPlayOnce(arena.scene, () => undefined);
+    Object.assign(v.arcade, { round: 1, phase: RoundPhase.fight, timer: 3000 });
+    const feed = (tick: number, events: SimEvent[], retracted: SimEvent[] = []): void => {
+      v.setTick(tick);
+      show(once.fresh(events, retracted));
+    };
+    return { hud, feed };
+  }
+  const ko = ev(200, SimEventKind.ko, 0, { team: 1, perfect: 1 });
+
+  it('leaves no K.O. banner, and shows the K.O. that does come, even on an earlier tick', () => {
+    const { hud, feed } = online();
+    feed(200, [ko]);
+    expect(roundState(hud.scene)).toMatchObject({ main: 'K.O.', sub: 'PERFECT', visible: true });
+    feed(204, [], [ko]);
+    expect(roundState(hud.scene)).toMatchObject({ main: '', visible: false });
+    feed(205, [ev(198, SimEventKind.ko, 0, { team: 0, perfect: 0 })]);
+    expect(roundState(hud.scene)).toMatchObject({ main: 'K.O.', sub: '', visible: true });
+  });
+
+  it('shows the same K.O. again when it returns', () => {
+    const { hud, feed } = online();
+    feed(200, [ko]);
+    feed(204, [], [ko]);
+    feed(205, [ko]);
+    expect(roundState(hud.scene)).toMatchObject({ main: 'K.O.', visible: true });
+  });
+
+  it('keeps the phantom K.O. and the super that was not cast off the round result', () => {
+    const { hud, feed } = online();
+    const cast = ev(150, SimEventKind.superStarted, 1, { caster: 0 });
+    feed(150, [cast]);
+    feed(154, [], [cast]);
+    feed(200, [ko]);
+    feed(204, [], [ko]);
+    feed(300, [ev(300, SimEventKind.timeOver, 0), ev(300, SimEventKind.roundEnded, 1, { winner: 0, won0: 1, won1: 0 })]);
+    const card = roundState(hud.scene)?.result;
+    expect(card?.headline).toContain('TIME');
+    expect(card?.headline.toUpperCase()).not.toContain('PERFECT');
+    expect(card?.lines.join(' ').toUpperCase()).not.toContain('SUPER');
+    expect(roundState(hud.scene)?.main).not.toBe('PERFECT');
   });
 });

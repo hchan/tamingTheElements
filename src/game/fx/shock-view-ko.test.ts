@@ -54,6 +54,18 @@ describe('KO wash and split on the shock layer', () => {
     expect(filter.active).toBe(false);
   });
 
+  it('cancelWash takes the wash and split off at once (a K.O. a rollback took back)', async () => {
+    const { scene, frame, filter } = fakeScene();
+    const layer = createShockLayer(scene, () => false);
+    layer.wash();
+    await vi.waitFor(() => { shockSeek(scene, 40); expect(shockState(scene)?.split).toBeGreaterThan(0.002); });
+    layer.cancelWash();
+    expect(shockState(scene)).toMatchObject({ washAge: -1, wash: 0, split: 0 });
+    expect(filter.active).toBe(false);
+    frame(16);
+    expect(shockState(scene)?.washAge).toBe(-1);
+  });
+
   it('a KO ring is live until it ages out', () => {
     const { scene } = fakeScene();
     const layer = createShockLayer(scene, () => false);

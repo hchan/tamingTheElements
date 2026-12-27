@@ -48,6 +48,7 @@ type SuperState = SuperFrame & {
 
 interface Runner {
   start(caster: SuperCaster, from: number, until: number, reduced: boolean, superId: number): void;
+  cancel(): void;
   state(): SuperState | undefined;
 }
 
@@ -68,6 +69,11 @@ export function superCut(scene: Phaser.Scene, caster: SuperCaster, from: number,
     runners.set(scene, r);
   }
   r.start(caster, from, until, reduced, superId);
+}
+
+/** Takes the cinematic and its burst down at once (the super did not happen). */
+export function cancelSuperCut(scene: Phaser.Scene): void {
+  runners.get(scene)?.cancel();
 }
 
 /** The running cinematic's frame in `scene` (test probe), or undefined. */
@@ -127,10 +133,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
   };
   function update(_time: number, delta: number): void {
     const t = tick();
-    if (t >= until) {
-      stop(true);
-      return;
-    }
+    if (t >= until) { stop(true); return; }
     // Driven by the view tick (so it holds while paused and steps with e2e), smoothed between ticks by frame time.
     if (t !== lastTick) sub = 0;
     else if (!paused()) sub = Math.min(TICK_MS - 1, sub + delta);
@@ -197,6 +200,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
       scene.events.on('update', update);
       update(0, 0);
     },
+    cancel(): void { stop(true); burstCtl.stop(); },
     state() {
       if (!running || !bandInfo) return undefined;
       const v = viewBox(scene, frame.zoom, px, py);

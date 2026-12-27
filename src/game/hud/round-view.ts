@@ -14,6 +14,7 @@ import {
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
 import { onSceneEnd } from '../views/scene-end';
+import { onWithdrawn } from '../net/withdrawn';
 import { eventsFor, localSideOf, localTwoOf, pairFor } from '../platform/local-side';
 import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
@@ -327,6 +328,10 @@ export function mountRoundView(
   }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena));
   const a = view.arcade();
   if (a) announcer.sync(fromSide(a), view.tick);
+  const offWithdrawn = onWithdrawn(arena, (gone) => {
+    results.result.withdraw(gone);
+    announcer.withdraw(gone);
+  });
 
   const update = (): void => {
     const ar = view.arcade();
@@ -342,6 +347,7 @@ export function mountRoundView(
   const off = (): void => {
     hud.events.off('create', build).off('update', update).off('shutdown', off).off('destroy', off);
     arena.events.off('shutdown', off).off('destroy', off);
+    offWithdrawn();
     states.delete(hud);
     destroyParts(c);
   };

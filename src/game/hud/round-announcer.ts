@@ -103,6 +103,18 @@ export class RoundAnnouncer {
     }
   }
 
+  /** An online rollback took shown events back: a K.O. that did not happen leaves no banner and no PERFECT. */
+  withdraw(gone: readonly SimEvent[]): void {
+    if (!gone.some((e) => e.kind === SimEventKind.ko)) return;
+    // The K.O. that does happen may be on an earlier tick than the one taken back.
+    this.lastTick = -1;
+    this.lastSeq = -1;
+    this.perfect = false;
+    if (this.main !== 'K.O.' && this.main !== 'DOUBLE K.O.') return;
+    this.main = '';
+    this.sink.banner('', '', this.from, 0);
+  }
+
   private show(main: string, sub: string, tick: number, until: number): void {
     if (main !== this.main) this.from = tick;
     this.main = main;

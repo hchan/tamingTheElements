@@ -6,6 +6,7 @@ import { BAND_KEY } from '../hud/banner-lanes';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
 import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS, changedLine } from './weather-fx';
 import { mountWeatherView, weatherState } from './weather-view';
+import { rollbackPlayOnce } from '../net/withdrawn';
 
 /** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
 class Emitter {
@@ -363,13 +364,34 @@ describe('weather view: view time', () => {
   });
 });
 
+describe('weather view: a cast an online rollback takes back', () => {
+  it('takes the called line down, and calls the cast that does happen on an earlier tick', () => {
+    const m = mount();
+    const once = rollbackPlayOnce(m.arena.scene, () => undefined);
+    const cast = changed(110, Weather.rain, 0, 0);
+    m.arcade.weather = Weather.rain;
+    m.arcade.weatherLeft = WEATHER_TICKS;
+    m.feed(110, [...once.fresh([cast])]);
+    m.frame();
+    expect(m.state().call).toBe('Rain!');
+    m.arcade.weather = 0;
+    once.fresh([], [cast]);
+    m.frame();
+    expect(m.state().call).toBe('');
+    m.arcade.weather = Weather.sun;
+    m.feed(111, [...once.fresh([changed(105, Weather.sun, 0, 1)])]);
+    m.frame();
+    expect(m.state().call).toBe('Sunshine!');
+  });
+});
+
 describe('weather view: teardown', () => {
   for (const [scene, how] of [['arena', 'shutdown'], ['arena', 'destroy'], ['hud', 'shutdown'], ['hud', 'destroy']] as const) {
     it(`leaves no listener and no object after the ${scene}'s ${how}`, () => {
       const m = mount();
       m.cast(100, Weather.sun);
       m.frame();
-      expect(m.arena.events.count).toBe(3);
+      expect(m.arena.events.count).toBe(4);
       expect(m.hud.events.count).toBe(2);
       m[scene].events.emit(how);
       expect(m.arena.events.count + m.hud.events.count).toBe(0);
