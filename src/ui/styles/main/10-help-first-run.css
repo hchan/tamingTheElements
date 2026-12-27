@@ -136,10 +136,11 @@
     line-height: 1.25;
     padding: 0.3em 0.7em;
   }
-  /* 640x360 at Smallest: the arena is 400x225, so Got it shares the heading's row or the heading is cut off at the top. */
+  /* 640x360 at Smallest: the arena is 400x225, so Got it shares the heading's row or the heading is cut off at the top. It sits next to the
+     heading, not at the right: the fullscreen toggle covers that corner. */
   .firstRunHint:not(.firstRunWait) {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto auto 1fr;
     column-gap: 0.8em;
     align-items: center;
   }

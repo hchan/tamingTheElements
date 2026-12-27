@@ -26,7 +26,7 @@ Pictures at 640x360, 1280x720 and 1024x768 (PC run, before and after).
 1. Fixed: the pause dialog takes the menus' font size and scrolls instead of leaving the window (`tests/repo/pause-dialog-size-css.test.ts`).
 2. Declined: not small. The boost is read where each label is made, across many HUD files; it takes a resize during a fight to see it, and the next fight corrects it.
 3, 4. Fixed: at 640x360 the picker bar is one slimmer row with the buttons to the left, and the cue reads "More" beside them.
-5. Fixed: the first-fight card puts "Got it" on the heading's row in short windows.
+5. Fixed: the first-fight card puts "Got it" beside the heading in short windows.
 6, 7. Fixed: one cause. The six-per-row rule outranked the two-column narrow layout, leaving the Computer stack 84px wide and the hero tiles 35px. Narrow windows now get two columns, three tiles per row up to 880px.
 8. Fixed: less gap and padding in a Versus team row.
 

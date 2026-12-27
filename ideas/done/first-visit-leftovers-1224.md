@@ -20,4 +20,4 @@ Seen on the first-visit walk (`first-visit-truth-check-1224`), not fixed there. 
 
 1. Declined: resuming a lesson needs a new saved field for a short lesson that costs little to repeat.
 6. Declined, by design: the card is short-lived after the "card covers the arena" reports, and Help carries the same controls for good.
-7. Fixed: the picture showed the bar over the bottom third of a 1280x720 arena with a fighter fully behind it. The bar now uses smaller text with the heading on the buttons' row (`tests/repo/size-options-narrow-css.test.ts`).
+7. Fixed: the picture showed the bar over the bottom third of a 1280x720 arena with a fighter fully behind it. The bar now uses smaller text with the heading on the buttons' row, so a 1280x720 or 1920x1080 window keeps the fighter in sight; at 640x360 (200% zoom) it still covers the bottom of the arena, less than before (`tests/repo/size-options-narrow-css.test.ts`).

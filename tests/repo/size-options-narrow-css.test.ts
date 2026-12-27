@@ -66,8 +66,9 @@ describe('short and narrow windows', () => {
     expect(block).toMatch(/content: 'More \\25BE' \/ '';/);
   });
 
-  it('the first-fight card puts Got it on the heading row', () => {
+  it('the first-fight card puts Got it beside the heading, clear of the fullscreen toggle', () => {
     const block = firstRun.slice(firstRun.indexOf('@media (max-height: 500px)'));
+    expect(block).toMatch(/grid-template-columns: auto auto 1fr;/);
     expect(block).toMatch(/\.firstRunHint \.firstRunDone \{\s*grid-column: 2;\s*grid-row: 1;/);
   });
 
