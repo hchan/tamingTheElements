@@ -2,7 +2,7 @@
 // of them. A card's fade timer firing after teardown failed a whole deploy ("window is not defined") with every test green.
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import root, { TEST_TIMEOUT_MS } from '../../vitest.config';
+import root from '../../vitest.config';
 import { guardTimers, type TimerHost } from '../setup/guard-timers';
 
 const host = (): TimerHost => ({ setTimeout, setInterval, clearInterval });
@@ -16,13 +16,13 @@ describe('guardTimers', () => {
     page.setTimeout((a: string, b: string) => ran.push(a + b), 1, 'a', 'b');
     clearTimeout(page.setTimeout(() => ran.push('cancelled'), 1));
     let ticks = 0;
-    const id = page.setInterval(() => {
-      ran.push('tick');
+    const tick = (): void => {
       if (++ticks === 2) clearInterval(id);
-    }, 1);
+    };
+    const id = page.setInterval(tick, 1);
     await wait(50);
     close();
-    expect(ran.filter((r) => r !== 'tick')).toEqual(['ab']);
+    expect(ran).toEqual(['ab']);
     expect(ticks).toBe(2);
   });
 
@@ -63,11 +63,11 @@ describe('the setup files', () => {
   it('a timer left by one test file does not fail the run when its page is gone', () => {
     const run = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--config', 'tests/fixtures/dom-timers/vitest.config.ts'], {
       encoding: 'utf8',
-      timeout: TEST_TIMEOUT_MS,
+      timeout: 120_000,
     });
     const out = `${run.stdout}\n${run.stderr}`;
     expect(out).not.toContain('window is not defined');
     expect(out).toContain('2 passed');
     expect(run.status, out).toBe(0);
-  }, TEST_TIMEOUT_MS);
+  });
 });
