@@ -10,4 +10,4 @@ Done: src/game/fx/wispera-storm-view.ts (pure `stormPlan`, reduced motion = one 
 
 ## Remaining
 
-- Side-by-side gate (original, restored, modified) in chat, then flip `WISPERA_STORM_ENABLED`. Parent: ideas/brainstorm/wispera-fearful-lightning.md.
+- Side-by-side gate (original, restored, modified) in chat, then flip `WISPERA_STORM_ENABLED`. Parent: ideas/done/wispera-fearful-lightning.md.
