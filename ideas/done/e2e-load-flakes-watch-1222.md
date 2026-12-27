@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-22
 priority: low
 class: process
@@ -71,3 +71,13 @@ The delayed runs used a throwaway test (not committed) that replaces `window.req
 Conclusion: the flake did **not** reproduce under plain repetition, so it is **not proven fixed**. Proven: if no frame reaches the page for more than 10 s after the step, the old form fails exactly as the nightly did and the current form does not. Suspected, not proven: that this is what happened on the nightly. Why frames stopped is unknown (load from 3 workers on software WebGL is a guess). The current form would not help if the game loop stopped while the page's own frames kept coming. No game bug found: `src/game/fx/aim-view.ts` redraws the arrow from the sim on every scene `postupdate`. The 20-repeat runs used the short lane, not the nightly's 3 workers. Kept open; close criterion not met. If this test goes red again, first check whether the game loop was still stepping.
 
 2026-12-24 (tutorial-e2e-boot-budget-1224): the tutorial leave test (three arena boots, timeout at 3 workers) is three tests again, and tour-stage-fits-viewport now waits for its two lazy stylesheets before measuring; see [the idea](../done/tutorial-e2e-boot-budget-1224.md).
+
+## Outcome
+
+Closed 2026-12-27. Clean completed full runs in a row up to b690fe9 (`.git/tte-gate/nightly-history.jsonl`; on-demand full runs count, because they run the same set on the same PC): arcade-pan KO punch 13, arcade-tag 2v2 15, arcade menu fight 8, arcade 8-way aim 11, pause-menu Restart 19. arcade-trap and perf were closed on 2026-12-23.
+
+arcade-defence is not in the daily full run, so its absence from the failures proved nothing. It was run directly instead: `--repeat-each 10 --retries 0`, 50 of 50 passed with PC load average 14 (raw-20261227-072536-short-6b97f7).
+
+Real fixes on the way: the KO punch and guard-break specs (2026-12-23). The rest were load failures from 2026-12-21, when short runs overlapped the full run. The 8-way aim cause was never reproduced; if it returns, open a new record.
+
+Rule for the next count: count a run as clean only for specs that the run really executed.

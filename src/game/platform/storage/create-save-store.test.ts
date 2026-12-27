@@ -32,6 +32,17 @@ describe('createSaveStore', () => {
     off();
   });
 
+  it('gives every screen the same in-memory save when storage is blocked', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    vi.stubGlobal('localStorage', undefined);
+    const writer = createSaveStore(() => 7);
+    const r = await writer.load();
+    if (!r.ok) throw new Error('load failed');
+    expect((await writer.save({ ...r.value, tourClears: 4 })).ok).toBe(true);
+    const read = await createSaveStore(() => 8).load();
+    expect(read.ok && read.value.tourClears).toBe(4);
+  });
+
   it('uses localStorage (no IndexedDB) and reads an existing save from it', async () => {
     const mem = createMemoryStorage();
     vi.stubGlobal('indexedDB', undefined);

@@ -83,6 +83,21 @@ describe('pool:check blocked-by dependencies (CLI in a temp repo)', () => {
     const md = run(['mixed-done', '--claim', '--no-wait']);
     expect(md.status).not.toBe(20); // 0, or 19 when launch pacing holds it after the claim above
   });
+
+  it('a dep merged by commit subject, older than 400 commits and with no done file, is stale: --next lists it and pool:check accepts it', () => {
+    g('checkout', '-q', 'main');
+    put('ideas/brainstorm/needs-c.md', idea('dep-c'));
+    g('add', '-A'); g('commit', '-q', '-m', 'Build c (dep-c)');
+    const filler = Array.from({ length: 401 }, (_, n) => `commit refs/heads/main\ncommitter t <t@t> ${String(1_700_000_000 + n)} +0000\ndata 6\nfiller\n${n === 0 ? 'from refs/heads/main^0\n' : ''}\n`).join('');
+    const imported = spawnSync('git', ['-C', repo, 'fast-import', '--quiet'], { input: filler, encoding: 'utf8', timeout: 60_000 });
+    expect(imported.status).toBe(0);
+
+    const next = run(['--next']);
+    expect(next.stdout).toContain('candidate needs-c');
+    expect(next.stdout).toContain('stale blocked-by dep-c (needs-c)');
+    expect(next.stdout).not.toContain('blocked-by needs-c:');
+    expect(run(['needs-c']).status).toBe(0);
+  });
 });
 
 describe('pool:check Progress "Blocked:" note', () => {

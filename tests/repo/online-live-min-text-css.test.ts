@@ -16,6 +16,14 @@ describe('online live store notice text stays at least 14 px on desktop', () => 
   });
 });
 
+describe('a storage notice never covers a running online match', () => {
+  it('is hidden while the match is live', () => {
+    const i = css.indexOf('body:has(#menu .menuPage.onlineQuick.onlineLive) #storeNotice {');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(css.slice(css.indexOf('{', i) + 1, css.indexOf('}', i))).toContain('display: none;');
+  });
+});
+
 describe('dead WebRTC online CSS stays removed', () => {
   it('has no onlineStrip, #onlineStatus or #onlineShare selectors', () => {
     const all = readMainCss();

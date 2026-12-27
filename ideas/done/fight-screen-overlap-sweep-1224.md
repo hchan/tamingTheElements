@@ -52,7 +52,7 @@ Fixed, each with a test that failed first:
 - Training: the fullscreen button sits at the foot of the arena; the combo counter ignores it there. Test: `tests/repo/training-fullscreen-css.test.ts`, `src/game/hud/hud-combo-place.test.ts`.
 - Story fight: the health words wrap before the bench picture. Test: `src/game/hud/hud-life-row.test.ts`.
 
-Left: item 6 (filed as `ideas/brainstorm/round-card-fourth-line-one-player-1224.md`), item 7 and item 8, for the reasons above.
+Left: item 6 (filed as `ideas/done/round-card-fourth-line-one-player-1224.md`), item 7 and item 8, for the reasons above.
 
 Screenshots (PC, throwaway spec, not committed): before `.scratch/shots-before/v1-results-win-s.png`, `.scratch/shots-before/p2-early-s.png`, `.scratch/shots-before/v3-hint-l.png`, `.scratch/shots-before/training-start-s.png`, `.scratch/shots-before/story-s.png`; after `.scratch/shots-after/v1-results-win-s.png`, `.scratch/shots-after/v1-results-join-picking-s.png`, `.scratch/shots-after/p2-early-s.png`, `.scratch/shots-after/v1-hint-l.png`, `.scratch/shots-after/training-arena-s.png`, `.scratch/shots-after/story-s.png`.
 
