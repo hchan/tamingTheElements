@@ -81,6 +81,7 @@ describe('KeyboardAgent swap press', () => {
       buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 4 && down })),
     });
     const { agent, tick } = clocked(pad);
+    agent.pollPad(); // the pad at rest
     down = true;
     agent.pollPad();
     down = false;
@@ -91,6 +92,24 @@ describe('KeyboardAgent swap press', () => {
     expect(swap(agent.observe(view))).toBe(Cmd.swap1);
     tick();
     expect(swap(agent.observe(view))).toBe(0);
+  });
+
+  it('a swap button held as the fight starts is not a swap; the next press is', () => {
+    let down = true;
+    const pad = (): PadSnapshot => ({
+      axes: [0, 0],
+      buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 4 && down })),
+    });
+    const { agent, noted, tick } = clocked(pad);
+    agent.pollPad();
+    expect(swap(agent.observe(view))).toBe(0);
+    tick();
+    expect(swap(agent.observe(view))).toBe(0);
+    down = false;
+    agent.pollPad();
+    down = true;
+    expect(swap(agent.observe(view))).toBe(Cmd.swap1);
+    expect(noted).toEqual([Cmd.swap1]);
   });
 
   it('a pointer press is one swap, and a blur clears a waiting one', () => {

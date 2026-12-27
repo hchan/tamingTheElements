@@ -41,7 +41,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
 
 import { type Announcer, LowHealthWatch } from '../a11y/announcer';
-import { togglePause } from './arena-pause';
+import { pauseOnBlur, togglePause } from './arena-pause';
 import type { PauseDialog } from '../a11y/pause-dialog';
 import { SwapFeedback } from './swap-feedback';
 import { mountArenaInput } from './arena-input';
@@ -279,7 +279,7 @@ export class Arena extends Phaser.Scene {
       const onVis = (): void => { session.setHidden(document.hidden); };
       document.addEventListener('visibilitychange', onVis);
       this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
-    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
+    } else this.cleanups.push(pauseOnHidden(counted(document), driver), pauseOnBlur(counted(window), driver, this.pauseDialog, () => { this.togglePause(); }));
     const audio = createSceneAudio(this);
     this.audio = audio;
     if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });

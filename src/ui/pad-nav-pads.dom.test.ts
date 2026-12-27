@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { watchLoadingViews } from '../game/app/loading-back';
 import { createPadNav, installPadNav, SETTLE_MS } from './pad-nav';
 
 /** Which pads the menu keys read, when they stand down, and what they do without any pad. */
+const A = 0;
 const B = 1;
 const DOWN = 13;
 
@@ -64,6 +66,21 @@ describe('pad menu keys and a second pad', () => {
     expect(focused()).toBe('hero');
   });
 
+  it('stays Player 2\'s when it comes back under a lower index than Player 1\'s', () => {
+    slots = [null, [], []];
+    page(picker(' vsCursor2'));
+    document.getElementById('fight')?.focus();
+    slots[2] = null;
+    tick();
+    slots[0] = [];
+    tick();
+    press(DOWN, 0);
+    press(DOWN, 0);
+    expect(focused()).toBe('fight');
+    press(DOWN, 1);
+    expect(focused()).toBe('hero');
+  });
+
   it('takes over where no second player is picking', () => {
     slots = [[], []];
     page(picker(''));
@@ -110,6 +127,43 @@ describe('pad menu keys while a fight loads', () => {
     press(DOWN);
     press(DOWN);
     expect(focused()).toBe('back');
+  });
+});
+
+describe('pad menu keys on a view with its loading Back link', () => {
+  let stop: (() => void) | undefined;
+  beforeEach(() => { window.location.hash = '#versus'; });
+  afterEach(() => {
+    stop?.();
+    stop = undefined;
+    window.location.hash = '';
+  });
+  const loading = (): void => {
+    document.body.innerHTML = '<div id="battle"><h1>Loading...</h1></div>';
+    stop = watchLoadingViews(document);
+    tick();
+  };
+
+  it('takes a pad-only player back with B, and leaves A and the d-pad alone', () => {
+    loading();
+    now += SETTLE_MS;
+    press(A);
+    press(DOWN);
+    press(DOWN);
+    expect(focused()).toBe('');
+    expect(window.location.hash).toBe('#versus');
+    press(B);
+    expect(window.location.hash).toBe('#main');
+  });
+
+  it('ignores a B already held when the view appears', () => {
+    page('<button id="x">x</button>');
+    slots[0] = [B];
+    tick();
+    loading();
+    slots[0] = [];
+    tick();
+    expect(window.location.hash).toBe('#versus');
   });
 });
 

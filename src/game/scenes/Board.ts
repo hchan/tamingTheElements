@@ -30,6 +30,8 @@ import { Announcer, createLiveRegion, isBoardCursorLine, type LiveRegion } from 
 /** The card stays at least this long before a key dismisses it, and at most this long. */
 const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 8000;
+/** Standard-mapping Start: a pad's way out of the Board, as Escape is the keyboard's. */
+const PAD_START = 9;
 
 /** A function, so that a check made before the move does not narrow the one made after it. */
 const isOver = (run: BoardRun): boolean => run.state.endedBy !== null;
@@ -236,6 +238,11 @@ export class Board extends Phaser.Scene {
     // Checked before any input: a fight that ended the game shows its own card first, then this one.
     if (isOver(this.model.run)) {
       this.showEnd(time);
+      return;
+    }
+    // Start leaves for the menu (the game is kept), unless the Board has something of its own to drop or finish, as for Escape.
+    if (pad?.pressed.includes(PAD_START) === true && !this.holdsEscape()) {
+      this.leave();
       return;
     }
     // On the computer's turn the player's keys and pad are dropped; its move goes in as a confirm, so both sides share one path.

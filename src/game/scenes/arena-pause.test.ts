@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { togglePause, type PauseToggleInput } from './arena-pause';
+import { pauseOnBlur, togglePause, type PauseToggleInput } from './arena-pause';
 
 function fakes(over: Partial<PauseToggleInput> = {}) {
   const log: string[] = [];
@@ -42,5 +42,26 @@ describe('togglePause', () => {
     const f = fakes({ second: undefined, dialog: undefined });
     togglePause(f.input);
     expect(f.log).toEqual(['pause', 'k1']);
+  });
+});
+
+describe('pauseOnBlur', () => {
+  const setup = (paused: boolean, isOpen: boolean, dialog = true) => {
+    const target = new EventTarget();
+    let toggles = 0;
+    const off = pauseOnBlur(target, { isPausedFor: () => paused }, dialog ? { isOpen } : undefined, () => { toggles++; });
+    const blur = (): number => { target.dispatchEvent(new Event('blur')); return toggles; };
+    return { blur, off };
+  };
+  it('pauses a running fight when the window loses focus, until it is taken off', () => {
+    const f = setup(false, false);
+    expect(f.blur()).toBe(1);
+    f.off();
+    expect(f.blur()).toBe(1);
+  });
+  it('leaves a paused fight, an open dialog and a fight without a dialog alone', () => {
+    expect(setup(true, false).blur()).toBe(0); // the player's pause (and ?manual=1): a toggle would resume it
+    expect(setup(false, true).blur()).toBe(0);
+    expect(setup(false, false, false).blur()).toBe(0);
   });
 });

@@ -5,7 +5,7 @@ import { FLOOR_LIGHT_DEPTH, MAX_FLOOR_LIGHTS, STAGE_LIGHT, mountFloorLight } fro
 interface Img { depth: number; lighting: boolean; alpha: number; visible: boolean; destroyed: boolean }
 interface Log { lights: { x: number; y: number; intensity: number }[]; enabled: boolean; ambient: number; img: Img[]; normalMapNoise: boolean[] }
 
-function fakeScene(type = 2, withLights = true): { scene: Phaser.Scene; log: Log } {
+function fakeScene(type = 2, withLights = true): { scene: Phaser.Scene; log: Log; restore: () => void; listeners: Set<() => void> } {
   const log: Log = { lights: [], enabled: false, ambient: -1, img: [], normalMapNoise: [] };
   class Src { constructor(public t: unknown, public gl: unknown) {} }
   const lights = {
@@ -40,8 +40,14 @@ function fakeScene(type = 2, withLights = true): { scene: Phaser.Scene; log: Log
     get: (k: string) => store.get(k),
     remove: (k: string) => { store.delete(k); },
   };
-  const scene = { sys: { game: { renderer: { type } } }, add, textures, ...(withLights ? { lights } : {}) };
-  return { scene: scene as unknown as Phaser.Scene, log };
+  const listeners = new Set<() => void>();
+  const renderer = {
+    type,
+    on: (e: string, f: () => void) => { if (e === 'restorewebgl') listeners.add(f); },
+    off: (e: string, f: () => void) => { if (e === 'restorewebgl') listeners.delete(f); },
+  };
+  const scene = { sys: { game: { renderer } }, add, textures, ...(withLights ? { lights } : {}) };
+  return { scene: scene as unknown as Phaser.Scene, log, restore: () => { listeners.forEach((f) => { f(); }); }, listeners };
 }
 
 const boxes = [100, 200, 40, 80, 500, 220, 40, 80];
@@ -86,6 +92,21 @@ describe('floor-light', () => {
     f.update(2, 1, boxes, 1);
     expect(log.img[0]?.destroyed).toBe(true);
     expect(log.img).toHaveLength(2);
+  });
+
+  it('draws the sheet again after a restored WebGL context, and stops listening when destroyed', () => {
+    const { scene, log, restore, listeners } = fakeScene();
+    const f = mountFloorLight(scene, 1280, 720);
+    f.update(1, 1, boxes, 1);
+    restore(); // the drawn textures are empty now
+    f.update(1, 1, boxes, 1);
+    expect(log.img[0]?.destroyed).toBe(true);
+    expect(log.img).toHaveLength(2);
+    expect(log.normalMapNoise).toEqual([true, true]);
+    f.update(1, 1, boxes, 1);
+    expect(log.img).toHaveLength(2);
+    f.destroy();
+    expect(listeners.size).toBe(0);
   });
 
   it('is skipped without WebGL or lights and never throws', () => {
