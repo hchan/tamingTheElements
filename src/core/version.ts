@@ -531,5 +531,7 @@
  *    Re-record reason: the AI calls assists, so Arcade team goldens and the 2v2 balance baseline move; the arcade-assist golden is new; goldens with no assist change only in the simVersion header.
  * 184: Arcade only (Classic hashes unchanged). Mote Swarm goes live (archon-adept-minion-foundation): `MINIONS_ENABLED` is true, so Wispera's slot-3 Gust becomes a chasing swarm (4 hp tithe, life 150 ticks, cooldown 650, cap 1; a touch every 14 ticks moves 1 hp to her with no hit or stun, never below 1; a Cleanse in reach or 10 damage ends it), and `ARCADE_AI_STRIKE_MINION_ON` is true, so the scripted AI strikes an armed foe swarm in melee reach. No state layout change.
  *    Re-record reason: Mote Swarm go-live, measured GO first (64 seeds, max move 0.8 pp in 1v1 and 1.7 pp in 2v2, no 2v2 timeouts); goldens without Wispera change only in the simVersion header; the Arcade 1v1 and 2v2 baselines change on purpose.
+ * 185: Arcade only (Classic hashes unchanged). The computer opponent keeps fighting instead of standing still (computer-opponent-stands-still-1227): `ARCADE_AI_BUFF_WALK_ON`, `ARCADE_AI_WALL_REACH_ON` (Hard only), `ARCADE_AI_SNAG_ROOM_ON` and `ARCADE_AI_ROCK_ROOM_ON` are true, so a buff-first hero walks to where its second ability lands, Hard strikes a cornered foe it can reach, the step before a Snag goes where there is room and no walk round a rock takes a side the hero does not fit. No state layout change.
+ *    Re-record reason: the computer plays differently, on purpose; balance measured GO first (64 seeds, 1v1 largest move Ishimi -4.9 points, 2v2 all within 5 points).
  */
-export const SIM_VERSION = 184;
+export const SIM_VERSION = 185;
