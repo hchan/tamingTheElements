@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_TEXT, RematchFlow, RematchWire, rematchLine,
+  REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_PEER_OFFER_LAPSE_MS, REMATCH_TEXT, RematchFlow, RematchWire, rematchLine,
   stepRematch, REMATCH_START, type RematchInput, type RematchState, type RematchTransport,
 } from './online-rematch';
 import { REMATCH_OFFER_MIN_GAP_MS } from '../net/ws/rematch-protocol';
@@ -43,6 +43,22 @@ describe('online rematch state machine', () => {
     flow.feed({ kind: 'tick' }, REMATCH_OFFER_TIMEOUT_MS);
     expect(flow.state).toMatchObject({ phase: 'requeue', reason: 'timeout' });
     expect(log).toEqual(['offer', 'withdraw']);
+  });
+
+  it('an opponent offer with no further word lapses, sending nothing; Play again just before it still accepts', () => {
+    const gone = setup();
+    gone.flow.feed({ kind: 'peerOffer' }, 100);
+    gone.flow.feed({ kind: 'tick' }, 100 + REMATCH_PEER_OFFER_LAPSE_MS - 1);
+    expect(gone.flow.state.phase).toBe('peer-offered');
+    gone.flow.feed({ kind: 'tick' }, 100 + REMATCH_PEER_OFFER_LAPSE_MS);
+    expect(gone.flow.state).toMatchObject({ phase: 'requeue', reason: 'timeout' });
+    expect(gone.log).toEqual([]);
+    const late = setup();
+    late.flow.feed({ kind: 'peerOffer' }, 0);
+    late.flow.feed({ kind: 'again' }, REMATCH_PEER_OFFER_LAPSE_MS - 1);
+    late.flow.feed({ kind: 'tick' }, REMATCH_PEER_OFFER_LAPSE_MS);
+    expect(late.flow.state.phase).toBe('pairing');
+    expect(REMATCH_PEER_OFFER_LAPSE_MS).toBeGreaterThan(REMATCH_OFFER_TIMEOUT_MS);
   });
 
   it('pairing that never starts falls back to the queue', () => {
