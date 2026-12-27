@@ -106,4 +106,18 @@ describe('stepOnline: an early Tag press', () => {
   it('says nothing when the cooldown ends before the command lands', () => {
     expect(press(110)).not.toHaveBeenCalled();
   });
+
+  it.each(['ok', 'ended'])('a correction on an update that steps nothing still reaches the effects (%s)', (status) => {
+    const fresh = vi.fn(() => ['late']);
+    const m = make({ update: { stepped: false, status, events: ['late'], retracted: ['old'] }, playOnce: { fresh } });
+    expect(stepOnline(m.deps)).toEqual({ events: ['late'], stepped: false });
+    expect(fresh).toHaveBeenCalledWith(['late'], ['old']);
+  });
+
+  it('a withdrawal with no new event still reaches playOnce', () => {
+    const fresh = vi.fn(() => []);
+    const m = make({ update: { stepped: false, status: 'stalled', events: [], retracted: ['old'] }, playOnce: { fresh } });
+    expect(stepOnline(m.deps)).toEqual({ events: undefined, stepped: false });
+    expect(fresh).toHaveBeenCalledWith([], ['old']);
+  });
 });

@@ -1,6 +1,5 @@
-import { collectCommands, type Agent, type FramePacer, type LockstepSession, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { Cmd, collectCommands, type Agent, type FramePacer, type LockstepSession, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import type { Announcer } from '../a11y/announcer';
-import { SWAP_MASK } from '../input/keyboard-agent';
 import type { PlayOnce } from '../net/play-once';
 import { announceEarlyTag } from './early-tag';
 import type { ArenaLaunch } from './launch';
@@ -27,9 +26,12 @@ export interface OnlineStepResult {
   readonly stepped: boolean | undefined;
 }
 
+const MOVES = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
+
 /**
- * Tag bits a session has not taken yet. `update` drops the command when its tick is already stamped (the update after a
- * stall), and the keyboard sends a Tag once per press, so without this the press is lost.
+ * Commands a session has not taken yet. `update` drops the command when its tick is already stamped (the update after a
+ * stall), so a Tag, or a tap released before the next update (guard feint, spell), would be lost. Movement alone is not
+ * kept; the direction that went with a kept press is, because it picks the move (Down + Cleanse is the partner's).
  */
 const unsent = new WeakMap<LockstepSession, number>();
 
@@ -43,14 +45,20 @@ export function stepOnline(d: OnlineStepDeps): OnlineStepResult {
   const pressed = collectCommands(d.world, side === 0 ? [d.agent, undefined] : [undefined, d.agent])[side];
   announceEarlyTag(d.announcer, d.view, pressed, side, session.inputDelay);
   const held = unsent.get(session);
-  const mine = held ? pressed | held : pressed;
+  const mine = !held ? pressed : (held & MOVES) === 0 ? pressed | held : (pressed & ~MOVES) | held;
   // Frame-advantage pacing (lockstep only: with rollback the advantage is the prediction lead, not a stall signal): a peer that runs ahead of its own best case skips an update now and then (the sim is unaffected).
   if (d.pacing && d.pacer.shouldSkip(session.frameAdvantage())) return { events: undefined, stepped: undefined };
   const r = session.update(mine);
-  unsent.set(session, r.inputAccepted ? 0 : mine & SWAP_MASK);
+  unsent.set(session, r.inputAccepted || (mine & ~MOVES) === 0 ? 0 : mine);
   d.launch?.net?.onStatus?.(r.status, session);
-  if (r.stepped) return { events: d.playOnce ? d.playOnce.fresh(r.events) : r.events, stepped: true };
-  if (r.status === 'desync' || r.status === 'forfeit') d.pause('ended');
+  const events = d.playOnce ? d.playOnce.fresh(r.events, r.retracted) : r.events;
+  if (r.stepped) return { events, stepped: true };
+  if (r.status === 'desync' || r.status === 'forfeit') {
+    d.pause('ended');
+    return { events: undefined, stepped: false };
+  }
+  // Rollback: a correction can surface events on an update that steps nothing (the match ended on a predicted tick).
+  if (events.length > 0) return { events, stepped: false };
   // Rollback: the match end is only confirmed once the peer's last inputs arrive, which can happen on an update that steps
   // nothing (found by the WP 11 soak under `?netsim=`): fall through to the end check instead of never ending.
   return { events: r.status === 'ended' ? [] : undefined, stepped: false };
