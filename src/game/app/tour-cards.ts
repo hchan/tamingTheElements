@@ -152,6 +152,7 @@ export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp
   const view = tourCardView({
     id: 'tourLost',
     heading: `Defeat at ${n}`,
+    panelElement: currentStage(r).location,
     lines: retry === undefined ? [left] : [left, retry],
     actions: [
       { id: 'tourContinue', label: none ? 'Continue' : `Continue (${String(r.continues)} left)`, disabled: none, onClick: onContinue },
@@ -168,6 +169,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
   return tourCardView({
     id: 'tourResume',
     heading: 'World Tour',
+    panelElement: currentStage(saved).location,
     lines: [
       `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
     ],

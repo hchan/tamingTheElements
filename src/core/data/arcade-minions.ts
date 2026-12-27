@@ -38,6 +38,12 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
  */
 export const MINIONS_ENABLED = true;
 
+/**
+ * Dark (built 2026-12-27, not measured): the Tidal Wave and the Ember Flutter burst damage foe minions, once per cast or burst
+ * (ideas/brainstorm/archon-adept-minion-foundation.md). Off, both pass over a minion as before.
+ */
+export const MINION_AREA_HITS_ON: boolean = false;
+
 /** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp, touch damage and rhythm, steal on. */
 export interface MinionRow {
   readonly life: number;

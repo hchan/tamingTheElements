@@ -19,6 +19,9 @@ const assetUrl = (kind: string, name: string): string => `${import.meta.env.BASE
 /** The portrait source: the hero's map sprite, first frame of the 4-frame strip. */
 export const faceUrl = (id: CharacterId): string => `url("${assetUrl('map', heroProfile(id).sprite)}")`;
 
+/** The hero's painted 400 px portrait (the `Large` map sprite): sharp at the sizes the result screen shows. */
+export const portraitUrl = (id: CharacterId): string => `url("${assetUrl('map', `${heroProfile(id).sprite}Large`)}")`;
+
 /**
  * The melee / ranged badge: a static SVG icon (crossed blades or a bow) that stands for the style, with the word beside it when
  * `withWord` (the panel) or as screen-reader text only (a tile, where the corner is small). Never colour alone: the icon shape and the

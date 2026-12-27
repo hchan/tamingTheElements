@@ -9,12 +9,21 @@
   padding-top: 24px;
   box-sizing: border-box;
 }
+/* The winner is clearly the bigger figure, about twice the loser; a draw shows two equals. The result art (victory still, KO still,
+   KO collapse) takes its size from these too. */
+#arcadeResults.matchEnd {
+  --matchEndVictorSize: clamp(150px, 28vh, 300px);
+  --matchEndLoserSize: clamp(80px, 13vh, 140px);
+  --matchEndEvenSize: clamp(112px, 20vh, 210px);
+}
 .matchEndHero {
   display: flex;
   flex-direction: row;
   align-items: flex-end;
   justify-content: center;
   gap: 1.2em;
+  /* The cards' 48% cap is of the panel: against a shrink-wrapped row the names broke onto two lines. */
+  width: 100%;
 }
 .matchEndCard {
   min-width: 0;
@@ -24,25 +33,12 @@
   align-items: center;
   gap: 0.3em;
 }
-.matchEndSide {
-  opacity: 0.9;
-}
-.matchEndSide .matchEndFace {
-  width: 80px;
-  height: 80px;
-  border-width: 2px;
-  border-color: #8a7fb8;
-  box-shadow: none;
-}
-.matchEndSide .matchEndName {
-  font-size: 0.9em;
-}
 .matchEndHero:empty {
   display: none;
 }
 .matchEndFace {
-  width: 160px;
-  height: 160px;
+  width: var(--matchEndEvenSize);
+  height: var(--matchEndEvenSize);
   border: 3px solid #ffe600;
   border-radius: 14px;
   background-color: rgba(205, 190, 255, 0.22);
@@ -54,6 +50,47 @@
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+}
+/* The painted portrait, whole, instead of the first frame of the small map strip. */
+#arcadeResults .matchEndFace {
+  background-size: contain;
+  background-position: center;
+  image-rendering: auto;
+}
+#arcadeResults [data-result='victor'] .matchEndFace {
+  width: var(--matchEndVictorSize);
+  height: var(--matchEndVictorSize);
+  border-width: 4px;
+}
+#arcadeResults [data-result='victor'] .matchEndName {
+  font-size: 1.5em;
+}
+#arcadeResults [data-result='beaten'] .matchEndFace {
+  width: var(--matchEndLoserSize);
+  height: var(--matchEndLoserSize);
+  border-width: 2px;
+  border-color: #8a7fb8;
+  box-shadow: none;
+  filter: saturate(0.45) brightness(0.85);
+}
+#arcadeResults [data-result='beaten'] .matchEndName {
+  color: #cbc6dc;
+  letter-spacing: 0.08em;
+}
+/* The beaten opponent's name steps back further than the player's own beaten hero's. */
+#arcadeResults .matchEndSide[data-result='beaten'] .matchEndName {
+  font-size: 1em;
+}
+/* The result art is sized inline by its own module, so these need !important. */
+#arcadeResults [data-result='victor'] .matchEndStill {
+  width: var(--matchEndVictorSize) !important;
+  height: var(--matchEndVictorSize) !important;
+  max-width: 100% !important;
+  max-height: none !important;
+}
+#arcadeResults [data-result='beaten'] .matchEndKoStill {
+  max-width: calc(var(--matchEndLoserSize) * 1.3) !important;
+  max-height: var(--matchEndLoserSize) !important;
 }
 #arcadeResults h1.matchEndWord {
   margin: 0;
@@ -151,8 +188,12 @@
   #arcadeResults.matchEnd > * {
     min-width: 0;
   }
-  .matchEndName,
-  .matchEndSide .matchEndName {
+  #arcadeResults.matchEnd {
+    --matchEndVictorSize: 96px;
+    --matchEndLoserSize: 56px;
+    --matchEndEvenSize: 72px;
+  }
+  #arcadeResults .matchEndCard .matchEndName {
     font-size: 0.8em;
     letter-spacing: 0.04em;
   }
@@ -171,14 +212,6 @@
     align-self: center;
     gap: 0.6em;
     align-items: flex-start;
-  }
-  .matchEndFace {
-    width: 72px;
-    height: 72px;
-  }
-  .matchEndSide .matchEndFace {
-    width: 64px;
-    height: 64px;
   }
   #arcadeResults h1.matchEndWord {
     font-size: 1.8rem;
@@ -271,15 +304,13 @@
   background: rgba(48, 8, 18, 0.9);
   box-shadow: 0 0 0 2px #d6384a, 0 0 22px rgba(214, 56, 74, 0.5);
 }
-#arcadeResults[data-tone='loss'] .matchEndFace {
-  border-color: #d6384a;
-  box-shadow: 0 0 22px rgba(214, 56, 74, 0.5), inset 0 0 12px rgba(255, 150, 160, 0.3);
-  filter: saturate(0.55);
+/* On a loss the winner is the opponent: a pale bone frame (gold stays the player's own win); the player's hero gets the red one. */
+#arcadeResults[data-tone='loss'] [data-result='victor'] .matchEndFace {
+  border-color: #efe6d0;
+  box-shadow: 0 0 22px rgba(239, 230, 208, 0.4), inset 0 0 12px rgba(235, 225, 255, 0.4);
 }
-#arcadeResults[data-tone='loss'] .matchEndSide .matchEndFace {
-  border-color: #8a7fb8;
-  box-shadow: none;
-  filter: none;
+#arcadeResults[data-tone='loss'] [data-result='beaten'] .matchEndFace {
+  border-color: #d6384a;
 }
 
 /* Local Versus: Player 2's win is a diamond icon, a "P2" ribbon and a double frame (shape and text, not only colour). */
@@ -323,32 +354,16 @@
     padding-top: 12px;
     gap: 0.3em;
   }
-  .matchEndFace {
-    width: 120px;
-    height: 120px;
-  }
-  .matchEndSide .matchEndFace {
-    width: 64px;
-    height: 64px;
-  }
   #arcadeResults h1.matchEndWord {
     font-size: clamp(2rem, 7vw, 3rem);
   }
 }
 
-/* Desktop at 720p: the stacked card ran about 70 px past the fold (Change fighters, Download replay). Smaller portraits and tighter gaps keep every button on screen. */
+/* Desktop at 720p: the stacked card ran about 70 px past the fold (Change fighters, Download replay). Tighter gaps keep every button on screen. */
 @media (min-width: 900px) and (max-height: 800px) {
   #arcadeResults.matchEnd {
     padding-top: 12px;
     gap: 0.25em;
-  }
-  .matchEndFace {
-    width: 72px;
-    height: 72px;
-  }
-  .matchEndSide .matchEndFace {
-    width: 48px;
-    height: 48px;
   }
   #arcadeResults h1.matchEndWord {
     font-size: 2rem;
