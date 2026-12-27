@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: medium
 blocked-by: a session with TTE_RELAY_URL set and Mac load1 under 5
@@ -23,7 +23,7 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 - DONE slice: the live browser rerun itself, 4 runs on 2026-12-19, 4 of 4 passed (table below).
 - DONE slice: the fps verdict (`fpsVerdict` in tools/live-browser-match-lib.ts, see [live-browser-fps-verdict](../done/live-browser-fps-verdict.md)).
-- OPEN slice, 12-run bar: see "Next step" at the end.
+- NOT DONE slice, 12-run bar: not run, declined 2026-12-27 (see Outcome).
 
 ## Rerun 2026-12-19
 
@@ -43,3 +43,12 @@ Verdict (measurement-based reading): render-bound, not a relay stall. Page fps w
 ## Next step (2026-12-24)
 
 Run `pnpm online:live-browser` 12 times, one at a time, headless, on the Mac while load1 is under 5 (overnight), with `TTE_RELAY_URL` from the environment only. Record pass count, fps and receive gaps here. 12 of 12 passing closes the file; a failure is recorded here with its fps and the file is closed as declined. The tool has no PC route today, so a PC run is not part of this step. This needs a session that has the variable set, so it is not a builder brief.
+
+## Outcome
+
+Declined on 2026-12-27. The rerun this idea asked for was made; the stricter 12-run bar added later was not.
+
+- Proven: 4 of 4 `pnpm online:live-browser` runs passed on 2026-12-19 with no "Connection lost" and identical end lines (table above). The Mac was loaded, matches took 18 to 25 s against 6 s nominal, and the reading was slow rendering, not a relay stall.
+- Not proven: 12 of 12 on a quiet Mac, a run at normal frame rate, and any live run after later online changes (for example the 30 s slow-loader wait, 44d36f89f).
+- Why not now: it needs a session with the relay address, which the builders do not have.
+- What a player loses: nothing known. An online stall that only a live run would show could go unnoticed.

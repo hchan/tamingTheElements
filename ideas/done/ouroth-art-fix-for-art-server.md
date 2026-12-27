@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -38,3 +38,12 @@ Pose boost KO frames 2 and 3 (all five directions) reached the cell edge (margin
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 Point 7 (scale) is partly addressed: Ouroth is drawn at 0.55 display scale so the wyrm matches its box (9d9071804, ouroth-drawn-too-big-1220). The art points that need regeneration (hollow-ring body, head tone, true S and N views, shadow width) are unchanged and still owned by the art session. Next slice: art-session regeneration with the original-vs-new sheet first; no builder brief.
+
+## Outcome
+
+Declined on 2026-12-27. Ouroth is a released hero and its art still looks wrong, so this is a visible gap.
+
+- Checked in `public/assets/img/sheets/ouroth.png`: the lower coil is still a dark ring with a hole in every frame, idle, walk and cast look nearly the same, the north and south rows show a side view, and the knock-out frames do flatten.
+- What was done since filing: a pose boost (c038768c4, c8197e10d; art director verdict partial approve) and a smaller display scale, 0.55, so the wyrm matches its box (9d9071804, [ouroth-drawn-too-big-1220](../done/ouroth-drawn-too-big-1220.md)).
+- Why not now: the remaining points need new source art generated on the GPU PC, an original-versus-new comparison, a re-rig and a re-bake, with no approved candidate in hand. That is more than a day of art work with an uncertain yield.
+- What a player loses: Ouroth keeps reading as a ringed tube more than a snake.
