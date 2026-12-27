@@ -51,11 +51,15 @@ export function showWebglError(root: HTMLElement): void {
 /**
  * Replaces the container content with an error and a way out. `action` is a link to a route
  * (default: back to the main menu) so a failed screen never leaves the player stuck. A missing code file is said in plain
- * words (not the browser's message with its file address) and offers a reload, as trying again cannot work.
+ * words (not the browser's message with its file address) and offers a reload, as trying again cannot work. The browser's
+ * own message, which names the file, is kept out of sight (console warning and `data-cause`) so a report can name it.
  */
 export function showErrorScreen(root: HTMLElement, title: string, message: string, backHref = '#main', reload?: () => void): void {
   const missing = isMissingPart(message);
   showPage(root, title, missing ? reloadAdvice(MISSING_PART_TEXT) : message, [...(missing ? [reloadButton(reload)] : []), menuLink(backHref)]);
+  if (!missing) return;
+  console.warn(`${title}: ${message}`);
+  root.firstElementChild?.setAttribute('data-cause', message);
 }
 
 /** An error page for something that only a page reload can fix. */
