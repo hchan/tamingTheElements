@@ -77,7 +77,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     });
     // The day-phase chip (luminance-arena-chip-wiring, its own lazy chunk); draws nothing while the sim flag is off.
     optional(import('../hud/luminance-chip-view'), (m) => {
-      if (d.hudCurrent()) m.mountLuminanceChip(scene, hudScene, view);
+      if (d.hudCurrent()) m.mountLuminanceChip(scene, hudScene, view, d.seed);
     });
     // The stage hazard telegraph (stage-selection-hazards, its own lazy chunk).
     optional(import('../fx/hazard-view'), (m) => {

@@ -15,3 +15,5 @@ Files: src/core/data (3v3 life factors only, so 1v1 and 2v2 numbers do not move)
 Test: a data test pinning the 3v3 factors; the measurement is `sim:match --tournament --ruleset arcade --team-size 3 --roster released`, 64 seeds (about 75 minutes on one Mac core).
 
 Acceptance: every hero inside 40 to 60 % in 3v3 at 64 seeds; 1v1 and 2v2 results unchanged.
+
+Progress 2026-12-27: tool slice done (`balance:pc --team-size 3 --seeds-3v3 N`, docs/BALANCE.md "3v3 (no baseline yet)"). Next: measure on main after the partner assist merge, then tune the 3v3 life factors (`ARCADE_3V3_LIFE_ADJ_PM` in `src/core/sim/arcade-numbers.ts`; it is not in src/core/data).

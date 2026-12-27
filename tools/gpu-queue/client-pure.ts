@@ -44,6 +44,13 @@ export function finalExit(state: string, rc: unknown): number {
   return state === 'done' ? 0 : EXIT.lost;
 }
 
+/** One clause per lane the server marks `paused_unrecorded`: its pueue group is paused but no hold is recorded. */
+export function pausedLaneNotes(lanes: object): string[] {
+  return Object.entries(lanes as Record<string, { paused_unrecorded?: unknown } | undefined>)
+    .filter(([, l]) => l?.paused_unrecorded === true)
+    .map(([n]) => `${n} lane paused, no recorded reason`);
+}
+
 export type RawLane = 'cpu-short' | 'cpu-full' | 'cpu-unit';
 /** `cpu-unit` (builder unit gate, own lane so it does not wait behind e2e or pc-gate) needs the server cap `raw-lane-unit`; an older server gets `cpu-short`. */
 export function effectiveLane(lane: RawLane, caps: unknown): RawLane {

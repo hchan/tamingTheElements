@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { characterId, getCharacter, heroStyleOf } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
+import { HAZARD_WORDS } from '../fx/hazard-look';
 import { AIR_DIVERT_VIEW_ENABLED, FIRE_BURN_LINE, FIRE_BURN_VIEW_ENABLED, patchAirPrompt, patchFirePrompt, advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, SUPER_HIT_ABILITY, TRAP_HIT_ABILITY, tutorialSteps, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
@@ -145,5 +146,19 @@ describe('Lesson 2 prompt keys', () => {
   it('shows the rebound keys', () => {
     const p = lesson2(tutorialSteps(rebind(DEFAULT_BINDINGS, 'trap', ['KeyJ'])));
     expect(p).toContain('Ember Flutter on J.');
+  });
+});
+
+describe('lessons on what the arena does', () => {
+  const lesson = (id: string): (typeof TUTORIAL_STEPS)[number] | undefined => TUTORIAL_STEPS.find((s) => s.id === id);
+
+  it('lesson 1 names the hazard of its own stage with the word on the warning chip', () => {
+    expect(TUTORIAL_SCENES.fire.stage).toBe('fire');
+    expect(lesson('attack')?.scene).toBe('fire');
+    expect(lesson('attack')?.prompt).toContain(`step out of a lane marked ${HAZARD_WORDS[1] ?? '?'}.`);
+  });
+
+  it('lesson 9 says a water patch puts out burning', () => {
+    expect(lesson('patchWater')?.prompt).toContain('any burning goes out');
   });
 });
