@@ -188,6 +188,10 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);
+  // A click back into the window beside the buttons must not move focus to <body>, where Enter and Space do nothing.
+  backdrop.addEventListener('mousedown', (e) => {
+    if (!(e.target as Element).closest(FOCUSABLE)) e.preventDefault();
+  });
   return { backdrop, box, resume };
 }
 
