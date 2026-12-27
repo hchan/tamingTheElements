@@ -22,7 +22,7 @@ fold, so a player has to scroll to see who they picked.
 - `src/ui/styles/tour-pick.css`
 - `src/ui/styles/picker-compact.css`
 - `src/game/app/tour-card-panel.dom.test.ts`
-- `src/ui/screens/arcade-3v3-stack-fit.dom.test.ts`
+- `src/game/app/arcade-3v3-stack-fit.dom.test.ts`
 - `tests/repo/result-and-tour-cards-css.test.ts`
 
 ## Test
