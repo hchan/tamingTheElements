@@ -173,18 +173,10 @@ export class Arena extends Phaser.Scene {
     const plain = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
     // `?ff=arenaDemo,arcade,summons` plants the Ember Moth in the dev demo only (a headless run can then show it).
     const demo = ff && uf?.summons ? { ...plain, flags: { ...plain.flags, withSummons: true } } : plain;
-    // TEMPORARY (run-cue pictures, reverted after the run): `?tmprun=boost,break,ready` turns the dark Run rules on in a dev/test demo.
-    const tmp = dev ? (new URLSearchParams(window.location.search).get('tmprun') ?? '') : '';
-    const flagged = tmp ? { ...demo, flags: { ...demo.flags, experimentalRunBoost: tmp.includes('boost'), experimentalRunStunBreak: tmp.includes('break') } } : demo;
-    const setup = this.launch?.setup ?? flagged;
+    const setup = this.launch?.setup ?? demo;
     const world = cursor?.world ?? createMatch(setup);
     this.world = world;
     const view = createRenderView(world);
-    if (tmp.includes('ready')) {
-      // TEMPORARY stand-in for the view read-out that does not exist yet: a Super's stun holds the run, so runIn covers it.
-      const real = view.arcade.bind(view);
-      Object.assign(view, { arcade: () => { const ar = real(); return ar && Object.assign(ar, { runBreakReady: (id: number): boolean => ar.stunned(id) && ar.runIn(id) === 0 }); } });
-    }
     this.view = view;
     const stageView = assistStageView(view, () => assistView(world.state)); // the fighter bodies also show a called partner
     this.stageView = stageView;
