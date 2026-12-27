@@ -1,6 +1,6 @@
 import { Cmd, RoundPhase, seedSfc32, type Agent, type AgentState, type CharacterId, type ObservationView } from '@core/index';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor, type ArcadePick } from './arcade-pick';
-import { TOUR_CONTINUES, buildTour, type TourRun, type TourStage } from './tour-model';
+import { TOUR_CONTINUES, buildTour, easedStage, type TourRun, type TourStage } from './tour-model';
 
 /**
  * World Tour fight setup (FUN-DESIGN 2.18, WP-tour-shell): pure helpers that turn a run into the Arcade pick and match seed of
@@ -28,8 +28,9 @@ export function seedForStage(seed: number, stage: string): number {
   return seed >>> 0;
 }
 
-/** The stage of the run's current fight. */
-export const currentStage = (run: TourRun): TourStage => buildTour(run.hero, run.seed, run.roster)[run.stage] as TourStage;
+/** The stage of the run's current fight, eased by the continues already spent on it. */
+export const currentStage = (run: TourRun): TourStage =>
+  easedStage(buildTour(run.hero, run.seed, run.roster)[run.stage] as TourStage, run.retries ?? 0);
 
 /**
  * The Arcade pick of a stage: the hero team on the player's side, the stage's opponents (lead first) and AI level on the other,
