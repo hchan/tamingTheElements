@@ -7,7 +7,7 @@ sim: no
 class: visual
 ---
 
-# A player can see every Super hit and read its damage
+# Super damage numbers show on top of the Super close-up
 
 ## Goal
 
