@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: medium
 size: small
@@ -64,3 +64,27 @@ The gold Super number draws just over the close-up. Ending the close-up early on
 ## Progress
 
 - Measured (table above).
+- Fix and unit test in; pictures taken on the PC; temporary spec removed.
+
+## Outcome
+
+Real problem for all 21 heroes, fixed for the damage number only. The gold Super number now draws at `CUTIN_DEPTH + 0.5`
+(`src/game/fx/shock-parts.ts`), so it is over the close-up and a tide crest, and under the chain banner and the Hud. The
+test `draws over the super close-up and a tide crest on it` in `src/game/fx/shock-view.test.ts` fails without it.
+
+Real-game pictures (PC, 1280x720, one fresh page each, three ticks after the first hit; local, not committed), in
+`.scratch/remote-e2e/20261227-233432-short-27147c/fetch/.scratch/shots/shr/`:
+
+- curomo, lavax, wispera, zephra: no number can be read before, a solid number after (`curomo-plain-before.png`,
+  `.scratch/remote-e2e/20261227-233432-short-27147c/fetch/.scratch/shots/shr/curomo-plain-after.png`).
+- abyssor: a faint ghost before, solid after. pax (hits later, close-up already fading): slightly washed before, solid after.
+- High contrast (brazgor) and reduced motion (ishimi): the number reads in the after picture.
+
+Picture note: under manual stepping numbers only age on drawn frames, so two casts on one page leak numbers into the
+second picture. The first run did that and was thrown away.
+
+Not covered:
+
+- The struck fighter stays under the close-up until 600 ms (up to 240 ms after the hit).
+- The "hide damage numbers" setting never covered the gold number or the white hit numbers, and still does not.
+- Only the first hit was pictured, and no online rollback was run (the number's lifetime is unchanged).
