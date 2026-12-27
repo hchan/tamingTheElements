@@ -75,6 +75,13 @@ describe('open games list', () => {
     r.lobby.stop();
   });
 
+  it('does not tell a player who is already hosting to host one', () => {
+    const r = rig();
+    q(r, LOBBY_HOST_ID).click();
+    expect(q(r, LOBBY_LIST_ID).textContent).toBe('No other open games yet.');
+    r.lobby.stop();
+  });
+
   it('stop closes my open game and removes the list', () => {
     const r = rig();
     q(r, LOBBY_HOST_ID).click();

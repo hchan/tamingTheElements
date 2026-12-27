@@ -46,24 +46,19 @@ describe('action-bar-hero-kits.md claims', () => {
     expect(DOC).not.toMatch(/new file [^|]*\(new\)/);
   });
 
-  it('cited ENABLED flags exist with the stated live or dark state', () => {
-    const dark = ['MINIONS_ENABLED'];
-    for (const f of dark) {
-      expect(DOC, f).toContain(f);
-      expect(all[f], f).toBe(false);
-    }
-    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED', 'RESONANCE_CHIME_ENABLED', 'STONE_SHELL_ENABLED']) {
+  it('cited ENABLED flags exist and are live', () => {
+    for (const f of ['LAVA_CRACK_ENABLED', 'GRAVE_TUSKS_ENABLED', 'BRINE_LEECH_ENABLED', 'ASH_MAW_ENABLED', 'BLOAT_SLIME_ENABLED', 'RIME_URCHIN_ENABLED', 'EMBER_FLUTTER_ENABLED', 'DUST_DEVIL_ENABLED', 'GNARLROOT_ENABLED', 'RESONANCE_CHIME_ENABLED', 'STONE_SHELL_ENABLED', 'MINIONS_ENABLED']) {
       expect(all[f], f).toBe(true);
     }
     for (const c of DOC.matchAll(/`([A-Z][A-Z_]+_ENABLED)`/g)) expect(c[1] as string in all, c[1]).toBe(true);
   });
 
-  it('the table has the 12 heroes, all real characters, and wispera is built dark', () => {
+  it('the table has the 12 heroes, all real characters, and wispera is live', () => {
     expect(SIM_VERSION).toBeGreaterThanOrEqual(166);
     const rows = [...DOC.matchAll(new RegExp(`^\\| ${HEROES} \\| (water|air|fire|earth) \\|`, 'gm'))];
     expect(rows).toHaveLength(12);
     for (const m of rows) expect(getCharacter(characterId(m[1] as string)), m[1]).toBeDefined();
-    expect(DOC).toMatch(/\| wispera \| air \|.*\| dark \(`MINIONS_ENABLED`\) \|/);
+    expect(DOC).toMatch(/\| wispera \| air \|.*\| live \(`MINIONS_ENABLED`, SIM_VERSION 184\) \|/);
   });
 
   it('cooldowns and numbers match the sim data', () => {

@@ -234,7 +234,7 @@ export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined
 }
 
 /**
- * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223), built dark: a SEPARATE flag from the other AI knobs (coordinator
+ * Strike a foe minion (minion-ai-strike-foe-minion-dark-1223), live since SIM_VERSION 184: a SEPARATE flag from the other AI knobs (coordinator
  * decision, owner may overrule; also needs MINIONS_ENABLED). When on, the AI faces and attacks an armed foe minion in melee reach.
  */
-export const ARCADE_AI_STRIKE_MINION_ON: boolean = false;
+export const ARCADE_AI_STRIKE_MINION_ON: boolean = true;
