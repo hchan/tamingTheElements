@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { TAU } from '../fx/tau';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
-import { arcadeHeroScale, visualBox, type Box } from './hero-scale';
+import { visualBox, type Box } from './hero-scale';
+import { arcadeBodyScale } from './display-scale';
 import { glowAt, monolith, poly, voidHash, watcher, type Ctx2D } from './void-stage-paint';
 
 import { VOID_WALL_Y, tri, voidMote, voidRing, type VoidMoteOut, type VoidRingOut } from './void-stage-motion';
@@ -255,7 +256,7 @@ export function mountVoidStage(arena: Phaser.Scene, view: RenderView, alpha: () 
   const find = (c: RenderCharacter): void => {
     if (c.element !== 'void' || (c.flags & BENCHED_OR_DEAD) !== 0) return;
     const a = pos();
-    visualBox(c.px + (c.x - c.px) * a, c.py + (c.y - c.py) * a, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, box, view.arcade() ? arcadePlayfield().w : undefined);
+    visualBox(c.px + (c.x - c.px) * a, c.py + (c.y - c.py) * a, c.w, c.h, view.arcade() ? arcadeBodyScale(c.sprite, c.h) : 1, box, view.arcade() ? arcadePlayfield().w : undefined);
     boss.found = true;
     boss.x = box.x + box.w / 2;
     boss.y = box.y + box.h * 0.5;

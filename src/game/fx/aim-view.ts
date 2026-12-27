@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { localSideOf, localTwoOf } from '../platform/local-side';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 
@@ -59,7 +59,7 @@ function createArrow(scene: Phaser.Scene, view: RenderView, alpha: () => number,
   const visit = (c: RenderCharacter): void => {
     if (pose.shown || c.team !== team() || (c.flags & BENCHED_OR_DEAD) !== 0) return;
     pose.shown = true;
-    aimPose(c, view.arcade()?.aim(c.id) ?? c.dir, alpha(), pose, arcadeHeroScale(c.h));
+    aimPose(c, view.arcade()?.aim(c.id) ?? c.dir, alpha(), pose, arcadeBodyScale(c.sprite, c.h));
   };
   const draw = (): void => {
     pose.shown = false;

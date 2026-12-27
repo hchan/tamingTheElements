@@ -1,5 +1,6 @@
 import { COMBO_POP_SCALE, NUMBER_FAN, NUMBER_MARGIN, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, type HudRect } from './arcade-hud';
-import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { visualBox, type Box } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { lerp } from '../views/character-view-parts';
 import { drop, easeToward, lift, overlap, overlapsAny, slide } from './avoid-rects';
 
@@ -50,10 +51,10 @@ interface VictimAnchor {
  * The victim's drawn head in WORLD px: `headX`/`headY` are the top centre of the visual box (the same box `character-view` draws),
  * `laneX` the sim-box centre where damage numbers spawn. `box` is a scratch box; `out` is filled and returned.
  */
-export function victimAnchor(px: number, x: number, py: number, y: number, w: number, h: number, framePos: number, worldW: number, box: Box, out: VictimAnchor): VictimAnchor {
+export function victimAnchor(px: number, x: number, py: number, y: number, w: number, h: number, framePos: number, worldW: number, box: Box, out: VictimAnchor, sprite = ''): VictimAnchor {
   const lx = lerp(px, x, framePos);
   const ly = lerp(py, y, framePos);
-  const vb = visualBox(lx, ly, w, h, arcadeHeroScale(h), box, worldW);
+  const vb = visualBox(lx, ly, w, h, arcadeBodyScale(sprite, h), box, worldW);
   out.headX = vb.x + vb.w / 2;
   out.headY = vb.y;
   out.laneX = lx + w / 2;

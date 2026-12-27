@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
-import { arcadeHeroScale } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { onSceneEnd } from '../views/scene-end';
 import { WINDUP_TICKS } from './tour-match';
 
@@ -27,7 +27,7 @@ export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () 
   const pos = { x: 0, y: 0, shown: false };
   const visit = (c: RenderCharacter): void => {
     if (pos.shown || c.team !== 1 || (c.flags & BENCHED_OR_DEAD) !== 0) return;
-    const k = arcadeHeroScale(c.h);
+    const k = arcadeBodyScale(c.sprite, c.h);
     const a = alpha();
     pos.shown = true;
     pos.x = c.px + (c.x - c.px) * a + c.w / 2;
