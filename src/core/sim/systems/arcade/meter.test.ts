@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   METER_BAR, METER_BARS, METER_CAST, METER_CLASH, METER_DEAL_PM, METER_MAX, METER_PARRY, METER_PERFECT_DODGE, METER_TAKE_PM,
 } from '../../../data/arcade';
@@ -17,6 +17,9 @@ import type { SimWorld } from '../../world';
 import { ABILITY_DEFS } from '../projectile';
 import { applyArcadeHit } from './hit';
 import { gainMeter, meterBars, meterForDamage, meterOf, meterOnHit } from './meter';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const LEVEL_XP = { 1: 1, 10: 20 } as const;
 const LEVELS = [1, 10] as const;

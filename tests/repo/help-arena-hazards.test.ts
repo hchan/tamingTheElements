@@ -19,7 +19,6 @@ import { run, terrain } from '../../src/core/sim/systems/arcade/terrain-testkit'
 import { hasStatus, StatusId } from '../../src/core/sim/systems/status';
 import type { SimWorld } from '../../src/core/sim/world';
 import { SIM_VERSION } from '../../src/core/version';
-import { SKY_LIGHT_LINE } from '../../src/ui/screens/guide-data';
 import { ARENA_HAZARD_INTRO, ARENA_HAZARD_SAFETY, ARENA_HAZARDS, ARENA_WEATHER_TURNS } from '../../src/ui/screens/help-guide';
 
 // Help, the Practice lessons and the Guide tell players about the stage hazards and about a cast Weather turning the arena. The words and numbers are
@@ -127,6 +126,7 @@ describe('the facts the Practice lessons and the Guide state', () => {
     expect([LUMINANCE_SIM_ON, LIGHT_CYCLE_ENABLED]).toEqual([true, false]);
     const up = (LUMINANCE_FAVOURED_PM - LUMINANCE_NEUTRAL_PM) / 10;
     const down = (LUMINANCE_NEUTRAL_PM - LUMINANCE_OPPOSED_PM) / 10;
-    expect(SKY_LIGHT_LINE).toBe(`The hour gives one element +${String(up)}% damage, its opposite -${String(down)}%.`);
+    // Read as text: tests/** may not import guide-data (no-dom-imports-in-tests).
+    expect(readFileSync('src/ui/screens/guide-data.ts', 'utf8')).toContain(`export const SKY_LIGHT_LINE = 'The hour gives one element +${String(up)}% damage, its opposite -${String(down)}%.';`);
   });
 });

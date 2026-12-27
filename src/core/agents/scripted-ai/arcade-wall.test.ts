@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { arcadePlayfield, RoundPhase } from '../../data/arcade';
 import { characterId } from '../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../flags';
@@ -13,6 +13,9 @@ import { boxOfSlug, drawnExtraOfSlug } from '../../data/size';
 import { collectCommands } from '../agent';
 import { AI_EASY, AI_HARD, AI_NORMAL, stepApart, type ArcadeAiLevel } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('../../sim/systems/arcade/luminance', (orig) => orig<typeof import('../../sim/systems/arcade/luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const makeAgent = (me: string, opp: string, level: ArcadeAiLevel): ScriptedAI =>
   new ScriptedAI(scriptedProfileFor(getCharacter(characterId(me)), getCharacter(characterId(opp))), { id: me, level });
