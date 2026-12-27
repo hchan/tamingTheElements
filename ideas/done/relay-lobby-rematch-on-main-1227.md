@@ -12,7 +12,7 @@ The relay's lobby (open games list) and rematch code was only ever released from
 
 ## Files
 
-`src/core/relay/`, `packages/relay/package.json`, `docs/ONLINE-PROTOCOL.md`, `docs/RELAY-PACKAGE.md`.
+`src/core/relay/`, `packages/relay/package.json`, `docs/ONLINE-PROTOCOL.md`, `docs/RELAY-PACKAGE.md`
 
 ## Test
 
