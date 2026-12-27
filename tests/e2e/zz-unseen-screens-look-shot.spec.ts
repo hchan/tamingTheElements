@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
-import { frames, waitForArena } from './support/wait';
+import { ARENA_READY, frames, waitFor, waitForArena } from './support/wait';
 
 // TEMPORARY picture spec (idea unseen-screens-look-check-1227): long gate, visual, removed before the final commit.
 const SUPER = 1 << 13;
@@ -30,28 +30,54 @@ async function demo(page: Page, hero: string): Promise<void> {
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
-// name, hero, ticks after the freeze, then [facing, caster x, caster y, foe x, foe y] per cast.
-const SUPERS: ReadonlyArray<readonly [string, string, number]> = [['beam', 'fiara', 12], ['tide', 'curomo', 9], ['quake', 'rokcore', 14]];
-const CASTS: ReadonlyArray<readonly [string, number, number, number, number, number]> = [
-  ['up', 2, 860, 500, 1300, 540], ['down', 6, 860, 230, 1300, 215], ['left', 4, 1150, 380, 1380, 240],
+// name, hero, ticks after the freeze; per cast [name, caster x, caster y, foe x, foe y]. The cast auto-faces the foe, so the foe
+// stands on the side the cast is meant to go.
+const SUPERS: ReadonlyArray<readonly [string, string, number]> = [['beam', 'fiara', 12], ['tide', 'curomo', 9]];
+const CASTS: ReadonlyArray<readonly [string, number, number, number, number]> = [
+  ['up', 860, 520, 860, 260], ['down', 860, 250, 860, 500], ['left', 1150, 380, 880, 380],
 ];
 for (const [kind, hero, after] of SUPERS) {
   test(`supers ${kind} ${hero}`, async ({ page }, info) => {
     test.setTimeout(600_000);
     const errors = collectErrors(page);
     await demo(page, hero);
-    for (const [name, dir, x, y, fx, fy] of CASTS) {
-      const place = `const [me, foe] = a.characters(); a.setHp(foe.id, foe.maxHp ?? foe.hp); a.place(me.id, ${String(x)}, ${String(y)}, ${String(dir)}); a.place(foe.id, ${String(fx)}, ${String(fy)}, 4);`;
-      await run(page, `${place} a.setMeter(0, 1000);`);
+    for (const [name, x, y, fx, fy] of CASTS) {
+      await run(page, `const [me, foe] = a.characters(); a.setHp(foe.id, 400); a.place(me.id, ${String(x)}, ${String(y)}, 0); a.place(foe.id, ${String(fx)}, ${String(fy)}, 4); a.setMeter(0, 1000);`);
       await step(page, 1, SUPER, 0);
       await step(page, 16 + after);
-      say(`super ${kind} ${name}`, await run(page, 'return { me: a.characters()[0], cam: a.camera() };'));
       await shot(page, info, `super-${kind}-${name}`);
+      say(`super ${kind} ${name}`, await run(page, 'return { me: a.characters()[0], foe: a.characters()[1], shake: a.hitFx(), slot0: a.actionBarScreen()[0] };'));
       await step(page, 260);
     }
     expect.soft(errors).toEqual([]);
   });
 }
+
+/** Hits the foe (held 80 px to the right) until `want` grey numbers are up at once, ageing the effects about 150 ms after each hit so that hits do not merge. */
+const greyRun = (page: Page, x: number, y: number, want: number): Promise<number> => run<number>(page, `
+  const [me, foe] = a.characters();
+  const hp = () => a.characters().find((c) => c.id === foe.id).hp;
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  const grey = () => a.fx().numbers.filter((m) => m.scaled).length;
+  const age = async () => {
+    await frame();
+    a.ageFx(true);
+    for (let i = 0; i < 20 && Math.min(1000, ...a.fx().numbers.map((m) => m.age)) < 150; i++) await frame();
+    a.ageFx(false);
+  };
+  a.setHp(foe.id, 400);
+  a.place(me.id, ${String(x)}, ${String(y)}, 0);
+  a.place(foe.id, ${String(x + 80)}, ${String(y)}, 4);
+  const h0 = hp();
+  for (let i = 0; i < 30 && hp() === h0; i++) a.step(1, [${String(CHARGE)}, 0]);
+  await age();
+  const cycle = ${JSON.stringify(CYCLE)};
+  for (let t = 0; t < 300 && grey() < ${String(want)}; t++) {
+    const before = hp();
+    a.step(1, [cycle[t % cycle.length], 0]);
+    if (hp() < before) await age(); else await frame();
+  }
+  return grey();`);
 
 async function fight(page: Page): Promise<void> {
   await page.addInitScript(`(() => { const real = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => real(fn, ms === 2500 ? 600000 : ms, ...a); })()`);
@@ -88,31 +114,27 @@ for (const variant of ['normal', 'hc-rm'] as const) {
   test.describe(variant, () => {
     if (variant === 'hc-rm') test.use({ reducedMotion: 'reduce', contrast: 'more' });
 
-    test(`practice cleanse ${variant}`, async ({ page }, info) => {
+    test(`ladder rungs 7 and 8 ${variant}`, async ({ page }, info) => {
       test.setTimeout(600_000);
       const errors = collectErrors(page);
-      await page.goto(`${START}#tutorial`);
-      await waitForArena(page);
-      await expect(page.locator('#tutorialSkip')).toBeVisible();
-      await step(page, 160);
-      for (const detail of [{ kind: 'hit', ability: 3 }, { kind: 'hit', ability: 0x102 }, { kind: 'super', caster: 0 }, { kind: 'hit', ability: 3 }, { kind: 'hit', ability: 3 }, { kind: 'weather', stage: 0 }]) {
-        await page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${JSON.stringify(detail)} }))`);
-        await frames(page);
+      await page.addInitScript(`(() => { const d = new Date(); if (!localStorage.getItem('tte.climb')) localStorage.setItem('tte.climb', JSON.stringify({ season: d.getUTCFullYear() + '-S' + (Math.floor(d.getUTCMonth() / 3) + 1), rung: 6 })); })()`);
+      await page.goto(`${START}&ff=arcade#tour`);
+      await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
+      await page.locator('#tourChallenges').click();
+      for (const rung of [7, 8]) {
+        await page.locator('#tourLadder').click();
+        await waitFor(page, 'a new ready arena', `(${ARENA_READY}) && window.__TTE__.arena !== window.__tteSeen`, { timeout: 30_000 });
+        await run(page, 'window.__tteSeen = a;');
+        for (let round = 0; round < 2; round++) {
+          await step(page, 91);
+          await run(page, 'const foe = a.characters().find((c) => c.team === 1); a.setHp(foe.id, 0); a.step(1);');
+          await step(page, 210);
+        }
+        await expect(page.locator('#tourChallengesCard')).toContainText(`Rung ${String(rung)} of 20, You up.`, { timeout: 15_000 });
+        await run(page, 'await window.__TTE__.settled();').catch(() => undefined);
+        say(`ladder ${variant} ${String(rung)}`, { card: await page.locator('#tourChallengesCard').boundingBox(), back: await page.locator('#tourChallengesBack').boundingBox() });
+        await shot(page, info, `ladder-rung${String(rung)}-${variant}`);
       }
-      await expect(page.locator('#tutorialTitle')).toContainText('Lesson 6');
-      await waitForArena(page);
-      await step(page, 160);
-      await frames(page);
-      await shot(page, info, `cleanse-prompt-${variant}`);
-      const slots = await run<{ kind: string; label: string }[]>(page, 'return a.actionSlots().map((s) => ({ kind: s.kind, label: s.label }));');
-      const i = slots.findIndex((s) => s.kind === 'cleanse');
-      expect(i, JSON.stringify(slots)).toBeGreaterThanOrEqual(0);
-      const at = await run<{ x: number; y: number; size: number }>(page, `return a.actionBarScreen()[${String(i)}];`);
-      await page.mouse.move(at.x + at.size / 2 - 3, at.y + at.size / 2);
-      await page.mouse.move(at.x + at.size / 2, at.y + at.size / 2);
-      await frames(page);
-      say(`cleanse ${variant}`, { at, card: await page.locator('#tutorialCard').boundingBox(), texts: await run(page, "return a.hudTextSizes().map((t) => [t.text, Math.round(t.x), Math.round(t.y), Math.round(t.w), Math.round(t.h)]);") });
-      await shot(page, info, `cleanse-tooltip-${variant}`);
       expect.soft(errors).toEqual([]);
     });
 
@@ -132,41 +154,25 @@ for (const variant of ['normal', 'hc-rm'] as const) {
       expect.soft(errors).toEqual([]);
     });
 
-    // Numbers must age at the game's own rate to stand where a player sees them: a fake clock gives each frame exactly one 20 ms tick.
     test(`grey numbers ${variant}`, async ({ page }, info) => {
       test.setTimeout(900_000);
       const errors = collectErrors(page);
-      await page.clock.install();
-      await demo(page, 'curomo');
-      await page.clock.pauseAt(Date.now() + 60_000);
-      const tick = async (cmd: number): Promise<{ grey: number; all: number }> => {
-        await run(page, `
-          const [me, foe] = a.characters();
-          a.setHp(foe.id, foe.hp < 60 ? 200 : foe.hp);
-          a.place(me.id, 880, 380, 0); a.place(foe.id, 960, 380, 4);
-          a.ageFx(true);
-          a.step(1, [${String(cmd)}, 0]);`);
-        await page.clock.runFor(20);
-        return run(page, 'const n = a.fx().numbers; return { grey: n.filter((m) => m.scaled).length, all: n.length };');
-      };
-      let shots = 0;
-      let last = -100;
-      let peak = 0;
-      for (let t = 0; t < 420 && shots < 4; t++) {
-        const n = await tick(t < 20 ? CHARGE : (CYCLE[t % CYCLE.length] ?? 0));
-        peak = Math.max(peak, n.grey);
-        if (n.grey >= 1 && n.all >= 2 && t - last >= 25) {
-          await run(page, 'a.ageFx(false);');
-          await page.clock.runFor(40);
-          say(`grey ${variant} ${String(shots)}`, await run(page, 'return { t: ' + String(t) + ', numbers: a.fx().numbers.map((m) => [m.amount, m.scaled, Math.round(m.x), Math.round(m.y), m.age]), boxes: a.fx().numberBoxes };'));
-          const png = await page.screenshot({ path: `${DIR}/unseen-grey-${variant}-${String(shots)}.png` });
-          await info.attach(`unseen-grey-${variant}-${String(shots)}`, { body: png, contentType: 'image/png' });
-          shots += 1;
-          last = t;
+      await fight(page);
+      for (const [x, y] of [[920, 200], [1000, 300]] as const) {
+        const grey = await greyRun(page, x, y, 3);
+        await frames(page);
+        const prompt = await page.locator('#joinIn').boundingBox();
+        const boxes = await run<Box[]>(page, 'return a.fx().numberBoxes;');
+        say(`grey ${variant} y${String(y)}`, { grey, prompt, boxes, numbers: await run(page, 'return a.fx().numbers.map((m) => [m.amount, m.scaled, m.age]);') });
+        await shot(page, info, `grey-${variant}-y${String(y)}`);
+        expect.soft(grey, 'grey numbers up at once').toBeGreaterThanOrEqual(2);
+        for (const [i, p] of boxes.entries()) {
+          for (const q of boxes.slice(i + 1)) expect.soft(p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h, `${JSON.stringify(p)} on ${JSON.stringify(q)}`).toBe(false);
+          if (prompt) expect.soft(p.x < prompt.x + prompt.width && prompt.x < p.x + p.w && p.y < prompt.y + prompt.height && prompt.y < p.y + p.h, `${JSON.stringify(p)} under the prompt`).toBe(false);
         }
+        await step(page, 200);
+        await run(page, 'a.ageFx(true); for (let i = 0; i < 40; i++) await new Promise((r) => requestAnimationFrame(r)); a.ageFx(false);');
       }
-      say(`grey ${variant} peak`, { peak, shots });
-      expect.soft(shots, 'no grey number was caught beside another number').toBeGreaterThan(0);
       expect.soft(errors).toEqual([]);
     });
   });
