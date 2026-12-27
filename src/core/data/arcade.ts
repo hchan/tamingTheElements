@@ -132,6 +132,15 @@ export const RUN_EDGE_PX = 8;
 /** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
 export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
+/**
+ * The boosted Run (flag experimentalRunBoost, default off): it replaces RUN_TICKS, RUN_COOLDOWN_TICKS and both speeds.
+ * Read through the helpers of systems/arcade/run-move.ts.
+ */
+export const RUN_BOOST_TICKS = 150;
+export const RUN_BOOST_COOLDOWN_TICKS = 250;
+export const RUN_BOOST_SPEED_PM = 1200;
+/** Flag experimentalRunStunBreak (default off): a Run press within the first ticks of a run does not stop it. */
+export const RUN_BREAK_HOLD_TICKS = 15;
 /** `assistEnded` reason (dark, flag yAssist): the assistant left, was hit, a KO swap replaced it, or the round reset. */
 export const AssistEnd = { left: 0, hit: 1, koSwap: 2, roundReset: 3 } as const;
 

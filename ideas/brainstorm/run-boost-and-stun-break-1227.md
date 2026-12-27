@@ -23,8 +23,8 @@ Two parts, each with its own switch, so they can be measured and kept or dropped
 - **Part A, speed.** A run lasts 3 s (150 ticks) at 1.2 times walking speed; the cooldown is 5 s (250 ticks) from the
   run's end. Same numbers for Run Away and Run Towards. 1.2 is a first guess: measure 1.15 and 1.25 if 1.2 moves a hero too far.
 - **Part B, stun break.** "Remove stuns" is read as: pressing Run while stunned ends the stun and starts the run. It uses
-  the same 5 s cooldown. It does not work on a stun from a Super, while rooted or held, or during a hit freeze.
-  The break gives no invulnerability of its own (Run Away keeps its 6 ticks), so a well-timed follow-up still lands.
+  the same 5 s cooldown. It does not work on a stun from a Super or while rooted or held.
+  A break gives no invulnerability (Run Away's usual 6 ticks are not granted), so a well-timed follow-up still lands.
 
 Part B is the bigger change: with Run ready, a hero can leave any normal combo once. If it shortens combos too much,
 fall back to a longer cooldown after a break before dropping it.
@@ -46,13 +46,40 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/core/flags.ts`
 - `src/core/sim/systems/arcade/run.ts`
 - `src/core/sim/systems/arcade/run-move.ts`
-- `src/core/sim/systems/arcade/stun.ts`
+- `src/core/sim/systems/arcade/hit.ts`
+- `src/core/sim/systems/arcade/super.ts`
+- `src/core/sim/systems/arcade/combo.ts`
+- `src/core/sim/systems/movement.ts`
+- `src/core/sim/view.ts`
+- `src/game/hud/action-bar.ts`
+- `src/core/agents/observation.ts`
 - `src/core/agents/scripted-ai/arcade-movement.ts`
-- `src/core/agents/scripted-ai/arcade-steer.ts`
+- `tools/sim/lock-run.ts`
+- `src/core/sim/systems/arcade/run-boost.test.ts`
+- `src/core/sim/systems/arcade/run-stun-break.test.ts`
+- `src/core/agents/scripted-ai/arcade-run.test.ts`
+- `tests/repo/super-chain-one-lock.test.ts`
 - `docs/FUN-DESIGN.md`
+- `docs/design/archon-magic.md`
+- `src/core/sim/sim-property-kit.ts`
+
+## Rules as built (both off)
+
+- Flags: `experimentalRunBoost` (A) and `experimentalRunStunBreak` (B), renamed from two flags nothing read.
+- Only a press made after the hit breaks (one made during the hit-stop counts). A press before the hit does not.
+- Refused, with nothing changed: a Super's stun, any stun while the foe's Super runs, root, crowd-control hold, guard,
+  own attack or dash recovery, Run on cooldown. A Super hit raises the victim's Run cooldown to the end of its stun.
+- A break grants no Run Away invulnerability, and skips the rule that a direction pressed with Run cancels it.
+- With B on, a Run press in the first 15 ticks of any run does not stop it (players mash Run while stunned).
+- A hero hit while running has spent that run, so cannot break until the cooldown ends.
+- A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
+- Echo, Treenoc and Wispera primaries root, and a root refuses the break.
+- To settle before switch-on: the Training frame data still shows the old run length with A on, and the Run button may
+  still show as blocked while stunned with B on.
 
 ## Progress
 
-- OPEN slice: both parts built, switched off
-- OPEN slice: measured
-- OPEN slice: switched on with cues and help text
+- DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
+- OPEN slice: measure off / A / A+B in 1v1 and 2v2 (`TTE_SIM_FLAGS`), then switch on with SIM_VERSION, goldens,
+  baselines, help text and the training frame data
+- OPEN slice: cues (speed streak and stun-break cue) with real-game screenshots
