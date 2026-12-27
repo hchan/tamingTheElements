@@ -151,6 +151,23 @@ describe('Ladder in the Challenges card', () => {
     expect(ladderFight(A, '2026-S4', 4).seed).not.toBe(f.seed);
   });
 
+  it.each([[6, undefined], [7, 'player-up'], [8, 'player-up'], [9, undefined], [15, undefined]] as const)(
+    'the Ladder pick on rung %i has the handicap %s',
+    (rung, handicap) => {
+      const { pick } = ladderFight(A, '2026-S4', rung);
+      expect(pick.handicap).toBe(handicap);
+      expect('handicap' in pick).toBe(handicap !== undefined);
+    },
+  );
+
+  it.each([[7, 'Rung 7 of 20, You up.'], [8, 'Rung 8 of 20, You up.'], [9, 'Rung 9 of 20.'], [6, 'Rung 6 of 20.']])(
+    'the card at rung %i reads "%s"',
+    (rung, text) => {
+      const card = challengesCard({ lead: A, date: DATE, season: '2026-S4', ladderRung: rung, onDaily: vi.fn(), onBack: vi.fn() });
+      expect(card.textContent).toContain(text);
+    },
+  );
+
   it('shows a Ladder result line once', () => {
     const card = challengesCard({ lead: A, date: DATE, result: 'Ladder 2026-S4: rung 4 of 20', resultNote: 'Up a rung!', onDaily: vi.fn(), onBack: vi.fn() });
     expect(card.textContent.split('Ladder 2026-S4: rung 4 of 20').length).toBe(2);
