@@ -8,7 +8,7 @@ size: S
 
 # tour-picker-hero-backdrop-1224
 
-Goal: the World Tour hero picker wears the same element-themed `hero` splash backdrop as the Versus picker, keyed to the Hero 1 slot's hero, and follows it when that hero changes. Remaining code item of [splash-and-montage-art](../brainstorm/splash-and-montage-art.md). Existing art only.
+Goal: the World Tour hero picker wears the same element-themed `hero` splash backdrop as the Versus picker, keyed to the Hero 1 slot's hero, and follows it when that hero changes. Remaining code item of [splash-and-montage-art](splash-and-montage-art.md). Existing art only.
 
 Files: `src/ui/screens/tour.ts`, `src/ui/screens/hero-select-backdrop.ts`, `src/ui/styles/tour-pick.css`, a dom test.
 
