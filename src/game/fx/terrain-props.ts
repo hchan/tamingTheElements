@@ -199,11 +199,6 @@ export function overlapsSpawn(x: number, y: number, w: number, h: number): boole
   return false;
 }
 
-/** The dark ragged stain every rock lies on, so its footprint reads at a glance on the pale earth floor (the look of terrain-pad.ts). */
-function stain(g: Gfx, x: number, y: number, w: number, h: number, seed: number): void {
-  for (const [s, a] of [[1, 0.3], [0.95, 0.24], [0.86, 0.18], [0.64, 0.12]] as const) g.fillStyle(0x120d09, a).fillPoints(toPts(outline(x, y, w, h, seed, s)), true);
-}
-
 /** Seven directions of a broken slab, clockwise from the right (screen y grows downward), as unit vectors. */
 const SLAB_DIRS = Array.from({ length: 7 }, (_, k) => [Math.cos((k / 7) * TAU), Math.sin((k / 7) * TAU)] as const);
 
@@ -221,10 +216,11 @@ function slab(g: Gfx, cx: number, cy: number, rx: number, ry: number, seed: numb
 
 /**
  * The flat stand-in for a prop in a spawn zone: nothing tall to hide a fighter behind (qa-r38), but the sim treats it as a full rock,
- * so it has to read at a glance. A bed of broken stone in the look of the fire, water and air pads (terrain-pad.ts): on the stain,
- * a kerb of flat slabs round its edge, cracks, grit, moss and a small rune.
+ * so it has to read at a glance. A bed of broken stone in the look of the fire, water and air pads (terrain-pad.ts): a dark ragged
+ * stain that fills the footprint, a kerb of flat slabs round its edge, cracks, grit, moss and a small rune.
  */
 function rubbleBed(g: Gfx, x: number, y: number, w: number, h: number, seed: number): void {
+  for (const [s, a] of [[1, 0.3], [0.95, 0.24], [0.86, 0.18], [0.64, 0.12]] as const) g.fillStyle(0x120d09, a).fillPoints(toPts(outline(x, y, w, h, seed, s)), true);
   const cx = x + w / 2;
   const cy = y + h / 2;
   for (let k = 0; k < 5; k++) {
@@ -262,27 +258,11 @@ function rubbleBed(g: Gfx, x: number, y: number, w: number, h: number, seed: num
   rune(g, 3, cx, cy, 0xc8b48a);
 }
 
-/** The flat stand-in for a prop in a spawn zone: a scatter of low pebbles and a faint dust ring, nothing tall to hide a fighter behind. */
-function tmpOldScree(g: Gfx, x: number, y: number, w: number, h: number, seed: number): void {
-  const cx = x + w / 2;
-  const cy = y + h * 0.6;
-  g.fillStyle(ch(STONE, 0.7), 0.35).fillEllipse(cx, cy, w * 0.95, h * 0.4);
-  for (let k = 0; k < 9; k++) {
-    const px = x + w * (0.08 + 0.84 * hash01(k, seed + 200));
-    const py = y + h * (0.35 + 0.5 * hash01(k, seed + 201));
-    const r = 2.5 + hash01(k, seed + 202) * 3.5;
-    g.fillStyle(ch(STONE, 0.6 + hash01(k, seed + 203) * 0.5), 0.9).fillEllipse(px, py, r * 2.2, r * 1.3);
-  }
-  moss(g, cx, cy, w * 0.3, seed + 210);
-}
-
 /** Draws the prop of patch `i` in its footprint (x, y, w, h). */
 export function drawRock(g: Gfx, x: number, y: number, w: number, h: number, i: number, highContrast: boolean): void {
   const seed = i * 29 + 7;
-  if ((globalThis as { __OLD_SCREE__?: boolean }).__OLD_SCREE__ !== true) stain(g, x, y, w, h, seed);
   if (overlapsSpawn(x, y, w, h)) {
-    if ((globalThis as { __OLD_SCREE__?: boolean }).__OLD_SCREE__ === true) tmpOldScree(g, x, y, w, h, seed);
-    else rubbleBed(g, x, y, w, h, seed);
+    rubbleBed(g, x, y, w, h, seed);
     if (highContrast) g.lineStyle(3, 0xffffff, 1).strokeRect(x - 1, y - 1, w + 2, h + 2);
     return;
   }

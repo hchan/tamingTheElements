@@ -89,7 +89,7 @@ export function drawGem(g: GemGraphicsLike, element: GemElement, cx: number, cy:
   g.beginPath();
   pts.forEach((p, i) => (i === 0 ? g.moveTo(p.x, p.y) : g.lineTo(p.x, p.y)));
   g.closePath();
-  const earth = element === 'earth' && (globalThis as { __OLD_SCREE__?: boolean }).__OLD_SCREE__ !== true;
+  const earth = element === 'earth';
   if (earth) {
     g.lineStyle(EARTH_GEM_BED.haloWidth, EARTH_GEM_BED.dark, EARTH_GEM_BED.haloAlpha);
     g.strokePath();

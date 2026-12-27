@@ -86,6 +86,7 @@ describe.each(FLOORS)('earth rock patches read against the %s earth floor', (_na
     expect(m.artLum).toBeLessThan(m.floorLum);
   });
 
+  // The boulders already read before this change (solid rock); kept as a guard.
   it.each(FIELD_RECTS.map((rect, i) => ({ rect, i: i + 1 })))('boulder patch $i: edge and body stand out', ({ rect, i }) => {
     expect(overlapsSpawn(rect[0], rect[1], rect[2], rect[3])).toBe(false);
     const m = measure(rect, i, pixels);
