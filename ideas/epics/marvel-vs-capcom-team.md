@@ -14,7 +14,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [mvc-variable-assist](../done/mvc-variable-assist.md)
 - [mvc-variable-counter](../brainstorm/mvc-variable-counter.md)
 - [mvc-team-meter-and-dhc](../done/mvc-team-meter-and-dhc.md)
-- [mvc-snapback](../brainstorm/mvc-snapback.md)
+- [mvc-snapback](../done/mvc-snapback.md)
 - [mvc-air-launchers](../done/mvc-air-launchers.md)
 - [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md)
 - [mvc-3v3-select-and-regen](../done/mvc-3v3-select-and-regen.md)
@@ -35,7 +35,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MV-1 Assist, tag and counter core
 
-- Members: [mvc-assists-and-tag](../brainstorm/mvc-assists-and-tag.md), [mvc-variable-assist](../done/mvc-variable-assist.md), [mvc-variable-counter](../brainstorm/mvc-variable-counter.md), [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md), [mvc-snapback](../brainstorm/mvc-snapback.md)
+- Members: [mvc-assists-and-tag](../brainstorm/mvc-assists-and-tag.md), [mvc-variable-assist](../done/mvc-variable-assist.md), [mvc-variable-counter](../brainstorm/mvc-variable-counter.md), [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md), [mvc-snapback](../done/mvc-snapback.md)
 - Size: L
 - Shared files: src/core/sim/* (team, tag), src/core/data/*, src/core/index.ts
 - Flags: SIM, PC
