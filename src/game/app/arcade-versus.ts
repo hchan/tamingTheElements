@@ -17,7 +17,7 @@ import { routeForStart } from './board-route';
 import { loadBoardRun } from './board-run';
 import { browserTourStorage } from './tour-store';
 import { launchBoard } from './board-open';
-import { keysHint } from './arcade-keys-hint';
+import { dropKeysHint, keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getRecordSetting } from '../platform/record-setting';
@@ -237,8 +237,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let offJoin: (() => void) | undefined;
   let offMontage: (() => void) | undefined;
 
-  /** Stop the montage, key and join-in listeners of the view being left. */
+  /** Stop the montage, key, key-hint and join-in listeners of the view being left. */
   const dropListeners = (): void => {
+    dropKeysHint();
     offMontage?.(); offMontage = undefined;
     offKeys?.(); offKeys = undefined;
     offJoin?.(); offJoin = undefined;

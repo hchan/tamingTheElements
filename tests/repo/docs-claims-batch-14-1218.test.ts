@@ -139,10 +139,10 @@ describe('docs/ARCHITECTURE.md fixed-step driver', () => {
 
 describe('docs/PARITY.md', () => {
   const rows = [...parity.matchAll(/^\| ([UCV]\d+) \|.*\| (matches|intentional divergence|open) \|/gm)];
-  it('has 71 rows: 39 matches and 32 intentional divergences, none open', () => {
-    expect(rows).toHaveLength(71);
+  it('has 72 rows: 40 matches and 32 intentional divergences, none open', () => {
+    expect(rows).toHaveLength(72);
     const count = (s: string): number => rows.filter((r) => r[2] === s).length;
-    expect([count('matches'), count('intentional divergence'), count('open')]).toEqual([39, 32, 0]);
+    expect([count('matches'), count('intentional divergence'), count('open')]).toEqual([40, 32, 0]);
   });
   it('row ids are unique', () => {
     const ids = rows.map((r) => r[1]);

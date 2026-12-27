@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-24
 priority: low
 ---
@@ -24,3 +24,21 @@ code only:
 11. Tab wraps inside the screen, so the storage notice's Dismiss button is reached from the keyboard only by Shift+Tab from the
     focused heading.
 12. In a live online match the pinned storage notice still lies over the left edge of the arena.
+
+## Outcome
+
+Closed 2026-12-27 (WP saves-update-sound-leftovers-1227).
+
+- 2 fixed: start-up applies the mirror, then re-applies the settings when the store holds a newer save
+  (`app/main.ts`, `src/game/app/main-stale-mirror.dom.test.ts`).
+- 4 fixed: the won run leaves a small note until its clear is counted, and opening World Tour finishes it without counting twice
+  (`app/tour-clears.ts`, `src/game/app/tour-clears.dom.test.ts`).
+- 10 fixed: all save stores share one memory store when storage is blocked
+  (`platform/storage/create-save-store.ts`, `src/game/platform/storage/create-save-store.test.ts`).
+- 12 fixed: the storage notice is hidden during a live online match and returns on the finished arena
+  (`tests/repo/online-live-min-text-css.test.ts`, `tests/e2e/online-quick.spec.ts`).
+- 1 declined: the check is in `src/core`, and it only matters if a hero is ever renamed or removed. Whoever does that must handle
+  old saves then. The save is never overwritten.
+- 6 declined: the replay store is IndexedDB and asynchronous. Surviving an instant reload needs a second, synchronous copy of a
+  whole replay, to protect one replay entry that no progress depends on.
+- 11 declined: Dismiss is reachable by mouse and by Shift+Tab, and changing the tab wrap affects every screen.

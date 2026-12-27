@@ -10,6 +10,13 @@ const KEYS_HINT_MS = 8000;
 /** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way). Long on purpose: a slow machine (SwiftShader e2e) can take over 7 s to reach the banner and the fallback must not beat it. */
 const KEYS_HINT_FALLBACK_MS = 30000;
 
+/** Takes the newest hint off the window: a battle left mid-round must not keep its listeners and timer. */
+let dropLive: (() => void) | undefined;
+export function dropKeysHint(): void {
+  dropLive?.();
+  dropLive = undefined;
+}
+
 /**
  * Both players' keys as words, along the left of a local two-player battle, above both action bars and the first-fight card (a
  * percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`, and goes at once when a
@@ -49,5 +56,6 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
     p.style.visibility = 'hidden';
   };
   window.addEventListener(ROUND_OVER_EVENT, drop);
+  dropLive = drop;
   return p;
 }

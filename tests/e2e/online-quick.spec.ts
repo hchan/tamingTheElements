@@ -134,6 +134,14 @@ test('two pages find each other, pick heroes and start the arena', async ({ brow
     await expect(p.locator('#quickReady')).toBeHidden();
   }
 
+  // A storage notice that turns up mid-match stays off the arena.
+  await a.evaluate(`(() => {
+    const banner = document.getElementById('storeNotice');
+    banner.querySelector('span').textContent = 'Your save was changed in another tab.';
+    banner.hidden = false;
+  })()`);
+  await expect(a.locator('#storeNotice')).toBeHidden();
+
   // Leave tears the arena down and goes to the menu.
   await a.locator('#quickLeave').click();
   await expect(a).toHaveURL(/#main$/);

@@ -169,6 +169,18 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     expect(ctx.host.textContent).toContain("P1: Sindarosa (fire) 10% left. P2: Pax (earth) 20% left.");
   });
 
+  it('leaving a two-player battle mid-round takes the key hint off the window', async () => {
+    const screen = arcadeVersusScreen(deps());
+    screen.mount(ctx.host);
+    setSel('arcadeMode', 'local');
+    submit();
+    await flush();
+    const hint = ctx.host.querySelector<HTMLElement>(`#${ARCADE_KEYS_HINT_ID}`);
+    screen.unmount();
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+    expect(hint?.style.visibility).toBe('hidden');
+  });
+
   it('builds the picked team and rematches with the same pick', async () => {
     arcadeVersusScreen(deps()).mount(ctx.host);
     setSel('arcadeSize', '3');

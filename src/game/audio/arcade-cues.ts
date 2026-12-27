@@ -134,10 +134,12 @@ export const ELEMENTAL_READY_TICKS: readonly number[] = [0, 1750, 1250, 1750, 17
  */
 export class ReloadChime {
   private at = Infinity;
+  private caster = 0;
 
-  /** Arms the chime for tick `readyAt` (0: no lock, nothing to chime). */
-  armAt(readyAt: number): void {
+  /** Arms the chime for tick `readyAt` (0: no lock, nothing to chime) of the entity `caster`. */
+  armAt(readyAt: number, caster = 0): void {
     this.at = readyAt > 0 ? readyAt : Infinity;
+    this.caster = caster;
   }
 
   /** Arms from the magic-off cooldown of `element`, cast at tick `tick` (an unknown element arms nothing). */
@@ -151,11 +153,15 @@ export class ReloadChime {
     this.at = Infinity;
   }
 
-  /** True once, when `tick` (on the clock the chime was armed on) has reached the armed tick. */
-  due(tick: number): boolean {
+  /**
+   * True once, when `tick` (on the clock the chime was armed on) has reached the armed tick. `readyAtOf` is the sim's ready
+   * tick by entity now: one that no longer matches means an online rollback removed the cast, so nothing sounds.
+   */
+  due(tick: number, readyAtOf?: (caster: number) => number): boolean {
     if (tick < this.at) return false;
+    const at = this.at;
     this.at = Infinity;
-    return true;
+    return !readyAtOf || readyAtOf(this.caster) === at;
   }
 }
 
