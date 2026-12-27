@@ -120,6 +120,24 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(roundState(hud.scene)).toMatchObject({ sub: 'PLAYER 2 WINS ROUND 1', result: { title: 'PLAYER 2 WINS' } });
   });
 
+  it.each([false, true])('gives the WINS captions\' row to FINAL SECONDS while it shows (reduced motion %s)', (reduced) => {
+    const hud = fakeScene(true);
+    const v = fakeView();
+    mountRoundView(fakeScene(true).scene, hud.scene, v.view, () => undefined, prefs(reduced));
+    const wins = (): boolean[] => hud.made.filter((o) => o.text === 'WINS').map((o) => o.visible);
+    Object.assign(v.arcade, { round: 1, phase: RoundPhase.fight, timer: 3000 });
+    v.setTick(5);
+    hud.events.emit('update');
+    expect(wins()).toEqual([true, true]);
+    v.arcade.timer = 400;
+    hud.events.emit('update');
+    expect(roundState(hud.scene)?.cue).toBe('FINAL SECONDS');
+    expect(wins()).toEqual([false, false]);
+    v.arcade.timer = 3000;
+    hud.events.emit('update');
+    expect(wins()).toEqual([true, true]);
+  });
+
   it('writes a WINS caption under each side pair, centred on it', () => {
     const hud = fakeScene(true);
     mountRoundView(fakeScene(true).scene, hud.scene, fakeView().view, () => undefined, prefs(false));

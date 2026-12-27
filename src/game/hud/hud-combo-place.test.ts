@@ -7,6 +7,7 @@ import { HUD_WIDTH } from './bars';
 import { CHIP_RECTS_KEY, COMBO_RECTS_KEY } from './arcade-hud';
 import { orbRect } from './magic-orbs-view';
 import { ORB_RECTS_KEY } from './orb-clear';
+import { JOIN_IN_ID } from '../app/join-in-screen';
 
 /** Left margin of the combo counters in HUD px (the module's COMBO_MARGIN). */
 const MARGIN = 24;
@@ -284,5 +285,70 @@ describe('HudCombo and the magic orbs', () => {
 
   it('the fixed slot drops under the orbs', () => {
     expect(place(true, false).map((b) => b.y)).toEqual([150, 150]);
+  });
+});
+
+describe('the "Press to join in" prompt and the anchored counter', () => {
+  /** The prompt's page rect over a 1280 x 720 canvas at the page origin: centred, at the DOM's 14 % row. */
+  const PROMPT = { left: 560, right: 720, top: 101, bottom: 149, width: 160, height: 48 };
+
+  const stubPrompt = (visibility: string): void => {
+    vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
+    vi.stubGlobal('document', {
+      getElementById: (id: string) => (id === JOIN_IN_ID ? { style: { visibility }, getBoundingClientRect: () => PROMPT } : null),
+    });
+  };
+
+  /** The counter's box (about the drawn size of "3 HITS / 40 DMG") for a victim at `ax`, `ay`, after the ceiling is rebuilt. */
+  const counterBox = (reduced: boolean, ay = 150, ax = 640): { x: number; y: number; w: number; h: number } => {
+    const { hud } = newHud();
+    const c = combo({ anchored: true, ax, ay, laneX: ax });
+    const none = combo({ hits: 0, damage: 0 });
+    hud.placeAll(model(c, none), FRAME, FRAME, undefined, 1, reduced); // makes the text, then give it its drawn size
+    const t = hud.texts[0];
+    if (!t) throw new Error('no counter');
+    Object.assign(t, { width: 130, height: 66, displayWidth: 130, displayHeight: 66 });
+    hud.buildCeil();
+    hud.placeAll(model({ ...c, serial: 2 }, none), FRAME, FRAME, undefined, 1, reduced);
+    return { x: t.x - t.originX * t.width, y: t.y - t.originY * t.height, w: t.width, h: t.height };
+  };
+
+  const meetsPrompt = (b: { x: number; y: number; w: number; h: number }): boolean =>
+    b.x < PROMPT.right && b.x + b.w > PROMPT.left && b.y < PROMPT.bottom && b.y + b.h > PROMPT.top;
+
+  /** Victims round the top centre: several of their counters land on the prompt's rows when nothing stops them. */
+  const SPOTS = [150, 250, 300].flatMap((y) => [560, 640, 720].map((x) => ({ x, y })));
+
+  it.each([false, true])('keeps an anchored counter off the prompt (reduced motion %s)', (reduced) => {
+    const covered = (): { x: number; y: number }[] => SPOTS.filter((p) => meetsPrompt(counterBox(reduced, p.y, p.x)));
+    expect(covered().length).toBeGreaterThan(0); // the case under test: no prompt in the page, the counters sit on its rows
+    stubPrompt('');
+    expect(covered()).toEqual([]);
+  });
+
+  it('reads the prompt in HUD px when the canvas is scaled and offset on the page', () => {
+    const { hud, scene } = newHud();
+    const c = combo({ anchored: true, ax: 640, ay: 300, laneX: 640 });
+    const none = combo({ hits: 0, damage: 0 });
+    hud.placeAll(model(c, none), FRAME, FRAME, undefined, 1, true);
+    const t = hud.texts[0];
+    if (!t) throw new Error('no counter');
+    Object.assign(t, { width: 130, height: 66, displayWidth: 130, displayHeight: 66 });
+    // Half size, 100 px right and 50 px down on the page.
+    Object.assign(scene.scale, { displaySize: { width: 640, height: 360 } });
+    scene.game.canvas.getBoundingClientRect = () => ({ left: 100, top: 50, width: 640, height: 360, right: 740, bottom: 410 }) as DOMRect;
+    vi.stubGlobal('getComputedStyle', () => ({ display: 'block' }));
+    vi.stubGlobal('document', {
+      getElementById: (id: string) => (id === JOIN_IN_ID ? { style: { visibility: '' }, getBoundingClientRect: () => ({ left: 380, right: 460, top: 100.5, bottom: 124.5, width: 80, height: 24 }) } : null),
+    });
+    hud.buildCeil();
+    hud.placeAll(model({ ...c, serial: 2 }, none), FRAME, FRAME, undefined, 1, true);
+    expect(meetsPrompt({ x: t.x - t.originX * t.width, y: t.y - t.originY * t.height, w: t.width, h: t.height })).toBe(false);
+  });
+
+  it('ignores the prompt while it is hidden under the super band', () => {
+    const free = counterBox(true, 300);
+    stubPrompt('hidden');
+    expect(counterBox(true, 300)).toEqual(free);
   });
 });

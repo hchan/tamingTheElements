@@ -4,6 +4,7 @@ import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import type { CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
+import { JOIN_IN_ID } from '../hud/hud-math';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
 import type { CutBand } from '../hud/cut-numbers';
 import { SUPER_BAND_EVENT } from '../platform/battle-window-events';
@@ -15,7 +16,7 @@ import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, 
  * the match RESTARTS on the same seed with that player on the AI's side (`local`). No live swap, nothing in src/core.
  */
 export const JOIN_KEY = 'j';
-export const JOIN_IN_ID = 'joinIn';
+export { JOIN_IN_ID };
 
 /**
  * The key that joins: J, unless Player 1 has bound it (the fighting-game layout attacks with J, so every attack would open the
