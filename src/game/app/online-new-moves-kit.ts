@@ -136,15 +136,26 @@ function castListener(world: SimWorld, out: string[]): () => void {
   };
 }
 
+export interface PlayOptions {
+  /** Both players' keys; PLAN when not given. */
+  readonly plan?: readonly [readonly Hold[], readonly Hold[]];
+  /** The match's tick limit; MATCH_TICKS when not given. */
+  readonly ticks?: number;
+  /** The keyboard agent reads the game clock from the view, as the Arena does (default: the sim tick). */
+  readonly gameClock?: boolean;
+}
+
 /** Drives the two peers over `net` until both sessions end (or the wall budget runs out). */
-export function playOnline(setups: { readonly host: MatchSetup; readonly join: MatchSetup }, net: Link): readonly [Peer, Peer] {
+export function playOnline(setups: { readonly host: MatchSetup; readonly join: MatchSetup }, net: Link, options: PlayOptions = {}): readonly [Peer, Peer] {
+  const { plan = PLAN, ticks: limit = MATCH_TICKS, gameClock = false } = options;
   const peers = ([0, 1] as const).map((side) => {
     const world = createMatch(side === 0 ? setups.host : setups.join);
     const session = new LockstepSession({
-      world, side, transport: side === 0 ? net.a : net.b, rollbackWindow: ROLLBACK_WINDOW, tickLimit: MATCH_TICKS,
+      world, side, transport: side === 0 ? net.a : net.b, rollbackWindow: ROLLBACK_WINDOW, tickLimit: limit,
       inputDelay: startInputDelay(4), batchEvery: clientBatchEvery(3),
     });
-    const agent = new KeyboardAgent({ capturable: () => true, cheatsEnabled: false, arcade: true, assist: (side === 0 ? setups.host : setups.join).flags.yAssist, clock: () => session.simTick });
+    const view = createRenderView(world);
+    const agent = new KeyboardAgent({ capturable: () => true, cheatsEnabled: false, arcade: true, assist: (side === 0 ? setups.host : setups.join).flags.yAssist, clock: () => (gameClock ? (view.actionBar(side)?.tick ?? 0) : session.simTick) });
     const deps: OnlineStepDeps = { world, session, agent, pacer: new FramePacer(), pacing: false, playOnce: new PlayOnce(), launch: undefined, pause: () => undefined };
     const down = new Set<string>();
     const shown: SimEvent[] = [];
@@ -152,7 +163,7 @@ export function playOnline(setups: { readonly host: MatchSetup; readonly join: M
     const listen = castListener(world, casts);
     const tick = (): void => {
       const at = session.nextStampTick;
-      const want = new Set(PLAN[side].filter(([from, ticks]) => at >= from && at < from + ticks).flatMap(([, , ...codes]) => codes));
+      const want = new Set(plan[side].filter(([from, ticks]) => at >= from && at < from + ticks).flatMap(([, , ...codes]) => codes));
       for (const code of want) if (!down.has(code)) agent.handle({ type: 'down', code, shiftKey: false, ctrlKey: false, repeat: false });
       for (const code of down) if (!want.has(code)) agent.handle({ type: 'up', code, shiftKey: false, ctrlKey: false, repeat: false });
       down.clear();
@@ -165,7 +176,7 @@ export function playOnline(setups: { readonly host: MatchSetup; readonly join: M
     return { world, session, shown, casts, tick };
   });
   const [host, join] = peers as [(typeof peers)[number], (typeof peers)[number]];
-  for (let wall = 0; wall < MATCH_TICKS * 4 && !(host.session.status === 'ended' && join.session.status === 'ended'); wall++) {
+  for (let wall = 0; wall < limit * 4 && !(host.session.status === 'ended' && join.session.status === 'ended'); wall++) {
     net.advance();
     host.tick();
     join.tick();
