@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ARCADE_WORLD_BASE, ArcadeW, createMatch, step, type CharacterId } from '@core/index';
 import { arcadeSetup } from './arcade-setup';
 import { currentStage, locationName, matchSeed, stagePick, tourFight } from './tour-match';
-import { TOUR_STAGES, advance, buildTour, startRun, useContinue, type TourRun } from './tour-model';
+import { TOUR_STAGES, advance, buildTour, easedStage, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 
 /**
  * QA r67 compared a Tour card and splash from two different launches (a fresh seed each). This pins that, for one run, the stage the
@@ -20,7 +20,7 @@ const KIND = { fire: 1, water: 2, earth: 3, air: 4 } as const;
 /** Asserts that the card source equals the fight for `run`; returns the match seed. */
 function checkFight(run: TourRun): number {
   const stage = currentStage(run);
-  expect(stage).toEqual(buildTour(run.hero, run.seed)[run.stage]);
+  expect(stage).toEqual(easedStage(buildTour(run.hero, run.seed)[run.stage] as TourStage, run.retries ?? 0));
   const seed = matchSeed(run, stage);
   const setup = arcadeSetup(stagePick(run, stage), seed);
   expect(setup.p1.map((m) => m.character)).toEqual(run.hero);
@@ -48,11 +48,11 @@ describe('tour card == fight', () => {
         for (let i = 0; i < TOUR_STAGES; i++) {
           const base = startRun(team, seed);
           const seeds = [3, 2, 1, 0].map((c) => {
-            const run: TourRun = { ...base, stage: i, continues: c };
-            expect(currentStage(run)).toEqual(ladder[i]);
+            const run: TourRun = { ...base, stage: i, continues: c, retries: 3 - c };
+            expect(currentStage(run)).toEqual(easedStage(ladder[i] as TourStage, 3 - c));
             return checkFight(run);
           });
-          // a continue re-rolls the match seed, never the stage
+          // a continue re-rolls the match seed, never the place or the opponents
           expect(seeds[0]).not.toBe(seeds[1]);
         }
       }
