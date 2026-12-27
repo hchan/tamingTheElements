@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { idleLookOf } from '../platform/idle-look';
-import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { visualBox, type Box } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { AURAS } from './ability-aura';
 import {
   LINES, PARTS, StrikeBudget, idleLines, idleParts, makeCtx, strikeAge,
@@ -159,7 +160,7 @@ function touchSlot(st: AuraState, c: RenderCharacter): Slot {
   const moved = Math.abs(c.x - c.px) + Math.abs(c.y - c.py);
   s.stand += ((moved < STAND_STEP ? 1 : 0) - s.stand) * 0.12;
   const arcade = st.view.arcade();
-  visualBox(x, y, c.w, c.h, arcade ? arcadeHeroScale(c.h) : 1, st.box, arcade ? arcadePlayfield().w : undefined);
+  visualBox(x, y, c.w, c.h, arcade ? arcadeBodyScale(c.sprite, c.h) : 1, st.box, arcade ? arcadePlayfield().w : undefined);
   return s;
 }
 

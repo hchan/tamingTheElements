@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 sim: yes (counter-swap on block; SIM_VERSION bump) | size: medium | blocked-by: mvc-assist-sim-chain
 priority: medium
@@ -20,3 +20,11 @@ Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): the open list ("go-
 Progress 2026-12-25: measured again with 64 seeds in 2v2: GO, largest change zephra +4.0 pp, ishimi -2.8 pp ([counter-swap-remeasure-1225](../done/counter-swap-remeasure-1225.md)). This replaces the NO-GO above. Next: view/HUD, then go-live (SIM_VERSION bump, goldens, 2v2 baseline), after the partner assist go-live.
 
 Progress 2026-12-26: NO-GO when on together with the partner assist and the Guard feint (2v2 brazgor -5.1 pp over two seed bases, [team-moves-together-measure-1226](../done/team-moves-together-measure-1226.md)). The flags stay off; no go-live this year.
+
+## Outcome
+
+**Declined 2026-12-27. Built with its AI rule, but switched off (`COUNTER_SWAP_ENABLED = false`).**
+
+On its own it passed at 64 seeds in 2v2 (largest change zephra +4.0 pp). Together with the partner assist and the Guard feint it did not: brazgor -5.1 pp over two seed bases, past the 5.0 pp bar ([team-moves-together-measure-1226](../done/team-moves-together-measure-1226.md)). The partner assist is the one that went live (SIM_VERSION 183), so this one stays off.
+
+To pick it up again: measure 2v2 on top of the live assist, and only on GO add the HUD cue and flip the flags with a SIM_VERSION bump, goldens and the 2v2 baseline.

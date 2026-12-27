@@ -16,7 +16,8 @@ import {
   ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
   LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
-import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { visualBox, type Box } from '../views/hero-scale';
+import { arcadeBodyScale } from '../views/display-scale';
 import { cutUp } from '../hud/banner-lanes';
 import { eventsFor, localSideOf, localTwoOf } from '../platform/local-side';
 import {
@@ -82,7 +83,7 @@ function createBodyTracker(): { box: Float64Array; lit: Uint8Array; reset: () =>
     count: (): number => bodies,
     collect: (c: RenderCharacter): void => {
       if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0 || bodies >= MAX_BODIES) return;
-      const b = visualBox(c.x, c.y, c.w, c.h, arcadeHeroScale(c.h), scratch, ARENA_W);
+      const b = visualBox(c.x, c.y, c.w, c.h, arcadeBodyScale(c.sprite, c.h), scratch, ARENA_W);
       box[bodies * 4] = b.x - BODY_PAD;
       box[bodies * 4 + 1] = b.y - BODY_PAD;
       box[bodies * 4 + 2] = b.w + BODY_PAD * 2;
