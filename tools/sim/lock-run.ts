@@ -41,7 +41,7 @@ export const MOVES = {
 } as const satisfies Record<string, readonly number[]>;
 export type Move = keyof typeof MOVES;
 
-export const VICTIMS = ['passive', 'block', 'parry', 'wake', 'wakeDash', 'dash', 'run', 'super', 'mash', 'tag'] as const;
+export const VICTIMS = ['passive', 'block', 'parry', 'wake', 'wakeDash', 'dash', 'run', 'runTap', 'super', 'mash', 'tag'] as const;
 export type Victim = (typeof VICTIMS)[number];
 
 export interface LockSetup {
@@ -176,6 +176,8 @@ function escape(v: Victim, w: SimWorld, me: number, foe: number, t: number): num
     case 'wakeDash': return busy ? 0 : tap ? Cmd.dash | out : out;
     case 'dash': return tap ? Cmd.dash | out : out;
     case 'run': return Cmd.run | out;
+    // Saves Run for a stun and taps it alone there, a fresh press every second tick (flag experimentalRunStunBreak).
+    case 'runTap': return tap && arc(w, me, ArcadeE.stunUntil) > g ? Cmd.run : 0;
     case 'super': return busy ? 0 : tap ? Cmd.super : Cmd.guard;
     case 'mash': return t % 6 === 0 ? Cmd.primary : t % 6 === 3 ? Cmd.secondary : t % 6 === 5 ? Cmd.cleanse : 0;
     case 'tag': return busy ? 0 : tap ? Cmd.swap1 : Cmd.guard;

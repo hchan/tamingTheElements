@@ -25,6 +25,18 @@ describe('scripted locks', () => {
     for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeGreaterThan(20);
   });
 
+  // Dark (flag experimentalRunStunBreak): a victim that taps Run in a stun gets out of a plain loop, not out of Supers.
+  it('with the stun break on, tapping Run shortens a plain lock and changes nothing under repeated Supers', () => {
+    const simFlags = { experimentalRunStunBreak: true };
+    const plain: LockSetup = { ...base, team0: ['hyalia'], team1: ['pax'], where: 'wall', loop: ['b', 'af'], victim: 'runTap', ticks: 400, meter: 0 };
+    expect(runLock(plain).lockGame).toBeGreaterThanOrEqual(20);
+    expect(runLock({ ...plain, simFlags }).lockGame).toBeLessThanOrEqual(11);
+    for (const setup of [solo, soloEmber, chain]) {
+      const tapping: LockSetup = { ...setup, victim: 'runTap' };
+      expect(runLock({ ...tapping, simFlags })).toEqual(runLock(tapping));
+    }
+  });
+
   // Known: the next Super starts while the victim is still stunned by the last one, so all of them land in one
   // combo with no free tick (measured 85 %, 95 % and 96 % inside one lock). One 1-bar Super takes at most 62 %.
   it.fails('one lock of repeated Supers takes no more than 65 % of a life', () => {

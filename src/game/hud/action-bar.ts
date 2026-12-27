@@ -355,7 +355,7 @@ export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotI
     const block = running ? undefined : arcade.runBlock;
     out.push([{
       kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running, disabled: block !== undefined, runAway: r.away,
-      progress: running ? clamp01((r.activeUntil - bar.tick) / RUN_TICKS) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
+      progress: running ? clamp01((r.activeUntil - bar.tick) / (r.activeTicks ?? RUN_TICKS)) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
       note: running ? 'Running' : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
     }, ACTION_COMMAND.run]);
   }

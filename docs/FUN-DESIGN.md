@@ -54,7 +54,7 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
 ### 2.1 Ruleset plumbing (shared by every feature)
 
 - **Flag.** `SimFlags.rulesetArcade` in `src/core/flags.ts`. The name sorts after `elementalAdvantage`,
-  `experimentalPathing` and `experimentalSpawnCurve`, so no existing flag bit moves. `isArcade(s)`
+  `experimentalRunBoost` and `experimentalRunStunBreak`, so no existing flag bit moves. `isArcade(s)`
   (`src/core/sim/clock.ts`) reads the world flag bit (hashed state), never a module variable.
 - **State.** One new `SimState.arcade: Int32Array`, **length 0 when the flag is off**. `hash()` and `snapshot()` iterate
   `stateArrays`, so a zero-length array adds no bytes and Classic hashes stay identical. Layout (all Int32):

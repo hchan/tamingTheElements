@@ -51,7 +51,7 @@ This section describes the game as shipped; the rest of the file is the design r
   (`ArcadeT.supportReadyAt`, heal 400). Water's elemental is a second Cleanse; void heroes have no elemental.
 - The hyper meter's only non-super spenders are snapback (`SNAPBACK_COST`, 1 bar) and counter swap (2 bars), both
   tag-team moves (`systems/arcade/snapback.ts`, `swapSystem` in `systems/swap.ts`).
-- SimFlags today (15, see `DEFAULT_SIM_FLAGS` in `src/core/flags.ts`): experimentalSpawnCurve, experimentalPathing,
+- SimFlags today (15, see `DEFAULT_SIM_FLAGS` in `src/core/flags.ts`): experimentalRunBoost, experimentalRunStunBreak,
   elementalAdvantage, testerCapture, rulesetArcade, walkAboveActionBar, walkSwapInPlace, withCrowdControl, withMagic, withOverTime,
   withSummons, withWeather, xTrainingHitStun, yAssist, zSuperComboCap (the cap is 16 bits). Production Arcade sets them in `arcadeSetup` in `src/game/app/arcade-setup.ts` and
   `demoMatch` in `src/game/scenes/arena-logic.ts`; goldens in `tools/gen/record-golden.ts` and `tools/gen/arcade-moves.ts`;

@@ -77,6 +77,8 @@ export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: Observatio
  * the same tick would win over the run). Running: no direction bits (they would break it), attacks go on; a ranged run ends with
  * one direction press (the base AI's own, else one towards the foe) when the foe is past ARCADE_AI_RUN_FAR_PX, the hero is cornered or has not
  * moved for ARCADE_AI_RUN_STILL_TICKS free ticks, and any run ends so when the foe is stunned (the combo rules take over).
+ * Stunned, only where `a.runBreak` (flag experimentalRunStunBreak): after two or more hits it presses Run alone to break
+ * out, when Run is ready and not held, it has no root and no enemy Super runs.
  */
 export function runStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView, a: ArcadeView, cmd: Command): Command {
   const self = view.self;
@@ -90,6 +92,8 @@ export function runStep(level: ArcadeAiLevel, mem: Memory, view: ObservationView
   m[Mem.runX] = self.x;
   m[Mem.runY] = self.y;
   if (level < AI_NORMAL) return cmd;
+  if (a.runBreak === true && a.selfStun !== 0 && a.oppCombo >= 2 && a.runIn === 0 && (a.prevCmd & Cmd.run) === 0 &&
+    a.selfRooted === 0 && !a.oppSuperActive && a.phase === RoundPhase.fight) return Cmd.run;
   const busy = (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap | Cmd.swap1 | Cmd.swap2 | Cmd.weather)) !== 0;
   const dist = centreDist(self, opp);
   const away = a.runAway === true;

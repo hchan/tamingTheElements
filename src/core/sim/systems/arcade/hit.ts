@@ -12,9 +12,10 @@ import { ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, Entity
 import type { SimWorld } from '../../world';
 import { damageDecreasePct, thornsDamageOf } from '../status';
 import { ccOnHit, ccRiders, spendKindled } from './cc';
-import { addComboDamage, capSuperDamage, comboHit, isCounterHit } from './combo';
+import { addComboDamage, capSuperDamage, comboHit, isCounterHit, isSuperShot } from './combo';
 import { cornerPushback, knockbackDir, setKnockback } from './knockback';
 import { breakMending, otRiders } from './over-time';
+import { holdRunThroughStun } from './run-move';
 import { applyWound,displaceVictim, riderDef } from './wound';
 import { meterOnHit } from './meter';
 import { blockHit, parry } from './guard';
@@ -222,6 +223,7 @@ export function applyArcadeHit(
   if (!guard && defIdx !== SNAG_DEF) breakRootOnHit(s, sink, source, victim);
   if (guard) blockHit(world, sink, source, victim, dealt);
   else if (!armoured && defIdx !== TRAP_MAW_DEF && rid?.replaceStun !== true && (sup || forcedHitStun(s, victim) || !stunImmune(s, victim))) applyStun(world, sink, source, victim, counter ? Math.max(stun, HIT_STUN_TICKS[Math.min(strength + 1, 3)] ?? stun) : stun, sup);
+  if (sup || isSuperShot(s, source)) holdRunThroughStun(s, victim); // a Super's box or icicle (flag experimentalRunStunBreak)
   meterOnHit(s, sink, source, team, victim, dealt);
   return dealt;
 }

@@ -18,8 +18,8 @@ describe('sim flags', () => {
   });
 
   it('encodes sorted and round-trips', () => {
-    const f = { ...DEFAULT_SIM_FLAGS, experimentalSpawnCurve: true, experimentalPathing: true };
-    expect(encodeFlags(f)).toBe('experimentalPathing,experimentalSpawnCurve');
+    const f = { ...DEFAULT_SIM_FLAGS, experimentalRunStunBreak: true, experimentalRunBoost: true };
+    expect(encodeFlags(f)).toBe('experimentalRunBoost,experimentalRunStunBreak');
     expect(decodeFlags(encodeFlags(f))).toEqual(f);
     expect(decodeFlags('')).toEqual(DEFAULT_SIM_FLAGS);
   });
@@ -41,8 +41,8 @@ describe('sim flags', () => {
   it('keeps every older flag on its bit: rulesetArcade sorts after them, tester-only testerCapture after that (FUN-DESIGN section 6)', () => {
     expect(FLAG_NAMES).toEqual([
       'elementalAdvantage',
-      'experimentalPathing',
-      'experimentalSpawnCurve',
+      'experimentalRunBoost',
+      'experimentalRunStunBreak',
       'rulesetArcade',
       'testerCapture',
       'walkAboveActionBar',
@@ -69,8 +69,8 @@ describe('sim flags', () => {
     expect(flagBit('walkSwapInPlace')).toBe(64);
     expect(flagBit('walkAboveActionBar')).toBe(32);
     expect(flagBit('elementalAdvantage')).toBe(1);
-    expect(flagBit('experimentalPathing')).toBe(2);
-    expect(flagBit('experimentalSpawnCurve')).toBe(4);
+    expect(flagBit('experimentalRunBoost')).toBe(2);
+    expect(flagBit('experimentalRunStunBreak')).toBe(4);
     expect(flagBit('rulesetArcade')).toBe(8);
     expect(flagBit('testerCapture')).toBe(16);
   });
@@ -90,8 +90,8 @@ describe('sim flag wire bits (net handshake flagBits)', () => {
   /** Literal pins: the handshake sends flagBits next to simVersion, so any shift is a wire-format change. */
   const PINNED_BITS: Record<SimFlagName, number> = {
     elementalAdvantage: 1,
-    experimentalPathing: 2,
-    experimentalSpawnCurve: 4,
+    experimentalRunBoost: 2,
+    experimentalRunStunBreak: 4,
     rulesetArcade: 8,
     testerCapture: 16,
     walkAboveActionBar: 32,
