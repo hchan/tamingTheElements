@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 sim: yes (new state field, SIM_VERSION bump) | size: big | blocked-by: none (design decided 2026-12-14, owner delegated design decisions, see docs/design/archon-magic.md)
 priority: medium
@@ -83,3 +83,6 @@ M11 (go-live) built at SIM_VERSION 181, 2026-12-25 (magic-m11-flip-1224): `MAGIC
 Live since SIM_VERSION 181: the slow pool, separate from the super meter (3 orbs, 1 per 10 s of fighting); heal (bench heal, Down + Element); freeze (a water hero's Element); unfreeze (Cleanse and partner Cleanse). Remove is built and in the sim, but it is the void Element and no pickable hero is void: only the Eternal Void boss can cast it, so players are not offered it and Help lists no row for it. Current description: `docs/design/archon-magic.md`, "What is live". Real-game pictures: `ideas/done/magic-golive-proof-1224.md`.
 
 Blocked only on one comment: the SIM_VERSION 168 line in `src/core/version.ts` cites this file under `ideas/brainstorm/`, so `idea:move` to done fails `tests/repo/src-idea-paths.test.ts`. Change that path to `ideas/done/` in the same commit as the move (the builder of 2026-12-27 could not edit `src/core`).
+
+Outcome (2026-12-27): closed. Everything is live since SIM_VERSION 181; by design only the void boss casts Remove, so players are not offered it. The
+`src/core/version.ts` comment now cites the done path (comment only, no behaviour change).

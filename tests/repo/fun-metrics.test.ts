@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(11387); // was 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(6408); // was 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

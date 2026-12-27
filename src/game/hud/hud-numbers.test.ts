@@ -188,6 +188,37 @@ describe('HudNumbers pops', () => {
     }
   });
 
+  /** One digit of a `size` px Georgia Bold number (mean advance 0.626 em), and the sideways space between two boxes. */
+  const digit = (size: number): number => 0.626 * size;
+  const gapBetween = (a: HudRect, b: HudRect): number => Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);
+
+  // Measured in seeded fights (damage-number-merge-1227): "14" and "12" 12 px apart on one line for 280 ms, read as "1214".
+  it('keeps two grey numbers on one line at least a digit apart', () => {
+    const { hud, model } = setup();
+    model.spawn(640, 360, 14, true, false);
+    frame(hud, model);
+    model.update(NUMBER_MERGE_MS + 20, NO_HITS, NO_HITS);
+    model.spawn(640, 360, 12, true, false);
+    frame(hud, model);
+    const [a, b] = hud.boxes();
+    expect(a && b).toBeTruthy();
+    if (a && b) expect(gapBetween(a, b)).toBeGreaterThanOrEqual(digit(28));
+  });
+
+  // Measured: a grey "6" 14 px beside a gold "125" (86 px) for 460 ms.
+  it('keeps a grey number at least a digit of the two sizes from a gold one', () => {
+    const { hud, model, store } = setup();
+    // The "6" box is 16.8 px wide around x 640; the gold box ends 14 px left of it.
+    const gold: HudRect = { x: 640 - 8.4 - 14 - 170, y: 300, w: 170, h: 106 };
+    store.set(POP_RECTS_KEY, [gold]);
+    model.spawn(640, 360, 6, true, false);
+    hud.collectObstacles(FRAME, FRAME);
+    hud.draw(model, FRAME, FRAME, 1, []);
+    const b = hud.boxes()[0];
+    expect(b).toBeDefined();
+    if (b) expect(gapBetween(b, gold)).toBeGreaterThanOrEqual((digit(28) + digit(86)) / 2);
+  });
+
   it('keeps a number clear of a live white pop', () => {
     const { hud, model, store } = setup();
     model.spawn(640, 360, 7, false, false);

@@ -1,7 +1,7 @@
-// Scripted input for the future S17a assist golden (FUN-DESIGN 2.31/2.32, idea assist-golden-script-1223): a 2v2 Arcade
-// match with the flag yAssist on, hand-authored (no AI) with tools/gen/arcade-script.ts. NOT registered in
-// record-golden.ts and no fixture is written: the assist ships dark (ASSIST_ENABLED=false) and the golden is recorded
-// when the flag flips. `tests/repo/arcade-assist-script.test.ts` runs it headless and asserts the phases occur.
+// Scripted input of the `arcade-assist` golden (FUN-DESIGN 2.31, ideas assist-golden-script-1223 and
+// mvc-assist-sim-chain): a 2v2 Arcade match with the flag yAssist on, hand-authored (no AI) with
+// tools/gen/arcade-script.ts and registered in record-golden.ts. `tests/repo/arcade-assist-script.test.ts` runs it
+// headless and asserts the phases occur.
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import type { MatchSetup } from '../../src/core/sim/match';

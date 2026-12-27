@@ -9,7 +9,7 @@ class: feature
 
 # Assist AI rules, S12 of mvc-assist-sim-chain
 
-Parent: [mvc-assist-sim-chain](../brainstorm/mvc-assist-sim-chain.md) (FUN-DESIGN 2.31b).
+Parent: [mvc-assist-sim-chain](mvc-assist-sim-chain.md) (FUN-DESIGN 2.31b).
 
 Normal and Hard call an assist (Cmd.assist, bit 17) under fixed conditions; Easy never. Dark: `ARCADE_AI_ASSIST_ON` is false, so no command changes.
 

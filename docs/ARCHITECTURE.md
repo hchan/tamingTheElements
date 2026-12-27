@@ -99,7 +99,7 @@ Real files: input in `src/game/input/keyboard-agent.ts`; agents in `src/core/age
 - `SimState.rng`: the 5 sim RNG streams (`STREAM_NAMES`), 4 words each; agent streams are outside it.
 - `SimState.arcade`: the Arcade ruleset block (`ArcadeE`, `ArcadeT`, `ArcadeW` in `state.ts`, layout in
   [FUN-DESIGN.md](FUN-DESIGN.md) section 2.1). **Length 0 in Classic**, so it adds no bytes to the hash or snapshot.
-- `SimState.assist`: the dark assist block (`AssistE` per entity: variant; `AssistT` per team: readyAt, assistant, phase,
+- `SimState.assist`: the assist block (`AssistE` per entity: variant; `AssistT` per team: readyAt, assistant, phase,
   phaseUntil, pressTick; `state.ts`). **Length 0 unless Arcade and `yAssist`**, so it adds nothing to the hash; the input
   buffer and `assistStep` (`systems/arcade/assist.ts`, `assist-phase.ts`) read and write it; `assist-hit.ts` (the assistant
   as a second hurtbox for enemy melee and shots) reads it and ends the phase.

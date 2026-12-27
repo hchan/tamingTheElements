@@ -3,8 +3,9 @@ import { ASSIST_TABLE } from '@core/index';
 import { assistLabel, assistVariantCount, assistVariantText, stepAssistVariant } from './assist-label';
 
 describe('assistLabel', () => {
-  it('is hidden with the real rules (assists are dark)', () => {
-    expect(assistLabel('fiara')).toBeUndefined();
+  it('shows with the real rules, and is hidden with assists off', () => {
+    expect(assistLabel('fiara')).toBe('Assist: Heal');
+    expect(assistLabel('fiara', false)).toBeUndefined();
   });
   it('labels a hero of each kind when enabled', () => {
     expect(assistLabel('curomo', true)).toBe('Assist: Projectile');

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-14
 sim: yes (SIM_VERSION bumps; new flag yAssist; goldens)
 blocked-by: assist-s16-balance-measure-1219
@@ -33,3 +33,19 @@ acceptance: Classic hashes unchanged throughout (`classic-hash-pins`); each slic
 One step is left: S17b go-live (`ASSIST_ENABLED` true, SIM_VERSION bump, goldens, 2v2 baseline re-record, PC e2e). The balance bar is met in 2v2 and 3v3 ([assist-s16-balance-measure-1219](../done/assist-s16-balance-measure-1219.md)).
 
 Measured again with the Guard feint on, 2v2, two seed bases: still GO, largest change quarrak -2.4 pp ([team-moves-together-measure-1226](../done/team-moves-together-measure-1226.md)).
+
+## Outcome
+
+Done 2026-12-27 (S17b, assist-golive-1227). The partner assist is live at SIM_VERSION 183 in team fights against the computer.
+
+- Switches: `ASSIST_ENABLED` and `ARCADE_AI_ASSIST_ON` are true; the launcher sets `yAssist` only for team fights against the computer.
+  Online, 1v1 and local two-player never set it. The `?ff=assist` flag is gone.
+- Goldens re-recorded (header line in all of them; `finalHash` changes only in the three `arcade-roster24` AI replays, plus the new
+  `arcade-assist` replay). Classic hashes unchanged. Arcade 2v2 balance baseline re-recorded on the PC.
+- Tests: `tests/repo/arcade-assist-ai-dark.test.ts` (now live, name kept), `tests/repo/magic-live-switch-tools.test.ts`,
+  `tests/e2e/assist-hud-shot.spec.ts`.
+- Not done: no action-bar slot and no in-fight key hint ([assist-in-fight-key-hint](../brainstorm/assist-in-fight-key-hint.md)).
+  A pad player cannot pick Tag 2 in a team fight against the computer (the right stick flick calls the partner).
+- Baseline at 183 (8 seeds, PC job `raw-20261227-073753-unit-aadbff`, measurement): every hero is within 38.0 to 60.3 %, inside the
+  35 to 65 % band. Largest moves against the 182 baseline: cyclonius +11.9 pp, fiara -11.4, ishimi +9.8, ouroth -8.2, kindrel -6.5,
+  umbrel +6.0. These are 8-seed samples (184 pairing games per hero); the 64-seed S16 run is the GO measurement.

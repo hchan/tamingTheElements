@@ -8,7 +8,7 @@ added: 2026-12-23
 
 ## Problem
 
-With `withMagic` on, Ember at cost 2000 / lock 750 cost fiara -5.1 to -6.4 pp (2v2 arcade, vs magic off), missing the 5.0 pp M11 bar. See ideas/brainstorm/archon-magic-resource.md "Fiara diagnosis".
+With `withMagic` on, Ember at cost 2000 / lock 750 cost fiara -5.1 to -6.4 pp (2v2 arcade, vs magic off), missing the 5.0 pp M11 bar. See ideas/done/archon-magic-resource.md "Fiara diagnosis".
 
 ## Proposed fix
 

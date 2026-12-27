@@ -21,14 +21,14 @@ const call = (o: Partial<ArcadeView>, lvl: ArcadeAiLevel = AI_HARD, cmd = 0, on 
   return assistCall(lvl, v, arc(v), cmd, on);
 };
 
-describe('assistCall (dark)', () => {
-  it('ships off', () => {
-    expect(ARCADE_AI_ASSIST_ON).toBe(false);
+describe('assistCall', () => {
+  it('ships on', () => {
+    expect(ARCADE_AI_ASSIST_ON).toBe(true);
     expect(ARCADE_AI_ASSIST_PARTNER_MIN_PM).toBe(400);
   });
-  it('knob off (default): never presses', () => {
+  it('the default follows the shipped knob; knob off: never presses', () => {
     const v = view({ ...READY }, 0, undefined, NEAR);
-    expect(assistCall(AI_HARD, v, arc(v), 0)).toBe(0);
+    expect(assistCall(AI_HARD, v, arc(v), 0)).toBe(Cmd.assist);
     expect(call({}, AI_HARD, 0, false)).toBe(0);
   });
   it('never for Easy', () => {
@@ -51,13 +51,14 @@ describe('assistCall (dark)', () => {
     expect(assistCall(AI_HARD, far, arc(far), 0, true)).toBe(0);
     expect(call({})).toBe(Cmd.assist);
   });
-  it('pipeline: the shipped ArcadeTactics never adds Assist; with the knob on Normal and Hard do, Easy never', () => {
+  it('pipeline: the shipped ArcadeTactics adds Assist on Normal and Hard, Easy never; with the knob off none do', () => {
     const v = view({ ...READY }, 0, undefined, NEAR);
-    for (const lvl of [AI_EASY, AI_NORMAL, AI_HARD] as const) expect(new ArcadeTactics(lvl).apply(v, 0) & Cmd.assist).toBe(0);
-    const on = (lvl: ArcadeAiLevel): number => new ArcadeTactics(lvl, undefined, false, ['none', 'none'], true, false, false, false, 0, true).apply(v, 0) & Cmd.assist;
-    expect(on(AI_EASY)).toBe(0);
-    expect(on(AI_NORMAL)).toBe(Cmd.assist);
-    expect(on(AI_HARD)).toBe(Cmd.assist);
+    const shipped = (lvl: ArcadeAiLevel): number => new ArcadeTactics(lvl).apply(v, 0) & Cmd.assist;
+    expect(shipped(AI_EASY)).toBe(0);
+    expect(shipped(AI_NORMAL)).toBe(Cmd.assist);
+    expect(shipped(AI_HARD)).toBe(Cmd.assist);
+    const off = (lvl: ArcadeAiLevel): number => new ArcadeTactics(lvl, undefined, false, ['none', 'none'], true, false, false, false, 0, false).apply(v, 0) & Cmd.assist;
+    for (const lvl of [AI_EASY, AI_NORMAL, AI_HARD] as const) expect(off(lvl)).toBe(0);
   });
 });
 

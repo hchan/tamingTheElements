@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ASSIST_ENABLED } from '@core/menu-index';
 import { DEFAULT_BINDINGS, bindSteal } from '../../game/platform/input/bindings';
 import { padBind, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '../forbidden-words-testkit';
@@ -40,6 +41,9 @@ describe('help controls', () => {
   });
 });
 
+/** The live default: the right stick is the partner call against the computer, so Tag 2 says so. */
+const STICK_CALLS = ' (not against the computer)';
+
 describe('help gamepad rows follow rebinds', () => {
   const by = (o: PadOverrides): Record<string, string> => Object.fromEntries(gamepadRows(o).map((r) => [r.action, r.keys]));
   it('shows the default buttons, with Snag on the two attacks and Tag 2 on the right stick plus Tag', () => {
@@ -47,7 +51,7 @@ describe('help gamepad rows follow rebinds', () => {
     expect(r['Attack']).toBe('A');
     expect(r['Snag (some heroes)']).toBe("A or B, whichever attack is your hero's Snag");
     expect(r['Tag']).toBe('Left bumper');
-    expect(r['Tag 2']).toBe('Left bumper while the right stick is held to any side');
+    expect(r['Tag 2']).toBe(`Left bumper while the right stick is held to any side${STICK_CALLS}`);
     expect(r['Move']).toBe('Left stick or d-pad');
   });
   it('says the Bench Heal chord by default, not a button pads lack, and follows a rebind', () => {
@@ -63,12 +67,12 @@ describe('help gamepad rows follow rebinds', () => {
     expect(by(padBind({}, 'primary', 20).overrides)['Snag (some heroes)']).toMatch(/^Button 20 or B,/);
     const dash = by(padBind({}, 'swap2', 21).overrides);
     expect(dash['Dash']).toBe('Button 21');
-    expect(dash['Tag 2']).toBe('Left bumper while the right stick is held to any side');
-    expect(by(padBind({}, 'swap1', 20).overrides)['Tag 2']).toBe('Button 20 while the right stick is held to any side');
+    expect(dash['Tag 2']).toBe(`Left bumper while the right stick is held to any side${STICK_CALLS}`);
+    expect(by(padBind({}, 'swap1', 20).overrides)['Tag 2']).toBe(`Button 20 while the right stick is held to any side${STICK_CALLS}`);
   });
-  it('with assist on the right stick is taken, so Help gives no pad button for Tag 2', () => {
-    const rows = Object.fromEntries(gamepadRows({}, true).map((r) => [r.action, r.keys]));
-    expect(rows['Tag 2']).toBe('No gamepad button. Tag brings in your first benched hero');
+  it('with assists off, Tag 2 does not mention the partner call', () => {
+    const rows = Object.fromEntries(gamepadRows({}, false).map((r) => [r.action, r.keys]));
+    expect(rows['Tag 2']).toBe('Left bumper while the right stick is held to any side');
   });
 });
 
@@ -84,8 +88,9 @@ describe('help Move row with an unbound direction', () => {
     expect(rowsOf(false, 'Gamepad').some((r) => r.action === 'Assist')).toBe(false);
     expect(rowsOf(true, 'Keyboard, Player 1').find((r) => r.action === 'Assist')?.keys).toBe('G');
     expect(rowsOf(true, 'Gamepad').find((r) => r.action === 'Assist')?.keys).toMatch(/right stick/i);
-    // Default build: assists are dark, so Help shows nothing new.
-    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, false));
+    // Default build: assists are live.
+    expect(ASSIST_ENABLED).toBe(true);
+    expect(controlSections(DEFAULT_BINDINGS)).toEqual(controlSections(DEFAULT_BINDINGS, true));
   });
   it('leaves the Assist key out when a binding claims G', () => {
     const b = bindSteal(DEFAULT_BINDINGS, 'trap', 0, 'KeyG');

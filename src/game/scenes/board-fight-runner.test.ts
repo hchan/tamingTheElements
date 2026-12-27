@@ -51,7 +51,7 @@ describe('board fight runner', () => {
 
 describe('board fight in the Arena', () => {
   const contest = (stage: FightRequest['stage']): FightRequest => ({ ...req(77), stage });
-  const launchFor = (r: FightRequest, attackerSide: 0 | 1, flags = { cc: false, assist: false }) => boardArenaLaunch(r, attackerSide, flags, () => undefined);
+  const launchFor = (r: FightRequest, attackerSide: 0 | 1, flags = { cc: false }) => boardArenaLaunch(r, attackerSide, flags, () => undefined);
 
   it.each([
     ['attacks', 0],
@@ -85,8 +85,8 @@ describe('board fight in the Arena', () => {
   });
 
   it('takes the Versus flags', async () => {
-    const launch = await launchFor(contest('fire'), 0, { cc: true, assist: true });
+    const launch = await launchFor(contest('fire'), 0, { cc: true });
     expect(launch.setup.flags.withCrowdControl).toBe(true);
-    expect(launch.setup.flags.yAssist).toBe(true);
+    expect(launch.setup.flags.yAssist).toBeFalsy(); // a Board fight is 1v1: no partner to call
   });
 });

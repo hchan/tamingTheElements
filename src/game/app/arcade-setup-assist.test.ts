@@ -6,14 +6,24 @@ import { arcadeSetup, assistPicks } from './arcade-setup';
 const base: ArcadePick = { player: characterId('fiara'), enemy: characterId('pax'), level: 'normal', partner: characterId('curomo') };
 
 describe('arcade setup assist roster field', () => {
-  it('sets nothing while ASSIST_ENABLED is false (the real default)', () => {
-    expect(ASSIST_ENABLED).toBe(false);
+  it('is live: a team fight sets yAssist and an assist variant on every hero, on the real default', () => {
+    expect(ASSIST_ENABLED).toBe(true);
     const s = arcadeSetup({ ...base, assist: [1, 1] }, 7);
+    expect(s.flags.yAssist).toBe(true);
+    for (const m of [...s.p1, ...s.p2]) expect('assist' in m).toBe(true);
+  });
+  it('sets nothing with the switch off', () => {
+    const s = arcadeSetup({ ...base, assist: [1, 1] }, 7, false, false);
+    expect(s.flags.yAssist).toBeFalsy();
     for (const m of [...s.p1, ...s.p2]) expect('assist' in m).toBe(false);
   });
-  it('sets the yAssist flag only when assists are on', () => {
-    expect(arcadeSetup(base, 7).flags.yAssist).toBe(false);
-    expect(arcadeSetup(base, 7, false, true).flags.yAssist).toBe(true);
+  it.each([
+    ['1v1 (no partner to call)', { player: base.player, enemy: base.enemy, level: base.level }],
+    ['local two-player (Player 2 has no assist key; G is its Charge key)', { ...base, local: true, enemyBench: [characterId('pax')] }],
+  ] as const)('sets nothing in %s', (_, pick) => {
+    const s = arcadeSetup({ ...pick, assist: [1] }, 7);
+    expect(s.flags.yAssist).toBeFalsy();
+    for (const m of [...s.p1, ...s.p2]) expect('assist' in m).toBe(false);
   });
   it('carries the picked variant for Player 1 when on, alpha when absent or missing', () => {
     const s = arcadeSetup({ ...base, assist: [1] }, 7, false, true);

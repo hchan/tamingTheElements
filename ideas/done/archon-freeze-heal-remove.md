@@ -56,7 +56,7 @@ The 2026-12-18 six-slice plan is mostly superseded by the archon-magic M-series 
 3. Remove: superseded by M5, commit `20dedad65` ("Add Remove spell"), `src/core/sim/systems/arcade/spell-remove.ts`. Dark behind `withMagic`.
 4. AI and observation: on main as M7b (commit `6730c41e3`, "Arcade magic AI casts"); follow-up test fix `magic-ai-easy-never-test-1219` (merged, `72afa4f0a`). No open idea file.
 5. fx labels: M6 HUD orbs (`src/game/hud/magic-orbs.ts`); follow-ups merged (`magic-orbs-rect-wrapped-label-1219`, `69afee64a`). No open idea file.
-6. Go-live of the spells: M11 in `docs/design/archon-magic.md`. There is NO separate M11 idea file; it lives in `ideas/brainstorm/archon-magic-resource.md` (M10c verdict NO GO: only pax breaks the 5.0 pp bar) and the retune idea `ideas/brainstorm/magic-retune-gale-lock-cyclonius-pax-1220.md`; also `m10c-magic-recheck-after-static-1219`, `magic-remeasure-2v2-cyclonius-pax-1220`, `archon-magic-review-minors-1219`.
+6. Go-live of the spells: M11 in `docs/design/archon-magic.md`. There is NO separate M11 idea file; it lives in `ideas/done/archon-magic-resource.md` (M10c verdict NO GO: only pax breaks the 5.0 pp bar) and the retune idea `ideas/brainstorm/magic-retune-gale-lock-cyclonius-pax-1220.md`; also `m10c-magic-recheck-after-static-1219`, `magic-remeasure-2v2-cyclonius-pax-1220`, `archon-magic-review-minors-1219`.
 
 Ally heal ("heal an ally") is done: `ideas/done/support-bench-heal.md`.
 

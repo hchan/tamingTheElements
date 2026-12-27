@@ -28,9 +28,9 @@ describe('Arcade 2v2 tag team (WP-arcade-tag-view)', () => {
 
   it('builds two heroes a side; the AI partner comes from the seed and never repeats a picked race', () => {
     const s = arcadeSetup(duo, 7);
-    expect(s.p1).toEqual([{ character: 'sindarosa', xp: 0 }, { character: 'fiara', xp: 0 }]);
-    expect(s.p2[0]).toEqual({ character: 'lavax', xp: 0 });
-    expect(s.p2[1]).toEqual({ character: enemyPartner(duo, 7), xp: 0 });
+    expect(s.p1).toMatchObject([{ character: 'sindarosa', xp: 0 }, { character: 'fiara', xp: 0 }]);
+    expect(s.p2[0]).toMatchObject({ character: 'lavax', xp: 0 });
+    expect(s.p2[1]).toMatchObject({ character: enemyPartner(duo, 7), xp: 0 });
     const partners = new Set<string>();
     for (let seed = 0; seed < 40; seed++) {
       const p = enemyPartner(duo, seed);

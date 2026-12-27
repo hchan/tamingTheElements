@@ -1,9 +1,9 @@
 import type Phaser from 'phaser';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { POP_RECTS_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { ORB_RECTS_KEY, dropTextsBelowOrbs } from '../hud/orb-clear';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
-import { popFrame } from './hit-feel';
+import { popFrame, superNumberFrame } from './hit-feel';
 import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
 import type { Cursor, Num, Pop, Rect } from './shock-parts';
 
@@ -50,6 +50,22 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     const live = [...nums, ...pops].filter((n) => n.live);
     if (live.length > 0) dropTextsBelowOrbs(live, orbs, viewOfCamera(scene.cameras.main, camView), hudFrame(viewWidth(scene), frame, viewHeight(scene)));
   };
+  /** A new gold number that would sit within a digit of another gold one moves clear of it (and of the white pops). */
+  const spaceGold = (n: Num): void => {
+    /** A number's box from the spot it started at up to where it has risen to (`top`). */
+    const boxOf = (t: Phaser.GameObjects.Text, x: number, top: number, bottom: number): HudRect => ({ x: x - t.width / 2, y: top - t.height / 2, w: t.width, h: bottom - top + t.height });
+    const gold = nums.filter((m) => m !== n && m.live).map((m) => {
+      const y = m.y + (m.dy ?? 0);
+      return boxOf(m.text, m.x + (m.dx ?? 0), y - (superNumberFrame(m.age, m.reduced)?.rise ?? 0), y);
+    });
+    const cam = (scene as { cameras?: Phaser.Cameras.Scene2D.CameraManager }).cameras?.main;
+    if (gold.length === 0 || !cam) return;
+    const white = pops.filter((p) => p.live).map((p) => boxOf(p.text, p.x, popY(p), popY(p)));
+    const bounds = numberBounds(viewOfCamera(cam, camView), viewWidth(scene), viewHeight(scene));
+    const at = spaceNumber(n.x, n.y, n.text.width, n.text.height, gold, [...gold, ...white], bounds);
+    n.dx = at.x - n.x;
+    n.dy = at.y - n.y;
+  };
   const publish = (): void => {
     const registry = (scene as { registry?: Phaser.Data.DataManager }).registry;
     if (!registry) return;
@@ -75,7 +91,7 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
         publish();
         return 'merged';
       }
-      return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced) ? 'started' : 'none';
+      return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced, spaceGold) ? 'started' : 'none';
     },
     pop(x, y, amount, size) {
       if (mergePop(pops, x, y, amount, size)) return 'merged';

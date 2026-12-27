@@ -1,6 +1,6 @@
 // AI-knob override for the balance tools (`pnpm sim:match`, `pnpm balance:compare`): set TTE_AI_KNOBS to a comma list of
 // knob names (`assist`, `hyperChain`) to turn on dark Arcade AI knobs the tool's ScriptedAI leaves at their defaults, so a flag that
-// needs the AI to use it (yAssist: the AI must call the assist) can be measured. Absent or blank means no change
+// needs the AI to use it can be measured (`assist` ships on since SIM_VERSION 183, so naming it changes nothing). Absent or blank means no change
 // (outputs stay byte-identical). Parsed like tools/sim/sim-flag-override.ts.
 export const AI_KNOBS_ENV = 'TTE_AI_KNOBS';
 

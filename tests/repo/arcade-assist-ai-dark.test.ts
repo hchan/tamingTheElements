@@ -14,11 +14,12 @@ import { SIM_VERSION } from '@core/version';
 import { buildOutputs } from '../../tools/gen/record-golden';
 import { makeAgent } from '../../tools/sim/run-match';
 
-// The knob ships false; the knob-on case is covered by a getter mock (as arcade-hyper-chain.test.ts).
-const knob = vi.hoisted(() => ({ on: false }));
+// The knob ships true (live since SIM_VERSION 183); the knob-off identity is covered by a getter mock (as
+// arcade-hyper-chain.test.ts). The file keeps its S12 name because done ideas cite it.
+const knob = vi.hoisted(() => ({ forceOff: false }));
 vi.mock('@core/agents/scripted-ai/arcade-assist-call', async (orig) => {
   const m = await orig<typeof import('@core/agents/scripted-ai/arcade-assist-call')>();
-  return { ...m, get ARCADE_AI_ASSIST_ON() { return knob.on; } };
+  return { ...m, get ARCADE_AI_ASSIST_ON() { return knob.forceOff ? false : m.ARCADE_AI_ASSIST_ON; } };
 });
 
 const TICKS = 3000;
@@ -82,17 +83,17 @@ function hashes(yAssist: boolean, seed: number, team: number, aiLevel: number): 
   return out;
 }
 
-beforeEach(() => { knob.on = false; });
+beforeEach(() => { knob.forceOff = false; });
 
-describe('assist AI rules (S12, dark)', () => {
-  it('knob on: Normal and Hard call assists in a full 2v2 yAssist match, Easy never', () => {
-    knob.on = true;
+describe('assist AI rules (S12, live)', () => {
+  it('knob as shipped: Normal and Hard call assists in a full 2v2 yAssist match, Easy never', () => {
     expect(run(true, EASY).calls).toBe(0);
     expect(run(true, NORMAL).calls).toBeGreaterThan(0);
     expect(run(true, HARD).calls).toBeGreaterThan(0);
   }, 240_000);
 
-  it('knob as shipped: no command carries bit 17 and the streams equal the yAssist-off run', () => {
+  it('knob off: no command carries bit 17 and the streams equal the yAssist-off run', () => {
+    knob.forceOff = true;
     for (const lvl of [NORMAL, HARD]) {
       const on = run(true, lvl);
       expect(on.cmds.some((c) => (c & Cmd.assist) !== 0)).toBe(false);
@@ -101,7 +102,8 @@ describe('assist AI rules (S12, dark)', () => {
     }
   }, 240_000);
 
-  it(`knob as shipped: full-state hash every ${String(HASH_EVERY)} ticks equals the yAssist-off run on ${String(SEEDS.length)} seeds, 1v1 and 2v2`, () => {
+  it(`knob off: full-state hash every ${String(HASH_EVERY)} ticks equals the yAssist-off run on ${String(SEEDS.length)} seeds, 1v1 and 2v2`, () => {
+    knob.forceOff = true;
     for (const seed of SEEDS) {
       for (const team of [1, 2]) {
         const lvl = seed % 2 === 0 ? NORMAL : HARD;

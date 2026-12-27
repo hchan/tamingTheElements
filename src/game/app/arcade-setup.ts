@@ -80,13 +80,15 @@ export function arcadeSetup(pick: ArcadePick, seed: number, cc = false, assistOn
     pick.lifePm === undefined || pick.lifePm >= 1000 ? hero(character) : { ...hero(character), lifePm: pick.lifePm };
   const p1 = [lead(pick.player), ...[...(pick.partner ? [pick.partner] : []), ...(pick.partner && pick.partner2 ? [pick.partner2] : [])].map(hero)];
   const p2 = [pick.enemy, ...(pick.enemyBench ?? enemyPartners(pick, seed))].map(hero);
-  // Inert while assists are off: no `assist` key is set, so the setup (and its replay header) is byte-identical.
-  const withAssist = (r: Roster, v: readonly AssistVariant[]): Roster => (assistOn ? r.map((m, i) => ({ ...m, assist: v[i] ?? 0 })) : r);
-  const picks = assistOn ? assistPicks(pick, seed, p1.map((m) => m.character), p2.map((m) => m.character)) : { p1: [], p2: [] };
+  // A team fight only: 1v1 has no partner to call, and local two-player has no assist key for Player 2 (G is its Charge key), so
+  // neither gets the flag or an `assist` key and their setups (and replay headers) are byte-identical to the flag-off ones.
+  const on = assistOn && pick.local !== true && (p1.length > 1 || p2.length > 1);
+  const withAssist = (r: Roster, v: readonly AssistVariant[]): Roster => (on ? r.map((m, i) => ({ ...m, assist: v[i] ?? 0 })) : r);
+  const picks = on ? assistPicks(pick, seed, p1.map((m) => m.character), p2.map((m) => m.character)) : { p1: [], p2: [] };
   return {
     simVersion: SIM_VERSION,
     seed: seed >>> 0,
-    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}), ...(assistOn ? { yAssist: true } : {}) },
+    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(cc ? { withCrowdControl: true } : {}), ...(on ? { yAssist: true } : {}) },
     chapter: 1,
     difficulty: HANDICAP_DIFFICULTY[pick.handicap ?? 'even'],
     p1: withAssist(p1, picks.p1),
@@ -173,8 +175,6 @@ export interface ArcadeLaunchOptions {
   readonly cheats?: boolean;
   /** Crowd control on (`?ff=cc`, dev and test builds; sim flag withCrowdControl). */
   readonly cc?: boolean;
-  /** Sim flag yAssist on (`?ff=assist`, dev and test builds only), so the assist chip draws; ASSIST_ENABLED stays false. */
-  readonly assist?: boolean;
   /** Called once with the battle's render view (the touch buttons read their ready state from it). */
   readonly onView?: (view: RenderView) => void;
   /** Opt-in (vs-AI only): the AI gives up a hopeless deciding round, reported as a win without a replay. */
@@ -218,7 +218,7 @@ function leadLifePm(view: RenderView | undefined): number | undefined {
 
 /** Launch data for the Arena: keyboard (team 0) against the Arcade AI; the recorder keeps the Arcade flag in its header. */
 export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOptions): ArenaLaunch {
-  const setup = arcadeSetup(pick, seed, o.cc === true, o.assist === true ? true : ASSIST_ENABLED);
+  const setup = arcadeSetup(pick, seed, o.cc === true);
   const local = pick.local === true;
   const recorder = o.record ? new PlaytestRecorder(setup, o.cheats === true) : undefined;
   let view: RenderView | undefined;
