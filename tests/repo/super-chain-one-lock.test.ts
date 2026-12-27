@@ -30,4 +30,14 @@ describe('scripted locks', () => {
   it.fails('one lock of repeated Supers takes no more than 65 % of a life', () => {
     for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeLessThanOrEqual(65);
   });
+
+  // The same setups with the dark limit forced on; at go-live the it.fails above becomes this.
+  it('with the Super combo life limit on, one lock takes no more than 65 %, and one Super is unchanged', () => {
+    const simFlags = { zSuperComboCap: true };
+    for (const setup of [solo, soloEmber, chain]) {
+      expect(runLock({ ...setup, simFlags }).lockDamagePct).toBeLessThanOrEqual(65);
+      const single = { ...setup, meter: 1000 };
+      expect(runLock({ ...single, simFlags })).toEqual(runLock(single));
+    }
+  });
 });
