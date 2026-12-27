@@ -159,3 +159,32 @@ test.describe('Versus 2v2 at 1280x720', () => {
   });
 });
 
+// screens-at-common-sizes-1227. Long gate (desktop geometry, a few seconds).
+test.describe('Versus at common desktop sizes', () => {
+  const hidden = (page: Page): Promise<number> =>
+    page.evaluate<number>(`(() => { const e = document.querySelector('.pickScroll'); return e.scrollHeight - e.clientHeight; })()`);
+  const team = (page: Page, n: string): Promise<void> => page.getByRole('radio', { name: new RegExp(`^✓?${n} tag team$`) }).click();
+
+  test('1920x1080 has nothing to scroll to, so no More below pill', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto(`${START}&ff=arcade#arcade`);
+    for (const who of [/Computer$/, /Two players, same screen$/]) {
+      await page.getByRole('radio', { name: who }).click();
+      for (const n of ['2v2', '3v3']) {
+        await team(page, n);
+        await expect.poll(() => hidden(page)).toBeLessThanOrEqual(2);
+        await expect(page.locator('.pickScroll')).not.toHaveAttribute('data-more', '');
+      }
+    }
+  });
+
+  test('1366x768 shows the whole pad hint of a 2v2 above the bar', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${START}&ff=arcade#arcade`);
+    await team(page, '2v2');
+    const hint = await rectOf(page, '#arcadePadHint');
+    const region = await rectOf(page, '.pickScroll');
+    expect(need(hint).bottom).toBeLessThanOrEqual(need(region).bottom);
+  });
+});
+
