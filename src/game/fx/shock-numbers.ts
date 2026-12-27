@@ -3,6 +3,8 @@ import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { CHIP_RECTS_KEY, POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { ORB_RECTS_KEY, dropTextsBelowOrbs } from '../hud/orb-clear';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
+import { readDamageNumbers } from '../platform/damage-numbers-setting';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { popFrame, superNumberFrame } from './hit-feel';
 import { POP_CEIL_FLOOR } from './pop-lanes';
 import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
@@ -18,7 +20,7 @@ interface NumberPool {
   step(delta: number): boolean;
   /** A held sim under the super cut-in still shows the plain-pop fade. */
   holdFade(): void;
-  /** 'merged' into a young number, 'started' a new one, or 'none' when there was no slot. */
+  /** 'merged' into a young number, 'started' a new one, or 'none' when there was no slot or damage numbers are off. */
   superHit(x: number, y: number, amount: number, fraction: number, reduced: boolean): 'merged' | 'started' | 'none';
   pop(x: number, y: number, amount: number, size: number): 'merged' | 'started' | 'none';
   seek(ms: number): void;
@@ -29,6 +31,8 @@ interface NumberPool {
 }
 
 export function createNumberPool(scene: Phaser.Scene): NumberPool {
+  /** Settings "Show damage numbers", read once per fight (the pool is made with the fight's effects). */
+  const show = readDamageNumbers(safeLocalStorage());
   const nums: Num[] = [];
   const pops: Pop[] = [];
   const numCursor: Cursor = { next: 0 };
@@ -97,6 +101,7 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
       for (const p of pops) if (p.live) p.text.setAlpha((popFrame(p.age)?.alpha ?? 0) * popCutFade(p));
     },
     superHit(x, y, amount, fraction, reduced) {
+      if (!show) return 'none';
       if (mergeSuper(nums, x, y, amount, fraction)) {
         publish();
         return 'merged';
@@ -104,6 +109,7 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
       return startSuper(scene, nums, numCursor, x, y, amount, fraction, reduced, spaceGold) ? 'started' : 'none';
     },
     pop(x, y, amount, size) {
+      if (!show) return 'none';
       if (mergePop(pops, x, y, amount, size)) return 'merged';
       return startPop(scene, pops, popCursor, x, y, amount, size) ? 'started' : 'none';
     },
