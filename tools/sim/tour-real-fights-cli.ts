@@ -1,5 +1,5 @@
 // Plays World Tour (and its Challenges fights) with computer players and prints one row per stage and player kind.
-// Run: `pnpm exec tsx --tsconfig tsconfig.app.json tools/sim/tour-real-fights-cli.ts [seeds=4] [tour|challenges] [out.json]`,
+// Run: `pnpm exec tsx --tsconfig tsconfig.app.json tools/sim/tour-real-fights-cli.ts [seeds=4] [tour|challenges|survival] [out.json]`,
 // with optional `--players=idle,masher,easy,hard` and, tour only, `--stages=2,3` to run a part of it and `--curve=easy,...`
 // (nine of `easy|normal|hard[+up|+foeup]`) to try another difficulty curve without editing the model.
 import { writeFileSync } from 'node:fs';
@@ -21,14 +21,14 @@ const { PLAYERS, TEAMS, playFight, playStage, runFor, stageLife } = await import
 const { dailyDate, parseCurve, summarizeFights } = await import('./tour-real-fights-stats');
 
 const usage = (why: string): never => {
-  console.error(`usage: tour-real-fights-cli [seeds=4] [tour|challenges] [out.json] [--players=a,b] [--stages=2,3] [--curve=...]; ${why}`);
+  console.error(`usage: tour-real-fights-cli [seeds=4] [tour|challenges|survival] [out.json] [--players=a,b] [--stages=2,3] [--curve=...]; ${why}`);
   process.exit(2);
 };
 const argv = process.argv.slice(2);
 const flags = argv.filter((a) => a.startsWith('--'));
 const [seedArg, what = 'tour', out, ...extra] = argv.filter((a) => !a.startsWith('--'));
 const seeds = parseIntArg(seedArg, 'seeds', { min: 1, fallback: 4, fail: usage });
-if (what !== 'tour' && what !== 'challenges') usage(`unknown mode "${what}"`);
+if (what !== 'tour' && what !== 'challenges' && what !== 'survival') usage(`unknown mode "${what}"`);
 if (extra.length > 0) usage(`unexpected extra argument "${String(extra[0])}"`);
 let players: readonly PlayerKind[] = PLAYERS;
 let stages: readonly number[] | undefined;
@@ -115,4 +115,12 @@ function challenges(seeds: number): void {
   }
 }
 
-(what === 'tour' ? tour : challenges)(seeds);
+/** Survival alone, over more seeds than the one `challenges` plays. */
+function survivalOnly(seeds: number): void {
+  for (const player of attacking) {
+    survival(player, seeds);
+    save();
+  }
+}
+
+({ tour, challenges, survival: survivalOnly })[what as 'tour' | 'challenges' | 'survival'](seeds);

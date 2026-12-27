@@ -1,0 +1,89 @@
+// Compares two `tour-real-fights-cli` result files (the same fights on two commits), one row per player and Tour stage, or per
+// player for Survival. Read-only. Run: `pnpm exec tsx tools/sim/tour-real-fights-compare.ts before.json after.json` (each may be a comma-separated list of parts).
+// The 95 % range of a win-rate difference is a bootstrap over teams (Survival: over runs), since fights of one team are alike.
+import { readFileSync } from 'node:fs';
+
+interface Row {
+  readonly mode: string;
+  readonly player: string;
+  readonly stage?: number;
+  readonly team?: number;
+  readonly lead?: string;
+  readonly seed: number;
+  readonly round?: number;
+  readonly outcome: string;
+  readonly ticks: number;
+  readonly rounds: number;
+  readonly timeOvers: number;
+  readonly quietTicks: number;
+}
+
+const load = (files: string): Row[] => files.split(',').flatMap((file) => JSON.parse(readFileSync(file, 'utf8')) as Row[]);
+const [beforeFile, afterFile] = process.argv.slice(2);
+if (beforeFile === undefined || afterFile === undefined) {
+  console.error('usage: tour-real-fights-compare before.json after.json');
+  process.exit(2);
+}
+const before = load(beforeFile);
+const after = load(afterFile);
+
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+const median = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+const sec = (ticks: number): string => String(Math.round(ticks / 50));
+
+/** 2.5 and 97.5 % points of the mean of `diffs` (one value per cluster), 4000 resamples with a fixed generator. */
+function range(diffs: readonly number[]): [number, number] {
+  let s = 1;
+  const rand = (): number => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const means = Array.from({ length: 4000 }, () => sum(diffs.map(() => diffs[Math.floor(rand() * diffs.length)] ?? 0)) / diffs.length).sort((a, b) => a - b);
+  return [means[100] ?? 0, means[3899] ?? 0];
+}
+
+const shape = (rows: readonly Row[]): string => {
+  const over = rows.filter((r) => r.timeOvers > 0).length;
+  const bad = `${String(rows.filter((r) => r.outcome === 'draw').length)}/${String(rows.filter((r) => r.outcome === 'stuck').length)}`;
+  return `sec med=${sec(median(rows.map((r) => r.ticks)))} max=${sec(Math.max(...rows.map((r) => r.ticks)))} timeOverPerRound=${(sum(rows.map((r) => r.timeOvers)) / Math.max(1, sum(rows.map((r) => r.rounds)))).toFixed(2)} fightsWithTimeOver=${String(over)} draw/stuck=${bad} quietMax=${sec(Math.max(...rows.map((r) => r.quietTicks)))}`;
+};
+
+function tourTable(): void {
+  const keys = [...new Set(after.filter((r) => r.mode === 'tour').map((r) => `${r.player} ${String(r.stage)}`))];
+  for (const key of keys) {
+    const pick = (rows: readonly Row[]): Row[] => rows.filter((r) => r.mode === 'tour' && `${r.player} ${String(r.stage)}` === key);
+    const a = pick(before);
+    const b = pick(after);
+    if (a.length === 0) {
+      console.log(`${key} | after only n=${String(b.length)} win=${String(b.filter((r) => r.outcome === 'win').length)} | ${shape(b)}`);
+      continue;
+    }
+    const won = (rows: readonly Row[], team: number): number => rows.filter((r) => r.team === team && r.outcome === 'win').length / Math.max(1, rows.filter((r) => r.team === team).length);
+    const teams = [...new Set(b.map((r) => r.team ?? 0))];
+    const [lo, hi] = range(teams.map((t) => won(b, t) - won(a, t)));
+    console.log(`${key} | win ${String(a.filter((r) => r.outcome === 'win').length)}/${String(a.length)} -> ${String(b.filter((r) => r.outcome === 'win').length)}/${String(b.length)} diff95=[${(100 * lo).toFixed(0)},${(100 * hi).toFixed(0)}]pt\n    before ${shape(a)}\n    after  ${shape(b)}`);
+  }
+}
+
+function survivalTable(): void {
+  const players = [...new Set(after.filter((r) => r.mode === 'survival').map((r) => r.player))];
+  for (const player of players) {
+    const runs = (rows: readonly Row[]): Map<string, number> => {
+      const out = new Map<string, number>();
+      for (const r of rows.filter((x) => x.mode === 'survival' && x.player === player)) {
+        const run = `${String(r.lead)} ${String(r.seed)}`;
+        out.set(run, (out.get(run) ?? 0) + (r.outcome === 'win' ? 1 : 0));
+      }
+      return out;
+    };
+    const a = runs(before);
+    const b = runs(after);
+    const line = (m: Map<string, number>): string => {
+      const w = [...m.values()].sort((x, y) => x - y);
+      return `runs=${String(w.length)} wins mean=${(sum(w) / w.length).toFixed(1)} q1=${String(w[w.length >> 2])} med=${String(median(w))} q3=${String(w[(3 * w.length) >> 2])} min=${String(w[0])} max=${String(w[w.length - 1])} at40=${String(w.filter((x) => x >= 40).length)}`;
+    };
+    const [lo, hi] = range([...b.keys()].map((k) => (b.get(k) ?? 0) - (a.get(k) ?? 0)));
+    const fights = (rows: readonly Row[]): Row[] => rows.filter((x) => x.mode === 'survival' && x.player === player);
+    console.log(`survival ${player} | meanDiff95=[${lo.toFixed(1)},${hi.toFixed(1)}] wins\n    before ${line(a)} | ${shape(fights(before))}\n    after  ${line(b)} | ${shape(fights(after))}`);
+  }
+}
+
+tourTable();
+survivalTable();
