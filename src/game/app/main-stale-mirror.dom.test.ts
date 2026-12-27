@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A full localStorage keeps the mirror behind (IndexedDB holds the truth): the start-up catches up with the store.
 
-const h = vi.hoisted(() => ({ stored: undefined as unknown }));
+const h = vi.hoisted((): { stored: unknown } => ({ stored: undefined }));
 vi.mock('@ui/router', async (orig) => ({ ...(await orig<typeof import('@ui/router')>()), startRouter: vi.fn() }));
 vi.mock('@ui/styles/main.css', () => ({}));
 vi.mock('../platform/storage/create-save-store', () => ({
