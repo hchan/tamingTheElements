@@ -20,8 +20,8 @@ function camel(errName: string): string {
     .replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
-/** Client ERR_* with no core ErrorCode member yet (core stops at 0x000c; chat and rematch codes are client-only copies). */
-const CLIENT_ONLY_ERRORS = ['ERR_CHAT_LIMIT', 'ERR_CHAT_UNDELIVERED', 'ERR_NO_REMATCH'];
+/** Client ERR_* with no core ErrorCode member yet (the chat codes are client-only copies). */
+const CLIENT_ONLY_ERRORS = ['ERR_CHAT_LIMIT', 'ERR_CHAT_UNDELIVERED'];
 
 describe('client wire constants match src/core/relay', () => {
   it('every client FrameType key equals the core value', () => {
@@ -55,10 +55,8 @@ describe('client wire constants match src/core/relay', () => {
       expect(clientNames.has(member), `client copy of ErrorCode.${member}`).toBe(true);
   });
 
-  it('lobby frame types 0x24-0x27 collide with no core FrameType', () => {
-    const lobby = [LOBBY_LIST_TYPE, LOBBY_ROWS_TYPE, ROOM_OPEN_TYPE, ROOM_LEAVE_TYPE];
-    expect(lobby).toEqual([0x24, 0x25, 0x26, 0x27]);
-    const coreValues = new Set<number>(Object.values(CoreFrameType));
-    for (const t of lobby) expect(coreValues.has(t), `0x${t.toString(16)}`).toBe(false);
+  it('lobby frame types equal the core FrameType values', () => {
+    const { lobbyList, lobbyRows, roomOpen, roomLeave } = CoreFrameType;
+    expect([LOBBY_LIST_TYPE, LOBBY_ROWS_TYPE, ROOM_OPEN_TYPE, ROOM_LEAVE_TYPE]).toEqual([lobbyList, lobbyRows, roomOpen, roomLeave]);
   });
 });
