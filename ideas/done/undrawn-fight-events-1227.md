@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 class: visual
@@ -82,3 +82,9 @@ List every live thing the fight rules put on the field or announce (entities, ha
 ## Limits of the coverage test
 
 It proves that something the fight loads reads the event, entity kind or read-out member, and that each `mount*` function of the fight folders is called. It cannot prove the drawing looks right, and a member with a common name can be matched by an unrelated reader.
+
+## Outcome
+
+Done 2026-12-27. The main gap (super damage areas never drawn) and the team-blind hyper chain counter are fixed; `tests/repo/presentation-coverage.test.ts` fails on a new live event or entity kind with neither a presentation nor an exemption. `src/game/fx/super-area.test.ts` pins the drawn boxes to the sim's and that the fight's defence view paints them. The two "Left" rows above stay open with their reasons.
+
+Pictures, taken on the PC (local, not committed): `.scratch/shots/super-area-fiara-before.png` and `.scratch/shots/super-area-fiara-after.png`, with the same pair for cyclonius, rokcore and curomo. "Before" is this build with the new layer pushed behind the backdrop.
