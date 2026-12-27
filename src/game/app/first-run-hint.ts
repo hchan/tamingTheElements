@@ -86,8 +86,11 @@ export function firstRunPickArgs(player: string, partner?: string, partner2?: st
 }
 
 /** One short line for a short desktop window (QA r31): the keys that matter in the first seconds; Help, Controls has the rest. */
-export function firstRunShortLine(b: Bindings, snag = true, partner = true, names?: readonly [string, string]): string {
-  const parts = [`${names?.[0] ?? 'Attack'} ${key(b, 'slot1')}`, `${names?.[1] ?? 'Second attack'} ${key(b, 'slot2')}`, ...(snag ? [`Snag ${key(b, 'capture')}`] : []), `Dash ${key(b, 'dash')}`, `Guard ${key(b, 'guard')} (hold)`, `Super ${key(b, 'super')}`, ...(partner ? [`Tag ${key(b, 'slot3')}`] : [])];
+export function firstRunShortLine(b: Bindings, snag = true, partner = true, names?: readonly [string, string], snagSlot?: number): string {
+  // When one of the two attack boxes is Snag it is named once, with both of its keys, never "Snag 1 ... Snag C".
+  const own = snag ? snagSlot : undefined;
+  const attack = (i: 0 | 1, a: GameAction, fallback: string): string => (own === i ? `Snag ${key(b, 'capture')} or ${key(b, a)}` : `${names?.[i] ?? fallback} ${key(b, a)}`);
+  const parts = [attack(0, 'slot1', 'Attack'), attack(1, 'slot2', 'Second attack'), ...(snag && own === undefined ? [`Snag ${key(b, 'capture')}`] : []), `Dash ${key(b, 'dash')}`, `Guard ${key(b, 'guard')} (hold)`, `Super ${key(b, 'super')}`, ...(partner ? [`Tag ${key(b, 'slot3')}`] : [])];
   return `Move ${moveKeys(b)}. ${parts.join(', ')}.`;
 }
 
@@ -237,7 +240,7 @@ function buildCard(bindings: Bindings, snag: boolean, snagSlot: number | undefin
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
   const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
   // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
-  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(bindings, snag, partner, names)));
+  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(bindings, snag, partner, names, snagSlot)));
   else for (const line of firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
   if (!short) card.append(el('p', 'firstRunMore', 'Every key is listed under Help, Controls.'));
   const done = el('button', 'firstRunDone', 'Got it');
