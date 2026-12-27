@@ -48,6 +48,7 @@ import { mountArenaInput } from './arena-input';
 import type { ActionBarView } from '../hud/action-bar-view';
 import type { Backdrop } from '../views/backdrop';
 import type { StageAmbient } from '../fx/stage-ambient-view';
+import { assistStageView } from '../views/assist-stage';
 import { CLASSIC_SPRITE_SCALE, CharacterView, setBrightFloor, setFloorElement } from '../views/character-view';
 import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
@@ -85,6 +86,7 @@ export class Arena extends Phaser.Scene {
   private launch: ArenaLaunch | undefined;
   private world: SimWorld | undefined;
   private view: RenderView | undefined;
+  private stageView: RenderView | undefined;
   private driver: FixedStepDriver | undefined;
   private pool: EntityViewPool<CharacterView> | undefined;
   private projPool: EntityViewPool<ProjectileView> | undefined;
@@ -175,6 +177,8 @@ export class Arena extends Phaser.Scene {
     this.world = world;
     const view = createRenderView(world);
     this.view = view;
+    const stageView = assistStageView(view, () => assistView(world.state)); // the fighter bodies also show a called partner
+    this.stageView = stageView;
     this.draw.holdLerp.reset();
     const net = this.launch?.net;
     const rollbackWindow = getUiFlags(window.location.search).lockstep ? 0 : ROLLBACK_WINDOW;
@@ -219,7 +223,7 @@ export class Arena extends Phaser.Scene {
     this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
-      scene: this, view, hud, pool, projPool, seed: setup.seed,
+      scene: this, view, stageView, hud, pool, projPool, seed: setup.seed,
       viewCurrent: () => this.view === view,
       hudCurrent: () => this.arcadeHud === hud,
       say: (a) => { this.announcer?.say(a); },
@@ -318,7 +322,7 @@ export class Arena extends Phaser.Scene {
       rounds: () => this.rounds,
       clicks: () => this.clicks,
       advance: (cmds) => { this.advance(cmds); },
-      drawFrame: (alpha) => { this.draw.drawSweepFrame(view, alpha); },
+      drawFrame: (alpha) => { this.draw.drawSweepFrame(this.stageView ?? view, alpha); },
       setFxAges: (on) => { this.fxAges = on; },
       cheat: (c) => { this.arenaCheat(c); },
     });
@@ -434,7 +438,7 @@ export class Arena extends Phaser.Scene {
     setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
     this.motion?.advance(view.tick);
     pool.begin();
-    view.forEachCharacter(this.draw.drawCharacter);
+    (this.stageView ?? view).forEachCharacter(this.draw.drawCharacter);
     pool.end();
     projPool.begin();
     view.forEachProjectile(this.draw.drawProjectile);
@@ -480,6 +484,7 @@ export class Arena extends Phaser.Scene {
     this.pauseDialog = undefined;
     this.announcer = undefined;
     this.view = undefined;
+    this.stageView = undefined;
     this.world = undefined;
   }
 }
