@@ -17,7 +17,7 @@ Next slices (each owned by the builder of the file touched):
 - Slices 5b to 5g (row writers, knownRed marking, single pusher, shadow mode) are built, see the progress lines below.
 
 - Progress 2026-11-30 (slice 5g): writers and knownRed marking were already built (evidence-writers test); `pushToMain` is already the single pusher for the 02:00 job and the fix loop. Added shadow mode: when `evidencePath` is set the pusher prints `evidence (shadow): would allow/refuse ...` before the push and never blocks (tests/repo/pusher-shadow-evidence.test.ts).
-- DECLINED slice 5h binding verdict gate (2026-12-27, see Outcome). State on 2026-12-10, not yet evidenced: `corepack pnpm exec tsx tools/ci/evidence-shadow-scan.ts` printed `No would-refuse lines` (2026-12-10, read-only, exit 0): no night with a would-refuse line, so no false shadow refusal. Caveat measured the same run: the shadow ledger (`evidence-shadow.jsonl`) has 0 rows (file absent) and the nightly collect log (312 lines) has 0 `evidence (shadow)` lines, so the clean result is vacuous and does not meet the gate; the first bound night is the real test. Opt-in `bindEvidence` exists (done/pusher-evidence-binding-opt-in.md, tools/ci/pusher.ts:178).
+- OPEN slice 5h binding verdict gate: not yet evidenced (2026-12-10): `corepack pnpm exec tsx tools/ci/evidence-shadow-scan.ts` printed `No would-refuse lines` (2026-12-10, read-only, exit 0): no night with a would-refuse line, so no false shadow refusal. Caveat measured the same run: the shadow ledger (`evidence-shadow.jsonl`) has 0 rows (file absent) and the nightly collect log (312 lines) has 0 `evidence (shadow)` lines, so the clean result is vacuous and does not meet the gate; the first bound night is the real test. Opt-in `bindEvidence` exists (done/pusher-evidence-binding-opt-in.md, tools/ci/pusher.ts:178).
 - DONE slice (caller wiring, closed 2026-12-17): `push-main.ts`, `nightly-fix-land.ts` and `nightly-push.ts` all pass `bindEvidence` behind `TTE_BIND_EVIDENCE=1` (opt-in, default off).
 - DONE slice 5h-prune 2026-12-09: pure `pruneEvidence(rows, nowIso, keepDays = 30)` in tools/ci/evidence.ts (keeps newest row per check, unreadable dates kept, order preserved; no I/O, no caller; tests/repo/evidence-prune.test.ts). Binding verdict gate not yet evidenced (see slice 5h above).
 
@@ -38,13 +38,13 @@ Next slices (each owned by the builder of the file touched):
 
 - Progress 2026-12-23 (audit, brainstorm-stale-progress-1223): stale claim: "OPEN slice (caller wiring): only nightly-push.ts remains" was already closed by the 2026-12-17 line below it (nightly-push.ts passes `bindEvidence`). All three callers now bind behind `TTE_BIND_EVIDENCE=1` (opt-in, default off). Real next slice: only 5h, a bound night: run a night with `TTE_BIND_EVIDENCE=1`, confirm no false refusal in `evidence-shadow-scan`, then decide the default. Process/owner-gated, no code slice open.
 
-## Outcome
+## Triage 2026-12-27 (recommend closing, not moved yet)
 
-Declined on 2026-12-27 for the one step left, making the evidence binding the default. This is internal tooling, so a player loses nothing.
+Recommendation: decline the one step left, making the evidence binding the default. This is internal tooling, so a player loses nothing.
 
 - Live: the evidence ledger (`tools/ci/evidence.ts`), the row writers (gate, nightly, PC gate), known-red marking (`tools/ci/evidence-known-red.ts`), pruning, the single pusher (`tools/ci/pusher.ts`), shadow mode, and opt-in binding with `TTE_BIND_EVIDENCE=1` in `push-main.ts`, `nightly-push.ts` and `nightly-fix-land.ts`.
 - Measured 2026-12-27: `tools/ci/evidence-shadow-scan.ts` printed "4 night(s) with refusals, 0 false refusal night(s)", so the older "no rows yet" caveat is out of date.
 - Not done: binding is off by default and no night is recorded as run with it on.
 - Why not now: turning on a new push blocker four days before the year-end deadline risks stopping the nightly push, for no player benefit.
-- The branch `worktree-agent-a2edfe70fd935592c` holds no work for this idea (it is [e2e-ledger-per-spec-files-1224](../done/e2e-ledger-per-spec-files-1224.md)); it was not merged, moved or deleted.
-- Not moved to done yet: `tests/repo/pool-next-unmoved-sweep.test.ts` pins this file in an open folder, and this docs-only triage may not edit tests. Whoever moves it must drop that test in the same commit.
+- The branch `worktree-agent-a2edfe70fd935592c` holds no work for this idea (it holds unmerged work for `e2e-ledger-per-spec-files-1224`, commits 674d5cbbe and 276aa4ec6); it was not merged, moved or deleted.
+- Why it is still here: `tests/repo/pool-next-unmoved-sweep.test.ts` pins this file in an open folder with an open slice, and this docs-only triage may not edit tests. To close it: delete that test, drop the open-slice bullet, add an Outcome and run `idea:move`.
