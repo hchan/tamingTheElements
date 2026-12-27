@@ -23,6 +23,7 @@ function fake() {
   return { scene, fx, cam, emit: (e: string): void => handlers.get(e)?.forEach((f) => { f(); }) };
 }
 
+// The fake emits what a real Phaser scene emits around a draw: 'prerender', then 'render' (there is no scene 'postrender').
 describe('mountShakeScroll', () => {
   it('disables the matrix hook and shakes the scroll by whole pixels for the render only', () => {
     const { scene, fx, cam, emit } = fake();
@@ -31,7 +32,7 @@ describe('mountShakeScroll', () => {
     emit('prerender');
     expect(cam.scrollX).toBe(97);
     expect(cam.scrollY).toBe(52);
-    emit('postrender');
+    emit('render');
     expect(cam.scrollX).toBe(100);
     expect(cam.scrollY).toBe(50);
   });
@@ -41,7 +42,7 @@ describe('mountShakeScroll', () => {
     fx.isRunning = false;
     mountShakeScroll(scene);
     emit('prerender');
-    emit('postrender');
+    emit('render');
     expect(cam.scrollX).toBe(100);
     expect(cam.scrollY).toBe(50);
   });
@@ -51,11 +52,11 @@ describe('mountShakeScroll', () => {
     mountShakeScroll(scene);
     expect(readHitFx(scene)).toMatchObject({ shakeX: 0, shakeY: 0 });
     emit('prerender');
-    emit('postrender');
+    emit('render');
     expect(readHitFx(scene)).toMatchObject({ shakeX: 3, shakeY: -2 });
     fx.isRunning = false;
     emit('prerender');
-    emit('postrender');
+    emit('render');
     expect(readHitFx(scene)).toMatchObject({ shakeX: 0, shakeY: 0 });
   });
 });
@@ -73,7 +74,7 @@ describe('mountShakeScroll cleanup', () => {
       mountShakeScroll({ cameras: { main: cam }, events: ev } as unknown as Phaser.Scene);
       expect(l.get('prerender')).toHaveLength(1);
       for (const x of [...(l.get(event) ?? [])]) x.fn();
-      for (const e of ['prerender', 'postrender', 'shutdown', 'destroy']) expect(l.get(e) ?? [], e).toHaveLength(0);
+      for (const e of ['prerender', 'render', 'shutdown', 'destroy']) expect(l.get(e) ?? [], e).toHaveLength(0);
     });
   }
 });
