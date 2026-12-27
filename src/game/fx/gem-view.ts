@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { GEM_STRIDE, GEM_TEAM_BASE, GEMS_LENGTH, GemF, GEM_WORLD_BASE, GemW, type RenderView, type SimEvent } from '@core/index';
 import { gemElementOfStage, gemTakenView } from '../hud/gem-taken-view';
+import { GEM_RADIUS, GEM_SPOTS_KEY } from './gem-boxes';
 import { burstLife, gemBurst, shardOutline, type BurstKind } from './gem-burst';
 import { giantRingSpots, type GiantRingFighter, type GiantRingSpot } from './gem-giant-ring-view';
 import { drawGem, type GemElement } from './gem-shapes';
@@ -16,8 +17,6 @@ const DEPTH = -0.3;
 export const BURST_DEPTH = 5;
 export const BURST_VIEW_SCALE = 3;
 const BURST_MIN_ALPHA = 0.85;
-/** Readable radius, larger than half the sim's 40 px pickup box (data/gems.ts GEM_BOX_PX, not exported from the core index). */
-const GEM_RADIUS = 32;
 
 interface GemSpot {
   readonly x: number;
@@ -97,6 +96,7 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
     g.clear();
     bg.clear();
     const element = gemElementOfStage(stage);
+    arena.registry.set(GEM_SPOTS_KEY, element ? spots : []);
     if (element) for (const s of spots) drawGem(g, element, s.x, s.y, GEM_RADIUS, view.tick, reduced);
     for (const r of rings) {
       g.lineStyle(3, r.color, r.alpha);
@@ -120,6 +120,7 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
   const off = (): void => {
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     states.delete(arena);
+    arena.registry.set(GEM_SPOTS_KEY, []);
     g?.destroy();
     bg?.destroy();
     g = undefined;
