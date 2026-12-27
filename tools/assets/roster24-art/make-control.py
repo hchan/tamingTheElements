@@ -3,7 +3,7 @@
 
 White 4 px lines on black. One head, facing right, legs apart, tail and wings clear of the body, no ground
 line, at least 6% margin on every side. Canvas sizes are native SDXL buckets (aspect follows
-ideas/brainstorm/hero-silhouette-proportions.md). Shapes are in unit coordinates (0..1 of the canvas).
+ideas/done/hero-silhouette-proportions.md). Shapes are in unit coordinates (0..1 of the canvas).
 
   python3 make-control.py OUTDIR [hero ...]       writes OUTDIR/<hero>_control.png
   python3 make-control.py --list                  hero, size

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -38,3 +38,12 @@ Follow-up slices (these are slices of this idea; each gets its own file when tak
 - DONE slice A (merge 1c35680da; shipped in `src/ui/screens/hero-panel.ts`, `hero-panel.dom.test.ts`; progress 2026-12-08: verified, dom test green) (was: sim no, ready brief): "Quirks" line in the hero panel. Goal: show the existing per-hero quirks (Fire Blast falloff, super drain share, slow sources) as a one-line chip row so players learn them. Files: `src/ui/` hero-panel module and its dom test only (read `FIRE_BLAST_FALLOFF` and `ARCADE_SUPERS` through `@core/menu-index`; if a needed export is missing, stop and file an idea, since `src/core` is off limits). Tests: dom project test asserting the chip row for fiara (falloff) and wispera (drain), and none for a hero with no quirk. Acceptance: `pnpm gate:fast`, `pnpm exec vitest run --project dom`, a real-game screenshot of the panel; never show the words Classic, Arcade, ruleset or Capture.
 - PARTIAL slice B, Siren stand-still: the switched-off half shipped ([siren-still-cast-dark](../done/siren-still-cast-dark.md): `STILL_CAST_ENABLED = false`, `stillCastTicks` on Fire Blast, `isStillCast`). Go-live is not planned this year.
 - PARTIAL slice C, falloff and abort: the switched-off halves shipped ([projectile-falloff-table-dark](../done/projectile-falloff-table-dark.md): `PROJECTILE_FALLOFF_ENABLED = false`; [firebird-cast-abort-dark](../done/firebird-cast-abort-dark.md) and [firebird-abort-shots-dark-1223](../done/firebird-abort-shots-dark-1223.md): `CAST_ABORT_ENABLED = false`, melee wind-ups and just-fired shots, a fresh Guard press required since 0e69e1a01). The faded-shot view is done (`falloffAlphaPm` in `src/core/sim/view.ts`). The abort measurement is the next step above; falloff go-live is not planned this year.
+
+## Outcome
+
+Declined on 2026-12-27. The part of this idea that reaches a player is shipped; the rest is not planned.
+
+- Live: the Firebird abort, as the Guard feint (`CAST_ABORT_ENABLED = true` in `src/core/sim/systems/arcade/cast-abort.ts`, SIM_VERSION 182, [cast-abort-golive-1225](../done/cast-abort-golive-1225.md)); the "Quirks" line in the hero panel (merge 1c35680da, `src/ui/screens/hero-panel.ts`, `hero-panel.dom.test.ts`); Fire Blast distance falloff.
+- Built but switched off and never measured: the Siren stand-still cast (`STILL_CAST_ENABLED = false`) and the wider Kraken projectile falloff (`PROJECTILE_FALLOFF_ENABLED = false`), both in `src/core/sim/arcade-numbers.ts`.
+- Never built: the Chimera melee/ranged switch and the Gorgon speed transfer.
+- What a player loses: four Archon-style hero quirks. No screen was found that promises them. Each would be sim work with a SIM_VERSION bump and new goldens and baselines.
