@@ -53,19 +53,17 @@
 .heading.montage-step-intro {
   letter-spacing: 0.08em;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .heading.montage-step-backdrop {
-    animation: montageFade 600ms ease-out both;
-  }
-  .heading.montage-step-reveal {
-    animation: montageSlideL 450ms ease-out both;
-  }
-  .heading.montage-step-reveal[data-montage-side='right'] {
-    animation-name: montageSlideR;
-  }
-  .heading.montage-step-intro {
-    animation: montageFade 900ms ease-out both;
-  }
+.heading.montage-step-backdrop {
+  animation: montageFade 600ms ease-out both;
+}
+.heading.montage-step-reveal {
+  animation: montageSlideL 450ms ease-out both;
+}
+.heading.montage-step-reveal[data-montage-side='right'] {
+  animation-name: montageSlideR;
+}
+.heading.montage-step-intro {
+  animation: montageFade 900ms ease-out both;
 }
 @keyframes montageFade {
   from {

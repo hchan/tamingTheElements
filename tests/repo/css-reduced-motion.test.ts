@@ -11,13 +11,8 @@ import { repoRoot } from './helpers/repo-root';
  */
 const DIRS = ['src/ui/styles', 'public/assets/css'];
 
-/** file -> system queries it still holds. Shrink only. */
-const LEFT: Readonly<Record<string, number>> = {
-  'src/ui/styles/vs-montage.css': 1, // match-end step fades; tests/repo/vs-montage-css.test.ts pins the query
-  'src/ui/styles/online-chat.css': 1, // 0.12 s button colour fade
-  'src/ui/styles/team-stack.css': 1, // 0.15 s row colour fade
-  'src/ui/styles/main/10-help-first-run.css': 1, // fade on the first-run hint
-};
+/** file -> system queries it still holds. Empty: add none. */
+const LEFT: Readonly<Record<string, number>> = {};
 
 export function motionQueries(css: string): number {
   return css.match(/@media[^{]*prefers-reduced-motion/g)?.length ?? 0;
