@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { START, characters, collectErrors } from './parity/helpers';
-import { waitForArena } from './support/wait';
+import { frames, waitForArena } from './support/wait';
 
 // Local two-player Arcade Versus: the picker's "Two players, same screen" option, Player 1 on the usual keys and Player 2 on
 // I J K L / U / O / Y / N / B (src/game/input/local-two.ts). Both fighters are driven by real key presses (the arena reads the
@@ -196,25 +196,31 @@ async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> 
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(TO_LATE_WINDOW)});
     a.place(${String(p1)}, 400, 360, 0); a.place(${String(p2)}, 800, 360, 4); a.setMeter(0, 3000); a.setMeter(1, 3000); })()`);
   const captions = (): Promise<number> => page.evaluate<number>("window.__TTE__.arena.hudTextSizes().filter((t) => t.text === 'HOLD SUPER').length");
-  await expect.poll(captions, { message: 'both players are told to hold' }).toBe(2);
+  // Every probe below changes only when a frame is drawn, and the HUD scene updates before the Arena, so the caption needs two.
+  // A frame can take seconds on a loaded PC: wait for drawn frames, not a wall clock.
+  await frames(page);
+  expect(await captions(), 'both players are told to hold').toBe(2);
   await frameAfter(page, '1-window-open');
   const foe = await at(p2);
 
   await page.keyboard.down('KeyX');
   await stepLive(15);
-  await expect.poll(() => holdsDrawn(page), { message: 'half a hold fills half the Player 1 box' }).toEqual([0.5, null]);
+  await frames(page);
+  expect(await holdsDrawn(page), 'half a hold fills half the Player 1 box').toEqual([0.5, null]);
   await frameAfter(page, '2-mid-hold');
   await page.keyboard.up('KeyX');
   const early = await frameAfter(page, '3-early-release', 'window.__TTE__.arena.stepLive(2)');
   expect.soft(early.line, 'the release says why, and whose it was').toBe('Player 1: Hold Super');
   await expectClearOfPlayer2(page, early.texts, 'Player 1 early release');
-  await expect.poll(() => holdsDrawn(page), { message: 'the fill goes with the release' }).toEqual([null, null]);
+  await frames(page);
+  expect(await holdsDrawn(page), 'the fill goes with the release').toEqual([null, null]);
   expect(await meter(), 'the early release keeps the meter').toBe(3000);
   expect((await at(p2)).hp, 'and casts nothing').toBe(foe.hp);
 
   await page.keyboard.down('KeyB');
   await stepLive(15);
-  await expect.poll(() => holdsDrawn(page), { message: "Player 2's small box fills too" }).toEqual([null, 0.5]);
+  await frames(page);
+  expect(await holdsDrawn(page), "Player 2's small box fills too").toEqual([null, 0.5]);
   await frameAfter(page, '4-player-2-mid-hold');
   await page.keyboard.up('KeyB');
   const early2 = await frameAfter(page, '4b-player-2-early-release', 'window.__TTE__.arena.stepLive(2)');
@@ -223,18 +229,21 @@ async function lateSuperHold(page: Page, p1: number, p2: number): Promise<void> 
 
   await page.keyboard.down('KeyX');
   await stepLive(30);
-  await expect.poll(() => holdsDrawn(page), { message: 'a full box, not yet cast' }).toEqual([1, null]);
+  await frames(page);
+  expect(await holdsDrawn(page), 'a full box, not yet cast').toEqual([1, null]);
   expect(await meter()).toBe(3000);
   await frameAfter(page, '5-full-hold');
   await stepLive(1);
   await page.keyboard.up('KeyX');
   // The probe's meter is the HUD's, redrawn once a frame: read straight after a step it can still be the old one.
-  await expect.poll(meter, { message: 'the 31st held tick casts and spends the meter' }).toBe(0);
+  await frames(page);
+  expect(await meter(), 'the 31st held tick casts and spends the meter').toBe(0);
   expect((await at(p2)).hp, 'Apocalypse takes its share from the foe').toBe(foe.hp - Math.floor((foe.maxHp * 350) / 1000));
   await page.evaluate(`window.__TTE__.arena.shockSeek(150)`);
   expect(await page.evaluate<number>('window.__TTE__.arena.shockFx().then((f) => f?.wash ?? 0)'), 'the KO wash plays').toBeGreaterThan(0);
   await frameAfter(page, '6-cast');
-  await expect.poll(() => holdsDrawn(page), { message: 'no fill after the cast' }).toEqual([null, null]);
+  await frames(page);
+  expect(await holdsDrawn(page), 'no fill after the cast').toEqual([null, null]);
 }
 
 test('local Versus HUD: the key hint clears both action bars, Player 2 has a readout, and the late Super hold fills each box', async ({ page }) => {
