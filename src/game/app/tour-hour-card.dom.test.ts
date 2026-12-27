@@ -1,5 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ARCADE_WORLD_BASE, ArcadeW, RoundPhase, createMatch, step } from '@core/index';
+import { luminanceChipAt } from '../hud/luminance-chip';
+import { arcadeSetup } from './arcade-setup';
+import { stageCard as buildCard } from './tour-cards';
+import { stagePick, tourFight } from './tour-match';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { FIRST_RUN_KEY } from './first-run-hint';
 import { ARCADE_RACES } from './arcade-pick';
@@ -53,5 +58,42 @@ describe('World Tour stage card hour', () => {
     expect(card.querySelector('[data-fact="hour"] .tourFactValue')?.textContent).toBe(hint);
     expect(card.dataset['hour']).toBe(hour);
     expect(card.style.getPropertyValue('--hourTint')).not.toBe('');
+  });
+});
+
+describe('World Tour stage card hour matches the fight when the day phase is on', () => {
+  const card = (seed: number, stage: number, dayPhase?: boolean) => {
+    const run = { ...startRun(TEAM, seed), stage };
+    const fight = tourFight(run);
+    return { run, fight, el: buildCard(run, fight.stage, 'Stage', () => undefined, dayPhase) };
+  };
+  const hourText = (el: HTMLElement): string => el.querySelector('[data-fact="hour"] .tourFactValue')?.textContent ?? '';
+
+  it('shows the hour the chip shows when the fight starts, the Void stage included', () => {
+    const hours = new Set<string>();
+    for (let seed = 0; seed < 4; seed++) {
+      for (const stage of [0, 3, 8]) {
+        const { run, fight, el } = card(seed, stage, true);
+        const world = createMatch(arcadeSetup(stagePick(run, fight.stage), fight.seed));
+        const at = (f: number): number => world.state.arcade[ARCADE_WORLD_BASE + f] ?? 0;
+        for (let i = 0; i < 1000 && at(ArcadeW.phase) !== RoundPhase.fight; i++) step(world, [0, 0]);
+        expect(at(ArcadeW.phase)).toBe(RoundPhase.fight);
+        const chip = luminanceChipAt(at(ArcadeW.gameTick), fight.seed, true);
+        const label = chip.label.split(':')[0] ?? '';
+        expect(hourText(el), `seed ${String(seed)} stage ${String(stage)}`).toBe(`${label}: the ${String(chip.favours)} hour`);
+        expect(el.dataset['hour']).toBe(label.toLowerCase().replace(' ', '-'));
+        hours.add(label);
+      }
+    }
+    expect(hours.size).toBeGreaterThan(2);
+  });
+
+  it('off (given or by default): the stage hour, and the eclipse for the Void, as scenery', () => {
+    for (const flag of [false, undefined]) {
+      for (let seed = 0; seed < 3; seed++) {
+        expect(hourText(card(seed, 0, flag).el)).toBe('Dawn: the air hour (scenery only)');
+        expect(hourText(card(seed, 8, flag).el)).toBe("Eclipse: the Void's hour (scenery only)");
+      }
+    }
   });
 });

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
-import { arcadePlayfield } from '@core/index';
+import { LUMINANCE_SIM_ON, arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
 import { STAGE_ELEMENTS } from './terrain-fx';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
@@ -8,7 +8,7 @@ import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
-import { darkness, lightPhaseAt, lightTint, type LightSample } from './light-cycle';
+import { darkness, lightPhaseAt, lightTint, phaseDarkness, type LightSample } from './light-cycle';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, sampleAmbient, type AmbientSim, type AmbientSample, type AmbientState } from './ambient-weather';
 
 /**
@@ -105,7 +105,10 @@ interface AmbientViewState {
   readonly weight: number;
   readonly tint: number;
   readonly emitters: number;
-  /** The day/night sample and the tint alpha drawn (0 outside the arcade views); presentation only. */
+  /**
+   * The day/night sample and the tint alpha drawn (0 outside the arcade views); presentation only. No sample while the seeded
+   * day phase drives the tint, so the DAY / NIGHT badge and lines stay away (the day-phase chip names the phase).
+   */
   readonly light: LightSample | undefined;
   readonly lightAlpha: number;
 }
@@ -117,7 +120,10 @@ export function ambientState(arena: Phaser.Scene): AmbientViewState | undefined 
   return states.get(arena)?.();
 }
 
-export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean, sim?: () => AmbientSim | undefined): void {
+export function mountAmbientWeatherView(
+  arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean, sim?: () => AmbientSim | undefined,
+  dayPhase: boolean = LUMINANCE_SIM_ON,
+): void {
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
   const lightSky = arena.add.graphics().setDepth(LIGHT_DEPTH);
   let lightKey = '';
@@ -148,14 +154,17 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const active = !!ar && !!element && AMBIENT_STATES[element].length > 0;
     const f = fade.step(delta, active, r);
     // Day/night tint: every match with an arcade view, whatever the stage; a cast weather does not hide it.
-    light = ar ? lightPhaseAt(seed, tick) : undefined;
-    const lt = light ? lightTint(darkness(light, r)) : { color: 0, alpha: 0 };
+    light = ar && !dayPhase ? lightPhaseAt(seed, tick) : undefined;
+    let dark: number | undefined;
+    if (ar && dayPhase) dark = phaseDarkness(seed, ar.gameTick, r);
+    else if (light) dark = darkness(light, r);
+    const lt = dark === undefined ? { color: 0, alpha: 0 } : lightTint(dark);
     lightAlpha = lt.alpha;
-    const lk = light ? `${String(lt.color)}:${lt.alpha.toFixed(4)}` : '';
+    const lk = dark === undefined ? '' : `${String(lt.color)}:${lt.alpha.toFixed(4)}`;
     if (lk !== lightKey) {
       lightKey = lk;
       lightSky.clear();
-      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
+      if (dark !== undefined) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
     }
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
