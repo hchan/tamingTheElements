@@ -50,19 +50,20 @@ async function fight(page: Page, me: string, foe: string, size = '1'): Promise<v
 
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 
-async function koRound(page: Page, side: 'win' | 'lose' | 'draw'): Promise<void> {
+async function koRound(page: Page, side: 'win' | 'lose' | 'draw'): Promise<boolean> {
   const [me] = await characters(page, 0);
   const [foe] = await characters(page, 1);
-  if (!me || !foe) throw new Error('both fighters must be in the arena');
+  if (!me || !foe) return false; // the match is over and the arena is going
   await step(page, INTRO);
   if (side === 'draw') {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(me.id)}, 0); a.setHp(${String(foe.id)}, 0); a.step(1); a.step(${String(KO_TO_ROUND_END)}); })()`);
-    return;
+    return true;
   }
   const win = side === 'win';
   const places = win ? ['300, 360, 0', '900, 360, 4'] : ['900, 360, 4', '300, 360, 0'];
   const inputs = win ? `[${String(SUPER)}, 0]` : `[0, ${String(SUPER)}]`;
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(me.id)}, ${String(places[0])}); a.place(${String(foe.id)}, ${String(places[1])}); a.setMeter(${String(win ? 0 : 1)}, 1000); a.setHp(${String((win ? foe : me).id)}, ${win ? '1' : '0'}); a.step(1, ${inputs}); a.step(${String(90 + KO_TO_ROUND_END)}); })()`);
+  return true;
 }
 
 const results = async (page: Page): Promise<boolean> => (await page.locator('#arcadeResults').count()) > 0;
@@ -79,7 +80,7 @@ for (const v of VARIANTS) {
       const errors = collectErrors(page);
       await setup(page, v);
       await fight(page, me, foe);
-      for (let round = 0; round < 8 && !(await results(page)); round++) await koRound(page, side);
+      for (let round = 0; round < 8 && !(await results(page)); round++) if (!(await koRound(page, side))) break;
       await expect(page.locator('#arcadeResults')).toBeVisible();
       await shot(page, name, v);
       expect(errors).toEqual([]);

@@ -193,7 +193,7 @@ html:not([data-high-contrast='true']) #menu #tourPick[data-splash='hero'] > .hea
   filter: brightness(1.8) saturate(0.7);
 }
 #menu .menuPage.tourPanelCard::after {
-  background: linear-gradient(rgb(18 15 36 / 0.74), rgb(30 24 66 / 0.84));
+  background: linear-gradient(rgb(18 15 36 / 0.64), rgb(30 24 66 / 0.78));
 }
 #menu .tourPanelCard[data-element='fire'] { --tile: url('/assets/img/tour/fire.webp'); }
 #menu .tourPanelCard[data-element='water'] { --tile: url('/assets/img/tour/water.webp'); }
