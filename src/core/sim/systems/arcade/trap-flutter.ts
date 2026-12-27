@@ -12,6 +12,7 @@ import { controlledId } from '../movement';
 import { applyArcadeHit, TRAP_BOMB_DEF } from './hit';
 import { isInvulnerable } from './stun';
 import { blastCover } from './terrain';
+import { burstMinionHit } from './trap-minion-area';
 
 const slotBase = (slot: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE;
 
@@ -39,6 +40,7 @@ function burst(world: SimWorld, sink: EventSink, slot: number, foe: number, reas
   const team = a[b + TrapF.team] ?? 0;
   sink.emit(owner, SimEventKind.trapTriggered, { slot, trap: a[b + TrapF.kind] ?? 0, reason, x: a[b + TrapF.x] ?? 0, y: a[b + TrapF.y] ?? 0, team });
   a.fill(0, b, b + TRAP_STRIDE);
+  burstMinionHit(s, sink, team, cx, cy, size, dmg); // dark (MINION_AREA_HITS_ON)
   if (foe < 0 || isInvulnerable(s, foe) || !near(s, foe, cx, cy, size) || blastCover(s, sink, owner, cx, cy, foe)) return;
   const dx = (s.x[foe] ?? 0) + (s.w[foe] ?? 0) / 2 - cx;
   const dy = (s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - cy;
