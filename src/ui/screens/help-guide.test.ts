@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
-import { ASSIST_KEY } from '../../game/input/key-map';
 import { KEY_WORDS, LESSONS, MODES_COPY, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
@@ -9,7 +8,7 @@ describe('help guide data', () => {
   });
   it('tells which key and pad input call the partner, and where it works', () => {
     const text = LESSONS.find((l) => l.title === 'Assist')?.text ?? '';
-    expect(text).toContain(`${codeLabel(ASSIST_KEY)} or a right stick flick`);
+    expect(text).toContain(`${codeLabel('KeyG')} or a right stick flick`);
     expect(text).toMatch(/^Team fight vs the computer: .*calls your partner for one move\.$/);
   });
   it('has a Run lesson naming Run Away and Run Towards', () => {
