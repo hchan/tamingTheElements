@@ -15,8 +15,9 @@ The next Super starts while the victim is still stunned by the last one, and not
 
 ## Decision (coordinator, 2026-12-27)
 
-Super hits stop adding damage once one combo has taken 650 per mille of the victim's max life. One 1-bar Super keeps
-its full damage; extra Supers still hit and stun, but no longer finish a healthy hero. Plain hits are not limited.
+Super hits stop adding damage once one combo has taken 650 per mille of the victim's max life, or 900 per mille when the
+victim's team fields 2 or more heroes (retuned 2026-12-27, below). One 1-bar Super keeps its full damage against one
+hero; extra Supers still hit and stun, but no longer finish a healthy hero. Plain hits are not limited.
 
 ## Plan
 
@@ -32,7 +33,8 @@ its full damage; extra Supers still hit and stun, but no longer finish a healthy
   later Super hits deal 0 but still stun, count and emit their events (no damage number, and no meter for either team).
 - A combo made only of one Super's own hits is exempt. If one of its icicles is mixed in, the limit applies.
 - Not covered: Apocalypse (not a combo hit) and damage over time (not in the combo total).
-- One lock, off and on, with full meter: 85 to 65 % (Fiara), 95 to 65 % (with Ember), 96 to 65 % (team chain). One bar: no change.
+- One lock, off and on, with full meter: 85 to 65 % (Fiara), 95 to 65 % (with Ember), 96 to 90 % (team chain, a 2v2 bar;
+  pax's 2v2 bar is 754 per mille of his 1v1 life, so about 68 % of a 1v1 life). One bar: no change (43, 43, 60 %).
 
 Measure (the control is the same command without the variable; `--record` refuses it):
 
@@ -43,7 +45,30 @@ TTE_SIM_FLAGS=zSuperComboCap corepack pnpm balance:pc -- --ruleset arcade --team
 
 At go-live also remove the sim flag `zSuperComboCap` (it takes the 15th of 16 flag bits).
 
+## 2v2 result at 650 pm, and the retune (2026-12-27)
+
+Measured, 64 seeds, 17,664 2v2 matches, no timeouts, rule off against on with 650 pm everywhere: FAILED the 5 pp limit.
+Ishimi 56.0 to 45.5, Brazgor 58.2 to 51.6, Kindrel 52.9 to 47.0, Sindarosa 46.6 to 52.2.
+
+Cause (offline replay of the rule on the hits of rule-off matches, full roster, scripted AI, 1 to 2 seeds per pairing):
+
+- The rule bit on real chains, as built, but chains are common and end fights: 1550 of 9625 2v2 combos with a Super had
+  2 or more Supers (1v1: 252 of 1747). Of 409 combos it cut in 552 2v2 matches, 370 had 2 or more Supers, and it
+  prevented 167 KOs, unevenly by lead hero (that net count per hero correlates r = 0.71 with the 64-seed win-rate moves).
+- Not the cause: single-Super combos were 39 of the 409 cuts; the one-Super exemption works (Ishimi's Super is one hit;
+  only Hailstorm icicles are not exempt, on purpose). A 2v2 bar is 0.54 to 1.25 of the 1v1 one, by hero.
+- Counting only from the second Super (155 KOs, and it needs state) or taking the 1v1 life as the basis (152 KOs) at
+  650 pm barely changes the effect. A higher limit does: 700 pm 137, 800 pm 95, 850 pm 75, 900 pm 53 KOs.
+
+New rule: 900 pm when the victim's team fields 2 or more heroes (`SUPER_COMBO_LIFE_CAP_TEAM_PM`), 650 pm otherwise, so
+1v1 is unchanged. No new state or flag. Estimate from the offline replay, not a measurement: about a third of the 650 pm
+effect on each hero's win rate, so a largest move of about 3.5 pp. 3v3 takes the 900 pm limit and is not measured.
+
+The offline replay needed a temporary hook in `arcade/hit.ts`, so it is not kept. Re-measure with the two commands above
+(run each also without the variable for the control, then compare `current.winRates` in the two reports).
+
 ## Acceptance
 
-- One lock of repeated Supers takes no more than 65 % of a life in the three recorded setups.
+- One lock of repeated Supers takes no more than 65 % of a life in 1v1, and no more than 70 % of a 1v1 life in the team
+  chain (90 % of its 2v2 bar), in the three recorded setups.
 - No hero moves more than 5 pp in the 64-seed runs, and timeouts do not rise; otherwise retune first.
