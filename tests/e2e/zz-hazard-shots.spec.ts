@@ -53,6 +53,8 @@ test('rockfall warning with a fighter at the edge', async ({ page }) => {
   const before = (await chars(page)).find((c) => c.team === 0)!;
   console.log('rock box', JSON.stringify(box), 'fighter', JSON.stringify(before));
   for (let i = 0; i < 100 && (await hazard(page))?.phase !== 'active'; i++) await step(page, 2);
+  // The view says 'active' one tick before the damage pass.
+  await step(page, 2);
   await snap(page, 'rock-strike-edge');
   const after = (await chars(page)).find((c) => c.team === 0)!;
   console.log('rock hp', before.hp, '->', after.hp);
@@ -65,7 +67,13 @@ test('rockfall warning with a fighter at the edge', async ({ page }) => {
 
 test('lava column after the strike', async ({ page }) => {
   test.setTimeout(300_000);
-  await toWarning(page, 'fiara', 1);
+  const box = await toWarning(page, 'fiara', 1);
+  // Both fighters outside the lane, one each side, so the lane is mid-screen.
+  const all = await chars(page);
+  const me = all.find((c) => c.team === 0)!;
+  const foe = all.find((c) => c.team === 1)!;
+  await page.evaluate(`window.__TTE__.arena.place(${String(me.id)}, ${String(box.x - me.w - 120)}, ${String(me.y)}, 4)`);
+  await page.evaluate(`window.__TTE__.arena.place(${String(foe.id)}, ${String(box.x + box.w + 120)}, ${String(foe.y)}, 4)`);
   await step(page, 25);
   await snap(page, 'lava-warn');
   for (let i = 0; i < 80 && (await hazard(page))?.phase !== 'active'; i++) await step(page, 1);
@@ -95,9 +103,18 @@ test('riptide chip, lesson cards and guide line', async ({ page }) => {
   const title = page.locator('#tutorialTitle');
   const events: readonly object[] = [
     { kind: 'hit', ability: 3 }, { kind: 'hit', ability: 0x102 }, { kind: 'super', caster: 0 }, { kind: 'hit', ability: 3 }, { kind: 'hit', ability: 3 },
-    { kind: 'weather', stage: 0 }, { kind: 'cleanse', stage: 0 }, { kind: 'guard', stage: 0 }, { kind: 'patch' }, { kind: 'hit', ability: 3 },
+    { kind: 'weather', stage: 0 }, { kind: 'cleanse', stage: 0 },
   ];
-  for (const detail of events) await page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${JSON.stringify(detail)} }))`);
+  const send = (detail: object): Promise<unknown> => page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${JSON.stringify(detail)} }))`);
+  for (const detail of events) await send(detail);
+  // Guard lesson: hold the key in the live sim (tutorial.spec.ts).
+  await expect(title).toContainText('Lesson 7');
+  await page.keyboard.down('KeyQ');
+  await page.evaluate('window.__TTE__.arena.stepLive(30)');
+  await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 20_000 }).toBe(true);
+  await page.keyboard.up('KeyQ');
+  await send({ kind: 'patch' });
+  await send({ kind: 'hit', ability: 3 });
   await expect(title).toContainText('Lesson 9');
   await waitForArena(page);
   await snap(page, 'lesson9');
