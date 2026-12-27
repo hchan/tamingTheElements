@@ -4,6 +4,7 @@ import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_WIDTH } from '../boot/viewport';
 import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
+import { ORB_CLEAR_GAP } from './orb-clear';
 import { PILL_BAR_H, PILL_W, PILL_X0, tagPill } from './slim-hud';
 import { stunSecs } from './stun-secs';
 
@@ -259,10 +260,11 @@ export const CALL_TOP_MIN = 144;
 
 /**
  * Where the call text (centre) goes: over the drawn head (`headX`, `headY` = top of the head in HUD px), never under the top
- * bar and chips, kept clear of the `avoid` rects (the combo readouts) by sliding towards the screen centre (`centreX`, the HUD frame's centre; wider than 1280 on a wide view).
+ * bar and chips, stopping under the magic orb row of its half (`rows`, one per team, when drawn), kept clear of the `avoid` rects (the combo readouts) by sliding towards the screen centre (`centreX`, the HUD frame's centre; wider than 1280 on a wide view).
  */
-export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = CENTRE_X): { x: number; y: number } {
-  const y = Math.max(CALL_TOP_MIN, headY - CALL_HEAD_GAP);
+export function placeCall(headX: number, headY: number, halfW: number, h: number, avoid: readonly { x: number; y: number; w: number; h: number }[], out: { x: number; y: number }, centreX = CENTRE_X, rows?: readonly { y: number; h: number }[]): { x: number; y: number } {
+  const row = rows?.[headX < centreX ? 0 : 1];
+  const y = Math.max(CALL_TOP_MIN, headY - CALL_HEAD_GAP, row ? row.y + row.h + ORB_CLEAR_GAP + h / 2 : 0);
   let x = headX;
   for (const r of avoid) {
     if (!(x + halfW > r.x && x - halfW < r.x + r.w && y + h / 2 > r.y && y - h / 2 < r.y + r.h)) continue;
