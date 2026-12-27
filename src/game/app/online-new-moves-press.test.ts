@@ -98,10 +98,9 @@ describe('stepOnline: a new move tapped around a stall', () => {
   });
 });
 
-describe('known fault in src/core/net/session.ts (LockstepSession.raiseInputDelay)', () => {
-  // The gap ticks a delay raise inserts carry NO_COMMAND, so a held button is released for a tick and pressed again: a held
-  // Guard then counts as a fresh press (it feints or cancels on its own). Not fixed here: the session is src/core.
-  it.fails('a Guard held through an adaptive delay raise stays held', () => {
+describe('a slow link (LockstepSession.raiseInputDelay)', () => {
+  // A raised delay adds ticks. They must keep a held button down, or a held Guard counts as a fresh press (it feints or cancels).
+  it('a Guard held through an adaptive delay raise stays held', () => {
     const net = createFakePair(7, { latency: 1, jitter: 0, loss: 0, duplicate: 0, reorder: 0, reorderDelay: 0 });
     const [host, guest] = ([0, 1] as const).map(
       (side) => new LockstepSession({ world: createMatch(setup), side, transport: side === 0 ? net.a : net.b, inputDelay: 3, rollbackWindow: ROLLBACK_WINDOW }),
