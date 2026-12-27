@@ -15,3 +15,5 @@ Found through the retry-only failure of `tests/e2e/online-p2-action-bar.spec.ts`
 - Test: `src/core/net/session-start-timeout.test.ts`, red on the old code.
 - The spec now also passes `?stallticks=1500`, as its sibling `online-result.spec.ts` does, for stalls after the start.
 - The nightly's own page state was not recovered, so that it hit this exact path is inferred from the matching symptom.
+- Browser check on the PC (temporary probe, player 2's first game chunk held back, 2 runs each): with a 3 s hold the fixed build passed 2 of 2 and the old build failed 2 of 2 with "Connection lost". With no hold both passed 2 of 2. `online-p2-action-bar.spec.ts` passed 8 of 8, one worker.
+- Limit of the fix: 8 s and 15 s holds still fail, because player 2 then needs 38 s or more in total to start, over the 30 s limit. Most of that is WebGL set-up (context, textures, shaders), slow once the other page is drawing. That fits two pages sharing one software renderer on the test PC; it was not measured on two real machines.
