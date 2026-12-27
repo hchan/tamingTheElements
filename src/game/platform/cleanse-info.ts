@@ -11,6 +11,17 @@ export const CLEANSE_COOLDOWN = 500;
 /** `FREEZE_TICKS` in core data: how long a Freeze roots (the view test pins this copy). */
 export const FREEZE_ROOT_TICKS = 40;
 
+/** Orbs a team holds at most, has at each round start, and the ticks per orb gained (core data/arcade-magic.ts; a repo test pins them). */
+export const ORB_CAP = 3;
+export const ORB_START = 1;
+export const ORB_REGEN_TICKS = 500;
+
+/** `SUPPORT_HEAL_COOLDOWN_TICKS` in core data: the team wait Bench Heal starts (pinned by the same test). */
+export const SUPPORT_HEAL_COOLDOWN = 400;
+
+/** How much more damage an assistant takes, in percent (core `ASSIST_DAMAGE_TAKEN_PM`; pinned by the same test). */
+export const ASSIST_EXTRA_DAMAGE_PCT = 50;
+
 /** What a Freeze does (core systems/arcade/spell-freeze.ts): one wording for the tooltip, the Guide card and the Help row. */
 export const FREEZE_TEXT = `Roots a nearby foe for ${String(FREEZE_ROOT_TICKS / 50)} s, even through a guard: no walking, Dash, Charge or Run. Nothing is spent if it cannot land.`;
 
