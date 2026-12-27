@@ -18,6 +18,7 @@ The full browser run on `ada9a57` failed twice after help-texts-match-new-moves-
 
 ## Outcome
 
-The key test reads only the rebind message (the Assist note is covered in `src/ui/screens/key-bindings.dom.test.ts`). The Dash
-and Super lessons say the same in fewer words, and the 2100 px limit is unchanged. Tests: `tests/e2e/a11y-features.spec.ts` and
+The key test reads only the rebind message, not the Assist note (covered in `src/ui/screens/key-bindings.dom.test.ts`) or the
+gamepad section's empty status. Measured in the browser: the Super lesson alone wrapped to a third line; shorter, the page is
+2076 px (was 2105), and the 2100 px limit is unchanged. Tests: `tests/e2e/a11y-features.spec.ts` and
 `tests/e2e/help-controls.spec.ts` (both long gate, no tag: already existing tests).
