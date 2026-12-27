@@ -37,6 +37,14 @@ describe('training page', () => {
     expect(HELP_LINKS.some((l) => l.route === 'training')).toBe(true);
   });
 
+  it('empties "Keys held" when the tab is hidden with no blur', () => {
+    mountTraining(document.body);
+    const out = document.getElementById('trainingInputKeys') as HTMLElement;
+    key('keydown', 'ArrowRight');
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    expect(out.textContent).toBe('·');
+  });
+
   it('mounts the panel and a live input display, and unmounts cleanly', () => {
     mountTraining(document.body);
     expect(document.querySelectorAll(`#${TRAINING_PANEL_ID} button`)).toHaveLength(8);

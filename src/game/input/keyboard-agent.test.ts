@@ -113,6 +113,21 @@ describe('KeyboardAgent', () => {
     expect(agent.observe(view)).toBe(0);
   });
 
+  it('lets go of held keys when the tab is hidden with no blur (a key-up elsewhere never arrives)', () => {
+    const { agent } = make();
+    const target = new EventTarget();
+    const detach = agent.attach(target);
+    const press = (): void => { target.dispatchEvent(Object.assign(new Event('keydown'), { code: 'KeyA', shiftKey: false, ctrlKey: false, repeat: false })); };
+    press();
+    target.dispatchEvent(new Event('visibilitychange'));
+    expect(agent.observe(view)).toBe(0);
+    press();
+    expect(agent.observe(view)).toBe(Cmd.left);
+    detach();
+    target.dispatchEvent(new Event('visibilitychange'));
+    expect(agent.observe(view)).toBe(Cmd.left);
+  });
+
   it('merges gamepad commands with keys and respects capturable', () => {
     const pad = { connected: true, axes: [1, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 0 || i === 3 })) };
     const agent = new KeyboardAgent({ capturable: () => false, gamepad: () => pad });

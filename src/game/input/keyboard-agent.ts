@@ -258,12 +258,15 @@ export class KeyboardAgent implements Agent {
     source.addEventListener('keydown', down);
     source.addEventListener('keyup', up);
     source.addEventListener('blur', blur);
+    // A tab can be hidden with no blur; the key-up then goes elsewhere. The document's event bubbles to the window.
+    source.addEventListener('visibilitychange', blur);
     source.addEventListener('contextmenu', menu);
     return () => {
       source.removeEventListener('contextmenu', menu);
       source.removeEventListener('keydown', down);
       source.removeEventListener('keyup', up);
       source.removeEventListener('blur', blur);
+      source.removeEventListener('visibilitychange', blur);
     };
   }
 }
