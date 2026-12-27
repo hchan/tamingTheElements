@@ -33,7 +33,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [pax-speed-10-vs-5](../done/pax-speed-10-vs-5.md): Pax speed 10 versus 5. data/characters.ts line 27 gives Pax speed 10 while other docs and the legacy data say 5.
 - [dash-parry-weather-usage](../done/dash-parry-weather-usage.md): Dash, Parry, Weather and Charge usage metrics. ability:usage covers the two ability slots only.
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
-- [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
+- [wispera-fearful-lightning](../done/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
 - [backline-support-abilities](../done/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
 - [elemental-ability](../done/elemental-ability.md): Always-available elemental ability (a WoW-racial style button). Every hero gets one extra button, chosen by the hero's element, on its own cooldown.
 - [elemental-cleanse](../done/elemental-cleanse.md): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
@@ -83,7 +83,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-5 Weather, parry and support abilities
 
-- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
+- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../done/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
 - Size: L
 - Shared files: src/core/data/abilities*, src/core/sim/*, ability docs
 - Flags: SIM, PC
@@ -103,5 +103,5 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [hot-dot-abilities](../done/hot-dot-abilities.md): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
 - Members: [ai-stunned-overlap-open-field](../done/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../done/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../done/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
 - Members: [ai-fire-blast-growth-prediction](../done/ai-fire-blast-growth-prediction.md), [cc-ai-observation-and-retune](../done/cc-ai-observation-and-retune.md), [classic-ai-personality-axis](../done/classic-ai-personality-axis.md), [arcade-ai-combo-chaining](../done/arcade-ai-combo-chaining.md)
-- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
+- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [wispera-fearful-lightning](../done/wispera-fearful-lightning.md), [backline-support-abilities](../done/backline-support-abilities.md), [run-away-run-towards](../done/run-away-run-towards.md)
 - Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../done/elemental-cleanse.md), [hot-dot-abilities](../done/hot-dot-abilities.md)
