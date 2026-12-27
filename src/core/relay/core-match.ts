@@ -2,10 +2,10 @@ import type { Frame, FrameFields } from './codec';
 import { encodeText } from './text-codec';
 import { ErrorCode, MATCH_RECORD_TTL_MS, ResultStatus } from './constants';
 import type { RelayCtx } from './store';
-import { RelayPairing } from './core-pairing';
+import { RelayRematch } from './core-rematch';
 import { KEEP, MAX_PENDING_HASHES, type ConnRec, type MatchRec, type Res } from './core-types';
 
-export abstract class RelayMatchPhase extends RelayPairing {
+export abstract class RelayMatchPhase extends RelayRematch {
   /** BATCH, PAUSE and SETUP go to the peer byte for byte (the server never renumbers `seq`); a stale matchId or an absent peer drops them. */
   protected async onRelayFrame(
     conn: string,
@@ -47,7 +47,10 @@ export abstract class RelayMatchPhase extends RelayPairing {
         if (e[1] !== e[2]) diverged = true;
       }
       if (m.hashes.length > MAX_PENDING_HASHES) m.hashes = m.hashes.slice(-MAX_PENDING_HASHES);
-      if (diverged) m.live = false;
+      if (diverged) {
+        m.live = false;
+        m.endedMs = ctx.now();
+      }
       return [m, diverged ? { conns: m.conns, matchId: m.matchId } : undefined];
     });
     if (bad === undefined) return;
@@ -77,6 +80,7 @@ export abstract class RelayMatchPhase extends RelayPairing {
       (m) => {
         if (m === undefined || !m.live) return [KEEP, false];
         m.live = false;
+        m.endedMs = ctx.now();
         return [m, true];
       },
     );
@@ -119,7 +123,10 @@ export abstract class RelayMatchPhase extends RelayPairing {
           : a[0] === b[0] && a[2] === b[2] && a[3] === b[3]
             ? ResultStatus.agreed
             : ResultStatus.disagreed;
-        if (both || peerGone) cur.live = false;
+        if ((both || peerGone) && cur.live) {
+          cur.live = false;
+          cur.endedMs = ctx.now();
+        }
         return [
           had ? KEEP : cur,
           {

@@ -42,6 +42,8 @@ export interface ConformanceHooks {
   settleMs?: number;
   /** The simVersion sent in HELLO (default 1). */
   simVersion?: number;
+  /** A random integer in [0, n): the lobby cases pick their own flags value with it, so runs against a shared live relay never see each other's rows. Without it a per-process counter is used. */
+  randomInt?(n: number): number;
 }
 
 export interface ConformanceCase {
@@ -103,6 +105,10 @@ export const goldenFrames: readonly GoldenFrame[] = [
   { id: 'roomCreated', hex: '21 414243444546 0258', text: 'IUFCQ0RFRgJY', frame: { t: 'roomCreated', code: 'ABCDEF', ttlSec: 600 } },
   { id: 'roomJoin', hex: '22 414243444546', text: 'IkFCQ0RFRg==', frame: { t: 'roomJoin', code: 'ABCDEF' } },
   { id: 'roomPeer', hex: '23 01', text: 'IwE=', frame: { t: 'roomPeer', event: 1 } },
+  { id: 'lobbyList', hex: '24 00 0001', text: 'JAAAAQ==', frame: { t: 'lobbyList', filter: 0, flags: 1 } },
+  { id: 'lobbyRows', hex: '25 01 414243444546 02 01 003c 02 4869', text: 'JQFBQkNERUYCAQA8Akhp', frame: { t: 'lobbyRows', rows: [{ code: 'ABCDEF', element: 2, pingHint: 1, ageSec: 60, name: Uint8Array.of(0x48, 0x69) }] } },
+  { id: 'roomOpen', hex: '26 01 0001 02 03 416263', text: 'JgEAAQIDQWJj', frame: { t: 'roomOpen', element: 1, flags: 1, pingHint: 2, name: Uint8Array.of(0x41, 0x62, 0x63) } },
+  { id: 'roomLeave', hex: '27', text: 'Jw==', frame: { t: 'roomLeave' } },
   { id: 'matchStart', hex: '30 03 01 01020304 02 0007 01', text: 'MAMBAQIDBAIABwE=', frame: { t: 'matchStart', matchId: 3, slot: 1, seed: 0x01020304, inputDelay: 2, simVersion: 7, batchEvery: 1 } },
   { id: 'setup', hex: '31 00000000 05 ff 0003 0a0b0c', text: 'MQAAAAAF/wADCgsM', frame: { t: 'setup', seq: 0, ctlSeq: 5, ackCtl: 0xff, blob: Uint8Array.of(10, 11, 12) } },
   { id: 'batch', hex: `40 00000009 ${packetHex}`, text: 'QAAAAAkBAAAAAAIAAAADAQAAAQIBAAAABAAAAAU=', frame: { t: 'batch', seq: 9, match: 1, packet: fromHex(packetHex) } },
