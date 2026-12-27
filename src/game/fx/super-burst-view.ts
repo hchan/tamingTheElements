@@ -20,7 +20,7 @@ export interface BurstSpec {
 }
 
 /** The element burst outlives the cinematic: one Graphics redrawn on `postupdate` until its clock runs out. */
-export function createBurst(scene: Phaser.Scene, tick: () => number, depth: number): { start(b: BurstSpec): void; dispose(): void; shown(): SuperBurstState | undefined } {
+export function createBurst(scene: Phaser.Scene, tick: () => number, depth: number): { start(b: BurstSpec): void; stop(): void; dispose(): void; shown(): SuperBurstState | undefined } {
   let burstG: Phaser.GameObjects.Graphics | undefined;
   let burstGlow: Phaser.GameObjects.Graphics | undefined;
   let burst: BurstSpec | undefined;
@@ -54,6 +54,11 @@ export function createBurst(scene: Phaser.Scene, tick: () => number, depth: numb
       scene.events.off('postupdate', drawBurst);
       burst = b;
       scene.events.on('postupdate', drawBurst);
+    },
+    stop(): void {
+      scene.events.off('postupdate', drawBurst);
+      burst = undefined;
+      drawBurst();
     },
     dispose(): void {
       scene.events.off('postupdate', drawBurst);

@@ -16,6 +16,9 @@ export class HyperCounterView {
   /** Round start: every team's chain is dropped. */
   reset(): void { this.chains.clear(); }
 
+  /** The team's last chain link did not happen (online rollback). */
+  undo(team: number): void { this.chains.get(team)?.pop(); }
+
   /** The label to show for this `superStarted`, or undefined when it starts (or restarts) a chain. */
   onSuperStarted(e: SimEvent, team: number): string | undefined {
     const caster = e['caster'] ?? e.sourceId;

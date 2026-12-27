@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { JOIN_IN_ID, JOIN_KEY, JOIN_IN_TOP_PCT, TIMER_BAND_BOTTOM, canJoinIn, joinInKeyEvent, joinedPick, mountJoinIn } from './join-in-screen';
 import { DEFAULT_PICK, VOID_BOSS } from './arcade-pick';
 import { JOIN_IN_START } from './join-in-model';
+import { setCutBand } from '../hud/cut-numbers';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
 
 describe('join-in screen', () => {
@@ -47,6 +48,24 @@ describe('join-in screen', () => {
     expect(remove).toHaveBeenCalledWith('keydown', handler);
     add.mockRestore();
     remove.mockRestore();
+  });
+  it('hides the prompt while the super cut-in band is on its rows, and brings it back', () => {
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
+    const root = (): string => host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style.visibility ?? 'gone';
+    const registry = { set: (): void => undefined };
+    const top = (JOIN_IN_TOP_PCT / 100) * 720;
+    setCutBand(registry, { top: top + 16, bottom: top + 182 }); // the high slot
+    expect(root()).toBe('hidden');
+    setCutBand(registry, undefined);
+    expect(root()).toBe('');
+    setCutBand(registry, { top: 360, bottom: 520 }); // a lower slot leaves it alone
+    expect(root()).toBe('');
+    setCutBand(registry, { top: top + 16, bottom: top + 182 });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: JOIN_KEY })); // the hero picker stays usable over the band
+    expect(root()).toBe('');
+    setCutBand(registry, undefined);
+    off();
   });
   it('draws the prompt on the shared hint plate (plate, bone text, outline)', () => {
     const host = document.createElement('div');

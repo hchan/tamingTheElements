@@ -53,7 +53,7 @@ export function buildParts(hud: Phaser.Scene): RoundParts {
   return {
     main: text(MAIN_PX, BANNER_Y, 10, true).setOrigin(0.5),
     sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
-    timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0),
+    timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0).setAlign('center'),
     cue: text(16, TIMER_Y + 10, 3, false, TIMER_X - 110).setOrigin(1, 0).setColor(LOW_TIMER_COLOR).setVisible(false),
     pips: hud.add.graphics().setDepth(DEPTH),
     // One WINS caption centred under each side's pair, so a count is never read as super charge.

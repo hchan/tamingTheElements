@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { ChromaticSplit } from './chromatic-filter-impl';
 import { RING_POOL, SUPER_FLASH_MS, koWashStrength } from './hit-feel';
 import { createNumberPool } from './shock-numbers';
-import { drawRings, loadSplit, showFlash, stepFlash, stepSplit, stepWash } from './shock-parts';
+import { clearWash, drawRings, loadSplit, showFlash, stepFlash, stepSplit, stepWash } from './shock-parts';
 import type { ColorMatrixFilter, Ring } from './shock-parts';
 import { cutUp } from '../hud/banner-lanes';
 
@@ -15,6 +15,8 @@ import { cutUp } from '../hud/banner-lanes';
 interface ShockLayer {
   /** Starts the KO wash. */
   wash(): void;
+  /** Takes the KO wash off at once (the K.O. did not happen). */
+  cancelWash(): void;
   /** Plays a ring at (x, y) in `color`; `weight` 2 heavy, 3 super, 4 KO. */
   ring(x: number, y: number, color: number, weight: number): void;
   /** Super hit: a gold number at (x, y) sized by `fraction` of the victim's life, and (when `flash`) one pale screen pulse. Reduced motion: still number, no pulse. */
@@ -51,9 +53,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
     rings.length = 0;
     held.length = 0;
     flashRect = undefined;
-    flashAge = -1;
-    washAge = -1;
-    splitAge = -1;
+    flashAge = washAge = splitAge = -1;
     filter = undefined;
     split = undefined;
     gfx = undefined;
@@ -99,6 +99,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       else void loadSplit(scene, () => washAge >= 0 && attached).then((s) => { if (s) startSplit(s); });
       attach();
     },
+    cancelWash(): void { washAge = splitAge = -1; clearWash(filter, split); },
     ring(x, y, color, weight): void {
       if (cutUpNow()) {
         held.push(() => { layer.ring(x, y, color, weight); });

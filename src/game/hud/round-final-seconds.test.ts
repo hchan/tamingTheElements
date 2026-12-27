@@ -18,7 +18,7 @@ describe('final seconds cue', () => {
   });
 
   it('keeps the sudden-death word and the low colour rules', () => {
-    expect(timerStyle(500, true).text).toBe('SUDDEN 10');
+    expect(timerStyle(500, true).text).toBe('SUDDEN\n10');
     expect(finalSecondsActive(500, F, 3)).toBe(true);
   });
 

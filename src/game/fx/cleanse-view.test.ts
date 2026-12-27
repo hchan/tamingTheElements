@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { CLEANSE_TICKS } from './cleanse-fx';
 import { cleanseState, mountCleanseView } from './cleanse-view';
+import { rollbackPlayOnce } from '../net/withdrawn';
 
 /** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
 class Emitter {
@@ -132,11 +133,28 @@ describe('cleanse view probe', () => {
     const m = mount();
     m.cast(100);
     m.frame(101);
-    expect(m.arena.events.count).toBe(3);
+    expect(m.arena.events.count).toBe(4);
     m.arena.events.emit('shutdown');
     expect(m.state()).toBeUndefined();
     expect(m.arena.events.count).toBe(0);
     expect(m.arena.made.length).toBe(2);
     expect(m.arena.made.every((g) => g.destroyed)).toBe(true);
+  });
+});
+
+describe('cleanse view: a cast an online rollback takes back', () => {
+  it('drops the effect it started', () => {
+    const arena = fakeScene();
+    const hero = { id: HERO, element: 'water', x: 200, y: 300, w: 60, h: 120 } as unknown as RenderCharacter;
+    const view = { tick: 100, forEachCharacter: (fn: (c: RenderCharacter) => void) => { fn(hero); } } as unknown as RenderView;
+    const consume = mountCleanseView(arena.scene, view, () => ({ reduceMotion: false }));
+    const once = rollbackPlayOnce(arena.scene, () => undefined);
+    const shown = [cleanse(100)];
+    consume(once.fresh(shown));
+    arena.events.emit('postupdate', 0, 16);
+    expect(cleanseState(arena.scene)?.active).toHaveLength(1);
+    once.fresh([], shown);
+    arena.events.emit('postupdate', 0, 16);
+    expect(cleanseState(arena.scene)).toMatchObject({ active: [], started: 1 });
   });
 });

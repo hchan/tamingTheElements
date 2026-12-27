@@ -91,6 +91,11 @@ export class ResultTally {
     }
   }
 
+  /** An online rollback took `e` back: a super that was not cast is not counted. */
+  withdraw(e: SimEvent, teamOf: (id: number) => number): void {
+    if (e.kind === SUPER && teamOf(e['caster'] ?? -1) === this.me) this.add((t) => t.supers--);
+  }
+
   private add(f: (t: Tally) => void): void {
     f(this.round);
     f(this.match);
