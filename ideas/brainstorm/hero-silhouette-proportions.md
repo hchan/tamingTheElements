@@ -28,3 +28,12 @@ Owner delegated: keep as is; art-session-owned and blocked on art-director. Not 
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: no art or aspect commit on main since 2026-12-19 beyond the guard test. Next slice: art redo owned by the tte-art-gpu-server session after art-director approval; not a builder brief.
+
+## Outcome
+
+Declined on 2026-12-27. The art redo was not done, and this is a visible gap: many heroes share a near-square outline.
+
+- The recorded audit ([sprite-aspect-audit](../done/sprite-aspect-audit.md), 2026-11-29) found 14 of 24 heroes at aspect 0.96 to 1.01; only umbrel, nykra, brazgor and vortigal stand apart. It was not re-run for this triage (the script needs PIL).
+- What exists: that audit, a guard test (`tests/repo/hero-face-sheet-aspect.test.ts`), and size differences from [giant-heroes-size-for-speed](../done/giant-heroes-size-for-speed.md), which draws Rokcore and Ishimi bigger but scales uniformly, so their shape is unchanged.
+- Why not now: it means regenerating, rigging and baking many heroes, several of them released ones that must not be redesigned without an original-versus-new comparison. That does not fit before 2026-12-31.
+- What a player loses: telling heroes apart by shape alone; they still differ by colour, detail and in some cases size.

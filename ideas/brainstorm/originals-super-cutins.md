@@ -44,3 +44,11 @@ Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 Checked against main (185b3c666): nine original cut-ins installed (`public/assets/img/cutin/` has lavax, sindarosa, curomo, ishimi, pax, rokcore, morblass, treenoc, wispera) and `ORIGINAL_CUTIN_HEROES` lists exactly those nine (`src/game/fx/cutin-gate.ts:18`); the older "Update" paragraphs that list round-1 REVISE heroes are superseded by the round-2 approvals. Not done: echo (art-director verdict pending; no `echo.png` in the cutin dir), cyclonius and fiara (rejected, generic band). Next slice: art session delivers an approved echo composite, then add it to `install-cutins.py` and `ORIGINAL_CUTIN_HEROES` (one string). Not a builder brief before that.
+
+## Outcome
+
+Declined on 2026-12-27 for the three heroes left. Nine of the twelve original heroes have their own Super cut-in; Echo, Fiara and Cyclonius do not, and a player sees the generic band for those three.
+
+- Live: `public/assets/img/cutin/` (lavax, sindarosa, curomo, ishimi, pax, rokcore, morblass, treenoc, wispera), `ORIGINAL_CUTIN_HEROES` in `src/game/fx/cutin-gate.ts`, `tools/assets/originals-cutin/install-cutins.py`, `tests/repo/originals-cutin.test.ts`, `src/game/fx/cutin-gate.test.ts`.
+- Not done: the Fiara and Cyclonius composites were rejected by the art director; Echo's was sent back for revision and no approved version is recorded (no `echo.png` on main, and the art worktree's composite folder is gone).
+- Why not now: each needs a new composite that passes the art gate, after rejected or revised rounds. It is a visible but small gap: the Super still has a banner.

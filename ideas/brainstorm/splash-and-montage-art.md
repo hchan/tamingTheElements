@@ -41,3 +41,12 @@ Checked: the 2026-12-20 line is the latest (online results montage, fb66c5376); 
 Progress (2026-12-23): hero-select backdrop wired: the Versus picker page wears the `hero` splash group for Player 1's lead hero behind `?ff=vsMontage` (src/ui/screens/hero-select-backdrop.ts, cleared on hashchange; test hero-select-backdrop.dom.test.ts). No screenshot yet (flag-gated); Tour picker and art remain.
 Progress (2026-12-24): the code half is done: the `?ff=vsMontage` flag is removed, so the montage and the hero-select backdrop are always on ([versus-montage-go-live-1224](../done/versus-montage-go-live-1224.md)). Art remains with the art session.
 Progress (2026-12-24): the World Tour picker wears the same `hero` backdrop, keyed to the Hero 1 slot ([tour-picker-hero-backdrop-1224](../done/tour-picker-hero-backdrop-1224.md)). Art remains with the art session.
+
+## Outcome
+
+Done on 2026-12-27 (the splash art is per element, not per hero).
+
+- Art: `public/assets/img/splash/` (listed in `splash.json`: help, settings, credits, loading, online, team, hero, vs, win, lose and more, per element) and menu key art `public/assets/img/menu/keyart-hires.webp`.
+- Wiring: hero-select backdrop (`src/ui/screens/hero-select-backdrop.ts`, Versus and World Tour pickers), Help header (`src/ui/screens/help-backdrop.ts`), team lock-in reveal (`src/ui/screens/team-stack.ts`), VS card (`src/game/app/vs-montage-wire.ts`), match-end montage in World Tour (`src/game/app/tour-cards.ts`) and Online (`src/game/app/online-quick-flow.ts`). No feature flag ([versus-montage-go-live-1224](../done/versus-montage-go-live-1224.md), [tour-picker-hero-backdrop-1224](../done/tour-picker-hero-backdrop-1224.md)).
+- Tests: `hero-select-backdrop.dom.test.ts`, `vs-montage-wire.dom.test.ts`, `tour-cards-montage.dom.test.ts`, `online-quick-montage.dom.test.ts`, `team-stack.dom.test.ts` (run for this triage, green). The builders recorded real-game screenshots; none was re-taken here.
+- Not done: separate splash art for each hero on hero select; the backdrop follows the lead hero's element.

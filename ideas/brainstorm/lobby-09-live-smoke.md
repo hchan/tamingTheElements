@@ -26,12 +26,12 @@ The `--lobby-join` flag is on main (tools/live-match.ts:124-158, done/lobby-join
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: the live run against the backend (blocked-by backend-session); only the offline part is done.
+- NOT DONE slice (declined 2026-12-27): the live run against the backend (blocked-by backend-session); only the offline part is done.
 
-- OPEN slice: guest-HUD live check (from online-p2-live-verify): two headless clients on one match; on the guest (side 1) Tag during bench cooldown, refused Swap, empty-meter Super, stunned Charge and Run on cooldown must show the guest's own hero, meter and clock; repeat on the host (side 0 unchanged); screenshot both HUDs.
-- OPEN slice: lobby screenshot and Join accept (from lobby-10b): real-game screenshot of the Online open-games list once the relay lobby flag is on, plus `--lobby` and `--lobby-join` confirming MATCH_START on the list socket and the pick screen following (offline spec and screenshots already done).
-- OPEN slice: backend ask, pre-match chat channel (from chat-lobby): CHAT 0x70 is match-scoped, so lobby chat needs a relay matchId or channel id for room chat.
-- OPEN slice: backend ask, per-player mute token (from chat-lobby): needs a stable relay peer token in ROOM_PEER or MATCH_START.
+- NOT DONE slice (declined 2026-12-27): guest-HUD live check (from online-p2-live-verify): two headless clients on one match; on the guest (side 1) Tag during bench cooldown, refused Swap, empty-meter Super, stunned Charge and Run on cooldown must show the guest's own hero, meter and clock; repeat on the host (side 0 unchanged); screenshot both HUDs.
+- NOT DONE slice (declined 2026-12-27): lobby screenshot and Join accept (from lobby-10b): real-game screenshot of the Online open-games list once the relay lobby flag is on, plus `--lobby` and `--lobby-join` confirming MATCH_START on the list socket and the pick screen following (offline spec and screenshots already done).
+- NOT DONE slice (declined 2026-12-27): backend ask, pre-match chat channel (from chat-lobby): CHAT 0x70 is match-scoped, so lobby chat needs a relay matchId or channel id for room chat.
+- NOT DONE slice (declined 2026-12-27): backend ask, per-player mute token (from chat-lobby): needs a stable relay peer token in ROOM_PEER or MATCH_START.
 
 Merged from (2026-12-12): chat-lobby, online-p2-live-verify, lobby-10b-live-screenshot-and-join-accept
 
@@ -48,3 +48,13 @@ Merged 2026-12-10: lobby-live-match-join-flag-owner-run
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 No stale claim: no lobby or live-match commit on main since 2026-12-19. Offline runner and join variant are done; the live 12-run pass and the OPEN slices above are all blocked on `TTE_RELAY_URL` and the backend session. Next slice: none for a builder.
+
+## Outcome
+
+Declined on 2026-12-27. Only the offline half is done; no run of the lobby against the real relay is recorded.
+
+- What exists: `tools/live-lobby-smoke.ts` (`pnpm online:live-match --lobby` and `--lobby-join`), `tests/repo/live-lobby-smoke.test.ts` against a fake relay, `tests/e2e/online-lobby-live.spec.ts` (real build, fake relay; not run for this triage), and the client link `src/game/app/online-lobby-link.ts`. The client reads the lobby capability bit (`src/game/net/ws/lobby-state.ts`).
+- Not proven: host and join from the open games list on the real relay, the 12-run pass, a screenshot of the live list, and the guest-side HUD check with two live clients. Whether the relay has the lobby switched on was not checked.
+- Not built: chat before a match and a per-player mute. Both wait on a relay change; no reply to the chat question is recorded ([chat-lobby-02-backend-ask](../done/chat-lobby-02-backend-ask.md)).
+- Why not now: every remaining step needs the relay address or the backend session, and no builder has either.
+- What a player loses: no lobby chat before a match and no lasting mute of one person. If the live list or join is broken, the offline tests would not show it.
