@@ -15,7 +15,7 @@ Measured in ideas/done/computer-opponent-stuck-check-1227.md, cases 2 to 5:
 
 The fixes change computer play, so they move balance and recorded fights. Prepare them switched off first, measure 1v1 and 2v2, then switch on in one step.
 
-## Prepared, switched off
+## Prepared, switched off (history; on since SIM_VERSION 185)
 
 Four rules in `src/core/agents/scripted-ai/arcade-stand-still.ts`, each behind its own constant in `arcade-ai-knobs.ts`, all false. They draw no random number and keep no memory, so with them off every command is as before.
 
@@ -50,6 +50,7 @@ Not fixed by these switches:
 - The rock gap itself: a full cure for Hyalia is a wider gap or a smaller rock in the sim, its own change.
 - Easy and Normal heroes pressing against a cornered foe, since the wall hold is Hard only (Abyssor against Nykra, Normal, 33 s).
 - Long stretches left on the earth stage: Durrok against Lavax and against Morblass, Vortigal against Treenoc (Hard, 38 to 39 s).
+- A ranged hero in a stale fight still walks at its foe (an older rule), also into a foe pinned at a wall. With buff heroes now walking this shows a little more: in the WALL-3b duel (Rokcore against an idle foe, Hard, seeds 1 to 100) the boxes overlap in 0.12% of the ticks after a wall (0.02% with the rules off), and 4 seeds (1, 9, 73, 85) are over that test's bounds (1 seed before).
 
 ### Balance run with all four on
 
