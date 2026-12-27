@@ -74,7 +74,7 @@
     "garrison-hover-shot.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },
     "ghost-bar-shot.spec.ts": { "sec": 62, "tests": 3, "srcTests": 2 },
     "gpu-layer-cost.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
-    "guide.spec.ts": { "sec": 1, "tests": 1, "srcTests": 1 },
+    "guide.spec.ts": { "sec": 1, "tests": 1, "srcTests": 2 },
     "headless-fixed-tick-shots.spec.ts": { "sec": 325, "tests": 12, "srcTests": 3 },
     "heal-fx.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },
     "help-controls.spec.ts": { "sec": 8, "tests": 4, "srcTests": 4 },
