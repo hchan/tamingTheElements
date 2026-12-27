@@ -6,7 +6,7 @@ import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { dismissKeysMovedNote, keysMovedNoteDue, keysMovedText } from '../../game/platform/input/keys-moved-note';
-import { controlSections, gamepadNote } from './help-controls';
+import { assistKeyFree, controlSections, gamepadNote } from './help-controls';
 import {
   ARENA_HAZARD_INTRO,
   ARENA_HAZARD_SAFETY,
@@ -203,7 +203,7 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const body: Node[] = [];
   if (keysMovedNoteDue()) body.push(movedNote(b));
   const ol = el('ol', 'helpSteps');
-  for (const l of lessons()) {
+  for (const l of lessons(undefined, assistKeyFree(b))) {
     const li = el('li');
     li.append(el('strong', undefined, `${l.title}. `), l.text);
     ol.append(li);

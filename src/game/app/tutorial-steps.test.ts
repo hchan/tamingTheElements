@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { characterId, getCharacter, heroStyleOf } from '@core/index';
+import { characterId, getCharacter, heroStyleOf, MAGIC_ORB, MAGIC_SPELLS, MagicSpell } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
 import { HAZARD_WORDS } from '../fx/hazard-look';
@@ -160,5 +160,12 @@ describe('lessons on what the arena does', () => {
 
   it('lesson 9 says a water patch puts out burning', () => {
     expect(lesson('patchWater')?.prompt).toContain('any burning goes out');
+  });
+});
+
+describe('the Practice Cleanse lesson', () => {
+  it('says what Cleanse costs in orbs', () => {
+    const prompt = TUTORIAL_STEPS.find((s) => s.id === 'cleanse')?.prompt ?? '';
+    expect(prompt).toContain(`It costs ${String(MAGIC_SPELLS[MagicSpell.Cleanse].cost / MAGIC_ORB)} orb`);
   });
 });

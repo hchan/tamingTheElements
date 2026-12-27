@@ -46,6 +46,8 @@ export interface QuickView {
   link(text: string): void;
   /** Shows or hides the desync "Save report" button. */
   reportButton(visible: boolean): void;
+  /** Shows "Find a new opponent" (the pick screen waited long); the next `show` hides it again. */
+  offerNew(): void;
   /** The three chosen heroes, as the pick form shows them. */
   pick(): { race: CharacterId; bench: CharacterId[] };
   /** Which of the picked controls are locked after Ready. */
@@ -155,6 +157,8 @@ export function createQuickView(h: QuickHandlers): QuickView {
   const buttons = buildButtons(h);
   const report = button('quickReport', 'Save report', h.report);
   report.hidden = true;
+  const newOne = button('quickNewOpponent', 'Find a new opponent', h.find);
+  newOne.hidden = true;
   const back = el('a', 'menuLink', 'Back');
   back.setAttribute('href', '#main');
   back.id = QUICK_BACK_ID;
@@ -171,7 +175,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   const control = (id: ControlId): HTMLElement => byControl(id, picker, link, back, buttons);
   const all = ALL_CONTROLS;
 
-  root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
+  root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, newOne, buttons.quickLeave, back, ...subs);
   for (const id of all) control(id).hidden = true;
   let first = true;
   const pick = (): { race: CharacterId; bench: CharacterId[] } => {
@@ -196,6 +200,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
     show(state) {
       const on = controlsFor(state);
       for (const id of all) control(id).hidden = !on.includes(id);
+      newOne.hidden = true;
       const live = state === 'playing';
       if (!live || !root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false); // stopArena drops the live class before show('ended'), so compare against the state, not only the class
       root.classList.toggle(ONLINE_LIVE_CLASS, live);
@@ -228,6 +233,9 @@ export function createQuickView(h: QuickHandlers): QuickView {
     },
     reportButton(visible) {
       report.hidden = !visible;
+    },
+    offerNew() {
+      newOne.hidden = false;
     },
     pick,
     lockPick(locked) {

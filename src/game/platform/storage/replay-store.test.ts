@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
+import { openDB } from 'idb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayFile } from '@core/index';
 import { getRecordSetting, setRecordSetting } from '../record-setting';
@@ -20,6 +21,20 @@ describe('replay store', () => {
     const kept = (await store.list()).map((e) => e.replay.finalHash);
     expect(kept).toHaveLength(MAX_REPLAYS);
     expect(kept).toEqual(Array.from({ length: MAX_REPLAYS }, (_, k) => total - k));
+  });
+
+  it('leaves malformed records out of the list', async () => {
+    const store = createReplayStore(() => 1, 20, 'rs-bad');
+    await store.add(fake(1));
+    const raw = await openDB('rs-bad', 1);
+    const bad: unknown[] = [
+      { foo: 1 }, 'junk', { savedAt: 2, replay: null }, { savedAt: 3, replay: {} },
+      { savedAt: Number.NaN, replay: fake(9) }, { savedAt: 4, replay: { header: {}, inputs: null } },
+    ];
+    for (const v of bad) await raw.add('replays', v);
+    raw.close();
+    await store.add(fake(2));
+    expect((await store.list()).map((e) => e.replay.finalHash)).toEqual([2, 1]);
   });
 
   it('recovers after a failed open instead of caching the rejection', async () => {

@@ -161,6 +161,13 @@ export const CORNER_PUSH_PM = 1000;
 export const COMBO_SCALE_PM = [1000, 1000, 900, 800, 700, 600] as const;
 export const COMBO_SCALE_FLOOR_PM = 500;
 export const SUPER_COMBO_FLOOR_PM = 600;
+/**
+ * Super combo life limit (idea super-chain-damage-cap-1227), built dark: once one combo has taken SUPER_COMBO_LIFE_CAP_PM of
+ * the victim's max life, further Super hits in it land but add no damage (`capSuperDamage`, sim/systems/arcade/combo.ts).
+ * Off: byte-identical. The sim flag `zSuperComboCap` turns it on for one match, for measurement.
+ */
+export const SUPER_COMBO_LIFE_CAP_ON: boolean = false;
+export const SUPER_COMBO_LIFE_CAP_PM = 650;
 
 /** Damage scale (pm) of combo hit `hit` (1-based) at `strength`. */
 export function comboScalePm(hit: number, strength: HitStrengthValue): number {

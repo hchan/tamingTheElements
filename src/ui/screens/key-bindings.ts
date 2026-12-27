@@ -1,4 +1,4 @@
-import { newEmptyState, type SaveV2 } from '@core/menu-index';
+import { ASSIST_ENABLED, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   ACTION_LABELS,
   actionKeyLabel,
@@ -24,6 +24,7 @@ import { el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { bindingTable } from './binding-table';
+import { assistKeyFree } from './help-controls';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
 import type { Screen } from './screen';
@@ -62,6 +63,8 @@ function readLocal(): SaveV2 {
   }
 }
 
+export const ASSIST_G_NOTE = 'G is bound to an action, so G no longer calls your partner (Assist) on the keyboard.';
+
 export const NOT_SAVED_NOTE = ' Not saved: it applies this session only.';
 
 /** True when the bindings were written; false when storage failed (they still apply this session). */
@@ -86,6 +89,14 @@ async function persist(store: SaveStore | undefined, bindings: Bindings): Promis
   } catch {
     return false;
   }
+}
+
+/** Says so only while an action holds G: empty and unstyled otherwise, so it takes no room. */
+function showAssistKeyNote(note: HTMLElement, bindings: Bindings): void {
+  const text = ASSIST_ENABLED && !assistKeyFree(bindings) ? ASSIST_G_NOTE : '';
+  if (note.textContent === text) return;
+  note.textContent = text;
+  note.className = text === '' ? '' : 'settingsNote';
 }
 
 function bindingTableShell(): HTMLTableElement {
@@ -267,6 +278,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       node = page;
       appendHeader(page);
       const status = statusEl('div', 'menuStatus');
+      const assistNote = statusEl('div');
       const table = bindingTableShell();
       const body = el('tbody');
       table.append(body);
@@ -309,6 +321,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const render = (): void => {
         body.replaceChildren();
         for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, begin));
+        showAssistKeyNote(assistNote, s.bindings);
       };
 
       const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
@@ -325,7 +338,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         padSlot.append(padSection.node);
       }, () => undefined);
 
-      page.append(table, sf, ' ', reset, status, el('h2', undefined, 'Other controls'), system, padSlot);
+      page.append(table, sf, ' ', reset, status, assistNote, el('h2', undefined, 'Other controls'), system, padSlot);
       render();
       container.append(page);
     },

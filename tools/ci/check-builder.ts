@@ -201,16 +201,16 @@ export const BUILDER_USAGE = 'usage: check:builder [--base <ref>] [--pc-only] [-
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const bad = usageExit(argv, BUILDER_USAGE, ['--pc-only', '--mac', '--force', '--no-cache'], ['--base', '--mq-subject']);
   if (bad) return bad;
-  const nm = ensureNodeModules(process.cwd());
-  if (!nm.ok) { console.error(nm.message); return 2; }
-  if (nm.linked) console.log(`check:builder: linked node_modules -> ${nm.linked}`);
-  const busy = loadRefusal(currentLoad1(process.env, () => loadavg()[0] ?? 0));
-  if (busy) { console.log(busy); return EXIT_LOAD_REFUSED; }
   const mqSubject = flagValue(argv, '--mq-subject');
   if (mqSubject !== undefined && (!argv.includes('--pc-only') || !MQ_SUBJECT_RE.test(mqSubject))) {
     console.error(`--mq-subject needs --pc-only and a subject like "Merge <what> (<WP id>)"\n${BUILDER_USAGE}`);
     return 2;
   }
+  const nm = ensureNodeModules(process.cwd());
+  if (!nm.ok) { console.error(nm.message); return 2; }
+  if (nm.linked) console.log(`check:builder: linked node_modules -> ${nm.linked}`);
+  const busy = loadRefusal(currentLoad1(process.env, () => loadavg()[0] ?? 0));
+  if (busy) { console.log(busy); return EXIT_LOAD_REFUSED; }
   const allowStale = process.env['TTE_GATE_ALLOW_STALE'] === '1';
   const refreshed = refreshBase(behindMain(), allowStale, realRefreshDeps());
   if (refreshed) { console.log(refreshed.message); if (refreshed.rc !== undefined) return refreshed.rc; }

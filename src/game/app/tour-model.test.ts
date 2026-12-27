@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CHARACTERS, type CharacterId } from '@core/index';
-import { advance, buildTour, gameOver, parseRun, serializeRun, startRun, useContinue } from './tour-model';
+import { advance, buildTour, gameOver, parseRun, serializeRun, startRun, useContinue, type TourRun } from './tour-model';
 
 const HERO = ['fiara', 'rokcore', 'curomo'] as CharacterId[];
 const el = (id: CharacterId): string => CHARACTERS.find((c) => c.id === id)?.element ?? '';
@@ -128,5 +128,39 @@ describe('roster pin', () => {
     const roster = run.roster ?? [];
     expect(parseRun(serializeRun({ ...run, roster: [...roster, roster[0] as CharacterId] }))).toBeUndefined();
     expect(parseRun(serializeRun({ ...run, roster: [...roster, 'eternal-void' as CharacterId] }))).toBeUndefined();
+  });
+});
+
+describe('retries of the current stage', () => {
+  const lose = (r: TourRun): TourRun => useContinue(advance(r, false));
+
+  it('counts the continues spent on this stage and a win starts again at none', () => {
+    let r = startRun(HERO, 5);
+    expect(r.retries ?? 0).toBe(0);
+    r = lose(r);
+    expect(r.retries).toBe(1);
+    r = lose(r);
+    expect(r).toMatchObject({ retries: 2, continues: 1 });
+    r = advance(r, true);
+    expect(r).toMatchObject({ stage: 1, retries: 0, continues: 1 });
+    expect(lose(r).retries).toBe(1);
+  });
+
+  it('survives a save, and a save written without it still loads', () => {
+    const r = lose(startRun(HERO, 5));
+    expect(parseRun(serializeRun(r))).toEqual(r);
+    const old = JSON.parse(serializeRun(r)) as Record<string, unknown>;
+    delete old['retries'];
+    expect(parseRun(JSON.stringify(old))).toMatchObject({ continues: 2 });
+    expect(parseRun(JSON.stringify(old))?.retries ?? 0).toBe(0);
+    const v1 = JSON.stringify({ v: 1, seed: 5, hero: HERO, stage: 3, continues: 1, status: 'lost' });
+    expect(useContinue(parseRun(v1) as TourRun).retries).toBe(1);
+  });
+
+  it('rejects retries that are not a whole number of spent continues', () => {
+    const good = JSON.parse(serializeRun(lose(startRun(HERO, 5)))) as Record<string, unknown>;
+    for (const retries of [-1, 0.5, '1', null, 2]) {
+      expect(parseRun(JSON.stringify({ ...good, retries })), JSON.stringify(retries)).toBeUndefined();
+    }
   });
 });
