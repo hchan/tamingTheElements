@@ -31,4 +31,4 @@ Five fixes, listed above. Tests: `src/game/boot/presentation.dom.test.ts` (fulls
 640x360, 853x480, 1024x768, 1280x720, 1920x1080 and 2560x1080: the pickers and the Replay Viewer no longer overlap, the
 pause dialog shows in fullscreen, fullscreen ends on leaving a fight, and clicks on a 2560x1080 fight land, also after a
 resize. Still clipped: some hero names at 640x360 (see
-[size-options-leftovers-1224](../brainstorm/size-options-leftovers-1224.md)).
+[size-options-leftovers-1224](size-options-leftovers-1224.md)).
