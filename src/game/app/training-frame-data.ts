@@ -190,8 +190,8 @@ export class LastCastTracker {
     const run = bar.run;
     // Keyed by the character; a run's start lifts activeUntil from 0 (an early stop only clears it), so a tag swap is a first sight.
     if (run && note(`run:${String(id)}`, run.activeUntil)) {
-      // The cooldown counts from the run's end (readyTick = end + cooldown), so the run itself is RUN_TICKS and recovery the cooldown.
-      out = { startup: 0, active: RUN_TICKS, recovery: run.cooldownTicks, startupKnown: false, label: run.away ? 'Run Away' : 'Run Towards', team: this.team };
+      // The cooldown counts from the run's end (readyTick = end + cooldown), so recovery is the cooldown; the run itself is the boost's `activeTicks` when the match has it, else RUN_TICKS.
+      out = { startup: 0, active: run.activeTicks ?? RUN_TICKS, recovery: run.cooldownTicks, startupKnown: false, label: run.away ? 'Run Away' : 'Run Towards', team: this.team };
     }
     if (bar.trap && note('trap', bar.trap.readyTick)) {
       const startup = Math.min(TRAP_ARM_TICKS, bar.trap.cooldownTicks);

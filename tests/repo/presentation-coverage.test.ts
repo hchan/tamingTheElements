@@ -26,8 +26,6 @@ const EXEMPT_EVENTS: Readonly<Partial<Record<keyof typeof SimEventKind, string>>
   elementalEnded: 'the effect is drawn from state and goes with it',
   hazardHit: 'the hazard warning and strike are drawn and cued, and the life bar drops',
   otEnded: 'the status chip leaves with the status',
-  runStarted: 'the HUD Run box (actionBar().run) lights and the hero moves',
-  runEnded: 'the HUD Run box starts its cooldown',
   assistCast: 'what the entry cast makes announces itself',
   luminancePhase: 'dark (LUMINANCE_SIM_ON false)',
 };

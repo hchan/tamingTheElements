@@ -122,7 +122,7 @@
     "pause-reasons.spec.ts": { "sec": 9, "tests": 2, "srcTests": 2 },
     "perf.spec.ts": { "sec": 15, "tests": 3, "srcTests": 3 },
     "picker-1920.spec.ts": { "sec": 3, "tests": 1, "srcTests": 1 },
-    "picker-bar.spec.ts": { "sec": 9, "tests": 13, "srcTests": 7 },
+    "picker-bar.spec.ts": { "sec": 9, "tests": 13, "srcTests": 9 },
     "picker-more-below-shot.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
     "playtest-replay.spec.ts": { "sec": 29, "tests": 1, "srcTests": 1 },
     "procedural-fx-shots.spec.ts": { "sec": 20, "tests": 2, "srcTests": 1 },
