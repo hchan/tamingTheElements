@@ -8,9 +8,12 @@ export const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' &
 /** The heading of the error page the game puts up when a fight cannot start: the arena never comes up after it. */
 export const BATTLE_FAILED_TITLE = 'The battle could not start';
 
-/** `waitForArena`'s predicate: throws while that error page is up (which ends `waitForFunction` at once), else ARENA_READY. */
+/**
+ * `waitForArena`'s predicate: throws while that error page is up (which ends `waitForFunction` at once), else ARENA_READY.
+ * For a part that did not load it adds the browser's own message (the page's `data-cause`), which names the file.
+ */
 const ARENA_WAIT_PREDICATE = `(() => { const h = document.querySelector('[role="alert"] h1');
-  if (h && h.textContent === '${BATTLE_FAILED_TITLE}') throw new Error(h.textContent + ': ' + h.nextElementSibling?.textContent);
+  if (h && h.textContent === '${BATTLE_FAILED_TITLE}') { const c = h.parentElement?.getAttribute('data-cause'); throw new Error(h.textContent + ': ' + h.nextElementSibling?.textContent + (c ? ' [cause: ' + c.split('\\n')[0] + ']' : '')); }
   return ${ARENA_READY}; })()`;
 
 /** Page-side snapshot of the test hook, as a JSON string (never throws page-side). */
