@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RenderView, SimWorld } from '@core/index';
+import { ASSIST_OWNER_KEY, type AssistOwner } from '../hud/assist-owner';
 
 interface AgentOpts {
   cheatsEnabled?: boolean;
@@ -20,6 +21,9 @@ const pauses: PauseOpts[] = [];
 const barPress: ((cmd: number) => void)[] = [];
 const barCount: { n: number } = { n: 0 };
 const said: string[] = [];
+/** The fake game registry and teardown list of the last mount. */
+const registry = new Map<string, unknown>();
+let cleanups: (() => void)[] = [];
 
 vi.mock('../hud/action-bar-view', () => ({
   ActionBarView: class {
@@ -68,8 +72,10 @@ const TESTER = { tester: { openPanel: () => undefined, session: { attachArena: (
 
 function mount(over: { launch?: object; online?: boolean; arcade?: boolean; flagBits?: number } = {}): Calls {
   const calls: Calls = { pause: 0, mute: 0, cheats: [], clicks: [] };
+  registry.clear();
+  cleanups = [];
   mountArenaInput({
-    scene: {} as never,
+    scene: { registry: { set: (k: string, v: unknown) => registry.set(k, v), remove: (k: string) => registry.delete(k) } } as never,
     launch: (over.launch ?? {}) as never,
     world: { state: { world: [over.flagBits ?? 0], arcade: new Int32Array(0) } } as unknown as SimWorld,
     view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
@@ -80,7 +86,7 @@ function mount(over: { launch?: object; online?: boolean; arcade?: boolean; flag
     togglePause: () => { calls.pause++; },
     cheat: (c) => { calls.cheats.push(c); },
     clicks: calls.clicks,
-    cleanups: [],
+    cleanups,
   });
   return calls;
 }
@@ -124,6 +130,17 @@ describe('mountArenaInput effects', () => {
     agents.length = 0;
     mount({ arcade: false, flagBits: 1 });
     expect(agents[0]?.opts.assist).toBe(false);
+  });
+
+  it('tells the HUD whose chip names the assist keys, only in a fight with assists, until teardown', () => {
+    mount({ arcade: true, flagBits: 0 });
+    expect(registry.size).toBe(0);
+    mount({ arcade: true, flagBits: 1 });
+    const owner = registry.get(ASSIST_OWNER_KEY) as AssistOwner;
+    expect(owner.team).toBe(0);
+    expect(owner.bindings()).toEqual({});
+    for (const c of cleanups) c();
+    expect(registry.size).toBe(0);
   });
 
   it('gives an online match no pause button, a local one does, and resume always works', () => {
