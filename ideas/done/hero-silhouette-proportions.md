@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 sim: no (art, aspect ratios) | size: large | blocked-by: art-director approval; giant-heroes-size-for-speed (related, sim)
 priority: medium

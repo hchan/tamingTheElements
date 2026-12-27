@@ -6,7 +6,7 @@ added: 2026-12-19
 
 # Hero face sheet aspect guard
 
-Source: [hero-silhouette-proportions](../brainstorm/hero-silhouette-proportions.md) ("check ... hero-select framing for non-square sprites"). Pin that `.heroFace` (400% 100%) only meets small sheets of 4 square frames, and that `.tsFace.tsPainted` keeps `contain`.
+Source: [hero-silhouette-proportions](hero-silhouette-proportions.md) ("check ... hero-select framing for non-square sprites"). Pin that `.heroFace` (400% 100%) only meets small sheets of 4 square frames, and that `.tsFace.tsPainted` keeps `contain`.
 
 ## Outcome
 

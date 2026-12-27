@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: medium
 blocked-by: a session with TTE_RELAY_URL set and Mac load1 under 5

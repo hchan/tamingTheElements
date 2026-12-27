@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 sim: yes (forced tag-swap move; SIM_VERSION bump) | size: medium
 priority: medium
