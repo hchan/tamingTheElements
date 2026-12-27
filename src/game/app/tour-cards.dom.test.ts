@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { ARCADE_RACES } from './arcade-pick';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
+import { currentStage } from './tour-match';
 import { advance, buildTour, startRun, TOUR_CONTINUES, TOUR_STAGES, type TourRun, type TourStage } from './tour-model';
 
 const heroes = ARCADE_RACES.slice(0, 3);
@@ -105,6 +106,30 @@ describe('tour cards', () => {
     expect(btn(none, 'tourGiveUp').textContent).toBe('See results');
     btn(none, 'tourGiveUp').click();
     expect(onGiveUp).toHaveBeenCalledTimes(1);
+  });
+
+  it('lostCard says that the retry is easier and how', () => {
+    const text = (over: Partial<TourRun>): string =>
+      lostCard(run({ status: 'lost', ...over }), 'Stage 4', vi.fn(), vi.fn()).textContent;
+    // Stage 4 already has You up, so its first retry drops the opponent a level.
+    expect(text({ stage: 3, continues: 3 })).toContain('Continue makes this fight easier: the opponent plays on Easy instead of Normal.');
+    expect(text({ stage: 0, continues: 3 })).toContain('Continue makes this fight easier: your team gets "You up" (more life, damage and healing).');
+    expect(text({ stage: 4, continues: 3 })).toContain(
+      'Continue makes this fight easier: your team gets "You up" (more life, damage and healing) and the opponent plays on Easy instead of Normal.',
+    );
+    // Nothing left to lower: the card does not promise anything easier.
+    expect(text({ stage: 0, continues: 2, retries: 1 })).not.toContain('easier:');
+    expect(text({ stage: 0, continues: 2, retries: 1 })).toContain('Continue replays this fight at its easiest.');
+    expect(text({ stage: 3, continues: 0, retries: 3 })).not.toContain('easi');
+  });
+
+  it('stageCard marks an eased retry in the difficulty line', () => {
+    const fact = (over: Partial<TourRun>): string => {
+      const r = run(over);
+      return stageCard(r, currentStage(r), 'Stage 4', vi.fn()).querySelector('[data-fact="difficulty"]')?.textContent ?? '';
+    };
+    expect(fact({ stage: 3 })).toBe('Difficulty: Normal, You up');
+    expect(fact({ stage: 3, continues: 2, retries: 1 })).toBe('Difficulty: Easy, You up (easier for this retry)');
   });
 
   it('resumeCard describes the saved run and fires Resume and New tour', () => {
