@@ -100,6 +100,8 @@
 .guideCards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15.5em, 1fr));
+  /* Each card is as tall as its own text: the default stretch made Cleanse as tall as the long Trap card beside it. */
+  align-items: start;
   gap: 0.7em;
   margin: 0;
   padding: 0;
