@@ -13,7 +13,7 @@ The live site is redeployed daily and `SIM_VERSION` changes often. A returning p
 must read the truth about replays, online matches, saved data and runs saved mid-way.
 
 Acceptance: each proven player-visible problem is fixed with a test seen failing first; the rest is in
-`ideas/brainstorm/after-update-leftovers-1224.md`.
+`ideas/done/after-update-leftovers-1224.md`.
 
 ## Outcome
 
@@ -32,4 +32,4 @@ version stamp and the keys-moved note are correct; there is no changelog.
 Seen in a real browser: with a newer version published the Online screen reads "Update needed, reload the page." with a Reload
 button; with the same version it offers a match (temporary Playwright spec, never committed).
 
-Left: [after-update-leftovers-1224](../brainstorm/after-update-leftovers-1224.md).
+Left: [after-update-leftovers-1224](after-update-leftovers-1224.md).

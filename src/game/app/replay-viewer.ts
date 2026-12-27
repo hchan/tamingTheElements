@@ -10,7 +10,7 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
-import { decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal } from './replay-share';
+import { decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
 import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
@@ -82,7 +82,9 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   const recent = el('span');
   recent.append('Recent: ');
   entries.forEach((entry, i) => {
-    const b = menuButton(`#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
+    // Marked before the click: a replay from another version is only refused once opened.
+    const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
+    const b = menuButton(`#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks${mark ? `, ${mark}` : ''})`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);

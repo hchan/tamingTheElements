@@ -65,6 +65,12 @@ export function replayRefusal(message: string, candidate: unknown, current: numb
   return message.includes('command bits') ? 'The replay contains inputs this game does not allow.' : message;
 }
 
+/** The mark a list puts on a saved replay this build will not play as it was: '' for the same (or an unreadable) version. */
+export function versionMark(simVersion: unknown, current: number): '' | 'older version' | 'newer version' {
+  if (typeof simVersion !== 'number' || !Number.isInteger(simVersion) || simVersion === current) return '';
+  return simVersion < current ? 'older version' : 'newer version';
+}
+
 /** `replayRefusal` for replay text that has not been parsed yet. */
 export function replayTextRefusal(message: string, json: string, current: number): string {
   let raw: unknown;

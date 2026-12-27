@@ -50,7 +50,7 @@ file the rest in one leftovers idea.
 2. No "Give up" in the pause menu of a lesson or hero drill. `src/game/app/tutorial-setup.test.ts`
 3. The card button reads "Skip practice" / "Skip drill". `src/game/app/tutorial-return.dom.test.ts`
 
-Each test was seen failing before the change. Leftovers: `ideas/brainstorm/first-visit-leftovers-1224.md`.
+Each test was seen failing before the change. Leftovers: `ideas/done/first-visit-leftovers-1224.md`.
 
 ## Outcome
 

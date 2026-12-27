@@ -48,6 +48,12 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+/* In the two-column stage of a narrow window the grid is half the page: six tiles per row cut the hero names below about 880px. */
+@media (max-width: 880px) {
+  #menu #arcadePick .heroGrid[data-cols='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 /* The Board toggle's control column: the checkbox, then its description. It shares the Arena row, so the text must fit one line at 1280
    (two lines pushed the 2v2 partner slot under the Fight bar at 1280x720). */
 #menu #arcadePick .vsOptGrid .vsBoardBody {
@@ -190,4 +196,12 @@
     flex: 1 1 100%;
     min-width: 0;
   }
+}
+/* The stack column is about 200px: at the stock gap and padding the SUGGESTED tag poked a few px out of its row (1280x720 and 1024x768). */
+#menu #arcadePick .teamStack .tsRow {
+  gap: 0.35em;
+  padding-inline: 0.3em;
+}
+#menu #arcadePick .teamStack .tsTag {
+  padding-inline: 0.15em;
 }

@@ -38,6 +38,9 @@ import { createQuickView, type QuickView } from './online-quick-view';
  */
 export type { QuickDeps };
 
+/** How often a tab that waits (queued, or idle with a game open for others) asks whether the site has moved on. */
+export const BUILD_RECHECK_MS = 5 * 60_000;
+
 /** No match is on screen, so a reload loses nothing. */
 const PRE_MATCH: ReadonlySet<QuickState> = new Set<QuickState>(['idle', 'connecting', 'queued', 'busy', 'failed', 'resting']);
 
@@ -60,6 +63,7 @@ class QuickScreen implements Screen, QuickHost {
   private ticker: (() => void) | undefined;
   linkTimer: (() => void) | undefined;
   private restTimer: (() => void) | undefined;
+  private recheck: (() => void) | undefined;
   private qs: QuickSetup | undefined;
   current: MatchEvent | undefined;
   setup: MatchSetup | undefined;
@@ -217,8 +221,18 @@ class QuickScreen implements Screen, QuickHost {
     const view = this.view;
     void this.deps.deployedSim?.().then((sim) => {
       if (view !== this.view || sim === undefined || sim <= this.deps.simVersion || !PRE_MATCH.has(this.state)) return;
+      this.stopRecheck();
       this.stopLive();
       this.failWith({ kind: 'update-needed' });
+    });
+  };
+  private readonly stopRecheck = (): void => { this.recheck?.(); this.recheck = undefined; };
+  /** A deploy can land while the tab waits: ask again every `BUILD_RECHECK_MS` until it is known to be stale. */
+  private readonly armRecheck = (): void => {
+    this.stopRecheck();
+    this.recheck = this.deps.after(BUILD_RECHECK_MS, () => {
+      this.armRecheck();
+      if (PRE_MATCH.has(this.state)) this.checkBuild();
     });
   };
 
@@ -326,6 +340,7 @@ class QuickScreen implements Screen, QuickHost {
     this.onPageHide = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
     this.restTimer?.(); this.restTimer = undefined;
+    this.stopRecheck();
     this.dropMatch();
     this.closeClient();
     this.offTab?.(); this.offTab = undefined;
@@ -361,6 +376,7 @@ class QuickScreen implements Screen, QuickHost {
     this.set('idle', IDLE_TEXT);
     if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
     this.checkBuild();
+    this.armRecheck();
     this.onPageHide = () => {
       if (this.state === 'queued') this.client?.leaveQueue();
       this.client?.close();

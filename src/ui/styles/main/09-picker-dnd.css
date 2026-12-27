@@ -117,7 +117,8 @@
   outline-offset: 2px;
 }
 @media (max-width: 1000px) {
-  #arcadePick .vsStage {
+  /* #menu: without it the six-per-row :has() rule (06-versus-picker.css) outranked this, so the Computer stack was 84px wide at 640. */
+  #menu #arcadePick .vsStage {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'side1 side2' 'grid hero';
   }

@@ -43,3 +43,7 @@ Slice A done (view cycle); slice B shipped dark as [light-cycle-damage-dark](../
 ## Progress 2026-12-23 (audit, brainstorm-stale-progress-1223)
 
 Checked against main (185b3c666): slices A and B are on main (see above), `LIGHT_CYCLE_ENABLED = false` (`src/core/sim/systems/arcade/light-cycle.ts:7`); no retune or re-measure has landed since the 2026-12-10 NO-GO (git log since 2026-12-20 has no light-cycle commit). Note the separate Archon luminance work (`archon-luminance-sim-slot.md`) is a different system. Real next slice C: retune the +10% pm (e.g. smaller, or exclude pax/treenoc/vortigal) and re-measure 1v1 and 2v2 before any flag flip; sim yes.
+
+## Progress 2026-12-27 (luminance-seeded-exact-1227)
+
+Slice C's +10% retune is replaced by luminance ([archon-luminance-sim-slot](archon-luminance-sim-slot.md)): do not retune or re-measure this cycle; this supersedes the "next slice C" lines above. `LIGHT_CYCLE_ENABLED` stays false and is to be retired after luminance goes live (the two would stack).
