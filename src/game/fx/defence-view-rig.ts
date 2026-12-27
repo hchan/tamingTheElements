@@ -76,6 +76,8 @@ export function fakeScene(camera = false): { scene: Phaser.Scene; events: Emitte
     events,
     registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => reg.set(k, v), remove: (k: string) => reg.delete(k) },
     scale: { width: 1280, height: 720 },
+    // No art loaded: views that paint from textures draw their plain stand-ins.
+    textures: { exists: () => false },
     ...(camera ? { cameras: { main: { scrollX: 0, scrollY: 0, width: 1280, height: 720, zoom: 1 } } } : {}),
     add: { graphics: () => fakeObject('graphics', made), image: () => fakeObject('image', made), text: () => fakeObject('text', made) },
   } as unknown as Phaser.Scene;
