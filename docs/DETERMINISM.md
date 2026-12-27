@@ -118,6 +118,14 @@ SIM_VERSION 55 (AI only) lets the scripted AI see the hazard (`ArcadeView.hazard
 warning, after its level's reaction time; integer box maths only, no RNG. Classic hashes are unchanged; the Arcade goldens
 and baselines were re-recorded because the AI commands change.
 
+The day phase (`LUMINANCE_SIM_ON`, `src/core/sim/systems/arcade/luminance.ts`) adds no state. The phase is a pure function
+of the game tick (`now(s)`, so hit-stop and super freezes pause it) and the match seed: eight phases of
+`LUMINANCE_PHASE_TICKS` (750) each, the first one drawn from its own `luminance.start` sfc32 stream, so no `SimState.rng`
+word moves. A direct hit by an element hero is scaled in `arcadeHitAmount` by an integer per mille from
+`src/core/data/arcade-luminance.ts` (1100 for the favoured element, 950 for its opposite); a boost goes through the shared
+`capDamage` terrain cap. The `luminancePhase` event (93) is emitted on the first game tick of each phase, tick 0 included.
+Classic is untouched.
+
 ## State, snapshot and hash
 
 - State is structure-of-arrays typed arrays plus scalars in `SimState` (`src/core/sim/state.ts`): per-entity `Float64Array` and
