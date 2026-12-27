@@ -11,7 +11,7 @@ import { frames, waitFor, waitForArena } from './support/wait';
 // Long gate: visual only. SHOT_ONLY=<regex> limits the pictures taken.
 
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/shots';
-const SIZES = (process.env['SHOT_SIZES'] ?? '1366x768,1920x1080').split(',').map((s) => {
+const SIZES = (process.env['SHOT_SIZES'] ?? '1280x720,1366x768,1920x1080').split(',').map((s) => {
   const [w, h] = s.split('x').map(Number);
   return { width: w ?? 0, height: h ?? 0 };
 });
