@@ -13,7 +13,7 @@ function kit(state: QuickState) {
   const failWith = vi.fn();
   const setPeerAway = vi.fn();
   const h = {
-    gen: 1, state, base: 'base', stoppedMatch: -1, client: c, connected: true, queueConfirmed: false,
+    gen: 1, state, base: 'base', stoppedMatch: -1, client: c, connected: true, queueConfirmed: false, queueNote: '',
     dropPending: false, restAfter: false, peerAway: false, current: { matchId: 7 }, session: { setPeerAway, status: 'live' },
     view: { say, reportButton }, chat: undefined, set, failWith, dropMatch: vi.fn(), showRest: vi.fn(),
     store: { rest: vi.fn() }, deps: { wallNow: () => 0 },

@@ -59,6 +59,9 @@ export const REMATCH_TEXT = {
   pairing: 'Starting the next match...',
   requeue: 'Finding a new opponent...',
   peerLeft: 'Your opponent left. Finding a new opponent...',
+  /** In front of the queue wait after Play again, so the new search is not read as the same opponent's next match. */
+  noRematchNote: 'No rematch this time. ',
+  leftNote: 'Your opponent left. ',
 } as const;
 
 export function rematchLine(s: RematchState): string {
@@ -69,6 +72,12 @@ export function rematchLine(s: RematchState): string {
     case 'requeue': return s.reason === 'peer-left' ? REMATCH_TEXT.peerLeft : REMATCH_TEXT.requeue;
     default: return '';
   }
+}
+
+/** The words in front of the normal queue's line: why Play again did not bring the same opponent. None when it never could. */
+export function requeueNote(reason: RequeueReason | null): string {
+  if (reason === null || reason === 'send-failed') return '';
+  return reason === 'peer-left' ? REMATCH_TEXT.leftNote : REMATCH_TEXT.noRematchNote;
 }
 
 function requeue(reason: RequeueReason): RematchState {

@@ -28,6 +28,7 @@ export interface QuickHost {
   client: OnlineClient | undefined;
   connected: boolean;
   queueConfirmed: boolean;
+  readonly queueNote: string;
   dropPending: boolean;
   restAfter: boolean;
   peerAway: boolean;
@@ -172,7 +173,7 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'queue':
       h.queueConfirmed = true;
       if (h.dropPending) h.dropMatch(); // The deferred queue frame went out: the old match is over.
-      if (h.state === 'queued') h.set('queued', waitText(e.waitingSec));
+      if (h.state === 'queued') h.set('queued', h.queueNote + waitText(e.waitingSec));
       break;
     case 'match':
       if (!e.resumed && e.matchId !== h.current?.matchId) { // a resumed or duplicate MATCH_START is not a new match
