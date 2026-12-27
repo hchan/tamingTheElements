@@ -2,6 +2,7 @@ import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 import type { ChromaticSplit } from './chromatic-filter-impl';
+import { CUTIN_DEPTH } from './cutin-gate';
 import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, popMerges, popNear, popStaggerY, SUPER_NUMBER_COLOR, SUPER_NUMBER_MERGE_MS, SUPER_NUMBER_MERGE_PX, SUPER_NUMBER_POOL, koSplitAmount, koWashStrength, popFrame, ringFrame, superFlashAlpha, superNumberFrame, superNumberSize } from './hit-feel';
 
 /** Pieces of the shock layer (shock-view.ts): pooled item types, per-frame steppers and the number/pop spawn helpers. */
@@ -163,6 +164,9 @@ export function stepPops(pops: readonly Pop[], delta: number, cutFade: (p: Pop) 
   return live;
 }
 
+/** The gold Super number's depth: over the super close-up (and a tide crest on it), so the hit reads as it lands; under the chain banner. */
+const SUPER_NUMBER_DEPTH = CUTIN_DEPTH + 0.5;
+
 const numberText = (scene: Phaser.Scene, color: string, thickness: number): Phaser.GameObjects.Text =>
   scene.add
     .text(0, 0, '', { fontFamily: SERIF_FONT, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: thickness, resolution: resolutionOf(scene) })
@@ -184,7 +188,7 @@ export function mergeSuper(nums: readonly Num[], x: number, y: number, amount: n
 export function startSuper(scene: Phaser.Scene, nums: Num[], cur: Cursor, x: number, y: number, amount: number, fraction: number, reduced: boolean, space?: (n: Num) => void): boolean {
   let n = nums[cur.next];
   if (!n && nums.length < SUPER_NUMBER_POOL) {
-    n = { text: numberText(scene, SUPER_NUMBER_COLOR, 8), x: 0, y: 0, size: 0, amount: 0, fraction: 0, age: 0, reduced, live: false };
+    n = { text: numberText(scene, SUPER_NUMBER_COLOR, 8).setDepth(SUPER_NUMBER_DEPTH), x: 0, y: 0, size: 0, amount: 0, fraction: 0, age: 0, reduced, live: false };
     nums.push(n);
   }
   n ??= nums[cur.next % Math.max(1, nums.length)];

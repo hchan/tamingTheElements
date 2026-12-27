@@ -1,21 +1,25 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { POP_RECTS_KEY } from '../hud/arcade-hud';
+import { CUTIN_DEPTH } from './cutin-gate';
 import { createShockLayer } from './shock-view';
 
 const NUMERIC: Record<string, number> = { x: 0, y: 0, alpha: 1, displayWidth: 60, displayHeight: 40, originX: 0.5, originY: 0.5 };
 
 /** A scene stub with just the text factory, registry, events and scale the gold super number touches. */
-function fakeScene(): { scene: Phaser.Scene; reg: Map<string, unknown> } {
+function fakeScene(): { scene: Phaser.Scene; reg: Map<string, unknown>; texts: Record<string, unknown>[] } {
   const reg = new Map<string, unknown>();
+  const texts: Record<string, unknown>[] = [];
   const text = (): unknown => {
     const t: Record<string, unknown> = { text: '', visible: true, ...NUMERIC };
+    texts.push(t);
     const chain = new Proxy(t, {
       get: (o, k: string) => (k in o ? o[k] : (...a: unknown[]) => {
         if (k === 'setText') o['text'] = a[0];
         if (k === 'setPosition') { o['x'] = a[0]; o['y'] = a[1]; }
         if (k === 'setAlpha') o['alpha'] = a[0];
         if (k === 'setVisible') o['visible'] = a[0];
+        if (k === 'setDepth') o['depth'] = a[0];
         return chain;
       }),
     });
@@ -31,7 +35,7 @@ function fakeScene(): { scene: Phaser.Scene; reg: Map<string, unknown> } {
     events: { on: () => undefined, off: () => undefined, once: () => undefined },
     scale: { width: 1280 },
   } as unknown as Phaser.Scene;
-  return { scene, reg };
+  return { scene, reg, texts };
 }
 
 describe('gold super number (r19: no ghosted double number)', () => {
@@ -49,6 +53,15 @@ describe('gold super number (r19: no ghosted double number)', () => {
     layer.superHit(200, 300, 36, 0.1, false, false);
     layer.superHit(900, 300, 36, 0.1, false, false);
     expect(layer.state().superNumbers).toBe(2);
+  });
+
+  // Every hero's opener lands while the close-up is still opaque: the number has to be over it to be read as the hit lands.
+  it('draws over the super close-up and a tide crest on it (CUTIN_DEPTH + 0.1), under the chain banner (21)', () => {
+    const { scene, texts } = fakeScene();
+    createShockLayer(scene, () => false).superHit(400, 300, 36, 0.1, false, false);
+    expect(texts).toHaveLength(1);
+    expect(texts[0]?.['depth']).toBeGreaterThan(CUTIN_DEPTH + 0.1);
+    expect(texts[0]?.['depth']).toBeLessThan(21);
   });
 
   it('publishes its live number rects for the HUD to avoid and empties them on shutdown', () => {
