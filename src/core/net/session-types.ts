@@ -25,6 +25,8 @@ export interface LockstepOptions {
   readonly hashInterval?: number;
   /** Update calls without new remote input before the remote is forfeited (default 250 = 5 s at 50 Hz). */
   readonly timeoutTicks?: number;
+  /** Same, until the remote's first input arrives: it may still be loading (default `timeoutTicks` when given, else 1500 = 30 s). */
+  readonly startTimeoutTicks?: number;
   /** Same, while the remote has announced it is paused or hidden (default 1500 = 30 s). */
   readonly pauseTimeoutTicks?: number;
   /** Same, while the relay reports the peer disconnected (default 750; see DEFAULT_PEER_AWAY_TIMEOUT_TICKS). */
@@ -108,6 +110,8 @@ export interface SessionSnapshot {
 
 /** Default update calls without new remote input before the remote is forfeited (250 = 5 s at 50 Hz). */
 export const DEFAULT_TIMEOUT_TICKS = 250;
+/** Default until the remote's first input arrives (1500 = 30 s): the first player to finish loading must not end the match for the other. */
+export const DEFAULT_START_TIMEOUT_TICKS = 1500;
 /** Default, while the remote has announced it is paused or hidden (1500 = 30 s). */
 export const DEFAULT_PAUSE_TIMEOUT_TICKS = 1500;
 /**

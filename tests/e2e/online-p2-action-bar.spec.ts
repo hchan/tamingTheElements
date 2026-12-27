@@ -17,6 +17,8 @@ const ONLINE_URL = 'https://relay.example.invalid';
 const OUT_DIR = 'node_modules/.tte-e2e-online-p2-bar';
 const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
 const MATCH_TICKS = 300; // 6 s of sim at 50 Hz.
+/** Lockstep stall timeout for the rig (as online-result.spec.ts): a busy machine can stall a page past the default 250 ticks (5 s), which ends the match. */
+const RIG_STALL_TICKS = 1500;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
 
@@ -108,7 +110,7 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
     captureConsole(page, test.info(), name);
     pageErrors.push(collectErrors(page));
     await serve(page, name, rig);
-    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&ff=netbot#online`);
+    await page.goto(`${origin}/?matchticks=${String(opts.ticks ?? MATCH_TICKS)}&stallticks=${String(RIG_STALL_TICKS)}&ff=netbot#online`);
     pages.push(page);
   }
   const [a, b] = pages as [Page, Page];

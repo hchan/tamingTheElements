@@ -225,7 +225,7 @@ Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `s
 
 ## 7. Reconnect
 
-- A dropped socket does not end the match. The server keeps the slot for a grace period: `timeoutTicks` 250 (5 s) without any input is the session's forfeit [fact],
+- A dropped socket does not end the match. The server keeps the slot for a grace period: `timeoutTicks` 250 (5 s) without any input is the session's forfeit (1500, 30 s, until the first input) [fact],
   and a hidden-tab pause is allowed 1500 ticks (30 s) [fact: `pauseTimeoutTicks`]. The server's disconnect grace for reconnecting is **10 s** [choice]; it tells the other player with PEER_STATUS
   `0` (with `graceMs`) and the session shows the existing waiting/paused state.
 - The client fetches a **new ticket** (`POST /ticket`, session token still valid) and reconnects with HELLO `resumeSession = sessionId` from WELCOME. If the slot is still held,
