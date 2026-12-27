@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: low
 size: small
@@ -23,3 +23,14 @@ lets a received offer lapse shortly after the offerer's own timeout.
 - src/game/app/online-rematch.test.ts
 - src/game/app/online-rematch.ts
 - src/testing/net/relay-core-service.ts
+
+## Outcome
+
+Reproduced over the real relay core with a fake clock. Play again pressed 50 s after the end leaves the other side with the
+offer line for good. A received offer now lapses 18 s after its notice and the line reads "Your opponent left."; Play again
+then searches the queue. Test: `src/game/app/online-quick-rematch-lapse.dom.test.ts`, with the reducer case in
+`src/game/app/online-rematch.test.ts`.
+
+Not proven that this is what happened in the rehearsal. Inside the window, the order of the withdraw and the queue join is
+not a cause: the other side is told either way. The relay is unchanged: it could also send the notice for a withdraw or a
+leave after the window when an offer stands.
