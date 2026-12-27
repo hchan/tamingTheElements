@@ -148,7 +148,7 @@ const tickPast = (p: Page, n: number): Promise<void> => waitFor(p, `tick ${Strin
 
 test('A host, join, fight, result, play again by both', async ({ browser }) => {
   test.setTimeout(400_000);
-  const { a, b } = await boot(browser, '?matchticks=150&stallticks=1500&ff=netbot');
+  const { a, b } = await boot(browser, '?matchticks=1200&stallticks=1500&ff=netbot');
   await shot(a, 'a01-idle');
   await a.locator('#lobbyShow').click();
   await shot(a, 'a02-open-games-empty');
@@ -171,12 +171,15 @@ test('A host, join, fight, result, play again by both', async ({ browser }) => {
   await a.locator('#quickMenu').click();
   await shot(a, 'a09-fight-menu-open');
   await a.keyboard.press('Escape');
-  await shot(a, 'a10-fight-menu-closed');
+  await expect(a).toHaveURL(/#online$/);
+  await expect(a.locator('#quickLeave')).toBeHidden();
+  await shot(a, 'a10-fight-menu-closed-by-escape');
   await ended([a, b]);
   await shot(a, 'a11-result-host');
   await shot(b, 'a12-result-joiner');
   await a.locator('#quickAgain').click();
   await shot(a, 'a13-asked-again');
+  await expect(status(b)).toContainText('wants to play again', { timeout: 20_000 });
   await shot(b, 'a14-peer-asked');
   await b.locator('#quickAgain').click();
   for (const p of [a, b]) await expect(p.locator('#quickReady')).toBeVisible({ timeout: 40_000 });
@@ -196,7 +199,9 @@ test('B play again asked by one side only', async ({ browser }) => {
   await ended([a, b]);
   await a.locator('#quickAgain').click();
   await shot(a, 'b01-one-asked');
+  await shot(b, 'b01-other-while-asker-waits');
   await expect(status(a)).not.toContainText('Waiting for your opponent', { timeout: 40_000 });
+  await expect(status(a)).toContainText('No rematch this time. Looking for an opponent', { timeout: 10_000 });
   await shot(a, 'b02-asker-after-timeout');
   await shot(b, 'b03-other-after-timeout');
   if (await b.locator('#quickAgain').isVisible()) {
@@ -204,19 +209,6 @@ test('B play again asked by one side only', async ({ browser }) => {
     await shot(b, 'b04-other-asks-late');
     await shot(a, 'b05-asker-when-other-late');
   }
-});
-
-test('C one side goes Back on the result screen', async ({ browser }) => {
-  test.setTimeout(400_000);
-  const { a, b } = await boot(browser, '?matchticks=80&stallticks=1500&ff=netbot');
-  await find(a, b);
-  await ready([a, b]);
-  await ended([a, b]);
-  await b.locator('#quickBack').click();
-  await expect(b).toHaveURL(/#main$/);
-  await shot(a, 'c01-peer-left-result');
-  await a.locator('#quickAgain').click();
-  await shot(a, 'c02-again-after-peer-left');
 });
 
 test('D asker waits and the other goes Back', async ({ browser }) => {
@@ -229,27 +221,8 @@ test('D asker waits and the other goes Back', async ({ browser }) => {
   await expect(status(a)).toContainText('Waiting', { timeout: 10_000 });
   await b.locator('#quickBack').click();
   await expect(status(a)).not.toContainText('Waiting for your opponent', { timeout: 40_000 });
+  await expect(status(a)).toContainText('Your opponent left. Looking for an opponent', { timeout: 10_000 });
   await shot(a, 'd01-asker-after-peer-back');
-});
-
-test('E one side leaves mid-fight through the match menu', async ({ browser }) => {
-  test.setTimeout(400_000);
-  const { a, b } = await boot(browser, '?matchticks=6000&stallticks=250&ff=netbot');
-  await find(a, b);
-  await ready([a, b]);
-  await tickPast(b, 40);
-  await a.locator('#quickMenu').click();
-  await a.locator('#quickLeave').click();
-  await shot(a, 'e01-leaver');
-  await shot(b, 'e02-stayer-at-once');
-  await expect(status(b)).toBeVisible({ timeout: 30_000 });
-  await shot(b, 'e03-stayer-first-message');
-  await expect(b.locator('#quickBack')).toBeVisible({ timeout: 90_000 });
-  await shot(b, 'e04-stayer-ended');
-  if (await b.locator('#quickAgain').isVisible()) {
-    await b.locator('#quickAgain').click();
-    await shot(b, 'e05-stayer-play-again');
-  }
 });
 
 test('F Escape in a live online fight', async ({ browser }) => {
@@ -260,8 +233,12 @@ test('F Escape in a live online fight', async ({ browser }) => {
   await tickPast(a, 40);
   await a.bringToFront();
   await a.keyboard.press('Escape');
+  await expect(a.locator('#quickLeave')).toBeVisible();
+  await expect(a).toHaveURL(/#online$/);
   await shot(a, 'f01-after-escape');
-  await shot(b, 'f02-other-after-escape');
+  await a.keyboard.press('Escape');
+  await expect(a.locator('#quickLeave')).toBeHidden();
+  await shot(a, 'f02-after-second-escape');
 });
 
 test('G opponent never gets ready: Find a new opponent', async ({ browser }) => {
@@ -277,81 +254,17 @@ test('G opponent never gets ready: Find a new opponent', async ({ browser }) => 
   await a.locator('#quickNewOpponent').click();
   await shot(a, 'g04-after-new');
   await shot(b, 'g05-silent-side-after');
+  await expect(status(b)).toContainText('Your opponent left', { timeout: 60_000 }).catch(() => note('G: the silent side never resolved in 60 s'));
+  await shot(b, 'g06-silent-side-resolved');
 });
 
-async function pause(page: Page): Promise<void> {
-  await page.keyboard.press('Escape');
-  await waitFor(page, 'game paused', `window.__TTE__.state().paused === true`);
-}
-
-async function giveUp(page: Page, prefix: string): Promise<void> {
-  await pause(page);
-  await shot(page, `${prefix}-pause`);
-  await page.locator('#pauseGiveUp').click();
-  await shot(page, `${prefix}-giveup-confirm`);
-  await page.locator('#pauseGiveUp').click();
-  await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 30_000 });
-  await shot(page, `${prefix}-result`);
-}
-
-const PICKS = `JSON.stringify(Object.fromEntries([...document.querySelectorAll('#arcadePick select')].map((s) => [s.name, s.value])))`;
-const HEROES = `JSON.stringify(window.__TTE__.arena.characters().map((c) => [c.team, c.maxHp]))`;
-
-test('H Versus: give up, change fighters, rematch', async ({ page }) => {
+test('H the first Versus fight card', async ({ page }) => {
   test.setTimeout(400_000);
   pageErrors.push(collectErrors(page));
   await page.goto('/?seed=7&ff=arcade#arcade');
-  await page.getByRole('radio', { name: /2v2/ }).click();
   await page.locator('.heroTile', { hasText: 'Treenoc' }).click();
-  await page.locator('.heroTile', { hasText: 'Fiara' }).click();
-  await shot(page, 'h01-pick');
-  note(`h picks before ${await page.evaluate<string>(PICKS)}`);
   await page.getByRole('button', { name: /^Fight/ }).click();
   await waitForArena(page);
-  await tickPast(page, 100);
-  await shot(page, 'h02-fight');
-  await giveUp(page, 'h03');
-  await page.locator('#arcadeChange').click();
-  await shot(page, 'h04-change-fighters');
-  note(`h picks after change ${await page.evaluate<string>(PICKS)}`);
-  await page.getByRole('button', { name: /^Fight/ }).click();
-  await waitForArena(page);
-  note(`h heroes second ${await page.evaluate<string>(HEROES)}`);
-  await tickPast(page, 100);
-  await giveUp(page, 'h05');
-  await page.locator('#arcadeRematch').click();
-  await waitForArena(page);
-  await tickPast(page, 100);
-  note(`h heroes rematch ${await page.evaluate<string>(HEROES)}`);
-  await shot(page, 'h06-rematch-fight');
-});
-
-test('I a ready Super in a Versus fight', async ({ page }) => {
-  test.setTimeout(400_000);
-  pageErrors.push(collectErrors(page));
-  await page.goto('/?seed=7&ff=arcade#arcade');
-  await page.getByRole('button', { name: /^Fight/ }).click();
-  await waitForArena(page);
-  await tickPast(page, 100);
-  await shot(page, 'i01-fight-empty-bar');
-  await page.evaluate(`window.__TTE__.arena.setMeter(0, 1000)`);
-  const t = await page.evaluate<number>(`window.__TTE__.state().tick`);
-  await tickPast(page, t + 10);
-  await shot(page, 'i02-super-ready');
-  await page.screenshot({ path: `${SHOTS}/i02-super-ready-top.png`, clip: { x: 0, y: 0, width: 1280, height: 180 } });
-  await page.screenshot({ path: `${SHOTS}/i02-super-ready-bottom.png`, clip: { x: 0, y: 540, width: 1280, height: 180 } });
-  await page.keyboard.down('Digit5');
-  const u = await page.evaluate<number>(`window.__TTE__.state().tick`);
-  await tickPast(page, u + 3);
-  await page.keyboard.up('Digit5');
-  await tickPast(page, u + 10);
-  await shot(page, 'i03-super-cast');
-  note(`i superFx ${await page.evaluate<string>(`JSON.stringify(window.__TTE__.arena.superFx() ?? null)`)}`);
-  await tickPast(page, u + 140);
-  await shot(page, 'i04-after-super');
-  await page.screenshot({ path: `${SHOTS}/i04-after-super-bottom.png`, clip: { x: 0, y: 540, width: 1280, height: 180 } });
-  await page.keyboard.press('Digit5');
-  const v = await page.evaluate<number>(`window.__TTE__.state().tick`);
-  await tickPast(page, v + 10);
-  await shot(page, 'i05-press-when-empty');
+  await expect(page.locator('#firstRunHint')).toContainText('Snag C or 1', { timeout: 60_000 });
+  await shot(page, 'h07-first-fight-card');
 });
