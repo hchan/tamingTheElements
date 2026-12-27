@@ -35,3 +35,7 @@ Goal: a real-game picture of each; fix what a player would call wrong, each with
 - `src/game/hud/screen-box.ts`
 - `src/game/hud/screen-box.test.ts`
 - `src/game/hud/hud-numbers.test.ts`
+- `src/game/fx/camera-shake.test.ts`
+- `src/game/fx/shock-numbers.ts`
+- `src/game/fx/shock-numbers.test.ts`
+- `src/game/hud/orb-clear.ts`
