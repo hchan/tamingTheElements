@@ -306,6 +306,8 @@
 /* Desktop 720p (QA r120 N1): 2v2 and 3v3 summaries are longer, so the beat tightens until the buttons fit above the fold. */
 @media (min-width: 481px) and (min-height: 481px) {
   #arcadeResults.matchEnd {
+    /* The join-in box is absolute at left 2%: of this panel, not of the window (which put it across the panel's left edge). */
+    position: relative;
     padding-bottom: 24px;
   }
   .matchEndActions {
