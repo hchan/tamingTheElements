@@ -6,7 +6,7 @@ import { ARCADE_ARENA_WIDTH, HitStopCause, METER_MAX, RoundPhase } from '../../s
 import { ASSIST_ENABLED } from '../../src/core/data/arcade-assist';
 import { MAGIC_ENABLED, MAGIC_MAX } from '../../src/core/data/arcade-magic';
 import { characterId } from '../../src/core/data/ids';
-import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
+import { DEFAULT_SIM_FLAGS, type SimFlags } from '../../src/core/flags';
 import { SIM_VERSION } from '../../src/core/index';
 import { clockHeld, now } from '../../src/core/sim/clock';
 import { Cmd } from '../../src/core/sim/commands';
@@ -60,6 +60,8 @@ export interface LockSetup {
   /** Meter and magic both teams start with (default full). */
   readonly meter?: number;
   readonly victimMeter?: number;
+  /** Sim flags on top of the live ones, to try a dark rule. */
+  readonly simFlags?: Partial<SimFlags>;
   /** Replay: team 0's command on tick t, instead of the closed loop. */
   readonly script?: readonly number[];
   /** Replay: team 1's command on tick t, instead of its policy. */
@@ -86,7 +88,7 @@ function createLockMatch(c: LockSetup): SimWorld {
   const assist = ASSIST_ENABLED && (c.team0.length > 1 || c.team1.length > 1);
   const roster = (team: readonly string[]) => team.map((slug) => ({ character: characterId(slug), xp: 0, ...(assist ? { assist: c.assist ?? 0 } : {}) }));
   // The live flags of src/game/app/arcade-setup.ts.
-  const flags = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(assist ? { yAssist: true } : {}) };
+  const flags = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true, ...(assist ? { yAssist: true } : {}), ...c.simFlags };
   return createMatch({ simVersion: SIM_VERSION, seed: c.seed ?? 7, flags, chapter: 1, difficulty: 1, p1: roster(c.team0), p2: roster(c.team1) });
 }
 
