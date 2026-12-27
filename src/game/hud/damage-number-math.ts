@@ -150,27 +150,42 @@ export function numberHeld(n: { age: number; held: number }, callUp: boolean): b
   return callUp && n.age === 0 && n.held < NUMBER_CALL_HOLD_MS;
 }
 
-/** Gap (px) a damage number keeps from a pop, a call-out or another number. */
+/** Gap (px) a damage number keeps from a pop, a call-out or another number (sideways from a number it keeps `numberGapX`). */
 export const NUMBER_POP_GAP = 8;
+
+/** Sideways gap per px of box height: a box is about 1.15 times its font size and Georgia Bold digits are 0.49 to 0.70 of the size. */
+export const DIGIT_GAP_PER_HEIGHT = 0.6;
+
+/** Sideways gap (px) between two damage numbers of box heights `h1` and `h2`: about a digit of their mean size, or "30" "109" reads as "30109". */
+export function numberGapX(h1: number, h2: number): number {
+  return Math.max(NUMBER_POP_GAP, (DIGIT_GAP_PER_HEIGHT * (h1 + h2)) / 2);
+}
+
+/** An obstacle of `clearOfPops`; `number` marks one that shows digits (a pop, a gold or a placed number), not a word call-out. */
+export interface NumberObstacle extends HudRect {
+  readonly number?: boolean;
+}
 
 /**
  * Moves a damage number (centre x, bottom y, half width, height; HUD px) off every obstacle (a live pop, a call-out, or a number
  * already placed this frame) to the nearer free side, a tie going toward the frame centre; if neither side fits in the frame,
  * above the obstacle. At most 3 passes over the first `count` obstacles, then any obstacle still overlapped is cleared by lifting above it. Pure; writes and returns `out`.
  */
-export function clearOfPops(cx: number, bottomY: number, halfW: number, h: number, frame: HudRect, obstacles: readonly HudRect[], count: number, out: { x: number; y: number }): { x: number; y: number } {
+export function clearOfPops(cx: number, bottomY: number, halfW: number, h: number, frame: HudRect, obstacles: readonly NumberObstacle[], count: number, out: { x: number; y: number }): { x: number; y: number } {
   const lo = frame.x + NUMBER_MARGIN + halfW;
   const hi = frame.x + frame.w - NUMBER_MARGIN - halfW;
   const centre = frame.x + frame.w / 2;
   let x = cx;
   let y = bottomY;
+  const gapOf = (r: NumberObstacle): number => (r.number ? numberGapX(h, r.h) : NUMBER_POP_GAP);
+  const onIt = (r: NumberObstacle): boolean => x + halfW + gapOf(r) > r.x && x - halfW - gapOf(r) < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h;
   for (let pass = 0; pass < 3; pass++) {
     let moved = false;
     for (let i = 0; i < count; i++) {
       const r = obstacles[i];
-      if (!r || !(x + halfW + NUMBER_POP_GAP > r.x && x - halfW - NUMBER_POP_GAP < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h)) continue;
-      const left = r.x - NUMBER_POP_GAP - halfW;
-      const right = r.x + r.w + NUMBER_POP_GAP + halfW;
+      if (!r || !onIt(r)) continue;
+      const left = r.x - gapOf(r) - halfW;
+      const right = r.x + r.w + gapOf(r) + halfW;
       const dl = x - left;
       const dr = right - x;
       const preferLeft = dl === dr ? x > centre : dl < dr;
@@ -189,7 +204,7 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
     let lifted = false;
     for (let i = 0; i < count; i++) {
       const r = obstacles[i];
-      if (r && x + halfW + NUMBER_POP_GAP > r.x && x - halfW - NUMBER_POP_GAP < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h) {
+      if (r && onIt(r)) {
         y = r.y - NUMBER_POP_GAP;
         lifted = true;
       }
@@ -200,4 +215,38 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
   out.x = x;
   out.y = Math.max(y, NUMBER_TOP + h);
   return out;
+}
+
+/** The part of a camera's `view` (world px) a new number may be moved into: below the HUD band, above the action bar, inside the sides. */
+export function numberBounds(view: HudRect, frameW: number, frameH: number): HudRect {
+  const sx = view.w / frameW;
+  const sy = view.h / frameH;
+  return { x: view.x + NUMBER_MARGIN * sx, y: view.y + NUMBER_TOP * sy, w: view.w - 2 * NUMBER_MARGIN * sx, h: (NUMBER_BOTTOM - NUMBER_TOP) * sy };
+}
+
+/**
+ * Where a new number (centre `cx`, `cy`, size `w` x `h`) goes so it does not read as one with a box of `trigger`: the nearest spot left,
+ * right, above or below a box of `taken` that keeps `numberGapX` from all of them and stays inside `bounds`. The spot asked for when it
+ * clears every `trigger` box, or when nothing fits.
+ */
+export function spaceNumber(cx: number, cy: number, w: number, h: number, trigger: readonly HudRect[], taken: readonly HudRect[], bounds: HudRect): { x: number; y: number } {
+  const clear = (x: number, y: number, r: HudRect): boolean => {
+    const g = numberGapX(h, r.h);
+    return x + w / 2 + g <= r.x || x - w / 2 - g >= r.x + r.w || y + h / 2 <= r.y || y - h / 2 >= r.y + r.h;
+  };
+  let best = { x: cx, y: cy };
+  if (trigger.every((r) => clear(cx, cy, r))) return best;
+  let cost = Infinity;
+  for (const r of taken) {
+    const g = numberGapX(h, r.h);
+    const spots = [[r.x - g - w / 2, cy], [r.x + r.w + g + w / 2, cy], [cx, r.y - h / 2], [cx, r.y + r.h + h / 2]] as const;
+    for (const [x, y] of spots) {
+      const d = Math.abs(x - cx) + Math.abs(y - cy);
+      if (d >= cost || x - w / 2 < bounds.x || x + w / 2 > bounds.x + bounds.w || y - h / 2 < bounds.y || y + h / 2 > bounds.y + bounds.h) continue;
+      if (!taken.every((o) => clear(x, y, o))) continue;
+      best = { x, y };
+      cost = d;
+    }
+  }
+  return best;
 }
