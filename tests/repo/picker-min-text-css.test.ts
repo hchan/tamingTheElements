@@ -28,6 +28,14 @@ describe('Versus / World Tour picker text stays at least 14 px on desktop (picke
     expect(m?.[1]).toMatch(/margin-inline:\s*0/);
     expect(m?.[1]).toMatch(/padding-inline:\s*0/);
   });
+  it('six-column tiles anchor the pick badges to the left edge so "You 1" is not clipped at 1280x720 (first-evening rehearsal)', () => {
+    const m = /\.heroGrid\[data-cols='6'\] :is\(\.vsFlags, \.vsCursors\) \{([^}]*)\}/.exec(css);
+    expect(m, 'six-column badge rule').not.toBeNull();
+    expect(m?.[1]).toMatch(/left:\s*1px/);
+    expect(m?.[1]).toMatch(/right:\s*auto/);
+    expect(m?.[1]).toMatch(/flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.heroGrid\[data-cols='6'\] \.vsChip \{[^}]*padding-inline:\s*0\.15em/);
+  });
   it('stack ability chips stay one line with an ellipsis so slot 3 stays above the Fight bar at 720p', () => {
     const m = /\.teamStack \.vsAbility \{([^}]*white-space[^}]*)\}/.exec(css);
     expect(m?.[1]).toMatch(/white-space:\s*nowrap/);
