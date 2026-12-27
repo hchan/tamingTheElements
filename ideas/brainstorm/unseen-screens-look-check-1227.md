@@ -20,7 +20,6 @@ Goal: a real-game picture of each; fix what a player would call wrong, each with
 ## Files
 
 - `ideas/brainstorm/unseen-screens-look-check-1227.md`
-- `tests/e2e/zz-unseen-screens-look-shot.spec.ts`
 - `src/game/fx/super-area.ts`
 - `src/game/fx/super-area-view.ts`
 - `src/game/fx/super-area-pictures.ts`
