@@ -228,7 +228,7 @@ export class EventFx {
     const popped = dealt && !this.opts.reducedMotion() && strength < 3 && (e['scalePm'] ?? 1000) >= 1000 && this.sink.pop !== undefined;
     if (dealt && !(strength === 3 && this.sink.superHit) && !popped) this.sink.number(target, e['amount'] ?? 0, (e['scalePm'] ?? 1000) < 1000, e['counter'] === 1);
     const reduced = this.opts.reducedMotion();
-    if (strength === 3) this.superHit(e, target, reduced);
+    if (strength === 3 && dealt) this.superHit(e, target, reduced); // no gold 0 when the combo life limit left nothing
     if (reduced) {
       this.sink.spark(target, color, rake ? undefined : this.opts.elementOf?.(e['attacker'] ?? -1), e['attacker'] ?? -1);
       return;
