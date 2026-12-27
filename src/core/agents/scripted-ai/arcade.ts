@@ -25,6 +25,7 @@ import { devilPlantWanted } from './arcade-devil';
 import { minionHpAtFloor, minionPlantWanted } from './arcade-minion';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
+import { snagApart, standStillFixes, withBuffWalk, type StandStillFixes } from './arcade-stand-still';
 import { gemWalk } from './arcade-gems';
 import { counterSwap } from './arcade-counter-swap';
 import { ARCADE_AI_HYPER_CHAIN_ON, hyperChain } from './arcade-hyper-chain';
@@ -141,6 +142,8 @@ export class ArcadeTactics {
     private readonly assistCallOn: boolean = ARCADE_AI_ASSIST_ON,
     /** Whether Normal and Hard chain the partner's super after their own (default `ARCADE_AI_HYPER_CHAIN_ON`, dark; ai-hyper-chain-knob-override-1224). */
     private readonly hyperChainOn: boolean = ARCADE_AI_HYPER_CHAIN_ON,
+    /** The rules against standing still, wall pressing and rock pacing (default the four dark knobs; idea computer-opponent-stands-still-1227). */
+    private readonly fixes: StandStillFixes = standStillFixes(),
   ) {}
 
   /**
@@ -152,15 +155,16 @@ export class ArcadeTactics {
     return this.translucentBlind && view.opponent !== undefined && (view.opponent.flags & EntityFlag.translucent) !== 0 ? out & ~ATTACK : out;
   }
 
-  private applyInner(view: ObservationView, base: Command, shot: Command): Command {
+  private applyInner(view: ObservationView, given: Command, shot: Command): Command {
     const a = view.arcade;
-    if (a === undefined) return base;
+    if (a === undefined) return given;
+    const base = this.fixes.buffWalk && view.self !== undefined && view.opponent !== undefined ? withBuffWalk(a.selfHero, view.self, view.opponent, given) : given;
     // Easy opening grace (SIM_VERSION 97): starts on each round's first fight tick, ends early when the AI hero is hit.
     if (a.phase !== RoundPhase.fight) this.mem[Mem.openAt] = view.tick + 1;
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
     const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot), this.level));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = minionStrike(view, a, assistCall(this.level, view, a, gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff)))), (n) => this.rng.int(view, n))), this.hyperChainOn)), this.assistCallOn));
+    const zoned = minionStrike(view, a, assistCall(this.level, view, a, gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff, this.fixes.wallReach)))), (n) => this.rng.int(view, n))), this.hyperChainOn)), this.assistCallOn));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
@@ -384,7 +388,8 @@ export class ArcadeTactics {
     }
     // Snag ready but the boxes overlap: step away to open a gap for the throw (else two Snag heroes freeze in place).
     if (snagBit !== 0 && (view.cooldowns[a.snagSlot] ?? 1) === 0 && !a.oppGuarding && a.oppRooted === 0 && a.oppRootImmune === 0 && boxesOverlap(self, opp)) {
-      return (cmd & ~(MOVE | ATTACK)) | (opp.x + opp.w / 2 >= self.x + self.w / 2 ? Cmd.left : Cmd.right);
+      const asked = opp.x + opp.w / 2 >= self.x + self.w / 2 ? Cmd.left : Cmd.right;
+      return (cmd & ~(MOVE | ATTACK)) | (this.fixes.snagRoom ? snagApart(self, opp, asked, arcadePlayfield()) : asked);
     }
     // A rooted foe cannot walk off a trap planted on it (Hard; no draw).
     if (reason === TRAP_ROOT && this.canPlant(self, opp, a)) return plant(cmd);
@@ -428,7 +433,7 @@ export class ArcadeTactics {
 
   /** Rock slide (`slide` in arcade-movement.ts); kept as a method for the rock tests. */
   private slide(tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
-    return slide(this.mem, tick, self, opp, rocks, cmd, tagTeam);
+    return slide(this.mem, tick, self, opp, rocks, cmd, tagTeam, this.fixes.rockRoom);
   }
 
   save(): AgentState {
