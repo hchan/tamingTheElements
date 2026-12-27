@@ -22,7 +22,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Ranged heroes fill it by casting, melee heroes by walking.' },
-  { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
+  { title: 'Sky', text: 'A SKY badge names the stage weather. Your Weather cast takes it over.' },
   { title: 'Changing sky', text: 'Sky shifts mid-fight: rain shortens burning, wind pushes shots. Watch the SKY badge.' },
   { title: 'Over time', text: 'BURN, VENOM, BLEED, SHOCK hurt; MEND heals.' },
   { title: 'Super', text: `Hits dealt or taken fill it. Cast on 1 bar; late on, hold ${String(METER_BARS)} to hit all foes.` },
