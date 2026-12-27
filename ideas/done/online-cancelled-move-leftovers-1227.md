@@ -32,10 +32,10 @@ Offline play is untouched: only the online session takes events back. `PlayOnce`
 | Bench chip number (partner Cleanse, tag boost) | left: a small number on the bench chip; no case seen in the tag calls measured | `hud/bench-support-markers.ts` (`MARKER_TICKS`) |
 | Sounds and screen-reader lines already played | left: cannot be unplayed (cast sounds are another work package) | |
 | Weather tint and badge, combo counter, health, status icons | already right: drawn from state each frame | `fx/weather-view.ts` (`draw`) |
-| Painted super area | not covered here: see the super-area branch | `fx/super-area.ts` |
+| Painted super damage area (up to the super's whole length) | taken down; a cast that only moves keeps the first start, so its box can run up to 8 ticks (160 ms) off: left | `fx/super-area.ts` (`withdraw`), `fx/super-area-view.ts` |
 
 Measured on 24 local bot matches with rollback (latency 4 ticks, jitter 2, loss 2 %): hit events shown 2371 before and 2333 after, for 2271 real; tag calls 159 before and 158 after, for 158 real. The rest were hits that never happened.
 
-Tests (each was seen to fail with its fix removed): `src/game/net/play-once.test.ts`, `src/game/net/withdrawn.test.ts`, `src/game/views/pose-layer-withdrawn.test.ts`, `src/game/fx/phaser-fx-sink-cancel.test.ts`, `src/game/fx/weather-view.test.ts`, `src/game/fx/cleanse-view.test.ts`, `src/game/hud/round-view.test.ts`.
+Tests (each was seen to fail with its fix removed): `src/game/net/play-once.test.ts`, `src/game/net/withdrawn.test.ts`, `src/game/views/pose-layer-withdrawn.test.ts`, `src/game/fx/phaser-fx-sink-cancel.test.ts`, `src/game/fx/weather-view.test.ts`, `src/game/fx/cleanse-view.test.ts`, `src/game/hud/round-view.test.ts`, `src/game/fx/super-area-withdrawn.test.ts`.
 
 Untested: no browser run, screenshot or live online match.

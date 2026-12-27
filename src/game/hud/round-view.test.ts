@@ -240,9 +240,9 @@ describe('round view (Phaser side, fake scenes)', () => {
     expect(weatherState(arena.scene)).toMatchObject({ kind: 0, call: '' });
     // The defence view's three Graphics (trail, rope back, over) in the Arena (the weather view makes its objects on the first weather); the
     // round view's shutdown and destroy listeners, and the defence, clash and weather views' postupdate, shutdown and
-    // destroy (the clash view makes its Graphics on the first clash); and the round and weather views' rollback listeners.
+    // destroy (the clash view makes its Graphics on the first clash); and the round, weather and super area views' rollback listeners.
     expect(arena.made).toHaveLength(3);
-    expect(arena.events.count).toBe(13);
+    expect(arena.events.count).toBe(14);
     feed([ev(1, SimEventKind.roundStarted, 0, { round: 1 }), ev(2, SimEventKind.weatherChanged, 0, { weather: 2, prev: 0, team: 1 })]);
     expect(lines.map((l) => l.text)).toEqual(['Round 1.', 'The enemy called Rain: water hits harder, fire softer.']);
     expect(weatherState(arena.scene)?.call).toBe('Rain!');
