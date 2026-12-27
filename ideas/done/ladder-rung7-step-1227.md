@@ -5,7 +5,7 @@ priority: medium
 sim: no
 size: S
 ---
-# The Ladder gets much harder all at once at rung 7
+# Ladder rungs 7 and 8 give you the edge, so the step up is smaller
 
 ## Problem
 
