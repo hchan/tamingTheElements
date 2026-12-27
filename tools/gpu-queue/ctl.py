@@ -543,6 +543,16 @@ def group_paused(info):
     return str(info.get("status", "")).lower() == "paused" or bool(info.get("paused"))
 
 
+# pause.json keys that record why the watchdog or an admin holds a lane's group paused
+LANE_HOLDS = {lane: ("thermal", "ram", "hot", "cpu_ram") if lane in CPU_GROUPS else ("thermal", "ram", "admin") for lane in LANES}
+
+
+def unrecorded_pauses(st, p):
+    """Lanes whose pueue group is paused although pause.json `p` records no hold for them. Pure."""
+    groups = (st or {}).get("groups") or {}
+    return [lane for lane in LANES if group_paused(groups.get(lane)) and not any(p.get(k) for k in LANE_HOLDS[lane])]
+
+
 def watchdog_tick(ts=None):
     """One pass. Thermal: >83 C kill + pause the gpu group (jobs retried); RAM <4 GB for 30 s: pause --wait.
     Resume (`pueue start --group gpu`, never `start <tid>`) only when every reason cleared (<75 C, >6 GB, no admin pause)."""
@@ -1146,8 +1156,11 @@ def cmd_status(args):
             beat = int(f.read())
     except (OSError, ValueError):
         pass
+    lanes = lane_view(st)
+    for lane in unrecorded_pauses(st, pause_state()):
+        lanes[lane]["paused_unrecorded"] = True
     emit({"time": fmt_dt(dt), "window_open": window_open(dt), "gpu": gpu_info(), **load_info(), "mem": mem_info(),
-          "disk_free_gb": round(free_gb(), 1), "lanes": lane_view(st), "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
+          "disk_free_gb": round(free_gb(), 1), "lanes": lanes, "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
           "held": pause_state().get("cpu_ram_reason") if pause_state().get("cpu_ram") else None,
           "top_held": pause_state().get("top_held"),
           "watchdog_age_s": int(time.time() - beat) if beat else None})

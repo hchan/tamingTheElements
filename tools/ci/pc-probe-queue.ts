@@ -1,16 +1,22 @@
 // PC probe helpers: read and cache the e2e router queue state (the PC job server's cpu lanes).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pausedLaneNotes } from '../gpu-queue/client-pure';
 
 /** pc:probe's view of the e2e router queue (the PC job server's cpu lanes): "busy (N queued, holder X)" versus idle. */
-type LaneItems = { running?: { owner?: unknown }[]; queued?: unknown[]; hold?: unknown };
+type LaneItems = { running?: { owner?: unknown }[]; queued?: unknown[]; hold?: unknown; paused_unrecorded?: boolean };
 export type QueueStatus = Record<string, LaneItems | undefined>;
 
 const CPU_LANES = ['cpu-short', 'cpu-full', 'cpu-unit'];
 
-/** One redacted clause for the probe line; empty when the status has no cpu lanes. */
+/** The redacted clauses for the probe line: the router queue (cpu lanes), then any lane paused with no recorded reason. */
 export function formatQueue(lanes: QueueStatus | undefined): string {
   if (!lanes) return '';
+  return [routerClause(lanes), ...pausedLaneNotes(lanes)].filter(Boolean).join('; ');
+}
+
+/** Empty when the status has no cpu lanes. */
+function routerClause(lanes: QueueStatus): string {
   let queued = 0;
   let known = false;
   const holders: string[] = [];

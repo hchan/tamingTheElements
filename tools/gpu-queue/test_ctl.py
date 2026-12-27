@@ -515,6 +515,36 @@ class Status(Base):
         self.assertEqual(len(o["lanes"]["gpu"]["queued"]), 1)
         self.assertEqual(o["lanes"]["cpu-short"], {"running": [], "queued": []})
 
+    def paused_group(self, g, info, pause=None):
+        self.submit("a")
+        s = self.pstate()
+        s["groups"][g] = info
+        self.save_pstate(s)
+        ctl.save_pause(pause or {})
+        return self.call(["status"])[1]["lanes"]
+
+    def test_pause_without_a_recorded_reason_is_flagged_and_left_alone(self):
+        lanes = self.paused_group("gpu", {"status": "Paused"}, {"ram": False})
+        self.assertIs(lanes["gpu"].get("paused_unrecorded"), True)
+        self.assertNotIn("paused_unrecorded", lanes["cpu-full"])
+        self.assertFalse(any(a[:1] == ["start"] for a in self.pstate()["log"]))  # status is read-only
+
+    def test_cpu_pause_without_a_recorded_reason_is_flagged(self):
+        lanes = self.paused_group("cpu-full", {"paused": True}, {"admin": True})  # admin holds only the gpu lane
+        self.assertIs(lanes["cpu-full"].get("paused_unrecorded"), True)
+
+    def test_recorded_gpu_holds_are_not_flagged(self):
+        for reason in ("thermal", "ram", "admin"):
+            with self.subTest(reason):
+                lanes = self.paused_group("gpu", {"status": "Paused"}, {reason: True})
+                self.assertNotIn("paused_unrecorded", lanes["gpu"])
+
+    def test_recorded_cpu_holds_are_not_flagged(self):
+        for reason in ("thermal", "ram", "hot", "cpu_ram"):
+            with self.subTest(reason):
+                lanes = self.paused_group("cpu-short", {"status": "Paused"}, {reason: True})
+                self.assertNotIn("paused_unrecorded", lanes["cpu-short"])
+
 
 class Watchdog(Base):
     def setUp(self):
