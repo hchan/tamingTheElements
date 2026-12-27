@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_WORLD_BASE, ArcadeW, characterId, Cmd, createMatch, hash, seedSfc32, SimEventKind, step, type MatchSetup, type SimEvent } from '@core/index';
+import { ARCADE_WORLD_BASE, ArcadeW, characterId, Cmd, createMatch, hash, ROLLBACK_WINDOW, seedSfc32, SimEventKind, step, type MatchSetup, type SimEvent } from '@core/index';
 import { createFakePair, type NetConditions } from '../../testing/net/fake-transport';
 import { FakeRelay } from '../../testing/net/fake-relay';
 import { WebSocketTransport } from '../net/ws/transport';
@@ -139,6 +139,20 @@ const missing = (real: readonly string[], heard: readonly string[]): string[] =>
   return [...tally(real)].filter(([k, n]) => (got.get(k) ?? 0) < n).map(([k]) => k);
 };
 
+/**
+ * The events of `real` nobody heard. PlayOnce shows a hit that a rollback moved by a few ticks once, on the tick it was
+ * first predicted, so what has no twin on its own tick may be paired with one spare showing of the same thing close by.
+ */
+const unheard = (real: readonly SimEvent[], shown: readonly SimEvent[]): string[] => {
+  const spare = [...shown];
+  const take = (e: SimEvent, reach: number): boolean => {
+    const at = spare.findIndex((s) => s.sourceId === e.sourceId && s.kind === e.kind && Math.abs(s.tick - e.tick) <= reach);
+    if (at >= 0) spare.splice(at, 1);
+    return at >= 0;
+  };
+  return real.filter((e) => !take(e, 0)).filter((e) => !take(e, ROLLBACK_WINDOW)).map(eventKey);
+};
+
 describe('Online: many matches on unlike links', () => {
   it.each(MATCHES)('$name (seed $seed)', (match) => {
     const setup = setupOf(match);
@@ -170,7 +184,7 @@ describe('Online: many matches on unlike links', () => {
         expect(p.casts).toEqual(truth.casts);
       } else {
         expect(p.session.stats.rollbacks).toBeGreaterThan(0);
-        expect(missing(truth.events.map(eventKey), p.shown.map(eventKey))).toEqual([]);
+        expect(unheard(truth.events, p.shown)).toEqual([]);
         expect(missing(truth.casts, p.casts)).toEqual([]);
       }
     }

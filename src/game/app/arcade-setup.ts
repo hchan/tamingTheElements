@@ -1,5 +1,4 @@
 import {
-  Cmd,
   DEFAULT_SIM_FLAGS,
   EntityFlag,
   SIM_VERSION,
@@ -16,7 +15,7 @@ import {
   seedSfc32,
   type Roster,
 } from '@core/index';
-import { ScriptedAI, scriptedProfileFor } from '@core/lazy-index';
+import { ScriptedAI, rowStep, scriptedProfileFor } from '@core/lazy-index';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { mountAimIndicator } from '../fx/aim-view';
 import { mountArenaPan } from '../fx/arena-pan';
@@ -100,7 +99,8 @@ export function arcadeSetup(pick: ArcadePick, seed: number, cc = false, assistOn
  * The Arcade AI for team 1 (never the random bot, FUN-DESIGN 2.11): the scripted AI with its Arcade layer at the picked
  * level; it plays Turtle when its element is at a disadvantage, else a personality drawn from the match seed. In 2v2/3v3 each
  * hero has its own scripted AI (its own kit) and the one in play answers; it tags when low (WP-arcade-tag). Like the tools'
- * team bot (`makeTeamAgent`), an idle hero steps onto the opponent's row, since a tag can drop it off every firing line.
+ * team bot (`makeTeamAgent`), an idle hero steps onto the opponent's row, since a tag can drop it off every firing line
+ * (`rowStep`: round a rock, never into it).
  */
 export function arcadeEnemy(pick: ArcadePick, setup: MatchSetup = arcadeSetup(pick, 0)): Agent {
   const level = ARCADE_AI_LEVELS.indexOf(pick.level) as 0 | 1 | 2;
@@ -127,9 +127,7 @@ function teamAgent(team: readonly CharacterId[], opponentLead: CharacterId, firs
     id: lead.id,
     observe: (view, tick) => {
       const cmd = (heroes[(view.self?.id ?? first) - first] ?? lead).observe(view, tick);
-      const dy = (view.opponent?.y ?? 0) - (view.self?.y ?? 0);
-      if (cmd !== 0 || Math.abs(dy) <= (view.opponent?.h ?? 0) / 2) return cmd;
-      return dy > 0 ? Cmd.down : Cmd.up;
+      return cmd !== 0 ? cmd : rowStep(view);
     },
     save: () => heroes.map((h) => h.save()),
     load: (state) => {
