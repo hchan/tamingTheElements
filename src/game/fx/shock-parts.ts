@@ -89,6 +89,14 @@ export function stepWash(filter: ColorMatrixFilter, age: number, delta: number):
   return next;
 }
 
+/** Takes the KO wash and split off now. */
+export function clearWash(filter: ColorMatrixFilter | undefined, split: ChromaticSplit | undefined): void {
+  if (filter) filter.active = false;
+  if (!split) return;
+  split.amount = 0;
+  split.active = false;
+}
+
 /** Advances the chromatic split by `delta`; returns the new age (-1 once it ends). */
 export function stepSplit(split: ChromaticSplit, age: number, delta: number): number {
   const next = age + delta;

@@ -10,8 +10,8 @@ import { createFrostLayer } from './frost-view';
 import { createSignatureLayer } from './signature-view';
 import { createShockLayer } from './shock-view';
 import { SPARK_POOL, createSparkPool } from './spark-pool';
-import { koPunch } from './arena-pan';
-import { superCutFx } from './super-cut';
+import { cancelKoPunch, koPunch } from './arena-pan';
+import { cancelSuperCutFx, superCutFx } from './super-cut';
 import { createHyperBanner } from './hyper-banner-view';
 import { arcadeBodyScale } from '../views/display-scale';
 
@@ -155,6 +155,16 @@ export function createPhaserFxSink(
     superCut(caster, fromTick, untilTick, reduced, superId): void {
       const v = viewOf(caster);
       superCutFx(scene, v, heroOf(caster), centre(caster)?.x, fromTick, untilTick, reduced, viewTick, paused, superId);
+    },
+    cancelSuper(): void {
+      cancelSuperCutFx(scene);
+    },
+    cancelKo(): void {
+      cancelKoPunch(scene);
+      shock.cancelWash();
+    },
+    cancelBanner(): void {
+      hyperBanner.hide();
     },
   };
 }

@@ -44,6 +44,6 @@ export function createArenaFx(d: ArenaFxDeps): EventFx {
       },
       () => getPrefs().reduceMotion,
     ),
-    { reducedMotion: () => getPrefs().reduceMotion, arcade, elementOf: (id) => pool.peek(id)?.element, maxLifeOf: (id) => world.state.maxHp[id], sfx: playSfx },
+    { reducedMotion: () => getPrefs().reduceMotion, arcade, elementOf: (id) => pool.peek(id)?.element, maxLifeOf: (id) => world.state.maxHp[id], teamOf: (id) => world.state.team[id] ?? 0, sfx: playSfx },
   );
 }
