@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { RenderView } from '@core/index';
+import { LUMINANCE_SIM_ON, type RenderView } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('./weather-particles-view', () => ({
@@ -8,6 +8,7 @@ vi.mock('./weather-particles-view', () => ({
 
 import { ambientState, mountAmbientWeatherView, STATE_INTENSITY } from './ambient-weather-view';
 import { BLEND_FULL, ambientAt } from './ambient-weather';
+import { PHASE_DARKNESS, darkness, lightPhaseAt, lightTint, phaseDarkness } from './light-cycle';
 
 type Handler = () => void;
 
@@ -114,5 +115,41 @@ describe('mounted view: sim value wins, own schedule is the fallback', () => {
     };
     expect(run(true)).toBeGreaterThan(run(false));
     expect(run(true)).toBe(STATE_INTENSITY.storm / BLEND_FULL);
+  });
+});
+
+describe('mounted view: the day phase drives the sky tint when the sim uses it', () => {
+  /** View tick 20 (the old schedule's opening day) against a game tick well into the match. */
+  const at = (gameTick: number): RenderView => ({ tick: 20, arcade: () => ({ stage: 2, weather: 0, gameTick }) }) as unknown as RenderView;
+  const run = (gameTick: number, seed: number, dayPhase?: boolean): ReturnType<typeof ambientState> => {
+    const f = fakeScene();
+    mountAmbientWeatherView(f.scene, at(gameTick), seed, () => true, undefined, dayPhase);
+    f.emit('postupdate');
+    return ambientState(f.scene);
+  };
+
+  it('on: reads the seed and the game tick, with no DAY / NIGHT sample', () => {
+    const alphas = new Set<number>();
+    for (const seed of [0, 1, 7, 99]) {
+      for (const gameTick of [0, 749, 750, 1500]) {
+        const s = run(gameTick, seed, true);
+        expect(s?.light).toBeUndefined();
+        expect(s?.lightAlpha, `seed ${String(seed)} tick ${String(gameTick)}`).toBe(lightTint(phaseDarkness(seed, gameTick, true)).alpha);
+        alphas.add(s?.lightAlpha ?? -1);
+      }
+    }
+    expect(alphas.size).toBeGreaterThan(3);
+    expect(Object.keys(PHASE_DARKNESS)).toHaveLength(8);
+  });
+
+  it('off (given or by default): the old day / night sample on the view tick', () => {
+    expect(LUMINANCE_SIM_ON).toBe(false);
+    for (const flag of [false, undefined]) {
+      for (const seed of [0, 7]) {
+        const s = run(1700, seed, flag);
+        expect(s?.light).toEqual(lightPhaseAt(seed, 20));
+        expect(s?.lightAlpha).toBe(lightTint(darkness(lightPhaseAt(seed, 20), true)).alpha);
+      }
+    }
   });
 });

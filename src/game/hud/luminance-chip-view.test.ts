@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import type { RenderView } from '@core/index';
+import { luminancePhaseIndexAt, type RenderView } from '@core/index';
 import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
@@ -41,6 +41,13 @@ function fake() {
   return { texts, make };
 }
 
+/** The first match seed whose day starts at phase `phase`: 0 is dawn (game tick 1400 is then the morning). */
+const seedStartingAt = (phase: number): number => {
+  for (let seed = 0; seed < 1000; seed++) if (luminancePhaseIndexAt(0, seed) === phase) return seed;
+  throw new Error(`no seed starts at phase ${String(phase)}`);
+};
+const DAWN_SEED = seedStartingAt(0);
+
 const registry = new Map<string, unknown>();
 const hud = { registry } as unknown as Phaser.Scene;
 const clock = { tick: 1600, gameTick: 1400 };
@@ -51,7 +58,7 @@ describe('mountLuminanceChip', () => {
     for (const flag of [false, undefined]) {
       const a = arenaFake();
       const f = fake();
-      mountLuminanceChip(a.scene, hud, view, flag, f.make);
+      mountLuminanceChip(a.scene, hud, view, DAWN_SEED, flag, f.make);
       expect(f.texts).toHaveLength(0);
       expect(a.count()).toBe(0);
     }
@@ -60,15 +67,23 @@ describe('mountLuminanceChip', () => {
   it('reads the phase from the game clock, not the view tick, on the Hud scene', () => {
     const a = arenaFake();
     const f = fake();
-    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
     a.emit('postupdate');
     expect(f.texts[0]).toMatchObject({ on: hud, shown: true, text: 'Morning: Air favoured' });
+  });
+
+  it('starts from the phase of the match seed', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, seedStartingAt(1), true, f.make);
+    a.emit('postupdate');
+    expect(f.texts[0]?.text).toBe('Noon: Fire favoured');
   });
 
   it('steps aside while the super banner covers its row', () => {
     const a = arenaFake();
     const f = fake();
-    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
     registry.set(BAND_KEY, true);
     a.emit('postupdate');
     expect(f.texts[0]?.shown).toBe(false);
@@ -80,11 +95,11 @@ describe('mountLuminanceChip', () => {
   it.each(['shutdown', 'destroy'])('removes the text and its listeners on %s, and a restart mounts a fresh one', (end) => {
     const a = arenaFake();
     const f = fake();
-    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
     a.emit(end);
     expect(f.texts[0]?.destroyed).toBe(1);
     expect(a.count()).toBe(0);
-    mountLuminanceChip(a.scene, hud, view, true, f.make);
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
     a.emit('postupdate');
     expect(f.texts).toHaveLength(2);
     expect(f.texts[0]?.text).toBe('');

@@ -1,4 +1,4 @@
-import { getCharacter, type CharacterId } from '@core/index';
+import { LUMINANCE_SIM_ON, getCharacter, type CharacterId } from '@core/index';
 import { el } from '@ui/dom';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
@@ -13,7 +13,7 @@ import { wireMatchEndMontage } from './vs-montage-wire';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
-import { locationName } from './tour-match';
+import { locationName, matchSeed } from './tour-match';
 import { TOUR_CONTINUES, TOUR_STAGES, buildTour, type TourRun, type TourStage } from './tour-model';
 import { tourTitleCard } from './tour-title-card';
 import { tourHour } from './tour-hour';
@@ -26,10 +26,10 @@ import { runSummary } from './tour-summary';
 const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice(1);
 
 /** The stage card for a run in progress: map, facts and the Fight action (`onFight`). */
-export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void): HTMLElement {
+export function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void, dayPhase: boolean = LUMINANCE_SIM_ON): HTMLElement {
   const foe = stage.opponents.map(raceLabel).join(', ');
   const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
-  const hour = tourHour(stage.index, stage.location);
+  const hour = tourHour(stage.index, stage.location, matchSeed(r, stage), dayPhase);
   const card = tourCardView({
     id: 'tourStage',
     heading: n,
