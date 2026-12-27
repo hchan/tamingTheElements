@@ -2,8 +2,16 @@ import { compareStrings } from './math/compare';
 
 /** Sim-affecting feature flags. All default off; they must be recorded in the replay header. */
 export interface SimFlags {
-  readonly experimentalSpawnCurve: boolean;
-  readonly experimentalPathing: boolean;
+  /**
+   * Arcade only (idea run-boost-and-stun-break-1227, part A): Run lasts RUN_BOOST_TICKS at RUN_BOOST_SPEED_PM of walking
+   * speed, both directions, and is ready RUN_BOOST_COOLDOWN_TICKS after it ends.
+   */
+  readonly experimentalRunBoost: boolean;
+  /**
+   * Arcade only (same idea, part B): pressing Run while stunned (not by a Super) ends the stun and starts the run
+   * (systems/arcade/run.ts).
+   */
+  readonly experimentalRunStunBreak: boolean;
   /**
    * Reserved, read by no system: the Elemental Advantage Fire Cone has no owner (dead-ability-cleanup). Kept because
    * FLAG_NAMES is sorted and this is bit 0: removing it would move every other flag's bit in the hashed world flags
@@ -85,8 +93,8 @@ export interface SimFlags {
 export type SimFlagName = keyof SimFlags;
 
 export const DEFAULT_SIM_FLAGS: SimFlags = {
-  experimentalSpawnCurve: false,
-  experimentalPathing: false,
+  experimentalRunBoost: false,
+  experimentalRunStunBreak: false,
   elementalAdvantage: false,
   testerCapture: false,
   rulesetArcade: false,
@@ -158,8 +166,8 @@ export function decodeFlags(encoded: string): SimFlags {
     on.add(part);
   }
   return {
-    experimentalSpawnCurve: on.has('experimentalSpawnCurve'),
-    experimentalPathing: on.has('experimentalPathing'),
+    experimentalRunBoost: on.has('experimentalRunBoost'),
+    experimentalRunStunBreak: on.has('experimentalRunStunBreak'),
     elementalAdvantage: on.has('elementalAdvantage'),
     testerCapture: on.has('testerCapture'),
     rulesetArcade: on.has('rulesetArcade'),

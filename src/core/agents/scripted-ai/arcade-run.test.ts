@@ -80,3 +80,28 @@ describe('AI Run (SIM_VERSION 89)', () => {
     expect(moves[10]).toBe(true);
   });
 });
+
+describe('AI Run breaks a stun (flag experimentalRunStunBreak)', () => {
+  const stunned = { selfStun: 20, oppCombo: 2, runBreak: true };
+  const BASE_CMD = Cmd.left | Cmd.primary;
+  const STRONG: readonly ArcadeAiLevel[] = [AI_NORMAL, AI_HARD];
+
+  it('Normal and Hard press Run alone when stunned by two or more hits, ranged or melee', () => {
+    for (const level of STRONG) {
+      expect(decide(level, 150, stunned, BASE_CMD)).toBe(Cmd.run);
+      expect(decide(level, 400, { ...stunned, runAway: false }, BASE_CMD)).toBe(Cmd.run);
+    }
+  });
+
+  it('Easy never breaks, and nobody does without the flag', () => {
+    expect(decide(AI_EASY, 150, stunned, BASE_CMD) & Cmd.run).toBe(0);
+    for (const level of STRONG) expect(decide(level, 150, { ...stunned, runBreak: undefined }, BASE_CMD) & Cmd.run).toBe(0);
+  });
+
+  it.each([
+    ['after one hit', { oppCombo: 1 }], ['on cooldown', { runIn: 30 }], ['with Run held', { prevCmd: Cmd.run }],
+    ['rooted', { selfRooted: 10 }], ['in an enemy Super', { oppSuperActive: true }], ['not stunned', { selfStun: 0 }],
+  ] as const)('does not break %s', (_name, held) => {
+    expect(decide(AI_NORMAL, 400, { ...stunned, ...held }, BASE_CMD) & Cmd.run).toBe(0);
+  });
+});

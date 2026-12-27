@@ -48,7 +48,7 @@ export function addComboDamage(s: SimState, team: number, amount: number): void 
 const CAP_BIT = flagBit('zSuperComboCap');
 
 /** True for a shot fired by a Super (Hailstorm icicles). Gem water shards share SUPER_BULLET but always carry an `expireTick`. */
-const isSuperShot = (s: SimState, source: number): boolean =>
+export const isSuperShot = (s: SimState, source: number): boolean =>
   s.kind[source] === EntityKind.projectile && s.hitMask[source] === SUPER_BULLET && s.expireTick[source] === 0;
 
 /** The limit in pm of the victim's max life: the team one when its team fields 2 or more heroes (KO'd and benched ones count). */
