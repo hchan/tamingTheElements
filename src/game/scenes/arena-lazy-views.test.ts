@@ -78,6 +78,9 @@ describe('mountLazyViews', () => {
     await settle();
     expect(calls.filter((c) => c !== 'smoother').sort()).toEqual([...ALWAYS, ...HUD_ONLY].sort());
     expect(d.setRounds).toHaveBeenCalledWith('ROUND');
+    // The day-phase chip is fed the match seed: the sim's day starts from it.
+    const chip = await import('../hud/luminance-chip-view');
+    expect(vi.mocked(chip.mountLuminanceChip).mock.lastCall?.[3]).toBe(1);
     expect(d.setTerrain).toHaveBeenCalledWith('TERRAIN');
     expect(d.setGemFx).toHaveBeenCalledWith('GEM');
     expect(d.setTrapFx).toHaveBeenCalledWith('TRAP');

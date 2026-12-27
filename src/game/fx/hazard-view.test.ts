@@ -4,8 +4,9 @@ import {
   ARCADE_WORLD_BASE, ArcadeW, DEFAULT_SIM_FLAGS, HAZARD_ACTIVE_TICKS, RoundPhase, SimEventKind, arcadePlayfield, characterId, createMatch,
   createRenderView, createSnapshotBuf, restore, snapshot, step, type SimWorld,
 } from '../../core';
+import { STATUS_WORD } from '../hud/status-icons';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
-import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, warnProgress, chipAvoidRect, publishAvoidSlot, chipClearX, chipClearY, hazardReach, hazardState, mountHazardView, ROCK_CORNER_PX } from './hazard-view';
+import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, HAZARD_WORDS, warnProgress, chipAvoidRect, publishAvoidSlot, chipClearX, chipClearY, hazardReach, hazardState, mountHazardView, ROCK_CORNER_PX } from './hazard-view';
 
 describe('hazard view helpers', () => {
   it('the warning firms up as the strike nears and blinks unless reduced motion is on', () => {
@@ -82,14 +83,20 @@ describe('rockfall and fire telegraph helpers (r21)', () => {
   });
 
   it('the warning chip names each hazard with whole seconds left, never below 1s', () => {
-    expect([1, 2, 3, 4].map((k) => hazardLabel(k, 150))).toEqual(['LAVA 3s', 'TIDE 3s', 'ROCKFALL 3s', 'GUST 3s']);
+    expect([1, 2, 3, 4].map((k) => hazardLabel(k, 150))).toEqual(['LAVA 3s', 'RIPTIDE 3s', 'ROCKFALL 3s', 'GUST 3s']);
     expect(hazardLabel(3, 51)).toBe('ROCKFALL 2s');
     expect(hazardLabel(1, 1)).toBe('LAVA 1s');
     expect(hazardLabel(0, 100)).toBe('');
   });
 
+  it('no hazard warning word is also a status chip word (one word, one thing)', () => {
+    const chips = Object.values(STATUS_WORD);
+    expect(chips).toContain('TIDE');
+    for (const word of HAZARD_WORDS.slice(1)) expect(chips).not.toContain(word);
+  });
+
   it('names the hazard in short screen-reader lines', () => {
-    expect([1, 2, 3, 4].map(hazardAnnouncement)).toEqual(['Lava lane warning', 'Tide shift', 'Rockfall warning', 'Gust warning']);
+    expect([1, 2, 3, 4].map(hazardAnnouncement)).toEqual(['Lava lane warning', 'Riptide warning', 'Rockfall warning', 'Gust warning']);
   });
 
   it('edge cues point at the off-screen part of a box and are empty when it is fully visible or fully away', () => {

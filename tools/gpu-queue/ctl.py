@@ -17,6 +17,7 @@ Environment (all optional; tests set them):
   TTE_JOBS_FAKE_TEMP  override GPU temp      TTE_JOBS_FAKE_FREE_GB  override free disk
   TTE_OFFLOAD_HOME  raw-job dir root (default ~/tte-offload; tests only)   TTE_JOBS_RAW_GRACE  TERM to KILL for raw jobs (default 20)
   TTE_JOBS_GRACE seconds between SIGTERM and kill on cancel (default 30)   TTE_JOBS_NO_WATCHDOG=1  do not auto-start it
+  TTE_JOBS_TICK_S watchdog tick seconds (default 15; tests)
 """
 import argparse, contextlib, fcntl, hmac, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, time
 from datetime import datetime, timedelta
@@ -527,14 +528,15 @@ def queued_cand_kb(st, lane=None):
 
 def hold_cpu_if_low(lane=None, st=None):
     """Called before a raw job is queued: under the floor the cpu groups are paused first, so the job waits queued (never fails)."""
-    p, ts = pause_state(), time.time()
-    running = track_running(p, st, ts)
-    p = cpu_ram_gate(p, mem_info()["avail_kb"], reserved_kb(running, ts), queued_cand_kb(st, lane), [l for l, _ in running])
-    if p.get("cpu_ram") and not p.get("cpu_paused"):
-        for g in CPU_GROUPS:
-            pq("pause", "--group", g, "--wait", check=False)
-        p["cpu_paused"] = True
-    save_pause(p)
+    with file_lock("pause.lock"):
+        p, ts = pause_state(), time.time()
+        running = track_running(p, st, ts)
+        p = cpu_ram_gate(p, mem_info()["avail_kb"], reserved_kb(running, ts), queued_cand_kb(st, lane), [l for l, _ in running])
+        if p.get("cpu_ram") and not p.get("cpu_paused"):
+            for g in CPU_GROUPS:
+                pq("pause", "--group", g, "--wait", check=False)
+            p["cpu_paused"] = True
+        save_pause(p)
 
 
 def group_paused(info):
@@ -543,9 +545,20 @@ def group_paused(info):
     return str(info.get("status", "")).lower() == "paused" or bool(info.get("paused"))
 
 
+# pause.json keys that record why the watchdog or an admin holds a lane's group paused
+LANE_HOLDS = {lane: ("thermal", "ram", "hot", "cpu_ram") if lane in CPU_GROUPS else ("thermal", "ram", "admin") for lane in LANES}
+
+
+def unrecorded_pauses(st, p):
+    """Lanes whose pueue group is paused although pause.json `p` records no hold for them. Pure."""
+    groups = (st or {}).get("groups") or {}
+    return [lane for lane in LANES if group_paused(groups.get(lane)) and not any(p.get(k) for k in LANE_HOLDS[lane])]
+
+
 def watchdog_tick(ts=None):
     """One pass. Thermal: >83 C kill + pause the gpu group (jobs retried); RAM <4 GB for 30 s: pause --wait.
-    Resume (`pueue start --group gpu`, never `start <tid>`) only when every reason cleared (<75 C, >6 GB, no admin pause)."""
+    Resume (`pueue start --group gpu`, never `start <tid>`) only when every reason cleared (<75 C, >6 GB, no admin pause).
+    A paused gpu group with no recorded hold is resumed too; while hot or under the RAM floor nothing is started."""
     ts = time.time() if ts is None else ts
     reconcile()  # queued -> running first, so a thermal kill can mark the running job for retry
     p = pause_state()
@@ -591,14 +604,17 @@ def watchdog_tick(ts=None):
         else:
             p.pop("top_held", None)
     reap_queued(st, ts)
-    was = p.get("paused_by_us", False)
-    blocked = bool(p.get("thermal") or p.get("ram") or p.get("admin"))
-    if blocked:
-        p["paused_by_us"] = True
-    elif was:
-        pq("start", "--group", "gpu", check=False)
-        p["paused_by_us"] = False
-    save_pause(p)
+    with file_lock("pause.lock"):
+        cur = pause_state()
+        if "admin" in cur:
+            p["admin"] = cur["admin"]  # an admin pause or resume made during this tick wins over the snapshot
+        if p.get("thermal") or p.get("ram") or p.get("admin"):
+            p["paused_by_us"] = True
+        elif not (p["hot"] or (avail is not None and avail < RAM_LOW_KB)) and (
+                p.get("paused_by_us") or group_paused(((st or {}).get("groups") or {}).get("gpu"))):
+            # also a pause nobody recorded; a failed start keeps the flag and is retried next tick
+            p["paused_by_us"] = pq("start", "--group", "gpu", check=False).returncode != 0
+        save_pause(p)
     with open(os.path.join(home(), "watchdog.beat"), "w") as f:
         f.write(str(int(ts)))
     reconcile()
@@ -670,6 +686,28 @@ def reap_queued(st, ts):
                 cancel_queued(m, "reaped: no follower polled for 15 min")
 
 
+def own_source():
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def reexec_if_changed(started):
+    """Between ticks only: once gpu:setup has rewritten this file, exec it in place of the running watchdog (same pid; the lock fd
+    closes on exec and the new image takes the lock again). Jobs belong to pueue and are not touched. Without this the old code
+    runs until the WSL VM restarts: only a client call starts a watchdog, and only when none holds the lock."""
+    new = own_source()
+    if new is None or new == started or not new.rstrip().endswith(b"sys.exit(main())"):  # no tail yet: half written
+        return
+    try:
+        compile(new, "ctl.py", "exec")
+    except (SyntaxError, ValueError):
+        return  # a broken upload: keep running the old code
+    os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), "watchdog"])
+
+
 def cmd_watchdog(args):
     os.makedirs(home(), exist_ok=True)
     fd = os.open(os.path.join(home(), "watchdog.lock"), os.O_CREAT | os.O_RDWR, 0o600)
@@ -677,7 +715,7 @@ def cmd_watchdog(args):
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return {"running": True}
-    n = 0
+    n, started = 0, own_source()
     while True:
         try:
             watchdog_tick()
@@ -688,7 +726,8 @@ def cmd_watchdog(args):
         n += 1
         if args.once:
             return {"ticks": 1}
-        time.sleep(15)
+        time.sleep(float(os.environ.get("TTE_JOBS_TICK_S") or 15))
+        reexec_if_changed(started)
 
 
 # ---------- verbs ----------
@@ -888,14 +927,19 @@ def jump_count(queued, now, age_cap=AGE_CAP_S, top=False):
 
 
 @contextlib.contextmanager
-def queue_lock():
-    """Exclusive lock on queue order (submit-raw add+jump, reorder); blocks until the holder is done."""
-    fd = os.open(os.path.join(home(), "queue.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+def file_lock(name):
+    """Exclusive flock on <home>/<name>; blocks until the holder is done. Order when both are held: queue.lock, then pause.lock."""
+    fd = os.open(os.path.join(home(), name), os.O_CREAT | os.O_RDWR, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         yield
     finally:
         os.close(fd)  # closing releases the flock
+
+
+def queue_lock():
+    """Lock on queue order (submit-raw add+jump, reorder)."""
+    return file_lock("queue.lock")
 
 
 def jump_queue(meta):
@@ -1146,8 +1190,11 @@ def cmd_status(args):
             beat = int(f.read())
     except (OSError, ValueError):
         pass
+    lanes = lane_view(st)
+    for lane in unrecorded_pauses(st, pause_state()):
+        lanes[lane]["paused_unrecorded"] = True
     emit({"time": fmt_dt(dt), "window_open": window_open(dt), "gpu": gpu_info(), **load_info(), "mem": mem_info(),
-          "disk_free_gb": round(free_gb(), 1), "lanes": lane_view(st), "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
+          "disk_free_gb": round(free_gb(), 1), "lanes": lanes, "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
           "held": pause_state().get("cpu_ram_reason") if pause_state().get("cpu_ram") else None,
           "top_held": pause_state().get("top_held"),
           "watchdog_age_s": int(time.time() - beat) if beat else None})
@@ -1311,18 +1358,19 @@ def cmd_remove(args):
 
 
 def cmd_pause(args, resume):
-    p = pause_state()
-    p["admin"] = not resume
-    save_pause(p)
-    if resume:
-        if not (p.get("thermal") or p.get("ram")):
-            pq("start", "--group", "gpu")
-            p["paused_by_us"] = False
-            save_pause(p)
-    else:
-        pq("pause", "--group", "gpu", "--wait")
-        p["paused_by_us"] = True
+    with file_lock("pause.lock"):  # the watchdog must not start the group or save over the flag halfway through
+        p = pause_state()
+        p["admin"] = not resume
         save_pause(p)
+        if resume:
+            if not (p.get("thermal") or p.get("ram")):
+                pq("start", "--group", "gpu")
+                p["paused_by_us"] = False
+                save_pause(p)
+        else:
+            pq("pause", "--group", "gpu", "--wait")
+            p["paused_by_us"] = True
+            save_pause(p)
     emit({"paused": p["admin"]})
     return 0
 

@@ -29,8 +29,8 @@ import { planSource } from './pc-snapshot';
 import { redact } from './redact';
 import { writeAtomic } from '../assets/write-atomic';
 import {
-  comparisonOf, formatDeltas, parseBalanceArgs, parseTolerance, recordTargetPath, seedMismatchMessage, selectRun, withForcedFlags,
-  type BalanceReport, type ChunkCounts, type RaceDelta, type ReportParams,
+  comparisonOf, formatDeltas, formatWinRates, parseBalanceArgs, parseTolerance, readBaselineFor, recordTargetPath, reportOnlyOf,
+  seedMismatchMessage, selectRun, withForcedFlags, type BalanceReport, type ChunkCounts, type RaceDelta, type ReportParams,
 } from '../sim/balance';
 import { AI_KNOBS_ENV, aiKnobOverrideLabel } from '../sim/ai-knob-override';
 import { SIM_FLAGS_ENV, simFlagOverrideLabel } from '../sim/sim-flag-override';
@@ -41,11 +41,11 @@ type Env = Readonly<Record<string, string | undefined>>;
 export function balanceReportFor(id: string): string {
   return `.scratch/balance/report-${id}.json`;
 }
-export const BALANCE_PC_USAGE = 'usage: balance:pc -- [--record] [balance.ts args: --ruleset --team-size --seeds-2v2 --roster --ai-level --seed --seeds --tolerance --baseline --allow-seed-mismatch] [--chunk-seeds N|auto] [--sec-per-match S]';
+export const BALANCE_PC_USAGE = 'usage: balance:pc -- [--record] [balance.ts args: --ruleset --team-size --seeds-2v2 --seeds-3v3 --roster --ai-level --seed --seeds --tolerance --baseline --allow-seed-mismatch] [--chunk-seeds N|auto] [--sec-per-match S]';
 const BOOL = ['--record', '--allow-seed-mismatch'] as const;
 /** balance:pc's own valued flags; balance.ts never sees them. */
 const OWN = ['--chunk-seeds', '--sec-per-match'] as const;
-const VALUED = ['--ruleset', '--team-size', '--seeds-2v2', '--roster', '--ai-level', '--seed', '--seeds', '--tolerance', '--baseline', ...OWN] as const;
+const VALUED = ['--ruleset', '--team-size', '--seeds-2v2', '--seeds-3v3', '--roster', '--ai-level', '--seed', '--seeds', '--tolerance', '--baseline', ...OWN] as const;
 
 /** Pure: the measurement overrides as `NAME=value` words (normalized; throws on an unknown name); empty when there are none. */
 export function overrideWords(env: Env): string[] {
@@ -78,7 +78,7 @@ export function baselinePathFor(args: readonly string[]): string {
   return selectRun(parseBalanceArgs(args)).baselinePath;
 }
 
-interface FetchedReport { tolerance: number; failed: boolean; current: BalanceReport; deltas: RaceDelta[] }
+interface FetchedReport { tolerance: number; failed: boolean; noBaseline?: boolean; current: BalanceReport; deltas: RaceDelta[] }
 
 export interface BalancePcDeps {
   queue: GateQueue;
@@ -144,7 +144,7 @@ function fetchedFile(dest: string, id: string): string | undefined {
 /** Prints the delta table and records when asked; the exit code of a finished compare. */
 function finishReport(d: BalancePcDeps, report: FetchedReport, reportPath: string, args: readonly string[], record: boolean, rc: number): number {
   const out = (s: string): void => d.out(`${s}\n`);
-  out(formatDeltas(report.deltas, report.tolerance));
+  out(report.noBaseline === true ? formatWinRates(report.current.winRates) : formatDeltas(report.deltas, report.tolerance));
   out(`balance:pc: report ${reportPath}`);
   if (record) {
     const target = recordTargetPath(undefined, baselinePathFor(args));
@@ -175,13 +175,14 @@ async function runChunked(d: BalancePcDeps, run: Run, chunkArg: string, record: 
   const { params, races, args, pairs, rate, rateSource } = run;
   const total = params.seeds;
   let tolerance: number;
-  let base: BalanceReport;
+  let base: BalanceReport | undefined;
   try {
-    tolerance = parseTolerance(parseBalanceArgs(args).tolerance);
-    base = JSON.parse((d.readBaseline ?? ((p) => readFileSync(p, 'utf8')))(run.baselinePath)) as BalanceReport;
+    const values = parseBalanceArgs(args);
+    tolerance = parseTolerance(values.tolerance);
+    base = readBaselineFor(values, params, run.baselinePath, d.readBaseline ?? ((p) => readFileSync(p, 'utf8')));
   } catch (e) { out(`balance:pc: ${e instanceof Error ? e.message : String(e)}`); return 2; }
   // Refuse before the first job, not after an hour of chunks (balance.ts refuses the same before a single run).
-  const refusal = record || args.includes('--allow-seed-mismatch') ? undefined : seedMismatchMessage(base.params, params);
+  const refusal = record || args.includes('--allow-seed-mismatch') ? undefined : seedMismatchMessage(base?.params, params);
   if (refusal !== undefined) { out(refusal); return 2; }
   const dir = join(d.dir, 'balance', 'chunks', chunkKey(d.sha, params));
   mkdirSync(dir, { recursive: true });
@@ -229,7 +230,7 @@ async function runChunked(d: BalancePcDeps, run: Run, chunkArg: string, record: 
     state = loadChunks(dir, params, pairs);
   }
   const current = mergeChunks(state.chunks, params, races);
-  const comparison = comparisonOf(base, current, tolerance);
+  const comparison = base === undefined ? reportOnlyOf(current, tolerance) : comparisonOf(base, current, tolerance);
   const reportPath = join(dir, 'report.json');
   writeAtomic(reportPath, `${JSON.stringify(comparison, null, 2)}\n`);
   out(`balance:pc: merged ${String(state.chunks.length)} chunks, seeds 0..${String(total - 1)}, ${String(current.matches)} matches`);
@@ -260,11 +261,12 @@ export async function runBalancePc(argv: readonly string[], d: BalancePcDeps): P
     const sel = selectRun(parseBalanceArgs(args));
     const env = d.env ?? {};
     const params = withForcedFlags(sel.params, simFlagOverrideLabel(env[SIM_FLAGS_ENV] ?? ''), aiKnobOverrideLabel(env[AI_KNOBS_ENV] ?? ''));
-    const mode = 'teamSize' in sel.params ? 'team' : 'solo';
+    const teamSize = 'teamSize' in sel.params ? sel.params.teamSize : 1;
+    const mode = teamSize === 3 ? 'team3' : teamSize === 2 ? 'team' : 'solo';
     run = {
       params, races: sel.races, baselinePath: sel.baselinePath, args, pairs: pairCount(sel.races.length),
       rate: given === undefined ? REFERENCE_SEC_PER_MATCH[mode] : Number(given),
-      rateSource: given === undefined ? `reference ${mode === 'team' ? '2v2' : '1v1'} timing` : '--sec-per-match',
+      rateSource: given === undefined ? `reference ${String(teamSize)}v${String(teamSize)} timing` : '--sec-per-match',
     };
   } catch (e) { out(`balance:pc: ${e instanceof Error ? e.message : String(e)}`); return 2; }
   if (chunkArg === undefined) {

@@ -12,6 +12,11 @@ describe('pc:probe router queue clause', () => {
   it('reports idle when nothing runs or waits', () => {
     expect(formatQueue({ 'cpu-full': { running: [], queued: [] } })).toBe('router queue idle');
   });
+  it('names a lane paused with no recorded reason, the gpu lane included', () => {
+    const gpu = { running: [], queued: [{}], paused_unrecorded: true };
+    expect(formatQueue({ gpu, 'cpu-full': { running: [], queued: [] } })).toBe('router queue idle; gpu lane paused, no recorded reason');
+    expect(formatQueue({ gpu })).toBe('gpu lane paused, no recorded reason');
+  });
   it('is empty when the queue is unreadable or has no cpu lanes', async () => {
     expect(formatQueue(undefined)).toBe('');
     expect(formatQueue({ gpu: { running: [{ owner: 'x' }] } })).toBe('');

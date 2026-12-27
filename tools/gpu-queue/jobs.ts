@@ -19,7 +19,7 @@ import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
 import { loadRefSources, referencesOf } from './remove-refs';
 import { callerOf, cancelDirOf, recordCancel } from './cancel-attribution';
-import { POLL_MS_FLOOR } from './client-pure';
+import { pausedLaneNotes, POLL_MS_FLOOR } from './client-pure';
 import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, nextOffset, UNKNOWN_STATE_POLLS, unknownStateMessage, unknownStreak, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
@@ -278,7 +278,7 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       const g = r['gpu'] as Record<string, number | null>;
       const lanes = r['lanes'] as Record<string, { running: unknown[]; queued: unknown[] }>;
       const laneText = Object.entries(lanes).map(([k, v]) => `${k} ${String(v.running.length)} running ${String(v.queued.length)} queued`).join(', ');
-      print(c, f, r, `gpu ${String(g['temp'])} C util ${String(g['util'])}%, load ${JSON.stringify(r['load'])}, disk ${String(r['disk_free_gb'])} GB free, art window ${r['window_open'] ? 'open' : 'closed'}, ${laneText}`);
+      print(c, f, r, `gpu ${String(g['temp'])} C util ${String(g['util'])}%, load ${JSON.stringify(r['load'])}, disk ${String(r['disk_free_gb'])} GB free, art window ${r['window_open'] ? 'open' : 'closed'}, ${[laneText, ...pausedLaneNotes(lanes)].join(', ')}`);
       return 0;
     }
     case 'ram-summary': {
