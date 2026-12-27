@@ -3,11 +3,16 @@ import { type AssistTeamView } from '@core/index';
 import { hudText } from './hud-ctx';
 import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
+import { ASSIST_KEY, assistFromHeld } from '../input/key-map';
+import { codeLabel, type Bindings } from '../platform/input/bindings';
+import { padUsed } from '../platform/input/pad-used';
+import { ASSIST_OWNER_KEY, type AssistOwner } from './assist-owner';
 
 /**
  * Assist indicator (FUN-DESIGN 2.31b, dark behind flag yAssist): one short word line per team under the bar, read ONLY from
  * `assistView`. Words carry the state (never colour alone) and nothing moves, so reduced motion needs no variant. The view is
- * empty while the flag is off, so nothing is drawn.
+ * empty while the flag is off, so nothing is drawn. The live player's own chip also names what calls the partner; the
+ * computer's chip never does.
  */
 
 type AssistState = 'ready' | 'cooling' | 'entering' | 'staying';
@@ -33,12 +38,22 @@ export function assistState(v: AssistTeamView): AssistState {
   return v.readyIn > 0 ? 'cooling' : 'ready';
 }
 
-/** One chip per team in the view; [] for an empty view (the indicator hides). */
-export function assistChips(view: readonly AssistTeamView[]): AssistChip[] {
+/**
+ * What calls the assist, in words: G only while the keyboard agent reads it (no action is bound to it), the stick flick once a
+ * pad is in use (as the pause hint). '' when there is nothing to name.
+ */
+export function assistKeys(bindings: Bindings, pad: boolean): string {
+  const key = assistFromHeld(bindings, new Set([ASSIST_KEY]), true) === 0 ? '' : codeLabel(ASSIST_KEY);
+  return [key, pad ? 'flick right stick' : ''].filter(Boolean).join(' or ');
+}
+
+/** One chip per team in the view; [] for an empty view (the indicator hides). `own` is the live player's team and `assistKeys`. */
+export function assistChips(view: readonly AssistTeamView[], own?: { readonly team: number; readonly keys: string }): AssistChip[] {
   return view.map((v, team) => {
     const state = assistState(v);
     const text = state === 'ready' ? 'ASSIST ok' : state === 'cooling' ? `ASSIST ${String(ceilSecs(v.readyIn))}s` : state === 'entering' ? 'ASSIST IN' : 'ASSIST ON';
-    return { team, state, text };
+    const keys = own?.team === team ? own.keys : '';
+    return { team, state, text: keys === '' ? text : `${text} · ${keys}` };
   });
 }
 
@@ -48,7 +63,8 @@ export class AssistIndicator {
   constructor(private readonly scene: Phaser.Scene) {}
 
   draw(view: readonly AssistTeamView[], highContrast: boolean): void {
-    const chips = assistChips(view);
+    const owner = view.length > 0 ? (this.scene.registry.get(ASSIST_OWNER_KEY) as AssistOwner | undefined) : undefined;
+    const chips = assistChips(view, owner && { team: owner.team, keys: assistKeys(owner.bindings(), padUsed()) });
     for (const c of chips) {
       let t = this.texts[c.team];
       if (!t) {
