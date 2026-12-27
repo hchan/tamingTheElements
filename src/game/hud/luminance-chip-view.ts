@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { LUMINANCE_SIM_ON, type RenderView } from '@core/index';
+import { LUMINANCE_SIM_ON, RoundPhase, type RenderView } from '@core/index';
 import { luminanceChipAt } from './luminance-chip';
 import { styleCombatText } from './combat-text';
 import { HUD_NOTICE } from './hud-depths';
@@ -39,8 +39,8 @@ export function mountLuminanceChip(arena: Phaser.Scene, hud: Phaser.Scene, view:
     const arcade = view.arcade();
     if (!arcade) return;
     const chip = luminanceChipAt(arcade.gameTick, seed, true);
-    // The super banner's high band covers this row (as it does the weather badge): step aside while it runs.
-    text.setVisible(chip.visible && hud.registry.get(BAND_KEY) !== true);
+    // The round intro's name cards and the super banner's high band cover this row (as it does the weather badge): step aside for both.
+    text.setVisible(chip.visible && arcade.phase !== RoundPhase.intro && hud.registry.get(BAND_KEY) !== true);
     if (chip.label !== last) {
       last = chip.label;
       text.setText(chip.label);

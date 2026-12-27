@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { luminancePhaseIndexAt, type RenderView } from '@core/index';
+import { RoundPhase, luminancePhaseIndexAt, type RenderView } from '@core/index';
 import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
@@ -50,8 +50,8 @@ const DAWN_SEED = seedStartingAt(0);
 
 const registry = new Map<string, unknown>();
 const hud = { registry } as unknown as Phaser.Scene;
-const clock = { tick: 1600, gameTick: 1400 };
-const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick }) } as unknown as RenderView;
+const clock: { tick: number; gameTick: number; phase: number } = { tick: 1600, gameTick: 1400, phase: RoundPhase.fight };
+const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick, phase: clock.phase }) } as unknown as RenderView;
 
 describe('mountLuminanceChip', () => {
   it('draws by default', () => {
@@ -94,6 +94,18 @@ describe('mountLuminanceChip', () => {
     a.emit('postupdate');
     expect(f.texts[0]?.shown).toBe(false);
     registry.set(BAND_KEY, false);
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(true);
+  });
+
+  it('waits out the round intro, whose name cards reach into its row', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
+    clock.phase = RoundPhase.intro;
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(false);
+    clock.phase = RoundPhase.fight;
     a.emit('postupdate');
     expect(f.texts[0]?.shown).toBe(true);
   });
