@@ -1,0 +1,117 @@
+/*
+ * The friend's "Pick your hero" box in a Versus fight and on its results (join-in-screen.ts). The plate, its place and the
+ * one-line prompt are set inline there; this dresses them as a game menu. It stays small so the fight shows around it.
+ */
+
+/* An inset edge: it takes no room, so the prompt keeps its place and height under the round timer. */
+#joinIn {
+  box-shadow: inset 0 0 0 1px #6b5d40;
+}
+/* Over the fight: eight tiles a row in a wide window, six in a narrow one. The widths are what the longest names need at 84 px
+   a tile, and keep the box about as large as the plain button row it replaced. The results page keeps its own narrow column. */
+.joinInPick[data-place='fight'] {
+  box-sizing: border-box;
+  width: clamp(522px, 54.375%, 696px);
+}
+.joinInTitle {
+  margin: 2px 0 3px;
+  line-height: 16px;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e6d6ae;
+}
+.joinInGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 2px;
+  /* Into the plate's 8 px side padding: the names need the room. */
+  margin: 0 -4px 4px;
+}
+.joinInTile {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #4d473d;
+  border-left-width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(#24211d, #16140f);
+  color: #ece4d2;
+  font-family: var(--default-font);
+  font-size: 12px;
+  line-height: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.joinInTile[data-element='water'] { border-left-color: #5f86ad; }
+.joinInTile[data-element='air'] { border-left-color: #a9b6c0; }
+.joinInTile[data-element='fire'] { border-left-color: #b25a40; }
+.joinInTile[data-element='earth'] { border-left-color: #688f68; }
+.joinInTile:hover {
+  border-top-color: #e6d6ae;
+  border-right-color: #e6d6ae;
+  border-bottom-color: #e6d6ae;
+  background: linear-gradient(#4a4234, #332d22);
+  color: #fff8e6;
+}
+.joinInTile:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid #ffcf4d;
+  outline-offset: 0;
+  background: linear-gradient(#4a3f26, #2e2716);
+  color: #fff8e6;
+}
+.joinInPortrait {
+  position: relative;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+}
+/* A soft ash plate behind the face, so dark heroes read; the art is toned down for this size. */
+.heroFace.joinInFace {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: #5e594f;
+  image-rendering: auto;
+  filter: saturate(0.85) brightness(1.2);
+}
+.joinInMark {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #0b0a09;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 11px;
+  text-align: center;
+  text-shadow: none;
+}
+.joinInTile[data-element='water'] .joinInMark { color: #8fbbe6; }
+.joinInTile[data-element='air'] .joinInMark { color: #dbe4ea; }
+.joinInTile[data-element='fire'] .joinInMark { color: #ee9274; }
+.joinInTile[data-element='earth'] .joinInMark { color: #9ac794; }
+.joinInName {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+/* The results column is narrow (22 percent of the page): slightly smaller faces keep two tiles a row in the narrowest. */
+.joinInPick[data-place='results'] .joinInGrid {
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  margin-inline: -6px;
+}
+.joinInPick[data-place='results'] .joinInPortrait,
+.joinInPick[data-place='results'] .joinInFace {
+  width: 22px;
+  height: 22px;
+}

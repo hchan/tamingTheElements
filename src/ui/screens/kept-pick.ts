@@ -10,6 +10,8 @@ export interface KeptPick {
   readonly values: Readonly<Record<string, string>>;
   /** The hero selects whose hero the player chose; every other filled slot is a suggestion. */
   readonly mine: readonly string[];
+  /** The partner assist variant chosen per hero id (Versus only). */
+  readonly assist?: Readonly<Record<string, number>>;
   /** The Board tick (Versus only). */
   readonly board?: boolean;
 }

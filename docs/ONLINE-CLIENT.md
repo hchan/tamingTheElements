@@ -70,13 +70,14 @@ that time. An in-frame `resting` is an event (the socket closes later, 4011) and
 7. The transport is created once with a hub socket that survives reconnects. Within a match its `seq` counter, reorder buffer and ControlLink continue across a
    reconnect (`startMatch(matchId, true)`); frames sent while the socket is down are dropped, which the session's redundancy repairs.
 8. **Per match.** MATCH_START carries the relay-assigned `matchId` (from 1 per pair). The client calls `transport.startMatch(matchId, resumed)`: for a new match
-   (`resumed = 0`) it resets the BATCH/PAUSE seq, the reorder buffer and ControlLink; for a resume it keeps them. `resumed` is true only when a `resumed = 1` WELCOME
-   preceded it, a match was in progress and the matchId is unchanged, so a duplicate MATCH_START after a resume is harmless and a new pair with matchId 1 is still new.
+   (`resumed = 0`) it resets the BATCH/PAUSE seq, the reorder buffer and ControlLink; for a resume it keeps them. `resumed` is true when the matchId is that of the match still in progress (after a
+   `resumed = 1` WELCOME, or a repeated MATCH_START), so a duplicate is harmless; a WELCOME with `resumed = 0` ends that match, and a new pair with matchId 1 is still new.
    Match-phase frames (BATCH, PAUSE) with another matchId are dropped (`staleMatch`); PEER_STATUS and RESULT_ACK with another matchId are not emitted. The session's
    `match` option must equal the MATCH_START matchId (it is the packet `match` byte). HASH, DESYNC and RESULT go out with seq 0 and do not use BATCH/PAUSE numbers.
-9. An unsolicited RESULT_ACK `2` (relay-detected hash divergence, or a RESULT whose peer is gone) is handled like any RESULT_ACK of the current match. ERROR `0x0005`
-   (busy, including the queue cap) is an `error` event. A close with code 1000 of an old socket (takeover resume) is ignored because only the current socket's close counts.
-10. `inMatch` (which picks the 10 s versus 60 s reconnect budget) is cleared by RESULT_ACK 0 or 2 for the current match (status 1 keeps it) and by joining a queue or room again.
+9. An unsolicited RESULT_ACK `2` (relay-detected hash divergence, or a RESULT whose peer is gone) is handled like any RESULT_ACK of the current match; an unsolicited
+   `0` or `1` (no RESULT sent for this match) is ignored. ERROR `0x0005` (busy, including the queue cap) is an `error` event, which the screen ignores on the hero pick
+   and in a fight (a queue join that crossed the start of a rematch). A close with code 1000 of an old socket (takeover resume) is ignored because only the current socket's close counts.
+10. `inMatch` (which picks the 10 s versus 60 s reconnect budget) is cleared by RESULT_ACK 0 or 2 for the current match (status 1 keeps it) by joining a queue or room again, and by a WELCOME with `resumed = 0`.
 
 ## Screen
 

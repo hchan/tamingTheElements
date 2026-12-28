@@ -30,7 +30,7 @@ import { advance, initialProgress, tutorialSteps, type TutorialEvent, type Tutor
 export const SIM_EVENT = 'tte:sim-event';
 /** How often the ring follows the action bar (CSS px can change on resize). */
 const RING_POLL_MS = 100;
-const EVENT_KINDS: ReadonlySet<string> = new Set(['super', 'weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked', 'diverted']);
+const EVENT_KINDS: ReadonlySet<string> = new Set(['super', 'weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked', 'diverted', 'round']);
 
 /** The part of the Arena's action bar the ring needs (a narrow view of a private member; the bar already exposes both). */
 interface BarProbe {
@@ -252,6 +252,8 @@ export function mountTutorial(container: HTMLElement): void {
         if (epoch !== mine) return;
         const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), launchScene(drill, currentStep(progress)), {
           onRestart: () => { if (epoch === mine) startBattle(); },
+          // Once per lesson: the patch lessons want the player's own step, not a stage change under the hero.
+          onWalk: () => { if (epoch === mine && !drill && !isFinished(progress) && !progress.walked) feed({ kind: 'walk' }); },
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });

@@ -147,6 +147,22 @@ describe('firstRunHint', () => {
     expect(curomo.match(/Snag/g)).toHaveLength(1);
   });
 
+  it.each([450, 500, 720])('is the one-line form in a window %i px tall, so it covers little of the arena (tips-card-small-windows-1228)', (h) => {
+    const was = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+    const card = firstRunHint(memory());
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: was });
+    expect([...(card?.querySelectorAll('p') ?? [])].map((p) => p.className)).toEqual(['firstRunOne']);
+  });
+
+  it('is the one-line form for two players in a tall window too, so it stays above both heroes (tips-card-large-windows-1228)', () => {
+    const was = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1080 });
+    const card = firstRunHint(memory(), 1000, (go) => { go(); }, true, undefined, true, undefined, DEFAULT_BINDINGS, true);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: was });
+    expect([...(card?.querySelectorAll('p') ?? [])].map((p) => p.className)).toEqual(['firstRunOne']);
+  });
+
   it('names the live keys', () => {
     expect(firstRunLines({ ...DEFAULT_BINDINGS, dash: ['KeyV'] }).join(' ')).toContain('Dash with V');
   });

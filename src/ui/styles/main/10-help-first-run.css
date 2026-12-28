@@ -95,6 +95,8 @@
   pointer-events: auto;
 }
 .firstRunDone {
+  /* Buttons do not inherit the text size (13.33px by default): the card's own, 14px at least. */
+  font-size: inherit;
   margin-top: 0.3em;
   padding: 0.3em 0.9em;
   min-height: 32px;
@@ -108,15 +110,14 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Short desktop windows (about 720p): the card is a slimmer strip (lines left, Got it right) so it covers less of the floor while the clock runs. */
-@media (min-height: 501px) and (max-height: 800px) {
+/* Desktop windows over 500px tall: the card is a slim strip (lines left, Got it right), so it stays under the fighters' feet. */
+@media (min-height: 501px) {
   .firstRunHint:not(.firstRunWait) {
     display: grid;
     grid-template-columns: 1fr auto;
     column-gap: 0.8em;
     align-items: center;
     max-width: min(90em, 92%);
-    font-size: 16px;
     padding: 0.3em 0.7em;
   }
   .firstRunHint .firstRunDone {
@@ -130,11 +131,19 @@
   .firstRunHint p {
     margin: 0.1em 0;
   }
+  /* A narrow picture (1600x900 at Smallest is 1000px) has no height to spare for the footer, or for a line that wraps. */
+  @container game (max-width: 1100px) {
+    .firstRunHint:not(.firstRunWait) {
+      max-width: 96%;
+    }
+    .firstRunHint .firstRunMore {
+      display: none;
+    }
+  }
 }
+/* Short windows: the one-line card (first-run-hint.ts) at 14px, placed by the base rule just above the action bar, below the fighters. */
 @media (max-height: 500px) {
   .firstRunHint {
-    top: auto;
-    bottom: calc(var(--picture-foot) + var(--picture-h) * 0.16);
     font-size: 14px;
     line-height: 1.25;
     padding: 0.3em 0.7em;
@@ -162,24 +171,31 @@
     margin: 0;
   }
 }
+/* Short but wide enough: one row (heading, keys, Got it), so two players' card, above both bars, keeps under the fighters. */
+@media (max-height: 500px) {
+  @container game (min-width: 701px) {
+    .firstRunHint:not(.firstRunWait) {
+      grid-template-columns: auto 1fr auto;
+      max-width: 96%;
+    }
+    .firstRunHint p {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .firstRunHint .firstRunDone {
+      grid-column: 3;
+    }
+  }
+}
 /* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up the picture), so the card goes above both. */
 .firstRunHint.firstRunTwo:not(.firstRunWait) {
   bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.215, var(--mirror-lift, 0px)) + 8px);
 }
-/* Two players in a tall window over a small picture: the full card reaches the key list 40% up (arcade-keys-hint.ts), so while the
-   card shows the list stands under the top HUD instead. */
-@media (min-height: 801px) {
-  @container game (max-width: 1720px) or (max-height: 968px) {
-    #arcadeKeysHint:has(~ .firstRunTwo:not(.firstRunWait)) {
-      top: calc((100cqh - min(100cqh, 56.25cqw)) / 2 + min(100cqh, 56.25cqw) * 0.12) !important;
-      bottom: auto !important;
-    }
-  }
-}
 /* A small picture (a narrow window, or a small Display Size in one): the full card is taller than the room between the top HUD and the
-   action bar, so Got it shares the heading's row, the footer goes and the text is 14px. */
+   action bar, so Got it shares the heading's row, the footer goes and the text is 14px. Also up to 900px in a tall landscape window,
+   where the full card would hide the two-player key list (arcade-keys-hint.ts). */
 @media (min-height: 501px) {
-  @container game (max-width: 700px) {
+  @container game (max-width: 700px) or ((max-width: 900px) and (min-height: 500px) and (min-aspect-ratio: 5/6)) {
     .firstRunHint:not(.firstRunWait) {
       display: grid;
       grid-template-columns: 1fr auto;
@@ -221,6 +237,92 @@
       min-height: 24px;
       padding-block: 0.1em;
     }
+  }
+}
+/* One player's full card from an 861px picture up: the heading and Got it stack at the right, so the card is only its lines tall and
+   stays under the foe's feet (a big body stands lower, at logical y 500) at the Smallest Display Size. */
+@media (min-height: 501px) {
+  @container game (min-width: 861px) {
+    .firstRunHint:where(:has(.firstRunMore)) h2 {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      width: min-content;
+    }
+    .firstRunHint:where(:has(.firstRunMore)) p {
+      grid-column: 1;
+    }
+    .firstRunHint:where(:has(.firstRunMore)) .firstRunDone {
+      grid-column: 2;
+      grid-row: 3 / span 2;
+      min-height: 28px;
+    }
+  }
+  /* At 16px the longest line wraps beside that column. */
+  @container game (min-width: 861px) and (max-width: 1100px) {
+    .firstRunHint:where(:has(.firstRunMore)):not(.firstRunWait) {
+      font-size: 14px;
+      line-height: 1.25;
+    }
+  }
+}
+/* A window much taller than the picture (800x1000, or half of a 1920 screen) has an empty band under the arena: the card stands there
+   and covers nothing. Only where the band holds the tallest two-player card (218px at 800 wide, 171px at 960, 131px compact). */
+@container game ((max-aspect-ratio: 5/6) and (min-height: 600px)) or ((max-aspect-ratio: 16/15) and (min-height: 900px)) {
+  .firstRunHint:not(.firstRunWait),
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 0.8em;
+    align-items: center;
+    top: calc(var(--picture-foot) + var(--picture-h) + 4px);
+    bottom: auto;
+  }
+  .firstRunHint h2 {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    margin: 0;
+  }
+  .firstRunHint p {
+    grid-column: 1 / -1;
+  }
+  .firstRunHint .firstRunDone {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+}
+/* Two players: the card is one line (first-run-hint.ts) and from a 701px picture up it is one row: heading, keys, Got it. */
+@container game (min-width: 701px) {
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.8em;
+    align-items: center;
+    max-width: 96%;
+  }
+  .firstRunHint.firstRunTwo h2 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint.firstRunTwo p {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint.firstRunTwo .firstRunDone {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+  }
+}
+/* 1280x720 at Smallest is an 800x450 picture: about 58px between the heroes' feet and Player 2's bar, so two 14px lines at most. */
+@container game (min-width: 701px) and (max-width: 900px) {
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    padding-block: 0.3em;
+    font-size: 14px;
+    line-height: 1.25;
   }
 }
 

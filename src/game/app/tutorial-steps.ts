@@ -43,11 +43,12 @@ export const TUTORIAL_SCENES: Readonly<Record<TutorialSceneKey, TutorialScene>> 
 /**
  * What the sim told us, as bridged by `simEventBridge` and `lessonBridge` in `fx/sim-event-bridge.ts`, plus two seen by `tutorial.ts`
  * on the action bar, where no event comes: `guard` (the Guard slot lit up; a practice foe never hits, so there is no `guarded` event)
- * and `used` (the slot of a `use` step went on cooldown: a heal or boost was cast).
+ * and `used` (the slot of a `use` step went on cooldown: a heal or boost was cast). `walk` is the
+ * player's own move or dash press (`onWalk` in tutorial-setup.ts).
  */
 export type TutorialEvent =
   | { readonly kind: 'hit'; readonly ability: number }
-  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'used' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' };
+  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'used' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' | 'round' | 'walk' };
 
 export interface TutorialProgress {
   /** Index into `TUTORIAL_STEPS`; equal to its length once every lesson is done. */
@@ -56,6 +57,8 @@ export interface TutorialProgress {
   readonly hits: number;
   /** The hero stands on a patch of its element (patch lessons). */
   readonly onPatch: boolean;
+  /** The player has walked or dashed in the current lesson: the stage changes on its own, so a patch can appear under an idle hero. */
+  readonly walked: boolean;
 }
 
 /** Fire beats air, air beats earth, earth beats water, water beats fire; the stronger element deals x1.25. */
@@ -118,7 +121,7 @@ const TUTORIAL_STEPS_BASE: readonly TutorialStep[] = [
 /** The lessons under the default keys; the live screen uses `tutorialSteps(getBindings())`. */
 export const TUTORIAL_STEPS: readonly TutorialStep[] = tutorialSteps(DEFAULT_BINDINGS);
 
-export const initialProgress = (): TutorialProgress => ({ index: 0, hits: 0, onPatch: false });
+export const initialProgress = (): TutorialProgress => ({ index: 0, hits: 0, onPatch: false, walked: false });
 export const isFinished = (p: TutorialProgress): boolean => p.index >= TUTORIAL_STEPS.length;
 export const currentStep = (p: TutorialProgress): TutorialStep | undefined => TUTORIAL_STEPS[p.index];
 
@@ -127,6 +130,7 @@ const next = (p: TutorialProgress, patch: Partial<TutorialProgress> = {}): Tutor
   ...p,
   index: p.index + 1,
   hits: 0,
+  walked: false,
   onPatch: TUTORIAL_STEPS[p.index + 1]?.scene === TUTORIAL_STEPS[p.index]?.scene ? p.onPatch : false,
   ...patch,
 });
@@ -135,9 +139,11 @@ const next = (p: TutorialProgress, patch: Partial<TutorialProgress> = {}): Tutor
 export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress {
   const step = currentStep(p);
   if (!step) return p;
-  // Where the hero stands is tracked in every lesson, so a patch it already stands on counts for the fire lesson.
-  if (e.kind === 'patch' && step.id !== 'patchWater' && step.id !== 'patchAir') p = { ...p, onPatch: true };
-  else if (e.kind === 'patchLeft') p = { ...p, onPatch: false };
+  // Where the hero stands is tracked in every lesson, so a patch it already stands on counts for the patch lessons.
+  if (e.kind === 'walk') p = { ...p, walked: true };
+  else if (e.kind === 'patch') p = { ...p, onPatch: true };
+  // A new round (or a restarted fight) puts the hero back at its start spot with no `patchLeft`; `patch` comes again if it stands on one.
+  else if (e.kind === 'patchLeft' || e.kind === 'round') p = { ...p, onPatch: false };
   switch (step.id) {
     case 'attack':
       return e.kind === 'hit' ? next(p) : p;
@@ -160,9 +166,9 @@ export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress
     case 'patchFire':
       return e.kind === 'hit' && p.onPatch ? next(p, { onPatch: false }) : p;
     case 'patchAir':
-      return e.kind === 'patch' || e.kind === 'diverted' ? next(p, { onPatch: false }) : p;
+      return (p.onPatch && p.walked) || e.kind === 'diverted' ? next(p, { onPatch: false }) : p;
     case 'patchWater':
-      return e.kind === 'patch' ? next(p, { onPatch: false }) : p;
+      return p.onPatch && p.walked ? next(p, { onPatch: false }) : p;
     case 'patchEarth':
       return e.kind === 'blocked' ? next(p) : p;
   }

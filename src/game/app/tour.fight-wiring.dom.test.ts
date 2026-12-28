@@ -167,3 +167,82 @@ describe('Ladder fight result', () => {
     expect(document.getElementById('tourStart')).not.toBeNull();
   });
 });
+
+describe('the computer giving up in World Tour', () => {
+  const LINE = 'The computer gave up.';
+  const gaveUp = { ...result('win'), gaveUp: true } as ArcadeResult;
+  const note = (): HTMLElement | null => document.querySelector('.gaveUpNote');
+  /** Ends the running fight with `r`. */
+  async function finish(r: ArcadeResult): Promise<void> {
+    await vi.waitFor(() => { expect(m.results.length).toBeGreaterThan(0); });
+    m.results.at(-1)?.(r);
+  }
+  async function stageFight(run: TourRun, r: ArcadeResult): Promise<void> {
+    mount(run);
+    $('tourResumeRun').click();
+    $('tourFight').click();
+    $('tourSplash').click();
+    await finish(r);
+  }
+
+  it('says so under the heading of the next stage card', async () => {
+    await stageFight(startRun([A, B, C], 5), gaveUp);
+    expect(heading()).toBe(`Stage 2 of ${String(TOUR_STAGES)}`);
+    expect(document.querySelector('h1')?.nextElementSibling).toBe(note());
+    expect(note()?.getAttribute('role')).toBe('status');
+    await vi.waitFor(() => { expect(note()?.textContent).toBe(LINE); });
+  });
+
+  it('says so on the Bonus Stage that follows a third win', async () => {
+    await stageFight({ ...startRun([A, B, C], 5), stage: 2 }, gaveUp);
+    expect(document.getElementById('bonusStage')).not.toBeNull();
+    await vi.waitFor(() => { expect(note()?.textContent).toBe(LINE); });
+  });
+
+  it('says so beside the Ladder and Daily Challenge result', async () => {
+    mount();
+    $('tourChallenges').click();
+    $('tourLadder').click();
+    await finish(gaveUp);
+    expect(document.querySelector('.dailyResultNote')?.textContent).toBe(`${LINE} Up a rung!`);
+    m.results.length = 0;
+    $('tourDaily').click();
+    await finish(gaveUp);
+    expect(document.querySelector('.dailyResultNote')?.textContent.startsWith(LINE)).toBe(true);
+  });
+
+  it('says so over the next Survival round, which starts with no result screen, then takes it away', async () => {
+    mount();
+    $('tourChallenges').click();
+    $('tourSurvival').click();
+    await vi.waitFor(() => { expect(m.results).toHaveLength(1); });
+    expect(note()).toBeNull();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      m.results[0]?.(gaveUp);
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(m.results).toHaveLength(2);
+      expect(note()?.textContent).toBe('The computer gave up the last round.');
+      expect(note()?.closest('#game')).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(note()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says nothing after any other win or a loss', async () => {
+    await stageFight(startRun([A, B, C], 5), result('win'));
+    expect(heading()).toBe(`Stage 2 of ${String(TOUR_STAGES)}`);
+    expect(note()).toBeNull();
+    for (const s of rigs.splice(0)) s.unmount();
+    document.body.replaceChildren();
+    m.results.length = 0;
+    mount();
+    $('tourChallenges').click();
+    $('tourLadder').click();
+    await finish(result('loss'));
+    expect($('tourChallengesCard').textContent).not.toContain('gave up');
+  });
+});

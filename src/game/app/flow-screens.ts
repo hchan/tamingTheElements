@@ -259,30 +259,33 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
   try {
     const loaded = await ctx.deps.store.load();
     if (!loaded.ok) throw new Error(describeError(loaded.error));
-    const meta = seedSfc32(pending.seed, 'results');
-    const now = ctx.deps.now();
-    // Results rules need stamped garrison entries; older saves may lack the timestamps.
-    const current = {
-      ...loaded.value,
-      garrison: loaded.value.garrison.map((g) => ({
-        ...g,
-        createdTime: g.createdTime ?? now,
-        lastModifiedTime: g.lastModifiedTime ?? now,
-      })),
+    // Reseeded on every call, so a retry gives the same XP and capture ids.
+    const apply = (latest: SaveV2) => {
+      const now = ctx.deps.now();
+      // Results rules need stamped garrison entries; older saves may lack the timestamps.
+      const current = {
+        ...latest,
+        garrison: latest.garrison.map((g) => ({
+          ...g,
+          createdTime: g.createdTime ?? now,
+          lastModifiedTime: g.lastModifiedTime ?? now,
+        })),
+      };
+      return applyMatchResult(
+        current,
+        setup,
+        toOutcome(pending.ui, current, end),
+        seedSfc32(pending.seed, 'results'),
+        { now: ctx.deps.now },
+      );
     };
-    const { save, report } = applyMatchResult(
-      current,
-      setup,
-      toOutcome(pending.ui, current, end),
-      meta,
-      { now: ctx.deps.now },
-    );
+    const { save, report } = apply(loaded.value);
     ctx.state.report = report;
     ctx.state.opponentName = pending.ui.opponents[0]?.characterName;
     ctx.state.objectivesChapter = report.victory && objectivesMet(save) ? save.chapter : undefined;
     ctx.state.pending = undefined;
     const saved = await persist(ctx, save);
-    if (!saved) ctx.state.unsaved = save;
+    if (!saved) ctx.state.unsaved = (latest) => apply(latest).save;
     else if (report.captured.length > 0 || report.xp?.leveledUp === true) void requestPersistence();
   } catch (e) {
     // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.

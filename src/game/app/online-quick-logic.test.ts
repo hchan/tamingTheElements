@@ -39,6 +39,11 @@ describe('errorShown', () => {
     expect(errorShown(err(5), 'queued', false)).toBe(true);
     expect(errorShown(err(3), 'playing', false)).toBe(false);
   });
+
+  it.each(['matched', 'waiting-pick', 'checking'] as const)('a late busy leaves a paired player on the pick (%s), other errors do not', (state) => {
+    expect(errorShown(err(5), state, false)).toBe(false);
+    expect(errorShown(err(8), state, false)).toBe(true);
+  });
 });
 
 describe('applyArenaStatus', () => {

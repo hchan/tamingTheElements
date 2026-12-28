@@ -2,8 +2,16 @@ import type { SaveError, SaveV2 } from '@core/menu-index';
 
 export const SAVE_KEY = 'Taming the Elements';
 export const BACKUP_KEY = 'Taming the Elements.v0.bak';
+/** The text of a damaged save whose repair lost progress, set aside before it is overwritten. */
+export const DAMAGED_KEY = 'Taming the Elements.damaged.bak';
 
 export type StoreError = SaveError | { kind: 'corrupt'; message: string } | { kind: 'storage'; message: string };
+
+/** The stored save itself cannot be read. A newer version's save or blocked storage is not damage: replacing it loses a good save. */
+export const isDamaged = (error: StoreError): boolean => error.kind === 'corrupt' || error.kind === 'invalid';
+
+/** Said at start-up, and taken back once the save is replaced. */
+export const SAVE_UNREADABLE = 'Your save could not be read. Open Settings to import a save or start a new one; until then your progress is not kept.';
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: StoreError };
 

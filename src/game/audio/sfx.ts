@@ -86,6 +86,11 @@ export function createSfx(deps: SfxDeps): Sfx {
       void Promise.resolve(ctx.resume?.()).catch(refused);
     } catch { refused(); /* a throwing resume must not stop the synth load */ }
   };
+  /** Failed requests for the sampled cues. After the first one the next cue asks once more. */
+  let sampleFailures = 0;
+  const loadSamples = (c: Ctx): void => {
+    deps.loadSamples?.(c, output(c)).then((s) => { if (!disposed) sampler = s; }).catch(() => { sampleFailures++; });
+  };
   function unlock(): void {
     if (disposed) return;
     if (loading) { resume(true); return; }
@@ -103,7 +108,7 @@ export function createSfx(deps: SfxDeps): Sfx {
       loading = false;
       attach();
     });
-    deps.loadSamples?.(c, output(c)).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
+    loadSamples(c);
   }
   attach();
   let tail: { stop(): void } | undefined;
@@ -123,6 +128,7 @@ export function createSfx(deps: SfxDeps): Sfx {
   const play = (kind: SfxKind, element: Element): void => {
     if (away) return;
     wake();
+    if (sampleFailures === 1 && ctx) { sampleFailures++; loadSamples(ctx); }
     if (!synth && !sampler) return;
     if (muted()) return;
     const volume = readVolumes(deps.storage).sfx;

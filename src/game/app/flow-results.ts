@@ -28,6 +28,21 @@ export async function persist(ctx: FlowCtx, save: SaveV2): Promise<boolean> {
   }
 }
 
+/** Loads the save afresh and adds the match result to it; false (nothing written) when it cannot be read. */
+async function retrySave(ctx: FlowCtx, apply: (latest: SaveV2) => SaveV2): Promise<boolean> {
+  try {
+    const loaded = await ctx.deps.store.load();
+    if (!loaded.ok) {
+      ctx.state.saveError = describeError(loaded.error);
+      return false;
+    }
+    return await persist(ctx, apply(loaded.value));
+  } catch (e) {
+    ctx.state.saveError = e instanceof Error ? e.message : String(e);
+    return false;
+  }
+}
+
 export function resultsScreen(ctx: FlowCtx): Screen {
   let node: HTMLElement | undefined;
   return {
@@ -86,7 +101,7 @@ function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
       if (retry.disabled) return;
       retry.disabled = true;
       retry.setAttribute('aria-busy', 'true');
-      void persist(ctx, unsaved).then((ok) => {
+      void retrySave(ctx, unsaved).then((ok) => {
         if (ok) {
           ctx.state.unsaved = undefined;
           warn.remove();

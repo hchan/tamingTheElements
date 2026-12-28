@@ -20,6 +20,7 @@ import {
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
+import { retryLoad } from '../../game/platform/retry-load';
 import { el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
@@ -36,8 +37,8 @@ export interface KeyBinding {
 
 /** Player-facing system keys; debug cheats (I Win, Freeze, CaptureWin) are deliberately omitted. */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { action: 'Toggle Pause', keys: ['SHIFT-P', 'ESCAPE (in the pause dialog)', 'GAMEPAD START'] },
-  { action: 'Toggle Mute', keys: ['CTRL-M'] },
+  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE (in the pause dialog)', 'GAMEPAD START']; } },
+  { action: 'Toggle Mute', get keys() { return [`CTRL-${codeLabel('KeyM')}`]; } },
   { action: 'Back (menus)', keys: ['ESCAPE'] },
 ];
 
@@ -235,7 +236,7 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
 
 export const RESET_STATUS = 'Key bindings reset to defaults.';
 export const PRESET_STATUS =
-  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
+  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M, Trap on P, Cleanse on Semicolon or Comma. Reset to defaults brings the number keys back.';
 
 /** Pure: the prompt shown (status line and aria-label) while a key is being captured. */
 export function capturePrompt(action: GameAction): string {
@@ -330,7 +331,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const system = fixedKeysTable();
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).
       const padSlot = el('div');
-      void import('./pad-bindings-section').then((m) => {
+      void retryLoad(() => import('./pad-bindings-section')).then((m) => {
         if (!padSlot.isConnected) return;
         padSection = m.padBindingsSection(() => {
           if (stopCapture !== null) s.finish(null);

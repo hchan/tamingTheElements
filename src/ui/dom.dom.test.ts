@@ -123,6 +123,20 @@ describe('ensureCss', () => {
     expect(links[0]?.getAttribute('href')).toMatch(/assets\/css\/x\.css$/);
     links[0]?.remove();
   });
+
+  it('forgets a stylesheet that did not load, so the next use asks again', () => {
+    const failed = vi.fn();
+    ensureCss('ensureCssLost', 'lost.css', failed);
+    const first = byId('ensureCssLost');
+    first.dispatchEvent(new Event('error'));
+    expect(failed).toHaveBeenCalled();
+    expect(document.getElementById('ensureCssLost')).toBeNull();
+    ensureCss('ensureCssLost', 'lost.css');
+    const second = document.getElementById('ensureCssLost');
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+    second?.remove();
+  });
 });
 
 describe('menuButton', () => {

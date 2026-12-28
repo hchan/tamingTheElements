@@ -383,6 +383,7 @@ export class Arena extends Phaser.Scene {
     const end = buildMatchEnd(outcome.over, this.session?.winner, s.teams[TeamField.activeSlot] ?? 0, capturedRosterIndices(s, 1));
     const cam = this.cameras.main;
     const fadeOut = (): void => { playStageFadeOut(cam, this.wipeIsReduced()); };
+    this.launch?.onDecided?.(end);
     scheduleMatchEnd({ setTimeout, clearTimeout, onEnd: () => { this.launch?.onEnd?.(end); }, fadeOut, stageFade: !!this.launch?.stageFade, cleanups: this.cleanups });
   }
 

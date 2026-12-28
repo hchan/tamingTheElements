@@ -116,7 +116,7 @@ describe('every address the game asks for is a tracked file', () => {
     const code = git('src/game', 'src/ui').filter((f) => f.endsWith('.ts') && !/test|\.d\.ts$/.test(f));
     const paths = code.flatMap((f) =>
       [...read(f).replace(/^\s*(\/\/|\*|\/\*).*$/gm, '').matchAll(/(?:assets\/)?img\/[\w\-./]+\.(?:png|webp|jpe?g|svg|json)\b/g)].map((m) => asset(m[0])));
-    const styles = code.flatMap((f) => [...read(f).matchAll(/ensureCss\('\w+',\s*'([\w\-.]+)'\)/g)].map((m) => `assets/css/${m[1] ?? ''}`));
+    const styles = code.flatMap((f) => [...read(f).matchAll(/ensureCss\('\w+',\s*'([\w\-.]+)'[,)]/g)].map((m) => `assets/css/${m[1] ?? ''}`));
     const page = [...read('index.html').matchAll(/href="\/([\w\-./]+\.(?:png|ico|svg))"/g)].map((m) => m[1] ?? '');
     expect(paths.length).toBeGreaterThan(8);
     expect(styles.length).toBeGreaterThan(2);
