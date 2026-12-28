@@ -42,6 +42,8 @@ interface RosterOptions {
   readonly single?: boolean;
   /** Form field names for the first team's assist variants, in slot order; the stack adds hidden inputs with these names. */
   readonly assistFields?: readonly string[];
+  /** A picker built again: the assist variant chosen before, per hero id. */
+  readonly assist?: Readonly<Record<string, number>>;
 }
 
 interface RosterView {
@@ -51,6 +53,8 @@ interface RosterView {
   confirm: (name: string) => void;
   /** The selects whose hero the player chose. */
   mine: () => string[];
+  /** The assist variant chosen per hero id (empty until a chip is pressed). */
+  assist: () => Record<string, number>;
   /** Slots still empty (suggestions count as filled). */
   empties: () => number;
   /** One random hero for the aimed team (the Random button). */
@@ -63,6 +67,7 @@ interface RosterView {
 
 interface Ctx {
   readonly o: RosterOptions;
+  readonly assist: Map<string, number>;
   readonly teams: [model.Team, model.Team];
   readonly cursor: [number, number];
   aim: SideIx;
@@ -144,7 +149,7 @@ function stackProps(c: Ctx, s: SideIx): TeamStackProps {
     rows: stackRows(c, s, local),
     aimed: c.aim === s,
     ready: c.teams[s].ready,
-    ...(s === 0 && c.o.assistFields ? { assistFields: c.o.assistFields } : {}),
+    ...(s === 0 && c.o.assistFields ? { assistFields: c.o.assistFields, assistChoices: c.assist, onAssist: c.o.changed } : {}),
     onRowClick: (i) => {
       rowClick(c, s, i);
     },
@@ -368,7 +373,7 @@ export function rosterView(o: RosterOptions): RosterView {
   // DOM order = screen order (stack 1, grid, panel, stack 2); the CSS grid areas place them.
   node.append(stacks[0].el, heroes.grid, panel.node, stacks[1].el, live);
   const c: Ctx = {
-    o, teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false,
+    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false,
     order: heroes.order, tiles: heroes.tiles, columns: heroes.columns, stacks, panel, live, node,
   };
   bindInput(c);
@@ -377,6 +382,7 @@ export function rosterView(o: RosterOptions): RosterView {
     refresh: () => { refresh(c); },
     mine: () => SIDES.flatMap((s) => o.sides[s].filter((_, i) => c.teams[s].slots[i]?.mine === true)),
     empties: () => c.teams.reduce((n, t) => n + t.slots.filter((x) => x === null).length, 0),
+    assist: () => Object.fromEntries(c.assist),
     randomAimed: () => { randomPick(c, c.aim); },
     setLocked: (on) => {
       c.locked = on;

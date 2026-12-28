@@ -2,6 +2,7 @@ import { ASH_MAW_ENABLED, BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, RIME_URCHIN_
 import type Phaser from 'phaser';
 import type { ArenaAudio } from '../audio/arena-audio';
 import { localSideOf } from '../platform/local-side';
+import { retryLoad } from '../platform/retry-load';
 
 /** The HP fraction of `side`'s active hero during a fight (1 otherwise), for the low-life heartbeat. View-only read. */
 function activeLife(v: RenderView, side: 0 | 1): number {
@@ -22,5 +23,5 @@ function activeLife(v: RenderView, side: 0 | 1): number {
 export function mountBattleSound(arena: Phaser.Scene & { readonly audio?: ArenaAudio }, v: RenderView): void {
   const held = arena.audio;
   const side = localSideOf(arena);
-  void import('../audio/arcade-audio').then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v, side), v, (id) => v.arcade()?.superJump(id) === true, (id) => ROLL_ENABLED && v.arcade()?.roll(id) === true, () => v.arcade(), BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, RIME_URCHIN_ENABLED, ASH_MAW_ENABLED, () => v.tick); }, () => undefined); // optional audio: continue silently if its chunk fails
+  void retryLoad(() => import('../audio/arcade-audio')).then((m) => { m.mountArcadeAudio(arena, held, () => v.arcade()?.sudden === true, () => activeLife(v, side), v, (id) => v.arcade()?.superJump(id) === true, (id) => ROLL_ENABLED && v.arcade()?.roll(id) === true, () => v.arcade(), BRINE_LEECH_ENABLED, GRAVE_TUSKS_ENABLED, RIME_URCHIN_ENABLED, ASH_MAW_ENABLED, () => v.tick); }, () => undefined); // optional audio: continue silently if its chunk fails
 }

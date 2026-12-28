@@ -216,8 +216,9 @@ class QuickScreen implements Screen, QuickHost {
       if (this.current !== undefined) this.view?.say(this.base);
       return;
     }
-    // A new match: whatever was running (pick or play) is over.
+    // A new match: whatever was running (pick or play) is over, and so is a "busy" that overtook this start.
     this.dropMatch();
+    this.view?.fail('');
     const ok = checkMatch(e, this.deps.simVersion);
     if (!ok.ok) {
       this.failWith(ok.failure);

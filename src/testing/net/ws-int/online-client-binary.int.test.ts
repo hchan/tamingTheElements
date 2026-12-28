@@ -72,6 +72,7 @@ describe('OnlineClient with ASCII binary frames', () => {
     conn.sendFrame({ t: 'error', code: ErrorCode.full, retryAfterSec: 0, detail: 0 });
     await x.delivered(conn);
     expect(c.transport.lastError?.code).toBe(ErrorCode.full);
+    c.transport.sendResult(TEST_MATCH_ID, 0, 0, 100, 0xabcd); // only a RESULT of ours is answered "agreed"
 
     s.delivery = 'ascii-binary';
     conn.sendBytes(resultAck(TEST_MATCH_ID));
