@@ -30,6 +30,7 @@ out too long when the fight ran slower than full speed. Record the player's real
 - `src/game/app/training-moves-1227.dom.test.ts`
 - `src/game/app/training-readout-1224.dom.test.ts`
 - `src/game/app/training.dom.test.ts`
+- `tests/repo/no-orphan-game-modules.test.ts`
 
 ## Progress
 
