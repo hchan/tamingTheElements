@@ -111,6 +111,7 @@ describe('arenaOptions', () => {
     input: {} as Parameters<typeof arenaOptions>[0]['input'],
     inputDelay: 3,
     batchEvery: 2,
+    onDecided: vi.fn(),
     onEnd: vi.fn(),
     onStatus: vi.fn(),
   });
@@ -121,7 +122,7 @@ describe('arenaOptions', () => {
       expect(o.match).toBe(42);
     }
   });
-  it('passes the rest through by reference, with exactly the 9 keys', () => {
+  it('passes the rest through by reference, with exactly the 10 keys', () => {
     const p = base();
     const o = arenaOptions(p);
     expect(o.node).toBe(p.node);
@@ -129,8 +130,9 @@ describe('arenaOptions', () => {
     expect(o.input).toBe(p.input);
     expect(o.inputDelay).toBe(3);
     expect(o.batchEvery).toBe(2);
+    expect(o.onDecided).toBe(p.onDecided);
     expect(o.onEnd).toBe(p.onEnd);
     expect(o.onStatus).toBe(p.onStatus);
-    expect(Object.keys(o).sort()).toEqual(['batchEvery', 'input', 'inputDelay', 'match', 'node', 'onEnd', 'onStatus', 'setup', 'side']);
+    expect(Object.keys(o).sort()).toEqual(['batchEvery', 'input', 'inputDelay', 'match', 'node', 'onDecided', 'onEnd', 'onStatus', 'setup', 'side']);
   });
 });

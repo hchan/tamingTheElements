@@ -39,11 +39,11 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     expect(p.textContent).not.toMatch(/weather|charge|cleanse|\(hold\)|second attack/);
   });
 
-  it('the key hint sits above the action bar, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
+  it('the key hint stands under the top HUD, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      expect(p.style.bottom).toMatch(/\* 0\.4\)$/); // 40% up the picture
+      expect(p.style.top).toMatch(/\* 0\.25\)$/); // a quarter of the way down the picture
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
@@ -147,6 +147,25 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
       expect(ctx.host.querySelector('#firstRunHint')?.classList.contains('firstRunTwo')).toBe(true);
     } finally {
       setBindings(DEFAULT_BINDINGS);
+      window.localStorage.clear();
+    }
+  });
+
+  it('the two-player first-fight card is one line even in a 1080px window, the one-player card keeps its lines', async () => {
+    const was = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1080 });
+    try {
+      for (const [mode, lines] of [['local', 1], ['ai', 4]] as const) {
+        window.localStorage.clear();
+        arcadeVersusScreen(deps()).mount(ctx.host);
+        setSel('arcadeMode', mode);
+        submit();
+        await flush();
+        expect(ctx.host.querySelectorAll('#firstRunHint p'), mode).toHaveLength(lines);
+        ctx.host.replaceChildren();
+      }
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: was });
       window.localStorage.clear();
     }
   });

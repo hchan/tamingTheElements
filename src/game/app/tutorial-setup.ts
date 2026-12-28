@@ -25,15 +25,20 @@ export const ABILITY_CMD = { primary: Cmd.primary, secondary: Cmd.secondary } as
 
 interface TutorialLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView' | 'onRestart'> {
   readonly onResult: (r: ArcadeResult) => void;
+  /** Every tick the player holds a move key or dashes. */
+  readonly onWalk?: () => void;
 }
+
+const WALK = Cmd.up | Cmd.down | Cmd.left | Cmd.right | Cmd.dash;
 
 /**
  * The Versus launch with the foe swapped for the idle agent; nothing is recorded and no store is reachable. The seed is steered
  * to the scene's stage. No "Give up" in the pause menu: a lesson has no loss, it only restarted the fight (Restart does that).
  */
-export function tutorialLaunch(seed: number, scene: TutorialSceneKey | TutorialScene, o: TutorialLaunchOptions): ArenaLaunch {
+export function tutorialLaunch(seed: number, scene: TutorialSceneKey | TutorialScene, { onWalk, ...o }: TutorialLaunchOptions): ArenaLaunch {
   const base = arcadeLaunch(tutorialPick(scene), seedForStage(seed, typeof scene === 'string' ? scene : scene.stage), { ...o, record: false, replays: { add: () => Promise.resolve() } });
   const launch: { -readonly [K in keyof ArenaLaunch]: ArenaLaunch[K] } = { ...base, enemy: IDLE_AGENT };
   delete launch.onConcede;
+  if (onWalk) launch.onCommands = ([mine]) => { if ((mine & WALK) !== 0) onWalk(); };
   return launch;
 }

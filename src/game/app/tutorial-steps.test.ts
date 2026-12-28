@@ -46,9 +46,14 @@ describe('tutorial steps', () => {
     expect(currentStep(p)?.id).toBe('patchFire');
     p = advance(advance(p, { kind: 'patch' }), hit(3));
     expect(currentStep(p)?.id).toBe('patchWater');
+    // Water and air patches: the stage changes on its own, so a patch counts only once the player has walked in this lesson.
     p = advance(p, { kind: 'patch' });
+    expect(currentStep(p)?.id).toBe('patchWater');
+    p = advance(p, { kind: 'walk' });
     expect(currentStep(p)?.id).toBe('patchAir');
     p = advance(advance(p, { kind: 'blocked' }), { kind: 'patch' });
+    expect(currentStep(p)?.id).toBe('patchAir');
+    p = advance(advance(advance(p, { kind: 'patchLeft' }), { kind: 'walk' }), { kind: 'patch' });
     expect(currentStep(p)?.id).toBe('patchEarth');
     p = advance(p, { kind: 'blocked' });
     expect(isFinished(p)).toBe(true);

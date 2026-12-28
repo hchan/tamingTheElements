@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
 vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
 vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: () => undefined }));
-import { TICK_MS, type RenderView } from '@core/index';
+import { RoundPhase, TICK_MS, type RenderView } from '@core/index';
 import { DEFAULT_PICK } from './arcade-pick';
 import { arcadeLaunch, type ArcadeResult } from './arcade-setup';
 import {
@@ -99,7 +99,7 @@ function scene(): { events: Parameters<typeof mountAiConcede>[0]; frame: (d: num
 function view(aiHp = 5): RenderView {
   return {
     get tick() { return simTick; },
-    arcade: () => ({ round: 3, sudden: false, roundsWon: [1, 0] }),
+    arcade: () => ({ round: 3, phase: RoundPhase.fight, sudden: false, roundsWon: [1, 0] }),
     forEachCharacter: (fn: (c: unknown) => void) => { fn({ team: 1, hp: aiHp, maxHp: 100, flags: 0 }); fn({ team: 0, hp: 90, maxHp: 100, flags: 0 }); },
   } as unknown as RenderView;
 }
@@ -155,6 +155,7 @@ describe('arcadeLaunch aiConcede', () => {
     expect(results).toHaveLength(1);
     expect(results[0]?.outcome).toBe('win');
     expect(results[0]?.replay).toBeUndefined();
+    expect(results[0]?.gaveUp).toBe(true);
   });
   it('never concedes with the flag off (default) or in two-player', () => {
     for (const [pick, flag] of [[DEFAULT_PICK, undefined], [DEFAULT_PICK, false], [{ ...DEFAULT_PICK, local: true }, true]] as const) {

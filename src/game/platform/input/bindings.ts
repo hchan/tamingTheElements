@@ -1,4 +1,5 @@
 /** Pure key-binding model: defaults, validation, conflict detection and (de)serialisation. No DOM, no Phaser. */
+import { layoutLabel } from './key-layout';
 
 /** Gameplay actions a key can be bound to. */
 export const GAME_ACTIONS = [
@@ -38,7 +39,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Tag 1 and Tag 2 close the number row (9, 0); hero slots are 1, 2 and 3 (the signature trap), then Weather, Super, Guard, Dash, Charge.
   slot3: ['Digit9'],
   slot4: ['Digit0'],
-  // Tag 3 is the fourth hero, which only a Classic party has: no number key left, so Backslash.
+  // slot5 swaps in a fourth hero, which only a Classic party has; every menu fight reads it as Cleanse (same command bit).
   slot5: ['Backslash'],
   capture: ['KeyC'],
   // Arcade only (key-map drops it in Classic). Plain X: Shift-X stays the tester cheat.
@@ -76,7 +77,7 @@ export const ACTION_LABELS: Readonly<Record<GameAction, string>> = {
   slot2: 'Secondary Ability',
   slot3: 'Tag 1',
   slot4: 'Tag 2',
-  slot5: 'Tag 3',
+  slot5: 'Cleanse (extra key)',
   capture: 'Snag',
   super: 'Super',
   dash: 'Dash',
@@ -106,6 +107,8 @@ export const RESERVED_CODES: ReadonlySet<string> = new Set([
   'ContextMenu',
   // Fullscreen toggle (presentation.ts) is hard-wired to F.
   'KeyF',
+  // The browser's own keys (help, find, reload, address bar, fullscreen, dev tools): the fight does not block them.
+  ...Array.from({ length: 12 }, (_, i) => `F${String(i + 1)}`),
 ]);
 
 const CODE_SHAPE = /^[A-Za-z0-9]{1,24}$/;
@@ -114,8 +117,13 @@ export function isBindableCode(code: string): boolean {
   return CODE_SHAPE.test(code) && !RESERVED_CODES.has(code);
 }
 
-/** Human label for a `KeyboardEvent.code`: `KeyW` -> `W`, `Digit1` -> `1`, `ArrowUp` -> `Up`. */
+/**
+ * Human label for a `KeyboardEvent.code`: `KeyW` -> `W`, `Digit1` -> `1`, `ArrowUp` -> `Up`. A letter or punctuation key is named
+ * by what the player's keyboard layout prints on it, when known (AZERTY `KeyQ` -> `A`), else by the US name.
+ */
 export function codeLabel(code: string): string {
+  const printed = layoutLabel(code);
+  if (printed !== undefined) return printed;
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   if (code.startsWith('Arrow')) return code.slice(5);
@@ -218,7 +226,7 @@ export const SF_PRESET_BINDINGS: Bindings = {
   ...DEFAULT_BINDINGS,
   slot1: ['KeyJ', 'Space'],
   slot2: ['KeyK', 'Enter'],
-  // Tag on the row under the attacks (N M ,), Trap beside Super, Element and Cleanse on the right hand too; the number row stays as the alternate.
+  // Tag on the row under the attacks (N M; the comma beside them is slot5, the spare Cleanse), Trap beside Super, Element and Cleanse on the right hand too; the number row stays as the alternate.
   slot3: ['KeyN', 'Digit9'],
   slot4: ['KeyM', 'Digit0'],
   slot5: ['Comma', 'Backslash'],
