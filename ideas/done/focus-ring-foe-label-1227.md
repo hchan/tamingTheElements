@@ -21,6 +21,7 @@ fight the small FOE label above the opponent's ability tray is very faint in nor
 - `src/game/hud/foe-tray.test.ts`
 - `src/game/hud/foe-tray.colours.test.ts`
 - `tests/e2e/versus-desktop-grid.spec.ts`
+- `docs/qa/focus-ring-foe-label-1227.png`
 
 ## Progress
 
