@@ -47,8 +47,6 @@ export class OnlineClient {
   private redialAbnormal = 0;
   private lastError: { code: number; retryAfterSec: number } | undefined;
   private sessionId = 0;
-  /** The last WELCOME said resumed: a MATCH_START with the running matchId is then the same match again (spec section 7). */
-  private resumePending = false;
   private inMatch = false;
   /** WELCOME byte 7 of the live connection (bit0 = chat). */
   private caps = 0;
@@ -176,7 +174,7 @@ export class OnlineClient {
       event: (e) => { this.onEvent(e); },
       welcomeBytes: (b) => { this.welcome = b; },
       errorFailure: (code, sec) => this.errorFailure(code, sec),
-      accepted: (ws, v) => { this.hub.cur = ws; this.resumePending = v.resumed; this.caps = v.caps; },
+      accepted: (ws, v) => { this.hub.cur = ws; this.inMatch &&= v.resumed; this.caps = v.caps; }, // Not resumed: the old match is gone.
       closed: (ws, code) => { this.onClose(ws, code); },
       message: (ws, data) => { this.onMessage(ws, data); },
       resumeAbandoned: () => { this.abandonedResumes++; },
@@ -198,7 +196,7 @@ export class OnlineClient {
         this.transport.endMatch(); // Before the send: a MATCH_START answering it must start the next match.
         if (!this.sendLobby(bytes)) return false;
         this.result.stop();
-        this.leaveMatch();
+        this.inMatch = false;
         this.chatMatch = undefined; // Queue or room: the pair is over (RESULT alone keeps chat open).
         return true;
       },
@@ -206,11 +204,6 @@ export class OnlineClient {
     );
     sync = false;
     return accepted;
-  }
-
-  private leaveMatch(): void {
-    this.inMatch = false;
-    this.resumePending = false;
   }
 
   private sendLobby(bytes: number[]): boolean {
@@ -250,8 +243,8 @@ export class OnlineClient {
     switch (w.t) {
       case 'welcome': this.caps = w.caps; break; // A duplicate answer is tolerated (spec section 6).
       case 'match': {
-        // Same match again only after a resumed WELCOME and with the running matchId (a duplicate MATCH_START is tolerated); anything else is a new match.
-        const resumed = this.resumePending && this.inMatch && w.matchId === this.transport.matchId;
+        // The running matchId again (after a resume, or a repeated frame) is the same match: a restart would freeze the fight.
+        const resumed = this.inMatch && w.matchId === this.transport.matchId;
         if (!resumed) this.result.reset();
         this.transport.startMatch(w.matchId, resumed);
         this.chatMatch = w.matchId;
@@ -264,7 +257,7 @@ export class OnlineClient {
         if (this.transport.matchId !== undefined && w.matchId !== this.transport.matchId) break; // Answer for an earlier match.
         this.transport.stopRetry();
         this.result.onAck(w.status); // 1 = waiting for the peer's RESULT: keep the match open (linger BATCH still flows) and re-poll.
-        if (w.status !== 1) { this.transport.endMatch(); this.leaveMatch(); }
+        if (w.status !== 1) { this.transport.endMatch(); this.inMatch = false; }
         this.onEvent(w);
         break;
       case 'peer':

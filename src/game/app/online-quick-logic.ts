@@ -25,7 +25,8 @@ type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
 /** What a `peer` frame does to the screen: nothing, the opponent is away, is back, or has left for good. */
 export function peerAction(e: PeerEvent, current: MatchEvent | undefined, state: QuickState, stoppedMatch: number): 'ignore' | 'away' | 'back' | 'left' {
   if (current === undefined || e.matchId !== current.matchId) return 'ignore';
-  if (state === 'ended' || e.matchId === stoppedMatch) return 'ignore'; // the match is over and its end line stands (a late gone or away must not replace it)
+  // Over: its end line stands, or (queued after Play again) the next search; a late gone or away must not replace either.
+  if (state === 'ended' || state === 'queued' || e.matchId === stoppedMatch) return 'ignore';
   if (e.status === 'disconnected') return 'away';
   return e.status === 'back' ? 'back' : 'left';
 }
