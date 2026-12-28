@@ -90,7 +90,8 @@ const PRESSABLE = 'a[href], button, summary, input, select, textarea';
 function pressesControl(code: string, t: EventTarget | null): boolean {
   const el = t as Element | null;
   if (!PRESS_KEYS.has(code) || typeof el?.matches !== 'function') return false;
-  return el.matches(PRESSABLE) && el.closest('[hidden], [inert]') === null;
+  // `data-fighter-keys`: a box over the fight whose buttons Space and Enter never press (join-in-keys.ts).
+  return el.matches(PRESSABLE) && el.closest('[hidden], [inert], [data-fighter-keys]') === null;
 }
 
 /** The four swap bits: sent once per press (a key, pad button or slot click), never while held. */
