@@ -13,7 +13,7 @@ import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
-import { cameByPad, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
+import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
 import { padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import type { SwapFeedback } from './swap-feedback';
@@ -67,7 +67,7 @@ interface FightPads {
   readonly held: Set<number>;
 }
 
-/** A player's devices: their `n`th pad, pinned, and the box labels for whichever of pad and keys they used last. */
+/** A player's devices: their `n`th pad (`nthPad`), pinned, and the box labels for whichever of pad and keys they used last. */
 interface Seat {
   readonly pad: () => PadSnapshot | null;
   readonly names: SeatLabels;
@@ -85,6 +85,8 @@ function deviceTeller(side: number): (pad: boolean) => void {
 
 function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, local2: boolean, keyHeld: () => boolean = () => false): Seat {
   const pin = createPinnedPad(n, seats);
+  // A player alone may take up any pad; two players' seats never move on a button.
+  const claim = n === 0 && !local2 ? createPlayerOneClaim(pin) : undefined;
   // Before their first press: a player who worked the menus with a pad (or joined with one), and still holds one, reads pad names.
   const names: SeatLabels = createSeatLabels(arcade, () => (local2 ? cameByPad(n) : padUsed()) && pad() !== null);
   const tell = deviceTeller(n);
@@ -94,7 +96,9 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     tell(device === 'pad');
   };
   function pad(): PadSnapshot | null {
-    const own = pin(padsOrNull());
+    const pads = padsOrNull();
+    claim?.(pads);
+    const own = pin(pads);
     const p = n === 0 ? playerOnePad(own, keyHeld()) : own;
     const active = p !== null && inUse(p);
     if (n === 0) notePlayerOnePad(active);
@@ -105,7 +109,8 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     return p;
   }
   const key = (): void => {
-    if (n === 0) notePlayerOneKey();
+    // A pad given back was a friend's: unplugging it pauses nothing.
+    if (n === 0 && notePlayerOneKey()) held.clear();
     used('keys');
   };
   return { pad, names: { ...names, usedKey: key } };
