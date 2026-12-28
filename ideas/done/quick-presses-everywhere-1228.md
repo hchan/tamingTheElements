@@ -7,7 +7,7 @@ sim: no
 class: bug
 ---
 
-# A held Enter or Space presses only the one button it was first pressed on
+# A held Enter or Space presses only one button, and a double-click no longer gives a fight away
 
 ## Goal
 
@@ -19,6 +19,15 @@ the second step of Give up, the lesson's done card, the Bonus Stage targets).
 - `src/ui/keyboard.ts`
 - `src/game/app/held-press.dom.test.ts`
 - `ideas/done/quick-presses-everywhere-1228.md`
+- `src/game/a11y/pause-dialog.ts`
+- `src/game/a11y/pause-dialog.dom.test.ts`
+- `src/game/app/online-pad-leave.ts`
+- `src/game/app/pad-live-fight.dom.test.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/scenes/arena-input.ts`
+- `src/game/scenes/launch.ts`
+- `src/game/app/arcade-versus-whole-match.dom.test.ts`
+- `ideas/done/versus-whole-match-1228.md`
 
 ## Acceptance
 
@@ -29,5 +38,8 @@ Holding Enter or Space presses at most the one button it was first pressed on.
 The menu keys cancel a repeated Enter or Space on a button or link, so the browser does not click it again.
 Test: `src/game/app/held-press.dom.test.ts` (all six cases failed before the change). Not checked in a real browser.
 
-Seen, not changed (`src/game/a11y/pause-dialog.ts` was in other hands): a mouse double click on "Give up" arms and
-confirms it. Fix in `giveUpButton`: take the click event `e`, and when armed return early if `e.detail > 1`.
+A double-click on "Give up" (pause menu) or "Leave" (the gamepad's Online prompt) armed the button and confirmed it. The second
+half of a double-click is now ignored, so it takes a separate click. Tests: `src/game/a11y/pause-dialog.dom.test.ts` and
+`src/game/app/pad-live-fight.dom.test.ts` (both failed before the change).
+
+This branch carries `versus-whole-match-1228`, which changes the same button.

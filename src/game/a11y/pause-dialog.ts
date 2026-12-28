@@ -133,8 +133,9 @@ const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 function giveUpButton(id: string, label: string, confirm: string, onConcede: () => void, status: HTMLElement): HTMLButtonElement {
   const b = menuButton(id, label);
   b.dataset.giveUp = label;
-  b.addEventListener('click', () => {
+  b.addEventListener('click', (e) => {
     if (b.dataset.armed === '1') {
+      if (e.detail > 1) return; // the second half of a double-click is not an answer to the question
       onConcede();
       return;
     }
