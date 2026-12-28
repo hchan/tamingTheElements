@@ -1,12 +1,15 @@
 import type Phaser from 'phaser';
-import { resolutionOf } from '../boot/viewport';
+import { LOGICAL_HEIGHT, resolutionOf } from '../boot/viewport';
 import { viewOfCamera } from '../hud/arcade-hud';
 import { BANNER_KEY, cutUp, LaneWait } from '../hud/banner-lanes';
+import { callBesideStun, stunLineOf } from '../hud/stun-call-spot';
 import { SERIF_FONT } from './fx-font';
 
 /**
  * The hyper-chain counter (HYPER x2, HYPER x3, TEAM HYPER): one pooled low-centre text below the super cut-in title stack and band.
  * It waits for the round banner lane (hidden and clock held while a round banner is up), pops in, holds and fades; reduced motion keeps it static and unscaled until it ends. Paused holds its age.
+ * The ASSIST call is this text too. While the stun line holds its row, it sits to the right of that line (stun-call-spot `callBesideStun`),
+ * and it stays there after the line goes, so it never jumps back mid-call.
  */
 export const HYPER_BANNER_MS = 1400;
 const POP_MS = 160;
@@ -50,6 +53,8 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
   const lane = new LaneWait();
   let held = false;
   const view = { x: 0, y: 0, w: 0, h: 0 };
+  /** Where this call was moved aside to, in shares of the view width (the camera may pan after the line goes): left edge and room. */
+  let aside: { at: number; room: number } | undefined;
   const draw = (): void => {
     if (!text) return;
     const live = age < HYPER_BANNER_MS && !held;
@@ -57,7 +62,12 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
     if (!live) return;
     const f = hyperBannerFrame(age, reducedNow);
     const v = viewOfCamera(scene.cameras.main, view);
-    text.setPosition(v.x + v.w / 2, v.y + v.h * LOW_SHARE).setAlpha(f.alpha).setScale(f.scale);
+    const x = v.x + v.w / 2;
+    const y = v.y + v.h * LOW_SHARE;
+    const side = callBesideStun(x, y, text.width, text.height, stunLineOf(scene), v.x + v.w, v.h / LOGICAL_HEIGHT);
+    if (side) aside = { at: (side.left - v.x) / v.w, room: (side.most * text.width) / v.w };
+    const scale = aside ? Math.min(f.scale, (aside.room * v.w) / text.width) : f.scale;
+    text.setPosition(aside ? v.x + aside.at * v.w + (text.width * scale) / 2 : x, y).setAlpha(f.alpha).setScale(scale);
   };
   const detach = (): void => {
     if (!attached) return;
@@ -96,6 +106,7 @@ export function createHyperBanner(scene: Phaser.Scene, paused: () => boolean): B
       age = 0;
       lane.reset();
       held = false;
+      aside = undefined;
       reducedNow = reduced;
       draw();
       if (!attached) {
