@@ -1,4 +1,4 @@
-import type { Element } from '@core/index';
+import { SwapBlock, type Element } from '@core/index';
 import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_WIDTH } from '../boot/viewport';
@@ -13,6 +13,10 @@ import { stunSecs } from './stun-secs';
  * the Phaser side (`tag-view.ts`) draws. No Phaser, no DOM, no sim state. Every cue has a word or a pattern, never colour
  * alone; reduced motion keeps every word, ring and bar and drops the slide, the ring's growth and the scale-in.
  */
+
+const SWAP_HELD = SwapBlock.wait | SwapBlock.stun | SwapBlock.assisting;
+/** Whether a `swapBlock` refuses a tag for long enough to show it: round not in play, hit stun or an assist running (a cast's few frozen or busy ticks do not). */
+export const tagHeld = (bits: number): boolean => (bits & SWAP_HELD) !== 0;
 
 /** Effect lengths in view ticks (50 Hz), so they hold while the sim is paused. */
 export const FLASH_TICKS = 24;

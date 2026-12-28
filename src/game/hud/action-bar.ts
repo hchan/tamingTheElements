@@ -158,7 +158,7 @@ export interface ArcadeBar {
   readonly keepCharge: boolean;
   /** Why the Tag slots cannot be used right now ('WAIT', 'STUN'), when the view can tell (WP-HC1); absent when they can. */
   readonly swapBlock?: string;
-  /** Why Run is refused right now ('rooted', 'stunned'), when the view can tell (QA r110); absent when nothing blocks it. */
+  /** Why Run, Dash and Charge are refused right now ('rooted', 'stunned'), when the view can tell (QA r110); absent when nothing blocks them. */
   readonly runBlock?: RunBlock;
   /** Set while the active hero is stunned and a Run press would break free (`run-break.ts`). */
   readonly runBreak?: true;
@@ -170,18 +170,18 @@ export interface ArcadeBar {
   readonly magic?: number;
 }
 
-/** Why a Run press does nothing besides its cooldown: a Snag root or a stun. */
+/** Why a Run, Dash or Charge press does nothing besides its cooldown: a Snag root or a stun. */
 type RunBlock = 'rooted' | 'stunned';
-/** The short word the Run tile shows while a block holds (never colour alone: the tile is also shaded). */
-const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run: rooted", stunned: "Can't run: stunned" };
+/** The short words a tile shows while a block holds (never colour alone: the tile is also shaded). */
+const blockNote = (what: 'run' | 'dash' | 'charge', block: RunBlock): string => `Can't ${what}: ${block}`;
 
 /** Reads one team's `ArcadeBar` off the render view's Arcade read-outs (a team with no active hero reads as full and idle). */
 export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0, magicShown = false, cleanseTotal: (id: number) => number = () => CLEANSE_COOLDOWN): ArcadeBar {
   const id = ar.active(team);
   const cleanseTicks = id < 0 ? CLEANSE_COOLDOWN : cleanseTotal(id);
-  // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned; frozen and busy show no word (swap-notice.ts).
+  // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned, ASSIST while a called partner is out; frozen and busy show no word (swap-notice.ts).
   const bits = ar.swapBlock(team);
-  const swapBlock = (bits & SwapBlock.wait) !== 0 ? 'WAIT' : (bits & SwapBlock.stun) !== 0 ? stunWord('STUN', id >= 0 ? ar.stunLeft(id) : 0) : undefined;
+  const swapBlock = (bits & SwapBlock.wait) !== 0 ? 'WAIT' : (bits & SwapBlock.stun) !== 0 ? stunWord('STUN', id >= 0 ? ar.stunLeft(id) : 0) : (bits & SwapBlock.assisting) !== 0 ? 'ASSIST' : undefined;
   return {
     ...(swapBlock !== undefined ? { swapBlock } : {}),
     ...(id >= 0 && ar.stunned(id) ? { runBlock: 'stunned' as const } : id >= 0 && ar.rooted(id) ? { runBlock: 'rooted' as const } : {}),
@@ -229,19 +229,20 @@ type SlotInit = Omit<ActionSlot, 'x' | 'y' | 'size' | 'label' | 'note' | 'icon' 
  */
 export function arcadeMeterSlots(arcade: ArcadeBar): [SlotInit, number][] {
   const none = arcade.chargeIn < 0;
+  const block = arcade.runBlock; // the sim starts no Dash and no Charge while rooted or stunned either
   return [
     [{
-      kind: 'charge', cmd: 0, sprite: '', icon: ACTION_ICON.charge, touch: 'Charge', highlight: false, disabled: none,
+      kind: 'charge', cmd: 0, sprite: '', icon: ACTION_ICON.charge, touch: 'Charge', highlight: false, disabled: none || block !== undefined,
       progress: none || arcade.chargeIn === 0 ? 1 : clamp01(1 - arcade.chargeIn / CHARGE_COOLDOWN),
-      note: none ? 'Melee' : leftNote('Charge', arcade.chargeIn),
+      note: none ? 'Melee' : block !== undefined ? blockNote('charge', block) : leftNote('Charge', arcade.chargeIn),
     }, ACTION_COMMAND.charge],
     [{
       kind: 'weather', cmd: 0, sprite: '', icon: ACTION_ICON.weather, touch: 'Weather', highlight: false, disabled: false,
       progress: clamp01(arcade.weatherCharge / WEATHER_CHARGE_FULL), note: fillNote('Weather', arcade.weatherCharge, WEATHER_CHARGE_FULL),
     }, ACTION_COMMAND.weather],
     [{
-      kind: 'dash', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Dash', highlight: false, disabled: false,
-      progress: arcade.dashIn <= 0 ? 1 : clamp01(1 - arcade.dashIn / DASH_COOLDOWN), note: leftNote('Dash', arcade.dashIn),
+      kind: 'dash', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Dash', highlight: false, disabled: block !== undefined,
+      progress: arcade.dashIn <= 0 ? 1 : clamp01(1 - arcade.dashIn / DASH_COOLDOWN), note: block !== undefined ? blockNote('dash', block) : leftNote('Dash', arcade.dashIn),
     }, ACTION_COMMAND.dash],
     [{
       kind: 'guard', cmd: 0, sprite: '', icon: ACTION_ICON.guard, touch: 'Guard', highlight: arcade.guarding, disabled: false,
@@ -361,7 +362,7 @@ export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotI
     out.push([{
       kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running || breakFree, disabled: block !== undefined, runAway: r.away,
       progress: running ? clamp01((r.activeUntil - bar.tick) / (r.activeTicks ?? RUN_TICKS)) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
-      note: running ? 'Running' : breakFree ? RUN_BREAK_NOTE : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
+      note: running ? 'Running' : breakFree ? RUN_BREAK_NOTE : block !== undefined ? blockNote('run', block) : leftNote(name, r.readyTick - bar.tick),
     }, ACTION_COMMAND.run]);
   }
   return out;
