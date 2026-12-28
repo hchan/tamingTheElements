@@ -55,7 +55,7 @@ describe('keyBindingsScreen (DOM)', () => {
     const rowHead = (a: string): string => btn(`bind-${a}-0`).closest('tr')?.querySelector('th')?.textContent ?? '';
     expect(rowHead('super')).toBe('Super (bar: 5)');
     expect(rowHead('charge')).toBe('Charge (bar: 8)');
-    expect(rowHead('slot5')).toBe('Tag 3');
+    expect(rowHead('slot5')).toBe('Cleanse (extra key)');
     expect(btn('bind-charge-0').textContent).toBe('H');
   });
 
