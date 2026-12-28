@@ -126,25 +126,6 @@ async function visit(page: Page, url: string, ready: string): Promise<void> {
   await page.evaluate(`window.__TTE__.settled()`);
 }
 
-/** Every hero's panel with Details and the lesson block open, shown by hovering its tile. */
-async function heroPanels(page: Page, log: Log, screen: string, scope: string): Promise<void> {
-  const tiles = page.locator(`${scope} .heroGrid .heroTile`);
-  const count = await tiles.count();
-  log.note(`${screen}: ${String(count)} heroes`);
-  // The panel stays hidden until the player's first own pick.
-  await tiles.first().click();
-  await page.locator(`${scope} .heroPanel`).waitFor();
-  for (let i = 0; i < count; i++) {
-    await tiles.nth(i).hover();
-    await page.evaluate(`document.querySelectorAll(${JSON.stringify(`${scope} .heroPanel details`)}).forEach((d) => { d.open = true; })`);
-    const hero = await tiles.nth(i).getAttribute('data-hero');
-    await log.look(`${screen}-hero-${String(hero)}`, `${scope} .heroPanel`, 'element');
-    const m = await page.evaluate<string>(`(() => { const p = document.querySelector(${JSON.stringify(`${scope} .heroPanel`)}); const s = getComputedStyle(p); return 'panel h=' + p.clientHeight + ' sh=' + p.scrollHeight + ' oy=' + s.overflowY + ' pageH=' + document.documentElement.scrollHeight + ' win=' + innerHeight; })()`);
-    if (i === 0) log.note(`${screen}: ${m}`);
-  }
-  await log.look(`${screen}-whole`, '#menu');
-}
-
 /** True when the control can be scrolled into the window and nothing lies over its middle. */
 async function reachable(page: Page, log: Log, sel: string): Promise<void> {
   const before = await page.evaluate<string>(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return 'top=' + Math.round(r.top) + ' bottom=' + Math.round(r.bottom) + ' win=' + innerHeight + ' scrollY=' + Math.round(scrollY); })()`);
@@ -155,134 +136,104 @@ async function reachable(page: Page, log: Log, sel: string): Promise<void> {
 
 const emit = (page: Page, detail: string): Promise<unknown> => page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${detail} }))`);
 
+/** The stage card only after its lazy dressing and stylesheets have arrived (the first pictures were taken before). */
 for (const [width, height] of [[1280, 720], [1920, 1080]] as const) {
   for (const size of ['largest', 'medium'] as const) {
     const tag = `${String(width)}x${String(height)}-${size}`;
 
-    test(`menus ${tag}`, async ({ page }, info) => {
+    test(`stage ${tag}`, async ({ page }, info) => {
       test.setTimeout(600_000);
       const errors = collectErrors(page);
       await page.setViewportSize({ width, height });
       if (size === 'medium') await medium(page);
       const log = new Log(page, info, tag);
-
-      await visit(page, `${START}#help`, '.helpColumns');
-      log.note(`ui-scale=${await page.evaluate<string>(`getComputedStyle(document.documentElement).getPropertyValue('--ui-scale')`)} help default height=${String(await page.evaluate<number>('document.documentElement.scrollHeight'))}`);
-      await log.look('help-default', '#menu', 'window');
-      await page.evaluate(`document.querySelectorAll('#menu details').forEach((d) => { d.open = true; })`);
-      await waitFor(page, 'late help parts', `!document.querySelector('.helpColumns').textContent.includes('Loading')`);
-      await log.look('help-open', '#menu');
-      for (const id of ['helpLessonsHeading', 'helpMovesHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', 'helpBoardHeading', 'helpControlsHeading']) {
-        await page.locator(`section[aria-labelledby="${id}"]`).screenshot({ path: info.outputPath(`${tag}-help-${id}.png`), animations: 'disabled' });
-      }
-
-      await visit(page, `${START}#guide`, '.guidePage');
-      await log.look('guide', '#menu');
-
-      await visit(page, `${START}&ff=arcade#arcade`, '.heroGrid .heroTile');
-      await log.look('versus-first', '#menu', 'window');
-      await heroPanels(page, log, 'versus', '#menu');
-      await reachable(page, log, '.vsFight');
-      await log.look('versus-at-fight', '#menu', 'window');
 
       await visit(page, `${START}&ff=arcade#tour`, '#tourPick .heroTile');
-      await log.look('tour-intro', '#menu', 'window');
-      await heroPanels(page, log, 'tour', '#tourPick');
-
-      await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
-      await page.locator('#tourChallenges').click();
-      await page.locator('#tourChallengesCard').waitFor();
-      await log.look('challenges', '#menu');
-      await page.locator('#tourChallengesBack').click();
-      await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
+      await page.getByLabel('Hero 1 (lead)').selectOption('treenoc');
       await page.getByLabel('Hero 2').selectOption('rokcore');
       await page.getByLabel('Hero 3').selectOption('curomo');
-      await reachable(page, log, '#tourStart');
       await page.locator('#tourStart').click();
-      await page.locator('#tourStage').waitFor();
+      await waitFor(page, 'stage card dressed', `!!document.querySelector('#tourStage.tsGrim') && [...document.querySelectorAll('link[rel=stylesheet]')].every((l) => l.sheet)`);
       await page.evaluate(`window.__TTE__.settled()`);
-      await log.look('tour-stage', '#menu');
-      await visit(page, `${START}&ff=arcade#tour`, '#tourResume');
-      await log.look('tour-resume', '#menu');
-      await page.locator('#tourChallenges').click();
-      await page.locator('#tourChallengesCard').waitFor();
-      await log.look('challenges-from-resume', '#menu');
-      log.save();
-      expect(errors).toEqual([]);
-    });
-
-    test(`fights ${tag}`, async ({ page }, info) => {
-      test.skip(size === 'largest', 'measured in the first run (new players start at Largest)');
-      test.setTimeout(600_000);
-      const errors = collectErrors(page);
-      await page.setViewportSize({ width, height });
-      if (size === 'medium') await medium(page);
-      const log = new Log(page, info, tag);
-
-      await page.goto('about:blank');
-      await page.goto('/?seed=7&ff=arcade#arcade');
-      await page.getByRole('button', { name: /^Fight/ }).click();
-      await waitForArena(page);
-      await page.keyboard.press('Escape');
-      await page.locator('#pauseResume').waitFor();
-      await log.look('pause', '.pauseDialog', 'window');
-      await page.locator('#pauseGiveUp').click();
-      await log.look('pause-giveup', '.pauseDialog', 'window');
-
-      await page.goto('about:blank');
-      await page.goto('/?seed=7#tutorial');
-      await waitForArena(page);
-      const title = page.locator('#tutorialTitle');
-      const hits: Record<string, string[]> = {
-        'Lesson 1': [`{ kind: 'hit', ability: 1 }`],
-        'Lesson 2': [`{ kind: 'hit', ability: 258 }`],
-        'Lesson 3': [`{ kind: 'super' }`],
-        'Lesson 4': [`{ kind: 'hit', ability: 1 }`, `{ kind: 'hit', ability: 1 }`],
-        'Lesson 5': [`{ kind: 'weather' }`],
-        'Lesson 6': [`{ kind: 'cleanse' }`],
-        'Lesson 8': [`{ kind: 'patch' }`, `{ kind: 'hit', ability: 1 }`],
-        'Lesson 9': [`{ kind: 'patch' }`],
-        'Lesson 10': [`{ kind: 'diverted' }`],
-      };
-      for (let n = 1; n <= 11; n++) {
-        const lesson = `Lesson ${String(n)}`;
-        await expect(title).toContainText(`${lesson}:`, { timeout: 60_000 });
-        await page.locator('#tutorialCard').waitFor();
-        await log.look(`lesson-${String(n).padStart(2, '0')}`, '#tutorialCard', 'window');
-        if (n === 1) {
-          await page.keyboard.press('Shift+P');
-          await page.locator('#pauseResume').waitFor();
-          await log.look('pause-lesson', '.pauseDialog', 'window');
-          await page.locator('#pauseResume').click();
-        }
-        if (n === 11) break;
-        const nextTitle = `Lesson ${String(n + 1)}:`;
-        if (n === 7) {
-          await page.keyboard.down('KeyQ');
-          await expect(title).toContainText(nextTitle, { timeout: 60_000 });
-          await page.keyboard.up('KeyQ');
-          continue;
-        }
-        // A later lesson may restart the fight (new stage), so send the events again until the card moves on.
-        await expect(async () => {
-          if ((await title.textContent())?.includes(nextTitle)) return;
-          if (n >= 9) {
-            await page.keyboard.down('KeyD');
-            await page.waitForTimeout(300);
-            await page.keyboard.up('KeyD');
-          }
-          for (const d of hits[lesson] ?? []) await emit(page, d);
-          await expect(title).toContainText(nextTitle, { timeout: 1_500 });
-        }).toPass({ timeout: 90_000 });
-      }
-
-      await page.goto('about:blank');
-      await page.goto('/?seed=7&ff=arcade#tutorial?hero=treenoc');
-      await waitForArena(page);
-      await page.locator('#tutorialCard').waitFor();
-      await log.look('drill-treenoc', '#tutorialCard', 'window');
+      await log.look('stage-window', '#menu', 'window');
+      await log.look('stage-full', '#menu');
+      await reachable(page, log, '#tourFight');
+      await log.look('stage-at-fight', '#menu', 'window');
       log.save();
       expect(errors).toEqual([]);
     });
   }
 }
+
+test('fights 1280x720-medium', async ({ page }, info) => {
+  test.setTimeout(600_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await medium(page);
+  const log = new Log(page, info, '1280x720-medium');
+
+  await page.goto('about:blank');
+  await page.goto('/?seed=7&ff=arcade#arcade');
+  await page.getByRole('button', { name: /^Fight/ }).click();
+  await waitForArena(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#pauseResume').waitFor();
+  await log.look('pause', '.pauseDialog', 'window');
+  await page.locator('#pauseGiveUp').click();
+  await log.look('pause-giveup', '.pauseDialog', 'window');
+
+  await page.goto('about:blank');
+  await page.goto('/?seed=7#tutorial');
+  await waitForArena(page);
+  const title = page.locator('#tutorialTitle');
+  const hits: Record<string, string[]> = {
+    'Lesson 1': [`{ kind: 'hit', ability: 1 }`],
+    'Lesson 2': [`{ kind: 'hit', ability: 258 }`],
+    'Lesson 3': [`{ kind: 'super' }`],
+    'Lesson 4': [`{ kind: 'hit', ability: 1 }`, `{ kind: 'hit', ability: 1 }`],
+    'Lesson 5': [`{ kind: 'weather' }`],
+    'Lesson 6': [`{ kind: 'cleanse' }`],
+    'Lesson 8': [`{ kind: 'patch' }`, `{ kind: 'hit', ability: 1 }`],
+    'Lesson 9': [`{ kind: 'patch' }`],
+    'Lesson 10': [`{ kind: 'diverted' }`],
+  };
+  for (let n = 1; n <= 11; n++) {
+    const lesson = `Lesson ${String(n)}`;
+    await expect(title).toContainText(`${lesson}:`, { timeout: 60_000 });
+    await page.locator('#tutorialCard').waitFor();
+    await log.look(`lesson-${String(n).padStart(2, '0')}`, '#tutorialCard', 'window');
+    if (n === 1) {
+      await page.keyboard.press('Shift+P');
+      await page.locator('#pauseResume').waitFor();
+      await log.look('pause-lesson', '.pauseDialog', 'window');
+      await page.locator('#pauseResume').click();
+    }
+    if (n === 11) break;
+    const nextTitle = `Lesson ${String(n + 1)}:`;
+    if (n === 7) {
+      await page.keyboard.down('KeyQ');
+      await expect(title).toContainText(nextTitle, { timeout: 60_000 });
+      await page.keyboard.up('KeyQ');
+      continue;
+    }
+    // A later lesson may restart the fight (new stage), so send the events again until the card moves on.
+    await expect(async () => {
+      if ((await title.textContent())?.includes(nextTitle)) return;
+      if (n >= 9) {
+        await page.keyboard.down('KeyD');
+        await page.waitForTimeout(300);
+        await page.keyboard.up('KeyD');
+      }
+      for (const d of hits[lesson] ?? []) await emit(page, d);
+      await expect(title).toContainText(nextTitle, { timeout: 1_500 });
+    }).toPass({ timeout: 90_000 });
+  }
+
+  await page.goto('about:blank');
+  await page.goto('/?seed=7&ff=arcade#tutorial?hero=treenoc');
+  await waitForArena(page);
+  await page.locator('#tutorialCard').waitFor();
+  await log.look('drill-treenoc', '#tutorialCard', 'window');
+  log.save();
+  expect(errors).toEqual([]);
+});
