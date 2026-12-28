@@ -207,7 +207,7 @@ describe('saves from before', () => {
 
   it('a note that does not fit the run is ignored', () => {
     const base = { ...startRun(team, 7), stage: 3 };
-    for (const bad of [{ bonusOwed: 'yes' }, { stage: 4, bonusOwed: true }, { status: 'won', stage: 8, bonusOwed: true }]) {
+    for (const bad of [{ bonusOwed: 'yes' }, { stage: 4, bonusOwed: true }, { status: 'over', stage: 8, bonusOwed: true }]) {
       expect(parseRun(JSON.stringify({ v: 2, ...base, ...bad }))).not.toHaveProperty('bonusOwed');
     }
   });

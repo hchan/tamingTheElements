@@ -110,7 +110,7 @@ export interface TourRun {
   readonly retries?: number;
   /** `lost` awaits Continue or Game Over; `over` and `won` are final. */
   readonly status: TourStatus;
-  /** The last win earned a Bonus Stage that has not ended yet (absent in older saves): it is played before the next fight. */
+  /** The last win earned a Bonus Stage that has not ended yet (absent in older saves): it is played before the next fight, or from the ending. */
   readonly bonusOwed?: true;
 }
 
@@ -130,10 +130,11 @@ export function advance(run: TourRun, win: boolean): TourRun {
   return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1, retries: 0 };
 }
 
-/** A won fight: `advance`, noting a Bonus Stage owed before the next one. The ninth win has no next fight to hold it for. */
+/** A won fight: `advance`, noting a Bonus Stage owed. The ninth win has no next fight, so the ending holds that one. */
 export function winFight(run: TourRun): TourRun {
   const next = advance(run, true);
-  return next.status === 'playing' && bonusStageDue(next.stage) ? { ...next, bonusOwed: true } : next;
+  if (next === run) return run;
+  return bonusStageDue(next.status === 'won' ? TOUR_STAGES : next.stage) ? { ...next, bonusOwed: true } : next;
 }
 
 /** The run once its Bonus Stage has ended. */
@@ -176,7 +177,7 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
   if (status === undefined) return undefined;
   const retries = r.retries;
   if (retries !== undefined && !isInt(retries, 0, TOUR_CONTINUES - r.continues)) return undefined;
-  const owed = r.bonusOwed === true && status === 'playing' && bonusStageDue(r.stage);
+  const owed = r.bonusOwed === true && (status === 'won' ? r.stage === TOUR_STAGES - 1 : status === 'playing' && bonusStageDue(r.stage));
   const base = {
     seed: r.seed,
     hero: hero as CharacterId[],
