@@ -1,15 +1,15 @@
-import type { SaveV2 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { parseBindings, setBindings } from '../../game/platform/input/bindings';
-import { prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
 import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
 import { percentWords } from '../../game/platform/text';
 import { canvasFraction } from '../display-scale';
-import type { SaveStore } from '../../game/platform/storage/save-store';
+import { isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 import { el, statusEl } from '../dom';
 import { askConfirm } from '../in-page-dialog';
@@ -103,6 +103,52 @@ export function transferControls(
   if (withExport) box.append(exportBtn);
   box.append(importBtn, fileInput, status);
   if (withExport) box.append(el('p', 'settingsNote', LOCAL_ONLY_NOTE));
+  return box;
+}
+
+/**
+ * For a save that cannot be read and no export file to hand: replaces it with an empty one, after asking. It is read again
+ * first: another tab may have replaced it since this screen opened, and a readable save is kept and shown instead.
+ */
+export function startOverControls(store: SaveStore, onDone: (save: SaveV2, note: string) => void): HTMLElement {
+  const box = el('div', 'settingsTransfer');
+  const status = statusEl('div', 'settingsStatus');
+  const failed = (detail: string): void => {
+    status.textContent = `Could not start a new save. ${detail}`;
+  };
+  const show = (save: SaveV2, note: string): void => {
+    applyUiScale(save.displaySettings);
+    applyA11y(save);
+    setBindings(parseBindings(save.keyBindings));
+    onDone(save, note);
+  };
+  const start = async (): Promise<void> => {
+    const yes = await askConfirm('Start a new save?', 'The damaged save is replaced with an empty one. Its progress does not come back.', 'Start new save');
+    if (!yes) return;
+    const current = await store.load();
+    if (current.ok) {
+      show(current.value, 'Your save can be read now, so it was kept.');
+      return;
+    }
+    if (!isDamaged(current.error)) {
+      failed(describeError(current.error));
+      return;
+    }
+    const written = await store.save(newEmptyState());
+    if (!written.ok) {
+      failed(describeError(written.error));
+      return;
+    }
+    show(written.value, 'New save started.');
+  };
+  const button = el('button', 'menuButton', 'Start a new save');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    void start().catch(() => {
+      failed('');
+    });
+  });
+  box.append(button, status);
   return box;
 }
 
