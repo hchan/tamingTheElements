@@ -11,27 +11,44 @@ export function encodeShareText(json: string): string {
 
 type ShareDecode = { readonly ok: true; readonly json: string } | { readonly ok: false; readonly message: string };
 
+/** The replay JSON in a base64 body, or undefined when the body is not all of it. */
+function decodeBody(body: string): string | undefined {
+  try {
+    const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
+    const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    JSON.parse(json); // text that was cut short decodes but is no longer whole
+    return json;
+  } catch {
+    return undefined;
+  }
+}
+
+/** How many words of chat may follow a code. */
+const MAX_WORDS_AFTER = 20;
+
+/** Reads what follows the prefix: line breaks may split the code, and quotes, punctuation or words may follow it. */
+function decodeAfterPrefix(rest: string): ShareDecode {
+  const words = (/^[A-Za-z0-9+/=\s]*/.exec(rest)?.[0] ?? '').split(/\s+/).filter((w) => w !== '');
+  for (let n = words.length; n > 0 && n >= words.length - MAX_WORDS_AFTER; n--) {
+    const json = decodeBody(words.slice(0, n).join(''));
+    if (json !== undefined) return { ok: true, json };
+  }
+  return { ok: false, message: 'Replay text is damaged.' };
+}
+
 /**
- * Turns pasted text back into replay JSON. Accepts the share text or a raw .replay.json body; the result still goes
- * through parseReplayChecked and the playback hash verification, so a damaged paste is rejected there.
+ * Turns pasted text back into replay JSON. Accepts the share text or a share link, with chat around either, or a raw
+ * .replay.json body; the result still goes through parseReplayChecked and the playback hash verification.
  */
 export function decodeShareText(text: string): ShareDecode {
   const t = text.trim();
   if (t === '') return { ok: false, message: 'Paste replay text first.' };
   if (t.startsWith('{')) return { ok: true, json: t };
-  const at = t.indexOf('#replay?');
-  // A real link has no raw whitespace (encodeURIComponent), so cut at the first space or newline of chat around it.
-  if (at >= 0) return readShareLink(t.slice(at).split(/\s/)[0] ?? '') ?? { ok: false, message: 'Not replay text.' };
-  if (!t.startsWith(SHARE_PREFIX)) return { ok: false, message: 'Not replay text.' };
-  try {
-    const bin = atob(t.slice(SHARE_PREFIX.length).replace(/\s+/g, ''));
-    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-    const json = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    JSON.parse(json); // text that was cut short decodes but is no longer whole
-    return { ok: true, json };
-  } catch {
-    return { ok: false, message: 'Replay text is damaged.' };
-  }
+  // A link writes the code's `:+/=` as %XX; with that undone it reads like the code itself. A code has no % of its own.
+  const source = t.replace(/%\s*([23])\s*([ABDF])/gi, (_m, a: string, b: string) => String.fromCharCode(parseInt(a + b, 16)));
+  const start = source.indexOf(SHARE_PREFIX);
+  if (start < 0) return { ok: false, message: 'Not replay text.' };
+  return decodeAfterPrefix(source.slice(start + SHARE_PREFIX.length));
 }
 
 /** Longest share link offered; browsers and chat apps truncate far beyond this, so larger replays use copy text. */
@@ -54,8 +71,17 @@ export function readShareLink(hash: string): ShareDecode | undefined {
   return decodeShareText(value.replace(/ /g, '+'));
 }
 
+/** A file picked by mistake: JSON with no replay header at all. */
+function wrongFile(candidate: unknown): string | undefined {
+  const c = candidate as { header?: unknown; format?: unknown } | null | undefined;
+  if (typeof c?.header === 'object' && c.header !== null) return undefined;
+  return c?.format === 'tte-save' ? 'This is a save file, not a replay. Use Import save in Settings.' : 'This is not a replay file.';
+}
+
 /** Why a replay is refused, in the player's words. A replay from another game version says that, whatever tripped first. */
 export function replayRefusal(message: string, candidate: unknown, current: number): string {
+  const wrong = wrongFile(candidate);
+  if (wrong !== undefined) return wrong;
   const v = (candidate as { header?: { simVersion?: unknown } } | null | undefined)?.header?.simVersion;
   if (typeof v === 'number' && Number.isInteger(v) && v !== current) {
     const why = `This replay is from a different version of the game, so it cannot be played (replay version ${String(v)}, game version ${String(current)}).`;

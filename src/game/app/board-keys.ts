@@ -21,6 +21,31 @@ export function actionFromPad(button: number): BoardAction | undefined {
   return PAD_ACTIONS[button];
 }
 
+/** The keys that press a focused button or link. */
+const PRESS_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
+
+/** The button or link a key or the focus is on, if any. */
+function controlAt(target: unknown): HTMLElement | null {
+  const el = target as { closest?: (selector: string) => HTMLElement | null } | null | undefined;
+  return el?.closest?.('button, a[href]') ?? null;
+}
+
+/** Takes the focus off a button or link, back to the page, where Enter and Space are the game's. */
+export function leaveControl(target: unknown): void {
+  controlAt(target)?.blur();
+}
+
+/**
+ * Whether a key aimed at `target` is the Board's. On a focused button or link (the fullscreen button, a notice's) Enter and
+ * Space are that control's alone. Any other Board key brings the focus back to the board: Tab has no other stop to leave by.
+ */
+export function boardTakesKey(code: string, target: unknown): boolean {
+  if (controlAt(target) === null) return true;
+  if (PRESS_KEYS.has(code)) return false;
+  if (actionFromKey(code) !== undefined || dirFromKeys([code]) !== undefined) leaveControl(target);
+  return true;
+}
+
 export const REPEAT_MS = 250;
 /** How long the give-up question stays open for its second press. */
 export const CONCEDE_ASK_MS = 4000;

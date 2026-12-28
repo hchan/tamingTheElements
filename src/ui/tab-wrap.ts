@@ -31,7 +31,8 @@ export function tabStops(root: HTMLElement, selector: string = STOPS): HTMLEleme
  */
 export function installTabWrap(getRoot: () => HTMLElement | null, selector?: string): () => void {
   const onTab = (e: KeyboardEvent): void => {
-    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Prevented already: the fight took this Tab as Run.
+    if (e.key !== 'Tab' || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const root = getRoot();
     if (root === null || !root.isConnected) return;
     const stops = tabStops(root, selector);

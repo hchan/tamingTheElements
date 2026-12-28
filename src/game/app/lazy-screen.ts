@@ -1,6 +1,7 @@
 import type { ScreenFactory } from '@ui/screens/screen';
 import { replaceHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
+import { loadingPage } from '@ui/screens/loading-page';
 import { notify } from '../platform/storage/notices';
 import { retryLoad } from '../platform/retry-load';
 
@@ -12,13 +13,14 @@ import { retryLoad } from '../platform/retry-load';
  * chunk) is tried once more at once (`retryLoad`); if that fails
  * too it says so in the notice banner,
  * returns to the menu (taking over the history entry, so Back does not bounce off it) and is retried on the next visit.
- * A screen left before its chunk arrived is never built.
+ * A screen left before its chunk arrived is never built. While the chunk is slow to arrive the page says so, with a way `back`.
  */
 export function lazyScreen<M>(
   load: () => Promise<M>,
   label: string,
   mount: (m: M, c: HTMLElement) => void,
   unmount: (m: M) => void,
+  back: () => string = () => '#main',
 ): ScreenFactory {
   let chunk: Promise<M> | undefined;
   return () => {
@@ -26,13 +28,16 @@ export function lazyScreen<M>(
     const mine = chunk;
     let gone = false;
     let mounted = false;
+    let stopLoading = (): void => undefined;
     return {
       mount: (c) => {
+        stopLoading = loadingPage(c, back());
         mine.then(
           (m) => {
             // Left while its code was loading (Back twice in a hurry): building it now would draw over the screen the player
             // is on and take its keyboard focus.
             if (gone) return;
+            stopLoading();
             mounted = true;
             try {
               mount(m, c);
@@ -53,6 +58,7 @@ export function lazyScreen<M>(
           },
           () => {
             if (chunk === mine) chunk = undefined;
+            stopLoading();
             notify(`${label} could not load. Reload the page.`);
             if (!gone) replaceHash('main');
           },
@@ -60,6 +66,7 @@ export function lazyScreen<M>(
       },
       unmount: () => {
         gone = true;
+        stopLoading();
         mine.then(
           (m) => {
             if (mounted) unmount(m);
