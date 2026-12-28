@@ -69,9 +69,14 @@ export const joinedPick = (pick: ArcadePick, hero: CharacterId): ArcadePick => {
   return joined;
 };
 
-/** What a key press does to the model (null = nothing): the join key opens, Escape cancels a pick. */
-export const joinInKeyEvent = (s: JoinInState, key: string, joinKey: string = JOIN_KEY): JoinInEvent | null => {
-  if (key.toLowerCase() === joinKey && s.phase === 'open') return { type: 'press' };
+/**
+ * What a key press does to the model (null = nothing): the join key opens, Escape cancels a pick. The join key is the printed
+ * letter; where the keyboard types no Latin letter (Russian, Greek, an input method) it is the physical key `code`.
+ */
+export const joinInKeyEvent = (s: JoinInState, key: string, joinKey: string = JOIN_KEY, code = ''): JoinInEvent | null => {
+  const typed = key.toLowerCase();
+  const pressed = /^[a-z]$/.test(typed) ? typed === joinKey : typed === joinKey || code === `Key${joinKey.toUpperCase()}`;
+  if (pressed && s.phase === 'open') return { type: 'press' };
   if (key === 'Escape' && s.phase === 'picking') return { type: 'cancel' };
   return null;
 };
@@ -172,7 +177,7 @@ export function mountJoinIn(
     // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
     // Ctrl+J and Cmd+J are the browser's, not a join.
     if (isPauseDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
-    const ev = joinInKeyEvent(state, e.key, joinKey);
+    const ev = joinInKeyEvent(state, e.key, joinKey, e.code);
     if (!ev) {
       if (state.phase === 'picking' && joinerKey(e, keys, root)) e.preventDefault();
       return;
