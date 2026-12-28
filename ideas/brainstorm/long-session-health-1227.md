@@ -17,7 +17,7 @@ and arena changes.
 ## Files
 
 - `ideas/brainstorm/long-session-health-1227.md`
-- `tests/e2e/long-session-health-1227.spec.ts`
+- `tests/e2e/long-session-health-1227.spec.ts`, `tests/e2e/long-session-stuck-1227.spec.ts`
 
 ## Progress
 
