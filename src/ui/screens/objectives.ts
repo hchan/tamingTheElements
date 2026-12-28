@@ -4,6 +4,7 @@ import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
+import { focusHeading } from '../keyboard';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
 
@@ -154,6 +155,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
               if (!s.ok) {
                 btn.disabled = false;
                 saveStatus.textContent = 'Could not save. Try again.';
+                // Disabling the button dropped the keys to the page: hand them back, unless the player has moved on.
+                if (document.activeElement === document.body) btn.focus();
               }
               // Chapter 2 is where Capture is gained: stay here so the notice is seen, then continue to the garrison.
               else if (next.chapter === 2) show(next, true);
@@ -172,7 +175,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         }
         page.append(backLink());
       };
-      const start = (): void => {
+      const start = (retried = false): void => {
         page.setAttribute('aria-busy', 'true');
         void d.store.load().then(
           (r): { save: SaveV2 | null } | null => (r.ok ? { save: r.value } : null),
@@ -194,10 +197,13 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
             status.remove();
             retry.remove();
             back.remove();
-            start();
+            focusHeading(page); // the pressed button is gone
+            start(true);
           });
           const back = backLink();
           page.append(status, retry, back);
+          // Failed again: the next press is Retry, unless the player has moved on.
+          if (retried && document.activeElement === heading) retry.focus();
         });
       };
       start();
