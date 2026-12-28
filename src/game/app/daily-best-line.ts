@@ -23,9 +23,14 @@ export function saveDailyResult(dateUtc: string, result: DailyResult, store?: St
   return dailyShareLine(dailyChallenge(dateUtc).label, result);
 }
 
-/** What to say under the line of the fight just played when it is not the stored best. */
-export function dailyResultNote(dateUtc: string, line: string | undefined, store?: Store): string | undefined {
+/**
+ * What to say under the line of the fight just played when it is not the stored best. `today` differs from `dateUtc` when the
+ * fight ran past midnight: the card above then shows the new day, so the note names the old day and its best.
+ */
+export function dailyResultNote(dateUtc: string, line: string | undefined, store?: Store, today: string = dateUtc): string | undefined {
   const best = dailyBestLine(dateUtc, store);
   if (best === undefined || best === line) return undefined;
-  return best === 'No result yet today.' ? 'Not saved: this browser blocks storage.' : 'Your best today is still the one above.';
+  if (best === 'No result yet today.') return 'Not saved: this browser blocks storage.';
+  if (today === dateUtc) return 'Your best today is still the one above.';
+  return `Your best for ${dateUtc} is still ${best.slice(best.indexOf(': ') + 2)}.`;
 }
