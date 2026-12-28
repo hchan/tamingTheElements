@@ -173,7 +173,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 2. Save: on the results screen press **Download replay** (a `.replay.json` file). The last 5 are also kept in IndexedDB
    (`tte-replays`) and listed in the viewer.
 3. Check by eye: open `#replay` (Settings has a link), choose the file and watch it at 1x/2x, pause or single-step; the status
-   line shows `OK` or `DIVERGED at tick N` for the first bad checkpoint.
+   line shows `Replay finished`, or from which time the replay no longer matches the original fight (the first bad checkpoint).
 4. Promote: copy the file to `tests/fixtures/replays/<name>.replay.json` and run `pnpm replay:verify tests/fixtures/replays/<name>.replay.json`.
    `tests/repo/replay-fixtures.test.ts` then verifies it (and every other fixture) in `pnpm test`.
 5. A replay is tied to its `simVersion`. After an intended sim change, bump `SIM_VERSION`, re-record the goldens

@@ -95,7 +95,7 @@ describe('replay viewer screen', () => {
     expect($(REPLAY_STATUS_ID).textContent).toBe('Playing 1x');
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe('playing');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
-    expect($(REPLAY_STATUS_ID).textContent).toBe('DIVERGED at tick 50');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('From 0:01 this replay no longer matches the original fight');
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe('diverged');
   });
 
@@ -108,9 +108,9 @@ describe('replay viewer screen', () => {
     pb?.onStatus(status({ paused: true, speed: 2 }));
     expect(line()).toBe('Paused 2x | tick 5 / 100 (0:00 / 0:02)');
     pb?.onStatus(status({ state: 'ok', tick: 100 }));
-    expect(line()).toBe('OK: all hashes verified | tick 100 / 100 (0:02 / 0:02)');
+    expect(line()).toBe('Replay finished | tick 100 / 100 (0:02 / 0:02)');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
-    expect(line()).toBe('DIVERGED at tick 50 | tick 5 / 100 (0:00 / 0:02)');
+    expect(line()).toBe('From 0:01 this replay no longer matches the original fight | tick 5 / 100 (0:00 / 0:02)');
     pb?.onStatus(status({ paused: true }));
     $(REPLAY_STATUS_ID).textContent = 'Replay text copied.';
     pb?.onStatus(status({ paused: true }));
