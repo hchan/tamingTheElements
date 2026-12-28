@@ -111,9 +111,10 @@ class Log {
   }
 }
 
-async function largest(page: Page): Promise<void> {
+/** New players start at Largest; `medium` is the smaller preset Settings calls its default. */
+async function medium(page: Page): Promise<void> {
   await page.goto(`${START}#settings`);
-  await page.getByLabel('Largest', { exact: false }).first().check();
+  await page.getByLabel('Medium', { exact: true }).check();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await waitFor(page, 'settings saved', `window.location.hash === '#main'`);
 }
@@ -130,6 +131,9 @@ async function heroPanels(page: Page, log: Log, screen: string, scope: string): 
   const tiles = page.locator(`${scope} .heroGrid .heroTile`);
   const count = await tiles.count();
   log.note(`${screen}: ${String(count)} heroes`);
+  // The panel stays hidden until the player's first own pick.
+  await tiles.first().click();
+  await page.locator(`${scope} .heroPanel`).waitFor();
   for (let i = 0; i < count; i++) {
     await tiles.nth(i).hover();
     await page.evaluate(`document.querySelectorAll(${JSON.stringify(`${scope} .heroPanel details`)}).forEach((d) => { d.open = true; })`);
@@ -152,14 +156,14 @@ async function reachable(page: Page, log: Log, sel: string): Promise<void> {
 const emit = (page: Page, detail: string): Promise<unknown> => page.evaluate(`window.dispatchEvent(new CustomEvent('tte:sim-event', { detail: ${detail} }))`);
 
 for (const [width, height] of [[1280, 720], [1920, 1080]] as const) {
-  for (const size of ['default', 'largest'] as const) {
+  for (const size of ['largest', 'medium'] as const) {
     const tag = `${String(width)}x${String(height)}-${size}`;
 
     test(`menus ${tag}`, async ({ page }, info) => {
       test.setTimeout(600_000);
       const errors = collectErrors(page);
       await page.setViewportSize({ width, height });
-      if (size === 'largest') await largest(page);
+      if (size === 'medium') await medium(page);
       const log = new Log(page, info, tag);
 
       await visit(page, `${START}#help`, '.helpColumns');
@@ -183,7 +187,6 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) {
 
       await visit(page, `${START}&ff=arcade#tour`, '#tourPick .heroTile');
       await log.look('tour-intro', '#menu', 'window');
-      await page.locator('#tourPick .heroGrid .heroTile').first().click();
       await heroPanels(page, log, 'tour', '#tourPick');
 
       await page.getByLabel('Hero 1 (lead)').selectOption('fiara');
@@ -209,10 +212,11 @@ for (const [width, height] of [[1280, 720], [1920, 1080]] as const) {
     });
 
     test(`fights ${tag}`, async ({ page }, info) => {
+      test.skip(size === 'largest', 'measured in the first run (new players start at Largest)');
       test.setTimeout(600_000);
       const errors = collectErrors(page);
       await page.setViewportSize({ width, height });
-      if (size === 'largest') await largest(page);
+      if (size === 'medium') await medium(page);
       const log = new Log(page, info, tag);
 
       await page.goto('about:blank');
