@@ -29,6 +29,9 @@ export interface RenderView {
 /** Who a side is: "Player 1/2" in local play, else "You" / "The computer". */
 export const sideNameOf = (local: boolean, s: SideIx): string => (local ? `Player ${String(s + 1)}` : s === 0 ? 'You' : 'The computer');
 
+/** The same inside a sentence: "you" / "the computer" ("Player 1/2" is a name and keeps its capital). */
+export const sideWithinOf = (local: boolean, s: SideIx): string => (local ? sideNameOf(local, s) : s === 0 ? 'you' : 'the computer');
+
 const SIDES = [0, 1] as const;
 
 /**
