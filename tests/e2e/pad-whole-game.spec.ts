@@ -30,7 +30,7 @@ const label = (text: string): string => `(document.activeElement.getAttribute('a
 const isId = (id: string): string => `document.activeElement.id === ${JSON.stringify(id)}`;
 
 test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
-  test.setTimeout(14 * 60_000);
+  test.setTimeout(20 * 60_000);
   const errors = collectErrors(page);
   const problems: string[] = [];
   let shotNo = 0;
@@ -113,7 +113,7 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     for (const want of ['Online', 'Settings', 'Help']) await seek(DOWN, label(want), want);
     await shot('menu-help-focused');
     await seek(UP, label('Versus'), 'Versus back up');
-    await pressFor(A, route('#arcade'), 'open Versus');
+    await pressFor(A, route('#versus'), 'open Versus');
   });
 
   await step('versus picker', async () => {
@@ -317,7 +317,10 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await pressFor(A, `!!document.querySelector('.rosterPick') && !document.getElementById('arcadeResults')`, 'Change fighters');
     await framesN(page, 10);
     await shot('change-fighters');
-    await pressFor(B, route('#main'), 'B back to the menu from the picker', 10);
+    // On the picker B takes a hero back; leaving is the Back link, reached with RB (the pad hint says LB and RB step out of the grid).
+    await seek(RB, label('Back'), 'Back on the picker');
+    await shot('picker-back-focused');
+    await pressFor(A, route('#main'), 'Back to the menu from the picker');
     await framesN(page, 10);
     await shot('menu-after-versus');
   });
@@ -325,7 +328,7 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
   await step('world tour', async () => {
     if (!(await ev<boolean>(route('#main')))) await ev(`location.hash = '#main'`);
     await seek(UP, label('World Tour'), 'World Tour on the menu');
-    await pressFor(A, route('#tour'), 'open World Tour');
+    await pressFor(A, route('#play'), 'open World Tour');
     await framesN(page, 10);
     await shot('tour-pick');
     for (let i = 0; i < 3; i++) {
@@ -333,7 +336,12 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
       await press(RIGHT);
     }
     await shot('tour-picked');
-    await pressFor(START, `!!document.getElementById('tourSplash') || window.__TTE__.scene === 'Arena'`, 'start the tour');
+    await pressFor(START, `!!document.getElementById('tourStage')`, 'start the tour');
+    await framesN(page, 10);
+    await shot('tour-stage-card');
+    log(`stage card: ${await ev<string>(`document.getElementById('tourStage')?.innerText.replace(/\\s+/g, ' ') ?? ''`)}`);
+    await seek(RB, isId('tourFight'), 'Fight on the stage card');
+    await pressFor(A, `!!document.getElementById('tourSplash') || window.__TTE__.scene === 'Arena'`, 'Fight on the stage card');
     await shot('tour-after-start');
     if (await ev<boolean>(`!!document.getElementById('tourSplash')`)) {
       log(`splash: ${await ev<string>(`document.getElementById('tourSplash')?.innerText.replace(/\\s+/g, ' ') ?? ''`)}`);
