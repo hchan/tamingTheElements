@@ -65,6 +65,8 @@ export interface ArenaLaunch {
   /** Local two-player (Arcade Versus): a second KeyboardAgent (Player 2's keys, the second gamepad) drives side 1; no `enemy`. */
   readonly local2?: boolean;
   readonly onEnd?: (end: MatchEnd) => void;
+  /** At the knockout, a beat before `onEnd`: for what must survive the player leaving in that beat. */
+  readonly onDecided?: (end: MatchEnd) => void;
   /** World Tour: fade the stage in from black and out to black (about 350 ms each; an instant cut under reduced motion). */
   readonly stageFade?: boolean;
   /** Local fights: the pause menu's Restart starts the same fight again (absent: no Restart button). */

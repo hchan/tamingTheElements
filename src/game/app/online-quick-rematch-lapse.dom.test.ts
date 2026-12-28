@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SIM_VERSION } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
-import type { ServedWs } from '../../testing/net/fake-online-service';
+import { errorFrame, matchStart, type ServedWs, type TestWs } from '../../testing/net/fake-online-service';
 import { attachRelayCore } from '../../testing/net/relay-core-service';
 import { OPPONENT_LEFT_TEXT, resetRestMemory } from './online-quick-model';
+import { QUICK_FAILURE_ID } from './online-quick-view';
 import { click, play, rig, run, say, sessionWith, shown, type Rig } from './online-quick-kit';
 import { REMATCH_OFFER_TIMEOUT_MS, REMATCH_PEER_OFFER_LAPSE_MS, REMATCH_TEXT } from './online-rematch';
 
@@ -60,6 +62,51 @@ describe('a rematch offer that expired on the other side', () => {
     expect(say(b)).toBe(REMATCH_TEXT.peerOffered);
     click(b, 'quickAgain');
     await bothMatchedAgain(r, a, b);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  // A gives up just as B accepts, and A's withdraw and queue join are still on the way when the service starts the rematch.
+  it('a queue join that crosses the start of the rematch leaves both players on the hero pick', async () => {
+    const { r, a, b } = await ended();
+    const svc = r.h.svc;
+    const handle = svc.onFrame.bind(svc);
+    const held: Array<() => void> = [];
+    let holding: ServedWs | undefined;
+    svc.onFrame = (ws: ServedWs, f: Uint8Array): void => {
+      const withdraw = f[0] === 0x28 && f[1] === 0;
+      if (withdraw) holding = ws;
+      if (ws === holding && (withdraw || f[0] === 0x10)) { held.push(() => { handle(ws, f); }); return; }
+      handle(ws, f);
+    };
+    click(a, 'quickAgain');
+    await run(r, REMATCH_OFFER_TIMEOUT_MS + 1500);
+    expect(held).toHaveLength(2);
+    click(b, 'quickAgain'); // both offers stand at the service
+    await bothMatchedAgain(r, a, b);
+    held.forEach((send) => { send(); }); // the service answers A's late queue join with "busy"
+    await run(r, 500);
+    expect([shown(a, 'quickReady'), shown(b, 'quickReady')]).toEqual([true, true]);
+    click(a, 'quickReady');
+    click(b, 'quickReady');
+    await run(r, 3000);
+    expect(h$.created).toHaveLength(4); // the rematch arena came up on both screens
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  // The service runs the two apart, so its "busy" can also overtake the start of the rematch.
+  it('a "busy" that arrives before the match it lost to leaves no error over the hero pick', async () => {
+    const r = rig();
+    const handle = r.h.svc.onFrame.bind(r.h.svc);
+    r.h.svc.onFrame = (ws: ServedWs, f: Uint8Array): void => { if (f[0] !== 0x10) handle(ws, f); };
+    const a = r.mount();
+    click(a, 'quickFind');
+    await r.h.flush();
+    const ws = r.h.svc.sockets[0] as TestWs;
+    ws.serve(errorFrame(0x0005)); // shown: the queue has not confirmed this join
+    expect(shown(a, QUICK_FAILURE_ID)).toBe(true);
+    ws.serve(matchStart(0, 9, { simVersion: SIM_VERSION }));
+    await r.h.flush();
+    expect([shown(a, 'quickReady'), shown(a, QUICK_FAILURE_ID)]).toEqual([true, false]);
     r.unmounts.forEach((u) => { u(); });
   });
 
