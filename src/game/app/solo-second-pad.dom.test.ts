@@ -5,20 +5,16 @@
  * The menu keys, the join screen and the fight's input are the real ones; only the views are faked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Cmd, type ObservationView, type RenderView, type SimWorld } from '@core/index';
-import { createPadNav, installPadNav } from '@ui/pad-nav';
+import { Cmd } from '@core/index';
 import { create as createPickerInput, type PickInputHandlers } from '@ui/screens/pick-input';
-import { DEFAULT_BINDINGS, setBindings } from '../platform/input/bindings';
-import { setPadOverrides } from '../platform/input/pad-bindings';
+import { cameByPad } from '../platform/input/pad-join';
 import { claimPad } from '../platform/input/pad-owner';
 import { firstPad } from '../platform/input/pad-select';
-import { cameByPad, forgetJoinedPad } from '../platform/input/pad-join';
-import { resetPadUsed } from '../platform/input/pad-used';
 import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
 import type { ArcadeResult } from './arcade-setup';
-import { JOIN_IN_ID, mountJoinIn } from './join-in-screen';
 import { createPadLeave } from './online-pad-leave';
+import { A, DOWN, MENU, RIGHT, START, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menus, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
 
 vi.mock('../hud/action-bar-view', () => ({ ActionBarView: function () { /* none */ } }));
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined, isOpen: false }) }));
@@ -33,130 +29,8 @@ vi.mock('../a11y/announcer', () => ({
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../platform/test-hook', () => ({ counted: (w: unknown) => w }));
 
-const { mountArenaInput } = await import('../scenes/arena-input');
-
-const A = 0;
-const START = 9;
-const DOWN = 13;
-const RIGHT = 15;
-
-interface FakePad { index: number; id: string; connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] }
-const fakePad = (index: number): FakePad => ({ index, id: `pad ${String(index)}`, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) });
-let pads: (FakePad | null)[] = [];
-const hold = (n: number, button: number, on: boolean): void => {
-  const b = pads[n]?.buttons[button];
-  if (!b) throw new Error('no such button');
-  b.pressed = on;
-  b.value = on ? 1 : 0;
-};
-const frame = (): void => { vi.advanceTimersByTime(20); };
-const cleanups: (() => void)[] = [];
-const teardown = (): void => { for (const off of cleanups.splice(0).reverse()) off(); };
-
-/** The menu keys, polling every frame as in the app. */
-function menus(html: string): { press: (pad: number, button: number) => void; focused: () => string } {
-  document.body.insertAdjacentHTML('beforeend', html);
-  const poll = createPadNav(document);
-  let now = 0;
-  const tick = (): void => { poll((now += 20)); };
-  tick();
-  return {
-    press: (pad, button) => {
-      hold(pad, button, true);
-      tick();
-      hold(pad, button, false);
-      tick();
-      tick();
-    },
-    focused: () => document.activeElement?.id ?? '',
-  };
-}
-const MENU = '<a id="one" href="#a">One</a><button id="two">Two</button><button id="three">Three</button>';
-
-function fight(mode: 'solo' | 'local2' | 'online' = 'solo'): ReturnType<typeof mountArenaInput> & { toggles: () => number } {
-  let toggles = 0;
-  const offs: (() => void)[] = [];
-  const input = mountArenaInput({
-    scene: {} as never,
-    launch: (mode === 'local2' ? { local2: true } : {}) as never,
-    world: { state: { arcade: new Int32Array(1), world: [0] } } as unknown as SimWorld,
-    view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
-    arcade: true, online: mode === 'online',
-    swapNotice: () => undefined, audio: () => undefined, togglePause: () => { toggles++; }, cheat: () => undefined,
-    clicks: [], cleanups: offs,
-  });
-  cleanups.push(() => { for (const off of offs.splice(0)) off(); });
-  input.keyboard.pollPad();
-  input.second?.pollPad();
-  return { ...input, toggles: () => toggles };
-}
-const sees = (agent: { observe(v: ObservationView): number } | undefined): number => agent?.observe({} as ObservationView) ?? -1;
-/** Holds a button through one fight frame and says what Player 1's (or 2's) command was, then lets go. */
-function tapInFight(f: ReturnType<typeof fight>, pad: number, button: number): { one: number; two: number } {
-  hold(pad, button, true);
-  f.keyboard.pollPad();
-  f.second?.pollPad();
-  const out = { one: sees(f.keyboard), two: sees(f.second) };
-  hold(pad, button, false);
-  f.keyboard.pollPad();
-  f.second?.pollPad();
-  frame();
-  return out;
-}
-
-/** The fight's "a friend may join" offer. */
-function join(): () => HTMLElement {
-  const host = document.createElement('div');
-  document.body.append(host);
-  const off = mountJoinIn(host, [DEFAULT_PICK.player, DEFAULT_PICK.enemy], (h) => h, vi.fn(), 'fight');
-  cleanups.push(() => { off(); host.remove(); });
-  return () => host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`) ?? document.createElement('div');
-}
-function menuKey(): void {
-  const off = installPadNav(document);
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true }));
-  off();
-}
-const picking = (root: HTMLElement): boolean => root.textContent.includes('Pick your hero');
-
-/** A Player 1 key pressed and let go in the fight, then long enough for the keys to be idle. */
-function keyInFight(f: ReturnType<typeof fight>): void {
-  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', key: 'd' }));
-  f.keyboard.pollPad();
-  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', key: 'd' }));
-  vi.advanceTimersByTime(1100);
-}
-/** Presses Start on a pad for one fight frame, the join screen's included, and lets go. */
-function startInFight(f: ReturnType<typeof fight>, pad: number): void {
-  hold(pad, START, true);
-  f.keyboard.pollPad();
-  frame();
-  hold(pad, START, false);
-  f.keyboard.pollPad();
-  frame();
-}
-const push = (n: number, x: number): void => {
-  const p = pads[n];
-  if (p) p.axes = [x, 0, 0, 0];
-};
-const unplugged = (index: number): void => {
-  window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: { index } }));
-};
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  pads = [fakePad(0), fakePad(1)];
-  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
-  resetPadUsed();
-  forgetJoinedPad();
-  setPadOverrides({});
-  setBindings(DEFAULT_BINDINGS);
-});
-afterEach(() => {
-  teardown();
-  vi.useRealTimers();
-  document.body.replaceChildren();
-});
+beforeEach(() => { setUpRig(); });
+afterEach(tearDownRig);
 
 describe('menus', () => {
   it('follow whichever pad is pressed, and back again', () => {
@@ -169,7 +43,7 @@ describe('menus', () => {
   });
 
   it('are not taken by an axis that rests off centre on the idle device', () => {
-    const wheel = pads[0];
+    const wheel = rig.pads[0];
     if (wheel) wheel.axes = [0, 1, 0, 0];
     const m = menus(MENU);
     m.press(1, DOWN);
@@ -262,10 +136,10 @@ describe('a one-player fight with no friend to join', () => {
   it('keeps Player 1\'s used pad lost: another press does not take over, its return does', () => {
     const f = fight();
     tapInFight(f, 0, A);
-    pads = [null, pads[1] ?? null];
+    rig.pads = [null, rig.pads[1] ?? null];
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
-    pads = [fakePad(0), pads[1] ?? null];
+    rig.pads = [fakePad(0), rig.pads[1] ?? null];
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 
@@ -316,7 +190,7 @@ describe('a one-player fight a friend may join', () => {
     menus(MENU).press(0, DOWN);
     const f = fight();
     join();
-    pads = [null, pads[1] ?? null];
+    rig.pads = [null, rig.pads[1] ?? null];
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
   });
@@ -385,7 +259,7 @@ describe('a seat taken by a press Player 1 did not make', () => {
   it('a stick drifting on a second pad takes no seat in the menus', () => {
     const m = menus(MENU);
     m.press(0, DOWN);
-    if (pads[1]) pads[1].axes = [0, 1, 0, 0];
+    if (rig.pads[1]) rig.pads[1].axes = [0, 1, 0, 0];
     m.press(0, 2);
     m.press(0, 2);
     expect(m.focused()).toBe('one');
@@ -405,19 +279,19 @@ describe('a seat taken by a press Player 1 did not make', () => {
 
   it('a pad that slept and comes back under its old number is taken up again', () => {
     menus(MENU).press(1, DOWN);
-    pads = [pads[0] ?? null, null];
+    rig.pads = [rig.pads[0] ?? null, null];
     const f = fight();
-    pads = [pads[0] ?? null, fakePad(1)];
+    rig.pads = [rig.pads[0] ?? null, fakePad(1)];
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 
   it('the same with a friend to join: the pad known as Player 1\'s is taken up again', () => {
     menus(MENU).press(1, DOWN);
-    pads = [pads[0] ?? null, null];
+    rig.pads = [rig.pads[0] ?? null, null];
     const f = fight();
     join();
-    pads = [pads[0] ?? null, fakePad(1)];
+    rig.pads = [rig.pads[0] ?? null, fakePad(1)];
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
   });
@@ -483,14 +357,15 @@ describe('a seat taken by a press Player 1 did not make', () => {
 });
 
 describe('a join offer and a second pad bumped in the menus', () => {
-  it('the first pad can still take the unused seat, and the pad the menus knew takes it back for good', () => {
+  it('once the first pad has been played, the pad the menus last saw cannot take the seat back', () => {
     const m = menus(MENU);
     m.press(0, DOWN);
     m.press(1, DOWN);
     const f = fight();
     join();
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
-    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
-    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(0);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 });

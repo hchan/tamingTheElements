@@ -13,12 +13,14 @@
  * and before that what they last used when the fight began.
  *
  * Which pad is Player 1's (`pad-hand.ts`): in a one-player fight the seated one keeps the seat once used in that fight, and
- * until then a button on another pad moves Player 1 there. That press may have been a bump, so a button on the pad that lost the
- * seat takes it back for good. While a join is offered the other pad may be the friend's:
+ * until then a button on another pad moves Player 1 there. That press may have been a bump, so until the new pad has a second
+ * press, a button on the pad that lost the seat takes it back. While a join is offered the other pad may be the friend's:
+ * - A fight started by keyboard seats the first listed pad, whatever the menus saw.
+ * - Start never takes a seat back (it joins), except from a lent pad.
  * - For a Player 1 not at the keys it moves only to the pad known as theirs or to the first listed one (the known one may have been
  *   a bump in the menus); with none known, to any. A press of Start moves it only to the known one.
  * - With none known the pad is only lent. Its Start stays the friend's, and a Player 1 key, the first pad's button or the friend's
- *   pick takes the seat back.
+ *   pick takes the seat back, however long it has been played.
  */
 import { createPressWatch, dropHand, handIndex, takeHand } from './pad-hand';
 import { createPinnedPad, listedPad, type PadSeats, type PadSnapshot } from './pad-select';
@@ -101,13 +103,14 @@ function mayTakeAsListed(pad: PadSnapshot, listed: number | undefined): boolean 
 export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> | null) => PadSnapshot | null): (pads: ArrayLike<PadSnapshot | null> | null) => void {
   const watch = createPressWatch();
   let kept = false;
-  /** The index of the pad whose seat another took in this fight and whose button takes it back. */
+  /** The index of the pad whose seat another took in this fight, while its button can still take it back. */
   let displaced: number | undefined;
   return (pads) => {
     const fresh = watch(pads);
     if (fresh.length === 0) return;
     const mine = seat(pads);
-    const back = fresh.find((p) => p.button && p.pad.index === displaced && p.pad.index !== joiner?.index);
+    const joins = (p: PadSnapshot): boolean => offering && lent === undefined && p.buttons[PAD_START]?.pressed === true;
+    const back = fresh.find((p) => p.button && p.pad.index === displaced && p.pad.index !== joiner?.index && !joins(p.pad));
     if (back) {
       displaced = lent = undefined;
       takeHand(back.pad);
@@ -116,6 +119,8 @@ export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> 
     const own = fresh.find((p) => p.pad.index === mine?.index);
     if (own) {
       kept = true;
+      // A second press: Player 1 is playing on this pad. A lent one stays on loan.
+      if (own.button && lent === undefined) displaced = undefined;
       // Not a friend's pad that a keyboard Player 1's seat happens to hold.
       if (own.button && (!offering || playerOneKeepsStart())) takeHand(own.pad);
       return;
@@ -142,6 +147,8 @@ export function openPadJoin(newFight: boolean): () => void {
     switched = false;
     keyAt = -Infinity;
     lent = undefined;
+    // The keys are in use, so a pad the menus saw may be the friend's: the first listed one is Player 1's.
+    if (before === 'keys') dropHand();
   }
   return () => {
     offering = false;
