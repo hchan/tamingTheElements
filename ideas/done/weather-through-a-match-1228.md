@@ -19,6 +19,8 @@ round reset, pause, a new fight, an Online correction, reduced motion).
   fog rolled in, after SKY RAIN had left, and while a called Sun took the sky.
 - The overlay changed to and from sky rain and wind at the middle of the crossfade, while the badge and the sim change at
   its start, and it lagged a called weather by 1.5 s.
+- Another element's call turns the arena half a second later, and the new stage's sky layers (ash, heat haze) started
+  under the called weather before it had ducked the sky.
 - A predicted weather call taken back in Online made the continuing weather's tint fade in again.
 
 ## Files
@@ -38,7 +40,7 @@ round reset, pause, a new fight, an Online correction, reduced motion).
 
 ## Outcome
 
-All four are fixed. The called line comes down when its weather ends; only the overlay draws sky particles, and it runs
+All five are fixed. The called line comes down when its weather ends; under a call the sky only lets go of its layers; only the overlay draws sky particles, and it runs
 the coming state from the start of a fade from clear; sky rain and wind follow the badge and leave and return with a
 called weather; a taken-back call leaves the continuing tint full. Tests: `src/game/fx/weather-through-a-match.test.ts`
 (real sim matches into the three views), `src/game/fx/weather-view.test.ts` (rollback tint) and

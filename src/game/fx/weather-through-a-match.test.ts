@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import {
-  ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, CHARACTERS, Cmd, createMatch, createRenderView, SimEventKind, step, WEATHER_CHARGE_FULL,
+  ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, CHARACTERS, Cmd, createMatch, createRenderView, SimEventKind, step, WEATHER_CHARGE_FULL, WEATHER_TICKS,
   type Command, type Element, type SimEvent, type SimWorld,
 } from '@core/index';
 import { arcadeSetup } from '../app/arcade-setup';
@@ -68,9 +68,9 @@ const hero = (element: Element): (typeof CHARACTERS)[number]['id'] => {
   return c.id;
 };
 
-/** A Fire against Water match on `stage`, with the three views mounted as the Arena mounts them. */
-function fight(stage: Stage, base = 1) {
-  const world: SimWorld = createMatch(arcadeSetup({ ...DEFAULT_PICK, player: hero('fire'), enemy: hero('water'), stage }, seedForStage(base * 5000, stage)));
+/** A match against Water on `stage` (a Fire player by default), with the three views mounted as the Arena mounts them. */
+function fight(stage: Stage, base = 1, player: Element = 'fire') {
+  const world: SimWorld = createMatch(arcadeSetup({ ...DEFAULT_PICK, player: hero(player), enemy: hero('water'), stage }, seedForStage(base * 5000, stage)));
   const view = createRenderView(world);
   const arena = fakeScene();
   const hud = fakeScene();
@@ -141,6 +141,7 @@ describe('the sky through a long fight', () => {
     let casts = 0;
     let doubles = 0;
     let skyTicks = 0;
+    let uncalled = 'clear';
     for (let t = 1; t < 4500; t++) {
       const now = calls(t);
       const events = m.tick([now.includes(0) ? m.charge(0) : 0, now.includes(1) ? m.charge(1) : 0]);
@@ -157,6 +158,9 @@ describe('the sky through a long fight', () => {
       expect(sky.state === 'rain', at).toBe(w.skyBadge === 'SKY RAIN');
       expect(sky.state === 'wind', at).toBe(w.skyBadge === 'SKY WIND');
       if (sky.emitters > 0) skyTicks++;
+      // Under a call the sky only lets go of what it had: a call can turn the arena, and its sky, half a second in.
+      if (w.kind === 0) uncalled = sky.state;
+      else expect([uncalled, 'clear'], at).toContain(sky.state);
     }
     expect(casts).toBeGreaterThanOrEqual(4);
     expect(doubles).toBeGreaterThanOrEqual(1);
@@ -166,22 +170,28 @@ describe('the sky through a long fight', () => {
 
 describe('a called weather over sky rain or wind', () => {
   // The sim's `AmbientKind` ints: 3 rain, 8 wind.
-  it.each([['water', 3, 'rain', 'SKY RAIN'], ['air', 8, 'wind', 'SKY WIND']] as const)('on the %s stage the sky effect goes with the call and is back the tick it ends', (stage, kind, state, badge) => {
-    const found = [1, 2, 3, 4, 5, 6].map((base) => {
-      const m = fight(stage, base);
-      for (let t = 1; t < 3000; t++) {
+  // The caller is of the stage's element: another element's call turns the arena, and its sky with it.
+  it.each([['water', 3, 'rain', 'SKY RAIN', 'Rain!'], ['air', 8, 'wind', 'SKY WIND', 'Gale!']] as const)('on the %s stage the sky effect goes with the call and is back the tick it ends', (stage, kind, state, badge, line) => {
+    // A spell of it that outlasts a call, so the call both starts and ends over it.
+    const spell = (base: number): { base: number; at: number } | undefined => {
+      const m = fight(stage, base, stage);
+      let since = 0;
+      for (let t = 1; t < 4500; t++) {
         m.tick();
         const sky = m.view.ambientWeather();
-        if (sky?.kind === kind && sky.blend === 1000) return { base, at: t };
+        since = sky?.kind === kind && sky.blend === 1000 ? since || t : 0;
+        if (since > 0 && t - since > WEATHER_TICKS + 50) return { base, at: since };
       }
       return undefined;
-    }).find((f) => f !== undefined);
-    if (!found) throw new Error(`no ${state} in six matches`);
-    const m = fight(stage, found.base);
+    };
+    let found: { base: number; at: number } | undefined;
+    for (let base = 1; base <= 12 && !found; base++) found = spell(base);
+    if (!found) throw new Error(`no long ${state} in twelve matches`);
+    const m = fight(stage, found.base, stage);
     for (let t = 1; t <= found.at; t++) m.tick();
     expect([m.sky().state, m.weather().skyBadge]).toEqual([state, badge]);
     m.tick([m.charge(0), 0]);
-    expect([m.sky().state, m.weather().skyBadge, m.weather().call]).toEqual(['clear', '', 'Sunshine!']);
+    expect([m.sky().state, m.weather().skyBadge, m.weather().call]).toEqual(['clear', '', line]);
     let ended = false;
     for (let t = 0; t < 700 && !ended; t++) ended = m.tick().some((e) => e.kind === SimEventKind.weatherEnded);
     expect(ended).toBe(true);

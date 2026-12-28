@@ -164,7 +164,10 @@ export function mountAmbientWeatherView(
       return;
     }
     // Per-state layers (fog bank, storm rain, ash, lightning...) follow the schedule; the cast weather and phase end clear them.
-    drive(overlayStateFor(s, d, active, !!ar && ar.weather !== 0));
+    // Under a cast the overlay only lets go: a call can turn the arena, and its sky, before the duck has yielded.
+    const casting = !!ar && ar.weather !== 0;
+    const next = overlayStateFor(s, d, active, casting);
+    drive(casting && next !== overlay ? 'clear' : next);
     // Inactive but still fading out: keep drawing the last kind at its last strength times the falling master fade.
     const kind = held.kind;
     const weight = (held.base * f) / BLEND_FULL;
