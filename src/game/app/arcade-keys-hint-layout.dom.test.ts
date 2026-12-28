@@ -157,7 +157,14 @@ describe('first-fight card stays off the action bars', () => {
 
   it('is the compact card in a small picture on a desktop window', async () => {
     const css = await cardCss();
-    expect(css).toMatch(/@media \(min-height: 501px\) \{\s*@container game \(max-width: 700px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/);
+    const rule = /@media \(min-height: 501px\) \{\s*@container game \(max-width: (\d+)px\) or \(\(max-width: (\d+)px\) and \(min-height: (\d+)px\) and \(min-aspect-ratio: (\d+)\/(\d+)\)\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/.exec(css);
+    expect(rule, 'the compact card rule').not.toBeNull();
+    const n = (i: number): number => Number(rule?.[i]);
+    const compact = (w: number, h: number): boolean => w <= n(1) || (w <= n(2) && h >= n(3) && w / h >= n(4) / n(5));
+    // versus-keys-list-1228: the Smallest size in a 1280x1024 or 1200x1000 window gave an 800 or 750px arena the full 233px card, which
+    // hid the key list (measured on the PC).
+    for (const [w, h] of [[500, 625], [800, 640], [750, 625]] as const) expect(compact(w, h), `${String(w)}x${String(h)}`).toBe(true);
+    for (const [w, h] of [[1280, 720], [1600, 900], [1000, 800], [800, 1000], [800, 450]] as const) expect(compact(w, h), `${String(w)}x${String(h)}`).toBe(false);
     // Tighter in the smallest pictures: at 500x281 the two-player card otherwise reaches 16 px into the top HUD (measured on the PC).
     expect(css).toMatch(/@container game \(max-width: 520px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*padding-block: 0\.15em;\s*line-height: 1\.2;/);
   });

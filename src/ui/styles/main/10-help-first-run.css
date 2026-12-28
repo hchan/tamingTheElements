@@ -182,9 +182,10 @@
   bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.215, var(--mirror-lift, 0px)) + 8px);
 }
 /* A small picture (a narrow window, or a small Display Size in one): the full card is taller than the room between the top HUD and the
-   action bar, so Got it shares the heading's row, the footer goes and the text is 14px. */
+   action bar, so Got it shares the heading's row, the footer goes and the text is 14px. Also up to 900px in a tall landscape window,
+   where the full card would hide the two-player key list (arcade-keys-hint.ts). */
 @media (min-height: 501px) {
-  @container game (max-width: 700px) {
+  @container game (max-width: 700px) or ((max-width: 900px) and (min-height: 500px) and (min-aspect-ratio: 5/6)) {
     .firstRunHint:not(.firstRunWait) {
       display: grid;
       grid-template-columns: 1fr auto;
