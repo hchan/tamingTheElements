@@ -13,7 +13,7 @@ const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** What Cleanse ends (arcade/cleanse.ts), shared by both forms of its lesson. */
 const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 /** The Run lesson while flag experimentalRunBoost is on (sim: systems/arcade/run-move.ts). */
-const RUN_BOOST_TEXT = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. Press a direction to stop.';
+const RUN_BOOST_TEXT = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. A direction stops it.';
 /** Added after Run while flag experimentalRunStunBreak is on (sim: systems/arcade/run.ts). */
 const BREAK_FREE: HelpLesson = { title: 'Break free', text: 'Stunned? Press Run, if it is ready, to break free. Not after a Super or while rooted.' };
 
