@@ -129,6 +129,11 @@ export class KeyboardAgent implements Agent {
     return this.bindings;
   }
 
+  /** Whether a key this player has bound is down now. */
+  holdsKey(): boolean {
+    return [...this.state.held].some((c) => actionForCode(this.bindings, c) !== undefined);
+  }
+
   setBindings(bindings: Bindings): void {
     this.bindings = bindings;
   }
