@@ -20,6 +20,7 @@ import {
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
+import { retryLoad } from '../../game/platform/retry-load';
 import { el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
@@ -330,7 +331,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const system = fixedKeysTable();
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).
       const padSlot = el('div');
-      void import('./pad-bindings-section').then((m) => {
+      void retryLoad(() => import('./pad-bindings-section')).then((m) => {
         if (!padSlot.isConnected) return;
         padSection = m.padBindingsSection(() => {
           if (stopCapture !== null) s.finish(null);

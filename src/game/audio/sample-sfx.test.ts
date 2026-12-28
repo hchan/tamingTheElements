@@ -53,6 +53,31 @@ describe('sampler', () => {
     expect(s.play('hit', 'water', 1)).toBe(false);
   });
 
+  it('asks once more for a sample whose request failed, the next time its cue is wanted', async () => {
+    const { ctx, started } = fakeCtx();
+    const fetchBytes = vi.fn<(url: string) => Promise<ArrayBuffer>>().mockRejectedValueOnce(new Error('dropped')).mockImplementation(() => bytes(3));
+    const s = createSampler(ctx, fetchBytes, ENTRIES);
+    await s.settled;
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+    expect(s.play('hit', 'water', 1)).toBe(false); // the synth covers this one
+    await settle();
+    expect(s.play('hit', 'water', 1)).toBe(true);
+    expect(started).toHaveLength(1);
+    expect(fetchBytes).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up on a sample that fails twice', async () => {
+    const { ctx } = fakeCtx();
+    const fetchBytes = vi.fn<(url: string) => Promise<ArrayBuffer>>().mockRejectedValue(new Error('404'));
+    const s = createSampler(ctx, fetchBytes, ENTRIES);
+    await s.settled;
+    for (let i = 0; i < 3; i++) {
+      s.play('hit', 'water', 1);
+      await settle();
+    }
+    expect(fetchBytes).toHaveBeenCalledTimes(2);
+  });
+
   it('limits simultaneous samples and recovers as they end', async () => {
     const { ctx, live } = fakeCtx();
     const s = createSampler(ctx, () => bytes(1), ENTRIES);
@@ -86,18 +111,19 @@ describe('sampler', () => {
 });
 
 describe('playSfx with samples', () => {
-  function setup(store: Record<string, string> = {}, samplesFail = false, startThrows?: () => boolean) {
+  function setup(store: Record<string, string> = {}, samplesFail = 0, startThrows?: () => boolean) {
     const { ctx, started } = fakeCtx({ startThrows });
     const listeners = new Map<string, () => void>();
     const synthPlays: string[] = [];
+    const sampleLoads = { n: 0 };
     const sfx = createSfx({
       makeContext: () => ctx as never,
       loadSynth: () => Promise.resolve({ createSynth: () => ({ active: () => 0, dispose: () => undefined, play: (k, e) => { synthPlays.push(`${k}:${e}`); return true; } }) }),
-      loadSamples: (c) => samplesFail ? Promise.reject(new Error('x')) : Promise.resolve(createSampler(c as unknown as SampleContext, () => bytes(1), ENTRIES)),
+      loadSamples: (c) => ++sampleLoads.n <= samplesFail ? Promise.reject(new Error('x')) : Promise.resolve(createSampler(c as unknown as SampleContext, () => bytes(1), ENTRIES)),
       storage: { getItem: (k) => store[k] ?? null },
       target: { addEventListener: (t, l) => { listeners.set(t, l); }, removeEventListener: (t) => { listeners.delete(t); } },
     });
-    return { sfx, listeners, synthPlays, started };
+    return { sfx, listeners, synthPlays, started, sampleLoads };
   }
 
   it('is silent before the first gesture, then plays the sample and falls back to the synth for the rest', async () => {
@@ -128,7 +154,7 @@ describe('playSfx with samples', () => {
   });
 
   it('uses the synth when the samples chunk fails to load', async () => {
-    const t = setup({}, true);
+    const t = setup({}, 99);
     t.listeners.get('keydown')?.();
     await settle();
     t.sfx.play('hit', 'water');
@@ -136,8 +162,30 @@ describe('playSfx with samples', () => {
     expect(t.synthPlays).toEqual(['hit:water']);
   });
 
+  it('asks for the samples chunk once more at the next cue, and the cue after that has its sample', async () => {
+    const t = setup({}, 1);
+    t.listeners.get('keydown')?.();
+    await settle();
+    t.sfx.play('hit', 'water'); // the synth covers this one
+    await settle();
+    t.sfx.play('hit', 'water');
+    expect(t.synthPlays).toEqual(['hit:water']);
+    expect(t.started).toHaveLength(1);
+    expect(t.sampleLoads.n).toBe(2);
+  });
+
+  it('gives up on a samples chunk that fails twice', async () => {
+    const t = setup({}, 99);
+    t.listeners.get('keydown')?.();
+    for (let i = 0; i < 4; i++) {
+      await settle();
+      t.sfx.play('hit', 'water');
+    }
+    expect(t.sampleLoads.n).toBe(2);
+  });
+
   it('falls back to the synth when the sampler start throws', async () => {
-    const t = setup({}, false, () => true);
+    const t = setup({}, 0, () => true);
     t.listeners.get('keydown')?.();
     await settle();
     expect(() => { t.sfx.play('hit', 'water'); }).not.toThrow();
