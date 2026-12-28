@@ -29,10 +29,10 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   umbrel: [5973, 7764],
 };
 
-/** 1v1 life `hpPm` of all 24 heroes as of SIM_VERSION 127 (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw). */
+/** 1v1 life `hpPm` of all 24 heroes: the SIM_VERSION 127 values (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw), with treenoc raised 6789 -> 6987 at SIM_VERSION 185. */
 const HP_PM_V127: Record<string, number> = {
   curomo: 7172, cyclonius: 4896, echo: 8269, fiara: 4235, ishimi: 5668, lavax: 3680, morblass: 3600, pax: 4953,
-  rokcore: 1787, sindarosa: 2708, treenoc: 6789, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3796,
+  rokcore: 1787, sindarosa: 2708, treenoc: 6987, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3796,
   hyalia: 6969, brazgor: 5348, glimmaw: 6335, durrok: 6528, zephra: 6100, ouroth: 7600, abyssor: 6109,
   vortigal: 6860, umbrel: 8296,
 };

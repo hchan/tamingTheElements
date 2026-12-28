@@ -2,7 +2,7 @@
 // knob names (AI_KNOB_NAMES) to turn on dark Arcade AI knobs the tool's ScriptedAI leaves at their defaults, so a flag that
 // needs the AI to use it can be measured (`assist` ships on since SIM_VERSION 183, so naming it changes nothing). Absent or blank means no change
 // (outputs stay byte-identical). `buffWalk`, `wallReach`, `snagRoom` and `rockRoom` are the four rules against standing still
-// (idea computer-opponent-stands-still-1227); `runMatch` applies them. Parsed like tools/sim/sim-flag-override.ts.
+// (idea computer-opponent-stands-still-1227), on since SIM_VERSION 185, so naming them changes nothing; `runMatch` applies them. Parsed like tools/sim/sim-flag-override.ts.
 import type { StandStillFixes } from '../../src/core/agents/scripted-ai/arcade-stand-still';
 
 export const AI_KNOBS_ENV = 'TTE_AI_KNOBS';

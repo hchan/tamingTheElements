@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 class: bug
@@ -15,7 +15,7 @@ Measured in ideas/done/computer-opponent-stuck-check-1227.md, cases 2 to 5:
 
 The fixes change computer play, so they move balance and recorded fights. Prepare them switched off first, measure 1v1 and 2v2, then switch on in one step.
 
-## Prepared, switched off
+## Prepared, switched off (history; on since SIM_VERSION 185)
 
 Four rules in `src/core/agents/scripted-ai/arcade-stand-still.ts`, each behind its own constant in `arcade-ai-knobs.ts`, all false. They draw no random number and keep no memory, so with them off every command is as before.
 
@@ -50,6 +50,7 @@ Not fixed by these switches:
 - The rock gap itself: a full cure for Hyalia is a wider gap or a smaller rock in the sim, its own change.
 - Easy and Normal heroes pressing against a cornered foe, since the wall hold is Hard only (Abyssor against Nykra, Normal, 33 s).
 - Long stretches left on the earth stage: Durrok against Lavax and against Morblass, Vortigal against Treenoc (Hard, 38 to 39 s).
+- A ranged hero in a stale fight still walks at its foe (an older rule), also into a foe pinned at a wall. With buff heroes now walking this shows a little more: in the WALL-3b duel (Rokcore against an idle foe, Hard, seeds 1 to 100) the boxes overlap in 0.12% of the ticks after a wall (0.02% with the rules off), and 4 seeds (1, 9, 73, 85) are over that test's bounds (1 seed before).
 
 ### Balance run with all four on
 
@@ -64,3 +65,51 @@ The balance tool's own computer player already walks any hero with a strike towa
 3. Re-record goldens, agent digests and baselines, with the reason in the commit.
 4. In `arcade-stand-still.test.ts` turn the pin of the shipped values to true and give the "off" runs explicit false values; in `tests/repo/ai-knob-stand-still.test.ts` drop the case that compares forced with shipped.
 5. Remove the four rows from `docs/design/dark-flags.md`, add the row under `docs/qa-regressions/` if the owner reported it, and move this file to done.
+
+## Files
+
+- src/core/agents/scripted-ai/arcade-ai-knobs.ts
+- src/core/agents/scripted-ai/arcade-stand-still.ts
+- src/core/agents/scripted-ai/arcade-stand-still.test.ts
+- src/core/agents/scripted-ai/arcade.ts
+- src/core/agents/scripted-ai/arcade-movement.ts
+- src/core/agents/scripted-ai/arcade-evasion.test.ts
+- src/core/agents/scripted-ai/arcade-wall.test.ts
+- src/core/agents/scripted-ai/arcade-kit-usage.test.ts
+- src/core/agents/scripted-ai/arcade-moth.test.ts
+- src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts
+- src/core/agents/scripted-ai/arcade-trap-rules-wiring.test.ts
+- src/core/sim/arcade-numbers.ts
+- src/core/sim/arcade-numbers-team-life.test.ts
+- src/core/sim/systems/arcade/meter.test.ts
+- src/core/version.ts
+- src/game/app/tour-opening-damage.test.ts
+- tests/repo/ai-knob-stand-still.test.ts
+- tests/repo/fun-metrics.test.ts
+- tests/repo/tools-sim-fun-report-audit-1218x.test.ts
+- tools/sim/ai-knob-override.ts
+- tests/fixtures/replays/arcade-roster24-b1.replay.json
+- tests/fixtures/balance/arcade-baseline.json
+- tests/fixtures/balance/arcade-2v2-baseline.json
+- docs/ABILITY-AUDIT.md
+- docs/BALANCE.md
+- docs/DETERMINISM.md
+- docs/design/archon-magic.md
+- docs/design/dark-flags.md
+
+## Outcome
+
+Done: the four rules are on since SIM_VERSION 185. Test: `src/core/agents/scripted-ai/arcade-stand-still.test.ts` (each rule's case with the switch off, then on; the shipped values are on).
+
+Balance, measured before the switch at 64 seeds: 1v1 largest move Ishimi -4.9 points; 2v2 all within 5 points.
+
+Re-recorded baselines (PC, SIM_VERSION 185): 1v1 largest move from SIM 184 is Ishimi -4.6 points, and every hero is inside 40-60% (42.5 to 58.3%).
+
+The first recording had Treenoc at 39.2% (40.1% before), under the 40% floor of `tests/repo/balance-gate.test.ts`: the measurement before the switch compared moves with a 5-point tolerance and did not check the floor. His 1v1 life went up inside SIM 185 (`hpPm` 6789 -> 6987, `ARCADE_2V2_LIFE_PM` 706 -> 686, so 2v2 and 3v3 life and the 2v2 baseline are unchanged); he is now 42.5% in 1v1 ([docs/BALANCE.md](../../docs/BALANCE.md)).
+
+Seen after the switch:
+
+- Tour stage 1: a buff hero in the computer's seat now walks in, so a defending Easy bot takes a mean 31.8 damage in the first 6 s over 8 seeds (23.6 before), 34.3 over 64 seeds (31.3 before).
+- The Arcade Hard and full-roster baselines (`arcade-hard-baseline.json`, `arcade-full-baseline.json`) were not re-recorded or measured.
+
+Not fixed: the list under "Not fixed by these switches" above, and the few extra "stuck" seconds for Pax, Echo, Morblass and Rokcore now that they walk.

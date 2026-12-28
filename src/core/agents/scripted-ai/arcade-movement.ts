@@ -64,7 +64,7 @@ export function wallHoldStep(level: ArcadeAiLevel, mem: Memory, view: Observatio
   const staleAfter = a.chargeIn !== -1 ? ARCADE_AI_WALL_HOLD_MELEE_STALE_TICKS : ARCADE_AI_STALE_TICKS;
   if (view.tick - mem[Mem.hpChangeAt] >= staleAfter || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
   const held = wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
-  // Dark (ARCADE_AI_WALL_REACH_ON); overlapped boxes still step apart, and a ranged hero reaches from anywhere. The Snag slot has its own rules.
+  // Behind ARCADE_AI_WALL_REACH_ON; overlapped boxes still step apart, and a ranged hero reaches from anywhere. The Snag slot has its own rules.
   if (!wallReach || a.chargeIn === -1 || boxesOverlap(self, opp)) return held;
   return reachHold(a.selfHero, self, opp, cmd, held, arcadePlayfield(), (k) => k !== a.snagSlot && (view.cooldowns[k] ?? 1) === 0);
 }
@@ -141,7 +141,7 @@ export function hazard(level: ArcadeAiLevel, mem: Memory, view: ObservationView,
  * and super commands are left alone; a dash that would run into a rock loses its dash bit and is slid as a walk.
  * Every level tests a step as the box swept over the whole look-ahead (a real step of 1-3 px can touch a rock corner
  * the 8 px end box clears, which wedged fighters), and a wall only needs ARCADE_AI_WALL_PROBE px of room (walls slide).
- * With `rockRoom` (dark, ARCADE_AI_ROCK_ROOM_ON) a side the hero is too big for is no way round; with none left it stops walking
+ * With `rockRoom` (ARCADE_AI_ROCK_ROOM_ON) a side the hero is too big for is no way round; with none left it stops walking
  * into the rock and shoots on, since a foe that steps out from behind it is hit.
  */
 export function slide(mem: Memory, tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean, rockRoom = false): Command {
