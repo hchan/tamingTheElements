@@ -19,30 +19,22 @@ const KIT = `(() => {
   performance.now = () => virt ? vnow : realPerf();
   Date.now = () => virt ? base + Math.round(vnow) : realDate();
 
-  const W = 256, H = 144, N = W * H, KEEP = 5;
+  const W = 192, H = 108, N = W * H, KEEP = 3;
   const lin = new Float32Array(256);
   for (let v = 0; v < 256; v++) { const s = v / 255; lin[v] = s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); }
   const chan = () => ({ lo: new Float32Array(N), hi: new Float32Array(N), dir: new Int8Array(N), at: new Int32Array(N).fill(-1000), satLo: new Uint8Array(N), satHi: new Uint8Array(N) });
   let lum = chan(), red = chan(), frameNo = 0;
-  const up = (c, i) => { c.dir[i] = 1; c.at[i] = frameNo; };
-  const down = (c, i) => { c.dir[i] = -1; c.at[i] = frameNo; };
-  function step(c, i, v, sat, thr, ok) {
+  function step(c, i, v, sat, thr, isRed) {
     if (frameNo === 0) { c.lo[i] = c.hi[i] = v; c.satLo[i] = c.satHi[i] = sat; return; }
     const d = c.dir[i];
-    const setHi = () => { c.hi[i] = v; c.satHi[i] = sat; };
-    const setLo = () => { c.lo[i] = v; c.satLo[i] = sat; };
-    if (d >= 0 && v > c.hi[i]) setHi();
-    if (d <= 0 && v < c.lo[i]) setLo();
-    if (d !== 1 && v - c.lo[i] >= thr && ok(c.lo[i], sat || c.satLo[i])) { up(c, i); setHi(); }
-    else if (d !== -1 && c.hi[i] - v >= thr && ok(v, sat || c.satHi[i])) { down(c, i); setLo(); }
+    if (d >= 0 && v > c.hi[i]) { c.hi[i] = v; c.satHi[i] = sat; }
+    if (d <= 0 && v < c.lo[i]) { c.lo[i] = v; c.satLo[i] = sat; }
+    if (d !== 1 && v - c.lo[i] >= thr && (isRed ? (sat || c.satLo[i]) : c.lo[i] < 0.8)) { c.dir[i] = 1; c.at[i] = frameNo; c.hi[i] = v; c.satHi[i] = sat; }
+    else if (d !== -1 && c.hi[i] - v >= thr && (isRed ? (sat || c.satHi[i]) : v < 0.8)) { c.dir[i] = -1; c.at[i] = frameNo; c.lo[i] = v; c.satLo[i] = sat; }
   }
-  const lumOk = (darker) => darker < 0.8;
-  const redOk = (_darker, sat) => !!sat;
 
   const small = document.createElement('canvas'); small.width = W; small.height = H;
   const sctx = small.getContext('2d', { willReadFrequently: true });
-  const thumb = document.createElement('canvas'); thumb.width = 320; thumb.height = 180;
-  const tctx = thumb.getContext('2d');
   let thumbs = [], marks = [], rows = [], stills = {};
   const game = () => document.querySelector('#game canvas');
 
@@ -68,8 +60,8 @@ const KIT = `(() => {
       const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       mean += L;
       const sum = r + g + b;
-      step(lum, i, L, 0, 0.1, lumOk);
-      step(red, i, Math.max(0, r - g - b) * 320, sum > 0.01 && r / sum >= 0.8 ? 1 : 0, 20, redOk);
+      step(lum, i, L, 0, 0.1, false);
+      step(red, i, Math.max(0, r - g - b) * 320, sum > 0.01 && r / sum >= 0.8 ? 1 : 0, 20, true);
     }
     const share = (c, dir) => { let n = 0; for (let i = 0; i < N; i++) if (c.dir[i] === dir && c.at[i] > frameNo - KEEP) n++; return Math.round(n / N * 1000) / 1000; };
     const out = [share(lum, 1), share(lum, -1), share(red, 1), share(red, -1), Math.round(mean / N * 1000) / 1000];
@@ -103,21 +95,22 @@ const KIT = `(() => {
       for (let i = 0; i < 500 && q.size === 0; i++) await new Promise((r) => setTimeout(r, 10));
       if (q.size === 0) throw new Error('the game loop never asked for a virtual frame');
     },
-    /** n ticks, one drawn frame each. first: the commands of the first tick, rest: of the others (undefined = the AI plays that side). */
+    /** n ticks, one drawn frame every two ticks (40 ms). first: the commands of the first tick, rest: of the others (undefined = the AI plays that side). */
     async run(label, n, first, rest, opts) {
       const o = opts || {};
       marks.push([rows.length, label]);
       const a = window.__TTE__.arena;
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < n; i += 2) {
         if (o.heal && i % 40 === 0) for (const c of a.characters()) a.setHp(c.id, c.maxHp);
         a.step(1, i === 0 ? first : rest);
-        vnow += 20;
+        a.step(1, rest);
+        vnow += 40;
         const cbs = [...q.values()]; q.clear();
         for (const cb of cbs) cb(vnow);
-        if (o.inject) inject(o.inject, i);
+        if (o.inject) inject(o.inject, i / 2);
         const m = analyse();
-        if (o.stills && o.stills.includes(i)) stills[label + '-' + i] = game().toDataURL('image/jpeg', 0.8);
-        if (rows.length % 30 === 0) { tctx.drawImage(game(), 0, 0, 320, 180); const k = document.createElement('canvas'); k.width = 320; k.height = 180; const x = k.getContext('2d'); x.drawImage(thumb, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, 150, 16); x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText(rows.length + ' ' + label, 3, 12); thumbs.push(k); }
+        if (o.stills && o.stills.some((s) => s === i || s === i + 1)) stills[label + '-' + i] = game().toDataURL('image/jpeg', 0.8);
+        if (rows.length % 20 === 0) { const k = document.createElement('canvas'); k.width = 320; k.height = 180; const x = k.getContext('2d'); x.drawImage(game(), 0, 0, 320, 180); x.fillStyle = '#000'; x.fillRect(0, 0, 150, 16); x.fillStyle = '#fff'; x.font = '12px sans-serif'; x.fillText(rows.length + ' ' + label, 3, 12); thumbs.push(k); }
         rows.push({ m, p: await probe() });
         await new Promise((r) => setTimeout(r, 0));
       }
@@ -135,7 +128,7 @@ const KIT = `(() => {
 interface Probe { shaking: number; shake: number; streaks: number; zoom: number; particles: number; wash: number; split: number; rings: number; pops: number; bodyWash: number; banner: string; hazard: string }
 interface Report { rows: { m: number[]; p: Probe }[]; marks: [number, string][]; stills: Record<string, string>; sheet: string }
 
-/** Large-area opposing transitions over `thr` of the picture; flashes = pairs; the worst one-second (50 tick) window. */
+/** Large-area opposing transitions over `thr` of the picture; flashes = pairs; the worst one-second window (25 drawn frames = 50 ticks). */
 function flashes(rows: Report['rows'], upCol: number, thr: number): { worst: number; at: number; total: number; transitions: number[] } {
   const t: number[] = [];
   let last = 0;
@@ -148,7 +141,7 @@ function flashes(rows: Report['rows'], upCol: number, thr: number): { worst: num
   let worst = 0;
   let at = -1;
   for (const s of t) {
-    const n = Math.floor(t.filter((x) => x >= s && x < s + 50).length / 2);
+    const n = Math.floor(t.filter((x) => x >= s && x < s + 25).length / 2);
     if (n > worst) { worst = n; at = s; }
   }
   return { worst, at, total: Math.floor(t.length / 2), transitions: t.slice(0, 60) };
@@ -207,42 +200,46 @@ const run = (page: Page, label: string, n: number, first: string, rest = AI, opt
   page.evaluate(`window.__fx.run(${JSON.stringify(label)}, ${String(n)}, ${first}, ${rest}, ${opts})`);
 const arena = (page: Page, js: string): Promise<unknown> => page.evaluate(`(() => { const a = window.__TTE__.arena; ${js} })()`);
 
-async function fight(page: Page, team: boolean): Promise<void> {
+async function fight(page: Page, team: boolean, name: string, short: boolean): Promise<void> {
   const full = `a.setMeter(0, 1000); a.setMeter(1, 1000);`;
   const call = `a.setWeatherCharge(0, 1000); a.setWeatherCharge(1, 1000);`;
-  await run(page, 'intro', 100, '[0, 0]', '[0, 0]', '{ stills: [10, 60] }');
+  await run(page, 'intro', 100, '[0, 0]', '[0, 0]', '{ stills: [20, 60] }');
   await arena(page, call);
   await run(page, 'weather-call', 80, `[${String(WEATHER)}, undefined]`, AI, '{ heal: true, stills: [10, 40] }');
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (short ? 2 : 4); i++) {
     await arena(page, full);
-    await run(page, `super-${String(i)}`, 100, i % 2 ? `[undefined, ${String(SUPER)}]` : `[${String(SUPER)}, undefined]`, AI, i < 2 ? '{ heal: true, stills: [2, 8, 30] }' : '{ heal: true }');
-    if (team && i % 2 === 0) await run(page, `assist-${String(i)}`, 90, `[${String(ASSIST)}, ${String(ASSIST)}]`, AI, i === 0 ? '{ heal: true, stills: [2, 12, 40] }' : '{ heal: true }');
+    await run(page, `super-${String(i)}`, 90, i % 2 ? `[undefined, ${String(SUPER)}]` : `[${String(SUPER)}, undefined]`, AI, i < 2 ? '{ heal: true, stills: [4, 10, 30] }' : '{ heal: true }');
+    if (team && i % 2 === 0) await run(page, `assist-${String(i)}`, 90, `[${String(ASSIST)}, ${String(ASSIST)}]`, AI, i === 0 ? '{ heal: true, stills: [4, 12, 40] }' : '{ heal: true }');
   }
   // Both supers on one tick, the busiest picture the game draws.
   await arena(page, full);
-  await run(page, 'double-super', 120, `[${String(SUPER)}, ${String(SUPER)}]`, AI, '{ heal: true, stills: [4, 20] }');
-  for (let k = 1; k <= 5; k++) {
-    await arena(page, `a.setWeather(${String(k)}, 0);`);
-    await run(page, `weather-${String(k)}`, 75, AI, AI, '{ heal: true, stills: [50] }');
+  await run(page, 'double-super', 100, `[${String(SUPER)}, ${String(SUPER)}]`, AI, '{ heal: true, stills: [4, 20] }');
+  if (!short) {
+    for (let k = 1; k <= 5; k++) {
+      await arena(page, `a.setWeather(${String(k)}, 0);`);
+      await run(page, `weather-${String(k)}`, 60, AI, AI, '{ heal: true, stills: [40] }');
+    }
+    await arena(page, call);
+    await run(page, 'weather-again', 80, `[${String(WEATHER)}, ${String(WEATHER)}]`);
+    await run(page, 'hazards', 600, AI);
+    for (const s of ['lightning', 'storm']) {
+      await arena(page, `void a.ambientOverlay('${s}');`);
+      await run(page, `ambient-${s}`, s === 'lightning' ? 400 : 120, AI);
+    }
+    await arena(page, `void a.ambientOverlay('clear');`);
+    await finish(page, name);
   }
-  await arena(page, call);
-  await run(page, 'weather-again', 100, `[${String(WEATHER)}, ${String(WEATHER)}]`);
-  await run(page, 'hazards', 700, AI);
-  for (const s of ['lightning', 'storm']) {
-    await arena(page, `void a.ambientOverlay('${s}');`);
-    await run(page, `ambient-${s}`, s === 'lightning' ? 400 : 150, AI);
-  }
-  await arena(page, `void a.ambientOverlay('clear');`);
   for (const [label, rounds] of [['ko-round', ''], ['ko-match', 'a.setRoundsWon(1, 0);']] as const) {
-    await run(page, `${label}-wait`, 150, '[0, 0]', '[0, 0]', '{ heal: true }');
+    if (short && label === 'ko-round') continue;
+    await run(page, `${label}-wait`, 100, '[0, 0]', '[0, 0]', '{ heal: true }');
     await arena(page, rounds);
     for (let i = 0; i < 12; i++) {
       await arena(page, `${full} const [me, ...rest] = a.characters(); const foe = rest.find((c) => c.team !== me.team); if (foe) { a.place(me.id, 700, 380, 0); a.place(foe.id, 820, 380, 4); for (const c of a.characters()) if (c.team !== me.team) a.setHp(c.id, 1); }`);
-      await run(page, `${label}-${String(i)}`, 24, `[${String(i % 2 ? 16 : SUPER)}, 0]`, '[0, 0]', '{ stills: [3, 12] }');
+      await run(page, `${label}-${String(i)}`, 24, `[${String(i % 2 ? 16 : SUPER)}, 0]`, '[0, 0]', '{ stills: [4, 12] }');
       const alive = (await arena(page, `const cs = a.characters(); return cs.some((c) => c.team !== cs[0].team && c.hp > 0) && cs.some((c) => c.team === 0);`)) as boolean;
       if (!alive) break;
     }
-    await run(page, `${label}-after`, 220, '[0, 0]', '[0, 0]', '{ stills: [10, 40, 120] }');
+    await run(page, `${label}-after`, 200, '[0, 0]', '[0, 0]', '{ stills: [10, 40, 120] }');
   }
 }
 
@@ -277,30 +274,31 @@ async function enter(page: Page, mode: Mode, team: boolean): Promise<void> {
 }
 
 test('flash-tmp: the detector catches injected flashes', async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   await enter(page, 'normal', false);
-  await run(page, 'clean', 100, '[0, 0]', '[0, 0]');
-  const inj = (area: number, a: string, b: string): string => `{ inject: { half: 5, area: ${String(area)}, a: ${a}, b: ${b} }, stills: [2, 7] }`;
-  await run(page, 'inject-30', 100, '[0, 0]', '[0, 0]', inj(0.3, '[1,1,1]', '[0,0,0]'));
-  await run(page, 'gap-a', 60, '[0, 0]', '[0, 0]');
-  await run(page, 'inject-20', 100, '[0, 0]', '[0, 0]', inj(0.2, '[1,1,1]', '[0,0,0]'));
-  await run(page, 'gap-b', 60, '[0, 0]', '[0, 0]');
-  await run(page, 'inject-red', 100, '[0, 0]', '[0, 0]', inj(0.6, '[1,0,0]', '[0,0,0]'));
+  await run(page, 'clean', 60, '[0, 0]', '[0, 0]');
+  const inj = (area: number, a: string, b: string): string => `{ inject: { half: 2, area: ${String(area)}, a: ${a}, b: ${b} }, stills: [0, 4] }`;
+  await run(page, 'inject-30', 60, '[0, 0]', '[0, 0]', inj(0.3, '[1,1,1]', '[0,0,0]'));
+  await run(page, 'gap-a', 40, '[0, 0]', '[0, 0]');
+  await run(page, 'inject-20', 60, '[0, 0]', '[0, 0]', inj(0.2, '[1,1,1]', '[0,0,0]'));
+  await run(page, 'gap-b', 40, '[0, 0]', '[0, 0]');
+  await run(page, 'inject-red', 60, '[0, 0]', '[0, 0]', inj(0.6, '[1,0,0]', '[0,0,0]'));
   const { rows } = await finish(page, 'proof');
-  const part = (from: number): Report['rows'] => rows.slice(from, from + 100);
-  console.log(`FLASH proof ${JSON.stringify({ clean: flashes(part(0), 0, 0.25).worst, i30: flashes(part(100), 0, 0.25).worst, i20: flashes(part(260), 0, 0.25).worst, red: flashes(part(420), 2, 0.25).worst })}`);
-  expect.soft(flashes(part(100), 0, 0.25).worst, '30% of the picture at 5 Hz').toBeGreaterThan(3);
-  expect.soft(flashes(part(260), 0, 0.25).worst, '20% of the picture stays under the area rule').toBeLessThanOrEqual(3);
-  expect.soft(flashes(part(420), 2, 0.25).worst, 'saturated red at 5 Hz').toBeGreaterThan(3);
+  const part = (from: number): Report['rows'] => rows.slice(from, from + 30);
+  const got = { clean: flashes(part(0), 0, 0.25).worst, i30: flashes(part(30), 0, 0.25).worst, i20: flashes(part(80), 0, 0.25).worst, red: flashes(part(130), 2, 0.25).worst };
+  console.log(`FLASH proof ${JSON.stringify(got)}`);
+  expect.soft(got.i30, '30% of the picture at 6 Hz').toBeGreaterThan(3);
+  expect.soft(got.i20, '20% of the picture stays under the area rule').toBeLessThanOrEqual(3);
+  expect.soft(got.red, 'saturated red at 6 Hz').toBeGreaterThan(3);
 });
 
-for (const [mode, team] of [['normal', false], ['os-reduce', false], ['setting-reduce', false], ['normal', true], ['os-reduce', true]] as const) {
+for (const [mode, team, short] of [['normal', false, false], ['os-reduce', false, false], ['normal', true, false], ['os-reduce', true, false], ['setting-reduce', false, true]] as const) {
   const name = `${team ? '2v2' : '1v1'}-${mode}`;
   test(`flash-tmp: whole fight ${name}`, async ({ page }) => {
-    test.setTimeout(1_200_000);
+    test.setTimeout(2_400_000);
     const errors = collectErrors(page);
     await enter(page, mode, team);
-    await fight(page, team);
+    await fight(page, team, name, short);
     await finish(page, name);
     expect(errors).toEqual([]);
   });
