@@ -100,11 +100,12 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   await settleCamera(page);
   // One press: a super lands at once, a light shot within a few ticks.
   const hold = 1;
-  // The shake is recorded in the page, frame by frame, from before the blow: a 250 ms shake is one or two SwiftShader frames,
-  // over before a round trip after the landing can read it. The recording stops at the first frame drawn with an offset.
-  await page.evaluate(`(() => { const s = window.__shake = { running: false, x: 0 }; const rec = () => { const a = window.__TTE__.arena; s.running ||= a.shaking(); s.x = a.hitFx().shakeX; if (s.x === 0) requestAnimationFrame(rec); }; requestAnimationFrame(rec); })()`);
+  // The shake is read in the page. That it started: in the same task as the blow. Its drawn offset: frame by frame, up to the
+  // first frame drawn with one, because a 250 ms shake is one or two SwiftShader frames, over before a round trip can read it.
+  // Do not call `shaking()` from the recorder: after a slow frame it hard-ends the shake (guardShake) and reads false.
+  await page.evaluate(`(() => { const s = window.__shake = { running: false, x: 0 }; const rec = () => { s.x = window.__TTE__.arena.hitFx().shakeX; if (s.x === 0) requestAnimationFrame(rec); }; requestAnimationFrame(rec); })()`);
   for (let i = 0; i < 90; i++) {
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(i < hold ? cmd : 0)}, 0])`);
+    await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [${String(i < hold ? cmd : 0)}, 0]); window.__shake.running ||= a.shaking(); })()`);
     const hp = await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(f.id)}).hp`);
     if (hp < f.hp) return { hero: m.id, foe: f.id, foeX, foeY: 360 };
   }
