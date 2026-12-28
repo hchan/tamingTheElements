@@ -45,18 +45,19 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
 }
 
 /**
- * What the action bar shows for the current step, where no sim event comes: the Guard slot lit, or a `use` step's slot going from
- * ready to cooling. Only a cast seen start while that step is current counts.
+ * What the action bar shows for the current step, where no sim event comes: the Guard slot lit, or a `use` step's cooldown falling
+ * back (a new cast). Only a cast seen start while that step is current counts. A held key casts again the tick the slot is ready,
+ * so a poll may never see it ready: any fall counts, not just ready to cooling.
  */
 export function barWatcher(): (step: TutorialStep, index: number, slots: readonly ActionSlot[]) => TutorialEvent | undefined {
-  let readyAt = -1;
+  let last = { index: -1, progress: 0 };
   return (step, index, slots) => {
     if (step.id === 'guard') return slots.some((s) => s.kind === 'guard' && s.highlight) ? { kind: 'guard' } : undefined;
     const slot = step.use && step.target ? slots[slotIndex(slots, step.target)] : undefined;
     if (!slot) return undefined;
-    if (slot.progress >= 1) readyAt = index;
-    else if (readyAt === index) return { kind: 'used' };
-    return undefined;
+    const cast = last.index === index && slot.progress < last.progress;
+    last = { index, progress: slot.progress };
+    return cast ? { kind: 'used' } : undefined;
   };
 }
 
