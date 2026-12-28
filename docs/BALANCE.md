@@ -794,3 +794,16 @@ The hour-of-day rule is on (`LUMINANCE_SIM_ON`): the favoured element does 1100 
 MEASUREMENT (GO decision, 64 seeds per arm, flag off against on, before the SIM 185 base): largest 2v2 moves quarrak -2.4 and cyclonius +2.3 pp, largest 1v1 move abyssor -1.6 pp, timeouts 0 and stalemates 6 on both sides.
 
 MEASUREMENT (re-recorded baselines against the SIM 185 files): 1v1 (64 seeds, 17664 matches) 42.4 % (vortigal) to 58.8 % (sindarosa), largest move glimmaw +1.9 pp. 2v2 (8 seeds, 2208 matches) 39.1 % (treenoc) to 60.9 % (brazgor), largest moves kindrel +9.8, nykra -6.6 and vortigal -5.5 pp. The 2v2 file is a small regression fixture (184 matches per hero), so its moves are far noisier than the 64-seed measurement above. The Hard and full-roster baselines were not re-measured.
+
+## Super combo life limit goes live in team fights (SIM_VERSION 187)
+
+Supers in one combo stop adding damage once the combo has taken 900 per mille of the victim's max life, when the victim's team
+fields 2 or more heroes ([ideas/done/super-chain-damage-cap-1227.md](../ideas/done/super-chain-damage-cap-1227.md)).
+
+- 2v2, 64 seeds, 17,664 matches, rule off against on (Mac, SIM_VERSION 186): largest moves Ishimi 52.9 to 49.5 % and Sindarosa
+  49.0 to 52.0 %; every hero 41 to 57 %; no stalemates or timeouts.
+- The recorded 2v2 baseline (8 seeds, 2208 matches, PC) was re-recorded: 39.1 to 58.2 %, inside the 35 to 65 % gate. Sindarosa
+  moved 43.5 to 51.1 % there; with 184 matches per hero this file is far noisier than the 64-seed figure above.
+- 1v1 is unchanged, so its baseline was not re-recorded. The limit was tried there and left out: at 900 per mille Sindarosa went
+  from 58.8 to 60.8 %, over the 60 % ceiling.
+- 3v3 has the limit and has not been measured with it.
