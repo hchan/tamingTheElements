@@ -25,6 +25,15 @@ Two gaps when a player leaves (Back, Quit to menu, reload or tab close) at an aw
 - `src/game/app/tour-bonus-leave.dom.test.ts`
 - `tests/e2e/tour-win.spec.ts`
 - `tools/ci/e2e-durations.json`
+- `src/ui/pad-nav.ts`
+- `src/ui/screens/pick-input.ts`
+- `src/game/app/join-in-pad.ts`
+- `src/game/platform/input/pad-bindings.ts`
+- `src/game/app/tour-bonus.ts`
+- `src/ui/pad-nav-deadzone.dom.test.ts`
+- `src/game/app/join-in-pad.dom.test.ts`
+- `src/game/app/tour-bonus-settle.dom.test.ts`
+- `ideas/done/gamepad-menus-steady-1228.md`
 
 ## Progress
 
