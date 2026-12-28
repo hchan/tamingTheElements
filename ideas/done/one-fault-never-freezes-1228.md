@@ -67,3 +67,5 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `tests/e2e/hit-debris-shot.spec.ts`
 - `tests/e2e/hit-feel-capture.spec.ts`
 - `tools/qa/playthrough.ts`
+- `ideas/done/keyboard-focus-never-lost-1228.md`
+
