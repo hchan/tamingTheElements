@@ -1,6 +1,6 @@
 import { LAYERS, AMBIENT_LAYERS, type WeatherLayer } from './weather-particles';
 import { FlashGate } from './flash-gate';
-import type { AmbientState } from './ambient-weather';
+import { actsOnTheFight, namedState, type AmbientSample, type AmbientState } from './ambient-weather';
 import { fmix32 } from './int-hash';
 
 /**
@@ -92,10 +92,13 @@ export class Lightning {
 }
 
 /**
- * The state whose overlay layers run for an ambient sample: the new state once its crossfade passes the midpoint, the old one
- * before; `clear` while a cast weather has the sky (`duck` under half) or the ambient is off. Drives `setAmbientOverlay`.
+ * The state whose overlay layers run for an ambient sample; `clear` while the ambient is off. A fade in from a clear sky
+ * runs the coming state's own layers from its start. Rain and wind otherwise change with the SKY badge (and the sim), and
+ * leave and return with a called weather (`cast`). The others change at the crossfade's midpoint and yield while the cast
+ * `duck` is under half. Drives `setAmbientOverlay`.
  */
-export function overlayStateFor(s: { readonly state: AmbientState; readonly prev: AmbientState; readonly blend: number }, duck: number, on: boolean): AmbientState {
-  if (!on || duck < 500) return 'clear';
-  return s.blend >= 500 ? s.state : s.prev;
+export function overlayStateFor(s: AmbientSample, duck: number, on: boolean, cast: boolean = duck < 500): AmbientState {
+  if (!on) return 'clear';
+  const next = s.prev === 'clear' ? s.state : namedState(s);
+  return (actsOnTheFight(next) ? cast : duck < 500) ? 'clear' : next;
 }

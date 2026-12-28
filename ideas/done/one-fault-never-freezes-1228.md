@@ -39,6 +39,8 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 ## Files
 
 - `src/game/scenes/arena-faults.ts`
+- `src/ui/screens/results.ts`
+- `src/ui/screens/results.test.ts`
 - `src/game/scenes/arena-faults.dom.test.ts`
 - `src/game/scenes/Arena.ts`
 - `src/game/scenes/arena-tick-pipeline.ts`
@@ -94,4 +96,34 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `src/game/app/tour.ts`
 - `src/game/app/tour-keyboard.dom.test.ts`
 - `ideas/done/keyboard-focus-everywhere-1228.md`
+- `src/game/app/online-arena.ts`
+- `src/game/app/online-quick-flow.ts`
+- `src/game/app/online-quick-logic.ts`
+- `src/game/app/online-quick-flow.test.ts`
+- `src/game/app/online-start-fail.dom.test.ts`
+- `src/game/scenes/arena-teardown.ts`
+- `src/game/scenes/arena-teardown.dom.test.ts`
+- `ideas/done/leaving-a-fight-cleans-up-1228.md`
+- `src/game/boot/game-guard.ts`
+- `src/game/app/online-game-stopped.dom.test.ts`
+- `src/game/app/online-leave-packet.test.ts`
+- `ideas/done/online-game-closed-by-guard-tells-opponent-1228.md`
+- `src/game/fx/weather-view.ts`
+- `src/game/fx/weather-fx.ts`
+- `src/game/fx/ambient-weather.ts`
+- `src/game/fx/ambient-overlays.ts`
+- `src/game/fx/ambient-weather-view.ts`
+- `src/game/fx/weather-through-a-match.test.ts`
+- `src/game/fx/weather-view.test.ts`
+- `src/game/fx/ambient-overlays.test.ts`
+- `src/game/fx/ambient-weather-view.test.ts`
+- `src/game/fx/ambient-weather-view-state.test.ts`
+- `src/game/fx/ambient-weather-wiring.test.ts`
+- `ideas/done/weather-through-a-match-1228.md`
+- `src/ui/screens/roster-view.ts`
+- `src/ui/screens/roster-render.ts`
+- `src/ui/screens/pick-model.ts`
+- `src/ui/screens/roster-side-words.dom.test.ts`
+- `src/ui/screens/roster-view-pick.dom.test.ts`
+- `ideas/done/built-sentences-read-right-1228.md`
 

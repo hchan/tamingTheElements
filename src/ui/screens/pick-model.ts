@@ -85,10 +85,10 @@ function isMine(team: Team, hero: string): boolean {
   return team.slots.some((s) => s !== null && s.mine && s.hero === hero);
 }
 
-/** Fills the first empty or suggested slot; refuses a hero already mine on this team. */
-export function lock(team: Team, hero: string): LockResult {
+/** Fills the first empty or suggested slot; refuses a hero already mine on this team (`whose` names it in that message). */
+export function lock(team: Team, hero: string, whose = 'your team'): LockResult {
   if (team.ready) return { ok: false, index: -1, message: 'Team is ready; cancel first' };
-  if (isMine(team, hero)) return { ok: false, index: -1, message: `${hero} is already on your team` };
+  if (isMine(team, hero)) return { ok: false, index: -1, message: `${hero} is already on ${whose}` };
   const target = team.slots.findIndex((s) => s === null || !s.mine);
   if (target < 0) {
     return { ok: false, index: -1, message: 'Team full: press Fight!, or remove a hero first' };

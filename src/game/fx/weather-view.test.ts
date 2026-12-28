@@ -383,6 +383,23 @@ describe('weather view: a cast an online rollback takes back', () => {
     m.frame();
     expect(m.state().call).toBe('Sunshine!');
   });
+
+  it('keeps the tint of the weather that stays up full: a replacement taken back fades nothing in', () => {
+    const m = mount();
+    const once = rollbackPlayOnce(m.arena.scene, () => undefined);
+    m.cast(100, Weather.sun);
+    m.feed(300);
+    m.frame();
+    const full = m.state().tint;
+    const cast = changed(300, Weather.rain, Weather.sun, 1);
+    m.arcade.weather = Weather.rain;
+    m.feed(300, [...once.fresh([cast])]);
+    m.arcade.weather = Weather.sun;
+    once.fresh([], [cast]);
+    m.frame();
+    expect(full).toBe(SKY_TINTS[0][1]);
+    expect(m.state().tint).toBe(full);
+  });
 });
 
 describe('weather view: teardown', () => {

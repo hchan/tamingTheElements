@@ -67,7 +67,7 @@ export interface WeatherSink {
   start(kind: number): void;
   /** The called line ("Sunshine!") for `kind`: scales in, or shows at full size with `reduced`. */
   call(kind: number, reduced: boolean): void;
-  /** Weather `kind` ended (the badge, tint and particles follow `RenderView.arcade().weather` and go with it). */
+  /** Weather `kind` ended: the called line goes (badge, tint and particles follow `RenderView.arcade().weather`). */
   end(kind: number): void;
   /** Takes the called line down at once (the cast did not happen). */
   uncall?(): void;

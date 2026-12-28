@@ -117,8 +117,12 @@ export function mountWeatherView(
       },
       end(): void {
         startedAt = Number.NEGATIVE_INFINITY;
+        // A round reset ends a weather whose line may still wait behind the round banners.
+        parts?.call.setVisible(false);
       },
       uncall(): void {
+        // A weather that stays up after the cast is taken back keeps its full tint.
+        startedAt = Number.NEGATIVE_INFINITY;
         parts?.call.setVisible(false);
       },
       say,

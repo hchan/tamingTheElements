@@ -37,6 +37,26 @@ describe('destroyArenaParts', () => {
     expect(motion.clear).toHaveBeenCalledTimes(1);
   });
 
+  it('still closes the rest when parts throw, and says each fault once', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const broken = (what: string) => ({ destroy: vi.fn(() => { throw new Error(what); }) });
+    const bars = [broken('bar'), ...views(1)];
+    const backdrop = broken('backdrop');
+    const ambient = broken('weather');
+    const chars = [broken('fighter'), ...views(2)];
+    const projs = views(2);
+    const pool = fakePool(chars);
+    const projPool = fakePool(projs);
+    const motion = { clear: vi.fn() };
+    expect(() => { destroyArenaParts({ actionBars: bars, backdrop, ambient, pool, projPool, motion } as unknown as ArenaTeardownParts); }).not.toThrow();
+    for (const v of [...bars, backdrop, ambient, ...chars, ...projs]) expect(v.destroy).toHaveBeenCalledTimes(1);
+    expect(pool.clear).toHaveBeenCalledTimes(1);
+    expect(projPool.clear).toHaveBeenCalledTimes(1);
+    expect(motion.clear).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls.map((c) => (c[1] as Error).message)).toEqual(['bar', 'backdrop', 'weather', 'fighter']);
+    logged.mockRestore();
+  });
+
   it('does not throw when every part is undefined', () => {
     expect(() => { destroyArenaParts(empty); }).not.toThrow();
   });
