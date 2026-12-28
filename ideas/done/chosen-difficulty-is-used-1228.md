@@ -24,7 +24,7 @@ Follow the chosen level (Easy, Normal, Hard) from the menu to the fight and fix 
 
 ## Outcome
 
-On Easy the computer now makes Easy moves on the Board, not Normal ones. Hard moves as Normal there on purpose, because the core's Hard board play is no stronger ([board-hard-moves-stronger](../brainstorm/board-hard-moves-stronger.md)); Hard shows in the fights.
+On Easy the computer now makes Easy moves on the Board, not Normal ones. Hard moved as Normal there at first, because the core's Hard board play was no stronger; [board-hard-moves-stronger](board-hard-moves-stronger.md) made it stronger and passes it through.
 
 Test `src/game/app/board-ai-turn.test.ts` failed before the fix (0 of 40 openings differed between Easy and Normal). `src/game/app/chosen-level-reaches-every-hero.test.ts` pins that every computer hero, partners too, gets the picked level and that a damaged value plays as Normal.
 

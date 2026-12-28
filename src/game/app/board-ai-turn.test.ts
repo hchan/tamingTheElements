@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLegalMove, legalMoves } from '../../core';
+import { isLegalMove, legalMoves, type Move } from '../../core';
 import type { ArcadeAiLevel } from './arcade-pick';
 import { AI_BEAT_MS, aiBoardMove, BoardAiTurn, isAiTurn } from './board-ai-turn';
 import { newCursor } from './board-cursor';
@@ -30,15 +30,26 @@ describe('aiBoardMove', () => {
     }
   });
 
-  it('moves at the chosen level: Easy blunders, Hard and an old save without a level move as Normal', () => {
+  it('moves at the chosen level, and as Normal for an old save without one', () => {
     const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
     const moveAt = (seed: number, level?: ArcadeAiLevel): string => JSON.stringify(aiBoardMove(afterFirstMove(seed, level)));
     expect(seeds.filter((s) => moveAt(s, 'easy') !== moveAt(s, 'normal')).length).toBeGreaterThan(10);
-    // The core's 'hard' board play is no stronger than 'normal' (measured, idea chosen-difficulty-is-used-1228): Hard differs in fights.
-    for (const s of seeds) {
-      expect(moveAt(s, 'hard')).toBe(moveAt(s, 'normal'));
-      expect(moveAt(s)).toBe(moveAt(s, 'normal'));
-    }
+    for (const s of seeds) expect(moveAt(s)).toBe(moveAt(s, 'normal'));
+    // Hard and Normal open alike, so they are told apart where a stronger enemy waits beside the Nexus: Normal steps on it, Hard does not.
+    const nexusMove = (level?: ArcadeAiLevel): Move | undefined => {
+      const run = newBoardRun(1, level);
+      const [foe, own] = [0, 1].map((side) => run.state.pieces.find((p) => p.side === side));
+      if (foe === undefined || own === undefined) throw new Error('no pieces');
+      run.state.pieces = [
+        { ...foe, hp: 90, x: 4, y: 2 },
+        { ...own, hp: 50, x: 4, y: 6 },
+      ];
+      run.state.turn = 1;
+      return aiBoardMove(run);
+    };
+    expect(nexusMove('normal')).toMatchObject({ x: 4, y: 4 });
+    expect(nexusMove()).toEqual(nexusMove('normal'));
+    expect(nexusMove('hard')).not.toEqual(nexusMove('normal'));
   });
 
   it('gives none for side 0', () => {
