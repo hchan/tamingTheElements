@@ -38,6 +38,8 @@ async function enter(page: Page, c: Case, old: boolean): Promise<void> {
   await page.locator('#firstRunHint:not(.firstRunWait)').waitFor({ state: 'attached', timeout: 90_000 });
   await page.getByRole('button', { name: 'Got it' }).click();
   await page.evaluate('window.__TTE__.arena.step(220)');
+  // Cast a few times (bit 4) so the weather charge chip under the badge is up.
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; for (let i = 0; i < 6; i++) { a.step(1, [16, 0]); a.step(45, [0, 0]); } })()`);
   // Status chips on every hero, then the foe placed high up under the old badge.
   await page.evaluate(`(() => { const a = window.__TTE__.arena; for (const h of a.characters()) for (const s of [1, 3, 10, 11]) a.grantStatus(h.id, s, 900); a.step(2); })()`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const foe = a.characters()[1]; if (foe) a.place(foe.id, 830, 10, 4); a.step(1); })()`);
