@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SUPER_COST } from '../data/arcade';
 import { CHARACTERS, isLegacyCharacter } from '../data/characters';
+import { GEM_BUFF_TICKS } from '../data/gems';
 import { characterId } from '../data/ids';
 import { isReleased } from '../data/release';
 import { DEFAULT_SIM_FLAGS } from '../flags';
@@ -8,20 +9,21 @@ import { allocEntity } from './alloc';
 import { Cmd } from './commands';
 import { createMatch } from './match';
 import {
-  ABILITY_SLOTS, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeT, ArcadeW, EntityFlag, EntityKind, GEM_STRIDE, GemF, GemT,
+  ABILITY_SLOTS, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, ArcadeT, ArcadeW, EntityFlag, EntityKind, GEM_STRIDE, GemF, GemT,
   MAX_ENTITIES, cooldownIdx, countIdx,
 } from './state';
 import { step } from './step';
 import { slotAbility } from './systems/ability-info';
+import { growGiant } from './systems/arcade/gem-effects';
 import { gemTeamIdx } from './systems/arcade/gem-power';
 import { skipIntro } from './systems/arcade/round-testkit';
 import { controlledId } from './systems/movement';
 import type { SimWorld } from './world';
 
 /**
- * The fight's physical limits under the real Arcade rules (ideas/brainstorm/nothing-leaves-the-arena-1228.md): every released hero
- * stays in the arena at walls and corners, spawned things end, a full entity table costs nothing. The `it.fails` cases are
- * open sim bugs; flip each to `it` with its fix.
+ * The fight's physical limits under the real Arcade rules (ideas/done/nothing-leaves-the-arena-1228.md): every released hero
+ * stays in the arena at walls and corners, spawned things end, a full entity table costs nothing, and nothing of a fighter that
+ * left play (knockback, a whirlwind) carries on. The `it.fails` case is an open sim bug; flip it to `it` with its fix.
  */
 const HEROES = CHARACTERS.filter((c) => (isLegacyCharacter(c.id) || isReleased(c.id)) && c.element !== 'void').map((c) => c.id);
 const FLAGS = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true, withOverTime: true, withWeather: true, yAssist: true };
@@ -200,8 +202,7 @@ describe('spawned things', () => {
         }
         step(w, t < 1100 ? [cmd(0), cmd(1)] : [0, 0]);
         most = Math.max(most, ids(w).length);
-        // A giant hanging past a wall is the open gem bug below, not this test's.
-        bad.push(...broken(w, `seed ${String(seed)} t${String(t)}`).filter((m) => !m.includes(' out by ')));
+        bad.push(...broken(w, `seed ${String(seed)} t${String(t)}`));
       }
       expect(spawned(w)).toEqual([]);
       for (let e = 0; e < 6; e++) for (let slot = 0; slot < ABILITY_SLOTS; slot++) expect(w.state.abil[countIdx(e, slot)] ?? 0).toBeLessThanOrEqual(0);
@@ -309,11 +310,11 @@ describe('gem sizes at a wall', () => {
     expect(w.state.w[0]).toBeGreaterThan(128);
   });
 
-  it.fails('OPEN: a Giant gem taken in a corner keeps the hero inside the arena', () => {
+  it('a Giant gem taken in a corner keeps the hero inside the arena', () => {
     expect(outBy(giantInCorner(), 0)).toBe(0);
   });
 
-  it.fails('OPEN: a giant hero tagged back in at a corner is inside the arena', () => {
+  it('a giant hero tagged back in at a corner is inside the arena', () => {
     const w = giantInCorner(['fiara']);
     step(w, [Cmd.swap1, 0]);
     for (let t = 0; t < 350; t++) step(w, [t < 300 ? Cmd.right | Cmd.down : 0, 0]);
@@ -323,7 +324,7 @@ describe('gem sizes at a wall', () => {
     expect(outBy(w, 0)).toBe(0);
   });
 
-  it.fails('OPEN: a giant assistant called at a wall is inside the arena', () => {
+  it('a giant assistant called at a wall is inside the arena', () => {
     const w = giantInCorner(['fiara']);
     step(w, [Cmd.swap1, 0]);
     for (let t = 0; t < 40; t++) step(w, [0, 0]);
@@ -341,7 +342,7 @@ describe('gem sizes at a wall', () => {
     expect(w.state.w[id ?? 0]).toBeGreaterThan(80);
   });
 
-  it.fails('OPEN: a Double Missile shot fired from the left wall is not deleted on its first step', () => {
+  it('a Double Missile shot fired from the left wall is not deleted on its first step', () => {
     const { w, id } = wideShot();
     for (let t = 0; t < 5; t++) step(w, [0, 0]);
     expect(alive(w, id ?? 0) && w.state.kind[id ?? 0] === EntityKind.projectile).toBe(true);
@@ -358,3 +359,106 @@ function wideShot(): { w: SimWorld; id: number | undefined } {
   const [id] = fireShot(w, Cmd.primary);
   return { w, id };
 }
+
+/** The body centre of entity `id`. */
+const centre = (w: SimWorld, id: number): [number, number] => [
+  (w.state.x[id] ?? 0) + (w.state.w[id] ?? 0) / 2,
+  (w.state.y[id] ?? 0) + (w.state.h[id] ?? 0) / 2,
+];
+
+/** Wispera (team 0, mid-arena) grown as by the Giant gem, with `partner` on the bench. */
+function grownWispera(partner: string): SimWorld {
+  const w = match(['wispera', partner], ['curomo']);
+  put(w, 0, 600, 300);
+  put(w, controlledId(w, 1), 1500, 300);
+  step(w, [0, 0]);
+  growGiant(w.state, 0, 0);
+  return w;
+}
+
+describe('leaving play', () => {
+  it('Giant ending at a wall leaves the hero inside the arena at its own size', () => {
+    const w = giantInCorner();
+    for (let t = 0; t < GEM_BUFF_TICKS + 2; t++) step(w, [0, 0]);
+    expect(w.state.w[0]).toBe(128);
+    expect(outBy(w, 0)).toBe(0);
+  });
+
+  it('a partner tagged in for a grown hero stands on its centre', () => {
+    // Treenoc's entrance does not lunge, so it stands where it came in.
+    const w = grownWispera('treenoc');
+    const at = centre(w, 0);
+    step(w, [Cmd.swap1, 0]);
+    const b = controlledId(w, 0);
+    expect(b).not.toBe(0);
+    expect(centre(w, b)).toEqual(at);
+  });
+
+  it('a partner coming in for a knocked-out grown hero stands on its centre', () => {
+    const w = grownWispera('durrok');
+    const at = centre(w, 0);
+    w.state.hp[0] = 0;
+    step(w, [0, 0]);
+    const b = controlledId(w, 0);
+    expect(b).not.toBe(0);
+    expect(centre(w, b)).toEqual(at);
+  });
+
+  it('knockback does not wait on the bench', () => {
+    const w = match(['treenoc', 'fiara'], ['curomo']);
+    put(w, 0, 600, 400);
+    put(w, controlledId(w, 1), 1500, 100);
+    step(w, [0, 0]);
+    w.state.arcade[ArcadeE.kbVy] = -224;
+    step(w, [Cmd.swap1, 0]);
+    for (let t = 0; t < 400; t++) step(w, [0, 0]);
+    step(w, [Cmd.swap1, 0]);
+    expect(controlledId(w, 0)).toBe(0);
+    const at = centre(w, 0);
+    for (let t = 0; t < 60; t++) step(w, [0, 0]);
+    expect(centre(w, 0)).toEqual(at);
+  });
+});
+
+/** Echo, with a partner on the bench, casts Hurricane far from the foe: the world and the whirlwind's entity. */
+function whirl(arcade: boolean): { w: SimWorld; id: number } {
+  const roster = (ids: readonly string[]) => ids.map((id) => ({ character: characterId(id), xp: 1 }));
+  const flags = arcade ? FLAGS : DEFAULT_SIM_FLAGS;
+  const w = createMatch({ simVersion: 0, seed: 1, flags, chapter: 4, difficulty: 1, p1: roster(['echo', 'fiara']), p2: roster(['echo']) });
+  if (arcade) skipIntro(w);
+  put(w, 0, 300, 300);
+  put(w, controlledId(w, 1), 1000, 100);
+  step(w, [0, 0]);
+  const slot = [0, 1, 2, 3].find((i) => slotAbility(w.state, 0, i) === 'hurricane') ?? -1;
+  step(w, [[Cmd.primary, Cmd.secondary, Cmd.swap3, Cmd.swap4][slot] ?? 0, 0]);
+  for (let t = 0; t < 30 && spawned(w).length === 0; t++) step(w, [0, 0]);
+  const [id] = spawned(w);
+  if (id === undefined) throw new Error('no hurricane');
+  return { w, id };
+}
+
+describe('a whirlwind and its caster', () => {
+  it('ends when an Arcade caster is knocked out', () => {
+    const { w, id } = whirl(true);
+    w.state.hp[0] = 0;
+    step(w, [0, 0]);
+    step(w, [0, 0]);
+    expect(alive(w, id)).toBe(false);
+  });
+
+  it('stays when its caster is only tagged out', () => {
+    const { w, id } = whirl(true);
+    step(w, [Cmd.swap1, 0]);
+    step(w, [0, 0]);
+    expect(controlledId(w, 0)).not.toBe(0);
+    expect(alive(w, id)).toBe(true);
+  });
+
+  it('stays in Classic when its caster is knocked out, as before', () => {
+    const { w, id } = whirl(false);
+    w.state.hp[0] = 0;
+    step(w, [0, 0]);
+    step(w, [0, 0]);
+    expect(alive(w, id)).toBe(true);
+  });
+});

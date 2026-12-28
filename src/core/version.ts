@@ -541,5 +541,7 @@
  *    Re-record reason: two knockout faults (a wound killing the round winner, a corpse gaining health) fixed on purpose; goldens with no wound or swing live at a knockout change only in the simVersion header.
  * 189: Arcade only (Classic hashes unchanged). The computer opponent hits more and misses less (computer-uses-every-move-1228): `ARCADE_AI_CLINCH_STRIKE_ON` (Hard strikes in a clinch instead of stepping apart), `ARCADE_AI_FIRST_MOVE_ON` (buff, heal, ring and slowing first moves are pressed on their moment), `ARCADE_AI_STRIKE_REACH_ON` and `ARCADE_AI_SHOT_REACH_ON` (no press that cannot reach) and `ARCADE_AI_LINE_STEP_ON` (a ranged hero left standing steps onto the foe's line, unless a rock cuts that line: goldens re-recorded once more for this rock test) are true. No state layout change.
  *    Re-record reason: the computer plays differently, on purpose; goldens with no scripted AI, or where no rule acts, change only in the simVersion header.
+ * 190: Arcade only (Classic hashes unchanged). Nothing leaves the arena or carries on after leaving play (nothing-leaves-the-arena-1228): a Giant gem at a wall or ceiling keeps the hero inside, tag and assist use the CURRENT body size (grown heroes included), a Double Missile shot from the left or top wall is not deleted at once, a tag clears the incoming hero's old knockback, a knocked-out caster's Hurricane ends, and the sky's own rain and wind do nothing while a called weather shows. No state layout change.
+ *    Re-record reason: physical-limit faults fixed on purpose; goldens where none of these happens change only in the simVersion header.
  */
-export const SIM_VERSION = 189;
+export const SIM_VERSION = 190;

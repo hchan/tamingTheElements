@@ -114,7 +114,7 @@ export function fire(world: SimWorld, sink: EventSink, team: number, charId: num
     // canFireAtCooldown 10000 false / 10001 true).
     for (const d of OMNI_DIRS) {
       const bid = spawnBulletId(world, charId, defIdx, def, d);
-      if (bid >= 0) gemOnSpawn(s, charId, bid);
+      if (bid >= 0) gemOnSpawn(world, charId, bid);
     }
     s.abil[cooldownIdx(charId, slot)] = tick + cooldownTicksFor(def, isArcade(s)) + 1;
     onArcadeCast(s, sink, charId, team, slot);
@@ -124,7 +124,7 @@ export function fire(world: SimWorld, sink: EventSink, team: number, charId: num
   // the 8-way aim: a diagonal moves +-speed on both axes (DIR8 table, no normalisation).
   const bid = spawnBulletId(world, charId, defIdx, def, blindDir(s, charId, castDir(s, charId)));
   if (bid < 0) return;
-  gemOnSpawn(s, charId, bid);
+  gemOnSpawn(world, charId, bid);
   const ci = countIdx(charId, slot);
   s.abil[ci] = (s.abil[ci] ?? 0) + 1;
   // Legacy cooldown is strict (>) in ms, so the next fire is one tick after the cooldown elapses.
