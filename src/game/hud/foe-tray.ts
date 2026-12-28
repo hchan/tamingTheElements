@@ -22,10 +22,9 @@ interface FoeChip {
 /** Where the tray sits (HUD px): aligned to the outer end of the foe's bar, a 6-7 px gap under the name line. */
 const FOE_TRAY_Y = 60;
 const FOE_FONT_PX = 10;
-/** Whole-tray opacity, and the FOE label's own opacity on top of it. */
+/** Whole-tray opacity. The label gets no dimming of its own: its pale lavender keeps 4.5:1 over the top scrim on any sky (foe-tray.test.ts). */
 export const FOE_TRAY_ALPHA = 0.7;
-export const FOE_LABEL_ALPHA = 0.5;
-export const FOE_LABEL_COLOR = '#9a8fb0';
+export const FOE_LABEL_COLOR = '#e8e0f8';
 export const FOE_OK_COLOR = '#9fb89a';
 export const FOE_COOLING_COLOR = '#e0a050';
 const FOE_GAP_PX = 8;
@@ -54,12 +53,12 @@ interface FoeSegment {
   readonly alpha: number;
 }
 
-/** The tray left to right: the dim label (FOE; P2 with two players at one screen, where nobody is the foe), then each chip in green (ok) or amber (cooling); high contrast makes all white. [] with no chips, so the tray hides. */
+/** The tray left to right: the label (FOE; P2 with two players at one screen, where nobody is the foe), then each chip in green (ok) or amber (cooling); high contrast makes all white. [] with no chips, so the tray hides. */
 export function foeSegments(chips: readonly FoeChip[], highContrast = false, localTwo = false): FoeSegment[] {
   if (chips.length === 0) return [];
   const w = (c: string): string => (highContrast ? '#ffffff' : c);
   return [
-    { text: localTwo ? 'P2' : 'FOE', color: w(FOE_LABEL_COLOR), alpha: FOE_TRAY_ALPHA * (highContrast ? 1 : FOE_LABEL_ALPHA) },
+    { text: localTwo ? 'P2' : 'FOE', color: w(FOE_LABEL_COLOR), alpha: FOE_TRAY_ALPHA },
     ...chips.map((c) => ({ text: foeChipText(c), color: w(c.left > 0 ? FOE_COOLING_COLOR : FOE_OK_COLOR), alpha: FOE_TRAY_ALPHA })),
   ];
 }

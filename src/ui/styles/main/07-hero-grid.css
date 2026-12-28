@@ -152,6 +152,8 @@
   box-shadow: 0 0 0 2px #d9c27a;
   /* Transparent, not 0: forced-colors drops box-shadow and repaints the outline, so the ring stays visible there. */
   outline: 2px solid transparent;
+  /* The ring reaches 5 px out (the pickers' own focus-visible outline) over a 3 px gap: without this the next tile paints over it. */
+  z-index: 2;
 }
 @media (forced-colors: active) {
   .heroTile:focus-visible {
