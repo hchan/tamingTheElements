@@ -244,7 +244,7 @@ describe('whole Board games', () => {
     }
     expect(notices).toEqual([]);
     expect([...seen].sort()).toEqual(expect.arrayContaining([...FIGHTS.map((f) => f.name), 'attacked by side 0', 'attacked by side 1', 'ended by nexus']));
-  }, 20_000);
+  });
 
   it.each([
     ['more health wins', 90, 40, 0],
