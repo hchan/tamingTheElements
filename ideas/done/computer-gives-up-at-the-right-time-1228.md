@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
@@ -25,3 +25,7 @@ naming only the two lead heroes.
 - `ideas/done/computer-gives-up-at-the-right-time-1228.md`
 
 ## Outcome
+
+- The computer gives up only while a fight is running and only when the player is one round from winning (or in sudden death).
+- Give up and the computer giving up now carry every hero of a team fight to the result screen.
+- Pinned on real matches by `src/game/app/ai-concede-match.test.ts` (five cases fail without the change).

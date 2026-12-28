@@ -220,32 +220,33 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
   const local = pick.local === true;
   const recorder = o.record ? new PlaytestRecorder(setup, o.cheats === true) : undefined;
   let view: RenderView | undefined;
+  /** 2v2 and 3v3: every hero as they stand now, whichever way the match ends. */
+  const team = (): { heroes?: ArcadeHero[] } => (pick.partner && view ? { heroes: heroesOf(view, setup) } : {});
   return {
     setup,
     ...(local ? { local2: true } : { enemy: arcadeEnemy(pick, setup) }),
     ...(recorder ? { recorder } : {}),
     // Arcade Versus only: the 8-way aim arrow and the Arcade audio layers (WP-arcade-audio-layers, their own chunk, on
-    // the battle's sound as it is now); the view is kept for the 2v2 results.
+    // the battle's sound as it is now); the view is kept for the team results.
     arcadeView: (arena, v, alpha) => {
       view = v;
       o.onView?.(v);
       mountAimIndicator(arena, v, alpha);
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
-      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick }); });
+      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick, ...team() }); });
       mountBattleSound(arena, v);
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
-    onConcede: () => { o.onResult({ outcome: 'lose', pick }); },
+    onConcede: () => { o.onResult({ outcome: 'lose', pick, ...team() }); },
     onEnd: (end) => {
       const replay = recorder?.finish();
       if (replay) void o.replays.add(replay).catch(() => undefined);
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';
-      const heroes = pick.partner && view ? heroesOf(view, setup) : undefined;
       const lifePm = pick.partner ? undefined : leadLifePm(view);
       const knockout = view !== undefined && loserKnockedOut(view, end.winner);
-      o.onResult({ outcome, pick, ...(knockout ? { knockout } : {}), ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...(heroes ? { heroes } : {}) });
+      o.onResult({ outcome, pick, ...(knockout ? { knockout } : {}), ...(lifePm === undefined ? {} : { lifePm }), ...(end.rounds ? { rounds: end.rounds } : {}), ...(replay ? { replay } : {}), ...team() });
     },
   };
 }
