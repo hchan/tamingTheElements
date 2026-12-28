@@ -85,7 +85,7 @@ class QuickScreen implements Screen, QuickHost {
   private readonly ladder = createLadderRecorder(() => (ladderStore ??= createSaveStore(() => this.deps.wallNow())),() => this.deps.wallNow());
   /** Records the match, then (read back from what was saved) shows the new rank title if this match is still the one on screen. */
   rank(g: number, m: MatchEvent, winner: number | null): void {
-    void this.ladder(m.matchId, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
+    void this.ladder(m, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
   }
   private onPageHide: (() => void) | undefined;
   chat: OnlineChat | undefined;

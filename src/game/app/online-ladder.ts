@@ -16,7 +16,7 @@ export function ladderResult(winner: number | null, side: 0 | 1): MatchResult {
 export type Ladder = { readonly season: string; readonly rating: number };
 
 /** Resolves to the ladder saved for this match (the same one on a repeat call), or null when nothing was saved. */
-type LadderRecorder = (matchId: number, side: 0 | 1, winner: number | null) => Promise<Ladder | null>;
+type LadderRecorder = (match: object | number, side: 0 | 1, winner: number | null) => Promise<Ladder | null>;
 
 /** Shows the rank title row on `root` from the ladder saved after the match; replaces an earlier row, adds none without a title. */
 export function showRankRow(root: HTMLElement, ladder: Ladder | null): void {
@@ -25,14 +25,17 @@ export function showRankRow(root: HTMLElement, ladder: Ladder | null): void {
   if (row) root.append(row);
 }
 
-/** One recorder per screen; each match id counts once (a forfeit status and an end can both fire). */
+/**
+ * One recorder per screen; each match counts once (a forfeit status and an end can both fire). The screen passes the match
+ * itself: the wire match id is one byte counted over every match the service starts, so a later match can carry it again.
+ */
 export function createLadderRecorder(store: () => SaveStore, wallNow: () => number): LadderRecorder {
-  const done = new Map<number, Promise<Ladder | null>>();
-  return (matchId, side, winner) => {
-    const seen = done.get(matchId);
+  const done = new Map<object | number, Promise<Ladder | null>>();
+  return (match, side, winner) => {
+    const seen = done.get(match);
     if (seen) return seen;
     const run = record(side, winner);
-    done.set(matchId, run);
+    done.set(match, run);
     return run;
   };
   async function record(side: 0 | 1, winner: number | null): Promise<Ladder | null> {
