@@ -99,7 +99,8 @@ export async function play(r: Rig): Promise<[HTMLElement, HTMLElement]> {
 }
 
 /** What the arena would hand the screen: a session that has one checkpoint (tick 50) with `hash`, ended at tick 120. */
-export const sessionWith = (hash: number, extra: Partial<ReportSession> = {}): ReportSession => ({
+export const sessionWith = (hash: number, extra: Partial<ReportSession> = {}): ReportSession & { forfeit: () => void } => ({
+  forfeit: () => undefined, // leaving a fight gives it up
   simTick: 120,
   forfeitReason: undefined,
   desync: undefined,
