@@ -74,6 +74,13 @@ describe('markMoreBelow', () => {
     b.dispatchEvent(new Event('scroll'));
     expect(b.hasAttribute('data-more')).toBe(false);
   });
+  // Firefox makes any overflowing scroll box a Tab stop. On the pickers the "Jump to Fight" chip makes the box overflow only while
+  // focused, so Tab went to the box, the chip collapsed, the box stopped overflowing and focus fell to the body, for ever.
+  it('keeps the box out of the Tab order (Firefox trapped Tab between Jump to Fight and the body)', () => {
+    const b = box(0, 100, 300);
+    markMoreBelow(b);
+    expect(b.getAttribute('tabindex')).toBe('-1');
+  });
   it('ignores a 2 px rounding remainder', () => {
     const b = box(0, 100, 101);
     markMoreBelow(b)();
