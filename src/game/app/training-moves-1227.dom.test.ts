@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cmd, createMatch, createRenderView, MAGIC_SPELLS, MagicSpell, SimEventKind, step, type Command } from '@core/index';
-import { skipIntro } from '../../core/sim/systems/arcade/round-testkit';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK } from './arcade-pick';
 import { createTrainingPage } from './training';
@@ -62,8 +61,8 @@ describe('training dummy clip and the Tab run key', () => {
 
 describe('training Cleanse readout', () => {
   it('names a Cleanse as the last move, with the wait the real sim enforces', () => {
-    const world = skipIntro(createMatch(trainingLaunch(DEFAULT_PICK, 7, { onResult: () => undefined }).setup));
-    // Magic refills as the fight runs; two Cleanses need two orbs.
+    const world = createMatch(trainingLaunch(DEFAULT_PICK, 7, { onResult: () => undefined }).setup);
+    // Past the intro, and long enough for magic to refill: two Cleanses need two orbs.
     for (let t = 0; t < 1200; t++) step(world, [0, 0]);
     const view = createRenderView(world);
     const casts = new LastCastTracker();
