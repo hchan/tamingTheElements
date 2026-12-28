@@ -13,11 +13,14 @@ const PAD_SIZES: readonly Size[] = [...TALL, [1600, 900, 1]];
 interface R { x: number; y: number; w: number; h: number }
 interface Slot { x: number; y: number; size: number }
 interface Probe {
-  card: R; btn: R; hit: boolean; focus: boolean; minFont: number; canvas: R; key: R | null; lift: string[];
+  card: R; btn: R; hit: boolean; focus: boolean; minFont: number; canvas: R; gameBox: R; key: R | null; lift: string[];
   p1: Slot[]; p2: Slot[]; bars: { life: R; super: R | null }[];
   texts: { text: string; x: number; y: number; w: number; h: number; ox: number; oy: number }[];
 }
 const round = (n: number): number => Math.round(n * 10) / 10;
+/** 4:3, not one of the named windows: logged, not asserted (its band is too low for the card). */
+const EXTRA: Size = [1280, 960, SMALL];
+
 /** Vertical px shared by two rects, 0 when they do not overlap. */
 const over = (a: R, b: R): number => {
   const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
@@ -25,7 +28,7 @@ const over = (a: R, b: R): number => {
   return x > 0 && y > 0 ? round(y) : 0;
 };
 
-async function boot(page: Page, two: boolean, pad: boolean): Promise<{ html: string; heroes: R[] }> {
+async function boot(page: Page, two: boolean, pad: boolean, long = false): Promise<{ html: string; heroes: R[] }> {
   if (pad) {
     await page.addInitScript(`
       window.__padDown = false;
@@ -40,6 +43,13 @@ async function boot(page: Page, two: boolean, pad: boolean): Promise<{ html: str
     await page.getByLabel('Who plays').selectOption('local');
     for (const [label, hero] of [['Player 1 hero 1', 'sindarosa'], ['Player 1 hero 2', 'pax'], ['Player 1 hero 3', 'curomo'], ['Player 2 hero 1', 'fiara'], ['Player 2 hero 2', 'echo'], ['Player 2 hero 3', 'lavax']] as const) {
       await page.getByLabel(label).selectOption(hero);
+    }
+  }
+  if (long) {
+    // The longest one-player wording: a Snag lead with two partners (the Tag line is in).
+    await page.locator('select[name="size"]').selectOption('3', { force: true });
+    for (const [name, hero] of [['player', 'curomo'], ['partner', 'pax'], ['partner2', 'sindarosa'], ['enemy', 'fiara'], ['enemyPartner', 'echo'], ['enemyPartner2', 'lavax']] as const) {
+      await page.locator(`select[name="${name}"]`).selectOption(hero, { force: true });
     }
   }
   if (pad) {
@@ -88,7 +98,7 @@ const show = (page: Page, html: string): Promise<Probe> =>
     const fonts = [...card.querySelectorAll('h2,p,button')].filter((n) => getComputedStyle(n).display !== 'none').map((n) => parseFloat(getComputedStyle(n).fontSize));
     const hint = document.getElementById('arcadeKeysHint');
     const game = document.getElementById('game'); const a = window.__TTE__.arena;
-    return { card: R(card), btn: R(btn), hit, focus, minFont: Math.min(...fonts), canvas: R(document.querySelector('#game canvas')),
+    return { card: R(card), btn: R(btn), hit, focus, minFont: Math.min(...fonts), canvas: R(document.querySelector('#game canvas')), gameBox: R(game),
       key: hint && getComputedStyle(hint).display !== 'none' ? R(hint) : null,
       lift: [game.style.getPropertyValue('--bar-lift'), game.style.getPropertyValue('--mirror-lift')],
       p1: a.actionBarScreen(), p2: a.actionBar2Screen ? a.actionBar2Screen() : [], bars: window.__TTE__.hudBars(), texts: a.hudTextSizes() };
@@ -122,6 +132,8 @@ function judge(p: Probe, heroes: R[], two: boolean): Record<string, unknown> {
     key: p.key === null ? 'none' : over(p.card, p.key),
     font: p.minFont,
     button: p.hit && p.focus,
+    /** Px of the card cut off by #game (it clips). */
+    clippedPx: round(Math.max(0, p.card.y + p.card.h - (p.gameBox.y + p.gameBox.h))),
     onScreen: p.card.x >= 0 && p.card.y >= 0 && p.card.y + p.card.h <= p.canvas.y * 2 + p.canvas.h + 1,
   };
 }
@@ -134,12 +146,12 @@ async function picture(page: Page, name: string): Promise<void> {
   writeFileSync(`${dir}/tips-card-tall-windows-1228-${name}.png`, await page.screenshot({ timeout: 60_000 }));
 }
 
-async function sweep(page: Page, two: boolean, pad: boolean, sizes: readonly Size[]): Promise<void> {
+async function sweep(page: Page, two: boolean, pad: boolean, sizes: readonly Size[], long = false): Promise<void> {
   const errors = collectErrors(page);
-  const { html, heroes } = await boot(page, two, pad);
+  const { html, heroes } = await boot(page, two, pad, long);
   expect(html.includes('left stick'), 'the wording of the card').toBe(pad);
   for (const [w, h, fraction] of sizes) {
-    const name = `${two ? '2P' : '1P'}-${pad ? 'pad' : 'keys'}-${String(w)}x${String(h)}-${fraction === 1 ? 'largest' : 'smallest'}`;
+    const name = `${two ? '2P' : long ? '1Plong' : '1P'}-${pad ? 'pad' : 'keys'}-${String(w)}x${String(h)}-${fraction === 1 ? 'largest' : 'smallest'}`;
     await resize(page, w, h, fraction);
     const m = judge(await show(page, html), heroes, two);
     console.log(`ROW ${name} ${JSON.stringify(m)}`);
@@ -150,6 +162,11 @@ async function sweep(page: Page, two: boolean, pad: boolean, sizes: readonly Siz
     if (two) expect.soft(m['key'], `${name} key list`).toBe(0);
     expect.soft(m['font'] as number, `${name} font`).toBeGreaterThanOrEqual(14);
     expect.soft([m['button'], m['onScreen']], `${name} Got it`).toEqual([true, true]);
+    expect.soft(m['clippedPx'], `${name} clipped`).toBe(0);
+  }
+  if (!two) {
+    await resize(page, EXTRA[0], EXTRA[1], EXTRA[2]);
+    console.log(`EXTRA ${long ? '1Plong' : '1P'}-${pad ? 'pad' : 'keys'}-1280x960-smallest ${JSON.stringify(judge(await show(page, html), heroes, two))}`);
   }
   expect(errors).toEqual([]);
 }
@@ -158,5 +175,12 @@ for (const [two, pad] of [[false, false], [true, false], [false, true], [true, t
   test(`${two ? 'two players' : 'one player'}, ${pad ? 'gamepad' : 'keyboard'} wording: the card against the heroes and HUD`, async ({ page }) => {
     test.setTimeout(360_000);
     await sweep(page, two, pad, pad ? PAD_SIZES : TALL);
+  });
+}
+
+for (const pad of [false, true]) {
+  test(`one player, longest ${pad ? 'gamepad' : 'keyboard'} wording: the card against the heroes and HUD`, async ({ page }) => {
+    test.setTimeout(360_000);
+    await sweep(page, false, pad, TALL, true);
   });
 }

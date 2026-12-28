@@ -240,6 +240,32 @@ describe('first-fight card in large desktop windows', () => {
     expect(css).toMatch(/@container game \(min-width: 701px\) and \(max-width: 900px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*padding-block: 0\.3em;\s*font-size: 14px;/);
   });
 
+  // tips-card-tall-windows-small-size-1228: at the Smallest size a 1280x1024 or 1200x1000 window has an 800 or 750px picture, where one
+  // player's three lines covered the foe's feet by 29 and 36px (measured on the PC). #game clips, so the card must fit the band.
+  it('stands the one-player card under the picture where three lines do not fit between the heroes and the bar', async () => {
+    const css = await sheet();
+    const rule = /@container game \(min-width: (\d+)px\) and \(max-width: (\d+)px\) and \(min-aspect-ratio: (\d+)\/(\d+)\) and \(max-aspect-ratio: (\d+)\/(\d+)\) \{\s*\.firstRunHint:where\(:has\(\.firstRunMore\)\):not\(\.firstRunWait\) \{([^}]*)\}/.exec(css);
+    expect(rule, 'the band rule for the one-player card').not.toBeNull();
+    const n = (i: number): number => Number(rule?.[i]);
+    const matches = (w: number, h: number): boolean => w >= n(1) && w <= n(2) && w / h >= n(3) / n(4) && w / h <= n(5) / n(6);
+    const body = rule?.[7] ?? '';
+    expect(body).toMatch(/bottom: auto;/);
+    const base = css.slice(css.indexOf('\n.firstRunHint {')).split('}')[0] ?? '';
+    const vars = Object.fromEntries([...base.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', m[2] ?? '']));
+    const top = /\stop: ([^;]+);/.exec(body)?.[1] ?? '';
+    // Measured on the PC, the longest gamepad and keyboard wording included.
+    const card = 81;
+    for (const [w, h] of [[800, 640], [750, 625]] as const) {
+      const name = `${String(w)}x${String(h)}`;
+      expect(matches(w, h), name).toBe(true);
+      const y = cssPx(top, w, h, vars);
+      expect(y, name).toBeGreaterThanOrEqual((h + (w * 9) / 16) / 2);
+      expect(y + card, name).toBeLessThanOrEqual(h);
+    }
+    // 16:9 pictures have no band, a 4:3 window's is too low (75px at 1280x960), and tall windows have their own rule.
+    for (const [w, h] of [[800, 450], [800, 562], [800, 600], [625, 500], [800, 1000], [1280, 1024]] as const) expect(matches(w, h), `${String(w)}x${String(h)}`).toBe(false);
+  });
+
   it('keeps Got it at the card text size, never the browser default for buttons (13.33px)', async () => {
     expect(await sheet()).toMatch(/\n\.firstRunDone \{[^}]*font-size: inherit;/);
   });
