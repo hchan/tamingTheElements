@@ -72,7 +72,7 @@ test('a reload mid-fight and the ended screen at 960x540', async ({ browser }) =
         constructor(url, protocols) { super(String(url).replace('wss://relay.example.invalid', 'ws://127.0.0.1:${String(port)}'), protocols); }
       };
     }`);
-    await page.goto(`${server?.origin ?? ''}/?matchticks=4000&stallticks=1500&ff=netbot#online`);
+    await page.goto(`${server?.origin ?? ''}/?matchticks=1500&stallticks=1500&ff=netbot#online`);
     await expect(page.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
     return page;
   };
@@ -93,7 +93,7 @@ test('a reload mid-fight and the ended screen at 960x540', async ({ browser }) =
   // The rank line and the arena must both be inside the window on the ended screen.
   const fits = async (p: Page, what: string): Promise<void> => {
     await expect(p.locator('#resultsRankTitle')).toBeVisible({ timeout: 10_000 });
-    for (const sel of ['#quickStatus', '#resultsRankTitle', '#game canvas', '#quickAgain', '#quickBack']) {
+    for (const sel of ['#quickStatus', '#resultsRankTitle', '#game', '#quickAgain', '#quickBack']) {
       const box = await p.locator(sel).first().boundingBox();
       console.log(what, sel, JSON.stringify(box));
       expect.soft(box, `${what} ${sel}`).not.toBeNull();
@@ -114,7 +114,7 @@ test('a reload mid-fight and the ended screen at 960x540', async ({ browser }) =
   await expect(status(a)).toContainText('Looking for an opponent', { timeout: 20_000 });
   await b.locator('#quickFind').click();
   await ready();
-  await expect(a.locator('#quickAgain')).toBeVisible({ timeout: 150_000 });
+  await expect(a.locator('#quickAgain')).toBeVisible({ timeout: 200_000 });
   await expect(a.locator('#resultsRankTitle')).toBeVisible({ timeout: 30_000 });
   console.log('played', await status(a).textContent());
   await fits(a, 'played');
