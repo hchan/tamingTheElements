@@ -43,6 +43,7 @@ function fakeObject(kind: string, made: Fake[]): Fake {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
     setScale: (s: number) => { o.scaleX = s; },
+    setColor: () => { if (kind === 'text') o.calls.push('setColor'); },
     clear: () => { o.calls = []; },
   };
   const proxy: Fake = new Proxy(o, {
@@ -89,6 +90,7 @@ function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolea
     get tick() { return tick; },
     forEachCharacter: (visit: (c: RenderCharacter) => void) => { for (const c of chars) visit(c); },
     actionBar: (team: number) => ({ tick, swapReadyTick: swapReady[team] ?? 0 }),
+    arcade: () => undefined,
   } as unknown as RenderView;
   const arena = fakeScene();
   const hud = fakeScene(o.hudActive ?? true);
@@ -280,5 +282,21 @@ describe('tag view (Phaser side, fake scenes)', () => {
       expect([...s.arena.made, ...s.hud.made].every((m) => m.destroyed)).toBe(true);
       expect(s.state()).toBeUndefined();
     }
+  });
+});
+
+describe('tag countdown text', () => {
+  it('writes the countdown without writing its colour again (each colour write redraws the text)', () => {
+    const s = setup();
+    s.setSwapReady([300, 100]);
+    s.frame();
+    const colorWrites = (): number => s.hud.made.reduce((n, m) => n + m.calls.filter((c) => c === 'setColor').length, 0);
+    const before = colorWrites();
+    for (let t = 110; t <= 200; t += 10) {
+      s.setTick(t);
+      s.frame();
+    }
+    expect(s.state()?.lines[0]?.[2]).toBe('TAG 2.0s');
+    expect(colorWrites()).toBe(before);
   });
 });

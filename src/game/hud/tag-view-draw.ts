@@ -94,16 +94,17 @@ export function drawBarFlash(g: Phaser.GameObjects.Graphics, team: number, pose:
   g.lineStyle(pose.width, pose.color, pose.rim).strokeRect(r.x, r.y, r.w, r.h);
 }
 
-/** The tag slot: a framed pill round the word and the cooldown bar (dashed while it fills, solid gold, white in high contrast, when ready). */
-export function drawTagPill(g: Phaser.GameObjects.Graphics, team: number, fill: number, highContrast: boolean): void {
+/** The tag slot: a framed pill round the word and the cooldown bar (dashed while it fills, solid gold, white in high contrast, when ready). A `held` tag (refused for now) is never lit. */
+export function drawTagPill(g: Phaser.GameObjects.Graphics, team: number, fill: number, highContrast: boolean, held = false): void {
+  const ready = fill >= 1 && !held;
   const pill = tagPill(team);
   const bx = pill.x;
   const tagY = pill.barY;
   const pf = pillFrame(team);
   g.fillStyle(HUD_INK, 0.6).fillRect(pf.x, pf.y, pf.w, pf.h);
-  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : fill >= 1 ? GOLD : HUD_EDGE_DIM, 0.9).strokeRect(pf.x, pf.y, pf.w, pf.h);
+  g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : ready ? GOLD : HUD_EDGE_DIM, 0.9).strokeRect(pf.x, pf.y, pf.w, pf.h);
   g.fillStyle(HUD_INK, 0.75).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
-  if (fill >= 1) g.fillStyle(highContrast ? 0xffffff : GOLD, 0.85).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
+  if (ready) g.fillStyle(highContrast ? 0xffffff : GOLD, 0.85).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
   else {
     g.lineStyle(PILL_BAR_H, highContrast ? 0xffffff : ASH, highContrast ? 0.9 : 0.6);
     for (const [x0, x1] of dashes(bx, bx + fill * PILL_W, [5, 3])) g.lineBetween(x0, tagY + PILL_BAR_H / 2, x1, tagY + PILL_BAR_H / 2);

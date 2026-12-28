@@ -3,13 +3,14 @@ import { EntityFlag, SimEventKind, type RenderView, type SimEvent } from '@core/
 import type { Announcement } from '../a11y/announcer';
 import {
   CALL_KO_PX, CALL_TICKS, FLASH_TICKS, RED_COLOR, RED_COLOR_HC, RED_DASH, activeLabel, barFlashPose, benchBarOf, benchLabel, callFit, callPose,
-  callText, dashes, mainBarOf, placeCall, redSpan, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
+  callText, dashes, mainBarOf, placeCall, redSpan, tagHeld, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
 } from './tag-fx';
 import { pillFontPx, pillWord, tagPill } from './slim-hud';
 import { coreDisplayWidth, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, hudText, poseCall, publishCallRect, type Flash, type HudBox } from './tag-view-draw';
 import { styleCombatText } from './combat-text';
+import { setTextColor } from './text-color';
 import { ORB_RECTS_KEY } from './orb-clear';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeBodyScale } from '../views/display-scale';
@@ -176,6 +177,8 @@ function drawRed(g: Phaser.GameObjects.Graphics, b: Bar, h: Hero, highContrast: 
 interface HudCtx {
   readonly view: RenderView;
   readonly lines: string[][];
+  /** Per team: whether the sim refused a tag at the last draw (the pill is then unlit even when its cooldown is full). */
+  readonly held: boolean[];
   readonly barFlash: [number, number];
   readonly flashRect: HudBox;
   readonly barPose: { on: boolean; rim: number; wash: number; color: number; width: number; glintX: number; glintW: number };
@@ -205,10 +208,14 @@ function drawTeamHud(g: Phaser.GameObjects.Graphics, texts: readonly Phaser.Game
     return h ? benchLabel(h) : '';
   });
   const line = [active ? activeLabel(active.sprite) : '', ...benchLines, tag.label];
-  drawTagPill(g, team, tag.fill, highContrast);
+  const held = tagHeld(view.arcade()?.swapBlock(team === 1 ? 1 : 0) ?? 0);
+  const relight = held !== c.held[team];
+  c.held[team] = held;
+  drawTagPill(g, team, tag.fill, highContrast, held);
   const prev = c.lines[team] ?? line;
   line.forEach((l, i) => {
-    if (prev[i] !== l) texts[team]?.[i]?.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), c.boost) : LINE_PX * c.boost).setColor(i === line.length - 1 && tag.fill >= 1 ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
+    const o = texts[team]?.[i];
+    if (o && (prev[i] !== l || (relight && i === line.length - 1))) setTextColor(o.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), c.boost) : LINE_PX * c.boost), i === line.length - 1 && tag.fill >= 1 && !held ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
   });
   c.lines[team] = line;
 }
@@ -303,7 +310,7 @@ export function mountTagView(
   /** Live entrance flashes: centre, height, team, start tick, KO. */
   /** The view tick each team's incoming-hero bar flash started (-FLASH_TICKS when none). */
   const ctx: HudCtx = {
-    view, boost, lines: [['', '', ''], ['', '', '']], barFlash: [-FLASH_TICKS, -FLASH_TICKS], flashRect: { x: 0, y: 0, w: 0, h: 0 },
+    view, boost, lines: [['', '', ''], ['', '', '']], held: [false, false], barFlash: [-FLASH_TICKS, -FLASH_TICKS], flashRect: { x: 0, y: 0, w: 0, h: 0 },
     barPose: { on: false, rim: 0, wash: 0, color: 0, width: 2, glintX: 0, glintW: 0 }, reduced: prefs().reduceMotion, highContrast: prefs().highContrast,
   };
   const flashes: Flash[] = [];
