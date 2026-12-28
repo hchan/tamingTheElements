@@ -32,8 +32,11 @@ export class FlowState {
   lastReplay: ReplayFile | undefined;
   /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
   readonly watching: ReplayFile[] = [];
-  /** A finished match whose save failed; the results screen offers a retry. */
-  unsaved: SaveV2 | undefined;
+  /**
+   * A finished match whose save failed; the results screen offers a retry. It applies the result to the save as it is
+   * then, not as it was at match end, so a retry keeps what was saved in between.
+   */
+  unsaved: ((latest: SaveV2) => SaveV2) | undefined;
   saveError = '';
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   objectivesChapter: number | undefined;

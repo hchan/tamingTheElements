@@ -1,6 +1,7 @@
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   BACKUP_KEY,
+  DAMAGED_KEY,
   SAVE_KEY,
   errorMessage,
   isRecord,
@@ -8,6 +9,8 @@ import {
   type SaveStore,
   type StorageAdapter,
 } from './save-store';
+import { notify } from './notices';
+import { repairNotice, repairSave } from './repair-save';
 
 /** globalThis.localStorage, or undefined when reading it throws (blocked storage, private mode). The one copy of this guard. */
 export function safeLocalStorage(): Storage | undefined {
@@ -54,7 +57,11 @@ function isLegacy(raw: unknown): boolean {
   return isRecord(raw) && !('schemaVersion' in raw);
 }
 
-export function createLocalSaveStore(storage: StorageAdapter, now: () => number): SaveStore {
+export function createLocalSaveStore(
+  storage: StorageAdapter,
+  now: () => number,
+  say: (message: string) => void = notify,
+): SaveStore {
   const write = (state: SaveV2): SaveV2 => {
     const stamped = { ...state, savedAt: now() };
     storage.setItem(SAVE_KEY, JSON.stringify(stamped));
@@ -82,18 +89,37 @@ export function createLocalSaveStore(storage: StorageAdapter, now: () => number)
     return migrate(parsed.value);
   };
 
+  /** There are no backups here, so an invalid stored save is repaired; what loses progress is set aside first. */
+  const recover = (text: string, failed: Result<SaveV2>): Result<SaveV2> => {
+    const parsed = parse(text);
+    const fixed = parsed.ok ? repairSave(parsed.value) : undefined;
+    if (!fixed) return failed;
+    let value = fixed.save;
+    try {
+      if (fixed.progressLost) storage.setItem(DAMAGED_KEY, text);
+      value = write(fixed.save);
+    } catch (e) {
+      console.warn('Could not write the repaired save', e); // the stored text stays as it was
+    }
+    const notice = repairNotice(fixed.reset);
+    if (notice) say(notice);
+    return { ok: true, value };
+  };
+
   return {
     load: () =>
       guarded(() => {
         const text = storage.getItem(SAVE_KEY);
-        const parsed = text === null ? undefined : parse(text);
-        if (text !== null && parsed?.ok && isLegacy(parsed.value)) return ingest(text, true);
-        return peek();
+        if (text === null) return peek();
+        const parsed = parse(text);
+        const r = parsed.ok && isLegacy(parsed.value) ? ingest(text, true) : peek();
+        return r.ok || r.error.kind !== 'invalid' ? r : recover(text, r);
       }),
     save: (state) => guarded(() => ({ ok: true, value: write(state) })),
     clear: () => {
       try {
         storage.removeItem(SAVE_KEY);
+        storage.removeItem(DAMAGED_KEY);
       } catch {
         // storage unavailable (SecurityError): nothing to clear
       }
