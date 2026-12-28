@@ -133,14 +133,18 @@ describe('a Bonus Stage the player left before it ended', () => {
     expect(golds()).toBe(1);
   });
 
-  it('Escape leaves for the menu and the stage waits; the abandoned one never finishes', async () => {
+  it('Escape pauses it; Quit to menu leaves and the stage waits; the abandoned one never finishes', async () => {
     const launch = await knockOut(2);
     vi.useFakeTimers();
     launch.onEnd?.(won);
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    expect(navigate).toHaveBeenCalledWith('main');
+    expect(navigate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(status()).toBe('Time 20 s, score 0, paused');
+    expect($('#pauseExit').getAttribute('href')).toBe('#main');
     const left = $('#bonusStage');
-    leave();
+    leave(); // what the router does when the link changes the address
+    expect(document.querySelector('#pauseOverlay')).toBeNull();
     vi.advanceTimersByTime(60_000);
     left.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
     expect(golds()).toBe(0);

@@ -202,6 +202,20 @@ describe('createPauseDialog (DOM)', () => {
     expect(onConcede).toHaveBeenCalledTimes(1);
   });
 
+  it('a double-click on Give up only asks; the next click gives up', () => {
+    const onConcede = vi.fn();
+    dialog = open({ onConcede });
+    const btn = document.getElementById(PAUSE_GIVE_UP_ID);
+    dialog.open();
+    const click = (detail: number): void => { btn?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })); };
+    click(1);
+    click(2);
+    expect(onConcede).not.toHaveBeenCalled();
+    expect(btn?.textContent).toBe('Really give up?');
+    click(1);
+    expect(onConcede).toHaveBeenCalledTimes(1);
+  });
+
   it('Give up disarms when the dialog closes and reopens', () => {
     const onConcede = vi.fn();
     dialog = open({ onConcede });

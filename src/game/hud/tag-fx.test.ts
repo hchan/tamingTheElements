@@ -46,9 +46,9 @@ describe('tag view rules: words', () => {
   it('calls TAG! for a tag and the name for a KO entrance; live lines per side and kind', () => {
     expect(callText('pax', false)).toBe('TAG!');
     expect(callText('pax', true)).toBe('PAX IN!');
-    expect(tagLine(0, 'sindarosa', 'pax', false)).toEqual({ key: 'tag0', text: 'Tag! Pax is in, Sindarosa rests.', important: false });
-    expect(tagLine(1, 'fiara', 'lavax', false)).toEqual({ key: 'tag1', text: 'The enemy tagged in Lavax.', important: false });
-    expect(tagLine(0, 'sindarosa', 'pax', true)).toEqual({ key: 'koIn0', text: 'Sindarosa is down. Pax steps in.', important: false });
+    expect(tagLine(0, 'sindarosa', 'pax', false)).toEqual({ key: 'tag0', text: 'Tag! Pax is in, Sindarosa rests.', important: false, keep: true });
+    expect(tagLine(1, 'fiara', 'lavax', false)).toEqual({ key: 'tag1', text: 'The enemy tagged in Lavax.', important: false, keep: true });
+    expect(tagLine(0, 'sindarosa', 'pax', true)).toEqual({ key: 'koIn0', text: 'Sindarosa is down. Pax steps in.', important: false, keep: true });
     expect(tagLine(1, 'fiara', 'lavax', true).text).toBe('Enemy Fiara is down. Lavax steps in.');
   });
 });

@@ -17,6 +17,7 @@ import { onSceneEnd } from '../views/scene-end';
 import { onWithdrawn } from '../net/withdrawn';
 import { eventsFor, localSideOf, localTwoOf, pairFor } from '../platform/local-side';
 import { HUD_INK_CSS } from './hud-math';
+import { setTextColor } from './text-color';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
 import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
@@ -168,7 +169,7 @@ function drawCards(c: Ctx, on: boolean, tick: number): void {
     // The slide runs inward from the resting place (qa-r15, HF2-4: never nearer the edge than CARD_MARGIN).
     const edge = team === 0 ? CARD_MARGIN + cardState.offset : LOGICAL_WIDTH - CARD_MARGIN - cardState.offset;
     const shown = cardState.alpha > 0 && cardNames[team] !== '';
-    t.setColor(c.cardColors[team]).setPosition(edge, CARD_Y).setAlpha(cardState.alpha).setVisible(shown);
+    setTextColor(t, c.cardColors[team]).setPosition(edge, CARD_Y).setAlpha(cardState.alpha).setVisible(shown);
     if (shown) drawCardBand(c, parts, team, t, edge);
     else if (c.cardBandKeys[team] !== '') {
       c.cardBandKeys[team] = '';
@@ -217,8 +218,8 @@ function styleBanner(c: Ctx, on: boolean, parts: RoundParts, size: number): void
     parts.main.setFontSize(MAIN_PX * size).setStroke(HUD_INK_CSS, size > 1 ? 12 : 10);
   }
   if (on) {
-    parts.main.setColor(bannerColorFor(banner.main, banner.hc));
-    parts.sub.setColor(banner.hc ? '#ffffff' : BANNER_BONE);
+    setTextColor(parts.main, bannerColorFor(banner.main, banner.hc));
+    setTextColor(parts.sub, banner.hc ? '#ffffff' : BANNER_BONE);
   }
 }
 
@@ -315,7 +316,7 @@ export function mountRoundView(
   // The defence and weather views (WP-arcade-defence-view, WP-arcade-weather-view) come with the round HUD, each in its
   // own chunk (vite.config.ts), so the Arena pays only for one more argument.
   const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters), fighters);
-  const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs));
+  const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs, (end, more) => { announcer.sayRound(end, more); }));
   const side = localSideOf(arena);
   // The round's words are told from the local side (0 is "you"); the pips and cards stay screen positions.
   const fromSide = (ar: RenderArcade) =>
@@ -326,7 +327,7 @@ export function mountRoundView(
       Object.assign(banner, { main, sub, from, until, reduced: prefs().reduceMotion, hc: prefs().highContrast });
     },
     say,
-  }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena));
+  }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena), results.result.confirms);
   const a = view.arcade();
   if (a) announcer.sync(fromSide(a), view.tick);
   const offWithdrawn = onWithdrawn(arena, (gone) => {

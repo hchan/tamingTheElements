@@ -240,8 +240,8 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       mountBattleSound(arena, v);
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
-    // Give up: a loss for Player 1 with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
-    onConcede: () => { o.onResult({ outcome: 'lose', pick, ...team() }); },
+    // Give up: a loss for the player who gives up with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
+    onConcede: (side) => { o.onResult({ outcome: side === 1 ? 'win' : 'lose', pick, ...team() }); },
     onEnd: (end) => {
       const replay = recorder?.finish();
       if (replay) void o.replays.add(replay).catch(() => undefined);

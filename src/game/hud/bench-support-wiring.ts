@@ -4,7 +4,7 @@
  * bench chips are drawn in: benched or knocked-out characters of a team in `forEachCharacter` order).
  * No Phaser, no DOM, no sim state writes.
  */
-import { EntityFlag, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import type { BenchSupportFeed } from './bench-support-feed';
 import { simEventsToBenchSupport, type BenchSlotResolver } from './bench-support-sim-events';
 
@@ -36,6 +36,7 @@ export function feedBenchSupport(feed: BenchSupportFeed | undefined, view: Chara
  * Feeds bench support events resolved against the bench order from BEFORE the tick step. A heal or cleanse that lands in
  * the same tick as a tag swap names the hero that was benched when it happened; the view read after the step would
  * already show the swapped order. The bench order after this tick becomes the resolver of the next one.
+ * A new round forgets the markers still on the chips.
  */
 export class BenchSupportStep {
   private before: BenchSlotResolver | undefined;
@@ -43,6 +44,7 @@ export class BenchSupportStep {
   feed(feed: BenchSupportFeed | undefined, view: CharacterWalk | undefined, events: readonly SimEvent[]): void {
     if (!feed || !view) { this.before = undefined; return; }
     const after = benchSlotResolver(view);
+    if (events.some((e) => e.kind === SimEventKind.roundStarted)) feed.clear();
     if (events.length > 0) feed.push(simEventsToBenchSupport(events, this.before ?? after));
     this.before = after;
   }
