@@ -2,12 +2,19 @@
 import type { CharacterId } from '@core/index';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
+import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
+import { practicePointerWanted } from '../platform/practice-pointer';
 import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
-import { ARCADE_RACES } from './arcade-pick';
+import { survivalBest } from '../platform/survival-best';
 import { loadRewards } from './bonus-stage-store';
+import { arcadeLaunch } from './arcade-setup';
+import { ARCADE_RACES, DEFAULT_PICK } from './arcade-pick';
 import { FIRST_RUN_KEY } from './first-run-hint';
+import { touchButtons } from './touch-controls';
+import { launchArena } from './tour-arena';
 import { tourScreen } from './tour';
+import { ladderSeason } from './tour-challenges';
 import { TOUR_CONTINUES, TOUR_STAGES, serializeRun, startRun, type TourRun } from './tour-model';
 import { TOUR_KEY, loadRun } from './tour-store';
 
@@ -30,6 +37,8 @@ const team: CharacterId[] = ARCADE_RACES.slice(0, 3);
 const data = new Map<string, string>();
 const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) };
 const rigs: Array<{ unmount: () => void }> = [];
+const NOW = Date.UTC(2026, 11, 28, 12);
+let now = NOW;
 
 /** A fresh page load over the same storage. */
 function load(): void {
@@ -37,7 +46,7 @@ function load(): void {
   document.body.replaceChildren();
   const host = document.createElement('div');
   document.body.append(host);
-  const screen = tourScreen({ flags: { ...DEFAULT_UI_FLAGS }, navigate: vi.fn(), storage, randomSeed: () => 1 });
+  const screen = tourScreen({ flags: { ...DEFAULT_UI_FLAGS }, navigate: vi.fn(), storage, randomSeed: () => 1, now: () => now });
   screen.mount(host);
   rigs.push(screen);
 }
@@ -76,6 +85,7 @@ beforeEach(() => {
   localStorage.clear();
   data.clear();
   h.launches.length = 0;
+  now = NOW;
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (q: string) => ({ matches: false, media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
   );
@@ -156,5 +166,104 @@ describe('leaving on a result screen', () => {
     expect(loadRewards(storage)).toEqual({ gold: 1, silver: 0, bronze: 0 });
     $('#tourResumeRun').click();
     expect($('h1').textContent).toBe('Stage 4 of 9');
+  });
+});
+
+/** A Challenges fight (Daily, Survival, Ladder), opened from the resume card of a saved tour. */
+async function challenge(id: '#tourDaily' | '#tourSurvival' | '#tourLadder'): Promise<ArenaLaunch> {
+  openChallenges();
+  return next(() => { $(id).click(); });
+}
+/** The launch that `act` brings up. */
+async function next(act: () => void): Promise<ArenaLaunch> {
+  const before = h.launches.length;
+  act();
+  await vi.waitFor(() => { expect(h.launches.length).toBe(before + 1); });
+  return h.launches[before] as ArenaLaunch;
+}
+function openChallenges(): void {
+  put();
+  load();
+  $('#tourChallenges').click();
+}
+const resultLine = (): string | undefined => document.querySelector('.dailyResultLine')?.textContent ?? undefined;
+const resultNote = (): string | undefined => document.querySelector('.dailyResultNote')?.textContent ?? undefined;
+const season = ladderSeason('2026-12-28');
+
+describe('leaving a Challenges fight between the knockout and the result screen', () => {
+  it.each([[0, 'Victory'], [1, 'Defeat']] as const)('Daily Challenge: the day keeps the result (winner %i)', async (winner, word) => {
+    const fight = await challenge('#tourDaily');
+    now = NOW + 10_000;
+    knockout(fight, winner);
+    openChallenges();
+    resultBeatOver(fight, winner);
+    expect($('#tourChallengesCard').textContent).toContain(`${word} in 10s`);
+  });
+
+  it.each([[0, 4], [1, 2]] as const)('Ladder: the rung moves, so a lost rung is not replayed (winner %i)', async (winner, rung) => {
+    recordClimbRung(season, 3);
+    const fight = await challenge('#tourLadder');
+    knockout(fight, winner);
+    openChallenges();
+    resultBeatOver(fight, winner);
+    expect(climbRung(season)).toBe(rung);
+    expect($('#tourChallengesCard').textContent).toContain(`Rung ${String(rung)} of 20`);
+  });
+
+  it('Survival: the streak keeps the round just won', async () => {
+    const fight = await challenge('#tourSurvival');
+    expect(fight.onRestart).toBeUndefined();
+    knockout(fight, 0);
+    openChallenges();
+    resultBeatOver(fight, 0);
+    expect(survivalBest()).toBe(1);
+    expect($('#tourChallengesCard').textContent).toContain('Best: 1 win');
+  });
+});
+
+describe('a Challenges fight watched to its result card', () => {
+  it('Daily Challenge: the time is that of the knockout, stored once', async () => {
+    const fight = await challenge('#tourDaily');
+    now = NOW + 10_000;
+    knockout(fight, 0);
+    now = NOW + 11_600;
+    resultBeatOver(fight, 0);
+    expect(resultLine()).toContain('Victory in 10s');
+    expect(resultNote()).toBeUndefined();
+  });
+
+  it.each([[0, 4, 'Up a rung!'], [1, 2, 'Down a rung.']] as const)('Ladder: one rung only, and the card says so (winner %i)', async (winner, rung, said) => {
+    recordClimbRung(season, 3);
+    const fight = await challenge('#tourLadder');
+    knockout(fight, winner);
+    resultBeatOver(fight, winner);
+    expect(climbRung(season)).toBe(rung);
+    expect(resultNote()).toBe(said);
+  });
+
+  it('Survival: a first run still ends on "New best!" although each round is stored at its knockout', async () => {
+    const first = await challenge('#tourSurvival');
+    knockout(first, 0);
+    const second = await next(() => { resultBeatOver(first, 0); });
+    knockout(second, 1);
+    resultBeatOver(second, 1);
+    expect(resultLine()).toBe('Survival: 1 win');
+    expect(resultNote()).toBe('New best!');
+    expect(survivalBest()).toBe(1);
+  });
+});
+
+describe('the knockout and the result screen agree', () => {
+  it.each([[0, 'win'], [1, 'lose'], [-1, 'draw']] as const)('winner %i is a %s for both, so a result stored early is the one shown', (winner, outcome) => {
+    const decided = vi.fn();
+    const onResult = vi.fn();
+    const launch = launchArena({ arcadeLaunch, pick: DEFAULT_PICK, seed: 1, rush: false, cc: false, buttons: touchButtons(1, [false]), onDecided: decided, onResult });
+    const end = { winner, activeSlot: 0, capturedIndices: [] };
+    launch.onDecided?.(end);
+    // A won fight ends the main menu's pointer for new players already here.
+    expect(practicePointerWanted()).toBe(winner !== 0);
+    launch.onEnd?.(end);
+    expect(decided).toHaveBeenCalledExactlyOnceWith(outcome);
+    expect(onResult.mock.calls).toMatchObject([[{ outcome }]]);
   });
 });

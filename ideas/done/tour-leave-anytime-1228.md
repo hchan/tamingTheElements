@@ -7,7 +7,7 @@ sim: no
 class: bug
 ---
 
-# A World Tour fight won at the knockout is kept even if the player leaves before the result screen
+# World Tour wins and Daily Challenge, Ladder and Survival results are kept even if the player leaves before the result screen
 
 ## Goal
 
@@ -19,6 +19,8 @@ reloading after the last stop, including a save still in flight. Fix only faults
 
 - `src/game/app/tour.ts`
 - `src/game/app/tour-arena.ts`
+- `src/game/app/tour-challenges.ts`
+- `src/game/app/arcade-survival.ts`
 - `src/game/scenes/Arena.ts`
 - `src/game/scenes/launch.ts`
 - `src/game/app/tour-leave.dom.test.ts`
@@ -28,6 +30,7 @@ reloading after the last stop, including a save still in flight. Fix only faults
 ## Progress
 
 - DONE slice: every moment tried; one fault, at the knockout, reproduced with tests and fixed.
+- DONE slice: the same fault in Daily Challenge, Ladder and Survival reproduced with tests and fixed.
 
 ## Outcome
 
@@ -54,8 +57,25 @@ Left as they are:
 
 - Leaving during a Bonus Stage, or in the beat after a third or sixth win, keeps the won stage and skips the Bonus Stage: its medal
   is given only when it ends.
-- Daily Challenge, Ladder and Survival (the Challenges card) still store their result when the card returns, so the same 1.6 s beat
-  can drop one of their results. Read from code, not tried.
+
+### Challenges (Daily Challenge, Ladder, Survival)
+
+All three lost a result in the same beat (tests failed before the fix). Each is now stored at the knockout, once; the card
+that follows says what it said before. The Daily time is taken at the knockout.
+
+| Mode | Win | Defeat (a draw counts as one, as before) |
+|---|---|---|
+| Daily Challenge | Day's result stored | Stored too: the card would have shown it, and any win or longer defeat replaces it |
+| Ladder | Rung up | Rung down: "a loss drops you one", so reloading must not replay the rung |
+| Survival | Streak counts the round | Nothing to add: the streak is already stored, and the run lives only in the page, so a reload ends it |
+
+- "New best!" in Survival: the best from before the run is pinned when a round starts, not read after the round is stored.
+- Restart: these fights have no Restart button, and the pause menu does not open after the knockout. Give up ends the fight
+  without a knockout beat and stores once, with the card.
+- Back in the beat: the screen is gone, and its late knockout or result stores nothing more.
+- The knockout and the result card take win, defeat or draw from the same match end (tested for all three).
+- A won fight also ends the main menu's pointer for new players at the knockout.
+- Leaving a Ladder or Daily fight before the knockout still costs nothing, as before.
 
 Unproven: no browser run, so no real reload or tab close. "Save still in flight" is a second screen in the same page, and a store
 whose load or save never finishes; no browser cut off an IndexedDB write. Two tabs are out of scope.
