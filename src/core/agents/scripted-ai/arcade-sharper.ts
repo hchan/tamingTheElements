@@ -13,7 +13,7 @@ import {
   ARCADE_AI_CLINCH_STRIKE_ON, ARCADE_AI_FIRST_MOVE_ON, ARCADE_AI_LINE_STEP_ON, ARCADE_AI_SHOT_REACH_ON, ARCADE_AI_SHOT_SLACK_PX,
   ARCADE_AI_STRIKE_REACH_ON, ARCADE_AI_STRIKE_SLACK_PX, ARCADE_AI_WALL_NEAR_PX,
 } from './arcade-ai-knobs';
-import { alignStep, ARCADE_AI_STALE_TICKS, ATTACK, avoidChord, boxesOverlap, diagonalLine, MOVE, slotReady, stepOf, sweptHits } from './arcade-steer';
+import { alignStep, ARCADE_AI_STALE_TICKS, ATTACK, avoidChord, boxesOverlap, diagonalLine, MOVE, rockOnLine, slotReady, stepOf, sweptHits } from './arcade-steer';
 
 /**
  * Four of the five rules of idea computer-uses-every-move-1228 (the fifth, `firstMove`, is arcade-first-move.ts): the computer strikes
@@ -182,7 +182,8 @@ export function closeForShot(level: ArcadeAiLevel, hpChangeAt: number, view: Obs
 
 /**
  * Normal and Hard: a ranged hero in a lone fight that the zoning (`zone`) leaves with no step and no attack, off the foe's row, column and
- * diagonal, steps across onto the nearer line, unless a rock is in the way.
+ * diagonal, steps across onto the nearer line, unless a rock is in the way of the step or lies between the foe and the spot the walk
+ * ends on: `slide` drops every shot along such a line (`rockOnLine`), so the hero would only stand there with its moves ready.
  */
 export function lineStep(level: ArcadeAiLevel, hpChangeAt: number, view: ObservationView, a: ArcadeView, cmd: Command): Command {
   const self = view.self;
@@ -191,5 +192,9 @@ export function lineStep(level: ArcadeAiLevel, hpChangeAt: number, view: Observa
   if ((cmd & (BUSY | MOVE | ATTACK)) !== 0 || !acting(view, a, hpChangeAt) || diagonalLine(self, opp) !== 0) return cmd;
   const out = alignStep(self, opp, cmd);
   const [sx, sy] = stepOf(out & MOVE);
-  return a.rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, sx, sy)) ? cmd : out;
+  if (a.rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, sx, sy))) return cmd;
+  // The walk ends once the offset is half the foe's size (`alignStep`).
+  const x = self.x + Math.sign(sx) * (Math.abs(offX(self, opp)) - opp.w / 2);
+  const y = self.y + Math.sign(sy) * (Math.abs(offY(self, opp)) - opp.h / 2);
+  return rockOnLine({ ...self, x, y }, opp, a.rocks) === undefined ? out : cmd;
 }

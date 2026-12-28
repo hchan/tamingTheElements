@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { arcadePlayfield } from '../../data/arcade';
+import { MAGIC_ENABLED } from '../../data/arcade-magic';
+import { getCharacter } from '../../data/characters';
+import { characterId } from '../../data/ids';
+import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { Cmd, type Command } from '../../sim/commands';
-import type { ArcadeView, FighterView, ObservationView } from '../agent';
+import { SimEventKind } from '../../sim/events';
+import { createMatch } from '../../sim/match';
+import { step } from '../../sim/step';
+import { SIM_VERSION } from '../../version';
+import { collectCommands, type ArcadeView, type FighterView, type ObservationView } from '../agent';
 import { ArcadeTactics } from './arcade';
 import { ZONER, type ArcadeAiLevel } from './arcade-ai';
 import { AI_EASY, AI_HARD, AI_NORMAL, ARCADE_AI_FIRST_EASY_TICKS } from './arcade-ai-knobs';
 import { overrideSharperFixes, sharperFixes, SHARPER_DEFAULTS, shotLands, slotDef, strikeLands, type SharperFixes } from './arcade-sharper';
 import { ATTACK, MOVE } from './arcade-steer';
 import { fighter, shotIn, view } from './arcade-test-kit';
+import { ScriptedAI, scriptedProfileFor } from './index';
 
 // Idea computer-uses-every-move-1228: five rules, all live since SIM_VERSION 189. Each case shows the fault with every rule off and none with the rule on.
 const OFF: SharperFixes = { clinchStrike: false, firstMove: false, strikeReach: false, shotReach: false, lineStep: false };
@@ -170,6 +179,31 @@ describe('lineStep', () => {
     const rocks: ArcadeView['rocks'] = [{ x: 300, y: 381, w: 80, h: 80 }];
     expect(send(AI_EASY, { lineStep: true }, at())).toBe(send(AI_EASY, {}, at()));
     for (const more of [{ partnerPm: 1000 }, { rocks }]) expect(send(AI_NORMAL, { lineStep: true }, at(more))).toBe(send(AI_NORMAL, {}, at(more)));
+  });
+
+  it('not onto a line a rock cuts: the shots along it are dropped, so the hero would only stand there', () => {
+    const cut: ArcadeView['rocks'] = [{ x: 600, y: 440, w: 120, h: 120 }];
+    const aside: ArcadeView['rocks'] = [{ x: 600, y: 200, w: 120, h: 120 }];
+    expect(send(AI_NORMAL, { lineStep: true }, at({ rocks: cut }))).toBe(send(AI_NORMAL, {}, at({ rocks: cut })));
+    expect(send(AI_NORMAL, { lineStep: true }, at({ rocks: aside }))).toBe(Cmd.down);
+  });
+
+  it('Hyalia still hits a standing foe with a rock on its row (Normal, seed 1: 0 hits in 50 s before the rock test, 8 without the rule)', () => {
+    const hits = (on: Partial<SharperFixes>): number => {
+      const [foe, hero] = [characterId('fiara'), characterId('hyalia')];
+      const w = createMatch({
+        simVersion: SIM_VERSION, seed: 1, chapter: 1, difficulty: 1,
+        flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: MAGIC_ENABLED, withOverTime: true, withWeather: true },
+        p1: [{ character: foe, xp: 0 }], p2: [{ character: hero, xp: 0 }],
+      });
+      const ai = new ScriptedAI(scriptedProfileFor(getCharacter(hero), getCharacter(foe)), { id: 'p2', level: AI_NORMAL, sharper: { ...ON, ...on } });
+      let n = 0;
+      for (let t = 0; t < 2500; t++) for (const e of step(w, collectCommands(w, [undefined, ai]))) if (e.kind === SimEventKind.damage && e.attacker === 1) n++;
+      return n;
+    };
+    const without = hits({ lineStep: false });
+    expect(without).toBeGreaterThan(0);
+    expect(hits({})).toBeGreaterThanOrEqual(without);
   });
 });
 

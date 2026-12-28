@@ -104,7 +104,19 @@ Not proven: balance, play against a human, how it looks in the game. The distanc
 - DONE slice: all five constants are true, SIM_VERSION 189, goldens and the Hard stream hash re-recorded, `docs/REPO-MAP.md` names the two new files. Goldens that changed in more than the version: arcade-1v1, arcade-roster24-b2, arcade-roster24-b3.
 - OPEN slice: balance run in 1v1 and 2v2 against main before the switch, then `pnpm balance:record` with the reason in the commit (the baselines are not re-recorded yet), and a look at a Hard melee fight in the real game.
 
-Known limit of `lineStep`: it does not look for a rock between the hero and the foe, so a hero can step onto a blocked line (Hyalia, Normal, seed 1, standing player: 0 hits in 50 s, 8 without the rule). Over 480 fights against a standing player it still raises hits by 2.3% on Normal and 4.2% on Hard, with as many near-hitless fights as without it (4 each).
+Rocks and `lineStep` (fixed, still SIM_VERSION 189): the first version walked a hero onto a line a rock cuts. There every shot is dropped (`slide`, `rockOnLine`), so Hyalia (Normal, seed 1, standing player) stood with both moves ready, cast its weather 386 ticks later than without the rule (that cast is what clears the rocks) and landed 0 hits in 50 s instead of 8. Now the step is not taken when a rock lies between the foe and the spot the walk ends on, and the fight is back to 8 hits.
+
+Fights against a standing Fiara, 24 heroes, 10 seeds each, 50 s, 240 fights per level. Off is the other four rules without `lineStep`:
+
+| level | hits off / first version / fixed | fights with 0 hits off / first version / fixed |
+| --- | --- | --- |
+| Easy | 10234 / 10234 / 10234 | 1 / 1 / 1 |
+| Normal | 12587 / 12882 / 12897 | 0 / 1 / 0 |
+| Hard | 12665 / 13196 / 13099 | 1 / 0 / 1 |
+
+Known limit: the same fight on Hard (Hyalia, seed 1) still ends with 0 hits, as it does without the rule (the first version landed 20 there). Behind a rock the older rules do not get to a clear line in time; that is not a `lineStep` fault.
+
+Known limit: Cyclonius on Normal lands fewer hits with the rule (275 off, 226 with it, 10 fights, none without a hit). The rock test does not change that, so it has another cause, not looked into.
 
 ## Outcome
 
