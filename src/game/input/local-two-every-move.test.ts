@@ -222,16 +222,15 @@ describe('local two-player: each move from Player 1 keys, Player 2 keys and Play
   it('Snag (Player 1 has a key for it, Player 2 throws it with the Snag attack) and Cleanse gets out of it', () => {
     const snags: Presses = of('KeyC', 'KeyU', 0);
     const cleanses = of('Equal', 'Quote', 8);
-    for (const [i, [who, team, how]] of each(snags).entries()) {
+    for (const [who, team, how] of each(snags)) {
       const f = fight('treenoc', 1, 150);
       hold(f, team, how, 5);
       f.go(30);
       expect(f.events.some((e) => e.kind === SimEventKind.snag), who).toBe(true);
       const victim = other(team);
-      // The victim of the snag answers with their own Cleanse: the player in the same column for the other side.
-      const answer = i === 0 ? (cleanses[1]) : cleanses[0];
-      hold(f, victim, answer, 5);
-      expect(caused(f, SimEventKind.cleanse, victim).length, `${who}, then Cleanse`).toBeGreaterThan(0);
+      // The snagged side answers with its own keys (team 0: Player 1's, team 1: Player 2's).
+      hold(f, victim, cleanses[victim], 5);
+      expect(caused(f, SimEventKind.cleanse, victim).map((e) => e['cleared']), `${who}, then Cleanse`).toEqual([1]);
     }
   });
 
@@ -240,7 +239,7 @@ describe('local two-player: each move from Player 1 keys, Player 2 keys and Play
     hold(f, 0, { keys: ['KeyC'] }, 5);
     f.go(30);
     hold(f, 1, { buttons: [8] }, 5);
-    expect(caused(f, SimEventKind.cleanse, 1).length).toBeGreaterThan(0);
+    expect(caused(f, SimEventKind.cleanse, 1).map((e) => e['cleared'])).toEqual([1]);
   });
 
   it.each([
