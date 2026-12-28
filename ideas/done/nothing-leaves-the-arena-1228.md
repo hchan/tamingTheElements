@@ -23,7 +23,7 @@ SIM_VERSION 190, Arcade only. Fixed, each with a test seen failing on the old co
 
 Still open: the full-entity-table ring cast books its cooldown (not reachable in play; `it.fails` in
 `src/core/sim/arena-limits.test.ts`). Balance baselines were not re-recorded; team fights change (old knockback at tag-in
-was common), 1v1 is untouched by the arena fixes; the sky-under-called-weather fix does change ordinary 1v1 and team fights.
+was common), 1v1 is almost untouched by the arena fixes (2 of 192 matches differ in the review); the sky-under-called-weather fix does change ordinary 1v1 and team fights.
 
 A stability hunt over the physical limits of the real fight rules: walls, corners, floor and ceiling with small and giant
 heroes, pushes and teleports, spawned things that must end, the full entity table, and no broken numbers in the state.
