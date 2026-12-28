@@ -38,4 +38,5 @@ result screen, change a setting and still have it after a reload. Fix faults a p
 - Second fault found and fixed (every browser): the hero panel asked for Ishimi's Circus of Slime and Pax's Adrenaline
   pictures in `img/fx/`, but both files are one folder up, so each showed only a letter mark. Test: `src/ui/screens/hero-panel.dom.test.ts` checks every
   hero's ability pictures against the shipped files; it failed before the fix.
+  Both pictures were seen in the real Versus picker on the PC (Chromium).
 - Unproven: real Safari (by default it may skip links on Tab, and the menu mixes buttons and links), a real Firefox with a GPU.
