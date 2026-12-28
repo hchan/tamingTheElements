@@ -4,7 +4,7 @@
  * choose the friend's hero.
  */
 import { createPinnedPad, firstPad, type PadSnapshot } from '../platform/input/pad-select';
-import { PAD_START, playerOneKeepsStart, startPadPick } from '../platform/input/pad-join';
+import { PAD_START, playerOneKeepsStart, playerOneStartPad, startPadPick } from '../platform/input/pad-join';
 
 /** What the join screen gives the watcher. */
 export interface JoinPadScreen {
@@ -99,7 +99,7 @@ export function watchJoinPads(screen: JoinPadScreen): () => void {
 
   const poll = (): void => {
     const pads = readPads();
-    const own = seatOne(pads);
+    const own = playerOneStartPad(pads, seatOne(pads));
     const kept = playerOneKeepsStart();
     const free = pads.filter((p) => !(kept && p.index === own?.index));
     const words = free.length === 0 ? '' : `, or Start on a ${kept ? 'second ' : ''}gamepad`;

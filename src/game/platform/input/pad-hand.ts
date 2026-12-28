@@ -1,7 +1,8 @@
 /**
  * The pad in Player 1's hands, for a computer that lists an idle device first (a spare pad, a wheel, a virtual pad): the one
  * `takeHand` was last given. With none, or once it is unplugged, the first connected pad stands in (`pad-select.ts`). It changes
- * only where one person plays: menus (`ui/pad-nav.ts`) and a one-player fight (`pad-join.ts`). No Phaser, no DOM.
+ * only where one person plays: menus (`ui/pad-nav.ts`) and a one-player fight (`pad-join.ts`), and there only on a button: a
+ * stick can drift. No Phaser, no DOM.
  */
 
 /** The part of the Gamepad API the mapping needs (`navigator.getGamepads()` entries satisfy it). */
@@ -23,18 +24,22 @@ let moves = 0;
 
 export const handIndex = (): number | undefined => hand;
 
-/** Counts the changes of hand, so a seat taken before one can be taken again. */
+/**
+ * Counts the takes of the hand, so a seat pinned before one is dealt again: also a take of the same pad, whose seat may have gone
+ * elsewhere while it was asleep.
+ */
 export const handMoves = (): number => moves;
 
-export function takeHand(pad: PadSnapshot): void {
-  if (pad.index === undefined || pad.index === hand) return;
+export function takeHand(pad: Pick<PadSnapshot, 'index'>): void {
+  if (pad.index === undefined) return;
   hand = pad.index;
   moves++;
 }
 
-/** Tests only. */
-export function resetHand(): void {
+/** No pad is known to be Player 1's: the first listed one stands in again. */
+export function dropHand(): void {
   hand = undefined;
+  moves++;
 }
 
 /** What is down on a pad: button numbers, and a negative number for each way the left stick is pushed. */
@@ -51,20 +56,27 @@ function inputs(pad: PadSnapshot): ReadonlySet<number> {
   return down;
 }
 
+export interface Press {
+  readonly pad: PadSnapshot;
+  /** A button (the d-pad is one), not only the stick. */
+  readonly button: boolean;
+}
+
 /**
  * The pads with a press that began since the last reading. What is down when a pad is first seen is not a press, so a device
  * whose stick rests off centre never counts.
  */
-export function createPressWatch(): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => PadSnapshot[] {
+export function createPressWatch(): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => Press[] {
   let was = new Map<number, ReadonlySet<number>>();
   return (pads) => {
     const now = new Map<number, ReadonlySet<number>>();
-    const fresh: PadSnapshot[] = [];
+    const fresh: Press[] = [];
     for (const p of Array.from(pads ?? [])) {
       if (p === null || p.connected === false || p.index === undefined) continue;
       const down = inputs(p);
       const before = was.get(p.index);
-      if (before && [...down].some((i) => !before.has(i))) fresh.push(p);
+      const began = before ? [...down].filter((i) => !before.has(i)) : [];
+      if (began.length > 0) fresh.push({ pad: p, button: began.some((i) => i >= 0) });
       now.set(p.index, down);
     }
     was = now;

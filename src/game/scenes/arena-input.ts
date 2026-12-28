@@ -109,7 +109,8 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     return p;
   }
   const key = (): void => {
-    if (n === 0) notePlayerOneKey();
+    // A pad given back was a friend's: unplugging it pauses nothing.
+    if (n === 0 && notePlayerOneKey()) held.clear();
     used('keys');
   };
   return { pad, names: { ...names, usedKey: key } };

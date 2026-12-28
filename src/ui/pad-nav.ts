@@ -3,7 +3,7 @@
  * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
  * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
  * until focus leaves the grid. Start is never read here.
- * The menus follow whichever pad is pressed, which then stays Player 1's (`platform/input/pad-hand.ts`).
+ * The menus follow whichever pad has a button pressed, which then stays Player 1's (`platform/input/pad-hand.ts`).
  */
 import { createPressWatch, takeHand } from '../game/platform/input/pad-hand';
 import { mayTakeOver } from '../game/platform/input/pad-join';
@@ -242,7 +242,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
     const pads = readPads();
     if (!pads) return false;
     const fresh = pressedPads(pads);
-    for (const p of fresh) if (!seatsFixed(doc) && mayTakeOver(p)) takeHand(p);
+    for (const p of fresh) if (p.button && !seatsFixed(doc) && mayTakeOver(p.pad)) takeHand(p.pad);
     const pad = menuPad(pads);
     if (!pad) {
       held = undefined;
@@ -250,7 +250,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
       return true;
     }
     // A pad just taken up: what is down on it is this press, and nothing the last pad held or armed carries over.
-    const takenUp = pad.index !== heldOn && fresh.some((p) => p.index === pad.index);
+    const takenUp = pad.index !== heldOn && fresh.some((p) => p.pad.index === pad.index);
     if (takenUp) forget();
     heldOn = pad.index;
     // Buttons already down at the first sight of a pad are not presses.

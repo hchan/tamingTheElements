@@ -20,6 +20,11 @@ export function nthPad(pads: ArrayLike<PadSnapshot | null> | null | undefined, n
   return live[n] ?? null;
 }
 
+/** The first connected pad as the browser lists them, whoever's hand it is in. */
+export function listedPad(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadSnapshot | null {
+  return connected(pads)[0] ?? null;
+}
+
 /** The pad each side of one fight or picker holds, by side number. Sides that share it never take each other's pad. */
 export type PadSeats = Map<number, { readonly index: number; readonly id: string | undefined }>;
 

@@ -12,6 +12,7 @@ import { DEFAULT_BINDINGS, setBindings } from '../platform/input/bindings';
 import { setPadOverrides } from '../platform/input/pad-bindings';
 import { claimPad } from '../platform/input/pad-owner';
 import { firstPad } from '../platform/input/pad-select';
+import { cameByPad, forgetJoinedPad } from '../platform/input/pad-join';
 import { resetPadUsed } from '../platform/input/pad-used';
 import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
@@ -118,11 +119,36 @@ function menuKey(): void {
 }
 const picking = (root: HTMLElement): boolean => root.textContent.includes('Pick your hero');
 
+/** A Player 1 key pressed and let go in the fight, then long enough for the keys to be idle. */
+function keyInFight(f: ReturnType<typeof fight>): void {
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyD', key: 'd' }));
+  f.keyboard.pollPad();
+  window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', key: 'd' }));
+  vi.advanceTimersByTime(1100);
+}
+/** Presses Start on a pad for one fight frame, the join screen's included, and lets go. */
+function startInFight(f: ReturnType<typeof fight>, pad: number): void {
+  hold(pad, START, true);
+  f.keyboard.pollPad();
+  frame();
+  hold(pad, START, false);
+  f.keyboard.pollPad();
+  frame();
+}
+const push = (n: number, x: number): void => {
+  const p = pads[n];
+  if (p) p.axes = [x, 0, 0, 0];
+};
+const unplugged = (index: number): void => {
+  window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: { index } }));
+};
+
 beforeEach(() => {
   vi.useFakeTimers();
   pads = [fakePad(0), fakePad(1)];
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
   resetPadUsed();
+  forgetJoinedPad();
   setPadOverrides({});
   setBindings(DEFAULT_BINDINGS);
 });
@@ -259,13 +285,11 @@ describe('a one-player fight with no friend to join', () => {
 });
 
 describe('a one-player fight a friend may join', () => {
-  it('a player who used only the mouse: the pressed pad becomes theirs and Start on it pauses', () => {
+  it('a player who used only the mouse: the pressed pad drives their hero', () => {
     const f = fight();
-    const root = join();
+    join();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
-    tapInFight(f, 1, START);
-    expect(f.toggles()).toBe(1);
-    expect(picking(root())).toBe(false);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 
   it('a player who worked the menus with the second pad keeps it; Start on the first is the friend\'s', () => {
@@ -338,5 +362,135 @@ describe('two players', () => {
     const f = fight('local2');
     expect(tapInFight(f, 1, A)).toEqual({ one: Cmd.primary, two: 0 });
     expect(tapInFight(f, 0, A)).toEqual({ one: 0, two: Cmd.primary });
+  });
+});
+
+describe('a seat taken by a press Player 1 did not make', () => {
+  it('a second pad bumped before their first press: their own pad takes the seat back', () => {
+    menus(MENU).press(0, DOWN);
+    const f = fight();
+    tapInFight(f, 1, A);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
+  });
+
+  it('a stick drifting on a second pad takes no seat in the fight', () => {
+    const f = fight();
+    push(1, -1);
+    f.keyboard.pollPad();
+    push(0, 1);
+    expect(sees(f.keyboard) & (Cmd.left | Cmd.right)).toBe(Cmd.right);
+  });
+
+  it('a stick drifting on a second pad takes no seat in the menus', () => {
+    const m = menus(MENU);
+    m.press(0, DOWN);
+    if (pads[1]) pads[1].axes = [0, 1, 0, 0];
+    m.press(0, 2);
+    m.press(0, 2);
+    expect(m.focused()).toBe('one');
+  });
+
+  it('a friend touches a pad before Player 1\'s first key: the key takes the seat back and their Start joins', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    keyInFight(f);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
+    unplugged(1);
+    startInFight(f, 1);
+    expect(f.toggles()).toBe(0);
+    expect(picking(root())).toBe(true);
+  });
+
+  it('a pad that slept and comes back under its old number is taken up again', () => {
+    menus(MENU).press(1, DOWN);
+    pads = [pads[0] ?? null, null];
+    const f = fight();
+    pads = [pads[0] ?? null, fakePad(1)];
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
+  });
+
+  it('the same with a friend to join: the pad known as Player 1\'s is taken up again', () => {
+    menus(MENU).press(1, DOWN);
+    pads = [pads[0] ?? null, null];
+    const f = fight();
+    join();
+    pads = [pads[0] ?? null, fakePad(1)];
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
+  });
+
+  it('a friend touches a pad and presses Start before Player 1 does anything: they join', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    startInFight(f, 1);
+    expect(f.toggles()).toBe(0);
+    expect(picking(root())).toBe(true);
+  });
+
+  it('under a join offer the first pad takes the seat back, and its Start pauses', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+    startInFight(f, 0);
+    expect(f.toggles()).toBe(1);
+    expect(picking(root())).toBe(false);
+  });
+
+  it('that friend picks a hero while Player 1 has the first pad; leaving the pick returns the seat', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    startInFight(f, 1);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+    expect(picking(root())).toBe(true);
+  });
+
+  it('a friend who joins with a lent pad leaves Player 1 marked as not on a pad', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    startInFight(f, 1);
+    root().querySelector('button')?.click();
+    expect([cameByPad(0), cameByPad(1)]).toEqual([false, true]);
+  });
+
+  it('a lent pad is forgotten with the offer: a key moves no seat in a two-player fight', () => {
+    const f = fight();
+    join();
+    tapInFight(f, 1, A);
+    teardown();
+    const two = fight('local2');
+    keyInFight(two);
+    const out = tapInFight(two, 1, A);
+    expect([out.one & Cmd.primary, out.two]).toEqual([Cmd.primary, 0]);
+  });
+
+  it('leaving that pick returns the seat to the pad', () => {
+    const f = fight();
+    const root = join();
+    tapInFight(f, 1, A);
+    startInFight(f, 1);
+    expect(picking(root())).toBe(true);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    expect(picking(root())).toBe(false);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
+  });
+});
+
+describe('a join offer and a second pad bumped in the menus', () => {
+  it('the first pad can still take the unused seat, and the pad the menus knew takes it back for good', () => {
+    const m = menus(MENU);
+    m.press(0, DOWN);
+    m.press(1, DOWN);
+    const f = fight();
+    join();
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+    expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(Cmd.primary);
+    expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(0);
   });
 });

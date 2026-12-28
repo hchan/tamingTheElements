@@ -12,12 +12,16 @@
  * A Player 1 who came by pad keeps it for the fight. What Player 1 plays with in a fight is what they first played it with,
  * and before that what they last used when the fight began.
  *
- * Which pad is Player 1's (`pad-hand.ts`): in a one-player fight the seated one keeps the seat once pressed in that fight, and
- * until then a press on another pad moves Player 1 there. While a join is offered that other pad may be the friend's, so it moves
- * only when no pad of Player 1's is known, they do not play by keyboard, and the press is not Start.
+ * Which pad is Player 1's (`pad-hand.ts`): in a one-player fight the seated one keeps the seat once used in that fight, and
+ * until then a button on another pad moves Player 1 there. That press may have been a bump, so a button on the pad that lost the
+ * seat takes it back for good. While a join is offered the other pad may be the friend's:
+ * - For a Player 1 not at the keys it moves only to the pad known as theirs or to the first listed one (the known one may have been
+ *   a bump in the menus); with none known, to any. A press of Start moves it only to the known one.
+ * - With none known the pad is only lent. Its Start stays the friend's, and a Player 1 key, the first pad's button or the friend's
+ *   pick takes the seat back.
  */
-import { createPressWatch, handIndex, takeHand } from './pad-hand';
-import { createPinnedPad, type PadSeats, type PadSnapshot } from './pad-select';
+import { createPressWatch, dropHand, handIndex, takeHand } from './pad-hand';
+import { createPinnedPad, listedPad, type PadSeats, type PadSnapshot } from './pad-select';
 import { lastDevice, noteDevice, padUsed, type Device } from './pad-used';
 
 export const PAD_START = 9;
@@ -37,6 +41,8 @@ let padDown = false;
 /** A keyboard Player 1 has moved to the pad. */
 let switched = false;
 let keyAt = -Infinity;
+/** The index of a pad a join offer let Player 1 move to without knowing it was theirs. */
+let lent: number | undefined;
 /** The pad a friend is picking a hero with. */
 let joiner: PadRef | undefined;
 /** The pad a friend joined with, until the hero picker or a keyboard join replaces it. */
@@ -49,12 +55,21 @@ export const playerOneUsesPad = (): boolean => playsWith() === 'pad';
 /** Whether Start on Player 1's own pad is theirs while a join is offered. */
 export const playerOneKeepsStart = (): boolean => playsWith() !== 'keys';
 
-export function notePlayerOneKey(): void {
+/** Whether the key took the seat back from a lent pad. */
+export function notePlayerOneKey(): boolean {
+  // Only under the offer: seats of the two-player fight that may follow never move.
+  const took = offering && lent !== undefined;
+  if (took) {
+    lent = undefined;
+    dropHand();
+    one = 'keys';
+  }
   one ??= 'keys';
   switched = false;
   presses = 0;
   keyAt = performance.now();
   noteDevice('keys');
+  return took;
 }
 
 /** Every reading of Player 1's pad: whether a button or stick is in use. */
@@ -71,29 +86,48 @@ export function notePlayerOnePad(inUse: boolean): void {
 /** Whether a fresh press on `pad` may move Player 1 to it. */
 export function mayTakeOver(pad: PadSnapshot): boolean {
   if (!offering) return true;
-  if (handIndex() !== undefined || playsWith() === 'keys') return false;
-  return pad.index !== joiner?.index && pad.buttons[PAD_START]?.pressed !== true;
+  if (playsWith() === 'keys' || pad.index === joiner?.index) return false;
+  if (handIndex() !== undefined) return pad.index === handIndex();
+  return pad.buttons[PAD_START]?.pressed !== true;
+}
+
+/** The first listed pad is Player 1's on a computer with nothing idle, so under a join offer an unused seat may still go to it. */
+function mayTakeAsListed(pad: PadSnapshot, listed: number | undefined): boolean {
+  if (pad.index !== listed || pad.index === joiner?.index) return false;
+  return playsWith() !== 'keys' && pad.buttons[PAD_START]?.pressed !== true;
 }
 
 /** Player 1's claim on a pad in a one-player fight: call on every reading of the pads, before `seat` (their pinned pad) is read. */
 export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> | null) => PadSnapshot | null): (pads: ArrayLike<PadSnapshot | null> | null) => void {
   const watch = createPressWatch();
   let kept = false;
+  /** The index of the pad whose seat another took in this fight and whose button takes it back. */
+  let displaced: number | undefined;
   return (pads) => {
     const fresh = watch(pads);
     if (fresh.length === 0) return;
     const mine = seat(pads);
-    const own = fresh.find((p) => p.index === mine?.index);
+    const back = fresh.find((p) => p.button && p.pad.index === displaced && p.pad.index !== joiner?.index);
+    if (back) {
+      displaced = lent = undefined;
+      takeHand(back.pad);
+      return;
+    }
+    const own = fresh.find((p) => p.pad.index === mine?.index);
     if (own) {
       kept = true;
       // Not a friend's pad that a keyboard Player 1's seat happens to hold.
-      if (!offering || playerOneKeepsStart()) takeHand(own);
+      if (own.button && (!offering || playerOneKeepsStart())) takeHand(own.pad);
       return;
     }
-    const other = kept ? undefined : fresh.find(mayTakeOver);
+    const listed = mine ? listedPad(pads)?.index : undefined;
+    const other = kept ? undefined : fresh.find((p) => p.button && (mayTakeOver(p.pad) || mayTakeAsListed(p.pad, listed)));
     if (!other) return;
     kept = true;
-    takeHand(other);
+    // The known pad taken up again under a join offer: whatever stood in for it is the friend's from now on.
+    displaced = offering && other.pad.index === handIndex() ? undefined : mine?.index;
+    if (offering && handIndex() === undefined) lent = other.pad.index;
+    takeHand(other.pad);
   };
 }
 
@@ -107,6 +141,7 @@ export function openPadJoin(newFight: boolean): () => void {
     padDown = false;
     switched = false;
     keyAt = -Infinity;
+    lent = undefined;
   }
   return () => {
     offering = false;
@@ -114,18 +149,28 @@ export function openPadJoin(newFight: boolean): () => void {
   };
 }
 
+/** The pad Player 1's Start is on: their seated one, or the first listed while the seat is only lent. */
+export function playerOneStartPad(pads: ArrayLike<PadSnapshot | null>, seated: PadSnapshot | null): PadSnapshot | null {
+  return lent === undefined ? seated : listedPad(pads);
+}
+
 export function startPadPick(pad: PadSnapshot): void {
   joiner = pad.index === undefined ? undefined : { index: pad.index, id: pad.id };
+  // A lent pad that joins was the friend's: Player 1 is back on the first one while it picks.
+  if (lent !== undefined && pad.index === lent) dropHand();
 }
 
 export function cancelPadPick(): void {
+  if (joiner && joiner.index === lent) takeHand(joiner);
   joiner = undefined;
 }
 
 /** The friend has a hero. Without a pad pick this was a keyboard join, and the pads keep their usual seats. */
 export function confirmPadJoin(): void {
-  joined = joiner ? { two: joiner, oneByPad: playerOneUsesPad() } : undefined;
+  // What a lent pad did was the friend's doing, not Player 1's.
+  joined = joiner ? { two: joiner, oneByPad: joiner.index !== lent && playerOneUsesPad() } : undefined;
   joiner = undefined;
+  lent = undefined;
 }
 
 export function forgetJoinedPad(): void {
@@ -150,7 +195,7 @@ export function startsOnPad(side: number): boolean {
  */
 export function playerOnePad(pad: PadSnapshot | null, keyHeld: boolean): PadSnapshot | null {
   if (!pad || (joiner && pad.index === joiner.index)) return null;
-  if (!offering || playerOneKeepsStart()) return pad;
+  if (!offering || (playerOneKeepsStart() && pad.index !== lent)) return pad;
   if (keyHeld || performance.now() - keyAt < KEY_BUSY_MS) return null;
   if (pad.buttons[PAD_START]?.pressed !== true) return pad;
   // Built field by field: a real Gamepad keeps these on its prototype, where a spread would drop them.
