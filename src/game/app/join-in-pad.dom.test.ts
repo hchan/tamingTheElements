@@ -10,7 +10,7 @@ import { resetPadUsed, notePadUsed } from '../platform/input/pad-used';
 import { setBindings, DEFAULT_BINDINGS } from '../platform/input/bindings';
 import { createPadNav, installPadNav } from '@ui/pad-nav';
 import { create as createPickerInput } from '@ui/screens/pick-input';
-import { setPadOverrides } from '../platform/input/pad-bindings';
+import { PAD_DEADZONE_DEFAULT, setPadDeadzone, setPadOverrides } from '../platform/input/pad-bindings';
 import { DEFAULT_PICK } from './arcade-pick';
 import { JOIN_IN_ID, mountJoinIn, type JoinInPlace } from './join-in-screen';
 
@@ -94,6 +94,7 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
   resetPadUsed();
   setPadOverrides({});
+  setPadDeadzone(PAD_DEADZONE_DEFAULT);
   setBindings(DEFAULT_BINDINGS);
 });
 afterEach(() => {
@@ -193,6 +194,23 @@ describe('joining by gamepad', () => {
     expect(s.root().textContent).toContain('Press to join in');
     tap(1, START);
     expect(s.root().textContent).toContain('Pick your hero');
+  });
+
+  it('a drift inside the Settings deadzone does not move the picker, and a full push does', () => {
+    pads = [fakePad(0), fakePad(1)];
+    notePadUsed();
+    const s = join();
+    tap(1, START);
+    const [one, two] = s.root().querySelectorAll('button');
+    expect(document.activeElement).toBe(one);
+    const axes = pads[1]?.axes ?? [];
+    setPadDeadzone(0.8);
+    axes[0] = 0.7;
+    frame();
+    expect(document.activeElement).toBe(one);
+    axes[0] = 1;
+    frame();
+    expect(document.activeElement).toBe(two);
   });
 
   it('a pad Player 1 has played with in this fight never joins: Start keeps pausing', () => {
