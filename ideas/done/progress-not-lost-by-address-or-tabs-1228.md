@@ -68,4 +68,18 @@ that save at about the same time drop one of the two results.
 - `src/game/platform/climb-record.ts`
 - `src/game/platform/daily-challenge-record.ts`
 - `ideas/done/whole-ladder-climb-1228.md`
+- `src/game/views/assist-stage.ts`
+- `src/game/views/assist-stage.test.ts`
+- `ideas/done/tags-and-assists-any-moment-1228.md`
+- `src/game/fx/gem-view.ts`
+- `src/game/fx/gem-view.test.ts`
+- `src/game/fx/gem-giant-ring-view.ts`
+- `src/game/fx/gem-giant-ring-view.test.ts`
+- `src/game/hud/status-icons.ts`
+- `src/game/hud/gem-buff-chip.test.ts`
+- `src/game/hud/action-bar-view.ts`
+- `src/game/hud/action-bar-view.test.ts`
+- `src/game/scenes/arena-feeds.ts`
+- `src/game/scenes/arena-feeds.test.ts`
+- `ideas/done/what-a-tagged-hero-leaves-1228.md`
 
