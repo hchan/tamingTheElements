@@ -247,7 +247,9 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   const short = oneLine || (typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW);
   // A short window gets one line (QA r31), not three, so little of the arena is covered. So do two players: their card stands above
   // both action bars, where three lines reach the heroes (tips-card-large-windows-1228).
-  if (short) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
+  // Two players read one card, and it names only the first player's controls.
+  const whose = oneLine ? 'Player 1: ' : '';
+  if (short) card.append(el('p', 'firstRunOne', `${whose}${pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)}`));
   else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
   if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
   const done = el('button', 'firstRunDone', 'Got it');

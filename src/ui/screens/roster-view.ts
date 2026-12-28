@@ -77,6 +77,8 @@ interface Ctx {
   moving: boolean;
   seeded: boolean;
   locked: boolean;
+  /** Who plays at the last draw (undefined before the first). */
+  local: boolean | undefined;
   readonly order: CharacterId[];
   readonly tiles: HTMLButtonElement[];
   readonly columns: () => number;
@@ -160,8 +162,17 @@ function stackProps(c: Ctx, s: SideIx): TeamStackProps {
   };
 }
 
+/** A Ready is given for one kind of fight: changing who plays takes both back (against the computer nobody readies). */
+function dropReadyOnModeChange(c: Ctx): void {
+  const local = isLocal(c);
+  if (c.local === local) return;
+  c.local = local;
+  for (const s of SIDES) c.teams[s].ready = false;
+}
+
 function refresh(c: Ctx): void {
   syncSizes(c);
+  dropReadyOnModeChange(c);
   if (!isLocal(c) && c.aim === 1 && model.allMine(c.teams[1])) c.aim = 0;
   for (const s of SIDES) c.stacks[s].update(stackProps(c, s));
   tagRows(c);
@@ -194,7 +205,8 @@ function lockFor(c: Ctx, s: SideIx, i: number): boolean {
   if (!id) return false;
   c.cursor[s] = i;
   c.focus = i;
-  return applied(c, s, model.lock(c.teams[s], id, !isLocal(c) && s === 1 ? "the computer's team" : 'your team'), id);
+  const whose = isLocal(c) ? `${sideName(c, s)}'s team` : s === 1 ? "the computer's team" : 'your team';
+  return applied(c, s, model.lock(c.teams[s], id, whose), id);
 }
 
 /** A tile click or Enter: fills the aimed team; after the computer's team is done the aim goes back to Player 1, announced. */
@@ -374,7 +386,7 @@ export function rosterView(o: RosterOptions): RosterView {
   // DOM order = screen order (stack 1, grid, panel, stack 2); the CSS grid areas place them.
   node.append(stacks[0].el, heroes.grid, panel.node, stacks[1].el, live);
   const c: Ctx = {
-    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false,
+    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false, local: undefined,
     order: heroes.order, tiles: heroes.tiles, columns: heroes.columns, stacks, panel, live, node,
   };
   bindInput(c);
