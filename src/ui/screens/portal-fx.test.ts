@@ -110,4 +110,25 @@ describe('portal-fx', () => {
     expect(fx.running).toBe(false);
     fx.dispose();
   });
+
+  it.each([30, 144, 240])('burns at the same pace on a %i Hz screen as at 60', (fps) => {
+    // Embers alive and random draws used after one second of frames, timestamps as the browser passes them.
+    const second = (hz: number): number[] => {
+      const target = fakeTarget();
+      const frames: ((timeMs?: number) => void)[] = [];
+      let drawn = 0;
+      const fx = createPortalFx({
+        canvas: fakeCanvas(),
+        target,
+        rng: () => { drawn++; return 0.5; },
+        reducedMotion: () => false,
+        requestFrame: (cb) => frames.push(cb),
+        cancelFrame: () => undefined,
+      });
+      target.fire('mouseenter');
+      for (let i = 0; i <= hz; i++) frames.shift()?.((i * 1000) / hz);
+      return [fx.emberCount, drawn];
+    };
+    expect(second(fps)).toEqual(second(60));
+  });
 });

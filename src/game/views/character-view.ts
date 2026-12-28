@@ -8,7 +8,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { localSideOf } from '../platform/local-side';
 import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import {
-  FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT,
+  BEAT_MS, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, MAX_BEATS_PER_FRAME,
   JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, lerp, liftToWhite, placeAura, placeFoeCue, placeGlow, placeShadow, shadowPose, tintStage, type MapSprite, type PlaceParts,
 } from './character-view-parts';
@@ -28,13 +28,16 @@ export class CharacterView {
   /** Element of the character shown (hit colour of its attacks). */
   element: Element = 'void';
   /**
-   * The view is the only owner of the tint: the flash counts rendered frames here instead of a wall-clock timer, so
-   * it cannot expire between two renders, the frozen tint cannot overwrite it, and it holds while the sim is paused.
+   * The view is the only owner of the tint: the flash counts 60 Hz beats of drawn frames here instead of a wall-clock timer, so
+   * it cannot expire between two renders, the frozen tint cannot overwrite it, it holds while the sim is paused and it lasts
+   * as long on a 240 Hz screen as on a 60 Hz one.
    */
   private flashLeft = 0;
   private flashTint = 0xffffff;
-  /** Rendered frames the flash holds before it starts to age (view-only hit-stop on heavy hits). */
+  /** Beats the flash holds before it starts to age (view-only hit-stop on heavy hits). */
   private holdLeft = 0;
+  /** Drawn time not yet counted as a beat, in beats. */
+  private beatDebt = 0;
   private tinted = false;
   /** The additive flash copy of the sprite, and the alpha it shows this frame (0 = off). It is synced to `image` just before render. */
   private wash: Phaser.GameObjects.Image | undefined;
@@ -77,7 +80,7 @@ export class CharacterView {
     this.pt = { scene, image: this.image, fit, foe: false, spriteName: '', shadowX: 0, shadowY: 0, shadowW: 0, shadowA: 0 };
   }
 
-  /** Starts the hit flash: additive wash, then `tint`; `holdFrames` (heavy hits) freezes it on the wash for a few frames. */
+  /** Starts the hit flash: additive wash, then `tint`; `holdFrames` (heavy hits) freezes it on the wash for a few beats. */
   flash(tint: number, holdFrames = 0): void {
     this.flashLeft = FLASH_FILL_FRAMES + FLASH_TINT_FRAMES;
     this.flashTint = tint;
@@ -102,6 +105,18 @@ export class CharacterView {
     this.recoilStrength = strength;
     this.recoilDir = dirX;
     this.ensureHook();
+  }
+
+  /**
+   * The 60 Hz beats this drawn frame covers, from its delta (one without a game clock). Capped, so a very slow frame still
+   * leaves the flash on screen for a few drawn frames.
+   */
+  private beats(): number {
+    const delta = (this.scene as { readonly game?: { readonly loop?: { readonly delta?: number } } }).game?.loop?.delta;
+    this.beatDebt += (delta ?? BEAT_MS) / BEAT_MS;
+    const n = Math.round(this.beatDebt);
+    this.beatDebt -= n;
+    return Math.min(MAX_BEATS_PER_FRAME, n);
   }
 
   /**
@@ -147,8 +162,9 @@ export class CharacterView {
     this.recoilDone = false;
     let x = lerp(c.px, c.x, pos);
     let y = lerp(c.py, c.y, pos);
+    const beats = live ? this.beats() : 0;
     if (tick < this.jitterUntil) {
-      if (live) this.jitterSign = -this.jitterSign;
+      if (beats > 0) this.jitterSign = -this.jitterSign;
       x += JITTER_PX * this.jitterSign;
       y -= JITTER_PX * this.jitterSign;
     }
@@ -175,9 +191,10 @@ export class CharacterView {
     if (this.fit) this.ensureHook();
     const stage = tintStage(this.flashLeft, frozenTint);
     this.washAlpha = Math.max(flashWashAlpha(this.flashLeft), ghost ? 0 : shimmerEndFlash(this.ghostEndAt < 0 ? -1 : tick - this.ghostEndAt));
-    if (live && this.flashLeft > 0) {
-      if (this.holdLeft > 0) this.holdLeft--;
-      else this.flashLeft--;
+    if (this.flashLeft > 0) {
+      const held = Math.min(this.holdLeft, beats);
+      this.holdLeft -= held;
+      this.flashLeft = Math.max(0, this.flashLeft - (beats - held));
     }
     // The flash is light added by a second copy of the sprite (see `syncWash`), never a tint on the sprite itself: the tint
     // shader divides by texel alpha, which on transparent texels gave hard-edged clipped cut-outs (QA r26).

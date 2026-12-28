@@ -20,7 +20,7 @@ export const clientBatchEvery = (relayBatch: number): number => Math.min(relayBa
 export const startInputDelay = (relayDelay: number): number => Math.min(relayDelay, ONLINE_MAX_START_INPUT_DELAY);
 
 /** Rollback-correction smoothing (view only). All three are estimates to tune by feel, not measurements. */
-/** Per-frame multiplier on the leftover correction offset (0.8 fades ~90% in 10 frames, about 170 ms at 60 fps). */
+/** Multiplier per 1/60 s on the leftover correction offset (0.8 fades ~90% in 10 frames, about 170 ms at 60 fps). */
 export const CORRECTION_DECAY = 0.8;
 /** Corrections smaller than this many px are not blended (normal one-tick motion is below it). */
 export const CORRECTION_MIN_PX = 3;

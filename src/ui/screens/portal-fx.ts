@@ -38,7 +38,8 @@ export interface PortalFxOptions {
   /** Cosmetic randomness; the UI layer may use Math.random. */
   rng?: () => number;
   reducedMotion?: () => boolean;
-  requestFrame?: (cb: () => void) => number;
+  /** `requestAnimationFrame`, which hands the callback the frame's time in ms; a frame without one counts as 1/60 s. */
+  requestFrame?: (cb: (timeMs?: number) => void) => number;
   cancelFrame?: (id: number) => void;
   maxEmbers?: number;
 }
@@ -52,6 +53,10 @@ export interface PortalFx {
 const START_EVENTS = ['mouseenter', 'focus'] as const;
 const STOP_EVENTS = ['mouseleave', 'blur'] as const;
 const TWO_PI = 6.283185307179586;
+/** The embers are tuned for a 60 Hz screen: one spawn and one move per this much time. */
+const STEP_MS = 1000 / 60;
+/** Longest gap between two frames that is still played out. */
+const MAX_GAP_MS = 100;
 
 /** Effective reduce-motion: the Settings choice if saved, else the OS reduce-motion setting (resolved in prefs.ts). */
 function prefersReducedMotion(): boolean {
@@ -109,7 +114,7 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
   const { canvas, target } = opts;
   const rng = opts.rng ?? Math.random;
   const reduced = opts.reducedMotion ?? prefersReducedMotion;
-  const request = opts.requestFrame ?? ((cb: () => void) => window.requestAnimationFrame(cb));
+  const request = opts.requestFrame ?? ((cb: (timeMs?: number) => void) => window.requestAnimationFrame(cb));
   const cancel =
     opts.cancelFrame ??
     ((id: number) => {
@@ -126,12 +131,28 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
     if (ctx) drawEmbers(ctx, canvas, embers);
   };
 
-  const tick = (): void => {
+  let lastMs: number | undefined;
+  let debt = 0;
+
+  /** How many 60 Hz steps the frame at `timeMs` covers. */
+  const stepsAt = (timeMs: number | undefined): number => {
+    const gap = timeMs === undefined || lastMs === undefined ? STEP_MS : Math.min(MAX_GAP_MS, timeMs - lastMs);
+    lastMs = timeMs;
+    debt += gap / STEP_MS;
+    const n = Math.round(debt);
+    debt -= n;
+    return n;
+  };
+
+  const tick = (timeMs?: number): void => {
     frame = null;
     if (!active || disposed) return;
-    if (embers.length < maxEmbers) embers.push(spawnEmber(canvas.width, canvas.height, rng));
-    stepEmbers(embers, rng);
-    draw();
+    const steps = stepsAt(timeMs);
+    for (let i = 0; i < steps; i++) {
+      if (embers.length < maxEmbers) embers.push(spawnEmber(canvas.width, canvas.height, rng));
+      stepEmbers(embers, rng);
+    }
+    if (steps > 0) draw();
     frame = request(tick);
   };
 
@@ -155,6 +176,8 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
   const stop = (): void => {
     active = false;
     stopLoop();
+    lastMs = undefined;
+    debt = 0;
     embers.length = 0;
     ctx?.clearRect(0, 0, canvas.width, canvas.height);
   };

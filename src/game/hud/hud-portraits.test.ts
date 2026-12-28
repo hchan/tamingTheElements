@@ -16,7 +16,8 @@ describe('ring tint consts', () => {
 
 interface FakeImage { visible: boolean; alpha: number; destroyed: boolean; depth?: number }
 
-function fakeScene(): { scene: never; images: FakeImage[]; texts: FakeImage[] } {
+function fakeScene(): { scene: never; images: FakeImage[]; texts: FakeImage[]; clock: { now: number } } {
+  const clock = { now: 0 };
   const images: FakeImage[] = [];
   const texts: FakeImage[] = [];
   const add = {
@@ -43,7 +44,7 @@ function fakeScene(): { scene: never; images: FakeImage[]; texts: FakeImage[] } 
       return t;
     },
   };
-  return { scene: { add } as never, images, texts };
+  return { scene: { add, time: clock } as never, images, texts, clock };
 }
 
 interface Call { m: string; args: unknown[] }
@@ -58,17 +59,18 @@ const hero = (over: Partial<HudCharacter> = {}): HudCharacter => ({ id: 0, sprit
 const bars = { drawBar: vi.fn(), drawTrail: vi.fn() };
 const readyView = { actionBar: () => ({ swapReadyTick: 0, tick: 10 }), arcade: () => undefined } as never;
 
-function make(): { p: HudPortraits; images: FakeImage[]; flags: ReturnType<typeof newHudFlags> } {
-  const { scene, images } = fakeScene();
+function make(): { p: HudPortraits; images: FakeImage[]; flags: ReturnType<typeof newHudFlags>; clock: { now: number } } {
+  const { scene, images, clock } = fakeScene();
   const flags = newHudFlags();
   const p = new HudPortraits(scene, flags, bars as never, () => undefined);
   p.create();
-  return { p, images, flags };
+  return { p, images, flags, clock };
 }
 
-/** Alpha of the frame stroke (the first lineStyle drawn by drawChip) at a given HUD frame. */
-function frameAlpha(frame: number, reduceMotion: boolean): number {
-  const { p, flags } = make();
+/** Alpha of the frame stroke (the first lineStyle drawn by drawChip) at a given clock time, on a screen that has drawn `frame` frames. */
+function frameAlpha(timeMs: number, reduceMotion: boolean, frame = 0): number {
+  const { p, flags, clock } = make();
+  clock.now = timeMs;
   flags.frame = frame;
   flags.reduceMotion = reduceMotion;
   const { gfx, calls } = fakeGfx();
@@ -120,8 +122,15 @@ describe('HudPortraits', () => {
 
   it('ready pulse is steady at 1 with reduceMotion, and varies without it', () => {
     expect(frameAlpha(0, true)).toBe(1);
-    expect(frameAlpha(15, true)).toBe(1);
-    expect(frameAlpha(0, false)).not.toBe(frameAlpha(15, false));
+    expect(frameAlpha(250, true)).toBe(1);
+    expect(frameAlpha(0, false)).not.toBe(frameAlpha(250, false));
+  });
+
+  it('the ready pulse beats once a second however many frames the screen draws', () => {
+    expect(frameAlpha(250, false, 60)).toBe(frameAlpha(250, false, 15));
+    expect(frameAlpha(1250, false, 300)).toBeCloseTo(frameAlpha(250, false, 0), 6);
+    expect(frameAlpha(0, false)).toBeCloseTo(1, 6);
+    expect(frameAlpha(500, false)).toBeCloseTo(0.6, 6);
   });
 
   it('under high contrast a ready tag still looks different from a waiting one, even with reduce motion', () => {

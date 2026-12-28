@@ -218,7 +218,7 @@ a pure function of the tick and are never stored in state ([ADR 0009](adr/0009-e
 `src/game/audio/audio-manager.ts`) dedupe by this id, so rewinding or re-stepping never doubles an effect. In Arcade,
 `EventFx` drives hit feedback from `hitConfirmed` (flash, sparks by strength, damage number) and the `hitStop` after it
 (victim jitter until the freeze deadline, shake by strength or KO) and skips the paired `damage`; Classic keeps reacting to
-`damage`. `CharacterView` owns the tint and counts rendered frames for the flash; effects hold while the driver is paused.
+`damage`. `CharacterView` owns the tint and counts 60 Hz beats of drawn frames for the flash; effects hold while the driver is paused.
 
 ## RNG streams
 

@@ -117,6 +117,10 @@
 #tourStage .tsLevel i.on { background: #ffe48a; border-color: #ffe48a; }
 #tourStage .tsLives i { border-radius: 50%; }
 #tourStage .tsLives i.on { background: #ff7a5c; border-color: #ff7a5c; }
+/* Windows high contrast drops background colours, which made filled and empty pips the same. */
+@media (forced-colors: active) {
+  #tourStage .tsPips i.on { forced-color-adjust: none; background: CanvasText; border-color: CanvasText; }
+}
 
 /* The winding-path SVG map shows above the strip of nine stage tiles (the list from tour-map.ts). */
 #tourStage #tourPins {

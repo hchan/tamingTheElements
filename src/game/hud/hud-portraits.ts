@@ -115,7 +115,7 @@ export class HudPortraits {
     im?.setAlpha(c.dead ? 0.35 : 1);
     const bar = view?.actionBar(team);
     const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick && !tagHeld(view?.arcade()?.swapBlock(team === 1 ? 1 : 0) ?? 0);
-    const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.flags.frame % 60) - 30) / 30) : 1;
+    const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.scene.time.now % 1000) - 500) / 500) : 1;
     // High contrast keeps "ready" apart from "waiting" by width and brightness (the pulse alone stops under reduce motion).
     const hc = this.flags.highContrast;
     const width = hc ? (ready ? 5 : 3) : ready ? 3 : 2;

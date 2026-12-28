@@ -10,7 +10,9 @@
     height: calc(100dvh - 20px);
     max-height: calc(100dvh - 20px);
     max-width: min(100%, 96em);
-    overflow: hidden;
+    /* Not hidden: in a zoomed window a card taller than this cut off Fight, with no page scroll to reach it. */
+    overflow-x: hidden;
+    overflow-y: auto;
     font-size: clamp(13px, 1.5vh + 3px, 17px);
   }
   #tourStage.tsGrim > * { flex: none; }
