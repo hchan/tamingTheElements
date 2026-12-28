@@ -7,7 +7,7 @@ import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
 import { RESULT_UP_KEY } from './banner-lanes';
 import {
-  RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
+  HealthLedger, RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
 
 /**
@@ -188,6 +188,12 @@ export function mountResultView(
   const tally = new ResultTally(magic);
   const team: number[] = [];
   const teamOf = (id: number): number => team[id] ?? -1;
+  // What each fighter had before the coming tick: the damage counted is capped at it.
+  const health = new HealthLedger();
+  const noteHealth = (): void => {
+    view.forEachCharacter((c) => { health.note(c.id, c.hp); });
+  };
+  noteHealth();
   let card: ResultCard | undefined;
   let from = 0;
   let until = 0;
@@ -214,14 +220,19 @@ export function mountResultView(
 
   const result: ResultView = {
     consume(events): void {
-      if (events.length === 0) return;
+      if (events.length === 0) {
+        noteHealth();
+        return;
+      }
       team.length = 0;
       view.forEachCharacter((c) => {
         team[c.id] = teamFor(c.team, side); // the events arrive already told from the local side
       });
-      for (const e of events) {
-        tally.consume(e, teamOf, events);
-        second?.consume(e, teamOf, events);
+      const counted = health.capped(events);
+      noteHealth();
+      for (const e of counted) {
+        tally.consume(e, teamOf, counted);
+        second?.consume(e, teamOf, counted);
         if (e.kind === SimEventKind.roundEnded) {
           const c = resultCard({
             round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],

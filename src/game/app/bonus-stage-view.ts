@@ -12,6 +12,7 @@ import {
   type BonusStageState,
   type BonusTier,
 } from './bonus-stage-model';
+import { bonusStagePause } from './bonus-stage-pause';
 import type { RewardGrant } from './bonus-stage-store';
 
 const THEME: Readonly<Record<BonusElement, { readonly name: string; readonly barrel: string; readonly crystal: string }>> = {
@@ -48,22 +49,17 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
 
   let finished = false;
-  // Out of focus (another window or tab) the timer holds: the stage has no pause dialog of its own. It can open that way.
-  let away = !document.hasFocus();
+  /** A stage that opens out of focus gets no blur. Looked at on the first tick, when the card is on screen and can keep the focus. */
+  let looked = false;
   const render = (): void => {
-    status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${away ? ', paused' : ''}`;
+    status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${pause.paused ? ', paused' : ''}`;
   };
-  const onBlur = (): void => { away = true; render(); };
-  const onFocus = (): void => { away = false; render(); };
-  const unwatch = (): void => {
-    window.removeEventListener('blur', onBlur);
-    window.removeEventListener('focus', onFocus);
-  };
+  const pause = bonusStagePause(() => { render(); });
   const finish = (): void => {
     if (finished) return;
     finished = true;
     stopTimer();
-    unwatch();
+    pause.destroy();
     o.onDone(state);
   };
   for (const t of BONUS_TARGETS[o.element]) {
@@ -71,7 +67,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
       const b = el('button', `menuButton bonusTarget ${t.kind}`, theme[t.kind]);
       b.type = 'button';
       b.addEventListener('click', () => {
-        if (finished || b.disabled) return;
+        if (finished || pause.paused || b.disabled) return;
         b.disabled = true;
         state = bonusStageSmash(state, t.kind);
         render();
@@ -84,15 +80,16 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     }
   }
   render();
-  window.addEventListener('blur', onBlur);
-  window.addEventListener('focus', onFocus);
   const stopTimer = (o.schedule ?? realSchedule)(() => {
-    if (away || document.hidden) return;
+    pause.pollPad();
+    if (!looked && !document.hasFocus()) pause.pause();
+    looked = true;
+    if (pause.paused || document.hidden) return;
     state = bonusStageTick(state);
     render();
     if (bonusStageDone(state)) finish();
   });
-  return { view: page, stop: () => { finished = true; stopTimer(); unwatch(); } };
+  return { view: page, stop: () => { finished = true; stopTimer(); pause.destroy(); } };
 }
 
 /**

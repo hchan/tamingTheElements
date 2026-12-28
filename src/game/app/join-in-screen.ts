@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import { ELEMENT_MARKS } from '@ui/element-marks';
 import { faceUrl } from '@ui/screens/hero-panel';
 import { shortName } from '@ui/screens/roster-hero-info';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
@@ -162,6 +163,8 @@ export function mountJoinIn(
     render();
   };
   const onKey = (e: KeyboardEvent): void => {
+    // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
+    if (isPauseDialogOpen()) return;
     const ev = joinInKeyEvent(state, e.key, joinKey);
     if (!ev) return;
     e.preventDefault();

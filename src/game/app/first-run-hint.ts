@@ -6,6 +6,7 @@ import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
 import { padUsed } from '../platform/input/pad-used';
+import { isPauseDialogOpen, readingTimer } from '../a11y/pause-dialog';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 
@@ -124,17 +125,17 @@ function afterMs(fn: () => void, ms: number): number {
   return window.setTimeout(() => { if (typeof window !== 'undefined') fn(); }, ms);
 }
 
-/** Calls `go` now when `blocked()` is false; otherwise re-checks every `pollMs` and calls it on the first idle check (or after `capPolls` checks). Returns cancel. */
-export function whenIdle(blocked: () => boolean, go: () => void, pollMs = IDLE_POLL_MS, capPolls = CARD_WAIT_CAP_POLLS): () => void {
-  if (!blocked()) {
+/** Calls `go` now when `blocked()` is false; otherwise re-checks every `pollMs` and calls it on the first idle check (or after `capPolls` checks). Never while `held()`, which does not count towards the cap. Returns cancel. */
+export function whenIdle(blocked: () => boolean, go: () => void, pollMs = IDLE_POLL_MS, capPolls = CARD_WAIT_CAP_POLLS, held: () => boolean = () => false): () => void {
+  if (!held() && !blocked()) {
     go();
     return () => undefined;
   }
   let polls = 0;
   let timer = 0;
   const check = (): void => {
-    polls += 1;
-    if (polls >= capPolls || !blocked()) {
+    if (!held()) polls += 1;
+    if (!held() && (polls >= capPolls || !blocked())) {
       go();
       return;
     }
@@ -199,7 +200,7 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
             }
             cleanup();
             go(busy);
-          });
+          }, IDLE_POLL_MS, CARD_WAIT_CAP_POLLS, isPauseDialogOpen);
         };
         const fallback = afterMs(reveal, INTRO_FALLBACK_MS);
         cancelIntro = stop;
@@ -254,9 +255,9 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   return { card, done };
 }
 
-/** Tab, Escape and modifier keys alone are not a move. */
+/** Tab, Escape, Shift P (they work the pause screen) and modifier keys alone are not a move. */
 function isNonMoveKey(e: Event): boolean {
-  return e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta');
+  return e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || (e.shiftKey && e.code === 'KeyP'));
 }
 
 /** Removes the card once its opacity transition ends, or after FIRST_RUN_REMOVE_MS, whichever comes first. */
@@ -301,7 +302,7 @@ export function firstRunHint(
   if (firstRunSeen(store)) return null;
   const { card, done } = buildCard(bindings, snag, snagSlot, partner, names, oneLine);
   done.addEventListener('click', () => {
-    window.clearTimeout(timer);
+    stopTimer();
     window.removeEventListener('keydown', onInput, true);
     window.removeEventListener('pointerdown', onInput, true);
     window.removeEventListener(ROUND_OVER_EVENT, fade);
@@ -322,7 +323,7 @@ export function firstRunHint(
     card.remove();
   };
   const fade = (): void => {
-    window.clearTimeout(timer);
+    stopTimer();
     window.removeEventListener('keydown', onInput, true);
     window.removeEventListener('pointerdown', onInput, true);
     window.removeEventListener(ROUND_OVER_EVENT, fade);
@@ -343,19 +344,19 @@ export function firstRunHint(
     removeCard();
   };
   const onInput = (e: Event): void => {
-    // Tab, Escape and modifier keys alone are not a move; a click on Got it is handled by the button.
-    if (isNonMoveKey(e)) return;
+    // What works the pause screen is not a move; a click on Got it is handled by the button.
+    if (isNonMoveKey(e) || isPauseDialogOpen()) return;
     if (e.target instanceof Node && card.contains(e.target)) return;
     fade();
   };
-  let timer = 0;
+  let stopTimer = (): void => undefined;
   let ended = false;
   card.classList.add('firstRunWait');
   whenReady((busy) => {
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
     if (busy) watchBusy(busy, () => ended, fadeNow);
-    timer = afterMs(fade, fadeMs);
+    stopTimer = readingTimer(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.

@@ -18,6 +18,9 @@ const KO: Kinds['ko'] = 55;
 const TIME_OVER: Kinds['timeOver'] = 56;
 const SNAG: Kinds['snag'] = 69;
 const TRAP_TRIGGERED: Kinds['trapTriggered'] = 72;
+const DAMAGE: Kinds['damage'] = 22;
+const HAZARD: Kinds['hazardHit'] = 78;
+const OT_PULSE: Kinds['otPulse'] = 82;
 /** `SnagEvent.rooted` and `TrapReason.overlap` (a trap that caught a foe), as numbers. */
 const SNAG_ROOTED = 0;
 const TRAP_OVERLAP = 0;
@@ -41,6 +44,40 @@ export interface Tally {
 }
 
 export const emptyTally = (): Tally => ({ dealt: 0, taken: 0, hits: 0, combo: 0, snags: 0, traps: 0, supers: 0 });
+
+/** Who a `damage` or `hazardHit` event took health from. */
+const loserOf = (e: SimEvent): number => (e.kind === DAMAGE ? (e['target'] ?? -1) : e.sourceId);
+
+/**
+ * Health each fighter had before the tick, spent down by the tick's events, so a killing blow counts only what was left.
+ * `note` every fighter after every tick, events or not: that picks up the heals that raise no event.
+ */
+export class HealthLedger {
+  private readonly left: number[] = [];
+
+  note(id: number, hp: number): void {
+    this.left[id] = Math.max(0, hp);
+  }
+
+  /** `events` with each loss cut to what its fighter still had; a fighter never noted is taken at the event's word. */
+  capped(events: readonly SimEvent[]): readonly SimEvent[] {
+    return events.map((e) => {
+      if (e.kind === OT_PULSE && e['heal'] === 1) {
+        const id = e['id'] ?? -1;
+        const had = this.left[id];
+        if (had !== undefined) this.left[id] = had + (e['amount'] ?? 0);
+        return e;
+      }
+      if (e.kind !== DAMAGE && e.kind !== HAZARD) return e;
+      const id = loserOf(e);
+      const had = this.left[id];
+      if (had === undefined) return e;
+      const took = Math.min(had, Math.max(0, e['amount'] ?? 0));
+      this.left[id] = had - took;
+      return { ...e, amount: took };
+    });
+  }
+}
 
 /** Counts the events of a match into a round tally (reset at each round start) and a match tally. */
 export class ResultTally {
@@ -66,18 +103,17 @@ export class ResultTally {
       this.perfect = e['perfect'] === 1;
     } else if (e.kind === TIME_OVER) {
       this.how = 'time';
-    } else if (e.kind === HIT) {
+    } else if (e.kind === DAMAGE || e.kind === HAZARD) {
+      // Health lost, whatever took it (blows, burns, block chip, thorns, hazards); the caller caps it at what was left.
       const amount = Math.max(0, e['amount'] ?? 0);
-      const victim = teamOf(e['target'] ?? -1);
-      if (victim === 1 - this.me) {
+      const victim = teamOf(loserOf(e));
+      if (victim === 1 - this.me) this.add((t) => { t.dealt += amount; });
+      else if (victim === this.me) this.add((t) => { t.taken += amount; });
+    } else if (e.kind === HIT) {
+      if (teamOf(e['target'] ?? -1) === 1 - this.me) {
         this.add((t) => {
-          t.dealt += amount;
           t.hits++;
           t.combo = Math.max(t.combo, e['combo'] ?? 0);
-        });
-      } else if (victim === this.me) {
-        this.add((t) => {
-          t.taken += amount;
         });
       }
     } else if (e.kind === SNAG) {
