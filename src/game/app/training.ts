@@ -2,6 +2,7 @@ import { el } from '@ui/dom';
 import { TICK_MS } from '@core/menu-index';
 import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
+import { battleSpeed } from '../loop/fixed-step-driver';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
@@ -44,6 +45,21 @@ export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => v
 /** A lazy chunk failed to load: say so instead of leaving the page without a fight (as Practice does). */
 function failStart(node: HTMLElement, err: unknown): void {
   showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
+}
+
+/**
+ * How many sim ticks the fight plays in each TICK_MS of real time: more at a higher Settings game speed. A recorded clip
+ * plays one command per sim tick, so it is counted at the same rate; the part of a tick left over is carried on.
+ */
+function simTickCounter(): () => number {
+  const speed = battleSpeed({ online: false, replay: false });
+  let owed = 0;
+  return () => {
+    owed += speed;
+    const ticks = Math.floor(owed);
+    owed -= ticks;
+    return ticks;
+  };
 }
 
 const phaserRunner: TrainingRunner = (host) => {
@@ -275,7 +291,7 @@ export function createTrainingPage(
 
   const { display, keys } = buildKeysDisplay();
 
-  // Recent-commands history of your fighter (left) beside the dummy (right, idle), sampled at the sim's 50 Hz.
+  // Recent-commands history of your fighter (left) beside the dummy (right, idle), one entry per sim tick.
   const history = createInputDisplay();
   history.root.classList.add('trainingHistory');
 
@@ -288,17 +304,19 @@ export function createTrainingPage(
 
   let disposed = false;
   const { held, detach } = watchHeldKeys(doc, keys);
+  const ticksDue = simTickCounter();
   const sampler = setInterval(() => {
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
     // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is counted or recorded.
     if (isPauseDialogOpen() || doc.hidden) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
-    history.sample([cmd, session?.dummyInput() ?? 0]);
-    dirs.push(dirOfCmd(cmd));
-    if (dirs.length > MOTION_SAMPLES) dirs.shift();
+    for (let n = ticksDue(); n > 0; n--) {
+      history.sample([cmd, session?.dummyInput() ?? 0]);
+      if (dirs.push(dirOfCmd(cmd)) > MOTION_SAMPLES) dirs.shift();
+      clips.sample(cmd);
+    }
     showMotion();
-    clips.sample(cmd);
   }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;
