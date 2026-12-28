@@ -144,7 +144,7 @@ class QuickScreen implements Screen, QuickHost {
     this.setup = undefined;
     this.current = undefined;
   };
-  private readonly closeClient = (): void => {
+  readonly closeClient = (): void => {
     const c = this.client;
     this.client = undefined;
     this.connected = false;

@@ -114,11 +114,13 @@ describe('startQuickArena', () => {
     vi.doMock('./online-arena', () => ({ launchOnlineArena: () => Promise.reject(new Error('chunk failed')) }));
     const { startQuickArena } = await import('./online-quick-flow');
     const { ARENA_START_FAIL_TEXT } = await import('./online-quick-model');
-    const k = kit('matched');
+    const k = kit('playing'); // startQuickArena is at 'playing' by the time the launch fails
     const fail = vi.fn();
     const h = k.h as unknown as Record<string, unknown>;
     h.current = { matchId: 7, simVersion: 1, slot: 0, inputDelay: 2, batchEvery: 1, seed: 1 };
-    h.client = { transport: {} };
+    h.client = { transport: { send: vi.fn() } };
+    h.closeClient = vi.fn();
+    h.session = undefined; // no arena yet, so no session
     h.deps = { simVersion: 1, now: () => 0, wallNow: () => 0 };
     h.view = { root: {}, fail, say: k.say };
     await expect(startQuickArena(k.h, 1, {} as never)).resolves.toBeUndefined();
