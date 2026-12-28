@@ -1,6 +1,6 @@
 import type { AbilityDefB } from '../../../data/abilities-b';
 import { ALL_ABILITIES } from '../../../data/abilities-all';
-import { now } from '../../clock';
+import { inFight, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
@@ -46,11 +46,13 @@ export function riderDef(defIdx: number): AbilityDefB | undefined {
 }
 
 /**
- * Per game tick, before the status system: every live wound pulses `mag` damage each WOUND_PULSE_TICKS since it began
- * (the last pulse lands on the expiry tick). Wounds bypass armour and guard; a victim already at 0 HP is left alone.
+ * Per game tick of the fight, before the death pass: every live wound pulses `mag` damage each WOUND_PULSE_TICKS since
+ * it began (the last pulse lands on the expiry tick), never more than the health left. Wounds bypass armour and guard; a
+ * victim already at 0 HP is left alone. Nothing pulses once the round is decided.
  */
 export function woundSystem(world: SimWorld, _cmds: unknown, sink: EventSink): void {
   const s = world.state;
+  if (!inFight(s)) return;
   const g = now(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
@@ -59,7 +61,7 @@ export function woundSystem(world: SimWorld, _cmds: unknown, sink: EventSink): v
       if ((s.status[b + StatusField.id] ?? 0) !== StatusId.wound) continue;
       const age = g - (s.status[b + StatusField.start] ?? 0);
       if (age <= 0 || age % WOUND_PULSE_TICKS !== 0 || (s.hp[id] ?? 0) <= 0) continue;
-      const amount = s.status[b + StatusField.mag] ?? 0;
+      const amount = Math.min(s.status[b + StatusField.mag] ?? 0, s.hp[id] ?? 0);
       s.hp[id] = (s.hp[id] ?? 0) - amount;
       sink.emit(id, SimEventKind.damage, { target: id, attacker: s.status[b + StatusField.source] ?? 0, amount });
     }
