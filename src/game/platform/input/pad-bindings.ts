@@ -103,10 +103,14 @@ export function parsePadOverrides(raw: unknown): PadOverrides {
   }
   // A row added after the save has no stored value and takes its default; a stored override already on that button
   // (saved before the row existed) gives way, so one new row never costs the player every rebind.
-  const unstored = new Set(PAD_ROWS.filter((r) => out[r.id] === undefined).map((r) => r.def));
-  for (const r of PAD_ROWS) {
-    const v = out[r.id];
-    if (v !== undefined && unstored.has(v)) Reflect.deleteProperty(out, r.id);
+  // A row that gives way goes back to its default, which another stored override may sit on (the other half of a swap).
+  for (let dropped = true; dropped; ) {
+    dropped = false;
+    const unstored = new Set(PAD_ROWS.filter((r) => out[r.id] === undefined).map((r) => r.def));
+    for (const r of PAD_ROWS) {
+      const v = out[r.id];
+      if (v !== undefined && unstored.has(v)) dropped = Reflect.deleteProperty(out, r.id);
+    }
   }
   // Every action must end on its own button (swaps keep that true); a map that does not is discarded whole.
   const used = PAD_ROWS.map((r) => padButtonFor(out, r.id));
