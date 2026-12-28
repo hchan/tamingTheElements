@@ -87,6 +87,7 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
     });
     const t1 = Date.now();
     await page.keyboard.press('Enter');
+    const playFight = async (): Promise<void> => {
     await waitForArena(page, { timeout: 120_000 }).catch(async (e: unknown) => {
       await shot(page, '3-fight-failed');
       say(`on screen: ${(await page.locator('body').innerText()).split('\n').join(' ').slice(0, 400)}`);
@@ -134,6 +135,25 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
     say(`focused on result: ${await page.evaluate<string>(ACTIVE)}`);
     await tabTo(page, 'Main Menu');
     await page.keyboard.press('Enter');
+    await route(page, '#main');
+    };
+    await playFight().catch(async (e: unknown) => {
+      say(`FIGHT NOT PLAYED: ${String(e).slice(0, 200)}`);
+      problems.push('fight: not played to the result screen');
+      await page.goto('/');
+      await route(page, '#main');
+    });
+
+    await tabTo(page, 'World Tour');
+    await page.keyboard.press('Enter');
+    await route(page, '#play');
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab');
+      await frames(page);
+      say(`tour Tab ${String(i + 1)}: ${await page.evaluate<string>(DESC)}`);
+    }
+    await shot(page, '2b-tour');
+    await page.goto('/');
     await route(page, '#main');
 
     await tabTo(page, 'Settings');
