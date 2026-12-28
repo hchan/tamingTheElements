@@ -27,6 +27,9 @@ looks like a fault. Say it in plain words on the result (one short line, for exa
 - `src/game/app/tour.fight-wiring.dom.test.ts`
 - `src/game/scenes/board-scene-arena.dom.test.ts`
 - `docs/qa/computer-gave-up-1228.png`
+- `src/game/app/ai-concede-reading.ts`
+- `src/game/app/ai-concede-reading.test.ts`
+- `ideas/done/computer-gives-up-at-the-right-time-1228.md`
 
 ## Acceptance
 
