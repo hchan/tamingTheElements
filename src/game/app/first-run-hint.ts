@@ -234,7 +234,7 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 }
 
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
-function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
+function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined, oneLine: boolean): { card: HTMLElement; done: HTMLElement } {
   // Keys handed in (two players at one keyboard) are always named; otherwise a player who has used a pad is told its buttons.
   const pad = keys === undefined && padUsed();
   const bindings = keys ?? getBindings();
@@ -243,8 +243,9 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   card.setAttribute('role', 'note');
   card.append(el('h2', undefined, 'First blood'));
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
-  const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
-  // A short window gets one line (QA r31), not three, so little of the arena is covered.
+  const short = oneLine || (typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW);
+  // A short window gets one line (QA r31), not three, so little of the arena is covered. So do two players: their card stands above
+  // both action bars, where three lines reach the heroes (tips-card-large-windows-1228).
   if (short) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
   else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
   if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
@@ -294,9 +295,11 @@ export function firstRunHint(
   names?: readonly [string, string],
   /** The keys the card names: two players at one screen pass Player 1's set, which drops Player 2's keys. Absent: the player's own keys, or pad buttons once a pad was used. */
   bindings?: Bindings,
+  /** The one-line form whatever the window's height (two players at one screen). */
+  oneLine = false,
 ): HTMLElement | null {
   if (firstRunSeen(store)) return null;
-  const { card, done } = buildCard(bindings, snag, snagSlot, partner, names);
+  const { card, done } = buildCard(bindings, snag, snagSlot, partner, names, oneLine);
   done.addEventListener('click', () => {
     window.clearTimeout(timer);
     window.removeEventListener('keydown', onInput, true);

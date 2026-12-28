@@ -108,15 +108,14 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Short desktop windows (about 720p): the card is a slimmer strip (lines left, Got it right) so it covers less of the floor while the clock runs. */
-@media (min-height: 501px) and (max-height: 800px) {
+/* Desktop windows over 500px tall: the card is a slim strip (lines left, Got it right), so it stays under the fighters' feet. */
+@media (min-height: 501px) {
   .firstRunHint:not(.firstRunWait) {
     display: grid;
     grid-template-columns: 1fr auto;
     column-gap: 0.8em;
     align-items: center;
     max-width: min(90em, 92%);
-    font-size: 16px;
     padding: 0.3em 0.7em;
   }
   .firstRunHint .firstRunDone {
@@ -129,6 +128,15 @@
   }
   .firstRunHint p {
     margin: 0.1em 0;
+  }
+  /* A narrow picture (1600x900 at Smallest is 1000px) has no height to spare for the footer, or for a line that wraps. */
+  @container game (max-width: 1100px) {
+    .firstRunHint:not(.firstRunWait) {
+      max-width: 96%;
+    }
+    .firstRunHint .firstRunMore {
+      display: none;
+    }
   }
 }
 /* Short windows: the one-line card (first-run-hint.ts) at 14px, placed by the base rule just above the action bar, below the fighters. */
@@ -227,6 +235,39 @@
       min-height: 24px;
       padding-block: 0.1em;
     }
+  }
+}
+/* Two players: the card is one line (first-run-hint.ts) and from a 701px picture up it is one row: heading, keys, Got it. */
+@container game (min-width: 701px) {
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.8em;
+    align-items: center;
+    max-width: 96%;
+  }
+  .firstRunHint.firstRunTwo h2 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint.firstRunTwo p {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint.firstRunTwo .firstRunDone {
+    grid-column: 3;
+    grid-row: 1;
+    margin: 0;
+  }
+}
+/* 1280x720 at Smallest is an 800x450 picture: about 58px between the heroes' feet and Player 2's bar, so two 14px lines at most. */
+@container game (min-width: 701px) and (max-width: 900px) {
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    padding-block: 0.3em;
+    font-size: 14px;
+    line-height: 1.25;
   }
 }
 /* A window much taller than the picture (800x1000, or half of a 1920 screen) has an empty band under the arena: the card stands there

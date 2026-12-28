@@ -218,3 +218,25 @@ describe('first-fight card in small desktop windows', () => {
     expect(short.join('')).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*grid-template-columns: auto 1fr auto;/);
   });
 });
+
+// tips-card-large-windows-1228: in windows over 800px tall the full card (lines over Got it, footer) reached up into the heroes,
+// most of all with two players, whose card stands above both bars. Heights and hero boxes were measured on the PC.
+describe('first-fight card in large desktop windows', () => {
+  const sheet = async (): Promise<string> => (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('has Got it beside the lines at every window height over 500px, not only up to 800', async () => {
+    const css = await sheet();
+    expect(css).toMatch(/@media \(min-height: 501px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*display: grid;\s*grid-template-columns: 1fr auto;/);
+    expect(css).not.toContain('(min-height: 501px) and (max-height: 800px)');
+  });
+
+  it('drops the footer and takes nearly the whole width where the picture is narrow', async () => {
+    expect(await sheet()).toMatch(/@container game \(max-width: 1100px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*max-width: 96%;\s*\}\s*\.firstRunHint \.firstRunMore \{\s*display: none;/);
+  });
+
+  it('puts the two-player card on one row from a 701px picture up, at 14px up to 900px', async () => {
+    const css = await sheet();
+    expect(css).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*display: grid;\s*grid-template-columns: auto 1fr auto;/);
+    expect(css).toMatch(/@container game \(min-width: 701px\) and \(max-width: 900px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*padding-block: 0\.3em;\s*font-size: 14px;/);
+  });
+});

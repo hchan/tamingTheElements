@@ -151,6 +151,25 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     }
   });
 
+  it('the two-player first-fight card is one line even in a 1080px window, the one-player card keeps its lines', async () => {
+    const was = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1080 });
+    try {
+      for (const [mode, lines] of [['local', 1], ['ai', 4]] as const) {
+        window.localStorage.clear();
+        arcadeVersusScreen(deps()).mount(ctx.host);
+        setSel('arcadeMode', mode);
+        submit();
+        await flush();
+        expect(ctx.host.querySelectorAll('#firstRunHint p'), mode).toHaveLength(lines);
+        ctx.host.replaceChildren();
+      }
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: was });
+      window.localStorage.clear();
+    }
+  });
+
   it('local two-player: key hint, player headings and summaries', async () => {
     arcadeVersusScreen(deps()).mount(ctx.host);
     setSel('arcadeMode', 'local');
