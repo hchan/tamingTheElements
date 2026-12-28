@@ -12,7 +12,7 @@ Every action Player 1 has in a local two-player fight was checked against Player
 
 ## Outcome
 
-Two gaps were fixed.
+Two gaps were fixed. Tests: `src/game/input/local-two-every-move.test.ts` and `src/game/scenes/arena-second-pad.dom.test.ts`.
 
 - Start on Player 2's gamepad did nothing. Arena never read that pad between sim ticks and the second agent had no pause
   effect. It now pauses and resumes like Player 1's. Shift-P still pauses once, not once per player.
