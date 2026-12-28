@@ -5,7 +5,7 @@ priority: medium
 size: small
 sim: no
 ---
-# Help words for the Run change, shown only when its switches are on
+# Help has the words for the Run change and shows them only when its switches are on
 
 ## Goal
 
@@ -20,3 +20,15 @@ exactly as before while they are off.
 - `docs/FUN-DESIGN.md`
 
 ## Progress
+
+- DONE slice: both Help texts, one per flag, and `docs/FUN-DESIGN.md` 2.29
+
+## Outcome
+
+Help has the words for both halves of the Run change and hides them while the change is off, as it is now: it reads as
+before. Each flag shows only its own words. `src/ui/screens/help-run-lessons.test.ts` covers both off, each alone, both
+on, and the words appearing when the defaults are switched on. No picture was taken.
+
+The words appear only if the change is switched on in `DEFAULT_SIM_FLAGS`; a match setup that sets the flags itself would
+leave Help unchanged. "Press Run to break free" does not say that Run must be ready: a press during its cooldown does
+nothing, and so does one made while guarding, held by crowd control or in the hero's own recovery.

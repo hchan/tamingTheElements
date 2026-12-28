@@ -1794,6 +1794,13 @@ Plan: `ideas/done/run-away-run-towards.md`.
 
 SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6) ticks (`invulnUntil`, never shortening a longer tag or KO window); projectiles pass and melee, charge, traps and hazards do not touch it. Run Towards gets nothing.
 
+**Built and switched off, not live (idea `run-boost-and-stun-break-1227`).** Two sim flags, both false in `DEFAULT_SIM_FLAGS`:
+
+- `experimentalRunBoost`: a run lasts 3 s (`RUN_BOOST_TICKS`) at 1.2 times walking speed (`RUN_BOOST_SPEED_PM`), both directions, and is ready 5 s after it ends (`RUN_BOOST_COOLDOWN_TICKS`).
+- `experimentalRunStunBreak`: a Run press made after a hit ends the stun and starts the run, with no invulnerability. It is refused while Run is on cooldown, for a Super's stun or while the foe's Super runs, while rooted or held by crowd control, while guarding, and in the hero's own attack or dash recovery. A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
+
+Help's "How to fight" words follow the same two flags (`src/ui/screens/help-guide.ts`), so they stay hidden while the change is off.
+
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
 
 Rules sheet for the Archon II style board that sits above the fights (ideas `archon-board-layer`, `archon-board-ai`). Player-facing text uses
