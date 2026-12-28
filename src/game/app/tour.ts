@@ -140,7 +140,8 @@ class TourController {
   }
 
   private showResume(saved: TourRun): void {
-    this.show(resumeCard(saved, () => { this.set(saved); }, this.again, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+    // New tour only opens the picker: the run in progress stays saved until Start tour replaces it.
+    this.show(resumeCard(saved, () => { this.set(saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
   }
 
   private rung(season: string): number {
