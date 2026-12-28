@@ -81,6 +81,7 @@ The balance tool's own computer player already walks any hero with a strike towa
 - src/core/agents/scripted-ai/arcade-trap-rules-wiring.test.ts
 - src/core/sim/arcade-numbers.ts
 - src/core/sim/arcade-numbers-team-life.test.ts
+- src/core/sim/systems/arcade/meter.test.ts
 - src/core/version.ts
 - src/game/app/tour-opening-damage.test.ts
 - tests/repo/ai-knob-stand-still.test.ts
