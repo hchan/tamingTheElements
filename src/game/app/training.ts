@@ -132,7 +132,7 @@ function attachViewProbes(
   panel.setCombo(undefined);
   panel.setFrameData(undefined, 0);
   panel.setFrameData(undefined, 1);
-  void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
+  void retryLoad(() => import('../fx/hitbox-overlay')).then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
   }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
   const onUpdate = (): void => {

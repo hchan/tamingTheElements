@@ -66,6 +66,14 @@ async function setup(core?: { chat: boolean }): Promise<{ h: Harness; a: Peer; b
   return { h, a, b, wa, wb, m, rig, steps };
 }
 
+/** Answers like a real relay: only once both sides have sent their RESULT (an earlier answer is ignored by the client). */
+async function serveAgreed(h: Harness, a: Peer, b: Peer, serve: () => void): Promise<void> {
+  const sent = (): boolean => a.c.transport.resultSent && b.c.transport.resultSent;
+  for (let i = 0; i < 500 && !sent(); i++) await h.flush();
+  expect(sent()).toBe(true);
+  serve();
+}
+
 describe('live-match scenarios against FakeRelay', () => {
   it('resume: A drops, reconnects resumed, B sees disconnected then back, batches flow again', async () => {
     const { rig, a, b, m, steps } = await setup();
@@ -77,18 +85,16 @@ describe('live-match scenarios against FakeRelay', () => {
     expect(await runPaired('gone', rig, a, b, m)).toBe(true);
   });
   it('rematch: a second matchId on the same sockets', async () => {
-    const { rig, a, b, m, wa, wb } = await setup();
+    const { h, rig, a, b, m, wa, wb } = await setup();
     const t = runPaired('rematch', rig, a, b, m);
-    await rig.sleep(1500);
-    wa.serve(resultAck(m.matchId)); wb.serve(resultAck(m.matchId));
+    await serveAgreed(h, a, b, () => { wa.serve(resultAck(m.matchId)); wb.serve(resultAck(m.matchId)); });
     expect(await t).toBe(true);
     expect(a.events.filter((e) => e.t === 'match').map((e) => e.matchId)).toEqual([1, 2]);
   });
   it('disagree: reports and survives', async () => {
-    const { rig, a, b, m, wa, wb, steps } = await setup();
+    const { h, rig, a, b, m, wa, wb, steps } = await setup();
     const t = runPaired('disagree', rig, a, b, m);
-    await rig.sleep(4000);
-    wa.serve(resultAck(m.matchId)); wb.serve(resultAck(m.matchId));
+    await serveAgreed(h, a, b, () => { wa.serve(resultAck(m.matchId)); wb.serve(resultAck(m.matchId)); });
     expect(await t).toBe(true);
     expect(steps.some((s) => s.startsWith('disagree: A events='))).toBe(true);
   });

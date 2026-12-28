@@ -123,6 +123,11 @@ export class WebSocketTransport implements Transport {
     this.retry(frame);
   }
 
+  /** We reported a RESULT for the current match (`sendResult`), answered or not. */
+  get resultSent(): boolean {
+    return this.lastResult !== undefined && this.lastResult.matchId === this.matchId;
+  }
+
   /** Sends the last RESULT once more (the client's slow re-poll); false when there is none for the current match. */
   resendResult(): boolean {
     const f = this.lastResult;
