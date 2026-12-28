@@ -82,6 +82,13 @@ describe('installPresentation', () => {
       Reflect.deleteProperty(document, 'fullscreenElement');
     }
   });
+  it('does not take the keyboard when clicked, so Space and Enter stay attacks', () => {
+    installPresentation(fakeGame(true).game, document.body);
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    document.getElementById('fullscreenToggle')?.dispatchEvent(press);
+    // A cancelled mousedown leaves focus where it was; a focused button would be pressed again by Space or Enter.
+    expect(press.defaultPrevented).toBe(true);
+  });
   it('adds nothing without fullscreen support, and no rotate overlay ever', () => {
     installPresentation(fakeGame(false).game, document.body);
     expect(document.getElementById('fullscreenToggle')).toBeNull();

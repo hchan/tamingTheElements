@@ -37,6 +37,9 @@ export function installPresentation(game: Phaser.Game, host: HTMLElement): void 
       game.scale.toggleFullscreen();
     };
     fs.addEventListener('click', toggle);
+    // A click must not leave the button focused: Space and Enter are attacks, and would press it again and drop fullscreen.
+    // Tab still reaches it, and then Space and Enter press it as for any button.
+    fs.addEventListener('mousedown', (e) => { e.preventDefault(); });
     host.append(fs);
     cleanups.push(() => { fs.remove(); });
     const onKey = (e: KeyboardEvent): void => {
