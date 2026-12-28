@@ -71,6 +71,8 @@ export class Hud extends Phaser.Scene {
   /** The HUD camera's frame this frame (wider than 1280 on a wide view). */
   private readonly viewFrame = { x: 0, y: 0, w: 1280, h: 720 };
   private readonly benchCount = [0, 0];
+  /** Per team: a partner is still alive (the ASSIST chip reads NO ASSIST when not). */
+  private readonly partnerUp = [false, false];
   private readonly numbers = new HudNumbers(this, this.flags);
   private readonly combo = new HudCombo(this, this.flags, {
     numbers: this.numbers,
@@ -187,6 +189,7 @@ export class Hud extends Phaser.Scene {
     for (const team of TEAMS) {
       const side = collectSide(view, team);
       this.benchCount[team] = side.bench.length;
+      this.partnerUp[team] = side.bench.some((c) => !c.dead);
       const x = sideOffset(team);
       const label = this.lifeRow.labels[team];
       if (side.active) {
@@ -263,7 +266,7 @@ export class Hud extends Phaser.Scene {
     const hudAvoid = this.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
     if (this.gfx) for (const team of TEAMS) this.lifeRow.drawMeter(this.gfx, model, team);
     this.foeTray.draw(model.foe, this.flags.highContrast);
-    this.assistIndicator.draw(model.assist, this.flags.highContrast);
+    this.assistIndicator.draw(model.assist, this.flags.highContrast, this.partnerUp);
     this.magicOrbs.draw(this.view?.arcade()?.magic, this.flags.highContrast);
     if (from && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
     this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);

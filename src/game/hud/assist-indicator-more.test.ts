@@ -37,7 +37,7 @@ describe('assistChips (more)', () => {
     expect(t(51)).toBe('ASSIST 2s');
     expect(t(100)).toBe('ASSIST 2s');
   });
-  it('dims only the cooling chip', () => {
-    expect(ASSIST_CHIP_ALPHA).toEqual({ ready: 1, cooling: 0.6, entering: 1, staying: 1 });
+  it('dims only the cooling chip and the no-partner one', () => {
+    expect(ASSIST_CHIP_ALPHA).toEqual({ ready: 1, cooling: 0.6, entering: 1, staying: 1, down: 0.6 });
   });
 });

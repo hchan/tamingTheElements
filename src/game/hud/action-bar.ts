@@ -179,9 +179,9 @@ const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run:
 export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0, magicShown = false, cleanseTotal: (id: number) => number = () => CLEANSE_COOLDOWN): ArcadeBar {
   const id = ar.active(team);
   const cleanseTicks = id < 0 ? CLEANSE_COOLDOWN : cleanseTotal(id);
-  // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned; frozen and busy show no word (swap-notice.ts).
+  // The sim's `swapAllowed`: WAIT outside the fight, `STUN 0.6s` while hit-stunned, ASSIST while a called partner is out; frozen and busy show no word (swap-notice.ts).
   const bits = ar.swapBlock(team);
-  const swapBlock = (bits & SwapBlock.wait) !== 0 ? 'WAIT' : (bits & SwapBlock.stun) !== 0 ? stunWord('STUN', id >= 0 ? ar.stunLeft(id) : 0) : undefined;
+  const swapBlock = (bits & SwapBlock.wait) !== 0 ? 'WAIT' : (bits & SwapBlock.stun) !== 0 ? stunWord('STUN', id >= 0 ? ar.stunLeft(id) : 0) : (bits & SwapBlock.assisting) !== 0 ? 'ASSIST' : undefined;
   return {
     ...(swapBlock !== undefined ? { swapBlock } : {}),
     ...(id >= 0 && ar.stunned(id) ? { runBlock: 'stunned' as const } : id >= 0 && ar.rooted(id) ? { runBlock: 'rooted' as const } : {}),

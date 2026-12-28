@@ -15,13 +15,13 @@ import { ASSIST_OWNER_KEY, type AssistOwner } from './assist-owner';
  * computer's chip never does.
  */
 
-type AssistState = 'ready' | 'cooling' | 'entering' | 'staying';
+type AssistState = 'ready' | 'cooling' | 'entering' | 'staying' | 'down';
 
 /** `AssistPhase` values (none 0, entering 1, staying 2), mirrored so the HUD does not import sim state. */
 const PHASE_ENTERING = 1;
 const PHASE_STAYING = 2;
 
-export const ASSIST_CHIP_ALPHA = { ready: 1, cooling: 0.6, entering: 1, staying: 1 } as const;
+export const ASSIST_CHIP_ALPHA = { ready: 1, cooling: 0.6, entering: 1, staying: 1, down: 0.6 } as const;
 const ASSIST_FONT_PX = 10;
 const ASSIST_Y = 80;
 
@@ -47,12 +47,16 @@ export function assistKeys(bindings: Bindings, pad: boolean): string {
   return [key, pad ? 'flick right stick' : ''].filter(Boolean).join(' or ');
 }
 
-/** One chip per team in the view; [] for an empty view (the indicator hides). `own` is the live player's team and `assistKeys`. */
-export function assistChips(view: readonly AssistTeamView[], own?: { readonly team: number; readonly keys: string }): AssistChip[] {
+/**
+ * One chip per team in the view; [] for an empty view (the indicator hides). `own` is the live player's team and `assistKeys`.
+ * A team whose `partnerUp` is false (no living partner: the sim refuses every call) reads NO ASSIST unless one is still out.
+ */
+export function assistChips(view: readonly AssistTeamView[], own?: { readonly team: number; readonly keys: string }, partnerUp: readonly boolean[] = []): AssistChip[] {
   return view.map((v, team) => {
-    const state = assistState(v);
-    const text = state === 'ready' ? 'ASSIST ok' : state === 'cooling' ? `ASSIST ${String(ceilSecs(v.readyIn))}s` : state === 'entering' ? 'ASSIST IN' : 'ASSIST ON';
-    const keys = own?.team === team ? own.keys : '';
+    const called = assistState(v);
+    const state: AssistState = partnerUp[team] === false && v.phase !== PHASE_ENTERING && v.phase !== PHASE_STAYING ? 'down' : called;
+    const text = state === 'down' ? 'NO ASSIST' : state === 'ready' ? 'ASSIST ok' : state === 'cooling' ? `ASSIST ${String(ceilSecs(v.readyIn))}s` : state === 'entering' ? 'ASSIST IN' : 'ASSIST ON';
+    const keys = own?.team === team && state !== 'down' ? own.keys : '';
     return { team, state, text: keys === '' ? text : `${text} · ${keys}` };
   });
 }
@@ -62,9 +66,9 @@ export class AssistIndicator {
   private readonly texts: Phaser.GameObjects.Text[] = [];
   constructor(private readonly scene: Phaser.Scene) {}
 
-  draw(view: readonly AssistTeamView[], highContrast: boolean): void {
+  draw(view: readonly AssistTeamView[], highContrast: boolean, partnerUp?: readonly boolean[]): void {
     const owner = view.length > 0 ? (this.scene.registry.get(ASSIST_OWNER_KEY) as AssistOwner | undefined) : undefined;
-    const chips = assistChips(view, owner && { team: owner.team, keys: assistKeys(owner.bindings(), padUsed()) });
+    const chips = assistChips(view, owner && { team: owner.team, keys: assistKeys(owner.bindings(), padUsed()) }, partnerUp);
     for (const c of chips) {
       let t = this.texts[c.team];
       if (!t) {
