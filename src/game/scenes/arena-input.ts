@@ -12,7 +12,6 @@ import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
-import { playerName } from '../platform/local-side';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
 import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
 import { padUsed } from '../platform/input/pad-used';
@@ -172,8 +171,7 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
     ...(ctx.online ? {} : { onPause: () => { ctx.togglePause(); } }),
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
     ...(launch.onConcede ? { onConcede: launch.onConcede } : {}),
-    // Give up is always a loss for Player 1 (`arcadeLaunch`).
-    ...(launch.local2 ? { concedeBy: playerName(0) } : {}),
+    ...(launch.local2 ? { twoPlayers: true } : {}),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
 }

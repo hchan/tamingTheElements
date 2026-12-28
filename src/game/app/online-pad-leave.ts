@@ -30,7 +30,7 @@ interface Prompt {
   readonly stay: HTMLButtonElement;
 }
 
-function button(id: string, text: string, onClick: () => void): HTMLButtonElement {
+function button(id: string, text: string, onClick: (e: MouseEvent) => void): HTMLButtonElement {
   const b = el('button', 'menuButton', text);
   b.type = 'button';
   b.id = id;
@@ -54,8 +54,9 @@ function buildPrompt(onStay: () => void, onLeave: () => void): Prompt {
   hint.id = 'onlineLeaveHint';
   const stay = button('onlineStay', 'Stay', onStay);
   let armed = false;
-  const leave = button('onlineLeaveNow', 'Leave', () => {
+  const leave = button('onlineLeaveNow', 'Leave', (e) => {
     if (armed) {
+      if (e.detail > 1) return; // the second half of a double-click is not an answer
       onLeave();
       return;
     }

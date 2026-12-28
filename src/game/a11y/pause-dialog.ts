@@ -12,11 +12,46 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 /** DOM ids of the pause overlay and its give-up button (e2e selectors and CSS key on them). */
 export const PAUSE_OVERLAY_ID = 'pauseOverlay';
 export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
+/** Two players on one keyboard: Player 2's own Give up button. */
+export const PAUSE_GIVE_UP_TWO_ID = 'pauseGiveUpTwo';
 
 /** True while the pause backdrop is mounted and shown (other Escape handlers stand down so Escape only resumes). */
 export function isPauseDialogOpen(): boolean {
   const backdrop = document.getElementById(PAUSE_OVERLAY_ID);
   return backdrop !== null && !backdrop.hidden;
+}
+
+/** Told when a pause screen opens (true) and closes (false). One torn down while open tells nothing: what waited stays put. */
+const pauseWatchers = new Set<(open: boolean) => void>();
+const tellPause = (open: boolean): void => {
+  for (const watch of [...pauseWatchers]) watch(open);
+};
+
+/**
+ * Runs `fn` after `ms` of words over the fight being readable. The pause screen covers them: opening it stops the count, closing
+ * it starts the full `ms` again. Returns cancel.
+ */
+export function readingTimer(fn: () => void, ms: number): () => void {
+  let timer = 0;
+  const cancel = (): void => {
+    window.clearTimeout(timer);
+    pauseWatchers.delete(watch);
+  };
+  const arm = (): void => {
+    timer = window.setTimeout(() => {
+      // The page may be gone already (a test's DOM torn down before the timer fires).
+      if (typeof window === 'undefined') return;
+      cancel();
+      fn();
+    }, ms);
+  };
+  const watch = (open: boolean): void => {
+    window.clearTimeout(timer);
+    if (!open) arm();
+  };
+  pauseWatchers.add(watch);
+  if (!isPauseDialogOpen()) arm();
+  return cancel;
 }
 
 const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -96,9 +131,9 @@ export interface PauseDialogOptions {
   /** Local fights: adds a "Restart" button that starts the same fight again. */
   readonly onRestart?: () => void;
   /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
-  readonly onConcede?: () => void;
-  /** Two players at one screen: whose loss Give up is. Either of them can reach the button, so it names that player. */
-  readonly concedeBy?: string;
+  readonly onConcede?: (side: 0 | 1) => void;
+  /** Two players share this dialog, so each gets a Give up button that names them. */
+  readonly twoPlayers?: boolean;
   /** Where the dialog is mounted; defaults to `document.body`. */
   readonly host?: HTMLElement;
 }
@@ -122,33 +157,44 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
-const giveUpWords = (by?: string): { label: string; confirm: string; said: string } =>
-  by
-    ? { label: `${by} gives up`, confirm: `Really? ${by} loses`, said: `Press again to confirm. ${by} loses.` }
-    : { label: 'Give up', confirm: 'Really give up?', said: 'Press Give up again to confirm.' };
+const GIVE_UP_LABEL = 'Give up';
+const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+
+const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
-function giveUpButton(onConcede: () => void, status: HTMLElement, by?: string): HTMLButtonElement {
-  const words = giveUpWords(by);
-  const b = menuButton(PAUSE_GIVE_UP_ID, words.label);
-  b.dataset.label = words.label;
-  b.addEventListener('click', () => {
+function giveUpButton(id: string, label: string, confirm: string, onConcede: () => void, status: HTMLElement): HTMLButtonElement {
+  const b = menuButton(id, label);
+  b.dataset.giveUp = label;
+  b.addEventListener('click', (e) => {
     if (b.dataset.armed === '1') {
+      if (e.detail > 1) return; // the second half of a double-click is not an answer to the question
       onConcede();
       return;
     }
     b.dataset.armed = '1';
-    b.textContent = words.confirm;
-    status.textContent = words.said;
+    b.textContent = confirm;
+    status.textContent = GIVE_UP_CONFIRM_ANNOUNCEMENT;
   });
   return b;
 }
 
+/** One Give up button, or one per player when two share the dialog (the loss must go to whoever gives up). */
+function giveUpButtons(onConcede: (side: 0 | 1) => void, twoPlayers: boolean, status: HTMLElement): HTMLButtonElement[] {
+  if (!twoPlayers) return [giveUpButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL, GIVE_UP_CONFIRM_LABEL, () => { onConcede(0); }, status)];
+  return [
+    giveUpButton(PAUSE_GIVE_UP_ID, 'Player 1 gives up', 'Player 1: really give up?', () => { onConcede(0); }, status),
+    giveUpButton(PAUSE_GIVE_UP_TWO_ID, 'Player 2 gives up', 'Player 2: really give up?', () => { onConcede(1); }, status),
+  ];
+}
+
 function disarmGiveUp(box: HTMLElement): void {
-  const b = box.querySelector<HTMLButtonElement>('#pauseGiveUp');
-  if (!b) return;
-  delete b.dataset.armed;
-  b.textContent = b.dataset.label ?? '';
+  const buttons = box.querySelectorAll<HTMLButtonElement>('button[data-give-up]');
+  if (buttons.length === 0) return;
+  for (const b of buttons) {
+    delete b.dataset.armed;
+    b.textContent = b.dataset.giveUp ?? GIVE_UP_LABEL;
+  }
   const status = box.querySelector<HTMLElement>('#pauseStatus');
   if (status) status.textContent = '';
 }
@@ -187,7 +233,7 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
     status.className = 'srOnly';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    box.append(giveUpButton(opts.onConcede, status, opts.concedeBy), status);
+    box.append(...giveUpButtons(opts.onConcede, opts.twoPlayers === true, status), status);
   }
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
@@ -266,6 +312,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       slot.dress();
       backdrop.hidden = false;
       resume.focus();
+      tellPause(true);
     },
     close() {
       if (!open) return;
@@ -275,6 +322,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       disarmGiveUp(box);
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
       returnTo = null;
+      tellPause(false);
     },
     destroy() {
       document.removeEventListener('keydown', onKey);
