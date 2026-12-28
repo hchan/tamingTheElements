@@ -179,18 +179,26 @@ describe('e2e-server supervisor (fake vite)', () => {
     expect(logText(s)).not.toContain('gave up');
   });
 
-  it('B: a SIGTERM to the process group (Playwright gracefulShutdown) stops cleanly, no restart', async () => {
-    const s = await launch();
-    await waitFor(() => answers(s.port), 'port answers');
-    const vite = pidsStarted(s)[0] as number;
-    process.kill(-(s.child.pid as number), 'SIGTERM');
-    await waitFor(() => s.exited() !== undefined, 'supervisor exit');
-    await waitFor(() => !groupAlive(s.child.pid as number), 'process group gone');
-    expect(logText(s)).toMatch(/stop: SIGTERM/);
-    expect(pidsStarted(s)).toHaveLength(1);
-    await waitFor(async () => !(await answers(s.port)), 'port refuses');
-    await waitFor(() => !alive(vite), 'vite gone');
-  });
+  // Starts before the SIGTERM are not B's business: on a loaded machine the first preview may find its port taken and start again
+  // (the second case forces that). B is about what follows the SIGTERM: a clean stop and no further start.
+  for (const [name, env] of [
+    ['', {}],
+    [' (the preview had already moved to a new port)', { FAKE_MODE: 'busy-port' }],
+  ] as const) {
+    it(`B: a SIGTERM to the process group (Playwright gracefulShutdown) stops cleanly, no restart${name}`, async () => {
+      const s = await launch({ TTE_E2E_SERVER_TIMING: NO_HANG_KILL, ...env });
+      await waitFor(() => answers(s.port), 'port answers');
+      const before = pidsStarted(s);
+      const vite = before.at(-1) as number;
+      process.kill(-(s.child.pid as number), 'SIGTERM');
+      await waitFor(() => s.exited() !== undefined, 'supervisor exit');
+      await waitFor(() => !groupAlive(s.child.pid as number), 'process group gone');
+      expect(logText(s)).toMatch(/stop: SIGTERM/);
+      expect(pidsStarted(s), logText(s)).toEqual(before);
+      await waitFor(async () => !(await answers(s.port)), 'port refuses');
+      await waitFor(() => !alive(vite), 'vite gone');
+    });
+  }
 
   it('C: when the parent goes away (stdin closed) the supervisor stops vite and exits: no orphan', async () => {
     const s = await launch();

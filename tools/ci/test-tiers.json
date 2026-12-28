@@ -111,6 +111,7 @@
     "idle-motif.spec.ts": "P2",
     "keyboard.spec.ts": "P0",
     "ko-fx-shot.spec.ts": "P2",
+    "dropped-code-file.spec.ts": "P1",
     "life-readout.spec.ts": "P2",
     "light-cycle.spec.ts": "P2",
     "manual-fx-age.spec.ts": "P2",
