@@ -82,6 +82,7 @@ describe('the "<NAME> IN!" call over the orb row', () => {
       get tick() { return tick; },
       forEachCharacter: (visit: (c: RenderCharacter) => void) => { for (const c of chars) visit(c); },
       actionBar: () => ({ tick, swapReadyTick: 0 }),
+      arcade: () => undefined,
     } as unknown as RenderView;
     const registry = new Map<string, unknown>([[ORB_RECTS_KEY, ROWS[at]]]);
     const arena = fakeScene(registry);

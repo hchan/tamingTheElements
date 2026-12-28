@@ -61,6 +61,19 @@ export function navigateHash(route: string): void {
   window.location.hash = route.startsWith('#') ? route : `#${route}`;
 }
 
+/**
+ * `navigateHash` for an address that only passes the player on (nothing behind it, or a screen that failed to load): the history
+ * entry is replaced, so Back does not land on it again and bounce. The router hears it a microtask later, never inside a mount.
+ */
+export function replaceHash(route: string): void {
+  const from = window.location.hash;
+  queueMicrotask(() => {
+    if (window.location.hash !== from) return; // the player moved on meanwhile
+    window.history.replaceState(window.history.state, '', route.startsWith('#') ? route : `#${route}`);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+}
+
 /** Find a required element by id or throw. */
 export function byId(id: string): HTMLElement {
   const node = document.getElementById(id);
