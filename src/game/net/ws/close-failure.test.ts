@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABNORMAL_BASE_MS, ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
+import { ABNORMAL_BASE_MS, ABNORMAL_CLOSE, closeFailure, lastTryWaitMs, reconnectDelayMs } from './close-failure';
 
 describe('closeFailure', () => {
   it('maps 4003 to update-needed and 4011 to resting', () => {
@@ -34,5 +34,21 @@ describe('reconnectDelayMs', () => {
   });
   it('falls back to 0 step with an empty ladder', () => {
     expect(reconnectDelayMs(0, 0, 0, [], 1000)).toBe(0);
+  });
+});
+
+describe('lastTryWaitMs', () => {
+  it('cuts a wait that would end after the last try so that it ends on it', () => {
+    expect(lastTryWaitMs(4000, 7000, 9600, 0)).toBe(2600);
+  });
+  it('leaves a wait that ends in time, and every wait once the last try is past', () => {
+    expect(lastTryWaitMs(2000, 3000, 9600, 0)).toBe(2000);
+    expect(lastTryWaitMs(4000, 9600, 9600, 0)).toBe(4000);
+    expect(lastTryWaitMs(4000, 12_000, 9600, 0)).toBe(4000);
+  });
+  it('never waits less than the floor (the server hint, the 1006 backoff)', () => {
+    expect(lastTryWaitMs(4000, 7000, 9600, 2600)).toBe(2600);
+    expect(lastTryWaitMs(4000, 7000, 9600, 2601)).toBe(4000);
+    expect(lastTryWaitMs(12_000, 0, 9600, 12_000)).toBe(12_000);
   });
 });
