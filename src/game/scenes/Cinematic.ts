@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { cinematicKeyAction } from '../cinematics/keys';
 import { cinematicPad, padCaption } from '../cinematics/pad';
+import { TEXT_BACKING } from '../cinematics/text-backing';
 import { CinematicRunner, type CinematicScript, type CinematicSink, type Rect, type TweenTarget } from '../cinematics/runner';
 import { INTRO_SCRIPT } from '../cinematics/scripts';
 import { LAZY_CINEMATIC_SPRITES, spriteEntry } from '../assets/load-list';
@@ -25,7 +26,10 @@ function fullscreenClearance(scene: Phaser.Scene): number {
   return Math.ceil((52 * LOGICAL_WIDTH) / Math.max(1, w > 0 ? w : LOGICAL_WIDTH)) + 8;
 }
 
-const TEXT_STYLE = { fontSize: '32px', align: 'center', color: '#ffffff', wordWrap: { width: 1000 } };
+const TEXT_STYLE = { fontSize: '32px', align: 'center', color: '#ffffff', wordWrap: { width: 1000 }, ...TEXT_BACKING };
+
+/** New words for a line of the story; its plate shows only while there are words to back. */
+const write = (line: Phaser.GameObjects.Text | undefined, words: string): void => { line?.setText(words).setVisible(words !== ''); };
 
 /**
  * Plays a data-driven cinematic script. The runner decides what happens; this scene only draws it with
@@ -66,10 +70,13 @@ export class Cinematic extends Phaser.Scene {
     const width = LOGICAL_WIDTH;
     const height = LOGICAL_HEIGHT;
     this.header = this.add.text(width / 2, 80, '', crisp(this, { ...TEXT_STYLE, fontSize: '56px' })).setOrigin(0.5).setDepth(10);
-    this.caption = this.add.text(width / 2, height - 140, '', crisp(this, TEXT_STYLE)).setOrigin(0.5).setDepth(10);
+    // Hung from the bottom edge, so a short page leaves more of its picture clear.
+    this.caption = this.add.text(width / 2, height - 16, '', crisp(this, TEXT_STYLE)).setOrigin(0.5, 1).setDepth(10);
+    write(this.header, '');
+    write(this.caption, '');
     const skip = this.add
       // Left of the DOM fullscreen button (44 css px, top right of the canvas), never under it; padded to a usable touch target.
-      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: '#00000066', padding: { x: 12, y: 8 } }))
+      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: TEXT_BACKING.backgroundColor, padding: { x: 12, y: 8 } }))
       .setOrigin(1, 0)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
@@ -111,8 +118,8 @@ export class Cinematic extends Phaser.Scene {
         for (const img of [...this.sprites.values(), ...this.backgrounds]) img.destroy();
         this.sprites.clear();
         this.backgrounds = [];
-        this.header?.setText('');
-        this.caption?.setText('');
+        write(this.header, '');
+        write(this.caption, '');
       },
       background: (key) => {
         const width = LOGICAL_WIDTH;
@@ -120,9 +127,9 @@ export class Cinematic extends Phaser.Scene {
         if (!this.textures.exists(key)) return;
         this.backgrounds.push(this.add.image(0, 0, key).setOrigin(0, 0).setDisplaySize(width, height).setDepth(-1));
       },
-      header: (text) => { this.header?.setText(text); },
-      headerDone: () => { this.header?.setText(''); },
-      caption: (text) => { this.caption?.setText(padUsed() ? padCaption(text) : text); },
+      header: (text) => { write(this.header, text); },
+      headerDone: () => { write(this.header, ''); },
+      caption: (text) => { write(this.caption, padUsed() ? padCaption(text) : text); },
       sprite: (id, key, r, alpha) => {
         if (!this.textures.exists(key)) return;
         const img = this.add.image(r.x + r.w / 2, r.y + r.h / 2, key).setDisplaySize(r.w, r.h).setAlpha(alpha);
