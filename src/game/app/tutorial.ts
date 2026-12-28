@@ -252,6 +252,8 @@ export function mountTutorial(container: HTMLElement): void {
         if (epoch !== mine) return;
         const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), launchScene(drill, currentStep(progress)), {
           onRestart: () => { if (epoch === mine) startBattle(); },
+          // Once per lesson: the patch lessons want the player's own step, not a stage change under the hero.
+          onWalk: () => { if (epoch === mine && !drill && !isFinished(progress) && !progress.walked) feed({ kind: 'walk' }); },
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });

@@ -17,6 +17,7 @@ import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
 import { boardEndCard, boardEndLayout, endChoice, newGameSeed, openMenu } from '../app/board-end-card';
+import { GAVE_UP_LINE } from '../app/gave-up-note';
 import { BoardKeeper } from '../app/board-save';
 import { browserTourStorage } from '../app/tour-store';
 import { BOARD_ROSTER, type Move } from '../../core';
@@ -318,7 +319,7 @@ export class Board extends Phaser.Scene {
     const side = this.model?.run.state.pieces.find((p) => p.id === move?.pieceId)?.side ?? 0;
     try {
       const result = await this.fightRunner(fight, side);
-      if (this.pending === move) this.resolveFight(result.attackerWins);
+      if (this.pending === move) this.resolveFight(result.attackerWins, result.gaveUp);
     } finally {
       this.fighting = false;
     }
@@ -336,7 +337,7 @@ export class Board extends Phaser.Scene {
   }
 
   /** Finishes the contest kept from the last `board-fight` event: plays it, saves the run, announces it. Does nothing when none is pending. */
-  resolveFight(attackerWins: boolean): void {
+  resolveFight(attackerWins: boolean, gaveUp?: boolean): void {
     if (this.model === undefined || this.pending === undefined) return;
     const move = this.pending;
     const fight = this.pendingFight;
@@ -354,9 +355,10 @@ export class Board extends Phaser.Scene {
     const hp = this.model.run.state.pieces.find((p) => p.id === (attackerWins ? move.pieceId : move.targetId))?.hp ?? 0;
     const card = boardResultCard({
       attackerHero: fight.attackerHero, defenderHero: fight.defenderHero, attackerSide: mover.side, attackerWins,
-      attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage,
+      attackerHp: attackerWins ? hp : 0, defenderHp: attackerWins ? 0 : hp, band: fight.stage, ...(gaveUp ? { gaveUp } : {}),
     });
-    this.events.emit('board-line', boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft }));
+    const won = boardLine({ kind: 'fight-won', winner: card.winner.hero, loser: card.loser.hero, health: card.hpLeft });
+    this.events.emit('board-line', card.gaveUp ? `${GAVE_UP_LINE} ${won}` : won);
     const k = resolutionOf(this);
     this.showCard(boardCardLayout(card, this.scale.width / k, this.scale.height / k));
   }

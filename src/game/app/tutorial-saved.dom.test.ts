@@ -8,10 +8,10 @@ import { mountTutorial, SIM_EVENT, unmountTutorial } from './tutorial';
 import { SUPER_HIT_ABILITY, TRAP_HIT_ABILITY } from './tutorial-steps';
 
 /** The finished mark through the real screen and the real storage modules (the other screen tests mock them). Only Phaser is stood in for. */
-const bar = vi.hoisted(() => ({ slots: [] as { kind: string; cmd: number; progress: number; highlight: boolean }[], booted: 0 }));
+const bar = vi.hoisted(() => ({ slots: [] as { kind: string; cmd: number; progress: number; highlight: boolean }[], booted: 0, walk: (): void => undefined }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
-vi.mock('./tutorial-setup', async (original) => ({ ...(await original()), tutorialLaunch: () => ({ arcadeView: () => undefined }) }));
+vi.mock('./tutorial-setup', async (original) => ({ ...(await original()), tutorialLaunch: (_seed: number, _scene: unknown, o: { onWalk: () => void }) => { bar.walk = o.onWalk; return { arcadeView: () => undefined }; } }));
 vi.mock('../boot/phaser-config', () => ({
   createGame: (host: HTMLElement, launch: { arcadeView: (arena: unknown, v: unknown, alpha: number) => void }) => {
     host.append(document.createElement('canvas'));
@@ -80,7 +80,16 @@ describe('a finished practice is remembered', () => {
     // The bar is read once the new screen (if any) is up.
     await vi.waitFor(() => { poll(); expect(document.querySelector('#tutorialTitle')?.textContent).toContain('Lesson 8'); });
     bar.slots = [];
-    for (const [kind, ability] of [['patch'], ['hit', 3], ['patch'], ['patch']] as const) send(kind, ability);
+    send('patch');
+    send('hit', 3);
+    // Lessons 9 and 10 each start a fight on their own stage and want the player's own step there.
+    for (const lesson of ['Lesson 9', 'Lesson 10', 'Lesson 11']) {
+      await vi.waitFor(() => { expect(document.querySelector('#tutorialTitle')?.textContent).toContain(lesson); });
+      if (lesson === 'Lesson 11') break;
+      send('patch');
+      expect(document.querySelector('#tutorialTitle')?.textContent).toContain(lesson);
+      bar.walk();
+    }
     expect(getTutorialDone()).toBe(false);
     send('blocked');
     expect(getTutorialDone()).toBe(true);

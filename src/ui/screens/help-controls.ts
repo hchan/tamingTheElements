@@ -19,24 +19,31 @@ interface ControlSection {
 /** The partner form of Cleanse (team games): the same button with Down held, on any input. */
 const PARTNER_CLEANSE_ROW: ControlRow = { action: 'Partner Cleanse', keys: 'With a partner, hold Down and press Cleanse' };
 
+/** A row for one fixed physical key, named when read by what the player's keyboard layout prints on it. */
+const fixed = (action: string, code: string): ControlRow => ({
+  action,
+  get keys() { return codeLabel(code); },
+  get chips() { return [codeLabel(code)]; },
+});
+
 /** Player 2's fixed keys (local two-player; not rebindable). Mirrors P2_BINDINGS in src/game/input/local-two.ts (a test pins it). */
 export const P2_KEYS: readonly ControlRow[] = [
-  { action: 'Move', keys: 'I J K L' },
-  { action: 'Attack', keys: 'U', chips: ['U'] },
-  { action: 'Second attack', keys: 'O', chips: ['O'] },
-  { action: 'Dash', keys: 'Y', chips: ['Y'] },
-  { action: 'Guard (hold)', keys: 'N', chips: ['N'] },
-  { action: 'Weather', keys: 'T', chips: ['T'] },
-  { action: 'Charge', keys: 'G', chips: ['G'] },
-  { action: 'Super', keys: 'B', chips: ['B'] },
-  { action: 'Trap', keys: 'M', chips: ['M'] },
-  { action: 'Element', keys: ';', chips: [';'] },
-  { action: 'Cleanse', keys: "'", chips: ["'"] },
-  { action: 'Bench Heal', keys: ']', chips: [']'] },
+  { action: 'Move', get keys() { return ['KeyI', 'KeyJ', 'KeyK', 'KeyL'].map(codeLabel).join(' '); } },
+  fixed('Attack', 'KeyU'),
+  fixed('Second attack', 'KeyO'),
+  fixed('Dash', 'KeyY'),
+  fixed('Guard (hold)', 'KeyN'),
+  fixed('Weather', 'KeyT'),
+  fixed('Charge', 'KeyG'),
+  fixed('Super', 'KeyB'),
+  fixed('Trap', 'KeyM'),
+  fixed('Element', 'Semicolon'),
+  fixed('Cleanse', 'Quote'),
+  fixed('Bench Heal', 'BracketRight'),
   PARTNER_CLEANSE_ROW,
-  { action: 'Run Away / Run Towards', keys: '/', chips: ['/'] },
-  { action: 'Tag', keys: '.', chips: ['.'] },
-  { action: 'Tag 2', keys: ',', chips: [','] },
+  fixed('Run Away / Run Towards', 'Slash'),
+  fixed('Tag', 'Period'),
+  fixed('Tag 2', 'Comma'),
 ];
 
 const P1_ROWS: readonly (readonly [string, GameAction])[] = [
@@ -58,7 +65,7 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
 ];
 
 /** Assist call (flag yAssist): shown in Help only while `ASSIST_ENABLED` is on. Key G mirrors ASSIST_KEY in src/game/input/key-map.ts. */
-const ASSIST_P1_ROW: ControlRow = { action: 'Assist', keys: 'G', chips: ['G'] };
+const ASSIST_P1_ROW: ControlRow = fixed('Assist', 'KeyG');
 const ASSIST_PAD_ROW: ControlRow = { action: 'Assist', keys: 'Flick the right stick' };
 
 /** G is not rebindable and only calls the assist while no action is bound to it. */
@@ -148,9 +155,9 @@ export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly Contr
 export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 
 export const SYSTEM_ROWS: readonly ControlRow[] = [
-  { action: 'Pause (in a fight)', keys: 'Shift-P' },
-  { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
-  { action: 'Fullscreen', keys: 'F' },
+  { action: 'Pause (in a fight)', get keys() { return `Shift-${codeLabel('KeyP')}`; } },
+  { action: 'Mute (in a fight)', get keys() { return `Ctrl-${codeLabel('KeyM')}`; } },
+  { action: 'Fullscreen', get keys() { return codeLabel('KeyF'); } },
   { action: 'Back (menus)', keys: 'Escape' },
   { action: 'Gamepad in menus', keys: 'D-pad or left stick moves, A chooses, B goes back, LB and RB step through every control' },
 ];

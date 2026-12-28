@@ -15,19 +15,19 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { parseCompleteTeam, tourFight } from './tour-match';
 import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
-import { TOUR_CONTINUES, TOUR_STAGES, advance, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
-import { bonusElementFor, bonusStageDue, bonusTier } from './bonus-stage-model';
-import { bonusStageView, withBonusRewards } from './bonus-stage-view';
-import { grantReward } from './bonus-stage-store';
+import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
+import { bonusStageDue } from './bonus-stage-model';
+import { tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
-import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
+import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbMove, climbShareLine } from './climb-model';
 import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
+import { gaveUpFirst, showGaveUp, showGaveUpLastRound } from './gave-up-note';
 import { todayUtc } from './daily-pick';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
 import { browserTourStorage, clearRun, loadRun, type TourStorage } from './tour-store';
@@ -110,21 +110,16 @@ class TourController {
 
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
   private afterFight(r: TourRun, win: boolean): void {
-    const next = advance(r, win);
-    const wins = r.stage + 1;
-    if (!win || !bonusStageDue(wins)) {
-      this.set(next);
-      return;
-    }
-    this.keep(next);
-    const stage = bonusStageView({
-      element: bonusElementFor(wins),
-      onDone: (final) => {
-        const tier = bonusTier(final.score);
-        const grant = grantReward(this.deps.storage, tier);
-        this.show(withBonusRewards(bonusResultCard(final, tier, () => { this.showRun(); }), tier, grant));
-        document.getElementById('bonusContinue')?.focus();
-      },
+    this.keep(win ? winFight(r) : advance(r, false));
+    if (win && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
+    else this.showRun();
+  }
+
+  private showBonus(wins: number): void {
+    const stage = tourBonus(wins, this.deps.storage, {
+      show: this.show,
+      ended: () => { if (this.run?.bonusOwed) this.keep(bonusPlayed(this.run)); },
+      next: () => { this.showRun(); },
     });
     this.show(stage.view);
     this.offSplash = stage.stop;
@@ -149,13 +144,14 @@ class TourController {
   }
 
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
-  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
-    const date = todayUtc((this.deps.now ?? Date.now)());
+  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string, moved?: 'day' | 'season'): void {
+    const date = this.today();
     const season = ladderSeason(date);
-    this.show(challengesCard({
-      lead, date, store: this.deps.dailyStore, result, resultNote,
+    const card = challengesCard({
+      lead, date, store: this.deps.dailyStore, result, resultNote, moved,
       survivalBest: survivalBest(this.deps.survivalStore),
       season, ladderRung: this.rung(season),
+      clock: { today: () => this.today(), onMoved: (m) => { this.showChallenges(lead, back, undefined, undefined, m); } },
       onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },
       onSurvival: () => {
@@ -164,11 +160,17 @@ class TourController {
         this.startSurvivalRound(lead, back, seed, beginTourSurvival(lead, seed));
       },
       onBack: back,
-    }));
+    });
+    this.show(card);
+    focusMoved(card);
+  }
+
+  private today(): string {
+    return todayUtc((this.deps.now ?? Date.now)());
   }
 
   /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
-  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx): void {
+  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx, gaveUp?: boolean): void {
     const battle = el('div');
     battle.id = 'battle';
     this.show(battle);
@@ -192,7 +194,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const step = survivalStep(deps, round, res);
-            if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
+            if (step.next) this.startSurvivalRound(lead, back, seed, step.next, res.gaveUp);
             else this.showChallenges(lead, back, step.line, step.note);
           },
         });
@@ -201,6 +203,7 @@ class TourController {
         battle.replaceChildren(host);
         this.game = createGame(host, launch);
         host.append(...inVisualOrder(buttons));
+        if (gaveUp) showGaveUpLastRound(host);
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
@@ -239,7 +242,8 @@ class TourController {
             if (this.epoch !== mine) return;
             const won = res.outcome === 'win';
             const next = climb(res.outcome);
-            this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
+            const moved = won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.';
+            this.showChallenges(lead, back, climbShareLine(season, next), gaveUpFirst(res.gaveUp, moved));
           },
         });
         const host = el('div');
@@ -284,7 +288,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const line = save(res.outcome);
-            this.showChallenges(lead, back, line, dailyResultNote(date, line, this.deps.dailyStore));
+            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore, this.today())));
           },
         });
         const host = el('div');
@@ -336,7 +340,8 @@ class TourController {
     else if (r.status === 'over') this.show(overCard(r, n, this.again));
     else if (r.status === 'lost') {
       this.show(lostCard(r, n, () => { this.set(useContinue(r)); }, () => { this.set(gameOver(r)); }));
-    } else this.showStage(r, stage, n);
+    } else if (r.bonusOwed) this.showBonus(r.stage); // left before it ended: it comes before the next fight
+    else this.showStage(r, stage, n);
   }
 
   /**
@@ -420,10 +425,12 @@ class TourController {
       buttons,
       // A won fight is stored at the knockout, so leaving before the result screen keeps it.
       onDecided: (outcome) => {
-        if (this.epoch === mine && outcome === 'win') this.keep(advance(r, true));
+        if (this.epoch === mine && outcome === 'win') this.keep(winFight(r));
       },
       onResult: (res) => {
-        if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
+        if (this.epoch !== mine) return;
+        this.afterFight(r, res.outcome === 'win');
+        if (res.gaveUp) showGaveUp(this.view);
       },
     });
     const host = el('div');

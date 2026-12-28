@@ -8,7 +8,7 @@ import { controlSections, gamepadNote, gamepadRows, padWords } from '@ui/screens
 
 /** The controls tables against the keys the game binds and against what the two-button chord really does. */
 
-/** Movement has one row of its own; Tag 3 is a fourth hero, which no menu can field. */
+/** Movement has one row of its own; slot5 is the fourth hero's swap, which no menu can field (in a fight it is a spare Cleanse key). */
 const NO_ROW_OF_ITS_OWN: readonly GameAction[] = ['up', 'down', 'left', 'right', 'slot5'];
 
 const sections = controlSections(DEFAULT_BINDINGS);

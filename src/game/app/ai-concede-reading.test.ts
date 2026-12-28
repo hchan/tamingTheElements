@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { EntityFlag, type RenderView } from '@core/index';
+import { EntityFlag, RoundPhase, type RenderView } from '@core/index';
 import { createConcedeWatch, type ConcedeReading } from './ai-concede';
 import { concedeReading } from './ai-concede-reading';
 
 interface Hero { team: number; hp: number; maxHp: number; flags?: number }
-interface Arc { round: number; sudden: boolean; roundsWon: [number, number] }
+interface Arc { round: number; phase: number; sudden: boolean; roundsWon: [number, number] }
 
 function fake(heroes: Hero[], arc?: Partial<Arc>): RenderView {
   return {
-    arcade: () => (arc ? { round: 1, sudden: false, roundsWon: [0, 0], ...arc } : undefined),
+    arcade: () => (arc ? { round: 1, phase: RoundPhase.fight, sudden: false, roundsWon: [0, 0], ...arc } : undefined),
     forEachCharacter: (fn: (c: unknown) => void) => { for (const h of heroes) fn({ flags: 0, ...h }); },
   } as unknown as RenderView;
 }
@@ -36,12 +36,14 @@ describe('concedeReading', () => {
     expect(concedeReading(fake(squad, { round: 1 }), 0, 0)?.aiHpPct).toBeCloseTo(70);
   });
 
-  it('flags the deciding round only at match point or sudden death', () => {
+  it('flags the deciding round only when the foe is on match point or in sudden death', () => {
     const v = (a: Partial<Arc>): ReturnType<typeof concedeReading> => concedeReading(fake(squad, a), 1, 0);
     expect(v({ round: 1, roundsWon: [0, 0] })).toMatchObject({ round: 1, lastRound: 2 });
     expect(v({ round: 2, roundsWon: [1, 0] })).toMatchObject({ round: 2, lastRound: 2 });
-    expect(v({ round: 2, roundsWon: [0, 1] })).toMatchObject({ round: 2, lastRound: 2 });
+    expect(v({ round: 2, roundsWon: [0, 1] })).toMatchObject({ round: 2, lastRound: 3 });
     expect(v({ round: 3, sudden: true, roundsWon: [1, 1] })).toMatchObject({ round: 3, lastRound: 3 });
+    expect(v({ round: 2, roundsWon: [1, 0], phase: RoundPhase.ko })).toMatchObject({ round: 2, lastRound: 3 });
+    expect(concedeReading(fake(squad, { round: 2, roundsWon: [0, 1] }), 0, 0)).toMatchObject({ lastRound: 2 });
   });
 
   it('feeds the watch: latches after 6000 ms, one non-hopeless frame resets', () => {

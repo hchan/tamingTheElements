@@ -3,6 +3,8 @@ import { abilitySlugAt, ARCADE_SNAG_SLOT, Cmd, getCharacter } from '@core/index'
 import { ARCADE_RACES } from './arcade-pick';
 import { heroDrillSteps } from './hero-drill-steps';
 import { SIM_EVENT } from './tutorial';
+import { DEFAULT_BINDINGS } from '../platform/input/bindings';
+import { tutorialSteps } from './tutorial-steps';
 import { followCard, practice, type Practice } from './tutorial-sim-testkit';
 
 /** Every lesson and drill played by doing only what its card says (tutorial-sim-testkit.ts), on the real sim. */
@@ -36,6 +38,19 @@ describe('tutorial lessons can be finished by following their cards', () => {
     }
     expect(p.step()?.id).toBe('weather');
     expect(followCard(p)).toBe(true); // the same fight, walking close first
+  });
+});
+
+describe('no lesson finishes on its own', () => {
+  const TEN_MINUTES = 10 * 60 * 50;
+  it.each(tutorialSteps(DEFAULT_BINDINGS).map((s, i) => [i + 1, s.id] as const))('lesson %i (%s): ten minutes without a press', (_n, id) => {
+    const p = practice(undefined, 3);
+    while (p.step()?.id !== id) p.skip();
+    for (let t = 0; t < TEN_MINUTES; t += 50) {
+      p.settle();
+      p.hold(0, 50);
+    }
+    expect(p.step()?.id).toBe(id);
   });
 });
 
