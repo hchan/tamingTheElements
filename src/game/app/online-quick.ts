@@ -17,7 +17,7 @@ import {
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
-  fightOn, leftThePick, noteLeftPage, PICKING, sayLeaving, takeLeftPage, TICK_MS, type MatchEvent, type Session,
+  concedes, fightOn, leftThePick, noteLeftPage, noteOwedLoss, PICKING, sayLeaving, takeLeftPage, takeOwedLoss, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
 import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
@@ -369,6 +369,8 @@ class QuickScreen implements Screen, QuickHost {
     if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
     this.onPageHide = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
+    // Read before the concede changes the session's status; this screen's callbacks are already off.
+    if (concedes(this) && this.current !== undefined) void this.ladder(this.current, this.side, 1 - this.side);
     sayLeaving(this);
     this.restTimer?.(); this.restTimer = undefined;
     this.stopRecheck();
@@ -407,11 +409,13 @@ class QuickScreen implements Screen, QuickHost {
     if (!x.lobby) this.startLive();
     this.set('idle', takeLeftPage(this.deps.tabStorage) ? LEFT_PAGE_TEXT : IDLE_TEXT);
     if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
+    if (takeOwedLoss(this.deps.storage)) void this.ladder({}, 0, 1); // the fight left by closing or reloading the page
     this.checkBuild();
     this.armRecheck();
     this.onPageHide = () => {
       if (this.state === 'queued') this.client?.leaveQueue();
       if (fightOn(this.state, this.session)) noteLeftPage(this.deps.tabStorage);
+      if (concedes(this)) noteOwedLoss(this.deps.storage);
       sayLeaving(this);
       this.client?.close();
     };
