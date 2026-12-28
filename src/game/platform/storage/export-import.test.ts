@@ -40,6 +40,25 @@ describe('export-import', () => {
     expect(!future.ok && future.message).toContain('newer version');
   });
 
+  it.each([
+    ['an empty object', '{}'],
+    ['another program\'s JSON', '{"name":"some-package","version":"1.0.0"}'],
+    ['an export with nothing in it', '{"format":"tte-save","data":{}}'],
+  ])('refuses %s without asking, and keeps the save', async (_name, text) => {
+    const s = store();
+    await s.save({ ...newEmptyState(), chapter: 3 });
+    let asked = false;
+    const out = await runImport(s, text, () => ((asked = true), true));
+    expect(out).toEqual({ status: 'error', message: 'This file is not a Taming the Elements save.' });
+    expect(asked).toBe(false);
+    const kept = await s.load();
+    expect(kept.ok && kept.value.chapter).toBe(3);
+  });
+
+  it.each([['a chapter', '{"chapter":"2"}'], ['a Garrison', '{"garrison":[]}']])('still imports an old save that has %s', (_name, text) => {
+    expect(parseImport(text).ok).toBe(true);
+  });
+
   it('only persists after confirmation', async () => {
     const s = store();
     const text = buildExport({ ...newEmptyState(), difficulty: 1.12 }).text;
