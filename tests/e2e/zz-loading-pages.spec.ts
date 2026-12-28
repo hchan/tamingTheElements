@@ -5,7 +5,7 @@ import { waitForArena } from './support/wait';
 // Temporary: pictures of pages whose code is held back, and the focus during a fight. Removed after one PC run.
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
 
-for (const [route, chunk] of [['tour', /\/tour-[^/]*\.js/], ['arcade', /\/arcade-versus-[^/]*\.js/], ['tutorial', /\/tutorial-[^/]*\.js/], ['training', /\/training-[^/]*\.js/], ['guide', /\/guide-[^/]*\.js/]] as const) {
+for (const [route, chunk] of [['tour', /\/tour-[A-Za-z0-9_-]{8}\.js/], ['arcade', /\/arcade-versus-[A-Za-z0-9_-]{8}\.js/], ['tutorial', /\/tutorial-[A-Za-z0-9_-]{8}\.js/], ['training', /\/training-[A-Za-z0-9_-]{8}\.js/], ['guide', /\/guide-[A-Za-z0-9_-]{8}\.js/]] as const) {
   test(`held page ${route}`, async ({ page }) => {
     const errors = collectErrors(page);
     let release: () => void = () => undefined;
@@ -27,7 +27,7 @@ for (const [route, chunk] of [['tour', /\/tour-[^/]*\.js/], ['arcade', /\/arcade
 test('training stage says loading', async ({ page }) => {
   let release: () => void = () => undefined;
   const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route(/\/phaser-config-[^/]*\.js/, async (r) => { await held; await r.continue(); });
+  await page.route(/\/phaser-config-[A-Za-z0-9_-]{8}\.js/, async (r) => { await held; await r.continue(); });
   await page.goto(`${START}#training`);
   await expect(page.locator('.trainingLoading')).toBeVisible();
   await page.screenshot({ path: `${DIR}/zz-training-stage.png` });
