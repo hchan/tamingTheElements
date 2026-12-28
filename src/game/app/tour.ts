@@ -21,7 +21,7 @@ import { tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderNote, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbShareLine } from './climb-model';
 import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
@@ -232,10 +232,8 @@ class TourController {
           onDecided: (outcome) => { if (this.epoch === mine) climb(outcome); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            const won = res.outcome === 'win';
-            const { from, to } = climb(res.outcome);
-            const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'Held your tier.';
-            this.showChallenges(lead, back, climbShareLine(season, to), gaveUpFirst(res.gaveUp, moved));
+            const move = climb(res.outcome);
+            this.showChallenges(lead, back, climbShareLine(season, move.to), gaveUpFirst(res.gaveUp, ladderNote(res.outcome === 'win', move)));
           },
         });
         const host = el('div');
@@ -272,15 +270,16 @@ class TourController {
         const save = storedOnce((outcome) => {
           // Sim ticks leave out loading, pause and a hidden tab; the clock is only for a fight that drew no frame.
           const timeSec = view ? (view.tick * TICK_MS) / 1000 : Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
-          return saveDailyResult(date, { won: outcome === 'win', timeSec }, this.deps.dailyStore);
+          const result = { won: outcome === 'win', timeSec };
+          return { result, line: saveDailyResult(date, result, this.deps.dailyStore) };
         });
         const launch = launchArena({
           arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
           onDecided: (outcome) => { if (this.epoch === mine) save(outcome); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            const line = save(res.outcome);
-            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore, this.today())));
+            const { result, line } = save(res.outcome);
+            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore, this.today(), result)));
           },
         });
         const host = el('div');

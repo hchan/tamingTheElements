@@ -5,7 +5,7 @@ import { tourCardView } from '@ui/screens/tour';
 import { ARCADE_RACES, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
 import { dailyChallenge } from './daily-challenge';
-import { dailyBestLine } from './daily-best-line';
+import { NOT_SAVED_NOTE, dailyBestLine } from './daily-best-line';
 import { dailyPick } from './daily-pick';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
@@ -68,13 +68,27 @@ export class LadderClimb {
   }
 
   /** One fight's move, from the rung as it is now: another tab may have climbed since the fight began. */
-  move(season: string, won: boolean): { readonly from: number; readonly to: number } {
+  move(season: string, won: boolean): LadderMove {
     const from = this.rung(season);
     const to = climbMove(from, won);
     recordClimbRung(season, to, this.store);
-    this.unkept = climbRung(season, this.store) === to ? undefined : { season, rung: to };
-    return { from, to };
+    const saved = climbRung(season, this.store) === to;
+    this.unkept = saved ? undefined : { season, rung: to };
+    return { from, to, saved };
   }
+}
+
+interface LadderMove {
+  readonly from: number;
+  readonly to: number;
+  /** False when the browser would not keep the new rung. */
+  readonly saved: boolean;
+}
+
+/** Beside a Ladder result: which way the rung went, and that it was not kept when it was not. */
+export function ladderNote(won: boolean, { from, to, saved }: LadderMove): string {
+  const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'Held your tier.';
+  return saved ? moved : `${moved} ${NOT_SAVED_NOTE}`;
 }
 
 /** A fight's result is stored once: at the knockout, or with the result when no knockout came first (Give up). */
