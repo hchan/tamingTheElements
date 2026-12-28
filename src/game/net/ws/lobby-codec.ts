@@ -30,6 +30,6 @@ export function decodeLobby(b: Uint8Array): Lobby | undefined {
       const status = PEER[d.getUint8(2)];
       return status === undefined ? undefined : { t: 'peer', matchId: d.getUint8(1), status, graceMs: d.getUint16(3) };
     }
-    default: return { t: 'result-ack', matchId: d.getUint8(1), status: d.getUint8(2) };
+    default: return d.getUint8(2) <= 2 ? { t: 'result-ack', matchId: d.getUint8(1), status: d.getUint8(2) } : undefined;
   }
 }

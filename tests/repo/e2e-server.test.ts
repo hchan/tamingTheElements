@@ -20,7 +20,10 @@ interface Sup {
   child: ChildProcess;
   log: string;
   port: number;
+  stderr: () => string;
   exited: () => { code: number | null; signal: NodeJS.Signals | null } | undefined;
+  /** Exited and its stderr read to the end. */
+  closed: () => boolean;
 }
 
 let work: string;
@@ -37,18 +40,41 @@ afterEach(async () => {
       } catch {
         // already gone
       }
-      await waitFor(() => s.exited() !== undefined, 'supervisor exit after cleanup');
+      await waitFor(s, () => s.exited() !== undefined, 'supervisor exit after cleanup');
     }
   }
   rmSync(work, { recursive: true, force: true });
 });
 
-async function waitFor(cond: () => boolean | Promise<boolean>, what: string, timeoutMs = 60_000): Promise<void> {
+const logText = (s: Sup): string => (existsSync(s.log) ? readFileSync(s.log, 'utf8') : '');
+
+/** What the supervisor said and how it ended, for every failed wait. */
+function report(s: Sup): string {
+  const x = s.exited();
+  const state = x ? `exited code=${String(x.code)} signal=${String(x.signal)}` : 'still running';
+  return `supervisor (port ${String(s.port)}) ${state}\n--- log ---\n${logText(s)}\n--- stderr ---\n${s.stderr()}`;
+}
+
+/** For waits that may outlast the supervisor (it has gone, vite has gone, the port refuses). */
+async function waitFor(s: Sup, cond: () => boolean | Promise<boolean>, what: string, timeoutMs = 60_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await cond())) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}`);
+    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}\n${report(s)}`);
     await new Promise((r) => setTimeout(r, 50));
   }
+}
+
+/** For waits that need a live supervisor: fails at once when it has exited. */
+async function waitLive(s: Sup, cond: () => boolean | Promise<boolean>, what: string): Promise<void> {
+  await waitFor(
+    s,
+    async () => {
+      if (await cond()) return true;
+      if (s.closed()) throw new Error(`supervisor exited while waiting for: ${what}\n${report(s)}`);
+      return false;
+    },
+    what,
+  );
 }
 
 /** A free port from the OS, on the host vite and the probe use. */
@@ -73,12 +99,19 @@ async function answers(port: number): Promise<boolean> {
   }
 }
 
-async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[] = [], port?: number): Promise<Sup> {
-  const p = port ?? (await freePort());
-  const log = join(work, 'e2e-server.log');
-  const child = spawn(process.execPath, [...TSX_ARGS, 'tools/ci/e2e-server.ts', String(p), '--out-dir', join(work, 'build'), ...extraArgs], {
+const PORT_PICKS = 3;
+
+interface LaunchOpts {
+  /** Use exactly this port: a test about a taken port. No retry. */
+  port?: number;
+  /** Where a free port comes from. */
+  pick?: () => Promise<number>;
+}
+
+function spawnSup(port: number, log: string, extraEnv: Record<string, string>, extraArgs: string[]): Sup {
+  const child = spawn(process.execPath, [...TSX_ARGS, 'tools/ci/e2e-server.ts', String(port), '--out-dir', join(work, 'build'), ...extraArgs], {
     detached: true, // spawn-timeout-ok: long-lived server killed by the test; own process group, like Playwright's webServer
-    stdio: ['pipe', 'ignore', 'ignore'],
+    stdio: ['pipe', 'ignore', 'pipe'], // stderr: a start-up error is written there only, not to the log
     env: {
       ...process.env,
       TTE_E2E_SERVER_VITE_BIN: FAKE_VITE,
@@ -88,16 +121,42 @@ async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[]
       ...extraEnv,
     },
   });
+  let stderr = '';
+  child.stderr.on('data', (d: Buffer) => {
+    stderr = (stderr + d.toString()).slice(-20_000);
+  });
   let result: { code: number | null; signal: NodeJS.Signals | null } | undefined;
+  let closed = false;
   child.on('exit', (code, signal) => {
     result = { code, signal };
   });
-  const sup: Sup = { child, log, port: p, exited: () => result };
+  child.on('close', () => {
+    closed = true;
+  });
+  const sup: Sup = { child, log, port, stderr: () => stderr, exited: () => result, closed: () => closed };
   running.push(sup);
   return sup;
 }
 
-const logText = (s: Sup): string => (existsSync(s.log) ? readFileSync(s.log, 'utf8') : '');
+/** The front's own listen failed on the public port: the supervisor's last words, not a preview's (those start with `Error:`). */
+const lostPublicPort = (s: Sup): boolean =>
+  s.exited()?.code === 2 && new RegExp(`^listen EADDRINUSE: address already in use \\S*:${String(s.port)}$`, 'm').test(s.stderr());
+
+/**
+ * Starts the supervisor. A picked port is free only until somebody else binds it (the front binds it about a second later), so with
+ * the front on this waits until the front owns it, and starts on another port only when the supervisor died of exactly that clash.
+ */
+async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[] = [], { port, pick = freePort }: LaunchOpts = {}): Promise<Sup> {
+  for (let attempt = 1; ; attempt++) {
+    const p = port ?? (await pick());
+    const s = spawnSup(p, join(work, `e2e-server-${String(attempt)}.log`), extraEnv, extraArgs);
+    if (port !== undefined || extraEnv['TTE_E2E_HOLD_FRONT'] === '0') return s;
+    await waitFor(s, () => logText(s).includes(`hold front on port ${String(p)} `) || s.closed(), 'the front to own its port');
+    if (!lostPublicPort(s)) return s;
+    if (attempt === PORT_PICKS) throw new Error(`every one of ${String(PORT_PICKS)} picked ports was taken\n${report(s)}`);
+  }
+}
+
 const pidsStarted = (s: Sup): number[] => [...logText(s).matchAll(/preview started pid=(\d+)/g)].map((m) => Number(m[1]));
 // A preview that finds its internal port taken is started once more on a new port, and says so: that start is accounted for.
 const portMoves = (log: string): number => [...log.matchAll(/moved the preview to internal port/g)].length;
@@ -128,14 +187,14 @@ describe('e2e-server supervisor (fake vite)', () => {
 
   it('A: a SIGTERM to vite is logged and the preview comes back with a new pid', async () => {
     const s = await launch();
-    await waitFor(() => pidsStarted(s).length === 1, 'first start');
-    await waitFor(() => answers(s.port), 'port answers');
+    await waitLive(s, () => pidsStarted(s).length === 1, 'first start');
+    await waitLive(s, () => answers(s.port), 'port answers');
     const first = pidsStarted(s)[0] as number;
     process.kill(first, 'SIGTERM');
-    await waitFor(() => pidsStarted(s).length === 2, 'restart');
+    await waitLive(s, () => pidsStarted(s).length === 2, 'restart');
     expect(logText(s)).toMatch(/EXITED unexpectedly.*exit 143/);
     expect(pidsStarted(s)[1]).not.toBe(first);
-    await waitFor(() => answers(s.port), 'port answers again');
+    await waitLive(s, () => answers(s.port), 'port answers again');
   });
 
   for (const [name, env, minMoves] of [
@@ -145,12 +204,12 @@ describe('e2e-server supervisor (fake vite)', () => {
   ] as const) {
     it(`H: with TTE_E2E_HOLD_FRONT a request during the preview restart waits and succeeds${name}`, async () => {
       const s = await launch({ TTE_E2E_HOLD_FRONT: '1', TTE_E2E_SERVER_TIMING: NO_HANG_KILL, ...env });
-      await waitFor(() => answers(s.port), 'port answers via the front');
+      await waitLive(s, () => answers(s.port), 'port answers via the front');
       expect(logText(s)).toContain('hold front on port');
       expect(unexplainedStarts(logText(s), 1), logText(s)).toBe(0);
       const old = pidsStarted(s).at(-1) as number;
       process.kill(old, 'SIGTERM');
-      await waitFor(() => !alive(old), 'old preview gone');
+      await waitLive(s, () => !alive(old), 'old preview gone');
       // Fired right after the death: the upstream is down, the front must hold it until the new preview is up.
       // A fresh connection (agent: false), not a pooled keep-alive one whose upstream just died.
       const status = await new Promise<number>((res, rej) => {
@@ -158,7 +217,13 @@ describe('e2e-server supervisor (fake vite)', () => {
           m.resume();
           res(m.statusCode ?? 0);
         });
-        req.on('error', rej);
+        const fail = (why: string): void => {
+          rej(new Error(`held request ${why}\n${report(s)}`));
+          req.destroy();
+        };
+        req.on('error', (e) => { fail(`failed: ${e.message}`); });
+        req.on('timeout', () => { fail('timed out'); }); // `timeout` alone only emits, it does not end the request
+        s.child.once('close', () => { fail('lost: the supervisor exited'); });
       });
       expect(status).toBe(200);
       expect(portMoves(logText(s))).toBeGreaterThanOrEqual(minMoves);
@@ -174,7 +239,7 @@ describe('e2e-server supervisor (fake vite)', () => {
 
   it('H2: when the internal preview port is taken the preview and the front move to a new port and the public port answers', async () => {
     const s = await launch({ FAKE_MODE: 'busy-port' });
-    await waitFor(() => answers(s.port), 'port answers via the front after the internal port moved');
+    await waitLive(s, () => answers(s.port), 'port answers via the front after the internal port moved');
     expect(logText(s)).toContain('moved the preview to internal port');
     expect(logText(s)).not.toContain('gave up');
   });
@@ -187,33 +252,33 @@ describe('e2e-server supervisor (fake vite)', () => {
   ] as const) {
     it(`B: a SIGTERM to the process group (Playwright gracefulShutdown) stops cleanly, no restart${name}`, async () => {
       const s = await launch({ TTE_E2E_SERVER_TIMING: NO_HANG_KILL, ...env });
-      await waitFor(() => answers(s.port), 'port answers');
+      await waitLive(s, () => answers(s.port), 'port answers');
       const before = pidsStarted(s);
       const vite = before.at(-1) as number;
       process.kill(-(s.child.pid as number), 'SIGTERM');
-      await waitFor(() => s.exited() !== undefined, 'supervisor exit');
-      await waitFor(() => !groupAlive(s.child.pid as number), 'process group gone');
+      await waitFor(s, () => s.exited() !== undefined, 'supervisor exit');
+      await waitFor(s, () => !groupAlive(s.child.pid as number), 'process group gone');
       expect(logText(s)).toMatch(/stop: SIGTERM/);
       expect(pidsStarted(s), logText(s)).toEqual(before);
-      await waitFor(async () => !(await answers(s.port)), 'port refuses');
-      await waitFor(() => !alive(vite), 'vite gone');
+      await waitFor(s, async () => !(await answers(s.port)), 'port refuses');
+      await waitFor(s, () => !alive(vite), 'vite gone');
     });
   }
 
   it('C: when the parent goes away (stdin closed) the supervisor stops vite and exits: no orphan', async () => {
     const s = await launch();
-    await waitFor(() => answers(s.port), 'port answers');
+    await waitLive(s, () => answers(s.port), 'port answers');
     const vite = pidsStarted(s)[0] as number;
     s.child.stdin?.end();
-    await waitFor(() => s.exited() !== undefined, 'supervisor exit');
+    await waitFor(s, () => s.exited() !== undefined, 'supervisor exit');
     expect(logText(s)).toMatch(/stop: parent gone/);
-    await waitFor(async () => !(await answers(s.port)), 'port refuses');
-    await waitFor(() => !alive(vite), 'vite gone');
+    await waitFor(s, async () => !(await answers(s.port)), 'port refuses');
+    await waitFor(s, () => !alive(vite), 'vite gone');
   });
 
   it('F: a failed build is logged and the supervisor exits with its status', async () => {
     const s = await launch({ FAKE_BUILD_EXIT: '3' });
-    await waitFor(() => s.exited() !== undefined, 'supervisor exit');
+    await waitFor(s, () => s.exited() !== undefined, 'supervisor exit');
     expect(s.exited()?.code).toBe(3);
     expect(logText(s)).toMatch(/build failed status=3/);
     expect(pidsStarted(s)).toHaveLength(0);
@@ -221,12 +286,12 @@ describe('e2e-server supervisor (fake vite)', () => {
 
   it('D: a preview that accepts connections but never answers is killed and replaced', async () => {
     const s = await launch({ FAKE_MODE: 'hang-first' });
-    await waitFor(() => pidsStarted(s).length >= 1, 'first start');
+    await waitLive(s, () => pidsStarted(s).length >= 1, 'first start');
     const first = pidsStarted(s)[0] as number;
-    await waitFor(() => pidsStarted(s).length >= 2, 'replacement start');
+    await waitLive(s, () => pidsStarted(s).length >= 2, 'replacement start');
     expect(logText(s)).toContain(`killing pid=${String(first)}`);
     expect(pidsStarted(s)[1]).not.toBe(first);
-    await waitFor(() => answers(s.port), 'port answers again');
+    await waitLive(s, () => answers(s.port), 'port answers again');
   });
 
   // The holder answers like a real server on a taken port. A holder that accepts and never answers made the health probe
@@ -251,8 +316,8 @@ describe('e2e-server supervisor (fake vite)', () => {
     it(`E: a port that stays taken is reported (holder named), backed off, then given up on${name}`, async () => {
       const holder = await takePort();
       try {
-        const s = await launch(env, [], holder.port);
-        await waitFor(() => s.exited() !== undefined, 'supervisor gives up');
+        const s = await launch(env, [], { port: holder.port });
+        await waitFor(s, () => s.exited() !== undefined, 'supervisor gives up');
         expect(s.exited()?.code).toBe(1);
         const text = logText(s);
         expect(text).toMatch(/stderr says: port in use/);
@@ -264,6 +329,57 @@ describe('e2e-server supervisor (fake vite)', () => {
       }
     });
   }
+});
+
+describe('e2e-server test helper', () => {
+  /** A port picker that hands out `taken` for the first `times` picks. */
+  const picker = (taken: number, times: number): { pick: () => Promise<number>; picks: () => number } => {
+    let n = 0;
+    return { pick: () => (++n <= times ? Promise.resolve(taken) : freePort()), picks: () => n };
+  };
+  const held = async (run: (port: number) => Promise<void>): Promise<void> => {
+    const holder = createHttpServer((_req, res) => {
+      res.writeHead(503).end('a stranger');
+    });
+    await new Promise<void>((res) => holder.listen(0, 'localhost', res));
+    try {
+      await run((holder.address() as { port: number }).port);
+    } finally {
+      holder.close();
+    }
+  };
+
+  it('starts on another port when somebody else took the picked one', async () => {
+    await held(async (taken) => {
+      const p = picker(taken, 1);
+      const s = await launch({}, [], { pick: p.pick });
+      expect(p.picks()).toBe(2);
+      expect(s.port).not.toBe(taken);
+      await waitLive(s, () => answers(s.port), 'port answers');
+    });
+  });
+
+  it('gives up after three taken ports and prints the exit code and the supervisor stderr', async () => {
+    await held(async (taken) => {
+      const p = picker(taken, Infinity);
+      await expect(launch({}, [], { pick: p.pick })).rejects.toThrow(/3 picked ports was taken[\s\S]*exited code=2[\s\S]*listen EADDRINUSE/);
+      expect(p.picks()).toBe(3);
+    });
+  });
+
+  it('does not retry a supervisor that died of something else, and a wait on it fails at once with its log', async () => {
+    const p = picker(0, 0);
+    const s = await launch({ FAKE_BUILD_EXIT: '3' }, [], { pick: p.pick });
+    expect(p.picks()).toBe(1);
+    await expect(waitLive(s, () => false, 'port answers')).rejects.toThrow(/supervisor exited while waiting for: port answers[\s\S]*code=3[\s\S]*build failed status=3/);
+  });
+
+  it('does not retry the same exit code 2 when no port was lost, and prints the error that only stderr has', async () => {
+    const p = picker(0, 0);
+    const s = await launch({ TTE_E2E_SERVER_TIMING: 'not json' }, [], { pick: p.pick });
+    expect(p.picks()).toBe(1);
+    await expect(waitLive(s, () => false, 'port answers')).rejects.toThrow(/code=2[\s\S]*--- stderr ---[\s\S]*TTE_E2E_SERVER_TIMING is not valid JSON/);
+  });
 });
 
 describe('e2e-server hold front default', () => {
