@@ -40,8 +40,11 @@ describe('guideScreen (lazy shell)', () => {
     const spy = vi.spyOn(notices, 'notify').mockImplementation(() => undefined);
     const { guideScreen: fresh } = await import('./guide-lazy');
     window.location.hash = '#other';
+    const entries = window.history.length;
     fresh().mount(document.createElement('div'));
     await flush();
+    // #help took the failed address over, so Back does not return to it and bounce.
+    expect(window.history.length).toBe(entries);
     expect(spy).toHaveBeenCalledExactlyOnceWith('Guide could not load. Reload the page.');
     expect(window.location.hash).toBe('#help');
 

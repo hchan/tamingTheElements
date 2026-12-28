@@ -14,6 +14,7 @@ describe('AppFlow.screens table', () => {
       flags: DEFAULT_UI_FLAGS,
       now: () => 1,
       navigate: () => undefined,
+      replace: () => undefined,
       replays: {} as ReplayStore,
     });
     const keys = Object.keys(flow.screens());
@@ -30,7 +31,7 @@ describe('the garrison in the app', () => {
     vi.stubGlobal('alert', native);
     const store = createLocalSaveStore(createMemoryStorage(), () => 1);
     await store.save({ ...newEmptyState(), chapter: 1, garrison: [{ id: 'h0', experience: 0, characterName: 'Fiara' }] });
-    const flow = new AppFlow({ store, flags: DEFAULT_UI_FLAGS, now: () => 1, navigate: () => undefined, replays: {} as ReplayStore });
+    const flow = new AppFlow({ store, flags: DEFAULT_UI_FLAGS, now: () => 1, navigate: () => undefined, replace: () => undefined, replays: {} as ReplayStore });
     const host = document.body.appendChild(document.createElement('div'));
     const screen = flow.screens().garrison(null);
     screen.mount(host);

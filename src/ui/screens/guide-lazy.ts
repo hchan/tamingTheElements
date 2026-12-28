@@ -1,4 +1,4 @@
-import { navigateHash } from '../dom';
+import { replaceHash } from '../dom';
 import { notify } from '../../game/platform/storage/notices';
 import { retryLoad } from '../../game/platform/retry-load';
 import type { Screen } from './screen';
@@ -22,7 +22,7 @@ export function guideScreen(): Screen {
         () => {
           if (gone) return;
           notify('Guide could not load. Reload the page.');
-          navigateHash('help');
+          replaceHash('help');
         },
       );
     },
