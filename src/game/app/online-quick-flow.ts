@@ -186,7 +186,8 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'match':
       if (!e.resumed && e.matchId !== h.current?.matchId) { // a resumed or duplicate MATCH_START is not a new match
         h.rematch.matchStart();
-        h.goneMatch = -1; // match numbers start again with a new opponent
+        h.goneMatch = -1; // match numbers come round again (one byte), so no number is held over from an earlier match
+        h.stoppedMatch = -1;
       }
       h.onMatch(e, g);
       break;

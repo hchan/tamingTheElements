@@ -4,6 +4,7 @@
   "files": {
     "damage-number-shot.spec.ts": "P2",
     "damage-numbers-setting.spec.ts": "P2",
+    "damaged-save.spec.ts": "P2",
     "fx-rake-colour.spec.ts": "P2",
     "picker-more-below-shot.spec.ts": "P2",
     "tag-out-stinger-shot.spec.ts": "P2",
