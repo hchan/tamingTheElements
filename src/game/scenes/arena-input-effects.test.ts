@@ -174,7 +174,7 @@ describe('mountArenaInput effects', () => {
     expect([onRestart, onConcede, openPanel].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
   });
 
-  it('builds a second agent and a second bar only in local two-player, with its own bindings and no effects', () => {
+  it('builds a second agent and a second bar only in local two-player, with its own bindings and only the pad pause', () => {
     mount();
     expect(agents).toHaveLength(1);
     expect(barCount.n).toBe(1);
@@ -185,7 +185,7 @@ describe('mountArenaInput effects', () => {
     expect(barCount.n).toBe(2);
     expect(agents[0]?.opts.bindings).toEqual({ tag: 'p1-local2' });
     expect(agents[1]?.opts.bindings).toEqual({ tag: 'p2' });
-    expect(agents[1]?.opts.onEffect).toBeUndefined();
+    expect(agents[1]?.opts.keyEffects).toBe(false);
     expect(agents[1]?.opts.cheatsEnabled).toBe(false);
   });
 

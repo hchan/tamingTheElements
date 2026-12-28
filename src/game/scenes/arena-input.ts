@@ -132,15 +132,18 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
 }
 
 /**
- * Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). A refused
- * press gets Player 2's own line.
+ * Player 2: its own keys and the second pad. Its pad's Start pauses too; the keyboard shortcuts (pause, mute) and the cheats
+ * stay Player 1's. A refused press gets Player 2's own line.
  */
-function createSecondPlayer(ctx: ArenaInputContext, pads: FightPads): KeyboardAgent {
+function createSecondPlayer(ctx: ArenaInputContext, pads: FightPads, dialog: PauseDialog): KeyboardAgent {
   const { view, arcade } = ctx;
   return new KeyboardAgent({
     capturable: () => true,
     bindings: P2_BINDINGS,
     gamepad: playerPad(1, pads),
+    dialogOpen: () => dialog.isOpen,
+    keyEffects: false,
+    onEffect: (e) => { if (e === 'pause') ctx.togglePause(); },
     cheatsEnabled: false,
     arcade,
     // As Player 1: a swap sent on a tick where the game clock stood still is sent again on the next one.
@@ -201,7 +204,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   announcer.say(ctx.online ? MATCH_START_ONLINE : MATCH_START);
   let second: KeyboardAgent | undefined;
   if (launch.local2) {
-    second = createSecondPlayer(ctx, pads);
+    second = createSecondPlayer(ctx, pads, pauseDialog);
     cleanups.push(second.attach(counted(window)));
   }
   const actionBar = createActionBar(ctx, keyboard);
