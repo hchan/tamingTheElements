@@ -153,6 +153,7 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
       return none({ ...s, connected: true, supported: lobbySupported(l.caps) });
     case 'room-created':
       if (s.staleCreates > 0) return none({ ...s, staleCreates: s.staleCreates - 1 });
+      if (!s.opening) return none(s); // Unasked (a repeat): it must not reopen a cancelled game or reset the one up.
       return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
     case 'room-peer': return none(s.hosted ? { ...s, hosted: { ...s.hosted, peerJoined: l.joined } } : s);
     case 'match':
