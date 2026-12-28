@@ -45,6 +45,20 @@ options, and Settings cannot be opened during a fight, so no option can change u
 - `src/game/app/flow-screens.dom.test.ts`
 - `docs/TESTING.md`
 - `docs/TESTER-MODE.md`
+- `src/game/hud/action-bar.ts`
+- `src/game/hud/tag-view.ts`
+- `src/game/hud/tag-view-draw.ts`
+- `src/game/hud/tag-view.test.ts`
+- `src/game/hud/hud-portraits.ts`
+- `src/game/hud/assist-indicator.ts`
+- `src/game/scenes/Hud.ts`
+- `src/game/hud/tag-fx.ts`
+- `src/game/hud/fight-display-true.test.ts`
+- `src/game/hud/assist-indicator-more.test.ts`
+- `src/game/hud/tag-call-orbs.test.ts`
+- `src/game/app/replay-viewer-after-update.dom.test.ts`
+- `ideas/done/old-replays-after-update-1228.md`
+- `ideas/done/fight-display-true-1228.md`
 
 ## Progress
 
