@@ -10,6 +10,7 @@ import { PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
+import { retryLoad } from '../platform/retry-load';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
 import { boardMenuOption } from './board-menu-option';
@@ -221,8 +222,8 @@ async function loadBattleModules(): Promise<{
   arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch;
   createGame: typeof import('../boot/phaser-config').createGame;
 }> {
-  const { arcadeLaunch } = await import('./arcade-setup');
-  const { createGame } = await import('../boot/phaser-config');
+  const { arcadeLaunch } = await retryLoad(() => import('./arcade-setup'));
+  const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
   return { arcadeLaunch, createGame };
 }
 
