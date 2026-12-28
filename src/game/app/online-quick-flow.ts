@@ -171,6 +171,9 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   } else opponentLeft(h);
 }
 
+/** How long the service's trouble notice stays up in a fight. */
+export const GATEWAY_NOTICE_MS = 6000;
+
 /** One relay event for the screen (ignored when `g` or `c` is stale). */
 export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, g: number): void {
   if (g !== h.gen || c !== h.client) return;
@@ -183,7 +186,8 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'match':
       if (!e.resumed && e.matchId !== h.current?.matchId) { // a resumed or duplicate MATCH_START is not a new match
         h.rematch.matchStart();
-        h.goneMatch = -1; // match numbers start again with a new opponent
+        h.goneMatch = -1; // match numbers come round again (one byte), so no number is held over from an earlier match
+        h.stoppedMatch = -1;
       }
       h.onMatch(e, g);
       break;
@@ -203,6 +207,8 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
     case 'gateway-notice':
       if (h.state === 'ended') break; // a throttle notice after the end must not replace the end line
       h.view?.say(GATEWAY_NOTICE_TEXT);
+      // Nothing says the trouble is over, and in a fight the line covers part of the arena.
+      if (h.state === 'playing') h.deps.after(GATEWAY_NOTICE_MS, () => { if (g === h.gen && h.state === 'playing') h.view?.unsay(GATEWAY_NOTICE_TEXT); });
       break;
     case 'reconnecting':
       h.chat?.reconnecting();

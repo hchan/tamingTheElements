@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
 import { ACK_STATUS } from '../net/ws/match-report';
 import { GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, RESULT_DISAGREE_TEXT, type QuickState } from './online-quick-model';
-import { handleQuickEvent, type QuickHost } from './online-quick-flow';
+import { GATEWAY_NOTICE_MS, handleQuickEvent, type QuickHost } from './online-quick-flow';
 
 /** A fake host: only the members handleQuickEvent touches for these events are real. */
 function kit(state: QuickState) {
   const c = { joinQueue: vi.fn() } as unknown as OnlineClient;
   const say = vi.fn();
+  const unsay = vi.fn();
+  const timers: { ms: number; fn: () => void }[] = [];
   const reportButton = vi.fn();
   const set = vi.fn();
   const failWith = vi.fn();
@@ -15,10 +17,10 @@ function kit(state: QuickState) {
   const h = {
     gen: 1, state, base: 'base', stoppedMatch: -1, client: c, connected: true, queueConfirmed: false, queueNote: '',
     dropPending: false, restAfter: false, peerAway: false, current: { matchId: 7 }, session: { setPeerAway, status: 'live' },
-    view: { say, reportButton }, chat: undefined, set, failWith, dropMatch: vi.fn(), showRest: vi.fn(),
-    store: { rest: vi.fn() }, deps: { wallNow: () => 0 },
+    view: { say, unsay, reportButton }, chat: undefined, set, failWith, dropMatch: vi.fn(), showRest: vi.fn(),
+    store: { rest: vi.fn() }, deps: { wallNow: () => 0, after: (ms: number, fn: () => void) => { timers.push({ ms, fn }); return () => undefined; } },
   } as unknown as QuickHost;
-  return { h, c, say, reportButton, set, failWith, setPeerAway };
+  return { h, c, say, unsay, timers, reportButton, set, failWith, setPeerAway };
 }
 const ev = (e: unknown): OnlineEvent => e as OnlineEvent;
 
@@ -67,6 +69,23 @@ describe('handleQuickEvent', () => {
     const b = kit('ended');
     handleQuickEvent(b.h, ev({ t: 'gateway-notice' }), b.c, 1);
     expect(b.say).not.toHaveBeenCalled();
+  });
+
+  it('a gateway notice goes away after a few seconds in a fight, and only there', () => {
+    const a = kit('playing');
+    handleQuickEvent(a.h, ev({ t: 'gateway-notice' }), a.c, 1);
+    expect(a.timers.map((t) => t.ms)).toEqual([GATEWAY_NOTICE_MS]);
+    expect(a.unsay).not.toHaveBeenCalled();
+    a.timers[0]?.fn();
+    expect(a.unsay).toHaveBeenCalledWith(GATEWAY_NOTICE_TEXT); // unsay leaves a newer message alone
+    const over = kit('playing');
+    handleQuickEvent(over.h, ev({ t: 'gateway-notice' }), over.c, 1);
+    over.h.gen++;
+    over.timers[0]?.fn();
+    expect(over.unsay).not.toHaveBeenCalled();
+    const queued = kit('queued');
+    handleQuickEvent(queued.h, ev({ t: 'gateway-notice' }), queued.c, 1);
+    expect(queued.timers).toEqual([]);
   });
 
   it('closed with no failure while queued fails as closed; while playing it does not fail', () => {
