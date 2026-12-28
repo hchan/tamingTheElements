@@ -45,6 +45,17 @@ async function toLesson8(page: Page, title: Locator): Promise<void> {
   await page.keyboard.up('KeyQ');
 }
 
+/** Lessons 9 and 10: a patch alone is not enough, the player has to walk. The key goes down anew on each try: each lesson restarts the fight, and a new fight has not seen an earlier press. */
+async function walkOnPatch(page: Page, title: Locator, stage: number, after: string): Promise<void> {
+  await expect.poll(async () => {
+    await page.keyboard.down('ArrowRight');
+    await sim(page, { kind: 'patch', stage });
+    await page.evaluate('window.__TTE__.arena?.stepLive(5)');
+    await page.keyboard.up('ArrowRight');
+    return title.innerText();
+  }, { timeout: 20_000, message: `walking on the patch moves on to ${after}` }).toContain(after);
+}
+
 // One walk of lessons 1-11 (was two tests, each with its own arena boot; the 60 s timeout it was split for was at 4 workers: test.slow() covers that).
 // The patch lessons restart the fight on their own stage, but the lesson logic only listens to `tte:sim-event`, so the next event is dispatched blind and only the last restart is awaited.
 test('practice shows lesson 1 with a ring, walks lessons 2 to 11 and finishes', async ({ page }) => {
@@ -65,11 +76,9 @@ test('practice shows lesson 1 with a ring, walks lessons 2 to 11 and finishes', 
   // Each new patch lesson restarts the fight on its own stage.
   await expect(title).toContainText('Lesson 9');
   await expect(card).toContainText('heals');
-  await sim(page, { kind: 'patch', stage: 2 });
-  await expect(title).toContainText('Lesson 10');
+  await walkOnPatch(page, title, 2, 'Lesson 10');
   await expect(card).toContainText('faster');
-  await sim(page, { kind: 'patch', stage: 4 });
-  await expect(title).toContainText('Lesson 11');
+  await walkOnPatch(page, title, 4, 'Lesson 11');
   await expect(card).toContainText('rocks block');
   await waitForArena(page);
   await page.evaluate(PAST_BANNER);
