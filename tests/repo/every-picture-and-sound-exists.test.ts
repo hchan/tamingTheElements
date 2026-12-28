@@ -2,7 +2,7 @@
  * Every picture, sound and data file the game asks for is a tracked file at exactly that address. The Mac disk ignores
  * case and the live site does not, so the truth is `git ls-files public`, never existsSync. A new address builder is not
  * found automatically: add its real inputs here.
- * Not covered: the hero panel's ability icons (their own DOM test), the `VITE_SD_ART` showcase cut-outs (build flag, falls
+ * Not covered: the ability icons `hero-panel.ts` builds, the `VITE_SD_ART` showcase cut-outs (build flag, falls
  * back to the original) and the optional `<sprite>Loop` strips.
  */
 import { execFileSync } from 'node:child_process';
