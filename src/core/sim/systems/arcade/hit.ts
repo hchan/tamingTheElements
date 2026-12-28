@@ -191,7 +191,7 @@ export function applyArcadeHit(
   hitStop(world, sink, source, ticks, ko ? HitStopCause.ko : HitStopCause.hit);
   // Thorns (molten-hide): a melee hit that lands (not guarded, not a super) costs the attacker a little.
   if (!guard && !sup && s.kind[source] === EntityKind.melee) {
-    const thorns = thornsDamageOf(s, victim);
+    const thorns = Math.min(thornsDamageOf(s, victim), s.hp[attacker] ?? 0); // a knocked-out attacker has none left to lose
     if (thorns > 0) {
       s.hp[attacker] = (s.hp[attacker] ?? 0) - thorns;
       sink.emit(source, SimEventKind.damage, { target: attacker, attacker: victim, amount: thorns });

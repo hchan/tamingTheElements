@@ -178,10 +178,10 @@ characters 0.3% of max HP every 10 game ticks up to the rest cap (the red life),
 | 9 | collision (`systems/arcade/clash.ts`) | Arcade only (returns at once in Classic): `arcadeClash`, projectile clash by element (`clash`) |
 | 10 | charge (`systems/arcade/charge.ts`) | Arcade only (returns at once in Classic): the charge dash and its hit |
 | 11 | health (`systems/arcade/super.ts`) | Arcade only (returns at once in Classic): `arcadeSuper`, supers (`superStarted`, `superEnded`) |
-| 12 | death (`systems/death.ts`, hp <= 0 decided at end of tick) | implemented |
-| 13 | debuffs (`systems/debuffs.ts`) | implemented |
-| 14 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
-| 15 | wound (`systems/arcade/wound.ts`) | Arcade only (returns at once in Classic): wound pulses every `WOUND_PULSE_TICKS` |
+| 12 | wound (`systems/arcade/wound.ts`) | Arcade only (returns at once in Classic): wound pulses every `WOUND_PULSE_TICKS` during the fight, before the death pass so a lethal pulse knocks out on its own tick |
+| 13 | death (`systems/death.ts`, hp <= 0 decided at end of tick) | implemented |
+| 14 | debuffs (`systems/debuffs.ts`) | implemented |
+| 15 | cc (`systems/arcade/cc.ts`) | Arcade only (returns at once in Classic): crowd-control timers, diminishing returns, daze, ice shatter and wake invulnerability |
 | 16 | overTime (`systems/arcade/over-time.ts`) | Arcade only, flag `withOverTime`: burning, venom, bleed and static (air shock; riders dark behind `BLEED_ENABLED` / `STATIC_ENABLED`; mending rider of steal-health behind `HOT_ENABLED`, heals its attacker, or its more hurt tag partner behind `HOT_PARTNER_ENABLED`) damage over time, mending heal over time |
 | 17 | status (`systems/status.ts`, timers) | implemented |
 | 18 | rest (`systems/rest.ts`, benched healing) | implemented; Arcade: 1% every 10 game ticks, benched only |
