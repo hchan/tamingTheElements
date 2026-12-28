@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, characterId, getCharacter, SNAG_ABILITY } from '@core/index';
 import { ABILITY_LESSONS, SNAG_LESSON } from '@ui/screens/ability-lessons';
+import { heroProfile } from '@ui/screens/hero-info';
 import { ARCADE_RACES } from './arcade-pick';
 import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
@@ -61,7 +62,8 @@ describe('hero drill steps', () => {
         expect(lesson?.abilityId, hero).toBe(abilityId);
         const finish = `To finish this step, ${s.use ? 'use it once' : 'land one hit with it'}: press ${String(box + 1)}.`;
         expect(s.prompt, hero).toBe(`${lesson?.line ?? ''} Try: ${lesson?.tip ?? ''} ${finish}`);
-        expect(s.title, hero).toBe(`Drill ${String(i + 1)}: ${snagSlot === box ? 'Snag' : titleCase(abilityId ?? '')}`);
+        // The same name the hero panel shows ("Circus of Slime", not the slug in capitals).
+        expect(s.title, hero).toBe(`Drill ${String(i + 1)}: ${heroProfile(hero).abilities[box]?.name ?? ''}`);
         allowed.add(abilityId ?? '');
       });
       // No step may carry the lesson text or title of an ability outside the kit.

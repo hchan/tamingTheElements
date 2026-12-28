@@ -54,11 +54,39 @@ describe('no lesson finishes on its own', () => {
   });
 });
 
+const TWO_MINUTES = 2 * 60 * 50;
+
 describe('hero drills can be finished by following their cards', () => {
   it.each(ARCADE_RACES)('%s', (hero) => {
     const p = practice(hero);
     while (p.step()) expect(followCard(p), `${hero} step ${String(p.index() + 1)}`).toBe(true);
     expect(p.index()).toBe(3);
+  });
+
+  // Two minutes is far longer than any cooldown, and the fight restarts as it does on screen if a round ends.
+  it.each(ARCADE_RACES)('%s: no step finishes without a press', (hero) => {
+    const p = practice(hero, 3);
+    for (const [i, step] of heroDrillSteps(hero).entries()) {
+      for (let t = 0; t < TWO_MINUTES; t += 50) {
+        p.settle();
+        p.hold(0, 50);
+      }
+      expect(p.index(), `${hero} ${step.title}`).toBe(i);
+      p.skip();
+    }
+  });
+
+  // A held key casts again the tick the cooldown ends, so the bar is never seen ready. The player tries the self-cast
+  // early, lands the first step and keeps pressing: the second step must still see a cast.
+  const lateUses = ARCADE_RACES.filter((hero) => heroDrillSteps(hero)[1]?.use);
+  it.each(lateUses)('%s: a self-cast key held from the step before still finishes its step', (hero) => {
+    const p = practice(hero);
+    p.approach(0);
+    p.tick(Cmd.secondary);
+    for (let t = 0; t < 600 && p.index() === 0; t++) p.tick(Cmd.secondary | (t % 30 < 4 ? Cmd.primary : 0));
+    expect(p.index(), 'step 1').toBe(1);
+    p.hold(Cmd.secondary, 3000);
+    expect(p.index(), 'step 2').toBe(2);
   });
 
   it('asks for a cast, not a hit, on exactly the boxes whose ability lands none', () => {

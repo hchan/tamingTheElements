@@ -203,7 +203,8 @@ function meleeHit(world: SimWorld, sink: EventSink, id: number, victim: number):
     // so a translucent victim is still hit and a translucent caster cannot hit.
     if (((s.flags[caster] ?? 0) & EntityFlag.translucent) !== 0) return;
     const dealt = applyHit(world, sink, id, caster, victim, s.hp[id] ?? 0);
-    s.hp[caster] = computeHeal(s.hp[caster] ?? 0, dealt, s.healMult[caster] ?? 1, s.maxHp[caster] ?? 0);
+    // A knocked-out caster's swing still lands but heals no one (an Arcade knockout keeps `alive`, so read `dead`).
+    if (((s.flags[caster] ?? 0) & EntityFlag.dead) === 0) s.hp[caster] = computeHeal(s.hp[caster] ?? 0, dealt, s.healMult[caster] ?? 1, s.maxHp[caster] ?? 0);
   } else if (defId === ICE_SHOCK) {
     // KNOWN-BUG:ice-shock-ignores-translucent  legacy Ice Shock has no translucency check.
     applyHit(world, sink, id, caster, victim, s.hp[id] ?? 0);
