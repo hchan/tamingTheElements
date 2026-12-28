@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: S
@@ -18,3 +18,8 @@ replaces it. Play again on the victory and game over cards is unchanged.
 
 - `src/game/app/tour.ts` the resume card's New tour only opens the team picker
 - `src/game/app/tour.dom.test.ts` and `src/game/app/tour-full-run.dom.test.ts` cover leaving the picker and starting the new run
+
+## Outcome
+
+New tour on the resume card now only opens the team picker; the saved run is replaced by Start tour. Leaving the picker offers Resume again.
+Test: `src/game/app/tour-full-run.dom.test.ts` (failed before the fix, with the changed case in `src/game/app/tour.dom.test.ts`).
