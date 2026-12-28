@@ -200,4 +200,22 @@ describe('AudioManager', () => {
       a.dispose();
     }).not.toThrow();
   });
+
+  it('plays the Ice Shock file, recorded far hotter than the other casts, through a trim ahead of the effects bus', () => {
+    const { ctx } = fakeCtx('running');
+    const into: unknown[] = [];
+    const make = ctx.createBufferSource.bind(ctx);
+    ctx.createBufferSource = () => Object.assign(make(), { connect: (dest: unknown) => { into.push(dest); } });
+    const a = new AudioManager({ ctx, buffers: new Map([['iceShock', 'iceShock'], ['rockBullet', 'rockBullet']]) });
+    void a.unlock();
+    a.playSfx('rockBullet');
+    a.playSfx('iceShock');
+    a.playSfx('iceShock');
+    const trim = into[1] as GainLike;
+    expect(into[0]).toBe(a.buses.sfx);
+    expect(trim).not.toBe(a.buses.sfx);
+    expect(into[2]).toBe(trim);
+    expect(trim.gain.value).toBe(0.4);
+    expect(trim.connect).toHaveBeenCalledExactlyOnceWith(a.buses.sfx);
+  });
 });

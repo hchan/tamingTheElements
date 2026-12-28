@@ -53,6 +53,12 @@ export const DUCK_MS = 600;
 /** Sounds that play on after the battle is torn down: it goes 1.2 s after the match ends, before either is heard out. */
 const MATCH_END: ReadonlySet<string> = new Set(['victory', 'death']);
 
+/**
+ * Playback level of a sample file recorded far hotter than the rest. Ice Shock (1 s cooldown) measured a loudest 100 ms RMS
+ * of 0.66 against 0.2 for the other ice and rock casts, about 10 dB over, and hard into the limiter.
+ */
+const SAMPLE_TRIM: Readonly<Record<string, number>> = { iceShock: 0.4 };
+
 /** Plays sim events as sound through music/sfx/ui gain buses. View-only; never touches sim state. */
 export class AudioManager {
   /** The context and buses are read by the Arcade audio layers (`arcade-audio.ts`, a lazy chunk) to play into `sfx`. */
@@ -70,6 +76,8 @@ export class AudioManager {
   private unlocked = false;
   private pendingUnlock: Promise<void> | undefined;
   private hits = 0;
+  /** One gain per trimmed sample, ahead of the sfx bus, made on first use. */
+  private readonly trims = new Map<string, GainLike>();
 
   constructor(private readonly opts: AudioOptions) {
     this.ctx = opts.ctx;
@@ -90,7 +98,7 @@ export class AudioManager {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    for (const b of Object.values(this.buses)) b.disconnect?.();
+    for (const b of [...this.trims.values(), ...Object.values(this.buses)]) b.disconnect?.();
     this.master.disconnect?.();
     this.limiter.disconnect();
   }
@@ -183,7 +191,7 @@ export class AudioManager {
     if (!this.canPlay || buffer === undefined) return;
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
-    src.connect(this.buses.sfx);
+    src.connect(this.sfxInput(id));
     src.start();
     if (duck) this.duckUntil = Math.max(this.duckUntil, this.ctx.currentTime * 1000 + DUCK_MS);
   }
@@ -197,6 +205,20 @@ export class AudioManager {
     const ms = this.ctx.currentTime * 1000;
     const level = ms < this.cutUntil ? 0 : ms < this.duckUntil ? DUCK_GAIN : 1;
     this.buses.music.gain.value = this.volumes.music * level;
+  }
+
+  /** Where sample `id` plays into: the sfx bus, or for a trimmed file its own gain ahead of it. */
+  private sfxInput(id: string): GainLike {
+    const level = SAMPLE_TRIM[id];
+    if (level === undefined) return this.buses.sfx;
+    let trim = this.trims.get(id);
+    if (!trim) {
+      trim = this.ctx.createGain();
+      trim.gain.value = level;
+      trim.connect(this.buses.sfx);
+      this.trims.set(id, trim);
+    }
+    return trim;
   }
 
   private applyMute(): void {
