@@ -296,12 +296,12 @@ class TourController {
   }
 
   private showWon(r: TourRun): void {
-    const victory = victoryCard(r, this.again);
+    const victory = victoryCard(r, this.again, () => { if (this.saves.stale()) this.land(); else this.showBonus(TOUR_STAGES); });
     this.show(victory);
     void appendEarnedTitle(victory);
     void appendTourClearTitle(victory, this.clearCounted);
     void this.clearCounted.then((n) => { if (n === null) addTourNote(victory, TOUR_TITLE_NOT_SAVED); });
-    victory.querySelector<HTMLElement>(`#${TOUR_AGAIN_ID}`)?.focus();
+    victory.querySelector<HTMLElement>(`#tourBonusPlay, #${TOUR_AGAIN_ID}`)?.focus(); // the first of the two on the card
   }
 
   private showStage(r: TourRun, stage: TourStage, n: string): void {
@@ -416,9 +416,9 @@ class TourController {
       rush: fight.stage.index === 0,
       cc: this.deps.flags.cc,
       buttons,
-      // A won fight is stored at the knockout, so leaving before the result screen keeps it.
+      // The fight is stored at the knockout, so leaving before the result screen keeps it: a win, or a defeat (a draw is one).
       onDecided: (outcome) => {
-        if (this.epoch === mine && outcome === 'win') this.keep(winFight(r));
+        if (this.epoch === mine) this.keep(outcome === 'win' ? winFight(r) : advance(r, false));
       },
       onResult: (res) => {
         if (this.epoch !== mine) return;
