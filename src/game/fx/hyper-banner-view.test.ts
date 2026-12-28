@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
+import { readoutTop } from '../hud/bar-groups';
+import { publishStunLine, type EdgeBox } from '../hud/stun-call-spot';
+import { twoPlayerStunY } from '../hud/swap-notice';
 import { HYPER_BANNER_MS, hyperBannerFrame, hyperBannerText } from './hyper-banner-view';
 import { createPhaserFxSink } from './phaser-fx-sink';
 
-function fakeScene() {
+function fakeScene(size = { width: 0, height: 0 }) {
   const handlers = new Map<string, Array<(...a: number[]) => void>>();
   const texts: Array<{ text: string; visible: boolean; alpha: number; scale: number; x: number; y: number }> = [];
   const scene = {
@@ -18,6 +21,8 @@ function fakeScene() {
         texts.push(t);
         const o: Record<string, unknown> = {
           get text() { return t.text; },
+          width: size.width,
+          height: size.height,
           setOrigin: () => o,
           setDepth: () => o,
           setText: (s: string) => { t.text = s; return o; },
@@ -116,5 +121,55 @@ describe('createPhaserFxSink banner (delayed-hyper S5 counter)', () => {
     expect(hyperBannerFrame(HYPER_BANNER_MS - 10, true)).toEqual({ alpha: 1, scale: 1 });
     expect(hyperBannerFrame(0, false).scale).toBeGreaterThan(1);
     expect(hyperBannerFrame(HYPER_BANNER_MS - 10, false).alpha).toBeLessThan(0.1);
+  });
+});
+
+/** Unscaled call sizes in logical px at 56px: ASSIST measured in the real game, TEAM HYPER (the widest label) estimated. */
+const CALLS = { ASSIST: { width: 223, height: 71 }, 'TEAM HYPER': { width: 370, height: 71 } };
+/** The longest-seen stun line boxes measured in the real game: 16:9 windows (1280x720, 900x700, Display Size Largest) and 800x1000. */
+const STUN_LINES: Record<string, EdgeBox> = {
+  wide: { left: 383, right: 898, top: 577, bottom: 617 },
+  narrow: { left: 354, right: 926, top: 572, bottom: 617 },
+};
+
+describe('the call stands beside the stun line (assist-banner-over-stun-1228)', () => {
+  const draw = (label: keyof typeof CALLS, stun: EdgeBox | undefined, reduced: boolean) => {
+    const size = CALLS[label];
+    const { scene, texts } = fakeScene(size);
+    publishStunLine(scene, stun);
+    sinkOf(scene, false, reduced).banner?.(label);
+    const t = texts[0] ?? { x: NaN, y: NaN, scale: NaN };
+    const w = size.width * t.scale;
+    const h = size.height * t.scale;
+    return { x: t.x, y: t.y, left: t.x - w / 2, right: t.x + w / 2, top: t.y - h / 2, bottom: t.y + h / 2, scale: t.scale };
+  };
+  const overlap = (a: EdgeBox, b: EdgeBox): boolean => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+  // Reduced motion draws the settled size at once; without it the first frame is the 1.5x pop, the widest the call gets.
+  for (const [name, stun] of Object.entries(STUN_LINES)) {
+    for (const label of ['ASSIST', 'TEAM HYPER'] as const) {
+      for (const reduced of [true, false]) {
+        it(`${label} clears the ${name} stun line and stays on screen, ${reduced ? 'settled' : 'popping'}`, () => {
+          const box = draw(label, stun, reduced);
+          expect(overlap(box, stun)).toBe(false);
+          expect(box.right).toBeLessThanOrEqual(1280);
+          expect(box.y).toBeCloseTo(720 * 0.8);
+        });
+      }
+    }
+  }
+
+  it('keeps its full size when the room is enough, and caps only the pop when it is not', () => {
+    expect(draw('ASSIST', STUN_LINES['wide'], false).scale).toBe(1.5);
+    expect(draw('ASSIST', STUN_LINES['narrow'], true).scale).toBe(1);
+    const popping = draw('ASSIST', STUN_LINES['narrow'], false);
+    expect(popping.scale).toBeGreaterThan(1);
+    expect(popping.right).toBeCloseTo(1280 - 16);
+  });
+
+  it('stays centred with no stun line, and under the local two-player rows', () => {
+    expect(draw('ASSIST', undefined, true).x).toBe(640);
+    const bottom = twoPlayerStunY(readoutTop(1));
+    expect(draw('ASSIST', { left: 383, right: 898, top: bottom - 40, bottom }, true).x).toBe(640);
   });
 });

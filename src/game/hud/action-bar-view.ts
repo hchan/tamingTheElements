@@ -20,6 +20,7 @@ import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT
 import { groupSlots, HEADER_H, readoutTop } from './bar-groups';
 import { publishBar } from './bar-spot';
 import { RESULT_UP_KEY } from './banner-lanes';
+import { publishStunLine } from './stun-call-spot';
 import { playerLine, twoPlayerStunY } from './swap-notice';
 import { magicSeen } from './magic-orbs';
 import { barForMagic } from '../platform/cleanse-info';
@@ -320,6 +321,7 @@ export class ActionBarView extends ActionBarSlotArt {
     publishBar(this.scene, [], this.mirror);
     if (this.mirror) twoPlayerScenes.delete(this.scene);
     else {
+      publishStunLine(this.scene, undefined);
       this.scene.input.off('pointerdown', this.onPointer);
       this.scene.input.off('pointermove', this.onMove);
       if (typeof document !== 'undefined') {
@@ -417,6 +419,7 @@ export class ActionBarView extends ActionBarSlotArt {
     const said = stunLine(extras, hasTag) ?? silence;
     if (said === undefined) {
       this.stunText?.setVisible(false);
+      if (!this.mirror) publishStunLine(this.scene, undefined);
       return;
     }
     this.stunText ??= this.scene.add.text(
@@ -430,6 +433,10 @@ export class ActionBarView extends ActionBarSlotArt {
     const bottom = two ? twoPlayerStunY(readoutTop(coreDisplayWidth(this.scene) / LOGICAL_W)) - (this.mirror ? STUN_ROW : 0) : this.panelTop - 6;
     this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(bottom)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
+    if (this.mirror) return;
+    // The ASSIST / HYPER call reads this to stand beside the line (stun-call-spot `callBesideStun`).
+    const { x, y, displayWidth: w, displayHeight: h } = this.stunText;
+    publishStunLine(this.scene, { left: x - w / 2, right: x + w / 2, top: y - h, bottom: y });
   }
 
   /** `SILENCED 0.6s` while fighter `id` is silenced (cast-lock), else undefined. */
