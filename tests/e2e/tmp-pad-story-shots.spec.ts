@@ -58,14 +58,21 @@ test('pictures: the fight bar for a pad player, the result screen, and a join fr
 test('pictures: the four story pages', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);
+  await page.addInitScript(PAD);
   await page.goto(START);
   await page.getByRole('heading', { level: 1, name: 'Taming the Elements' }).waitFor();
   await page.evaluate(`window.location.hash = '#storyMode'`);
   await waitFor(page, 'story running', CINEMATIC_READY, { timeout: 60_000 });
   for (let n = 1; n <= 4; n++) {
+    await pause(page, 700);
+    await shot(page, `story-${String(n)}-title`);
     await pause(page, 7000);
     await shot(page, `story-${String(n)}`);
-    if (n < 4) await page.keyboard.press('Enter');
+    if (n === 4) break;
+    await page.evaluate(`window.__pad[0] = true`);
+    await framesN(page, 10);
+    await page.evaluate(`window.__pad[0] = false`);
+    await framesN(page, 10);
   }
   expect(errors).toEqual([]);
 });
