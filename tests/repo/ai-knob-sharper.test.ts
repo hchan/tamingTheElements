@@ -4,7 +4,7 @@ import { AI_KNOBS_ENV, aiKnobOverrideLabel, sharperOverride, standStillOverride 
 import { runMatch } from '../../tools/sim/run-match-sim';
 import { RACES } from '../../tools/sim/run-match-types';
 
-// TTE_AI_KNOBS names for the five dark rules of idea computer-uses-every-move-1228.
+// TTE_AI_KNOBS names for the five rules of idea computer-uses-every-move-1228, live since SIM_VERSION 189.
 const ALL = 'clinchStrike,firstMove,strikeReach,shotReach,lineStep';
 
 afterEach(() => {
@@ -21,14 +21,15 @@ describe('TTE_AI_KNOBS and the rules of computer-uses-every-move-1228', () => {
     expect(aiKnobOverrideLabel(ALL)).toBe(ALL);
   });
 
-  it('reaches the match runner, and is gone again without the variable', () => {
+  it('the match runner sets the rules for each match: a rule left off comes back, with the variable or without', () => {
     const [raceA = 'fire', raceB = 'water'] = RACES;
     const play = (): unknown => runMatch({ raceA, raceB, agentA: 'scripted', agentB: 'scripted', seed: 1, level: 1, difficulty: 1, aIsTeam0: true, maxTicks: 5 });
-    vi.stubEnv(AI_KNOBS_ENV, 'strikeReach');
-    play();
-    expect(sharperFixes()).toEqual({ ...SHARPER_DEFAULTS, strikeReach: true });
-    vi.stubEnv(AI_KNOBS_ENV, '');
-    play();
-    expect(sharperFixes()).toEqual(SHARPER_DEFAULTS);
+    for (const names of ['strikeReach', '']) {
+      overrideSharperFixes({ strikeReach: false });
+      expect(sharperFixes().strikeReach).toBe(false);
+      vi.stubEnv(AI_KNOBS_ENV, names);
+      play();
+      expect(sharperFixes()).toEqual(SHARPER_DEFAULTS);
+    }
   });
 });

@@ -40,7 +40,7 @@ export interface ScriptedAIOptions extends AttackAgentOptions {
   readonly personality?: Style;
   /** The rules against standing still (default the dark knobs, arcade-stand-still.ts); tests turn single ones on. */
   readonly fixes?: StandStillFixes;
-  /** The dark rules of arcade-sharper.ts (default the knobs); tests turn single ones on. */
+  /** The rules of arcade-sharper.ts (default the knobs); tests turn single ones on. */
   readonly sharper?: SharperFixes;
 }
 

@@ -10,7 +10,7 @@ import { ATTACK, slotReady } from './arcade-steer';
 const BUSY = Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap;
 
 /**
- * First moves (idea computer-uses-every-move-1228, dark: ARCADE_AI_FIRST_MOVE_ON). The base AI only presses a first move that shoots or
+ * First moves (idea computer-uses-every-move-1228, live since SIM_VERSION 189: ARCADE_AI_FIRST_MOVE_ON). The base AI only presses a first move that shoots or
  * strikes, so five heroes hardly ever used theirs. Pressed here, by a free hero with no other attack chosen: a buff or a ring of shots
  * with the foe within ARCADE_AI_FIRST_BUFF_PX, a slowing shot on the foe's line within ARCADE_AI_FIRST_SHOT_PX, a heal under
  * ARCADE_AI_KIT_HEAL_BELOW_PM with no shot on the way. Easy does so only in the first ARCADE_AI_FIRST_EASY_TICKS of every 256 ticks,

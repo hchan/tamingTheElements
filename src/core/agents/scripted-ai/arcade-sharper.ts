@@ -17,7 +17,7 @@ import { alignStep, ARCADE_AI_STALE_TICKS, ATTACK, avoidChord, boxesOverlap, dia
 
 /**
  * Four of the five rules of idea computer-uses-every-move-1228 (the fifth, `firstMove`, is arcade-first-move.ts): the computer strikes
- * in a clinch, and does not attack where it cannot hit. All dark. No draw and no memory, so with a switch off the commands and the
+ * in a clinch, and does not attack where it cannot hit. All live since SIM_VERSION 189. No draw and no memory, so with a switch off the commands and the
  * random streams are unchanged. The base AI's own press tests (attack.ts, legacy) stay as they are.
  */
 

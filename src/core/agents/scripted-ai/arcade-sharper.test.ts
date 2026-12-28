@@ -9,8 +9,9 @@ import { overrideSharperFixes, sharperFixes, SHARPER_DEFAULTS, shotLands, slotDe
 import { ATTACK, MOVE } from './arcade-steer';
 import { fighter, shotIn, view } from './arcade-test-kit';
 
-// Idea computer-uses-every-move-1228: five rules, all switched off. Each case shows the fault with every rule off and none with the rule on.
+// Idea computer-uses-every-move-1228: five rules, all live since SIM_VERSION 189. Each case shows the fault with every rule off and none with the rule on.
 const OFF: SharperFixes = { clinchStrike: false, firstMove: false, strikeReach: false, shotReach: false, lineStep: false };
+const ON: SharperFixes = { clinchStrike: true, firstMove: true, strikeReach: true, shotReach: true, lineStep: true };
 const PF = arcadePlayfield();
 
 const tactics = (level: ArcadeAiLevel, on: Partial<SharperFixes>): ArcadeTactics =>
@@ -26,13 +27,13 @@ const hurt = (f: FighterView, hp: number): FighterView => ({ ...f, hp });
 afterEach(() => { overrideSharperFixes(); });
 
 describe('the switches', () => {
-  it('ship off, and the override changes only what it names, until it is cleared', () => {
-    expect(SHARPER_DEFAULTS).toEqual(OFF);
+  it('ship on, and the override changes only what it names, until it is cleared', () => {
+    expect(SHARPER_DEFAULTS).toEqual(ON);
     expect(sharperFixes()).toBe(SHARPER_DEFAULTS);
-    overrideSharperFixes({ firstMove: true });
-    expect(sharperFixes()).toEqual({ ...OFF, firstMove: true });
+    overrideSharperFixes({ firstMove: false });
+    expect(sharperFixes()).toEqual({ ...ON, firstMove: false });
     overrideSharperFixes();
-    expect(sharperFixes()).toEqual(OFF);
+    expect(sharperFixes()).toEqual(ON);
   });
 });
 

@@ -146,7 +146,7 @@ export class ArcadeTactics {
     private readonly hyperChainOn: boolean = ARCADE_AI_HYPER_CHAIN_ON,
     /** The rules against standing still, wall pressing and rock pacing (default the four knobs, on since SIM_VERSION 185; idea computer-opponent-stands-still-1227). */
     private readonly fixes: StandStillFixes = standStillFixes(),
-    /** Strikes in a clinch, first moves, no attack that cannot hit, onto the foe's line (default the five knobs, dark; idea computer-uses-every-move-1228). */
+    /** Strikes in a clinch, first moves, no attack that cannot hit, onto the foe's line (default the five knobs, live since SIM_VERSION 189; idea computer-uses-every-move-1228). */
     private readonly sharper: SharperFixes = sharperFixes(),
   ) {}
 

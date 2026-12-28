@@ -3,7 +3,8 @@
 // needs the AI to use it can be measured (`assist` ships on since SIM_VERSION 183, so naming it changes nothing). Absent or blank means no change
 // (outputs stay byte-identical). `buffWalk`, `wallReach`, `snagRoom` and `rockRoom` are the four rules against standing still
 // (idea computer-opponent-stands-still-1227), on since SIM_VERSION 185, so naming them changes nothing; `runMatch` applies them.
-// `clinchStrike`, `firstMove`, `strikeReach`, `shotReach` and `lineStep` are the five dark rules of idea computer-uses-every-move-1228. Parsed like tools/sim/sim-flag-override.ts.
+// `clinchStrike`, `firstMove`, `strikeReach`, `shotReach` and `lineStep` are the five rules of idea computer-uses-every-move-1228,
+// on since SIM_VERSION 189, so naming them changes nothing. Parsed like tools/sim/sim-flag-override.ts.
 import type { SharperFixes } from '../../src/core/agents/scripted-ai/arcade-sharper';
 import type { StandStillFixes } from '../../src/core/agents/scripted-ai/arcade-stand-still';
 

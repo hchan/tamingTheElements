@@ -239,12 +239,12 @@ export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined
  */
 export const ARCADE_AI_STRIKE_MINION_ON: boolean = true;
 
-/** The five rules of idea computer-uses-every-move-1228, DARK (arcade-sharper.ts, arcade-first-move.ts); the px and tick values are estimates. */
-export const ARCADE_AI_CLINCH_STRIKE_ON: boolean = false;
-export const ARCADE_AI_FIRST_MOVE_ON: boolean = false;
-export const ARCADE_AI_STRIKE_REACH_ON: boolean = false;
-export const ARCADE_AI_SHOT_REACH_ON: boolean = false;
-export const ARCADE_AI_LINE_STEP_ON: boolean = false;
+/** The five rules of idea computer-uses-every-move-1228, live since SIM_VERSION 189 (arcade-sharper.ts, arcade-first-move.ts); the px and tick values are estimates. */
+export const ARCADE_AI_CLINCH_STRIKE_ON: boolean = true;
+export const ARCADE_AI_FIRST_MOVE_ON: boolean = true;
+export const ARCADE_AI_STRIKE_REACH_ON: boolean = true;
+export const ARCADE_AI_SHOT_REACH_ON: boolean = true;
+export const ARCADE_AI_LINE_STEP_ON: boolean = true;
 /** A strike or shot this close to the foe is still pressed: the foe may walk into it. */
 export const ARCADE_AI_STRIKE_SLACK_PX = 40;
 export const ARCADE_AI_SHOT_SLACK_PX = 60;
