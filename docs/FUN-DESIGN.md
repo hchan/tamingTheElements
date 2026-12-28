@@ -1788,11 +1788,18 @@ Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nigh
 
 ### 2.29 Run Away / Run Towards (Tab)
 
-`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is reserved for the Run key. This round only widens the command, the press buffer (`Press` bits move so
-`pressUsed` bit 10 is Run's) and adds `ArcadeT.dirRise`; there is no Run behaviour yet and no key is bound. Classic goldens change only in the header.
+`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is the Run key, live on Tab: ranged heroes Run Away, melee heroes Run Towards, and a direction press stops the run
+(`src/core/sim/systems/arcade/run.ts`). `pressUsed` bit 10 is Run's, and `ArcadeT.dirRise` records the direction press.
 Plan: `ideas/done/run-away-run-towards.md`.
 
 SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6) ticks (`invulnUntil`, never shortening a longer tag or KO window); projectiles pass and melee, charge, traps and hazards do not touch it. Run Towards gets nothing.
+
+**Built and switched off, not live (idea `run-boost-and-stun-break-1227`).** Two sim flags, both false in `DEFAULT_SIM_FLAGS`:
+
+- `experimentalRunBoost`: a run lasts 3 s (`RUN_BOOST_TICKS`) at 1.2 times walking speed (`RUN_BOOST_SPEED_PM`), both directions, and is ready 5 s after it ends (`RUN_BOOST_COOLDOWN_TICKS`).
+- `experimentalRunStunBreak`: a Run press made after a hit ends the stun and starts the run, with no invulnerability. It is refused while Run is on cooldown, for a Super's stun or while the foe's Super runs, while rooted or held by crowd control, while guarding, and in the hero's own attack or dash recovery. A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
+
+Help's "How to fight" words follow the same two flags (`src/ui/screens/help-guide.ts`), so they stay hidden while the change is off.
 
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
 
