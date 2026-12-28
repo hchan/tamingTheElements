@@ -17,7 +17,7 @@ import {
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
-  TICK_MS, type MatchEvent, type Session,
+  concede, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
 import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
@@ -359,6 +359,7 @@ class QuickScreen implements Screen, QuickHost {
     if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
     this.onPageHide = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
+    concede(this.state, this.session);
     this.restTimer?.(); this.restTimer = undefined;
     this.stopRecheck();
     this.dropMatch();
@@ -400,6 +401,7 @@ class QuickScreen implements Screen, QuickHost {
     this.armRecheck();
     this.onPageHide = () => {
       if (this.state === 'queued') this.client?.leaveQueue();
+      concede(this.state, this.session);
       this.client?.close();
     };
     window.addEventListener('pagehide', this.onPageHide);

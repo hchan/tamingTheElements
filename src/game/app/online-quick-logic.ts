@@ -4,7 +4,7 @@ import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
 import type { OnlineArenaOptions } from './online-arena';
-import { netStatusText, type QuickState } from './online-quick-model';
+import { FREEZE_TEXT, netStatusText, type QuickState } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
 import type { QuickView } from './online-quick-view';
 
@@ -86,6 +86,35 @@ export function arenaOptions(p: {
     batchEvery: p.batchEvery,
     onEnd: p.onEnd,
     onStatus: p.onStatus,
+  };
+}
+
+/**
+ * Leaving a running match on purpose concedes it, so the opponent hears that a player left instead of waiting on what looks
+ * like a dropped connection (the service's own "gone" notice can take a minute). A decided match is left as it is.
+ */
+export function concede(state: QuickState, session: Session | undefined): void {
+  if (state !== 'playing' || session === undefined) return;
+  if (session.status !== 'ended' && session.status !== 'desync') session.forfeit();
+}
+
+/** Updates in a row with nothing from the opponent (1 s at 50 Hz, a choice) before a stopped fight says why. */
+const FREEZE_UPDATES = 50;
+
+/**
+ * The line for a fight that stands still: shown after a second, gone once the fight moves. `explained` is true while a known
+ * cause (the opponent's link or ours dropped) already has its own line.
+ */
+export function createFreezeLine(p: {
+  readonly view: QuickView | undefined;
+  readonly explained: () => boolean;
+}): (st: Parameters<typeof netStatusText>[0]) => void {
+  let run = 0;
+  return (st) => {
+    if (st !== 'waiting') {
+      run = 0;
+      p.view?.unsay(FREEZE_TEXT);
+    } else if (++run === FREEZE_UPDATES && !p.explained()) p.view?.say(FREEZE_TEXT);
   };
 }
 
