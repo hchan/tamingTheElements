@@ -51,6 +51,7 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/core/sim/systems/arcade/combo.ts`
 - `src/core/sim/systems/movement.ts`
 - `src/core/sim/view.ts`
+- `src/core/sim/systems/arcade/stun.ts`
 - `src/game/hud/action-bar.ts`
 - `src/core/agents/observation.ts`
 - `src/core/agents/scripted-ai/arcade-movement.ts`
@@ -72,6 +73,11 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/game/hud/stun-line.ts`
 - `src/game/hud/stun-line.test.ts`
 - `src/game/scenes/arena-logic.ts`
+- `src/game/scenes/arena-logic.test.ts`
+- `src/game/hud/action-bar-arcade.test.ts`
+- `src/game/hud/action-bar-portrait.test.ts`
+- `src/game/hud/action-bar-view.test.ts`
+- `src/game/hud/round-view.test.ts`
 - `src/game/app/training-frame-data.ts`
 - `src/game/app/training-frame-data.test.ts`
 
@@ -86,10 +92,8 @@ fall back to a longer cooldown after a break before dropping it.
 - A hero hit while running has spent that run, so cannot break until the cooldown ends.
 - A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
 - Echo, Treenoc and Wispera primaries root, and a root refuses the break.
-- To settle before switch-on: the view has no read-out for "a press would break this stun", so the Run tile, the fight
-  line and the refused-press line still say "Can't run: stunned" with B on. The HUD reads
-  `RenderArcade.runBreakReady(id)` when it exists (`src/game/hud/run-break.ts`): add it to `src/core/sim/view.ts`, backed
-  by a predicate `startRun` also uses.
+- The view's `runBreakReady(id)` is the sim's own test (`runBreakReady` in `arcade/run.ts`, which `startRun` also
+  uses): the Run tile says "Run: break free" and the fight line "Run breaks free" when a press would break the stun.
 
 ## Progress
 
@@ -97,5 +101,6 @@ fall back to a longer cooldown after a break before dropping it.
 - OPEN slice: measure off / A / A+B in 1v1 and 2v2 (`TTE_SIM_FLAGS`), then switch on with SIM_VERSION, goldens,
   baselines, help text and the training frame data
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
-  chevrons with reduced motion), a shard burst and BREAK FREE at a stun break, the "Run: break free" words (waiting on
-  the view read-out above), and the Training frame data's run length
+  chevrons with reduced motion), a shard burst and BREAK FREE at a stun break, the "Run: break free" words, and the
+  Training frame data's run length
+- DONE slice: the view read-out `runBreakReady`, one predicate shared with `startRun`; behaviour unchanged, flags still off
