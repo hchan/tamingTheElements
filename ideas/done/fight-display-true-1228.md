@@ -26,6 +26,8 @@ ready while the sim refuses them (an assist is running, the hero is stunned, the
 - `src/game/hud/fight-display-true.test.ts`
 - `src/game/hud/assist-indicator-more.test.ts`
 - `src/game/hud/tag-call-orbs.test.ts`
+- `src/game/app/replay-viewer-after-update.dom.test.ts`
+- `ideas/done/old-replays-after-update-1228.md`
 
 ## Acceptance
 
