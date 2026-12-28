@@ -5,6 +5,7 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getUiFlags } from '../platform/flags';
 import { getPrefs } from '../platform/a11y/prefs';
+import { retryLoad } from '../platform/retry-load';
 import { mountArenaPan } from '../fx/arena-pan';
 import { mountAimIndicator } from '../fx/aim-view';
 import { parseMatchTicks } from './online-arena-matchticks';
@@ -57,7 +58,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
   const stallTicks = stallTicksParam();
   const sim = DEV_HOOKS && new URLSearchParams(window.location.search).has('netsim') ? import('../net/netsim') : Promise.resolve(undefined);
   const bot = DEV_HOOKS && getUiFlags(window.location.search).netbot ? import('./arcade-setup').then((m) => m.arcadeBot(setup, side)) : Promise.resolve(undefined);
-  const [{ createGame }, agent, netsimMod] = await Promise.all([import('../boot/phaser-config'), bot, sim]);
+  const [{ createGame }, agent, netsimMod] = await Promise.all([retryLoad(() => import('../boot/phaser-config')), bot, sim]);
   const netsim = netsimMod?.netsimFromSearch(window.location.search, true);
   const holder = el('div');
   holder.id = 'game';

@@ -1,7 +1,9 @@
 import { el } from '@ui/dom';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
-import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
+import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT, SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
+import { startsOnPad } from '../platform/input/pad-join';
+import { padControlsHint } from './pad-hints';
 
 /** DOM id of the battle key hint paragraph. */
 export const ARCADE_KEYS_HINT_ID = 'arcadeKeysHint';
@@ -18,16 +20,28 @@ export function dropKeysHint(): void {
 }
 
 /**
- * Both players' keys as words, along the left of a local two-player battle, above both action bars and the first-fight card (a
+ * Both players' controls as words (keys, or pad buttons for a player on a gamepad), along the left of a local two-player battle, above both action bars and the first-fight card (a
  * percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`, and goes at once when a
  * round ends (the result card sits where it does). `team` is the heroes
  * a side: a Tag key is listed only where there is a partner for it (Tag from 2, Tag 2 from 3).
  */
 export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   const forTeam = (b: Bindings): Bindings => ({ ...b, slot3: team >= 2 ? b.slot3 : [], slot4: team >= 3 ? b.slot4 : [] });
-  // One line per player, core keys only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
+  // One line per player, core controls only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
   const p = el('p', undefined, '');
-  p.append(el('span', undefined, controlsHint('Player 1', forTeam(playerOneForLocalTwo(getBindings())), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', forTeam(P2_BINDINGS), true)));
+  const lines = [el('span', undefined, ''), el('span', undefined, '')] as const;
+  const write = (side: 0 | 1, byPad: boolean): void => {
+    const who = `Player ${String(side + 1)}`;
+    lines[side].textContent = byPad ? padControlsHint(who, team) : controlsHint(who, forTeam(side === 0 ? playerOneForLocalTwo(getBindings()) : P2_BINDINGS), true);
+  };
+  write(0, startsOnPad(0));
+  write(1, startsOnPad(1));
+  p.append(lines[0], el('br', undefined, ''), lines[1]);
+  const follow = (e: Event): void => {
+    const { side, pad } = (e as CustomEvent<SeatDevice>).detail;
+    if (side === 0 || side === 1) write(side, pad);
+  };
+  window.addEventListener(SEAT_DEVICE_EVENT, follow);
   p.id = ARCADE_KEYS_HINT_ID;
   p.style.cssText =
     'position:absolute;left:4px;bottom:40%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
@@ -50,6 +64,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   window.addEventListener(FIGHT_OVER_EVENT, reveal);
   const drop = (): void => {
     window.removeEventListener(ROUND_OVER_EVENT, drop);
+    window.removeEventListener(SEAT_DEVICE_EVENT, follow);
     window.removeEventListener(FIGHT_OVER_EVENT, reveal);
     window.clearTimeout(fallback);
     shown = true;

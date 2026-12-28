@@ -19,4 +19,7 @@ describe('pickGateGreen: push source when gate:commit is red on the stale tested
     for (const drop of [`${T}>${G}`, `${G}>main`, `origin/main>${G}`]) expect(pickGateGreen({ tested: T, pcGreen: G, anc: edges(ok.filter((e) => e !== drop)) })).toBeUndefined();
     expect(pickGateGreen({ tested: T, pcGreen: G, anc: edges([...ok, `${G}>origin/main`]) })).toBeUndefined();
   });
+  it('refuses a PC green with new browser reds', () => {
+    expect(pickGateGreen({ tested: T, pcGreen: G, anc: edges(ok), newRed: (g) => g === G })).toBeUndefined();
+  });
 });

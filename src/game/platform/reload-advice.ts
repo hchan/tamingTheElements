@@ -13,11 +13,17 @@ export function reloadAdvice(message: string): string {
   return navigator.onLine ? message : message.replace(ADVICE, OFFLINE_ADVICE);
 }
 
+/** Sent on `window` just before the button below reloads, so a screen can carry over what a reload would lose. */
+export const BEFORE_RELOAD_EVENT = 'tte:before-reload';
+
 export function reloadButton(reload: () => void = () => { window.location.reload(); }, doc: Document = document): HTMLButtonElement {
   const b = doc.createElement('button');
   b.type = 'button';
   b.className = 'menuButton';
   b.textContent = 'Reload page';
-  b.addEventListener('click', () => { reload(); });
+  b.addEventListener('click', () => {
+    window.dispatchEvent(new Event(BEFORE_RELOAD_EVENT));
+    reload();
+  });
   return b;
 }

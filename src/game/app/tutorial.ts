@@ -7,6 +7,7 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
+import { retryLoad } from '../platform/retry-load';
 import { markHeroLessonDone } from '../platform/hero-lesson-done';
 import { onPadUsed, padUsed } from '../platform/input/pad-used';
 import { setTutorialDone } from '../platform/tutorial-setting';
@@ -246,7 +247,7 @@ export function mountTutorial(container: HTMLElement): void {
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
     const node = battle;
-    void import('../boot/phaser-config')
+    void retryLoad(() => import('../boot/phaser-config'))
       .then(({ createGame }) => {
         if (epoch !== mine) return;
         const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), launchScene(drill, currentStep(progress)), {

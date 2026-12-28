@@ -24,6 +24,7 @@ import { requestPersistence } from '../platform/storage/idb-save-store';
 import { NEW_GAME_SCRIPT } from '../cinematics/chain';
 import type { Result } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
+import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
@@ -123,7 +124,7 @@ function cinematicScreen(ctx: FlowCtx, heading: string, onEnd: (life: { disposed
         showWebglError(mountNode);
         return;
       }
-      void import('../boot/phaser-config')
+      void retryLoad(() => import('../boot/phaser-config'))
         .then(({ createGame }) => {
           if (life.disposed) return;
           const host = el('div');
@@ -220,7 +221,7 @@ async function startBattle(
     const session = ctx.session;
     const setup = toCoreSetup(pending.ui, r.value, pending.seed, session.simFlags({ ...DEFAULT_SIM_FLAGS, walkAboveActionBar: true, walkSwapInPlace: true }));
     // Tester mode: the replay is kept but flagged `cheats` in its header, and verifiers refuse it.
-    const { PlaytestRecorder } = await import('../replay/playtest-recorder');
+    const { PlaytestRecorder } = await retryLoad(() => import('../replay/playtest-recorder'));
     if (life.isDisposed()) return;
     const recorder = ctx.recording() ? new PlaytestRecorder(setup, session.enabled) : undefined;
     const enemy = await enemyAgent(setup);
@@ -240,7 +241,7 @@ async function startBattle(
         void finish(ctx, pending, setup, end, () => !life.isDisposed());
       },
     };
-    const { createGame } = await import('../boot/phaser-config');
+    const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
     if (life.isDisposed()) return;
     const host = el('div');
     host.id = 'game';

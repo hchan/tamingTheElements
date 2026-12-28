@@ -52,7 +52,7 @@ export interface PushDeps {
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
 export const DISPATCH_PAGES_ARGS: readonly string[] = ['workflow', 'run', 'ci.yml', '--ref', 'main'];
 
-import { lastPushableRun, nightVerdict, secondChancePick, STALE_TARGET_MAX_AGE_MS, tonightNotRun, type NightVerdict } from './nightly-push-history';
+import { containsNewRed, lastPushableRun, nightVerdict, secondChancePick, STALE_TARGET_MAX_AGE_MS, tonightNotRun, type NightVerdict } from './nightly-push-history';
 // Moved to nightly-push-history.ts (T8 A); re-exported so importers (nightly-e2e.ts, nightly-push-dry.ts, tests) keep their path.
 export { carriedOverRed, lastCleanRun, lastPushableRun, nightVerdict, readImportsFrom, secondChancePick, tonightNotRun, unrelatedRed } from './nightly-push-history';
 export type { NightVerdict, SecondChanceKind, SecondChancePick } from './nightly-push-history';
@@ -157,6 +157,8 @@ export function dispatchPages(d: Pick<PushDeps, 'env' | 'repo' | 'run' | 'out'>)
 
 /** The nightly worktree the 23:00 submit checks out (nightly-e2e.ts WT_REL); the 02:00 gate runs here. */
 export const NIGHTLY_WT_REL = join('.scratch', 'nightly-wt');
+/** Lines of the run history (nightly-history.jsonl), newest last; empty when unreadable. */
+const historyLines = (dir: string): string[] => { try { return readFileSync(join(dir, 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean); } catch { return []; } };
 export const gateLogPath = (dir: string): string => join(dir, 'nightly-push-gate.log');
 
 export interface PushTipInput {
@@ -391,7 +393,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     // Stale target: the gate failed on an older commit while main is ahead. Name the failing rule, then switch to the newest sha the PC
     // gate passed with gate:commit (no laptop gate: gate:fast refuses under no-laptop-gates). Nothing untested is ever pushed.
     const rule = failingRule(tailOf(g));
-    const pick = pickGateGreen({ tested, pcGreen: readPcStatus(d.statusDir).lastGreenSha, anc: ancestor });
+    const pick = pickGateGreen({ tested, pcGreen: readPcStatus(d.statusDir).lastGreenSha, anc: ancestor, newRed: (g) => containsNewRed(historyLines(d.statusDir), g, ancestor) });
     staleBlocker = `stale-target: gate:commit failed on ${tested.slice(0, 7)} (${rule}) while main is ahead`;
     gateTail = tailOf(g); gateFailNames = gateFails(`${g.stdout}\n${g.stderr}`);
     if (pick) {

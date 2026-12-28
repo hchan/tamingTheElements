@@ -1,9 +1,7 @@
 import { el } from '@ui/dom';
-import { TICK_MS } from '@core/menu-index';
-import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
+import type { Command } from '@core/index';
+import { setPauseExtra } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
-import { battleSpeed } from '../loop/fixed-step-driver';
-import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
 import { heldInput } from './training-input-model';
@@ -22,6 +20,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
+import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { TrainingSession } from './training-setup';
 import '../../ui/styles/training-panel.css';
@@ -47,21 +46,6 @@ function failStart(node: HTMLElement, err: unknown): void {
   showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
 }
 
-/**
- * How many sim ticks the fight plays in each TICK_MS of real time: more at a higher Settings game speed. A recorded clip
- * plays one command per sim tick, so it is counted at the same rate; the part of a tick left over is carried on.
- */
-function simTickCounter(): () => number {
-  const speed = battleSpeed({ online: false, replay: false });
-  let owed = 0;
-  return () => {
-    owed += speed;
-    const ticks = Math.floor(owed);
-    owed -= ticks;
-    return ticks;
-  };
-}
-
 const phaserRunner: TrainingRunner = (host) => {
   let game: GameHandle | undefined;
   let node: HTMLElement | undefined;
@@ -69,7 +53,7 @@ const phaserRunner: TrainingRunner = (host) => {
   return {
     run: (launch) => {
       const mine = ++epoch;
-      void import('../boot/phaser-config').then(({ createGame }) => {
+      void retryLoad(() => import('../boot/phaser-config')).then(({ createGame }) => {
         if (epoch !== mine) return;
         destroyGame(game, node);
         node = el('div');
@@ -103,8 +87,8 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   return { display, keys };
 }
 
-/** Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set and the detach. */
-function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; detach: () => void } {
+/** Tracks the keys held on `doc` and writes them into the "Keys held" output; returns the detach. */
+function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
   const held = new Set<string>();
   const show = (): void => {
     const h = heldInput(held, getBindings());
@@ -119,14 +103,11 @@ function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<st
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   doc.addEventListener('visibilitychange', clear);
-  return {
-    held,
-    detach: () => {
-      doc.removeEventListener('keydown', down);
-      doc.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
-      doc.removeEventListener('visibilitychange', clear);
-    },
+  return () => {
+    doc.removeEventListener('keydown', down);
+    doc.removeEventListener('keyup', up);
+    window.removeEventListener('blur', clear);
+    doc.removeEventListener('visibilitychange', clear);
   };
 }
 
@@ -291,7 +272,7 @@ export function createTrainingPage(
 
   const { display, keys } = buildKeysDisplay();
 
-  // Recent-commands history of your fighter (left) beside the dummy (right, idle), one entry per sim tick.
+  // Recent-commands history of your fighter (left) beside the dummy (right), one entry per sim tick.
   const history = createInputDisplay();
   history.root.classList.add('trainingHistory');
 
@@ -303,21 +284,17 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const { held, detach } = watchHeldKeys(doc, keys);
-  const ticksDue = simTickCounter();
-  const sampler = setInterval(() => {
-    // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
+  const detach = watchHeldKeys(doc, keys);
+  // Once per tick of the live fight, with what the sim got: your keys, pad or action bar, and the dummy's command. A held
+  // fight (pause dialog, hidden tab) plays no tick, so nothing is recorded then.
+  const onCommands = (cmds: readonly [Command, Command]): void => {
+    // The match is destroyed a frame after dispose, so a last tick may still arrive: it must not touch the DOM.
     if (disposed) return;
-    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is counted or recorded.
-    if (isPauseDialogOpen() || doc.hidden) return;
-    const cmd = commandFromHeld(getBindings(), held, true, true);
-    for (let n = ticksDue(); n > 0; n--) {
-      history.sample([cmd, session?.dummyInput() ?? 0]);
-      if (dirs.push(dirOfCmd(cmd)) > MOTION_SAMPLES) dirs.shift();
-      clips.sample(cmd);
-    }
+    history.sample(cmds);
+    if (dirs.push(dirOfCmd(cmds[0])) > MOTION_SAMPLES) dirs.shift();
+    clips.sample(cmds[0]);
     showMotion();
-  }, TICK_MS);
+  };
   void replays.list().then((l) => {
     entries = l;
     if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });
@@ -329,11 +306,11 @@ export function createTrainingPage(
   if (match) {
     arena.dataset['fight'] = ''; // pad menu keys stand down, from the first moment of loading (ui/pad-nav)
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
-    void import('./training-setup').then(({ trainingSession }) => {
+    void retryLoad(() => import('./training-setup')).then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
         attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
-      });
+      }, onCommands);
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
@@ -350,7 +327,6 @@ export function createTrainingPage(
     root,
     dispose: () => {
       disposed = true;
-      clearInterval(sampler);
       offExtra?.();
       session = undefined;
       match?.stop();

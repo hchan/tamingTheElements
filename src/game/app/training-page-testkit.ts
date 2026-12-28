@@ -55,6 +55,7 @@ export async function openTraining(replays: readonly unknown[] = []) {
       const f = fight();
       const me: Agent = { id: 'p', observe: () => p1, save: () => null, load: () => undefined };
       const c = collectCommands(f.world, [me, f.launch.enemy]);
+      f.launch.onCommands?.(c);
       const cheats = f.launch.tickCheats?.();
       if (cheats) applyTickCheats(f.world, cheats);
       // As the Arena's EventFx does: Super casts reach DOM code over the `tte:sim-event` bridge.

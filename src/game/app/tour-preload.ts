@@ -3,6 +3,8 @@
  * "Loading..." interstitial between the briefing and the arena is short or absent (QA r120 N9). Memoised: every call
  * returns the same promise; a failed load is forgotten so the next call retries.
  */
+import { retryLoad } from '../platform/retry-load';
+
 type Loader = () => Promise<unknown>;
 export type BattleModules = {
   arcadeSetup: typeof import('./arcade-setup');
@@ -13,7 +15,7 @@ let pending: Promise<BattleModules> | undefined;
 
 export function preloadBattleModules(
   load: () => Promise<BattleModules> = () =>
-    Promise.all([import('./arcade-setup'), import('../boot/phaser-config')]).then(([arcadeSetup, phaserConfig]) => ({ arcadeSetup, phaserConfig })),
+    Promise.all([retryLoad(() => import('./arcade-setup')), retryLoad(() => import('../boot/phaser-config'))]).then(([arcadeSetup, phaserConfig]) => ({ arcadeSetup, phaserConfig })),
 ): Promise<BattleModules> {
   if (!pending) {
     const p = load();
