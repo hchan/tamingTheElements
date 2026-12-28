@@ -131,6 +131,22 @@ describe('resume', () => {
     expect(r.host.textContent).not.toContain('1 continues left');
   });
 
+  it('a tour lost with no continues left is called ended, and See results leads to its summary', () => {
+    const r = mount({ ...mid, continues: 0, status: 'lost' });
+    expect(r.host.textContent).toContain('Your last tour ended at stage 5 of 9: no continues left');
+    expect(r.host.textContent).not.toContain('in progress');
+    expect($('tourResumeRun').textContent).toBe('See results');
+    $('tourResumeRun').click();
+    $('tourGiveUp').click();
+    expect(heading(r.host)).toBe('Game over');
+  });
+
+  it('a defeat with a continue left is still a tour in progress', () => {
+    const r = mount({ ...mid, status: 'lost' });
+    expect(r.host.textContent).toContain('A tour is in progress: stage 5 of 9, 2 continues left');
+    expect($('tourResumeRun').textContent).toBe('Resume');
+  });
+
   it('Resume goes to the saved stage and keeps the run', () => {
     const r = mount(mid);
     $('tourResumeRun').click();
