@@ -1,6 +1,7 @@
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
-import { afterEach, describe, expect, it } from 'vitest';
-import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { newEmptyState } from '@core/index';
+import { BACKUP_KEY, DAMAGED_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
 import { browserStorage, createLocalSaveStore, readStoredJson, safeLocalStorage } from './local-save-store';
 
 const v0 = JSON.stringify(v0Fixture);
@@ -167,5 +168,61 @@ describe('readStoredJson', () => {
     });
     expect(readStoredJson(s, 'key1')).toEqual({ a: 1 });
     expect(keys).toEqual(['key1']);
+  });
+});
+
+describe('a stored save with a damaged value, without IndexedDB', () => {
+  const hero = { id: 'a', characterName: 'Fiara', experience: 20 };
+  const good = { ...newEmptyState(), chapter: 3, garrison: [hero] };
+
+  function load(live: unknown, mirror = createMemoryStorage()) {
+    const text = JSON.stringify(live);
+    mirror.setItem(SAVE_KEY, text);
+    const notices: string[] = [];
+    const s = createLocalSaveStore(mirror, () => 8, (m) => notices.push(m));
+    return { s, mirror, notices, text };
+  }
+
+  it('resets only a damaged setting and writes the result back', async () => {
+    const { s, mirror, notices } = load({ ...good, difficulty: 50 });
+    const r = await s.load();
+    expect(r.ok && r.value).toEqual({ ...good, savedAt: 8 });
+    expect(JSON.parse(mirror.getItem(SAVE_KEY) ?? '')).toEqual({ ...good, savedAt: 8 });
+    expect(mirror.getItem(DAMAGED_KEY)).toBeNull();
+    expect(notices).toEqual([expect.stringMatching(/kept: difficulty\.$/)]);
+  });
+
+  it('sets the damaged text aside before dropping progress', async () => {
+    const { s, mirror, text } = load({ ...good, chapter: 99 });
+    const r = await s.load();
+    expect(r.ok && r.value.garrison).toEqual([hero]);
+    expect(mirror.getItem(DAMAGED_KEY)).toBe(text);
+    await s.clear();
+    expect(mirror.getItem(DAMAGED_KEY)).toBeNull();
+  });
+
+  it('leaves the stored text alone when the damaged copy cannot be set aside', async () => {
+    const mirror = createMemoryStorage();
+    const { s, text } = load({ ...good, chapter: 99 }, mirror);
+    mirror.setItem = () => {
+      throw new Error('quota');
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = await s.load();
+    warn.mockRestore();
+    expect(r.ok && r.value.garrison).toEqual([hero]);
+    expect(mirror.getItem(SAVE_KEY)).toBe(text);
+  });
+
+  it('repairs a damaged oldest-format save', async () => {
+    const { s } = load({ chapter: 2, garrison: [hero, { ...hero, characterName: 'Nobody' }] });
+    const r = await s.load();
+    expect(r.ok && r.value).toMatchObject({ chapter: 2, garrison: [hero] });
+  });
+
+  it('still refuses to import an invalid file', async () => {
+    const { s } = load(good);
+    const r = await s.importJson(JSON.stringify({ ...good, difficulty: 50 }));
+    expect(!r.ok && r.error.kind).toBe('invalid');
   });
 });

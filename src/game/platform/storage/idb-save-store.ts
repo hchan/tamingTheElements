@@ -2,7 +2,8 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from '
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, errorMessage, isRecord, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { repairNotice, repairSave, type SaveRepair } from './repair-save';
+import { DAMAGED_KEY, SAVE_KEY, errorMessage, isRecord, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
 const CHANNEL_NAME = 'tte-save';
 
@@ -31,6 +32,8 @@ export const DB_NAME = 'tte';
 const DB_VERSION = 1;
 export const SLOT = 'main';
 const MAX_BACKUPS = 5;
+/** Where in `meta` a damaged live record is set aside before a save with less progress replaces it. */
+export const DAMAGED_SLOT = 'damaged';
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
@@ -60,9 +63,9 @@ export function idbAvailable(): boolean {
   }
 }
 
+/** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
 let tabSenderId: string | undefined;
 
-/** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
 /** Best effort: the mirror is a convenience copy for menus; IndexedDB holds the truth. */
 function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
   try {
@@ -74,21 +77,48 @@ function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
 
 const RESTORED = 'Your save could not be read, so the most recent backup was restored. Some recent progress may be missing.';
 
-/** Hand back a good backup; writing it into `saves` and the mirror is best effort (quota or an aborted txn must not lose it). */
+/**
+ * Put `replacement` in the live slot and the mirror. Best effort (quota or an aborted txn must not lose it). A `damaged`
+ * record is set aside in `meta` in the same transaction, so its progress is never the only copy that gets overwritten.
+ */
+async function replaceStored(d: Db, replacement: SaveV2, mirror: StorageAdapter | undefined, damaged?: unknown): Promise<void> {
+  try {
+    const tx = d.transaction(['saves', 'meta'], 'readwrite');
+    tx.done.catch(() => undefined); // an abort is reported by the failing put
+    if (damaged !== undefined) await tx.objectStore('meta').put(damaged, DAMAGED_SLOT);
+    await tx.objectStore('saves').put(replacement, SLOT);
+    await tx.done;
+    mirrorSave(mirror, replacement); // menus read the mirror, which is usually corrupt too
+  } catch (e) {
+    console.warn('Could not write the recovered save back to the save store', e);
+  }
+}
+
+/** Hand back a good backup in place of the live record. */
 async function restoreBackup(
   d: Db,
   backup: SaveV2,
   mirror: StorageAdapter | undefined,
   say: (m: string) => void,
+  damaged?: unknown,
 ): Promise<Result<SaveV2>> {
-  try {
-    await d.put('saves', backup, SLOT);
-    mirrorSave(mirror, backup); // menus read the mirror, which is usually corrupt too
-  } catch (e) {
-    console.warn('Could not write the restored backup back to the save store', e);
-  }
+  await replaceStored(d, backup, mirror, damaged);
   say(RESTORED);
   return { ok: true, value: backup };
+}
+
+/** Hand back the live record with its damaged values put back. */
+async function useRepaired(
+  d: Db,
+  repaired: SaveRepair,
+  mirror: StorageAdapter | undefined,
+  say: (m: string) => void,
+  damaged: unknown,
+): Promise<Result<SaveV2>> {
+  await replaceStored(d, repaired.save, mirror, repaired.progressLost ? damaged : undefined);
+  const notice = repairNotice(repaired.reset);
+  if (notice) say(notice);
+  return { ok: true, value: repaired.save };
 }
 
 function tabId(now: () => number): string {
@@ -127,7 +157,10 @@ async function findNewestGoodBackup(d: Db): Promise<SaveV2 | undefined> {
   return undefined;
 }
 
-/** The live save, or the newest good backup when it cannot be read; undefined when nothing is stored. */
+/**
+ * The live save. When it cannot be read: itself with damaged settings reset, else the newest good backup, else itself with
+ * the damaged progress dropped. Undefined when nothing is stored.
+ */
 async function readStored(
   d: Db,
   mirror: StorageAdapter | undefined,
@@ -150,10 +183,12 @@ async function readStored(
   }
   const m = migrate(raw);
   if (m.ok || m.error.kind === 'future-version') return m;
-  // The stored save is corrupt or fails validation: fall back to the newest good backup and say so.
+  const repaired = repairSave(raw);
+  if (repaired && !repaired.progressLost) return useRepaired(d, repaired, mirror, say, raw);
+  // Progress is damaged: a good backup beats a partly emptied save.
   const backup = await findNewestGoodBackup(d);
-  if (!backup) return m;
-  return restoreBackup(d, backup, mirror, say);
+  if (backup) return restoreBackup(d, backup, mirror, say, raw);
+  return repaired ? useRepaired(d, repaired, mirror, say, raw) : m;
 }
 
 /**
@@ -199,7 +234,7 @@ export function createIdbSaveStore(
   const self = tabId(now);
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
   warnOnOtherTabSave(channel, self, say);
-  const local = mirror ? createLocalSaveStore(mirror, now) : undefined;
+  const local = mirror ? createLocalSaveStore(mirror, now, say) : undefined;
 
   const guarded = async <T>(fn: () => Promise<Result<T>>): Promise<Result<T>> => {
     try {
@@ -249,12 +284,16 @@ export function createIdbSaveStore(
     clear: async () => {
       try {
         const d = await db();
-        const tx = d.transaction(['saves', 'backups'], 'readwrite');
-        await Promise.all([tx.objectStore('saves').clear(), tx.objectStore('backups').clear(), tx.done]);
+        const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
+        const stores = [tx.objectStore('saves'), tx.objectStore('backups'), tx.objectStore('meta')];
+        await Promise.all([...stores.map((s) => s.clear()), tx.done]);
       } catch {
         // nothing to clear if the database is unavailable
       }
-      try { mirror?.removeItem(SAVE_KEY); } catch { /* mirror unavailable: nothing to clear */ }
+      try {
+        mirror?.removeItem(SAVE_KEY);
+        mirror?.removeItem(DAMAGED_KEY);
+      } catch { /* mirror unavailable: nothing to clear */ }
     },
     exportJson: () =>
       guarded(async () => {
