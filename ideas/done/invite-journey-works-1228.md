@@ -19,6 +19,9 @@ Drive the Online open-games journey (host, join, pick, leave, come back) in dom 
 - `src/game/app/online-lobby-link.ts`
 - `src/game/app/online-lobby-view.ts`
 - `src/game/app/online-quick-logic.ts`
+- `src/game/app/online-quick.ts`
+- `src/game/app/online-quick-live.ts`
+- `src/game/app/online-quick-live.dom.test.ts`
 - `src/game/net/ws/lobby-state.ts`
 - `src/game/net/ws/lobby-state.test.ts`
 - `src/game/app/online-invite-journey.dom.test.ts`
@@ -37,3 +40,7 @@ The screen has no invite link, code entry or clipboard action, so those steps of
 
 Tests: `src/game/app/online-invite-journey.dom.test.ts` (five of its six fail on the old source; the sixth is a guard) and
 `src/game/net/ws/lobby-state.test.ts`.
+
+A page older than the service now gets "Update needed, reload the page." and the Reload button from the open-games list
+too, both for a newer protocol and for a newer game version, instead of "Open games unavailable" or a note with no
+button. The list connection closes and nothing keeps polling (three more cases in the journey test).

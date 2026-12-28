@@ -1,8 +1,9 @@
 import { CHARACTERS, SIM_VERSION, type CharacterId } from '@core/index';
 import { el } from '@ui/dom';
-import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent } from '../net/ws/online-client';
+import { PROTOCOL_VERSION, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { pingHintFromRtt } from './lobby-ping';
 import { mountLobby, type LobbyDeps, type LobbyLink, type MountedLobby } from './online-lobby';
+import { failureView } from './online-quick-model';
 
 /** Wire order of the element byte (src/core/data/elements.ts ELEMENTS; core is only imported through the index). */
 const WIRE_ELEMENTS: readonly string[] = ['fire', 'air', 'earth', 'water', 'void'];
@@ -39,7 +40,8 @@ interface QuickLobbyOptions {
   readonly element: () => number;
   /** The relay announced a match to the lobby's socket: the screen takes the client over and runs the usual pick and play. */
   readonly adopt: (c: OnlineClient, e: Extract<OnlineEvent, { t: 'match' }>) => void;
-  readonly onFail: () => void;
+  /** The list is over; `failure` is what ended it, when known. */
+  readonly onFail: (failure?: OnlineFailure) => void;
   /** The lobby's client once connected (the chat dock attaches to it) and each lobby state change. */
   readonly onConnected?: (c: OnlineClient) => void;
   readonly onState?: LobbyDeps['onState'];
@@ -62,18 +64,21 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   let over = false;
   let taken = false;
   let failed = false;
-  const fail = (): void => {
+  const fail = (failure?: OnlineFailure): void => {
     if (failed) return;
     failed = true;
     mounted?.stop();
     mounted = undefined;
     holder.remove();
-    o.onFail();
+    c.close(); // "another game version" is answered on a socket that stays up
+    o.onFail(failure);
   };
   c.onEvent = (e) => {
     if (over || taken || failed) return;
     // The socket ended (reconnect budget spent): the list would poll a dead link forever.
-    if (e.t === 'closed') { fail(); return; }
+    if (e.t === 'closed') { fail(e.failure); return; }
+    // Host or Join refused because this page's game is older than the service's: polling on would not help.
+    if (e.t === 'error') { if (failureView(e.failure).state === 'update') fail(e.failure); return; }
     // A new socket holds none of my game. A resumed one does not get here: it has a match, which follows.
     if (e.t === 'reconnected') { if (!e.resumed) mounted?.relink(); return; }
     if (e.t !== 'match') return;
@@ -85,7 +90,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   };
   void c.connect().then((r) => {
     if (over || failed) return;
-    if (!r.ok) { failed = true; o.onFail(); return; }
+    if (!r.ok) { fail(r.failure); return; }
     o.onConnected?.(c);
     mounted = mountLobby(holder, {
       link: clientLobbyLink(c), cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: o.now, after: o.after,

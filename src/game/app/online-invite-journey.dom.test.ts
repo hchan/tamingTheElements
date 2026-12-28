@@ -5,6 +5,7 @@ import { errorFrame, matchStart, type TestWs } from '../../testing/net/fake-onli
 import { FakeLobbyRelay } from '../net/ws/fake-lobby-relay';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import { click, frames, q, rig, run, shown, type Rig } from './online-quick-kit';
+import { UPDATE_TEXT } from './online-quick-model';
 import { mountLobby, LOBBY_TICK_MS, type MountedLobby } from './online-lobby';
 import { LOBBY_SHOW_ID } from './online-lobby-link';
 import { LOBBY_CANCEL_ID, LOBBY_HOST_ID, LOBBY_LIST_ID } from './online-lobby-view';
@@ -142,5 +143,57 @@ describe('open games on the Online screen', () => {
     expect(frames(r.h.svc.sockets[1] as TestWs, OPEN)).toBe(0);
     expect(q(n, 'lobbyMine').hidden).toBe(true);
     r.unmounts.forEach((u) => { u(); });
+  });
+});
+
+/** We deploy often, so a page left open is often older than the service: only a reload helps, and nothing may keep trying. */
+describe('open games on a page from before a deploy', () => {
+  async function shownList(svcCaps = 2): Promise<{ r: Rig; n: HTMLElement }> {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = svcCaps;
+    r.h.svc.resumeSessions = false;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 500);
+    return { r, n };
+  }
+
+  async function toldToReload(r: Rig, n: HTMLElement): Promise<void> {
+    expect(q(n, 'quickFailure').textContent).toBe(UPDATE_TEXT);
+    expect(shown(n, 'quickReload')).toBe(true);
+    expect(n.querySelector('#lobby')).toBeNull();
+    expect(n.querySelector(`#${LOBBY_SHOW_ID}`)).toBeNull();
+    const { sockets } = r.h.svc;
+    const traffic = (): number[] => sockets.map((w) => w.sent.length);
+    const before = traffic();
+    await run(r, 60_000);
+    expect(traffic()).toEqual(before); // no new socket, no further polling
+    expect(sockets.map((w) => w.readyState)).toEqual(sockets.map(() => 3));
+    r.unmounts.forEach((u) => { u(); });
+  }
+
+  it('a newer protocol when the list opens', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.serverVer = PROTOCOL_VERSION + 1;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 3000);
+    await toldToReload(r, n);
+  });
+
+  it('a newer protocol found when the list connection comes back', async () => {
+    const { r, n } = await shownList();
+    r.h.svc.serverVer = PROTOCOL_VERSION + 1;
+    (r.h.svc.sockets[0] as TestWs).drop(1006);
+    await run(r, 3000);
+    await toldToReload(r, n);
+  });
+
+  it('a newer game version, as the service answers a Host or Join', async () => {
+    const { r, n } = await shownList();
+    click(n, LOBBY_HOST_ID);
+    (r.h.svc.sockets[0] as TestWs).serve(errorFrame(0x000a));
+    await run(r, 500);
+    await toldToReload(r, n);
   });
 });
