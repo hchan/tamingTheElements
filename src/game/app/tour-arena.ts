@@ -20,10 +20,12 @@ interface ArenaOptions {
   readonly cc: boolean;
   readonly buttons: ReturnType<typeof touchButtons>;
   readonly onResult: (res: ArcadeResult) => void;
+  /** The fight is won, at the knockout: `onResult` follows after the result beat, unless the player leaves in it. */
+  readonly onWon?: () => void;
 }
 
 /** The arena launch for a tour fight: Arcade setup, an opening rush when asked, tester hooks; never records. */
-export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, buttons, onResult }: ArenaOptions): ArenaLaunch {
+export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, buttons, onResult, onWon }: ArenaOptions): ArenaLaunch {
   const base: ArenaLaunch = arcadeLaunch(pick, seed, {
     onView: (v) => { watchTouch(buttons, v); },
     cheats: tester.enabled,
@@ -37,7 +39,7 @@ export function launchArena({ arcadeLaunch, pick, seed, rush: wantRush, cc, butt
       onResult(res);
     },
   });
-  const faded: ArenaLaunch = { ...base, stageFade: true };
+  const faded: ArenaLaunch = { ...base, stageFade: true, ...(onWon ? { onDecided: ({ winner }) => { if (winner === 0) onWon(); } } : {}) };
   const rush = wantRush && base.enemy ? openingRush(base.enemy) : undefined;
   const rushed: ArenaLaunch = rush
     ? {

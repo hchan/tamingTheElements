@@ -92,11 +92,15 @@ class TourController {
 
   /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
+    this.keep(next);
+    this.showRun();
+  };
+  /** Stores a transition: the run, and the clear it may have won. */
+  private keep(next: TourRun): void {
     this.countClear(next);
     this.run = next;
     this.saves.save(next);
-    this.showRun();
-  };
+  }
   /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
   private countClear(next: TourRun): void {
     if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
@@ -112,9 +116,7 @@ class TourController {
       this.set(next);
       return;
     }
-    this.countClear(next);
-    this.run = next;
-    this.saves.save(next);
+    this.keep(next);
     const stage = bonusStageView({
       element: bonusElementFor(wins),
       onDone: (final) => {
@@ -403,6 +405,10 @@ class TourController {
       rush: fight.stage.index === 0,
       cc: this.deps.flags.cc,
       buttons,
+      // A won fight is stored at the knockout, so leaving before the result screen keeps it.
+      onWon: () => {
+        if (this.epoch === mine) this.keep(advance(r, true));
+      },
       onResult: (res) => {
         if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
       },
