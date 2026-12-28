@@ -7,10 +7,11 @@
 #joinIn {
   box-shadow: inset 0 0 0 1px #6b5d40;
 }
-/* Over the fight: eight tiles a row in a wide window, six in a narrow one. The results page keeps its own narrow column. */
+/* Over the fight: eight tiles a row in a wide window, six in a narrow one. The widths are what the longest names need at 84 px
+   a tile, and keep the box about as large as the plain button row it replaced. The results page keeps its own narrow column. */
 .joinInPick[data-place='fight'] {
   box-sizing: border-box;
-  width: clamp(500px, 52.5%, 672px);
+  width: clamp(522px, 54.375%, 696px);
 }
 .joinInTitle {
   margin: 2px 0 3px;
@@ -22,18 +23,19 @@
 }
 .joinInGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 2px;
-  margin-bottom: 4px;
+  /* Into the plate's 8 px side padding: the names need the room. */
+  margin: 0 -4px 4px;
 }
 .joinInTile {
   display: flex;
   align-items: center;
   gap: 2px;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   margin: 0;
-  padding: 1px;
+  padding: 0;
   border: 1px solid #4d473d;
   border-left-width: 3px;
   border-radius: 3px;
@@ -50,10 +52,10 @@
 .joinInTile[data-element='fire'] { border-left-color: #b25a40; }
 .joinInTile[data-element='earth'] { border-left-color: #688f68; }
 .joinInTile:hover {
-  border-top-color: #c9b98f;
-  border-right-color: #c9b98f;
-  border-bottom-color: #c9b98f;
-  background: linear-gradient(#3a342b, #262119);
+  border-top-color: #e6d6ae;
+  border-right-color: #e6d6ae;
+  border-bottom-color: #e6d6ae;
+  background: linear-gradient(#4a4234, #332d22);
   color: #fff8e6;
 }
 .joinInTile:focus-visible {
@@ -76,19 +78,20 @@
   width: 24px;
   height: 24px;
   border-radius: 2px;
-  background-color: #4a4640;
+  background-color: #5e594f;
   image-rendering: auto;
-  filter: saturate(0.85) brightness(1.12);
+  filter: saturate(0.85) brightness(1.2);
 }
 .joinInMark {
   position: absolute;
   right: -2px;
   bottom: -2px;
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   border-radius: 2px;
   background: #0b0a09;
-  font-size: 10px;
+  font-size: 12px;
+  font-weight: bold;
   line-height: 11px;
   text-align: center;
   text-shadow: none;
@@ -102,7 +105,13 @@
   overflow: hidden;
   white-space: nowrap;
 }
-/* The results column is narrow and tall: slimmer rows keep the list short. */
-.joinInPick[data-place='results'] .joinInTile {
-  height: 28px;
+/* The results column is narrow (22 percent of the page): slightly smaller faces keep two tiles a row in the narrowest. */
+.joinInPick[data-place='results'] .joinInGrid {
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  margin-inline: -6px;
+}
+.joinInPick[data-place='results'] .joinInPortrait,
+.joinInPick[data-place='results'] .joinInFace {
+  width: 22px;
+  height: 22px;
 }
