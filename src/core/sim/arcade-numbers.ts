@@ -62,7 +62,7 @@ export const ARCADE_RACE_NUMBERS: Readonly<Record<string, ArcadeRaceNumbers>> = 
   durrok: [6528, 1058], // SIM_VERSION 127 (was 5532; 1v1 life retune after the v126 push-apart, team life kept); SIM_VERSION 120 (was 4892/630; 1v1 life retune, team life kept); Re-fit in SIM_VERSION 110 (was [4689, 1058]; 2v2 675 -> 647 keeps team life)
   zephra: [6100, 2423], // R2 round 3: 63% 1v1 at 6300 (life -3.2%, 2v2 889 -> 918); // R2 round 2: 65% at 6509, life -3.2% (2v2 860 -> 889 keeps team life); SIM_VERSION 118 (was [6745, 2423]; 62.4% 1v1 after v117, -3.5% life, 2v2 830 -> 860 keeps team life)
   // Roster-24 batch 3 (SIM_VERSION 74), provisional until fitted with tools/sim/low-races/mat.sh.
-  ouroth: [7600, 1264], // SIM_VERSION 127 (was 7312; 1v1 life retune after the v126 push-apart, team life kept); SIM_VERSION 120 (was 6650/552; 1v1 life retune, team life kept); R2 round 3: 40% 1v1 at 6423 (life +3.5%, 2v2 572 -> 552); // SIM_VERSION 118 (was [6031, 1264]; 35.3% 1v1 after v117, +6.5% life, 2v2 628 -> 572); Re-fit in SIM_VERSION 113 (was [6419, 1264]; 64.0% 1v1, -6% life, 2v2 590 -> 628 keeps team life)
+  ouroth: [7298, 1264], // SIM_VERSION 189 (was 7600; 60.6% 1v1 once the computer uses every move, -3.9% life, 2v2 483 -> 503 keeps team life); SIM_VERSION 127 (was 7312; 1v1 life retune after the v126 push-apart, team life kept); SIM_VERSION 120 (was 6650/552; 1v1 life retune, team life kept); R2 round 3: 40% 1v1 at 6423 (life +3.5%, 2v2 572 -> 552); // SIM_VERSION 118 (was [6031, 1264]; 35.3% 1v1 after v117, +6.5% life, 2v2 628 -> 572); Re-fit in SIM_VERSION 113 (was [6419, 1264]; 64.0% 1v1, -6% life, 2v2 590 -> 628 keeps team life)
   abyssor: [6109, 1020], // SIM_VERSION 127 (was 5707; 1v1 life retune after the v126 push-apart, team life kept);
   vortigal: [6860, 1476], // SIM_VERSION 127 (was 6598; 1v1 life retune after the v126 push-apart, team life kept); SIM_VERSION 120 (was 6110/650; 1v1 life retune, team life kept)
   umbrel: [8296, 2032],
@@ -118,7 +118,7 @@ export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
   glimmaw: 650, // SIM_VERSION 132 (was 682; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 600; 1v1 life retune, team life kept); round 3: 60% 2v2; // 670 before SIM_VERSION 118 (2v2 68.2%, team life -8%)
   durrok: 490, // SIM_VERSION 132 (was 472; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 557; 1v1 life retune, team life kept); SIM_VERSION 120 (was 630; 1v1 life retune, team life kept); round 3: 41% 2v2; // round 2: 59.8% 2v2 at 647; // 675 before SIM_VERSION 110; 625 before SIM_VERSION 109; 590 before SIM_VERSION 102
   zephra: 918, // 830 before SIM_VERSION 118 (1v1 life cut, team life kept); 760 before SIM_VERSION 102
-  ouroth: 483, // SIM_VERSION 127 (was 502; 1v1 life retune, team life kept); SIM_VERSION 120 (was 552; 1v1 life retune, team life kept); 628 before SIM_VERSION 118 (1v1 life +6.5%); 590 before SIM_VERSION 113 (1v1 life cut, team life kept)
+  ouroth: 503, // SIM_VERSION 189 (was 483; 1v1 life cut, team life kept); SIM_VERSION 127 (was 502; 1v1 life retune, team life kept); SIM_VERSION 120 (was 552; 1v1 life retune, team life kept); 628 before SIM_VERSION 118 (1v1 life +6.5%); 590 before SIM_VERSION 113 (1v1 life cut, team life kept)
   abyssor: 420, // SIM_VERSION 132 (was 453; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 485; 1v1 life retune, team life kept); round 2: 63% 2v2 at 510; // 560 before SIM_VERSION 118 (2v2 65.2%); 590 before SIM_VERSION 115 (abyssor-led 2v2 63.0%); 550 before SIM_VERSION 106; 475 before SIM_VERSION 103; 430 before 102
   vortigal: 579, // SIM_VERSION 127 (was 602; 1v1 life retune, team life kept); SIM_VERSION 120 (was 650; 1v1 life retune, team life kept); 740 before SIM_VERSION 102; 665 before SIM_VERSION 94 (41.6% in 2v2)
   umbrel: 720, // SIM_VERSION 132 (was 660; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds); 
@@ -138,11 +138,12 @@ export function arcadeLifePm(hpPm: number, size: number, slug: string): number {
 /**
  * Per-hero super damage pm (Arcade only; every other hero keeps the shared 1000, a super never takes `damagePm`).
  * Why morblass: 1v1 win rate .63 after SIM_VERSION 120, and life and `damagePm` are weak levers for it; its unscaled
- * Hailstorm wave is about half of its damage, so scaling the super is the direct lever. SIM_VERSION 122 final: 800
+ * Hailstorm wave is about half of its damage, so scaling the super is the direct lever. SIM_VERSION 122: 800
  * (MEASUREMENT: 900 two-block mean .572, 2v2 morblass-led .429; 800 two-block mean .538 (seed 1 .576, seed 41 .500),
  * 2v2 morblass-led .424; no other hero outside .40-.60, cross seed 1 .480, stalemates 5).
+ * SIM_VERSION 189: 750, because the computer opponent now lands more hits (MEASUREMENT, 64 seeds, 1v1: 800 .603, 750 .579).
  */
-export const ARCADE_SUPER_PM: Readonly<Record<string, number>> = { morblass: 800 };
+export const ARCADE_SUPER_PM: Readonly<Record<string, number>> = { morblass: 750 };
 
 /** Super damage pm of `slug`: its ARCADE_SUPER_PM row, else 1000. */
 export function arcadeSuperPm(slug: string): number {

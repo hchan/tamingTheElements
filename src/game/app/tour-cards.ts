@@ -90,14 +90,25 @@ function endMontage(view: HTMLElement, tone: 'win' | 'lose', lead: CharacterId |
   if (heading) wireMatchEndMontage(heading, tone, lead);
 }
 
+/** The last win's Bonus Stage was left before it ended: the ending offers it, ahead of Play again (which forgets the run). */
+function offerBonus(view: HTMLElement, onBonus: () => void): void {
+  const button = el('button', 'menuButton tourFightCta', 'Play Bonus Stage');
+  button.id = 'tourBonusPlay';
+  button.type = 'button';
+  button.addEventListener('click', onBonus);
+  view.querySelector(`#${TOUR_AGAIN_ID}`)?.classList.remove('tourFightCta');
+  view.querySelector('.tourVictoryActions')?.prepend(button);
+}
+
 /** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
-export function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
+export function victoryCard(r: TourRun, onAgain: () => void, onBonus?: () => void): HTMLElement {
   const sum = runSummary(r, raceLabel);
   const view = tourVictoryView({
     heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
     lines: sum.lines.slice(0, 2),
     onAgain,
   });
+  if (r.bonusOwed && onBonus) offerBonus(view, onBonus);
   resultBackdrop(view, 'win', r.hero[0]); // decoration only
   endMontage(view, 'win', r.hero[0]);
   return view;

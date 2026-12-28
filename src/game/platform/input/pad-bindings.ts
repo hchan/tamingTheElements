@@ -201,3 +201,8 @@ export function setPadDeadzone(v: number, persist = false): void {
   currentDeadzone = clampDeadzone(v);
   if (persist) writePadDeadzone(currentDeadzone);
 }
+
+/** How far the stick goes before a menu counts it: further than in a fight, and never short of the player's own deadzone. */
+export function menuStickThreshold(): number {
+  return Math.max(0.6, getPadDeadzone());
+}

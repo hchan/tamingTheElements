@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { collectErrors, START } from './parity/helpers';
 
@@ -27,3 +28,23 @@ for (const vp of [{ width: 1280, height: 720 }]) {
     expect(errors).toEqual([]);
   });
 }
+
+// tour-leaving-keeps-result-1228: the ninth win's Bonus Stage, left before it ended, waits on the ending. Long gate: one screen, not a core path.
+test('the ending offers the Bonus Stage that was left, and plays it', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#main`);
+  await page.evaluate(`localStorage.setItem('${KEY}', '${won.replace('"v":1', '"v":2').replace('}', ',"bonusOwed":true}')}')`);
+  await page.goto(`${START}&ff=arcade#tour`);
+  const play = page.getByRole('button', { name: 'Play Bonus Stage' });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await expect(play).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Play again' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('link', { name: 'Main Menu' })).toBeInViewport({ ratio: 1 });
+  const dir = shotDir ?? '.scratch/headless-shots';
+  mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: `${dir}/tour-win-bonus-owed.png` });
+  await play.click();
+  await expect(page.locator('#bonusStage')).toBeVisible();
+  expect(errors).toEqual([]);
+});

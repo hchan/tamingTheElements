@@ -807,3 +807,26 @@ fields 2 or more heroes ([ideas/done/super-chain-damage-cap-1227.md](../ideas/do
 - 1v1 is unchanged, so its baseline was not re-recorded. The limit was tried there and left out: at 900 per mille Sindarosa went
   from 58.8 to 60.8 %, over the 60 % ceiling.
 - 3v3 has the limit and has not been measured with it.
+
+## The computer opponent uses its moves (SIM_VERSION 189)
+
+Five computer-opponent fixes went live together: it strikes instead of stepping in and out, presses its first move, and no longer
+attacks where it cannot hit ([ideas/done/computer-uses-every-move-1228.md](../ideas/done/computer-uses-every-move-1228.md)).
+Two heroes were adjusted because the new behaviour put them over or close to the 60 % ceiling in 1v1.
+
+- Ouroth: `ARCADE_RACE_NUMBERS.ouroth` `hpPm` 7600 -> 7298 with `ARCADE_2V2_LIFE_PM.ouroth` 483 -> 503, so team life stays 3670 and
+  2v2 and 3v3 life is untouched.
+- Morblass: `ARCADE_SUPER_PM.morblass` 800 -> 750, in every team size.
+
+MEASUREMENT (64 seeds per arm, 17,664 matches, fixes off against on, before the two adjustments):
+
+- 1v1: Quarrak 44.4 to 40.2, Ouroth 56.5 to 60.6, Morblass 58.3 to 60.3, Rokcore 51.6 to 48.8, Durrok 45.4 to 48.0, Echo 49.7 to
+  47.2, Lavax 56.6 to 59.0, Pax 43.6 to 41.3 %; every other hero moved by 2 points or less. Stalemates 4 to 5, timeouts 0.
+- 2v2: largest moves Kindrel 53.5 to 51.0, Ishimi 49.5 to 47.1 and Nykra 42.9 to 45.1 %; every hero 42 to 56 %, no stalemates or
+  timeouts.
+
+MEASUREMENT (after the adjustments, only that hero's 1v1 fights, 64 seeds, 1472 matches): Ouroth 54.1 %, Morblass 57.9 %.
+
+Recorded baselines: 1v1 (64 seeds) 40.2 % (quarrak) to 59.1 % (lavax), 5 stalemates, no timeouts. 2v2 (8 seeds, 2208 matches, PC) 40.8 % (vortigal) to 63.0 % (ouroth), inside the 35 to
+65 % gate; with 184 matches per hero that file is far noisier than the 64-seed figures above. The Hard and full-roster baselines and
+3v3 were not re-measured.

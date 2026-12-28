@@ -88,7 +88,7 @@ describe('Arcade numbers table (FUN-DESIGN 2.13, WP-arcade-numbers)', () => {
 describe('SIM_VERSION 127 retune (supersedes the v120 pins; sindarosa is the unchanged v118 row)', () => {
   it('pins the retuned [life, damage] rows and the 2v2 team-life per-mille of the moved heroes', () => {
     expect(arcadeRaceNumbers('brazgor')).toEqual([5348, 850]);
-    expect(arcadeRaceNumbers('ouroth')).toEqual([7600, 1264]);
+    expect(arcadeRaceNumbers('ouroth')).toEqual([7298, 1264]);
     expect(arcadeRaceNumbers('kindrel')).toEqual([8011, 1537]);
     expect(arcadeRaceNumbers('nykra')).toEqual([7502, 1215]);
     expect(arcadeRaceNumbers('sindarosa')).toEqual([2708, 760]);
@@ -148,8 +148,8 @@ describe('Fire Blast falloff numbers (FUN-DESIGN 2.27)', () => {
 });
 
 describe('ARCADE_SUPER_PM', () => {
-  it('only morblass has a row (800); every other slug defaults to 1000', () => {
-    expect(ARCADE_SUPER_PM).toEqual({ morblass: 800 });
-    expect([arcadeSuperPm('morblass'), arcadeSuperPm('curomo'), arcadeSuperPm('dummy')]).toEqual([800, 1000, 1000]);
+  it('only morblass has a row (750); every other slug defaults to 1000', () => {
+    expect(ARCADE_SUPER_PM).toEqual({ morblass: 750 });
+    expect([arcadeSuperPm('morblass'), arcadeSuperPm('curomo'), arcadeSuperPm('dummy')]).toEqual([750, 1000, 1000]);
   });
 });
