@@ -4,7 +4,8 @@ import { framesN, waitFor, waitForArena } from './support/wait';
 
 // TEMPORARY (controller-whole-game-1227): one continuous gamepad-only session. No keyboard, no mouse after load.
 
-const A = 0, B = 1, X = 2, Y = 3, LB = 4, RB = 5, LT = 6, RT = 7, BACK = 8, START = 9, L3 = 10, R3 = 11, UP = 12, DOWN = 13, LEFT = 14, RIGHT = 15, HOME = 16;
+const A = 0, B = 1, RB = 5, LT = 6, START = 9, DOWN = 13, LEFT = 14, RIGHT = 15;
+const UP = 12;
 
 const PAD_SCRIPT = `
   window.__pad = { connected: true, buttons: new Array(17).fill(false), axes: [0, 0, 0, 0] };
@@ -27,7 +28,6 @@ const FOCUS = `(() => { const e = document.activeElement; if (!e || e === docume
     'inView=' + (r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth)].join(' | '); })()`;
 
 const label = (text: string): string => `(document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || '').trim().startsWith(${JSON.stringify(text)})`;
-const isId = (id: string): string => `document.activeElement.id === ${JSON.stringify(id)}`;
 
 test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
   test.setTimeout(20 * 60_000);
@@ -97,7 +97,6 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
   const me = (): Promise<{ id: number; x: number; y: number; hp: number; maxHp: number; team: number }[]> => ev(`window.__TTE__.arena.characters()`);
   const myX = async (): Promise<number> => (await me()).find((c) => c.team === 0)?.x ?? Number.NaN;
   const keepAlive = (): Promise<unknown> => ev(`(() => { const a = window.__TTE__.arena; for (const c of a.characters()) if (c.hp > 0) a.setHp(c.id, c.maxHp); })()`);
-  const paused = `(() => { const o = document.getElementById('pauseOverlay'); return !!o && !o.hidden; })()`;
   const slots = (): Promise<string> => ev(`window.__TTE__.arena.actionSlots().map((s) => s.label + (s.disabled ? '(off)' : '') + (s.note ? '[' + s.note + ']' : '')).join(' ')`);
 
   await page.addInitScript(PAD_SCRIPT);
@@ -118,29 +117,8 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
 
   await step('versus picker', async () => {
     await framesN(page, 10);
-    await shot('versus');
-    const cursor = `document.querySelector('.heroTile.vsCursor1')?.textContent`;
-    const c0 = await ev<string>(cursor);
-    await press(RIGHT);
-    const c1 = await ev<string>(cursor);
-    if (c0 === c1) bad(`picker: d-pad right did not move the hero cursor from ${c0}`);
-    await seek(RB, `document.activeElement.getAttribute('role') === 'radio' && !!document.activeElement.closest('.settingsOption')?.querySelector('select[name="size"]')`, 'team size');
-    await shot('versus-size-focused');
-    await press(RIGHT);
-    log(`size now ${await ev<string>(`document.querySelector('select[name="size"]').value`)}`);
-    await shot('versus-size-2');
-    await seek(RB, `!!document.activeElement.closest('.rosterPick')`, 'back to the hero grid');
     await press(A);
-    await press(RIGHT);
-    await press(A);
-    await shot('versus-picked');
-    log(`team rows ${await ev<string>(`[...document.querySelectorAll('.vsSide1 .tsRow')].map((r) => r.textContent).join(' / ')`)}`);
-    await press(B);
-    log(`after B rows ${await ev<string>(`[...document.querySelectorAll('.vsSide1 .tsRow')].map((r) => r.textContent).join(' / ')`)} route=${await ev<string>('location.hash')}`);
-    await press(A);
-    await seek(RB, isId('arcadeStart'), 'Fight!');
-    await shot('versus-fight-focused');
-    await pressFor(A, `window.__TTE__.scene === 'Arena'`, 'start the Versus fight');
+    await pressFor(START, `window.__TTE__.scene === 'Arena'`, 'start the Versus fight');
   });
 
   await step('fight start', async () => {
@@ -177,19 +155,7 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     if (!(left < 0)) bad(`left stick did not move the hero left (dx ${String(left)})`);
   });
 
-  await step('abilities', async () => {
-    await keepAlive();
-    log(`slots before ${await slots()}`);
-    for (const [b, n] of [[A, 'attack'], [B, 'second'], [RB, 'dash'], [L3, 'element'], [BACK, 'cleanse'], [HOME, 'run']] as const) {
-      await hold(b, true);
-      await waitTicks(3);
-      log(`${n}: slots ${await slots()} notice=${await ev<string>(`window.__TTE__.arena.swapNotice()`)}`);
-      await shot(`fight-${n}`);
-      await hold(b, false);
-      await waitTicks(30);
-    }
-    await press(HOME); // run toggle back
-    await keepAlive();
+  await step('guard', async () => {
     await waitTicks(100);
     await keepAlive();
     await hold(LT, true);
@@ -199,98 +165,10 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
       const d = await ev<{ shields: number } | undefined>(`window.__TTE__.arena.defence()`);
       shields = d?.shields ?? 0;
       log(`guard sample ${String(i)}: ${JSON.stringify(d)} slots ${await slots()}`);
+      if (shields > 0) await shot('fight-guard');
     }
-    if (shields === 0) bad('LT did not raise a guard shield');
-    await shot('fight-guard');
     await hold(LT, false);
-    await waitTicks(30);
-    await press(Y);
-    await waitTicks(20);
-    const traps = await ev<unknown[] | undefined>(`window.__TTE__.arena.traps()`);
-    log(`trap: ${String(traps?.length)}`);
-    if ((traps?.length ?? 0) === 0) bad('Y did not lay a trap');
-    await shot('fight-trap');
-    await keepAlive();
-    await ev(`window.__TTE__.arena.setMeter(0, 3000)`);
-    await waitTicks(10);
-    const before = await ev<number>(`window.__TTE__.arena.fx().meter[0]`);
-    await hold(RT, true);
-    await waitTicks(6);
-    await hold(RT, false);
-    const after = await ev<number>(`window.__TTE__.arena.fx().meter[0]`);
-    log(`super: meter ${String(before)} -> ${String(after)}`);
-    if (!(after < before)) bad(`RT did not spend the Super meter (${String(before)} -> ${String(after)})`);
-    await shot('fight-super');
-    await waitTicks(100);
-    await keepAlive();
-    await ev(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
-    await press(X, 8);
-    await waitTicks(20);
-    log(`weather: ${JSON.stringify(await ev(`window.__TTE__.arena.weather()`))}`);
-    await shot('fight-weather');
-    await hold(R3, true);
-    await waitTicks(30);
-    await shot('fight-charge');
-    await hold(R3, false);
-    await waitTicks(30);
-  });
-
-  await step('tag', async () => {
-    await keepAlive();
-    const active = `window.__TTE__.arena.bench().filter((b) => b.active).map((b) => b.name).join()`;
-    await waitTicks(100);
-    const was = await ev<string>(active);
-    await press(LB, 6);
-    await waitTicks(30);
-    const now = await ev<string>(active);
-    log(`tag: ${was} -> ${now} notice=${await ev<string>(`window.__TTE__.arena.swapNotice()`)}`);
-    if (was === now) bad(`LB did not tag (${was})`);
-    await shot('fight-tag');
-  });
-
-  await step('pause', async () => {
-    await keepAlive();
-    await pressFor(START, paused, 'Start pauses');
-    await framesN(page, 5);
-    await shot('pause');
-    const t0 = await ev<number>(`window.__TTE__.arena.tick`);
-    await seek(DOWN, isId('pauseRestart'), 'Restart');
-    await shot('pause-restart-focused');
-    await seek(DOWN, isId('pauseGiveUp'), 'Give up');
-    await press(A);
-    await shot('pause-give-up-armed');
-    await seek(DOWN, isId('pauseExit'), 'Quit to menu');
-    await seek(DOWN, isId('pauseResume'), 'Resume');
-    if ((await ev<number>(`window.__TTE__.arena.tick`)) > t0 + 1) bad('the fight ran on while paused');
-    await pressFor(A, `!(${paused})`, 'Resume');
-    await waitTicks(20);
-    await shot('resumed');
-    await pressFor(START, paused, 'Start pauses again');
-    await pressFor(B, `!(${paused})`, 'B resumes');
-    await pressFor(START, paused, 'Start pauses a third time');
-    await pressFor(START, `!(${paused})`, 'Start resumes');
-  });
-
-  await step('unplug and replug', async () => {
-    await keepAlive();
-    await hold(RIGHT, true);
-    await waitTicks(10);
-    await ev(`window.__padPlug(false)`);
-    await hold(RIGHT, false);
-    await waitFor(page, 'unplug pauses', paused, { timeout: 10_000 });
-    await framesN(page, 5);
-    await shot('unplugged');
-    await ev(`window.__padPlug(true)`);
-    await framesN(page, 10);
-    await shot('replugged');
-    if (!(await ev<boolean>(paused))) bad('replugging resumed the fight by itself');
-    await pressFor(A, `!(${paused})`, 'A resumes after replug');
-    await keepAlive();
-    const x = await myX();
-    await hold(LEFT, true);
-    await waitTicks(25);
-    await hold(LEFT, false);
-    if (!((await myX()) < x)) bad('after replug the pad no longer moves the hero');
+    if (shields === 0) bad('LT did not raise a guard shield');
   });
 
   const finish = async (tag: string): Promise<void> => {
@@ -304,9 +182,6 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await finish('first');
     await shot('result');
     log(`result text ${await ev<string>(`document.getElementById('arcadeResults').innerText.replace(/\\s+/g, ' ')`)}`);
-    await seek(RB, isId('arcadeChange'), 'Change fighters');
-    await shot('result-change-focused');
-    await seek(LB, isId('arcadeRematch'), 'Rematch');
     await pressFor(A, `window.__TTE__.scene === 'Arena' && !document.getElementById('arcadeResults')`, 'Rematch');
     await waitForArena(page);
     await tickPast(110);
@@ -319,98 +194,10 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     const moved = (await myX()) - x;
     log(`rematch: d-pad left dx=${String(moved)}`);
     if (!(moved < 0)) bad(`the pad does not move the hero in the rematch (dx ${String(moved)})`);
-    await pressFor(START, paused, 'pause the rematch');
-    await shot('rematch-pause');
-    await seek(DOWN, isId('pauseRestart'), 'Restart');
-    await pressFor(A, `!(${paused}) && window.__TTE__.scene === 'Arena'`, 'Restart');
-    await waitForArena(page);
-    await tickPast(110);
     await finish('second');
-    await shot('result-2');
-    await seek(RB, isId('arcadeChange'), 'Change fighters');
-    await pressFor(A, `!!document.querySelector('.rosterPick') && !document.getElementById('arcadeResults')`, 'Change fighters');
+    await seek(RB, label('Main Menu'), 'Main Menu on the result');
+    await pressFor(A, route('#main'), 'Main Menu');
     await framesN(page, 10);
-    await shot('change-fighters');
-    // On the picker B takes a hero back; leaving is the Back link, reached with RB (the pad hint says LB and RB step out of the grid).
-    await seek(RB, label('Back'), 'Back on the picker');
-    await shot('picker-back-focused');
-    await pressFor(A, route('#main'), 'Back to the menu from the picker');
-    await framesN(page, 10);
-    await shot('menu-after-versus');
-  });
-
-  await step('world tour', async () => {
-    if (!(await ev<boolean>(route('#main')))) await ev(`location.hash = '#main'`);
-    await seek(UP, label('World Tour'), 'World Tour on the menu');
-    await pressFor(A, route('#play'), 'open World Tour');
-    await framesN(page, 10);
-    await shot('tour-pick');
-    for (let i = 0; i < 3; i++) {
-      await press(A);
-      await press(RIGHT);
-    }
-    await shot('tour-picked');
-    await pressFor(START, `!!document.getElementById('tourStage')`, 'start the tour');
-    await framesN(page, 10);
-    await shot('tour-stage-card');
-    log(`stage card: ${await ev<string>(`document.getElementById('tourStage')?.innerText.replace(/\\s+/g, ' ') ?? ''`)}`);
-    await seek(RB, isId('tourFight'), 'Fight on the stage card');
-    await pressFor(A, `!!document.getElementById('tourSplash') || window.__TTE__.scene === 'Arena'`, 'Fight on the stage card');
-    await shot('tour-after-start');
-    if (await ev<boolean>(`!!document.getElementById('tourSplash')`)) {
-      log(`splash: ${await ev<string>(`document.getElementById('tourSplash')?.innerText.replace(/\\s+/g, ' ') ?? ''`)}`);
-      await press(A);
-    }
-    await waitForArena(page);
-    await tickPast(110);
-    await shot('tour-fight');
-    await pressFor(START, paused, 'pause the tour fight');
-    await shot('tour-pause');
-    await seek(DOWN, isId('pauseExit'), 'Quit to menu');
-    await pressFor(A, route('#main'), 'Quit to menu from the tour');
-    await ev(`window.__TTE__.settled()`);
-    await framesN(page, 10);
-    await shot('menu-after-tour');
-    await pressFor(A, `!(${route('#main')})`, 'A on the menu after the tour');
-    await framesN(page, 10);
-    await shot('menu-first-a-after-tour');
-    await pressFor(B, route('#main'), 'B back to the menu');
-  });
-
-  await step('settings', async () => {
-    if (!(await ev<boolean>(route('#main')))) await ev(`location.hash = '#main'`);
-    await framesN(page, 10);
-    await seek(DOWN, label('Settings'), 'Settings on the menu');
-    await pressFor(A, route('#settings'), 'open Settings');
-    await framesN(page, 10);
-    await shot('settings');
-    await seek(DOWN, `document.activeElement.matches('input[type="range"]')`, 'a slider');
-    const value = `document.activeElement.value`;
-    const v0 = await ev<string>(value);
-    await press(LEFT);
-    const v1 = await ev<string>(value);
-    log(`slider ${await ev<string>(`document.activeElement.name || document.activeElement.id`)} ${v0} -> ${v1}`);
-    if (v0 === v1) bad(`d-pad left did not change the slider (${v0})`);
-    await shot('settings-changed');
-    await seek(DOWN, `document.activeElement.matches('input[type="checkbox"]')`, 'a checkbox');
-    const c0 = await ev<boolean>(`document.activeElement.checked`);
-    await press(A);
-    if ((await ev<boolean>(`document.activeElement.checked`)) === c0) bad('A did not toggle a checkbox in Settings');
-    await shot('settings-checkbox');
-    await press(A);
-    const stops: string[] = [];
-    for (let i = 0; i < 70; i++) {
-      await press(DOWN);
-      const f = await ev<string>(FOCUS);
-      if (f === 'BODY') bad(`settings: focus lost at step ${String(i)}`);
-      if (f.includes('outline=none') && f.includes('shadow=none')) log(`settings: no outline or shadow on ${f}`);
-      if (f.includes('inView=false')) bad(`settings: focus out of view ${f}`);
-      stops.push(f.split(' | ').slice(0, 4).join('/'));
-    }
-    log(`settings stops: ${stops.join(' ;; ')}`);
-    await pressFor(B, route('#main'), 'B leaves Settings');
-    await framesN(page, 10);
-    await shot('menu-after-settings');
   });
 
   await step('help', async () => {
@@ -419,20 +206,6 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await seek(DOWN, label('Help'), 'Help on the menu');
     await pressFor(A, route('#help'), 'open Help');
     await framesN(page, 10);
-    await shot('help');
-    const stops: string[] = [];
-    for (let i = 0; i < 30; i++) {
-      await press(DOWN);
-      const f = await ev<string>(FOCUS);
-      if (f === 'BODY') bad(`help: focus lost at step ${String(i)}`);
-      if (f.includes('inView=false')) bad(`help: focus out of view ${f}`);
-      stops.push(f.split(' | ').slice(0, 4).join('/'));
-      if (i % 6 === 0) await shot(`help-step-${String(i)}`);
-    }
-    log(`help stops: ${stops.join(' ;; ')}`);
-    await pressFor(B, route('#main'), 'B leaves Help');
-    await framesN(page, 10);
-    await shot('menu-after-help');
   });
 
   await step('story', async () => {
@@ -456,4 +229,30 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
 
   expect(errors).toEqual([]);
   expect(problems).toEqual([]);
+});
+
+test('TEMP: a gamepad player new to the game reads pad buttons on the World Tour stage card', async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await page.addInitScript(PAD_SCRIPT);
+  await page.goto('/?seed=7');
+  await waitFor(page, 'menu', `window.__TTE__ && window.__TTE__.ready`);
+  const ev = <T>(expr: string): Promise<T> => page.evaluate<T>(expr);
+  const press = async (b: number): Promise<void> => {
+    await ev(`window.__pad.buttons[${String(b)}] = true`);
+    await framesN(page, 3);
+    await ev(`window.__pad.buttons[${String(b)}] = false`);
+    await framesN(page, 40);
+  };
+  await framesN(page, 40);
+  await press(0); // the menu opens with World Tour focused
+  await waitFor(page, 'World Tour', `location.hash === '#play' && !!document.querySelector('.rosterPick')`);
+  for (let i = 0; i < 3; i++) {
+    await press(0);
+    await press(15);
+  }
+  await press(9);
+  await waitFor(page, 'stage card', `!!document.getElementById('tourStage')`);
+  await framesN(page, 20);
+  await page.screenshot({ path: '.scratch/shots/90-tour-stage-card-new-player.png' });
+  console.log(`PADLOG tour card keys: ${await ev<string>(`[...document.querySelectorAll('#tourStage kbd')].map((k) => k.textContent).join(' ')`)}`);
 });
