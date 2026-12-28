@@ -88,3 +88,10 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `src/game/app/online-quick.ts`
 - `src/ui/screens/character-details.ts`
 - `src/ui/screens/garrison.ts`
+- `src/ui/screens/objectives.ts`
+- `src/ui/screens/objectives-focus.dom.test.ts`
+- `src/game/app/tour-keys.ts`
+- `src/game/app/tour.ts`
+- `src/game/app/tour-keyboard.dom.test.ts`
+- `ideas/done/keyboard-focus-everywhere-1228.md`
+
