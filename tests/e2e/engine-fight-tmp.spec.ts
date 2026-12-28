@@ -5,7 +5,9 @@ import { frames, waitFor, waitForArena } from './support/wait';
 const ENGINE = (process.env['TTE_E2E_ENGINE'] ?? 'firefox') as 'firefox' | 'webkit' | 'chromium';
 // The configured launch args are Chromium's (SwiftShader); the other engines get none.
 const FORCE_GL = process.env['TTE_E2E_GLFORCE'] === '1';
-test.use({ browserName: ENGINE, launchOptions: { args: [], ...(FORCE_GL ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } : {}) } });
+const GL_PREFS = { 'webgl.force-enabled': true, 'webgl.disabled': false, 'webgl.forbid-software': false, 'webgl.out-of-process': false };
+const GL_ENV = { ...(process.env as Record<string, string>), LIBGL_ALWAYS_SOFTWARE: '1' };
+test.use({ browserName: ENGINE, launchOptions: { args: [], ...(FORCE_GL ? { firefoxUserPrefs: GL_PREFS, env: GL_ENV } : {}) } });
 const DESC = `(() => { const e = document.activeElement; if (!e) return 'null'; return e.tagName + (e.id ? '#' + e.id : '') + (e.className ? '.' + String(e.className).split(' ').join('.') : '') + ' "' + (e === document.body ? '' : (e.textContent || '').trim().slice(0, 30)) + '"'; })()`;
 
 const ACTIVE = `(() => { const e = document.activeElement; if (!e || e === document.body) return ''; const label = e.labels && e.labels[0] ? e.labels[0].textContent : ''; return (e.getAttribute('aria-label') || label || e.textContent || '').trim().slice(0, 60); })()`;
@@ -88,7 +90,7 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
     const t1 = Date.now();
     await page.keyboard.press('Enter');
     const playFight = async (): Promise<void> => {
-    await waitForArena(page, { timeout: 120_000 }).catch(async (e: unknown) => {
+    await waitForArena(page, { timeout: 60_000 }).catch(async (e: unknown) => {
       await shot(page, '3-fight-failed');
       say(`on screen: ${(await page.locator('body').innerText()).split('\n').join(' ').slice(0, 400)}`);
       throw e;
@@ -137,11 +139,15 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
     await page.keyboard.press('Enter');
     await route(page, '#main');
     };
+    const freshMenu = async (): Promise<void> => {
+      await page.goto('/#main');
+      await page.reload();
+      await route(page, '#main');
+    };
     await playFight().catch(async (e: unknown) => {
       say(`FIGHT NOT PLAYED: ${String(e).slice(0, 200)}`);
       problems.push('fight: not played to the result screen');
-      await page.goto('/');
-      await route(page, '#main');
+      await freshMenu();
     });
 
     await tabTo(page, 'World Tour');
@@ -153,8 +159,7 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
       say(`tour Tab ${String(i + 1)}: ${await page.evaluate<string>(DESC)}`);
     }
     await shot(page, '2b-tour');
-    await page.goto('/');
-    await route(page, '#main');
+    await freshMenu();
 
     await tabTo(page, 'Settings');
     await page.keyboard.press('Enter');
