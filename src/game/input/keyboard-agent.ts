@@ -27,6 +27,8 @@ interface KeyboardAgentOptions {
   readonly keyEffects?: boolean;
   /** Current gamepad (e.g. `() => firstPad(navigator.getGamepads())`); mapped to the same Commands as the keys. */
   readonly gamepad?: () => PadSnapshot | null;
+  /** Called on each fresh press of a key this player has bound (the action bar names the device in use). */
+  readonly onKeyUse?: () => void;
   /** True while the pause dialog is up, where the pad's A and B belong to the menu keys. */
   readonly dialogOpen?: () => boolean;
   /**
@@ -135,7 +137,10 @@ export class KeyboardAgent implements Agent {
     const r = reduceKey(this.state, input, this.bindings, this.cheatsEnabled);
     // OS key repeat is not a press: it must not re-latch a swap (or any tap) while the key is held.
     // Only a key the state took: a browser shortcut (Ctrl+S) is not a press.
-    if (input.type === 'down' && r.state.held.has(input.code) && !input.repeat) this.tapped.add(input.code);
+    if (input.type === 'down' && r.state.held.has(input.code) && !input.repeat) {
+      this.tapped.add(input.code);
+      if (actionForCode(this.bindings, input.code) !== undefined) this.opts.onKeyUse?.();
+    }
     if (input.type === 'blur') {
       this.tapped = new Set();
       this.swapLatched = 0;
