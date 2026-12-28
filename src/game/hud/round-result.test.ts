@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { SnagEvent, SimEventKind, TrapReason, type SimEvent } from '@core/index';
-import { ResultTally, emptyTally, healthPct, resultCard, toneOf, type ResultInput } from './round-result';
+import { HealthLedger, ResultTally, emptyTally, healthPct, resultCard, toneOf, type ResultInput } from './round-result';
 
 const ev = (kind: SimEvent['kind'], extra: Record<string, number> = {}, tick = 10): SimEvent => ({ ...extra, tick, sourceId: 0, kind, seq: 0 });
 /** Entities 0 and 1 are team 0 (you), 2 and 3 team 1. */
 const teamOf = (id: number): number => (id < 0 ? -1 : id < 2 ? 0 : 1);
+const loss = (target: number, amount: number): SimEvent => ev(SimEventKind.damage, { target, amount });
 
 describe('ResultTally', () => {
   it('counts damage, hits, longest combo, snags, traps and supers per side, and resets the round at a round start', () => {
@@ -15,6 +16,7 @@ describe('ResultTally', () => {
       ev(SimEventKind.hitConfirmed, { target: 2, attacker: 0, amount: 30, combo: 1 }),
       ev(SimEventKind.hitConfirmed, { target: 2, attacker: 0, amount: 20, combo: 2 }),
       ev(SimEventKind.hitConfirmed, { target: 0, attacker: 2, amount: 15, combo: 1 }),
+      loss(2, 30), loss(2, 20), loss(0, 15),
       ev(SimEventKind.snag, { id: 2, reason: SnagEvent.rooted }),
       ev(SimEventKind.snag, { id: 2, reason: SnagEvent.expired }),
       ev(SimEventKind.snag, { id: 0, reason: SnagEvent.rooted }),
@@ -27,7 +29,7 @@ describe('ResultTally', () => {
     );
     expect(t.round).toEqual({ dealt: 50, taken: 15, hits: 2, combo: 2, snags: 1, traps: 1, supers: 1 });
     expect(t.how).toBe('ko');
-    feed(ev(SimEventKind.roundStarted, { round: 2 }), ev(SimEventKind.hitConfirmed, { target: 3, attacker: 1, amount: 5, combo: 1 }));
+    feed(ev(SimEventKind.roundStarted, { round: 2 }), ev(SimEventKind.hitConfirmed, { target: 3, attacker: 1, amount: 5, combo: 1 }), loss(3, 5));
     expect(t.round).toEqual({ ...emptyTally(), dealt: 5, hits: 1, combo: 1 });
     expect(t.match).toMatchObject({ dealt: 55, taken: 15, hits: 3, combo: 2 });
     expect(t.how).toBe('');
@@ -43,6 +45,30 @@ describe('ResultTally', () => {
     t.consume(ev(SimEventKind.roundStarted), teamOf);
     t.consume(ev(SimEventKind.timeOver), teamOf);
     expect([t.how, t.perfect]).toEqual(['time', false]);
+  });
+});
+
+describe('HealthLedger', () => {
+  const amounts = (l: HealthLedger, ...es: SimEvent[]): number[] => l.capped(es).map((e) => e['amount'] ?? 0);
+  const heal = (id: number, amount: number): SimEvent => ev(SimEventKind.otPulse, { id, amount, heal: 1 });
+
+  it('counts only what was left, over several blows in one tick and whatever dealt them', () => {
+    const l = new HealthLedger();
+    l.note(2, 50);
+    const hazard: SimEvent = { ...ev(SimEventKind.hazardHit, { amount: 30 }), sourceId: 2 };
+    expect(amounts(l, loss(2, 40), hazard, loss(2, 40))).toEqual([40, 10, 0]);
+  });
+
+  it('adds a heal between two blows back, and takes the next tick from the health noted', () => {
+    const l = new HealthLedger();
+    l.note(2, 50);
+    expect(amounts(l, loss(2, 45), heal(2, 30), loss(2, 100))).toEqual([45, 30, 35]);
+    l.note(2, 60); // a heal that raised no event
+    expect(amounts(l, loss(2, 55))).toEqual([55]);
+  });
+
+  it('leaves a fighter it never noted at the event\'s word', () => {
+    expect(amounts(new HealthLedger(), loss(3, 12))).toEqual([12]);
   });
 });
 

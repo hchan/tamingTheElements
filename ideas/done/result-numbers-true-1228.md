@@ -6,7 +6,7 @@ size: small
 sim: no
 class: bug
 ---
-# With two players at one screen, the pause menu's Give up says it is Player 1 who loses
+# The fight result shows the health each side really lost, and Give up names the player who loses
 
 ## Goal
 
@@ -15,28 +15,38 @@ would notice.
 
 ## Files
 
-- `src/game/a11y/pause-dialog.ts`
-- `src/game/scenes/arena-input.ts`
-- `src/game/app/local-two-give-up.dom.test.ts`
+- `src/game/hud/round-result.ts`
+- `src/game/hud/round-result-view.ts`
+- `src/game/hud/round-result.test.ts`
+- `src/game/hud/round-result-view.test.ts`
+- `src/game/app/result-damage-real-fight.dom.test.ts`
+- `src/game/a11y/pause-dialog.ts` (merge resolution)
+- `src/game/scenes/arena-input.ts` (merge resolution)
+
+The merge of `worktree-agent-aa1acc0139db18208` brought that branch's own files; its ideas in `ideas/done` list them.
 
 ## Progress
 
-- 2026-12-28: read the result code; ran six real fights (1v1, 2v2, 3v3, two players) and compared the screens with sim events and HP.
-- 2026-12-28: fixed Give up with two players (failing test first).
+- 2026-12-28: read the result code; ran real fights (1v1, 2v2, 3v3, two players) and compared the screens with sim events and HP.
+- 2026-12-28: found Give up with two players always lost for Player 1; merged the pause and quick-press branch, which gives
+  each player a button of their own, and kept that version instead of the label-only fix made here.
+- 2026-12-28: fixed the match and round card damage totals (failing tests first: 1227 shown against 1012 lost).
 
 ## Outcome
 
-Fixed: either player can reach Give up (Player 2's pad Start pauses too) and the loss is always Player 1's, so Player 2 could
-"give up" and read "Player 2 wins!". The button now reads "Player 1 gives up", then "Really? Player 1 loses". Test:
-`src/game/app/local-two-give-up.dom.test.ts` (failed before with "Give up").
+Fixed: the card's DAMAGE DEALT / TAKEN summed `hitConfirmed` amounts, so it counted overkill and missed burns, block chip,
+thorns and hazards. It now totals `damage` and `hazardHit` events, each capped at what the victim still had before it
+(`HealthLedger` in `src/game/hud/round-result.ts`); hits and combo stay on `hitConfirmed`. Test:
+`src/game/app/result-damage-real-fight.dom.test.ts` (all four fights failed before); cap and heal cases in
+`src/game/hud/round-result.test.ts`.
 
-True in the six fights: winner, round score, knockout, per-hero percent left (stable after the match), health left.
+Fixed: with two players, Give up is now "Player 1 gives up" and "Player 2 gives up". Test:
+`src/game/app/arcade-versus-whole-match.dom.test.ts` (from the merged branch).
 
-Not true, left for a `src/game/hud` owner: the match card's DAMAGE DEALT / TAKEN sums `hitConfirmed` amounts, so it counts
-overkill and misses burns, block chip and hazards (measured: 1227 shown against 1012 health lost; 1320 against 1678). Fix in
-`ResultTally.consume` (`src/game/hud/round-result.ts`): take dealt and taken from `damage` events (`target`, `amount`) and
-`hazardHit` (`id`, `amount`), each capped at the HP the victim had just before (`round-result-view.ts` has the view to
-supply it); keep hits and combo on `hitConfirmed`. Trap drips, clashes and Apocalypse emit no `damage` event, so a small
-gap would remain without a `src/core` change.
+Remaining gap: trap drips and tithes, clashes and Apocalypse raise no `damage` event, so closing it needs `src/core`.
+Measured on twelve 1v1 fights (24 totals): 15 exact, 8 short by up to 5% (worst 748 shown against 785 lost) and 1 over by
+7 of 1625 (the measure is net health per tick).
 
-Not checked: time over, draw, online, World Tour cards with real fights, and no real-browser look at the new button.
+True in the fights run: winner, round score, knockout, per-hero percent left, health left.
+
+Not checked: time over, draw, online rollback, World Tour cards, and no real-browser look.
