@@ -214,7 +214,7 @@ describe('a round that ends in the middle of something', () => {
       calls = (await both(assist)).cut.flatMap((f) => f.drawn.filter((l) => ASSIST_CALL.test(l)));
     }, 300_000);
 
-    // fx/event-fx.ts holds the call's clock while the round banners are up and does not drop it on roundStarted.
-    it.fails('is not drawn again once the next round is being fought', () => { expect(calls).toEqual([]); });
+    // The call's clock is held while the round banners are up, so fx/event-fx.ts must drop the call on roundStarted.
+    it('is not drawn again once the next round is being fought', () => { expect(calls).toEqual([]); });
   });
 });

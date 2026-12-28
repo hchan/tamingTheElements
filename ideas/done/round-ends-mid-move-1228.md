@@ -6,7 +6,7 @@ size: small
 sim: no
 ---
 
-# A round cut short no longer leaves a TAG call, a refusal line, a stride or a stale chip behind, and only the ASSIST call is left
+# A round cut short no longer leaves a TAG call, a refusal line, a stride, a stale chip or an ASSIST call behind
 
 ## Goal
 
@@ -18,6 +18,7 @@ player sees and hears.
 ## Files
 
 - `ideas/done/round-ends-mid-move-1228.md` (moves to `ideas/done/`)
+- `src/game/fx/event-fx.ts`
 - `src/game/hud/hud-status-chips.ts`
 - `src/game/hud/tag-view.ts`
 - `src/game/hud/tag-view.test.ts`
@@ -35,8 +36,8 @@ player sees and hears.
 - 2026-12-28: filed.
 - 2026-12-28: kit built (real Arena and HUD under a fake Phaser, shared with `every-move-draws`); the TAG! call of the
   last round showed under the next round's banner after time over.
-- 2026-12-28: three more faults found and fixed (stride on the spot, old refusal line, chip with no pop-in); one left for
-  the owner of `src/game/fx/**`.
+- 2026-12-28: three more faults found and fixed (stride on the spot, old refusal line, chip with no pop-in); the ASSIST call
+  fixed after review.
 
 ## Outcome
 
@@ -49,9 +50,8 @@ Fixed, each with a test that fails on the old source:
 - After a knockout, the knocked-out side's first status chip of the next round appeared without its pop-in
   (`src/game/scenes/round-end.dom.test.ts`, "a dash, and the player is knocked out"). Small.
 
-Not fixed (off limits here): the ASSIST call of the last round is drawn again after FIGHT! (pinned with `it.fails` in
-`round-end.dom.test.ts`). `src/game/fx/event-fx.ts:156` resets `this.hyper` on `roundStarted` but leaves the call's banner
-up, its clock held while the round banners show; fix: there, also call `this.sink.cancelBanner?.()`.
+- The last round's ASSIST call was drawn again after FIGHT! (`src/game/fx/event-fx.ts` now drops it on `roundStarted`;
+  `src/game/scenes/round-end.dom.test.ts`, "is not drawn again once the next round is being fought").
 
 No sim fault found: what differs in the sim state is past timestamps, the hazard counter and the gem draw (a team draws
 each power once a match, on purpose).
