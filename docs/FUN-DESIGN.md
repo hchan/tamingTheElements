@@ -267,9 +267,9 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
 - Scaling by hit index (pm): 1000, 1000, 900, 800, 700, 600, then 500 as the floor. A super that starts a combo is not
   scaled; a super inside a combo has a floor of 600. The damage is `computeDamage(...)` (Classic arithmetic kept) times
   `scalePm / 1000`.
-- Dark, when `SUPER_COMBO_LIFE_CAP_ON` (false; sim flag `zSuperComboCap` for measuring): once a combo has taken 650 pm of
-  the victim's max life (900 pm when the victim's team fields 2 or more heroes), further Super hits in it land with 0
-  damage. Plain hits are not limited, and one Super that is the whole combo keeps full damage.
+- Super combo life limit: once a combo has taken 650 pm of the victim's max life (900 pm when the victim's team fields 2
+  or more heroes), further Super hits in it land with 0 damage. Plain hits are not limited, and one Super that is the whole
+  combo keeps full damage (`capSuperDamage`, `systems/arcade/combo.ts`).
 - `counter = 1` when the victim was in its own cast recovery (melee `delayAfterAttack`) or super startup: +1 stun tier,
   shown as "COUNTER".
 - Built in WP 4 (`systems/arcade/combo.ts`, `systems/arcade/input.ts`, table in `data/arcade.ts`): the hit path counts

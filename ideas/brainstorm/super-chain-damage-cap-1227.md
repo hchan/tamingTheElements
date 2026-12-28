@@ -36,14 +36,15 @@ hero; extra Supers still hit and stun, but no longer finish a healthy hero. Plai
 - One lock, off and on, with full meter: 85 to 65 % (Fiara), 95 to 65 % (with Ember), 96 to 90 % (team chain, a 2v2 bar;
   pax's 2v2 bar is 754 per mille of his 1v1 life, so about 68 % of a 1v1 life). One bar: no change (43, 43, 60 %).
 
-Measure (the control is the same command without the variable; `--record` refuses it):
+Measure, on a tree from before the switch-on (it has the sim flag; the control is the same command without the variable, and
+`--record` refuses it):
 
 ```sh
 TTE_SIM_FLAGS=zSuperComboCap corepack pnpm balance:pc -- --ruleset arcade --seeds 64 --chunk-seeds auto
 TTE_SIM_FLAGS=zSuperComboCap corepack pnpm balance:pc -- --ruleset arcade --team-size 2 --seeds-2v2 64 --chunk-seeds auto
 ```
 
-At go-live also remove the sim flag `zSuperComboCap` (it takes the 15th of 16 flag bits).
+The switch-on branch removes the sim flag `zSuperComboCap`, see below.
 
 ## 2v2 result at 650 pm, and the retune (2026-12-27)
 
@@ -72,3 +73,60 @@ The offline replay needed a temporary hook in `arcade/hit.ts`, so it is not kept
 - One lock of repeated Supers takes no more than 65 % of a life in 1v1, and no more than 70 % of a 1v1 life in the team
   chain (90 % of its 2v2 bar), in the three recorded setups.
 - No hero moves more than 5 pp in the 64-seed runs, and timeouts do not rise; otherwise retune first.
+
+## Switch-on branch prepared, not merged (2026-12-28)
+
+Prepared:
+
+- The limit is unconditional in `capSuperDamage` for every fight that uses the Arcade hit path; `SUPER_COMBO_LIFE_CAP_ON`
+  and the sim flag `zSuperComboCap` are gone (it was the last flag bit, so no other bit moves). 650 pm in 1v1 and 900 pm
+  against a team are kept.
+- `SIM_VERSION` 187. All 17 goldens re-recorded: each changes only in the `simVersion` header (inputs, hashes and final
+  hash are identical), so no golden exercises the limit.
+- The `it.fails` lock case is now an `it` under the normal rules.
+- Seeded pins that moved because of the limit (each returns to its old value with the limit short-circuited): the
+  fun-report arcade 1v1 sample (supers 186 to 187, rokcore and sindarosa swap 0.5 and 0.75, among others) and the 2v2 AI
+  tag count in `arcade-tags.test.ts` (7 to 10).
+
+Pending:
+
+- 1v1 balance result (still running); the coordinator decides the merge.
+- Arcade balance baselines (`balance:record`).
+- PC check (gate and browser run).
+- Optional Help wording: no text says Super damage adds up without limit, but none mentions the limit either.
+
+## Files
+
+- `docs/DETERMINISM.md`
+- `docs/FUN-DESIGN.md`
+- `docs/design/archon-magic.md`
+- `docs/design/dark-flags.md`
+- `ideas/brainstorm/super-chain-damage-cap-1227.md`
+- `src/core/agents/scripted-ai/arcade-tags.test.ts`
+- `src/core/data/arcade.ts`
+- `src/core/flags.test.ts`
+- `src/core/flags.ts`
+- `src/core/sim/sim-property-kit.ts`
+- `src/core/sim/systems/arcade/combo.ts`
+- `src/core/sim/systems/arcade/super-combo-cap.test.ts`
+- `src/core/version.ts`
+- `tests/fixtures/replays/arcade-1v1.replay.json`
+- `tests/fixtures/replays/arcade-assist.replay.json`
+- `tests/fixtures/replays/arcade-cc.replay.json`
+- `tests/fixtures/replays/arcade-elemental.replay.json`
+- `tests/fixtures/replays/arcade-magic.replay.json`
+- `tests/fixtures/replays/arcade-moves.replay.json`
+- `tests/fixtures/replays/arcade-ot.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b1.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b2.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b3.replay.json`
+- `tests/fixtures/replays/arcade-run.replay.json`
+- `tests/fixtures/replays/arcade-tag.replay.json`
+- `tests/fixtures/replays/arcade-tag3.replay.json`
+- `tests/fixtures/replays/arcade-traps.replay.json`
+- `tests/fixtures/replays/arcade-weather.replay.json`
+- `tests/fixtures/replays/random-2v2-ch3.replay.json`
+- `tests/fixtures/replays/random-vs-random.replay.json`
+- `tests/repo/balance-pc.test.ts`
+- `tests/repo/super-chain-one-lock.test.ts`
+- `tests/repo/tools-sim-fun-report-audit-1218x.test.ts`
