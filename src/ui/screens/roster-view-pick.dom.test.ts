@@ -64,10 +64,10 @@ describe('rosterView picking', () => {
     // Fill Player 1 first, then aim the computer team by clicking its stack row.
     tiles().find((t) => t.dataset['hero'] === 'lavax')?.click();
     view.node.querySelector<HTMLElement>('#roster-enemy')?.click();
-    expect(live()).toBe('Next pick goes to The computer.');
+    expect(live()).toBe('Next pick goes to the computer.');
     tiles().find((t) => t.dataset['hero'] === 'curomo')?.click();
     expect(fields.enemy.value).toBe('curomo');
-    expect(live()).toMatch(/Aim is back on You\.$/);
+    expect(live()).toMatch(/Aim is back on you\.$/);
   });
 
   it('clicking a picked row removes the pick, announces it and clears the select', () => {
