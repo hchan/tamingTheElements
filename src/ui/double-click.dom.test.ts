@@ -55,6 +55,19 @@ describe('the second half of a double-click', () => {
     expect(other.count()).toBe(1);
   });
 
+  it('still presses a button that its own click has redrawn', () => {
+    let picks = 0;
+    const draw = (): void => {
+      const row = document.createElement('button');
+      row.id = 'hero-1';
+      row.addEventListener('click', () => { picks++; draw(); });
+      root.replaceChildren(row);
+    };
+    draw();
+    for (const n of [1, 2]) root.querySelectorAll('#hero-1').forEach((row) => { click(row, n); });
+    expect(picks).toBe(2);
+  });
+
   it('still toggles a checkbox twice through its label', () => {
     const label = document.createElement('label');
     const box = document.createElement('input');
