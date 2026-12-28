@@ -20,3 +20,15 @@ describe('cinematic script copy spacing', () => {
     });
   }
 });
+
+// KNOWN-BUG:story-text-slips (fixed on purpose): the legacy lines had two words swapped, a missing article and a missing full stop.
+describe('cinematic script copy slips', () => {
+  it('reads "the power of the elements"', () => {
+    expect(CALL_OF_THE_TAMER_SCRIPT.caption.text).toContain('wield the power of the elements:');
+  });
+
+  it('has its article and its full stop', () => {
+    expect(RESTORING_BALANCE_SCRIPT.caption.text).toContain('and a chance to unravel');
+    expect(DISTURBANCE_SCRIPT.caption.text).toMatch(/throughout the land\.$/);
+  });
+});

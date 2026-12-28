@@ -15,11 +15,15 @@ const legacy = oracle
   ? readFileSync(resolve(ORACLE_PRIVATE, 'src/scenes.js'), 'utf8').replace(/"\s*\+\s*\n\s*"/g, '').replace(/ {2,}/g, ' ')
   : '';
 
+/** KNOWN-BUG:story-text-slips, fixed on purpose: [ported wording, legacy wording]. */
+const FIXED_SLIPS = [['power of the elements', 'power the of elements'], ['and a chance to unravel', 'and chance to unravel']] as const;
+const asLegacy = (text: string): string => FIXED_SLIPS.reduce((t, [now, was]) => t.replace(now, was), text);
+
 describe('cinematic scripts b', () => {
   for (const s of [CALL_OF_THE_TAMER_SCRIPT, RESTORING_BALANCE_SCRIPT]) {
-    it.skipIf(!oracle)(`${s.id} text matches legacy scenes.js verbatim`, () => {
+    it.skipIf(!oracle)(`${s.id} text matches legacy scenes.js verbatim but for the fixed slips`, () => {
       expect(legacy).toContain(`GameHelper.createScene("${s.title}"`);
-      expect(legacy).toContain(`"${s.caption.text}"`);
+      expect(legacy).toContain(`"${asLegacy(s.caption.text)}"`);
     });
   }
 

@@ -38,6 +38,7 @@ vi.mock('../platform/input/bindings', async (importOriginal) => {
   return { ...actual, getBindings: () => actual.DEFAULT_BINDINGS };
 });
 vi.mock('../hud/action-bar', () => ({ labelsFromBindings: () => ({}), shortLabels: () => ({}) }));
+vi.mock('../hud/action-bar-pad', () => ({ createSeatLabels: () => ({ usedPad: () => undefined, usedKey: () => undefined, labels: (keys: () => object) => keys() }) }));
 vi.mock('../hud/screen-box', () => ({ screenBox: () => ({}) }));
 vi.mock('../platform/test-hook', () => ({ counted: (w: unknown) => w }));
 vi.mock('@core/index', () => ({ benchRows: () => [], flagsFromBits: () => ({ yAssist: false }), World: { flags: 0 } }));
