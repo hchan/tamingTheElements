@@ -1,5 +1,5 @@
 import { el } from '@ui/dom';
-import { LOGICAL_HEIGHT } from '../boot/viewport';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import type { CharacterId } from '@core/index';
@@ -30,8 +30,10 @@ export const joinKeyFor = (p1: Bindings): string => {
 
 /** The arena is LOGICAL_HEIGHT logical px high; the round timer, its win pips and their WINS captions (3 px under the pips, about 16 px tall) end at TIMER_BAND_BOTTOM. */
 export const TIMER_BAND_BOTTOM = PIP_Y + PIP_R + 3 + 16;
-/** Top of the prompt in percent of the host: just below the timer band (timer, pips) with a 1 percent gap, so it never overlaps it. */
+/** Top of the fight prompt in percent of the arena's height: just below the timer band with a 1 percent gap (the FINAL SECONDS cue ends there). */
 export const JOIN_IN_TOP_PCT = Math.ceil((TIMER_BAND_BOTTOM * 100) / LOGICAL_HEIGHT) + 1;
+/** The same place as CSS: measured on the 16:9 picture centred in the host, not on the host, which a taller window pads above and below. */
+const FIGHT_TOP = `calc(50cqh - min(100cqh, ${String((LOGICAL_HEIGHT * 100) / LOGICAL_WIDTH)}cqw) * ${String((50 - JOIN_IN_TOP_PCT) / 100)})`;
 /** The one-line prompt's rows in logical px (13 px words on the hint plate); the super cut-in band hides it while it covers them. */
 const PROMPT_TOP = (JOIN_IN_TOP_PCT * LOGICAL_HEIGHT) / 100;
 const PROMPT_H = 48;
@@ -42,7 +44,8 @@ const PROMPT_H = 48;
  * also starts at the very top, beside the result ribbon: a draw puts a portrait at 22 percent, which the box covered lower down.
  */
 const PLACE = {
-  fight: 'left:50%;transform:translateX(-50%)',
+  // The thin plate (18 px) keeps above the DAY / NIGHT badge in a window 900 px wide; 21 px covered its top edge.
+  fight: `top:${FIGHT_TOP};left:50%;transform:translateX(-50%);padding:1px 8px`,
   results: 'left:2%;top:8px;width:22%;box-sizing:border-box',
 } as const;
 export type JoinInPlace = keyof typeof PLACE;
@@ -75,7 +78,7 @@ export function mountJoinIn(
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
-  root.style.cssText = `position:absolute;top:${String(JOIN_IN_TOP_PCT)}%;${PLACE[place]};z-index:5;${HINT_CSS};font-size:13px;text-align:center`;
+  root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
   let banded = false;
@@ -94,6 +97,7 @@ export function mountJoinIn(
       const line = el('p', undefined, `${text} (${joinKey.toUpperCase()})`);
       // One line tall: the default paragraph margins made the plate 47 px, over the DAY / NIGHT badge (weather-paint.ts).
       line.style.margin = '0';
+      line.style.lineHeight = '16px';
       kids.push(line);
     }
     if (state.phase === 'picking') {

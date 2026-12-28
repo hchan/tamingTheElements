@@ -3,6 +3,7 @@ import { JOIN_IN_ID, JOIN_KEY, JOIN_IN_TOP_PCT, TIMER_BAND_BOTTOM, canJoinIn, jo
 import { DEFAULT_PICK, VOID_BOSS } from './arcade-pick';
 import { JOIN_IN_START } from './join-in-model';
 import { setCutBand } from '../hud/cut-numbers';
+import { SKY_BADGE_TOP } from '../fx/weather-paint';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
 
 describe('join-in screen', () => {
@@ -87,14 +88,25 @@ describe('join-in screen', () => {
     expect(s?.top).toBe('8px');
     off();
   });
-  it('sits below the round timer band, not over it', () => {
-    const host = document.createElement('div');
-    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
-    const top = parseFloat(host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style.top ?? '0');
-    expect((top / 100) * 720).toBeGreaterThanOrEqual(TIMER_BAND_BOTTOM);
-    expect(top).toBe(JOIN_IN_TOP_PCT);
-    off();
-  });
+  // The 16:9 picture is centred in the host, so a window taller than 16:9 has a band above it: the prompt has to hang from the
+  // picture. The plate's height is its padding plus the line: fixed CSS px, while the picture and the badge scale.
+  it.each([[1280, 720], [1000, 563], [900, 506], [1000, 720], [900, 700], [1920, 1080], [1280, 500]] as const)(
+    'in a %i x %i window sits below the round timer band and above the DAY / NIGHT badge',
+    (w, h) => {
+      const host = document.createElement('div');
+      const off = mountJoinIn(host, [DEFAULT_PICK.player], (hero) => hero, vi.fn());
+      const root = host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`);
+      const css = root?.style.top ?? '';
+      const plate = 2 * parseFloat(root?.style.paddingTop ?? '') + parseFloat(root?.querySelector('p')?.style.lineHeight ?? '');
+      off();
+      const pictureH = Math.min(h, (w * 9) / 16);
+      const calc = /^calc\(50cqh - min\(100cqh, 56\.25cqw\) \* ([\d.]+)\)$/.exec(css);
+      const top = calc ? h / 2 - pictureH * Number(calc[1]) : (parseFloat(css) / 100) * h;
+      const inPicture = (logicalY: number): number => (h - pictureH) / 2 + (pictureH * logicalY) / 720;
+      expect(top).toBeGreaterThanOrEqual(inPicture(TIMER_BAND_BOTTOM));
+      expect(top + plate).toBeLessThanOrEqual(inPicture(SKY_BADGE_TOP));
+    },
+  );
   it('keeps the waiting prompt one line tall (no paragraph margins), so it ends above the DAY / NIGHT badge', () => {
     const host = document.createElement('div');
     const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
