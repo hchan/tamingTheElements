@@ -6,6 +6,8 @@
  * Also what the player last played with (`lastDevice`), for who owns Start on a gamepad (`pad-join.ts`): `pad-nav.ts` notes
  * menu keys and menu pad presses, and `pad-join.ts` Player 1's in a fight.
  */
+import { resetHand } from './pad-hand';
+
 export type Device = 'pad' | 'keys';
 
 let used = false;
@@ -37,4 +39,5 @@ export function onPadUsed(fn: () => void): () => void {
 export function resetPadUsed(): void {
   used = false;
   last = undefined;
+  resetHand();
 }

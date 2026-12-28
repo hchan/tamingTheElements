@@ -1,8 +1,8 @@
 /**
  * Picker input for the two-player hero picker: keyboard and gamepad, mapped to side-based handlers.
  * Same rules as the arcade-versus onKey and pad poll: P1 WASD / Space / Q / E, P2 IJKL / U / O / P;
- * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; the first
- * connected pad is P1 and the second P2 (pinned to its Gamepad.index, as in the match; a pad that comes back keeps its side), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
+ * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; Player 1's
+ * pad (`firstPad`) is P1 and the next one P2 (pinned to its Gamepad.index, as in the match; a pad that comes back keeps its side), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
 import { forgetJoinedPad } from '../../game/platform/input/pad-join';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from '../../game/platform/input/pad-select';

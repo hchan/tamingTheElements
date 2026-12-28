@@ -3,7 +3,10 @@
  * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
  * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
  * until focus leaves the grid. Start is never read here.
+ * The menus follow whichever pad is pressed, which then stays Player 1's (`platform/input/pad-hand.ts`).
  */
+import { createPressWatch, takeHand } from '../game/platform/input/pad-hand';
+import { mayTakeOver } from '../game/platform/input/pad-join';
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
 import { noteDevice, notePadUsed } from '../game/platform/input/pad-used';
@@ -45,6 +48,24 @@ function loadingFight(doc: Document): boolean {
 }
 
 /**
+ * A fight live or being built. It keeps its (hidden) pause overlay mounted; online keeps the finished arena behind its end panel,
+ * so it says when it is live.
+ */
+function inFight(doc: Document): boolean {
+  if (doc.querySelector('.onlineQuick')) return doc.querySelector('.onlineLive') !== null;
+  return doc.getElementById('pauseOverlay') !== null || loadingFight(doc);
+}
+
+/**
+ * Whether a press may not move Player 1 to another pad here: a two-player picker or results page, or a fight (its own input
+ * decides). The Board and the story sit in a fight's host but only claim the pad.
+ */
+function seatsFixed(doc: Document): boolean {
+  if (doc.querySelector('.vsCursor2, [data-two-players]') !== null) return true;
+  return inFight(doc) && !(padClaimed() && doc.getElementById('pauseOverlay') === null);
+}
+
+/**
  * Where the pad may move: the topmost open dialog (the last in the page), else the page; null while something else reads the pad.
  * `backOnly`: a view still loading with its Back link (app/loading-back.ts), where B is all a pad may press, so a mashed A or
  * d-pad never leaves it.
@@ -53,9 +74,7 @@ function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: 
   const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((m) => m.closest('[hidden], [inert]') === null).at(-1);
   if (modal) return { root: modal, dialog: true };
   if (padClaimed()) return null;
-  // A fight keeps its (hidden) pause overlay mounted. Online keeps the finished arena behind its end panel, so it says when it is live.
-  const fighting = doc.querySelector('.onlineQuick') ? doc.querySelector('.onlineLive') !== null : doc.getElementById('pauseOverlay') !== null || loadingFight(doc);
-  if (!fighting) return { root: doc.body, dialog: false };
+  if (!inFight(doc)) return { root: doc.body, dialog: false };
   return doc.querySelector('[data-loading-back]') ? { root: doc.body, dialog: false, backOnly: true } : null;
 }
 
@@ -178,7 +197,7 @@ function readPads(): readonly (Gamepad | null)[] | undefined {
 }
 
 /**
- * The pad the menus read: the first one, but a two-player picker's second pad stays Player 2's, also when the first goes away
+ * The pad the menus read: Player 1's (`firstPad`), but a two-player picker's second pad stays Player 2's, also when the first goes away
  * or it comes back under another index (both pins as in a match).
  */
 function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => PadSnapshot | null {
@@ -206,7 +225,9 @@ function menuPadOf(doc: Document): (pads: readonly (PadSnapshot | null)[]) => Pa
  */
 export function createPadNav(doc: Document = document): (nowMs: number) => boolean {
   const menuPad = menuPadOf(doc);
+  const pressedPads = createPressWatch();
   let held: ReadonlySet<Name> | undefined;
+  let heldOn: number | undefined;
   const armed = new Map<Name, Element | null>();
   const repeatAt = new Map<Name, number>();
   let queued: Move | undefined;
@@ -220,14 +241,20 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
   return (now) => {
     const pads = readPads();
     if (!pads) return false;
+    const fresh = pressedPads(pads);
+    for (const p of fresh) if (!seatsFixed(doc) && mayTakeOver(p)) takeHand(p);
     const pad = menuPad(pads);
     if (!pad) {
       held = undefined;
       forget();
       return true;
     }
+    // A pad just taken up: what is down on it is this press, and nothing the last pad held or armed carries over.
+    const takenUp = pad.index !== heldOn && fresh.some((p) => p.index === pad.index);
+    if (takenUp) forget();
+    heldOn = pad.index;
     // Buttons already down at the first sight of a pad are not presses.
-    const was = held;
+    const was = takenUp ? new Set<Name>() : held;
     held = read(pad);
     const pressing = held.size > 0 || pad.buttons.some((b) => b.pressed);
     if (pressing) notePadUsed();

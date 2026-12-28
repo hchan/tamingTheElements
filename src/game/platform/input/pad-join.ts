@@ -11,7 +11,12 @@
  *
  * A Player 1 who came by pad keeps it for the fight. What Player 1 plays with in a fight is what they first played it with,
  * and before that what they last used when the fight began.
+ *
+ * Which pad is Player 1's (`pad-hand.ts`): in a one-player fight the seated one keeps the seat once pressed in that fight, and
+ * until then a press on another pad moves Player 1 there. While a join is offered that other pad may be the friend's, so it moves
+ * only when no pad of Player 1's is known, they do not play by keyboard, and the press is not Start.
  */
+import { createPressWatch, handIndex, takeHand } from './pad-hand';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from './pad-select';
 import { lastDevice, noteDevice, padUsed, type Device } from './pad-used';
 
@@ -61,6 +66,35 @@ export function notePlayerOnePad(inUse: boolean): void {
   else if (presses >= SWITCH_PRESSES) switched = true;
   else return;
   noteDevice('pad');
+}
+
+/** Whether a fresh press on `pad` may move Player 1 to it. */
+export function mayTakeOver(pad: PadSnapshot): boolean {
+  if (!offering) return true;
+  if (handIndex() !== undefined || playsWith() === 'keys') return false;
+  return pad.index !== joiner?.index && pad.buttons[PAD_START]?.pressed !== true;
+}
+
+/** Player 1's claim on a pad in a one-player fight: call on every reading of the pads, before `seat` (their pinned pad) is read. */
+export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> | null) => PadSnapshot | null): (pads: ArrayLike<PadSnapshot | null> | null) => void {
+  const watch = createPressWatch();
+  let kept = false;
+  return (pads) => {
+    const fresh = watch(pads);
+    if (fresh.length === 0) return;
+    const mine = seat(pads);
+    const own = fresh.find((p) => p.index === mine?.index);
+    if (own) {
+      kept = true;
+      // Not a friend's pad that a keyboard Player 1's seat happens to hold.
+      if (!offering || playerOneKeepsStart()) takeHand(own);
+      return;
+    }
+    const other = kept ? undefined : fresh.find(mayTakeOver);
+    if (!other) return;
+    kept = true;
+    takeHand(other);
+  };
 }
 
 /** A join is on offer until the returned function is called. A new fight forgets what Player 1 played the last one with. */

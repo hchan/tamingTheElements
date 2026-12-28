@@ -1,6 +1,6 @@
 /**
  * Joining by gamepad: Start on a pad Player 1 is not using opens the hero picker, and that pad then chooses in it. The menu
- * pad (the first one) is left to `ui/pad-nav`, which drives any open dialog; another pad is read here, so Player 1's cannot
+ * pad (Player 1's) is left to `ui/pad-nav`, which drives any open dialog; another pad is read here, so Player 1's cannot
  * choose the friend's hero.
  */
 import { createPinnedPad, firstPad, type PadSnapshot } from '../platform/input/pad-select';

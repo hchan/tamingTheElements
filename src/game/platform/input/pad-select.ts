@@ -1,34 +1,23 @@
 /** Pure gamepad slot selection shared by the match and the picker (no Phaser, no DOM). */
 
-/** The part of the Gamepad API the mapping needs (`navigator.getGamepads()` entries satisfy it). */
-export interface PadSnapshot {
-  readonly connected?: boolean;
-  /** `Gamepad.index`: stable while the pad stays plugged in, unlike its position among connected pads. */
-  readonly index?: number;
-  /** `Gamepad.id`: the model, not the unit. */
-  readonly id?: string;
-  readonly axes: readonly number[];
-  readonly buttons: readonly { readonly pressed: boolean; readonly value?: number }[];
-}
+import { handIndex, handMoves, type PadSnapshot } from './pad-hand';
 
-/** First connected pad of `navigator.getGamepads()` (which may hold nulls), or null. */
+export type { PadSnapshot };
+
+/** Player 1's pad out of `navigator.getGamepads()` (which may hold nulls): see `nthPad`. */
 export function firstPad(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadSnapshot | null {
-  if (!pads) return null;
-  for (let i = 0; i < pads.length; i++) {
-    const p = pads[i];
-    if (p && p.connected !== false) return p;
-  }
-  return null;
+  return nthPad(pads, 0);
 }
 
-/** The `n`th (0-based) connected pad: Player 1 is the first, Player 2 the second (local two-player). */
+/**
+ * The `n`th (0-based) connected pad, the one in Player 1's hand (`pad-hand.ts`) counted first: Player 1's is number 0, Player 2's
+ * number 1 (local two-player).
+ */
 export function nthPad(pads: ArrayLike<PadSnapshot | null> | null | undefined, n: number): PadSnapshot | null {
-  let seen = 0;
-  for (let i = 0; pads && i < pads.length; i++) {
-    const p = pads[i];
-    if (p && p.connected !== false && seen++ === n) return p;
-  }
-  return null;
+  const live = connected(pads);
+  const at = live.findIndex((p) => p.index !== undefined && p.index === handIndex());
+  if (at > 0) live.unshift(...live.splice(at, 1));
+  return live[n] ?? null;
 }
 
 /** The pad each side of one fight or picker holds, by side number. Sides that share it never take each other's pad. */
@@ -40,14 +29,16 @@ function connected(pads: ArrayLike<PadSnapshot | null> | null | undefined): PadS
 
 /**
  * A side's pad that stays pinned to the `Gamepad.index` it first resolved to. Until a pad is assigned it
- * picks the `n`th connected pad; once pinned, a missing pad gives null (no ordinal shift when another unplugs) until
+ * picks pad number `n` of `nthPad`; once pinned, a missing pad gives null (no ordinal shift when another unplugs) until
  * a pad appears at an index that was not connected beside it: that is the same player coming back, and the side moves
  * to it. A pad already connected beside the lost one, or held by another side of `seats`, is never taken. When two
  * sides have lost their pads, a newcomer goes to the side whose pad `id` it has, else to the first side asking.
+ * When Player 1 takes up another pad (only where one person plays), side 0 moves to it and the seats are dealt again.
  */
 export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => PadSnapshot | null {
   /** Indices connected beside this side's pad since it was last read. */
   let beside = new Set<number | undefined>();
+  let seenMoves = handMoves();
   const others = (): PadSeats => new Map([...seats].filter(([side]) => side !== n));
   const held = (p: PadSnapshot): boolean => [...others().values()].some((s) => s.index === p.index);
   const take = (p: PadSnapshot, live: readonly PadSnapshot[]): PadSnapshot => {
@@ -58,6 +49,10 @@ export function createPinnedPad(n: number, seats: PadSeats = new Map()): (pads: 
     return p;
   };
   return (pads) => {
+    if (n === 0 && seenMoves !== handMoves()) {
+      seenMoves = handMoves();
+      seats.clear();
+    }
     const live = connected(pads);
     const mine = seats.get(n);
     if (mine === undefined) {
