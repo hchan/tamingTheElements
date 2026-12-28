@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { controlsFor } from './online-quick-model';
 import { createQuickView, QUICK_BACK_ID, QUICK_STATUS_ID } from './online-quick-view';
 
@@ -53,6 +53,49 @@ describe('createQuickView behaviour', () => {
     expect(v.root.classList.contains('panelOpen')).toBe(false);
     expect(menu?.getAttribute('aria-expanded')).toBe('false');
     expect(menu?.hidden).toBe(true);
+  });
+
+  it('a menu the player opened stays open when the message that had opened it earlier is taken down', () => {
+    vi.useFakeTimers();
+    try {
+      const v = view();
+      const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+      v.show('playing');
+      v.say('Waiting');
+      vi.advanceTimersByTime(2000);
+      menu?.click(); // the player closes the message
+      expect(v.root.classList.contains('panelOpen')).toBe(false);
+      menu?.click(); // and opens the menu to leave or read the link
+      v.unsay('Waiting');
+      expect(v.root.classList.contains('panelOpen')).toBe(true);
+      expect(menu?.getAttribute('aria-expanded')).toBe('true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['icon', 'Escape'])('a press meant to open the menu does not close it when a message opened it a moment earlier (%s)', (how) => {
+    vi.useFakeTimers();
+    try {
+      const v = view();
+      document.body.append(v.root);
+      const press = (): void => {
+        if (how === 'icon') v.root.querySelector<HTMLButtonElement>('#quickMenu')?.click();
+        else escape(document.body);
+      };
+      v.show('playing');
+      v.say('Waiting');
+      vi.advanceTimersByTime(200);
+      press();
+      expect(v.root.classList.contains('panelOpen')).toBe(true);
+      v.unsay('Waiting');
+      expect(v.root.classList.contains('panelOpen')).toBe(true); // it is the player's menu now
+      press();
+      expect(v.root.classList.contains('panelOpen')).toBe(false);
+      v.root.remove();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Escape closes the open match panel and hands the keys back to the fight; before a match it is left to Back', () => {

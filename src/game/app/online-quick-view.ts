@@ -100,8 +100,20 @@ function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
   };
 }
 
+/** A press this soon after a message opened the panel by itself was meant to open it, not to close it. */
+const PRESS_MEANT_OPEN_MS = 600;
+
+interface MatchMenu {
+  menu: HTMLButtonElement;
+  setPanel: (open: boolean) => void;
+  /** Opens the panel for a message; `closeFor` with the same text closes it again, unless the player has used the menu since. */
+  openFor: (text: string) => void;
+  closeFor: (text: string) => void;
+  watchEscape: (live: boolean) => void;
+}
+
 /** In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel. */
-function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel: (open: boolean) => void; watchEscape: (live: boolean) => void } {
+function matchMenuToggle(root: HTMLElement): MatchMenu {
   const menu = el('button', 'onlineMenuToggle', '≡');
   menu.type = 'button';
   menu.id = 'quickMenu';
@@ -114,7 +126,28 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     root.classList.toggle('panelOpen', open);
     menu.setAttribute('aria-expanded', String(open));
   };
-  menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  let opened = ''; // the message that opened the panel by itself: taking it down closes the panel again
+  let openedAt = 0;
+  const openFor = (text: string): void => {
+    if (!root.classList.contains('panelOpen')) {
+      opened = text;
+      openedAt = performance.now();
+    }
+    setPanel(true);
+  };
+  const closeFor = (text: string): void => {
+    if (opened === text) setPanel(false);
+    opened = '';
+  };
+  /** The player's own press (icon or Escape). From here on the panel is theirs, so no message closes it. */
+  const press = (): boolean => {
+    const justOpened = opened !== '' && performance.now() - openedAt < PRESS_MEANT_OPEN_MS;
+    const open = justOpened || !root.classList.contains('panelOpen');
+    opened = '';
+    setPanel(open);
+    return open;
+  };
+  menu.addEventListener('click', press);
   // Space and Enter are attacks: a focused icon would open the panel again on the next one. Tab still reaches it.
   menu.addEventListener('mousedown', (e) => {
     e.preventDefault();
@@ -132,8 +165,7 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     if ((e.target instanceof Element && e.target.closest('#chatDock') !== null) || document.getElementById(LEAVE_PROMPT_ID) !== null) return;
     e.preventDefault();
     if (e.repeat) return;
-    const open = !root.classList.contains('panelOpen');
-    setPanel(open);
+    const open = press();
     // Closing hands the keys back to the fight.
     if (open) menu.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
@@ -142,7 +174,7 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     if (live) document.addEventListener('keydown', onKey, true);
     else document.removeEventListener('keydown', onKey, true);
   };
-  return { menu, setPanel, watchEscape };
+  return { menu, setPanel, openFor, closeFor, watchEscape };
 }
 
 function byControl(id: ControlId, picker: HTMLElement, link: HTMLElement, back: HTMLElement, buttons: Record<ButtonId, HTMLButtonElement>): HTMLElement {
@@ -183,7 +215,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   back.setAttribute('href', '#main');
   back.id = QUICK_BACK_ID;
 
-  const { menu, setPanel, watchEscape } = matchMenuToggle(root);
+  const { menu, setPanel, openFor, closeFor, watchEscape } = matchMenuToggle(root);
   const padLeave = createPadLeave(root, h.leave);
 
   const subs = [
@@ -209,14 +241,10 @@ export function createQuickView(h: QuickHandlers): QuickView {
       pick().bench.forEach((hero, i) => { const other = sels[i + 1]; if (other) other.value = hero; });
     });
   }
-  let opened = ''; // the message that opened the match panel by itself: taking it down closes the panel again
   const say = (text: string): void => {
     status.textContent = text;
     status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
-    if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) {
-      if (!root.classList.contains('panelOpen')) opened = text;
-      setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
-    }
+    if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) openFor(text); // a message in a match (opponent gone, link lost) must not hide in the folded panel
   };
 
   return {
@@ -248,8 +276,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
     unsay(text) {
       if (status.textContent !== text) return;
       say('');
-      if (opened === text) setPanel(false);
-      opened = '';
+      closeFor(text);
     },
     fail(text) {
       failBox.textContent = text;
