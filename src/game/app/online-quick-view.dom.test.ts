@@ -19,7 +19,7 @@ describe('createQuickView behaviour', () => {
     expect(shown.sort()).toEqual([...controlsFor('playing')].sort());
     expect(v.root.classList.contains('onlineLive')).toBe(true);
     expect(v.root.querySelector<HTMLElement>('#quickMenu')?.hidden).toBe(false);
-    v.say('hi');
+    v.root.querySelector<HTMLButtonElement>('#quickMenu')?.click();
     expect(v.root.classList.contains('panelOpen')).toBe(true);
     v.show('idle');
     expect(v.root.classList.contains('onlineLive')).toBe(false);
@@ -53,6 +53,25 @@ describe('createQuickView behaviour', () => {
     expect(v.root.classList.contains('panelOpen')).toBe(false);
     expect(menu?.getAttribute('aria-expanded')).toBe('false');
     expect(menu?.hidden).toBe(true);
+  });
+
+  it('a message in a match shows by itself: it never opens or closes the match menu', () => {
+    const v = view();
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    const status = v.root.querySelector<HTMLElement>(`#${QUICK_STATUS_ID}`);
+    const open = (): [boolean, string | null | undefined] => [v.root.classList.contains('panelOpen'), menu?.getAttribute('aria-expanded')];
+    v.show('playing');
+    v.say('Waiting');
+    expect(status?.hidden).toBe(false);
+    expect(open()).toEqual([false, 'false']);
+    menu?.click(); // the press does what it says, whatever message came a moment earlier
+    expect(open()).toEqual([true, 'true']);
+    v.unsay('Waiting');
+    expect(status?.hidden).toBe(true);
+    expect(open()).toEqual([true, 'true']);
+    v.say('Waiting');
+    menu?.click();
+    expect(open()).toEqual([false, 'false']);
   });
 
   it('Escape closes the open match panel and hands the keys back to the fight; before a match it is left to Back', () => {
