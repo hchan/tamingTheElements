@@ -276,7 +276,34 @@ test('flash-tmp: the detector catches injected flashes', async ({ page }) => {
   expect.soft(got.red, 'saturated red at 6 Hz').toBeGreaterThan(3);
 });
 
-for (const mode of ['normal', 'setting-reduce'] as const) {
+test('flash-tmp: busy team fight 2v2-setting-reduce ko wash live', async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.goto('/?manual=1&seed=7&ff=arcade#arcade');
+  await page.getByLabel('Your race').selectOption('fiara');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: /^Fight/ }).click();
+  await waitForArena(page);
+  const seen = await page.evaluate<string>(`(async () => {
+    const a = window.__TTE__.arena; a.ageFx(true);
+    const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    for (let i = 0; i < 100; i++) a.step(1, [0, 0]);
+    await frame();
+    a.setMeter(0, 1000);
+    const [me, foe] = a.characters(); a.place(me.id, 700, 380, 0); a.place(foe.id, 820, 380, 4); a.setHp(foe.id, 1);
+    const out = [];
+    for (let i = 0; i < 200; i++) {
+      a.step(1, i === 0 ? [${String(SUPER)}, 0] : [0, 0]);
+      await frame();
+      const s = await a.shockFx(), cam = await a.camera();
+      const hp = a.characters().find((c) => c.id === foe.id).hp;
+      if (s && (s.washAge >= 0 || s.rings > 0 || cam.camZoom > 1.001)) out.push([i, hp, Math.round(s.washAge), Math.round(s.wash * 100) / 100, s.rings, Math.round(cam.camZoom * 1000) / 1000].join('/'));
+    }
+    return out.join(' ');
+  })()`);
+  console.log(`FLASH wash-live tick/hp/washAge/wash/rings/zoom ${seen}`);
+});
+
+for (const mode of ['setting-reduce'] as const) {
   const name = `2v2-${mode}`;
   test(`flash-tmp: busy team fight ${name}`, async ({ page }) => {
     test.setTimeout(600_000);
