@@ -110,6 +110,6 @@ describe('Ember Moth AI use (dark, withSummons)', () => {
   it('with the flag off plants no moth and the command stream is the pre-change one', () => {
     const r = play(false);
     expect(r.maxMoths).toBe(0);
-    expect(digest(r.cmds)).toBe(4157519175); // re-pinned at 185: the stand-still rules (buff walk) are live
+    expect(digest(r.cmds)).toBe(2574624719); // re-pinned at 189: the five rules of computer-uses-every-move-1228 (4157519175 at 185, still so with the five off)
   });
 });

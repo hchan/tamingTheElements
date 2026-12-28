@@ -233,14 +233,14 @@ describe('trap avoidance (WP 39c)', () => {
 });
 
 describe('stale ranged fight (WP 39c)', () => {
-  it('an idle ranged hero walks at the foe once the fight is stale (Normal and Hard); before that, or at Easy, it stands', () => {
+  it('an idle ranged hero walks at the foe once the fight is stale (Normal and Hard); before that it only steps onto the line of the foe, and at Easy it stands', () => {
     const opp = fighter(700, 348); // off the horizontal line: no aligned shot
     const go = (level: typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD, tick: number, base = 0): number => {
       const t = new ArcadeTactics(level, ZONER);
       t.apply(view({}, 0, ME, opp), 0);
       return t.apply(view({}, tick, ME, opp), base);
     };
-    expect(go(AI_NORMAL, ARCADE_AI_STALE_TICKS - 1)).toBe(0);
+    expect(go(AI_NORMAL, ARCADE_AI_STALE_TICKS - 1)).toBe(Cmd.down); // `lineStep`, live since SIM_VERSION 189; 0 before
     expect(go(AI_NORMAL, ARCADE_AI_STALE_TICKS)).toBe(Cmd.right | Cmd.down);
     expect(go(AI_HARD, ARCADE_AI_STALE_TICKS)).toBe(Cmd.right | Cmd.down);
     expect(go(AI_EASY, ARCADE_AI_STALE_TICKS)).toBe(0);

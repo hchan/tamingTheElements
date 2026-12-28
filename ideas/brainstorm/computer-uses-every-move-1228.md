@@ -16,12 +16,16 @@ Measure the computer on Easy, Normal and Hard, 1v1 and 2v2, for the 24 released 
 - `src/core/agents/scripted-ai/arcade-sharper.ts` (new: four of the five rules, their switches and the measuring override)
 - `src/core/agents/scripted-ai/arcade-first-move.ts` (new: the first-move rule)
 - `src/core/agents/scripted-ai/arcade.ts` (calls the rules)
-- `src/core/agents/scripted-ai/arcade-ai-knobs.ts` (the five `ARCADE_AI_*_ON` constants, all false, and their distances)
+- `src/core/agents/scripted-ai/arcade-ai-knobs.ts` (the five `ARCADE_AI_*_ON` constants and their distances)
 - `src/core/agents/scripted-ai/index.ts` (passes the switches to a new agent)
 - `src/core/agents/scripted-ai/arcade-sharper.test.ts` (new)
 - `tools/sim/ai-knob-override.ts` (the five names in `TTE_AI_KNOBS`)
 - `tools/sim/run-match-sim.ts` (applies them)
 - `tests/repo/ai-knob-sharper.test.ts` (new)
+- `src/core/agents/scripted-ai/arcade-stand-still.test.ts` (measures the older rules with these five off)
+- `src/core/agents/scripted-ai/arcade-footsies-match.test.ts` (Hard stream hash)
+- `src/core/agents/scripted-ai/arcade-moth.test.ts`, `src/core/agents/scripted-ai/arcade-tags.test.ts`, `src/core/agents/scripted-ai/arcade-trap.test.ts` (pins moved by the five rules)
+- `src/core/version.ts`, `docs/DETERMINISM.md`, `docs/design/archon-magic.md`, `docs/REPO-MAP.md`, `tests/fixtures/replays/` (SIM_VERSION 189)
 
 ## Progress
 
@@ -49,13 +53,13 @@ Seen and not traced: Easy idle for Pax, Echo, Abyssor, Ishimi (19-22%); Kindrel 
 
 Each fix changes computer behaviour in the simulation (SIM_VERSION bump, goldens, balance check).
 
-The five fixes are built and switched off (2026-12-28). With every switch off the commands are the same as before, so no SIM_VERSION bump and no new goldens. None of the older knobs (`buffWalk`, `wallReach`, `snagRoom`, `rockRoom`) covered any of them.
+The five fixes were built switched off, measured, and then switched on (2026-12-28). None of the older knobs (`buffWalk`, `wallReach`, `snagRoom`, `rockRoom`) covered any of them.
 
-- DONE slice: `clinchStrike`: Hard strikes with a ready melee move that lands instead of stepping apart in the open field (switched off)
-- DONE slice: `firstMove`: buff, heal, ring and slowing first moves are pressed on their moment, on Easy less often (switched off)
-- DONE slice: `strikeReach`: no melee press whose real box cannot reach; `melee-range-axes` is untouched (switched off)
-- DONE slice: `shotReach`: no shot that stops short or flies off every line, and a hero whose first shot stops short walks in (switched off)
-- DONE slice: `lineStep`: a ranged hero left standing off the foe's line steps onto it (switched off)
+- DONE slice: `clinchStrike`: Hard strikes with a ready melee move that lands instead of stepping apart in the open field (live since SIM_VERSION 189)
+- DONE slice: `firstMove`: buff, heal, ring and slowing first moves are pressed on their moment, on Easy less often (live since SIM_VERSION 189)
+- DONE slice: `strikeReach`: no melee press whose real box cannot reach; `melee-range-axes` is untouched (live since SIM_VERSION 189)
+- DONE slice: `shotReach`: no shot that stops short or flies off every line, and a hero whose first shot stops short walks in (live since SIM_VERSION 189)
+- DONE slice: `lineStep`: a ranged hero left standing off the foe's line steps onto it (live since SIM_VERSION 189)
 
 Measured on the same 1248 fights (cap 3000 ticks), knobs on both sides, each cell Easy / Normal / Hard. "Four" is all without `lineStep`.
 
@@ -97,13 +101,11 @@ Balance tools: `tools/sim/run-match-agents.ts` has its own separate base bot (ow
 
 Not proven: balance, play against a human, how it looks in the game. The distances and tick counts in `arcade-ai-knobs.ts` are estimates. The wall tests also passed with `clinchStrike` alone and with all five on (temporary copies of `arcade-wall.test.ts`).
 
-- OPEN slice: switch on. Steps:
-  1. Balance with `TTE_AI_KNOBS=clinchStrike,firstMove,strikeReach,shotReach,lineStep`, 1v1 and 2v2, against the same run without it.
-  2. In `src/core/agents/scripted-ai/arcade-ai-knobs.ts` set `ARCADE_AI_CLINCH_STRIKE_ON`, `ARCADE_AI_FIRST_MOVE_ON`, `ARCADE_AI_STRIKE_REACH_ON`, `ARCADE_AI_SHOT_REACH_ON` and `ARCADE_AI_LINE_STEP_ON` to true.
-  3. Update the "ship off" expectation in `arcade-sharper.test.ts` and the "off" comments in the source files listed above.
-  4. Bump SIM_VERSION, then `pnpm golden:record`, the stream hash pins in `arcade-footsies-match.test.ts` and `pnpm balance:record`, with the reason in the commit.
-  5. Add the two new source files to `docs/REPO-MAP.md`, look at a Hard melee fight in the real game, then `gate:commit`.
+- DONE slice: all five constants are true, SIM_VERSION 189, goldens and the Hard stream hash re-recorded, `docs/REPO-MAP.md` names the two new files. Goldens that changed in more than the version: arcade-1v1, arcade-roster24-b2, arcade-roster24-b3.
+- OPEN slice: balance run in 1v1 and 2v2 against main before the switch, then `pnpm balance:record` with the reason in the commit (the baselines are not re-recorded yet), and a look at a Hard melee fight in the real game.
+
+Known limit of `lineStep`: it does not look for a rock between the hero and the foe, so a hero can step onto a blocked line (Hyalia, Normal, seed 1, standing player: 0 hits in 50 s, 8 without the rule). Over 480 fights against a standing player it still raises hits by 2.3% on Normal and 4.2% on Hard, with as many near-hitless fights as without it (4 each).
 
 ## Outcome
 
-Not clean: the five fixes are built but switched off; switching them on is open above.
+Not clean: the five fixes are live in SIM_VERSION 189; the balance run and the in-game look are open above.
