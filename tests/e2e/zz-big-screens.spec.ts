@@ -47,10 +47,10 @@ test('big screens: menus', async ({ page }) => {
   await shot(page, 'tour-stage-3440');
 });
 
-async function fight(page: Page, url: string): Promise<void> {
+async function fight(page: Page, url: string, me = 'sindarosa'): Promise<void> {
   await page.setViewportSize({ width: 3440, height: 1440 });
   await page.goto(url);
-  await page.getByLabel('Your race').selectOption('sindarosa');
+  await page.getByLabel('Your race').selectOption(me);
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
@@ -86,4 +86,17 @@ test('big screens: pause', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.getByRole('dialog').waitFor();
   await shot(page, 'pause-3440');
+});
+
+test('big screens: rain on the far side', async ({ page }) => {
+  test.slow();
+  await fight(page, `${START}&ff=arcade,fastAnnounce#arcade`, 'curomo');
+  await page.evaluate(`window.__TTE__.arena.step(91)`);
+  const [me] = await characters(page, 0);
+  const [foe] = await characters(page, 1);
+  if (!me || !foe) throw new Error('both fighters must be in the arena');
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(me.id)}, 1300, 360, 0); a.place(${String(foe.id)}, 1700, 360, 4); a.setWeatherCharge(0, 1000); a.step(1, [${String(1 << 14)}, 0]); a.step(60); })()`);
+  await settle(page);
+  await page.evaluate(`window.__TTE__.arena.step(20)`);
+  await shot(page, 'rain-3440');
 });
