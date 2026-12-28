@@ -180,6 +180,16 @@ function buildNotices(): { heading: HTMLElement; intro: HTMLElement; status: HTM
 
 const ALL_CONTROLS: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
 
+/**
+ * A redraw of the same state (a queue update, a rematch notice) never moves a player who is on a usable control, and no new
+ * state takes the keys out of a field being typed in (outside a match, where the field is not on screen).
+ */
+function keepsFocus(root: HTMLElement, redraw: boolean, live: boolean): boolean {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLElement) || !root.contains(at) || at.closest('[hidden]') !== null || at.matches(':disabled')) return false;
+  return redraw || (!live && at instanceof HTMLInputElement && at.type === 'text');
+}
+
 export function createQuickView(h: QuickHandlers): QuickView {
   const root = el('div', 'menuPage onlineScreen onlineQuick');
   const { heading, intro, status, failBox, link } = buildNotices();
@@ -208,7 +218,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
 
   root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, newOne, buttons.quickLeave, back, ...subs);
   for (const id of all) control(id).hidden = true;
-  let first = true;
+  let shownState: QuickState | undefined;
   const pick = (): { race: CharacterId; bench: CharacterId[] } => {
     const race = ARCADE_RACES.find((r) => r === sels[0]?.value) ?? DEFAULT_PICK.player;
     const second = partnerFor(race, sels[1]?.value);
@@ -242,10 +252,11 @@ export function createQuickView(h: QuickHandlers): QuickView {
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;
       const lead = on[0];
-      if (first) {
-        first = false;
+      const before = shownState;
+      shownState = state;
+      if (before === undefined) {
         focusHeading(root);
-      } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within')) {
+      } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within') && !keepsFocus(root, before === state, live)) {
         const target = state === 'matched' ? sels[0] : control(lead);
         target?.focus();
       }
