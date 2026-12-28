@@ -148,6 +148,11 @@ export function superFrameData(hero: string): FrameData & { readonly label: stri
   return { label: name, startup: 0, active, recovery: 0, startupKnown: true, ...(active === 0 ? { activeKnown: false } : {}) };
 }
 
+/** Cleanse is instant (active 1, as any instant move) and the rest of its lock is the recovery, as for an ability slot. */
+function cleanseFrameData(lockTicks: number): FrameData {
+  return { startup: 0, active: 1, recovery: Math.max(0, lockTicks - 1), startupKnown: true };
+}
+
 export function guardFrameData(): FrameData {
   return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
@@ -155,7 +160,7 @@ export function guardFrameData(): FrameData {
 /**
  * Watches one team's action bar (default team 0, the player; team 1 is the practice foe): a slot whose ready tick moved
  * forward was just cast (the first sight only records it), as was the Capture slot. Dash (its ready time jumps up),
- * Guard (the guarding flag rises) and weather (the team's full charge is spent and a weather starts) come from the Arcade
+ * Guard (the guarding flag rises), Cleanse (its ready tick moves; it is on no ability slot) and weather (the team's full charge is spent and a weather starts) come from the Arcade
  * read-outs. A Super is not seen here (`superFrameData`). Charge is not watched: both Training fighters are ranged.
  */
 export class LastCastTracker {
@@ -211,6 +216,11 @@ export class LastCastTracker {
         out = jump ? { ...jump, label: 'Super jump', team: this.team } : roll ? { ...roll, label: 'Roll', team: this.team } : { ...dashFrameData(), label: 'Dash', team: this.team };
       }
       if (note(`guard:${String(id)}`, ar.guarding(id) ? 1 : 0)) out = { ...guardFrameData(), label: 'Guard', team: this.team };
+      const cleanseReady = view.gameClock?.cleanseReadyAt(id);
+      // The lock is read from the view only while magic is on (the live rule); without it there is no row.
+      if (cleanseReady !== undefined && note(`cleanse:${String(id)}`, cleanseReady) && view.magicCleanse) {
+        out = { ...cleanseFrameData(view.magicCleanse.lockTicks), label: 'Cleanse', team: this.team };
+      }
     }
     return out;
   }
