@@ -90,7 +90,12 @@ export function mountJoinIn(
     const wasPicking = root.querySelector('button') !== null;
     const text = joinInPrompt(state);
     const kids: HTMLElement[] = [];
-    if (state.phase === 'open') kids.push(el('p', undefined, `${text} (${joinKey.toUpperCase()})`));
+    if (state.phase === 'open') {
+      const line = el('p', undefined, `${text} (${joinKey.toUpperCase()})`);
+      // One line tall: the default paragraph margins made the plate 47 px, over the DAY / NIGHT badge (weather-paint.ts).
+      line.style.margin = '0';
+      kids.push(line);
+    }
     if (state.phase === 'picking') {
       kids.push(el('p', undefined, text));
       for (const h of heroes) {

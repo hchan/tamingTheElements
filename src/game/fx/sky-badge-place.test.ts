@@ -51,7 +51,8 @@ function hudRects(): Record<string, HudRect> {
     timer: { x: TIMER_X - 45, y: TIMER_Y, w: 90, h: 44 },
     winCircles: { x: TIMER_X - pipsHalf, y: PIP_Y - PIP_R, w: 2 * pipsHalf, h: 2 * PIP_R },
     winsCaptions: { x: TIMER_X - pipsHalf, y: PIP_Y + PIP_R + 3, w: 2 * pipsHalf, h: 18 },
-    // The DOM "Press to join in" plate of a fight against the AI: 13 px words, 3 px padding.
+    // The DOM "Press to join in" plate of a fight against the AI: one line of 13 px words, 3 px padding (21 px in Chromium;
+    // join-in-screen.dom.test.ts pins the missing paragraph margins).
     joinPrompt: { x: TIMER_X - 100, y: (JOIN_IN_TOP_PCT * LOGICAL_HEIGHT) / 100, w: 200, h: 23 },
     chargeChip: { ...boxes.chipBox },
   };
