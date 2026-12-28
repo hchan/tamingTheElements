@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { RenderActionBar } from '@core/index';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
-import { FOE_COOLING_COLOR, FOE_LABEL_ALPHA, FOE_LABEL_COLOR, FOE_OK_COLOR, FOE_TRAY_ALPHA, FoeTray, foeChipText, foeChips, foeSegments } from './foe-tray';
+import { FOE_COOLING_COLOR, FOE_LABEL_COLOR, FOE_OK_COLOR, FOE_TRAY_ALPHA, FoeTray, foeChipText, foeChips, foeSegments } from './foe-tray';
+import { HudChrome } from './hud-chrome';
 import { slimBar } from './slim-hud';
 
 interface FakeText { text: string; x: number; originX: number; readonly width: number }
@@ -52,10 +53,10 @@ describe('foe cooldown tray', () => {
     expect(foeChips(bar(0, 0), ar(-1, 40)).at(-1)?.left).toBe(0);
     expect(foeSegments(foeChips(undefined, ar(1, 0)))).toEqual([]);
   });
-  it('colours the label dim, ready entries green and cooling entries amber, with no Super segment', () => {
+  it('colours the label pale, ready entries green and cooling entries amber, with no Super segment', () => {
     const segs = foeSegments([{ name: 'A', left: 100 }, { name: 'Dash', left: 0 }]);
     expect(segs).toEqual([
-      { text: 'FOE', color: FOE_LABEL_COLOR, alpha: FOE_TRAY_ALPHA * FOE_LABEL_ALPHA },
+      { text: 'FOE', color: FOE_LABEL_COLOR, alpha: FOE_TRAY_ALPHA },
       { text: 'A 2s', color: FOE_COOLING_COLOR, alpha: FOE_TRAY_ALPHA },
       { text: 'Dash ok', color: FOE_OK_COLOR, alpha: FOE_TRAY_ALPHA },
     ]);
@@ -84,5 +85,40 @@ describe('where the foe tray hangs', () => {
     expect(got[0]).toMatchObject({ text: 'FOE', left: slimBar(0).minX });
     expect(got.every((t) => t.right <= slimBar(0).maxX)).toBe(true);
     expect([...got].sort((a, b) => a.left - b.left).map((t) => t.text)).toEqual(['FOE', 'Lance 2s', 'Dash ok']);
+  });
+});
+
+type Rgb = readonly [number, number, number];
+const rgb = (hex: number): Rgb => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const over = (top: Rgb, alpha: number, under: Rgb): Rgb => [0, 1, 2].map((i) => top[i as 0] * alpha + under[i as 0] * (1 - alpha)) as unknown as Rgb;
+const luminance = (c: Rgb): number => {
+  const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as unknown as Rgb;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: Rgb, b: Rgb): number => (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+
+/** What the HUD really draws behind a point at height `y`: the top scrim's bands that cover it, laid over the sky. */
+function backingAt(y: number, sky: Rgb): Rgb {
+  let under = sky;
+  let fill: [number, number] = [0, 0];
+  const g = {
+    setDepth: () => g,
+    fillStyle: (color: number, alpha: number) => { fill = [color, alpha]; return g; },
+    fillRect: (_x: number, top: number, _w: number, h: number) => { if (y >= top && y < top + h) under = over(rgb(fill[0]), fill[1], under); return g; },
+  };
+  new HudChrome({ add: { graphics: () => g as never } }).drawScrim();
+  return under;
+}
+
+describe('the FOE label can be read', () => {
+  // White and black bound every arena sky, from the palest day to the darkest night. The tray sits at y 60 (foe-tray.ts).
+  it.each([['the lightest sky', 0xffffff], ['the darkest sky', 0x000000]] as const)('is at least 4.5:1 over %s, in normal and high contrast', (_name, sky) => {
+    const backing = backingAt(60, rgb(sky));
+    expect(backing).not.toEqual(rgb(sky)); // the scrim is really there
+    for (const highContrast of [false, true]) {
+      const label = foeSegments([{ name: 'Dash', left: 0 }], highContrast)[0];
+      const ink = over(rgb(Number.parseInt((label?.color ?? '#000000').slice(1), 16)), label?.alpha ?? 0, backing);
+      expect(contrast(ink, backing), highContrast ? 'high contrast' : 'normal').toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
