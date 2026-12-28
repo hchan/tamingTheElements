@@ -3,7 +3,8 @@ status: idea
 added: 2026-12-28
 priority: medium
 size: small
-sim: no
+sim: yes
+class: bug
 ---
 # No fight gets stuck, but a knocked-out hero can still hurt the round winner and get health back
 
@@ -15,9 +16,16 @@ range, objects that pile up, a knocked-out hero that still acts.
 
 ## Files
 
-- src/core/sim/sim-property-kit.ts
-- src/core/sim/sim-property-checks.ts
-- src/core/sim/fight-never-stuck.test.ts
+- `src/core/sim/systems/arcade/wound.ts`
+- `src/core/sim/systems/melee.ts`
+- `src/core/sim/systems/arcade/hit.ts`
+- `src/core/sim/step.ts`
+- `src/core/sim/fight-never-stuck.test.ts`
+- `src/core/version.ts`
+- `docs/ARCHITECTURE.md`
+- `docs/DETERMINISM.md`
+- `docs/design/archon-magic.md`
+- `tests/fixtures/replays/`
 
 ## Acceptance
 
