@@ -110,6 +110,12 @@ describe('Survival in the Challenges card', () => {
     expect(card.querySelector('.dailyResultNote')?.textContent).toBe('New best!');
   });
 
+  it('shows the best streak once when the run just played did not beat it', () => {
+    const card = challengesCard({ lead: A, date: DATE, survivalBest: 5, result: 'Survival: 2 wins', resultNote: 'Best: 5 wins', onDaily: vi.fn(), onBack: vi.fn() });
+    expect(card.textContent.split('Best: 5 wins').length).toBe(2);
+    expect(card.querySelector('.dailyResultNote')?.textContent).toBe('Best: 5 wins');
+  });
+
   it('shows the Daily result once, not in the intro line as well', () => {
     const store = memory();
     const line = saveDailyResult(DATE, { won: true, timeSec: 41.2 }, store) ?? '';

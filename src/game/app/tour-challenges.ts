@@ -125,7 +125,8 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const dailyBest = dailyBestLine(o.date, o.store) ?? '';
   // The just-played result is shown on its own row; do not print it a second time in the intro.
   const best = dailyBest === o.result ? '' : dailyBest;
-  const survivalBest = survivalBestCaption(o.survivalBest ?? 0) ?? '';
+  const streak = survivalBestCaption(o.survivalBest ?? 0) ?? '';
+  const survivalBest = streak === o.resultNote ? '' : streak; // a run that did not beat it says it on its result row
   const rung = o.ladderRung ?? 1;
   const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
   const lines = [
