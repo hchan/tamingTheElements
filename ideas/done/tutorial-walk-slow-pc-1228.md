@@ -21,3 +21,5 @@ Long gate, as before: it walks all 11 lessons.
 
 - `tests/e2e/tutorial.spec.ts`
 - `ideas/done/tutorial-walk-slow-pc-1228.md`
+
+Measured on the busy PC, six runs of each side by side: the old test failed 3 of 6 ("walking on the patch moves on to Lesson 10"), the new one passed 6 of 6.
