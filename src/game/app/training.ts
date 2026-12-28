@@ -1,9 +1,11 @@
 import { el } from '@ui/dom';
+import { Cmd } from '@core/index';
 import { TICK_MS } from '@core/menu-index';
 import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
 import { battleSpeed } from '../loop/fixed-step-driver';
 import { commandFromHeld } from '../input/key-map';
+import { isTabRunTarget } from '../input/keyboard-agent';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
 import { heldInput } from './training-input-model';
@@ -104,24 +106,33 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   return { display, keys };
 }
 
-/** Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set and the detach. */
-function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; detach: () => void } {
+/**
+ * Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set, whether a held Tab is the
+ * fight's Run (a bare Tab on the page or canvas, as keyboard-agent `tabRun`: it is not a binding) and the detach.
+ */
+function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; tabRuns: () => boolean; detach: () => void } {
   const held = new Set<string>();
+  let tab = false;
   const show = (): void => {
     const h = heldInput(held, getBindings());
     keys.textContent = h.text;
     keys.setAttribute('aria-label', h.spoken);
     keys.dataset['empty'] = String(held.size === 0);
   };
-  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
-  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
-  const clear = (): void => { held.clear(); show(); };
+  const down = (e: KeyboardEvent): void => {
+    if (e.code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && isTabRunTarget(e.target)) tab = true;
+    held.add(e.code);
+    show();
+  };
+  const up = (e: KeyboardEvent): void => { if (e.code === 'Tab') tab = false; held.delete(e.code); show(); };
+  const clear = (): void => { tab = false; held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   doc.addEventListener('visibilitychange', clear);
   return {
     held,
+    tabRuns: () => tab,
     detach: () => {
       doc.removeEventListener('keydown', down);
       doc.removeEventListener('keyup', up);
@@ -304,14 +315,14 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const { held, detach } = watchHeldKeys(doc, keys);
+  const { held, tabRuns, detach } = watchHeldKeys(doc, keys);
   const ticksDue = simTickCounter();
   const sampler = setInterval(() => {
     // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
     if (disposed) return;
     // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is counted or recorded.
     if (isPauseDialogOpen() || doc.hidden) return;
-    const cmd = commandFromHeld(getBindings(), held, true, true);
+    const cmd = commandFromHeld(getBindings(), held, true, true) | (tabRuns() ? Cmd.run : 0);
     for (let n = ticksDue(); n > 0; n--) {
       history.sample([cmd, session?.dummyInput() ?? 0]);
       if (dirs.push(dirOfCmd(cmd)) > MOTION_SAMPLES) dirs.shift();
