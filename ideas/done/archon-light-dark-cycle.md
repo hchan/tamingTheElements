@@ -1,10 +1,28 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
 
-# Light/dark cycle
+# Fights now have a day and night cycle that favours one element at a time, shown by the hour chip and sky tint
+
+## Files
+
+- `src/core/sim/systems/arcade/light-cycle.ts`
+- `src/core/sim/systems/arcade/light-cycle.test.ts`
+- `src/core/sim/systems/arcade/hit.ts`
+- `tests/repo/help-arena-hazards.test.ts`
+- `docs/design/dark-flags.md`
+- `docs/FUN-DESIGN.md`
+- `docs/qa/light-cycle-night-chip-1227.png`
+
+## Outcome
+
+The idea is met by the hour-of-day rule of [archon-luminance-sim-slot](../done/archon-luminance-sim-slot.md), live at SIM_VERSION 186; its numbers and balance measurement are there. The older +10% day and night swing (`LIGHT_CYCLE_ENABLED`, measured NO-GO on 2026-12-10) is removed. The sky tint from the first slice stays. Picture: docs/qa/light-cycle-night-chip-1227.png.
+
+Unproven: nothing beyond what the other idea lists.
+
+## History
 
 Source of the idea: Archon II. Original Archon: pieces are stronger on their own side of a light/dark cycle. A day/night timer over a World Tour run or a match that buffs Fire and Light by day, Water and Void by night; view tint plus small stat change.
 
@@ -26,7 +44,7 @@ Decision for slices: a match is about 60-120 s, so use a match-length cycle (one
 
 - DONE slice A (2026-11-29): `src/game/fx/light-cycle.ts` (`lightPhaseAt`), second sky tint in `ambient-weather-view.ts`, DAY / NIGHT badge and announcer line (`ambient-badge.ts`, drawn in the sky badge slot by `weather-paint.ts` when no weather word is showing), tests `light-cycle.test.ts`, `tests/e2e/light-cycle.spec.ts`.
 - DONE slice B (2026-12-08, shipped dark): pure `lightPhaseAt(gameTick)` and a +10% (estimate) fire/air-by-day, water/void-by-night modifier in `src/core/sim/systems/arcade/light-cycle.ts` (`LIGHT_CYCLE_ENABLED = false` at line 7), applied in `hit.ts` after `weatherDamage`; see [light-cycle-damage-dark](../done/light-cycle-damage-dark.md). The sim hold was removed 2026-12-17.
-- OPEN slice C (sim yes, needs a measurement): switch the cycle on (`LIGHT_CYCLE_ENABLED = true`) with a SIM_VERSION bump, golden and baseline re-record and `balance:compare`. MEASURED 2026-12-10 (dark-flags-light-terrain-measure): flag ON gives NO-GO (1v1 pax 39.4% and treenoc 37.5% under 40%; 2v2 seven heroes beyond 5.0pp, worst treenoc and vortigal -8.2pp); a retune must pass a fresh measurement first.
+- DONE slice C (replaced by the hour-of-day rule, 2026-12-27; old text follows): switch the cycle on (`LIGHT_CYCLE_ENABLED = true`) with a SIM_VERSION bump, golden and baseline re-record and `balance:compare`. MEASURED 2026-12-10 (dark-flags-light-terrain-measure): flag ON gives NO-GO (1v1 pax 39.4% and treenoc 37.5% under 40%; 2v2 seven heroes beyond 5.0pp, worst treenoc and vortigal -8.2pp); a retune must pass a fresh measurement first.
 
 ### Brief for slice A (ready, sim no)
 
@@ -46,4 +64,4 @@ Checked against main (185b3c666): slices A and B are on main (see above), `LIGHT
 
 ## Progress 2026-12-27 (luminance-seeded-exact-1227)
 
-Slice C's +10% retune is replaced by luminance ([archon-luminance-sim-slot](archon-luminance-sim-slot.md)): do not retune or re-measure this cycle; this supersedes the "next slice C" lines above. `LIGHT_CYCLE_ENABLED` stays false and is to be retired after luminance goes live (the two would stack).
+Slice C's +10% retune is replaced by luminance ([archon-luminance-sim-slot](../done/archon-luminance-sim-slot.md)): do not retune or re-measure this cycle; this supersedes the "next slice C" lines above. `LIGHT_CYCLE_ENABLED` stays false and is to be retired after luminance goes live (the two would stack).

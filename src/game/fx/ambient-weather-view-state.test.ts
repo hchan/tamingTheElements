@@ -70,7 +70,7 @@ describe('ambientState (per-scene WeakMap reader)', () => {
 });
 
 describe('mounted view: sim value wins, own schedule is the fallback', () => {
-  const arcadeView = (tick: number): RenderView => ({ tick, arcade: () => ({ stage: 2, weather: 0 }) }) as unknown as RenderView;
+  const arcadeView = (tick: number): RenderView => ({ tick, arcade: () => ({ stage: 2, weather: 0, gameTick: tick }) }) as unknown as RenderView;
   /** A tick where water's own schedule is plainly not `storm` and not mid-crossfade. */
   const ownTick = 20;
 
@@ -85,7 +85,7 @@ describe('mounted view: sim value wins, own schedule is the fallback', () => {
 
   it('reads the RenderView accessor the way arena-lazy-views wires it (accessor value wins; undefined falls back)', () => {
     let aw: { stage: number; kind: number; prev: number; blend: number } | undefined = { stage: 2, kind: 4, prev: 3, blend: 400 };
-    const v = { tick: ownTick, arcade: () => ({ stage: 2, weather: 0 }), ambientWeather: () => aw } as unknown as RenderView;
+    const v = { tick: ownTick, arcade: () => ({ stage: 2, weather: 0, gameTick: ownTick }), ambientWeather: () => aw } as unknown as RenderView;
     const f = fakeScene();
     mountAmbientWeatherView(f.scene, v, 1, () => false, () => v.ambientWeather());
     f.emit('postupdate');
@@ -142,14 +142,16 @@ describe('mounted view: the day phase drives the sky tint when the sim uses it',
     expect(Object.keys(PHASE_TINTS)).toHaveLength(8);
   });
 
-  it('off (given or by default): the old day / night sample on the view tick', () => {
-    expect(LUMINANCE_SIM_ON).toBe(false);
-    for (const flag of [false, undefined]) {
-      for (const seed of [0, 7]) {
-        const s = run(1700, seed, flag);
-        expect(s?.light).toEqual(lightPhaseAt(seed, 20));
-        expect(s?.lightAlpha).toBe(lightTint(darkness(lightPhaseAt(seed, 20), true)).alpha);
-      }
+  it('is the default', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
+    for (const seed of [0, 7]) expect(run(1700, seed)).toEqual(run(1700, seed, true));
+  });
+
+  it('off: the old day / night sample on the view tick', () => {
+    for (const seed of [0, 7]) {
+      const s = run(1700, seed, false);
+      expect(s?.light).toEqual(lightPhaseAt(seed, 20));
+      expect(s?.lightAlpha).toBe(lightTint(darkness(lightPhaseAt(seed, 20), true)).alpha);
     }
   });
 });

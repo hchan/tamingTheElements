@@ -21,9 +21,14 @@ describe('tourHour', () => {
     expect(WEATHER_ELEMENTS[Weather.eclipse - 1]?.[0]).toBe('void');
     expect(h.hint).not.toContain('no element');
   });
-  it('says the hour is scenery while no hour changes a fight', () => {
-    expect(LUMINANCE_SIM_ON).toBe(false);
-    for (let i = 0; i <= 8; i++) expect(tourHour(i, i === 8 ? 'void' : 'fire', 1).hint).toContain('(scenery only)');
+  it('names the hour of the fight by default, and calls it scenery only with the day phase off', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
+    for (let i = 0; i <= 8; i++) {
+      const location = i === 8 ? 'void' : 'fire';
+      expect(tourHour(i, location, 1)).toEqual(tourHour(i, location, 1, true));
+      expect(tourHour(i, location, 1).hint).not.toContain('scenery');
+      expect(tourHour(i, location, 1, false).hint).toContain('(scenery only)');
+    }
   });
   it('is deterministic', () => {
     expect(tourHour(3, 'air')).toEqual(tourHour(3, 'air'));

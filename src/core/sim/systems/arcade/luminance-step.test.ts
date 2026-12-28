@@ -35,9 +35,9 @@ function phaseEvents(w: SimWorld, n: number): number[] {
   return out;
 }
 
-describe('stepLuminance (dark)', () => {
-  it('ships off', () => {
-    expect(LUMINANCE_SIM_ON).toBe(false);
+describe('stepLuminance', () => {
+  it('ships on', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
   });
 
   it('enabled: one event per phase, 8 per 6000 game ticks, in phase order from the start of the match seed', () => {
@@ -62,16 +62,30 @@ describe('stepLuminance (dark)', () => {
     expect(phaseEvents(duel(false), 100)).toEqual([]);
   });
 
-  it('flag off (default): no event and the world hash equals a world that never called it', () => {
+  it('a plain match emits it from step(): the opening phase first, then each next one', () => {
+    const w = duel(true);
+    const start = luminanceStartPhase(7);
+    const got: number[] = [];
+    for (let i = 0; i < 1600; i++) {
+      for (const e of step(w, [0, 0])) if (e.kind === SimEventKind.luminancePhase) got.push(e['phase'] ?? -1);
+    }
+    expect(got).toEqual([0, 1, 2].map((i) => (start + i) % LUMINANCE_PHASES.length));
+  });
+
+  it('turned off: no event', () => {
+    const w = duel(true);
+    const sink = new EventSink(0);
+    stepLuminance(w, sink, false);
+    expect(sink.events).toEqual([]);
+  });
+
+  it('writes no state: extra calls leave the world hash equal to a world without them', () => {
     const a = duel(true);
     const b = duel(true);
     for (let i = 0; i < 1600; i++) {
-      const sink = new EventSink(0);
-      stepLuminance(a, sink);
-      expect(sink.events).toEqual([]);
-      const ea = step(a, [0, 0]);
+      stepLuminance(a, new EventSink(0));
+      step(a, [0, 0]);
       step(b, [0, 0]);
-      expect(ea.some((e) => e.kind === SimEventKind.luminancePhase)).toBe(false);
     }
     expect(stateHash(a.state)).toBe(stateHash(b.state));
   });

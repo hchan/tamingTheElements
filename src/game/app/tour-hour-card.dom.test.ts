@@ -50,13 +50,14 @@ function stageCard(stage: number): HTMLElement {
 }
 
 describe('World Tour stage card hour', () => {
-  it.each([
-    [0, 'Dawn: the air hour (scenery only)', 'dawn'],
-    [6, 'Midnight: the water hour (scenery only)', 'midnight'],
-  ] as const)('stage %i shows %s with a data-hour and tint', (stage, hint, hour) => {
+  it.each([0, 6])('stage %i shows the hour its fight starts in, with a data-hour and tint', (stage) => {
+    const run = { ...startRun(TEAM, 5), stage };
+    const fight = tourFight(run);
+    const chip = luminanceChipAt(0, fight.seed, true);
+    const label = chip.label.split(':')[0] ?? '';
     const card = stageCard(stage);
-    expect(card.querySelector('[data-fact="hour"] .tourFactValue')?.textContent).toBe(hint);
-    expect(card.dataset['hour']).toBe(hour);
+    expect(card.querySelector('[data-fact="hour"] .tourFactValue')?.textContent).toBe(`${label}: the ${String(chip.favours)} hour`);
+    expect(card.dataset['hour']).toBe(label.toLowerCase().replace(' ', '-'));
     expect(card.style.getPropertyValue('--hourTint')).not.toBe('');
   });
 });
@@ -88,12 +89,10 @@ describe('World Tour stage card hour matches the fight when the day phase is on'
     expect(hours.size).toBeGreaterThan(2);
   });
 
-  it('off (given or by default): the stage hour, and the eclipse for the Void, as scenery', () => {
-    for (const flag of [false, undefined]) {
-      for (let seed = 0; seed < 3; seed++) {
-        expect(hourText(card(seed, 0, flag).el)).toBe('Dawn: the air hour (scenery only)');
-        expect(hourText(card(seed, 8, flag).el)).toBe("Eclipse: the Void's hour (scenery only)");
-      }
+  it('off: the stage hour, and the eclipse for the Void, as scenery', () => {
+    for (let seed = 0; seed < 3; seed++) {
+      expect(hourText(card(seed, 0, false).el)).toBe('Dawn: the air hour (scenery only)');
+      expect(hourText(card(seed, 8, false).el)).toBe("Eclipse: the Void's hour (scenery only)");
     }
   });
 });

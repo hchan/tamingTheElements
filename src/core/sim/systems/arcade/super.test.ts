@@ -71,7 +71,7 @@ describe('super start', () => {
   it('costs one bar, emits superStarted then a 16-tick super freeze, and the freeze holds exactly 16 ticks', () => {
     const world = duel('sindarosa', 'pax', 2500);
     const s = world.state;
-    const ev = step(world, SUPER);
+    const ev = step(world, SUPER).filter((e) => e.kind !== SimEventKind.luminancePhase); // the day-phase event is not the super's
     expect(ev.map((e) => e.kind)).toEqual([SimEventKind.meterLevel, SimEventKind.superStarted, SimEventKind.hitStop]);
     expect(of(ev, SimEventKind.meterLevel)[0]).toMatchObject({ team: 0, bars: 1 });
     expect(of(ev, SimEventKind.superStarted)[0]).toMatchObject({ caster: 0, superId: 1, sourceId: 0 });

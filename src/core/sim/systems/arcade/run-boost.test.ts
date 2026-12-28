@@ -86,7 +86,7 @@ describe('boosted run and stun break, switched off', () => {
     expect(f.stunned).toBeGreaterThan(50);
     expect(f.starts).toBeGreaterThan(10);
     // Recorded on 1f804e2e00, before either rule existed. A later sim change that moves it re-records it with its reason.
-    expect(f.digest).toBe(1869125733);
+    expect(f.digest).toBe(1261654060); // SIM_VERSION 186 (day-phase damage live), was 1869125733
   });
 });
 

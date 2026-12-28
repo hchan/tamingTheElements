@@ -15,6 +15,9 @@ import { ScriptedAI, scriptedProfileFor } from './index';
 // Ember Flutter pinned off: the pinned command-stream digest is the withSummons-off stream without the Ember Flutter (live since SIM_VERSION 156).
 vi.mock('../../data/arcade-traps', (orig) => orig<typeof import('../../data/arcade-traps')>().then((m) => ({ ...m, EMBER_FLUTTER_ENABLED: false })));
 
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('../../sim/systems/arcade/luminance', (orig) => orig<typeof import('../../sim/systems/arcade/luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
+
 /** Ember Moth AI use (dark, withSummons): the fire hero plants it like a trap, and never a second while its own one lives. */
 
 const TICKS = 3000;
