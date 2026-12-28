@@ -168,7 +168,7 @@ describe('run-match rule options', () => {
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
     expect(r.fun?.supers).toBe(5); // was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(833.8, 2); // was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(850.3, 2); // SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(5420); // was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(8403); // SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

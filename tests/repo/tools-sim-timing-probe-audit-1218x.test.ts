@@ -14,7 +14,7 @@ describe("super-timing exact values (audit 1218x)", () => {
   });
   it("rokcore on wispera at 100 px", () => {
     const r = superTiming("rokcore", "wispera", 100);
-    expect([r.first, r.hits, r.by20, r.by30, r.by60, r.total]).toEqual([23, 2, 0, 9.7, 13.1, 13.1]);
+    expect([r.first, r.hits, r.by20, r.by30, r.by60, r.total]).toEqual([23, 2, 0, 10.6, 14.4, 14.4]); // SIM_VERSION 186 (day-phase damage live), was 9.7, 13.1, 13.1
   });
 });
 

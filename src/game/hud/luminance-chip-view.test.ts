@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
-import { luminancePhaseIndexAt, type RenderView } from '@core/index';
+import { RoundPhase, luminancePhaseIndexAt, type RenderView } from '@core/index';
+import { HUD_AVOID_KEY, type HudRect } from './arcade-hud';
 import { BAND_KEY } from './banner-lanes';
 import { mountLuminanceChip, type ChipText } from './luminance-chip-view';
 
@@ -33,6 +34,8 @@ function fake() {
     const t = { text: '', shown: false, destroyed: 0, on };
     texts.push(t);
     return {
+      width: 250,
+      height: 24,
       setText: (s) => { t.text = s; },
       setVisible: (v) => { t.shown = v; },
       destroy: () => { t.destroyed++; },
@@ -50,18 +53,24 @@ const DAWN_SEED = seedStartingAt(0);
 
 const registry = new Map<string, unknown>();
 const hud = { registry } as unknown as Phaser.Scene;
-const clock = { tick: 1600, gameTick: 1400 };
-const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick }) } as unknown as RenderView;
+const clock: { tick: number; gameTick: number; phase: number } = { tick: 1600, gameTick: 1400, phase: RoundPhase.fight };
+const view = { get tick() { return clock.tick; }, arcade: () => ({ gameTick: clock.gameTick, phase: clock.phase }) } as unknown as RenderView;
 
 describe('mountLuminanceChip', () => {
-  it('draws nothing with the flag off, given or by default', () => {
-    for (const flag of [false, undefined]) {
-      const a = arenaFake();
-      const f = fake();
-      mountLuminanceChip(a.scene, hud, view, DAWN_SEED, flag, f.make);
-      expect(f.texts).toHaveLength(0);
-      expect(a.count()).toBe(0);
-    }
+  it('draws by default', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, undefined, f.make);
+    a.emit('postupdate');
+    expect(f.texts[0]).toMatchObject({ shown: true, text: 'Morning: Air favoured' });
+  });
+
+  it('draws nothing when turned off', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, false, f.make);
+    expect(f.texts).toHaveLength(0);
+    expect(a.count()).toBe(0);
   });
 
   it('reads the phase from the game clock, not the view tick, on the Hud scene', () => {
@@ -90,6 +99,39 @@ describe('mountLuminanceChip', () => {
     registry.set(BAND_KEY, false);
     a.emit('postupdate');
     expect(f.texts[0]?.shown).toBe(true);
+  });
+
+  it('waits out the round intro, whose name cards reach into its row', () => {
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
+    clock.phase = RoundPhase.intro;
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(false);
+    clock.phase = RoundPhase.fight;
+    a.emit('postupdate');
+    expect(f.texts[0]?.shown).toBe(true);
+  });
+
+  it('publishes its box for the combo counter to steer clear of, and takes it back while hidden and on shutdown', () => {
+    registry.clear();
+    const a = arenaFake();
+    const f = fake();
+    mountLuminanceChip(a.scene, hud, view, DAWN_SEED, true, f.make);
+    // Array.from turns holes into undefined: the counter walks every list, so there must be none.
+    const lists = (): (HudRect[] | undefined)[] => Array.from((registry.get(HUD_AVOID_KEY) ?? []) as HudRect[][]);
+    const published = (): HudRect[] => lists().flatMap((l) => l ?? []);
+    a.emit('postupdate');
+    expect(published()).toEqual([{ x: 290, y: 146, w: 250, h: 24 }]);
+    expect(lists().every(Array.isArray)).toBe(true);
+    clock.phase = RoundPhase.intro;
+    a.emit('postupdate');
+    expect(published()).toEqual([]);
+    clock.phase = RoundPhase.fight;
+    a.emit('postupdate');
+    expect(published()).toHaveLength(1);
+    a.emit('shutdown');
+    expect(published()).toEqual([]);
   });
 
   it.each(['shutdown', 'destroy'])('removes the text and its listeners on %s, and a restart mounts a fresh one', (end) => {

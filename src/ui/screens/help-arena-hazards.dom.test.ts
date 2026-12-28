@@ -12,11 +12,11 @@ describe('where players read about hazards and a turning arena', () => {
     for (const line of [...ARENA_HAZARD_INTRO, ...ARENA_HAZARDS, ...ARENA_HAZARD_SAFETY, ...ARENA_WEATHER_TURNS]) expect(text).toContain(line);
   });
 
-  it('the Guide weather section says a Weather turns the arena and the light badge is scenery', () => {
+  it('the Guide weather section says a Weather turns the arena and what the hour does to damage', () => {
     const root = document.createElement('div');
     guideContent().mount(root);
     const intro = root.querySelector('#guideWeatherHeading')?.parentElement?.querySelector('.guideIntro')?.textContent ?? '';
     expect(intro).toContain(ARENA_WEATHER_TURNS.join(' '));
-    expect(intro).toContain('The DAY and NIGHT badge is scenery: it changes no rule.');
+    expect(intro).toContain('The hour gives one element +10% damage, its opposite -5%.');
   });
 });

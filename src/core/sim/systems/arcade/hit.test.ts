@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   HEAVY_MIN_DAMAGE, HIT_STOP_TICKS, HitStopCause, HitStrength, KO_HIT_STOP_TICKS, MEDIUM_MIN_DAMAGE,
   PARRY_HIT_STOP_TICKS, hitStrengthFor,
@@ -21,6 +21,9 @@ import { step } from '../../step';
 import type { SimWorld } from '../../world';
 import { ABILITY_DEFS } from '../projectile';
 import { HIT_STRENGTH, hitStop } from './hit';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const FREEZE_UNTIL = ARCADE_WORLD_BASE + ArcadeW.freezeUntil;
 const FREEZE_KIND = ARCADE_WORLD_BASE + ArcadeW.freezeKind;

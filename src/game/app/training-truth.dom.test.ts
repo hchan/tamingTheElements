@@ -12,6 +12,8 @@ vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
 vi.mock('../audio/arcade-audio', () => ({ mountArcadeAudio: () => undefined }));
 vi.mock('../fx/hitbox-overlay', () => ({ mountHitboxOverlay: () => undefined }));
 vi.mock('./replay-ghost', () => ({ ghostAgent: () => ({ id: 'ghost', observe: () => 0, save: () => null, load: () => undefined }) }));
+// The drill's fight is scripted and about combos, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('../../core/sim/systems/arcade/luminance', (orig) => orig<Record<string, unknown>>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 afterEach(closeTraining);
 

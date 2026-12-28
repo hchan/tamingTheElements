@@ -118,6 +118,14 @@ SIM_VERSION 55 (AI only) lets the scripted AI see the hazard (`ArcadeView.hazard
 warning, after its level's reaction time; integer box maths only, no RNG. Classic hashes are unchanged; the Arcade goldens
 and baselines were re-recorded because the AI commands change.
 
+The day phase (`LUMINANCE_SIM_ON`, `src/core/sim/systems/arcade/luminance.ts`) adds no state. The phase is a pure function
+of the game tick (`now(s)`, so hit-stop and super freezes pause it) and the match seed: eight phases of
+`LUMINANCE_PHASE_TICKS` (750) each, the first one drawn from its own `luminance.start` sfc32 stream, so no `SimState.rng`
+word moves. A direct hit by an element hero is scaled in `arcadeHitAmount` by an integer per mille from
+`src/core/data/arcade-luminance.ts` (1100 for the favoured element, 950 for its opposite); a boost goes through the shared
+`capDamage` terrain cap. The `luminancePhase` event (93) is emitted on the first game tick of each phase, tick 0 included.
+Classic is untouched.
+
 ## State, snapshot and hash
 
 - State is structure-of-arrays typed arrays plus scalars in `SimState` (`src/core/sim/state.ts`): per-entity `Float64Array` and
@@ -318,3 +326,5 @@ SIM_VERSION 183 (Arcade only; Classic bit-identical): the partner assist goes li
 SIM_VERSION 184 (Arcade only; Classic bit-identical): Wispera's Mote Swarm goes live (`MINIONS_ENABLED` true, `data/arcade-minions.ts`; `ARCADE_AI_STRIKE_MINION_ON` true). Her trap press plants a trap-table entry of kind 6 (`TrapKind.minion`) in the existing seven `TrapF` ints; it steps by integers, moves 1 hp per touch from the foe to her and ends on time, on 10 damage (a Tidal Wave, the Ember Flutter burst and every trap but a Fire Bomb or Lava Crack blast pass over it) or on a foe's Cleanse. The AI attacks a foe swarm in reach. No new state, no RNG, no layout change. No golden fixture has Wispera in it, so all 17 changed only in the simVersion header; `trap-minion.test.ts` and `minion-foundation-dark.test.ts` cover the rule.
 
 SIM_VERSION 185 (Arcade only; Classic bit-identical): the computer opponent keeps fighting instead of standing still (`ARCADE_AI_BUFF_WALK_ON`, `ARCADE_AI_WALL_REACH_ON`, `ARCADE_AI_SNAG_ROOM_ON`, `ARCADE_AI_ROCK_ROOM_ON` true; rules in `agents/scripted-ai/arcade-stand-still.ts`). Only computer commands change: a buff-first hero walks to where its second ability lands, Hard strikes a cornered foe it can reach, the step before a Snag goes where there is room and no walk round a rock takes a side the hero does not fit. No new state, no RNG, no layout change. `arcade-stand-still.test.ts` shows each fault with the rule off and none with it on.
+
+SIM_VERSION 186 (Arcade only; Classic bit-identical): the light/dark cycle goes live (`LUMINANCE_SIM_ON` true, `systems/arcade/luminance.ts`; the rule is described above under "The day phase"). Direct hits by element heroes change with the phase of day, so Arcade fights, their goldens and both Arcade balance baselines change on purpose. No new state, no layout change; the only draw is the existing `luminance.start` stream. The older day and night swing (`LIGHT_CYCLE_ENABLED`, never released) is removed with no behaviour change.

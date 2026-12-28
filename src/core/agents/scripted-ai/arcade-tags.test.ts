@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { characterId } from '../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { Cmd } from '../../sim/commands';
@@ -16,6 +16,9 @@ import { ArcadeTactics } from './arcade';
 import { AI_HARD, AI_NORMAL, NO_PLAN, RUSHDOWN, TURTLE, ZONER } from './arcade-ai';
 import { ScriptedAI, scriptedProfileFor } from './index';
 import { SETUP, fighter, view, shotIn } from './arcade-test-kit';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('../../sim/systems/arcade/luminance', (orig) => orig<typeof import('../../sim/systems/arcade/luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 describe('the Arcade AI in a match (WP-arcade-ai-personalities)', () => {
   /** Defence events of a Hard scripted Pax with `style`, facing Sindarosa firing along its row for 1500 ticks. */
