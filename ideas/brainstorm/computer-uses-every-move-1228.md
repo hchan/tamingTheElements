@@ -26,6 +26,9 @@ Measure the computer on Easy, Normal and Hard, 1v1 and 2v2, for the 24 released 
 - `src/core/agents/scripted-ai/arcade-footsies-match.test.ts` (Hard stream hash)
 - `src/core/agents/scripted-ai/arcade-moth.test.ts`, `src/core/agents/scripted-ai/arcade-tags.test.ts`, `src/core/agents/scripted-ai/arcade-trap.test.ts` (pins moved by the five rules)
 - `src/core/version.ts`, `docs/DETERMINISM.md`, `docs/design/archon-magic.md`, `docs/REPO-MAP.md`, `tests/fixtures/replays/` (SIM_VERSION 189)
+- `src/core/sim/arcade-numbers.ts`, `src/core/sim/arcade-numbers.test.ts`, `src/core/sim/arcade-numbers-team-life.test.ts` (Ouroth and Morblass)
+- `src/game/app/result-damage-real-fight.dom.test.ts`, `tests/repo/fun-metrics.test.ts` (pins moved)
+- `tests/fixtures/balance/arcade-baseline.json`, `tests/fixtures/balance/arcade-2v2-baseline.json`, `docs/BALANCE.md`
 
 ## Progress
 
