@@ -138,11 +138,11 @@ describe('resume', () => {
     expect(saved(r)).toEqual(mid);
   });
 
-  it('New tour clears the saved run and shows the picker', () => {
+  it('New tour shows the picker and keeps the saved run until a team is started', () => {
     const r = mount(mid);
     $('tourNew').click();
-    expect(r.storage.data.has(TOUR_KEY)).toBe(false);
     expect(r.host.querySelector('#tourPick')).not.toBeNull();
+    expect(saved(r)).toEqual(mid);
   });
 
   it('finished runs are not offered for resume', () => {
