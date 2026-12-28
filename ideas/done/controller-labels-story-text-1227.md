@@ -36,6 +36,16 @@ Fix what the gamepad-only session left (see `ideas/done/controller-whole-game-12
 - `docs/legacy/KNOWN-BUGS.md`
 - `docs/qa/pad-bar-labels-1227.png`
 - `docs/qa/story-plate-1227.png`
+- `src/game/app/first-run-hint.ts`
+- `src/game/app/game-handle.ts`
+- `src/game/app/pad-hints.ts`
+- `src/game/app/tour-cards.ts`
+- `src/game/cinematics/pad.ts`
+- `src/game/app/game-handle-focus.dom.test.ts`
+- `src/game/app/game-handle.test.ts`
+- `src/game/app/pad-first-run.dom.test.ts`
+- `ideas/done/controller-whole-game-1227.md`
+- `ideas/done/long-session-health-1227.md`
 
 ## Outcome
 
