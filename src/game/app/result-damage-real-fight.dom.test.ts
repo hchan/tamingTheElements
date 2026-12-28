@@ -16,7 +16,7 @@ import { arcadeBot, arcadeSetup } from './arcade-setup';
 
 const c = characterId;
 /** The share of the real loss the silent sources (no damage event) may leave out. */
-const SILENT_SHARE = 0.03;
+const SILENT_SHARE = 0.05; // was 0.03: trap drips raise no damage event, and the overkill fight has more of them since SIM_VERSION 189 (328 shown of 343 lost)
 
 /** Plays `pick` to the end; the card's lines and the health each team really lost. */
 function play(pick: ArcadePick, seed: number): { lines: readonly string[]; lost: readonly [number, number] } {
