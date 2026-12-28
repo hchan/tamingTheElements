@@ -1,7 +1,7 @@
 import { abilitySlugAt, ALL_ABILITIES, ARCADE_SNAG_SLOT, getCharacter, SNAG_ABILITY, type CharacterId } from '@core/index';
 import { lessonsFor } from '@ui/screens/ability-lessons';
+import { heroProfile } from '@ui/screens/hero-info';
 import { actionKeyOrUnbound, DEFAULT_BINDINGS, type Bindings } from '../platform/input/bindings';
-import { cap } from '../platform/text';
 import { ARCADE_RACES } from './arcade-pick';
 import type { TutorialEvent, TutorialProgress, TutorialScene, TutorialSceneKey, TutorialStep } from './tutorial-steps';
 
@@ -23,13 +23,8 @@ const elementOf = (hero: CharacterId): TutorialSceneKey => {
   return e === 'void' ? 'fire' : e;
 };
 
-const lessonName = (hero: CharacterId, box: number): string =>
-  ARCADE_SNAG_SLOT[hero] === box
-    ? 'Snag'
-    : (getCharacter(hero).abilities[box] ?? '')
-        .split('-')
-        .map(cap)
-        .join(' ');
+/** The box's name as the hero panel shows it (Snag on the rope's box). */
+const lessonName = (hero: CharacterId, box: number): string => heroProfile(hero).abilities[box]?.name ?? '';
 
 /** True for a box holding a heal or a boost: cast on oneself, so no hit ever comes. The Snag rope replaces the box's own ability and does hit. */
 function selfCast(hero: CharacterId, box: number): boolean {

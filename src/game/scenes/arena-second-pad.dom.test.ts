@@ -18,7 +18,7 @@ describe('Arena frame in a local two-player fight', () => {
     const second = { pollPad: vi.fn() };
     const arena = new Arena();
     Object.assign(arena, {
-      driver: { frame: () => 0, isPaused: true },
+      driver: { frame: () => 0, isPaused: true, isPausedFor: () => true },
       view: { tick: 100, arcade: () => undefined, forEachCharacter: nothing, forEachProjectile: nothing, heroElement: () => 'fire', actionBar: () => undefined },
       pool,
       projPool: pool,

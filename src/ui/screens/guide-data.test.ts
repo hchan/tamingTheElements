@@ -249,7 +249,7 @@ describe('Trap card signature rows', () => {
     const v = trapOf()?.variants ?? [];
     expect(v.slice(0, 4)).toEqual(trapVariants());
     expect(v.slice(4).map((x) => [x.heroId, x.name])).toEqual([['pax', 'Grave Tusks'], ['curomo', 'Brine Leech'], ['sindarosa', 'Ashen Maw'], ['lavax', 'Lava Crack'], ['ishimi', 'Bloat Slime'], ['morblass', 'Rime Urchin'], ['echo', 'Resonance Chime'], ['cyclonius', 'Dust Devil'], ['fiara', 'Ember Flutter'], ['rokcore', 'Stone Shell'], ['treenoc', 'Gnarlroot'], ['wispera', 'Mote Swarm']]);
-    expect(v[12]?.effect).toMatch(/water puts it out/);
+    expect(v[12]?.effect).toMatch(/a Water hero's shot puts it out/);
     expect(v[12]?.effect).not.toMatch(/Classic|Arcade|ruleset|Capture/);
   });
 
