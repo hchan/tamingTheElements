@@ -3,6 +3,7 @@ import type { UiFlags } from '../platform/flags';
 import { recordSurvivalWins, survivalBest } from '../platform/survival-best';
 import { arcadeRacesFor, type ArcadePick } from './arcade-pick';
 import type { ArcadeResult } from './arcade-setup';
+import { reasonFirst } from './gave-up-note';
 import { survivalAdvance, survivalAiLevel, survivalBestNote, survivalFoes, survivalShareLine, type SurvivalRun } from './survival-run';
 
 /** What the Survival helpers need from the route's deps (a structural subset of `ArcadeVersusDeps`). */
@@ -58,6 +59,6 @@ export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResu
   if (!run.over) return { next: { ...ctx, run, prevBest }, line: '' };
   const stored = survivalBest(deps.survivalStore); // another tab may have stored a longer streak during the run
   // Blocked or full storage: the streak is gone with the page, so no record is claimed.
-  const note = run.wins > stored ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, stored > run.wins ? stored : prevBest);
+  const note = reasonFirst(r, run.wins > stored ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, stored > run.wins ? stored : prevBest));
   return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }

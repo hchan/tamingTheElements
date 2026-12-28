@@ -27,7 +27,7 @@ import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
-import { gaveUpFirst, showGaveUp, showGaveUpLastRound } from './gave-up-note';
+import { reasonFirst, showGaveUpLastRound, showReason } from './gave-up-note';
 import { todayUtc } from './daily-pick';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
 import { browserTourStorage, type TourStorage } from './tour-store';
@@ -233,7 +233,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const move = climb(res.outcome);
-            this.showChallenges(lead, back, climbShareLine(season, move.to), gaveUpFirst(res.gaveUp, ladderNote(res.outcome === 'win', move)));
+            this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move)));
           },
         });
         const host = el('div');
@@ -279,7 +279,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const { result, line } = save(res.outcome);
-            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore, this.today(), result)));
+            this.showChallenges(lead, back, line, reasonFirst(res, dailyResultNote(date, line, this.deps.dailyStore, this.today(), result)));
           },
         });
         const host = el('div');
@@ -422,7 +422,7 @@ class TourController {
       onResult: (res) => {
         if (this.epoch !== mine) return;
         this.afterFight(r, res.outcome === 'win');
-        if (res.gaveUp) showGaveUp(this.view);
+        showReason(this.view, res);
       },
     });
     const host = el('div');
