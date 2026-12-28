@@ -45,6 +45,7 @@ Fix what the gamepad-only session left (see `ideas/done/controller-whole-game-12
 - `src/game/app/game-handle.test.ts`
 - `src/game/app/pad-first-run.dom.test.ts`
 - `docs/PARITY.md`
+- `tests/repo/e2e-server.test.ts`
 - `ideas/done/controller-whole-game-1227.md`
 - `ideas/done/long-session-health-1227.md`
 
