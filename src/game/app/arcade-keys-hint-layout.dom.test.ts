@@ -158,3 +158,52 @@ describe('first-fight card stays off the action bars', () => {
     expect(css).toMatch(/@container game \(max-width: 520px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*padding-block: 0\.15em;\s*line-height: 1\.2;/);
   });
 });
+
+// tips-card-small-windows-1228: pictures at 800x1000, 1000x500 and 900x450 showed the card over the fighters.
+describe('first-fight card in small desktop windows', () => {
+  /** The height the tallest (two-player) card needs under the picture, measured on the PC: compact up to a 700px box, full above. */
+  const cardNeeds = (w: number): number => (w <= 700 ? 165 : 200);
+
+  /** The tall-window rule: whether a #game box matches its container condition, and the `top` it gives the card. */
+  async function tallRule(): Promise<{ matches: (w: number, h: number) => boolean; top: (w: number, h: number) => number }> {
+    const css = (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+    const rule = /@container game \(\(max-aspect-ratio: (\d+)\/(\d+)\) and \(min-height: (\d+)px\)\) or \(\(max-aspect-ratio: (\d+)\/(\d+)\) and \(min-height: (\d+)px\)\) \{\s*\.firstRunHint:not\(\.firstRunWait\),\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{([^}]*)\}/.exec(css);
+    expect(rule, 'the tall-window rule of the card').not.toBeNull();
+    const n = (i: number): number => Number(rule?.[i]);
+    const body = rule?.[7] ?? '';
+    expect(body).toMatch(/bottom: auto;/);
+    const base = css.slice(css.indexOf('\n.firstRunHint {')).split('}')[0] ?? '';
+    const vars = Object.fromEntries([...base.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', m[2] ?? '']));
+    const top = /\stop: ([^;]+);/.exec(body)?.[1] ?? '';
+    return {
+      matches: (w, h) => (w / h <= n(1) / n(2) && h >= n(3)) || (w / h <= n(4) / n(5) && h >= n(6)),
+      top: (w, h) => cssPx(top, w, h, vars),
+    };
+  }
+
+  it('stands in the empty band under the arena in a tall window, clear of the picture and on screen', async () => {
+    const rule = await tallRule();
+    const more = ([[900, 1100], [960, 950]] as const).map(([w, h]) => ({ name: `${String(w)}x${String(h)}`, w, h, picture: (w * 9) / 16, foot: (h - (w * 9) / 16) / 2 }));
+    for (const b of [...boxes.filter((x) => x.name.startsWith('800x1000 ')), ...more]) {
+      expect(rule.matches(b.w, b.h), b.name).toBe(true);
+      const top = rule.top(b.w, b.h);
+      expect(top, b.name).toBeGreaterThanOrEqual(b.foot + b.picture);
+      expect(top + cardNeeds(b.w), b.name).toBeLessThanOrEqual(b.h);
+    }
+  });
+
+  it('stays in the picture where there is no room under it', async () => {
+    const rule = await tallRule();
+    for (const [w, h] of [[1280, 720], [1920, 1080], [900, 700], [1000, 500], [900, 450], [2200, 800], [1200, 1000]] as const) {
+      expect(rule.matches(w, h), `${String(w)}x${String(h)}`).toBe(false);
+    }
+  });
+
+  it('keeps its place just above the action bar in a window 500px tall or less, and takes one row where it fits', async () => {
+    const css = (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+    const short = [...css.matchAll(/@media \(max-height: 500px\) \{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)].map((m) => m[1] ?? '').filter((b) => b.includes('.firstRunHint'));
+    expect(short.length).toBeGreaterThan(0);
+    for (const b of short) expect(b, 'no own height for the card').not.toMatch(/\sbottom:/);
+    expect(short.join('')).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*grid-template-columns: auto 1fr auto;/);
+  });
+});

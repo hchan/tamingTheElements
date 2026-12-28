@@ -18,9 +18,10 @@ const MEASURE = `(() => {
     font: card && getComputedStyle(card).fontSize, fighters: window.__TTE__.arena.characters().map((c) => [c.team, Math.round(c.x), Math.round(c.y)]) });
 })()`;
 
-async function run(page: Page, name: string, two: boolean): Promise<void> {
+async function run(page: Page, name: string, two: boolean, smallest = false): Promise<void> {
   await page.addInitScript(`(() => { const real = window.setTimeout.bind(window); window.setTimeout = (fn, ms, ...a) => real(fn, ms === 2500 || ms === 8000 ? 600000 : ms, ...a); })()`);
   await page.goto(`${START}&ff=arcade#arcade`);
+  if (smallest) await page.addStyleTag({ content: '#game { --canvas-fraction: 0.625 !important; }' });
   if (two) await page.getByLabel('Who plays').selectOption('local');
   await page.getByRole('button', { name: /^Fight/ }).click();
   await waitForArena(page, { timeout: 90_000 });
@@ -41,6 +42,21 @@ for (const [width, height] of [[800, 1000], [1000, 500], [900, 450], [1280, 720]
         test.setTimeout(240_000);
         const errors = collectErrors(page);
         await run(page, `${size}-${two ? '2p' : '1p'}`, two);
+        expect(errors).toEqual([]);
+      });
+    }
+  });
+}
+
+for (const [width, height, smallest] of [[960, 950, false], [800, 1000, true], [900, 450, true]] as const) {
+  const size = `${String(width)}x${String(height)}${smallest ? '-smallest' : ''}`;
+  test.describe(size, () => {
+    test.use({ viewport: { width, height } });
+    for (const two of [false, true]) {
+      test(`tips card ${two ? 'two players' : 'one player'} ${size}`, async ({ page }) => {
+        test.setTimeout(240_000);
+        const errors = collectErrors(page);
+        await run(page, `${size}-${two ? '2p' : '1p'}`, two, smallest);
         expect(errors).toEqual([]);
       });
     }
