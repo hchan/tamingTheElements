@@ -1,5 +1,7 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { type WebSocket as ServerSocket, WebSocketServer } from 'ws';
 import { RelayCore, type RelayCtx } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { collectErrors } from './parity/helpers';
@@ -23,21 +25,35 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   for (const c of opened.splice(0)) await c.close();
   server?.stop();
+  wss?.close();
 });
+let wss: WebSocketServer | undefined;
 
 test('freeze, reload and Leave during an online fight', async ({ browser }) => {
   test.setTimeout(420_000);
   mkdirSync(SHOTS, { recursive: true });
   const held = new Map<string, (() => void)[]>();
-  const conns = new Map<string, { name: string; send: (text: string) => void; close: (code: number) => void }>();
+  // A real socket on loopback: Playwright's mocked one drops what a page sends while it unloads.
+  const conns = new Map<string, { name: string; ws: ServerSocket }>();
   const pass = (name: string, fn: () => void): void => { const q = held.get(name); if (q) q.push(fn); else fn(); };
   const ctx: RelayCtx = { now: () => Date.now(), randomInt: (n) => Math.floor(Math.random() * n) };
   const core = new RelayCore(new InMemoryStore(() => Date.now()), {
-    send: (id, text) => { const c = conns.get(id); if (c) pass(c.name, () => { c.send(text); }); },
-    close: (id, code) => { conns.get(id)?.close(code); },
+    send: (id, text) => { const c = conns.get(id); if (c) pass(c.name, () => { if (c.ws.readyState === 1) c.ws.send(text); }); },
+    close: (id, code) => { conns.get(id)?.ws.close(code); },
   }, {});
+  const sockets = new WebSocketServer({ port: 0, host: '127.0.0.1' });
+  wss = sockets;
+  await new Promise<void>((resolve) => { sockets.once('listening', () => { resolve(); }); });
+  const port = (sockets.address() as AddressInfo).port;
   const errors: string[][] = [];
   let next = 0;
+  sockets.on('connection', (ws, req) => {
+    const name = req.url?.includes('ticket=t-b') === true ? 'b' : 'a';
+    const id = `${name}${String(next++)}`;
+    conns.set(id, { name, ws });
+    ws.on('message', (data: Buffer) => { pass(name, () => { void core.handle(id, data.toString('utf8'), ctx); }); });
+    ws.on('close', () => { conns.delete(id); void core.handleClose(id, ctx); });
+  });
   const open = async (name: string): Promise<Page> => {
     const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
     opened.push(context);
@@ -52,12 +68,12 @@ test('freeze, reload and Leave during an online fight', async ({ browser }) => {
       if (body === undefined) return route.fulfill({ status: 404, headers: cors });
       return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(body) });
     });
-    await page.routeWebSocket(/^wss:\/\/relay\.example\.invalid/, (ws) => {
-      const id = `${name}${String(next++)}`;
-      conns.set(id, { name, send: (t) => { ws.send(t); }, close: (code) => { void ws.close({ code }); } });
-      ws.onMessage((m) => { if (typeof m === 'string') pass(name, () => { void core.handle(id, m, ctx); }); });
-      ws.onClose(() => { conns.delete(id); void core.handleClose(id, ctx); });
-    });
+    await page.addInitScript(`{
+      const Real = window.WebSocket;
+      window.WebSocket = class extends Real {
+        constructor(url, protocols) { super(String(url).replace('wss://relay.example.invalid', 'ws://127.0.0.1:${String(port)}'), protocols); }
+      };
+    }`);
     await page.goto(`${server?.origin ?? ''}/?matchticks=4000&stallticks=1500&ff=netbot#online`);
     await expect(page.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
     return page;
@@ -88,23 +104,25 @@ test('freeze, reload and Leave during an online fight', async ({ browser }) => {
   await expect.poll(() => tick(a), { timeout: 30_000 }).toBeGreaterThan(resumed + 40);
   await a.screenshot({ path: `${SHOTS}/2-after-freeze-a.png` });
 
-  // 2. The second player reloads the page mid-fight.
-  await b.reload();
-  await expect(status(a)).toHaveText('The match ended: a player left.', { timeout: 30_000 });
-  await a.screenshot({ path: `${SHOTS}/3-reload-stayer-a.png` });
-  await expect(b.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
-  await b.screenshot({ path: `${SHOTS}/4-reload-reloader-b.png` });
-
-  // 3. A second match, and the first player presses Leave.
-  await a.locator('#quickAgain').click();
-  await expect(status(a)).toContainText('Looking for an opponent', { timeout: 20_000 });
-  await b.locator('#quickFind').click();
-  await ready();
+  // 2. The first player presses Leave.
   await a.locator('#quickMenu').click();
   await a.locator('#quickLeave').click();
   await expect(status(b)).toHaveText('The match ended: a player left.', { timeout: 30_000 });
   await b.screenshot({ path: `${SHOTS}/5-leave-stayer-b.png` });
   await expect(b.locator('#quickAgain')).toBeVisible();
   await expect(b.locator('#quickBack')).toBeVisible();
+
+  // 3. A second match, and the second player reloads the page mid-fight.
+  await a.evaluate(`window.location.hash = 'online'`);
+  await a.locator('#quickFind').click();
+  await expect(status(a)).toContainText('Looking for an opponent', { timeout: 20_000 });
+  await b.reload();
+  await b.locator('#quickFind').click();
+  await ready();
+  await b.reload();
+  await expect(status(a)).toHaveText('The match ended: a player left.', { timeout: 30_000 });
+  await a.screenshot({ path: `${SHOTS}/3-reload-stayer-a.png` });
+  await expect(b.locator('#quickFind')).toBeVisible({ timeout: 30_000 });
+  await b.screenshot({ path: `${SHOTS}/4-reload-reloader-b.png` });
   expect(errors.flat()).toEqual([]);
 });
