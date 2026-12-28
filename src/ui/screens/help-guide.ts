@@ -15,7 +15,7 @@ const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
 /** The Run lesson while flag experimentalRunBoost is on (sim: systems/arcade/run-move.ts). */
 const RUN_BOOST_TEXT = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. Press a direction to stop.';
 /** Added after Run while flag experimentalRunStunBreak is on (sim: systems/arcade/run.ts). */
-const BREAK_FREE: HelpLesson = { title: 'Break free', text: 'Stunned? Press Run to break free. Not after a Super or while rooted.' };
+const BREAK_FREE: HelpLesson = { title: 'Break free', text: 'Stunned? Press Run, if it is ready, to break free. Not after a Super or while rooted.' };
 
 /** The Run change's two switches: each controls only its own words. */
 type RunFlags = Pick<SimFlags, 'experimentalRunBoost' | 'experimentalRunStunBreak'>;

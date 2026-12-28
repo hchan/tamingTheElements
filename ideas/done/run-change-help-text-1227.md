@@ -30,5 +30,5 @@ before. Each flag shows only its own words. `src/ui/screens/help-run-lessons.tes
 on, and the words appearing when the defaults are switched on. No picture was taken.
 
 The words appear only if the change is switched on in `DEFAULT_SIM_FLAGS`; a match setup that sets the flags itself would
-leave Help unchanged. "Press Run to break free" does not say that Run must be ready: a press during its cooldown does
-nothing, and so does one made while guarding, held by crowd control or in the hero's own recovery.
+leave Help unchanged. The Break free words say that Run must be ready. They do not say that a press also does
+nothing while guarding, held by crowd control or in the hero's own recovery.

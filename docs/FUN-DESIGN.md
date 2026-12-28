@@ -1788,8 +1788,8 @@ Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nigh
 
 ### 2.29 Run Away / Run Towards (Tab)
 
-`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is reserved for the Run key. This round only widens the command, the press buffer (`Press` bits move so
-`pressUsed` bit 10 is Run's) and adds `ArcadeT.dirRise`; there is no Run behaviour yet and no key is bound. Classic goldens change only in the header.
+`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is the Run key, live on Tab: ranged heroes Run Away, melee heroes Run Towards, and a direction press stops the run
+(`src/core/sim/systems/arcade/run.ts`). `pressUsed` bit 10 is Run's, and `ArcadeT.dirRise` records the direction press.
 Plan: `ideas/done/run-away-run-towards.md`.
 
 SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6) ticks (`invulnUntil`, never shortening a longer tag or KO window); projectiles pass and melee, charge, traps and hazards do not touch it. Run Towards gets nothing.
