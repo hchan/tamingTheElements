@@ -6,6 +6,8 @@ import { waitForArena } from './support/wait';
 // The sim is manually stepped (?manual=1); lessons are advanced with the same `tte:sim-event` the real fight emits.
 const PAST_BANNER = 'window.__TTE__.arena.step(160)';
 const BANNED = /classic|arcade|ruleset|capture/i;
+/** One lesson's own limit. On a loaded PC a single step took 4 to 8 s, so 20 s was over after three tries (28 December, the lesson had moved on 2 s later). */
+const LESSON_MS = 60_000;
 
 async function open(page: Page): Promise<void> {
   await page.goto(`${START}#tutorial`);
@@ -41,19 +43,20 @@ async function toLesson8(page: Page, title: Locator): Promise<void> {
   // Guard: the lesson watches the real Guard slot light up (held key), so hold the guard key in the live sim.
   await page.keyboard.down('KeyQ');
   await page.evaluate('window.__TTE__.arena.stepLive(30)');
-  await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: 20_000, message: 'holding Guard moves the lesson on' }).toBe(true);
+  await expect.poll(async () => (await title.innerText()).includes('Lesson 8'), { timeout: LESSON_MS, message: 'holding Guard moves the lesson on' }).toBe(true);
   await page.keyboard.up('KeyQ');
 }
 
 /** Lessons 9 and 10: a patch alone is not enough, the player has to walk. The key goes down anew on each try: each lesson restarts the fight, and a new fight has not seen an earlier press. */
 async function walkOnPatch(page: Page, title: Locator, stage: number, after: string): Promise<void> {
+  await waitForArena(page); // the fight restarts for each patch lesson: keys pressed before the new one is up do nothing
   await expect.poll(async () => {
     await page.keyboard.down('ArrowRight');
     await sim(page, { kind: 'patch', stage });
     await page.evaluate('window.__TTE__.arena?.stepLive(5)');
     await page.keyboard.up('ArrowRight');
     return title.innerText();
-  }, { timeout: 20_000, message: `walking on the patch moves on to ${after}` }).toContain(after);
+  }, { timeout: LESSON_MS, message: `walking on the patch moves on to ${after}` }).toContain(after);
 }
 
 // One walk of lessons 1-11 (was two tests, each with its own arena boot; the 60 s timeout it was split for was at 4 workers: test.slow() covers that).
