@@ -111,7 +111,7 @@ describe('Run cues over a stepped match', () => {
   });
 
   it('draws nothing at all with both flags off', () => {
-    const r = brawl({});
+    const r = brawl({ experimentalRunBoost: false, experimentalRunStunBreak: false });
     expect(r.runs).toBeGreaterThan(0);
     expect(r).toMatchObject({ broke: 0, drawn: 0 });
   });

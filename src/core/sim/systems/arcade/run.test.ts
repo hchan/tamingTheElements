@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
+import { RUN_BOOST_COOLDOWN_TICKS, RUN_BOOST_TICKS, RUN_BREAK_HOLD_TICKS, RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -45,6 +45,8 @@ function idle(world: SimWorld, n: number): SimEvent[] {
 
 describe('run numbers', () => {
   it('has the design numbers and Cmd.run is bit 16', () => {
+    expect([RUN_BOOST_TICKS / 50, RUN_BOOST_COOLDOWN_TICKS / 50]).toEqual([3, 5]);
+    // The unboosted numbers still play with experimentalRunBoost off (an older replay).
     expect([RUN_TICKS / 50, RUN_COOLDOWN_TICKS / 50]).toEqual([5, 7]);
     expect(Cmd.run).toBe(1 << 16);
   });
@@ -66,8 +68,8 @@ describe('run start', () => {
     const world = duel('fiara');
     const g = now(world.state);
     step(world, [R, 0]);
-    expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(g + RUN_TICKS);
-    expect(world.state.arcade[E(0, ArcadeE.runReadyAt)]).toBe(g + RUN_TICKS + RUN_COOLDOWN_TICKS);
+    expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(g + RUN_BOOST_TICKS);
+    expect(world.state.arcade[E(0, ArcadeE.runReadyAt)]).toBe(g + RUN_BOOST_TICKS + RUN_BOOST_COOLDOWN_TICKS);
   });
 
   it('refuses without a foe and keeps the press buffered', () => {
@@ -77,11 +79,12 @@ describe('run start', () => {
     expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(0);
   });
 
-  it('a press buffered while stunned never starts once the buffer expires', () => {
+  it('a press while stunned with Run not ready never starts once the buffer expires', () => {
     const world = duel('fiara');
     world.state.arcade[E(0, ArcadeE.stunUntil)] = now(world.state) + 30;
-    step(world, [R, 0]);
-    expect(idle(world, 40).filter((e) => e.kind === SimEventKind.runStarted)).toHaveLength(0);
+    world.state.arcade[E(0, ArcadeE.runReadyAt)] = now(world.state) + 30;
+    const evs = [...step(world, [R, 0]), ...idle(world, 40)];
+    expect(ofKind(evs, SimEventKind.runStarted)).toHaveLength(0);
   });
 
   it('a press buffered during a short block-stun starts when it ends', () => {
@@ -109,14 +112,17 @@ describe('run start', () => {
 });
 
 describe('run end', () => {
-  it('a second press stops it (broken) and the cooldown counts from there', () => {
+  it('a second press stops it (broken) after the first ticks, and the cooldown counts from there', () => {
     const world = duel('fiara');
     step(world, [R, 0]);
     idle(world, 5);
+    // Mashing Run to break a stun must not stop the run it just started.
+    expect(ofKind(step(world, [R, 0]), SimEventKind.runEnded)).toHaveLength(0);
+    idle(world, RUN_BREAK_HOLD_TICKS - 7);
     const g = now(world.state);
     const evs = step(world, [R, 0]);
     expect(ofKind(evs, SimEventKind.runEnded)).toMatchObject([{ reason: RunEnd.broken }]);
-    expect(world.state.arcade[E(0, ArcadeE.runReadyAt)]).toBe(g + RUN_COOLDOWN_TICKS);
+    expect(world.state.arcade[E(0, ArcadeE.runReadyAt)]).toBe(g + RUN_BOOST_COOLDOWN_TICKS);
     expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(0);
   });
 
@@ -128,7 +134,7 @@ describe('run end', () => {
     expect(ofKind(evs, SimEventKind.runEnded)).toMatchObject([{ reason: RunEnd.broken }]);
   });
 
-  it('lasts exactly 250 moving ticks, then expires with the cooldown from the end', () => {
+  it('lasts exactly 150 moving ticks, then expires with the cooldown from the end', () => {
     const world = duel('pax', 1500);
     const s = world.state;
     s.x[0] = world.arena.x + 10;
@@ -140,25 +146,26 @@ describe('run end', () => {
     const evs0 = step(world, [R, 0]);
     if (s.x[0] !== prev) moved++;
     ended = ended.concat(ofKind(evs0, SimEventKind.runEnded));
-    for (let t = 1; t < RUN_TICKS + 5; t++) {
+    for (let t = 1; t < RUN_BOOST_TICKS + 5; t++) {
       prev = s.x[0];
       const evs = step(world, IDLE);
       if (s.x[0] !== prev) moved++;
       ended = ended.concat(ofKind(evs, SimEventKind.runEnded));
     }
     expect(ended).toMatchObject([{ reason: RunEnd.expired }]);
-    // walk inertia (FUN-DESIGN 2.3a) lets the hero coast a couple of ticks after the 250 steered ones
-    expect(moved).toBeGreaterThanOrEqual(RUN_TICKS);
-    expect(moved).toBeLessThanOrEqual(RUN_TICKS + 3);
+    // walk inertia (FUN-DESIGN 2.3a) lets the hero coast a couple of ticks after the 150 steered ones
+    expect(moved).toBeGreaterThanOrEqual(RUN_BOOST_TICKS);
+    expect(moved).toBeLessThanOrEqual(RUN_BOOST_TICKS + 3);
     const readyAt = s.arcade[E(0, ArcadeE.runReadyAt)] ?? 0;
-    expect(readyAt).toBe(600);
-    expect(readyAt - now(s)).toBeLessThanOrEqual(RUN_COOLDOWN_TICKS);
+    expect(readyAt).toBe(400);
+    expect(readyAt - now(s)).toBeLessThanOrEqual(RUN_BOOST_COOLDOWN_TICKS);
   });
 
   it('refuses to restart before the cooldown ends', () => {
     const world = duel('fiara');
     step(world, [R, 0]);
-    step(world, [R, 0]);
+    idle(world, RUN_BREAK_HOLD_TICKS);
+    expect(ofKind(step(world, [R, 0]), SimEventKind.runEnded)).toHaveLength(1);
     idle(world, 20);
     expect(ofKind(step(world, [R, 0]), SimEventKind.runStarted)).toHaveLength(0);
   });
@@ -282,9 +289,9 @@ describe('run view and cheats', () => {
     expect(ar?.running(0)).toBe(false);
     step(world, [R, 0]);
     expect(ar?.running(0)).toBe(true);
-    expect(ar?.runIn(0)).toBe(RUN_TICKS + RUN_COOLDOWN_TICKS - 1);
+    expect(ar?.runIn(0)).toBe(RUN_BOOST_TICKS + RUN_BOOST_COOLDOWN_TICKS - 1);
     const bar = view.actionBar(0);
-    expect(bar?.run).toMatchObject({ away: true, cooldownTicks: RUN_COOLDOWN_TICKS });
+    expect(bar?.run).toMatchObject({ away: true, cooldownTicks: RUN_BOOST_COOLDOWN_TICKS, activeTicks: RUN_BOOST_TICKS });
     expect(bar?.run?.activeUntil).toBe(world.state.arcade[E(0, ArcadeE.runUntil)]);
     expect(bar?.run?.readyTick).toBe(world.state.arcade[E(0, ArcadeE.runReadyAt)]);
   });

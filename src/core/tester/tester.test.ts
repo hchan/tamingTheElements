@@ -41,8 +41,8 @@ describe('testerCapture sim flag', () => {
   it('is off by default and encodes after the existing flags (their bits do not move)', () => {
     expect(hasTesterFlags(DEFAULT_SIM_FLAGS)).toBe(false);
     const on = { ...DEFAULT_SIM_FLAGS, testerCapture: true };
-    expect(encodeFlags(on)).toBe('testerCapture');
-    expect(decodeFlags('testerCapture')).toEqual(on);
+    expect(encodeFlags(on)).toBe('experimentalRunBoost,experimentalRunStunBreak,testerCapture');
+    expect(decodeFlags(encodeFlags(on))).toEqual(on);
     expect(() => {
       assertNoTesterFlags(on);
     }).toThrow(/tester-mode/);

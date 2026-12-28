@@ -324,7 +324,7 @@ describe('Arcade snapshot and replay', () => {
   it('an Arcade bot replay records the flag, validates and re-simulates identically', () => {
     const a = recordBotMatch(ARCADE, 600);
     const b = recordBotMatch(ARCADE, 600);
-    expect(a.header.flags).toBe('rulesetArcade');
+    expect(a.header.flags).toBe('experimentalRunBoost,experimentalRunStunBreak,rulesetArcade');
     expect(b).toEqual(a);
     expect(validateReplay(JSON.parse(JSON.stringify(a))).ok).toBe(true);
     expect(playReplay(a)).toEqual({ ok: true, finalHash: a.finalHash });

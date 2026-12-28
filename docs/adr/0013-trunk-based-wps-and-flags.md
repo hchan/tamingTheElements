@@ -8,7 +8,7 @@ Work is split into many small work packages that must merge without breaking mai
 
 ## Decision
 
-Short-lived branches merge to main (see docs/BRANCHING.md). Unfinished features sit behind typed flags that default to off. Flags that affect the sim are recorded in the replay header.
+Short-lived branches merge to main (see docs/BRANCHING.md). Unfinished features sit behind typed flags that default to off; a finished feature may turn its flag on by default (the two Run switches). Flags that affect the sim are recorded in the replay header.
 
 ## Consequences
 
