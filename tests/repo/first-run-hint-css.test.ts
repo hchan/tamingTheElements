@@ -15,9 +15,12 @@ describe('first-run card CSS', () => {
     expect(fg).toBe('#f6efe2');
     expect(ratio(bg ?? '#000000', fg ?? '#000000')).toBeGreaterThanOrEqual(7);
   });
-  it('is at least 16px at base and in the 720p strip', () => {
+  it('is at least 16px at base and in the strip', () => {
     expect(/font-size:\s*clamp\(16px/.test(block)).toBe(true);
-    const mq = css.slice(css.indexOf('@media (min-height: 501px) and (max-height: 800px)'));
-    expect(/font-size:\s*16px/.test(mq.slice(0, mq.indexOf('@media (max-height: 500px)')))).toBe(true);
+    // The strip sets no size of its own: it keeps the base clamp (16px at 720p, 21px at 1440p).
+    const start = css.indexOf('@media (min-height: 501px) {');
+    expect(start).toBeGreaterThan(-1);
+    const strip = css.slice(start, css.indexOf('@media (max-height: 500px)', start));
+    expect(strip).not.toMatch(/font-size:/);
   });
 });

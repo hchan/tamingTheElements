@@ -59,6 +59,18 @@ export function storedOnce<T>(store: (outcome: ArcadeResult['outcome']) => T): (
   return (outcome) => (stored ??= { value: store(outcome) }).value;
 }
 
+/** A card left up while the date changed (a night asleep, a changed clock) is redrawn before its fight starts. */
+const MOVED = {
+  day: { button: 'tourDaily', words: 'New day.' },
+  season: { button: 'tourLadder', words: 'New season.' },
+} as const;
+const MOVED_ID = 'tourChallengesMoved';
+
+/** Puts the focus back on the button that was pressed, once the redrawn card is on the page. */
+export function focusMoved(card: HTMLElement): void {
+  card.querySelector<HTMLElement>(`[aria-describedby="${MOVED_ID}"]`)?.focus();
+}
+
 const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));
 
 interface ChallengesOptions {
@@ -74,6 +86,10 @@ interface ChallengesOptions {
   /** The Ladder rung reached this season (1 = the bottom) and the season id. */
   readonly ladderRung?: number;
   readonly season?: string;
+  /** Set when the card replaces one drawn for an earlier day or season: the line saying so, and the button that was pressed. */
+  readonly moved?: keyof typeof MOVED;
+  /** The date now; when it is no longer `date` (or its season), a press calls `onMoved` instead of starting the fight. */
+  readonly clock?: { readonly today: () => string; readonly onMoved: (moved: keyof typeof MOVED) => void };
   readonly onSurvival?: () => void;
   readonly onLadder?: () => void;
   readonly onDaily: () => void;
@@ -88,24 +104,33 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const survivalBest = survivalBestCaption(o.survivalBest ?? 0) ?? '';
   const rung = o.ladderRung ?? 1;
   const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
+  const lines = [
+    day
+      ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
+      : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
+    `Survival: fight one foe after another; the run ends on your first loss. Life left after a win carries into round 1 of the next fight only; later rounds start full. ${survivalBest}`.trim(),
+    ladderLine,
+  ];
+  const moved = o.moved === undefined ? undefined : MOVED[o.moved];
+  const movedLine = o.moved === 'season' ? 2 : 0;
+  if (moved) lines[movedLine] = `${moved.words} ${lines[movedLine] ?? ''}`;
   const card = tourCardView({
     id: 'tourChallengesCard',
     heading: 'Challenges',
     panelElement: o.lead ? getCharacter(o.lead).element : 'void',
-    lines: [
-      day
-        ? `Daily Challenge: ${raceLabel(day.pick.player)} against ${raceLabel(day.pick.enemy)}. ${dailyTwist(o.date).label}. ${best}`.trim()
-        : 'Daily Challenge: pick Hero 1 (lead) on the team screen first.',
-      `Survival: fight one foe after another; the run ends on your first loss. Life left after a win carries into round 1 of the next fight only; later rounds start full. ${survivalBest}`.trim(),
-      ladderLine,
-    ],
+    lines,
     actions: [
-      { id: 'tourDaily', label: day ? 'Daily Challenge' : 'Daily Challenge (needs a lead hero)', disabled: !day, onClick: o.onDaily },
+      { id: 'tourDaily', label: day ? 'Daily Challenge' : 'Daily Challenge (needs a lead hero)', disabled: !day, onClick: () => { if (o.clock && o.clock.today() !== o.date) o.clock.onMoved('day'); else o.onDaily(); } },
       { id: 'tourSurvival', label: day ? 'Survival' : 'Survival (needs a lead hero)', disabled: !day, onClick: () => { o.onSurvival?.(); } },
-      { id: 'tourLadder', label: day ? 'Ladder' : 'Ladder (needs a lead hero)', disabled: !day, onClick: () => { o.onLadder?.(); } },
+      { id: 'tourLadder', label: day ? 'Ladder' : 'Ladder (needs a lead hero)', disabled: !day, onClick: () => { if (o.clock && ladderSeason(o.clock.today()) !== ladderSeason(o.date)) o.clock.onMoved('season'); else o.onLadder?.(); } },
       { id: 'tourChallengesBack', label: 'Back', onClick: o.onBack },
     ],
   });
+  if (moved) {
+    const said = card.querySelectorAll('p')[movedLine];
+    if (said) said.id = MOVED_ID;
+    card.querySelector(`#${moved.button}`)?.setAttribute('aria-describedby', MOVED_ID);
+  }
   if (o.result !== undefined) {
     const row = dailyResultRow(o.result, copyText, o.resultNote);
     const actions = card.lastElementChild;
