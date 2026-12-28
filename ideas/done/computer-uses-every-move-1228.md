@@ -1,11 +1,11 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
 sim: yes
 ---
-# The computer opponent dances instead of hitting on Hard, never presses five heroes' first move, and often attacks where it cannot hit
+# The computer opponent on Hard hits instead of stepping in and out, uses every hero's first move, and rarely attacks where it cannot hit
 
 ## Goal
 
