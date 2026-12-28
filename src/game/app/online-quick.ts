@@ -189,6 +189,7 @@ class QuickScreen implements Screen, QuickHost {
     if (r === 'waiting') {
       // After the setup check's own messages, so a rejected setup keeps its reason.
       if (this.current !== undefined && leftThePick(this.client.transport, this.current.matchId)) {
+        this.chat?.peerAway(true); // nobody there to chat to
         opponentLeft(this);
         // The service holds the old match until its own notice and calls a join on this socket busy: Play again takes a new one.
         this.closeClient();
