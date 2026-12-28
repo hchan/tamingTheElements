@@ -11,6 +11,7 @@ import { GEM_COLORS, type GemElement } from './gem-shapes';
  */
 export interface GiantRingFighter {
   readonly team: number;
+  readonly element: string;
   readonly flags: number;
   readonly x: number;
   readonly y: number;
@@ -26,13 +27,14 @@ export interface GiantRingSpot {
   readonly color: number;
 }
 
-/** The ring circles to draw: one per live, on-field fighter whose team has the Giant buff running at game tick `clock`. */
+/** The ring circles to draw: one per live, on-field fighter of the stage's element whose team has the Giant buff running at game tick `clock`. */
 export function giantRingSpots(gems: Int32Array | undefined, stage: number, clock: number, fighters: readonly GiantRingFighter[], reducedMotion: boolean): GiantRingSpot[] {
   const element: GemElement | undefined = gemElementOfStage(stage);
   if (gems === undefined || element === undefined) return [];
   const out: GiantRingSpot[] = [];
   for (const f of fighters) {
     if ((f.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) continue;
+    if (f.element !== element) continue; // a tag can put in a partner the power-up does nothing for
     const base = GEM_TEAM_BASE + f.team * GEM_T;
     if (base + GEM_T > gems.length) continue;
     const kind = (gems[base + GemT.active] ?? 0) - 1;
