@@ -83,7 +83,7 @@ function deviceTeller(side: number): (pad: boolean) => void {
   };
 }
 
-function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, local2: boolean): Seat {
+function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, local2: boolean, keyHeld: () => boolean = () => false): Seat {
   const pin = createPinnedPad(n, seats);
   // Before their first press: a player who worked the menus with a pad (or joined with one), and still holds one, reads pad names.
   const names: SeatLabels = createSeatLabels(arcade, () => (local2 ? cameByPad(n) : padUsed()) && pad() !== null);
@@ -95,7 +95,7 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
   };
   function pad(): PadSnapshot | null {
     const own = pin(padsOrNull());
-    const p = n === 0 ? playerOnePad(own) : own;
+    const p = n === 0 ? playerOnePad(own, keyHeld()) : own;
     const active = p !== null && inUse(p);
     if (n === 0) notePlayerOnePad(active);
     if (p && active) {
@@ -231,7 +231,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   if (!local2) seats.clear();
   const pads: FightPads = { seats, held: new Set<number>() };
   const pauseDialog = createPause(ctx);
-  const one = createSeat(0, pads, ctx.arcade, local2);
+  const one = createSeat(0, pads, ctx.arcade, local2, () => keyboard.holdsKey());
   const two = createSeat(1, pads, ctx.arcade, local2);
   const keyboard = createPlayerOne(ctx, one, pauseDialog);
   const tester = launch.tester;
