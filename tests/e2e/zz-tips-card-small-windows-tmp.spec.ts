@@ -4,7 +4,7 @@ import { START, collectErrors } from './parity/helpers';
 import { frames, waitForArena } from './support/wait';
 
 // TEMPORARY picture spec (idea tips-card-small-windows-1228). Removed before the final commit.
-const DIR = '.scratch/tips-card-shots';
+const DIR = process.env['SHOT_DIR'] ?? '.scratch/tips-card-shots';
 
 const MEASURE = `(() => {
   const r = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
