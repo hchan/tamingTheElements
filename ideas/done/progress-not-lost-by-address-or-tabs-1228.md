@@ -44,3 +44,20 @@ that save at about the same time drop one of the two results.
 - `src/game/app/new-game-asks.dom.test.ts`
 - `src/game/app/two-tabs-both-kept.dom.test.ts`
 - `src/game/app/flow-screens.dom.test.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/replay/playtest-recorder.ts`
+- `src/game/scenes/Arena.ts`
+- `src/game/app/replay-viewer.ts`
+- `src/game/scenes/replay-as-played.dom.test.ts`
+- `ideas/done/team-replays-match-the-fight-1228.md`
+- `src/game/app/two-peer-all-heroes.test.ts`
+- `ideas/done/online-sides-stay-in-step-1228.md`
+- `src/game/app/training-frame-data.ts`
+- `src/game/app/training-frame-data.test.ts`
+- `src/game/app/training-panel-view.dom.test.ts`
+- `src/game/app/training-assist-row-sim.test.ts`
+- `src/ui/screens/roster-hero-info.ts`
+- `src/ui/screens/roster-render.ts`
+- `src/ui/screens/roster-tile-speed.test.ts`
+- `ideas/done/shown-move-numbers-match-1228.md`
+
