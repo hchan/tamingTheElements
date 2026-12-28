@@ -17,6 +17,8 @@ for (const dir of ['snd', 'audio']) {
 
 // Page side: taps every live context's destination and logs every source start.
 const INIT = `(() => {
+  // Draw nothing: SwiftShader takes most of a second per frame on the busy PC, which would distort both timing and the meter.
+  for (const G of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'clear']) if (G && G.prototype[m]) G.prototype[m] = function () {};
   const S = window.__snd = { ctxs: [], starts: [], files: ${JSON.stringify(files)} };
   const ids = new WeakMap();
   const idOf = (c) => { let i = ids.get(c); if (i === undefined) { i = S.ctxs.length; ids.set(c, i); S.ctxs.push({ c, tap: null, peak: 0, full: 0, hot: 0, n: 0, sq: 0, run: 0, longest: 0 }); } return i; };
@@ -116,45 +118,18 @@ const trace = (page: Page, n: number): Promise<unknown[]> =>
   })()`);
 
 test('sound probe', async ({ page }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(400_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(INIT);
 
-  // 1. Menu.
+  // Menu, sliders, reload and volume 0 were measured in the first run; this run starts at the fight.
   await page.goto('/?seed=7#main');
+  await page.keyboard.press('Tab');
+  await page.evaluate(`window.__frames = 0; (function f() { window.__frames++; requestAnimationFrame(f); })()`);
   await sleep(page, 2000);
-  await listen(page, 'menu-before-gesture');
-  await page.keyboard.press('Tab');
-  await sleep(page, 1500);
-  await listen(page, 'menu-after-key', 3000);
-  await hash(page, '#settings');
-  await page.locator('#volume-music').waitFor();
-  const tick = `document.querySelector('input[type=checkbox]').click()`;
-  await listen(page, 'menu-click-sfx100', 800, tick);
+  say('menu-fps', await page.evaluate(`window.__frames / 2`));
 
-  // 2. Volumes 0, reload, still 0.
-  await page.locator('#volume-music').fill('0');
-  await page.locator('#volume-sfx').fill('0');
-  await listen(page, 'menu-click-sfx0', 800, tick);
-  await page.reload();
-  await page.locator('#volume-music').waitFor();
-  say('sliders-after-reload', [await page.locator('#volume-music').inputValue(), await page.locator('#volume-sfx').inputValue()]);
-  await page.keyboard.press('Tab');
-  await sleep(page, 500);
-  await listen(page, 'menu-click-sfx0-after-reload', 800, tick);
-  await fight(page, true);
-  await listen(page, 'fight-idle-both0', 2500);
-  say('trace-both0', (await trace(page, 130)).length);
-  say('both0-stats', await page.evaluate(`window.__snd.stats()`));
-  await hash(page, '#settings');
-  await page.locator('#volume-sfx').fill('100');
-  await fight(page, true);
-  await listen(page, 'fight-idle-music0-sfx100', 2500);
-  await hash(page, '#settings');
-  await page.locator('#volume-music').fill('100');
-
-  // 3. Fight traced tick by tick.
   await fight(page, true);
   await listen(page, 'fight-idle-music100', 3000);
   const t = await trace(page, 600);
