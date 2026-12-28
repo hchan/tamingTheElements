@@ -100,6 +100,9 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   await settleCamera(page);
   // One press: a super lands at once, a light shot within a few ticks.
   const hold = 1;
+  // The shake is recorded in the page, frame by frame, from before the blow: a 250 ms shake is one or two SwiftShader frames,
+  // over before a round trip after the landing can read it. The recording stops at the first frame drawn with an offset.
+  await page.evaluate(`(() => { const s = window.__shake = { running: false, x: 0 }; const rec = () => { const a = window.__TTE__.arena; s.running ||= a.shaking(); s.x = a.hitFx().shakeX; if (s.x === 0) requestAnimationFrame(rec); }; requestAnimationFrame(rec); })()`);
   for (let i = 0; i < 90; i++) {
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(i < hold ? cmd : 0)}, 0])`);
     const hp = await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(f.id)}).hp`);
@@ -120,9 +123,13 @@ test(names.fan, async ({ page }, info) => {
   expect(sx).toBeGreaterThan(100);
   expect(sx).toBeLessThan(1180);
   // Shake on: a super shakes the camera, and the draw offsets the scroll by a nonzero amount on at least one of the first frames.
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
-  let on = 0;
-  for (let i = 0; i < 6 && on === 0; i++) on = await shakeOffset(page);
+  let seen = { running: false, x: 0 };
+  for (let i = 0; i < 6 && seen.x === 0; i++) {
+    await frames(page);
+    seen = await page.evaluate<typeof seen>('window.__shake');
+  }
+  expect(seen.running).toBe(true);
+  const on = seen.x;
   expect(on).not.toBe(0);
   await shot(page, info, 'streak-fan-landing');
   const fan = await hitFx(page);

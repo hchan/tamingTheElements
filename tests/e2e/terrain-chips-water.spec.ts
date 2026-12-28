@@ -60,15 +60,17 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   for (const c of shown) expect(c.alpha).toBeGreaterThanOrEqual(0.9);
   await shot(page, 'water-chips-far');
 
-  // A fighter stepping onto the first chip makes it (and only the near ones) fade; the far chips stay solid.
+  // A fighter stepping onto the shown chip: on this seed the chip's other slot holds the centre element gem, so the chip cannot
+  // flip clear and fades where it is; it reads solid again once the fighter has left.
   const first = shown[0];
   if (!first) throw new Error('no chip');
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const me = a.characters().find((c) => c.team === 0); a.place(me.id, ${String(first.x + first.w / 2 - 40)}, ${String(first.y - 20)}, 0); a.step(1); })()`);
   for (let i = 0; i < 6; i++) t = await terrain(page);
-  const c0 = t.chips[0];
-  expect((c0?.alpha ?? 1) <= 0.25 || !t.bodies.some((b) => c0 !== undefined && meets(c0, b))).toBe(true);
-  expect(Math.max(...t.chips.map((c) => c.alpha))).toBeGreaterThanOrEqual(0.9);
+  expect(Math.max(...t.chips.map((c) => c.alpha))).toBeLessThanOrEqual(0.25);
   await shot(page, 'water-chips-near');
+  await park();
+  for (let i = 0; i < 30 && t.chips.every((c) => c.alpha < 0.9); i++) t = await terrain(page);
+  expect(Math.max(...t.chips.map((c) => c.alpha))).toBeGreaterThanOrEqual(0.9);
 
   // Edges: both fighters at a wall (the pan camera eases there); every visible chip is whole inside the view.
   const wall = async (xs: [number, number], name: string): Promise<void> => {
