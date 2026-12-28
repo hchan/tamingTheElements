@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { ELEMENT_FX } from './pose-vfx-math';
 import { PoseVfx } from './pose-vfx';
+import { MOTE_KEY } from './texture-keys';
 
 /** A chainable fake Image: every setter returns itself, a few values are recorded. */
 function fakeImage(): Record<string, unknown> {
@@ -37,6 +38,19 @@ function make(): { vfx: PoseVfx; images: Record<string, unknown>[] } {
 }
 
 describe('PoseVfx', () => {
+  it('makes the mote texture itself when no classic backdrop did (Arcade), so its effects are not blank', () => {
+    const made = new Set(['__DEFAULT']);
+    const used: string[] = [];
+    const ctx = { createRadialGradient: () => ({ addColorStop: () => undefined }), fillRect: () => undefined };
+    const scene = {
+      textures: { exists: (k: string) => made.has(k), createCanvas: (k: string) => { made.add(k); return { getContext: () => ctx, refresh: () => undefined }; } },
+      add: { image: (_x: number, _y: number, key: string) => { used.push(key); return fakeImage(); } },
+    } as unknown as Phaser.Scene;
+    new PoseVfx(scene).impact(10, 10, 0, false);
+    expect(made).toContain(MOTE_KEY);
+    expect(new Set(used)).toEqual(new Set([MOTE_KEY]));
+  });
+
   it('starts idle', () => {
     expect(make().vfx.live).toBe(0);
   });

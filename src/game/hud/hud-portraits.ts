@@ -6,6 +6,7 @@ import { gradedHeroTexture } from '../fx/hero-grade';
 import { lookup } from '../views/projectile-view';
 import { elementMark } from './element-mark';
 import type { HudCharacter } from './bars';
+import { tagHeld } from './tag-fx';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
@@ -113,7 +114,7 @@ export class HudPortraits {
     this.placePortrait(im, c, r.x, r.y, r.size, team === 1);
     im?.setAlpha(c.dead ? 0.35 : 1);
     const bar = view?.actionBar(team);
-    const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick;
+    const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick && !tagHeld(view?.arcade()?.swapBlock(team === 1 ? 1 : 0) ?? 0);
     const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.flags.frame % 60) - 30) / 30) : 1;
     // High contrast keeps "ready" apart from "waiting" by width and brightness (the pulse alone stops under reduce motion).
     const hc = this.flags.highContrast;

@@ -42,14 +42,14 @@ export const CINEMATIC_ID = 'cinematic';
 /** The screen table AppFlow registers with the router. */
 export function flowScreens(ctx: FlowCtx): ScreenTable {
   const base = defaultScreens();
-  const { navigate } = ctx.deps;
+  const { navigate, replace } = ctx.deps;
   return {
     ...base,
     newGame: () => newGameScreen(ctx),
     storyMode: () => cinematicScreen(ctx, 'Story', () => {
       navigate(backTarget('storyMode').slice(1));
     }),
-    battleground: () => redirect(navigate, 'garrison'),
+    battleground: () => redirect(replace, 'garrison'),
     currentObjectives: () => objectivesScreen({ store: ctx.deps.store, navigate }),
     settings: () => settingsScreen(ctx.deps.store),
     ...(import.meta.env.DEV || import.meta.env.MODE === 'test'
@@ -81,7 +81,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     loading: () => battleScreen(ctx),
     victory: () => resultsScreen(ctx),
     replay: () =>
-      replayViewerScreen({ replays: ctx.recording() ? ctx.deps.replays : undefined, forceNoWebgl: ctx.deps.flags.forceNoWebgl, initial: () => ctx.state.watching.pop() }),
+      replayViewerScreen({ replays: ctx.deps.replays, forceNoWebgl: ctx.deps.flags.forceNoWebgl, initial: () => ctx.state.watching.pop() }),
   };
 }
 
@@ -96,7 +96,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
       .save(newGame(meta, { now: ctx.deps.now }))
       .then((r) => {
         if (life.disposed) return;
-        if (r.ok) ctx.deps.navigate('garrison');
+        if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
         else fail(describeError(r.error));
       })
       .catch((e: unknown) => {
@@ -169,7 +169,7 @@ function battleScreen(ctx: FlowCtx): Screen {
     mount: (container) => {
       const pending = ctx.state.pending;
       if (!pending) {
-        ctx.deps.navigate('main');
+        ctx.deps.replace('main');
         return;
       }
       const mountNode = el('div');

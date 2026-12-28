@@ -67,7 +67,7 @@ On the save (applies to the active slot, usually the throwaway one):
 - It never changes the Classic rules. Cheats are state edits applied outside the simulation step (`src/core/tester/`), plus the
   recorded `testerCapture` sim flag, which is off in normal play (Classic hashes and golden replays are unchanged).
 - It never writes your real save unless you turn on **Keep cheat progress**.
-- A replay recorded in tester mode (with "Record playtests" on) has `cheats: true` in its header. The replay viewer, `pnpm
+- A replay recorded in tester mode (with "Record Versus playtests" on) has `cheats: true` in its header. The replay viewer, `pnpm
   replay:verify`, the golden recorder and the balance gates refuse it.
 
 ## 5-minute playtest checklist
