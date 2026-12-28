@@ -70,10 +70,10 @@ describe('one dropped request for a part that loads late', () => {
   });
 
   it('Key Bindings still shows the gamepad section', async () => {
-    dropOnce('../../ui/screens/pad-bindings-section', () => ({
+    dropOnce('@ui/screens/pad-bindings-section', () => ({
       padBindingsSection: () => { const node = document.createElement('section'); node.id = 'padStub'; return { node, dispose: () => undefined }; },
     }));
-    const { keyBindingsScreen } = await import('../../ui/screens/key-bindings');
+    const { keyBindingsScreen } = await import('@ui/screens/key-bindings');
     const screen = keyBindingsScreen();
     screen.mount(document.body);
     await arrives(() => { expect(document.getElementById('padStub')).not.toBeNull(); });
@@ -99,7 +99,7 @@ describe('one dropped request for a part that loads late', () => {
   it('a menu showcase without its stylesheet takes itself away, and the next visit asks again', async () => {
     // No stylesheet is loaded in happy-dom: stay quiet, so the test says which request fails.
     (window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
-    const { MENU_SHOWCASE_ID, mountShowcase } = await import('../../ui/screens/menu-showcase');
+    const { MENU_SHOWCASE_ID, mountShowcase } = await import('@ui/screens/menu-showcase');
     const off = mountShowcase(document.body);
     document.getElementById('menuShowcaseCss')?.dispatchEvent(new Event('error'));
     expect(document.getElementById(MENU_SHOWCASE_ID)).toBeNull();
