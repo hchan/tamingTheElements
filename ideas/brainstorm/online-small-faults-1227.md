@@ -7,7 +7,7 @@ sim: no
 class: bug
 ---
 
-# Smaller Online faults on bad connections still need plain words
+# Online now says what happened after a reload, a lost link or a left hero pick
 
 ## Goal
 
@@ -27,12 +27,26 @@ not fit a match that has not started yet.
 - `src/game/app/online-small-faults.dom.test.ts`
 - `src/ui/styles/online-ended.css`
 - `docs/ONLINE-CLIENT.md`
+- `docs/qa/online-small-faults-ended-1227.png`
+- `docs/qa/online-small-faults-reload-1227.png`
 
 ## Progress
 
 - 2026-12-27: claimed.
-- 2026-12-27: all five reproduced and fixed with tests; browser pictures queued on the PC.
+- 2026-12-27: all five reproduced and fixed with tests.
+- 2026-12-27: the browser run showed "Play again" refused as busy after the other player left mid-fight; fixed too.
 
 ## Outcome
 
-Not done yet.
+All five faults were real and are fixed, plus one found on the way (the relay keeps a left fight, so "Play again" on the
+same socket was answered busy). Tests: `src/game/app/online-small-faults.dom.test.ts`. No server, protocol or sim change.
+The cut-off yellow line was the "Rank: ..." line under the arena.
+
+Unproven or not covered:
+
+- The browser run failed in its second half (the busy fault). It was not repeated, so that fix is proven only by the
+  dom test over the real relay rules, and the ended screen after a fight played to its end was not pictured at 960x540.
+- The hero pick notice needs the leaver's link to be up; otherwise the old dropped-connection line appears.
+- Leaving while one's own arena is still loading sends nothing the other player reads.
+- A tab running an older build ignores the hero pick notice.
+- The chat box closing after a hero pick leave has no test.
