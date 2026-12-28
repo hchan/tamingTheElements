@@ -331,6 +331,7 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
     } else {
       await page.locator('#arcadeRematch').click();
     }
+    const clickedMs = Date.now() - t0;
     await waitForArena(page);
     const bootMs = Date.now() - t0;
     const tex0 = await page.evaluate<number>('window.__SOAK__.texMade');
@@ -352,7 +353,7 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
       const base = heaps.get(5);
       if (base && fight !== 5) writeFileSync(`${DIR}/heap-diff-5-${String(fight)}.json`, JSON.stringify(diffHeap(base, heaps.get(fight)!), null, 1));
     }
-    rows.push({ fight, how, pick: `${pick.player} v ${pick.enemy} ${pick.stage} ${pick.size}`, bootMs, live, inFight, rest, gamesAtRest: await games(cdp, proto), seconds: Math.round((Date.now() - started) / 1000) });
+    rows.push({ fight, how, pick: `${pick.player} v ${pick.enemy} ${pick.stage} ${pick.size}`, clickedMs, bootMs, live, inFight, rest, gamesAtRest: await games(cdp, proto), seconds: Math.round((Date.now() - started) / 1000) });
     save();
     console.log(`fight ${String(fight)} ${how} ${JSON.stringify({ heap: rest['heapMB'], nodes: rest['nodes'], listeners: rest['listeners'], s: Math.round((Date.now() - started) / 1000) })}`);
   }
