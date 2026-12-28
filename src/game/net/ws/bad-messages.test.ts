@@ -180,6 +180,7 @@ describe('damaged messages', () => {
 /** Whole, well-formed messages that arrive twice, late or at the wrong stage while a fight runs. */
 const OUT_OF_PLACE: readonly (readonly [string, Uint8Array])[] = [
   ['MATCH_START repeated', matchStart()],
+  ['RESULT_ACK "agreed" before we sent a RESULT', resultAck(MATCH, 0)],
   ['RESULT_ACK "waiting" before we sent a RESULT', resultAck(MATCH, 1)],
   ['RESULT_ACK with a status that does not exist', resultAck(MATCH, 3)],
   ['RESULT_ACK of an earlier match', resultAck(MATCH - 1, 0)],
@@ -189,6 +190,8 @@ const OUT_OF_PLACE: readonly (readonly [string, Uint8Array])[] = [
   ['WELCOME again', welcome],
   ['QUEUED', queued],
   ['ROOM_CREATED', roomCreated],
+  ['ROOM_PEER', bytes(0x23, 0)],
+  ['ERROR busy never asked for', encodeFrame({ t: 'error', code: 5, retryAfterSec: 0, detail: 0 })],
   ['PONG never asked for', pong],
   ['rematch notice', rematchNotice],
 ];
@@ -206,6 +209,17 @@ describe('repeated, late and wrong-stage messages during a fight', () => {
     const s = await (STAGES['fighting'] as () => Promise<Stage>)();
     s.ws.serve(resultAck(MATCH, 2));
     expect(s.events.at(-1)).toEqual({ t: 'result-ack', matchId: MATCH, status: 2 });
+  });
+
+  it('an unasked "agreed" does not use up the real answer: it still ends the match after our RESULT', async () => {
+    const s = await (STAGES['fighting'] as () => Promise<Stage>)();
+    s.ws.serve(resultAck(MATCH, 0));
+    s.client.transport.sendResult(MATCH, 0, 0, 100, 5);
+    s.ws.serve(resultAck(MATCH, 0));
+    expect(s.events.filter((e) => e.t === 'result-ack')).toEqual([{ t: 'result-ack', matchId: MATCH, status: 0 }]);
+    const sent = s.ws.sent.length;
+    s.client.transport.send(packet(MATCH, 900));
+    expect(s.ws.sent.length, 'no BATCH after the match is over').toBe(sent);
   });
 
   it('after a reconnect that did not resume, the same match number is a new match', async () => {
