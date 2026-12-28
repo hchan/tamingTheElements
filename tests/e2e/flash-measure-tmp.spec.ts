@@ -295,7 +295,7 @@ test('flash-tmp: busy team fight 2v2-setting-reduce ko wash live', async ({ page
       a.step(1, i === 0 ? [${String(SUPER)}, 0] : [0, 0]);
       await frame();
       const s = await a.shockFx(), cam = await a.camera();
-      const hp = a.characters().find((c) => c.id === foe.id).hp;
+      const hp = a.characters().find((c) => c.id === foe.id)?.hp ?? -1;
       if (s && (s.washAge >= 0 || s.rings > 0 || cam.camZoom > 1.001)) out.push([i, hp, Math.round(s.washAge), Math.round(s.wash * 100) / 100, s.rings, Math.round(cam.camZoom * 1000) / 1000].join('/'));
     }
     return out.join(' ');
