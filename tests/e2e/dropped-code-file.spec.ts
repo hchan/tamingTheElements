@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { isIgnoredConsoleError } from './parity/console-filter';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
@@ -11,7 +12,7 @@ const SECOND_TRY = 'A code file did not load, trying once more';
 async function fightWithDrops(page: Page, drops: number, fail: 'abort' | 404): Promise<{ errors: string[]; warnings: string[]; requests: () => number }> {
   const errors = collectErrors(page);
   const warnings: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'warning') warnings.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'warning' && !isIgnoredConsoleError(m.text())) warnings.push(m.text()); });
   let requests = 0;
   await page.route(GAME_CHUNK, async (route) => {
     requests++;
