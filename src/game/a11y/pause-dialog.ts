@@ -12,6 +12,8 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 /** DOM ids of the pause overlay and its give-up button (e2e selectors and CSS key on them). */
 export const PAUSE_OVERLAY_ID = 'pauseOverlay';
 export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
+/** Two players on one keyboard: Player 2's own Give up button. */
+export const PAUSE_GIVE_UP_TWO_ID = 'pauseGiveUpTwo';
 
 /** True while the pause backdrop is mounted and shown (other Escape handlers stand down so Escape only resumes). */
 export function isPauseDialogOpen(): boolean {
@@ -96,7 +98,9 @@ export interface PauseDialogOptions {
   /** Local fights: adds a "Restart" button that starts the same fight again. */
   readonly onRestart?: () => void;
   /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
-  readonly onConcede?: () => void;
+  readonly onConcede?: (side: 0 | 1) => void;
+  /** Two players share this dialog, so each gets a Give up button that names them. */
+  readonly twoPlayers?: boolean;
   /** Where the dialog is mounted; defaults to `document.body`. */
   readonly host?: HTMLElement;
 }
@@ -126,25 +130,37 @@ const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
 const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
-function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
-  const b = menuButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL);
+function giveUpButton(id: string, label: string, confirm: string, onConcede: () => void, status: HTMLElement): HTMLButtonElement {
+  const b = menuButton(id, label);
+  b.dataset.giveUp = label;
   b.addEventListener('click', () => {
     if (b.dataset.armed === '1') {
       onConcede();
       return;
     }
     b.dataset.armed = '1';
-    b.textContent = GIVE_UP_CONFIRM_LABEL;
+    b.textContent = confirm;
     status.textContent = GIVE_UP_CONFIRM_ANNOUNCEMENT;
   });
   return b;
 }
 
+/** One Give up button, or one per player when two share the dialog (the loss must go to whoever gives up). */
+function giveUpButtons(onConcede: (side: 0 | 1) => void, twoPlayers: boolean, status: HTMLElement): HTMLButtonElement[] {
+  if (!twoPlayers) return [giveUpButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL, GIVE_UP_CONFIRM_LABEL, () => { onConcede(0); }, status)];
+  return [
+    giveUpButton(PAUSE_GIVE_UP_ID, 'Player 1 gives up', 'Player 1: really give up?', () => { onConcede(0); }, status),
+    giveUpButton(PAUSE_GIVE_UP_TWO_ID, 'Player 2 gives up', 'Player 2: really give up?', () => { onConcede(1); }, status),
+  ];
+}
+
 function disarmGiveUp(box: HTMLElement): void {
-  const b = box.querySelector<HTMLButtonElement>('#pauseGiveUp');
-  if (!b) return;
-  delete b.dataset.armed;
-  b.textContent = GIVE_UP_LABEL;
+  const buttons = box.querySelectorAll<HTMLButtonElement>('button[data-give-up]');
+  if (buttons.length === 0) return;
+  for (const b of buttons) {
+    delete b.dataset.armed;
+    b.textContent = b.dataset.giveUp ?? GIVE_UP_LABEL;
+  }
   const status = box.querySelector<HTMLElement>('#pauseStatus');
   if (status) status.textContent = '';
 }
@@ -183,7 +199,7 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
     status.className = 'srOnly';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    box.append(giveUpButton(opts.onConcede, status), status);
+    box.append(...giveUpButtons(opts.onConcede, opts.twoPlayers === true, status), status);
   }
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
