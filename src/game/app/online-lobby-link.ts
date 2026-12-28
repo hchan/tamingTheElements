@@ -40,8 +40,8 @@ interface QuickLobbyOptions {
   readonly element: () => number;
   /** The relay announced a match to the lobby's socket: the screen takes the client over and runs the usual pick and play. */
   readonly adopt: (c: OnlineClient, e: Extract<OnlineEvent, { t: 'match' }>) => void;
-  /** The list is over; `failure` is what ended it, when known. */
-  readonly onFail: (failure?: OnlineFailure) => void;
+  /** The list is over; `failure` is what ended it, when known. `hadKeys`: keyboard focus was on the list that just went. */
+  readonly onFail: (failure?: OnlineFailure, hadKeys?: boolean) => void;
   /** The lobby's client once connected (the chat dock attaches to it) and each lobby state change. */
   readonly onConnected?: (c: OnlineClient) => void;
   readonly onState?: LobbyDeps['onState'];
@@ -67,11 +67,12 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   const fail = (failure?: OnlineFailure): void => {
     if (failed) return;
     failed = true;
+    const hadKeys = holder.contains(document.activeElement); // before the list is taken down
     mounted?.stop();
     mounted = undefined;
     holder.remove();
     c.close(); // "another game version" is answered on a socket that stays up
-    o.onFail(failure);
+    o.onFail(failure, hadKeys);
   };
   c.onEvent = (e) => {
     if (over || taken || failed) return;
