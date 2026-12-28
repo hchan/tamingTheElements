@@ -68,6 +68,16 @@ effect on each hero's win rate, so a largest move of about 3.5 pp. 3v3 takes the
 The offline replay needed a temporary hook in `arcade/hit.ts`, so it is not kept. Re-measure with the two commands above
 (run each also without the variable for the control, then compare `current.winRates` in the two reports).
 
+## 1v1 result at 650 pm: failed (2026-12-28)
+
+Corrected count, PC, 64 seeds, 17,664 matches, SIM 186, against the recorded 1v1 baseline. Two heroes break the 5 pp limit:
+Sindarosa 58.8 to 65.8 and Zephra 52.3 to 57.5. Next largest: Abyssor 42.5 to 38.0, Morblass 58.3 to 62.0, Glimmaw -3.6,
+Ishimi -3.3, Rokcore +3.2. Sindarosa, Morblass and Abyssor would also leave the 40 to 60 % baseline gate.
+
+Decision (coordinator): try 900 pm in 1v1 as well, one rule for every fight. It still prevents a whole life in one combo (the
+Ember chain), but the 88 % chain without an Ember stays, so the 65 % acceptance line for 1v1 is dropped. If 900 pm also moves a
+hero by more than 5 pp, or out of 40 to 60 %, the limit applies to team fights only.
+
 ## Acceptance
 
 - One lock of repeated Supers takes no more than 65 % of a life in 1v1, and no more than 70 % of a 1v1 life in the team
