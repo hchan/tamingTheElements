@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
+import type { AssistTeamView } from '@core/index';
 import type { ArcadeHudModel } from './arcade-hud';
+import { AssistIndicator } from './assist-indicator';
 import type { HudCharacter } from './bars';
 import type { CcDrTracker } from './cc-dr-tracker';
 import { FoeTray, FOE_COOLING_COLOR } from './foe-tray';
@@ -66,6 +68,13 @@ describe('a HUD frame with nothing new redraws no text', () => {
     expect(f.idle(() => { tray.draw(ready, false); })).toBe(0);
     tray.draw(chips(50), false);
     expect(f.colors).toContain(FOE_COOLING_COLOR);
+  });
+
+  it('the assist chips', () => {
+    const f = fakes();
+    const chips = new AssistIndicator(f.scene);
+    const ready: AssistTeamView = { phase: 0, readyIn: 0, assistant: -1, pressPending: false };
+    expect(f.idle(() => { chips.draw([ready, ready], false); })).toBe(0);
   });
 
   it('magic orbs', () => {
