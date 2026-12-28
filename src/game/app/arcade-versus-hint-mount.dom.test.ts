@@ -39,11 +39,11 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     expect(p.textContent).not.toMatch(/weather|charge|cleanse|\(hold\)|second attack/);
   });
 
-  it('the key hint sits above the action bar, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
+  it('the key hint stands under the top HUD, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      expect(p.style.bottom).toMatch(/\* 0\.4\)$/); // 40% up the picture
+      expect(p.style.top).toMatch(/\* 0\.25\)$/); // a quarter of the way down the picture
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
