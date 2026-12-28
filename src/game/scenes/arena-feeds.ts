@@ -76,7 +76,10 @@ export function announceEvents(announcer: Announcer | undefined, world: SimWorld
     return sprite === undefined ? undefined : heroName(sprite);
   };
   const magic = ((world?.state.world[World.flags] ?? 0) & flagBit('withMagic')) !== 0;
-  for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo, announcer.meterBars)) announcer.say(a);
+  // A burn or venom keeps ticking on the bench: only the hero in play is said to be burning.
+  const flags = world?.state.flags;
+  const heard = events.filter((e) => e.kind !== SimEventKind.otPulse || ((flags?.[e['id'] ?? -1] ?? 0) & EntityFlag.benched) === 0);
+  for (const a of announcementsFor(heard, (id) => team?.[id] ?? 0, nameOf, (id) => CHARACTERS[defId?.[id] ?? -1]?.id, magic, side, localTwo, announcer.meterBars)) announcer.say(a);
 }
 
 /** The share of health the side's active hero has left; undefined without one. */

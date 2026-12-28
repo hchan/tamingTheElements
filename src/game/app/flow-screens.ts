@@ -8,6 +8,7 @@ import {
   type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
+import { askConfirm } from '@ui/in-page-dialog';
 import { backTarget } from '@ui/keyboard';
 import { defaultScreens, type ScreenTable } from '@ui/router';
 import { objectivesScreen } from '@ui/screens/objectives';
@@ -85,6 +86,24 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
   };
 }
 
+/**
+ * `#newGame` is an address (typed, bookmarked, Back/Forward), and its new save replaces the old one: ask first whenever
+ * there is one to lose. A save nothing has written was never stamped, and is empty: a repaired save can have lost only its
+ * stamp. One that cannot be read may still be recoverable.
+ */
+async function mayReplaceSave(ctx: FlowCtx, left: () => boolean): Promise<boolean> {
+  const r = await ctx.deps.store.load().catch(() => undefined);
+  if (left()) return false;
+  if (r?.ok) {
+    const { savedAt, chapter, garrison, tourClears } = r.value;
+    if (savedAt === 0 && chapter === 0 && garrison.length === 0 && tourClears === 0) return true;
+  }
+  const yes = await askConfirm('Start a new save?', 'Your save is replaced with a new one. Its progress does not come back.', 'Start new save');
+  if (left()) return false; // the address changed, which closes the question: do not pull the player back
+  if (!yes) ctx.deps.replace('main'); // in place of the address, so Back does not ask again
+  return yes;
+}
+
 /** Legacy order: the intro chain plays first and the new save is written when it ends or is skipped. */
 function newGameScreen(ctx: FlowCtx): Screen {
   return cinematicScreen(ctx, 'New game', (life, node) => {
@@ -102,11 +121,16 @@ function newGameScreen(ctx: FlowCtx): Screen {
       .catch((e: unknown) => {
         fail(e instanceof Error ? e.message : String(e));
       });
-  });
+  }, (life) => mayReplaceSave(ctx, () => life.disposed));
 }
 
-/** Plays the story chain in a Phaser game that lives only as long as the screen; `onEnd` runs once. */
-function cinematicScreen(ctx: FlowCtx, heading: string, onEnd: (life: { disposed: boolean }, node: HTMLElement) => void): Screen {
+/** Plays the story chain in a Phaser game that lives only as long as the screen, once `mayStart` allows; `onEnd` runs once. */
+function cinematicScreen(
+  ctx: FlowCtx,
+  heading: string,
+  onEnd: (life: { disposed: boolean }, node: HTMLElement) => void,
+  mayStart: (life: { disposed: boolean }) => Promise<boolean> = () => Promise.resolve(true),
+): Screen {
   let node: HTMLElement | undefined;
   let game: GameHandle | undefined;
   const life = { disposed: false };
@@ -124,9 +148,11 @@ function cinematicScreen(ctx: FlowCtx, heading: string, onEnd: (life: { disposed
         showWebglError(mountNode);
         return;
       }
-      void retryLoad(() => import('../boot/phaser-config'))
-        .then(({ createGame }) => {
-          if (life.disposed) return;
+      void mayStart(life)
+        .then((go) => (go ? retryLoad(() => import('../boot/phaser-config')) : undefined))
+        .then((chunk) => {
+          if (!chunk || life.disposed) return;
+          const { createGame } = chunk;
           const host = el('div');
           host.id = 'game';
           mountNode.append(host);
@@ -279,14 +305,19 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
         { now: ctx.deps.now },
       );
     };
-    const { save, report } = apply(loaded.value);
-    ctx.state.report = report;
+    let result = apply(loaded.value);
+    const show = (): void => {
+      ctx.state.report = result.report;
+      ctx.state.objectivesChapter = result.report.victory && objectivesMet(result.save) ? result.save.chapter : undefined;
+    };
+    show();
     ctx.state.opponentName = pending.ui.opponents[0]?.characterName;
-    ctx.state.objectivesChapter = report.victory && objectivesMet(save) ? save.chapter : undefined;
     ctx.state.pending = undefined;
-    const saved = await persist(ctx, save);
+    // Added again to the save as stored when it is written: another tab may have finished a fight since the read above.
+    const saved = await persist(ctx, result.save, (latest) => (result = apply(latest)).save);
+    show();
     if (!saved) ctx.state.unsaved = (latest) => apply(latest).save;
-    else if (report.captured.length > 0 || report.xp?.leveledUp === true) void requestPersistence();
+    else if (result.report.captured.length > 0 || result.report.xp?.leveledUp === true) void requestPersistence();
   } catch (e) {
     // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.
     ctx.state.report = undefined;

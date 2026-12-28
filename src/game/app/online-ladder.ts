@@ -4,7 +4,7 @@
  * Step 2 of ideas/done/ladder-rating-persist-for-titles.md. Never throws: a failed load or save skips the update.
  */
 import { RESULTS_RANK_TITLE_ID, resultsRankRow } from '@ui/screens/results-title';
-import type { SaveStore } from '../platform/storage/save-store';
+import type { Rebase, SaveStore } from '../platform/storage/save-store';
 import { RATING_START, recordMatch, seasonId, type MatchResult } from './rating-elo';
 
 /** The match result from `side`'s view; a winner that is not a team index (-1, null) is a draw (timeout with no winner). */
@@ -45,9 +45,10 @@ export function createLadderRecorder(store: () => SaveStore, wallNow: () => numb
       const s = store();
       const loaded = await s.load();
       if (!loaded.ok) return null;
-      const ladder = recordMatch(loaded.value.ladder, season, RATING_START, ladderResult(winner, side));
-      const saved = await s.save({ ...loaded.value, ladder });
-      return saved.ok ? { season: ladder.season, rating: ladder.rating } : null;
+      // Counted over the rating as stored when it is written: another tab may have saved since the read.
+      const add: Rebase = (latest) => ({ ...latest, ladder: recordMatch(latest.ladder, season, RATING_START, ladderResult(winner, side)) });
+      const saved = await s.save(add(loaded.value), add);
+      return saved.ok ? { season: saved.value.ladder.season, rating: saved.value.ladder.rating } : null;
     } catch {
       // The rating is a nicety: never break the match end screen.
       return null;

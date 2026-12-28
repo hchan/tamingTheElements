@@ -3,7 +3,7 @@ import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore, readStoredJson } from './local-save-store';
 import { notify } from './notices';
 import { repairNotice, repairSave, type SaveRepair } from './repair-save';
-import { DAMAGED_KEY, SAVE_KEY, errorMessage, isRecord, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { DAMAGED_KEY, SAVE_KEY, errorMessage, isRecord, type Rebase, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
 const CHANNEL_NAME = 'tte-save';
 
@@ -272,13 +272,14 @@ export function createIdbSaveStore(
   };
 
   /** Atomic: the new record goes into `backups` (trimmed to the last 5) and `saves` in one transaction. */
-  const persist = async (state: SaveV2): Promise<SaveV2> => {
-    const stamped = { ...state, savedAt: now() };
+  const persist = async (state: SaveV2, rebase?: Rebase): Promise<SaveV2> => {
     const d = await db();
     const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
     // A record nothing can read (Start a new save, or an import) is set aside: it is never the only copy that is lost.
     const old = await tx.objectStore('saves').get(SLOT);
-    if (old !== undefined && !(isRecord(old) && migrate(old).ok)) await tx.objectStore('meta').put(old, DAMAGED_SLOT);
+    const readable = isRecord(old) ? migrate(old) : undefined;
+    if (old !== undefined && !readable?.ok) await tx.objectStore('meta').put(old, DAMAGED_SLOT);
+    const stamped = { ...(rebase && readable?.ok ? rebase(readable.value) : state), savedAt: now() };
     const backups = tx.objectStore('backups');
     await backups.add(stamped);
     await trimBackups(backups);
@@ -310,7 +311,7 @@ export function createIdbSaveStore(
         if (cur) return cur;
         return importFromMirror();
       }),
-    save: (state) => guarded(async () => ({ ok: true, value: await persist(state) })),
+    save: (state, rebase) => guarded(async () => ({ ok: true, value: await persist(state, rebase) })),
     clear: async () => {
       try {
         const d = await db();

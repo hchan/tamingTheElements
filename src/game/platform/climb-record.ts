@@ -1,4 +1,4 @@
-/** Ladder climb position: local only (localStorage, synchronous), its own key, reset when the season changes. Never touches the save's Online `ladder` (Elo) field. */
+/** Ladder climb position: local only (localStorage, synchronous), its own key, a fresh start each season. Never touches the save's Online `ladder` (Elo) field. */
 import { safeLocalStorage } from './storage/local-save-store';
 const KEY = 'tte.climb';
 
@@ -11,29 +11,38 @@ interface ClimbRecord {
   readonly rung: number;
 }
 
-function read(store: Store | undefined): ClimbRecord | undefined {
+/** Older seasons are kept too: a computer clock set wrong for one fight must not wipe the rung of the real season. */
+const SEASONS_KEPT = 4;
+
+function record(v: unknown): ClimbRecord | undefined {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const r = v as Record<string, unknown>;
+  if (typeof r.season !== 'string' || typeof r.rung !== 'number' || !Number.isInteger(r.rung) || r.rung < 1 || r.rung > CLIMB_RUNGS) return undefined;
+  return { season: r.season, rung: r.rung };
+}
+
+/** The season last written (the top level of the record), then the older ones under `others`. */
+function read(store: Store | undefined): ClimbRecord[] {
   try {
     const v: unknown = JSON.parse(store?.getItem(KEY) ?? 'null');
-    if (typeof v !== 'object' || v === null) return undefined;
-    const r = v as Record<string, unknown>;
-    if (typeof r.season !== 'string' || typeof r.rung !== 'number' || !Number.isInteger(r.rung) || r.rung < 1 || r.rung > CLIMB_RUNGS) return undefined;
-    return { season: r.season, rung: r.rung };
+    const others = typeof v === 'object' && v !== null ? (v as Record<string, unknown>).others : undefined;
+    return [v, ...(Array.isArray(others) ? (others as unknown[]) : [])].map(record).filter((r) => r !== undefined);
   } catch {
-    return undefined;
+    return [];
   }
 }
 
-/** The stored rung for `season`, or 1 (the bottom) when nothing is stored or it belongs to another season. */
+/** The stored rung for `season`, or 1 (the bottom) when nothing is stored for it. */
 export function climbRung(season: string, store: Store | undefined = safeLocalStorage()): number {
-  const r = read(store);
-  return r?.season === season ? r.rung : 1;
+  return read(store).find((r) => r.season === season)?.rung ?? 1;
 }
 
-/** Stores `rung` for `season`, replacing any other season's record. Ignores a non-integer or below-1 rung. */
+/** Stores `rung` for `season`, keeping the few seasons written before it. Ignores a non-integer or below-1 rung. */
 export function recordClimbRung(season: string, rung: number, store: Store | undefined = safeLocalStorage()): void {
   if (!Number.isInteger(rung) || rung < 1 || season === '') return;
+  const others = read(store).filter((r) => r.season !== season).slice(0, SEASONS_KEPT - 1);
   try {
-    store?.setItem(KEY, JSON.stringify({ season, rung }));
+    store?.setItem(KEY, JSON.stringify(others.length > 0 ? { season, rung, others } : { season, rung }));
   } catch {
     /* storage unavailable: the climb just does not persist */
   }

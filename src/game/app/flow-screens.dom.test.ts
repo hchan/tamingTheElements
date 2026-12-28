@@ -118,6 +118,7 @@ describe('cinematic screens', () => {
     expect(r.host.querySelector('h1')?.textContent).toBe('Story');
     expect(r.host.querySelector('h1')?.classList.contains('srOnly')).toBe(true);
     r.host.replaceChildren();
+    await r.store.clear();
     r.screens.newGame(null).mount(r.host);
     await flush();
     expect(r.host.querySelectorAll('h1')).toHaveLength(1);
@@ -233,6 +234,7 @@ describe('cinematic screens', () => {
   it('new game shows the error and stays put when the save fails', async () => {
     m.createGame.mockReturnValue(fakeGame());
     const r = await rig();
+    await r.store.clear(); // with a save it asks first (new-game-asks.dom.test.ts)
     vi.spyOn(r.store, 'save').mockResolvedValue({ ok: false, error: { kind: 'storage', message: 'quota' } });
     r.screens.newGame(null).mount(r.host);
     await flush();
@@ -245,6 +247,7 @@ describe('cinematic screens', () => {
   it('new game does not navigate when unmounted before the save resolves', async () => {
     m.createGame.mockReturnValue(fakeGame());
     const r = await rig();
+    await r.store.clear();
     let done: (v: Awaited<ReturnType<typeof r.store.save>>) => void = () => undefined;
     vi.spyOn(r.store, 'save').mockReturnValue(new Promise((res) => { done = res; }));
     const s = r.screens.newGame(null);

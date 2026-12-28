@@ -78,7 +78,8 @@ async function persist(store: SaveStore | undefined, bindings: Bindings): Promis
     try {
       const r = await store.load();
       if (!r.ok) return false;
-      return (await store.save(saveWithBindings(r.value, bindings))).ok;
+      const change = (latest: SaveV2): SaveV2 => saveWithBindings(latest, bindings);
+      return (await store.save(change(r.value), change)).ok;
     } catch {
       return false;
     } finally {

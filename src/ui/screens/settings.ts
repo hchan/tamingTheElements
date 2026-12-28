@@ -211,8 +211,9 @@ function submitHandler(
         status.textContent = `Could not load your save, so nothing was changed. ${describeError(r.error)}`;
         return;
       }
-      const next = applySettings(r.value, values);
-      const w = await store.save(next);
+      const change = (latest: SaveV2): SaveV2 => applySettings(latest, values);
+      let next = change(r.value);
+      const w = await store.save(next, (latest) => (next = change(latest)));
       if (!w.ok) {
         if (isAlive()) status.textContent = `Could not save settings. ${describeError(w.error)}`;
         return;

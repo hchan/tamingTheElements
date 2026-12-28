@@ -17,3 +17,17 @@ export function assistStageView(view: RenderView, assist: () => readonly AssistT
   };
   return stage;
 }
+
+/**
+ * The assist teams the HUD chips draw from. A knockout auto-swap (or any swap) can put the called partner in play while the sim
+ * only ends the call on the next unfrozen tick (the whole KO hit-stop later), so the chip would read ASSIST IN / ON about the
+ * hero now fighting. A call whose assistant is no longer a living benched hero is over. View only.
+ */
+export function assistsStillOut(view: RenderView, teams: readonly AssistTeamView[]): readonly AssistTeamView[] {
+  if (teams.every((t) => t.assistant < 0)) return teams;
+  const gone = new Set<number>();
+  view.forEachCharacter((c) => {
+    if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) !== EntityFlag.benched) gone.add(c.id);
+  });
+  return teams.map((t) => (gone.has(t.assistant) ? { ...t, phase: 0, assistant: -1 } : t));
+}
