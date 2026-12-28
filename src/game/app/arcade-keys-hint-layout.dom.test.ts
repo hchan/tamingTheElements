@@ -46,20 +46,20 @@ async function cardCss(): Promise<string> {
   const names = [...(await read('src/ui/styles/main.css')).matchAll(/@import '\.\/([^']+)';/g)].map((m) => m[1] ?? '');
   return (await Promise.all(names.map((n) => read(`src/ui/styles/${n}`)))).join('\n');
 }
-/** Evaluates the CSS lengths these rules use (px, %, cqw, cqh, var, calc, min) inside a #game box of `w` x `h` (a `bottom` percentage is of its height). */
+/** Evaluates the CSS lengths these rules use (px, %, cqw, cqh, var, calc, min, max) inside a #game box of `w` x `h` (a `bottom` percentage is of its height). */
 function cssPx(expr: string, w: number, h: number, vars: Readonly<Record<string, string>> = {}): number {
-  const src = expr.replace(/var\((--[\w-]+)\)/g, (_, name: string) => `(${String(cssPx(vars[name] ?? '', w, h, vars))}px)`);
-  const tokens = src.match(/calc\(|min\(|\d*\.?\d+(?:px|cqw|cqh|%)?|[-+*/(),]/g) ?? [];
+  const src = expr.replace(/var\((--[\w-]+)(?:,\s*([^()]+))?\)/g, (_, name: string, fallback?: string) => `(${String(cssPx(vars[name] ?? fallback ?? '', w, h, vars))}px)`);
+  const tokens = src.match(/calc\(|min\(|max\(|\d*\.?\d+(?:px|cqw|cqh|%)?|[-+*/(),]/g) ?? [];
   expect(tokens.join(''), expr).toBe(src.replace(/\s+/g, '')); // nothing the evaluator would skip
   let i = 0;
   const unit: Record<string, number> = { px: 1, '%': h / 100, cqw: w / 100, cqh: h / 100 };
   const atom = (): number => {
     const t = tokens[i++] ?? '';
-    if (t === 'min(') {
+    if (t === 'min(' || t === 'max(') {
       const args = [sum()];
       while (tokens[i] === ',') { i++; args.push(sum()); }
       i++;
-      return Math.min(...args);
+      return t === 'min(' ? Math.min(...args) : Math.max(...args);
     }
     if (t === '(' || t === 'calc(') { const v = sum(); i++; return v; }
     return parseFloat(t) * (unit[t.replace(/^[\d.]+/, '')] ?? 1);
@@ -84,12 +84,12 @@ function keysBottom(w: number, h: number): number {
 }
 
 /** The `bottom` the first rule with exactly this selector gives, and the custom properties the card's base rule sets for it. */
-async function cardBottom(selector: string): Promise<(w: number, h: number) => number> {
+async function cardBottom(selector: string): Promise<(w: number, h: number, published?: Readonly<Record<string, string>>) => number> {
   const css = (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
   const body = (sel: string): string => css.slice(css.indexOf(`\n${sel} {`)).split('}')[0] ?? '';
   const vars = Object.fromEntries([...body('.firstRunHint').matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', m[2] ?? '']));
   const expr = /\sbottom:\s*([^;]+);/.exec(body(selector))?.[1] ?? '';
-  return (w, h) => cssPx(expr, w, h, vars);
+  return (w, h, published = {}) => cssPx(expr, w, h, { ...vars, ...published });
 }
 
 /** 1280x720 and 1920x1080 (16:9), 900x700 and 800x1000 (taller, bands above and below), 2200x800 (wider). */
@@ -126,6 +126,29 @@ describe('first-fight card stays off the action bars', () => {
       // The tallest card (block layout at 1920x1080, about 170 px there) is about 16 percent of the arena.
       expect(keysBottom(b.w, b.h) - b.foot, b.name).toBeGreaterThanOrEqual(card + 0.16 * b.picture - 8);
     }
+  });
+
+  it('lifts the key list to under the top HUD while the full two-player card shows in a tall window', async () => {
+    const css = await cardCss();
+    const rule = /@media \(min-height: 801px\) \{\s*@container game \(max-width: 1720px\) or \(max-height: 968px\) \{\s*#arcadeKeysHint:has\(~ \.firstRunTwo:not\(\.firstRunWait\)\) \{\s*top: ([^;]+) !important;\s*bottom: auto !important;/.exec(css);
+    const top = rule?.[1] ?? '';
+    const bottom = await cardBottom('.firstRunHint.firstRunTwo:not(.firstRunWait)');
+    const hud = Math.max(...hudBarRects(true).flatMap((side) => [side.life, side.super]).map((r) => (r ? r.y + r.h : 0)));
+    // A 1200x1000 window at the Smallest size: a 750x422 picture, a 192 px card and a key list wrapped to 72 px (measured on the PC).
+    const [w, h, picture] = [750, 625, 421.875];
+    const listTop = cssPx(top, w, h);
+    expect(listTop - (h - picture) / 2).toBeGreaterThanOrEqual((hud / LOGICAL_HEIGHT) * picture);
+    expect(listTop + 72).toBeLessThanOrEqual(h - bottom(w, h) - 192);
+  });
+
+  it('goes above a bar that has grown in a small picture, as the bar itself reports it', async () => {
+    const bottom = await cardBottom('.firstRunHint');
+    const two = await cardBottom('.firstRunHint.firstRunTwo:not(.firstRunWait)');
+    // 800x1000 at the Smallest size: a 500x281 picture with 108 px of picture foot under the titles of a two-row bar.
+    expect(bottom(500, 625, { '--bar-lift': '108px' })).toBeCloseTo((625 - 281.25) / 2 + 108 + 4);
+    expect(two(500, 625, { '--mirror-lift': '113px' })).toBeCloseTo((625 - 281.25) / 2 + 113 + 8);
+    // A bar at its normal size changes nothing.
+    expect(bottom(1280, 720, { '--bar-lift': '95px' })).toBeCloseTo(0.132 * 720 + 4);
   });
 
   it('is the compact card in a small picture on a desktop window', async () => {

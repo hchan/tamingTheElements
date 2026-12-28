@@ -21,7 +21,7 @@ describe('first-run card vs the action bar', () => {
     const start = css.indexOf('@media (min-height: 501px) and (max-height: 800px) {');
     expect(css.slice(start, css.indexOf('@media (max-height: 500px)', start))).not.toMatch(/\sbottom:/);
     const base = css.slice(css.indexOf('\n.firstRunHint {'), css.indexOf('}', css.indexOf('\n.firstRunHint {')));
-    const m = /bottom: calc\(var\(--picture-foot\) \+ var\(--picture-h\) \* ([\d.]+) \+ (\d+)px\);/.exec(base);
+    const m = /bottom: calc\(var\(--picture-foot\) \+ max\(var\(--picture-h\) \* ([\d.]+), var\(--bar-lift, 0px\)\) \+ (\d+)px\);/.exec(base);
     expect(m).not.toBeNull();
     // At least 8px above the bar at every height the block covers.
     for (const height of [501, 720, 800]) {

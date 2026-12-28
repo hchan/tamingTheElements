@@ -55,8 +55,9 @@
      has a band above and below. --picture-h is the picture's height, --picture-foot the band under it. */
   --picture-h: min(100cqh, 56.25cqw);
   --picture-foot: calc((100cqh - var(--picture-h)) / 2);
-  /* Above the action bar's group titles (80px bar plus 16px titles of 720: 13.2% of the picture). */
-  bottom: calc(var(--picture-foot) + var(--picture-h) * 0.132 + 4px);
+  /* Above the action bar's group titles (80px bar plus 16px titles of 720: 13.2% of the picture). In a small picture the boxes grow to
+     stay 48px and may wrap to a second row: the bar then says how high it reaches (--bar-lift, src/game/hud/touch-overlay.ts). */
+  bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.132, var(--bar-lift, 0px)) + 4px);
   right: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -163,10 +164,20 @@
 }
 /* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up the picture), so the card goes above both. */
 .firstRunHint.firstRunTwo:not(.firstRunWait) {
-  bottom: calc(var(--picture-foot) + var(--picture-h) * 0.215 + 8px);
+  bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.215, var(--mirror-lift, 0px)) + 8px);
 }
 /* A small picture (a narrow window, or a small Display Size in one): the full card is taller than the room between the top HUD and the
    action bar, so Got it shares the heading's row, the footer goes and the text is 14px. */
+/* Two players in a tall window over a small picture: the full card reaches the key list 40% up (arcade-keys-hint.ts), so while the
+   card shows the list stands under the top HUD instead. */
+@media (min-height: 801px) {
+  @container game (max-width: 1720px) or (max-height: 968px) {
+    #arcadeKeysHint:has(~ .firstRunTwo:not(.firstRunWait)) {
+      top: calc((100cqh - min(100cqh, 56.25cqw)) / 2 + min(100cqh, 56.25cqw) * 0.12) !important;
+      bottom: auto !important;
+    }
+  }
+}
 @media (min-height: 501px) {
   @container game (max-width: 700px) {
     .firstRunHint:not(.firstRunWait) {
