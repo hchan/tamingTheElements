@@ -74,10 +74,12 @@ describe('round result view', () => {
     result.consume([
       ev(SimEventKind.hitConfirmed, 100, { target: 0, amount: 20, combo: 2 }),
       ev(SimEventKind.hitConfirmed, 100, { target: 1, amount: 75, combo: 3 }),
+      ev(SimEventKind.damage, 100, { target: 0, amount: 20 }),
+      ev(SimEventKind.damage, 100, { target: 1, amount: 15 }),
       ev(SimEventKind.superStarted, 100, { caster: 1 }),
       ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 }),
     ]);
-    expect(result.state().lines).toEqual(['HEALTH LEFT  P1 80%  /  P2 25%', 'DAMAGE DEALT  P1 75  /  P2 20', 'COMBO  P1 3 (1 HIT)  /  P2 2 (1 HIT)', 'SUPERS P1 0 P2 1']);
+    expect(result.state().lines).toEqual(['HEALTH LEFT  P1 80%  /  P2 25%', 'DAMAGE DEALT  P1 15  /  P2 20', 'COMBO  P1 3 (1 HIT)  /  P2 2 (1 HIT)', 'SUPERS P1 0 P2 1']);
     // Four lines at the usual spacing end under the action bars: they are set tighter.
     expect(spacing).toEqual([0]);
   });

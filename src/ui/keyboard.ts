@@ -107,6 +107,8 @@ export function installMenuKeys(doc: Document, currentRoute: () => string, navig
   const onKey = (e: KeyboardEvent): void => {
     const t = e.target instanceof HTMLElement ? e.target : null;
     const tag = t?.tagName ?? '';
+    // The browser clicks a focused button or link on each repeat of a held Enter, and a press often hands the focus to the next one.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t?.closest('button, a[href]')) e.preventDefault();
     if (shouldClickLinkOnSpace({ key: e.key, defaultPrevented: e.defaultPrevented, targetTag: tag, hasHref: t?.hasAttribute('href') === true })) {
       e.preventDefault();
       if (!e.repeat) t?.click();

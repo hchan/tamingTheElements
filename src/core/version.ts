@@ -537,5 +537,7 @@
  *    Re-record reason: the light/dark cycle goes live, measured GO first (64 seeds, largest 2v2 moves quarrak -2.4 and cyclonius +2.3 points, largest 1v1 move abyssor -1.6, timeouts 0 and stalemates 6 on both sides); Arcade goldens and both Arcade balance baselines change on purpose.
  * 187: Arcade team fights only (Classic and 1v1 unchanged). The Super combo life limit goes live in team fights (super-chain-damage-cap-1227): once one combo has taken 900 pm of the max life of a victim whose team fields 2 or more heroes, further Super hits in it add no damage (`capSuperDamage`, `systems/arcade/combo.ts`). The measurement-only sim flag `zSuperComboCap` (bit 16384, the last one, so no other flag bit moves) is removed. No state layout change.
  *    Re-record reason: repeated Supers in one combo could take a whole life (class bug), so Arcade team fights with such a combo change on purpose; measured first (64 seeds, largest 2v2 move Ishimi -3.4 points, no timeouts; tried in 1v1 and left out, Sindarosa rose above 60%). Every golden changes only in the simVersion header.
+ * 188: Arcade only (Classic hashes unchanged). A knocked-out hero can no longer hurt anyone's score or come back (no-fight-gets-stuck-1228): wounds pulse only during the fight, never take more than the health left and run before the death pass (`step.ts`), a knocked-out caster's Steal Health heals no one, and Molten Hide takes nothing from a knocked-out attacker. No state layout change.
+ *    Re-record reason: two knockout faults (a wound killing the round winner, a corpse gaining health) fixed on purpose; goldens with no wound or swing live at a knockout change only in the simVersion header.
  */
-export const SIM_VERSION = 187;
+export const SIM_VERSION = 188;
