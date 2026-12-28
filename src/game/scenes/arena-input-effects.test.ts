@@ -7,6 +7,7 @@ interface AgentOpts {
   assist?: boolean;
   arcade?: boolean;
   bindings?: unknown;
+  keyEffects?: boolean;
   onEffect?: (e: 'pause' | 'mute' | 'cheatQ' | 'cheatX' | 'cheatC') => void;
 }
 interface PauseOpts {
@@ -180,13 +181,15 @@ describe('mountArenaInput effects', () => {
     expect(barCount.n).toBe(1);
     agents.length = 0;
     barCount.n = 0;
-    mount({ launch: { local2: true } });
+    const calls = mount({ launch: { local2: true } });
     expect(agents).toHaveLength(2);
     expect(barCount.n).toBe(2);
     expect(agents[0]?.opts.bindings).toEqual({ tag: 'p1-local2' });
     expect(agents[1]?.opts.bindings).toEqual({ tag: 'p2' });
     expect(agents[1]?.opts.keyEffects).toBe(false);
     expect(agents[1]?.opts.cheatsEnabled).toBe(false);
+    for (const e of ['mute', 'cheatQ', 'pause'] as const) agents[1]?.opts.onEffect?.(e);
+    expect([calls.pause, calls.mute, calls.cheats]).toEqual([1, 0, []]);
   });
 
   it('records an action bar click for the probe and presses it on player one', () => {
