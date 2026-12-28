@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { isLegalMove, legalMoves } from '../../core';
+import type { ArcadeAiLevel } from './arcade-pick';
 import { AI_BEAT_MS, aiBoardMove, BoardAiTurn, isAiTurn } from './board-ai-turn';
 import { newCursor } from './board-cursor';
 import { newBoardFrameModel, type BoardFrameModel } from './board-frame';
 import { newBoardRun, parseBoardRun, playMove, serializeBoardRun, type BoardRun } from './board-run';
 
 /** A run after the player's first move, so side 1 is to move. */
-function afterFirstMove(seed: number): BoardRun {
-  const run = newBoardRun(seed);
+function afterFirstMove(seed: number, level?: ArcadeAiLevel): BoardRun {
+  const run = newBoardRun(seed, level);
   const m = legalMoves(run.state)[0];
   if (m === undefined) throw new Error('no move');
   playMove(run, m);
@@ -26,6 +27,17 @@ describe('aiBoardMove', () => {
       if (copy === undefined) throw new Error('no copy');
       expect(aiBoardMove(copy)).toEqual(move);
       expect(aiBoardMove(run)).toEqual(move);
+    }
+  });
+
+  it('moves at the chosen level: Easy blunders, Hard and an old save without a level move as Normal', () => {
+    const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+    const moveAt = (seed: number, level?: ArcadeAiLevel): string => JSON.stringify(aiBoardMove(afterFirstMove(seed, level)));
+    expect(seeds.filter((s) => moveAt(s, 'easy') !== moveAt(s, 'normal')).length).toBeGreaterThan(10);
+    // The core's 'hard' board play is no stronger than 'normal' (measured, idea chosen-difficulty-is-used-1228): Hard differs in fights.
+    for (const s of seeds) {
+      expect(moveAt(s, 'hard')).toBe(moveAt(s, 'normal'));
+      expect(moveAt(s)).toBe(moveAt(s, 'normal'));
     }
   });
 
