@@ -341,7 +341,15 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   mountPoint.id = 'game';
   root.prepend(mountPoint);
   session.host = mountPoint;
-  session.game = createGame(mountPoint, { setup: setupFromHeader(replay.header), playback: playbackOptions(ctx, replay) });
+  try {
+    session.game = createGame(mountPoint, { setup: setupFromHeader(replay.header), playback: playbackOptions(ctx, replay) });
+  } catch (e) {
+    // Phaser refused to start: the replay file is fine, so do not report it as invalid.
+    console.error('the replay could not start', e);
+    mountPoint.remove();
+    session.host = undefined;
+    status.textContent = 'The replay could not start. Reload the page and try again.';
+  }
 }
 
 /** Opens a replay without dropping a rejection: any failure lands on the status line. */

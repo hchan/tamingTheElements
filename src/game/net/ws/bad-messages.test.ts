@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PacketFlag, encodePacket } from '@core/index';
 import { peerAction, type MatchEvent } from '../../app/online-quick-logic';
 import { encodeChat } from './chat-wire';
@@ -256,5 +256,20 @@ describe('open games', () => {
   it('a repeated ROOM_CREATED does not forget that somebody joined', () => {
     const s = frame(frame(host(), roomCreated), bytes(0x23, 0));
     expect(frame(s, roomCreated).hosted?.peerJoined).toBe(true);
+  });
+});
+
+describe('a screen listener that throws on every frame', () => {
+  it('costs the match no packet, reaches the listeners after it and is said once', async () => {
+    const s = await (STAGES['fighting'] as () => Promise<Stage>)();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let heard = 0;
+    s.client.onFrame(() => { throw new Error('rematch panel broke'); });
+    s.client.onFrame(() => { heard++; });
+    fightGoesOn(s);
+    fightGoesOn(s);
+    expect(heard).toBe(2);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
   });
 });

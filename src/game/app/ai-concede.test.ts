@@ -13,6 +13,7 @@ import {
   mountAiConcede,
   type ConcedeReading,
 } from './ai-concede';
+import { guardFrameListeners, PartFaults } from '../scenes/arena-faults';
 
 const base: ConcedeReading = { ms: 0, round: 3, lastRound: 3, aiHpPct: 5, foeHpPct: 90 };
 const at = (ms: number, o: Partial<ConcedeReading> = {}): ConcedeReading => ({ ...base, ...o, ms });
@@ -116,6 +117,13 @@ describe('mountAiConcede', () => {
     s.frame(2000);
     expect(onConcede).toHaveBeenCalledTimes(1);
     expect(s.ticks()).toBe(0);
+  });
+  it('a result that cannot open stops the game instead of passing for a broken view', () => {
+    const s = scene();
+    guardFrameListeners(new PartFaults(), { events: s.events });
+    mountAiConcede(s.events, view(), () => { throw new Error('no results'); });
+    s.frame(1000);
+    expect(() => { s.frame(CONCEDE_HOLD_MS); }).toThrow('the results could not open');
   });
   it('does not count time while the sim is held (the pause dialog is up and frames keep coming)', () => {
     const s = scene();

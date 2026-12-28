@@ -21,6 +21,7 @@ export type RoundEnd = 'ko' | 'loss' | 'time' | 'double';
 export const heard: string[] = [];
 
 export interface Rig {
+  readonly arena: Arena;
   readonly world: SimWorld;
   readonly state: SimState;
   /** One frame and one sim tick with both players holding these commands. */
@@ -92,6 +93,7 @@ export async function buildRoundEndRig(pick: ArcadePick, seed: number): Promise<
   }
   let nodes = 0;
   return {
+    arena,
     world: a.world,
     state: a.world.state,
     press: (bits) => { a.swapNotice?.noteSwap(bits); },

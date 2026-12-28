@@ -13,6 +13,7 @@ import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { el } from '@ui/dom';
+import { focusHeading } from '@ui/keyboard';
 
 const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
@@ -52,6 +53,13 @@ function leaveDock(view: ChatView, keepDraft: boolean): void {
   if (!(at instanceof HTMLElement) || !view.root.contains(at)) return;
   if (keepDraft && at instanceof HTMLInputElement && at.type === 'text' && at.value.trim() !== '') return;
   at.blur();
+}
+
+/** A dock control that just went dead would drop the keys to the page: hand them to the Chat button (in a fight they are the fight's). */
+function keepLiveFocus(view: ChatView, fight: boolean): void {
+  const at = document.activeElement;
+  if (fight || !(at instanceof HTMLElement) || !view.root.contains(at) || !at.matches('#chatInput:disabled, #chatSend:disabled')) return;
+  view.root.querySelector<HTMLElement>('#chatToggle')?.focus();
 }
 
 const isTextTarget = (t: EventTarget | null): boolean =>
@@ -193,11 +201,14 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
               : undefined;
     view.setInputEnabled(off === undefined && !prefs.emotesOnly, off ?? (prefs.emotesOnly ? CHAT_TEXT.emotesOnly : undefined));
     emotes.setEnabled(off === undefined);
+    keepLiveFocus(view, state === 'playing');
   };
   // Friends-first: a relay without chat (WELCOME caps bit0 = 0, e.g. 1.0.0) gets no dock at all, so the Online screens look unchanged.
   const refreshDock = (): void => {
-    if (prefs.chatOn && chatVisibleIn(state) && client?.chatSupported() === true) view.show();
-    else view.hide();
+    if (prefs.chatOn && chatVisibleIn(state) && client?.chatSupported() === true) { view.show(); return; }
+    // A dock that goes away with the keys in it (a lobby friend leaving) hands them to the screen heading, not the page.
+    if (state !== 'playing' && view.root.contains(document.activeElement)) focusHeading(parent);
+    view.hide();
   };
   mountReportButton(view, () => {
     const r = reportPeerLines(channel.rawLines(), matchId, now(), 'chat', storage);

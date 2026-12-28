@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Real-match shots of the crowd-control diminishing-returns chips (cc-dr-chip-shot); same helpers as headless-fixed-tick-shots.spec.ts.
@@ -22,8 +23,7 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<Buffer> {
 test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clear', async ({ page }, info) => {
   test.setTimeout(240_000);
   const PRIMARY = 1 << 4;
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=7&ff=arcade,cc&cheats=1#arcade');
   await page.getByLabel('Your race').selectOption('cyclonius');
   await page.getByLabel('AI race').selectOption('pax');

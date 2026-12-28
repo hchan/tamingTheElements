@@ -15,6 +15,7 @@ vi.mock('./arena-match-end', async (importOriginal) => ({
 }));
 
 import { Arena } from './Arena';
+import { PartFaults } from './arena-faults';
 import { arcadeSetup } from '../app/arcade-setup';
 import { DEFAULT_PICK } from '../app/arcade-pick';
 
@@ -27,7 +28,7 @@ describe('the knockout', () => {
     const onEnd = vi.fn();
     const world = createMatch(arcadeSetup(DEFAULT_PICK, 1, false));
     const arena = new Arena();
-    Object.assign(arena, { world, launch: { onDecided, onEnd }, pipeline: { consume: () => undefined }, cameras: { main: {} } });
+    Object.assign(arena, { world, launch: { onDecided, onEnd }, pipeline: { consume: () => undefined, faults: new PartFaults() }, cameras: { main: {} } });
     (arena as unknown as { advance: (c: readonly [number, number]) => void }).advance([0, 0]);
     expect(onDecided).toHaveBeenCalledWith(expect.objectContaining({ winner: 0 }));
     expect(onEnd).not.toHaveBeenCalled();

@@ -8,6 +8,7 @@ import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import type { BenchSupportFeed } from '../hud/bench-support-feed';
 import { BenchSupportStep } from '../hud/bench-support-wiring';
 import { cueEventsFor } from '../platform/local-side';
+import { PartFaults } from './arena-faults';
 import { announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts } from './arena-feeds';
 import type { SwapFeedback } from './swap-feedback';
 
@@ -53,29 +54,33 @@ export class TickPipeline {
   /** Remembers the bench order before each step so same-tick swaps resolve to the slot the hero held when the event fired. */
   private readonly bench = new BenchSupportStep();
 
+  /** The fight's broken parts: each feed below runs through it, and so does the Arena's own frame. */
+  readonly faults = new PartFaults();
+
   constructor(private readonly host: TickPipelineHost) {}
 
   /** Order is load-bearing: fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, gemFx, trapFx, ccDr, motion, benchSupport. No early return on `[]`. */
   consume(events: readonly SimEvent[], opts: TickOptions): void {
     const h = this.host;
-    h.fx()?.consume(events);
+    const part = this.faults.run;
+    part('the effects', () => { h.fx()?.consume(events); });
     const side = h.side?.() ?? 0;
-    feedCleanse(h.view(), events, opts.sound, h.cleanseFx(), h.swapNotice(), side);
+    part('the cleanse cue', () => { feedCleanse(h.view(), events, opts.sound, h.cleanseFx(), h.swapNotice(), side); });
     if (opts.sound) {
       // The match end cue is picked by winner 0, so the audio hears the events from the local side (two players: either wins).
       const localTwo = h.localTwo?.() ?? false;
-      h.audio()?.audio.consume(cueEventsFor(events, side, localTwo));
-      playCasts(this.casts, h.audio(), h.view());
-      announceEvents(h.announcer(), h.world(), events, side, localTwo);
+      part('the sounds', () => { h.audio()?.audio.consume(cueEventsFor(events, side, localTwo)); });
+      part('the cast sounds', () => { playCasts(this.casts, h.audio(), h.view()); });
+      part('the spoken lines', () => { announceEvents(h.announcer(), h.world(), events, side, localTwo); });
     }
-    h.rounds()?.(events);
-    h.terrain()?.(events);
-    h.poses()?.(events);
-    h.ccFeed()?.(events);
-    h.gemFx()?.(events);
-    h.trapFx()?.(events);
-    feedCcDr(h.ccDr(), events);
-    feedMotion(h.motion(), events);
-    this.bench.feed(h.benchSupport(), h.view(), events);
+    part('the round banners', () => { h.rounds()?.(events); });
+    part('the ground', () => { h.terrain()?.(events); });
+    part('the hero poses', () => { h.poses()?.(events); });
+    part('the control feed', () => { h.ccFeed()?.(events); });
+    part('the gem effects', () => { h.gemFx()?.(events); });
+    part('the trap effects', () => { h.trapFx()?.(events); });
+    part('the control meter', () => { feedCcDr(h.ccDr(), events); });
+    part('the move animation', () => { feedMotion(h.motion(), events); });
+    part('the partner call meter', () => { this.bench.feed(h.benchSupport(), h.view(), events); });
   }
 }

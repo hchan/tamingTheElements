@@ -16,6 +16,7 @@ import {
 import type { AbilityDef, AbilityDefB, ChapterNumber, CombatantStats, Element, GarrisonEntry, SaveV2 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { el } from '../dom';
+import { focusHeading } from '../keyboard';
 import { avatarCss } from './garrison';
 import type { LoadFailure } from './garrison';
 import type { Screen, ScreenFactory } from './screen';
@@ -184,6 +185,7 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
               start();
             });
             page.append(status, retry, backLink());
+            if (document.activeElement === document.body) retry.focus(); // the pressed Retry went away with the old page
             return;
           }
           const entry = save === null ? undefined : findGarrisonEntry(save, param);
@@ -221,6 +223,8 @@ export function characterDetailsScreen(deps?: CharacterDetailsDeps): ScreenFacto
             }
           }
           page.append(backLink());
+          // The router looked for a heading before this one existed, and a retry removed the focused button.
+          if (document.activeElement === document.body) focusHeading(page);
         };
         const d = deps ?? browserDeps();
         const start = (): void => {

@@ -1,4 +1,5 @@
 import { TICK_MS, type RenderView } from '@core/index';
+import { mustWork } from '../scenes/arena-faults';
 import { concedeReading } from './ai-concede-reading';
 
 /**
@@ -77,7 +78,7 @@ export function mountAiConcede(events: ConcedeEvents, view: RenderView, onConced
     if (r && watch.step(r)) {
       fired = true;
       off();
-      onConcede();
+      mustWork('the results could not open', onConcede);
     }
   };
   const off = (): void => {

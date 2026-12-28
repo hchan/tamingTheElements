@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { START } from './parity/helpers';
+import { collectErrors, START } from './parity/helpers';
 import { waitFor } from './support/wait';
 
 // `__TTE__.board.contest` (ideas/done/archon-board-contest-test-hook.md): resolves one contest so the result card shows.
@@ -9,8 +9,7 @@ const raf2 = 'new Promise((r) => requestAnimationFrame(() => requestAnimationFra
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/board-demo';
 
 test('board result card shows after a resolved contest', async ({ page }, info) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   await page.goto(`${START}&ff=boardDemo&seed=1`);
   const canvas = page.locator('#game canvas');
   await canvas.waitFor();

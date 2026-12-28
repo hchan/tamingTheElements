@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
+import { isCollectedConsoleMessage } from '../../tests/e2e/parity/console-filter';
 import { e2ePort } from '../ci/e2e-port';
 import { roundsWon, shotPath, superScript, swingScript, tagSwapError, type Size } from './playthrough-pure';
 
@@ -167,6 +168,8 @@ async function playthrough(): Promise<void> {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // A broken view is only logged: the fight goes on without it.
+    page.on('console', (m) => { if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text()); });
     for (const s of await run(page, base)) console.log(`shot: ${s}`);
     if (errors.length > 0) throw new Error(`page errors: ${errors.join(' | ')}`);
   } finally {

@@ -59,6 +59,7 @@ import { ReplayCursor } from '../replay/cursor';
 import { detectMatchEnd, scheduleMatchEnd } from './arena-match-end';
 import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg, syncSuperHold } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
+import { guardFrameListeners, runCleanups } from './arena-faults';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
 import { stepOnline } from './arena-online-step';
 import { installArenaProbe } from './arena-probe';
@@ -158,8 +159,8 @@ export class Arena extends Phaser.Scene {
   }
 
   create(): void {
-    fitScene(this);
-    limitTextureBatch(this);
+    guardFrameListeners(this.pipeline.faults, this, this.scene.get(HUD_SCENE)); // before any view listens (arena-faults.ts)
+    fitScene(this); limitTextureBatch(this);
     if (this.launch?.stageFade) playStageFadeIn(this.cameras.main, this.wipeIsReduced());
     else playSceneWipe(this.cameras.main, this.wipeIsReduced());
     const playback = this.launch?.playback;
@@ -219,7 +220,7 @@ export class Arena extends Phaser.Scene {
     this.installProbe(world, driver);
     this.ccDr = hud ? new CcDrTracker() : undefined;
     this.benchFeed = hud ? new BenchSupportFeed() : undefined;
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    const hudData: HudData = { view: this.view, part: this.pipeline.faults.run, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
     this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
@@ -354,7 +355,7 @@ export class Arena extends Phaser.Scene {
     }
     let events: readonly SimEvent[];
     if (this.session) {
-      const r = stepOnline({ world, view: this.view, announcer: this.announcer, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
+      const r = stepOnline({ faults: this.pipeline.faults, world, view: this.view, announcer: this.announcer, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
       if (r.stepped !== undefined) this.lastStepped = r.stepped;
       if (!r.events) return;
       events = r.events;
@@ -367,18 +368,18 @@ export class Arena extends Phaser.Scene {
       this.launch?.recorder?.record(world, final);
       this.launch?.onCommands?.(final);
       const side = this.localSide();
-      announceEarlyTags(this.announcer, this.view, final, side, !!this.launch?.local2);
+      this.pipeline.faults.run('the spoken lines', () => { announceEarlyTags(this.announcer, this.view, final, side, !!this.launch?.local2); });
       const tester = this.launch?.tester?.session;
       const cheats = tester ? tester.tickCheats() : this.launch?.tickCheats?.();
       if (cheats) applyTickCheats(world, cheats);
       events = step(world, final);
     }
     this.pipeline.consume(events, LIVE_TICK);
-    this.swapNotice?.checkSuperHold();
+    this.pipeline.faults.run('the super hold', () => { this.swapNotice?.checkSuperHold(); });
     const outcome = detectMatchEnd(events, this.session);
     if (!outcome) return;
     this.ended = true;
-    this.music?.dispose();
+    this.pipeline.faults.run('the end of the music', () => { this.music?.dispose(); });
     this.driver?.pause('ended');
     if (this.session) this.cleanups.push(lingerSession(this.session, this.launch?.net?.batchEvery));
     const s = world.state;
@@ -386,7 +387,7 @@ export class Arena extends Phaser.Scene {
     const cam = this.cameras.main;
     const fadeOut = (): void => { playStageFadeOut(cam, this.wipeIsReduced()); };
     this.launch?.onDecided?.(end);
-    scheduleMatchEnd({ setTimeout, clearTimeout, onEnd: () => { this.launch?.onEnd?.(end); }, fadeOut, stageFade: !!this.launch?.stageFade, cleanups: this.cleanups });
+    scheduleMatchEnd({ setTimeout, clearTimeout, onEnd: () => { this.pipeline.faults.orStop('the results could not open', () => { this.launch?.onEnd?.(end); }); }, fadeOut, stageFade: !!this.launch?.stageFade, cleanups: this.cleanups });
   }
 
   /** Tester mode only: a one-shot cheat on the running match (a state edit outside `step`; the replay is flagged `cheats`). */
@@ -404,10 +405,12 @@ export class Arena extends Phaser.Scene {
   override update(): void {
     const { driver, view, pool, projPool } = this;
     if (!driver || !view || !pool || !projPool) return;
+    this.pipeline.faults.check();
+    const part = this.pipeline.faults.run; // for what the fight can do without (arena-faults.ts); the sim and the drawing are not
     this.keyboard?.pollPad();
     this.second?.pollPad();
-    if (this.pauseDialog?.isOpen !== true) this.announcer?.flush(); // the pause dialog is not talked over (a fight stepped by hand is held with no dialog, and still speaks)
-    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide());
+    if (this.pauseDialog?.isOpen !== true) part('the spoken lines', () => { this.announcer?.flush(); }); // the pause dialog is not talked over (a fight stepped by hand is held with no dialog, and still speaks)
+    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) part('the low health warning', () => { this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide()); });
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
     const raf = this.game.loop.now;
@@ -418,7 +421,7 @@ export class Arena extends Phaser.Scene {
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
-    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide()));
+    if (arcade) part('the fight meters', () => { this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide())); });
     if (arcade && this.arcadeHud) syncSuperHold(this.arcadeHud.meters, arcade, this.localSide(), !!this.launch?.local2);
     if (arcade && this.arcadeHud && this.world) this.arcadeHud.assist = assistsStillOut(view, assistView(this.world.state));
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
@@ -426,23 +429,22 @@ export class Arena extends Phaser.Scene {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
       this.draw.comboActive[1 - t] = arcade && combo?.live ? arcade.active(1 - t) : -1;
     }
-    this.swapNotice?.syncHold(driver.isPaused, this.actionBar, this.actionBar2);
-    this.actionBar?.update();
-    this.actionBar2?.update();
-    this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
-    this.swapNotice?.update(live ? this.game.loop.delta : 0);
-    this.music?.tick();
-    this.audio?.audio.updateDuck(); // a duck or a KO cut ends in real time, also while the game is paused
-    this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
-    this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
-    this.playbackCtl?.report();
+    part('the swap hold', () => { this.swapNotice?.syncHold(driver.isPaused, this.actionBar, this.actionBar2); });
+    part('the ability bar', () => { this.actionBar?.update(); });
+    part('the second ability bar', () => { this.actionBar2?.update(); });
+    part('the swap notice', () => { this.swapNotice?.checkBusySwap(view.arcade()?.gameTick); this.swapNotice?.update(live ? this.game.loop.delta : 0); });
+    part('the music', () => { this.music?.tick(); });
+    part('the sound levels', () => { this.audio?.audio.updateDuck(); }); // a duck or a KO cut ends in real time, also while the game is paused
+    part('the background', () => { this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion); });
+    part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures); });
+    part('the replay controls', () => { this.playbackCtl?.report(); });
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
     if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
     let voidFight = false;
     view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
     setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
-    this.motion?.advance(view.tick);
+    part('the move animation', () => { this.motion?.advance(view.tick); });
     pool.begin();
     (this.stageView ?? view).forEachCharacter(this.draw.drawCharacter);
     pool.end();
@@ -462,7 +464,8 @@ export class Arena extends Phaser.Scene {
   };
 
   private onShutdown(): void {
-    for (const off of this.cleanups.splice(0)) off();
+    runCleanups(this.cleanups.splice(0));
+    this.pipeline.faults.clear();
     this.draw.reset();
     removeProbeHook();
     // Remove only our own handler: removeAllListeners would also drop Phaser's internal scene hooks.
