@@ -45,15 +45,15 @@ async function toLesson8(page: Page, title: Locator): Promise<void> {
   await page.keyboard.up('KeyQ');
 }
 
-/** Lessons 9 and 10: a patch alone is not enough, the player has to walk. Repeated because each lesson restarts the fight and the old one takes no steps. */
+/** Lessons 9 and 10: a patch alone is not enough, the player has to walk. The key goes down anew on each try: each lesson restarts the fight, and a new fight has not seen an earlier press. */
 async function walkOnPatch(page: Page, title: Locator, stage: number, after: string): Promise<void> {
-  await page.keyboard.down('ArrowRight');
   await expect.poll(async () => {
+    await page.keyboard.down('ArrowRight');
     await sim(page, { kind: 'patch', stage });
     await page.evaluate('window.__TTE__.arena?.stepLive(5)');
+    await page.keyboard.up('ArrowRight');
     return title.innerText();
   }, { timeout: 20_000, message: `walking on the patch moves on to ${after}` }).toContain(after);
-  await page.keyboard.up('ArrowRight');
 }
 
 // One walk of lessons 1-11 (was two tests, each with its own arena boot; the 60 s timeout it was split for was at 4 workers: test.slow() covers that).
