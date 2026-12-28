@@ -12,6 +12,8 @@ export interface FlowDeps {
   readonly flags: UiFlags;
   readonly now: () => number;
   readonly navigate: (route: string) => void;
+  /** `navigate` that takes over the current history entry, for a screen that only passes the player on. */
+  readonly replace: (route: string) => void;
   /** Local replay store; only written to when recording is on. */
   readonly replays: ReplayStore;
   /** Tester-mode session; defaults to the app-wide one (off until the cheat code is entered). */

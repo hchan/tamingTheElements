@@ -95,6 +95,7 @@ export function createRigs(FlowClass: typeof AppFlow): {
       flags: { ...DEFAULT_UI_FLAGS, seed: 5, ...flags },
       now: clock,
       navigate,
+      replace: navigate,
       replays,
       ...(over.tester ? { tester: over.tester } : {}),
     });

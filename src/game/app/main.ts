@@ -1,5 +1,5 @@
 import { SIM_VERSION, type SaveV2 } from '@core/menu-index';
-import { el, navigateHash } from '@ui/dom';
+import { el, navigateHash, replaceHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
 import '@ui/styles/main.css';
 import '@ui/styles/menu-motion.css';
@@ -154,6 +154,7 @@ if (root) {
       now: () => Date.now(),
       replays: createReplayStore(() => Date.now()),
       navigate: navigateHash,
+      replace: replaceHash,
     });
     startRouter(menu, {
       ...flow.screens(),
