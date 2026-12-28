@@ -321,6 +321,19 @@ describe('one cooldown renderer for every kind of box', () => {
     expect(fills.length).toBe(slots.filter((s) => s.progress < 1 || s.disabled).length);
     expect(fills.length).toBeGreaterThan(8);
   });
+
+  it('flashes a box that comes back ready, but not because a tag put another hero in play', () => {
+    const rects = (next: number): number => {
+      let hero = 1;
+      const r = rig({ bar: cooling, arcade: ar({ active: () => hero }) });
+      r.v.update();
+      hero = next;
+      r.state.bar = { ...cooling, abilities: cooling.abilities.map((a) => ({ ...a, readyTick: 0 })) };
+      r.v.update();
+      return (r.gfx[1]?.calls ?? []).filter((c) => c === 'fillRect').length;
+    };
+    expect(rects(1) - rects(2)).toBe(2);
+  });
 });
 
 describe('silence banner (cast-lock)', () => {
