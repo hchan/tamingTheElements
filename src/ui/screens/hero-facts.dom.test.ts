@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import {
-  CHARACTERS, Cmd, DEFAULT_SIM_FLAGS, SIM_VERSION, SimEventKind, StatusId, cooldownIdx, createMatch, getCharacter, isLegacyCharacter,
-  isReleased, step, type CharacterId, type Command, type SimEvent, type SimWorld,
+  CHARACTERS, Cmd, DEFAULT_SIM_FLAGS, LUMINANCE_FAVOURS, LUMINANCE_PHASES, SIM_VERSION, SimEventKind, StatusId, cooldownIdx, createMatch,
+  getCharacter, isLegacyCharacter, isReleased, luminancePhaseIndexAt, step, type CharacterId, type Command, type SimEvent, type SimWorld,
 } from '@core/index';
 import { heroPanel } from './hero-panel';
 
@@ -19,11 +19,26 @@ const SLOTS = [Cmd.primary, Cmd.secondary] as const;
 
 interface Row { readonly id: CharacterId; readonly slot: 0 | 1; readonly ability: string; readonly text: string; }
 
+const OTHER_PAIR: Readonly<Record<string, readonly string[]>> = { fire: ['air', 'earth'], water: ['air', 'earth'], air: ['fire', 'water'], earth: ['fire', 'water'] };
+
+/**
+ * A match seed whose day phase neither favours nor weakens the hero's element: the panel gives plain numbers, so a real
+ * match must be measured at an hour that leaves them alone.
+ */
+function plainHourSeed(id: CharacterId): number {
+  const others = OTHER_PAIR[getCharacter(id).element] ?? [];
+  for (let seed = 1; seed < 100; seed++) {
+    const phase = LUMINANCE_PHASES[luminancePhaseIndexAt(0, seed)] ?? 'dawn';
+    if (others.includes(LUMINANCE_FAVOURS[phase])) return seed;
+  }
+  throw new Error(`no plain hour for ${id}`);
+}
+
 /** A mirror match as players get it (over time on), past the round intro. */
 function match(id: CharacterId, gap: number): SimWorld {
   const hero = { character: id, xp: 0 };
   const w = createMatch({
-    simVersion: SIM_VERSION, seed: 1, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true },
+    simVersion: SIM_VERSION, seed: plainHourSeed(id), flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true },
     chapter: 1, difficulty: 1, p1: [hero], p2: [hero],
   });
   for (let i = 0; i < 100; i++) step(w, [IDLE, IDLE]);

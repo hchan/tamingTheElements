@@ -27,7 +27,6 @@ const EXEMPT_EVENTS: Readonly<Partial<Record<keyof typeof SimEventKind, string>>
   hazardHit: 'the hazard warning and strike are drawn and cued, and the life bar drops',
   otEnded: 'the status chip leaves with the status',
   assistCast: 'what the entry cast makes announces itself',
-  luminancePhase: 'dark (LUMINANCE_SIM_ON false)',
 };
 
 /** Where an `effect` entity is made in core: `RenderView` shows none of them, so each maker needs its own drawing. */

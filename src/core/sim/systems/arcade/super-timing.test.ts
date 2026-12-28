@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HIT_STOP_TICKS, HitStopCause, HitStrength, METER_BAR, SUPER_FOLLOW_STOP_TICKS } from '../../../data/arcade';
 import { RACE_SUPERS } from '../../../data/arcade-supers';
 import { characterId } from '../../../data/ids';
@@ -9,6 +9,9 @@ import { createMatch } from '../../match';
 import { ARCADE_TEAM_BASE, ArcadeT } from '../../state';
 import { step } from '../../step';
 import { skipIntro } from './round-testkit';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 /**
  * Super timing (qa-r27, SIM_VERSION 58), the in-core twin of tools/sim/super-timing.ts: the caster (id 0, x 400, facing

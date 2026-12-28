@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { BUFFER_TICKS, COMBO_SCALE_PM, METER_CAST, METER_WEATHER, WEATHER_COOLDOWN_TICKS, GALE_KNOCKBACK_PM, SANDSTORM_SHOT_SPEED_PM, WEATHER_ELEMENTS, WEATHER_PM, WEATHER_RECOVERY_TICKS, WEATHER_TICKS, Weather } from '../../../data/arcade';
 import type { Element } from '../../../data/elements';
 import { computeDamage } from '../../../rules/damage';
@@ -12,6 +12,9 @@ import { applyArcadeHit } from './hit';
 import { canAct } from './stun';
 import { weatherDamage } from './weather';
 import { W, E, T, AW, of, slot, RACE, ELS, duel, until, racePm, refill } from './weather-testkit';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 describe('weather table (FUN-DESIGN 2.14)', () => {
   it('has the design numbers', () => {

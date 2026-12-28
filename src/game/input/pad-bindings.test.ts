@@ -135,6 +135,15 @@ describe('parsePadOverrides', () => {
     expect(padButtonFor(r, 'benchHeal')).toBe(17);
     expect(padButtonFor(r, 'pause')).toBe(9);
   });
+
+  it('keeps other rebinds when a later-added row default breaks a swap', () => {
+    // Saved before Cleanse had Back (8): Primary moved there and Secondary took Primary's old A.
+    const r = parsePadOverrides({ primary: 8, secondary: 0, capture: 20 });
+    expect(r).toEqual({ capture: 20 });
+    expect(padButtonFor(r, 'cleanse')).toBe(8);
+    expect(padButtonFor(r, 'primary')).toBe(0);
+    expect(padButtonFor(r, 'secondary')).toBe(1);
+  });
 });
 
 describe('storage', () => {
