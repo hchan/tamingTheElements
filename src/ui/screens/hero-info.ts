@@ -95,6 +95,9 @@ function slotKey(slot: number): string {
   return code === undefined ? 'unbound' : codeLabel(code);
 }
 
+/** Player 2's fixed letter key as the player's layout prints it (the constants above give its US name). */
+const p2Key = (us: string): string => (us === '' ? '' : codeLabel(`Key${us}`));
+
 const trapKey = (): string => actionKeyLabel(getBindings(), 'trap') ?? 'unbound';
 
 const DEFS: ReadonlyMap<string, AbilityDef | AbilityDefB> = new Map(ALL_ABILITIES.map((a) => [a.id as string, a]));
@@ -205,7 +208,7 @@ export function elementTrapInfo(element: string, summons: boolean = DEFAULT_SIM_
   const base = ELEMENT_TRAP_KIND[element];
   if (base === undefined) return undefined;
   const kind = summons && element === 'fire' ? 5 : base;
-  return { name: TRAP_NAMES[kind] ?? '', key: trapKey(), keyP2: TRAP_KEY_P2, description: TRAP_DESCRIPTIONS[kind] ?? '' };
+  return { name: TRAP_NAMES[kind] ?? '', key: trapKey(), keyP2: p2Key(TRAP_KEY_P2), description: TRAP_DESCRIPTIONS[kind] ?? '' };
 }
 
 interface HeroProfile {
@@ -262,7 +265,7 @@ export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): 
     abilities.push({
       name: isSnag ? SNAG_NAME : (ABILITY_NAMES.get(aid) ?? (aid)),
       key: i < SLOT_KEYS.length ? slotKey(i) : keys[0],
-      keyP2: keys[1],
+      keyP2: p2Key(keys[1]),
       kind: isSnag ? KIND_WORDS.capture : KIND_WORDS[def.kind],
       mark: isSnag ? KIND_MARKS.capture : KIND_MARKS[def.kind],
       ...(isSnag ? {} : { sprite: def.sprite }),
@@ -270,7 +273,7 @@ export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): 
     });
   });
   const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;
-  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: trapKey(), keyP2: TRAP_KEY_P2, description: sig.effect } : elementTrapInfo(ch.element);
+  const trap: TrapInfo | undefined = sig ? { name: sig.name, key: trapKey(), keyP2: p2Key(TRAP_KEY_P2), description: sig.effect } : elementTrapInfo(ch.element);
   return {
     id,
     name: CHARACTER_TEXT.get(id)?.name ?? (id),

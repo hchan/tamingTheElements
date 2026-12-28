@@ -2,7 +2,7 @@ import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
-import { parseBindings, setBindings } from '../../game/platform/input/bindings';
+import { codeLabel, parseBindings, setBindings } from '../../game/platform/input/bindings';
 import { describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
 import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
@@ -185,7 +185,7 @@ export function audioControls(): HTMLElement {
     row.append(lab, ' ', input);
     box.append(row);
   }
-  box.append(el('p', 'settingsNote', 'Press Ctrl-M in a fight to mute or unmute.'));
+  box.append(el('p', 'settingsNote', `Press Ctrl-${codeLabel('KeyM')} in a fight to mute or unmute.`));
   return box;
 }
 

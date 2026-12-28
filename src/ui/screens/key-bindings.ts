@@ -37,8 +37,8 @@ export interface KeyBinding {
 
 /** Player-facing system keys; debug cheats (I Win, Freeze, CaptureWin) are deliberately omitted. */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { action: 'Toggle Pause', keys: ['SHIFT-P', 'ESCAPE (in the pause dialog)', 'GAMEPAD START'] },
-  { action: 'Toggle Mute', keys: ['CTRL-M'] },
+  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE (in the pause dialog)', 'GAMEPAD START']; } },
+  { action: 'Toggle Mute', get keys() { return [`CTRL-${codeLabel('KeyM')}`]; } },
   { action: 'Back (menus)', keys: ['ESCAPE'] },
 ];
 
@@ -236,7 +236,7 @@ function actionButton(id: string, label: string, onClick: () => void): HTMLButto
 
 export const RESET_STATUS = 'Key bindings reset to defaults.';
 export const PRESET_STATUS =
-  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
+  'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M, Trap on P, Cleanse on Semicolon or Comma. Reset to defaults brings the number keys back.';
 
 /** Pure: the prompt shown (status line and aria-label) while a key is being captured. */
 export function capturePrompt(action: GameAction): string {
