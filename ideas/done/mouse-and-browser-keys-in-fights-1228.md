@@ -28,12 +28,12 @@ Hunt on desktop for faults from the mouse and from the browser's or system's own
 - Shortcuts, screenshot keys and lone modifiers no longer move the story on. Test: `src/game/cinematics/keys.test.ts`
 - Ctrl+J and Command+J open no join-in picker, and Training's "Keys held" empties on a Command release. Tests:
   `src/game/app/join-in-screen.dom.test.ts`, `src/game/app/training.dom.test.ts`
-- Not checked in a real browser or on a Mac. Left over: `ideas/brainstorm/browser-shortcuts-dismiss-first-fight-card-1228.md`
+- Not checked in a real browser or on a Mac. Left over: `ideas/done/browser-shortcuts-dismiss-first-fight-card-1228.md`
 
 ## Files
 
 - `ideas/done/mouse-and-browser-keys-in-fights-1228.md`
-- `ideas/brainstorm/browser-shortcuts-dismiss-first-fight-card-1228.md`
+- `ideas/done/browser-shortcuts-dismiss-first-fight-card-1228.md`
 - `src/game/app/join-in-screen.ts`
 - `src/game/app/join-in-screen.dom.test.ts`
 - `src/game/app/touch-controls.ts`
