@@ -33,6 +33,15 @@ describe('styleBadge', () => {
   });
 });
 
+describe('ability names', () => {
+  it('says the kind after the name, but only once when the ability is named after its kind', () => {
+    const names = RACES.flatMap((id) => [...heroAbilityList(heroProfile(id).abilities).querySelectorAll('.heroAbilityName')].map((p) => p.textContent));
+    expect(names.some((n) => n.startsWith('Snag '))).toBe(true);
+    expect(names.filter((n) => n.includes('(Snag)'))).toEqual([]);
+    expect(names.some((n) => n.startsWith('Fireball (Ranged) '))).toBe(true);
+  });
+});
+
 describe('heroesPerElement / heroStyle', () => {
   it('heroesPerElement is the largest element block, at least three', () => {
     expect(heroesPerElement(RACES)).toBe(3);
