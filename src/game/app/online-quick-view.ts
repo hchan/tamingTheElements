@@ -201,10 +201,14 @@ export function createQuickView(h: QuickHandlers): QuickView {
       pick().bench.forEach((hero, i) => { const other = sels[i + 1]; if (other) other.value = hero; });
     });
   }
+  let opened = ''; // the message that opened the match panel by itself: taking it down closes the panel again
   const say = (text: string): void => {
     status.textContent = text;
     status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
-    if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+    if (text !== '' && root.classList.contains(ONLINE_LIVE_CLASS)) {
+      if (!root.classList.contains('panelOpen')) opened = text;
+      setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
+    }
   };
 
   return {
@@ -234,7 +238,10 @@ export function createQuickView(h: QuickHandlers): QuickView {
     },
     say,
     unsay(text) {
-      if (status.textContent === text) say('');
+      if (status.textContent !== text) return;
+      say('');
+      if (opened === text) setPanel(false);
+      opened = '';
     },
     fail(text) {
       failBox.textContent = text;

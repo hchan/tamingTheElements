@@ -1,5 +1,6 @@
 import { navigateHash } from '../dom';
 import { notify } from '../../game/platform/storage/notices';
+import { retryLoad } from '../../game/platform/retry-load';
 import type { Screen } from './screen';
 
 /**
@@ -12,7 +13,7 @@ export function guideScreen(): Screen {
   return {
     mount(container) {
       gone = false;
-      void import('./guide').then(
+      void retryLoad(() => import('./guide')).then(
         (m) => {
           if (gone) return;
           inner = m.guideContent();

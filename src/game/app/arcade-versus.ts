@@ -10,6 +10,7 @@ import { PAUSE_OVERLAY_ID } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyBackdrop } from '../platform/splash-art';
+import { retryLoad } from '../platform/retry-load';
 import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
 import { boardMenuOption } from './board-menu-option';
@@ -36,6 +37,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
+import { startsOnPad } from '../platform/input/pad-join';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -113,7 +115,8 @@ function battleLaunch(
 /** First-run hint and touch buttons on top of a freshly created battle host. */
 function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
+  // Without keys the card names pad buttons, as Player 1's hint line does.
+  const keys = pick.local && !startsOnPad(0) ? playerOneForLocalTwo(getBindings()) : undefined;
   const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
   // Two players: Player 2's bar sits above the action bar, so the card is raised (10-help-first-run.css).
   if (firstRun && pick.local) firstRun.classList.add('firstRunTwo');
@@ -221,8 +224,8 @@ async function loadBattleModules(): Promise<{
   arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch;
   createGame: typeof import('../boot/phaser-config').createGame;
 }> {
-  const { arcadeLaunch } = await import('./arcade-setup');
-  const { createGame } = await import('../boot/phaser-config');
+  const { arcadeLaunch } = await retryLoad(() => import('./arcade-setup'));
+  const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
   return { arcadeLaunch, createGame };
 }
 

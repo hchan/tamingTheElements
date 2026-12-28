@@ -4,6 +4,8 @@ import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
+import { padFirstRunLines, padFirstRunShortLine } from './pad-hints';
+import { padUsed } from '../platform/input/pad-used';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT } from '../platform/battle-window-events';
 import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 
@@ -232,7 +234,10 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
 }
 
 /** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
-function buildCard(bindings: Bindings, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
+function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
+  // Keys handed in (two players at one keyboard) are always named; otherwise a player who has used a pad is told its buttons.
+  const pad = keys === undefined && padUsed();
+  const bindings = keys ?? getBindings();
   const card = el('div', FIRST_RUN_HINT_ID);
   card.id = FIRST_RUN_HINT_ID;
   card.setAttribute('role', 'note');
@@ -240,9 +245,9 @@ function buildCard(bindings: Bindings, snag: boolean, snagSlot: number | undefin
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
   const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
   // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
-  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(bindings, snag, partner, names, snagSlot)));
-  else for (const line of firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
-  if (!short) card.append(el('p', 'firstRunMore', 'Every key is listed under Help, Controls.'));
+  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
+  else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
+  if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
   const done = el('button', 'firstRunDone', 'Got it');
   done.setAttribute('type', 'button');
   return { card, done };
@@ -287,8 +292,8 @@ export function firstRunHint(
   partner = true,
   /** The lead hero's two ability names from the action bar (Blast, Flame); absent: Attack and Second attack. */
   names?: readonly [string, string],
-  /** The keys the card names: two players at one screen pass Player 1's set, which drops Player 2's keys. */
-  bindings: Bindings = getBindings(),
+  /** The keys the card names: two players at one screen pass Player 1's set, which drops Player 2's keys. Absent: the player's own keys, or pad buttons once a pad was used. */
+  bindings?: Bindings,
 ): HTMLElement | null {
   if (firstRunSeen(store)) return null;
   const { card, done } = buildCard(bindings, snag, snagSlot, partner, names);

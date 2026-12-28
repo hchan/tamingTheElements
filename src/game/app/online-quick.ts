@@ -12,12 +12,12 @@ import type { SaveStore } from '../platform/storage/save-store';
 import { destroyGame } from './game-handle';
 import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, MATCHED_TEXT,
+  checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, LEFT_PAGE_TEXT, MATCHED_TEXT,
   GENERIC_TEXT, PICK_SILENT_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
-  TICK_MS, type MatchEvent, type Session,
+  fightOn, leftThePick, noteLeftPage, PICKING, sayLeaving, takeLeftPage, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
 import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
@@ -26,7 +26,7 @@ import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { LobbyChatDock } from './lobby-chat-dock';
 import type { MountedLobby } from './online-lobby';
-import { handleQuickEvent, startQuickArena, type QuickHost } from './online-quick-flow';
+import { handleQuickEvent, opponentLeft, startQuickArena, type QuickHost } from './online-quick-flow';
 import { mountQuickExtras } from './online-quick-mount';
 import type { QuickLobby } from './online-lobby-link';
 import { openQuickLive } from './online-quick-live';
@@ -102,7 +102,8 @@ class QuickScreen implements Screen, QuickHost {
     this.state = s;
     this.pickWait.watch(s);
     if (text !== undefined) this.base = text;
-    this.view?.say(this.base);
+    // On the hero pick a dropped link keeps its own line: Ready, or the opponent's choice, must not talk over it.
+    if (!(PICKING.has(s) && (this.ownLink === 'down' || this.peerAway))) this.view?.say(this.base);
     this.view?.show(s);
     this.chat?.show(s);
   };
@@ -186,7 +187,13 @@ class QuickScreen implements Screen, QuickHost {
     this.client.transport.tick();
     const r = this.qs.poll();
     if (r === 'waiting') {
-      if (this.state === 'waiting-pick' && this.qs.opponentPicked) this.set('checking', CHECKING_TEXT);
+      // After the setup check's own messages, so a rejected setup keeps its reason.
+      if (this.current !== undefined && leftThePick(this.client.transport, this.current.matchId)) {
+        this.chat?.peerAway(true); // nobody there to chat to
+        opponentLeft(this);
+        // The service holds the old match until its own notice and calls a join on this socket busy: Play again takes a new one.
+        this.closeClient();
+      } else if (this.state === 'waiting-pick' && this.qs.opponentPicked) this.set('checking', CHECKING_TEXT);
       return;
     }
     this.stopTicker();
@@ -285,6 +292,7 @@ class QuickScreen implements Screen, QuickHost {
       this.showRest();
       return;
     }
+    sayLeaving(this); // "Find a new opponent" leaves the one on the pick screen
     const g = ++this.gen;
     this.queueNote = '';
     this.dropMatch();
@@ -329,7 +337,8 @@ class QuickScreen implements Screen, QuickHost {
     this.startLive();
   };
   private readonly requeue = (note = ''): void => {
-    if (this.connected && this.client !== undefined) {
+    // An opponent who left mid-fight sent no result, so the service still holds the match and would call this socket busy.
+    if (this.connected && this.client !== undefined && this.session?.status !== 'forfeit') {
       this.dropPending = this.current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
       this.queueConfirmed = false;
       this.queueNote = note;
@@ -359,6 +368,7 @@ class QuickScreen implements Screen, QuickHost {
     if (this.onPageHide) window.removeEventListener('pagehide', this.onPageHide);
     this.onPageHide = undefined;
     if (this.state === 'queued') this.client?.leaveQueue();
+    sayLeaving(this);
     this.restTimer?.(); this.restTimer = undefined;
     this.stopRecheck();
     this.dropMatch();
@@ -394,12 +404,14 @@ class QuickScreen implements Screen, QuickHost {
     this.chat = x.chat;
     this.lobby = x.lobby;
     if (!x.lobby) this.startLive();
-    this.set('idle', IDLE_TEXT);
+    this.set('idle', takeLeftPage(this.deps.tabStorage) ? LEFT_PAGE_TEXT : IDLE_TEXT);
     if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
     this.checkBuild();
     this.armRecheck();
     this.onPageHide = () => {
       if (this.state === 'queued') this.client?.leaveQueue();
+      if (fightOn(this.state, this.session)) noteLeftPage(this.deps.tabStorage);
+      sayLeaving(this);
       this.client?.close();
     };
     window.addEventListener('pagehide', this.onPageHide);

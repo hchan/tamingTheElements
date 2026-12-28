@@ -27,6 +27,7 @@ function setup(replies: (FetchResponseLike | Error)[], extra: Partial<OnlineDeps
     config: { configured: true, httpUrl: 'https://relay.test' },
     fetch,
     now: () => clock.t,
+    after: () => () => undefined,
     ...extra,
   } as unknown as OnlineDeps;
   return { http: new RelayHttp(deps), calls, clock };

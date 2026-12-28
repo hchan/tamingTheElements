@@ -5,6 +5,7 @@ import type { Screen } from '@ui/screens/screen';
 import { isMissingPart, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { mmss } from '../platform/text';
+import { retryLoad } from '../platform/retry-load';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
@@ -189,7 +190,7 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
     void file
       .text()
       .then(async (text) => {
-        const { parseReplayChecked } = await import('@core/lazy-index');
+        const { parseReplayChecked } = await retryLoad(() => import('@core/lazy-index'));
         const r = parseReplayChecked(text);
         if (!r.ok) {
           status.textContent = replayTextRefusal(r.message, text, SIM_VERSION);
@@ -202,7 +203,7 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
 }
 
 function loadJson(json: string, status: StatusLine, open: Open): void {
-  void import('@core/lazy-index')
+  void retryLoad(() => import('@core/lazy-index'))
     .then(async ({ parseReplayChecked }) => {
       const r = parseReplayChecked(json);
       if (!r.ok) {
@@ -279,7 +280,7 @@ interface ViewerCtx {
 /** Lazily creates the input display (its own chunk); false when the screen was disposed meanwhile. */
 async function ensureInputDisplay(ctx: ViewerCtx): Promise<boolean> {
   if (ctx.inputs.current) return true;
-  const { createInputDisplay } = await import('./input-display');
+  const { createInputDisplay } = await retryLoad(() => import('./input-display'));
   if (ctx.life.disposed) return false;
   ctx.inputs.current ??= createInputDisplay();
   ctx.inputs.current.setVisible(ctx.view.showInputs);
@@ -311,7 +312,7 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
 
 async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> {
   const { root, status, life, session, deps } = ctx;
-  const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
+  const { validateReplay, setupFromHeader } = await retryLoad(() => import('@core/lazy-index'));
   const checked = validateReplay(candidate);
   if (!checked.ok || checked.value.header.simVersion !== SIM_VERSION) {
     status.textContent = replayRefusal(checked.ok ? '' : checked.message, candidate, SIM_VERSION);
@@ -334,7 +335,7 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
     showWebglError(root);
     return;
   }
-  const { createGame } = await import('../boot/phaser-config');
+  const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
   if (stale()) return;
   const mountPoint = el('div');
   mountPoint.id = 'game';
