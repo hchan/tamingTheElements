@@ -29,6 +29,7 @@ Measure the computer on Easy, Normal and Hard, 1v1 and 2v2, for the 24 released 
 - `src/core/sim/arcade-numbers.ts`, `src/core/sim/arcade-numbers.test.ts`, `src/core/sim/arcade-numbers-team-life.test.ts` (Ouroth and Morblass)
 - `src/game/app/result-damage-real-fight.dom.test.ts`, `tests/repo/fun-metrics.test.ts` (pins moved)
 - `tests/fixtures/balance/arcade-baseline.json`, `tests/fixtures/balance/arcade-2v2-baseline.json`, `docs/BALANCE.md`
+- `ideas/done/restored-effects-flash-safe-1228.md`
 
 ## Progress
 
