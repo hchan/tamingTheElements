@@ -64,6 +64,28 @@ describe('lobby state', () => {
     expect(h.state.hosted).toBeUndefined();
   });
 
+  it('a game cancelled before the relay answered stays out of the list, as does one that went with its connection', () => {
+    const clock = { t: 0 };
+    const relay = new FakeLobbyRelay({ now: () => clock.t });
+    const opening = lobbyStep(rig(relay, clock).state, { t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 }, cfg).state;
+    const left = lobbyStep(opening, { t: 'leave', nowMs: 0 }, cfg).state;
+    const late = lobbyStep(left, { t: 'frame', nowMs: 0, bytes: Uint8Array.of(0x21, ...new TextEncoder().encode('QWE234'), 2, 88) }, cfg).state;
+    expect(late.closedCode).toBe('QWE234');
+    const h = rig(relay, clock);
+    h.push({ t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 });
+    h.push({ t: 'tick', nowMs: 0 });
+    const conn = lobbyStep(h.state, { t: 'relinked', nowMs: 0 }, cfg);
+    expect(openGames(conn.state)).toHaveLength(0);
+    expect(conn.state.opening).toBe(true);
+  });
+
+  it('a private game does not survive a new connection and reads as timed out', () => {
+    const base: LobbyState = { ...initialLobbyState(), connected: true, supported: true };
+    const r = lobbyStep({ ...base, hosted: { code: 'ABC234', expiresMs: 9, peerJoined: false, private: true } }, { t: 'relinked', nowMs: 0 }, cfg);
+    expect(r.state).toMatchObject({ hosted: undefined, expired: true, opening: false });
+    expect(r.send).toHaveLength(0);
+  });
+
   it('a rejected name is an issue and the link stays usable', () => {
     const clock = { t: 0 };
     const relay = new FakeLobbyRelay();

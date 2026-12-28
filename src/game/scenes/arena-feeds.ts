@@ -32,6 +32,7 @@ export function feedCleanse(
   cleanseClockOf(view).consume(events, view.tick);
   freezeRootsOf(view).consume(events); // the FREEZE status chip
   cleanseFx?.(events);
+  if (events.some((e) => e.kind === SimEventKind.roundStarted)) swapNotice?.clearOnRound();
   // A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner.
   if (events.some((e) => e.kind === SimEventKind.tagIn && (e['team'] ?? 0) === side)) {
     swapNotice?.clearOnTagIn();

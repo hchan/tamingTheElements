@@ -87,6 +87,17 @@ function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | 
   return li;
 }
 
+/**
+ * Makes `list` hold `next`, keeping every child that already reads the same. The list is painted once a second: a button that
+ * is rebuilt or moved between press and release loses the click, and drops keyboard focus.
+ */
+function patchList(list: HTMLElement, next: readonly HTMLElement[]): void {
+  const old = [...list.children] as HTMLElement[];
+  const want = next.map((n) => old.find((o) => o.isEqualNode(n)) ?? n);
+  for (const o of old) if (!want.includes(o)) o.remove();
+  want.forEach((n, i) => { if (list.children[i] !== n) list.insertBefore(n, list.children[i] ?? null); });
+}
+
 function wrapTabInside(root: HTMLElement): void {
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
@@ -139,18 +150,19 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
     root,
     render(s, nowMs) {
       const usable = s.connected && s.supported && !s.mismatch;
-      note.textContent = noteFor(s);
-      note.hidden = note.textContent === '';
+      const text = noteFor(s);
+      if (note.textContent !== text) note.textContent = text; // a status line written again is read out again
+      note.hidden = text === '';
       const rows = usable ? openGames(s) : [];
-      // Rebuilding the rows destroys a focused Join button; remember its code and hand focus to the new one.
+      // A row that changed or went takes its focused Join button with it; remember its code and hand focus on.
       const active = document.activeElement;
       const focusedCode = active instanceof HTMLElement && list.contains(active) ? active.dataset['code'] : undefined;
-      list.replaceChildren();
       list.setAttribute('aria-busy', String(s.joining !== undefined));
-      for (const r of rows) list.append(lobbyRow(s, r, nowMs, h.join));
+      const items: HTMLElement[] = rows.map((r) => lobbyRow(s, r, nowMs, h.join));
       root.classList.toggle('onlineLobbyLong', rows.length >= LOBBY_LONG_ROWS);
       const hosting = s.hosted !== undefined || s.opening;
-      if (usable && rows.length === 0) list.append(el('li', 'onlineLobbyEmpty', hosting ? 'No other open games yet.' : 'No open games yet. Host one and wait here.'));
+      if (usable && rows.length === 0) items.push(el('li', 'onlineLobbyEmpty', hosting ? 'No other open games yet.' : 'No open games yet. Host one and wait here.'));
+      patchList(list, items);
       mine.hidden = !hosting;
       mine.textContent = s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...';
       // Only my own private game shows its code (to hand to a friend); a public game is found in the list, no code.
