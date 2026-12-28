@@ -89,6 +89,8 @@ export function parseBoardRun(text: string | null | undefined): BoardRun | undef
       if (pieces.some((p) => p.id === id || (p.x === x && p.y === y))) return undefined;
       pieces.push({ id, hero, side, hp, x, y });
     }
+    // A game still in play has no winner and a piece for the side to move; anything else is a board that stays stuck.
+    if (endedBy === null && (winner !== -1 || !pieces.some((p) => p.side === turn))) return undefined;
     const state: BoardState = { pieces, turn, round: o['round'], hold: [hold[0], hold[1]], winner, endedBy };
     // Absent in older saves; anything unknown is dropped rather than losing the game.
     return { seed: o['seed'], state, fights: o['fights'], ...levelPart(ARCADE_AI_LEVELS.find((l) => l === o['level'])) };
