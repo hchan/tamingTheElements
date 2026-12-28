@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Cmd } from '@core/index';
+import { PartFaults } from './arena-faults';
 import { stepOnline, type OnlineStepDeps } from './arena-online-step';
 
 vi.mock('@core/index', async (orig) => ({
@@ -119,5 +120,25 @@ describe('stepOnline: an early Tag press', () => {
     const m = make({ update: { stepped: false, status: 'stalled', events: [], retracted: ['old'] }, playOnce: { fresh } });
     expect(stepOnline(m.deps)).toEqual({ events: undefined, stepped: false });
     expect(fresh).toHaveBeenCalledWith([], ['old']);
+  });
+});
+
+describe('stepOnline: a broken connection line', () => {
+  const broken = (status: string): OnlineStepDeps => {
+    const launch = { net: { onStatus: () => { throw new Error('line broke'); } } };
+    return { ...make({ update: { stepped: true, status, events: [1] }, launch }).deps, faults: new PartFaults() };
+  };
+
+  it.each(['running', 'waiting', 'remote-paused'])('does not stop this side of the match (%s)', (status) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const deps = broken(status);
+    expect(stepOnline(deps)).toEqual({ events: [1], stepped: true });
+    expect(stepOnline(deps)).toEqual({ events: [1], stepped: true });
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  it.each(['ended', 'desync', 'forfeit'])('is not swallowed when the link is over (%s)', (status) => {
+    expect(() => stepOnline(broken(status))).toThrow('line broke');
   });
 });

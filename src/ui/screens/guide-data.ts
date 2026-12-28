@@ -291,7 +291,7 @@ interface WeatherCard {
 
 /** Weather names by `Weather` kind - 1 (sun, rain, sandstorm, gale, eclipse), index-matched to WEATHER_ELEMENTS. */
 const WEATHER_NAMES: readonly string[] = ['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'];
-const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', 'Puts out all burning.', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
+const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope as it is called.', 'Puts out all burning as it is called.', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
 
 /** The day phase rule in one line; tests/repo/help-arena-hazards.test.ts pins its numbers to the sim's. */
 export const SKY_LIGHT_LINE = 'The hour gives one element +10% damage, its opposite -5%.';

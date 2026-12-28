@@ -1,22 +1,10 @@
 import type Phaser from 'phaser';
 import type { RenderView } from '@core/index';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 // Both ambient views are mounted on one fake scene (the e2e specs ambient-weather, ambient-overlays and ambient-overlays-stages
-// drove the same wiring through a browser). Only the weather particle factory is replaced; the overlay emitters are fakes.
-const wpCalls: { kind: number; reduced: boolean }[] = [];
-vi.mock('./weather-particles-view', async (orig) => ({
-  ...(await orig<typeof import('./weather-particles-view')>()),
-  createWeatherParticles: () => ({
-    set: (kind: number, reduced: boolean) => { wpCalls.push({ kind, reduced }); },
-    setFade: () => undefined,
-    setFrozen: () => undefined,
-    count: () => 0,
-    destroy: () => undefined,
-  }),
-}));
-
-import { mountAmbientWeatherView, ambientState, STAGE_KIND } from './ambient-weather-view';
+// drove the same wiring through a browser). The overlay emitters are fakes.
+import { mountAmbientWeatherView, ambientState } from './ambient-weather-view';
 import { ambientOverlayState, mountAmbientOverlays, setAmbientOverlay } from './ambient-overlays-view';
 import { strikeTick } from './ambient-overlays';
 import { SKY_TINTS } from './weather-fx';
@@ -66,10 +54,8 @@ function rig(stage: number, sim: Sim, reduced = false, seed = 1, tick = 91): Rig
   const rv = { get tick() { return v.tick; }, arcade: () => ({ stage: v.stage, weather: v.weather }) } as unknown as RenderView;
   mountAmbientOverlays(f.scene, rv, seed, () => reduced);
   mountAmbientWeatherView(f.scene, rv, seed, () => reduced, () => sim);
-  wpCalls.length = 0;
   return { emit: f.emit, scene: f.scene, v, washes: f.washes };
 }
-const lastKind = (): number | undefined => wpCalls[wpCalls.length - 1]?.kind;
 
 // stage (RenderArcade.stage 1 fire .. 4 air), state, sim kind int, state intensity per mille, layers the overlay runs. Literals, not table reads.
 const STAGES: ReadonlyArray<readonly [string, number, AmbientState, number, number, number]> = [
@@ -90,15 +76,13 @@ describe('ambient weather wiring (was ambient-weather.spec.ts stage tests)', () 
     expect(a?.tint).toBeCloseTo(weight * 0.6 * alpha, 9);
     expect(a?.tint).toBeGreaterThan(0);
     expect(ambientOverlayState(r.scene)).toMatchObject({ state, emitters: layers });
-    expect(lastKind()).toBe(0); // the overlay owns the particles: no doubled stage-kind layer
+    expect(a?.emitters).toBe(layers);
   });
 
-  it.each(STAGES)('%s stage before the midpoint: the stage-kind particles run and the overlay is still clear', (_n, stage, _s, kind) => {
+  it.each(STAGES)('%s stage before the midpoint: the coming state runs its own layers', (_n, stage, state, kind, _i, layers) => {
     const r = rig(stage, { kind, prev: 0, blend: 400 });
     r.emit('postupdate');
-    expect(ambientOverlayState(r.scene)).toMatchObject({ state: 'clear', emitters: 0 });
-    expect(lastKind()).toBe(stage); // fire 1, water 2, earth 3, air 4
-    expect(STAGE_KIND[(['fire', 'water', 'earth', 'air'] as const)[stage - 1] ?? 'void']).toBe(stage);
+    expect(ambientOverlayState(r.scene)).toMatchObject({ state, emitters: layers });
   });
 
   it('a cast weather ducks the ambient to nothing and it fades back after', () => {
@@ -108,8 +92,7 @@ describe('ambient weather wiring (was ambient-weather.spec.ts stage tests)', () 
     expect(ambientOverlayState(r.scene)).toMatchObject({ state: 'storm', emitters: 3 });
     r.v.weather = 2;
     for (let i = 0; i < 20; i++) { r.v.tick += 10; r.emit('postupdate'); }
-    expect(ambientState(r.scene)).toMatchObject({ duck: 0, weight: 0, tint: 0 });
-    expect(lastKind()).toBe(0);
+    expect(ambientState(r.scene)).toMatchObject({ duck: 0, weight: 0, tint: 0, emitters: 0 });
     expect(ambientOverlayState(r.scene)).toMatchObject({ state: 'clear', emitters: 0 });
     r.v.weather = 0;
     for (let i = 0; i < 20; i++) { r.v.tick += 10; r.emit('postupdate'); }
@@ -124,8 +107,7 @@ describe('ambient weather wiring (was ambient-weather.spec.ts stage tests)', () 
     expect(a?.weight).toBeCloseTo(1, 9); // storm intensity 1000, not the 0.5 crossfade mix
     expect(a?.tint).toBeGreaterThan(0);
     expect(ambientOverlayState(r.scene)).toMatchObject({ emitters: 0 });
-    expect(wpCalls.length).toBeGreaterThan(0);
-    expect(wpCalls.every((c) => c.reduced)).toBe(true);
+    expect(a?.emitters).toBe(0);
   });
 });
 

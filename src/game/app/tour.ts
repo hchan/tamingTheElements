@@ -435,7 +435,8 @@ class TourController {
 
   mount(c: HTMLElement): void {
     this.container = c;
-    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle' || this.view?.id === 'bonusStage');
+    // A fight that could not start shows an error page in the battle's place: Escape leaves it like any other page.
+    this.offKeys = listenEscape(this.deps.navigate, () => (this.view?.id === 'battle' || this.view?.id === 'bonusStage') && (!this.view.querySelector(':scope > [role="alert"]') || document.getElementById('pauseOverlay') !== null));
     this.saves.open(() => this.view);
     // A win the last page stored but did not finish counting.
     this.clearCounted = finishPendingTourClear() ?? this.clearCounted;

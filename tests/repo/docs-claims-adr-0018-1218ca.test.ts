@@ -31,9 +31,9 @@ describe('ADR-0018 colocated unit tests', () => {
     expect(dirs.size).toBeGreaterThan(20);
   });
 
-  it('a large share of src unit tests sit beside a same-named module (the rest are split files like foo-b.test.ts)', () => {
+  it('a large share of src unit tests sit beside a same-named module (foo.test.ts or foo.dom.test.ts; the rest are split files like foo-b.test.ts)', () => {
     const tests = walk(join(ROOT, 'src')).filter((f) => f.endsWith('.test.ts'));
-    const paired = tests.filter((f) => existsSync(f.replace(/\.test\.ts$/, '.ts')));
+    const paired = tests.filter((f) => existsSync(f.replace(/(\.dom)?\.test\.ts$/, '.ts')));
     expect(paired.length / tests.length).toBeGreaterThan(0.4);
   });
 

@@ -12,7 +12,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, createFreezeLine, errorShown, peerAction, reconnectAction, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -51,6 +51,7 @@ export interface QuickHost {
   readonly deps: QuickDeps;
   readonly set: (s: QuickState, text?: string) => void;
   dropMatch(): void;
+  closeClient(): void;
   onMatch(e: MatchEvent, g: number, sameOpponent: boolean): void;
   failWith(f: OnlineFailure): void;
   showRest(): void;
@@ -70,6 +71,13 @@ export function playEndMontage(h: QuickHost, winner: number, s: MatchSetup): voi
     for (const c of Array.from(node.classList)) if (c.startsWith('montage-step-')) node.classList.remove(c);
     for (const a of Array.from(node.attributes)) if (a.name.startsWith('data-montage-')) node.removeAttribute(a.name);
   };
+}
+
+/** A fight that cannot go on here: as for any other leave, the opponent is told now, and no late news from this socket replaces our words. */
+function leaveBrokenMatch(h: QuickHost): void {
+  sayLeaving(h);
+  h.closeClient();
+  h.dropMatch();
 }
 
 /** Start the lockstep arena for the match on screen; `g` is the screen generation it was started in. */
@@ -128,14 +136,22 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (st === 'forfeit' && sess.forfeitReason !== 'conceded') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
+    onStopped: () => {
+      if (g !== h.gen || h.current !== m) return;
+      // As pressing Back would: a fight the opponent's device now wins is this one's loss.
+      if (concedes(h)) h.rank(g, m, 1 - h.side);
+      leaveBrokenMatch(h);
+      h.set('failed', ''); // the error screen has replaced this one's content, with its own words and way back
+    },
   });
   let a: OnlineArena;
   try {
     a = await launchOnlineArena(opts);
-  } catch {
-    // The game chunk failed to load: without this the screen would sit on 'playing' with no message.
+  } catch (e) {
+    // The game chunk failed to load or Phaser refused to start: without this the screen would sit on 'playing' with no message.
+    console.error('the match could not start', e);
     if (g !== h.gen || h.current !== m) return;
-    h.dropMatch();
+    leaveBrokenMatch(h);
     h.view?.fail(ARENA_START_FAIL_TEXT);
     h.set('failed', ARENA_START_FAIL_TEXT);
     return;

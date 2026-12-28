@@ -194,7 +194,10 @@ async function both(c: Case): Promise<{ cut: Frame[]; quiet: Frame[] }> {
 }
 
 describe('a round that ends in the middle of something', () => {
+  /** A view that throws no longer ends the frame (arena-faults.ts), it is only said here. */
+  const said: unknown[] = [];
   beforeAll(async () => {
+    vi.spyOn(console, 'error').mockImplementation((...a) => { said.push(a); });
     vi.spyOn(Math, 'random').mockImplementation(() => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; });
     // The first match of a file fills module caches that the later ones find full: one throwaway match first.
     intro(await mount({ name: 'warm-up', pick: one('sindarosa'), play: () => 0, cutNow: () => true }));
@@ -204,6 +207,7 @@ describe('a round that ends in the middle of something', () => {
     const { cut, quiet } = await both(c);
     expect(differences(cut, quiet)).toEqual([]);
     expect([...faults]).toEqual([]);
+    expect(said).toEqual([]);
   }, 300_000);
 
   describe('a known leftover, the ASSIST call of the last round', () => {

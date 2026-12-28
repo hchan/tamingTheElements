@@ -1,5 +1,6 @@
 import type { MatchSetup, Transport } from '@core/index';
 import { el } from '@ui/dom';
+import { STOPPED_EVENT } from '../boot/game-guard';
 import type { GameHandle } from './game-handle';
 import type { ArenaLaunch } from '../scenes/launch';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
@@ -46,6 +47,8 @@ export interface OnlineArenaOptions {
   readonly onDecided?: NonNullable<ArenaLaunch['onDecided']>;
   readonly onEnd: NonNullable<ArenaLaunch['onEnd']>;
   readonly onStatus: NonNullable<Net['onStatus']>;
+  /** The game's own guard closed it and put its error screen in `node` (boot/game-guard.ts). */
+  readonly onStopped?: () => void;
 }
 
 export interface OnlineArena {
@@ -89,7 +92,16 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       onStatus: o.onStatus,
     },
   };
-  const game = createGame(holder, launch);
+  let game: GameHandle;
+  try {
+    game = createGame(holder, launch);
+  } catch (e) {
+    // Phaser refused to start: the caller says so, and no empty screen-sized box stays under its words.
+    holder.remove();
+    o.node.classList.remove(ONLINE_LIVE_CLASS);
+    throw e;
+  }
+  if (o.onStopped !== undefined) game.events.once(STOPPED_EVENT, o.onStopped);
   holder.append(...inVisualOrder(buttons));
   return { game, holder };
 }

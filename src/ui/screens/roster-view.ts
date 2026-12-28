@@ -4,7 +4,7 @@ import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
 import { create as createInput, type PickInputHandlers } from './pick-input';
 import { heroLife, raceLabel, shortName } from './roster-hero-info';
-import { renderTiles, sideNameOf, stackRows, tagRows, VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
+import { renderTiles, sideNameOf, sideWithinOf, stackRows, tagRows, VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import { nextCursor } from './roster-cursor';
 import { teamStack, type TeamStack, type TeamStackProps } from './team-stack';
 
@@ -92,6 +92,7 @@ const isLocal = (c: Ctx): boolean => field(c, 'mode')?.value === 'local';
 /** Names of the side's enabled selects: the team size. */
 const openOf = (c: Ctx, s: SideIx): string[] => c.o.sides[s].filter((n) => field(c, n) && !field(c, n)?.disabled);
 const sideName = (c: Ctx, s: SideIx): string => sideNameOf(isLocal(c), s);
+const sideWithin = (c: Ctx, s: SideIx): string => sideWithinOf(isLocal(c), s);
 const announce = (c: Ctx, msg: string): void => {
   c.live.textContent = msg;
 };
@@ -193,7 +194,7 @@ function lockFor(c: Ctx, s: SideIx, i: number): boolean {
   if (!id) return false;
   c.cursor[s] = i;
   c.focus = i;
-  return applied(c, s, model.lock(c.teams[s], id), id);
+  return applied(c, s, model.lock(c.teams[s], id, !isLocal(c) && s === 1 ? "the computer's team" : 'your team'), id);
 }
 
 /** A tile click or Enter: fills the aimed team; after the computer's team is done the aim goes back to Player 1, announced. */
@@ -201,7 +202,7 @@ function clickTile(c: Ctx, i: number): void {
   const s = c.aim;
   if (!lockFor(c, s, i) || s === 0 || !model.allMine(c.teams[s])) return;
   c.aim = 0;
-  announce(c, `${c.live.textContent} Aim is back on ${sideName(c, 0)}.`);
+  announce(c, `${c.live.textContent} Aim is back on ${sideWithin(c, 0)}.`);
   refresh(c);
 }
 
@@ -221,7 +222,7 @@ function rowClick(c: Ctx, s: SideIx, i: number): void {
     return;
   }
   c.aim = s;
-  announce(c, `Next pick goes to ${sideName(c, s)}.`);
+  announce(c, `Next pick goes to ${sideWithin(c, s)}.`);
   refresh(c);
 }
 
@@ -247,7 +248,7 @@ function cancelPick(c: Ctx, s: SideIx): void {
   const team = c.teams[s];
   const was = team.ready;
   const i = model.cancel(team);
-  announce(c, was ? `${sideName(c, s)} is not ready.` : i >= 0 ? `Slot ${String(i + 1)} is empty again.` : 'Nothing to cancel.');
+  announce(c, was ? `${sideName(c, s)} ${!isLocal(c) && s === 0 ? 'are' : 'is'} not ready.` : i >= 0 ? `Slot ${String(i + 1)} is empty again.` : 'Nothing to cancel.');
   writeBack(c);
   refresh(c);
 }

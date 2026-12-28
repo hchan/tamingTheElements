@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Fixed-tick captures of the defender debris layer (ideas/done/qa-hit-feel-r34-r40.md): a plain hit lands at melee range
@@ -19,8 +20,7 @@ const hpOf = (page: Page, id: number): Promise<number> =>
 
 for (const [element, foe] of CASES) {
   test(`defender debris frames (${element} victim)`, async ({ page }, info) => {
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    const errors = collectErrors(page);
     await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7&p1=curomo&foe=${foe}`);
     await page.locator('#game canvas').waitFor();
     await waitForArena(page);

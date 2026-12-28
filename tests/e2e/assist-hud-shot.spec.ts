@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { frames, waitForArena } from './support/wait';
 
 // Real-match shot of the partner assist in a 2v2 (assist-hud-shot, assist-golive-1227): no test flag, the launcher sets yAssist
@@ -72,8 +73,7 @@ async function expectClearChips(page: Page): Promise<void> {
 // Long gate: visual, takes a shot, no @smoke.
 test('2v2: the assist chips are clear of the HUD text, and a called partner comes on screen', async ({ page }, info) => {
   test.setTimeout(180_000);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   await enterTeamFight(page, 'manual=1&seed=7&ff=arcade');
   await page.evaluate('window.__TTE__.arena.step(110)');
   await page.locator('#firstRunHint:not(.firstRunWait)').waitFor({ state: 'attached', timeout: 90_000 });

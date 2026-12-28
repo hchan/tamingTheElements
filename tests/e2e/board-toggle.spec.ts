@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { frames, waitFor } from './support/wait';
 
 // Long gate (visual, needs the Phaser chunk; ideas/done/board-run-browser-check.md): with no URL flag a player ticks Board on
@@ -28,8 +29,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 test('Versus with Board ticked opens the Board scene, the result card shows board health, and Escape returns to the menu', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=7#arcade');
 
   const toggle = page.locator('#boardToggle');

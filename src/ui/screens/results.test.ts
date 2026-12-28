@@ -34,7 +34,7 @@ describe('resultsView', () => {
   it('notes max XP and plain level when not levelling', () => {
     const xp = { ...(win.xp as NonNullable<MatchReport['xp']>), gained: 0, leveledUp: false };
     const v = resultsView({ report: { ...win, xp, captured: [] }, chapter: 1, objectivesMet: false });
-    expect(v.xpLines[0]).toBe('XP gained : 0 (this character has reached his max XP for this objective)');
+    expect(v.xpLines[0]).toBe('XP gained : 0 (this character has reached its max XP for this objective)');
     expect(v.xpLines[2]).toMatch(/^Level : /);
     expect(v.captured).toEqual([]);
   });

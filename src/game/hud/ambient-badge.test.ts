@@ -19,9 +19,16 @@ describe('ambientBadge', () => {
     expect(ambientBadge(settled('rain'), false, false)?.label).not.toMatch(/\d/);
   });
   it('names the old state before the crossfade midpoint and the new one after', () => {
-    expect(ambientBadge({ state: 'rain', prev: 'clear', blend: 100 }, false, false)).toBeUndefined();
-    expect(ambientBadge({ state: 'rain', prev: 'clear', blend: 600 }, false, false)?.state).toBe('rain');
-    expect(ambientBadge({ state: 'clear', prev: 'rain', blend: 100 }, false, false)?.state).toBe('rain');
+    expect(ambientBadge({ state: 'storm', prev: 'clear', blend: 100 }, false, false)).toBeUndefined();
+    expect(ambientBadge({ state: 'storm', prev: 'clear', blend: 600 }, false, false)?.state).toBe('storm');
+    expect(ambientBadge({ state: 'clear', prev: 'storm', blend: 100 }, false, false)?.state).toBe('storm');
+  });
+  it('a change to or from rain or wind, which act on the fight, is named at once', () => {
+    for (const st of ['rain', 'wind'] as const) {
+      expect(ambientBadge({ state: st, prev: 'clear', blend: 0 }, false, false), st).toEqual({ state: st, label: `SKY ${AMBIENT_WORDS[st]}`, alpha: 0.5 });
+      expect(ambientBadge({ state: 'clear', prev: st, blend: 0 }, false, false), st).toBeUndefined();
+      expect(ambientBadge({ state: 'fog', prev: st, blend: 0 }, false, false)?.state, st).toBe('fog');
+    }
   });
   it('reduced motion keeps the badge static (full alpha mid-fade)', () => {
     const mid: AmbientSample = { state: 'fog', prev: 'clear', blend: 500 };

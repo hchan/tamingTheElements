@@ -13,6 +13,7 @@ import { paintItems, paintOverlay, PieceLabelPool } from './board-paint';
 import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { nthPad } from '../input/gamepad';
+import { readPads } from './arena-faults';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
 import { boardCardLayout, boardResultCard, type BoardCardLayout, fitCard } from '../app/board-result-card';
@@ -211,7 +212,7 @@ export class Board extends Phaser.Scene {
     if (this.model === undefined || this.gfx === undefined) return;
     this.drawFlash(time);
     this.announcer?.flush(); // releases a line queued inside the announcer gap, also while the card waits
-    const pads = typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
+    const pads = readPads();
     const polled = padFrameInput(nthPad(pads, 0), this.padDown);
     this.padDown = polled.down;
     let pressed = this.keys.drain();

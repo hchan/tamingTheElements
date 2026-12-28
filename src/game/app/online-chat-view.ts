@@ -211,6 +211,7 @@ export function createChatView(): ChatView {
     if (send.disabled) return;
     if (sendCb(input.value) === false) return;
     input.value = '';
+    if (document.activeElement === send) input.focus(); // Send goes dead with the box empty
     renderCount();
   };
 

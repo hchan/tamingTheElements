@@ -125,6 +125,28 @@ describe('character details screen in the DOM', () => {
     expect(host.textContent).not.toContain('Could not load');
   });
 
+  it('never leaves the keyboard on the page body: after loading, after Retry and after a second failure', async () => {
+    // The router looks for the heading at mount, before the save has loaded, so the screen has to.
+    let calls = 0;
+    const host = document.createElement('div');
+    document.body.append(host);
+    const screen = characterDetailsScreen({
+      load: () => (++calls < 3 ? Promise.reject(new Error('idb down')) : Promise.resolve(save(1, ['Fiara']))),
+    })('h0');
+    screen.mount(host);
+    current = { screen, host };
+    const tick = async (): Promise<void> => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+    const retry = (): HTMLButtonElement | null => host.querySelector('button');
+    await tick();
+    expect(document.activeElement).toBe(retry());
+    retry()?.click();
+    await tick();
+    expect(document.activeElement).toBe(retry());
+    retry()?.click();
+    await tick();
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+  });
+
   it('keeps the Back link to the garrison on a found hero and removes the page on unmount', async () => {
     const host = await mount(save(1, ['Terra']), 'h0');
     expect(host.querySelector('a.menuLink')?.getAttribute('href')).toBe('#garrison');

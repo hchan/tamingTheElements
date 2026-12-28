@@ -51,6 +51,20 @@ describe('Board scene concede input', () => {
     expect(run.state.winner).toBe(side === 0 ? 1 : 0);
   });
 
+  it('keeps taking the keys when the gamepads cannot be read, and says so once', () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('navigator', { getGamepads: () => { throw new Error('pads blocked'); } });
+    const { scene, run, press, release } = started();
+    press('Backspace');
+    expect(() => { scene.update(0); }).not.toThrow();
+    release('Backspace');
+    press('Backspace');
+    scene.update(16);
+    expect(run.state.endedBy).not.toBeNull();
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
+  });
+
   it('no input leaves the run going', () => {
     vi.stubGlobal('navigator', { getGamepads: () => [] });
     const { scene, run } = started();
