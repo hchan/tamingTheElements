@@ -19,7 +19,7 @@ type Box = { text: string; x: number; y: number; w: number; h: number; ox: numbe
 // Measured Phaser text boxes include a 2 px stroke pad on every side; compare the glyph areas (box shrunk by that pad).
 const PAD = 2;
 const overlap = (a: { l: number; t: number; r: number; b: number }, b: { l: number; t: number; r: number; b: number }): boolean => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-const CHIP = /^ASSIST (ok|\d+s|IN|ON)( · .+)?$/;
+const CHIP = /^ASSIST (ok|\d+s|IN|ON|WAIT|STUN)( · .+)?$/;
 /** Cmd.assist (command bit 17). */
 const ASSIST = 1 << 17;
 

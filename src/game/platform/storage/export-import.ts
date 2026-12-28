@@ -53,10 +53,11 @@ export function describeError(error: StoreError | SaveError): string {
 }
 
 const FORMAT_ECHO_MAX = 40;
+const NOT_A_SAVE = 'This file is not a Taming the Elements save.';
 
 /** Error for a wrong `format` value: echoes only a string, cut short, so a huge or odd value cannot flood the screen. */
 function describeFormat(format: unknown): string {
-  if (typeof format !== 'string') return 'This file is not a Taming the Elements save.';
+  if (typeof format !== 'string') return NOT_A_SAVE;
   const shown = format.length > FORMAT_ECHO_MAX ? `${format.slice(0, FORMAT_ECHO_MAX)}...` : format;
   return `Unrecognised file format "${shown}".`;
 }
@@ -73,11 +74,15 @@ export function parseImport(text: string): { ok: true; value: SaveV2 } | { ok: f
     return { ok: false, message: describeError({ kind: 'corrupt', message: e instanceof Error ? e.message : String(e) }) };
   }
   if (!isRecord(raw)) return { ok: false, message: 'The file does not contain a save object.' };
-  let payload: unknown = raw;
+  let payload: Record<string, unknown> = raw;
   if ('format' in raw) {
     if (raw.format !== EXPORT_FORMAT) return { ok: false, message: describeFormat(raw.format) };
     if (!isRecord(raw.data)) return { ok: false, message: 'The save file has no "data" section.' };
     payload = raw.data;
+  }
+  // `migrate` reads any object without a version as an old save, so some other JSON file would import as an empty one.
+  if (payload.schemaVersion === undefined && payload.chapter === undefined && payload.garrison === undefined) {
+    return { ok: false, message: NOT_A_SAVE };
   }
   const m = migrate(payload);
   return m.ok ? { ok: true, value: m.value } : { ok: false, message: describeError(m.error) };

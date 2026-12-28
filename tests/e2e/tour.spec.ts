@@ -135,7 +135,8 @@ test('World Tour: no continues left shows the Game Over card with the summary, a
   await page.goto(`${START}&ff=arcade#main`);
   await page.evaluate(`localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(run))})`);
   await page.goto(`${START}&ff=arcade#tour`);
-  await page.getByRole('button', { name: 'Resume' }).click();
+  // The tour is over, so the World Tour card offers its results, not a resume.
+  await page.getByRole('button', { name: 'See results' }).click();
   await expect(page.locator('#tourContinue')).toBeDisabled();
   await page.getByRole('button', { name: 'See results' }).click();
   const over = page.locator('#tourOver');

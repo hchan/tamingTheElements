@@ -69,6 +69,18 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-primary').closest('tr')?.querySelector('th small')).toBeNull();
   });
 
+  it('the Fixed keys pause row names the gamepad button Pause is on now', () => {
+    const pauseRow = (): string =>
+      [...root.querySelectorAll('tr')].find((tr) => tr.querySelector('th')?.textContent === 'Toggle Pause')?.textContent ?? '';
+    expect(pauseRow()).toContain('GAMEPAD START');
+    btn('pad-pause').click();
+    down = [8];
+    tick();
+    expect(pauseRow()).toContain('GAMEPAD BACK');
+    btn(RESET_PAD_BINDINGS_ID).click();
+    expect(pauseRow()).toContain('GAMEPAD START');
+  });
+
   it('lists every action with the button in words and a descriptive aria-label', () => {
     expect(root.querySelector('.padBindings h2')?.textContent).toBe('Gamepad buttons');
     expect(btn('pad-primary').textContent).toBe('A');
