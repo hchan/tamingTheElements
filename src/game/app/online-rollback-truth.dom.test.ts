@@ -38,7 +38,7 @@ function fightThenWander(setup: MatchSetup, side: Side, until: number): Agent {
   };
 }
 
-/** The round and match cards a player saw, each as it looked when it came up and as it looked last. */
+/** What a player got: the round and match cards, each as it came up and as it looked last, and the spoken round results. */
 function screen(setup: MatchSetup, side: Side, session?: (world: ReturnType<typeof createMatch>) => LockstepSession) {
   const world = createMatch(setup);
   const view = createRenderView(world);
@@ -48,7 +48,8 @@ function screen(setup: MatchSetup, side: Side, session?: (world: ReturnType<type
   for (const scene of [arena.scene, hud.scene]) scene.registry.set(LOCAL_SIDE_KEY, side);
   const online = session?.(world);
   publishConfirmedFight(hud.scene.registry, setup, online, ROLLBACK_WINDOW);
-  const consume = mountRoundView(arena.scene, hud.scene, view, () => undefined, () => ({ reduceMotion: true, highContrast: false }));
+  const said: string[] = [];
+  const consume = mountRoundView(arena.scene, hud.scene, view, (a) => { if (a.key.startsWith('roundEnded')) said.push(a.text); }, () => ({ reduceMotion: true, highContrast: false }));
   const cards: { first: string; last: string }[] = [];
   const feed = (events: readonly SimEvent[]): void => {
     consume(events);
@@ -58,7 +59,7 @@ function screen(setup: MatchSetup, side: Side, session?: (world: ReturnType<type
     if (events.some((e) => e.kind === SimEventKind.roundEnded || e.kind === SimEventKind.matchEnded)) cards.push({ first: text, last: text });
     else if (r.visible && cards.length > 0) (cards[cards.length - 1] as { last: string }).last = text;
   };
-  return { world, view, arena, feed, cards, online };
+  return { world, view, arena, feed, cards, said, online };
 }
 
 interface Case {
@@ -106,7 +107,7 @@ function play(c: Case) {
       plain.feed(events);
       if (events.some((e) => e.kind === SimEventKind.matchEnded)) break;
     }
-    return { side: p.side, status: p.session.status, rollbacks: p.session.stats.rollbacks, shown: p.cards, truth: plain.cards.map((x) => x.last) };
+    return { side: p.side, status: p.session.status, rollbacks: p.session.stats.rollbacks, shown: p.cards, truth: plain.cards.map((x) => x.last), said: p.said, truthSaid: plain.said };
   });
 }
 
@@ -129,6 +130,7 @@ describe.each<Case & { readonly ends: RegExp }>([
       expect(p.truth.length, who).toBeGreaterThanOrEqual(3);
       expect(p.truth.some((t) => c.ends.test(t)), `${who} ends this way: ${p.truth.join(' // ')}`).toBe(true);
       expect(p.shown.map((s) => s.last), who).toEqual(p.truth);
+      expect(p.said, `${who} spoken round results`).toEqual(p.truthSaid);
       // After a K.O. the card is right as it comes up; on time over only its numbers may settle a moment later.
       expect(p.shown.map((s) => verdict(s.first)), who).toEqual(p.truth.map(verdict));
       for (const [i, s] of p.shown.entries()) if (!s.last.includes('TIME OVER')) expect(s.first, `${who} card ${String(i)}`).toBe(s.last);

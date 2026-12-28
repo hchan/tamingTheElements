@@ -68,6 +68,8 @@ interface ResultView {
   withdraw(gone: readonly SimEvent[]): void;
   /** The summary of the round just ended, for the live region ('' before the first). */
   detail(): string;
+  /** Online: rounds are counted again from final commands and handed to `roundFinal`. */
+  readonly confirms: boolean;
   state(): ResultState;
 }
 
@@ -173,6 +175,8 @@ export function mountResultView(
   hud: Phaser.Scene,
   view: RenderView,
   prefs: () => { readonly reduceMotion: boolean },
+  /** Online only: each round of the confirmed fight, with its end and summary, once no rollback can change it. */
+  roundFinal: (end: SimEvent, detail: string) => void = () => undefined,
 ): { result: ResultView; destroy: () => void } {
   const side = localSideOf(hud);
   const live = resultCounter(view, side, localTwoOf(hud));
@@ -208,6 +212,7 @@ export function mountResultView(
   const confirmed = fight && confirmedCount(fight, side, (end, c) => {
     settled = { end, card: c };
     if (up && sameEnd(up, end)) fill(up, c);
+    if (end.kind === SimEventKind.roundEnded) roundFinal(end, c.detail);
   });
 
   const result: ResultView = {
@@ -231,6 +236,7 @@ export function mountResultView(
       live.withdraw(gone);
     },
     detail: () => lastDetail,
+    confirms: confirmed !== undefined,
     state(): ResultState {
       draw();
       const on = card !== undefined && view.tick >= from && view.tick < until;
