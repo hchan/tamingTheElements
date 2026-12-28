@@ -256,12 +256,13 @@ async function koToResults(page: Page): Promise<void> {
     const ended = await page.evaluate<boolean>(`(async () => { const a = window.__TTE__.arena; if (!a) return true;
       const me = a.characters().find((c) => c.team === 0); const foe = a.characters().find((c) => c.team === 1);
       if (!me || !foe) { a.step(200); return false; }
-      a.setRoundsWon(1, 0); a.place(me.id, 300, 360, 0); a.place(foe.id, 900, 360, 4); a.setMeter(0, 3000); a.setHp(foe.id, 1);
+      a.setRoundsWon(1, 0); a.place(me.id, 300, 360, 0); a.place(foe.id, ${String(i % 2 === 0 ? 360 : 900)}, 360, 4); a.setMeter(0, 3000); a.setHp(foe.id, 1);
       a.step(1, [${String(SUPER)}, 0]); a.step(300); return false; })()`);
     if (ended) break;
     await framesN(page, 3);
     if (await results.isVisible()) break;
   }
+  if (!(await results.isVisible())) console.log(`no results yet ${JSON.stringify(await page.evaluate('window.__TTE__.arena?.characters()'))}`);
   await expect(results).toBeVisible({ timeout: 20_000 });
 }
 
@@ -332,6 +333,7 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
       await page.locator('#arcadeRematch').click();
     }
     const clickedMs = Date.now() - t0;
+    console.log(`starting fight ${String(fight)} ${pick.player} v ${pick.enemy} ${pick.stage} ${pick.size}`);
     await waitForArena(page);
     const bootMs = Date.now() - t0;
     const tex0 = await page.evaluate<number>('window.__SOAK__.texMade');
