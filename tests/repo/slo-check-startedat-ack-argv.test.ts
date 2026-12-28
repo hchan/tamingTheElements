@@ -6,9 +6,10 @@ import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
 import { gitInit } from './helpers/git-fixture';
 
 const NOW = new Date(2026, 11, 1, 12, 0);
+const DEPLOY_OK = (): { sha: string; runs: []; pushedMs: number } => ({ sha: 'a'.repeat(40), runs: [], pushedMs: NOW.getTime() });
 let repo = '';
 let gateDir = '';
-const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => []);
+const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => [], DEPLOY_OK);
 const status = (): { findings: { stage: string; level: string; cause: string; missed: number }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
