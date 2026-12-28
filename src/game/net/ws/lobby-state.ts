@@ -49,6 +49,8 @@ export interface LobbyState {
   readonly openingPrivate: boolean;
   /** Opens I left (ROOM_LEAVE) before their answer came; each late ROOM_CREATED, error 8 or name ERROR 1 is swallowed against this. */
   readonly staleCreates: number;
+  /** Code of my last game that was cancelled or went with its connection: a list reply can still hold its row. */
+  readonly closedCode: string | undefined;
   /** Code of a ROOM_JOIN awaiting its answer. */
   readonly joining: string | undefined;
   /** `nowMs` the pending join went out; see LOBBY_JOIN_TIMEOUT_MS. */
@@ -67,12 +69,14 @@ export type LobbyEvent =
   | { readonly t: 'host'; readonly nowMs: number; readonly name: string; readonly element: number; readonly pingHint: number }
   | { readonly t: 'rehost'; readonly nowMs: number }
   | { readonly t: 'leave'; readonly nowMs: number }
+  /** The socket was replaced with nothing resumed: the relay dropped my game and any pending join with the old one. */
+  | { readonly t: 'relinked'; readonly nowMs: number }
   | { readonly t: 'join'; readonly nowMs: number; readonly code: string };
 
 export interface LobbyStep { readonly state: LobbyState; readonly send: readonly Uint8Array[] }
 
 export function initialLobbyState(): LobbyState {
-  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, joiningAtMs: 0, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
+  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, closedCode: undefined, joining: undefined, joiningAtMs: 0, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
 }
 
 /** How long a ROOM_JOIN may stay unanswered before the client gives up on it. */
@@ -80,9 +84,8 @@ const LOBBY_JOIN_TIMEOUT_MS = 15_000;
 
 /** Rows to show: everyone's open games except my own. */
 export function openGames(s: LobbyState, nowMs?: number): readonly LobbyRow[] {
-  const mine = s.hosted?.code;
   const fresh = nowMs === undefined ? s.rows : s.rows.filter((r) => !staleRow(s, r, nowMs));
-  return mine ? fresh.filter((r) => r.code !== mine) : fresh;
+  return fresh.filter((r) => r.code !== s.hosted?.code && r.code !== s.closedCode);
 }
 
 /** A listed game counts as old this share of its life in, so the panel can fade it before the relay drops it. */
@@ -108,8 +111,9 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
       const stale = s.opening && !s.hosted ? s.staleCreates + 1 : s.staleCreates;
-      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false }, send: [encodeRoomLeave()] };
+      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: stale, expired: false, closedCode: s.hosted?.code ?? s.closedCode }, send: [encodeRoomLeave()] };
     }
+    case 'relinked': return relinked(s, cfg);
     default: {
       const code = e.code.toUpperCase();
       const f = encodeRoomJoin(code);
@@ -123,6 +127,14 @@ function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
   if (!live(s) || s.hosted || s.opening || s.joining) return { state: s, send: [] };
   const f = encodeRoomOpen({ element: h.element, flags: cfg.flags, pingHint: h.pingHint, name: nameBytes(h.name) });
   return f ? { state: { ...s, opening: true, openingPrivate: false, expired: false, issue: undefined, lastHost: h }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
+}
+
+/** A listed game is opened again on the new socket; a private one cannot keep its code, so it reads as expired. */
+function relinked(s: LobbyState, cfg: LobbyConfig): LobbyStep {
+  const listed = (s.opening && !s.openingPrivate) || s.hosted?.private === false;
+  const hadPrivate = s.hosted?.private === true || (s.opening && s.openingPrivate);
+  const st: LobbyState = { ...s, hosted: undefined, opening: false, openingPrivate: false, staleCreates: 0, joining: undefined, closedCode: s.hosted?.code ?? s.closedCode, expired: s.expired || hadPrivate };
+  return listed && s.lastHost ? host(st, s.lastHost, cfg) : { state: st, send: [] };
 }
 
 const live = (s: LobbyState): boolean => s.connected && s.supported;
@@ -152,7 +164,7 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
       if (l.ver !== cfg.protocol) return none({ ...s, mismatch: 'protocol' });
       return none({ ...s, connected: true, supported: lobbySupported(l.caps) });
     case 'room-created':
-      if (s.staleCreates > 0) return none({ ...s, staleCreates: s.staleCreates - 1 });
+      if (s.staleCreates > 0) return none({ ...s, staleCreates: s.staleCreates - 1, closedCode: l.code });
       if (!s.opening) return none(s); // Unasked (a repeat): it must not reopen a cancelled game or reset the one up.
       return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
     case 'room-peer': return none(s.hosted ? { ...s, hosted: { ...s.hosted, peerJoined: l.joined } } : s);
