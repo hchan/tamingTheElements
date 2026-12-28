@@ -2,6 +2,8 @@ import type { SaveError, SaveV2 } from '@core/menu-index';
 
 export const SAVE_KEY = 'Taming the Elements';
 export const BACKUP_KEY = 'Taming the Elements.v0.bak';
+/** The text of a damaged save whose repair lost progress, set aside before it is overwritten. */
+export const DAMAGED_KEY = 'Taming the Elements.damaged.bak';
 
 export type StoreError = SaveError | { kind: 'corrupt'; message: string } | { kind: 'storage'; message: string };
 

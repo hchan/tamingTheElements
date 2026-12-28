@@ -73,6 +73,7 @@ describe('Retry saving button', () => {
     const btn = t.page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`);
     btn?.click();
     btn?.click();
+    await flush();
     expect(t.calls()).toBe(1);
     expect(btn?.disabled).toBe(true);
     expect(btn?.getAttribute('aria-busy')).toBe('true');
@@ -83,6 +84,7 @@ describe('Retry saving button', () => {
     const btn = t.page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`);
     btn?.focus();
     btn?.click();
+    await flush();
     t.settle({ ok: true, value: {} as SaveV2 });
     await flush();
     expect(t.page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
@@ -94,10 +96,86 @@ describe('Retry saving button', () => {
     const t = await unsavedPage();
     const btn = t.page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`);
     btn?.click();
+    await flush();
     t.settle({ ok: false, error: { kind: 'storage', message: 'still full' } });
     await flush();
     expect(btn?.disabled).toBe(false);
     expect(btn?.hasAttribute('aria-busy')).toBe(false);
     expect(document.activeElement).toBe(btn);
+  });
+});
+
+/** A match won while saves fail, with the store working again afterwards. `end` can add a capture. */
+async function lostWin(end = WIN) {
+  const real = createLocalSaveStore(createMemoryStorage(), clock);
+  const fail = { save: false, load: false };
+  const broken = (message: string): Promise<Result<SaveV2>> => Promise.resolve({ ok: false, error: { kind: 'storage', message } });
+  const store: SaveStore = {
+    ...real,
+    load: () => (fail.load ? broken('unreadable') : real.load()),
+    save: (s) => (fail.save ? broken('disk full') : real.save(s)),
+  };
+  const r = await pendingRig({}, { store });
+  await real.save(r.save);
+  m.createGame.mockReturnValue(fakeGame());
+  const battle = r.screens.loading(null);
+  battle.mount(r.host);
+  await startedKit(m);
+  fail.save = true;
+  launchOfKit(m).onEnd?.(end);
+  await flush();
+  fail.save = false;
+  battle.unmount();
+  const stored = async (): Promise<SaveV2> => {
+    const res = await real.load();
+    if (!res.ok) throw new Error('no save');
+    return res.value;
+  };
+  const retry = async (): Promise<HTMLElement> => {
+    const page = document.createElement('div');
+    document.body.append(page);
+    r.screens.victory(null).mount(page);
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
+    await flush();
+    return page;
+  };
+  return { r, fail, stored, retry };
+}
+
+describe('Retry saving after something else was saved', () => {
+  it('keeps a Settings change made in between, and still saves the match', async () => {
+    const t = await lostWin({ ...WIN, capturedIndices: [0] });
+    const settings = t.r.screens.settings(null);
+    const page = document.createElement('div');
+    document.body.append(page);
+    settings.mount(page);
+    await flush();
+    const size = page.querySelector<HTMLInputElement>('input[name="displaySettings"]:not(:checked)');
+    if (!size) throw new Error('no other size to pick');
+    size.checked = true;
+    page.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await flush();
+    settings.unmount();
+    expect((await t.stored()).displaySettings).toBe(Number(size.value));
+
+    const results = await t.retry();
+
+    const after = await t.stored();
+    expect(after.displaySettings).toBe(Number(size.value));
+    expect(after.garrison[0]?.experience).toBeGreaterThan(t.r.save.garrison[0]?.experience ?? Infinity);
+    expect(after.garrison).toHaveLength(t.r.save.garrison.length + 1);
+    expect(results.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
+  });
+
+  it('writes nothing and says why when the save cannot be read', async () => {
+    const t = await lostWin();
+    const before = await t.stored();
+    t.fail.load = true;
+
+    const results = await t.retry();
+
+    expect(results.querySelector('[role="alert"]')?.textContent).toContain('unreadable');
+    expect(results.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.disabled).toBe(false);
+    expect(await t.stored()).toEqual(before);
   });
 });

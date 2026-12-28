@@ -358,3 +358,116 @@ describe('a keyboard Player 1 who has pressed no key yet in the fight', () => {
     expect(s.root().textContent).not.toContain('Pick your hero');
   });
 });
+
+describe('a friend holding the only pad beside a keyboard Player 1', () => {
+  const key = (type: 'keydown' | 'keyup', code: string): void => {
+    window.dispatchEvent(new KeyboardEvent(type, { key: code, code, bubbles: true }));
+  };
+  const tapKey = (code: string): void => {
+    key('keydown', code);
+    key('keyup', code);
+  };
+  const start = (byKeys = true): { s: ReturnType<typeof join>; one: ReturnType<typeof fight> } => {
+    if (byKeys) menuKey();
+    pads = [fakePad(0)];
+    const s = join();
+    return { s, one: fight(false) };
+  };
+  const press = (one: ReturnType<typeof fight>, button: number): void => {
+    hold(0, button, true);
+    one.keyboard.pollPad();
+    frame();
+    hold(0, button, false);
+    one.keyboard.pollPad();
+    frame();
+  };
+  const stickRight = (): void => {
+    const p = pads[0];
+    if (p) p.axes[0] = 1;
+  };
+
+  it('does not move the hero while a Player 1 key is held, however long', () => {
+    const { one } = start();
+    key('keydown', 'KeyA');
+    vi.advanceTimersByTime(5000);
+    hold(0, A, true);
+    stickRight();
+    expect(sees(one.keyboard)).toBe(Cmd.left);
+    key('keyup', 'KeyA');
+  });
+
+  it('does not move the hero between Player 1\'s key presses, and does once the keys have rested', () => {
+    const { one } = start();
+    tapKey('KeyA');
+    sees(one.keyboard);
+    vi.advanceTimersByTime(900);
+    hold(0, A, true);
+    stickRight();
+    expect(sees(one.keyboard)).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(sees(one.keyboard)).toBe(Cmd.primary | Cmd.right);
+  });
+
+  it('still joins with Start after other buttons pressed between Player 1\'s keys', () => {
+    const { s, one } = start();
+    for (const button of [A, B, A, B]) {
+      tapKey('KeyA');
+      press(one, button);
+    }
+    press(one, START);
+    expect(one.toggles()).toBe(0);
+    expect(s.root().textContent).toContain('Pick your hero');
+  });
+
+  it('a key that is not Player 1\'s leaves the pad alone', () => {
+    const { one } = start();
+    key('keydown', 'ShiftLeft');
+    hold(0, A, true);
+    expect(sees(one.keyboard)).toBe(Cmd.primary);
+    key('keyup', 'ShiftLeft');
+  });
+
+  it('a Player 1 who switches to the pad after playing by keys pauses with Start', () => {
+    const { s, one } = start();
+    tapKey('KeyA');
+    vi.advanceTimersByTime(1100);
+    press(one, A);
+    press(one, B);
+    press(one, A);
+    press(one, START);
+    expect(one.toggles()).toBe(1);
+    expect(s.root().textContent).not.toContain('Pick your hero');
+  });
+
+  it('the next key hands the Start back to a friend', () => {
+    const { s, one } = start();
+    press(one, A);
+    press(one, B);
+    press(one, A);
+    tapKey('KeyA');
+    vi.advanceTimersByTime(1100);
+    press(one, START);
+    expect(one.toggles()).toBe(0);
+    expect(s.root().textContent).toContain('Pick your hero');
+  });
+
+  it('never holds back a Player 1 who came by pad, whatever key is touched', () => {
+    notePadUsed();
+    const { one } = start(false);
+    press(one, A);
+    key('keydown', 'KeyA');
+    hold(0, A, true);
+    expect(sees(one.keyboard) & Cmd.primary).toBe(Cmd.primary);
+    key('keyup', 'KeyA');
+  });
+
+  it('never holds the pad back in a fight nobody can join', () => {
+    menuKey();
+    pads = [fakePad(0)];
+    const one = fight(false);
+    key('keydown', 'KeyA');
+    hold(0, A, true);
+    expect(sees(one.keyboard)).toBe(Cmd.left | Cmd.primary);
+    key('keyup', 'KeyA');
+  });
+});
