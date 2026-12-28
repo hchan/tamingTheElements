@@ -95,6 +95,10 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
     input: c.transport,
     inputDelay: ok.inputDelay,
     batchEvery: ok.batchEvery,
+    // Recorded at the knockout: a player who leaves in the beat before the result screen still has this result.
+    onDecided: (end) => {
+      if (g === h.gen && h.current === m) h.rank(g, m, end.winner);
+    },
     onEnd: (end) => {
       if (g !== h.gen || h.current !== m) return;
       if (h.session !== undefined) rep.finish(h.session, end.winner);
@@ -120,7 +124,8 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       }
       rep.update(sess);
       freeze(st, sess);
-      if (st === 'forfeit') h.rank(g, m, sess.winner);
+      // Our own concede is the leaving screen's to record: a page the browser keeps and shows again would count it twice.
+      if (st === 'forfeit' && sess.forfeitReason !== 'conceded') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
   });

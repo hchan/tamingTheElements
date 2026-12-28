@@ -91,6 +91,7 @@ export class HeadlessArena implements GameHandle {
       this.driver.pause('ended');
       this.cleanups.push(lingerSession(session, net.batchEvery));
       const end = buildMatchEnd(outcome.over, session.winner, this.world.state.teams[TeamField.activeSlot] ?? 0, []);
+      launch.onDecided?.(end);
       scheduleMatchEnd({ setTimeout, clearTimeout, onEnd: () => { this.end = end; launch.onEnd?.(end); }, fadeOut: () => undefined, stageFade: false, cleanups: this.cleanups });
     };
     this.driver = new FixedStepDriver({ tick: () => { advance(); catchUp.repay(lastStepped, () => { advance(); return lastStepped; }); }, now, ...driverLimits(true) });
