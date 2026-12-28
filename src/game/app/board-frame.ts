@@ -115,8 +115,8 @@ export function frameStep(model: BoardFrameModel, input: FrameInput): FrameResul
   }
   const asking = askLine !== undefined && model.concedeAskedAt !== undefined;
   if (asking) lines.push(askLine);
-  // A dropped question must not stay in the caption.
-  else if (askedBefore !== undefined && model.concedeAskedAt === undefined && lines.length === 0) lines.push(boardLine({ kind: 'concede-drop' }));
+  // A dropped question must not stay in the caption; Escape may have let a hero go in the same press.
+  else if (askedBefore !== undefined && model.concedeAskedAt === undefined && (lines.length === 0 || actions.some((a) => a.kind === 'cancel'))) lines.unshift(boardLine({ kind: 'concede-drop' }));
   const items = boardDrawList(screenBoard(input.width, input.height, model.cursor), { pieces: model.run.state.pieces, points: input.points, reach: model.showReach ? reachSquares(model.run.state, model.cursor.x, model.cursor.y) : undefined });
   const line = lines.length > 0 ? lines.join(' ') : undefined;
   const held = heldText(input.points, model.run.state.pieces);
