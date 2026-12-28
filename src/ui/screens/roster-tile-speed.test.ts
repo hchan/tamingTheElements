@@ -10,9 +10,9 @@ function tileSpeed(hero: string): number {
     teams: [{ slots: [{ hero, mine: true }], ready: false }, { slots: [], ready: false }],
     aim: 0,
   } as unknown as RenderView;
-  const row = stackRows(view, 0)[0];
-  if (row?.state === 'empty' || row === undefined) throw new Error(`no tile for ${hero}`);
-  return Number(/Spd ([\d.]+)$/.exec(row.hero.stats)?.[1]);
+  const stats = stackRows(view, 0)[0]?.hero?.stats;
+  if (stats === undefined) throw new Error(`no tile for ${hero}`);
+  return Number(/Spd ([\d.]+)$/.exec(stats)?.[1]);
 }
 
 function matchSpeed(hero: string): number {
