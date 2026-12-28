@@ -24,6 +24,7 @@ function setup(wanted: boolean) {
     name: () => 'p',
     dock: () => undefined,
     adopt: vi.fn(),
+    outdated: vi.fn(),
   };
   return { root, back, onAsk, opts };
 }

@@ -91,6 +91,13 @@ export class SwapFeedback {
     this.pendingSwap[this.side()] = -1;
   }
 
+  /** A new round: a line still up (time over is shorter than a line) is about the last one, and so is a press still waiting. */
+  clearOnRound(): void {
+    this.notice.clear();
+    this.otherNotice?.clear();
+    this.pendingSwap.fill(-1);
+  }
+
   /** The other player's `clearOnTagIn`: the arena feeds report only the local side's tag-in, so a new hero in control is read here. */
   private watchOtherTagIn(): void {
     const arcade = this.ctx.view()?.arcade();

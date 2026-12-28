@@ -1,14 +1,13 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
-import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
+import { localSideOf, localTwoOf } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
 import { RESULT_UP_KEY } from './banner-lanes';
-import {
-  HealthLedger, RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
-} from './round-result';
+import { closes, confirmedCount, confirmedFightOf, resultCounter } from './result-count';
+import { RESULT_TICKS, type ResultCard, type Tone } from './round-result';
 
 /**
  * Phaser side of the round and match result card (round-result.ts holds the rules): a dark slab under the banner with
@@ -69,6 +68,8 @@ interface ResultView {
   withdraw(gone: readonly SimEvent[]): void;
   /** The summary of the round just ended, for the live region ('' before the first). */
   detail(): string;
+  /** Online: rounds are counted again from final commands and handed to `roundFinal`. */
+  readonly confirms: boolean;
   state(): ResultState;
 }
 
@@ -170,30 +171,15 @@ function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindo
   return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, alpha: () => alpha, destroy };
 }
 
-/** The local side's fighters' health, for the result card's health percentage. */
-function rosterOf(view: RenderView, side: 0 | 1): { hp: number; maxHp: number }[] {
-  const mine: { hp: number; maxHp: number }[] = [];
-  view.forEachCharacter((c) => {
-    if (c.team === side) mine.push({ hp: c.hp, maxHp: c.maxHp });
-  });
-  return mine;
-}
-
 export function mountResultView(
   hud: Phaser.Scene,
   view: RenderView,
   prefs: () => { readonly reduceMotion: boolean },
+  /** Online only: each round of the confirmed fight, with its end and summary, once no rollback can change it. */
+  roundFinal: (end: SimEvent, detail: string) => void = () => undefined,
 ): { result: ResultView; destroy: () => void } {
-  const magic = (): boolean => view.magicCleanse !== undefined;
-  const tally = new ResultTally(magic);
-  const team: number[] = [];
-  const teamOf = (id: number): number => team[id] ?? -1;
-  // What each fighter had before the coming tick: the damage counted is capped at it.
-  const health = new HealthLedger();
-  const noteHealth = (): void => {
-    view.forEachCharacter((c) => { health.note(c.id, c.hp); });
-  };
-  noteHealth();
+  const side = localSideOf(hud);
+  const live = resultCounter(view, side, localTwoOf(hud));
   let card: ResultCard | undefined;
   let from = 0;
   let until = 0;
@@ -202,62 +188,55 @@ export function mountResultView(
   const slab = mountSlab(hud, view, () => ({ card, from, until, reduced }));
   const draw = slab.draw;
 
-  function start(c: ResultCard, tick: number, ticks: number): void {
-    slab.ensure();
+  /** The end the card is up for. */
+  let up: SimEvent | undefined;
+
+  function fill(end: SimEvent, c: ResultCard): void {
     card = c;
-    from = tick;
-    until = ticks === HOLD ? HOLD : tick + ticks;
+    if (end.kind === SimEventKind.roundEnded) lastDetail = c.detail;
+  }
+
+  function start(end: SimEvent, c: ResultCard): void {
+    slab.ensure();
+    fill(end, c);
+    up = end;
+    from = end.tick;
+    until = end.kind === SimEventKind.matchEnded ? HOLD : end.tick + RESULT_TICKS;
     reduced = prefs().reduceMotion;
   }
 
-  const side = localSideOf(hud);
-  const localTwo = localTwoOf(hud);
-  const roster = (): { hp: number; maxHp: number }[] => rosterOf(view, side);
-  // Two players at one screen: Player 2's numbers are counted too (`side` is then Player 1's, 0).
-  const second = localTwo ? new ResultTally(magic, 1) : undefined;
-  const player2 = (of: 'round' | 'match'): { healthPct: number; tally: ResultTally['round'] } | undefined =>
-    second && { healthPct: healthPct(rosterOf(view, 1)), tally: second[of] };
+  // Online: the fight counted again from final commands. Its card replaces what predicted ticks were counted into.
+  let settled: { end: SimEvent; card: ResultCard } | undefined;
+  const sameEnd = (a: SimEvent, b: SimEvent): boolean => a.kind === b.kind && Math.abs(a.tick - b.tick) < RESULT_TICKS;
+  const fight = confirmedFightOf(hud);
+  const confirmed = fight && confirmedCount(fight, side, (end, c) => {
+    settled = { end, card: c };
+    if (up && sameEnd(up, end)) fill(up, c);
+    if (end.kind === SimEventKind.roundEnded) roundFinal(end, c.detail);
+  });
 
   const result: ResultView = {
     consume(events): void {
+      confirmed?.advance();
       if (events.length === 0) {
-        noteHealth();
+        live.noteHealth();
         return;
       }
-      team.length = 0;
-      view.forEachCharacter((c) => {
-        team[c.id] = teamFor(c.team, side); // the events arrive already told from the local side
-      });
-      const counted = health.capped(events);
-      noteHealth();
-      for (const e of counted) {
-        tally.consume(e, teamOf, counted);
-        second?.consume(e, teamOf, counted);
-        if (e.kind === SimEventKind.roundEnded) {
-          const c = resultCard({
-            round: view.arcade()?.round ?? 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0],
-            how: tally.how, perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.round, player2: player2('round'),
-          });
-          lastDetail = c.detail;
-          start(c, e.tick, RESULT_TICKS);
-        } else if (e.kind === SimEventKind.matchEnded) {
-          start(resultCard({
-            round: 0, winner: e['winner'] ?? -1, won: [e['won0'] ?? 0, e['won1'] ?? 0], how: tally.how,
-            perfect: tally.perfect, healthPct: healthPct(roster()), tally: tally.match, player2: player2('match'),
-          }), e.tick, HOLD);
+      live.count(events, (e) => {
+        if (closes(e)) {
+          start(e, (settled && sameEnd(settled.end, e) ? settled.card : confirmed?.preview(e)) ?? live.card(e));
         } else if (e.kind === SimEventKind.roundStarted && card && until === HOLD) {
           // a new match on the same scene: drop the old match card
           card = undefined;
+          up = undefined;
         }
-      }
+      });
     },
     withdraw(gone): void {
-      for (const e of gone) {
-        tally.withdraw(e, teamOf);
-        second?.withdraw(e, teamOf);
-      }
+      live.withdraw(gone);
     },
     detail: () => lastDetail,
+    confirms: confirmed !== undefined,
     state(): ResultState {
       draw();
       const on = card !== undefined && view.tick >= from && view.tick < until;

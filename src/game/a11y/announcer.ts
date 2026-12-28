@@ -20,6 +20,10 @@ export interface Announcement {
   readonly low?: boolean;
   /** Answers one button press ("Weather not ready"): spoken now or never, and it replaces an older waiting one, so it cannot arrive late and read as the answer to a later key. */
   readonly transient?: boolean;
+  /** News that must be heard (a knockout, a tag, a round result): ahead of waiting chatter, never dropped for room, and silenced only by the same words. */
+  readonly keep?: boolean;
+  /** Closes a round or the match (K.O., time, the winner): chatter still waiting is old news and is dropped, kept lines are folded in. */
+  readonly closes?: boolean;
 }
 
 /** Pure: sim events to announcements. Hits are deliberately silent (they would flood a screen reader). `teamOf` maps an entity id to its team (trap armed events carry only the owner). */
@@ -57,18 +61,18 @@ export function announcementsFor(
         break;
       }
       case SimEventKind.captured:
-        out.push({ key: 'snagged', text: 'Snagged the opponent.', important: false });
+        out.push({ key: 'snagged', text: 'Snagged the opponent.', important: false, keep: true });
         break;
       case SimEventKind.captureFailed:
         out.push({ key: 'snagFailed', text: 'Snag failed.', important: false });
         break;
       case SimEventKind.died:
-        // Arcade 2v2: the tag view announces "Lavax is down. Rokcore steps in." for the same death, so this line would read it twice.
-        if (events.some((o) => o.kind === SimEventKind.tagIn && o['from'] === e.sourceId)) break;
+        // Arcade: the same death is already told by the tag view ("Lavax is down. Rokcore steps in.") or by the round's "K.O." line.
+        if (events.some((o) => (o.kind === SimEventKind.tagIn && o['from'] === e.sourceId) || (o.kind === SimEventKind.ko && (o['team'] === -1 || o['team'] === e['team'])))) break;
         out.push(
           e['team'] === 0
-            ? { key: 'heroDied', text: `${possessive(0, localTwo)} elemental was defeated.`, important: false }
-            : { key: 'foeDied', text: localTwo ? `${possessive(1, true)} elemental was defeated.` : 'Enemy elemental defeated.', important: false },
+            ? { key: 'heroDied', text: `${possessive(0, localTwo)} elemental was defeated.`, important: false, keep: true }
+            : { key: 'foeDied', text: localTwo ? `${possessive(1, true)} elemental was defeated.` : 'Enemy elemental defeated.', important: false, keep: true },
         );
         break;
       case SimEventKind.matchEnded: {
@@ -79,6 +83,7 @@ export function announcementsFor(
           key: 'matchEnded',
           text: (w < 0 ? 'The match ended in a draw.' : localTwo ? `Player ${String(w + 1)} wins the match.` : w === 0 ? 'Victory. You won the match.' : 'Defeat. You lost the match.') + rounds,
           important: true,
+          closes: true,
         });
         break;
       }
@@ -322,6 +327,9 @@ export function isBoardCursorLine(text: string): boolean {
   return /^(?:(?:Fire|Water|Air|Earth) square|The Nexus), (?:empty|[^,.]+, \d+(?:\.\d+)? health)\.$/.test(text);
 }
 
+/** What the repeat window remembers: the key, and for a kept line its words too (two knockouts share a key). */
+const heardAs = (a: Announcement): string => (a.keep === true ? `${a.key}:${a.text}` : a.key);
+
 /**
  * Throttle in front of a live region: no flood, no repeats of the same line (Board move lines excepted), important lines
  * (match start/end) go out at once, carrying any lines still waiting. Only the newest Board cursor line waits, outside the
@@ -363,7 +371,7 @@ export class Announcer {
       if (this.queue.some((q) => q.key === a.key)) return;
       if (this.lastByKey.has(a.key) && t - heard < this.repeat) return;
     }
-    const prev = this.lastByKey.get(a.key);
+    const prev = this.lastByKey.get(heardAs(a));
     if (a.transient === true) {
       // Direct feedback to a key: spoken at once (it may skip the gap), never queued; the same line repeats at most once per window.
       if (prev === undefined || t - prev >= this.repeat) this.send(a, t);
@@ -378,6 +386,7 @@ export class Announcer {
       return;
     }
     if (a.important) {
+      if (a.closes === true) this.queue = this.queue.filter((q) => q.keep === true);
       // Lines still waiting (e.g. a capture on the same tick as the win) are folded in, so none is lost.
       const waiting = this.queue.map((q) => q.text);
       const square = this.queue.find((q) => isBoardCursorLine(q.text));
@@ -390,10 +399,13 @@ export class Announcer {
       this.send(a, t);
       return;
     }
-    this.queue.push(a);
-    // Over the cap: drop trap chatter first (oldest first), then the oldest line, so a death or defeat is never lost to a trap line.
+    // A line already waiting is not read a second time (a Board move line with the same words is a new move).
+    if (!isBoardMoveLine(a.text) && this.queue.some((q) => q.key === a.key && q.text === a.text)) return;
+    const chatter = a.keep === true ? this.queue.findIndex((q) => q.keep !== true) : -1;
+    this.queue.splice(chatter < 0 ? this.queue.length : chatter, 0, a);
+    // Over the cap: drop trap chatter first (oldest first), then the oldest line; a kept line is never dropped.
     // The waiting cursor line (at most one) is not counted and never dropped here.
-    const counted = (q: Announcement): boolean => !isBoardCursorLine(q.text);
+    const counted = (q: Announcement): boolean => q.keep !== true && !isBoardCursorLine(q.text);
     while (this.queue.filter(counted).length > this.maxQueue) {
       const trap = this.queue.findIndex((q) => q.low === true);
       this.queue.splice(trap < 0 ? this.queue.findIndex(counted) : trap, 1);
@@ -420,7 +432,7 @@ export class Announcer {
 
   private send(a: Announcement, t: number): void {
     this.lastSent = t;
-    this.lastByKey.set(a.key, t);
+    this.lastByKey.set(heardAs(a), t);
     if (isBoardCursorLine(a.text)) this.lastCursor = { key: a.key, at: t };
     this.speak(a.text, a.important);
   }

@@ -21,7 +21,7 @@ function pausedArena(audio: unknown): Arena {
   const view = { tick: 100, arcade: () => undefined, forEachCharacter: nothing, forEachProjectile: nothing, heroElement: () => 'fire', actionBar: () => undefined };
   const arena = new Arena();
   Object.assign(arena, {
-    driver: { frame: () => 0, isPaused: true },
+    driver: { frame: () => 0, isPaused: true, isPausedFor: () => true },
     view,
     pool,
     projPool: pool,
