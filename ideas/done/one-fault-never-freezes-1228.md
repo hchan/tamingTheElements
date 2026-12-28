@@ -68,4 +68,23 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `tests/e2e/hit-feel-capture.spec.ts`
 - `tools/qa/playthrough.ts`
 - `ideas/done/keyboard-focus-never-lost-1228.md`
-
+- `src/game/app/training.ts`
+- `src/game/app/replay-viewer.ts`
+- `src/game/app/training-start-fail.dom.test.ts`
+- `src/game/app/replay-viewer-start-fail.dom.test.ts`
+- `ideas/done/failures-outside-fights-1228.md`
+- `ideas/done/versus-options-and-weather-true-1228.md`
+- `src/game/hud/ambient-badge-effect.test.ts`
+- `src/game/hud/ambient-badge.test.ts`
+- `src/game/hud/ambient-badge.ts`
+- `src/ui/screens/guide-data.test.ts`
+- `src/ui/screens/guide-data.ts`
+- `src/ui/screens/guide-weather-when.test.ts`
+- `src/game/app/online-chat-view.ts`
+- `src/game/app/online-chat.ts`
+- `src/game/app/online-lobby-link.ts`
+- `src/game/app/online-quick-live.ts`
+- `src/game/app/online-quick-view.ts`
+- `src/game/app/online-quick.ts`
+- `src/ui/screens/character-details.ts`
+- `src/ui/screens/garrison.ts`
