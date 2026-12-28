@@ -25,7 +25,6 @@ Close three gaps: the two-player controls hint lists keyboard keys to a player o
 - `src/game/platform/battle-window-events.ts`
 - `src/game/scenes/arena-input.ts`
 - `src/game/scenes/arena-input-seat-labels.test.ts`
-- `src/ui/pad-nav.ts`
 - `src/ui/screens/pick-input.ts`
 - `src/ui/screens/pick-input.dom.test.ts`
 
