@@ -5,7 +5,9 @@
 //   preview answers 200 on localhost:<port>; EADDRINUSE on stderr + exit 1 when the port is taken;
 //           FAKE_MODE=slow-first: the first instance (counted in FAKE_STATE_DIR) waits FAKE_SLOW_MS before it listens, like a
 //           preview start on a starved machine
+//           FAKE_MODE=slow-restart: the same, but the second instance (the restart after the first one dies) is the slow one
 //           FAKE_MODE=busy-port: the port of the first instance (kept in FAKE_STATE_DIR) is "taken" for every later start, so only a new port works
+//           FAKE_MODE=busy-restart: the second instance finds its port taken, as when another process grabbed it during the restart
 //           FAKE_MODE=hang-first: the first instance (counted in FAKE_STATE_DIR) accepts connections and never answers
 const fs = require('node:fs');
 const http = require('node:http');
@@ -29,24 +31,20 @@ if (cmd === 'preview') {
   process.on('SIGTERM', () => process.exit(143));
   let hang = false;
   let slowMs = 0;
-  if ((process.env.FAKE_MODE === 'hang-first' || process.env.FAKE_MODE === 'slow-first') && process.env.FAKE_STATE_DIR) {
+  let instance = 0; // how many previews started before this one (counted only for the modes that need it)
+  const mode = process.env.FAKE_MODE;
+  if (['hang-first', 'slow-first', 'slow-restart', 'busy-restart'].includes(mode) && process.env.FAKE_STATE_DIR) {
     const counter = path.join(process.env.FAKE_STATE_DIR, 'count');
-    const n = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 0;
-    fs.writeFileSync(counter, String(n + 1));
-    if (n === 0) {
-      if (process.env.FAKE_MODE === 'hang-first') hang = true;
-      else slowMs = Number(process.env.FAKE_SLOW_MS ?? 0);
-    }
+    instance = fs.existsSync(counter) ? Number(fs.readFileSync(counter, 'utf8')) : 0;
+    fs.writeFileSync(counter, String(instance + 1));
+    if (instance === 0 && mode === 'hang-first') hang = true;
+    if ((instance === 0 && mode === 'slow-first') || (instance === 1 && mode === 'slow-restart')) slowMs = Number(process.env.FAKE_SLOW_MS ?? 0);
   }
-  if (process.env.FAKE_MODE === 'busy-port' && process.env.FAKE_STATE_DIR) {
+  if ((mode === 'busy-port' || mode === 'busy-restart') && process.env.FAKE_STATE_DIR) {
     const bad = path.join(process.env.FAKE_STATE_DIR, 'badport');
     const port = String(flag('--port'));
-    if (!fs.existsSync(bad)) {
-      fs.writeFileSync(bad, port);
-      process.stderr.write(`Error: listen EADDRINUSE: address already in use localhost:${port}\n`);
-      process.exit(1);
-    }
-    if (fs.readFileSync(bad, 'utf8') === port) {
+    if (mode === 'busy-port' ? !fs.existsSync(bad) : instance === 1) fs.writeFileSync(bad, port);
+    if (fs.existsSync(bad) && fs.readFileSync(bad, 'utf8') === port) {
       process.stderr.write(`Error: listen EADDRINUSE: address already in use localhost:${port}\n`);
       process.exit(1);
     }
