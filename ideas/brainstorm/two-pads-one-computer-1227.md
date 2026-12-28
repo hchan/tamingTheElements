@@ -21,11 +21,13 @@ Close three gaps: the two-player controls hint lists keyboard keys to a player o
 - `src/game/app/join-in-screen.ts`
 - `src/game/app/join-in-pad.ts`
 - `src/game/app/join-in-pad.dom.test.ts`
-- `src/game/app/arcade-versus.ts`
 - `src/game/platform/input/pad-join.ts`
 - `src/game/platform/battle-window-events.ts`
 - `src/game/scenes/arena-input.ts`
 - `src/game/scenes/arena-input-seat-labels.test.ts`
+- `src/ui/pad-nav.ts`
+- `src/ui/screens/pick-input.ts`
+- `src/ui/screens/pick-input.dom.test.ts`
 
 ## Progress
 
