@@ -58,6 +58,18 @@ function fight() {
   };
 }
 
+describe('a fight that starts while the window is already unfocused', () => {
+  // Survival chains its next fight with no press, so the blur can fall between two fights.
+  it('opens the pause menu at once and waits for the player', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const f = fight();
+    expect(overlays()).toBe(1);
+    expect(f.play(60_000)).toBe(0);
+    resume();
+    expect(f.play(STEP_MS)).toBe(1);
+  });
+});
+
 const overlays = (): number => document.querySelectorAll('#pauseOverlay:not([hidden])').length;
 const resume = (): void => { document.getElementById('pauseResume')?.click(); };
 const holdBoth = (f: ReturnType<typeof fight>): void => {

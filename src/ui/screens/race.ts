@@ -1,5 +1,6 @@
-import { ABILITY_NAMES, ARCADE_SNAG_SLOT, CHARACTERS, CHARACTER_TEXT, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
+import { ABILITY_NAMES, ARCADE_SNAG_SLOT, CHARACTERS, CHARACTER_TEXT, SNAG_NAME } from '@core/menu-index';
 import type { CharacterDef } from '@core/menu-index';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { backLink, el } from '../dom';
 import type { Screen, ScreenFactory } from './screen';
 
@@ -17,7 +18,7 @@ export function raceRows(ch: CharacterDef): readonly (readonly [string, string])
     ['Health', String(ch.maxHealth)],
     ['Speed', String(ch.speed)],
     ['Abilities', names.join(', ')],
-    ...(snag === undefined ? [] : [[SNAG_NAME, SNAG_DESCRIPTION] as const]),
+    ...(snag === undefined ? [] : [[SNAG_NAME, SNAG_WORDS] as const]),
   ];
 }
 

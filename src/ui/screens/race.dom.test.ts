@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
-import { ARCADE_SNAG_SLOT, CHARACTERS, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
+import { ARCADE_SNAG_SLOT, CHARACTERS, SNAG_NAME } from '@core/menu-index';
 import { findRace, raceRows, raceScreen } from './race';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -35,7 +36,7 @@ describe('raceRows', () => {
     expect(withSnag.map((c) => c.id)).toEqual(['curomo', 'echo', 'treenoc', 'wispera']);
     for (const c of withSnag) {
       const rows = new Map(raceRows(c));
-      expect(rows.get(SNAG_NAME)).toBe(SNAG_DESCRIPTION);
+      expect(rows.get(SNAG_NAME)).toBe(SNAG_WORDS);
       expect(rows.get('Abilities')?.split(', ')[ARCADE_SNAG_SLOT[c.id] as number]).toBe(SNAG_NAME);
     }
     for (const c of without) expect(new Map(raceRows(c)).has(SNAG_NAME)).toBe(false);
