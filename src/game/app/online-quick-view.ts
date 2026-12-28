@@ -115,6 +115,11 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     menu.setAttribute('aria-expanded', String(open));
   };
   menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  // Space and Enter are attacks: a focused icon would open the panel again on the next one. Tab still reaches it.
+  menu.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    menu.blur();
+  });
   // In a live match Escape opens and closes this panel. Left to the router it is Back, which drops the match with no question,
   // and Escape is what pauses a local fight, so players press it. Capture: the router listens on the document too.
   const onKey = (e: KeyboardEvent): void => {
@@ -127,8 +132,11 @@ function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel
     if ((e.target instanceof Element && e.target.closest('#chatDock') !== null) || document.getElementById(LEAVE_PROMPT_ID) !== null) return;
     e.preventDefault();
     if (e.repeat) return;
-    setPanel(!root.classList.contains('panelOpen'));
-    menu.focus();
+    const open = !root.classList.contains('panelOpen');
+    setPanel(open);
+    // Closing hands the keys back to the fight.
+    if (open) menu.focus();
+    else (document.activeElement as HTMLElement | null)?.blur();
   };
   const watchEscape = (live: boolean): void => {
     if (live) document.addEventListener('keydown', onKey, true);
