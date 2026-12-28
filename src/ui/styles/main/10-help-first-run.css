@@ -238,9 +238,9 @@
     }
   }
 }
-/* A window much taller than the picture (800x1000) has an empty band under the arena: the card stands there and covers nothing.
-   Only where the band holds the tallest two-player card (about 200px, 165px in its compact form). */
-@container game ((max-aspect-ratio: 5/6) and (min-height: 600px)) or ((max-aspect-ratio: 1/1) and (min-height: 940px)) {
+/* A window much taller than the picture (800x1000, or half of a 1920 screen) has an empty band under the arena: the card stands there
+   and covers nothing. Only where the band holds the tallest two-player card (218px at 800 wide, 171px at 960, 131px compact). */
+@container game ((max-aspect-ratio: 5/6) and (min-height: 600px)) or ((max-aspect-ratio: 16/15) and (min-height: 900px)) {
   .firstRunHint:not(.firstRunWait),
   .firstRunHint.firstRunTwo:not(.firstRunWait) {
     display: grid;

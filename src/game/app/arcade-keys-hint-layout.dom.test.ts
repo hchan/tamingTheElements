@@ -161,8 +161,8 @@ describe('first-fight card stays off the action bars', () => {
 
 // tips-card-small-windows-1228: pictures at 800x1000, 1000x500 and 900x450 showed the card over the fighters.
 describe('first-fight card in small desktop windows', () => {
-  /** The height the tallest (two-player) card needs under the picture, measured on the PC: compact up to a 700px box, full above. */
-  const cardNeeds = (w: number): number => (w <= 700 ? 165 : 200);
+  /** The height of the two-player card under the picture, measured on the PC: compact in a 500px box, full at 800 and 960 wide. */
+  const cardNeeds = (w: number): number => (w <= 700 ? 131 : w < 900 ? 218 : 171);
 
   /** The tall-window rule: whether a #game box matches its container condition, and the `top` it gives the card. */
   async function tallRule(): Promise<{ matches: (w: number, h: number) => boolean; top: (w: number, h: number) => number }> {
@@ -183,7 +183,7 @@ describe('first-fight card in small desktop windows', () => {
 
   it('stands in the empty band under the arena in a tall window, clear of the picture and on screen', async () => {
     const rule = await tallRule();
-    const more = ([[900, 1100], [960, 950]] as const).map(([w, h]) => ({ name: `${String(w)}x${String(h)}`, w, h, picture: (w * 9) / 16, foot: (h - (w * 9) / 16) / 2 }));
+    const more = ([[900, 1100], [960, 950], [960, 900]] as const).map(([w, h]) => ({ name: `${String(w)}x${String(h)}`, w, h, picture: (w * 9) / 16, foot: (h - (w * 9) / 16) / 2 }));
     for (const b of [...boxes.filter((x) => x.name.startsWith('800x1000 ')), ...more]) {
       expect(rule.matches(b.w, b.h), b.name).toBe(true);
       const top = rule.top(b.w, b.h);

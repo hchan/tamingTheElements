@@ -48,7 +48,7 @@ for (const [width, height] of [[800, 1000], [1000, 500], [900, 450], [1280, 720]
   });
 }
 
-for (const [width, height, smallest] of [[960, 950, false], [800, 1000, true], [900, 450, true]] as const) {
+for (const [width, height, smallest] of [[960, 950, false], [960, 900, false], [800, 1000, true], [900, 450, true]] as const) {
   const size = `${String(width)}x${String(height)}${smallest ? '-smallest' : ''}`;
   test.describe(size, () => {
     test.use({ viewport: { width, height } });
