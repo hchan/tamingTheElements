@@ -75,6 +75,8 @@ interface PickViewOptions {
   readonly current: PickValues;
   /** The selects in `current` whose hero the player chose; the rest show as suggestions. */
   readonly mine?: readonly string[];
+  /** The partner assist variant chosen before, per hero id. */
+  readonly assist?: Readonly<Record<string, number>>;
   /** Called after every change with the picker as it now stands. */
   readonly onKeep?: (pick: KeptPick) => void;
   readonly onStart: (v: PickValues) => void;
@@ -372,6 +374,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     assistFields: ['assistLead', 'assistPartner', 'assistPartner2'],
     panelAfterPick: true,
     ...(o.mine ? { mine: o.mine } : {}),
+    ...(o.assist ? { assist: o.assist } : {}),
     difficulty: (side) => (side === 0 && !sel(f, 'handicap').disabled ? (o.handicapDifficulty?.(sel(f, 'handicap').value) ?? 1) : 1),
     changed: () => form.dispatchEvent(new Event('change')),
     fight: () => {
@@ -429,7 +432,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     if (e.target instanceof HTMLSelectElement && (HERO_NAMES as readonly string[]).includes(e.target.name)) roster.confirm(e.target.name);
     sync();
     const board = isBoardOn(form, o.boardOption);
-    o.onKeep?.({ values: selectValues(form), mine: roster.mine(), ...(board === undefined ? {} : { board }) });
+    o.onKeep?.({ values: selectValues(form), mine: roster.mine(), assist: roster.assist(), ...(board === undefined ? {} : { board }) });
     if (o.boardOption && e.target instanceof HTMLInputElement && e.target.id === o.boardOption.id) roster.announce(boardAnnouncement(o.boardOption, e.target.checked));
   });
   form.addEventListener('submit', (e) => {

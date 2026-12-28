@@ -80,6 +80,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: { ...pickCurrent(lastPick), ...kept?.values, ...(kept?.board === true ? { board: true } : {}) },
     ...(kept ? { mine: kept.mine } : {}),
+    ...(kept?.assist ? { assist: kept.assist } : {}),
     onKeep: (p) => { keepPick('versus', p); },
     onStart,
     boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
@@ -117,7 +118,7 @@ function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePic
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
   // Without keys the card names pad buttons, as Player 1's hint line does.
   const keys = pick.local && !startsOnPad(0) ? playerOneForLocalTwo(getBindings()) : undefined;
-  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
+  const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys, pick.local === true);
   // Two players: Player 2's bar sits above the action bar, so the card is raised (10-help-first-run.css).
   if (firstRun && pick.local) firstRun.classList.add('firstRunTwo');
   if (firstRun) host.append(firstRun);

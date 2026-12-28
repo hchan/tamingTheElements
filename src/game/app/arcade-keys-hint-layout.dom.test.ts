@@ -6,6 +6,8 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { BAR_Y } from '../hud/action-bar-layout';
 import { HEADER_H, readoutTop } from '../hud/bar-groups';
 import { hudBarRects } from '../hud/hud-bar-rects';
+import { chipBar, chipRect } from '../hud/slim-hud';
+import { ARCADE_HERO_MAX_H } from '../views/hero-scale';
 import { keysHint } from './arcade-keys-hint';
 
 // Local Versus HUD layout at the logical 1280x720: where the key hint sits against the action bar and the top HUD bars
@@ -24,14 +26,22 @@ describe('local Versus key hint: text, floor and band', () => {
     expect(s.background).toMatch(/^rgba\(10, 10, 14, \.9\d?\)$/);
   });
 
-  it('sits between the top HUD bars and the action bar: its two 14 px lines end 40% up the picture, over no bar', () => {
-    const bottom = LOGICAL_HEIGHT - keysBottom(LOGICAL_WIDTH, LOGICAL_HEIGHT);
-    expect(keysBottom(LOGICAL_WIDTH, LOGICAL_HEIGHT)).toBeCloseTo(0.4 * LOGICAL_HEIGHT);
-    const top = bottom - (2 * 14 * 1.25 + 2 * 3); // two lines at line-height 1.25 plus the 3 px padding above and below
-    expect(bottom).toBeLessThan(BAR_Y);
+  // versus-keys-list-1228: 40% up the picture the list lay across Player 1's hero. Logical px, as measured on the PC at 1280x720.
+  it('stands in the strip under the top HUD and the day-phase line, above the heads of the heroes at their start spots', () => {
+    const top = keysTop(LOGICAL_WIDTH, LOGICAL_HEIGHT);
     const bars = hudBarRects(true).flatMap((side) => [side.life, side.super]);
     expect(bars.filter((r) => r !== null)).toHaveLength(4);
     for (const r of bars) if (r) expect(r.y + r.h, `bar ${JSON.stringify(r)}`).toBeLessThan(top);
+    // Partner portraits and the small life bar under each.
+    for (const team of [0, 1]) for (const i of [0, 1]) expect(Math.max(chipRect(team, i).y + chipRect(team, i).size, chipBar(team, i).y + chipBar(team, i).lineMax)).toBeLessThan(top);
+    expect(top, '"Dusk: Earth favoured" runs from y 146 to 173').toBeGreaterThan(173);
+    // Heroes start on the floor with their feet at y 460 and are drawn at most ARCADE_HERO_MAX_H tall.
+    expect(top + HINT_H).toBeLessThan(460 - ARCADE_HERO_MAX_H);
+    expect(keysHint().style.bottom).toBe('');
+  });
+
+  it('may use the whole width, so it stays two lines in a small picture and does not grow down into the heroes', () => {
+    expect(keysHint().style.maxWidth).toBe('calc(100% - 8px)');
   });
 });
 
@@ -77,9 +87,12 @@ function cssPx(expr: string, w: number, h: number, vars: Readonly<Record<string,
   return sum();
 }
 
-/** The key list's lift above the foot of a #game box. */
-function keysBottom(w: number, h: number): number {
-  const expr = /(?:^|;)\s*bottom:\s*([^;]+)/.exec(keysHint().getAttribute('style') ?? '')?.[1] ?? '';
+/** Two 14 px lines at line-height 1.25 with 3 px padding above and below. */
+const HINT_H = 2 * 14 * 1.25 + 2 * 3;
+/** The key list's distance down from the head of a #game box. */
+function keysTop(w: number, h: number): number {
+  const expr = /(?:^|;)\s*top:\s*([^;]+)/.exec(keysHint().getAttribute('style') ?? '')?.[1] ?? '';
+  expect(expr, 'the key list is placed from the top').not.toBe('');
   return cssPx(expr, w, h);
 }
 
@@ -124,21 +137,12 @@ describe('first-fight card stays off the action bars', () => {
       const card = bottom(b.w, b.h) - b.foot;
       expect(card, b.name).toBeGreaterThanOrEqual(((LOGICAL_HEIGHT - readoutTop(1)) / LOGICAL_HEIGHT) * b.picture);
       // The tallest card (block layout at 1920x1080, about 170 px there) is about 16 percent of the arena.
-      expect(keysBottom(b.w, b.h) - b.foot, b.name).toBeGreaterThanOrEqual(card + 0.16 * b.picture - 8);
+      expect(b.h - keysTop(b.w, b.h) - HINT_H - b.foot, b.name).toBeGreaterThanOrEqual(card + 0.16 * b.picture - 8);
     }
   });
 
-  it('lifts the key list to under the top HUD while the full two-player card shows in a tall window', async () => {
-    const css = await cardCss();
-    const rule = /@media \(min-height: 801px\) \{\s*@container game \(max-width: 1720px\) or \(max-height: 968px\) \{\s*#arcadeKeysHint:has\(~ \.firstRunTwo:not\(\.firstRunWait\)\) \{\s*top: ([^;]+) !important;\s*bottom: auto !important;/.exec(css);
-    const top = rule?.[1] ?? '';
-    const bottom = await cardBottom('.firstRunHint.firstRunTwo:not(.firstRunWait)');
-    const hud = Math.max(...hudBarRects(true).flatMap((side) => [side.life, side.super]).map((r) => (r ? r.y + r.h : 0)));
-    // A 1200x1000 window at the Smallest size: a 750x422 picture, a 192 px card and a key list wrapped to 72 px (measured on the PC).
-    const [w, h, picture] = [750, 625, 421.875];
-    const listTop = cssPx(top, w, h);
-    expect(listTop - (h - picture) / 2).toBeGreaterThanOrEqual((hud / LOGICAL_HEIGHT) * picture);
-    expect(listTop + 72).toBeLessThanOrEqual(h - bottom(w, h) - 192);
+  it('has one place for the key list: no card rule moves it, the one inline top serves with and without the card', async () => {
+    expect((await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '')).not.toContain('#arcadeKeysHint:has(');
   });
 
   it('goes above a bar that has grown in a small picture, as the bar itself reports it', async () => {
@@ -153,7 +157,14 @@ describe('first-fight card stays off the action bars', () => {
 
   it('is the compact card in a small picture on a desktop window', async () => {
     const css = await cardCss();
-    expect(css).toMatch(/@media \(min-height: 501px\) \{\s*@container game \(max-width: 700px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/);
+    const rule = /@media \(min-height: 501px\) \{\s*@container game \(max-width: (\d+)px\) or \(\(max-width: (\d+)px\) and \(min-height: (\d+)px\) and \(min-aspect-ratio: (\d+)\/(\d+)\)\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/.exec(css);
+    expect(rule, 'the compact card rule').not.toBeNull();
+    const n = (i: number): number => Number(rule?.[i]);
+    const compact = (w: number, h: number): boolean => w <= n(1) || (w <= n(2) && h >= n(3) && w / h >= n(4) / n(5));
+    // versus-keys-list-1228: the Smallest size in a 1280x1024 or 1200x1000 window gave an 800 or 750px arena the full 233px card, which
+    // hid the key list (measured on the PC).
+    for (const [w, h] of [[500, 625], [800, 640], [750, 625]] as const) expect(compact(w, h), `${String(w)}x${String(h)}`).toBe(true);
+    for (const [w, h] of [[1280, 720], [1600, 900], [1000, 800], [800, 1000], [800, 450]] as const) expect(compact(w, h), `${String(w)}x${String(h)}`).toBe(false);
     // Tighter in the smallest pictures: at 500x281 the two-player card otherwise reaches 16 px into the top HUD (measured on the PC).
     expect(css).toMatch(/@container game \(max-width: 520px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*padding-block: 0\.15em;\s*line-height: 1\.2;/);
   });
@@ -205,5 +216,39 @@ describe('first-fight card in small desktop windows', () => {
     expect(short.length).toBeGreaterThan(0);
     for (const b of short) expect(b, 'no own height for the card').not.toMatch(/\sbottom:/);
     expect(short.join('')).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*grid-template-columns: auto 1fr auto;/);
+  });
+});
+
+// tips-card-large-windows-1228: in windows over 800px tall the full card (lines over Got it, footer) reached up into the heroes,
+// most of all with two players, whose card stands above both bars. Heights and hero boxes were measured on the PC.
+describe('first-fight card in large desktop windows', () => {
+  const sheet = async (): Promise<string> => (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+
+  it('has Got it beside the lines at every window height over 500px, not only up to 800', async () => {
+    const css = await sheet();
+    expect(css).toMatch(/@media \(min-height: 501px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*display: grid;\s*grid-template-columns: 1fr auto;/);
+    expect(css).not.toContain('(min-height: 501px) and (max-height: 800px)');
+  });
+
+  it('drops the footer and takes nearly the whole width where the picture is narrow', async () => {
+    expect(await sheet()).toMatch(/@container game \(max-width: 1100px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*max-width: 96%;\s*\}\s*\.firstRunHint \.firstRunMore \{\s*display: none;/);
+  });
+
+  it('puts the two-player card on one row from a 701px picture up, at 14px up to 900px', async () => {
+    const css = await sheet();
+    expect(css).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*display: grid;\s*grid-template-columns: auto 1fr auto;/);
+    expect(css).toMatch(/@container game \(min-width: 701px\) and \(max-width: 900px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*padding-block: 0\.3em;\s*font-size: 14px;/);
+  });
+
+  it('keeps Got it at the card text size, never the browser default for buttons (13.33px)', async () => {
+    expect(await sheet()).toMatch(/\n\.firstRunDone \{[^}]*font-size: inherit;/);
+  });
+
+  // The foe's big body stands lower (feet at logical y 500), so at the Smallest size the heading cannot have a row of its own.
+  it('stacks the heading and Got it at the right of the full card from an 861px picture up, at 14px up to 1100px', async () => {
+    const css = await sheet();
+    const full = String.raw`\.firstRunHint:where\(:has\(\.firstRunMore\)\)`;
+    expect(css).toMatch(new RegExp(String.raw`@container game \(min-width: 861px\) \{\s*${full} h2 \{\s*grid-column: 2;\s*grid-row: 1 / span 2;\s*width: min-content;\s*\}\s*${full} p \{\s*grid-column: 1;\s*\}\s*${full} \.firstRunDone \{\s*grid-column: 2;\s*grid-row: 3 / span 2;\s*min-height: 28px;`));
+    expect(css).toMatch(new RegExp(String.raw`@container game \(min-width: 861px\) and \(max-width: 1100px\) \{\s*${full}:not\(\.firstRunWait\) \{\s*font-size: 14px;\s*line-height: 1\.25;`));
   });
 });
