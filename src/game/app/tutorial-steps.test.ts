@@ -80,7 +80,8 @@ describe('tutorial steps', () => {
   it('adds the divert sentence to the air lesson now the view flag is on', () => {
     expect(AIR_DIVERT_VIEW_ENABLED).toBe(true);
     const air = TUTORIAL_STEPS.find((s) => s.id === 'patchAir');
-    expect(air?.prompt).toContain('Shots that cross an air patch bend away.');
+    // Rule: tests/repo/gem-words-match-rules.test.ts plays it (an air hero's own shots never bend).
+    expect(air?.prompt).toContain('Shots by heroes of other elements bend down in it.');
     expect(patchAirPrompt(true)).toBe(air?.prompt);
     expect(patchAirPrompt(false)).not.toMatch(/bend/i);
     expect(patchAirPrompt(true)).not.toMatch(/classic|arcade|ruleset|capture/i);

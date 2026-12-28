@@ -79,7 +79,7 @@ export const AIR_DIVERT_VIEW_ENABLED = true;
 /** The air-patch lesson text (pure, so a test can build it with the flag on). */
 export function patchAirPrompt(divert: boolean): string {
   const base = 'On an air stage, an air hero standing on a patch moves faster. Walk onto a patch and feel the speed.';
-  return divert ? `${base} Shots that cross an air patch bend away.` : base;
+  return divert ? `${base} Shots by heroes of other elements bend down in it.` : base;
 }
 
 /** View side of the fire-burn sim flag (TERRAIN_FIRE_BURN_ENABLED, live since SIM_VERSION 164): lesson 8 and Help also say a fire patch burns other elements. */

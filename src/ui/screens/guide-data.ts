@@ -40,7 +40,7 @@ import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
-import { ASSIST_EXTRA_DAMAGE_PCT, CLEANSE_COOLDOWN, elementalShown } from '../../game/platform/cleanse-info';
+import { ASSIST_EXTRA_DAMAGE_PCT, CLEANSE_COOLDOWN, SNAG_ENDS, elementalShown } from '../../game/platform/cleanse-info';
 import { assistKeyFree, orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
@@ -368,7 +368,7 @@ export function statusWordCards(magic: boolean = MAGIC_ENABLED, cc: boolean = DE
     { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
-    { word: 'SNAGGED', hostile: true, text: 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.' },
+    { word: 'SNAGGED', hostile: true, text: `Held in place by a rope, so you cannot walk until it wears off. ${SNAG_ENDS} ends it early.` },
     { word: 'NO SNAG', hostile: false, text: magic ? 'Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.' : 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
     { word: 'GUARD', hostile: false, text: 'You are holding your guard up: hits are softened and a Snag rope is wasted. Supers and grabs still get through.' },
