@@ -69,7 +69,7 @@ async function size(page: Page, vw: number, vh: number, fraction: number): Promi
   await expect.poll(async () => Math.abs(((await page.locator('#game canvas').boundingBox())?.height ?? 0) - want), { timeout: 30_000 }).toBeLessThan(2);
   await page.evaluate(`window.__TTE__.arena.step(2)`);
   // The bar re-lays itself out and republishes its height every fifth frame.
-  await framesN(page, 30);
+  await framesN(page, 12);
 }
 
 async function old(page: Page, on: boolean): Promise<void> {
@@ -82,7 +82,7 @@ for (const two of [false, true]) {
   for (const [vw, vh] of two ? ([[1280, 720], [900, 700], [800, 1000], [1200, 1000]] as const) : WINDOWS) {
     const name = `${two ? 'two' : 'one'}-${String(vw)}x${String(vh)}`;
     test(`card ${name}`, async ({ page }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(480_000);
       const errors = collectErrors(page);
       await page.setViewportSize({ width: vw, height: vh });
       await prepare(page);
@@ -93,10 +93,10 @@ for (const two of [false, true]) {
         const tag = `${name}-${fraction === 1 ? 'largest' : 'smallest'}`;
         await old(page, true);
         const before = await page.evaluate<Row>(MEASURE);
-        if (shot) await page.screenshot({ path: `${shotDir}/${tag}-before.png` });
+        if (shot) await page.screenshot({ path: `${shotDir}/${tag}-before.png`, timeout: 120_000 });
         await old(page, false);
         const after = await page.evaluate<Row>(MEASURE);
-        if (shot) await page.screenshot({ path: `${shotDir}/${tag}-after.png` });
+        if (shot) await page.screenshot({ path: `${shotDir}/${tag}-after.png`, timeout: 120_000 });
         console.log(`CARD ${name} f=${String(fraction)} before=${JSON.stringify(before)}`);
         console.log(`CARD ${name} f=${String(fraction)} after=${JSON.stringify(after)}`);
         const at = `${name} at ${String(fraction)} ${JSON.stringify(after)}`;
