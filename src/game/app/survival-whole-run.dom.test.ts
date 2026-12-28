@@ -108,7 +108,7 @@ describe('a whole Survival run', () => {
     again.click();
     again.click();
     const fresh = await fight(42);
-    await new Promise((r) => setTimeout(r, 0));
+    await vi.dynamicImportSettled();
     expect(h.fights.length).toBe(42);
     expect(fresh.launch.setup.p1[0]?.lifePm).toBeUndefined();
     fresh.launch.onDecided?.(matchEnd(-1));

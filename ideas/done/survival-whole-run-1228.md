@@ -23,6 +23,24 @@ run; and a run shorter than a best stored meanwhile by another tab is called "Ne
 - `src/game/app/arcade-survival.dom.test.ts`
 - `src/game/app/survival-whole-run.dom.test.ts` (new)
 - `ideas/done/survival-whole-run-1228.md`
+- `src/game/platform/ability-text.ts`
+- `src/game/platform/cleanse-info.ts`
+- `src/ui/screens/ability-lessons.ts`
+- `src/ui/screens/guide-data.ts`
+- `src/ui/screens/help-guide.ts`
+- `src/ui/screens/help.ts`
+- `src/ui/screens/hero-info.ts`
+- `src/ui/screens/race.ts`
+- `src/ui/screens/signature-traps.ts`
+- `src/ui/screens/signature-traps.test.ts`
+- `src/ui/screens/help-magic.dom.test.ts`
+- `src/ui/screens/help.dom.test.ts`
+- `src/ui/screens/info-screens.test.ts`
+- `src/ui/screens/race-words.test.ts`
+- `src/ui/screens/race.dom.test.ts`
+- `src/ui/misc-5-mutation-probes.test.ts`
+- `tests/repo/help-words-match-rules.test.ts`
+- `ideas/done/help-words-match-rules-1228.md`
 
 ## Acceptance
 
