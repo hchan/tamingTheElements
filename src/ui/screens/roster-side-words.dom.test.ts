@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
 import { rosterView } from './roster-view';
 
@@ -22,7 +22,7 @@ function select(value: string, values: readonly string[] = RACES): HTMLSelectEle
   return s;
 }
 
-function picker(mode: 'ai' | 'local') {
+function picker(mode: 'ai' | 'local', fight: () => void = () => undefined) {
   const fields = {
     mode: select(mode, ['ai', 'local']),
     player: select('sindarosa'),
@@ -34,7 +34,7 @@ function picker(mode: 'ai' | 'local') {
     fields: () => fields,
     sides: [['player'], ['enemy', 'enemy2']],
     changed: () => undefined,
-    fight: () => undefined,
+    fight,
   });
   document.body.append(view.node);
   view.refresh();
@@ -73,7 +73,8 @@ describe('who the hero picker is talking about', () => {
   it.each([
     ['ai', 'enemy', "Curomo is already on the computer's team"],
     ['ai', 'player', 'Curomo is already on your team'],
-    ['local', 'enemy', 'Curomo is already on your team'],
+    ['local', 'enemy', "Curomo is already on Player 2's team"],
+    ['local', 'player', "Curomo is already on Player 1's team"],
   ] as const)('%s mode, a hero clicked twice for the %s side: %s', (mode, name, line) => {
     const p = picker(mode);
     p.row(name);
@@ -83,14 +84,50 @@ describe('who the hero picker is talking about', () => {
     expect(p.live()).toBe(line);
   });
 
-  it('readied as Player 1, then set against the computer: cancel says "You are not ready."', () => {
+});
+
+describe('a Ready mark is given for one kind of fight', () => {
+  const marks = (p: ReturnType<typeof picker>): number => p.view.node.querySelectorAll('.tsIsReady').length;
+  const setMode = (p: ReturnType<typeof picker>, mode: 'ai' | 'local'): void => {
+    p.fields.mode.value = mode;
+    p.view.refresh();
+  };
+
+  it('readied as Player 1, then set against the computer: no mark is left, and cancel empties the slot', () => {
     const p = picker('local');
     p.tile('lavax');
     p.key('Space');
     expect(p.live()).toBe('Player 1 is ready.');
-    p.fields.mode.value = 'ai';
-    p.view.refresh();
+    expect(marks(p)).toBe(1);
+    setMode(p, 'ai');
+    expect(marks(p)).toBe(0);
     p.key('KeyQ');
-    expect(p.live()).toBe('You are not ready.');
+    expect(p.live()).toBe('Slot 1 is empty again.');
+  });
+
+  it('Player 2 readied, then Computer and back: one Ready from Player 1 does not start the fight', () => {
+    const fight = vi.fn();
+    const p = picker('local', fight);
+    p.tile('lavax');
+    p.row('enemy');
+    p.tile('curomo');
+    p.tile('pax');
+    p.key('KeyU');
+    expect(p.live()).toBe('Player 2 is ready.');
+    setMode(p, 'ai');
+    setMode(p, 'local');
+    p.key('Space');
+    expect(p.live()).toBe('Player 1 is ready.');
+    expect(fight).not.toHaveBeenCalled();
+    p.key('KeyU');
+    expect(fight).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change that keeps two players keeps the mark', () => {
+    const p = picker('local');
+    p.tile('lavax');
+    p.key('Space');
+    p.view.refresh();
+    expect(marks(p)).toBe(1);
   });
 });

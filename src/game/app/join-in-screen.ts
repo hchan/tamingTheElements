@@ -13,8 +13,9 @@ import { JOIN_IN_ID } from '../hud/hud-math';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
 import type { CutBand } from '../hud/cut-numbers';
 import { SUPER_BAND_EVENT } from '../platform/battle-window-events';
-import { cancelPadPick, confirmPadJoin, openPadJoin } from '../platform/input/pad-join';
+import { cancelPadPick, confirmPadJoin, openPadJoin, playerOneUsesPad } from '../platform/input/pad-join';
 import { VOID_BOSS, type ArcadePick } from './arcade-pick';
+import { joinerKey, joinerKeys, joinerKeyWords, keepFighterKeys, keepFighterPad } from './join-in-keys';
 import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, type JoinInState } from './join-in-model';
 import { watchJoinPads } from './join-in-pad';
 
@@ -111,6 +112,9 @@ export function mountJoinIn(
   root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
+  const keys = joinerKeys(getBindings(), joinKey);
+  // Named on the picker for a friend who came by the keyboard; a pad friend reads none.
+  let byKey = false;
   let banded = false;
   let padWords = '';
   // Only the prompt steps aside: the open hero picker keeps its buttons on screen.
@@ -137,11 +141,13 @@ export function mountJoinIn(
         step({ type: 'pick', hero: h });
         step({ type: 'confirm' });
       })));
-      kids.push(el('p', 'joinInTitle', text), grid);
+      kids.push(el('p', 'joinInTitle', `${text}${byKey ? joinerKeyWords(keys) : ''}`), grid);
     }
     else for (const a of ['role', 'aria-modal', 'aria-label']) root.removeAttribute(a);
     root.classList.toggle('joinInPick', state.phase === 'picking');
     root.replaceChildren(...kids);
+    keepFighterPad(root);
+    root.toggleAttribute('data-fighter-keys', state.phase === 'picking' && !playerOneUsesPad());
     show();
     if (state.phase === 'picking' && !wasPicking) {
       returnFocus = document.activeElement;
@@ -166,15 +172,23 @@ export function mountJoinIn(
     // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
     if (isPauseDialogOpen()) return;
     const ev = joinInKeyEvent(state, e.key, joinKey);
-    if (!ev) return;
+    if (!ev) {
+      if (state.phase === 'picking' && joinerKey(e, keys, root)) e.preventDefault();
+      return;
+    }
     e.preventDefault();
+    byKey = ev.type === 'press';
     step(ev);
   };
+  const offFighterKeys = keepFighterKeys(root);
   const closeOffer = openPadJoin(place === 'fight');
   const stopPads = watchJoinPads({
     root,
     phase: () => state.phase,
-    press: () => { step({ type: 'press' }); },
+    press: () => {
+      byKey = false;
+      step({ type: 'press' });
+    },
     cancel: () => { step({ type: 'cancel' }); },
     say: (words) => {
       padWords = words;
@@ -188,6 +202,7 @@ export function mountJoinIn(
   return () => {
     stopPads();
     closeOffer();
+    offFighterKeys();
     document.removeEventListener('keydown', onKey);
     window.removeEventListener(SUPER_BAND_EVENT, onBand);
     root.remove();
