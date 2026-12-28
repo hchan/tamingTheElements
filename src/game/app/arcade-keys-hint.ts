@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { readingTimer } from '../a11y/pause-dialog';
 import { controlsHint, P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { FIGHT_OVER_EVENT, ROUND_OVER_EVENT, SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
@@ -50,6 +51,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   // run out and fades `fadeMs` later. The event name comes from the platform leaf module, which keeps first-run-hint out of this chunk.
   p.style.visibility = 'hidden';
   let shown = false;
+  let stopFade = (): void => undefined;
   const reveal = (): void => {
     if (shown) return;
     shown = true;
@@ -57,7 +59,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
     window.clearTimeout(fallback);
     p.style.visibility = '';
     // Harmless if the battle view has gone by then (the timer only touches this detached node).
-    window.setTimeout(() => {
+    stopFade = readingTimer(() => {
       p.style.opacity = '0';
     }, fadeMs);
   };
@@ -68,6 +70,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
     window.removeEventListener(SEAT_DEVICE_EVENT, follow);
     window.removeEventListener(FIGHT_OVER_EVENT, reveal);
     window.clearTimeout(fallback);
+    stopFade();
     shown = true;
     p.style.visibility = 'hidden';
   };

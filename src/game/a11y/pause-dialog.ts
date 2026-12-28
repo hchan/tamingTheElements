@@ -21,6 +21,39 @@ export function isPauseDialogOpen(): boolean {
   return backdrop !== null && !backdrop.hidden;
 }
 
+/** Told when a pause screen opens (true) and closes (false). One torn down while open tells nothing: what waited stays put. */
+const pauseWatchers = new Set<(open: boolean) => void>();
+const tellPause = (open: boolean): void => {
+  for (const watch of [...pauseWatchers]) watch(open);
+};
+
+/**
+ * Runs `fn` after `ms` of words over the fight being readable. The pause screen covers them: opening it stops the count, closing
+ * it starts the full `ms` again. Returns cancel.
+ */
+export function readingTimer(fn: () => void, ms: number): () => void {
+  let timer = 0;
+  const cancel = (): void => {
+    window.clearTimeout(timer);
+    pauseWatchers.delete(watch);
+  };
+  const arm = (): void => {
+    timer = window.setTimeout(() => {
+      // The page may be gone already (a test's DOM torn down before the timer fires).
+      if (typeof window === 'undefined') return;
+      cancel();
+      fn();
+    }, ms);
+  };
+  const watch = (open: boolean): void => {
+    window.clearTimeout(timer);
+    if (!open) arm();
+  };
+  pauseWatchers.add(watch);
+  if (!isPauseDialogOpen()) arm();
+  return cancel;
+}
+
 const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The pause hint: the keyboard line, and the pad's once a pad is in use. */
@@ -279,6 +312,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       slot.dress();
       backdrop.hidden = false;
       resume.focus();
+      tellPause(true);
     },
     close() {
       if (!open) return;
@@ -288,6 +322,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       disarmGiveUp(box);
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
       returnTo = null;
+      tellPause(false);
     },
     destroy() {
       document.removeEventListener('keydown', onKey);
