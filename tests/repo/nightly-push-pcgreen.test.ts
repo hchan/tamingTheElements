@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secondChancePick, type HistoryGit } from '../../tools/ci/nightly-push-history';
+import { containsNewRed, secondChancePick, type HistoryGit } from '../../tools/ci/nightly-push-history';
 import type { NightlyStatus } from '../../tools/ci/nightly-status';
 
 const OLD = 'a'.repeat(40);
@@ -36,5 +36,19 @@ describe('PC green preference over a young failing target', () => {
   it('keeps the old target when the PC green does not descend it', () => {
     const p = secondChancePick(lines(20), TONIGHT, gitOf(fwd.filter((x) => x !== `${OLD}>${PC}`), 5), { now: NOW, pcGreen: PC });
     expect(p).toMatchObject({ kind: 'last-green', sha: OLD });
+  });
+  // 2026-12-27: 9561c99 passed the PC gate, then its full browser run had a new red; the PC-green preference pushed it anyway.
+  it('never picks a PC green whose own full run had new reds', () => {
+    const l = [row(OLD, 'pass', hours(7)), row(PC, 'red', hours(1), [{ file: 'tests/e2e/x.spec.ts', title: 't' }])];
+    expect(secondChancePick(l, PC, gitOf(fwd, 2), { now: NOW, pcGreen: PC })).toMatchObject({ kind: 'last-green', sha: OLD });
+  });
+  it('never picks a PC green that contains the red commit', () => {
+    const p = secondChancePick(lines(20), TONIGHT, gitOf([...fwd, `${TONIGHT}>${PC}`], 5), { now: NOW, pcGreen: PC });
+    expect(p).toMatchObject({ kind: 'last-green', sha: OLD });
+  });
+  it('containsNewRed forgets a red once a later full run is clean', () => {
+    const l = [...lines(20), row(PC, 'pass', hours(0))];
+    expect(containsNewRed(l, PC, () => true)).toBe(false);
+    expect(containsNewRed(lines(20), PC, () => true)).toBe(true);
   });
 });
