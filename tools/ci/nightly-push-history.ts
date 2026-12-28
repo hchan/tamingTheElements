@@ -70,6 +70,25 @@ export function carriedOverRed(lines: readonly string[], tonightSha: string): Ni
   return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
 }
 
+/**
+ * True when `sha` is, or contains, a commit whose full run had new reds and no clean full run was recorded after it. A gate:commit green has
+ * no browser evidence, so such a sha is never a push target (2026-12-27: 9561c99 went out 58 min after its own red run). A proven fix goes
+ * through the re-verify path (push-slot-reverify.ts) or a clean full run.
+ */
+export function containsNewRed(lines: readonly string[], sha: string, anc: (a: string, b: string) => boolean): boolean {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let v: NightlyStatus | undefined;
+    try {
+      v = validateStatus(JSON.parse(lines[i] ?? '') as unknown);
+    } catch {
+      continue;
+    }
+    const verdict = nightVerdict(v);
+    if (verdict === 'green' || verdict === 'known-red') return false;
+    if (v && verdict === 'new-red' && (v.sha === sha || anc(v.sha, sha))) return true;
+  }
+  return false;
+}
 /** Import specifiers (`from '..'`, `import('..')`, `import '..'`) of a repo file; undefined when unreadable. One level only. */
 export function readImportsFrom(repo: string): (file: string) => string[] | undefined {
   return (file) => {
@@ -156,7 +175,9 @@ export function secondChancePick(lines: readonly string[], tonightSha: string, g
   return pickFromRuns(lines, tonightSha, git, opts);
 }
 
-function pickFromRuns(lines: readonly string[], tonightSha: string, git: HistoryGit, opts: SecondChanceOpts): SecondChancePick {
+function pickFromRuns(lines: readonly string[], tonightSha: string, git: HistoryGit, opts0: SecondChanceOpts): SecondChancePick {
+  const isAnc = (a: string, b: string): boolean => git.run('git', ['merge-base', '--is-ancestor', a, b], git.repo, git.env).code === 0;
+  const opts: SecondChanceOpts = opts0.pcGreen && containsNewRed(lines, opts0.pcGreen, isAnc) ? { ...opts0, pcGreen: null } : opts0;
   const newest = lastCleanRun(lines, tonightSha);
   // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
   let last = lastPushableRun(git, lines, tonightSha) ?? newest;
