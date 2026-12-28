@@ -1,3 +1,4 @@
+import { reloadAdvice, reloadButton } from '../game/platform/reload-advice';
 import { backLink, el, navigateHash } from './dom';
 import { installDoubleClickGuard } from './double-click';
 import { installTabWrap } from './tab-wrap';
@@ -188,6 +189,19 @@ export function defaultScreens(): ScreenTable {
   };
 }
 
+export const SCREEN_FAILED_TITLE = 'Something went wrong';
+const SCREEN_FAILED_TEXT = 'This page could not open. Reload the page, or go back to the menu.';
+
+/** In place of a screen that threw: words and a way out instead of a blank or half-built page. */
+function failedPage(): HTMLElement {
+  const node = el('div', 'menuPage');
+  node.setAttribute('role', 'alert');
+  const back = backLink('#main', 'menuButton');
+  back.textContent = 'Back to menu';
+  node.append(el('h1', 'heading', SCREEN_FAILED_TITLE), el('p', undefined, reloadAdvice(SCREEN_FAILED_TEXT)), reloadButton(), back);
+  return node;
+}
+
 /** Mounts the screen for the current hash and follows hashchange. Returns a stop function. */
 export function startRouter(
   container: HTMLElement,
@@ -195,6 +209,17 @@ export function startRouter(
 ): () => void {
   let active: Screen | null = null;
   let current: RouteName = 'main';
+  /** A screen that will not close must not hold the player on it: its page is cleared by hand. */
+  const leave = (): void => {
+    const was = active;
+    active = null;
+    try {
+      was?.unmount();
+    } catch (e) {
+      console.error('a page could not close', e);
+      container.replaceChildren();
+    }
+  };
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
     noteRouteChange(current, route.name);
@@ -203,11 +228,19 @@ export function startRouter(
     if (CANONICAL_HASH[route.name] !== undefined && window.location.hash !== routeHash(route.name)) {
       window.history.replaceState(null, '', routeHash(route.name));
     }
-    active?.unmount();
+    leave();
     // Test builds only (statically removed from production): the e2e hook waits on this, as `hashchange` fires before the mount.
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') delete container.dataset.mountedRoute;
-    active = screens[route.name](route.param);
-    active.mount(container);
+    try {
+      active = screens[route.name](route.param);
+      active.mount(container);
+    } catch (e) {
+      console.error(`the ${route.name} page could not open`, e);
+      leave();
+      const node = failedPage();
+      container.replaceChildren(node);
+      active = { mount: () => undefined, unmount: () => { node.remove(); } };
+    }
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') container.dataset.mountedRoute = window.location.hash;
     document.title = routeTitle(route.name);
     // A new page starts at the top: the previous route's scroll offset must not hide this page's heading and first rows.
@@ -228,7 +261,6 @@ export function startRouter(
     removeGuard();
     removeTab();
     removePad();
-    active?.unmount();
-    active = null;
+    leave();
   };
 }

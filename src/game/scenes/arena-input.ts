@@ -16,6 +16,7 @@ import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-ev
 import { cameByPad, createPlayerOneClaim, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
 import { padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
+import { readPads } from './arena-faults';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
 
@@ -50,10 +51,6 @@ export interface ArenaInput {
   readonly actionBar2: ActionBarView | undefined;
   readonly pauseDialog: PauseDialog;
   readonly announcer: Announcer;
-}
-
-function padsOrNull(): ReturnType<typeof navigator.getGamepads> | null {
-  return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
 }
 
 /** A button down, or a stick (axes 0 to 3) past the deadzone: the player is using this pad. */
@@ -96,7 +93,7 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     tell(device === 'pad');
   };
   function pad(): PadSnapshot | null {
-    const pads = padsOrNull();
+    const pads = readPads();
     claim?.(pads);
     const own = pin(pads);
     const p = n === 0 ? playerOnePad(own, keyHeld()) : own;

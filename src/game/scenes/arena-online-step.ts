@@ -1,10 +1,13 @@
 import { Cmd, collectCommands, type Agent, type FramePacer, type LockstepSession, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import type { Announcer } from '../a11y/announcer';
 import type { PlayOnce } from '../net/play-once';
+import type { PartFaults } from './arena-faults';
 import { announceEarlyTag } from './early-tag';
 import type { ArenaLaunch } from './launch';
 
 export interface OnlineStepDeps {
+  /** Keeps a broken word or panel from stopping this side of a shared fight. */
+  readonly faults?: PartFaults;
   /** Display only: the view and announcer an early Tag press is told through. */
   readonly view?: RenderView | undefined;
   readonly announcer?: Announcer | undefined;
@@ -18,6 +21,8 @@ export interface OnlineStepDeps {
   readonly launch: ArenaLaunch | undefined;
   readonly pause: (why: 'ended') => void;
 }
+
+const unguarded = (_part: string, work: () => void): void => { work(); };
 
 /** `events` is undefined when this update must end without the effects/end check (paced skip, or a stall). */
 export interface OnlineStepResult {
@@ -43,14 +48,17 @@ export function stepOnline(d: OnlineStepDeps): OnlineStepResult {
   const { session } = d;
   const side = session.side;
   const pressed = collectCommands(d.world, side === 0 ? [d.agent, undefined] : [undefined, d.agent])[side];
-  announceEarlyTag(d.announcer, d.view, pressed, side, session.inputDelay);
+  const part = d.faults?.run ?? unguarded;
+  part('the spoken lines', () => { announceEarlyTag(d.announcer, d.view, pressed, side, session.inputDelay); });
   const held = unsent.get(session);
   const mine = !held ? pressed : (held & MOVES) === 0 ? pressed | held : (pressed & ~MOVES) | held;
   // Frame-advantage pacing (lockstep only: with rollback the advantage is the prediction lead, not a stall signal): a peer that runs ahead of its own best case skips an update now and then (the sim is unaffected).
   if (d.pacing && d.pacer.shouldSkip(session.frameAdvantage())) return { events: undefined, stepped: undefined };
   const r = session.update(mine);
   unsent.set(session, r.inputAccepted || (mine & ~MOVES) === 0 ? 0 : mine);
-  d.launch?.net?.onStatus?.(r.status, session);
+  // A link that is over must not go unsaid: a throw there stays with the game's own guard.
+  const told = r.status === 'ended' || r.status === 'desync' || r.status === 'forfeit' ? unguarded : part;
+  told('the connection line', () => { d.launch?.net?.onStatus?.(r.status, session); });
   const events = d.playOnce ? d.playOnce.fresh(r.events, r.retracted) : r.events;
   if (r.stepped) return { events, stepped: true };
   if (r.status === 'desync' || r.status === 'forfeit') {

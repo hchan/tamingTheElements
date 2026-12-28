@@ -66,6 +66,8 @@ export class OnlineClient {
   private wakeBackoff: (() => void) | undefined;
   private readonly result: ResultPoll; // RESULT timers owned by the client, not the arena
   private readonly rawListeners = new Set<(b: Uint8Array) => void>();
+  /** Raw listeners that have thrown: said once, not once a frame. */
+  private readonly brokenListeners = new WeakSet<(b: Uint8Array) => void>();
   private welcome: Uint8Array | undefined;
 
   constructor(private readonly d: OnlineDeps) {
@@ -221,7 +223,7 @@ export class OnlineClient {
     const gw = gatewayEvent(data); if (gw) { this.onEvent(gw); return; } // Not a frame: the transport never sees it, so it is not malformed.
     const b = inboundBytes(data);
     if (b?.[0] === CHAT_TYPE) { this.chatIn(b); return; }
-    if (b) for (const l of this.rawListeners) l(b);
+    if (b) this.tellRaw(b);
     const c = classifyInbound(b);
     if (c.k === 'lobby') { this.lobby(c.w); return; }
     if (c.k === 'chat-refused') { this.onChatError(c.e); return; } // One refused line: not a server error, no close.
@@ -231,6 +233,18 @@ export class OnlineClient {
       this.serverError(c.code, c.retryAfterSec);
     }
     for (const l of this.hub.onMessage) l({ data }); // Match frames (and anything malformed, which the transport counts).
+  }
+
+  /** A screen's own listener (open games, rematch) that throws must not cost the match its frame. */
+  private tellRaw(b: Uint8Array): void {
+    for (const l of this.rawListeners) {
+      try {
+        l(b);
+      } catch (e) {
+        if (!this.brokenListeners.has(l)) console.error('a lobby listener stopped working', e);
+        this.brokenListeners.add(l);
+      }
+    }
   }
 
   /** A peer line: only for the running match, strict length and UTF-8; anything else is dropped without a trace (not malformed, not fatal). */
