@@ -143,7 +143,7 @@ describe('the Dash and Charge boxes and the ASSIST chip in whole team fights', (
         }
       }
     }
-  }, 60_000);
+  });
 
   it('met every case it is meant to check', () => {
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(0);
