@@ -169,6 +169,7 @@ test('4 damage on both sides', async ({ page }) => {
 test('5 round 2 starts clean', async ({ page }) => {
   const errors = collectErrors(page);
   await versusLocal(page, `${START}&ff=arcade#arcade`, '2', ['curomo', 'fiara'], ['sindarosa', 'rokcore']);
+  await ev(page, `window.__TTE__.arena.ageFx(true)`);
   await ev(page, `window.__TTE__.arena.step(91)`);
   await ev(page, `window.__TTE__.arena.step(4380)`);
   const [p1] = await characters(page, 0);
@@ -210,7 +211,8 @@ test('6 the Lavax drill from Learn this hero, with real keys', async ({ page }) 
   const errors = collectErrors(page);
   await page.goto('/?seed=7&ff=arcade#arcade');
   await page.locator('.heroTile', { hasText: 'Lavax' }).first().click();
-  await page.locator('summary:visible', { hasText: 'Learn this hero' }).first().click();
+  await page.locator('summary.heroDetailsTitle:visible').first().click();
+  await page.locator('summary.heroLessonTitle:visible').first().click();
   await page.locator('button.heroPractise:visible').first().click();
   await waitForArena(page);
   const title = page.locator('#tutorialTitle');
