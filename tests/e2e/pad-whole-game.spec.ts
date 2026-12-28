@@ -148,8 +148,8 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await shot('fight-intro');
     await waitFor(page, 'first-run card shown', `(() => { const c = document.getElementById('firstRunHint'); return !!c && !c.classList.contains('firstRunWait'); })()`, { timeout: 20_000 })
       .then(async () => {
-        await shot('fight-first-run-card');
         log(`card: ${await ev<string>(`document.getElementById('firstRunHint')?.textContent ?? ''`)}`);
+        await shot('fight-first-run-card');
       })
       .catch(() => { log('no first-run card seen'); });
     await tickPast(110);
