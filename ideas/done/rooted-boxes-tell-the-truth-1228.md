@@ -33,6 +33,19 @@ Carried from the merged fight display branch:
 - `src/game/hud/tag-view-draw.ts`
 - `src/game/hud/tag-view.test.ts`
 - `src/game/hud/tag-view.ts`
+- `src/ui/screens/settings-sections.ts`
+- `src/ui/screens/key-bindings.ts`
+- `src/ui/screens/pad-bindings-section.ts`
+- `src/game/app/flow-screens.ts`
+- `src/game/app/replay-viewer.ts`
+- `src/ui/screens/settings-record-controls.dom.test.ts`
+- `src/ui/screens/pad-bindings-section.dom.test.ts`
+- `src/game/app/flow-screens.dom.test.ts`
+- `docs/TESTING.md`
+- `docs/TESTER-MODE.md`
+- `src/game/app/replay-viewer-after-update.dom.test.ts`
+- `ideas/done/old-replays-after-update-1228.md`
+- `ideas/done/settings-do-what-they-say-1228.md`
 
 ## Progress
 
