@@ -119,7 +119,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
         sess.setPeerAway(h.peerAway);
       }
       rep.update(sess);
-      freeze(st);
+      freeze(st, sess);
       if (st === 'forfeit') h.rank(g, m, sess.winner);
       if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
     },
@@ -148,6 +148,13 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
   });
 }
 
+/** The opponent has left this match for good: the screen ends it. */
+export function opponentLeft(h: QuickHost): void {
+  h.reporter?.left(h.session?.simTick ?? 0);
+  h.dropMatch();
+  h.set('ended', OPPONENT_LEFT_TEXT);
+}
+
 /** The opponent's link state changed: show away/back, or end the match when they left. */
 function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   const act = peerAction(e, h.current, h.state, h.stoppedMatch);
@@ -161,11 +168,7 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
     h.peerAway = false;
     h.session?.setPeerAway(false);
     h.view?.say(h.base);
-  } else {
-    h.reporter?.left(h.session?.simTick ?? 0);
-    h.dropMatch();
-    h.set('ended', OPPONENT_LEFT_TEXT);
-  }
+  } else opponentLeft(h);
 }
 
 /** One relay event for the screen (ignored when `g` or `c` is stale). */

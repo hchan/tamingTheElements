@@ -1,10 +1,10 @@
 import { ERR_BUSY } from '../net/ws/relay-errors';
-import type { MatchSetup } from '@core/index';
+import { PacketFlag, type MatchSetup } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
 import type { OnlineArenaOptions } from './online-arena';
-import { FREEZE_TEXT, netStatusText, type QuickState } from './online-quick-model';
+import { FREEZE_TEXT, netStatusText, START_WAIT_TEXT, type QuickState } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
 import type { QuickView } from './online-quick-view';
 
@@ -89,32 +89,75 @@ export function arenaOptions(p: {
   };
 }
 
+/** Paired, and the arena not up yet: the hero pick and the setup check. */
+export const PICKING: ReadonlySet<QuickState> = new Set<QuickState>(['matched', 'waiting-pick', 'checking']);
+
+/** A fight nobody has decided yet: leaving now is leaving it. */
+export const fightOn = (state: QuickState, session: Session | undefined): boolean =>
+  state === 'playing' && session?.status !== 'ended' && session?.status !== 'desync';
+
 /**
- * Leaving a running match on purpose concedes it, so the opponent hears that a player left instead of waiting on what looks
- * like a dropped connection (the service's own "gone" notice can take a minute). A decided match is left as it is.
+ * Leaving a match on purpose tells the opponent that a player left, instead of leaving them on what looks like a dropped
+ * connection (the service's own "gone" notice can take a minute). A running fight is conceded (a decided one is left as it
+ * is); on the hero pick the protocol's PAUSE frame with the forfeit flag says it, which the relay passes to the other player.
  */
-export function concede(state: QuickState, session: Session | undefined): void {
-  if (state !== 'playing' || session === undefined) return;
-  if (session.status !== 'ended' && session.status !== 'desync') session.forfeit();
+export function sayLeaving(p: {
+  readonly state: QuickState;
+  readonly session: Session | undefined;
+  readonly client: OnlineClient | undefined;
+  readonly current: MatchEvent | undefined;
+}): void {
+  if (fightOn(p.state, p.session)) p.session?.forfeit();
+  if (PICKING.has(p.state) && p.current !== undefined) p.client?.transport.sendPause(p.current.matchId, PacketFlag.forfeit);
+}
+
+/** The opponent said they left this match from the hero pick (`sayLeaving`). */
+export function leftThePick(transport: OnlineClient['transport'], matchId: number): boolean {
+  const p = transport.peerPause;
+  return p !== undefined && p.matchId === matchId && (p.flags & PacketFlag.forfeit) !== 0;
+}
+
+const LEFT_PAGE_KEY = 'tte.online.leftPage';
+
+/** The tab is going away mid-fight: keep a note in its session storage, so the screen after a reload can say what happened. */
+export function noteLeftPage(storage: Storage | undefined): void {
+  try {
+    storage?.setItem(LEFT_PAGE_KEY, '1');
+  } catch {
+    // Blocked or full storage: the page still goes, the next one says nothing.
+  }
+}
+
+/** Reads that note once. */
+export function takeLeftPage(storage: Storage | undefined): boolean {
+  try {
+    const noted = storage?.getItem(LEFT_PAGE_KEY) === '1';
+    storage?.removeItem(LEFT_PAGE_KEY);
+    return noted;
+  } catch {
+    return false;
+  }
 }
 
 /** Updates in a row with nothing from the opponent (1 s at 50 Hz, a choice) before a stopped fight says why. */
 const FREEZE_UPDATES = 50;
 
 /**
- * The line for a fight that stands still: shown after a second, gone once the fight moves. `explained` is true while a known
+ * The line for a fight that stands still: shown after a second, gone once the fight moves. Before anything from the opponent
+ * has arrived (their arena still loading) it says it waits for them, not for the connection. `explained` is true while a known
  * cause (the opponent's link or ours dropped) already has its own line.
  */
 export function createFreezeLine(p: {
   readonly view: QuickView | undefined;
   readonly explained: () => boolean;
-}): (st: Parameters<typeof netStatusText>[0]) => void {
+}): (st: Parameters<typeof netStatusText>[0], sess: Session) => void {
   let run = 0;
-  return (st) => {
+  return (st, sess) => {
     if (st !== 'waiting') {
       run = 0;
       p.view?.unsay(FREEZE_TEXT);
-    } else if (++run === FREEZE_UPDATES && !p.explained()) p.view?.say(FREEZE_TEXT);
+      p.view?.unsay(START_WAIT_TEXT);
+    } else if (++run === FREEZE_UPDATES && !p.explained()) p.view?.say(sess.stats.packetsReceived === 0 ? START_WAIT_TEXT : FREEZE_TEXT);
   };
 }
 
