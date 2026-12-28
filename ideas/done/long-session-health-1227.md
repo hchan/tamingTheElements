@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 size: small
@@ -16,7 +16,7 @@ and arena changes.
 
 ## Files
 
-- `ideas/brainstorm/long-session-health-1227.md`
+- `ideas/done/long-session-health-1227.md`
 
 ## Progress
 
