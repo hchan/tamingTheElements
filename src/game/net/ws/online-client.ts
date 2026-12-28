@@ -2,7 +2,7 @@ import { cleanRoomCode } from '../relay';
 import { ERR_VERSION_MISMATCH } from './relay-errors';
 import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, ok } from './online-handshake';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
-import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
+import { ABNORMAL_CLOSE, LAST_TRY_LEAD_MS, closeFailure, lastTryWaitMs, reconnectDelayMs } from './close-failure';
 import { ResultPoll } from './result-poll';
 import { WebSocketTransport } from './transport';
 import { DEFAULT_RESTING_SEC, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
@@ -287,15 +287,21 @@ export class OnlineClient {
     if (this.reconnecting) return;
     this.reconnecting = true;
     this.redialAbnormal = 0;
-    const start = this.d.now(), budget = this.inMatch ? MATCH_GRACE_MS : IDLE_GRACE_MS;
+    const held = this.inMatch; // The server is holding our place in a match.
+    const start = this.d.now(), budget = held ? MATCH_GRACE_MS : IDLE_GRACE_MS;
     let hintSec = 0; // retryAfterSec of the last failure: a floor for the next wait
     for (let n = 0; !this.over(); n++) {
       if (n > 0 && this.d.now() - start >= budget) break;
       const base = reconnectDelayMs(n, hintSec, this.abnormalStreak, BACKOFF_MS, BACKOFF_MAX_MS);
       if (base > 0) {
+        let wait = jitteredMs(base, this.d.random());
+        if (held) {
+          const floor = reconnectDelayMs(n, hintSec, this.abnormalStreak, [], BACKOFF_MAX_MS); // no ladder: the hint and the 1006 backoff only
+          wait = lastTryWaitMs(wait, this.d.now() - start, budget - jitteredMs(LAST_TRY_LEAD_MS, this.d.random()), floor);
+        }
         await new Promise<void>((r) => {
           this.wakeBackoff = r;
-          this.cancelBackoff = this.d.after(jitteredMs(base, this.d.random()), r);
+          this.cancelBackoff = this.d.after(wait, r);
         });
         this.cancelBackoff = this.wakeBackoff = undefined;
       }

@@ -240,6 +240,22 @@ describe('OnlineClient', () => {
     expect(events.at(-1)).toEqual({ t: 'reconnected', resumed: true });
   });
 
+  it('in a match, a hint longer than the relay grace is still waited out: the last try does not jump it', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    await Promise.all([c.connect(), h.flush()]);
+    (h.svc.sockets[0] as TestWs).serve(matchStart(1));
+    h.svc.httpStatus = 429;
+    h.svc.httpRetry = 12;
+    (h.svc.sockets[0] as TestWs).drop(1006);
+    await h.step(0);
+    h.svc.httpStatus = 200;
+    await h.step(11_900);
+    expect(events.filter((e) => e.t === 'reconnecting').length).toBe(1);
+    await h.step(100);
+    expect(events.filter((e) => e.t === 'reconnecting').length).toBe(2);
+  });
+
   it('reconnects with backoff, a new ticket each time, the old session id, and the seq continues', async () => {
     const h = new Harness();
     const { c, events } = h.client();
