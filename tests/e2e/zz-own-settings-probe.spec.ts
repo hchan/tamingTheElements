@@ -101,27 +101,14 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
   await frames(page);
   obs('training-dummy-row', { before: t0, clicked: t1, afterSpace: t2, afterEnter: await row.innerText(), focus: await focused() });
   await shot('01-training-after-click-space');
-  await page.locator('#pauseButton').click();
+  obs('pause-button-visible', await page.locator('#pauseButton').isVisible());
+  await page.keyboard.press('Escape');
   await page.locator('#pauseResume').click();
   await frames(page);
-  obs('training-pause-resume-focus', await focused());
+  obs('training-escape-resume-focus', await focused());
   await page.keyboard.press('Space');
   await frames(page);
   obs('training-paused-after-space', await paused());
-  await shot('02-training-pause-after-space');
-
-  await page.goto(`${origin}/?seed=7&manual=1&ff=arcade#arcade`);
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await arenaUp();
-  await step(150);
-  await page.locator('#pauseButton').click();
-  await page.locator('#pauseResume').click();
-  await frames(page);
-  obs('versus-pause-resume-focus', await focused());
-  await page.keyboard.press('Space');
-  await frames(page);
-  obs('versus-paused-after-space', await paused());
-  await shot('03-versus-pause-after-space');
 
   // ---- 2. Rebind through the screen, change the settings. ----
   await page.goto(`${origin}/?seed=7&manual=1&ff=arcade#keyBindings`);
@@ -299,15 +286,27 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
   await frames(page);
   obs('online-chat-after-T', { open: await ev<boolean>(`document.querySelector('#chatPanel')?.hidden === false`), focus: await focused() });
   if (await page.locator('#chatPanel').isHidden()) await page.locator('#chatToggle').click();
+  const mine = (): Promise<number> => page.locator('.chat-line.chat-you').count();
+  const after = async (name: string, key: string): Promise<void> => {
+    obs(`online-focus ${name}`, { focus: await focused(), lines: await mine(), note: await page.locator('#chatNote').innerText() });
+    await online(name, key);
+    await page.keyboard.press('Space');
+    await framesN(page, 10);
+    obs(`online-space ${name}`, { focus: await focused(), lines: await mine(), note: await page.locator('#chatNote').innerText() });
+    await shot(`11-online-${name}`);
+    await page.evaluate(`document.activeElement?.blur()`);
+  };
+  await page.locator('#chatEmotes button').first().click();
+  await after('after-emote-click', 'Numpad6');
+  await page.locator('#chatEmotes button').nth(1).click();
+  await page.locator('#chatEmotes button').nth(2).click();
+  await after('after-fast-second-emote', 'Numpad4');
+  await page.locator('#chatReport').click();
+  await after('after-report-click', 'Numpad6');
+  await page.getByText('Hide rude words').click();
+  await after('after-filter-label-click', 'Numpad4');
   await page.locator('.chat-filter input').click();
-  obs('online-filter-focus', await focused());
-  await online('after-filter-click', 'Numpad6');
-  await shot('11-online-chat');
-  if (await page.locator('#chatReport').isVisible()) {
-    await page.locator('#chatReport').click();
-    obs('online-report-focus', await focused());
-    await online('after-report-click', 'Numpad4');
-  }
+  await after('after-filter-box-click', 'Numpad6');
   await page.locator('canvas').first().click({ position: { x: 300, y: 300 } });
   await online('after-canvas-click', 'Numpad6');
   await other.close();

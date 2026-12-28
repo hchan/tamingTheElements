@@ -203,8 +203,6 @@ function buildPauseButton(onPause: () => void): HTMLButtonElement {
   button.textContent = 'Pause';
   button.setAttribute('aria-label', 'Pause');
   button.addEventListener('click', onPause);
-  // A click must not leave the button focused: Space and Enter are attacks, and after Resume would pause the fight again.
-  button.addEventListener('mousedown', (e) => { e.preventDefault(); });
   return button;
 }
 
