@@ -158,6 +158,16 @@ describe('replay viewer screen', () => {
       expect($<HTMLTextAreaElement>('replayPaste').value).toBe(encodeShareText(json));
     });
 
+    it('a link too long and a refused clipboard says why it is text', async () => {
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true });
+      mount();
+      await chooseFile(JSON.stringify({ ...replayOf(SIM_VERSION, 77), pad: 'x'.repeat(MAX_LINK_LENGTH) }));
+      $('replayCopyLink').click();
+      await flush();
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay too long for a link. Copy the selected replay text.');
+      expect($<HTMLTextAreaElement>('replayPaste').value.startsWith(SHARE_PREFIX)).toBe(true);
+    });
+
     it('a serialize failure reports Could not copy', async () => {
       mount();
       h.parse = () => ({ ok: true, value: { header: { simVersion: SIM_VERSION, tickCount: 1 }, toJSON: () => { throw new Error('boom'); } } });
