@@ -27,7 +27,7 @@ async function fightWithDrops(page: Page, drops: number, fail: 'abort' | 404): P
 test('one dropped code file: the fight starts and no error page shows', async ({ page }) => {
   const seen = await fightWithDrops(page, 1, 'abort');
   await waitForArena(page);
-  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText('Part of the game did not load')).toHaveCount(0); // the fight keeps an empty alert region of its own
   // The warning is the proof that the import() itself failed (not just a preload), so without the second try the page would show.
   expect(seen.warnings.filter((w) => w.includes(SECOND_TRY))).not.toHaveLength(0);
   expect(seen.requests()).toBeGreaterThan(1);
