@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { START, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
 import { framesN, waitForArena } from './support/wait';
 
 // Temporary: pictures for pad-first-press-1227 with a scripted gamepad. Removed before the branch is handed over.
@@ -26,16 +26,16 @@ const shot = async (page: Page, name: string): Promise<void> => {
 };
 const open = async (page: Page): Promise<void> => {
   await page.addInitScript(PADS);
-  await page.goto(`${START}&ff=arcade#arcade`);
+  // A live fight: manual stepping holds the pause itself, so Start would resume instead of pause.
+  await page.goto('/?seed=7&ff=arcade#arcade');
   await expect(page.getByLabel('Who plays')).toBeVisible();
   await page.getByLabel('Team').selectOption('1');
 };
 const fight = async (page: Page): Promise<void> => {
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(91)`);
-  await page.evaluate(`window.__TTE__.arena.stepLive(200)`);
-  await framesN(page, 6);
+  await expect(page.locator('#joinIn')).toBeVisible();
+  await framesN(page, 90);
 };
 
 test('mouse-only menus: Start on the only pad pauses', async ({ page }) => {
