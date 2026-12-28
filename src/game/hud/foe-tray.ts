@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderActionBar, RenderArcade } from '@core/index';
 import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
+import { setTextColor } from './text-color';
 import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
 import { localSideOf, localTwoOf } from '../platform/local-side';
@@ -82,7 +83,7 @@ export class FoeTray {
       const s = segs[i];
       if (!t || !s) continue;
       if (t.text !== s.text) t.setText(s.text);
-      t.setOrigin(onLeft ? 0 : 1, 0.5).setColor(s.color).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
+      setTextColor(t, s.color).setOrigin(onLeft ? 0 : 1, 0.5).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
       x += (onLeft ? 1 : -1) * (t.width + FOE_GAP_PX);
     }
     for (let i = segs.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);

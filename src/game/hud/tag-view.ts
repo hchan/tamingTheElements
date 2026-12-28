@@ -10,6 +10,7 @@ import { coreDisplayWidth, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, hudText, poseCall, publishCallRect, type Flash, type HudBox } from './tag-view-draw';
 import { styleCombatText } from './combat-text';
+import { setTextColor } from './text-color';
 import { ORB_RECTS_KEY } from './orb-clear';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeBodyScale } from '../views/display-scale';
@@ -213,7 +214,8 @@ function drawTeamHud(g: Phaser.GameObjects.Graphics, texts: readonly Phaser.Game
   drawTagPill(g, team, tag.fill, highContrast, held);
   const prev = c.lines[team] ?? line;
   line.forEach((l, i) => {
-    if (prev[i] !== l || (relight && i === line.length - 1)) texts[team]?.[i]?.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), c.boost) : LINE_PX * c.boost).setColor(i === line.length - 1 && tag.fill >= 1 && !held ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
+    const o = texts[team]?.[i];
+    if (o && (prev[i] !== l || (relight && i === line.length - 1))) setTextColor(o.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), c.boost) : LINE_PX * c.boost), i === line.length - 1 && tag.fill >= 1 && !held ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
   });
   c.lines[team] = line;
 }

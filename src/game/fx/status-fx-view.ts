@@ -63,6 +63,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
   let g: Phaser.GameObjects.Graphics | undefined;
   let glowG: Phaser.GameObjects.Graphics | undefined;
   const tracker = new StatusTracker<Payload>();
+  let round = -1;
   const lastBody = new Map<number, Body>();
   const limiter = new CueLimiter();
   const announced = new Set<string>();
@@ -79,6 +80,11 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
   const draw = (): void => {
     const reduced = reduceMotion();
     const now = view.tick;
+    const r = view.arcade()?.round ?? 0;
+    if (r !== round) { // a new round takes every status away at once: that is no expiry to show or sound
+      round = r;
+      tracker.clear();
+    }
     const gfx = (g ??= arena.add.graphics().setDepth(DEPTH));
     gfx.clear();
     const glow = (glowG ??= arena.add.graphics().setDepth(DEPTH + 0.1));
