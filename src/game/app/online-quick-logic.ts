@@ -82,6 +82,7 @@ export function arenaOptions(p: {
   readonly onDecided: NonNullable<OnlineArenaOptions['onDecided']>;
   readonly onEnd: OnlineArenaOptions['onEnd'];
   readonly onStatus: OnlineArenaOptions['onStatus'];
+  readonly onStopped?: OnlineArenaOptions['onStopped'];
 }): OnlineArenaOptions {
   return {
     node: p.node,
@@ -94,6 +95,7 @@ export function arenaOptions(p: {
     onDecided: p.onDecided,
     onEnd: p.onEnd,
     onStatus: p.onStatus,
+    ...(p.onStopped === undefined ? {} : { onStopped: p.onStopped }),
   };
 }
 

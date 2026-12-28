@@ -37,6 +37,9 @@ export const STOPPED_TITLE = 'The game stopped';
 export const STOPPED_TEXT = 'Something went wrong. Go back to the menu and start again.';
 export const GRAPHICS_TEXT = 'The graphics stopped. Wait a moment. If the picture does not come back, reload the page.';
 
+/** Emitted on the game as the guard closes it: at once, where Phaser's own `destroy` waits for the next frame. */
+export const STOPPED_EVENT = 'tte-stopped';
+
 const dead = new WeakSet();
 
 /** True for a game the guard already closed: Phaser never emits `destroy` for it again, so nothing may wait on that. */
@@ -139,6 +142,7 @@ export function guardGame(game: GuardedGame, host: HTMLElement, opts: GuardOptio
     say(host.parentElement ?? host);
     // Frees the sound, keys and pause dialog on the next frame.
     game.destroy(true);
+    game.events.emit(STOPPED_EVENT);
   };
   const end = (title: string, message: string): void => {
     close((root) => { showReloadScreen(root, title, message); });
