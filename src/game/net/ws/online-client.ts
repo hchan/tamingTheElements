@@ -255,6 +255,8 @@ export class OnlineClient {
       }
       case 'result-ack':
         if (this.transport.matchId !== undefined && w.matchId !== this.transport.matchId) break; // Answer for an earlier match.
+        // 0 (agreed) and 1 (waiting) answer our RESULT: unasked, they mean nothing. 2 also arrives unasked (the games differ).
+        if (w.status !== 2 && !this.transport.resultSent) break;
         this.transport.stopRetry();
         this.result.onAck(w.status); // 1 = waiting for the peer's RESULT: keep the match open (linger BATCH still flows) and re-poll.
         if (w.status !== 1) { this.transport.endMatch(); this.inMatch = false; }
