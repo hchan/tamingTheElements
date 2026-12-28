@@ -19,6 +19,20 @@ in the way the Run box and the Tag box already do.
 - `src/game/hud/action-bar.ts`
 - `src/game/hud/assist-indicator.ts`
 - `src/game/scenes/Hud.ts`
+- `src/game/hud/rooted-boxes-true.test.ts`
+- `src/game/hud/assist-indicator-more.test.ts`
+- `tests/e2e/assist-hud-shot.spec.ts`
+
+Carried from the merged fight display branch:
+
+- `ideas/done/fight-display-true-1228.md`
+- `src/game/hud/fight-display-true.test.ts`
+- `src/game/hud/hud-portraits.ts`
+- `src/game/hud/tag-call-orbs.test.ts`
+- `src/game/hud/tag-fx.ts`
+- `src/game/hud/tag-view-draw.ts`
+- `src/game/hud/tag-view.test.ts`
+- `src/game/hud/tag-view.ts`
 
 ## Progress
 
@@ -29,3 +43,7 @@ in the way the Run box and the Tag box already do.
   busy alone, where a word would only flicker.
 
 ## Outcome
+
+`src/game/hud/rooted-boxes-true.test.ts` runs the real sim (a scripted Snag rope and two computer team fights). With the old
+`action-bar.ts` and `assist-indicator.ts`, 2 of its 4 tests fail (the boxes read ready while stunned or rooted; the chip reads
+`ASSIST ok`).
