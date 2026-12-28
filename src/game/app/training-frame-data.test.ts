@@ -293,8 +293,8 @@ describe('assistFrameData', () => {
     expect(assistFrameData(first.hero)).toEqual(assistFrameData(first.hero, on));
     expect(assistFrameData(first.hero, { ...on, enabled: false })).toBeUndefined();
   });
-  it('is a row with startup unknown, stay as active and the team cooldown as recovery when enabled', () => {
-    expect(assistFrameData(first.hero, on)).toEqual({ startup: 0, active: first.stayTicks, recovery: ASSIST_COOLDOWN_TICKS, startupKnown: false });
+  it('is a row with startup unknown, stay as active and the rest of the team cooldown as recovery when enabled', () => {
+    expect(assistFrameData(first.hero, on)).toEqual({ startup: 0, active: first.stayTicks, recovery: ASSIST_COOLDOWN_TICKS - first.stayTicks, startupKnown: false });
   });
   it('is undefined for an unknown hero', () => {
     expect(assistFrameData('nobody', on)).toBeUndefined();

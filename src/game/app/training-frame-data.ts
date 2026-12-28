@@ -98,14 +98,15 @@ const REAL_ASSIST: AssistRules = { enabled: ASSIST_ENABLED, cooldownTicks: ASSIS
 
 /**
  * Assist call (FUN-DESIGN 2.31): the hero's move time inside its stay is not tabled, so startup is unknown (`startupKnown`
- * false), active is the hero's `stayTicks` and recovery is the team cooldown. Undefined while the rules have assists off or
- * for an unknown hero, so the row is hidden. Called from training.ts for the Training panel.
+ * false), active is the hero's `stayTicks` and recovery is what is left of the team cooldown once the partner has left (the
+ * sim books the cooldown at the call, so the total is the cooldown). Undefined while the rules have assists off or for an
+ * unknown hero, so the row is hidden. Called from training.ts for the Training panel.
  */
 export function assistFrameData(hero: string, rules: AssistRules = REAL_ASSIST): FrameData | undefined {
   if (!rules.enabled) return undefined;
   const row = rules.table.find((r) => r.hero === hero);
   if (!row) return undefined;
-  return { startup: 0, active: row.stayTicks, recovery: rules.cooldownTicks, startupKnown: false };
+  return { startup: 0, active: row.stayTicks, recovery: Math.max(0, rules.cooldownTicks - row.stayTicks), startupKnown: false };
 }
 
 /** The delayed-hyper data the team hyper row reads (mirrors `src/core/data/arcade-delayed-hyper.ts`). */
