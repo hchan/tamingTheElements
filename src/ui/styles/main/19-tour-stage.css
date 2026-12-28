@@ -28,7 +28,7 @@
 #tourStage .tourFact .tsPips::before { content: none; }
 #tourStage .tourFact .tsPips i { width: 0.85em; height: 0.85em; }
 #tourStage #tourFight { min-height: 52px; width: min(100%, 22em); font-size: 1.15em; }
-#tourStage #tourFight + a.menuButton { min-height: 44px; }
+#tourStage #tourFight + a.menuButton { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 44px; }
 @media (max-height: 500px) and (orientation: landscape) {
   #tourStage .tsInfo { gap: 0.15em 0.9em; }
   #tourStage .tsInfo p.tourFact { font-size: 0.8em; }
