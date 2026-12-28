@@ -159,4 +159,21 @@ re-record).
    played in the Arena (all go through `arcadeSetup` or spread `DEFAULT_SIM_FLAGS` with Arcade rules). Not: an
    auto-resolved board fight (`boardFightSetup`) and the Classic chapters (Classic rules have no Run). Online peers
    must share the SIM_VERSION.
+9. Help line too long: "Run. " plus `RUN_BOOST_TEXT` in `src/ui/screens/help-guide.ts` is 102 characters, limit 100
+   (`help.dom.test.ts`). Use 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. A direction stops it.'
+10. Tests that fail with both defaults on (measured 2026-12-28: core and dom projects, then the repo and sim tests that
+    use the default flags; the flags were restored after). Not run: the rest of `tests/repo`, `tests/lint`, e2e, browser.
+    - Default-off or wire-bit claims: `flags.test.ts`, `match.test.ts`, `tester.test.ts`, `clock.test.ts`,
+      `run-boost.test.ts`, `run-cue.test.ts`, `tests/repo/docs-claims-adr-0013-1218bq.test.ts` (ADR-0013 says every
+      typed flag defaults off).
+    - Old Run numbers or rules: `run.test.ts`, `run-boost.test.ts`, `arcade-observation.test.ts` (new `runBreak`
+      field), `run-refusal.dom.test.ts` (a stunned press now breaks; a second press in the first 15 ticks no longer stops).
+    - Goldens (re-record): `replay.test.ts`, `tests/repo/arcade-magic-golden.test.ts`,
+      `arcade-assist-ai-dark.test.ts`, `arcade-moves-coverage.test.ts`.
+    - Fights that play out differently (re-pin): `arcade-footsies-match.test.ts`, `arcade-moth.test.ts`,
+      `arcade-tags.test.ts` (9 to 10 tags), `arcade-trap-flag-matrix-match.test.ts` (flutter plants 33 to 1, its other
+      checks pass), `every-move-draws.dom.test.ts` (no `hazardHit` any more, no faults),
+      `tests/repo/fun-metrics.test.ts`.
+    - `result-damage-real-fight.dom.test.ts`, the overkill case: trap drips send no damage event and are now 4.2 % of
+      one side's loss (limit 3 %; same total as with the flags off). Pick another seed or widen the share.
 
