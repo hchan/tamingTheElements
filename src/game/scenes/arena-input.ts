@@ -13,7 +13,7 @@ import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
 import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
-import { cameByPad, notePlayerOneDevice, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
+import { cameByPad, notePlayerOneKey, notePlayerOnePad, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
 import { padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import type { SwapFeedback } from './swap-feedback';
@@ -91,19 +91,24 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
   const used = (device: 'pad' | 'keys'): void => {
     if (device === 'pad') names.usedPad();
     else names.usedKey();
-    if (n === 0) notePlayerOneDevice(device);
     tell(device === 'pad');
   };
   function pad(): PadSnapshot | null {
     const own = pin(padsOrNull());
     const p = n === 0 ? playerOnePad(own) : own;
-    if (p && inUse(p)) {
+    const active = p !== null && inUse(p);
+    if (n === 0) notePlayerOnePad(active);
+    if (p && active) {
       used('pad');
       if (p.index !== undefined) held.add(p.index);
     }
     return p;
   }
-  return { pad, names: { ...names, usedKey: () => { used('keys'); } } };
+  const key = (): void => {
+    if (n === 0) notePlayerOneKey();
+    used('keys');
+  };
+  return { pad, names: { ...names, usedKey: key } };
 }
 
 /** A player's pad coming unplugged pauses the fight (an online match ignores the toggle). */
