@@ -26,6 +26,8 @@ Each needs a test that fails first. Start on a free gamepad must still let a fri
 - `src/game/platform/input/pad-used.ts`
 - `src/game/scenes/arena-input.ts`
 - `src/ui/pad-nav.ts`
+- `docs/qa/first-press-mouse-pause-1227.png`
+- `docs/qa/first-press-friend-picker-1227.png`
 
 ## Progress
 
@@ -39,4 +41,6 @@ Each needs a test that fails first. Start on a free gamepad must still let a fri
 - Keyboard player who has pressed no key yet in the fight: their pad counts as Player 1's only on the third separate press, so a friend's one or two other buttons do not cost the join. The pad drives the hero from the first press, so switching needs no join picker.
 - The two goals meet only at Start: a player who switches in mid fight and presses Start before two other separate presses (a stick held without letting go is one) gets the hero picker; B leaves it. A friend who presses three other buttons first is still taken for Player 1.
 - Tests: `src/game/app/join-in-pad.dom.test.ts`. Three fail on the old code: mouse-only pause, Escape and field typing, the friend's other buttons first.
+- The friend's other buttons still move Player 1's hero and switch the action bar to pad names, as before; only who owns Start changed.
+- Real game, scripted gamepad, live fight, on the PC: three cases passed (run `20261228-085353-short-8553b0`). Pictures: `docs/qa/first-press-mouse-pause-1227.png`, `docs/qa/first-press-friend-picker-1227.png`.
 - Not proven: real gamepads.
