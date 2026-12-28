@@ -1,0 +1,159 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('phaser', () => {
+  function Scene(): void {}
+  const Scenes = { Events: { SHUTDOWN: 'shutdown', DESTROY: 'destroy' } };
+  const Input = { Events: { POINTER_DOWN: 'pointerdown' } };
+  return { default: { Scene, Scenes, Input }, Scene, Scenes, Input };
+});
+vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, crisp: (_s: unknown, style: unknown) => style, fitScene: () => undefined, phoneBoost: () => 1 }));
+vi.mock('./scene-wipe', () => ({ playSceneWipe: () => undefined }));
+
+import type { CinematicScript } from '../cinematics/runner';
+import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
+import { padClaimed } from '../platform/input/pad-owner';
+import { Cinematic } from './Cinematic';
+
+/** A gamepad player reads the story page by page with A and leaves it with B (Help, Watch the story). */
+const PAGES: CinematicScript = [
+  { kind: 'caption', text: 'Page one\n\n[Press any key to continue]' },
+  { kind: 'waitKey' },
+  { kind: 'caption', text: 'Page two\n\n[Press any key to continue]' },
+  { kind: 'waitKey' },
+];
+const A = 0;
+const B = 1;
+
+const buttons = [false, false];
+let connected = true;
+let off: (() => void) | undefined;
+
+/** One text object the scene made: its style, and whether it is on screen with what words. */
+interface Words { readonly style: { color?: string; backgroundColor?: string }; value: string; visible: boolean }
+
+function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void } {
+  Object.defineProperty(navigator, 'getGamepads', {
+    configurable: true,
+    value: () => [connected ? { index: 0, connected: true, axes: [0, 0], buttons: buttons.map((pressed) => ({ pressed })) } : null],
+  });
+  const texts: string[] = [];
+  const ended: boolean[] = [];
+  const made: Words[] = [];
+  const text = (first: string, style: Words['style']): Record<string, unknown> => {
+    if (first !== '') texts.push(first);
+    const words: Words = { style, value: first, visible: true };
+    made.push(words);
+    const t: Record<string, unknown> = {
+      setText: (s: string) => { if (s !== '') texts.push(s); words.value = s; return t; },
+      setVisible: (v: boolean) => { words.visible = v; return t; },
+    };
+    for (const k of ['setOrigin', 'setDepth', 'setInteractive', 'on']) t[k] = () => t;
+    return t;
+  };
+  const handlers = new Map<string, () => void>();
+  const scene = Object.assign(new Cinematic(), {
+    add: { text: (_x: number, _y: number, s: string, style: Words['style']) => text(s, style) },
+    cameras: { main: {} },
+    scale: { displaySize: { width: 1280 } },
+    events: { once: (e: string, fn: () => void) => { handlers.set(e, fn); }, off: () => undefined },
+    tweens: { killAll: () => undefined, add: () => undefined },
+    textures: { exists: () => false },
+    scene: { stop: () => undefined },
+  });
+  scene.init({ script, onEnd: (skipped) => { ended.push(skipped); } });
+  scene.create();
+  off = () => { handlers.get('shutdown')?.(); };
+  const frame = (): void => { scene.update(0, 16); };
+  const press = (b: number): void => {
+    buttons[b] = true;
+    frame();
+    buttons[b] = false;
+    frame();
+  };
+  frame();
+  return { texts, made, ended, frame, press };
+}
+
+afterEach(() => {
+  off?.();
+  off = undefined;
+  buttons.fill(false);
+  connected = true;
+  resetPadUsed();
+});
+
+describe('the story with a gamepad', () => {
+  it('turns a page on each A and ends after the last', () => {
+    const s = play();
+    s.press(A);
+    expect(s.texts.join('|')).toContain('Page two');
+    expect(s.ended).toEqual([]);
+    s.press(A);
+    expect(s.ended).toEqual([false]);
+  });
+
+  it('skips on B', () => {
+    const s = play();
+    s.press(B);
+    expect(s.ended).toEqual([true]);
+  });
+
+  it('ignores a button still held from the screen before', () => {
+    buttons[A] = true;
+    const s = play();
+    buttons[A] = false;
+    s.frame();
+    expect(s.texts.join('|')).not.toContain('Page two');
+  });
+
+  it('keeps the menu pad out while it plays and gives it back at the end', () => {
+    const s = play();
+    expect(padClaimed()).toBe(true);
+    s.press(B);
+    expect(padClaimed()).toBe(false);
+  });
+
+  it('names A and B to a gamepad player, and keys to a keyboard player', () => {
+    notePadUsed();
+    const pad = play().texts.join('|');
+    expect(pad).toContain('[Press A to continue, B to skip]');
+    expect(pad).toContain('Skip (B)');
+    off?.();
+    resetPadUsed();
+    const keys = play().texts.join('|');
+    expect(keys).toContain('[Press any key to continue]');
+    expect(keys).not.toContain('Skip (B)');
+  });
+});
+
+/** Relative luminance and contrast as WCAG defines them. */
+const luminance = (rgb: readonly number[]): number =>
+  rgb.map((c) => c / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * ([0.2126, 0.7152, 0.0722][i] ?? 0), 0);
+const channels = (hex: string): number[] => [1, 3, 5, 7].map((i) => parseInt(hex.slice(i, i + 2) || 'ff', 16));
+/** Contrast of the words over their plate, the plate lying on a pure white picture (brighter than any page). */
+function contrastOnWhite({ color = '#ffffff', backgroundColor = '#00000000' }: Words['style']): number {
+  const [r = 0, g = 0, b = 0, a = 0] = channels(backgroundColor);
+  const under = [r, g, b].map((c) => (c * a) / 255 + 255 * (1 - a / 255));
+  const [hi, lo] = [luminance(channels(color).slice(0, 3)), luminance(under)].sort((x, y) => y - x);
+  return ((hi ?? 0) + 0.05) / ((lo ?? 0) + 0.05);
+}
+
+describe('the story words over a bright picture', () => {
+  const PAGE: CinematicScript = [{ kind: 'header', text: 'Call of the Tamer', ms: 100 }, { kind: 'caption', text: 'Words' }, { kind: 'waitKey' }];
+
+  it('every line of words has a dark plate that keeps 4.5 to 1 even over white', () => {
+    const s = play(PAGE);
+    expect(s.made).toHaveLength(3); // header, caption, Skip
+    for (const w of s.made) expect(contrastOnWhite(w.style)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('shows no empty plate', () => {
+    const s = play(PAGE);
+    const [header, caption] = s.made;
+    expect([header?.visible, caption?.visible]).toEqual([true, false]);
+    for (let i = 0; i < 20; i++) s.frame();
+    expect([header?.visible, caption?.visible]).toEqual([false, true]);
+  });
+});
