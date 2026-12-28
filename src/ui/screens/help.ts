@@ -1,6 +1,7 @@
-import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
+import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
@@ -237,7 +238,7 @@ function modesSection(): HTMLElement {
   pa.setAttribute('href', '#tutorial');
   practice.append(pa, PRACTICE_COPY.slice('Practice'.length));
   body.push(practice);
-  body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_DESCRIPTION}`));
+  body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_WORDS}`));
   body.push(el('p', undefined, `${FIRE_BLAST_NAME} (Sindarosa): ${FIRE_BLAST_FALLOFF}`));
   return collapsible('helpPanel helpModes', 'helpModesHeading', 'Ways to play', false, body);
 }

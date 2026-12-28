@@ -16,17 +16,17 @@ export const GEM_POWERUPS: Readonly<Record<string, readonly GuidePower[]>> = {
     { id: 'fire-giant', name: 'Giant', blurb: 'You hit 70 percent harder and grow up to 50 percent bigger.' },
   ],
   water: [
-    { id: 'water-shards', name: 'Splitting shards', blurb: 'Your ice shot splits into three shards.' },
-    { id: 'water-tidal', name: 'Tidal slow', blurb: 'Your hits slow the foe harder.' },
+    { id: 'water-shards', name: 'Splitting shards', blurb: 'Your shot splits into three shards where it ends.' },
+    { id: 'water-tidal', name: 'Tidal slow', blurb: "Your hits halve the foe's speed for 2 s." },
     { id: 'water-bubble', name: 'Bubble guard', blurb: 'A bubble absorbs one hit.' },
   ],
   earth: [
     { id: 'earth-boulder', name: 'Rolling boulder', blurb: 'Your shot rolls through the foe.' },
     { id: 'earth-skin', name: 'Stone skin', blurb: 'You take 20 percent less damage.' },
-    { id: 'earth-quake', name: 'Quake step', blurb: 'Ending a dash shakes and staggers the foe.' },
+    { id: 'earth-quake', name: 'Quake step', blurb: 'Ending a dash near the foe shakes and staggers it.' },
   ],
   air: [
-    { id: 'air-gust', name: 'Pulling gust', blurb: 'Your shot pulls the foe toward you.' },
+    { id: 'air-gust', name: 'Pulling gust', blurb: 'Your hits pull the foe toward you.' },
     { id: 'air-tailwind', name: 'Tailwind', blurb: 'You move 15 percent faster.' },
     { id: 'air-slipstream', name: 'Slipstream', blurb: 'Abilities recover 50 percent faster.' },
   ],

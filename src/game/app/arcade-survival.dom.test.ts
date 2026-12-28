@@ -83,6 +83,12 @@ describe('survivalStep', () => {
     expect(end.note).toBe('Best: 5 wins');
     expect(store.getItem('tte.survivalBest')).toBe('5');
   });
+  it('claims no new best when another tab stored a longer streak during the run', () => {
+    const store = memStore();
+    const ctx = survivalStep(deps(3, store), start(), res('win')).next as SurvivalCtx;
+    store.setItem('tte.survivalBest', '10'); // the other tab
+    expect(survivalStep(deps(3, store), ctx, res('loss')).note).toBe('Best: 10 wins');
+  });
   it('has no note for a 0-win first run', () => {
     expect(survivalStep(deps(3), start(), res('loss')).note).toBeUndefined();
   });
