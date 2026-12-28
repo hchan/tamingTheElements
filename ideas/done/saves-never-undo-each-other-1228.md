@@ -28,6 +28,13 @@ write may put back the older copy and lose the other change. Find out whether th
 - `src/game/platform/storage/local-save-store.ts`
 - `src/game/platform/storage/local-save-store.test.ts`
 - `src/game/platform/storage/save-store.ts`
+- `ideas/done/assist-banner-over-stun-1228.md`
+- `docs/qa/assist-banner-over-stun-1228.png`
+- `src/game/hud/stun-call-spot.ts`
+- `src/game/hud/action-bar-view.ts`
+- `src/game/hud/action-bar-view.test.ts`
+- `src/game/fx/hyper-banner-view.ts`
+- `src/game/fx/hyper-banner-view.test.ts`
 
 ## Progress
 
