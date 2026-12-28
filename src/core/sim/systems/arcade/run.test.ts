@@ -359,3 +359,56 @@ describe('run away start invulnerability (SIM_VERSION 125)', () => {
     expect(isInvulnerable(world.state, 0)).toBe(true);
   });
 });
+
+describe('a knockout ends the run', () => {
+  /** A running fiara (id 0) against pax (id 1); `partner` gives team 0 a second hero. */
+  function runner(partner: boolean): SimWorld {
+    const world = skipIntro(createMatch({
+      simVersion: 24, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('fiara'), xp: 1 }, ...(partner ? [{ character: characterId('pax'), xp: 1 }] : [])],
+      p2: [{ character: characterId('pax'), xp: 1 }],
+    }));
+    step(world, [R, 0]);
+    expect(createRenderView(world).arcade()?.running(0)).toBe(true);
+    return world;
+  }
+
+  it('with no partner to swap in, sends one runEnded and leaves the body not running', () => {
+    const world = runner(false);
+    world.state.hp[0] = 0;
+    const evs = [...step(world, IDLE), ...idle(world, 30)];
+    expect(ofKind(evs, SimEventKind.runEnded)).toMatchObject([{ sourceId: 0, reason: RunEnd.interrupted }]);
+    expect(createRenderView(world).arcade()?.running(0)).toBe(false);
+    expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(0);
+  });
+
+  it('with a partner, the swap does not send the end twice', () => {
+    const world = runner(true);
+    world.state.hp[0] = 0;
+    const evs = [...step(world, IDLE), ...idle(world, 30)];
+    expect(ofKind(evs, SimEventKind.swapped)).toHaveLength(1);
+    expect(ofKind(evs, SimEventKind.runEnded)).toMatchObject([{ sourceId: 0, reason: RunEnd.interrupted }]);
+  });
+
+  it('in a draw with both heroes running, ends both runs once', () => {
+    const world = runner(false);
+    step(world, [0, R]);
+    world.state.hp[0] = 0;
+    world.state.hp[1] = 0;
+    const evs = [...step(world, IDLE), ...idle(world, 30)];
+    expect(ofKind(evs, SimEventKind.runEnded).map((e) => e.sourceId)).toEqual([0, 1]);
+  });
+
+  it('a rollback over the knockout tick gives the same events and hash', () => {
+    const world = runner(false);
+    world.state.hp[0] = 0;
+    const buf = createSnapshotBuf(world.state);
+    snapshot(world.state, buf);
+    const first = [...step(world, IDLE)];
+    const h = hash(world.state);
+    restore(world.state, buf);
+    expect([...step(world, IDLE)]).toEqual(first);
+    expect(hash(world.state)).toBe(h);
+    expect(ofKind(first, SimEventKind.runEnded)).toHaveLength(1);
+  });
+});
