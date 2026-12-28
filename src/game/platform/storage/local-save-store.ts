@@ -5,6 +5,7 @@ import {
   SAVE_KEY,
   errorMessage,
   isRecord,
+  type Rebase,
   type Result,
   type SaveStore,
   type StorageAdapter,
@@ -106,6 +107,13 @@ export function createLocalSaveStore(
     return { ok: true, value };
   };
 
+  /** `rebase` over the stored save when there is a readable one. No await from read to write, so no other tab gets between. */
+  const rebased = (state: SaveV2, rebase: Rebase | undefined): SaveV2 => {
+    if (!rebase || storage.getItem(SAVE_KEY) === null) return state;
+    const stored = peek();
+    return stored.ok ? rebase(stored.value) : state;
+  };
+
   return {
     load: () =>
       guarded(() => {
@@ -115,7 +123,7 @@ export function createLocalSaveStore(
         const r = parsed.ok && isLegacy(parsed.value) ? ingest(text, true) : peek();
         return r.ok || r.error.kind !== 'invalid' ? r : recover(text, r);
       }),
-    save: (state) => guarded(() => ({ ok: true, value: write(state) })),
+    save: (state, rebase) => guarded(() => ({ ok: true, value: write(rebased(state, rebase)) })),
     clear: () => {
       try {
         storage.removeItem(SAVE_KEY);

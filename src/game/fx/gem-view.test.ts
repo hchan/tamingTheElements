@@ -99,7 +99,7 @@ describe('mountGemView', () => {
     const gems = new Int32Array(GEMS_LENGTH);
     gems[GEM_TEAM_BASE + GemT.active] = 3;
     gems[GEM_TEAM_BASE + GemT.until] = 100;
-    const v = { tick: 10, arcade: () => ({ stage: 1, gameTick: v.tick }), forEachCharacter: (f: (c: unknown) => void) => { f({ team: 0, flags: 0, x: 0, y: 0, w: 40, h: 60 }); } };
+    const v = { tick: 10, arcade: () => ({ stage: 1, gameTick: v.tick }), forEachCharacter: (f: (c: unknown) => void) => { f({ team: 0, element: 'fire', flags: 0, x: 0, y: 0, w: 40, h: 60 }); } };
     mountGemView(a.scene, v as unknown as RenderView, () => gems, () => false);
     a.events.emit('postupdate');
     expect(gemViewState(a.scene)?.rings).toBe(1);

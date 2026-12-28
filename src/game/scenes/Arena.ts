@@ -50,7 +50,7 @@ import { mountArenaInput } from './arena-input';
 import type { ActionBarView } from '../hud/action-bar-view';
 import type { Backdrop } from '../views/backdrop';
 import type { StageAmbient } from '../fx/stage-ambient-view';
-import { assistStageView } from '../views/assist-stage';
+import { assistStageView, assistsStillOut } from '../views/assist-stage';
 import { CLASSIC_SPRITE_SCALE, CharacterView, setBrightFloor, setFloorElement } from '../views/character-view';
 import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
@@ -423,7 +423,7 @@ export class Arena extends Phaser.Scene {
     const arcade = this.arcadeHud && view.arcade();
     if (arcade) part('the fight meters', () => { this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide())); });
     if (arcade && this.arcadeHud) syncSuperHold(this.arcadeHud.meters, arcade, this.localSide(), !!this.launch?.local2);
-    if (arcade && this.arcadeHud && this.world) this.arcadeHud.assist = assistView(this.world.state);
+    if (arcade && this.arcadeHud && this.world) this.arcadeHud.assist = assistsStillOut(view, assistView(this.world.state));
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;

@@ -5,6 +5,7 @@ import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen } from '../boot/error-screen';
 import { describeError } from '../platform/storage/export-import';
+import type { Rebase } from '../platform/storage/save-store';
 import { replayButtons } from './results-replay';
 import type { FlowCtx } from './flow-ctx';
 
@@ -12,14 +13,14 @@ import type { FlowCtx } from './flow-ctx';
 export const RETRY_SAVE_ID = 'retrySave';
 
 /** Writes to the store; false (never a throw) when it failed. */
-export async function persist(ctx: FlowCtx, save: SaveV2): Promise<boolean> {
+export async function persist(ctx: FlowCtx, save: SaveV2, rebase?: Rebase): Promise<boolean> {
   if (ctx.deps.flags.failSave && !ctx.state.failedOnce) {
     ctx.state.failedOnce = true;
     ctx.state.saveError = 'injected save failure';
     return false;
   }
   try {
-    const w = await ctx.deps.store.save(save);
+    const w = await ctx.deps.store.save(save, rebase);
     if (!w.ok) ctx.state.saveError = describeError(w.error);
     return w.ok;
   } catch (e) {
@@ -29,14 +30,14 @@ export async function persist(ctx: FlowCtx, save: SaveV2): Promise<boolean> {
 }
 
 /** Loads the save afresh and adds the match result to it; false (nothing written) when it cannot be read. */
-async function retrySave(ctx: FlowCtx, apply: (latest: SaveV2) => SaveV2): Promise<boolean> {
+async function retrySave(ctx: FlowCtx, apply: Rebase): Promise<boolean> {
   try {
     const loaded = await ctx.deps.store.load();
     if (!loaded.ok) {
       ctx.state.saveError = describeError(loaded.error);
       return false;
     }
-    return await persist(ctx, apply(loaded.value));
+    return await persist(ctx, apply(loaded.value), apply);
   } catch (e) {
     ctx.state.saveError = e instanceof Error ? e.message : String(e);
     return false;
