@@ -28,6 +28,11 @@ export const FREEZE_TEXT = `Roots a nearby foe for ${String(FREEZE_ROOT_TICKS / 
 const SHOWN: ReadonlyMap<string, string> = new Map([['Cleanse', 'Tidecall']]);
 const SHOWN_MAGIC: ReadonlyMap<string, string> = new Map([['Cleanse', 'Freeze']]);
 
+/** Everything that frees a Snag rope early (arcade/cleanse.ts, weather.ts, trap.ts and SNAG_FIRE_ABILITIES). */
+export const SNAG_ENDS = 'Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast';
+/** The Snag sentence of the menus (hero panel, World Tour rows, Help, lessons); no imports here, so the menu chunk stays sim-free. */
+export const SNAG_WORDS = `Throws a rope that roots the foe for a moment: no walking, Dash or Charge. ${SNAG_ENDS} ends it early.`;
+
 /** `magic`: the match runs `withMagic`. */
 export function elementalShown(name: string, magic = false): string {
   return (magic ? SHOWN_MAGIC : SHOWN).get(name) ?? name;

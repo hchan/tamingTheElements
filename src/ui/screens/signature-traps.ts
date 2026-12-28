@@ -39,15 +39,15 @@ export function enabledSignatureHeroes(flags: SignatureFlags = REAL_SIGNATURE_FL
  * trap-lava, trap-slime, trap-chime, trap-devil, trap-shell, applyArcadeHit guard); Dash, Cleanse and water claims the sim does not back are left out.
  */
 export const SIGNATURE_TRAP_COUNTERPLAY: Readonly<Record<string, string>> = {
-  curomo: 'Dash, Cleanse or any hit breaks the latch; Guard blocks it.',
+  curomo: 'Dash, Cleanse or landing a hit breaks the latch.',
   sindarosa: 'Cleanse frees the root.',
-  lavax: 'Guard stops the pool drip.',
+  lavax: 'Guard softens the blast; step out of the pool to stop its drip.',
   ishimi: 'Cleanse clears the slow.',
   pax: 'Guard cuts the hit to chip damage.',
-  echo: 'Leave the ring before the second chime or Guard it.',
+  echo: 'The first ring hurts too: leave before the second chime or Guard it.',
   morblass: 'Guard stops the stun.',
   cyclonius: 'A melee hit for 10 breaks it.',
-  rokcore: '40 damage breaks it.',
+  rokcore: 'Only shots can break it: 40 damage.',
 };
 
 /**
