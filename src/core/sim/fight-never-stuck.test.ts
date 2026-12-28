@@ -4,14 +4,14 @@ import { CHARACTERS } from '../data/characters';
 import { characterId } from '../data/ids';
 import { DEFAULT_SIM_FLAGS, type SimFlags } from '../flags';
 import { seedSfc32 } from '../rng/seed';
-import { inFight, isFrozen } from './clock';
+import { inFight, isFrozen, now } from './clock';
 import { Cmd } from './commands';
 import { SimEventKind } from './events';
 import { createMatch } from './match';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from './state';
 import { step } from './step';
 import { isReady } from './systems/arcade/stun';
-import { applyWound } from './systems/arcade/wound';
+import { applyWound, WOUND_PULSE_TICKS } from './systems/arcade/wound';
 import { hasEnded } from './systems/end';
 import { controlledId } from './systems/movement';
 import type { SimWorld } from './world';
@@ -98,21 +98,39 @@ function playMatch(i: number): string {
   return `match ${String(i)}: no result after ${String(MAX_MATCH_TICKS)} ticks`;
 }
 
+/** A live fight, stepped to the `fight` phase, with no one having pressed anything. */
+function fightOf(p1: readonly string[], p2: readonly string[]): SimWorld {
+  const roster = (ids: readonly string[]) => ids.map((c) => ({ character: characterId(c), xp: 0 }));
+  const w = createMatch({ simVersion: 1, seed: 1, flags: LIVE, chapter: 1, difficulty: 1, p1: roster(p1), p2: roster(p2) });
+  while (!inFight(w.state)) step(w, [0, 0]);
+  return w;
+}
+
+/** Wispera is knocked out with a Steal Health swing still out, then the foe walks into it (`hide`: in Molten Hide). */
+function swingOfTheKnockedOut(hide: boolean): { landed: boolean; hp: number | undefined } {
+  const w = fightOf(['wispera', 'kindrel'], ['brazgor']);
+  const s = w.state;
+  step(w, [Cmd.secondary, hide ? Cmd.secondary : 0]);
+  const swing = s.kind.findIndex((kind, id) => kind === EntityKind.melee && s.owner[id] === 0 && ((s.flags[id] ?? 0) & EntityFlag.alive) !== 0);
+  s.hp[0] = 0; // the caster is knocked out with the swing still out
+  step(w, [0, 0]);
+  const foe = controlledId(w, 1);
+  s.x[foe] = s.x[swing] ?? 0;
+  s.y[foe] = s.y[swing] ?? 0;
+  let landed = false;
+  for (let t = 0; t < 8; t++) for (const e of step(w, [0, 0])) if (e.kind === SimEventKind.hitConfirmed && e['target'] === foe) landed = true;
+  return { landed, hp: s.hp[0] };
+}
+
 describe('no fight gets stuck', () => {
   it('every released hero plays a whole match to one result, on both sides, with 1 to 3 heroes a team', () => {
     const broken = CHARACTERS.map((_, i) => playMatch(i)).filter((m) => m !== '');
     expect(broken).toEqual([]);
   });
 
-  // KNOWN FAULT (no-fight-gets-stuck-1228): woundSystem has no fight gate, so a wound the loser placed keeps ticking
-  // after the knockout and the round winner drops dead. Turn into `it` with the fix.
-  it.fails('a wound stops hurting once the round is decided', () => {
-    const w = createMatch({
-      simVersion: 1, seed: 1, flags: LIVE, chapter: 1, difficulty: 1,
-      p1: [{ character: characterId('vortigal'), xp: 0 }], p2: [{ character: characterId('kindrel'), xp: 0 }],
-    });
+  it('a wound stops hurting once the round is decided', () => {
+    const w = fightOf(['vortigal'], ['kindrel']);
     const s = w.state;
-    while (!inFight(s)) step(w, [0, 0]);
     const rake = ALL_ABILITIES.find((a) => a.id === 'talon-rake');
     if (rake) applyWound(s, 0, 1, rake);
     s.hp[0] = 0; // the wounder is knocked out on the next tick
@@ -130,24 +148,27 @@ describe('no fight gets stuck', () => {
     expect({ decided, over, hurt }).toEqual({ decided: true, over: true, hurt: 0 });
   });
 
-  // KNOWN FAULT (no-fight-gets-stuck-1228): a knocked-out caster's Steal Health swing still lands and heals the corpse,
-  // which the time-over score then counts. Turn into `it` with the fix.
-  it.fails('a knocked-out hero gets no health back from a swing it still has out', () => {
-    const w = createMatch({
-      simVersion: 1, seed: 1, flags: LIVE, chapter: 1, difficulty: 1,
-      p1: [{ character: characterId('wispera'), xp: 0 }, { character: characterId('kindrel'), xp: 0 }],
-      p2: [{ character: characterId('brazgor'), xp: 0 }],
-    });
+  it('a wound that finishes a benched hero knocks it out, even on the tick its rest heal is due', () => {
+    const w = fightOf(['vortigal'], ['kindrel', 'brazgor']);
     const s = w.state;
-    while (!inFight(s)) step(w, [0, 0]);
-    step(w, [Cmd.secondary, 0]);
-    const swing = s.kind.findIndex((kind, id) => kind === EntityKind.melee && s.owner[id] === 0 && ((s.flags[id] ?? 0) & EntityFlag.alive) !== 0);
-    s.hp[0] = 0; // the caster is knocked out with the swing still out
-    step(w, [0, 0]);
-    const foe = controlledId(w, 1);
-    s.x[foe] = s.x[swing] ?? 0;
-    s.y[foe] = s.y[swing] ?? 0;
-    for (let t = 0; t < 8; t++) step(w, [0, 0]);
-    expect(s.hp[0]).toBeLessThanOrEqual(0);
+    const bench = s.kind.findIndex((kind, id) => kind === EntityKind.character && s.team[id] === 1 && ((s.flags[id] ?? 0) & EntityFlag.benched) !== 0);
+    const rake = ALL_ABILITIES.find((a) => a.id === 'talon-rake');
+    if (rake) applyWound(s, 0, bench, rake);
+    s.hp[bench] = 1;
+    s.expireTick[bench] = now(s) + WOUND_PULSE_TICKS; // the rest heal falls due with the first pulse
+    const dealt: unknown[] = [];
+    for (let t = 0; t < WOUND_PULSE_TICKS + 5; t++) {
+      for (const e of step(w, [0, 0])) if (e.kind === SimEventKind.damage && e['target'] === bench) dealt.push(e['amount']);
+    }
+    const out = ((s.flags[bench] ?? 0) & EntityFlag.dead) !== 0;
+    expect({ out, hp: s.hp[bench], dealt }).toEqual({ out: true, hp: 0, dealt: [1] });
+  });
+
+  it('a knocked-out hero gets no health back from a swing it still has out', () => {
+    expect(swingOfTheKnockedOut(false)).toEqual({ landed: true, hp: 0 });
+  });
+
+  it('a knocked-out hero loses no health to Molten Hide when a swing it still has out lands', () => {
+    expect(swingOfTheKnockedOut(true)).toEqual({ landed: true, hp: 0 });
   });
 });

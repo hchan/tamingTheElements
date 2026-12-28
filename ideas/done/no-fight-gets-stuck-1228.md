@@ -1,12 +1,12 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
 sim: yes
 class: bug
 ---
-# No fight gets stuck, but a knocked-out hero can still hurt the round winner and get health back
+# A knocked-out hero now stays out, and can neither hurt the round winner nor get health back
 
 ## Goal
 
@@ -39,18 +39,16 @@ health). No throw, every match reached a result (longest 16,653 ticks), no hero 
 a Super), timers, ability counts and live objects stayed bounded. A knockout of both sides on the same tick never came up
 in the fuzz; set up by hand it ends as a draw.
 
-The test src/core/sim/fight-never-stuck.test.ts plays 26 whole matches to a result (about 9 s) and pins both faults below
-with `it.fails`. With hit stun made 1000 times longer in a copy of the sim the sweep reports "cannot act"; with each fix
-below applied to a copy, its `it.fails` case turns red.
+Fixed in SIM_VERSION 188 (all 17 goldens change only in the `simVersion` header). `src/core/sim/fight-never-stuck.test.ts`
+plays 26 whole matches to a result and has one test per rule; each failed on the old sim:
 
-### OPEN 1: a wound keeps ticking after the knockout and kills the round winner
+- a wound pulses only during the fight, so it cannot kill the round winner;
+- a wound takes no more than the health left, and runs before the death pass, so a benched hero it finishes is knocked out
+  even when its rest heal is due (with the clamp alone the rest heal brought it back);
+- a knocked-out caster's Steal Health swing heals no one;
+- Molten Hide takes nothing from a knocked-out attacker (its health went negative and lowered the time-over score).
 
-Cause: src/core/sim/systems/arcade/wound.ts `woundSystem` has no fight gate (over-time has one) and does not clamp, so
-health also goes negative (seen -2.09) until the next death pass. The round result does not change.
-Fix (needs a SIM_VERSION bump): start the system with `if (!inFight(s)) return;` and take
-`Math.min(s.status[b + StatusField.mag] ?? 0, s.hp[id] ?? 0)`.
-
-Legal-input replay: flags `{ ...DEFAULT_SIM_FLAGS, rulesetArcade: true }`, simVersion 1, seed 46, chapter 1, difficulty 1,
+Replay of the wound fault on the old sim (SIM_VERSION 187). Legal-input replay: flags `{ ...DEFAULT_SIM_FLAGS, rulesetArcade: true }`, simVersion 1, seed 46, chapter 1, difficulty 1,
 p1 `[vortigal, xp 0, lifePm 41]`, p2 `[kindrel, xp 0, lifePm 160]`. p1 is knocked out at loop tick 552, kindrel dies at
 tick 650. Inputs as tick=Cmd value, all other ticks 0:
 p1 71-72=10, 73=8, 75-106=8, 107=40, 127=9, 129=9, 176-198=2, 224-239=8, 240=40, 293=4, 297=4, 336-339=8, 346=8, 353=41,
@@ -59,21 +57,16 @@ p2 72=5, 73-74=4, 76-87=4, 88-89=20, 90=4, 97-107=4, 128-131=6, 135-138=4, 141=2
 182-198=1, 206=8, 208=8, 226-239=4, 271=16, 293=8, 297=8, 321-323=4, 332=4, 350-359=6, 382=16, 406=8, 410=8, 437-448=4,
 450-452=4, 475-480=4, 481=6, 483=2, 501-509=1, 510=17, 520=1, 523=1, 544=17.
 
-### OPEN 2: a knocked-out hero's Steal Health swing heals the corpse
-
-The swing still out when its caster is knocked out in a team fight can land later and give the corpse health, which the
-time-over score (`teamHpPm`, src/core/sim/systems/arcade/round.ts) then counts.
-Cause: the STEAL_HEALTH branch of src/core/sim/systems/melee.ts (line 206) heals the caster without a dead check. Note that
-`isDead` there reads only `EntityFlag.alive`, which an Arcade knockout keeps, so it cannot be used for this.
-Fix (needs a SIM_VERSION bump): `if (((s.flags[caster] ?? 0) & EntityFlag.dead) === 0)` before the heal.
-
-Legal-input replay: the test's `player()` with actions `[primary, secondary, secondary, dash, guard]`, seed 55, live flags
+Replay of the corpse heal on the old sim. Legal-input replay: the test's `player()` with actions `[primary, secondary, secondary, dash, guard]`, seed 55, live flags
 as above, p1 `[wispera lifePm 80, kindrel]`, p2 `[brazgor, kindrel]`. At loop tick 580 the knocked-out wispera goes from 0
 to 8.15 health and team 0 scores 1013 instead of 1000.
 
 ### Not proven
 
 - A time-over verdict flipped by the corpse's health (only the score change was shown).
+- Arcade balance baselines were not re-measured after the fix (they do not pin `SIM_VERSION`).
+- A Steal Health swing still heals a caster whose health is already 0 earlier in the same tick (a trade, not yet knocked
+  out); left as it is.
 - A tag-in that puts a taller hero 10 to 18 px below the arena for one tick (seen once, seed with brazgor replacing
   ouroth); not reproduced in a second sweep, and not measured under hit-stop.
 - Nothing was checked in a browser, online (rollback) or against the CPU player.
