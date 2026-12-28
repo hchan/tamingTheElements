@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AssistTeamView } from '@core/index';
+import { SwapBlock, type AssistTeamView } from '@core/index';
 import { ASSIST_CHIP_ALPHA, assistChips, assistState } from './assist-indicator';
 
 const v = (o: Partial<AssistTeamView>): AssistTeamView => ({ phase: 0, readyIn: 0, assistant: -1, pressPending: false, ...o });
@@ -37,7 +37,17 @@ describe('assistChips (more)', () => {
     expect(t(51)).toBe('ASSIST 2s');
     expect(t(100)).toBe('ASSIST 2s');
   });
-  it('dims only the cooling chip and the no-partner one', () => {
-    expect(ASSIST_CHIP_ALPHA).toEqual({ ready: 1, cooling: 0.6, entering: 1, staying: 1, down: 0.6 });
+  it('names a held call by the Tag box word, and only on a ready chip with a partner', () => {
+    const t = (o: Partial<AssistTeamView>, bits: number, up = true) => assistChips([v(o)], undefined, [up], [bits])[0]?.text;
+    expect(t({}, SwapBlock.wait)).toBe('ASSIST WAIT');
+    expect(t({}, SwapBlock.stun)).toBe('ASSIST STUN');
+    expect(t({}, SwapBlock.wait | SwapBlock.stun)).toBe('ASSIST WAIT');
+    expect(t({}, SwapBlock.busy | SwapBlock.cooldown)).toBe('ASSIST ok');
+    expect(t({ readyIn: 50 }, SwapBlock.stun)).toBe('ASSIST 1s');
+    expect(t({ phase: 2 }, SwapBlock.stun)).toBe('ASSIST ON');
+    expect(t({}, SwapBlock.stun, false)).toBe('NO ASSIST');
+  });
+  it('dims every chip that cannot be called', () => {
+    expect(ASSIST_CHIP_ALPHA).toEqual({ ready: 1, cooling: 0.6, held: 0.6, entering: 1, staying: 1, down: 0.6 });
   });
 });
