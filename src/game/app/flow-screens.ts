@@ -30,7 +30,8 @@ import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
-import { capGarrison, enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
+import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
+import { capGarrison } from './garrison-cap';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
 export { FlowState };

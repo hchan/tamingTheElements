@@ -4,7 +4,7 @@ import type { UiFlags } from '../platform/flags';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import type { TesterSession } from '../platform/tester/session';
-import type { ResultReport } from './flow-helpers';
+import type { ResultReport } from './garrison-cap';
 
 // Leaf module (no flow-screens / flow-results imports): the shared flow context types.
 

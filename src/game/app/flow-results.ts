@@ -8,7 +8,7 @@ import { describeError } from '../platform/storage/export-import';
 import type { Rebase } from '../platform/storage/save-store';
 import { replayButtons } from './results-replay';
 import type { FlowCtx } from './flow-ctx';
-import type { ResultReport } from './flow-helpers';
+import type { ResultReport } from './garrison-cap';
 
 /** DOM id of the "Retry saving" button on the results screen. */
 export const RETRY_SAVE_ID = 'retrySave';

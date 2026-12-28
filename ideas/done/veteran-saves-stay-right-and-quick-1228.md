@@ -27,7 +27,7 @@ The limit is applied in the app. The rules (`src/core/rules/results.ts`) still a
 
 ## Files
 
-- `src/game/app/flow-helpers.ts`
+- `src/game/app/garrison-cap.ts`
 - `src/game/app/flow-screens.ts`
 - `src/game/app/flow-ctx.ts`
 - `src/game/app/flow-results.ts`

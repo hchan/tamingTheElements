@@ -85,7 +85,7 @@ async function win(save: SaveV2, store: SaveStore, capturedIndices: readonly num
   return page;
 }
 
-const snagLines = (page: HTMLElement): string[] => [...page.querySelectorAll('p')].map((p) => p.textContent ?? '').filter((t) => t.startsWith('Snagged'));
+const snagLines = (page: HTMLElement): string[] => [...page.querySelectorAll('p')].map((p) => p.textContent).filter((t) => t.startsWith('Snagged'));
 
 describe.each(STORES)('a full Garrison on the %s store', (_name, makeStore) => {
   it.each([
@@ -96,7 +96,7 @@ describe.each(STORES)('a full Garrison on the %s store', (_name, makeStore) => {
     const page = await win(veteran(size, 3, 10), open(), snags);
 
     const loaded = await open().load();
-    if (!loaded.ok || !loaded.value) throw new Error('save lost');
+    if (!loaded.ok) throw new Error('save lost');
     expect(checkSave(loaded.value).ok).toBe(true);
     expect(loaded.value.garrison).toHaveLength(SAVE_LIMITS.garrisonMax);
     // The win itself is kept: nothing was repaired or restored from a backup.
@@ -124,7 +124,7 @@ describe('a hero with no XP left to earn', () => {
 
 describe('the Ladder card at the top rung', () => {
   const lines = (rung: number): string =>
-    challengesCard({ lead: characterId('fiara'), date: '2027-01-04', ladderRung: rung, season: '2027-S1', onDaily: () => undefined, onBack: () => undefined }).textContent ?? '';
+    challengesCard({ lead: characterId('fiara'), date: '2027-01-04', ladderRung: rung, season: '2027-S1', onDaily: () => undefined, onBack: () => undefined }).textContent;
 
   it('does not promise another rung', () => {
     expect(lines(20)).toContain('Ladder 2027-S1: you are at the top, a loss drops you one, never below your tier. Rung 20 of 20.');
