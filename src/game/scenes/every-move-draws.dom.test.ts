@@ -381,5 +381,5 @@ describe('every hero, move and rare situation in a drawn fight', () => {
     expect(Object.entries(SimEventKind).filter(([n, v]) => !seen.kinds.has(v) && !RARE.includes(n))).toEqual([]);
     expect(notified).toEqual([]);
     expect([...faults]).toEqual([]);
-  }, 120_000);
+  });
 });
