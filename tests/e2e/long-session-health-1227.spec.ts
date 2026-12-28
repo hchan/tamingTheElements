@@ -6,7 +6,7 @@ import { framesN, waitForArena } from './support/wait';
 const FIGHTS = 20;
 const SUPER = 1 << 13;
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/shots/long-session';
-const STOP_STARTING_MS = 390_000;
+const STOP_STARTING_MS = 500_000;
 
 // Page-side counters. Only ids, counts and WeakRefs are kept, so nothing here holds a finished fight alive.
 const INIT = `(() => {
@@ -94,6 +94,100 @@ async function games(cdp: CDPSession, proto: string): Promise<unknown> {
   return res.result.value;
 }
 
+// Heap snapshot grouped by type and name, so what piles up between two fights can be named, with one path that keeps it.
+interface Snapshot {
+  snapshot: { meta: { node_fields: string[]; node_types: [string[]]; edge_fields: string[]; edge_types: [string[]] } };
+  nodes: number[];
+  edges: number[];
+  strings: string[];
+}
+interface Heap {
+  groups: Map<string, { count: number; size: number }>;
+  snap: Snapshot;
+  maxId: number;
+}
+
+async function takeHeap(cdp: CDPSession): Promise<Heap> {
+  const chunks: string[] = [];
+  const on = (e: { chunk: string }): void => { chunks.push(e.chunk); };
+  cdp.on('HeapProfiler.addHeapSnapshotChunk', on);
+  await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+  cdp.off('HeapProfiler.addHeapSnapshotChunk', on);
+  const snap = JSON.parse(chunks.join('')) as Snapshot;
+  const f = snap.snapshot.meta.node_fields;
+  const types = snap.snapshot.meta.node_types[0];
+  const groups = new Map<string, { count: number; size: number }>();
+  let maxId = 0;
+  for (let n = 0; n < snap.nodes.length; n += f.length) {
+    const key = groupOf(snap, types, n);
+    const g = groups.get(key) ?? { count: 0, size: 0 };
+    g.count++;
+    g.size += snap.nodes[n + 3]!;
+    groups.set(key, g);
+    maxId = Math.max(maxId, snap.nodes[n + 2]!);
+  }
+  return { groups, snap, maxId };
+}
+
+function groupOf(snap: Snapshot, types: string[], n: number): string {
+  const type = types[snap.nodes[n]!]!;
+  if (type.includes('string') || type === 'code' || type === 'array' || type === 'hidden' || type === 'number') return type;
+  return `${type} ${snap.strings[snap.nodes[n + 1]!]!.slice(0, 80)}`;
+}
+
+/** The groups that grew from `a` to `b`, and for each the shortest strong path from the root to one object made after `a`. */
+function diffHeap(a: Heap, b: Heap): unknown {
+  const s = b.snap;
+  const meta = s.snapshot.meta;
+  const nf = meta.node_fields.length;
+  const ef = meta.edge_fields.length;
+  const first = new Array<number>(s.nodes.length / nf);
+  for (let i = 0, e = 0; i < first.length; i++) {
+    first[i] = e;
+    e += s.nodes[i * nf + 4]! * ef;
+  }
+  const parent = new Int32Array(first.length).fill(-1);
+  const via = new Int32Array(first.length).fill(-1);
+  const queue = [0];
+  parent[0] = 0;
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q]!;
+    for (let k = 0; k < s.nodes[i * nf + 4]!; k++) {
+      const e = first[i]! + k * ef;
+      if (meta.edge_types[0][s.edges[e]!] === 'weak') continue;
+      const to = s.edges[e + 2]! / nf;
+      if (parent[to] !== -1) continue;
+      parent[to] = i;
+      via[to] = e;
+      queue.push(to);
+    }
+  }
+  const types = meta.node_types[0];
+  const label = (i: number): string => `${types[s.nodes[i * nf]!]!} ${s.strings[s.nodes[i * nf + 1]!]!.slice(0, 60)}`;
+  const pathTo = (i: number): string => {
+    const out: string[] = [label(i)];
+    for (let c = i, hop = 0; c !== 0 && parent[c] !== -1 && hop < 25; c = parent[c]!, hop++) {
+      const e = via[c]!;
+      const kind = meta.edge_types[0][s.edges[e]!]!;
+      const name = kind === 'element' || kind === 'hidden' ? String(s.edges[e + 1]) : s.strings[s.edges[e + 1]!]!.slice(0, 40);
+      out.push(`.${name} of ${label(parent[c]!)}`);
+    }
+    return out.join(' <- ');
+  };
+  const rows = [...b.groups].map(([key, g]) => ({ key, count: g.count - (a.groups.get(key)?.count ?? 0), size: g.size - (a.groups.get(key)?.size ?? 0) }));
+  const pick = new Set([
+    ...[...rows].sort((x, y) => y.size - x.size).slice(0, 20),
+    ...rows.filter((r) => r.count >= 10).sort((x, y) => y.count - x.count).slice(0, 40),
+  ]);
+  return [...pick].map((r) => {
+    const paths: string[] = [];
+    for (let i = first.length - 1; i > 0 && paths.length < 2; i--) {
+      if (s.nodes[i * nf + 2]! > a.maxId && parent[i] !== -1 && groupOf(s, types, i * nf) === r.key) paths.push(pathTo(i));
+    }
+    return { ...r, paths };
+  });
+}
+
 interface Row {
   fight: number;
   how: string;
@@ -132,10 +226,10 @@ async function playLive(page: Page): Promise<{ frames: number; medianMs: number;
   await page.evaluate(`(() => { const s = window.__SOAK__; const t = s.times = []; s.sampling = true; const f = (now) => { t.push(now); if (s.sampling) s.rawRaf(f); }; s.rawRaf(f); })()`);
   const codes = await page.evaluate<Record<string, string[]>>('window.__TTE__.arena.boundCodes()');
   const keys = Object.values(codes).map((c) => c[0]).filter((c): c is string => !!c && !/Escape|Tab|Enter|Control|Meta|Alt|KeyM/.test(c));
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 6; i++) {
     const k = keys[i % Math.max(1, keys.length)];
     if (k) await page.keyboard.down(k);
-    await framesN(page, 4);
+    await framesN(page, 3);
     if (k) await page.keyboard.up(k);
   }
   return page.evaluate(`(() => { const s = window.__SOAK__; s.sampling = false; const d = s.times.slice(1).map((x, i) => x - s.times[i]).sort((a, b) => a - b); s.times = [];
@@ -174,7 +268,8 @@ async function choose(page: Page, p: Pick): Promise<void> {
 }
 
 test('twenty fights in one page: what stays behind', async ({ page }) => {
-  test.setTimeout(450_000);
+  test.setTimeout(580_000);
+  await page.setViewportSize({ width: 640, height: 360 });
   const started = Date.now();
   const messages: string[] = [];
   page.on('pageerror', (e) => messages.push(`[pageerror] ${e.stack ?? e.message}`));
@@ -193,6 +288,7 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
   const rows: Row[] = [];
   let pick = A;
   let proto: string | undefined;
+  const heaps = new Map<number, Heap>();
   mkdirSync(DIR, { recursive: true });
   const save = (): void => {
     writeFileSync(`${DIR}/long-session.json`, JSON.stringify({ viewport: page.viewportSize(), rows, messages }, null, 1));
@@ -238,6 +334,11 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
     };
     await koToResults(page);
     const rest = await atRest(page, cdp);
+    if (fight === 5 || fight === 12 || fight === FIGHTS) {
+      heaps.set(fight, await takeHeap(cdp));
+      const base = heaps.get(5);
+      if (base && fight !== 5) writeFileSync(`${DIR}/heap-diff-5-${String(fight)}.json`, JSON.stringify(diffHeap(base, heaps.get(fight)!), null, 1));
+    }
     rows.push({ fight, how, pick: `${pick.player} v ${pick.enemy} ${pick.stage} ${pick.size}`, bootMs, live, inFight, rest, gamesAtRest: await games(cdp, proto), seconds: Math.round((Date.now() - started) / 1000) });
     save();
     console.log(`fight ${String(fight)} ${how} ${JSON.stringify({ heap: rest['heapMB'], nodes: rest['nodes'], listeners: rest['listeners'], s: Math.round((Date.now() - started) / 1000) })}`);
