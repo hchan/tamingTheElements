@@ -52,3 +52,7 @@ Unproven or left:
 - `src/game/hud/round-view.ts`
 - `src/game/app/online-rollback-truth.dom.test.ts`
 - `tests/repo/presentation-coverage.test.ts`
+- `src/game/hud/result-count.ts`
+- `src/game/scenes/Arena.ts`
+- `ideas/done/online-rollback-truth-1228.md`
+
