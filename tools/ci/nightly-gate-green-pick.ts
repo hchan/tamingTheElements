@@ -10,6 +10,8 @@ export interface GateGreenInput {
   readonly pcGreen?: string | null;
   /** `git merge-base --is-ancestor a b` as a boolean. */
   readonly anc: (a: string, b: string) => boolean;
+  /** The PC green is, or contains, a commit with new browser reds (`containsNewRed`): never a push target. */
+  readonly newRed?: (sha: string) => boolean;
 }
 export interface GateGreenPick { readonly sha: string; readonly rule: string }
 
@@ -18,5 +20,6 @@ export function pickGateGreen(i: GateGreenInput): GateGreenPick | undefined {
   const g = i.pcGreen;
   if (!g || !/^[0-9a-f]{40}$/.test(g) || g === i.tested) return undefined;
   if (!i.anc(i.tested, g) || !i.anc('origin/main', g) || !i.anc(g, 'main') || i.anc(g, 'origin/main')) return undefined;
+  if (i.newRed?.(g)) return undefined;
   return { sha: g, rule: `PC gate:commit green ${g.slice(0, 7)} descends the tested sha ${i.tested.slice(0, 7)}` };
 }

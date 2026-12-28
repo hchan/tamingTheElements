@@ -4,6 +4,15 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { mqDir } from '../../tools/ci/mq-dir';
 
+/** One successful mq-add.sh run takes 10-15 s on a calm Mac; under load it passed 60 s, was killed, and the red undid a good merge. */
+const MQ_ADD_LIMIT_MS = 180_000;
+/** Runs mq-add.sh in `repo`; a run killed at the limit says so instead of showing up as "expected null to be 0". */
+const mqAdd = (repo: string, args: readonly string[]) => {
+  const r = spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...args], { cwd: repo, env: { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '' }, encoding: 'utf8', timeout: MQ_ADD_LIMIT_MS });
+  if (r.error) throw new Error(`mq-add.sh ${args.join(' ')} did not finish within ${String(MQ_ADD_LIMIT_MS / 1000)} s: ${r.error.message}`);
+  return r;
+};
+
 const scripts = ['mq-add.sh', 'mq-drop.sh','mq-runner.sh', 'guard-merge-wait.sh'];
 
 describe('process scripts live in tools/ci, not ~/claudetmp', () => {
@@ -33,8 +42,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     git('branch', 'empty');
     git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
-    const env = { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '' };
-    const run = (b: string) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), b], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
+    const run = (b: string) => mqAdd(repo, [b]);
     const refused = run('empty');
     expect(refused.status).toBe(69);
     expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
@@ -55,8 +63,7 @@ describe('process scripts live in tools/ci, not ~/claudetmp', () => {
     git('checkout', '-q', '-b', 'feat');
     git('commit', '-q', '--allow-empty', '-m', 'Add it (wp-1)');
     writeFileSync(join(repo, 'mq.queue'), 'older\tMerge older\n');
-    const env = { ...process.env, TTE_MQ_DIR: repo, MQ_QUEUE_FILE: '' };
-    const run = (...a: string[]) => spawnSync('sh', [resolve('tools/ci/mq-add.sh'), ...a], { cwd: repo, env, encoding: 'utf8', timeout: 60_000 });
+    const run = (...a: string[]) => mqAdd(repo, a);
     const ok = run('feat', 'Merge Add it (wp-1)', '--fix');
     expect(ok.status).toBe(0);
     // the freeze note (tools/ci/mq-freeze-note.ts) appears only under a PC gate freeze; this test must not depend on the clock
