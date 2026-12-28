@@ -38,23 +38,22 @@ describe('scripted locks', () => {
     }
   });
 
-  // Known: the next Super starts while the victim is still stunned by the last one, so all of them land in one
-  // combo with no free tick (measured 85 %, 95 % and 96 % inside one lock). One 1-bar Super takes at most 62 %.
-  it.fails('one lock of repeated Supers takes no more than 65 % of a life', () => {
-    for (const setup of [solo, soloEmber, chain]) expect(runLock(setup).lockDamagePct).toBeLessThanOrEqual(65);
-  });
-
-  // The same setups with the dark limit forced on; at go-live the it.fails above becomes this.
-  // The team chain may take 90 % of its smaller 2v2 bar (lockDamagePct is of that bar), under 70 % of the victim's 1v1 life.
-  it('with the Super combo life limit on, one lock takes at most 70 % of a 1v1 life, and one Super is unchanged', () => {
-    const simFlags = { zSuperComboCap: true };
-    for (const setup of [solo, soloEmber]) expect(runLock({ ...setup, simFlags }).lockDamagePct).toBeLessThanOrEqual(65);
-    const chainPct = runLock({ ...chain, simFlags }).lockDamagePct;
+  // The next Super still starts while the victim is stunned by the last one, so all of them land in one combo. In team
+  // fights the Super combo life limit stops the damage (96 % without it). The percentage is of the smaller 2v2 bar: at most
+  // 90 % of it, which is under 70 % of the victim's 1v1 life.
+  it('the team Super chain takes no more than 90 % of a 2v2 life in one lock', () => {
+    const chainPct = runLock(chain).lockDamagePct;
     expect(chainPct).toBeLessThanOrEqual(90);
     expect((chainPct * arcadeLifePm(1_000_000, 2, 'pax')) / 1_000_000).toBeLessThanOrEqual(70);
-    for (const setup of [solo, soloEmber, chain]) {
-      const single = { ...setup, meter: 1000 };
-      expect(runLock({ ...single, simFlags })).toEqual(runLock(single));
-    }
+  });
+
+  // On purpose: a limit in 1v1 put Sindarosa above 60 % wins (super-chain-damage-cap-1227), so 1v1 has none.
+  it('1v1 has no limit: repeated Supers take 85 % and, with an Ember between them, 95 % of a life', () => {
+    expect([solo, soloEmber].map((setup) => Math.round(runLock(setup).lockDamagePct))).toEqual([85, 95]);
+  });
+
+  // The values measured without the limit: the one-bar locks must not be reduced by it.
+  it('one Super on one bar is not reduced by the limit', () => {
+    expect([solo, soloEmber, chain].map((setup) => Math.round(runLock({ ...setup, meter: 1000 }).lockDamagePct))).toEqual([43, 43, 60]);
   });
 });

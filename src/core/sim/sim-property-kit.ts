@@ -52,7 +52,6 @@ export const setupArb: fc.Arbitrary<MatchSetup> = fc.record({
     withWeather: fc.constant(false),
     xTrainingHitStun: fc.constant(false),
     yAssist: fc.constant(false),
-    zSuperComboCap: fc.boolean(),
   }),
   chapter: fc.constantFrom<ChapterNumber>(1, 2, 3, 4, 5),
   difficulty: fc.constantFrom(0.25, 0.66, 0.85, 1, 1.12, 1.5),

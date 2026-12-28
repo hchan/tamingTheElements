@@ -43,6 +43,7 @@ export interface OnlineArenaOptions {
   readonly input: Transport;
   readonly inputDelay?: number;
   readonly batchEvery?: number;
+  readonly onDecided?: NonNullable<ArenaLaunch['onDecided']>;
   readonly onEnd: NonNullable<ArenaLaunch['onEnd']>;
   readonly onStatus: NonNullable<Net['onStatus']>;
 }
@@ -74,6 +75,7 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
       mountBattleSound(arena, v); // the synth cues a local fight has
     },
+    ...(o.onDecided === undefined ? {} : { onDecided: o.onDecided }),
     onEnd: o.onEnd,
     net: {
       side,
