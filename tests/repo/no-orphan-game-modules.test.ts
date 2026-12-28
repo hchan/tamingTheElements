@@ -58,6 +58,7 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/main.ts': 'entry point, loaded by index.html',
   'src/game/a11y/a11y-event-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/aria-idrefs-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/solo-second-pad-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/training-arena-testkit.ts':
     'test helper (kit/rig): the Training page driven by the real Arena tick, imported only by tests by design',
   'src/game/app/first-run-hint-kit.ts': 'test helper (kit/rig), imported only by tests by design',
