@@ -39,6 +39,8 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 ## Files
 
 - `src/game/scenes/arena-faults.ts`
+- `src/ui/screens/results.ts`
+- `src/ui/screens/results.test.ts`
 - `src/game/scenes/arena-faults.dom.test.ts`
 - `src/game/scenes/Arena.ts`
 - `src/game/scenes/arena-tick-pipeline.ts`
