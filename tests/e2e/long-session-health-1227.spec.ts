@@ -195,6 +195,18 @@ interface Row {
   [k: string]: unknown;
 }
 
+/** The listeners on window and document by event type: what a finished fight left on the page itself. */
+async function globalListeners(cdp: CDPSession): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const expression of ['window', 'document']) {
+    const { result } = await cdp.send('Runtime.evaluate', { expression, objectGroup: 'soak' });
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId! });
+    for (const l of listeners) out[`${expression}.${l.type}`] = (out[`${expression}.${l.type}`] ?? 0) + 1;
+  }
+  await cdp.send('Runtime.releaseObjectGroup', { objectGroup: 'soak' });
+  return out;
+}
+
 async function atRest(page: Page, cdp: CDPSession): Promise<Record<string, unknown>> {
   await page.evaluate('window.__TTE__.settled()');
   // The result montage and its timers end; then count what stays.
@@ -218,6 +230,7 @@ async function atRest(page: Page, cdp: CDPSession): Promise<Record<string, unkno
     documents: m('Documents'),
     ...inPage,
     alive: await countAll(cdp),
+    global: await globalListeners(cdp),
   };
 }
 
@@ -283,7 +296,7 @@ test('twenty fights in one page: what stays behind', async ({ page }) => {
   const races = await page.getByLabel('Your race').evaluate<string[]>((el: unknown) => [...(el as { options: Iterable<{ value: string }> }).options].map((o) => o.value).filter((v) => v !== ''));
   const other = races.filter((r) => r !== A.player && r !== A.enemy);
   const pickOf = (i: number, stage: string, size = '1'): Pick => ({ player: other[i % other.length]!, enemy: other[(i + 1) % other.length]!, stage, size });
-  const changes: Record<number, Pick> = { 6: pickOf(0, 'water'), 9: pickOf(2, 'air'), 11: pickOf(4, 'earth', '2'), 14: pickOf(7, 'water', '3'), 16: A };
+  const changes: Record<number, Pick> = { 6: pickOf(0, 'water'), 9: pickOf(2, 'air'), 11: pickOf(4, 'earth', '2'), 14: pickOf(7, 'water', '2'), 16: A };
   const throughMenu = new Set([8, 13, 18]);
   const rows: Row[] = [];
   let pick = A;
