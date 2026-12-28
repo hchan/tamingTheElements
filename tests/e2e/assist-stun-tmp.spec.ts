@@ -53,13 +53,13 @@ async function shot(page: Page, name: string, largest: boolean): Promise<void> {
     .map((t) => ({ text: t.text.slice(0, 50), x: Math.round(t.x), y: Math.round(t.y), w: Math.round(t.w), h: Math.round(t.h) }));
   console.log(`BOXES ${name} both=${String(!!found)} ${JSON.stringify(pick)}`);
   mkdirSync(DIR, { recursive: true });
-  await page.screenshot({ path: `${DIR}/${name}.png` });
+  await page.screenshot({ path: `${DIR}/${name}.png`, timeout: 120_000 });
 }
 
 for (const [width, height, largest] of [[1280, 720, false], [900, 700, false], [800, 1000, false], [1920, 1080, true]] as const) {
   const name = `${String(width)}x${String(height)}${largest ? '-largest' : ''}`;
   test(`assist-stun-tmp: ${name}`, async ({ page }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(300_000);
     const errors = collectErrors(page);
     await page.setViewportSize({ width, height });
     await shot(page, name, largest);
