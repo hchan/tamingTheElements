@@ -92,6 +92,8 @@ priority: medium
 - `tests/repo/tools-sim-ability-usage-audit-1218x.test.ts`
 - `tests/repo/tools-sim-fun-report-audit-1218x.test.ts`
 - `tests/repo/tools-sim-timing-probe-audit-1218x.test.ts`
+- `docs/design/archon-magic.md`
+- `tests/repo/presentation-coverage.test.ts`
 
 ## Outcome
 
