@@ -41,8 +41,12 @@ export interface TrainingPage {
 /** Returns the function that mounts each launch into `host`, replacing the previous match. */
 export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
 
-/** A lazy chunk failed to load: say so instead of leaving the page without a fight (as Practice does). */
+/**
+ * A lazy chunk failed to load, or Phaser refused to start: say so instead of leaving the page without a fight (as Practice
+ * does). The alert also gives a pad its menu keys back (ui/pad-nav).
+ */
 function failStart(node: HTMLElement, err: unknown): void {
+  console.error('training could not start', err);
   showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
 }
 
@@ -56,11 +60,13 @@ const phaserRunner: TrainingRunner = (host) => {
       void retryLoad(() => import('../boot/phaser-config')).then(({ createGame }) => {
         if (epoch !== mine) return;
         destroyGame(game, node);
+        game = undefined; // should the next one not start, stop() must not wait on this one a second time
         node = el('div');
         node.id = 'game';
+        host.querySelector('[role="alert"]')?.remove();
         host.append(node);
         game = createGame(node, launch);
-      }, (err: unknown) => {
+      }).catch((err: unknown) => {
         // Only while this run is still current (stop() bumps the epoch on dispose).
         if (epoch === mine) failStart(host, err);
       });
