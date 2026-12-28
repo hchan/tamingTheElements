@@ -143,7 +143,7 @@ describe('what the HUD says about Tag and ASSIST in whole fights', () => {
   beforeAll(() => {
     fight(['wispera', 'treenoc'], ['fiara'], 7919);
     fight(['curomo', 'echo', 'wispera'], ['pax', 'sindarosa', 'treenoc'], 15838);
-  }, 60_000);
+  });
 
   it('met every case it is meant to check', () => {
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(0);
