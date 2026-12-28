@@ -105,6 +105,7 @@ fall back to a longer cooldown after a break before dropping it.
 - `src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts`
 - `src/game/scenes/every-move-draws.dom.test.ts`
 - `src/game/scenes/run-refusal.dom.test.ts`
+- `tests/repo/arch-arcade-numbers-doc.test.ts`
 
 ## Rules as built (both on by default)
 
