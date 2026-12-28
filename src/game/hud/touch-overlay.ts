@@ -75,3 +75,23 @@ export function syncTouchOverlays(items: readonly OverlayItem[], canvas: { getBo
     if (!placed.has(el) && el.style.visibility !== 'hidden') el.style.visibility = 'hidden';
   });
 }
+
+/**
+ * Tells the DOM how far the bar reaches up from the picture's foot, in CSS px, as a variable on the canvas' parent (`#game`): `--bar-lift`
+ * to the group titles, `--mirror-lift` to Player 2's readout. The boxes grow and wrap in a small picture (`slotSide`), which CSS cannot
+ * work out, and the first-fight card (10-help-first-run.css) sits above them. `slots` are logical screen px; `titles` is the strip above them.
+ */
+export function publishBarLift(
+  name: '--bar-lift' | '--mirror-lift',
+  slots: readonly { readonly y: number }[],
+  titles: number,
+  canvas: { getBoundingClientRect(): { width: number; height: number }; parentElement?: { style: CSSStyleDeclaration } | null },
+): void {
+  const style = canvas.parentElement?.style;
+  if (!style || slots.length === 0) return;
+  const rect = canvas.getBoundingClientRect();
+  if (!(rect.width > 0 && rect.height > 0)) return;
+  const k = Math.min(rect.width / LOGICAL_WIDTH, rect.height / LOGICAL_HEIGHT);
+  const v = px((LOGICAL_HEIGHT - Math.min(...slots.map((s) => s.y)) + titles) * k);
+  if (style.getPropertyValue(name) !== v) style.setProperty(name, v);
+}

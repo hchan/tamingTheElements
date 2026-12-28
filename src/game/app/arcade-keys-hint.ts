@@ -20,8 +20,8 @@ export function dropKeysHint(): void {
 }
 
 /**
- * Both players' controls as words (keys, or pad buttons for a player on a gamepad), along the left of a local two-player battle, above both action bars and the first-fight card (a
- * percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`, and goes at once when a
+ * Both players' controls as words (keys, or pad buttons for a player on a gamepad), along the left of a local two-player battle, above both action bars and the first-fight card (40% up
+ * the 16:9 picture, measured with #game's container units, keeps it clear at any size). Fades out after `KEYS_HINT_MS`, and goes at once when a
  * round ends (the result card sits where it does). `team` is the heroes
  * a side: a Tag key is listed only where there is a partner for it (Tag from 2, Tag 2 from 3).
  */
@@ -44,7 +44,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   window.addEventListener(SEAT_DEVICE_EVENT, follow);
   p.id = ARCADE_KEYS_HINT_ID;
   p.style.cssText =
-    'position:absolute;left:4px;bottom:40%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
+    'position:absolute;left:4px;bottom:calc((100cqh - min(100cqh,56.25cqw)) / 2 + min(100cqh,56.25cqw) * 0.4);max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
   // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
   // run out and fades `fadeMs` later. The event name comes from the platform leaf module, which keeps first-run-hint out of this chunk.
   p.style.visibility = 'hidden';

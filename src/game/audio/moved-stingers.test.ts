@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ROLLBACK_WINDOW, SimEventKind } from '@core/index';
+import { LUMINANCE_PHASE_TICKS, ROLLBACK_WINDOW, SimEventKind } from '@core/index';
 import { arcadeAudioState } from './arcade-audio';
-import { MOVED_TICKS, MovedStingers } from './arcade-cues';
+import { MOVED_TICKS, MovedStingers, OPENING_PHASE_TICKS } from './arcade-cues';
 import { ev, setup } from './arcade-audio-testkit';
 
 /** Online, a rollback correction can move a once-a-round event to another tick: a new event id, but the same moment. */
@@ -27,6 +27,22 @@ describe('once-a-round stingers moved by a rollback', () => {
     expect(at(303), 'moved later').toBe(1);
     expect(at(303 - ROLLBACK_WINDOW), 'moved earlier').toBe(1);
     expect(at(600), 'the next one').toBe(2);
+    s.dispose();
+  });
+
+  it('sounds each change of the day phase once, not the phase the match opens in', () => {
+    expect(OPENING_PHASE_TICKS).toBe(LUMINANCE_PHASE_TICKS);
+    const s = setup();
+    const at = (tick: number, phase: number): number => {
+      s.ctx.currentTime += 1;
+      s.audio.consume([ev(SimEventKind.luminancePhase, { phase }, tick)]);
+      return arcadeAudioState(s.audio).played;
+    };
+    expect(at(60, 3), 'the opening phase').toBe(0);
+    expect(at(900, 4), 'the first change').toBe(1);
+    expect(at(900, 4), 'the same tick again').toBe(1);
+    expect(at(980, 4), 'moved past the rollback window by hit-stop').toBe(1);
+    expect(at(1700, 5), 'the next change').toBe(2);
     s.dispose();
   });
 

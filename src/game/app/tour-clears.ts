@@ -32,8 +32,9 @@ function writeNote(marks: Marks, from: number | null): void {
 function readNote(marks: Marks): { readonly from: number | null } | undefined {
   const noted = readStoredJson(marks, PENDING_KEY);
   if (!isRecord(noted)) return undefined;
+  // Only a note as written counts: a damaged one must not add a clear.
   const from = noted['from'];
-  return { from: typeof from === 'number' ? from : null };
+  return from === null || typeof from === 'number' ? { from } : undefined;
 }
 
 function dropNote(marks: Marks): void {

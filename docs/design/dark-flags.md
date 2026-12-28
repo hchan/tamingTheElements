@@ -33,15 +33,13 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | --- | --- | --- | --- | --- | --- |
 | `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | 2v2 failed at 650 pm (2026-12-27); team limit now 900 pm, not re-measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
 
-## Terrain and light
+## Terrain
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
 | `TERRAIN_SLOW_ENABLED` | `src/core/sim/arcade-numbers.ts` | [archon-terrain-rules](../../ideas/done/archon-terrain-rules.md) | NO-GO (2v2 ouroth +9.8 pp; 1v1 treenoc 39.9 %) | [dark-flags-light-terrain-measure](../../ideas/done/dark-flags-light-terrain-measure.md) | Retune `TERRAIN_SLOW_PM`, re-measure, then flip, SIM bump, goldens |
 | `TERRAIN_WATER_SLOW_ENABLED` | `src/core/sim/arcade-numbers.ts` | [archon-terrain-rules](../../ideas/done/archon-terrain-rules.md) | Not measured on its own (the combined slow is NO-GO) | [terrain-slow-patches-dark](../../ideas/done/terrain-slow-patches-dark.md) | Measure the water half alone, then flip, SIM bump, goldens |
 | `TERRAIN_AIR_SLOW_ENABLED` | `src/core/sim/arcade-numbers.ts` | [archon-terrain-rules](../../ideas/done/archon-terrain-rules.md) | Not measured on its own (the combined slow is NO-GO) | [terrain-slow-patches-dark](../../ideas/done/terrain-slow-patches-dark.md) | Measure the air half alone, then flip, SIM bump, goldens |
-| `LIGHT_CYCLE_ENABLED` | `src/core/sim/systems/arcade/light-cycle.ts` | [archon-light-dark-cycle](../../ideas/brainstorm/archon-light-dark-cycle.md) | NO-GO (1v1 pax and treenoc under 40 %; 2v2 seven heroes past 5 pp) | [dark-flags-light-terrain-measure](../../ideas/done/dark-flags-light-terrain-measure.md) | Retune the day and night damage swing, re-measure, then flip, SIM bump, goldens |
-| `LUMINANCE_SIM_ON` | `src/core/sim/systems/arcade/luminance.ts` | [archon-luminance-sim-slot](../../ideas/brainstorm/archon-luminance-sim-slot.md) | Not measured | [archon-luminance-dark-phase-1223](../../ideas/done/archon-luminance-dark-phase-1223.md) | ArcadeW slot, measure, then flip, SIM bump, goldens |
 
 ## Stun and Snag streak levers (all parked)
 

@@ -95,7 +95,8 @@ describe('combo counter', () => {
     for (let t = 0; t < 80; t++) {
       const g = now(s);
       const frozen = isFrozen(s);
-      const evs = step(world, [0, 0]);
+      // The day-phase event is not part of a combo's end.
+      const evs = step(world, [0, 0]).filter((e) => e.kind !== SimEventKind.luminancePhase);
       if (evs.length > 0) at.push([g, evs]);
       if (frozen) expect(evs).toEqual([]);
     }
@@ -114,8 +115,9 @@ describe('combo counter', () => {
     for (let i = 1; i <= JUGGLE_LIMIT + 2; i++) hit(world, sink);
     const later: SimEvent[] = [];
     for (let t = 0; t < 60; t++) later.push(...step(world, [0, 0]));
-    expect(later.map((e) => e.kind)).toEqual([SimEventKind.comboEnded]);
-    expect(later[0]).toMatchObject({ team: 0, hits: JUGGLE_LIMIT + 2 });
+    const combo = later.filter((e) => e.kind !== SimEventKind.luminancePhase);
+    expect(combo.map((e) => e.kind)).toEqual([SimEventKind.comboEnded]);
+    expect(combo[0]).toMatchObject({ team: 0, hits: JUGGLE_LIMIT + 2 });
   });
 });
 

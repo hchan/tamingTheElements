@@ -21,7 +21,7 @@ import { foldRuns, readRuns, runsPath } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
 import { tierOf } from './nightly-status';
 import { aheadFinding } from './slo-ahead';
-import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
+import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type DeployFacts, type DeployRun, type Finding, type SloFacts, type SloTable } from './slo-logic';
 
 export const STATUS_FILE = 'slo-status.json';
 export const ACKS_FILE = 'slo-acks.json';
@@ -69,6 +69,50 @@ export function launchdReds(repo: string): string[] | undefined {
 
 export const parseLaunchdReds = (out: string): string[] =>
   out.split('\n').flatMap((l) => { const m = /^RED nightly-install: (\S+ (?:not loaded|stale))$/.exec(l.trim()); return m?.[1] ? [m[1]] : []; });
+
+/** Short: slo:check runs every 10 minutes and must not hang on the network. */
+const GH_TIMEOUT_MS = 15_000;
+export type Exec = (cmd: string, args: readonly string[], cwd: string, env: NodeJS.ProcessEnv, timeoutMs: number) => { status: number | null; stdout: string; error?: Error | undefined };
+const spawnExec: Exec = (cmd, args, cwd, env, timeoutMs) => spawnSync(cmd, [...args], { cwd, env, encoding: 'utf8', timeout: timeoutMs });
+
+/** Runs of `sha` from `gh run list --json`; undefined when the output is not the expected list. */
+function parseDeployRuns(text: string, sha: string): DeployRun[] | undefined {
+  let rows: unknown;
+  try { rows = JSON.parse(text); } catch { return undefined; }
+  if (!Array.isArray(rows)) return undefined;
+  const out: DeployRun[] = [];
+  for (const r of rows as (Record<string, unknown> | null)[]) {
+    const { databaseId: id, headSha, status, conclusion, createdAt, startedAt } = r ?? {};
+    const createdMs = Date.parse(String(createdAt));
+    if (typeof id !== 'number' || typeof status !== 'string' || typeof conclusion !== 'string' || !Number.isFinite(createdMs)) return undefined;
+    const startedMs = Date.parse(String(startedAt));
+    if (headSha === sha) out.push({ id, status, conclusion, createdMs, startedMs: Number.isFinite(startedMs) ? startedMs : createdMs });
+  }
+  return out;
+}
+
+/** When the origin/main reflog says it got `sha` (a push writes the entry); undefined when unreadable. */
+function pushTimeMs(repo: string, sha: string): number | undefined {
+  try {
+    const [at, selector] = git(repo, ['log', '-g', '-n', '1', '--date=unix', '--format=%H %gd', 'refs/remotes/origin/main', '--']).split(' ');
+    const sec = /@\{(\d+)\}$/.exec(selector ?? '')?.[1];
+    return at === sha && sec ? Number(sec) * 1000 : undefined;
+  } catch { return undefined; }
+}
+
+/** The ci.yml runs on main for the commit on origin/main. Read-only: it lists runs and nothing else. GITHUB_TOKEN is stripped (a stale one breaks gh). */
+export function deployFacts(repo: string, exec: Exec = spawnExec): DeployFacts {
+  let sha: string;
+  try { sha = git(repo, ['rev-parse', '--verify', 'refs/remotes/origin/main']); } catch { return { unknown: 'origin/main cannot be read' }; }
+  const { GITHUB_TOKEN: _stale, ...env } = process.env;
+  const r = exec('gh', ['run', 'list', '--workflow', 'ci.yml', '--branch', 'main', '--commit', sha, '--limit', '20', '--json', 'databaseId,headSha,status,conclusion,createdAt,startedAt'], repo, env, GH_TIMEOUT_MS);
+  if (r.error || r.status !== 0) {
+    const code = (r.error as NodeJS.ErrnoException | undefined)?.code;
+    return { unknown: `gh run list ${code === 'ETIMEDOUT' ? 'timed out' : code === 'ENOENT' ? 'not found' : `failed, exit ${String(r.status)}`}` };
+  }
+  const runs = parseDeployRuns(r.stdout, sha);
+  return runs ? { sha, runs, pushedMs: pushTimeMs(repo, sha) } : { unknown: 'gh run list output not understood' };
+}
 
 export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR, 'slo.json'), 'utf8')) as SloTable;
 
@@ -127,7 +171,7 @@ function startedOk(startedAt: unknown, file: string, bad: string[]): boolean {
   return false;
 }
 
-function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number): SloFacts {
+function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number, deploy: (repo: string) => DeployFacts): SloFacts {
   checkJsonl(runsPath(dir), bad);
   checkJsonl(ledgerPath(common), bad);
   const histPath = join(dir, 'nightly-history.jsonl');
@@ -161,18 +205,19 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     mergeLockHeldMs: held,
     lanes: laneFacts(dir, bad),
     detect: { lastRunMs: detectLastRunMs(dir, bad), maxAgeMs: ASLEEP_GAP_MS },
+    deploy: deploy(repo),
   };
 }
 
-/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock; so is `launchd` (the unloaded/stale job reader). */
-function run(argv: readonly string[], repo: string, now: Date, osMinutes: number, launchd: (repo: string) => string[] | undefined): number {
+/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock; so are `launchd` (the unloaded/stale job reader) and `deploy` (the gh reader). */
+function run(argv: readonly string[], repo: string, now: Date, osMinutes: number, launchd: (repo: string) => string[] | undefined, deploy: (repo: string) => DeployFacts): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
   const bad: string[] = [];
   const acks = readJsonChecked<Record<string, Ack>>(join(dir, ACKS_FILE), bad) ?? {};
   const table = loadTable();
   const drill = argv.includes('--drill');
-  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes), table);
+  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes, deploy), table);
   for (const file of bad) console.error(file === MISSING_HISTORY ? `slo:check: ${file} (nightly never recorded)` : `slo:check: unreadable input ${file}`);
   for (const file of bad) {
     const missing = file === MISSING_HISTORY;
@@ -200,7 +245,7 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
     if (stage?.startsWith('--') || note?.startsWith('--')) { console.error('usage: slo:check --ack <stage> "<what you did>" (a flag is not a stage or note)'); return 2; }
     if (!stage || !note) { console.error('usage: slo:check --ack <stage> "<what you did>"'); return 2; }
     if (!f) { console.error(`slo:check: no stage "${stage}"`); return 2; }
-    acks[stage] = { missed: f.missed, note, at: now.toISOString(), ...(stage === 'ahead' && originSha ? { origin: originSha } : {}) };
+    acks[stage] = { missed: f.missed, note, at: now.toISOString(), ...((stage === 'ahead' || stage === 'deploy') && originSha ? { origin: originSha } : {}) };
     writeAtomic(join(dir, ACKS_FILE), `${JSON.stringify(acks, null, 2)}\n`);
   }
   const findings = applyAcks(raw, acks, originSha);
@@ -212,8 +257,8 @@ function run(argv: readonly string[], repo: string, now: Date, osMinutes: number
 }
 
 /** Runs the check and prints `slo-check exit N` as the LAST stdout line (a pipe through tail hides the code in zsh); `--json` stays pure JSON. */
-export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds): number {
-  const code = run(argv, repo, now, osMinutes, launchd);
+export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds, deploy: (repo: string) => DeployFacts = deployFacts): number {
+  const code = run(argv, repo, now, osMinutes, launchd, deploy);
   if (!argv.includes('--json')) console.log(`slo-check exit ${String(code)}`);
   return code;
 }

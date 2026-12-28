@@ -1,9 +1,10 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
-import { arcadePlayfield } from '@core/index';
+import { RoundPhase, arcadePlayfield, type RenderView } from '@core/index';
 import { JOIN_IN_TOP_PCT } from '../app/join-in-screen';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
-import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
+import { CHIP_RECTS_KEY, HUD_AVOID_KEY, type HudRect } from '../hud/arcade-hud';
+import { mountLuminanceChip } from '../hud/luminance-chip-view';
 import { mainBar, sideOffset } from '../hud/bars';
 import { orbRect } from '../hud/magic-orbs-view';
 import { CHIP_FONT, CHIP_GAP, CHIP_W } from '../hud/status-icons';
@@ -74,6 +75,20 @@ function hudRects(): Record<string, HudRect> {
   return out;
 }
 
+/** The box the day-phase chip publishes, drawn during a fight with a label `w` px wide. */
+function dayChip(w: number): HudRect {
+  const store = new Map<string, unknown>();
+  const hud = { registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => void store.set(k, v) } } as unknown as Phaser.Scene;
+  let draw = (): void => undefined;
+  const events = { on: (_n: string, f: () => void) => { draw = f; return events; }, once: () => events, off: () => events };
+  const view = { arcade: () => ({ gameTick: 100, phase: RoundPhase.fight }) } as unknown as RenderView;
+  mountLuminanceChip({ events } as unknown as Phaser.Scene, hud, view, 1, true, () => ({ width: w, height: 28, setText: () => undefined, setVisible: () => undefined, destroy: () => undefined }));
+  draw();
+  const box = (store.get(HUD_AVOID_KEY) as HudRect[][]).flat()[0];
+  if (!box) throw new Error('the chip published no box');
+  return { ...box };
+}
+
 /** Label widths (px at the badge's font): DAY, NIGHT and the widest sky word, "SKY SANDSTORM". */
 const LABELS = [['day', 40], ['night', 60], ['rain', 175]] as const;
 
@@ -84,6 +99,10 @@ describe('sky badge place', () => {
     expect(box.x + box.w / 2).toBe(TIMER_X);
     expect(box.y + box.h).toBeLessThanOrEqual(arcadePlayfield().y);
     expect(Object.entries(hudRects()).filter(([, r]) => overlaps(box, r)).map(([name]) => name)).toEqual([]);
+  });
+
+  it.each(LABELS)('%s is not covered by the day-phase chip', (sky, w) => {
+    expect(overlaps(dayChip(300), badge(sky, w))).toBe(false);
   });
 
   it('does not move when status chips stack up', () => {

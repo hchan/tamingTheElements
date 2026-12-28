@@ -25,7 +25,6 @@ import { elementalDamagePm } from './elemental-buff';
 import { breakRootOnHit } from './snag';
 import { applyStun, chargeTick, forcedHitStun, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
-import { lightCycleDamage } from './light-cycle';
 import { LUMINANCE_SIM_ON, luminanceDamage } from './luminance';
 import { weatherDamage } from './weather';
 
@@ -87,11 +86,13 @@ export function isTrapDef(defIdx: number): boolean {
 
 /**
  * The health an Arcade hit of ability `defIdx` would remove (before the victim's HP clamp): chart, weather, light cycle,
- * terrain cap, race pm (a trap takes it on its base, floored at TRAP_HIT_FLOOR), elemental buffs, iced bonus
- * `ccBonusPm`, combo scale `scalePm`, Giant and Stone skin. Reads state only.
+ * day phase (`luminance`, the flag unless a caller says otherwise), terrain cap, race pm (a trap takes it on its base,
+ * floored at TRAP_HIT_FLOOR), elemental buffs, iced bonus `ccBonusPm`, combo scale `scalePm`, Giant and Stone skin.
+ * Reads state only.
  */
 export function arcadeHitAmount(
   s: SimState, attacker: number, victim: number, base: number, defIdx: number, sup: boolean, ccBonusPm: number, scalePm: number,
+  luminance: boolean = LUMINANCE_SIM_ON,
 ): number {
   const attDef = CHARACTERS[s.defId[attacker] ?? 0];
   const attEl = attDef?.element ?? 'void';
@@ -104,11 +105,8 @@ export function arcadeHitAmount(
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);
-  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
-  charted = lightCycleDamage(charted, now(s), attEl);
-  // Luminance (dark flag, archon-luminance-sim-slot): never entered while the flag is false.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a dark flag is a literal false until it is flipped
-  if (LUMINANCE_SIM_ON) charted = luminanceDamage(s, charted, attEl, computeDamage({ ...input, attEl: 'void', defEl: 'void' }), true);
+  // Luminance (archon-luminance-sim-slot), before the terrain cap: skipped while `luminance` is false.
+  if (luminance) charted = luminanceDamage(s, charted, attEl, computeDamage({ ...input, attEl: 'void', defEl: 'void' }), true);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.
   const tpm = terrainDamagePm(s, attacker);
   if (tpm !== 1000) charted = capDamage(charted, tpm, computeDamage({ ...input, attEl: 'void', defEl: 'void' }));
