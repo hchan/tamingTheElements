@@ -1,4 +1,4 @@
-import { ASSIST_ENABLED, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, METER_BARS, MagicSpell, TICK_MS } from '@core/menu-index';
+import { ASSIST_ENABLED, DEFAULT_SIM_FLAGS, MAGIC_ENABLED, MAGIC_ORB, MAGIC_SPELLS, METER_BARS, MagicSpell, TICK_MS, type SimFlags } from '@core/menu-index';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
 /** The short "how to fight" lessons, the numbered action bar and the hero picker steps, as words (Help page). */
@@ -12,6 +12,13 @@ interface HelpLesson {
 const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** What Cleanse ends (arcade/cleanse.ts), shared by both forms of its lesson. */
 const CLEANSE_ENDS = 'Ends roots, slows, burn, venom, bleed, shock.';
+/** The Run lesson while flag experimentalRunBoost is on (sim: systems/arcade/run-move.ts). */
+const RUN_BOOST_TEXT = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. Press a direction to stop.';
+/** Added after Run while flag experimentalRunStunBreak is on (sim: systems/arcade/run.ts). */
+const BREAK_FREE: HelpLesson = { title: 'Break free', text: 'Stunned? Press Run, if it is ready, to break free. Not after a Super or while rooted.' };
+
+/** The Run change's two switches: each controls only its own words. */
+type RunFlags = Pick<SimFlags, 'experimentalRunBoost' | 'experimentalRunStunBreak'>;
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
@@ -36,10 +43,16 @@ export const LESSONS: readonly HelpLesson[] = [
 
 /**
  * `LESSONS` as Help shows them: with magic on, Cleanse says its orb cost and lock from the spell's data; with G bound to an
- * action (`gFree` false) the Assist lesson names only the stick, since G then does not call the partner.
+ * action (`gFree` false) the Assist lesson names only the stick, since G then does not call the partner. The Run words follow
+ * the sim's default flags (`run`), so they appear when the Run change is switched on there.
  */
-export function lessons(magicOn: boolean = MAGIC_ENABLED, gFree = true): readonly HelpLesson[] {
-  const list = gFree ? LESSONS : LESSONS.map((l) => (l.title === 'Assist' ? { ...l, text: l.text.replace('G or a right stick flick', 'a right stick flick (gamepad)') } : l));
+export function lessons(magicOn: boolean = MAGIC_ENABLED, gFree = true, run: RunFlags = DEFAULT_SIM_FLAGS): readonly HelpLesson[] {
+  const base = gFree ? LESSONS : LESSONS.map((l) => (l.title === 'Assist' ? { ...l, text: l.text.replace('G or a right stick flick', 'a right stick flick (gamepad)') } : l));
+  const list = base.flatMap((l) => {
+    if (l.title !== 'Run') return [l];
+    const lesson = run.experimentalRunBoost ? { ...l, text: RUN_BOOST_TEXT } : l;
+    return run.experimentalRunStunBreak ? [lesson, BREAK_FREE] : [lesson];
+  });
   if (!magicOn) return list;
   const { cost, lockTicks } = MAGIC_SPELLS[MagicSpell.Cleanse];
   const orbs = cost / MAGIC_ORB;
