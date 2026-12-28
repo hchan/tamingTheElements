@@ -97,6 +97,8 @@ export interface PauseDialogOptions {
   readonly onRestart?: () => void;
   /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
   readonly onConcede?: () => void;
+  /** Two players at one screen: whose loss Give up is. Either of them can reach the button, so it names that player. */
+  readonly concedeBy?: string;
   /** Where the dialog is mounted; defaults to `document.body`. */
   readonly host?: HTMLElement;
 }
@@ -120,22 +122,24 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
-const GIVE_UP_LABEL = 'Give up';
-const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
-
-const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
+const giveUpWords = (by?: string): { label: string; confirm: string; said: string } =>
+  by
+    ? { label: `${by} gives up`, confirm: `Really? ${by} loses`, said: `Press again to confirm. ${by} loses.` }
+    : { label: 'Give up', confirm: 'Really give up?', said: 'Press Give up again to confirm.' };
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
-function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
-  const b = menuButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL);
+function giveUpButton(onConcede: () => void, status: HTMLElement, by?: string): HTMLButtonElement {
+  const words = giveUpWords(by);
+  const b = menuButton(PAUSE_GIVE_UP_ID, words.label);
+  b.dataset.label = words.label;
   b.addEventListener('click', () => {
     if (b.dataset.armed === '1') {
       onConcede();
       return;
     }
     b.dataset.armed = '1';
-    b.textContent = GIVE_UP_CONFIRM_LABEL;
-    status.textContent = GIVE_UP_CONFIRM_ANNOUNCEMENT;
+    b.textContent = words.confirm;
+    status.textContent = words.said;
   });
   return b;
 }
@@ -144,7 +148,7 @@ function disarmGiveUp(box: HTMLElement): void {
   const b = box.querySelector<HTMLButtonElement>('#pauseGiveUp');
   if (!b) return;
   delete b.dataset.armed;
-  b.textContent = GIVE_UP_LABEL;
+  b.textContent = b.dataset.label ?? '';
   const status = box.querySelector<HTMLElement>('#pauseStatus');
   if (status) status.textContent = '';
 }
@@ -183,7 +187,7 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
     status.className = 'srOnly';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
-    box.append(giveUpButton(opts.onConcede, status), status);
+    box.append(giveUpButton(opts.onConcede, status, opts.concedeBy), status);
   }
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
