@@ -62,6 +62,12 @@ const MEASURE_RING = `(() => {
     const q = o.getBoundingClientRect(), m = Math.max(0, reach(o));
     if (Math.min(ring.right, q.right + m) - Math.max(ring.left, q.left - m) > 0.5 && Math.min(ring.bottom, q.bottom + m) - Math.max(ring.top, q.top - m) > 0.5) hidden.push('covered by ' + (o.dataset.hero || o.className));
   }
+  // A heading or bar over the ring: the middle of each side of it may hit only the grid, its tiles or the boxes around them.
+  const mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2, k = n - 1;
+  for (const [x, y] of [[r.left - k, my], [r.right + k, my], [mx, r.top - k], [mx, r.bottom + k]]) {
+    const e = document.elementFromPoint(x, y);
+    if (e && !e.contains(t) && !t.parentElement.contains(e)) hidden.push('under ' + e.className);
+  }
   return { hero: t.dataset.hero || '', visible: t.matches('.heroTile:focus-visible'), reach: n, hidden };
 })()`;
 
