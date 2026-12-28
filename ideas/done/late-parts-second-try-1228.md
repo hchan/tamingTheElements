@@ -22,6 +22,7 @@ A brief network failure while a part of the game loads late must not leave a dea
 
 ## Files
 
+- `tests/repo/every-picture-and-sound-exists.test.ts`
 - `src/ui/dom.ts`
 - `src/ui/screens/menu-showcase.ts`
 - `src/ui/screens/key-bindings.ts`
