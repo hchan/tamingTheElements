@@ -1,4 +1,5 @@
 /** Pure key-binding model: defaults, validation, conflict detection and (de)serialisation. No DOM, no Phaser. */
+import { layoutLabel } from './key-layout';
 
 /** Gameplay actions a key can be bound to. */
 export const GAME_ACTIONS = [
@@ -106,6 +107,8 @@ export const RESERVED_CODES: ReadonlySet<string> = new Set([
   'ContextMenu',
   // Fullscreen toggle (presentation.ts) is hard-wired to F.
   'KeyF',
+  // The browser's own keys (help, find, reload, address bar, fullscreen, dev tools): the fight does not block them.
+  ...Array.from({ length: 12 }, (_, i) => `F${String(i + 1)}`),
 ]);
 
 const CODE_SHAPE = /^[A-Za-z0-9]{1,24}$/;
@@ -114,8 +117,13 @@ export function isBindableCode(code: string): boolean {
   return CODE_SHAPE.test(code) && !RESERVED_CODES.has(code);
 }
 
-/** Human label for a `KeyboardEvent.code`: `KeyW` -> `W`, `Digit1` -> `1`, `ArrowUp` -> `Up`. */
+/**
+ * Human label for a `KeyboardEvent.code`: `KeyW` -> `W`, `Digit1` -> `1`, `ArrowUp` -> `Up`. A letter or punctuation key is named
+ * by what the player's keyboard layout prints on it, when known (AZERTY `KeyQ` -> `A`), else by the US name.
+ */
 export function codeLabel(code: string): string {
+  const printed = layoutLabel(code);
+  if (printed !== undefined) return printed;
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   if (code.startsWith('Arrow')) return code.slice(5);

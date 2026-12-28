@@ -168,8 +168,10 @@ focus (another window or tab), and stays paused on return; online fights never p
 ## Key bindings and gamepad
 
 The Key Bindings screen lists every action with a key and an alternate key. Choose one, press the new key: Escape
-cancels, Backspace clears an alternate, reserved keys (Escape, Tab, modifiers, Caps Lock, Context Menu and F, which toggles fullscreen; `RESERVED_CODES`) are refused, and a key already used by
-another action is reported with a **Move** button instead of being taken silently. **Reset to defaults** restores
+cancels, Backspace clears an alternate, reserved keys (Escape, Tab, modifiers, Caps Lock, Context Menu, F1 to F12, which belong to the browser, and F, which toggles fullscreen; `RESERVED_CODES`) are refused, and a key already used by
+another action is reported with a **Move** button instead of being taken silently. Keys are bound by position
+(`KeyboardEvent.code`) and named by what the player's layout prints on them (`key-layout.ts`; a layout the browser
+cannot report is learnt from key presses). **Reset to defaults** restores
 everything. Bindings live in the save as `keyBindings` (all actions, written only when they differ from the defaults) and
 are sanitised on read (`parseBindings`). Pure model: `src/game/platform/input/bindings.ts`; `KeyboardAgent` reads it when
 a battle starts.
