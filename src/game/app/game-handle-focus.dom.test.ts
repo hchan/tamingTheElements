@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { focusHeading } from '../../ui/keyboard';
+import { focusHeading } from '@ui/keyboard';
 import { destroyGame } from './game-handle';
 
 /** Leaving the story (B, then Help): the old screen stays in the page until Phaser has destroyed, a frame later. */
