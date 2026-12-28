@@ -99,10 +99,9 @@ describe('Online: a fight that stands still', () => {
     expect([a.text, b.text]).toEqual(['', '']); // a short hitch says nothing
     await w.run(1300);
     expect([a.text, b.text]).toEqual([FREEZE_TEXT, FREEZE_TEXT]);
-    expect(panelOpen()).toEqual([true, true]); // the line is in the match menu's panel, which opens to show it
+    expect(panelOpen()).toEqual([false, false]); // the line shows by itself: a menu that opened with it turned the player's own press around
     await w.run(2000);
     expect([a.text, b.text]).toEqual(['', '']);
-    expect(panelOpen()).toEqual([false, false]); // and no longer covers the arena once the fight moves
     expect([a.said, b.said].flat()).not.toContain(CONNECTION_LOST_TEXT);
     w.dispose();
   });
