@@ -135,12 +135,13 @@ describe('the "break free" cue against the sim', () => {
 
   it('with the stun break off neither the tile nor the line offers it, and the sim refuses every stunned press', () => {
     let stunnedTicks = 0;
+    const matchTicks = 800;
     const seen = play(false, (_accepted, _world, view) => {
       stunnedTicks++;
       const out = shown(view, arcadeOf(view));
       expect(out.note).toBe(arcadeOf(view).running(0) ? 'Running' : "Can't run: stunned");
       expect(out.stun).toMatch(/actions locked$/);
-    }, 800);
+    }, matchTicks);
     expect(stunnedTicks).toBeGreaterThan(0);
     expect(seen.breaks).toBe(0);
   });
