@@ -104,9 +104,8 @@ describe('#newGame with a save to lose', () => {
     expect(m.createGame).not.toHaveBeenCalled();
   });
 
-  it('asks for a save with progress whose time stamp was damaged', async () => {
-    const saved = JSON.parse(await seedProgress()) as Record<string, unknown>;
-    storage.setItem(SAVE_KEY, JSON.stringify({ ...saved, savedAt: null }));
+  it('asks for a repaired save that lost only its time stamp, which IndexedDB hands back as 0', async () => {
+    vi.spyOn(store, 'load').mockResolvedValue({ ok: true, value: { ...freshSave(), chapter: 3, savedAt: 0 } });
     await open();
     expect(dialog()).not.toBeNull();
     expect(m.createGame).not.toHaveBeenCalled();
