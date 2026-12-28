@@ -48,6 +48,8 @@ export class ActionBarView extends ActionBarSlotArt {
   private readonly lastProgress = new Map<string, number>();
   private readonly flashStart = new Map<string, number>();
   private frame = 0;
+  /** The hero the boxes were last drawn for; -1 before the first and outside Versus rules. */
+  private hero = -1;
   /** Tooltip: the Text and what the player points at now (mouse, focus or long press). */
   private tipText: Phaser.GameObjects.Text | undefined;
   private manual: { touch: string } | { idx: number } | null = null;
@@ -157,6 +159,7 @@ export class ActionBarView extends ActionBarSlotArt {
     const raw = covered ? undefined : this.view.actionBar(this.team);
     const ar = this.view.arcade();
     if (ar) this.magicSeen = magicSeen(this.magicSeen, ar.magic);
+    this.followHero(ar?.active(this.team === 1 ? 1 : 0) ?? -1);
     const bar = raw && barForMagic(raw, this.magicSeen);
     const k = coreDisplayWidth(this.scene) / LOGICAL_W;
     const clock = cleanseClockOf(this.view);
@@ -254,6 +257,15 @@ export class ActionBarView extends ActionBarSlotArt {
       this.back.fillRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2);
       this.back.fillStyle(0x6b6254, 0.55);
       this.back.fillRect(s.x + s.size * 0.15, s.y + s.size * 0.25, s.size * 0.7, s.size * 0.6);
+    }
+  }
+
+  /** Another hero is in play: its ready boxes did not just come back. Tag and Super belong to the team and stay tracked. */
+  private followHero(hero: number): void {
+    if (hero === this.hero) return;
+    this.hero = hero;
+    for (const map of [this.lastProgress, this.flashStart]) {
+      for (const key of map.keys()) if (!key.startsWith('swap:') && !key.startsWith('super:')) map.delete(key);
     }
   }
 

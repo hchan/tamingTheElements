@@ -4,7 +4,7 @@ import { GEM_COLORS } from './gem-shapes';
 import { giantRingSpots, type GiantRingFighter } from './gem-giant-ring-view';
 
 const FIRE_STAGE = 1;
-const fighter = (team: number, flags = 0): GiantRingFighter => ({ team, flags, x: 100, y: 200, w: 40, h: 60 });
+const fighter = (team: number, flags = 0): GiantRingFighter => ({ team, element: 'fire', flags, x: 100, y: 200, w: 40, h: 60 });
 const block = (team: number, active: number, until: number): Int32Array => {
   const a = new Int32Array(GEMS_LENGTH);
   a[GEM_TEAM_BASE + team * GEM_T + GemT.active] = active;
@@ -23,6 +23,9 @@ describe('giantRingSpots', () => {
     expect(giantRingSpots(block(0, 3, 100), FIRE_STAGE, 100, [fighter(0)], false)).toEqual([]);
     expect(giantRingSpots(block(0, 3, 500), FIRE_STAGE, 100, [fighter(0, EntityFlag.benched), fighter(0, EntityFlag.dead)], false)).toEqual([]);
     expect(giantRingSpots(undefined, FIRE_STAGE, 100, [fighter(0)], false)).toEqual([]);
+  });
+  it('leaves out a partner of another element, whom the power-up does nothing for', () => {
+    expect(giantRingSpots(block(0, 3, 500), FIRE_STAGE, 100, [{ ...fighter(0), element: 'earth' }], false)).toEqual([]);
   });
   it('is steady under reduced motion and pulses otherwise', () => {
     const at = (t: number, r: boolean): { radius: number; alpha: number } | undefined => giantRingSpots(block(0, 3, 900), FIRE_STAGE, t, [fighter(0)], r)[0];

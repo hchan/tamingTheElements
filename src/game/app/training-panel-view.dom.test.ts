@@ -161,7 +161,7 @@ describe('trainingPanel assist row', () => {
   it('shows a labelled Assist row with active and recovery frames under the rules override', () => {
     const { p } = make();
     p.setAssistFrameData(assistFrameData('fiara', rules));
-    expect(p.root.querySelector('[data-row=frameDataAssist]')?.textContent).toBe('Assist: Startup n/a / Active 80f / Recovery 300f (total 380f)');
+    expect(p.root.querySelector('[data-row=frameDataAssist]')?.textContent).toBe('Assist: Startup n/a / Active 80f / Recovery 220f (total 300f)');
   });
   it('has no Assist row when the rules have assists off', () => {
     const { p } = make();

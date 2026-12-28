@@ -87,7 +87,7 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
     rings = [];
     if (block !== undefined) {
       const fighters: GiantRingFighter[] = [];
-      view.forEachCharacter((c) => fighters.push({ team: c.team, flags: c.flags, x: c.x, y: c.y, w: c.w, h: c.h }));
+      view.forEachCharacter((c) => fighters.push({ team: c.team, element: c.element, flags: c.flags, x: c.x, y: c.y, w: c.w, h: c.h }));
       rings = giantRingSpots(block, stage, view.arcade()?.gameTick ?? view.tick, fighters, reduced);
     }
     if (spots.length === 0 && bursts.length === 0 && rings.length === 0 && !g) return;

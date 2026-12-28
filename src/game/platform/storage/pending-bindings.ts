@@ -60,7 +60,8 @@ export function finishPendingBindings(
   void store
     .load()
     .then(async (r) => {
-      if (r.ok && (await store.save(withKeyRecord(r.value, keys))).ok) drop(storage, note);
+      const change = (latest: SaveV2): SaveV2 => withKeyRecord(latest, keys);
+      if (r.ok && (await store.save(change(r.value), change)).ok) drop(storage, note);
     })
     .catch(() => undefined);
   return withKeyRecord(save, keys);

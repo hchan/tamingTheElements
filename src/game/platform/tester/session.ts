@@ -244,7 +244,7 @@ export function createTesterStore(real: SaveStore, session: TesterSession, now: 
   return {
     real,
     load: () => cur().load(),
-    save: (state) => cur().save(state),
+    save: (state, rebase) => cur().save(state, rebase),
     clear: () => cur().clear(),
     exportJson: () => cur().exportJson(),
     importJson: (text) => cur().importJson(text),

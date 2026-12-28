@@ -48,7 +48,7 @@ function read(store: Store | undefined): Record<string, DailyResult> {
  * True when `a` is a better result than `b`: a win beats any defeat, a quicker win beats a slower one, and a defeat that
  * lasted longer beats a quicker one (only the outcome and the time are stored, not the damage dealt).
  */
-function better(a: DailyResult, b: DailyResult): boolean {
+export function beatsDaily(a: DailyResult, b: DailyResult): boolean {
   if (a.won !== b.won) return a.won;
   return a.won ? a.timeSec < b.timeSec : a.timeSec > b.timeSec;
 }
@@ -66,7 +66,7 @@ export function recordDailyResult(
   if (!validDate(dateUtc) || !isResult(result)) return;
   const all = read(store);
   const prev = all[dateUtc];
-  if (prev && !better(result, prev)) return;
+  if (prev && !beatsDaily(result, prev)) return;
   all[dateUtc] = { won: result.won, timeSec: result.timeSec };
   try {
     store?.setItem(KEY, JSON.stringify(all));

@@ -13,7 +13,7 @@ function sessionOnly(store: SaveStore): SaveStore {
   };
   return {
     ...store,
-    save: (state) => store.save(state).then(warn),
+    save: (state, rebase) => store.save(state, rebase).then(warn),
     importJson: (text) => store.importJson(text).then(warn),
   };
 }

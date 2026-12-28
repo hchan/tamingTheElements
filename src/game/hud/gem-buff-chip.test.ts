@@ -47,4 +47,8 @@ describe('gem chip in collectStatusChips', () => {
     expect(run(600, g)).toEqual([]);
     expect(run(0)).toEqual([]);
   });
+  it('leaves the chip off a partner of another element, whom the team power-up does nothing for', () => {
+    const chips = collectStatusChips(view(0), 0, 2, 'water', 0, false, undefined, 0, undefined, block(0, 2, 600));
+    expect(chips).toEqual([]);
+  });
 });

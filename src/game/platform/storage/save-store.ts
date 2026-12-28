@@ -22,11 +22,20 @@ export interface StorageAdapter {
   removeItem(key: string): void;
 }
 
+/**
+ * The same change made to the save as stored at the moment of writing, so another tab's write since the caller's read is
+ * kept. Synchronous: it runs inside the write transaction, which closes at the first await.
+ */
+export type Rebase = (stored: SaveV2) => SaveV2;
+
 export interface SaveStore {
   /** Reads, migrates (backing up raw v0 once) and writes back v1. No save gives a fresh empty state. */
   load(): Promise<Result<SaveV2>>;
-  /** Stamps `savedAt` from the injected clock and persists. */
-  save(state: SaveV2): Promise<Result<SaveV2>>;
+  /**
+   * Stamps `savedAt` from the injected clock and persists. With `rebase`, what is written is `rebase(stored)` when a
+   * readable save is stored and `state` otherwise; the value returned is what was written.
+   */
+  save(state: SaveV2, rebase?: Rebase): Promise<Result<SaveV2>>;
   clear(): Promise<void>;
   /** The current save as pretty JSON, for download. */
   exportJson(): Promise<Result<string>>;

@@ -1,4 +1,4 @@
-import { Cmd, EntityFlag, SimEventKind, World, flagBit, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { Cmd, EntityFlag, SimEventKind, StatusId, World, flagBit, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Announcer } from '../a11y/announcer';
 
@@ -89,6 +89,17 @@ describe('announceEvents', () => {
     };
     expect(line(flagBit('withMagic'))).toMatchObject({ text: 'Your Freeze: foe rooted.' });
     expect(line(0)).toMatchObject({ text: 'Your Tidecall: nothing to clear.' });
+  });
+
+  it('says a burn only about the hero in play, not about a partner who tagged out still burning', () => {
+    const burn = (flags: number[]): unknown[] => {
+      say.mockClear();
+      const world = { state: { world: [], team: [0, 0], defId: [], flags } } as unknown as SimWorld;
+      announceEvents(announcer, world, [asEvent({ kind: SimEventKind.otPulse, id: 1, status: StatusId.burning, heal: 0, amount: 1, source: 2 })]);
+      return say.mock.calls.map((c) => (c[0] as { text: string }).text);
+    };
+    expect(burn([0, 0])).toEqual(['You are burning.']);
+    expect(burn([0, EntityFlag.benched])).toEqual([]);
   });
 
   it('remembers the meter across ticks, so Super ready is not repeated while a bar is held', () => {

@@ -5,6 +5,7 @@ import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { ceilSecs, stunWord } from './stun-secs';
 import { gemBuffChip } from './gem-buff-chip';
+import { gemElementOfStage } from './gem-taken-view';
 import { freezeRootsOf } from './freeze-root';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
@@ -217,7 +218,8 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   if (elem && elem.activeUntil > clock) {
     raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: 1 });
   }
-  const gem = gemBuffChip(gems, team, ar?.stage ?? 0, clock);
+  // The power-up is the team's but works only on a hero of the stage's element: a tag can put in one it does nothing for.
+  const gem = gemElementOfStage(ar?.stage ?? 0) === element ? gemBuffChip(gems, team, ar?.stage ?? 0, clock) : null;
   if (gem) raw.push(gem);
   if (dr) raw.push(...ccDrRaws(dr));
   const { minX, maxX } = mainBar(xOffset);
