@@ -23,6 +23,7 @@ const hasCmd = (list: number, mask: number): string =>
   `[...document.querySelectorAll('#inputList${String(list)} li')].some((li) => (Number(li.dataset.cmd) & ${String(mask)}) !== 0)`;
 
 test('a gamepad and an action-bar click land in the Training clip and the dummy plays them', async ({ page }) => {
+  test.setTimeout(240_000); // six screenshots on software WebGL
   const errors = collectErrors(page);
   await page.addInitScript(`
     window.__PAD = { connected: true, index: 0, id: 'fake pad', mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0],
