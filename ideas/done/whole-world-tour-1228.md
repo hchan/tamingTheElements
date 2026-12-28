@@ -19,6 +19,12 @@ steps, Challenge numbers over several fights, bonus stages, the ending and a sec
 - src/game/app/tour-challenges.ts
 - src/game/app/tour-challenges.dom.test.ts
 - src/game/app/tour-whole-journey.dom.test.ts
+- `src/game/app/tour.ts`
+- `src/game/app/tour-save-note.ts`
+- `src/game/app/tour-two-tabs.dom.test.ts`
+- `src/game/platform/storage/export-import.ts`
+- `src/game/platform/storage/export-import.test.ts`
+- `ideas/done/two-tabs-and-settings-import-1228.md`
 
 ## Progress
 
