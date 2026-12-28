@@ -15,6 +15,8 @@ import { DEFAULT_BINDINGS } from '../platform/input/bindings';
 
 /** Gaps (px between the two boxes) a player tries in turn when nothing happened. */
 const GAPS = [160, 40, 300, 0, 500] as const;
+/** The screen reads the action bar every 100 ms (`RING_POLL_MS` in tutorial.ts), five ticks, and once after each event. */
+const POLL_TICKS = 5;
 
 type View = ReturnType<typeof createRenderView>;
 
@@ -48,6 +50,7 @@ export function practice(drill?: CharacterId, seed = 7) {
   let progress: TutorialProgress = initialProgress();
   let world: SimWorld, view: View, fx: EventFx, launch: ReturnType<typeof tutorialLaunch>;
   let restart = false;
+  let ticks = 0;
 
   const boot = (): void => {
     const scene = drill ? heroDrillScene(drill) : (steps[progress.index]?.scene ?? 'fire');
@@ -63,6 +66,7 @@ export function practice(drill?: CharacterId, seed = 7) {
     progress = drill ? advanceDrill(progress, drill, steps, ev) : advance(progress, ev);
     const after = steps[progress.index]?.scene;
     if (after !== undefined && after !== before) restart = true;
+    else readBar();
   };
   const onSim = (e: Event): void => {
     const ev = parseSimEvent(e);
@@ -71,12 +75,12 @@ export function practice(drill?: CharacterId, seed = 7) {
 
   const slots = (): ActionSlot[] => slotsOf(view);
 
-  /** What `tutorial.ts` reads off the action bar, here after every tick. */
-  const readBar = (): void => {
+  /** What `tutorial.ts` reads off the action bar. */
+  function readBar(): void {
     const s = steps[progress.index];
     const seen = s ? seenOnBar(s, progress.index, slots()) : undefined;
     if (seen) feed(seen);
-  };
+  }
 
   const tick = (cmd: Command = 0): void => {
     // The screen has been torn down: whatever the player was doing stops until the new fight is past its intro (settle).
@@ -86,7 +90,7 @@ export function practice(drill?: CharacterId, seed = 7) {
     const events = simStep(world, [cmd, 0]);
     fx.consume(events);
     window.removeEventListener(SIM_EVENT, onSim);
-    readBar();
+    if (++ticks % POLL_TICKS === 0) readBar();
     if (events.some((e) => e.kind === SimEventKind.matchEnded) && progress.index < steps.length) restart = true;
   };
   const hold = (cmd: Command, ticks: number): void => {
