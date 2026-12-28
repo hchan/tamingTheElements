@@ -785,4 +785,4 @@ Cause: the computer opponent no longer stands still ([ideas/done/computer-oppone
 
 Change: `ARCADE_RACE_NUMBERS.treenoc` `hpPm` 6789 -> 6987 (+2.9 %) with `ARCADE_2V2_LIFE_PM.treenoc` 706 -> 686, so team life stays 4793 and 2v2 and 3v3 are untouched.
 
-MEASUREMENT (his 23 pairings only, the baseline's 64 seeds, 1472 matches): 42.5 %. The other heroes' rates, derived from the previous recording with those pairings replaced, move by at most 0.7 points (pax) and stay inside 40-60 %.
+MEASUREMENT (the re-recorded 1v1 baseline, 64 seeds, 17664 matches): Treenoc 39.2 -> 42.5 %. No pairing without him changed; the largest move of another hero is pax 44.3 -> 43.5 %, and every hero is inside 40-60 % (42.5 to 58.3 %). The Hard and full-roster baselines were not re-measured.

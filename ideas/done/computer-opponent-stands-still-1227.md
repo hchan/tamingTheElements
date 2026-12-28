@@ -79,6 +79,8 @@ The balance tool's own computer player already walks any hero with a strike towa
 - src/core/agents/scripted-ai/arcade-moth.test.ts
 - src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts
 - src/core/agents/scripted-ai/arcade-trap-rules-wiring.test.ts
+- src/core/sim/arcade-numbers.ts
+- src/core/sim/arcade-numbers-team-life.test.ts
 - src/core/version.ts
 - src/game/app/tour-opening-damage.test.ts
 - tests/repo/ai-knob-stand-still.test.ts
@@ -88,6 +90,8 @@ The balance tool's own computer player already walks any hero with a strike towa
 - tests/fixtures/replays/arcade-roster24-b1.replay.json
 - tests/fixtures/balance/arcade-baseline.json
 - tests/fixtures/balance/arcade-2v2-baseline.json
+- docs/ABILITY-AUDIT.md
+- docs/BALANCE.md
 - docs/DETERMINISM.md
 - docs/design/archon-magic.md
 - docs/design/dark-flags.md
@@ -98,7 +102,9 @@ Done: the four rules are on since SIM_VERSION 185. Test: `src/core/agents/script
 
 Balance, measured before the switch at 64 seeds: 1v1 largest move Ishimi -4.9 points; 2v2 all within 5 points.
 
-Re-recorded baselines (PC, SIM_VERSION 185): 1v1 largest move Ishimi -4.5 points. Treenoc is 39.2% in 1v1 (40.1% before), under the 40% floor of `tests/repo/balance-gate.test.ts`. That measurement compared moves with a 5-point tolerance and did not check the floor.
+Re-recorded baselines (PC, SIM_VERSION 185): 1v1 largest move from SIM 184 is Ishimi -4.6 points, and every hero is inside 40-60% (42.5 to 58.3%).
+
+The first recording had Treenoc at 39.2% (40.1% before), under the 40% floor of `tests/repo/balance-gate.test.ts`: the measurement before the switch compared moves with a 5-point tolerance and did not check the floor. His 1v1 life went up inside SIM 185 (`hpPm` 6789 -> 6987, `ARCADE_2V2_LIFE_PM` 706 -> 686, so 2v2 and 3v3 life and the 2v2 baseline are unchanged); he is now 42.5% in 1v1 ([docs/BALANCE.md](../../docs/BALANCE.md)).
 
 Seen after the switch:
 
