@@ -4,6 +4,7 @@ import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, Socket
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
 import { ABNORMAL_CLOSE, LAST_TRY_LEAD_MS, closeFailure, lastTryWaitMs, reconnectDelayMs } from './close-failure';
 import { ResultPoll } from './result-poll';
+import { deadline, matchAttemptMs } from './attempt-limit';
 import { WebSocketTransport } from './transport';
 import { DEFAULT_RESTING_SEC, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
 import { decodeLobby, type Lobby } from './lobby-codec';
@@ -55,6 +56,10 @@ export class OnlineClient {
   private chatMatch: number | undefined;
   private chatSeq = 0;
   private stopped = false;
+  /** Aborted by `end()`: an attempt still in flight is dropped at once. */
+  private readonly closing = new AbortController();
+  /** Resume HELLOs given up unanswered. One may reach the service late, which then gives our place to that dead socket. */
+  private abandonedResumes = 0;
   private reconnecting = false;
   /** Read through a method so a flag flipped by `close()` during an await is not narrowed away. */
   private over(): boolean { return this.stopped; }
@@ -146,18 +151,23 @@ export class OnlineClient {
    * Ticket, open, HELLO, WELCOME. Any failure before WELCOME gets ONE fresh ticket and a second try; a second failure is a failed
    * attempt (wire v3: the handshake never says "ticket invalid" or "resting"). A version mismatch or a resting hint is final at once.
    */
-  private async dial(resume: number): Promise<OnlineResult<Dialled>> {
+  private async dial(resume: number, limitMs?: () => number): Promise<OnlineResult<Dialled>> {
     for (let attempt = 0; ; attempt++) {
       if (this.over()) return fail(NET);
-      const t = await this.http.ticket(false, resume === 0);
-      if (this.over()) return fail(NET); // close() ran during the ticket fetch: open no socket, send no HELLO.
-      if (!t.ok) return t;
-      const r = await this.handshake(t.value, resume);
+      const limit = limitMs && deadline(this.d.after, limitMs(), this.closing.signal);
+      const signal = limit?.signal ?? this.closing.signal;
+      const t = await this.http.ticket(false, resume === 0, signal);
+      if (this.over() || !t.ok) { // close() ran during the ticket fetch: open no socket, send no HELLO.
+        limit?.done();
+        return this.over() || t.ok ? fail(NET) : t;
+      }
+      const r = await this.handshake(t.value, resume, signal);
+      limit?.done();
       if (r.ok || r.failure.kind === 'update-needed' || r.failure.kind === 'resting' || attempt >= 1) return r;
     }
   }
 
-  private handshake(url: string, resume: number): Promise<OnlineResult<Dialled>> {
+  private handshake(url: string, resume: number, signal: AbortSignal): Promise<OnlineResult<Dialled>> {
     this.lastError = undefined;
     return handshake(this.d, {
       current: () => this.hub.cur,
@@ -169,7 +179,8 @@ export class OnlineClient {
       accepted: (ws, v) => { this.hub.cur = ws; this.resumePending = v.resumed; this.caps = v.caps; },
       closed: (ws, code) => { this.onClose(ws, code); },
       message: (ws, data) => { this.onMessage(ws, data); },
-    }, url, resume);
+      resumeAbandoned: () => { this.abandonedResumes++; },
+    }, url, resume, signal);
   }
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {
@@ -279,8 +290,12 @@ export class OnlineClient {
     // The ERROR frame decides; the close code is only a hint when no frame arrived (wire v3).
     const f = this.lastError ? this.errorFailure(this.lastError.code, this.lastError.retryAfterSec) : closeFailure(code);
     if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.http.rest(0) : f));
-    else if (code === 1000 && !this.lastError) this.end(undefined);
-    else void this.reconnect().catch(() => { this.reconnecting = false; this.end(NET); }); // A throw (e.g. in onEvent) must not leave the flag set.
+    else if (code === 1000 && !this.lastError && this.abandonedResumes === 0) this.end(undefined);
+    else {
+      // A clean close with an abandoned resume outstanding is that late HELLO taking our place: take it back, once for each.
+      if (code === 1000 && !this.lastError) this.abandonedResumes--;
+      void this.reconnect().catch(() => { this.reconnecting = false; this.end(NET); }); // A throw (e.g. in onEvent) must not leave the flag set.
+    }
   }
 
   private async reconnect(): Promise<void> {
@@ -289,6 +304,7 @@ export class OnlineClient {
     this.redialAbnormal = 0;
     const held = this.inMatch; // The server is holding our place in a match.
     const start = this.d.now(), budget = held ? MATCH_GRACE_MS : IDLE_GRACE_MS;
+    const lastTryAt = held ? budget - jitteredMs(LAST_TRY_LEAD_MS, this.d.random()) : 0; // ms after the drop, in a match
     let hintSec = 0; // retryAfterSec of the last failure: a floor for the next wait
     for (let n = 0; !this.over(); n++) {
       if (n > 0 && this.d.now() - start >= budget) break;
@@ -297,7 +313,7 @@ export class OnlineClient {
         let wait = jitteredMs(base, this.d.random());
         if (held) {
           const floor = reconnectDelayMs(n, hintSec, this.abnormalStreak, [], BACKOFF_MAX_MS); // no ladder: the hint and the 1006 backoff only
-          wait = lastTryWaitMs(wait, this.d.now() - start, budget - jitteredMs(LAST_TRY_LEAD_MS, this.d.random()), floor);
+          wait = lastTryWaitMs(wait, this.d.now() - start, lastTryAt, floor);
         }
         await new Promise<void>((r) => {
           this.wakeBackoff = r;
@@ -307,7 +323,7 @@ export class OnlineClient {
       }
       if (this.over()) break;
       this.onEvent({ t: 'reconnecting', attempt: n + 1 });
-      const r = await this.dial(this.sessionId);
+      const r = await this.dial(this.sessionId, held ? () => matchAttemptMs(this.d.now() - start, lastTryAt) : undefined);
       if (this.over()) {
         if (r.ok) r.value.ws.close();
         break;
@@ -342,6 +358,7 @@ export class OnlineClient {
   private end(failure: OnlineFailure | undefined): void {
     if (this.stopped) return;
     this.stopped = true;
+    this.closing.abort();
     this.chatMatch = undefined;
     this.cancelPing?.();
     this.cancelBackoff?.(); // Close during a backoff wait: drop the timer and wake the loop so it exits via over().

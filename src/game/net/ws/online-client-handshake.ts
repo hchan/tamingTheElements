@@ -21,14 +21,23 @@ export interface HandshakeHost {
   errorFailure(code: number, retryAfterSec: number): OnlineFailure;
   /** WELCOME accepted: adopt the socket. */
   accepted(ws: WsLike, v: Dialled): void;
+  /** A HELLO with a session id was given up unanswered: the service may still get it, late. */
+  resumeAbandoned(): void;
   /** After the handshake finished, a close and a message belong to the owner. */
   closed(ws: WsLike, code: number | undefined): void;
   message(ws: WsLike, data: unknown): void;
 }
 
-/** One socket attempt: open, HELLO, WELCOME. Never rejects; a failure closes the socket. */
-export function handshake(d: OnlineDeps, host: HandshakeHost, url: string, resume: number): Promise<OnlineResult<Dialled>> {
+/**
+ * One socket attempt: open, HELLO, WELCOME. Never rejects; a failure closes the socket. It is given up after `HELLO_TIMEOUT_MS`
+ * or when `signal` aborts, and a socket given up does nothing more, whatever still reaches it.
+ */
+export function handshake(d: OnlineDeps, host: HandshakeHost, url: string, resume: number, signal: AbortSignal = new AbortController().signal): Promise<OnlineResult<Dialled>> {
   return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(fail(NET));
+      return;
+    }
     let ws: WsLike;
     try {
       ws = new d.WebSocket(url);
@@ -37,12 +46,20 @@ export function handshake(d: OnlineDeps, host: HandshakeHost, url: string, resum
       return;
     }
     ws.binaryType = BINARY_TYPE;
-    let done = false;
-    const cancel = d.after(HELLO_TIMEOUT_MS, () => { finish(fail(NET)); });
+    let done = false, helloSent = false, gaveUp = false;
+    const giveUp = (): void => {
+      if (done) return;
+      gaveUp = true;
+      if (helloSent && resume !== 0) host.resumeAbandoned();
+      finish(fail(NET));
+    };
+    const cancel = d.after(HELLO_TIMEOUT_MS, giveUp);
+    signal.addEventListener('abort', giveUp);
     const finish = (r: OnlineResult<Dialled>): void => {
       if (done) return;
       done = true;
       cancel();
+      signal.removeEventListener('abort', giveUp);
       if (r.ok) host.accepted(ws, r.value);
       else {
         try { ws.close(); } catch { /* already closed */ }
@@ -50,15 +67,23 @@ export function handshake(d: OnlineDeps, host: HandshakeHost, url: string, resum
       resolve(r);
     };
     ws.addEventListener('open', () => {
-      try { ws.send(hello(d.simVersion, resume)); } catch { finish(fail(NET)); }
+      if (done) return;
+      try {
+        ws.send(hello(d.simVersion, resume));
+        helloSent = true;
+      } catch {
+        finish(fail(NET));
+      }
     });
     ws.addEventListener('error', () => { finish(fail(NET)); });
     ws.addEventListener('close', (ev) => {
+      if (gaveUp) return; // Our own close of a slow attempt is not a dropped link.
       if (host.reconnecting() && ev.code === ABNORMAL_CLOSE && ws !== host.current()) host.countRedialAbnormal();
       if (done) host.closed(ws, ev.code);
       else finish(fail(closeFailure(ev.code))); // No ERROR frame arrived: the close code is only a hint.
     });
     ws.addEventListener('message', (ev) => {
+      if (gaveUp) return;
       if (done) { host.message(ws, ev.data); return; }
       const gw = gatewayEvent(ev.data); if (gw) { host.event(gw); finish(fail(NET)); return; } // A gateway notice instead of WELCOME: this attempt fails fast.
       const b = inboundBytes(ev.data);

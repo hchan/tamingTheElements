@@ -45,7 +45,7 @@ export interface FetchResponseLike {
   readonly headers: { get(name: string): string | null };
   json(): Promise<unknown>;
 }
-export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<FetchResponseLike>;
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<FetchResponseLike>;
 /** The slice of the browser WebSocket used here; the transport needs a `SocketLike`. */
 export interface WsLike extends SocketLike {
   close(code?: number): void;

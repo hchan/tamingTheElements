@@ -138,6 +138,7 @@ export class FakeService {
   }
 
   accept(ws: TestWs): void {
+    if (ws.readyState === 3) return; // Closed while connecting: a browser socket never opens after that.
     if (!this.admit(ws.url)) {
       ws.drop(this.refuseCode); // the close code reaches the client before its error handler can close the socket itself
       ws.emit('error');
