@@ -1,5 +1,6 @@
 import type { BoardBand } from '../../core';
 import { cap } from '../platform/text';
+import { GAVE_UP_LINE } from './gave-up-note';
 
 /** What the caller reads from the run around `finishFight` (docs/design/archon-board.md slice E). */
 export interface BoardFightOutcome {
@@ -11,6 +12,8 @@ export interface BoardFightOutcome {
   readonly attackerHp: number;
   readonly defenderHp: number;
   readonly band: BoardBand;
+  /** The computer conceded the contest. */
+  readonly gaveUp?: boolean;
 }
 
 interface BoardResultSide {
@@ -28,6 +31,7 @@ interface BoardResultCard {
   /** Health the winner has left. */
   readonly hpLeft: number;
   readonly headline: string;
+  readonly gaveUp?: boolean;
 }
 
 function stageName(band: BoardBand): string {
@@ -40,7 +44,7 @@ export function boardResultCard(f: BoardFightOutcome): BoardResultCard {
   const defender: BoardResultSide = { hero: f.defenderHero, side: f.attackerSide === 0 ? 1 : 0, hp: f.defenderHp };
   const [winner, loser] = f.attackerWins ? [attacker, defender] : [defender, attacker];
   const stage = stageName(f.band);
-  return { winner, loser, band: f.band, stage, hpLeft: winner.hp, headline: `${cap(winner.hero)} wins on ${stage}` };
+  return { winner, loser, band: f.band, stage, hpLeft: winner.hp, headline: `${cap(winner.hero)} wins on ${stage}`, ...(f.gaveUp ? { gaveUp: true } : {}) };
 }
 
 export interface BoardCardLayout {
@@ -71,5 +75,5 @@ const CARD_H = 150;
 /** Pure layout and text of the result card for a view of `width` x `height`; the scene only draws it. */
 export function boardCardLayout(card: BoardResultCard, width: number, height: number): BoardCardLayout {
   const out = `${cap(card.loser.hero)} is out. ${cap(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`;
-  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, out, 'Press any key']);
+  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, ...(card.gaveUp ? [GAVE_UP_LINE] : []), out, 'Press any key']);
 }

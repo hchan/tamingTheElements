@@ -27,6 +27,8 @@ export interface BoardFightResult {
   readonly attackerWins: boolean;
   readonly attackerHp: number;
   readonly defenderHp: number;
+  /** The computer conceded the contest; the result card says so. */
+  readonly gaveUp?: boolean;
 }
 
 /** Runs a board fight and reports it. `attackerSide` is the board side of the moving piece; the player is board side 0. */
@@ -108,7 +110,7 @@ export async function boardArenaLaunch(
     onResult: (r) => {
       if (over) return;
       over = true;
-      done(boardResultFrom(r.outcome, healthOf(view), attackerSide));
+      done({ ...boardResultFrom(r.outcome, healthOf(view), attackerSide), ...(r.gaveUp ? { gaveUp: true } : {}) });
     },
   });
 }
