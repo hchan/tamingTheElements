@@ -13,6 +13,7 @@ When one dynamic `import()` needed to reach a screen or a fight fails to load, t
 
 ## Files
 
+- `tools/ci/test-tiers.json`
 - `src/game/platform/retry-load.ts`
 - `src/game/platform/retry-load.test.ts`
 - `src/game/app/lazy-screen.ts`
