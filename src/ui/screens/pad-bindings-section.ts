@@ -164,7 +164,7 @@ function boundStatus(label: string, name: string, swappedWith: string | undefine
  * The gamepad part of the controls screen: one button per action; activate it (Enter or Space or a click), then press the
  * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
  */
-export function padBindingsSection(onCaptureStart?: () => void): PadSection {
+export function padBindingsSection(onCaptureStart?: () => void, onChange?: () => void): PadSection {
   let overrides: PadOverrides = getPadOverrides();
   let stop: (() => void) | null = null;
   const node = el('section', 'padBindings');
@@ -182,6 +182,7 @@ export function padBindingsSection(onCaptureStart?: () => void): PadSection {
   const save = (next: PadOverrides): void => {
     overrides = next;
     setPadOverrides(next, true);
+    onChange?.();
   };
 
   const render = (): void => {
