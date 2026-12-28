@@ -173,6 +173,18 @@ describe('a live online match', () => {
     expect(prompt()).toBeNull();
   });
 
+  it('a double-click on Leave only asks; the next click leaves', () => {
+    const { leave } = match();
+    press(START);
+    const button = document.querySelector('#onlineLeaveNow');
+    const click = (detail: number): void => { button?.dispatchEvent(new MouseEvent('click', { bubbles: true, detail })); };
+    click(1);
+    click(2);
+    expect(leave).not.toHaveBeenCalled();
+    click(1);
+    expect(leave).toHaveBeenCalledTimes(1);
+  });
+
   it('B and Start close it without leaving, and the Escape goes no further', () => {
     const { leave } = match();
     const beyond = vi.fn();
