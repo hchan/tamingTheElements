@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { notify, resetNotices } from '../platform/storage/notices';
+import { notify, resetNotices, withdraw } from '../platform/storage/notices';
 import { mountNoticeBanner } from './notice-banner';
 
 afterEach(() => {
@@ -140,5 +140,29 @@ describe('a notice that asks for a reload', () => {
     expect(document.querySelector('#storeNotice span')?.textContent).toBe('Versus could not load. Your connection is down. Reload the page when it is back.');
     off();
     vi.restoreAllMocks();
+  });
+});
+
+describe('a notice that is no longer true', () => {
+  it('leaves the other lines, and hides the banner with the last one', () => {
+    const { off } = mount();
+    notify('Your save could not be read.');
+    withdraw('Your save could not be read.');
+    const box = document.querySelector<HTMLElement>('#storeNotice');
+    expect(box?.querySelector('span')?.textContent).toBe('Save recovered');
+    expect(box?.hidden).toBe(false);
+    withdraw('Save recovered');
+    expect(box?.hidden).toBe(true);
+    withdraw('never said');
+    expect(box?.hidden).toBe(true);
+    off();
+  });
+
+  it('is not shown later when it was taken back before the banner was mounted', () => {
+    notify('Your save could not be read.');
+    withdraw('Your save could not be read.');
+    const off = mountNoticeBanner(document);
+    expect(document.querySelector<HTMLElement>('#storeNotice')?.hidden).toBe(true);
+    off();
   });
 });
