@@ -6,7 +6,7 @@ size: small
 sim: no
 class: bug
 ---
-# Check in a real browser what a player sees when the stored save is damaged
+# A damaged save is explained on screen, and another tab's save or a healthy localStorage copy is kept
 
 ## Goal
 
@@ -16,6 +16,7 @@ player would notice.
 
 ## Files
 
+- `ideas/done/damaged-save-in-browser-1228.md`
 - `tests/e2e/damaged-save.spec.ts`
 - `tools/ci/test-tiers.json`
 - `tools/ci/e2e-durations.json`
@@ -30,6 +31,9 @@ player would notice.
 - `src/game/app/notice-banner.dom.test.ts`
 - `src/game/platform/storage/idb-save-store.ts`
 - `src/game/platform/storage/idb-recovery.test.ts`
+- `src/game/platform/storage/idb-save-store.test.ts`
+- `src/game/platform/storage/idb-mirror-fallback.test.ts`
+- `src/ui/screens/settings-start-over.dom.test.ts`
 
 ## Outcome
 
@@ -49,5 +53,13 @@ offered for blocked storage or a newer version's save); a record nothing can rea
 replaces it; the start-up notice is taken back once the save is replaced. Tests: `src/game/app/main-stale-mirror.dom.test.ts`, `src/ui/screens/settings.dom.test.ts`,
 `src/game/app/notice-banner.dom.test.ts`, `src/game/platform/storage/idb-recovery.test.ts`, and in the browser `tests/e2e/damaged-save.spec.ts` (long gate: edge case).
 
-Unproven: browsers other than Chromium; a browser without IndexedDB; a damaged old save that exists only in localStorage is not
-set aside before "Start a new save" replaces it.
+Fixed after review: "Start a new save" reads the save again after the confirm and writes only if it is still damaged, so another
+tab's save is kept and shown (`src/ui/screens/settings-start-over.dom.test.ts`). When the database record cannot be read, a
+healthy localStorage copy is used instead of reporting damage, and it beats an older backup, never a newer one; text in
+localStorage that cannot be read is set aside before a save replaces it (`src/game/platform/storage/idb-mirror-fallback.test.ts`).
+
+Left: the review's Minors (their text did not reach the builder); and, read from the code and not tested, a missing database
+record with an unreadable localStorage copy still reports damage even when a backup is good.
+
+Unproven: browsers other than Chromium; a browser without IndexedDB, where unreadable text is not set aside before a new save;
+the two review fixes are tested against a simulated IndexedDB, not in a real browser.

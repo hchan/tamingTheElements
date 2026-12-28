@@ -203,7 +203,8 @@ describe('a stored save with a damaged value', () => {
 
   it('keeps the other progress when there is no backup at all', async () => {
     const live = { ...progress, garrison: [hero, { id: 'b', characterName: 'Nobody', experience: 1 }] };
-    const { s, notices } = await damaged(live);
+    const { s, notices, mirror } = await damaged(live);
+    mirror.removeItem(SAVE_KEY); // nor a localStorage copy
     const d = await openDB(DB_NAME);
     await d.clear('backups');
     d.close();

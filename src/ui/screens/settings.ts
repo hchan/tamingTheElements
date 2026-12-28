@@ -314,7 +314,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
           if (alive) renderForm(page, heading, next, note);
         };
         page.append(msg, transferControls(store, replaced('Save imported.'), '', false));
-        if (damaged) page.append(startOverControls(store, replaced('New save started.')));
+        if (damaged) page.append(startOverControls(store, (next, note) => { replaced(note)(next); }));
         page.append(back);
       };
       void store.load().then((r) => {

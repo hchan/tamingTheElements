@@ -1,6 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
-import { createLocalSaveStore } from './local-save-store';
+import { createLocalSaveStore, readStoredJson } from './local-save-store';
 import { notify } from './notices';
 import { repairNotice, repairSave, type SaveRepair } from './repair-save';
 import { DAMAGED_KEY, SAVE_KEY, errorMessage, isRecord, type Result, type SaveStore, type StorageAdapter } from './save-store';
@@ -68,9 +68,22 @@ export function idbAvailable(): boolean {
 /** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
 let tabSenderId: string | undefined;
 
-/** Best effort: the mirror is a convenience copy for menus; IndexedDB holds the truth. */
+/** The localStorage copy, when it is a save that can be read. */
+function readMirror(mirror: StorageAdapter | undefined): SaveV2 | undefined {
+  const raw = readStoredJson(mirror, SAVE_KEY);
+  // As with backups: `migrate` reads anything but an object as an empty save.
+  const m = isRecord(raw) ? migrate(raw) : undefined;
+  return m?.ok ? m.value : undefined;
+}
+
+/**
+ * Best effort: the mirror is a convenience copy for menus; IndexedDB holds the truth. Text that cannot be read may be all
+ * that is left of a save, so it is set aside first, and left where it is when that fails.
+ */
 function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
   try {
+    const old = mirror?.getItem(SAVE_KEY);
+    if (old != null && !readMirror(mirror)) mirror?.setItem(DAMAGED_KEY, old);
     mirror?.setItem(SAVE_KEY, JSON.stringify(state));
   } catch {
     // quota or privacy mode: ignore
@@ -160,8 +173,20 @@ async function findNewestGoodBackup(d: Db): Promise<SaveV2 | undefined> {
 }
 
 /**
- * The live save. When it cannot be read: itself with damaged settings reset, else the newest good backup, else itself with
- * the damaged progress dropped. Undefined when nothing is stored.
+ * What stands in for a record that cannot be read: the newest good backup, or the localStorage copy when that is strictly
+ * newer (the start-up's rule for a copy behind the store). With no backup, a copy saved before `since` does not count.
+ */
+async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, since = 0): Promise<SaveV2 | undefined> {
+  const backup = await findNewestGoodBackup(d);
+  const copy = readMirror(mirror);
+  if (!copy) return backup;
+  if (backup) return copy.savedAt > backup.savedAt ? copy : backup;
+  return copy.savedAt >= since ? copy : undefined;
+}
+
+/**
+ * The live save. When it cannot be read: itself with damaged settings reset, else the newest good backup or localStorage
+ * copy, else itself with the damaged progress dropped. Undefined when nothing is stored.
  */
 async function readStored(
   d: Db,
@@ -178,7 +203,7 @@ async function readStored(
   }
   if (!isRecord(raw)) {
     // Damaged, not empty. The record stays as it is: only the player's next save replaces it.
-    const good = await findNewestGoodBackup(d);
+    const good = await findNewestGoodCopy(d, mirror);
     if (!good) return { ok: false, error: { kind: 'corrupt', message: 'the stored save is not a save' } };
     say(RESTORED);
     return { ok: true, value: good };
@@ -187,8 +212,8 @@ async function readStored(
   if (m.ok || m.error.kind === 'future-version') return m;
   const repaired = repairSave(raw);
   if (repaired && !repaired.progressLost) return useRepaired(d, repaired, mirror, say, raw);
-  // Progress is damaged: a good backup beats a partly emptied save.
-  const backup = await findNewestGoodBackup(d);
+  // Progress is damaged: a good backup or copy beats a partly emptied save.
+  const backup = await findNewestGoodCopy(d, mirror, repaired?.save.savedAt);
   if (backup) return restoreBackup(d, backup, mirror, say, raw);
   return repaired ? useRepaired(d, repaired, mirror, say, raw) : m;
 }
