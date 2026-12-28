@@ -6,7 +6,7 @@ import {
 import { arcadeSetup } from '../app/arcade-setup';
 import { DEFAULT_PICK } from '../app/arcade-pick';
 import { PoseLayer } from './pose-layer';
-import { FakeImage, rig, type PoseLayerDepsPeek } from './pose-layer-test-kit';
+import { FakeImage, harness, rig, sheetsWith, type PoseLayerDepsPeek } from './pose-layer-test-kit';
 
 /** A real match under the real rules, drawn by the real pose layer. */
 function match() {
@@ -69,5 +69,20 @@ describe('a new round in the pose layer (every-round-starts-clean-1228)', () => 
     expect(ghostsBefore).toBe(0);
     expect(m.flying()).toBe(0);
     expect(m.layer.state.ghosts).toBe(0);
+  });
+
+  it('a hero put back on its mark by a new round does not walk on the spot', () => {
+    const h = harness({ arcade: true, vx: 0, sheets: sheetsWith([['idle', 'E'], ['walk', 'E']]) });
+    for (let i = 0; i < 30; i++) h.step(TICK_MS);
+    expect(h.img.frame.name).toMatch(/^idle/);
+    // The last round left the hero 40 px off its mark: too near to count as a teleport, so only the new round says it moved.
+    Object.assign(h.c, { x: h.c.x + 40, px: h.c.x + 40 });
+    h.consume([{ tick: h.sim.tick, sourceId: -1, kind: SimEventKind.roundStarted, seq: 0 }]);
+    const drawn: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      h.step(TICK_MS);
+      drawn.push(h.img.frame.name);
+    }
+    expect(drawn.filter((n) => !n.startsWith('idle'))).toEqual([]);
   });
 });

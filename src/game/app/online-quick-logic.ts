@@ -1,4 +1,4 @@
-import { ERR_BUSY } from '../net/ws/relay-errors';
+import { ERR_BUSY, ERR_NO_ROOM } from '../net/ws/relay-errors';
 import { PacketFlag, type MatchSetup } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
@@ -41,10 +41,12 @@ export function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch
 
 /**
  * Whether an `error` frame is surfaced. Mid-match none is. Nor is "busy", the answer to a queue join, once that join is settled:
- * the queue confirmed it, or we are paired (the join crossed the start of a rematch).
+ * the queue confirmed it, or we are paired (the join crossed the start of a rematch). Nor is "no room" once paired: it answers
+ * "Cancel my game" pressed just as somebody joined.
  */
 export function errorShown(e: ErrorEvent, state: QuickState, queueConfirmed: boolean): boolean {
   if (e.failure.kind === 'server' && e.failure.code === ERR_BUSY && (queueConfirmed || PICKING.has(state))) return false;
+  if (e.failure.kind === 'server' && e.failure.code === ERR_NO_ROOM && PICKING.has(state)) return false;
   return state !== 'playing';
 }
 
