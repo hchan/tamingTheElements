@@ -13,8 +13,15 @@ Measure the computer on Easy, Normal and Hard, 1v1 and 2v2, for the 24 released 
 
 ## Files
 
-- src/core/agents/scripted-ai/arcade.ts, arcade-ai-wall.ts, arcade-ai.ts, arcade-kit.ts (fixes; all change the simulation)
-- src/core/agents/scripted-ai/attack.ts, index.ts (causes; keep the legacy rule `melee-range-axes` as it is and fix on the Arcade side)
+- `src/core/agents/scripted-ai/arcade-sharper.ts` (new: four of the five rules, their switches and the measuring override)
+- `src/core/agents/scripted-ai/arcade-first-move.ts` (new: the first-move rule)
+- `src/core/agents/scripted-ai/arcade.ts` (calls the rules)
+- `src/core/agents/scripted-ai/arcade-ai-knobs.ts` (the five `ARCADE_AI_*_ON` constants, all false, and their distances)
+- `src/core/agents/scripted-ai/index.ts` (passes the switches to a new agent)
+- `src/core/agents/scripted-ai/arcade-sharper.test.ts` (new)
+- `tools/sim/ai-knob-override.ts` (the five names in `TTE_AI_KNOBS`)
+- `tools/sim/run-match-sim.ts` (applies them)
+- `tests/repo/ai-knob-sharper.test.ts` (new)
 
 ## Progress
 
@@ -42,12 +49,61 @@ Seen and not traced: Easy idle for Pax, Echo, Abyssor, Ishimi (19-22%); Kindrel 
 
 Each fix changes computer behaviour in the simulation (SIM_VERSION bump, goldens, balance check).
 
-- OPEN slice: Hard, melee hero: do not step apart while a melee ability is ready (both `arcade.ts:371` and the open-field branch of `arcade-ai-wall.ts`), or make the press use the real strike box first. The trial switched the whole rules off, so measure the narrow version and the wall-pin tests.
-- OPEN slice: press buff, debuff and heal primaries on their moment in `arcade-kit.ts` (buff when the foe is near, `ice-blast` when lined up, `fire-heal` below a health share).
-- OPEN slice: Arcade only: drop a melee press whose real strike box cannot reach (reuse the reach test in `arcade-stand-still.ts`).
-- OPEN slice: Arcade only: no shot past `hoverStopPx`, and no ranged secondary when the foe is off every line.
-- OPEN slice: when `zoneStep` leaves a ranged hero with no move and no shot, step across to the foe's line.
+The five fixes are built and switched off (2026-12-28). With every switch off the commands are the same as before, so no SIM_VERSION bump and no new goldens. None of the older knobs (`buffWalk`, `wallReach`, `snagRoom`, `rockRoom`) covered any of them.
+
+- DONE slice: `clinchStrike`: Hard strikes with a ready melee move that lands instead of stepping apart in the open field (switched off)
+- DONE slice: `firstMove`: buff, heal, ring and slowing first moves are pressed on their moment, on Easy less often (switched off)
+- DONE slice: `strikeReach`: no melee press whose real box cannot reach; `melee-range-axes` is untouched (switched off)
+- DONE slice: `shotReach`: no shot that stops short or flies off every line, and a hero whose first shot stops short walks in (switched off)
+- DONE slice: `lineStep`: a ranged hero left standing off the foe's line steps onto it (switched off)
+
+Measured on the same 1248 fights (cap 3000 ticks), knobs on both sides, each cell Easy / Normal / Hard. "Four" is all without `lineStep`.
+
+| Arm | Idle % | Cannot hit % | Hits |
+|---|---|---|---|
+| off | 9.8 / 3.3 / 11.9 | 0.6 / 7.1 / 9.3 | 17469 / 27302 / 24463 |
+| clinchStrike | 9.8 / 3.3 / 2.8 | 0.6 / 7.1 / 8.4 | 17469 / 27302 / 27676 |
+| firstMove | 9.9 / 3.2 / 11.5 | 0.5 / 7.2 / 9.3 | 17857 / 27434 / 24754 |
+| strikeReach | 9.8 / 3.2 / 12.5 | 0.5 / 5.3 / 7.2 | 17509 / 27751 / 24752 |
+| shotReach | 10.0 / 3.7 / 12.7 | 0.2 / 3.2 / 4.0 | 17537 / 27250 / 24449 |
+| lineStep | 9.8 / 3.1 / 11.8 | 0.6 / 6.9 / 9.2 | 17469 / 27247 / 24480 |
+| four | 10.0 / 3.8 / 3.8 | 0.1 / 0.9 / 1.4 | 17888 / 28054 / 28092 |
+| all five | 10.0 / 3.0 / 3.3 | 0.1 / 0.9 / 1.5 | 17888 / 28124 / 28276 |
+
+First-move uses in those fights, off, then all five: Fiara 1/5/3, 28/40/44; Ishimi 3/22/18, 109/145/145; Morblass 1/8/8, 82/208/225; Pax 2/8/58, 98/134/131; Rokcore 0/6/8, 61/84/94. Nearly all of it comes from `firstMove`.
+
+Wins (rough signal, not a balance run): knobs on one side only, the foe with none, cap 15000 ticks, 192 fights per level per arm. One standard deviation is about 7 wins, so only Hard with four or five knobs is clearly beyond noise.
+
+| Arm | Wins Easy / Normal / Hard |
+|---|---|
+| off | 90 / 76 / 80 |
+| clinchStrike | 90 / 76 / 90 |
+| firstMove | 95 / 84 / 78 |
+| strikeReach | 93 / 78 / 82 |
+| shotReach | 89 / 88 / 83 |
+| lineStep | 90 / 79 / 83 |
+| four | 98 / 87 / 109 |
+| all five | 98 / 91 / 113 |
+
+Wins per hero, 24 fights per hero per arm (all levels, 1v1 and 2v2; far too few to rank heroes), in the order off, clinchStrike, firstMove, strikeReach, shotReach, lineStep, all five:
+
+abyssor 4/6/4/4/5/4/7; brazgor 11/8/11/10/11/11/12; curomo 19/21/19/19/21/19/21; cyclonius 12/12/12/11/14/12/14; durrok 8/9/9/6/10/8/7; echo 13/14/13/12/13/13/13; fiara 11/11/9/11/11/12/11; glimmaw 13/13/13/12/12/12/15; hyalia 7/7/7/7/8/8/7; ishimi 9/9/14/9/11/9/14; kindrel 12/10/12/15/12/12/15; lavax 2/2/2/3/3/2/5; morblass 8/7/12/9/8/9/12; nykra 15/14/15/13/15/15/12; ouroth 12/13/12/15/12/12/13; pax 12/14/12/14/12/12/16; quarrak 7/7/7/7/9/8/11; rokcore 9/9/8/9/7/8/9; sindarosa 10/12/10/11/12/9/12; treenoc 12/13/12/13/12/12/16; umbrel 12/12/13/12/13/16/19; vortigal 9/11/10/11/9/9/14; wispera 8/11/8/9/8/8/11; zephra 11/11/13/11/12/12/16.
+
+What each level gets: Easy hardly changes apart from more first moves. Normal stops most attacks that cannot hit. Hard stops the stepping in and out and is clearly stronger.
+
+Recommended: all five together. `strikeReach` and `shotReach` alone make the computer idle a little more, because it no longer swings at nothing. `clinchStrike` wins that back on Hard and `lineStep` on Normal (four 3.8%, five 3.0%, off 3.3%).
+
+Balance tools: `tools/sim/run-match-agents.ts` has its own separate base bot (own chase, and it already presses buff, heal and ring first moves), then runs the same `ArcadeTactics` from `src/core`. So `TTE_AI_KNOBS` reaches a balance run for all five, but `firstMove` shows less there than in the game.
+
+Not proven: balance, play against a human, how it looks in the game. The distances and tick counts in `arcade-ai-knobs.ts` are estimates. The wall tests also passed with `clinchStrike` alone and with all five on (temporary copies of `arcade-wall.test.ts`).
+
+- OPEN slice: switch on. Steps:
+  1. Balance with `TTE_AI_KNOBS=clinchStrike,firstMove,strikeReach,shotReach,lineStep`, 1v1 and 2v2, against the same run without it.
+  2. In `src/core/agents/scripted-ai/arcade-ai-knobs.ts` set `ARCADE_AI_CLINCH_STRIKE_ON`, `ARCADE_AI_FIRST_MOVE_ON`, `ARCADE_AI_STRIKE_REACH_ON`, `ARCADE_AI_SHOT_REACH_ON` and `ARCADE_AI_LINE_STEP_ON` to true.
+  3. Update the "ship off" expectation in `arcade-sharper.test.ts` and the "off" comments in the source files listed above.
+  4. Bump SIM_VERSION, then `pnpm golden:record`, the stream hash pins in `arcade-footsies-match.test.ts` and `pnpm balance:record`, with the reason in the commit.
+  5. Add the two new source files to `docs/REPO-MAP.md`, look at a Hard melee fight in the real game, then `gate:commit`.
 
 ## Outcome
 
-Not clean: five fixes are open above.
+Not clean: the five fixes are built but switched off; switching them on is open above.
