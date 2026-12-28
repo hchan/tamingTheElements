@@ -1,11 +1,21 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
+import { peerStatus, type TestWs } from '../../testing/net/fake-online-service';
 import { attachRelayCore } from '../../testing/net/relay-core-service';
-import { resetRestMemory } from './online-quick-model';
+import { RESULTS_RANK_TITLE_ID } from '@ui/screens/results-title';
+import { OPPONENT_AWAY_TEXT, resetRestMemory } from './online-quick-model';
 import { click, play, rig, run, say, sessionWith, shown, type Rig } from './online-quick-kit';
 
-const h$ = vi.hoisted(() => ({ created: [] as Array<{ launch: ArenaLaunch; destroyed: boolean }> }));
+const h$ = vi.hoisted((): { created: Array<{ launch: ArenaLaunch; destroyed: boolean }>; save: unknown } => ({ created: [], save: undefined }));
+
+vi.mock('../platform/storage/create-save-store', () => ({
+  createSaveStore: () => ({
+    load: () => Promise.resolve({ ok: true, value: (h$.save ??= newEmptyState()) }),
+    save: (s: SaveV2) => { h$.save = s; return Promise.resolve({ ok: true, value: s }); },
+  }),
+}));
 
 vi.mock('../boot/phaser-config', () => ({
   createGame: (_host: HTMLElement, launch: ArenaLaunch) => {
@@ -19,6 +29,7 @@ vi.mock('../boot/phaser-config', () => ({
 const listeners = new Map<string, Set<unknown>>();
 beforeEach(() => {
   h$.created.length = 0;
+  h$.save = undefined;
   resetRestMemory();
   listeners.clear();
   for (const [name, target] of [['window', window], ['document', document]] as const) {
@@ -101,5 +112,47 @@ describe('many Online fights in one page', () => {
     // The Escape handler of a screen left mid-fight removes itself on the next key press.
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     expect(counts(r, a)).toMatchObject({ timers: 0, open: 0, games: 0, listeners: '' });
+  });
+});
+
+// The wire match id is one byte counted over every match the service starts, so a later fight in the same page can carry an
+// earlier fight's number.
+describe('a later fight that carries an earlier fight number', () => {
+  const end = async (r: Rig, winner: number): Promise<void> => {
+    for (const g of h$.created.slice(-2)) g.launch.onEnd?.({ winner, activeSlot: 0, capturedIndices: [] });
+    await run(r, 500);
+  };
+  const againWithSameNumber = async (r: Rig, a: HTMLElement, b: HTMLElement): Promise<void> => {
+    r.h.svc.matchNo = 0;
+    click(a, 'quickAgain');
+    click(b, 'quickAgain');
+    await run(r, 4000); // longer than the wait for the service's answer to a RESULT
+    click(a, 'quickReady');
+    click(b, 'quickReady');
+    await run(r, 3000);
+    expect(h$.created).toHaveLength(4);
+  };
+
+  it('counts for the rating and shows the new rank, not the old one', async () => {
+    const r = rig();
+    const [a, b] = await play(r);
+    await end(r, 0); // the first screen wins: 1516, a title
+    expect(a.querySelector(`#${RESULTS_RANK_TITLE_ID}`)).not.toBeNull();
+    await againWithSameNumber(r, a, b);
+    await end(r, 1); // and loses: 1499, no title
+    expect(a.querySelector(`#${RESULTS_RANK_TITLE_ID}`)).toBeNull();
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('still says when the new opponent drops, after a fight the lockstep had stopped', async () => {
+    const r = rig();
+    const [a, b] = await play(r);
+    for (const g of h$.created) g.launch.net?.onStatus?.('desync', sessionWith(111, { desync: { tick: 50, local: 1, remote: 2 } }) as never);
+    await run(r, 200);
+    await againWithSameNumber(r, a, b);
+    (r.h.svc.sockets[0] as TestWs).serve(peerStatus(1, 0));
+    await run(r, 100);
+    expect(say(a)).toBe(OPPONENT_AWAY_TEXT);
+    r.unmounts.forEach((u) => { u(); });
   });
 });
