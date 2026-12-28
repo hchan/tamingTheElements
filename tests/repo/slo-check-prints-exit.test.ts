@@ -7,6 +7,7 @@ import { gitInit } from './helpers/git-fixture';
 
 /** The last stdout line of slo-check is its own exit code (fixture repo under .scratch, never the real tte-gate dir). */
 const NOW = new Date(2026, 11, 1, 12, 0);
+const DEPLOY_OK = (): { sha: string; runs: []; pushedMs: number } => ({ sha: 'a'.repeat(40), runs: [], pushedMs: NOW.getTime() });
 let repo = '';
 let out: string[] = [];
 
@@ -27,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-const run = (...argv: string[]): number => main(argv, repo, NOW, 12 * 60, () => []);
+const run = (...argv: string[]): number => main(argv, repo, NOW, 12 * 60, () => [], DEPLOY_OK);
 
 it('prints slo-check exit 0 last when ok', () => {
   expect(run('--diagnose-exit', '0')).toBe(0);

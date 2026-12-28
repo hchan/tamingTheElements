@@ -15,7 +15,7 @@ export const EXIT_ESCALATE = 32;
 const LOOKBACK_H = 72;
 
 export interface SloRow { stage: string; cadence: string; servedBy: string; owner: string; warn: number; breach: number; escalate: number; next: string }
-export interface SloParams { maxRunH: number; stuckMin: number; mergeLockMin: number; slotFirstHour: number; slotLastHour: number; restDay: number; restHour: number; restWaitH: number }
+export interface SloParams { maxRunH: number; stuckMin: number; mergeLockMin: number; slotFirstHour: number; slotLastHour: number; restDay: number; restHour: number; restWaitH: number; deployMissingMin: number; deployStuckMin: number }
 export interface SloTable { params: SloParams; rows: SloRow[] }
 
 export interface MainCommit { sha: string; ms: number }
@@ -43,8 +43,14 @@ export interface SloFacts {
   lanes?: { stuck: readonly { lane: string; sinceMs: number; reason: string }[]; gatePlaceSinceMs?: number | undefined } | undefined;
   /** Red detector (tte-gate/detect-runs.json): newest run time (undefined = file missing or unreadable) and the age past which it is stale; undefined = not checked. */
   detect?: { lastRunMs: number | undefined; maxAgeMs: number } | undefined;
+  /** Pages deploy runs of the commit on origin/main; undefined = not checked. */
+  deploy?: DeployFacts | undefined;
 }
-export interface Ack { missed: number; note: string; at: string; /** origin/main sha when acked (ahead stage only) */ origin?: string }
+/** One ci.yml run; `startedMs` is the start of the latest attempt (a rerun moves it). */
+export interface DeployRun { id: number; status: string; conclusion: string; createdMs: number; startedMs: number }
+/** `unknown` = why the state could not be read; `pushedMs` = when origin/main got `sha` (undefined = unreadable). */
+export type DeployFacts = { unknown: string } | { sha: string; runs: readonly DeployRun[]; pushedMs: number | undefined };
+export interface Ack { missed: number; note: string; at: string; /** origin/main sha when acked (ahead and deploy stages) */ origin?: string }
 export interface Finding { stage: string; missed: number; level: Level; cause: string; next: string; acked: boolean }
 
 export const levelFor = (missed: number, r: Pick<SloRow, 'warn' | 'breach' | 'escalate'>): Level =>
@@ -177,6 +183,37 @@ function detectFinding(f: SloFacts, row: SloRow): Finding {
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
+const GH = 'env -u GITHUB_TOKEN gh';
+/**
+ * The deploy of the commit on origin/main, judged on its newest run (gh reports the latest attempt, so a passed rerun is ok). Breach: it
+ * finished as anything but success, is unfinished after deployStuckMin, or no run exists deployMissingMin after the push. Unreadable is a
+ * warn, never ok. Reports only: the reruns are in `next` for the reader.
+ */
+function deployFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
+  const out = (missed: number, cause: string, next: string = row.next): Finding => ({ stage: row.stage, missed, level: levelFor(missed, row), cause, next, acked: false });
+  const unknown = (why: string): Finding => out(row.warn, `deploy: state unknown (${why}); counts as a warn, never ok`);
+  const d = f.deploy;
+  if (!d) return out(0, 'not checked');
+  if ('unknown' in d) return unknown(d.unknown);
+  const sha = d.sha.slice(0, 7);
+  const minSince = (ms: number): number => Math.floor((f.nowMs - ms) / 60_000);
+  const run = [...d.runs].sort((a, b) => b.createdMs - a.createdMs || b.id - a.id)[0];
+  if (!run) {
+    if (d.pushedMs === undefined) return unknown(`no deploy run for ${sha} and the push time cannot be read`);
+    const min = minSince(d.pushedMs);
+    return min < t.params.deployMissingMin ? out(0, `waiting for the deploy run of ${sha} (${String(min)} min after the push)`)
+      : out(row.breach, `no deploy run for ${sha} ${String(min)} min after the push (limit ${String(t.params.deployMissingMin)})`, `${row.next} ; if none is listed: ${GH} workflow run ci.yml --ref main`);
+  }
+  const id = String(run.id);
+  if (run.status !== 'completed') {
+    const min = minSince(run.startedMs);
+    return min <= t.params.deployStuckMin ? out(0, `deploy of ${sha} running (${run.status}, ${String(min)} min)`)
+      : out(row.breach, `deploy run ${id} of ${sha} still ${run.status} after ${String(min)} min (limit ${String(t.params.deployStuckMin)})`, `${GH} run view ${id}`);
+  }
+  if (run.conclusion === 'success') return out(0, `deploy of ${sha} succeeded`);
+  return out(row.breach, `deploy run ${id} of ${sha} finished ${run.conclusion || 'with no conclusion'}`, `${GH} run view ${id} --log-failed ; then ${GH} run rerun ${id} --failed`);
+}
+
 /** One finding per table row, acks not yet applied. */
 export function evaluate(f: SloFacts, t: SloTable): Finding[] {
   return t.rows.map((row): Finding => {
@@ -184,6 +221,7 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
       case 'gate': return gateFinding(f, t, row);
       case 'nightly': return nightlyFinding(f, t, row);
       case 'push': return pushFinding(f, row);
+      case 'deploy': return deployFinding(f, t, row);
       case 'merge': return mergeFinding(f, t, row);
       case 'lanes': return lanesFinding(f, t, row);
       case 'rest': return restFinding(f, t, row);
@@ -195,9 +233,10 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
 
 /** An ack covers the count it was made at; a higher count un-acks. */
 export const isAcked = (missed: number, ack: Ack | undefined): boolean => ack !== undefined && missed > 0 && missed <= ack.missed;
-/** The `ahead` stage counts commits, so a blocked push grows it on every merge: its ack holds while origin/main is unchanged since the ack, and expires when origin/main moves. Other stages keep the count rule; a push-slot breach is its own stage and is not covered by an ahead ack. */
+/** A `deploy` ack is for one commit: a failed deploy of a later push is new. The `ahead` stage counts commits, so a blocked push grows it on every merge: its ack holds while origin/main is unchanged since the ack, and expires when origin/main moves. Other stages keep the count rule; a push-slot breach is its own stage and is not covered by an ahead ack. */
 export const isAckedAt = (stage: string, missed: number, ack: Ack | undefined, originSha?: string): boolean =>
-  stage === 'ahead' && ack?.origin !== undefined ? missed > 0 && originSha === ack.origin : isAcked(missed, ack);
+  stage === 'ahead' && ack?.origin !== undefined ? missed > 0 && originSha === ack.origin
+    : stage === 'deploy' && ack?.origin !== undefined && originSha !== ack.origin ? false : isAcked(missed, ack);
 export const applyAcks = (fs: readonly Finding[], acks: Readonly<Record<string, Ack>>, originSha?: string): Finding[] =>
   fs.map((x) => ({ ...x, acked: isAckedAt(x.stage, x.missed, acks[x.stage], originSha) }));
 

@@ -7,10 +7,11 @@ import { gitInit } from './helpers/git-fixture';
 
 /** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
 const NOW = new Date(2026, 11, 1, 12, 0);
+const DEPLOY_OK = (): { sha: string; runs: []; pushedMs: number } => ({ sha: 'a'.repeat(40), runs: [], pushedMs: NOW.getTime() });
 let repo = '';
 let gateDir = '';
 let launchd: string[] | undefined = [];
-const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => launchd);
+const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => launchd, DEPLOY_OK);
 const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number; cause: string }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
