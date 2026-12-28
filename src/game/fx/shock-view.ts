@@ -120,6 +120,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       if (flash && !reduced) {
         flashRect = showFlash(scene, flashRect);
         flashAge = 0;
+        attach(); // the pulse has to fade out even when no number starts (damage numbers off)
       }
       const r = numbers.superHit(x, y, amount, fraction, reduced);
       if (r === 'started') {
