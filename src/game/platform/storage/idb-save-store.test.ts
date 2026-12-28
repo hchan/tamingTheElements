@@ -4,9 +4,16 @@ import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/index';
-import { DB_NAME, createIdbSaveStore, idbAvailable, requestPersistence, resetPersistenceRequest } from './idb-save-store';
+import {
+  DAMAGED_SLOT,
+  DB_NAME,
+  createIdbSaveStore,
+  idbAvailable,
+  requestPersistence,
+  resetPersistenceRequest,
+} from './idb-save-store';
 import { onNotice, resetNotices } from './notices';
-import { SAVE_KEY, createMemoryStorage } from './save-store';
+import { DAMAGED_KEY, SAVE_KEY, createMemoryStorage, type StorageAdapter } from './save-store';
 
 beforeEach(() => {
   // a fresh factory per test; open connections from earlier tests would block deleteDatabase
@@ -157,5 +164,77 @@ describe('same-tab save warning', () => {
     await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
     off();
     expect(seen.some((m) => m.includes('another tab'))).toBe(false);
+  });
+});
+
+describe('a stored save with a damaged value', () => {
+  const hero = { id: 'a', characterName: 'Fiara', experience: 20 };
+  const progress = { ...newEmptyState(), chapter: 3, garrison: [hero] };
+
+  /** Saves `progress`, then writes `live` straight into the live slot, past the store's checks. */
+  async function damaged(live: unknown, mirror: StorageAdapter = createMemoryStorage()) {
+    const notices: string[] = [];
+    const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: (m) => notices.push(m) });
+    await s.save(progress);
+    const d = await openDB(DB_NAME);
+    await d.put('saves', live, 'main');
+    d.close();
+    return { s, notices, mirror };
+  }
+  async function read(store: 'saves' | 'meta', key: string): Promise<unknown> {
+    const d = await openDB(DB_NAME);
+    const v: unknown = await d.get(store, key);
+    d.close();
+    return v;
+  }
+
+  it('keeps the progress made since the last backup when only a setting is damaged', async () => {
+    const { s, notices, mirror } = await damaged({ ...progress, chapter: 4, displaySettings: 40 });
+    const r = await s.load();
+    expect(r.ok && r.value).toMatchObject({ chapter: 4, garrison: [hero], displaySettings: newEmptyState().displaySettings });
+    expect(notices).toEqual([expect.stringMatching(/only this was reset and the rest was kept: display size\.$/)]);
+    expect(await read('saves', 'main')).toEqual(r.ok && r.value);
+    expect(JSON.parse(mirror.getItem(SAVE_KEY) ?? '')).toEqual(r.ok && r.value);
+    // no progress was lost, so there is nothing to set aside
+    expect(await read('meta', DAMAGED_SLOT)).toBeUndefined();
+    await s.load();
+    expect(notices).toHaveLength(1);
+  });
+
+  it('keeps the other progress when there is no backup at all', async () => {
+    const live = { ...progress, garrison: [hero, { id: 'b', characterName: 'Nobody', experience: 1 }] };
+    const { s, notices } = await damaged(live);
+    const d = await openDB(DB_NAME);
+    await d.clear('backups');
+    d.close();
+    const r = await s.load();
+    expect(r.ok && r.value).toMatchObject({ chapter: 3, garrison: [hero] });
+    expect(notices).toEqual([expect.stringContaining('1 hero in your Garrison')]);
+    expect(await read('saves', 'main')).toEqual(r.ok && r.value);
+    // the damaged record is the only copy of what was dropped
+    expect(await read('meta', DAMAGED_SLOT)).toEqual(live);
+    await s.clear();
+    expect(await read('meta', DAMAGED_SLOT)).toBeUndefined();
+  });
+
+  it('prefers a good backup over a partly emptied save, and sets the damaged record aside', async () => {
+    const live = { ...progress, chapter: 99 };
+    const { s, notices } = await damaged(live);
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(3);
+    expect(notices).toEqual([expect.stringContaining('backup')]);
+    expect(await read('meta', DAMAGED_SLOT)).toEqual(live);
+  });
+
+  it('repairs a damaged save met on the first run, from localStorage alone', async () => {
+    const text = JSON.stringify({ ...progress, difficulty: 50, garrison: [hero, { ...hero, id: 'b', characterName: 'Nobody' }] });
+    const mirror = createMemoryStorage({ [SAVE_KEY]: text });
+    const notices: string[] = [];
+    const s = createIdbSaveStore(mirror, () => 5, { channel: null, notify: (m) => notices.push(m) });
+    const r = await s.load();
+    expect(r.ok && r.value).toMatchObject({ chapter: 3, garrison: [hero] });
+    expect(notices).toEqual([expect.stringContaining('difficulty, 1 hero in your Garrison')]);
+    expect(mirror.getItem(DAMAGED_KEY)).toBe(text);
+    expect((await s.importJson(text)).ok).toBe(false);
   });
 });

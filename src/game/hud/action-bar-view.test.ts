@@ -4,6 +4,7 @@ import { CAPTURE_HEALTH_FRACTION, Cmd, RoundPhase, StatusId, type Command, type 
 import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { readoutTop } from './bar-groups';
+import { stunLineOf } from './stun-call-spot';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { hudFrame } from './arcade-hud';
 import { elementalEffect } from '../platform/ability-text';
@@ -361,6 +362,32 @@ describe('silence banner (cast-lock)', () => {
     const lines = r.texts.filter((t) => t.visible && t.text.includes('Stunned'));
     expect(lines.map((t) => t.text.split(':')[0]).sort()).toEqual(['Player 1', 'Player 2']);
     expect(new Set(lines.map((t) => t.y)).size).toBe(2);
+    second.destroy();
+  });
+  it('tells the centre call where the stun line is while it shows, and only the one-player line', () => {
+    let stunned = true;
+    const r = rig({ bar: bar(), arcade: ar({ stunned: () => stunned, stunLeft: () => 30 }) });
+    r.v.update();
+    const text = r.texts.find((t) => t.visible && t.text.startsWith('Stunned'));
+    expect(text).toBeDefined();
+    Object.assign(text ?? {}, { displayWidth: 515, displayHeight: 40 });
+    r.v.update();
+    const bottom = r.v.panelTop - 6;
+    expect(stunLineOf(r.scene)).toEqual({ left: 640 - 515 / 2, right: 640 + 515 / 2, top: bottom - 40, bottom });
+    stunned = false;
+    r.v.update();
+    expect(stunLineOf(r.scene)).toBeUndefined();
+    stunned = true;
+    r.v.update();
+    expect(stunLineOf(r.scene)).toBeDefined();
+    r.v.destroy();
+    expect(stunLineOf(r.scene)).toBeUndefined();
+  });
+  it('the second local player publishes no stun line', () => {
+    const r = rig({ bar: bar(), arcade: ar({ active: (t: number) => t + 1, stunned: () => true, stunLeft: () => 30 }) });
+    const second = new ActionBarView(r.scene, r.view, () => undefined, 1, undefined, false, undefined, true);
+    second.update();
+    expect(stunLineOf(r.scene)).toBeUndefined();
     second.destroy();
   });
   it('keeps the stun line when stunned and silenced', () => {
