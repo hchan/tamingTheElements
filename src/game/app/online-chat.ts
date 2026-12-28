@@ -54,6 +54,13 @@ function leaveDock(view: ChatView, keepDraft: boolean): void {
   at.blur();
 }
 
+/** A dock control that just went dead would drop the keys to the page: hand them to the Chat button (in a fight they are the fight's). */
+function keepLiveFocus(view: ChatView, fight: boolean): void {
+  const at = document.activeElement;
+  if (fight || !(at instanceof HTMLElement) || !view.root.contains(at) || !at.matches('#chatInput:disabled, #chatSend:disabled')) return;
+  view.root.querySelector<HTMLElement>('#chatToggle')?.focus();
+}
+
 const isTextTarget = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
@@ -193,6 +200,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
               : undefined;
     view.setInputEnabled(off === undefined && !prefs.emotesOnly, off ?? (prefs.emotesOnly ? CHAT_TEXT.emotesOnly : undefined));
     emotes.setEnabled(off === undefined);
+    keepLiveFocus(view, state === 'playing');
   };
   // Friends-first: a relay without chat (WELCOME caps bit0 = 0, e.g. 1.0.0) gets no dock at all, so the Online screens look unchanged.
   const refreshDock = (): void => {

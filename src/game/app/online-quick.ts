@@ -104,8 +104,8 @@ class QuickScreen implements Screen, QuickHost {
     if (text !== undefined) this.base = text;
     // On the hero pick a dropped link keeps its own line: Ready, or the opponent's choice, must not talk over it.
     if (!(PICKING.has(s) && (this.ownLink === 'down' || this.peerAway))) this.view?.say(this.base);
+    this.chat?.show(s); // first: a dock that goes away gives up the keys before the screen looks where they are
     this.view?.show(s);
-    this.chat?.show(s);
   };
   readonly rematch: ReturnType<typeof createQuickRematch>;
   private readonly pickWait: ReturnType<typeof createPickWait>;
