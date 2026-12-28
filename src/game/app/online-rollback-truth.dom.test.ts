@@ -51,15 +51,21 @@ function screen(setup: MatchSetup, side: Side, session?: (world: ReturnType<type
   const said: string[] = [];
   const consume = mountRoundView(arena.scene, hud.scene, view, (a) => { if (a.key.startsWith('roundEnded')) said.push(a.text); }, () => ({ reduceMotion: true, highContrast: false }));
   const cards: { first: string; last: string }[] = [];
+  /** The tick of the last round end and of the match end. */
+  const ends = { round: 0, match: 0 };
   const feed = (events: readonly SimEvent[]): void => {
     consume(events);
+    for (const e of events) {
+      if (e.kind === SimEventKind.roundEnded) ends.round = e.tick;
+      if (e.kind === SimEventKind.matchEnded) ends.match = e.tick;
+    }
     const r = roundState(hud.scene)?.result;
     if (!r) return;
     const text = [r.kicker, r.title, r.headline, ...r.lines].join(' | ');
     if (events.some((e) => e.kind === SimEventKind.roundEnded || e.kind === SimEventKind.matchEnded)) cards.push({ first: text, last: text });
     else if (r.visible && cards.length > 0) (cards[cards.length - 1] as { last: string }).last = text;
   };
-  return { world, view, arena, feed, cards, said, online };
+  return { world, view, arena, feed, cards, ends, said, online };
 }
 
 interface Case {
@@ -107,7 +113,7 @@ function play(c: Case) {
       plain.feed(events);
       if (events.some((e) => e.kind === SimEventKind.matchEnded)) break;
     }
-    return { side: p.side, status: p.session.status, rollbacks: p.session.stats.rollbacks, shown: p.cards, truth: plain.cards.map((x) => x.last), said: p.said, truthSaid: plain.said };
+    return { side: p.side, status: p.session.status, rollbacks: p.session.stats.rollbacks, shown: p.cards, truth: plain.cards.map((x) => x.last), said: p.said, truthSaid: plain.said, ends: plain.ends };
   });
 }
 
@@ -131,6 +137,8 @@ describe.each<Case & { readonly ends: RegExp }>([
       expect(p.truth.some((t) => c.ends.test(t)), `${who} ends this way: ${p.truth.join(' // ')}`).toBe(true);
       expect(p.shown.map((s) => s.last), who).toEqual(p.truth);
       expect(p.said, `${who} spoken round results`).toEqual(p.truthSaid);
+      // The match line and banner are told from the predicted `matchEnded`: safe only while the deciding round is final by then.
+      expect(p.ends.match - p.ends.round, `${who} ticks from the last round to the match end`).toBeGreaterThan(ROLLBACK_WINDOW);
       // After a K.O. the card is right as it comes up; on time over only its numbers may settle a moment later.
       expect(p.shown.map((s) => verdict(s.first)), who).toEqual(p.truth.map(verdict));
       for (const [i, s] of p.shown.entries()) if (!s.last.includes('TIME OVER')) expect(s.first, `${who} card ${String(i)}`).toBe(s.last);

@@ -72,7 +72,7 @@ export class RoundAnnouncer {
     this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
     const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
     const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
-    this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false });
+    this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false, keep: true });
   }
 
   /**
@@ -167,12 +167,12 @@ export class RoundAnnouncer {
         this.show(team < 0 ? 'DOUBLE K.O.' : 'K.O.', this.perfect ? 'PERFECT' : '', t, HOLD);
         const one = this.localTwo ? `K.O. Player ${String(2 - team)} knocked out Player ${String(team + 1)}.` : team === 1 ? 'K.O. You knocked out the enemy.' : 'K.O. You were knocked out.';
         const who = team < 0 ? 'Double K.O.' : one;
-        this.sink.say({ key: `ko${n}`, text: who + tail, important: true });
+        this.sink.say({ key: `ko${n}`, text: who + tail, important: true, closes: true });
         return;
       }
       case SimEventKind.timeOver:
         this.show('TIME', '', t, HOLD);
-        this.sink.say({ key: `time${n}`, text: 'Time over.', important: true });
+        this.sink.say({ key: `time${n}`, text: 'Time over.', important: true, closes: true });
         return;
       case SimEventKind.roundEnded: {
         const w = e['winner'] ?? -1;
