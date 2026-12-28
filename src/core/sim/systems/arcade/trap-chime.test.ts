@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CHIME_COOLDOWN_TICKS, CHIME_DAMAGE, CHIME_LIFE_TICKS, CHIME_RING_GAP_TICKS, RESONANCE_CHIME_ENABLED, TRAP_ARM_TICKS, TrapKind,
 } from '../../../data/arcade';
@@ -14,6 +14,9 @@ import type { SimWorld } from '../../world';
 import { Press } from './buffer';
 import { skipIntro } from './round-testkit';
 import { castTrap, stepTraps } from './trap';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const T = (slot: number, f: number): number => ARCADE_WORLD_BASE + TRAP_TABLE + slot * TRAP_STRIDE + f;
 const E1 = (f: number): number => 1 * ARCADE_E + f;

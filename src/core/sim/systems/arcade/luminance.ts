@@ -8,12 +8,12 @@ import type { SimWorld } from '../../world';
 import { capDamage } from './terrain';
 
 /**
- * Luminance damage (archon-luminance-sim-slot), built DARK: `arcadeHitAmount` only calls it behind this flag, so with the
- * flag false the code is never entered and damage, goldens and SIM_VERSION stay as they are. The phase has no state slot:
- * it is a pure function of the game tick and the match seed. Flip the flag only with a balance measurement, a SIM_VERSION
- * bump and a re-record. Integers and the LUT in data/arcade-luminance.ts only: no trig, no Date, no Math.random.
+ * Luminance damage (archon-luminance-sim-slot): `arcadeHitAmount` calls it behind this flag. The phase has no state slot:
+ * it is a pure function of the game tick and the match seed. Turning the flag on or off is a sim change (balance
+ * measurement, SIM_VERSION bump, re-record). Integers and the LUT in data/arcade-luminance.ts only: no trig, no Date, no
+ * Math.random.
  */
-export const LUMINANCE_SIM_ON = false;
+export const LUMINANCE_SIM_ON = true;
 
 /**
  * The phase index at game tick 0 of a match, from its own stream of the match seed (as terrain's `terrain.<n>`), so no
@@ -54,7 +54,7 @@ export function luminancePhaseChangedAt(tick: number): boolean {
   return Math.floor(tick) % LUMINANCE_PHASE_TICKS === 0;
 }
 
-/** Emits `luminancePhase` {phase} at a phase start; does nothing while the flag is off. Returns whether it emitted. */
+/** Emits `luminancePhase` {phase} at a phase start; does nothing with `enabled` false. Returns whether it emitted. */
 export function emitLuminancePhase(sink: EventSink, tick: number, seed: number, enabled: boolean = LUMINANCE_SIM_ON): boolean {
   if (!enabled || !luminancePhaseChangedAt(tick)) return false;
   sink.emit(0, SimEventKind.luminancePhase, { phase: luminancePhaseIndexAt(tick, seed) });
@@ -62,10 +62,10 @@ export function emitLuminancePhase(sink: EventSink, tick: number, seed: number, 
 }
 
 /**
- * The luminance step (archon-luminance-sim-slot, DARK): called once per game tick from `arcadeTrapSystem` (Arcade
+ * The luminance step (archon-luminance-sim-slot): called once per game tick from `arcadeTrapSystem` (Arcade
  * only; the traps slot does not run while the clock is held, so each game tick is seen once). Emits the phase event on the
  * first game tick of a phase, derived from the tick and match seed: no state slot, so nothing is written and the world hash is
- * unchanged. Does nothing with the flag off.
+ * unchanged. Does nothing with `enabled` false.
  */
 export function stepLuminance(world: SimWorld, sink: EventSink, enabled: boolean = LUMINANCE_SIM_ON): void {
   if (!enabled || !isArcade(world.state)) return;

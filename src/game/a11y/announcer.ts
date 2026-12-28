@@ -8,6 +8,7 @@ import { TRAP_WORDS } from '../fx/trap-fx';
 import { GEM_POWERUPS } from '../app/gem-powerups';
 import { gemTakenView } from '../hud/gem-taken-view';
 import { signatureTrapName } from '../hud/kit-names';
+import { luminancePhaseLabel } from '../hud/luminance-chip';
 import { isBoardMoveLine } from '../app/board-lines';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
@@ -138,6 +139,12 @@ export function announcementsFor(
         meterBars[team] = e['bars'] ?? 0;
         if (had > 0 || meterBars[team] === 0 || (team !== 0 && !localTwo)) break;
         out.push({ key: team === 0 ? 'superReady' : 'superReady2', text: localTwo ? `${playerName(team)}: super ready.` : 'Super ready.', important: false });
+        break;
+      }
+      case SimEventKind.luminancePhase: {
+        // The opening phase is read too: the chip cannot be heard. Keyed by phase, so a rollback that moves the event says it once.
+        const label = luminancePhaseLabel(e['phase'] ?? -1);
+        if (label !== undefined) out.push({ key: `dayPhase${String(e['phase'])}`, text: `${label}.`, important: false, low: true });
         break;
       }
       default:

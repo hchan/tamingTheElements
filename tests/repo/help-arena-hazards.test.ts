@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HAZARD_ACTIVE_TICKS, HAZARD_DAMAGE_PM, HAZARD_FIRST_TICKS, HAZARD_JITTER_TICKS, HAZARD_PERIOD_TICKS, hazardWarnTicks, OtKind,
 } from '../../src/core/data/arcade';
+import { LUMINANCE_FAVOURED_PM, LUMINANCE_NEUTRAL_PM, LUMINANCE_OPPOSED_PM } from '../../src/core/data/arcade-luminance';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { Cmd } from '../../src/core/sim/commands';
@@ -10,7 +11,6 @@ import { EventSink, SimEventKind, type SimEvent } from '../../src/core/sim/event
 import { createMatch } from '../../src/core/sim/match';
 import { EntityFlag, ARCADE_WORLD_BASE, ArcadeW, HAZARD_BASE, HazardF } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
-import { LIGHT_CYCLE_ENABLED } from '../../src/core/sim/systems/arcade/light-cycle';
 import { LUMINANCE_SIM_ON } from '../../src/core/sim/systems/arcade/luminance';
 import { applyOt } from '../../src/core/sim/systems/arcade/over-time';
 import { chargedWeather, skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
@@ -120,8 +120,11 @@ describe('the facts the Practice lessons and the Guide state', () => {
     expect(burningAfter(700)).toBe(true);
   });
 
-  it('no light or dark rule is live, so the Guide may call the DAY / NIGHT badge scenery', () => {
-    // Turning either rule on must rewrite SKY_LIGHT_LINE (guide-data.ts).
-    expect([LUMINANCE_SIM_ON, LIGHT_CYCLE_ENABLED]).toEqual([false, false]);
+  it('the day phase light rule is live, and the Guide gives its numbers', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
+    const up = (LUMINANCE_FAVOURED_PM - LUMINANCE_NEUTRAL_PM) / 10;
+    const down = (LUMINANCE_NEUTRAL_PM - LUMINANCE_OPPOSED_PM) / 10;
+    // Read as text: tests/** may not import guide-data (no-dom-imports-in-tests).
+    expect(readFileSync('src/ui/screens/guide-data.ts', 'utf8')).toContain(`export const SKY_LIGHT_LINE = 'The hour gives one element +${String(up)}% damage, its opposite -${String(down)}%.';`);
   });
 });

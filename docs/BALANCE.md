@@ -786,3 +786,11 @@ Cause: the computer opponent no longer stands still ([ideas/done/computer-oppone
 Change: `ARCADE_RACE_NUMBERS.treenoc` `hpPm` 6789 -> 6987 (+2.9 %) with `ARCADE_2V2_LIFE_PM.treenoc` 706 -> 686, so team life stays 4793 and 2v2 and 3v3 are untouched.
 
 MEASUREMENT (the re-recorded 1v1 baseline, 64 seeds, 17664 matches): Treenoc 39.2 -> 42.5 %. No pairing without him changed; the largest move of another hero is pax 44.3 -> 43.5 %, and every hero is inside 40-60 % (42.5 to 58.3 %). The Hard and full-roster baselines were not re-measured.
+
+## Day-phase damage goes live (SIM_VERSION 186)
+
+The hour-of-day rule is on (`LUMINANCE_SIM_ON`): the favoured element does 1100 per mille of damage and the opposed element 950, with the phase taken from the match seed and the game tick. No life or damage row changed.
+
+MEASUREMENT (GO decision, 64 seeds per arm, flag off against on, before the SIM 185 base): largest 2v2 moves quarrak -2.4 and cyclonius +2.3 pp, largest 1v1 move abyssor -1.6 pp, timeouts 0 and stalemates 6 on both sides.
+
+MEASUREMENT (re-recorded baselines against the SIM 185 files): 1v1 (64 seeds, 17664 matches) 42.4 % (vortigal) to 58.8 % (sindarosa), largest move glimmaw +1.9 pp. 2v2 (8 seeds, 2208 matches) 39.1 % (treenoc) to 60.9 % (brazgor), largest moves kindrel +9.8, nykra -6.6 and vortigal -5.5 pp. The 2v2 file is a small regression fixture (184 matches per hero), so its moves are far noisier than the 64-seed measurement above. The Hard and full-roster baselines were not re-measured.

@@ -68,7 +68,10 @@ function stunLines(def: Def): string[] {
   return ticks > 0 ? [`It also stuns for ${seconds(ticks)}.`] : [];
 }
 
-/** The speed and move facts of `id`, from a tick-0 world with the hero on both sides (so no element is favoured). */
+/**
+ * The speed and move facts of `id`, from a tick-0 world with the hero on both sides (so no element matchup counts) and
+ * the day phase left out: the panel gives the plain numbers, not those of the hour seed 1 happens to open in.
+ */
 export function heroFacts(id: CharacterId): HeroFacts {
   const hero = { character: id, xp: 0 };
   const { state: s } = createMatch({
@@ -82,7 +85,7 @@ export function heroFacts(id: CharacterId): HeroFacts {
   });
   const ability = (def: Def): AbilityFacts => {
     const index = ALL_ABILITIES.findIndex((d) => d.id === def.id);
-    const hit = (base: number): number => Math.round(arcadeHitAmount(s, 0, 1, base, index, false, 1000, 1000));
+    const hit = (base: number): number => Math.round(arcadeHitAmount(s, 0, 1, base, index, false, 1000, 1000, false));
     const base = 'damage' in def ? (def.damage ?? 0) : 0;
     const damage = base > 0 ? hit(base) : undefined;
     let lead: string | undefined;
