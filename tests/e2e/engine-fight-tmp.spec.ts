@@ -4,7 +4,9 @@ import { frames, waitFor, waitForArena } from './support/wait';
 
 const ENGINE = (process.env['TTE_E2E_ENGINE'] ?? 'firefox') as 'firefox' | 'webkit' | 'chromium';
 // The configured launch args are Chromium's (SwiftShader); the other engines get none.
-test.use({ browserName: ENGINE, launchOptions: { args: [] } });
+const FORCE_GL = process.env['TTE_E2E_GLFORCE'] === '1';
+test.use({ browserName: ENGINE, launchOptions: { args: [], ...(FORCE_GL ? { firefoxUserPrefs: { 'webgl.force-enabled': true, 'webgl.disabled': false } } : {}) } });
+const DESC = `(() => { const e = document.activeElement; if (!e) return 'null'; return e.tagName + (e.id ? '#' + e.id : '') + (e.className ? '.' + String(e.className).split(' ').join('.') : '') + ' "' + (e === document.body ? '' : (e.textContent || '').trim().slice(0, 30)) + '"'; })()`;
 
 const ACTIVE = `(() => { const e = document.activeElement; if (!e || e === document.body) return ''; const label = e.labels && e.labels[0] ? e.labels[0].textContent : ''; return (e.getAttribute('aria-label') || label || e.textContent || '').trim().slice(0, 60); })()`;
 const say = (m: string): void => {
@@ -67,18 +69,29 @@ test(`first visit on ${ENGINE}: menu, a Versus fight to its result, a setting ke
     await shot(page, '2-versus');
 
     const fight = page.getByRole('button', { name: 'Fight!' });
-    await page.keyboard.press('Tab');
-    say(`versus first Tab stop: ${await page.evaluate<string>(ACTIVE)}`);
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      await frames(page);
+      say(`versus Tab ${String(i + 1)}: ${await page.evaluate<string>(DESC)}`);
+    }
     for (let i = 0; i < 4 && !(await fight.isEnabled()); i++) {
       await tabTo(page, 'Random');
       await page.keyboard.press('Enter');
       await frames(page);
     }
     await expect(fight).toBeEnabled();
-    await tabTo(page, 'Fight!');
+    await tabTo(page, 'Fight!', 40).catch(async (e: unknown) => {
+      say(`KEYBOARD FAULT: ${String(e).slice(0, 200)}`);
+      problems.push('keyboard: Tab never reached Fight!');
+      await fight.focus();
+    });
     const t1 = Date.now();
     await page.keyboard.press('Enter');
-    await waitForArena(page, { timeout: 120_000 });
+    await waitForArena(page, { timeout: 120_000 }).catch(async (e: unknown) => {
+      await shot(page, '3-fight-failed');
+      say(`on screen: ${(await page.locator('body').innerText()).split('\n').join(' ').slice(0, 400)}`);
+      throw e;
+    });
     say(`arena ready after ${String(Date.now() - t1)} ms`);
 
     const results = page.locator('#arcadeResults');
