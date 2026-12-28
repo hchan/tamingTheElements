@@ -23,6 +23,7 @@ player's own action.
 - `src/game/app/tutorial-steps.test.ts`
 - `src/game/app/tutorial-steps.ts`
 - `src/game/app/tutorial.ts`
+- `tests/e2e-removed-assertions.json`
 - `tests/e2e/tutorial.spec.ts`
 
 ## Acceptance
