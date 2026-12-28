@@ -24,6 +24,20 @@ under it.
 - `src/game/app/join-in-pad.dom.test.ts`
 - `src/game/app/solo-second-pad.dom.test.ts`
 - `src/game/app/solo-second-pad-setups.dom.test.ts`
+- `src/ui/menu-keys.test.ts`
+- `src/game/app/arcade-versus-leaks.dom.test.ts`
+- `ideas/done/nothing-left-between-fights-1228.md`
+- `src/ui/keyboard.ts`
+- `src/game/app/held-press.dom.test.ts`
+- `ideas/done/quick-presses-everywhere-1228.md`
+- `src/game/a11y/pause-dialog.dom.test.ts`
+- `src/game/app/online-pad-leave.ts`
+- `src/game/app/pad-live-fight.dom.test.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/scenes/arena-input.ts`
+- `src/game/scenes/launch.ts`
+- `src/game/app/arcade-versus-whole-match.dom.test.ts`
+- `ideas/done/versus-whole-match-1228.md`
 
 ## Acceptance
 
