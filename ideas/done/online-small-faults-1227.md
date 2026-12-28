@@ -29,6 +29,11 @@ not fit a match that has not started yet.
 - `docs/ONLINE-CLIENT.md`
 - `docs/qa/online-small-faults-ended-1227.png`
 - `docs/qa/online-small-faults-reload-1227.png`
+- `docs/qa/online-player-left-1227.png`
+- `docs/qa/online-waiting-line-1227.png`
+- `src/game/app/online-quick-kit.ts`
+- `src/game/app/online-quick-view.ts`
+- `ideas/done/online-bad-connection-1227.md`
 
 ## Progress
 
