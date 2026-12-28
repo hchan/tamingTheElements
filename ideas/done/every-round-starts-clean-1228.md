@@ -47,3 +47,19 @@ root, trap, gem buff, assist call and tag. No real-game screenshot was taken.
 - `src/game/hud/assist-indicator.ts`
 - `src/game/hud/idle-redraw.test.ts`
 - `ideas/done/every-round-starts-clean-1228.md`
+- `src/game/hud/text-color.ts`
+- `src/game/hud/foe-tray.ts`
+- `src/game/hud/magic-orbs-view.ts`
+- `src/game/hud/hud-life-row.ts`
+- `src/game/hud/hud-classic-row.ts`
+- `src/game/hud/hud-status-chips.ts`
+- `src/game/hud/round-view.ts`
+- `src/game/hud/round-view.cards.test.ts`
+- `src/game/hud/tag-view.ts`
+- `src/game/hud/tag-view.test.ts`
+- `ideas/done/busy-fight-stays-smooth-1228.md`
+- `tests/e2e/arena-smoke.spec.ts`
+- `tests/e2e/support/transient-nav.ts`
+- `tests/repo/e2e-transient-nav.test.ts`
+- `ideas/done/arena-canvas-late-once-1228.md`
+
