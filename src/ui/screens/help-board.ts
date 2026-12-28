@@ -1,6 +1,7 @@
 import {
   BOARD_ROSTER, BOARD_SIZE, MAX_PER_ELEMENT, MAX_ROUNDS, NEXUS, NEXUS_HOLD_TURNS, ROUNDS_TO_WIN, TEAM_SIZE, bandOf, powerPointsFor, reachOf,
 } from '@core/index';
+import { codeLabel } from '../../game/platform/input/bindings';
 import { el } from '../dom';
 
 /**
@@ -52,7 +53,7 @@ export function helpBoardBody(): Node[] {
       'A result card then offers a new game or the menu.',
     ]],
     ['Board controls', [
-      'Arrows or WASD move the cursor; two keys at once move it diagonally.',
+      `Arrows or ${['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(codeLabel).join('')} move the cursor; two keys at once move it diagonally.`,
       'Enter or Space picks a hero, then the square to move to.',
       'To change your pick, press Enter or Space on another of your heroes.',
       'R shows or hides how far the hero under the cursor can move.',
