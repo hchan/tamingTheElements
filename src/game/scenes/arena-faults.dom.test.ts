@@ -15,16 +15,16 @@ vi.mock('../hud/banner-clear', async (real) => ({ ...(await real<Record<string, 
 
 import { DEFAULT_PICK } from '../app/arcade-pick';
 import { onNotice, resetNotices } from '../platform/storage/notices';
-import { guardFrameListeners, PART_FAULT_TEXT, PartFaults } from './arena-faults';
+import { guardFrameListeners, mustWork, PART_FAULT_TEXT, PartFaults } from './arena-faults';
 import { buildRoundEndRig, team, toFight, type Rig } from './round-end-testkit';
 
 type Loose = Record<string, unknown>;
 
 /** Makes the thing at `path` under the Arena throw on every call; returns the way back. */
-function breakPart(rig: Rig, path: string): () => void {
+function breakPart(rig: Rig, path: string, root: unknown = rig.arena): () => void {
   const names = path.split('.');
   const last = names.pop() ?? '';
-  let at = rig.arena as unknown as Loose;
+  let at = root as Loose;
   for (const n of names) at = at[n] as Loose;
   const was = at[last];
   if (typeof was !== 'function') throw new Error(`${path} is not mounted`);
@@ -38,6 +38,14 @@ const PARTS = [
   'audio.audio.updateDuck', 'audio.audio.consume', 'ambient.update', 'motion.advance', 'fx.consume',
   'rounds', 'terrain', 'poses', 'ccFeed', 'gemFx', 'trapFx',
 ];
+
+/** What the bars and numbers over the fight are made of. */
+const HUD_PARTS = [
+  'portraitView.refreshMarkers', 'lifeRow.dropChips', 'bars.drawBar', 'bars.drawTrail', 'lifeRow.setSlimLabel', 'portraitView.drawArcadeAvatar',
+  'statusChips.drawStatusChips', 'lifeRow.matchLifeFormat', 'numbers.collectObstacles', 'lifeRow.drawMeter', 'foeTray.draw',
+  'assistIndicator.draw', 'magicOrbs.draw', 'combo.placeAll', 'numbers.draw', 'combo.publishRects',
+];
+const hudOf = (rig: Rig): unknown => (rig.arena as unknown as { scene: { get: (k: string) => unknown } }).scene.get('hud');
 
 const simTick = (rig: Rig): number => rig.state.world[World.tick] ?? 0;
 const run = (rig: Rig, n: number): void => { for (let i = 0; i < n; i++) rig.tick(); };
@@ -79,6 +87,33 @@ describe('a part of the fight that throws every frame', () => {
     expect(new Set(labels).size).toBe(labels.length);
     expect(String(logged[0]?.[1])).toContain(`broken ${path}`);
     expect(said).toEqual([PART_FAULT_TEXT]);
+  });
+});
+
+describe('a part of the bars over the fight that throws every frame', () => {
+  beforeAll(async () => { rig = await fresh(); });
+  beforeEach(() => { vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => { logged.push(a); }); });
+  afterEach(() => { (rig.arena as unknown as { pipeline: { faults: { clear: () => void } } }).pipeline.faults.clear(); });
+
+  it.each(HUD_PARTS)('%s: the fight goes on, one console line, one notice', (path) => {
+    const mend = breakPart(rig, path, hudOf(rig));
+    const from = simTick(rig);
+    expect(() => { run(rig, 40); }).not.toThrow();
+    mend();
+    expect(simTick(rig) - from).toBeGreaterThan(30);
+    expect(logged).toHaveLength(1);
+    expect(String(logged[0]?.[1])).toContain(`broken ${path}`);
+    expect(said).toEqual([PART_FAULT_TEXT]);
+  });
+
+  it('still draws the other bars', () => {
+    const hud = hudOf(rig) as { numbers: { draw: () => void }; foeTray: { draw: () => void } };
+    const numbers = vi.spyOn(hud.numbers, 'draw');
+    const mend = breakPart(rig, 'foeTray.draw', hud);
+    run(rig, 5);
+    mend();
+    expect(numbers).toHaveBeenCalledTimes(5);
+    numbers.mockRestore();
   });
 });
 
@@ -187,6 +222,18 @@ describe('the match around a broken part', () => {
     expect(() => { arena.events.emit('shutdown'); }).not.toThrow();
     expect(after).toHaveBeenCalledTimes(1);
     expect(logged).toHaveLength(1);
+  });
+});
+
+describe('the way to the results from a frame listener', () => {
+  it('is not taken for a broken view: the throw goes on to the game, which says it stopped', () => {
+    const faults = new PartFaults();
+    const frame = vi.fn();
+    const events = { on: (_e: string, f: () => void) => { frame.mockImplementation(f); }, off: () => undefined };
+    guardFrameListeners(faults, { events });
+    events.on('postupdate', () => { mustWork('the results could not open', () => { throw new Error('no results'); }); });
+    expect(() => { frame(); }).toThrow('the results could not open');
+    expect(said).toEqual([]);
   });
 });
 

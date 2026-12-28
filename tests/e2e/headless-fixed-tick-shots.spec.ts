@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { collectErrors } from './parity/helpers';
 import { pickCases, utcDayNumber, wantsAll, type TickCase } from './support/headless-tick-pick';
 import { waitForArena } from './support/wait';
 
@@ -46,8 +47,7 @@ for (const [element, hero] of FLOORS) {
   if (when(`fixed-tick shots on the ${element} floor: banner and super`))
   test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
     test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
-    const errors: string[] = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    const errors = collectErrors(page);
     await open(page, hero, 'fiara');
     await page.evaluate('window.__TTE__.arena.step(30)');
     if (element === FLOORS[0]?.[0]) await shot(page, info, `banner-round-${element}`); // the banner is hero-independent: one floor shoots it
@@ -115,8 +115,7 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
 if (when(names.fan))
 test(names.fan, async ({ page }, info) => {
   test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load (nightly 2026-12-15)
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   const hit = await landHit(page);
   const cam = await camera(page);
   // The impact on screen, in logical px: both fighters must be in frame for the shot to mean anything.

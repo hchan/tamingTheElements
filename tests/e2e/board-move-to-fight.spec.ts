@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { characters, killEnemy } from './parity/helpers';
+import { characters, collectErrors, killEnemy } from './parity/helpers';
 import { waitFor, waitForArena } from './support/wait';
 
 // archon-board-layer slice E: one keyboard round trip on `?ff=boardDemo` (ideas/done/board-move-to-fight-e2e.md).
@@ -71,8 +71,7 @@ async function dismissCard(page: Page): Promise<void> {
 
 test('board: move a piece into a contest, fight it in the Arena, the result card shows, a key returns to the grid', async ({ page }, info) => {
   test.slow(); // two Arena loads on a software renderer
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=1&ff=boardDemo'); // not START: its seed=7 would clash with the seed the plan assumes
   const canvas = page.locator('#game canvas');
   await canvas.waitFor();

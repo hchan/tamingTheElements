@@ -7,6 +7,18 @@ import { notify, withdraw } from '../platform/storage/notices';
 
 export const PART_FAULT_TEXT = 'Part of the game stopped working. The fight goes on.';
 
+/** A throw the fight cannot go on after; `run` lets it through to the game's own guard. */
+class MustWork extends Error {}
+
+/** Work inside a guarded part that the fight cannot do without, such as opening the results from a frame listener. */
+export function mustWork(what: string, work: () => void): void {
+  try {
+    work();
+  } catch (e) {
+    throw new MustWork(what, { cause: e });
+  }
+}
+
 export class PartFaults {
   private readonly failed = new Set<string>();
   private stuck: Error | undefined;
@@ -15,6 +27,7 @@ export class PartFaults {
     try {
       work();
     } catch (e) {
+      if (e instanceof MustWork) throw e;
       if (this.failed.has(part)) return;
       if (this.failed.size === 0) notify(PART_FAULT_TEXT);
       this.failed.add(part);

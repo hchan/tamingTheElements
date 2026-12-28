@@ -25,6 +25,7 @@ import { HudClassicRow } from '../hud/hud-classic-row';
 import { HudLifeRow } from '../hud/hud-life-row';
 import { BANNER_KEY } from '../hud/banner-lanes';
 import type { ComboProbe } from '../platform/test-hook';
+import type { PartFaults } from './arena-faults';
 
 export const HUD_SCENE = 'Hud';
 
@@ -38,9 +39,12 @@ export interface HudData {
   readonly ccDr?: CcDrTracker;
   /** Arcade: bench support events fed by the Arena from the sim events (bench chip markers). */
   readonly benchSupport?: BenchSupportFeed;
+  /** Runs one piece of the HUD so that its throw does not end the fight (arena-faults.ts). */
+  readonly part?: PartFaults['run'];
 }
 
 const TEAMS = [0, 1] as const;
+const unguarded: PartFaults['run'] = (_part, work) => { work(); };
 
 /** Frames between re-reads of the accessibility prefs (the OS media queries are not free per frame). */
 const PREFS_REFRESH_FRAMES = 30;
@@ -66,6 +70,7 @@ export class Hud extends Phaser.Scene {
   private readonly magicOrbs = new MagicOrbsView(this);
   private arenaView: (() => HudRect) | undefined;
   private ccDr: CcDrTracker | undefined;
+  private part = unguarded;
   /** Arcade: each side's last active hero (name, max life), kept for the K.O. gap label. */
   private lastActive: ({ name: string; maxHp: number } | undefined)[] = [];
   /** The HUD camera's frame this frame (wider than 1280 on a wide view). */
@@ -96,6 +101,7 @@ export class Hud extends Phaser.Scene {
     this.flags.arcade = !!data.arcade;
     this.arenaView = data.arenaView;
     this.ccDr = data.ccDr;
+    this.part = data.part ?? unguarded;
     if (data.benchSupport) this.portraitView.useFeed(data.benchSupport);
   }
 
@@ -180,63 +186,74 @@ export class Hud extends Phaser.Scene {
 
   override update(_time?: number, delta = 1000 / 60): void {
     this.flags.frameMs = delta;
-    const { view, gfx } = this;
+    const { view, gfx, part } = this;
     if (!view || !gfx) return;
     gfx.clear();
     this.back?.clear();
-    this.portraitView.refreshMarkers(view.tick);
+    part('the partner marks', () => { this.portraitView.refreshMarkers(view.tick); });
     if (++this.flags.frame % PREFS_REFRESH_FRAMES === 0) this.refreshPrefs();
-    if (this.arcade) this.lifeRow.dropChips();
+    if (this.arcade) part('the status chip row', () => { this.lifeRow.dropChips(); });
     for (const team of TEAMS) {
       const side = collectSide(view, team);
       this.benchCount[team] = side.bench.length;
       this.partnerUp[team] = side.bench.some((c) => !c.dead);
       const x = sideOffset(team);
-      const label = this.lifeRow.labels[team];
-      if (side.active) {
-        if (this.arcade) {
-          // Every bar fills to its own hero's max life, so the fill always matches the Life number (qa-r30; a shorter scaled track read as half empty).
-          // The size of each pool shows as 100 HP notches instead (WP-HC1; `lifeTicks`), so a 297 and a 591 hero are told apart at a glance.
-          // Equal track length is on purpose (WP-HF1, the fighting-game convention: the bar reads as "how close to K.O.", not pool size); do not scale the track per hero.
-          const bar = slimBar(team);
-          this.lastActive[team] = { name: heroName(side.active.sprite), maxHp: side.active.maxHp };
-          label?.setAlpha(1);
-          this.bars.drawBar(gfx, bar, side.active, true);
-          this.bars.drawTrail(gfx, bar, side.active);
-          if (this.arcade.meters[team].full > 0 && !side.active.dead) this.bars.drawSuperRim(gfx, bar);
-          if (label) this.lifeRow.setSlimLabel(label, team, heroName(side.active.sprite), side.active, true); // QA r105 P2: every fight keeps "cur/max" on a tight phone (was 2v2 only: 1v1 fell to a bare number)
-        } else {
-          this.bars.drawBar(gfx, mainBar(x), side.active, true);
-          label?.setText(activeHeroText(heroName(side.active.sprite), side.active, this.classic));
-        }
-        if (this.arcade) this.portraitView.drawArcadeAvatar(gfx, team, side.active);
-        else this.portraitView.drawPortrait(gfx, team, side.active, side.bench);
-        if (this.arcade) this.statusChips.drawStatusChips(gfx, this.view, team, side.active, x, side.bench.length > 0);
-        else this.statusChips.drawLegacyBuffs(gfx, view, side.active, team);
+      const { active, bench } = side;
+      part('the life bars', () => { this.drawLife(gfx, team, active); });
+      if (active) {
+        part('the portraits', () => {
+          if (this.arcade) this.portraitView.drawArcadeAvatar(gfx, team, active);
+          else this.portraitView.drawPortrait(gfx, team, active, bench);
+        });
+        part('the status chips', () => {
+          if (this.arcade) this.statusChips.drawStatusChips(gfx, this.view, team, active, x, bench.length > 0);
+          else this.statusChips.drawLegacyBuffs(gfx, view, active, team);
+        });
       } else {
-        if (this.arcade) {
-          // K.O. gap: keep the last hero's name greyed over an empty bar, instead of a blank label (qa-r64/r65).
-          const last = this.lastActive[team];
-          label?.setText(gapLabel(last, false)).setAlpha(0.6);
-          if (last) this.bars.drawEmptyBar(gfx, slimBar(team), last.maxHp);
-        } else label?.setText('');
         this.statusChips.hideChips(team, 0);
         this.portraitView.hideTeam(team);
       }
-      side.bench.forEach((c, i) => {
-        if (this.arcade) {
-          this.portraitView.drawChip(gfx, this.view, team, i, c);
-          return;
-        }
-        this.bars.drawBar(gfx, benchBar(x, i), c, false);
-        if (this.classic) this.classicRow.drawRegenText(team, i, c);
+      part('the partners', () => {
+        bench.forEach((c, i) => {
+          if (this.arcade) {
+            this.portraitView.drawChip(gfx, this.view, team, i, c);
+            return;
+          }
+          this.bars.drawBar(gfx, benchBar(x, i), c, false);
+          if (this.classic) this.classicRow.drawRegenText(team, i, c);
+        });
+        this.classicRow.hideFrom(team, bench.length);
       });
-      this.classicRow.hideFrom(team, side.bench.length);
     }
     if (this.arcade) {
-      this.lifeRow.matchLifeFormat();
+      part('the life numbers', () => { this.lifeRow.matchLifeFormat(); });
       this.drawArcade(this.arcade);
     }
+  }
+
+  /** One side's life bar and the words beside it. */
+  private drawLife(gfx: Phaser.GameObjects.Graphics, team: 0 | 1, active: ReturnType<typeof collectSide>['active']): void {
+    const label = this.lifeRow.labels[team];
+    if (active && this.arcade) {
+      // Every bar fills to its own hero's max life, so the fill always matches the Life number (qa-r30; a shorter scaled track read as half empty).
+      // The size of each pool shows as 100 HP notches instead (WP-HC1; `lifeTicks`), so a 297 and a 591 hero are told apart at a glance.
+      // Equal track length is on purpose (WP-HF1, the fighting-game convention: the bar reads as "how close to K.O.", not pool size); do not scale the track per hero.
+      const bar = slimBar(team);
+      this.lastActive[team] = { name: heroName(active.sprite), maxHp: active.maxHp };
+      label?.setAlpha(1);
+      this.bars.drawBar(gfx, bar, active, true);
+      this.bars.drawTrail(gfx, bar, active);
+      if (this.arcade.meters[team].full > 0 && !active.dead) this.bars.drawSuperRim(gfx, bar);
+      if (label) this.lifeRow.setSlimLabel(label, team, heroName(active.sprite), active, true); // QA r105 P2: every fight keeps "cur/max" on a tight phone (was 2v2 only: 1v1 fell to a bare number)
+    } else if (active) {
+      this.bars.drawBar(gfx, mainBar(sideOffset(team)), active, true);
+      label?.setText(activeHeroText(heroName(active.sprite), active, this.classic));
+    } else if (this.arcade) {
+      // K.O. gap: keep the last hero's name greyed over an empty bar, instead of a blank label (qa-r64/r65).
+      const last = this.lastActive[team];
+      label?.setText(gapLabel(last, false)).setAlpha(0.6);
+      if (last) this.bars.drawEmptyBar(gfx, slimBar(team), last.maxHp);
+    } else label?.setText('');
   }
 
   private get classic(): boolean {
@@ -256,25 +273,29 @@ export class Hud extends Phaser.Scene {
    * the hyper meters.
    */
   private drawArcade(model: ArcadeHudModel): void {
+    const { part } = this;
     const reduced = this.flags.reduceMotion;
     const dim = this.registry.get(BANNER_KEY) === true ? NUMBER_BANNER_ALPHA : 1;
     // World to screen (the arena pans and zooms) in the HUD camera's real frame (wider than 1280 on a wide view), then keep each number
     // on screen, off the combo readout and TAG! call, and clear of the live pops, call-outs and numbers already placed (DMGNUM-1).
     const from = this.arenaView?.();
     const frame = hudFrame(viewWidth(this), this.viewFrame, viewHeight(this));
-    this.numbers.collectObstacles(from, frame);
+    part('the clear space for numbers', () => { this.numbers.collectObstacles(from, frame); });
     // Meters first (their texts are part of the ceiling), then the combo counters, then the numbers (which keep clear of the counters).
     const hudAvoid = this.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
-    if (this.gfx) for (const team of TEAMS) this.lifeRow.drawMeter(this.gfx, model, team);
-    this.foeTray.draw(model.foe, this.flags.highContrast);
+    const { gfx } = this;
+    if (gfx) part('the super meters', () => { for (const team of TEAMS) this.lifeRow.drawMeter(gfx, model, team); });
+    part("the other side's moves", () => { this.foeTray.draw(model.foe, this.flags.highContrast); });
     const ar = this.view?.arcade();
     for (const team of TEAMS) this.swapBits[team] = ar?.swapBlock(team) ?? 0;
-    this.assistIndicator.draw(model.assist, this.flags.highContrast, this.partnerUp, this.swapBits);
-    this.magicOrbs.draw(ar?.magic, this.flags.highContrast);
-    if (from && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
-    this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);
-    this.numbers.draw(model, from, frame, dim, this.combo.texts);
-    this.combo.publishRects();
+    part('the assist chip', () => { this.assistIndicator.draw(model.assist, this.flags.highContrast, this.partnerUp, this.swapBits); });
+    part('the magic orbs', () => { this.magicOrbs.draw(ar?.magic, this.flags.highContrast); });
+    part('the combo counters', () => {
+      if (from && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
+      this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);
+    });
+    part('the damage numbers', () => { this.numbers.draw(model, from, frame, dim, this.combo.texts); });
+    part('the combo boxes', () => { this.combo.publishRects(); });
   }
 
 

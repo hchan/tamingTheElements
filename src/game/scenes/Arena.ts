@@ -220,7 +220,7 @@ export class Arena extends Phaser.Scene {
     this.installProbe(world, driver);
     this.ccDr = hud ? new CcDrTracker() : undefined;
     this.benchFeed = hud ? new BenchSupportFeed() : undefined;
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
+    const hudData: HudData = { view: this.view, part: this.pipeline.faults.run, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
     this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);

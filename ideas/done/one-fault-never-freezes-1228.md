@@ -29,8 +29,10 @@ Fixed, each with a test that fails on the old code:
 
 Sim step errors are not caught and still end the fight.
 
-Not changed (files held by others): a throw inside the HUD scene's own `Hud.update` still ends the game with "The game
-stopped" and its way back to the menu. Exact fix: run each widget update in `Hud.ts` through a `PartFaults.run`.
+- A throw in one piece of the bars and numbers over the fight ended it. Each piece is now guarded. Same test file.
+
+The computer giving up opens the results from a frame listener: a throw there still reaches "The game stopped"
+(`src/game/app/ai-concede.test.ts`). Browser tests that only collected page errors now also collect logged ones.
 
 Unproven: no browser run and no screenshot of the notice or of the failed page.
 
@@ -53,3 +55,15 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `src/game/net/ws/bad-messages.test.ts`
 - `src/ui/router.ts`
 - `src/ui/router-fault.dom.test.ts`
+- `src/game/app/ai-concede.test.ts`
+- `src/game/app/ai-concede.ts`
+- `src/game/scenes/Hud.ts`
+- `tests/e2e/assist-hud-shot.spec.ts`
+- `tests/e2e/board-contest-card.spec.ts`
+- `tests/e2e/board-move-to-fight.spec.ts`
+- `tests/e2e/board-toggle.spec.ts`
+- `tests/e2e/cc-dr-chip-shot.spec.ts`
+- `tests/e2e/headless-fixed-tick-shots.spec.ts`
+- `tests/e2e/hit-debris-shot.spec.ts`
+- `tests/e2e/hit-feel-capture.spec.ts`
+- `tools/qa/playthrough.ts`
