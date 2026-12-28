@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isLegalMove, legalMoves } from '../../core';
+import { isLegalMove, legalMoves, type Move } from '../../core';
+import type { ArcadeAiLevel } from './arcade-pick';
 import { AI_BEAT_MS, aiBoardMove, BoardAiTurn, isAiTurn } from './board-ai-turn';
 import { newCursor } from './board-cursor';
 import { newBoardFrameModel, type BoardFrameModel } from './board-frame';
 import { newBoardRun, parseBoardRun, playMove, serializeBoardRun, type BoardRun } from './board-run';
 
 /** A run after the player's first move, so side 1 is to move. */
-function afterFirstMove(seed: number): BoardRun {
-  const run = newBoardRun(seed);
+function afterFirstMove(seed: number, level?: ArcadeAiLevel): BoardRun {
+  const run = newBoardRun(seed, level);
   const m = legalMoves(run.state)[0];
   if (m === undefined) throw new Error('no move');
   playMove(run, m);
@@ -27,6 +28,28 @@ describe('aiBoardMove', () => {
       expect(aiBoardMove(copy)).toEqual(move);
       expect(aiBoardMove(run)).toEqual(move);
     }
+  });
+
+  it('moves at the chosen level, and as Normal for an old save without one', () => {
+    const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+    const moveAt = (seed: number, level?: ArcadeAiLevel): string => JSON.stringify(aiBoardMove(afterFirstMove(seed, level)));
+    expect(seeds.filter((s) => moveAt(s, 'easy') !== moveAt(s, 'normal')).length).toBeGreaterThan(10);
+    for (const s of seeds) expect(moveAt(s)).toBe(moveAt(s, 'normal'));
+    // Hard and Normal open alike, so they are told apart where a stronger enemy waits beside the Nexus: Normal steps on it, Hard does not.
+    const nexusMove = (level?: ArcadeAiLevel): Move | undefined => {
+      const run = newBoardRun(1, level);
+      const [foe, own] = [0, 1].map((side) => run.state.pieces.find((p) => p.side === side));
+      if (foe === undefined || own === undefined) throw new Error('no pieces');
+      run.state.pieces = [
+        { ...foe, hp: 90, x: 4, y: 2 },
+        { ...own, hp: 50, x: 4, y: 6 },
+      ];
+      run.state.turn = 1;
+      return aiBoardMove(run);
+    };
+    expect(nexusMove('normal')).toMatchObject({ x: 4, y: 4 });
+    expect(nexusMove()).toEqual(nexusMove('normal'));
+    expect(nexusMove('hard')).not.toEqual(nexusMove('normal'));
   });
 
   it('gives none for side 0', () => {

@@ -16,7 +16,8 @@ export function isAiTurn(run: BoardRun): boolean {
 export function aiBoardMove(run: BoardRun): Move | undefined {
   if (!isAiTurn(run) || legalMoves(run.state).length === 0) return undefined;
   const turn = (run.state.round - 1) * 2 + run.state.turn;
-  return chooseBoardMove(run.state, seedSfc32(run.seed, `board-ai:${String(turn)}`));
+  // A saved game from before the level was kept has none and plays as Normal.
+  return chooseBoardMove(run.state, seedSfc32(run.seed, `board-ai:${String(turn)}`), run.level ?? 'normal');
 }
 
 /** What replaces the player's input on the computer's turn. */
