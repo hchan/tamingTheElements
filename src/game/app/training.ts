@@ -1,11 +1,7 @@
 import { el } from '@ui/dom';
-import { Cmd } from '@core/index';
-import { TICK_MS } from '@core/menu-index';
-import { isPauseDialogOpen, setPauseExtra } from '../a11y/pause-dialog';
+import type { Command } from '@core/index';
+import { setPauseExtra } from '../a11y/pause-dialog';
 import { getBindings } from '../platform/input/bindings';
-import { battleSpeed } from '../loop/fixed-step-driver';
-import { commandFromHeld } from '../input/key-map';
-import { isTabRunTarget } from '../input/keyboard-agent';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
 import { heldInput } from './training-input-model';
@@ -50,21 +46,6 @@ function failStart(node: HTMLElement, err: unknown): void {
   showErrorScreen(node, 'Training could not start', err instanceof Error ? err.message : String(err));
 }
 
-/**
- * How many sim ticks the fight plays in each TICK_MS of real time: more at a higher Settings game speed. A recorded clip
- * plays one command per sim tick, so it is counted at the same rate; the part of a tick left over is carried on.
- */
-function simTickCounter(): () => number {
-  const speed = battleSpeed({ online: false, replay: false });
-  let owed = 0;
-  return () => {
-    owed += speed;
-    const ticks = Math.floor(owed);
-    owed -= ticks;
-    return ticks;
-  };
-}
-
 const phaserRunner: TrainingRunner = (host) => {
   let game: GameHandle | undefined;
   let node: HTMLElement | undefined;
@@ -106,39 +87,27 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   return { display, keys };
 }
 
-/**
- * Tracks the keys held on `doc`, writes them into the "Keys held" output; returns the live set, whether a held Tab is the
- * fight's Run (a bare Tab on the page or canvas, as keyboard-agent `tabRun`: it is not a binding) and the detach.
- */
-function watchHeldKeys(doc: Document, keys: HTMLElement): { held: ReadonlySet<string>; tabRuns: () => boolean; detach: () => void } {
+/** Tracks the keys held on `doc` and writes them into the "Keys held" output; returns the detach. */
+function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
   const held = new Set<string>();
-  let tab = false;
   const show = (): void => {
     const h = heldInput(held, getBindings());
     keys.textContent = h.text;
     keys.setAttribute('aria-label', h.spoken);
     keys.dataset['empty'] = String(held.size === 0);
   };
-  const down = (e: KeyboardEvent): void => {
-    if (e.code === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && isTabRunTarget(e.target)) tab = true;
-    held.add(e.code);
-    show();
-  };
-  const up = (e: KeyboardEvent): void => { if (e.code === 'Tab') tab = false; held.delete(e.code); show(); };
-  const clear = (): void => { tab = false; held.clear(); show(); };
+  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
+  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
+  const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   doc.addEventListener('visibilitychange', clear);
-  return {
-    held,
-    tabRuns: () => tab,
-    detach: () => {
-      doc.removeEventListener('keydown', down);
-      doc.removeEventListener('keyup', up);
-      window.removeEventListener('blur', clear);
-      doc.removeEventListener('visibilitychange', clear);
-    },
+  return () => {
+    doc.removeEventListener('keydown', down);
+    doc.removeEventListener('keyup', up);
+    window.removeEventListener('blur', clear);
+    doc.removeEventListener('visibilitychange', clear);
   };
 }
 
@@ -303,7 +272,7 @@ export function createTrainingPage(
 
   const { display, keys } = buildKeysDisplay();
 
-  // Recent-commands history of your fighter (left) beside the dummy (right, idle), one entry per sim tick.
+  // Recent-commands history of your fighter (left) beside the dummy (right), one entry per sim tick.
   const history = createInputDisplay();
   history.root.classList.add('trainingHistory');
 
@@ -315,21 +284,17 @@ export function createTrainingPage(
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, motion, back);
 
   let disposed = false;
-  const { held, tabRuns, detach } = watchHeldKeys(doc, keys);
-  const ticksDue = simTickCounter();
-  const sampler = setInterval(() => {
-    // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
+  const detach = watchHeldKeys(doc, keys);
+  // Once per tick of the live fight, with what the sim got: your keys, pad or action bar, and the dummy's command. A held
+  // fight (pause dialog, hidden tab) plays no tick, so nothing is recorded then.
+  const onCommands = (cmds: readonly [Command, Command]): void => {
+    // The match is destroyed a frame after dispose, so a last tick may still arrive: it must not touch the DOM.
     if (disposed) return;
-    // Paused (the dialog, or a hidden tab, which stops the match): no sim tick is played, so none is counted or recorded.
-    if (isPauseDialogOpen() || doc.hidden) return;
-    const cmd = commandFromHeld(getBindings(), held, true, true) | (tabRuns() ? Cmd.run : 0);
-    for (let n = ticksDue(); n > 0; n--) {
-      history.sample([cmd, session?.dummyInput() ?? 0]);
-      if (dirs.push(dirOfCmd(cmd)) > MOTION_SAMPLES) dirs.shift();
-      clips.sample(cmd);
-    }
+    history.sample(cmds);
+    if (dirs.push(dirOfCmd(cmds[0])) > MOTION_SAMPLES) dirs.shift();
+    clips.sample(cmds[0]);
     showMotion();
-  }, TICK_MS);
+  };
   void replays.list().then((l) => {
     entries = l;
     if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });
@@ -345,7 +310,7 @@ export function createTrainingPage(
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
         attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
-      });
+      }, onCommands);
       // Hand over what the panel chose while the session was loading.
       clips.flush();
       session.setMode(clips.mode(panel.state().dummyMode));
@@ -362,7 +327,6 @@ export function createTrainingPage(
     root,
     dispose: () => {
       disposed = true;
-      clearInterval(sampler);
       offExtra?.();
       session = undefined;
       match?.stop();

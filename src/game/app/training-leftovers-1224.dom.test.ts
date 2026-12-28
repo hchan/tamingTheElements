@@ -4,7 +4,7 @@ import { ARCADE_TEAM_BASE, ArcadeT, Cmd, superOf, WEATHER_CHARGE_FULL, WEATHER_T
 import { closeTraining, INTRO_TICKS, openTraining } from './training-page-testkit';
 import { superFrameData } from './training-frame-data';
 import { frameDataText } from './training-panel-model';
-import { createPauseDialog } from '../a11y/pause-dialog';
+import { FixedStepDriver, pauseOnHidden } from '../loop/fixed-step-driver';
 
 /** What the training-mode-truth-check-1224 play-test left open. */
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
@@ -45,26 +45,31 @@ describe("Training: Player 2's input column", () => {
 });
 
 describe('Training: a clip recorded across a pause', () => {
-  afterEach(() => { vi.useRealTimers(); });
   const ticks = (text: string): number => Number(/(\d+)f/.exec(text)?.[1] ?? 0);
 
-  it('counts no time while the pause dialog is open or the tab is hidden', async () => {
+  it('counts the ticks the fight plays, and none while the pause dialog or a hidden tab holds it', async () => {
     const t = await openTraining();
-    const dialog = createPauseDialog({ onPause: () => undefined, onResume: () => undefined });
     const tab = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    let now = 0;
+    const driver = new FixedStepDriver({ tick: () => { t.run(1); }, now: () => now });
+    const unwatch = pauseOnHidden(document, driver);
+    const hidden = (on: boolean): void => { tab.mockReturnValue(on); document.dispatchEvent(new Event('visibilitychange')); };
+    const pass = (ms: number): void => {
+      for (let done = 0; done < ms; done += 20) driver.frame((now += 20));
+    };
     t.click('clipRecord');
-    await new Promise((r) => { setTimeout(r, 100); });
-    dialog.open();
-    await new Promise((r) => { setTimeout(r, 400); });
-    dialog.close();
-    tab.mockReturnValue(true);
-    await new Promise((r) => { setTimeout(r, 400); });
+    pass(100);
+    driver.pause('user'); // the pause dialog
+    pass(400);
+    driver.resume('user');
+    hidden(true);
+    pass(400);
+    hidden(false);
+    pass(40);
     t.click('clipStop');
-    // 100 ms of play is 5 ticks; the 800 ms paused would add 40.
-    expect(ticks(t.text('clipStatus'))).toBeGreaterThan(0);
-    expect(ticks(t.text('clipStatus'))).toBeLessThan(20);
+    expect(ticks(t.text('clipStatus'))).toBe(7);
+    unwatch();
     tab.mockRestore();
-    dialog.destroy();
   });
 });
 
@@ -74,7 +79,7 @@ describe('Training: Playback with no clip', () => {
     t.choose('dummyMode', 'dummyMode', 'Dummy: Playback');
     expect(t.text('dummyMode')).toBe('Dummy: Playback (no clip yet: record one)');
     t.click('clipRecord');
-    await new Promise((r) => { setTimeout(r, 100); });
+    t.run(5);
     t.click('clipStop');
     expect(t.text('dummyMode')).toBe('Dummy: Playback');
     t.click('clipClear');
