@@ -123,7 +123,7 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     const c0 = await ev<string>(cursor);
     await press(RIGHT);
     const c1 = await ev<string>(cursor);
-    if (c0 === c1) bad(`picker: d-pad right did not move the hero cursor from ${String(c0)}`);
+    if (c0 === c1) bad(`picker: d-pad right did not move the hero cursor from ${c0}`);
     await seek(RB, `document.activeElement.getAttribute('role') === 'radio' && !!document.activeElement.closest('.settingsOption')?.querySelector('select[name="size"]')`, 'team size');
     await shot('versus-size-focused');
     await press(RIGHT);
