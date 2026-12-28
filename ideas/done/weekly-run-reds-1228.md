@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: high
 size: medium
@@ -27,6 +27,8 @@ flaky. For each of the six, find out whether the game is broken for players or t
 
 - 2026-12-28: started; merged `worktree-spoken-when-stepped-1228` to test the hazard warnings on top of it.
 - 2026-12-28: diagnostics run on the PC (`raw-20261228-173734-short-0d463c`), then fixes; no game code changed by this idea.
+- 2026-12-28: all six passed twice on the PC: hazards and chips `raw-20261228-175541-short-c1b4d2`, World Tour portrait
+  `raw-20261228-183308-short-ed83c6`, camera shake `raw-20261228-190630-short-aa2b96`.
 
 ## Outcome
 
