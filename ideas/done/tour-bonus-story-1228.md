@@ -16,6 +16,14 @@ switch tabs while it runs, and let a picture fail to load. Fix what a player wou
 
 ## Files
 
+- `docs/qa/computer-gave-up-1228.png`
+- `src/game/app/ai-concede-reading.ts`
+- `src/game/app/arcade-results-view.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/app/board-result-card.ts`
+- `src/game/app/gave-up-note.ts`
+- `src/game/scenes/Board.ts`
+- `src/game/scenes/board-fight-runner.ts`
 - `src/game/app/tour.ts`
 - `src/game/app/tour-bonus.ts`
 - `src/game/app/tour-model.ts`
