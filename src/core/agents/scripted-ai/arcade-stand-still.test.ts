@@ -11,6 +11,7 @@ import { createMatch } from '../../sim/match';
 import { step } from '../../sim/step';
 import { SIM_VERSION } from '../../version';
 import { collectCommands } from '../agent';
+import type { SharperFixes } from './arcade-sharper';
 import { buffWalk, overrideStandStillFixes, reachHold, rockSideFits, snagApart, STAND_STILL_DEFAULTS, standStillFixes, type StandStillFixes, withBuffWalk } from './arcade-stand-still';
 import { ScriptedAI, scriptedProfileFor } from './index';
 
@@ -19,6 +20,8 @@ import { ScriptedAI, scriptedProfileFor } from './index';
 const MOVE = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
 const BOX = 24;
 const OFF: StandStillFixes = { buffWalk: false, wallReach: false, snagRoom: false, rockRoom: false };
+/** The five rules of computer-uses-every-move-1228 (live since SIM_VERSION 189) stay off here: they cure or move some of these faults themselves, so only the named rule is measured. */
+const NO_SHARPER: SharperFixes = { clinchStrike: false, firstMove: false, strikeReach: false, shotReach: false, lineStep: false };
 const PF = arcadePlayfield();
 const box = (x: number, y: number, w = 80, h = 80): { x: number; y: number; w: number; h: number } => ({ x, y, w, h });
 
@@ -48,7 +51,7 @@ function fight(f: Fight, fixes: Partial<StandStillFixes>): { hits: number; press
     s.x[0] = PF.x; s.px[0] = PF.x; s.y[0] = PF.y; s.py[0] = PF.y;
   }
   const all = { ...OFF, ...fixes };
-  const agent = (me: typeof hero, other: typeof hero): ScriptedAI => new ScriptedAI(scriptedProfileFor(getCharacter(me), getCharacter(other)), { id: 'arcade-ai', level: f.level, fixes: all });
+  const agent = (me: typeof hero, other: typeof hero): ScriptedAI => new ScriptedAI(scriptedProfileFor(getCharacter(me), getCharacter(other)), { id: 'arcade-ai', level: f.level, fixes: all, sharper: NO_SHARPER });
   const agents = [f.foePlays === true ? agent(foe, hero) : undefined, agent(hero, foe)] as const;
   const out = { hits: 0, presses: 0, idle: 0, push: 0 };
   let idle = 0;

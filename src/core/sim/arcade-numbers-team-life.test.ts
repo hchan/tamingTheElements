@@ -33,7 +33,7 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
 const HP_PM_V127: Record<string, number> = {
   curomo: 7172, cyclonius: 4896, echo: 8269, fiara: 4235, ishimi: 5668, lavax: 3680, morblass: 3600, pax: 4953,
   rokcore: 1787, sindarosa: 2708, treenoc: 6987, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3796,
-  hyalia: 6969, brazgor: 5348, glimmaw: 6335, durrok: 6528, zephra: 6100, ouroth: 7600, abyssor: 6109,
+  hyalia: 6969, brazgor: 5348, glimmaw: 6335, durrok: 6528, zephra: 6100, ouroth: 7298, abyssor: 6109,
   vortigal: 6860, umbrel: 8296,
 };
 
