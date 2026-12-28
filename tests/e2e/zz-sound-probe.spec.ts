@@ -1,17 +1,13 @@
 import { readdirSync, statSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { CUES } from '../../src/game/audio/arcade-cue-table';
-import { VOICES } from '../../src/game/audio/element-sfx';
 import { waitForArena } from './support/wait';
 
 // TEMPORARY measurement probe (fight-sound-check-1227): what a player really hears. Removed once measured.
 
 const files: Record<number, string> = {};
-const urls: string[] = [];
 for (const dir of ['snd', 'audio']) {
   for (const f of readdirSync(`public/assets/${dir}`).filter((n) => n.endsWith('.ogg'))) {
     files[statSync(`public/assets/${dir}/${f}`).size] = f.replace('.ogg', '');
-    urls.push(`assets/${dir}/${f}`);
   }
 }
 
@@ -84,9 +80,9 @@ async function listen(page: Page, label: string, ms = 1500, act = ''): Promise<v
   say(label, await page.evaluate(`({ stats: window.__snd.stats().filter((s) => s.state !== 'closed' || s.peak > 0), starts: window.__snd.count(), contexts: window.__snd.ctxs.map((e) => e.c.state) })`));
 }
 async function fight(page: Page, manual: boolean): Promise<void> {
-  await page.goto(`/?seed=7${manual ? '&manual=1' : ''}&ff=arcade#arcade`);
-  await page.getByLabel('Your race').selectOption('sindarosa');
-  await page.getByLabel('AI race').selectOption('cyclonius');
+  await page.goto(`/?seed=7${manual ? '&manual=1' : ''}&ff=arcade,audio#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('wispera');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   await page.keyboard.press('Shift');
@@ -137,23 +133,6 @@ test('sound probe', async ({ page }) => {
   for (let i = 0; i < t.length; i += 25) say('trace', t.slice(i, i + 25));
   say('trace-stats', await page.evaluate(`window.__snd.stats()`));
 
-  // 4. Ctrl-M mid-fight acts at once.
-  await page.keyboard.press('Control+m');
-  await sleep(page, 150);
-  await listen(page, 'muted-idle', 1000);
-  await page.evaluate(`window.__snd.stats()`);
-  say('muted-trace', (await trace(page, 100)).slice(0, 5));
-  say('muted-stats', await page.evaluate(`window.__snd.stats()`));
-  await page.keyboard.press('Control+m');
-  await listen(page, 'unmuted', 1000);
-
-  // 5. Tab hidden and shown.
-  await page.evaluate(`(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('blur')); })()`);
-  await sleep(page, 300);
-  await listen(page, 'hidden', 2000);
-  await page.evaluate(`(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); })()`);
-  await listen(page, 'shown', 2000);
-
   // 6. KO, round end, match end, results, rematch, back.
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setRoundsWon(1, 0); window.__snd.take(); window.__TTE__.sfxLog.splice(0); })()`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; for (const c of a.characters()) if (c.team === 1) a.setHp(c.id, 0); a.step(1); })()`);
@@ -172,19 +151,6 @@ test('sound probe', async ({ page }) => {
   await sleep(page, 1000);
   await listen(page, 'back-at-menu', 3000);
 
-  // 7. Mute holds after a reload.
-  await fight(page, true);
-  await page.keyboard.press('Control+m');
-  await page.reload();
-  await page.goto('/?seed=7#main');
-  await page.keyboard.press('Tab');
-  await sleep(page, 1000);
-  await listen(page, 'menu-muted-after-reload', 800, `document.querySelector('li[data-route="settings"] button, li[data-route="settings"] a').click()`);
-  await fight(page, true);
-  say('arena-audio-after-reload', await page.evaluate(`window.__TTE__.arena.audio()`));
-  await listen(page, 'fight-muted-after-reload', 1500);
-  await page.keyboard.press('Control+m');
-
   // 8. A busy fight in real time.
   await fight(page, false);
   await page.evaluate(`(() => { const keys = ['Digit1','Digit2','Digit3','Digit4','Digit6','Digit7','Digit8','Digit5']; let i = 0;
@@ -192,34 +158,12 @@ test('sound probe', async ({ page }) => {
     key('keydown', 'ArrowRight');
     window.__mash = setInterval(() => { const k = keys[i++ % keys.length]; key('keydown', k); setTimeout(() => key('keyup', k), 80); if (i % 25 === 1) { const a = window.__TTE__.arena; a.setMeter(0, 3000); a.setMeter(1, 3000); for (const c of a.characters()) a.setHp(c.id, c.maxHp); } }, 200);
     window.__snd.stats(); window.__snd.take(); })()`);
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 3; i++) {
     await sleep(page, 8000);
     say(`busy-${String(i)}`, await page.evaluate(`({ tick: window.__TTE__.arena?.tick, stats: window.__snd.stats().filter((s) => s.state !== 'closed' || s.peak > 0), starts: window.__snd.count() })`));
   }
   await page.evaluate(`clearInterval(window.__mash)`);
 
-  // 9. Loudness of each file and each synth cue on its own (peak and the loudest 100 ms).
-  const loud = await page.evaluate<unknown>(`(async () => {
-    const meter = (b) => { const d = b.getChannelData(0); let peak = 0, best = 0, sq = 0; const w = Math.round(b.sampleRate / 10); for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; sq += a * a; if (i >= w) sq -= d[i - w] * d[i - w]; if (sq > best) best = sq; } return [+peak.toFixed(2), +Math.sqrt(best / w).toFixed(3)]; };
-    const out = { files: {}, cues: {}, voices: {} };
-    const dec = new OfflineAudioContext(1, 48000, 48000);
-    for (const u of ${JSON.stringify(urls)}) out.files[u.split('/').pop().replace('.ogg', '')] = meter(await dec.decodeAudioData(await (await fetch(new URL(u, location.origin + location.pathname))).arrayBuffer()));
-    const render = async (layers) => {
-      const c = new OfflineAudioContext(1, 48000, 48000); const bus = c.createGain(); bus.gain.value = 0.5; bus.connect(c.destination);
-      const noise = c.createBuffer(1, 24000, 48000); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-      for (const [w, f0, f1, ms, g, delay = 0] of layers) {
-        const t = delay / 1000, end = t + ms / 1000; const f = c.createBiquadFilter(), env = c.createGain(); let s; const ramp = (p, a, b) => { p.setValueAtTime(a, t); p.exponentialRampToValueAtTime(b, end); };
-        if (w === 4) { s = c.createBufferSource(); s.buffer = noise; f.type = 'bandpass'; ramp(f.frequency, f0, f1); }
-        else { s = c.createOscillator(); s.type = ['sine', 'triangle', 'square', 'sawtooth'][w]; ramp(s.frequency, f0, f1); ramp(f.frequency, f0 * 4, f1 * 4); }
-        ramp(env.gain, g, 0.0001); s.connect(f); f.connect(env); env.connect(bus); s.start(t); s.stop(end);
-      }
-      return meter(await c.startRendering());
-    };
-    for (const [k, v] of Object.entries(${JSON.stringify(CUES)})) out.cues[k] = await render(v);
-    for (const [e, voice] of Object.entries(${JSON.stringify(VOICES)})) for (const [k, v] of Object.entries(voice)) out.voices[e + '.' + k] = await render(v);
-    return out;
-  })()`);
-  say('loud', loud);
   say('errors', errors);
   expect(errors).toEqual([]);
 });
