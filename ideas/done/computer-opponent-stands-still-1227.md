@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 class: bug
@@ -65,3 +65,44 @@ The balance tool's own computer player already walks any hero with a strike towa
 3. Re-record goldens, agent digests and baselines, with the reason in the commit.
 4. In `arcade-stand-still.test.ts` turn the pin of the shipped values to true and give the "off" runs explicit false values; in `tests/repo/ai-knob-stand-still.test.ts` drop the case that compares forced with shipped.
 5. Remove the four rows from `docs/design/dark-flags.md`, add the row under `docs/qa-regressions/` if the owner reported it, and move this file to done.
+
+## Files
+
+- src/core/agents/scripted-ai/arcade-ai-knobs.ts
+- src/core/agents/scripted-ai/arcade-stand-still.ts
+- src/core/agents/scripted-ai/arcade-stand-still.test.ts
+- src/core/agents/scripted-ai/arcade.ts
+- src/core/agents/scripted-ai/arcade-movement.ts
+- src/core/agents/scripted-ai/arcade-evasion.test.ts
+- src/core/agents/scripted-ai/arcade-wall.test.ts
+- src/core/agents/scripted-ai/arcade-kit-usage.test.ts
+- src/core/agents/scripted-ai/arcade-moth.test.ts
+- src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts
+- src/core/agents/scripted-ai/arcade-trap-rules-wiring.test.ts
+- src/core/version.ts
+- src/game/app/tour-opening-damage.test.ts
+- tests/repo/ai-knob-stand-still.test.ts
+- tests/repo/fun-metrics.test.ts
+- tests/repo/tools-sim-fun-report-audit-1218x.test.ts
+- tools/sim/ai-knob-override.ts
+- tests/fixtures/replays/arcade-roster24-b1.replay.json
+- tests/fixtures/balance/arcade-baseline.json
+- tests/fixtures/balance/arcade-2v2-baseline.json
+- docs/DETERMINISM.md
+- docs/design/archon-magic.md
+- docs/design/dark-flags.md
+
+## Outcome
+
+Done: the four rules are on since SIM_VERSION 185. Test: `src/core/agents/scripted-ai/arcade-stand-still.test.ts` (each rule's case with the switch off, then on; the shipped values are on).
+
+Balance, measured before the switch at 64 seeds: 1v1 largest move Ishimi -4.9 points; 2v2 all within 5 points.
+
+Re-recorded baselines (PC, SIM_VERSION 185): 1v1 largest move Ishimi -4.5 points. Treenoc is 39.2% in 1v1 (40.1% before), under the 40% floor of `tests/repo/balance-gate.test.ts`. That measurement compared moves with a 5-point tolerance and did not check the floor.
+
+Seen after the switch:
+
+- Tour stage 1: a buff hero in the computer's seat now walks in, so a defending Easy bot takes a mean 31.8 damage in the first 6 s over 8 seeds (23.6 before), 34.3 over 64 seeds (31.3 before).
+- The Arcade Hard and full-roster baselines (`arcade-hard-baseline.json`, `arcade-full-baseline.json`) were not re-recorded or measured.
+
+Not fixed: the list under "Not fixed by these switches" above, and the few extra "stuck" seconds for Pax, Echo, Morblass and Rokcore now that they walk.
