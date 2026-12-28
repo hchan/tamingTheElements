@@ -3,6 +3,7 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { dailyResultRow } from '@ui/screens/daily-result-row';
 import { tourCardView } from '@ui/screens/tour';
 import { ARCADE_RACES, type ArcadePick } from './arcade-pick';
+import type { ArcadeResult } from './arcade-setup';
 import { dailyChallenge } from './daily-challenge';
 import { dailyBestLine } from './daily-best-line';
 import { dailyPick } from './daily-pick';
@@ -50,6 +51,12 @@ export function ladderFight(lead: CharacterId, season: string, rung: number): { 
   const enemy = races[foes[r - 1] as number] as CharacterId;
   const pick: ArcadePick = { player: lead, enemy, level: climbTier(r), ...(climbYouUp(r) ? { handicap: 'player-up' as const } : {}) };
   return { pick, seed: survivalRoundSeed(fnv1a(season), r) };
+}
+
+/** A fight's result is stored once: at the knockout, or with the result when no knockout came first (Give up). */
+export function storedOnce<T>(store: (outcome: ArcadeResult['outcome']) => T): (outcome: ArcadeResult['outcome']) => T {
+  let stored: { readonly value: T } | undefined;
+  return (outcome) => (stored ??= { value: store(outcome) }).value;
 }
 
 const copyText = (text: string): Promise<void> => Promise.resolve().then(() => navigator.clipboard.writeText(text));

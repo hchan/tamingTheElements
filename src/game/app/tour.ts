@@ -22,11 +22,11 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, survivalRoundSeed } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbMove, climbShareLine } from './climb-model';
 import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
-import { survivalPick, survivalStep, type SurvivalCtx } from './arcade-survival';
+import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
 import { todayUtc } from './daily-pick';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
@@ -92,11 +92,15 @@ class TourController {
 
   /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
+    this.keep(next);
+    this.showRun();
+  };
+  /** Stores a transition: the run, and the clear it may have won. */
+  private keep(next: TourRun): void {
     this.countClear(next);
     this.run = next;
     this.saves.save(next);
-    this.showRun();
-  };
+  }
   /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
   private countClear(next: TourRun): void {
     if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
@@ -112,9 +116,7 @@ class TourController {
       this.set(next);
       return;
     }
-    this.countClear(next);
-    this.run = next;
-    this.saves.save(next);
+    this.keep(next);
     const stage = bonusStageView({
       element: bonusElementFor(wins),
       onDone: (final) => {
@@ -177,15 +179,18 @@ class TourController {
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
     const pick = survivalPick(ctx);
+    const deps = { flags: { seed }, now: this.deps.now ?? Date.now, survivalStore: this.deps.survivalStore };
+    const round = survivalRound(deps, ctx);
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
         const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
         const launch = launchArena({
           arcadeLaunch, pick, seed: survivalRoundSeed(seed, ctx.run.round), rush: false, cc: this.deps.flags.cc, buttons,
+          onDecided: (outcome) => { if (this.epoch === mine && outcome === 'win') survivalWonRound(deps, round); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            const step = survivalStep({ flags: { seed }, now: this.deps.now ?? Date.now, survivalStore: this.deps.survivalStore }, ctx, res);
+            const step = survivalStep(deps, round, res);
             if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
             else this.showChallenges(lead, back, step.line, step.note);
           },
@@ -216,18 +221,23 @@ class TourController {
     focusHeading(battle);
     const rung = this.rung(season);
     const { pick, seed } = ladderFight(lead, season, rung);
+    const climb = storedOnce((outcome) => {
+      const next = climbMove(rung, outcome === 'win');
+      recordClimbRung(season, next, this.deps.climbStore);
+      this.climbed = { season, rung: next };
+      return next;
+    });
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
         const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
         const launch = launchArena({
           arcadeLaunch, pick, seed: this.deps.flags.seed ?? seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onDecided: (outcome) => { if (this.epoch === mine) climb(outcome); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const won = res.outcome === 'win';
-            const next = climbMove(rung, won);
-            recordClimbRung(season, next, this.deps.climbStore);
-            this.climbed = { season, rung: next };
+            const next = climb(res.outcome);
             this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
           },
         });
@@ -262,13 +272,17 @@ class TourController {
         if (this.epoch !== mine) return;
         const buttons = touchButtons(1, [isMeleeRace(pick.player)]);
         let view: RenderView | undefined;
+        const save = storedOnce((outcome) => {
+          // Sim ticks leave out loading, pause and a hidden tab; the clock is only for a fight that drew no frame.
+          const timeSec = view ? (view.tick * TICK_MS) / 1000 : Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
+          return saveDailyResult(date, { won: outcome === 'win', timeSec }, this.deps.dailyStore);
+        });
         const launch = launchArena({
           arcadeLaunch, pick, seed, rush: false, cc: this.deps.flags.cc, buttons,
+          onDecided: (outcome) => { if (this.epoch === mine) save(outcome); },
           onResult: (res) => {
             if (this.epoch !== mine) return;
-            // Sim ticks leave out loading, pause and a hidden tab; the clock is only for a fight that drew no frame.
-            const timeSec = view ? (view.tick * TICK_MS) / 1000 : Math.max(0, ((this.deps.now ?? Date.now)() - startedMs) / 1000);
-            const line = saveDailyResult(date, { won: res.outcome === 'win', timeSec }, this.deps.dailyStore);
+            const line = save(res.outcome);
             this.showChallenges(lead, back, line, dailyResultNote(date, line, this.deps.dailyStore));
           },
         });
@@ -403,6 +417,10 @@ class TourController {
       rush: fight.stage.index === 0,
       cc: this.deps.flags.cc,
       buttons,
+      // A won fight is stored at the knockout, so leaving before the result screen keeps it.
+      onDecided: (outcome) => {
+        if (this.epoch === mine && outcome === 'win') this.keep(advance(r, true));
+      },
       onResult: (res) => {
         if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
       },
