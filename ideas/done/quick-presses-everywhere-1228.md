@@ -16,6 +16,8 @@ the second step of Give up, the lesson's done card, the Bonus Stage targets).
 
 ## Files
 
+- `src/game/app/arcade-versus-leaks.dom.test.ts`
+- `ideas/done/nothing-left-between-fights-1228.md`
 - `src/ui/keyboard.ts`
 - `src/game/app/held-press.dom.test.ts`
 - `ideas/done/quick-presses-everywhere-1228.md`
