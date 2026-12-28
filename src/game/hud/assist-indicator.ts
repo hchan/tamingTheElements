@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { SwapBlock, type AssistTeamView } from '@core/index';
 import { hudText } from './hud-ctx';
+import { setTextColor } from './text-color';
 import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
 import { ASSIST_KEY, assistFromHeld } from '../input/key-map';
@@ -86,7 +87,7 @@ export class AssistIndicator {
         this.texts[c.team] = t;
       }
       if (t.text !== c.text) t.setText(c.text);
-      t.setColor(highContrast ? '#ffffff' : '#c8c0d8').setAlpha(ASSIST_CHIP_ALPHA[c.state]).setVisible(true)
+      setTextColor(t, highContrast ? '#ffffff' : '#c8c0d8').setAlpha(ASSIST_CHIP_ALPHA[c.state]).setVisible(true)
         .setPosition(c.team === 0 ? slimBar(0).minX : slimBar(1).maxX, ASSIST_Y);
     }
     for (let i = chips.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);

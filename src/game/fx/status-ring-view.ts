@@ -76,6 +76,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
   const front = arena.add.graphics().setDepth(FRONT_DEPTH);
   const glow = arena.add.graphics().setDepth(FRONT_DEPTH + 0.05).setBlendMode(1);
   const tracker = new StatusTracker<Payload>();
+  let round = -1;
   const lastScale = new Map<string, number>();
   const art = createRingArt(arena, import.meta.env.BASE_URL);
   const plates = new Map<string, Phaser.GameObjects.Image>();
@@ -109,6 +110,12 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
     const stage = view.arcade()?.stage ?? 0;
     const hc = highContrast();
     const now = view.tick;
+    const r = view.arcade()?.round ?? 0;
+    if (r !== round) { // a new round takes every status away at once: no ring shrinks away in it
+      round = r;
+      tracker.clear();
+      lastScale.clear();
+    }
     back.clear();
     front.clear();
     glow.clear();

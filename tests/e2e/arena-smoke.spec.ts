@@ -1,5 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { expect, test } from './support/test';
+import { withLoadRetry } from './support/transient-nav';
 import { waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
@@ -14,9 +16,14 @@ interface Ch {
 }
 
 async function openArena(page: Page): Promise<void> {
-  await page.goto('/?ff=arenaDemo&manual=1');
-  await page.locator('#game canvas').waitFor();
-  await waitForArena(page);
+  // A code file lost to a host network change gives the game's load-failure page instead of a canvas; one reload is safe.
+  await withLoadRetry(page, async () => {
+    await page.goto('/?ff=arenaDemo&manual=1');
+    const failure = page.locator('[role="alert"] h1');
+    await page.locator('#game canvas').or(failure).first().waitFor();
+    if (await failure.isVisible()) throw new Error(`the game showed its error page: ${(await failure.textContent()) ?? ''}`);
+    await waitForArena(page);
+  });
 }
 
 /** Opens a fresh arena (same seed), steps 100 ticks with the given commands, returns [hash before, hash after]. */

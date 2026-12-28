@@ -6,6 +6,8 @@ import { mountRoundView, roundState } from './round-view';
 
 // Was sf-juice-shot.spec.ts (1280 and 1920 viewports plus reduced motion): the round-start name cards fill the intro, are gone when FIGHT!
 // shows, stay gone under the K.O. banner, and reduced motion still shows the names at once. Page-side the cards are the Hud's pooled texts.
+/** `setColor` calls on every text so far: Phaser redraws and re-uploads a text on each one, changed or not. */
+let colorWrites = 0;
 function fakeScene(): { scene: Phaser.Scene; events: Emitter } {
   const events = new Emitter();
   const obj = (): Record<string, unknown> => {
@@ -15,7 +17,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter } {
       setOrigin: chain(), setDepth: chain(), clear: chain(), fillStyle: chain(), fillCircle: chain(), lineStyle: chain(), strokeCircle: chain(),
       lineBetween: chain(), fillRect: chain(), strokeRect: chain(), setY: chain(), setBlendMode: chain(), fillEllipse: chain(), setPosition: chain(),
       setText: chain((t: string) => { o['text'] = t; }), setVisible: chain((v: boolean) => { o['visible'] = v; }), setScale: chain(), setAlpha: chain(),
-      setColor: chain(), setFontSize: chain(), setLineSpacing: chain(), setAlign: chain(), setStroke: chain(), destroy: () => undefined,
+      setColor: chain(() => { colorWrites++; }), setFontSize: chain(), setLineSpacing: chain(), setAlign: chain(), setStroke: chain(), destroy: () => undefined,
     });
     return o;
   };
@@ -69,4 +71,17 @@ describe('round name cards in the Hud (was sf-juice-shot e2e)', () => {
       expect(r.state()).toMatchObject({ main: 'K.O.', visible: true, cards: ['', ''] });
     });
   }
+});
+
+describe('a held round banner redraws no text', () => {
+  it('writes no colour again while the banner and the name cards stay up', () => {
+    const r = run(false);
+    r.at(1);
+    r.feed([ev(1, SimEventKind.roundStarted, 0, { round: 1 })]);
+    r.at(31);
+    expect(r.cards()).toEqual(['FIARA', 'PAX']);
+    colorWrites = 0;
+    for (let i = 0; i < 60; i++) r.at(31);
+    expect(colorWrites).toBe(0);
+  });
 });
