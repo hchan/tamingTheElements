@@ -66,6 +66,17 @@ describe('Online chat: the keyboard is never left on a dead control', () => {
     expect(usable()).toBe(byId('chatToggle'));
   });
 
+  it('a dock that goes away while being typed in (the lobby friend left) leaves focus on the screen heading', () => {
+    const heading = document.createElement('h1');
+    parent.prepend(heading);
+    chat.show('waiting-pick');
+    byId('chatToggle').click();
+    input().focus();
+    chat.show('idle');
+    expect(byId('chatDock').hidden).toBe(true);
+    expect(usable()).toBe(heading);
+  });
+
   it('in a fight the same does not put the keys on a dock button, which would stop the fighter', () => {
     chat.show('playing');
     byId('chatToggle').click();
