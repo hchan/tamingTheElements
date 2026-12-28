@@ -80,7 +80,8 @@ export class Cinematic extends Phaser.Scene {
       .setOrigin(1, 0)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
-    skip.on(Phaser.Input.Events.POINTER_DOWN, () => { this.runner?.skip(); });
+    // The main button only: a right or middle click must not throw the story away.
+    skip.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { if (!(p.button > 0)) this.runner?.skip(); });
 
     const win = counted(window);
     const onKey = (e: KeyboardEvent): void => {

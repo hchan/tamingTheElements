@@ -26,6 +26,17 @@ describe('join-in screen', () => {
     expect(joinInKeyEvent(JOIN_IN_START, JOIN_KEY)).toBeNull();
     expect(joinInKeyEvent({ phase: 'picking', hero: null }, 'Escape')).toEqual({ type: 'cancel' });
   });
+  it('Ctrl, Command or Alt with the join key is a browser shortcut, not a join', () => {
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      const e = new KeyboardEvent('keydown', { key: JOIN_KEY, cancelable: true, ...mod });
+      document.dispatchEvent(e);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    expect(host.textContent).toContain('Press to join in');
+    off();
+  });
   it('key, pick button, then onJoin once; dispose removes the overlay', () => {
     const host = document.createElement('div');
     const onJoin = vi.fn();

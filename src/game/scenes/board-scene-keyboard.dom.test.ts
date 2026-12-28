@@ -161,3 +161,26 @@ describe('Board changes are spoken', () => {
     expect(b.heard()).toHaveLength(1);
   });
 });
+
+describe('Board keys and browser shortcuts', () => {
+  const heldOf = (scene: unknown): string[] => [...(scene as { keys: { held: Set<string> } }).keys.held];
+
+  it.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }])('a key pressed with %o is the browser\'s, not the Board\'s', (mods) => {
+    const b = started();
+    b.onOwnPiece();
+    const before = { ...b.model().cursor };
+    b.press('ArrowRight', false, null, mods);
+    b.press('Enter', false, null, mods);
+    b.frame();
+    expect(b.model().cursor).toEqual(before);
+    expect(heldOf(b.scene)).toEqual([]);
+  });
+
+  it('a direction let go while Command is down (no key-up on a Mac) does not stay held', () => {
+    const b = started();
+    b.press('KeyD');
+    b.press('MetaLeft', false, null, { metaKey: true });
+    b.release('MetaLeft');
+    expect(heldOf(b.scene)).toEqual([]);
+  });
+});

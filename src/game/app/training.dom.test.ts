@@ -37,6 +37,15 @@ describe('training page', () => {
     expect(HELP_LINKS.some((l) => l.route === 'training')).toBe(true);
   });
 
+  it('empties "Keys held" when Command is let go: a Mac sends no key-up for what was let go under it', () => {
+    mountTraining(document.body);
+    const out = document.getElementById('trainingInputKeys') as HTMLElement;
+    key('keydown', 'ArrowRight');
+    key('keydown', 'MetaLeft');
+    key('keyup', 'MetaLeft');
+    expect(out.textContent).toBe('·');
+  });
+
   it('empties "Keys held" when the tab is hidden with no blur', () => {
     mountTraining(document.body);
     const out = document.getElementById('trainingInputKeys') as HTMLElement;

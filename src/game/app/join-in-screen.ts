@@ -164,7 +164,8 @@ export function mountJoinIn(
   };
   const onKey = (e: KeyboardEvent): void => {
     // Under the pause screen the keys are the menu's: J must not open a hidden picker, and Escape only resumes.
-    if (isPauseDialogOpen()) return;
+    // Ctrl+J and Cmd+J are the browser's, not a join.
+    if (isPauseDialogOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const ev = joinInKeyEvent(state, e.key, joinKey);
     if (!ev) return;
     e.preventDefault();

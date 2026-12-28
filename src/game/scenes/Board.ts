@@ -13,6 +13,7 @@ import { paintItems, paintOverlay, PieceLabelPool } from './board-paint';
 import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
 import { nthPad } from '../input/gamepad';
+import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
 import { finishFight } from '../app/board-fight';
 import { boardLine } from '../app/board-lines';
@@ -89,8 +90,10 @@ export class Board extends Phaser.Scene {
     super('Board');
   }
 
-  private readonly onDown = (e: { code: string; repeat?: boolean; target?: EventTarget | null }): void => {
-    if (boardTakesKey(e.code, e.target)) this.keys.down(e.code, e.repeat === true);
+  private readonly onDown = (e: { code: string; repeat?: boolean; target?: EventTarget | null; ctrlKey?: boolean; altKey?: boolean; metaKey?: boolean }): void => {
+    // A Ctrl, Command or Alt chord is the browser's (Cmd+R reloads), never a Board key.
+    const chord = e.ctrlKey === true || e.altKey === true || e.metaKey === true;
+    if (!chord && boardTakesKey(e.code, e.target)) this.keys.down(e.code, e.repeat === true);
   };
 
   /** Escape stays on the Board while it has something of its own to drop or finish; otherwise the page leaves. */
@@ -103,7 +106,9 @@ export class Board extends Phaser.Scene {
   };
 
   private readonly onUp = (e: { code: string }): void => {
-    this.keys.up(e.code);
+    // A Mac sends no key-up for a key let go while Command is down, so letting Command go lets everything go.
+    if (isMeta(e.code)) this.keys.blur();
+    else this.keys.up(e.code);
   };
 
   /** Window blur: Phaser resets its own keys without a keyup, so drop ours too. */
