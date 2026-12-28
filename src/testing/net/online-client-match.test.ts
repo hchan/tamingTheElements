@@ -159,6 +159,7 @@ describe('OnlineClient match flow', () => {
     await Promise.all([c.connect(), h.flush()]);
     const w = h.svc.sockets[0] as TestWs;
     w.serve(matchStart(0, 1));
+    c.transport.sendResult(1, 0, 0, 100, 5);
     w.serve(resultAck(1));
     h.svc.refuseSockets = 999;
     h.svc.refuseCode = 1001;
@@ -179,6 +180,7 @@ describe('OnlineClient match flow', () => {
 
   it('after RESULT_ACK a late BATCH from the old session is not sent (no stray frame into the next lobby state)', async () => {
     const { a, ta, wa } = await pair();
+    ta.sendResult(1, 0, 0, 100, 5);
     const before = wa.sent.length;
     wa.serve(Uint8Array.of(0x51, 1, 0));
     expect(a.events.at(-1)).toEqual({ t: 'result-ack', matchId: 1, status: 0 });
@@ -190,6 +192,7 @@ describe('OnlineClient match flow', () => {
     const { h, a, ta, tb, wa } = await pair();
     ta.send(pkt(1, 0)); // The last pre-ACK frame: the relay drops it (never advanced to B).
     h.svc.relay?.advance();
+    ta.sendResult(1, 0, 0, 100, 5);
     wa.sent.length = 0;
     wa.serve(Uint8Array.of(0x51, 1, 1)); // Waiting for the peer's RESULT.
     expect(a.events.at(-1)).toEqual({ t: 'result-ack', matchId: 1, status: 1 });

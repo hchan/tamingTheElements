@@ -25,12 +25,13 @@ const LESSON_KINDS: Readonly<Record<number, string>> = {
   [SimEventKind.projectileBlocked]: 'blocked',
   [SimEventKind.blastBlocked]: 'blocked',
   [SimEventKind.projectileDiverted]: 'diverted',
+  [SimEventKind.roundStarted]: 'round',
 };
 const seen = new Set<string>();
 let maxTick = 0;
 
 /**
- * Bridges the weather, cleanse and terrain events the same way (`{kind, stage}`; Player 1's own weather, cleanse and patch only).
+ * Bridges the weather, cleanse, terrain and round-start events the same way (`{kind, stage}`; Player 1's own weather, cleanse and patch only).
  * It keeps its own small seen set (the shared deduper only runs for hits), cleared when the tick runs backwards (a new match).
  */
 export function lessonBridge(e: SimEvent): void {

@@ -22,7 +22,7 @@ import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle } from './tour-summary';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { beginTourSurvival, challengesCard, dailyFight, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
 import { climbMove, climbShareLine } from './climb-model';
 import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
@@ -141,7 +141,8 @@ class TourController {
   }
 
   private showResume(saved: TourRun): void {
-    this.show(resumeCard(saved, () => { this.set(saved); }, this.again, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+    // New tour only opens the picker: the run in progress stays saved until Start tour replaces it.
+    this.show(resumeCard(saved, () => { this.set(saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
   }
 
   private rung(season: string): number {
@@ -149,13 +150,14 @@ class TourController {
   }
 
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
-  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string): void {
-    const date = todayUtc((this.deps.now ?? Date.now)());
+  private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string, moved?: 'day' | 'season'): void {
+    const date = this.today();
     const season = ladderSeason(date);
-    this.show(challengesCard({
-      lead, date, store: this.deps.dailyStore, result, resultNote,
+    const card = challengesCard({
+      lead, date, store: this.deps.dailyStore, result, resultNote, moved,
       survivalBest: survivalBest(this.deps.survivalStore),
       season, ladderRung: this.rung(season),
+      clock: { today: () => this.today(), onMoved: (m) => { this.showChallenges(lead, back, undefined, undefined, m); } },
       onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },
       onSurvival: () => {
@@ -164,7 +166,13 @@ class TourController {
         this.startSurvivalRound(lead, back, seed, beginTourSurvival(lead, seed));
       },
       onBack: back,
-    }));
+    });
+    this.show(card);
+    focusMoved(card);
+  }
+
+  private today(): string {
+    return todayUtc((this.deps.now ?? Date.now)());
   }
 
   /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
@@ -286,7 +294,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const line = save(res.outcome);
-            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore)));
+            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore, this.today())));
           },
         });
         const host = el('div');

@@ -47,7 +47,7 @@ export const TUTORIAL_SCENES: Readonly<Record<TutorialSceneKey, TutorialScene>> 
  */
 export type TutorialEvent =
   | { readonly kind: 'hit'; readonly ability: number }
-  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'used' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' };
+  | { readonly kind: 'super' | 'weather' | 'cleanse' | 'guard' | 'used' | 'patch' | 'patchLeft' | 'heal' | 'blocked' | 'diverted' | 'round' };
 
 export interface TutorialProgress {
   /** Index into `TUTORIAL_STEPS`; equal to its length once every lesson is done. */
@@ -137,7 +137,8 @@ export function advance(p: TutorialProgress, e: TutorialEvent): TutorialProgress
   if (!step) return p;
   // Where the hero stands is tracked in every lesson, so a patch it already stands on counts for the fire lesson.
   if (e.kind === 'patch' && step.id !== 'patchWater' && step.id !== 'patchAir') p = { ...p, onPatch: true };
-  else if (e.kind === 'patchLeft') p = { ...p, onPatch: false };
+  // A new round (or a restarted fight) puts the hero back at its start spot with no `patchLeft`; `patch` comes again if it stands on one.
+  else if (e.kind === 'patchLeft' || e.kind === 'round') p = { ...p, onPatch: false };
   switch (step.id) {
     case 'attack':
       return e.kind === 'hit' ? next(p) : p;

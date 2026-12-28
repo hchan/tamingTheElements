@@ -69,7 +69,7 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
 /** The match-end view: headline, summary, hero portraits and the Rematch / Change / Download actions. */
 export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () => void): HTMLElement {
   const replay = r.replay;
-  const page = arcadeResultsView({
+  const view = arcadeResultsView({
     heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
     summary: resultSummary(r),
     ...heroesOf(r),
@@ -80,6 +80,8 @@ export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChan
     onChange,
     ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),
   });
-  if (r.gaveUp) showGaveUp(page);
-  return page;
+  if (r.gaveUp) showGaveUp(view);
+  // Two players' page: a button here must not hand Player 1's pad to Player 2 (ui/pad-nav).
+  if (r.pick.local) view.dataset['twoPlayers'] = '';
+  return view;
 }
