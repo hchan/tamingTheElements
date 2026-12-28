@@ -48,6 +48,36 @@ describe('bonus stage view', () => {
     stop();
   });
 
+  it('holds the clock from the start when the window is not in focus', () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const t = manual();
+    let final: BonusStageState | undefined;
+    const { view, stop } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
+    t.tick(BONUS_STAGE_TICKS * 2);
+    expect(final).toBeUndefined();
+    expect(view.querySelector('.bonusStatus')?.textContent).toBe('Time 20 s, score 0, paused');
+    window.dispatchEvent(new Event('focus'));
+    t.tick(BONUS_STAGE_TICKS);
+    expect(final?.ticksLeft).toBe(0);
+    stop();
+    focus.mockRestore();
+  });
+
+  it('holds the clock while the tab is hidden, and gives no burst afterwards', () => {
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const t = manual();
+    let final: BonusStageState | undefined;
+    const { view, stop } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
+    t.tick(BONUS_STAGE_TICKS * 2);
+    expect(final).toBeUndefined();
+    hidden.mockReturnValue(false);
+    t.tick(1);
+    expect(view.querySelector('.bonusStatus')?.textContent).toBe('Time 20 s, score 0');
+    expect(final).toBeUndefined();
+    stop();
+    hidden.mockRestore();
+  });
+
   it('takes its focus listeners off the window when it ends or stops', () => {
     const removed = vi.spyOn(window, 'removeEventListener');
     const names = (): unknown[] => removed.mock.calls.map((c) => c[0]).sort();

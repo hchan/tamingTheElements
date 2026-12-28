@@ -46,12 +46,13 @@ export function practice(drill?: CharacterId, seed = 7) {
   const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(DEFAULT_BINDINGS);
   const seenOnBar = barWatcher();
   let progress: TutorialProgress = initialProgress();
-  let world: SimWorld, view: View, fx: EventFx;
+  let world: SimWorld, view: View, fx: EventFx, launch: ReturnType<typeof tutorialLaunch>;
   let restart = false;
 
   const boot = (): void => {
     const scene = drill ? heroDrillScene(drill) : (steps[progress.index]?.scene ?? 'fire');
-    world = createMatch(tutorialLaunch(seed, scene, { onResult: () => undefined }).setup);
+    launch = tutorialLaunch(seed, scene, { onResult: () => undefined, onWalk: () => { if (!drill && !progress.walked) feed({ kind: 'walk' }); } });
+    world = createMatch(launch.setup);
     view = createRenderView(world);
     fx = new EventFx(new Proxy({}, { get: () => () => undefined }) as never, { arcade: true, reducedMotion: () => true });
     restart = false;
@@ -80,6 +81,7 @@ export function practice(drill?: CharacterId, seed = 7) {
   const tick = (cmd: Command = 0): void => {
     // The screen has been torn down: whatever the player was doing stops until the new fight is past its intro (settle).
     if (restart) return;
+    launch.onCommands?.([cmd, 0]);
     window.addEventListener(SIM_EVENT, onSim);
     const events = simStep(world, [cmd, 0]);
     fx.consume(events);
@@ -152,7 +154,7 @@ export function practice(drill?: CharacterId, seed = 7) {
     tick,
     /** Moves past a step the player cannot finish, on that next step's own fight. */
     skip: (): void => {
-      progress = { ...progress, index: progress.index + 1, hits: 0 };
+      progress = { ...progress, index: progress.index + 1, hits: 0, onPatch: false, walked: false };
       if (steps[progress.index]) {
         boot();
         hold(0, 160);
