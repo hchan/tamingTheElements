@@ -24,6 +24,7 @@ Fix: a PC green that is, or contains, a commit with new browser reds since the l
 - `tools/ci/nightly-push.ts`
 - `tests/repo/nightly-push-pcgreen.test.ts`
 - `tests/repo/nightly-gate-green-pick.test.ts`
+- `tests/repo/claudetmp-scripts.test.ts` (its two slow tests were killed at 60 s on a busy Mac, which undid this merge once)
 
 ## Outcome
 
