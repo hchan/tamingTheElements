@@ -1,4 +1,4 @@
-import { BLEND_FULL, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
+import { BLEND_FULL, namedState, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
 import type { LightPhase, LightSample } from '../fx/light-cycle';
 import type { Announcement } from '../a11y/announcer';
 
@@ -36,22 +36,10 @@ interface AmbientBadge {
   readonly alpha: number;
 }
 
-/** The states the sim acts on (src/core/data/ambient-effects.ts): rain shortens burning, wind pushes shots. */
-const EFFECT_STATES: ReadonlySet<AmbientState> = new Set(['rain', 'wind']);
-
-/**
- * The state the badge names: the new one from the crossfade's midpoint, the old one before it. A change to or from a state
- * that acts on the fight is named at once, as the sim starts and stops the effect when the crossfade starts.
- */
-function shown(s: AmbientSample): AmbientState {
-  if (EFFECT_STATES.has(s.state) || EFFECT_STATES.has(s.prev)) return s.state;
-  return s.blend * 2 >= BLEND_FULL ? s.state : s.prev;
-}
-
 /** The badge to draw, or undefined on clear or while a cast weather (`castActive`) owns the badge slot. */
 export function ambientBadge(s: AmbientSample, castActive: boolean, reducedMotion: boolean): AmbientBadge | undefined {
   if (castActive) return undefined;
-  const st = shown(s);
+  const st = namedState(s);
   if (st === 'clear') return undefined;
   // Fade in with the crossfade when entering a state; static (full) under reduced motion or when leaving one.
   const entering = s.state !== s.prev && st === s.state;

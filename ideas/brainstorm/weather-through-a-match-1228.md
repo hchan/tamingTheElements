@@ -24,7 +24,23 @@ round reset, pause, a new fight, an Online correction, reduced motion).
 ## Files
 
 - `src/game/fx/weather-view.ts`
+- `src/game/fx/weather-fx.ts`
+- `src/game/fx/ambient-weather.ts`
+- `src/game/fx/ambient-overlays.ts`
+- `src/game/fx/ambient-weather-view.ts`
+- `src/game/hud/ambient-badge.ts`
+- `src/game/fx/weather-through-a-match.test.ts`
+- `src/game/fx/weather-view.test.ts`
+- `src/game/fx/ambient-overlays.test.ts`
+- `src/game/fx/ambient-weather-view.test.ts`
+- `src/game/fx/ambient-weather-view-state.test.ts`
+- `src/game/fx/ambient-weather-wiring.test.ts`
 
 ## Outcome
 
-(to be filled)
+All four are fixed. The called line comes down when its weather ends; only the overlay draws sky particles, and it runs
+the coming state from the start of a fade from clear; sky rain and wind follow the badge and leave and return with a
+called weather; a taken-back call leaves the continuing tint full. Tests: `src/game/fx/weather-through-a-match.test.ts`
+(real sim matches into the three views), `src/game/fx/weather-view.test.ts` (rollback tint) and
+`src/game/fx/ambient-overlays.test.ts`. Not checked in a browser. Left alone: the sky and called badge plates keep their
+old contrast if High contrast changes while the same label is up.

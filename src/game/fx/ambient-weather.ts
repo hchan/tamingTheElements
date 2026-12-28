@@ -31,12 +31,24 @@ export const BLEND_FULL = 1000;
 /** At most this many non-clear states in a row before a clear. */
 export const MAX_NON_CLEAR_RUN = 2;
 
+/** The states the sim acts on (src/core/data/ambient-effects.ts): rain shortens burning, wind pushes shots. */
+export const actsOnTheFight = (state: AmbientState): boolean => state === 'rain' || state === 'wind';
+
 export interface AmbientSample {
   readonly state: AmbientState;
   /** The state being faded out of (equals `state` once the crossfade is done or on the first segment). */
   readonly prev: AmbientState;
   /** Progress of `state` over `prev`, 0..BLEND_FULL. */
   readonly blend: number;
+}
+
+/**
+ * The state the sky is named by: the new one from the crossfade's midpoint, the old one before it. A change to or from a
+ * state that acts on the fight is named at once, as the sim starts and stops the effect when the crossfade starts.
+ */
+export function namedState(s: AmbientSample): AmbientState {
+  if (actsOnTheFight(s.state) || actsOnTheFight(s.prev)) return s.state;
+  return s.blend * 2 >= BLEND_FULL ? s.state : s.prev;
 }
 
 /** Integer hash of (seed, segment index, salt): murmur3-style finaliser, uint32 out. */

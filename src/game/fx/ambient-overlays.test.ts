@@ -88,10 +88,23 @@ describe('lightning', () => {
 });
 
 describe('overlayStateFor', () => {
-  const s = (blend: number) => ({ state: 'storm' as const, prev: 'rain' as const, blend });
+  const s = (blend: number) => ({ state: 'sandstorm' as const, prev: 'dust' as const, blend });
   it('switches from the old to the new state at the crossfade midpoint', () => {
-    expect(overlayStateFor(s(499), 1000, true)).toBe('rain');
-    expect(overlayStateFor(s(500), 1000, true)).toBe('storm');
+    expect(overlayStateFor(s(499), 1000, true)).toBe('dust');
+    expect(overlayStateFor(s(500), 1000, true)).toBe('sandstorm');
+  });
+  it('runs the coming state from the start of a fade in from a clear sky', () => {
+    expect(overlayStateFor({ state: 'fog', prev: 'clear', blend: 0 }, 1000, true)).toBe('fog');
+    expect(overlayStateFor({ state: 'clear', prev: 'fog', blend: 499 }, 1000, true)).toBe('fog');
+    expect(overlayStateFor({ state: 'clear', prev: 'fog', blend: 500 }, 1000, true)).toBe('clear');
+  });
+  it('changes rain and wind with the badge and the sim, and with the call itself', () => {
+    expect(overlayStateFor({ state: 'storm', prev: 'rain', blend: 0 }, 1000, true)).toBe('storm');
+    expect(overlayStateFor({ state: 'clear', prev: 'wind', blend: 0 }, 1000, true)).toBe('clear');
+    expect(overlayStateFor({ state: 'rain', prev: 'fog', blend: 0 }, 1000, true)).toBe('rain');
+    const rain = { state: 'rain' as const, prev: 'rain' as const, blend: 1000 };
+    expect(overlayStateFor(rain, 1000, true, true)).toBe('clear');
+    expect(overlayStateFor(rain, 0, true, false)).toBe('rain');
   });
   it('is clear while a cast weather ducks the ambient or the ambient is off', () => {
     expect(overlayStateFor(s(1000), 499, true)).toBe('clear');
