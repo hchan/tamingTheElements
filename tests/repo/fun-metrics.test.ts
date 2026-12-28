@@ -161,14 +161,14 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBe(68); // was 120 before Magma Vent went live (SIM_VERSION 167)
+    expect(a.fun?.hits).toBe(72); // Run's boost and stun break on by default (run-boost-and-stun-break-1227; 104 with both off, pinned 68 before the five rules of computer-uses-every-move-1228); was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBe(5); // was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(850.3, 2); // SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
+    expect(r.fun?.supers).toBe(7); // Run on by default (run-boost-and-stun-break-1227; 6 with it off, pinned 5 before computer-uses-every-move-1228); was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1255.98, 2); // Run on by default (run-boost-and-stun-break-1227; 850.3 before this and computer-uses-every-move-1228); SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(8403); // SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(7414); // Run on by default (run-boost-and-stun-break-1227; 9128 with it off, pinned 8403 before computer-uses-every-move-1228); SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

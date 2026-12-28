@@ -123,7 +123,9 @@ function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldo
 
 // Pinned seeded plant counts with the cooldown cleared every tick (measured twice); the cap/spot checks bound them.
 // tusks 67 -> 70 at SIM_VERSION 185: Pax now walks to where its second ability lands (buff walk).
-const FREE_PLANTS: Record<string, number> = { chime: 2, devil: 1, flutter: 33, leech: 1, slime: 1, tusks: 70 };
+// flutter 33 -> 1 with Run's boost on (run-boost-and-stun-break-1227): Fiara's Run Away now carries her past the flutter's
+// reach and she is not back inside it before the window ends (the 32 other commands of the old run planted nothing).
+const FREE_PLANTS: Record<string, number> = { chime: 2, devil: 1, flutter: 1, leech: 1, slime: 1, tusks: 70 };
 
 describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h) => {
   it('(a) sim flag on, AI flag off: the AI never plants and nothing lands', () => {

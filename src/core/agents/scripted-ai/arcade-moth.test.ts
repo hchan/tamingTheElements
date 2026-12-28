@@ -110,6 +110,6 @@ describe('Ember Moth AI use (dark, withSummons)', () => {
   it('with the flag off plants no moth and the command stream is the pre-change one', () => {
     const r = play(false);
     expect(r.maxMoths).toBe(0);
-    expect(digest(r.cmds)).toBe(2574624719); // re-pinned at 189: the five rules of computer-uses-every-move-1228 (4157519175 at 185, still so with the five off)
+    expect(digest(r.cmds)).toBe(869183363); // Run's boost and stun break on by default (run-boost-and-stun-break-1227; 2574624719 before, still so with both off)
   });
 });
