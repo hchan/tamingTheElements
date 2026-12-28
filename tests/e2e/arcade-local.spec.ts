@@ -343,5 +343,20 @@ test('local Versus HUD at 960x540 (smallest) and 1280x720 (full): the key hint c
       }
     });
     expect(barCount, 'the arcade HUD reports a life and a super rect per side').toBe(4);
+    // versus-keys-list-1228: nor a hero at their start spot (drawn about twice the sim box, feet on its foot), nor the day-phase line.
+    const cam = await page.evaluate<{ camZoom: number; scrollX: number; centerY: number; viewHeight: number }>(`window.__TTE__.arena.camera()`);
+    const heroes = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(`window.__TTE__.arena.characters()`);
+    expect(heroes).toHaveLength(2);
+    for (const c of heroes) {
+      const feet = (c.y + c.h - (cam.centerY - cam.viewHeight / 2)) * cam.camZoom;
+      const mid = (c.x + c.w / 2 - cam.scrollX) * cam.camZoom;
+      const r = { x: ox + (mid - c.w) * k, y: canvas.y + (feet - c.h * 2) * k, w: c.w * 2 * k, h: c.h * 2 * k };
+      expect(hit(r), `hint ${JSON.stringify(box)} vs hero ${JSON.stringify(r)}`).toBe(false);
+    }
+    const texts = await page.evaluate<{ text: string; x: number; y: number; w: number; h: number; ox: number; oy: number }[]>(`window.__TTE__.arena.hudTextSizes()`);
+    const day = texts.find((t) => t.text.endsWith(' favoured'));
+    if (!day) throw new Error('the day-phase line must be on the HUD');
+    const line = { x: canvas.x + day.x - day.ox * day.w, y: canvas.y + day.y - day.oy * day.h, w: day.w, h: day.h };
+    expect(hit(line), `hint ${JSON.stringify(box)} vs day-phase line ${JSON.stringify(line)}`).toBe(false);
   }
 });

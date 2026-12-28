@@ -155,6 +155,14 @@ describe('firstRunHint', () => {
     expect([...(card?.querySelectorAll('p') ?? [])].map((p) => p.className)).toEqual(['firstRunOne']);
   });
 
+  it('is the one-line form for two players in a tall window too, so it stays above both heroes (tips-card-large-windows-1228)', () => {
+    const was = window.innerHeight;
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1080 });
+    const card = firstRunHint(memory(), 1000, (go) => { go(); }, true, undefined, true, undefined, DEFAULT_BINDINGS, true);
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: was });
+    expect([...(card?.querySelectorAll('p') ?? [])].map((p) => p.className)).toEqual(['firstRunOne']);
+  });
+
   it('names the live keys', () => {
     expect(firstRunLines({ ...DEFAULT_BINDINGS, dash: ['KeyV'] }).join(' ')).toContain('Dash with V');
   });
