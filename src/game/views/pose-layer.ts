@@ -170,6 +170,8 @@ export class PoseLayer {
         case SimEventKind.roundStarted:
           this.fc.victoryTeam = -1;
           this.charging.fill(0); this.projectiles.drop();
+          // Back on the mark is not a step, however short the way: forget where each hero was drawn and any stride still on.
+          this.s.have.fill(0); this.s.moving.fill(0); this.s.move.fill(0);
           for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
           break;
         default:

@@ -357,6 +357,8 @@ export function mountTagView(
       ctx.highContrast = p.highContrast;
     }
     for (const e of events) {
+      // A new round starts clean: a call still up when time ran out would ride under the ROUND banner.
+      if (e.kind === SimEventKind.roundStarted) parts?.call.setVisible(false);
       if (e.kind !== SimEventKind.tagIn) continue;
       const team = e['team'] ?? 0;
       const g = gatherTagIn(arena, view, e, fighters);

@@ -204,6 +204,22 @@ describe('tag view (Phaser side, fake scenes)', () => {
     expect(s.said.at(-1)?.text).toBe('Pax is down. Sindarosa steps in.');
   });
 
+  it('a new round drops a call still up from the last one (time over just after a tag), and calls its own tags', () => {
+    const s = setup();
+    s.frame();
+    s.consume?.([s.tagIn(0, 1, 0)]);
+    s.frame();
+    expect(s.state()?.call).toBe('TAG!');
+    s.setTick(101);
+    s.consume?.([{ tick: 101, sourceId: -1, kind: SimEventKind.roundStarted, seq: 0 }]);
+    s.frame();
+    expect(s.state()?.call).toBe('');
+    s.setTick(102);
+    s.consume?.([s.tagIn(1, 0, 0)]);
+    s.frame();
+    expect(s.state()?.call).toBe('TAG!');
+  });
+
   it('words the tag line from side 1: its own tag is "Tag!", team 0 is the enemy', () => {
     const s = setup();
     (s.arena.scene as unknown as { registry: unknown }).registry = { get: (k: string) => (k === LOCAL_SIDE_KEY ? 1 : undefined), set: () => undefined, remove: () => undefined };

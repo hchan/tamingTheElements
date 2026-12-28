@@ -180,7 +180,12 @@ export class HudStatusChips {
   }
 
   hideChips(team: number, from: number): void {
-    if (from === 0) this.chipRects(team).length = 0;
+    if (from === 0) {
+      this.chipRects(team).length = 0;
+      // No chip is on screen, so each one that comes back pops in again. A knocked-out side is not read by
+      // drawStatusChips, so the tracker would otherwise still hold its last chips into the next round.
+      this.chipTrackers[team]?.update(0, new Map());
+    }
     for (let i = from; i < CHIP_MAX; i++) this.chipTexts[team * CHIP_MAX + i]?.setVisible(false);
   }
 }
