@@ -36,6 +36,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
 import { wireMatchEndMontage, wireVsMontage } from './vs-montage-wire';
 import { canJoinIn, joinedPick, mountJoinIn, type JoinInPlace } from './join-in-screen';
+import { startsOnPad } from '../platform/input/pad-join';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -113,7 +114,8 @@ function battleLaunch(
 /** First-run hint and touch buttons on top of a freshly created battle host. */
 function appendBattleExtras(host: HTMLElement, game: GameHandle, pick: ArcadePick, buttons: ReturnType<typeof touchButtons>): void {
   const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
-  const keys = pick.local ? playerOneForLocalTwo(getBindings()) : undefined;
+  // Without keys the card names pad buttons, as Player 1's hint line does.
+  const keys = pick.local && !startsOnPad(0) ? playerOneForLocalTwo(getBindings()) : undefined;
   const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names, keys);
   // Two players: Player 2's bar sits above the action bar, so the card is raised (10-help-first-run.css).
   if (firstRun && pick.local) firstRun.classList.add('firstRunTwo');

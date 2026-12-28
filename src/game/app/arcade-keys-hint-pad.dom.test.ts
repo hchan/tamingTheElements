@@ -5,6 +5,13 @@ import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
 import { setPadOverrides } from '../platform/input/pad-bindings';
 import { ROUND_OVER_EVENT, SEAT_DEVICE_EVENT } from '../platform/battle-window-events';
 import { dropKeysHint, keysHint } from './arcade-keys-hint';
+import { arcadeVersusScreen } from './arcade-versus';
+import { ctx, deps, installArcadeHooks, setSel, submit } from './arcade-versus-test-helpers';
+import { flush } from './flow-kit';
+
+vi.mock('../boot/webgl-check', async () => (await import('./arcade-versus-test-helpers')).webglMock());
+vi.mock('../boot/phaser-config', async () => (await import('./arcade-versus-test-helpers')).phaserConfigMock());
+vi.mock('./arcade-setup', async () => (await import('./arcade-versus-test-helpers')).arcadeSetupMock());
 
 const pad = (index: number): object => ({ index, connected: true, axes: [0, 0, 0, 0], buttons: [] });
 let pads: object[] = [];
@@ -51,5 +58,31 @@ describe('keysHint for gamepad players', () => {
     off.mockRestore();
     say(0, true);
     expect(lines(p)).toEqual(keys);
+  });
+});
+
+describe('the two-player first-fight card', () => {
+  installArcadeHooks();
+
+  async function card(): Promise<string> {
+    window.localStorage.clear();
+    arcadeVersusScreen(deps()).mount(ctx.host);
+    setSel('arcadeMode', 'local');
+    submit();
+    await flush();
+    return ctx.host.querySelector('#firstRunHint')?.textContent ?? '';
+  }
+
+  it('names pad buttons when Player 1 starts on a pad, as their hint line does', async () => {
+    pads = [pad(0), pad(1)];
+    notePadUsed();
+    expect(await card()).toContain('Move with the left stick');
+  });
+
+  it('keeps the keys when no pad is seated for Player 1', async () => {
+    notePadUsed();
+    const words = await card();
+    expect(words).toContain('Move ');
+    expect(words).not.toContain('left stick');
   });
 });

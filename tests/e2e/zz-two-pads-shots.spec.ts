@@ -50,6 +50,7 @@ test('two pads: the controls hint names pad buttons for both players', async ({ 
   const hint = page.locator('#arcadeKeysHint');
   await expect(hint).toContainText('Player 1: left stick move, A attack');
   await expect(hint).toContainText('Player 2: left stick move, A attack');
+  await expect(page.locator('#firstRunHint')).toContainText('Move with the left stick');
   await shot(page, 'two-pads-hint');
   expect(errors).toEqual([]);
 });
@@ -94,12 +95,13 @@ test('keyboard Player 1: a friend joins with the only pad and plays with it', as
   const moved = { a: await at(a.id), b: await at(b.id) };
   expect(moved.b.x).toBeLessThan(before.b.x);
   expect(moved.a.x).toBe(before.a.x);
-  await set(page, 0, 0, true);
+  // Button 1 (B) is Player 2's fireball; A is Fiara's heal.
+  await set(page, 0, 1, true);
   await stepLive(page, 20);
   await framesN(page, 4);
   await shot(page, 'two-pads-fight-after-join');
   await stepLive(page, 40);
-  await set(page, 0, 0, false);
+  await set(page, 0, 1, false);
   await stepLive(page, 60);
   expect((await at(a.id)).hp).toBeLessThan(before.a.hp);
   expect(errors).toEqual([]);

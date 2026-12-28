@@ -15,6 +15,7 @@ Close three gaps: the two-player controls hint lists keyboard keys to a player o
 
 ## Files
 
+- `src/game/app/arcade-versus.ts`
 - `src/game/app/arcade-keys-hint.ts`
 - `src/game/app/arcade-keys-hint-pad.dom.test.ts`
 - `src/game/app/pad-hints.ts`
