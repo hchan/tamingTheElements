@@ -18,10 +18,13 @@ import { BOARD_ROSTER, bandOf, legalMoves, type BoardBand, type Move } from '../
 import { Announcer, isBoardCursorLine } from './announcer';
 import { boardLine, type BoardLineEvent } from '../app/board-lines';
 
+/** The scene opens this long before the first move, so its "New game" line is over and out of the way. */
+const BEFORE = -10_000;
+
 /** The real path of a Board move line: key press, Board.update, the 'board-line' event, Board's handler, the Announcer. */
 describe('Board move lines that repeat', () => {
   it('speaks both when one hero moves twice to the same kind of square within 6 s', () => {
-    let now = 0;
+    let now = BEFORE;
     const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
     const { scene, press, release } = make();
     const handlers = new Map<string, (...a: unknown[]) => void>();
@@ -48,6 +51,8 @@ describe('Board move lines that repeat', () => {
       return sameAgain(trial.state, m) !== undefined;
     }) as Move;
     scene.create(run);
+    scene.update(BEFORE);
+    speak.mockClear();
     const at = (ms: number): void => {
       now = ms;
       scene.update(ms);
@@ -98,7 +103,7 @@ describe('Board move lines that repeat', () => {
 
 /** A running Board scene whose 'board-line' events reach its own handler, on a clock the test sets. */
 function spokenBoard() {
-  let now = 0;
+  let now = BEFORE;
   const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
   speak.mockClear();
   const board = make();
@@ -112,6 +117,8 @@ function spokenBoard() {
     },
   });
   board.scene.create(newBoardRun(1));
+  board.scene.update(BEFORE);
+  speak.mockClear();
   const model = (board.scene as unknown as { model: BoardFrameModel }).model;
   return {
     ...board,
