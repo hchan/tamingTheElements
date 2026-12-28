@@ -311,11 +311,14 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await waitForArena(page);
     await tickPast(110);
     await shot('rematch-fight');
+    await keepAlive();
     const x = await myX();
-    await hold(RIGHT, true);
+    await hold(LEFT, true);
     await waitTicks(25);
-    await hold(RIGHT, false);
-    if (!((await myX()) > x)) bad('the pad does not move the hero in the rematch');
+    await hold(LEFT, false);
+    const moved = (await myX()) - x;
+    log(`rematch: d-pad left dx=${String(moved)}`);
+    if (!(moved < 0)) bad(`the pad does not move the hero in the rematch (dx ${String(moved)})`);
     await pressFor(START, paused, 'pause the rematch');
     await shot('rematch-pause');
     await seek(DOWN, isId('pauseRestart'), 'Restart');
