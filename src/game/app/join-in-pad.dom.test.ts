@@ -15,7 +15,7 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { JOIN_IN_ID, mountJoinIn, type JoinInPlace } from './join-in-screen';
 
 vi.mock('../hud/action-bar-view', () => ({ ActionBarView: function () { /* none */ } }));
-vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined, isOpen: false }) }));
+vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined, isOpen: false }), isPauseDialogOpen: () => false }));
 vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
   MATCH_START_ONLINE: 'start-online',

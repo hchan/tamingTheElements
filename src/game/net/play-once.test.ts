@@ -143,6 +143,15 @@ describe('PlayOnce: a one-off that a rollback moves to another tick', () => {
     expect(p.fresh([hit(12)])).toHaveLength(1);
   });
 
+  // Seen on a real session: a trade on one tick, one source holding both sides of it.
+  it('shows the other side of a trade that takes the place a withdrawn hit held under the same source', () => {
+    const { p } = harness();
+    const mine = hit(10, { seq: 2, attacker: 1, target: 5 });
+    p.fresh([mine]);
+    const theirs = hit(10, { seq: 5, attacker: 5, target: 1 });
+    expect(p.fresh([hit(10, { seq: 1, sourceId: 12, attacker: 1, target: 5 }), theirs], [mine])).toContainEqual(theirs);
+  });
+
   it('leaves round events alone: they steer the match flow', () => {
     const { p } = harness();
     p.fresh([hit(10, {}, SimEventKind.matchEnded)]);

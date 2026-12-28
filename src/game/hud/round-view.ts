@@ -315,7 +315,7 @@ export function mountRoundView(
   // The defence and weather views (WP-arcade-defence-view, WP-arcade-weather-view) come with the round HUD, each in its
   // own chunk (vite.config.ts), so the Arena pays only for one more argument.
   const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters), fighters);
-  const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs));
+  const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs, (end, more) => { announcer.sayRound(end, more); }));
   const side = localSideOf(arena);
   // The round's words are told from the local side (0 is "you"); the pips and cards stay screen positions.
   const fromSide = (ar: RenderArcade) =>
@@ -326,7 +326,7 @@ export function mountRoundView(
       Object.assign(banner, { main, sub, from, until, reduced: prefs().reduceMotion, hc: prefs().highContrast });
     },
     say,
-  }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena));
+  }, () => view.arcade()?.sudden === true, () => results.result.detail(), localTwoOf(arena), results.result.confirms);
   const a = view.arcade();
   if (a) announcer.sync(fromSide(a), view.tick);
   const offWithdrawn = onWithdrawn(arena, (gone) => {

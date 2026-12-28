@@ -61,7 +61,19 @@ export class RoundAnnouncer {
     private readonly detail: (winner: number) => string = () => '',
     /** Local two-player: banners and lines name the player, never "you". */
     private readonly localTwo = false,
+    /** Online: a shown `roundEnded` comes from predicted ticks, so its line waits for `sayRound` from the confirmed fight. */
+    private readonly confirmedLater = false,
   ) {}
+
+  /** The live-region line of the round that `e` (`roundEnded`) closed: who won it, the score and `more` (its summary). */
+  sayRound(e: SimEvent, more: string): void {
+    const n = String(this.round);
+    const w = e['winner'] ?? -1;
+    this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
+    const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
+    const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
+    this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false });
+  }
 
   /**
    * Catch-up when the view loads after the round already started (its code is a lazy chunk): an intro in progress, or
@@ -167,10 +179,7 @@ export class RoundAnnouncer {
         this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
         const result = w < 0 ? `ROUND ${n} DRAW` : `${(this.localTwo ? TWO_RESULT : RESULT)[String(w)] ?? ''} ROUND ${n}`;
         this.show(this.perfect ? 'PERFECT' : this.main || 'TIME', result, t, HOLD);
-        const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
-        const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
-        const more = this.detail(w);
-        this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false });
+        if (!this.confirmedLater) this.sayRound(e, this.detail(w));
         return;
       }
       default: {
