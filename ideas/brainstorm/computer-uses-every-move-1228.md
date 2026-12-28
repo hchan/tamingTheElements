@@ -3,7 +3,7 @@ status: idea
 added: 2026-12-28
 priority: medium
 size: small
-sim: no
+sim: yes
 ---
 # The computer opponent dances instead of hitting on Hard, never presses five heroes' first move, and often attacks where it cannot hit
 
@@ -102,7 +102,7 @@ Balance tools: `tools/sim/run-match-agents.ts` has its own separate base bot (ow
 Not proven: balance, play against a human, how it looks in the game. The distances and tick counts in `arcade-ai-knobs.ts` are estimates. The wall tests also passed with `clinchStrike` alone and with all five on (temporary copies of `arcade-wall.test.ts`).
 
 - DONE slice: all five constants are true, SIM_VERSION 189, goldens and the Hard stream hash re-recorded, `docs/REPO-MAP.md` names the two new files. Goldens that changed in more than the version: arcade-1v1, arcade-roster24-b2, arcade-roster24-b3.
-- OPEN slice: balance run in 1v1 and 2v2 against main before the switch, then `pnpm balance:record` with the reason in the commit (the baselines are not re-recorded yet), and a look at a Hard melee fight in the real game.
+- DONE slice: balance measured with the rules off and on (64 seeds, 1v1 and 2v2), Ouroth and Morblass adjusted, the 1v1 and 2v2 baselines re-recorded ([docs/BALANCE.md](../../docs/BALANCE.md)), and two Hard fights looked at in the real game.
 
 Rocks and `lineStep` (fixed, still SIM_VERSION 189): the first version walked a hero onto a line a rock cuts. There every shot is dropped (`slide`, `rockOnLine`), so Hyalia (Normal, seed 1, standing player) stood with both moves ready, cast its weather 386 ticks later than without the rule (that cast is what clears the rocks) and landed 0 hits in 50 s instead of 8. Now the step is not taken when a rock lies between the foe and the spot the walk ends on, and the fight is back to 8 hits.
 
@@ -116,8 +116,13 @@ Fights against a standing Fiara, 24 heroes, 10 seeds each, 50 s, 240 fights per 
 
 Known limit: the same fight on Hard (Hyalia, seed 1) still ends with 0 hits, as it does without the rule (the first version landed 20 there). Behind a rock the older rules do not get to a clear line in time; that is not a `lineStep` fault.
 
-Known limit: Cyclonius on Normal lands fewer hits with the rule (275 off, 226 with it, 10 fights, none without a hit). The rock test does not change that, so it has another cause, not looked into.
+Known limit: Cyclonius on Normal lands fewer hits with the rule (275 off, 226 with it, 10 fights, none without a hit). The rock test does not change that, so it has another cause, not looked into. On Hard (standing Fiara, 10 seeds, 50 s) it lands 246 hits with all five rules off and 280 with all five on. It often retreats to the far wall early in the fight either way: the older zoning rules do that.
 
 ## Outcome
 
-Not clean: the five fixes are live in SIM_VERSION 189; the balance run and the in-game look are open above.
+The five rules are live in SIM_VERSION 189, on by default. On Hard the computer lands about 16% more hits in the 1248 sample fights and stands idle 3.3% of the time instead of 11.9%; attacks that cannot hit fall from 9.3% to 1.5% (Normal 7.1% to 0.9%).
+
+- Balance: Ouroth and Morblass went over or close to 60% in 1v1, so Ouroth's 1v1 life and Morblass's Super damage were lowered a little. Numbers in [docs/BALANCE.md](../../docs/BALANCE.md).
+- Real game, Hard, player standing still (headless pictures on the PC, looked at, not kept): Durrok walks in and keeps hitting, 550 to 254 life in 12 s. Cyclonius backs off to the far wall and lands one hit in the same time, as it does without the rules.
+- Tests: `src/core/agents/scripted-ai/arcade-sharper.test.ts`, `tests/repo/ai-knob-sharper.test.ts`.
+- Not proven: play against a human, 3v3, and the Hard and full-roster balance baselines.
