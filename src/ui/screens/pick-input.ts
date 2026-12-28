@@ -4,6 +4,7 @@
  * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; the first
  * connected pad is P1 and the second P2 (pinned to its Gamepad.index, as in the match; a pad that comes back keeps its side), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
+import { forgetJoinedPad } from '../../game/platform/input/pad-join';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from '../../game/platform/input/pad-select';
 import { padOnOtherControls } from '../pad-nav';
 
@@ -132,6 +133,8 @@ function makePadPoll(h: PickInputHandlers): () => void {
 
 /** Start listening (document keydown plus a requestAnimationFrame pad poll). Returns off(). */
 export function create(handlers: PickInputHandlers): () => void {
+  // New teams, new seats: a friend who joined a fight by pad does not carry that pad into the next pick.
+  forgetJoinedPad();
   const onKey = makeKeyHandler(handlers);
   const poll = makePadPoll(handlers);
   let live = true;

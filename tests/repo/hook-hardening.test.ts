@@ -141,7 +141,7 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
   // 2026-12-14: the 845 s seen on the PC (default budget 840 s plus a few) could not be reproduced (macOS, 30 runs, stubbed pnpm: step exits
   // at once, step leaves a background grandchild, step outlives the budget). These pin the no-hang behaviour: a step that exits must return
   // the hook at once even with a long budget, and a step that outlives the budget is killed at the budget, not later.
-  const timed = (repo: string, body: string, budget: string) => {
+  const timed = (repo: string, body: string, budget: string, extraEnv: NodeJS.ProcessEnv = {}) => {
     writeFileSync(join(bin, 'pnpm'), `#!/bin/bash\n${body}\n`);
     chmodSync(join(bin, 'pnpm'), 0o755);
     const t0 = Date.now();
@@ -149,7 +149,7 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
       input: JSON.stringify({ cwd: repo, tool_input: { command: 'git push' } }),
       encoding: 'utf8',
       timeout: 60_000,
-      env: { ...cleanEnv(), TTE_PUSH_HOOK_BUDGET_SEC: budget, PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH ?? ''}`, CLAUDE_PROJECT_DIR: repo, FAKE_BIN: bin },
+      env: { ...cleanEnv(), TTE_PUSH_HOOK_BUDGET_SEC: budget, PATH: `${bin}:${dirname(process.execPath)}:${process.env.PATH ?? ''}`, CLAUDE_PROJECT_DIR: repo, FAKE_BIN: bin, ...extraEnv },
     });
     writeFileSync(join(bin, 'pnpm'), '#!/bin/bash\necho "$*" >> "$FAKE_BIN/calls.log"\nexit 0\n');
     return { code: r.status, secs: (Date.now() - t0) / 1000, timedOut: r.error !== undefined };
@@ -171,6 +171,19 @@ describe('pre-push-local-ci.sh docs-only rule and fail-closed', () => {
     expect(r.timedOut).toBe(false);
     expect(r.code).toBe(0);
     expect(r.secs).toBeLessThan(15);
+  });
+
+  // 2026-12-27: the hang above, found. The TERM that stops the watchdog can land before the watchdog has set its trap and is lost (1 in 400
+  // in a loop on macOS bash 3.2; once in a PC gate run). Here the first such TERM is always dropped, through a `kill` read from BASH_ENV.
+  it('no hang: the watchdog still stops when the first TERM to it is lost', () => {
+    const repo = mkRepo();
+    commit(repo, 'src/y.ts');
+    const lossy = join(bin, 'lossy-kill.sh');
+    writeFileSync(lossy, 'kill() { if [ "$1" = -TERM ] && [ "$2" != "--" ] && [ -z "$DROPPED" ]; then DROPPED=1; return 0; fi; builtin kill "$@"; }\n');
+    const r = timed(repo, 'exit 0', '300', { BASH_ENV: lossy });
+    expect(r.timedOut).toBe(false);
+    expect(r.code).toBe(0);
+    expect(r.secs).toBeLessThan(30);
   });
 
   it('a step that outlives the budget is killed at the budget and the hook blocks with rc 2', () => {

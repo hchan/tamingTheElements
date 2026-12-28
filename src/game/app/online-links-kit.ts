@@ -130,6 +130,10 @@ export class Player {
   readonly said: string[] = [];
   hidden = false;
   keys: Keys = () => [];
+  /** The tab's session storage: it outlives a reload (`OnlineWorld.reload`). */
+  /** Kept over `reload`, as the browser keeps them. */
+  readonly local = memoryStorage();
+  readonly tab = memoryStorage();
 
   constructor(readonly link: LinkPlayer) {}
 
@@ -169,27 +173,42 @@ export class Player {
 export class OnlineWorld {
   readonly players: readonly [Player, Player];
   private readonly unmounts: (() => void)[] = [];
+  private readonly offs = new Map<Player, () => void>();
 
   constructor(private readonly net: LinkNetwork) {
     this.players = [this.mount(), this.mount()];
   }
 
   private mount(): Player {
-    const h = this.net.h;
     const p = new Player(this.net.join());
     document.body.append(p.node);
-    const storage = memoryStorage();
+    this.open(p);
+    return p;
+  }
+
+  private open(p: Player): void {
+    const h = this.net.h;
     const screen = quickMatchScreen({
       client: () => new OnlineClient(p.link.deps()),
       simVersion: SIM_VERSION,
       now: () => h.clock.ms,
       wallNow: () => WALL + h.clock.ms,
       after: (ms, fn) => h.after(ms, fn),
-      storage,
+      storage: p.local,
+      tabStorage: p.tab,
     });
     screen.mount(p.node);
-    this.unmounts.push(() => { screen.unmount(); });
-    return p;
+    const off = (): void => { screen.unmount(); };
+    this.unmounts.push(off);
+    this.offs.set(p, off);
+  }
+
+  /** The page is built again in the same tab: the old screen goes (its arena with it) and a new one opens. */
+  reload(side: 0 | 1): void {
+    const p = this.players[side];
+    this.offs.get(p)?.();
+    p.node.replaceChildren();
+    this.open(p);
   }
 
   createGame(host: HTMLElement, launch: ArenaLaunch): HeadlessArena {

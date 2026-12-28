@@ -56,6 +56,12 @@ export const GENERIC_TEXT = 'Something went wrong online. Try again.';
 export const ARENA_START_FAIL_TEXT = 'Could not start the match. Reload the page and try again.';
 export const RECONNECTING_PREFIX = 'Connection lost. Reconnecting';
 export const OPPONENT_AWAY_TEXT = "Your opponent's connection dropped. Waiting for them...";
+/** A fight that has stood still for a second with no cause known (online-quick-logic.ts). */
+export const FREEZE_TEXT = 'Waiting for the connection...';
+/** The same stand-still before anything from the opponent has arrived: their arena is most likely still loading. */
+export const START_WAIT_TEXT = 'Waiting for your opponent to start...';
+/** The first thing the screen says after the tab was reloaded (or left) in the middle of a fight. */
+export const LEFT_PAGE_TEXT = 'Your last match ended because you left the page.';
 export const RESULT_DISAGREE_TEXT = 'The two games ended differently. You can save a report.';
 export const OPPONENT_LEFT_TEXT = 'Your opponent left.';
 /** A timeout stalled the match and nobody can say who left: no winner (never starts with RECONNECTING_PREFIX). */

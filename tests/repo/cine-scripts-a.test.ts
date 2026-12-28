@@ -11,11 +11,14 @@ const legacy = oracle
   ? readFileSync(resolve(ORACLE_PRIVATE, 'src/scenes.js'), 'utf8').replace(/"\s*\+\s*\n\s*"/g, '').replace(/ {2,}/g, ' ')
   : '';
 
+/** KNOWN-BUG:story-text-slips, fixed on purpose: the legacy line has no final full stop. */
+const asLegacy = (text: string): string => text.replace(/throughout the land\.$/, 'throughout the land');
+
 describe('cinematic scripts a', () => {
   for (const s of [PRIA_SCRIPT, DISTURBANCE_SCRIPT]) {
-    it.skipIf(!oracle)(`${s.id} text matches legacy scenes.js verbatim`, () => {
+    it.skipIf(!oracle)(`${s.id} text matches legacy scenes.js verbatim but for the fixed slip`, () => {
       expect(legacy).toContain(`GameHelper.createScene("${s.title}"`);
-      expect(legacy).toContain(`"${s.caption.text}"`);
+      expect(legacy).toContain(`"${asLegacy(s.caption.text)}"`);
     });
   }
 
