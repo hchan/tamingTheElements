@@ -24,6 +24,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { showErrorScreen } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
+import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { TrainingSession } from './training-setup';
 import '../../ui/styles/training-panel.css';
@@ -71,7 +72,7 @@ const phaserRunner: TrainingRunner = (host) => {
   return {
     run: (launch) => {
       const mine = ++epoch;
-      void import('../boot/phaser-config').then(({ createGame }) => {
+      void retryLoad(() => import('../boot/phaser-config')).then(({ createGame }) => {
         if (epoch !== mine) return;
         destroyGame(game, node);
         node = el('div');
@@ -340,7 +341,7 @@ export function createTrainingPage(
   if (match) {
     arena.dataset['fight'] = ''; // pad menu keys stand down, from the first moment of loading (ui/pad-nav)
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
-    void import('./training-setup').then(({ trainingSession }) => {
+    void retryLoad(() => import('./training-setup')).then(({ trainingSession }) => {
       if (disposed) return;
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
         attachViewProbes(drills, arena, view, alpha, panel, () => disposed);
