@@ -27,6 +27,7 @@ From reading the fight input, the Tab wrap and the pause dialog (to be proven by
 - src/game/app/online-quick-view.ts
 - src/game/app/fight-keyboard-focus.dom.test.ts
 - docs/ACCESSIBILITY.md
+- `src/game/app/join-in-screen.ts`
 - `src/ui/screens/loading-page.ts`
 - `src/ui/screens/loading-page.dom.test.ts`
 - `src/ui/screens/guide-lazy.ts`
