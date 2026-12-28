@@ -86,30 +86,6 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
   const focused = (): Promise<string> => ev<string>(`(() => { const a = document.activeElement; return a ? a.tagName + '#' + a.id + '.' + a.className + ' ' + (a.dataset.row ?? '') : ''; })()`);
   const paused = (): Promise<boolean> => ev<boolean>(`!!document.querySelector('#pauseOverlay:not([hidden])')`);
 
-  // ---- 1. Default keys: does a mouse-clicked button in a fight keep the attack keys? ----
-  await page.goto(`${origin}/?seed=7#training`);
-  await arenaUp();
-  await ticksAtLeast(page, 150);
-  const row = page.locator('[data-row=dummyMode]');
-  const t0 = await row.innerText();
-  await row.click();
-  const t1 = await row.innerText();
-  await page.keyboard.press('Space');
-  await frames(page);
-  const t2 = await row.innerText();
-  await page.keyboard.press('Enter');
-  await frames(page);
-  obs('training-dummy-row', { before: t0, clicked: t1, afterSpace: t2, afterEnter: await row.innerText(), focus: await focused() });
-  await shot('01-training-after-click-space');
-  obs('pause-button-visible', await page.locator('#pauseButton').isVisible());
-  await page.keyboard.press('Escape');
-  await page.locator('#pauseResume').click();
-  await frames(page);
-  obs('training-escape-resume-focus', await focused());
-  await page.keyboard.press('Space');
-  await frames(page);
-  obs('training-paused-after-space', await paused());
-
   // ---- 2. Rebind through the screen, change the settings. ----
   await page.goto(`${origin}/?seed=7&manual=1&ff=arcade#keyBindings`);
   const bind = async (action: string, slot: number, code: string): Promise<void> => {
@@ -130,86 +106,6 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
   await frames(page);
   obs('after-settings', await look());
 
-  // ---- 3. Versus against the AI, without a reload: first moment, then mute. ----
-  await clearGains();
-  await page.evaluate(`window.location.hash = '#versus'`);
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await arenaUp();
-  await step(30);
-  obs('versus-first-look', await look());
-  obs('versus-gains', await gains());
-  obs('versus-aura', await aura());
-  await step(250);
-  await shot('05-versus-intro-over');
-  await page.keyboard.press('Control+m');
-  await step(5);
-  await frames(page);
-  obs('versus-gains-muted', await gains());
-  obs('versus-muted', await look());
-
-  // ---- 4. Local two-player, after a reload. ----
-  await page.reload();
-  await page.evaluate(`window.location.hash = '#main'`);
-  await page.goto(`${origin}/?seed=7&manual=1&ff=arcade#arcade`);
-  await page.reload();
-  await clearGains();
-  await page.getByLabel('Who plays').selectOption('local');
-  await page.getByLabel('Team').selectOption('1');
-  await page.getByLabel('Player 1 hero 1').selectOption('sindarosa');
-  await page.getByLabel('Player 2 hero 1').selectOption('sindarosa');
-  await page.locator('#arcadeLocalHelp > summary').click();
-  obs('local-help', await page.locator('#arcadeLocalHelp').innerText());
-  await shot('06-local-picker');
-  await page.getByRole('button', { name: 'Fight!' }).click();
-  await arenaUp();
-  await step(95);
-  const [a] = await characters(page, 0);
-  const [b] = await characters(page, 1);
-  if (!a || !b) throw new Error('fighters');
-  const at = async (id: number): Promise<{ x: number; y: number; hp: number }> => {
-    const c = (await ev<{ id: number; x: number; y: number; hp: number }[]>(`window.__TTE__.arena.characters()`)).find((k) => k.id === id);
-    if (!c) throw new Error('missing');
-    return { x: c.x, y: c.y, hp: c.hp };
-  };
-  const line = (ax: number, bx: number): Promise<unknown> => ev(`(() => { const s = window.__TTE__.arena; s.place(${String(a.id)}, ${String(ax)}, 360, 0); s.place(${String(b.id)}, ${String(bx)}, 360, 4); })()`);
-  await line(400, 900);
-  for (const k of ['Numpad6', 'Numpad4', 'Numpad8', 'Numpad5', 'KeyD', 'KeyA', 'KeyW', 'KeyS', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'KeyL', 'KeyI']) {
-    const before = [await at(a.id), await at(b.id)] as const;
-    await page.keyboard.down(k);
-    await step(10);
-    await page.keyboard.up(k);
-    const after = [await at(a.id), await at(b.id)] as const;
-    await step(10);
-    obs(`local-move ${k}`, { p1: [after[0].x - before[0].x, after[0].y - before[0].y], p2: [after[1].x - before[1].x, after[1].y - before[1].y] });
-  }
-  const slots = (): Promise<unknown> => ev(`window.__TTE__.arena.actionSlots().map((s) => [s.cmd, s.label, s.disabled])`);
-  for (const k of ['Space', 'Digit1', 'Enter', 'Digit2', 'KeyP', 'Numpad0', 'KeyU']) {
-    await step(300);
-    await line(500, 700);
-    const before = [await at(a.id), await at(b.id)] as const;
-    await page.keyboard.down(k);
-    await step(8);
-    const mid = await slots();
-    await step(52);
-    await page.keyboard.up(k);
-    await step(60);
-    const after = [await at(a.id), await at(b.id)] as const;
-    obs(`local-attack ${k}`, { p1lost: before[0].hp - after[0].hp, p2lost: before[1].hp - after[1].hp, slots: mid });
-  }
-  obs('local-gains', await gains());
-  obs('local-look', await look());
-  obs('local-aura', await aura());
-  obs('local-hint', await ev<string>(`document.querySelector('#arcadeKeysHint')?.textContent ?? ''`));
-  await shot('07-local-fight');
-
-  // ---- 5. Training with the rebound keys. ----
-  await page.goto(`${origin}/?seed=7#training`);
-  await page.reload();
-  await clearGains();
-  await arenaUp();
-  await ticksAtLeast(page, 150);
-  const me = (await characters(page, 0))[0];
-  if (!me) throw new Error('me');
   const holdTicks = async (p: Page, key: string, n: number): Promise<void> => {
     const start = await p.evaluate<number>(`window.__TTE__.arena.tick`);
     await p.keyboard.down(key);
@@ -217,40 +113,11 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
     await p.keyboard.up(key);
     await ticksAtLeast(p, start + n + 5);
   };
-  for (const k of ['Numpad6', 'KeyD', 'ArrowRight', 'Numpad4']) {
-    const before = await at(me.id);
-    await holdTicks(page, k, 25);
-    obs(`training-move ${k}`, [(await at(me.id)).x - before.x]);
-  }
-  await page.keyboard.down('Numpad6');
-  await page.keyboard.down('KeyP');
-  await framesN(page, 3);
-  obs('training-keys-held', await ev<string>(`document.querySelector('[data-empty]')?.textContent ?? ''`));
-  await shot('08-training-keys-held');
-  await page.keyboard.up('Numpad6');
-  await page.keyboard.up('KeyP');
-  obs('training-gains', await gains());
-  obs('training-look', await look());
-  obs('training-aura', await aura());
-  obs('training-tick', await tick());
-
-  // ---- 6. Replay viewer. ----
-  await page.goto(`${origin}/?seed=7#replay`);
-  await page.reload();
-  await clearGains();
-  await page.locator('#replayFile').setInputFiles(resolve('tests/fixtures/replays/arcade-1v1.replay.json'));
-  await arenaUp();
-  await ticksAtLeast(page, 150);
-  obs('replay-gains', await gains());
-  obs('replay-look', await look());
-  obs('replay-aura', await aura());
-  obs('replay-status', await page.locator('#replayStatus').innerText());
-  await shot('09-replay');
 
   // ---- 7. Online between two local pages; this page keeps its keys and settings. ----
   const sender = new RouteSender();
   const ctx: RelayCtx = { now: () => Date.now(), randomInt: (n) => Math.floor(Math.random() * n) };
-  const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender);
+  const core = new RelayCore(new InMemoryStore(() => ctx.now()), sender, { chat: true });
   const other = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const q = await other.newPage();
   const qErrors = collectErrors(q);
@@ -307,8 +174,24 @@ test('probe: own settings in every mode', async ({ page, browser }, info) => {
   await after('after-filter-label-click', 'Numpad4');
   await page.locator('.chat-filter input').click();
   await after('after-filter-box-click', 'Numpad6');
-  await page.locator('canvas').first().click({ position: { x: 300, y: 300 } });
-  await online('after-canvas-click', 'Numpad6');
+  const menu = page.locator('#quickMenu');
+  const open = (): Promise<string | null> => menu.getAttribute('aria-expanded');
+  await menu.click();
+  await menu.click();
+  obs('menu-after-two-clicks', { open: await open(), focus: await focused() });
+  await page.keyboard.press('Space');
+  await framesN(page, 10);
+  obs('menu-after-space', await open());
+  await shot('12-online-menu');
+  if ((await open()) === 'true') await menu.click();
+  await page.evaluate(`document.activeElement?.blur()`);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await framesN(page, 10);
+  obs('menu-after-two-escapes', { open: await open(), focus: await focused() });
+  await page.keyboard.press('Space');
+  await framesN(page, 10);
+  obs('menu-escape-then-space', await open());
   await other.close();
 
   // ---- 8. Everything is still there after a last reload. ----
