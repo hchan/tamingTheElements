@@ -52,6 +52,8 @@ pad button, with the clock stopped and a clear way to leave; losing focus should
 - `ideas/done/versus-whole-match-1228.md`
 - `ideas/done/pause-at-any-moment-1228.md`
 - `ideas/done/result-numbers-true-1228.md`
+- `src/game/scenes/arena-leftovers.dom.test.ts`
+- `ideas/done/fight-scene-leaves-nothing-1228.md`
 
 ## Acceptance
 
