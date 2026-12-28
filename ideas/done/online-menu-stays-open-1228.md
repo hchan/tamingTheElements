@@ -6,24 +6,31 @@ size: small
 sim: no
 class: bug
 ---
-# A match menu you open in an Online fight no longer shuts by itself
+# Messages in an Online fight show by themselves, and only you open or close the match menu
 
 ## Goal
 
-In an Online fight a message (waiting for the other player, link stalled) opens the match menu by itself and closes it again when
-the message ends. If the player closed that menu and opened it again, it still counted as the message's menu and shut under them.
-A press that landed just after the message opened the menu closed it.
+In an Online fight a message (waiting for the other player, link stalled) opened the whole match menu by itself and shut it again
+when the message ended. A press on the menu icon or Escape around that moment did the opposite of what the player meant, and a
+menu the player had opened could shut under them.
 
 ## Files
 
 - `src/game/app/online-quick-view.ts`
 - `src/game/app/online-quick-view.dom.test.ts`
+- `src/game/app/online-bad-link.dom.test.ts`
+- `src/ui/styles/main/22-online-live.css`
+- `tests/repo/online-live-panel-order-css.test.ts`
+- `docs/qa/online-message-by-itself-1228.png`
 - `ideas/done/online-menu-stays-open-1228.md`
 
 ## Outcome
 
-- Once the player presses the menu icon or Escape, the menu is theirs: no message closes it. A press within 0.6 s of a message
-  opening the menu keeps it open.
-- Tests: `src/game/app/online-quick-view.dom.test.ts` (three new cases, all failed before the fix).
-- Found from `tests/e2e/online-p2-action-bar.spec.ts`, unstable in the full browser run of 6a57b68: Leave was visible, then the
-  link chip stayed hidden. That this fault caused that red is likely, not proven: the run kept no record of the message.
+- The message line shows by itself under the top bars, with the menu open or closed, and catches no clicks. Only the menu icon
+  and Escape open or close the menu.
+- Tests, all failed before the change: `src/game/app/online-quick-view.dom.test.ts` (a message never opens or closes the menu),
+  `src/game/app/online-bad-link.dom.test.ts` (a stalled fight leaves the menu closed), and
+  `tests/repo/online-live-panel-order-css.test.ts` (the line shows with the menu closed).
+- Found from `tests/e2e/online-p2-action-bar.spec.ts`, unstable in the full browser run of 6a57b68. A first try (ignore a press
+  just after a message) still failed one of six repeats; that run's trace shows the message "Waiting for the connection..."
+  opening the menu between the test's clicks.

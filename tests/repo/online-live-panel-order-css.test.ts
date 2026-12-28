@@ -33,4 +33,13 @@ describe('online match panel: the status line is last, so no message length is c
     expect(status.em).toBeGreaterThanOrEqual(leave.em);
     expect(status.px).toBeGreaterThanOrEqual(leave.px + leaveHeight);
   });
+
+  it('shows the status line with the menu closed too, in the free place under the top bars, and never catches a click', () => {
+    const LIVE = '#menu .menuPage.onlineQuick.onlineLive >';
+    expect(bodyOf(`${LIVE} #quickStatus`)).toMatch(/display:\s*block/);
+    expect(offset(`${LIVE} #quickStatus`)).toEqual({ em: 0, px: 0 });
+    expect(bodyOf(`${LIVE} #quickStatus`)).toMatch(/pointer-events:\s*none/);
+    // `[hidden]` must beat the rule above, in whichever group it sits.
+    expect(css).toMatch(/onlineLive > #quickStatus\[hidden\][^{}]*\{\s*display:\s*none/);
+  });
 });

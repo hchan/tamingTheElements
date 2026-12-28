@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { controlsFor } from './online-quick-model';
 import { createQuickView, QUICK_BACK_ID, QUICK_STATUS_ID } from './online-quick-view';
 
@@ -19,7 +19,7 @@ describe('createQuickView behaviour', () => {
     expect(shown.sort()).toEqual([...controlsFor('playing')].sort());
     expect(v.root.classList.contains('onlineLive')).toBe(true);
     expect(v.root.querySelector<HTMLElement>('#quickMenu')?.hidden).toBe(false);
-    v.say('hi');
+    v.root.querySelector<HTMLButtonElement>('#quickMenu')?.click();
     expect(v.root.classList.contains('panelOpen')).toBe(true);
     v.show('idle');
     expect(v.root.classList.contains('onlineLive')).toBe(false);
@@ -55,47 +55,23 @@ describe('createQuickView behaviour', () => {
     expect(menu?.hidden).toBe(true);
   });
 
-  it('a menu the player opened stays open when the message that had opened it earlier is taken down', () => {
-    vi.useFakeTimers();
-    try {
-      const v = view();
-      const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
-      v.show('playing');
-      v.say('Waiting');
-      vi.advanceTimersByTime(2000);
-      menu?.click(); // the player closes the message
-      expect(v.root.classList.contains('panelOpen')).toBe(false);
-      menu?.click(); // and opens the menu to leave or read the link
-      v.unsay('Waiting');
-      expect(v.root.classList.contains('panelOpen')).toBe(true);
-      expect(menu?.getAttribute('aria-expanded')).toBe('true');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it.each(['icon', 'Escape'])('a press meant to open the menu does not close it when a message opened it a moment earlier (%s)', (how) => {
-    vi.useFakeTimers();
-    try {
-      const v = view();
-      document.body.append(v.root);
-      const press = (): void => {
-        if (how === 'icon') v.root.querySelector<HTMLButtonElement>('#quickMenu')?.click();
-        else escape(document.body);
-      };
-      v.show('playing');
-      v.say('Waiting');
-      vi.advanceTimersByTime(200);
-      press();
-      expect(v.root.classList.contains('panelOpen')).toBe(true);
-      v.unsay('Waiting');
-      expect(v.root.classList.contains('panelOpen')).toBe(true); // it is the player's menu now
-      press();
-      expect(v.root.classList.contains('panelOpen')).toBe(false);
-      v.root.remove();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('a message in a match shows by itself: it never opens or closes the match menu', () => {
+    const v = view();
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    const status = v.root.querySelector<HTMLElement>(`#${QUICK_STATUS_ID}`);
+    const open = (): [boolean, string | null | undefined] => [v.root.classList.contains('panelOpen'), menu?.getAttribute('aria-expanded')];
+    v.show('playing');
+    v.say('Waiting');
+    expect(status?.hidden).toBe(false);
+    expect(open()).toEqual([false, 'false']);
+    menu?.click(); // the press does what it says, whatever message came a moment earlier
+    expect(open()).toEqual([true, 'true']);
+    v.unsay('Waiting');
+    expect(status?.hidden).toBe(true);
+    expect(open()).toEqual([true, 'true']);
+    v.say('Waiting');
+    menu?.click();
+    expect(open()).toEqual([false, 'false']);
   });
 
   it('Escape closes the open match panel and hands the keys back to the fight; before a match it is left to Back', () => {
