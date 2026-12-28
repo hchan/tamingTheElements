@@ -19,6 +19,7 @@ player would notice.
 - `ideas/done/damaged-save-in-browser-1228.md`
 - `tests/e2e/damaged-save.spec.ts`
 - `tools/ci/test-tiers.json`
+- `tools/ci/touched-specs.json`
 - `tools/ci/e2e-durations.json`
 - `src/ui/screens/settings.ts`
 - `src/ui/screens/settings-sections.ts`
