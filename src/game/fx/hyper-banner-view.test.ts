@@ -167,6 +167,25 @@ describe('the call stands beside the stun line (assist-banner-over-stun-1228)', 
     expect(popping.right).toBeCloseTo(1280 - 16);
   });
 
+  it('moves aside when the line arrives, stays there when the line goes, and the next call starts centred', () => {
+    const size = CALLS['ASSIST'];
+    const { scene, handlers, texts } = fakeScene(size);
+    const sink = sinkOf(scene, false, true);
+    const frame = (): number | undefined => {
+      handlers.get('update')?.[0]?.(0, 20);
+      return texts[0]?.x;
+    };
+    sink.banner?.('ASSIST');
+    expect(texts[0]?.x).toBe(640);
+    publishStunLine(scene, STUN_LINES['wide']);
+    const moved = frame();
+    expect(moved).toBeCloseTo(898 + 16 + size.width / 2);
+    publishStunLine(scene, undefined);
+    expect(frame()).toBeCloseTo(moved ?? NaN);
+    sink.banner?.('ASSIST');
+    expect(texts[0]?.x).toBe(640);
+  });
+
   it('stays centred with no stun line, and under the local two-player rows', () => {
     expect(draw('ASSIST', undefined, true).x).toBe(640);
     const bottom = twoPlayerStunY(readoutTop(1));
