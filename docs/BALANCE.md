@@ -778,3 +778,11 @@ After the stun retune (v124) and the push-apart (v126) the 2v2 spread was 39.7 %
 ## Ouroth Wyrm Coil dead zone (SIM_VERSION 152)
 
 Wyrm Coil's box now starts at Ouroth's centre line (`fromCentre`, `centreBox` in `melee.ts`), so a foe overlapping the 200 px body is grabbed instead of whiffing, and the grab throws along the aim. MEASUREMENT (record at v133, before = main v131 baselines): Ouroth 1v1 51.6% -> 53.0% (+1.4pp), full roster 51.6% -> 53.0%, 2v2 before the v132 life refit 51.1% -> 60.3% (+9.2pp, 0.3pp over the band); at v152 (after main v151, element gems on by default) the 2v2 baseline (8 seeds) reads .527 and a 16-seed re-measure reads Ouroth .524, inside the .424-.584 target (spread cyclonius .427 to brazgor .573). 1v1 and full roster Ouroth .543 (inside .40-.60). Classic is bit-identical (golden headers only).
+
+## Treenoc 1v1 life after the stand-still rules (SIM_VERSION 185)
+
+Cause: the computer opponent no longer stands still ([ideas/done/computer-opponent-stands-still-1227.md](../ideas/done/computer-opponent-stands-still-1227.md)), and Treenoc's recorded 1v1 rate fell from 40.1 % to 39.2 %, under the 40 % floor of `tests/repo/balance-gate.test.ts`.
+
+Change: `ARCADE_RACE_NUMBERS.treenoc` `hpPm` 6789 -> 6987 (+2.9 %) with `ARCADE_2V2_LIFE_PM.treenoc` 706 -> 686, so team life stays 4793 and 2v2 and 3v3 are untouched.
+
+MEASUREMENT (his 23 pairings only, the baseline's 64 seeds, 1472 matches): 42.5 %. The other heroes' rates, derived from the previous recording with those pairings replaced, move by at most 0.7 points (pax) and stay inside 40-60 %.
