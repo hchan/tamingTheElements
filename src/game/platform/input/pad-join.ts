@@ -2,16 +2,22 @@
  * Two players at one computer: which gamepad a friend joined with, shared by the join screen (which opens the hero picker on
  * Start), the fight's seats (which hand the pad to Player 2) and the controls hint.
  *
- * Start on Player 1's own pad is the friend's only while a join is offered and Player 1 plays by keyboard; with no key and no
- * pad seen yet it is taken for a solo player's pause. What Player 1 plays with in a fight is what they first played it with,
- * and before that what they last used when the fight began. A keyboard player's pad is taken for theirs only after
- * `SWITCH_PRESSES` separate presses, so a friend's stray button does not cost the friend the join.
+ * The rule, which only matters while a join is offered and Player 1 plays by keyboard:
+ * - While a Player 1 key is held, and for `KEY_BUSY_MS` after one is pressed, the pad does nothing in the fight: two devices in
+ *   use at once are two people.
+ * - After that the pad drives the hero, and `SWITCH_PRESSES` separate presses with no key between make it Player 1's, so a
+ *   solo player can switch. Their next key undoes that.
+ * - Until then Start on it is the friend's. With no key and no pad seen yet it is taken for a solo player's pause.
+ *
+ * A Player 1 who came by pad keeps it for the fight. What Player 1 plays with in a fight is what they first played it with,
+ * and before that what they last used when the fight began.
  */
 import { createPinnedPad, type PadSeats, type PadSnapshot } from './pad-select';
 import { lastDevice, noteDevice, padUsed, type Device } from './pad-used';
 
 export const PAD_START = 9;
 export const SWITCH_PRESSES = 3;
+export const KEY_BUSY_MS = 1000;
 
 type PadRef = { readonly index: number; readonly id: string | undefined };
 
@@ -20,21 +26,29 @@ let offering = false;
 let before: Device | undefined;
 /** What Player 1 first played the current fight with. */
 let one: Device | undefined;
-/** Player 1's presses on their pad in the current fight, and whether one is down. */
+/** Player 1's presses on their pad since their last key in the current fight, and whether one is down. */
 let presses = 0;
 let padDown = false;
+/** A keyboard Player 1 has moved to the pad. */
+let switched = false;
+let keyAt = -Infinity;
 /** The pad a friend is picking a hero with. */
 let joiner: PadRef | undefined;
 /** The pad a friend joined with, until the hero picker or a keyboard join replaces it. */
 let joined: { readonly two: PadRef; readonly oneByPad: boolean } | undefined;
 
-export const playerOneUsesPad = (): boolean => (one ?? before) === 'pad';
+const playsWith = (): Device | undefined => (switched ? 'pad' : (one ?? before));
+
+export const playerOneUsesPad = (): boolean => playsWith() === 'pad';
 
 /** Whether Start on Player 1's own pad is theirs while a join is offered. */
-export const playerOneKeepsStart = (): boolean => (one ?? before) !== 'keys';
+export const playerOneKeepsStart = (): boolean => playsWith() !== 'keys';
 
 export function notePlayerOneKey(): void {
   one ??= 'keys';
+  switched = false;
+  presses = 0;
+  keyAt = performance.now();
   noteDevice('keys');
 }
 
@@ -42,8 +56,10 @@ export function notePlayerOneKey(): void {
 export function notePlayerOnePad(inUse: boolean): void {
   if (inUse && !padDown) presses++;
   padDown = inUse;
-  if (!inUse || one !== undefined || (before === 'keys' && presses < SWITCH_PRESSES)) return;
-  one = 'pad';
+  if (!inUse) return;
+  if ((one ?? before) !== 'keys') one = 'pad';
+  else if (presses >= SWITCH_PRESSES) switched = true;
+  else return;
   noteDevice('pad');
 }
 
@@ -55,6 +71,8 @@ export function openPadJoin(newFight: boolean): () => void {
     before = lastDevice();
     presses = 0;
     padDown = false;
+    switched = false;
+    keyAt = -Infinity;
   }
   return () => {
     offering = false;
@@ -92,10 +110,15 @@ export function startsOnPad(side: number): boolean {
   return createPinnedPad(side, playerTwoSeats())(navigator.getGamepads()) !== null;
 }
 
-/** Player 1's reading of their seated pad: nothing from a pad a friend is picking with, and no Start from one a friend may join with. */
-export function playerOnePad(pad: PadSnapshot | null): PadSnapshot | null {
+/**
+ * Player 1's reading of their seated pad: nothing from a pad a friend is picking with or may be holding while the keys are in
+ * use, and no Start from one a friend may join with. `keyHeld`: a Player 1 key is down now.
+ */
+export function playerOnePad(pad: PadSnapshot | null, keyHeld: boolean): PadSnapshot | null {
   if (!pad || (joiner && pad.index === joiner.index)) return null;
-  if (!offering || playerOneKeepsStart() || pad.buttons[PAD_START]?.pressed !== true) return pad;
+  if (!offering || playerOneKeepsStart()) return pad;
+  if (keyHeld || performance.now() - keyAt < KEY_BUSY_MS) return null;
+  if (pad.buttons[PAD_START]?.pressed !== true) return pad;
   // Built field by field: a real Gamepad keeps these on its prototype, where a spread would drop them.
   return {
     ...(pad.connected === undefined ? {} : { connected: pad.connected }),

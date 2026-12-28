@@ -22,6 +22,7 @@ vi.mock('../input/keyboard-agent', () => ({
     }
     attach(): () => void { return () => undefined; }
     currentBindings(): object { return {}; }
+    holdsKey(): boolean { return false; }
   },
 }));
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => dialog }));
