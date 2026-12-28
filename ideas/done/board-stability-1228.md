@@ -17,7 +17,7 @@ board, or a saved game that comes back wrong after leaving or reloading in the m
 
 - `src/game/app/board-run.ts`
 - `src/game/scenes/board-whole-game.dom.test.ts`
-- `ideas/brainstorm/board-nexus-fight-plain-void-stage.md`
+- `ideas/done/board-nexus-fight-plain-void-stage.md`
 
 ## Acceptance
 
