@@ -27,6 +27,10 @@ presses Find match waiting without an answer.
 - `src/testing/net/online-client-stall.test.ts`
 - `src/testing/net/fake-online-service.ts`
 - `docs/ONLINE-CLIENT.md`
+- `src/game/net/ws/close-failure.ts`
+- `src/game/net/ws/close-failure.test.ts`
+- `src/testing/net/online-client-connect.test.ts`
+- `ideas/done/online-short-drop-recovers-1227.md`
 
 ## Progress
 
