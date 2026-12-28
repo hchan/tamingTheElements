@@ -139,6 +139,11 @@ async function sweep(page: Page, two: boolean, shortHtml: string, fullHtml: stri
       if (two && w === 1600 && fraction === 1) await picture(page, 'after-1600x900');
       if (two && w === 1280 && fraction !== 1) await picture(page, 'after-1280x720-smallest');
       if (!two && w === 1440 && fraction !== 1) await picture(page, 'after-one-player-1440x900-smallest');
+      if (!two && w === 1600 && fraction === 1) await picture(page, 'after-one-player-1600x900');
+      const longest = !two && h > 800 ? judge(await show(page, html.replace(/<p[^>]*>.*<\/p>/s, `${OLD_TWO_LINES.map((l) => `<p>${l}</p>`).join('')}<p class="firstRunMore">Every key is listed under Help, Controls.</p>`)), heroes, two) : after;
+      rows.push(`ROW ${name} longest ${JSON.stringify(longest)}`);
+      console.log(rows.at(-1));
+      expect.soft(longest['coveredPx'], `${name} heroes, longest lines`).toEqual((longest['coveredPx'] as number[]).map(() => 0));
       for (const [v, m] of [['before', before], ['after', after]] as const) rows.push(`ROW ${name} ${v} ${JSON.stringify(m)}`);
       console.log(rows.slice(-2).join('\n'));
       expect.soft(after['coveredPx'], `${name} heroes`).toEqual((after['coveredPx'] as number[]).map(() => 0));

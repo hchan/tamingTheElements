@@ -239,4 +239,16 @@ describe('first-fight card in large desktop windows', () => {
     expect(css).toMatch(/@container game \(min-width: 701px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*display: grid;\s*grid-template-columns: auto 1fr auto;/);
     expect(css).toMatch(/@container game \(min-width: 701px\) and \(max-width: 900px\) \{\s*\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{\s*padding-block: 0\.3em;\s*font-size: 14px;/);
   });
+
+  it('keeps Got it at the card text size, never the browser default for buttons (13.33px)', async () => {
+    expect(await sheet()).toMatch(/\n\.firstRunDone \{[^}]*font-size: inherit;/);
+  });
+
+  // The foe's big body stands lower (feet at logical y 500), so at the Smallest size the heading cannot have a row of its own.
+  it('stacks the heading and Got it at the right of the full card from an 861px picture up, at 14px up to 1100px', async () => {
+    const css = await sheet();
+    const full = String.raw`\.firstRunHint:where\(:has\(\.firstRunMore\)\)`;
+    expect(css).toMatch(new RegExp(String.raw`@container game \(min-width: 861px\) \{\s*${full} h2 \{\s*grid-column: 2;\s*grid-row: 1 / span 2;\s*width: min-content;\s*\}\s*${full} p \{\s*grid-column: 1;\s*\}\s*${full} \.firstRunDone \{\s*grid-column: 2;\s*grid-row: 3 / span 2;\s*min-height: 28px;`));
+    expect(css).toMatch(new RegExp(String.raw`@container game \(min-width: 861px\) and \(max-width: 1100px\) \{\s*${full}:not\(\.firstRunWait\) \{\s*font-size: 14px;\s*line-height: 1\.25;`));
+  });
 });
