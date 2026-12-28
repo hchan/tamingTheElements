@@ -28,7 +28,7 @@ HUD, the day-phase line or the two-player key list. Text stays at least 14px and
 - `docs/qa/tips-card-large-windows-1228-after-1600x900.png`
 - `docs/qa/tips-card-large-windows-1228-after-one-player-1600x900.png`
 - `docs/qa/tips-card-large-windows-1228-after-one-player-1440x900-smallest.png`
-- `ideas/brainstorm/tips-card-tall-windows-small-size-1228.md`
+- `ideas/done/tips-card-tall-windows-small-size-1228.md`
 - `src/game/app/arcade-keys-hint.ts`
 - `docs/qa/versus-keys-list-1228-before-1280x720.png`
 - `docs/qa/versus-keys-list-1228-after-1280x720.png`

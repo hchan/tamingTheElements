@@ -253,9 +253,8 @@ describe('first-fight card in large desktop windows', () => {
     const base = css.slice(css.indexOf('\n.firstRunHint {')).split('}')[0] ?? '';
     const vars = Object.fromEntries([...base.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', m[2] ?? '']));
     const top = /\stop: ([^;]+);/.exec(body)?.[1] ?? '';
-    // Measured on the PC, the longest gamepad and keyboard wording included.
-    const card = 81;
-    for (const [w, h] of [[800, 640], [750, 625]] as const) {
+    // Card heights measured on the PC with the longest wording: at 750px the gamepad one wraps to a fourth line.
+    for (const [w, h, card] of [[800, 640, 80.6], [750, 625, 97.4]] as const) {
       const name = `${String(w)}x${String(h)}`;
       expect(matches(w, h), name).toBe(true);
       const y = cssPx(top, w, h, vars);
