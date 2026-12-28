@@ -191,7 +191,7 @@ describe('local side (online guest is team 1)', () => {
 describe('runLineFor and the Run press', () => {
   const rows = [{ id: 7, team: 0, flags: alive }];
   const view = (away: boolean | undefined) => ({ ...(viewOf(rows) as object), actionBar: () => (away === undefined ? undefined : { run: { away } }) }) as never;
-  const ar = (o: Partial<Record<string, unknown>> = {}) => arcadeStub({ running: () => false, runIn: () => 0, ...o });
+  const ar = (o: Partial<Record<string, unknown>> = {}) => arcadeStub({ running: () => false, runIn: () => 0, runBreakReady: () => false, ...o });
   it('says nothing when the run would start, with no hero, or with no run slot', () => {
     expect(runLineFor(view(true), ar())).toBeUndefined();
     expect(runLineFor({ ...(viewOf([]) as object), actionBar: () => ({ run: { away: true } }) } as never, ar())).toBeUndefined();
