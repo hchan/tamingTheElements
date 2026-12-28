@@ -1,4 +1,4 @@
-import { Q4_ONE, SUPER_COMBO_LIFE_CAP_PM, SUPER_COMBO_LIFE_CAP_TEAM_PM } from '../../../data/arcade';
+import { Q4_ONE, SUPER_COMBO_LIFE_CAP_TEAM_PM } from '../../../data/arcade';
 import { now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_T, ARCADE_TEAM_BASE, ArcadeT, EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT, type SimState } from '../../state';
@@ -48,27 +48,27 @@ export function addComboDamage(s: SimState, team: number, amount: number): void 
 export const isSuperShot = (s: SimState, source: number): boolean =>
   s.kind[source] === EntityKind.projectile && s.hitMask[source] === SUPER_BULLET && s.expireTick[source] === 0;
 
-/** The limit in pm of the victim's max life: the team one when its team fields 2 or more heroes (KO'd and benched ones count). */
-function superCapPm(s: SimState, victim: number): number {
+/** True when the victim's team fields 2 or more heroes (KO'd and benched ones count). */
+function inTeam(s: SimState, victim: number): boolean {
   let heroes = 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {
     // A free slot is all zeros, which reads as a character of team 0: only `alive` tells it apart (KO'd heroes keep it).
     if (((s.flags[id] ?? 0) & EntityFlag.alive) !== 0 && s.kind[id] === EntityKind.character && s.team[id] === s.team[victim]) heroes++;
   }
-  return heroes > 1 ? SUPER_COMBO_LIFE_CAP_TEAM_PM : SUPER_COMBO_LIFE_CAP_PM;
+  return heroes > 1;
 }
 
 /**
- * Super combo life limit (FUN-DESIGN 2.4): the damage an unguarded
- * hit of `amount` may still do. A Super hit (`sup`, or a Super's shot) takes at most what is left of `superCapPm` of
- * the victim's max life after the combo's damage so far, down to 0. Call it after `comboHit` and before `addComboDamage`: the
+ * Super combo life limit, team fights only (FUN-DESIGN 2.4): the damage an unguarded hit of `amount` may still do. A Super
+ * hit (`sup`, or a Super's shot) takes at most what is left of SUPER_COMBO_LIFE_CAP_TEAM_PM of the victim's max life after the combo's damage so far, down to 0. Call it after `comboHit` and before `addComboDamage`: the
  * total is then 0 on a combo's first hit, so it never holds an ended combo's damage or another victim's.
  * A combo made only of one Super's own hits is not limited (the Super entity's `hp` counts the hits it landed, this one included).
  */
 export function capSuperDamage(s: SimState, team: number, source: number, victim: number, combo: number, sup: boolean, amount: number): number {
   if (!sup && !isSuperShot(s, source)) return amount;
   if (s.kind[source] === EntityKind.effect && combo <= (s.hp[source] ?? 0)) return amount;
-  const capQ4 = Math.trunc(((s.maxHp[victim] ?? 0) * Q4_ONE * superCapPm(s, victim)) / 1000);
+  if (!inTeam(s, victim)) return amount;
+  const capQ4 = Math.trunc(((s.maxHp[victim] ?? 0) * Q4_ONE * SUPER_COMBO_LIFE_CAP_TEAM_PM) / 1000);
   const leftQ4 = Math.max(0, capQ4 - (s.arcade[teamBase(team) + ArcadeT.comboDamageQ4] ?? 0));
   return Math.min(amount, leftQ4 / Q4_ONE);
 }

@@ -38,15 +38,18 @@ describe('scripted locks', () => {
     }
   });
 
-  // The next Super still starts while the victim is stunned by the last one, so all of them land in one combo; the Super
-  // combo life limit stops the damage (without it: 85 %, 95 % and 96 % inside one lock). One 1-bar Super takes at most 62 %.
-  // The team chain is measured against its smaller 2v2 bar (lockDamagePct is of that bar): at most 90 % of it, which is
-  // under 70 % of the victim's 1v1 life.
-  it('one lock of repeated Supers takes no more than 65 % of a life (70 % of a 1v1 life for the team chain)', () => {
-    for (const setup of [solo, soloEmber]) expect(runLock(setup).lockDamagePct).toBeLessThanOrEqual(65);
+  // The next Super still starts while the victim is stunned by the last one, so all of them land in one combo. In team
+  // fights the Super combo life limit stops the damage (96 % without it). The percentage is of the smaller 2v2 bar: at most
+  // 90 % of it, which is under 70 % of the victim's 1v1 life.
+  it('the team Super chain takes no more than 90 % of a 2v2 life in one lock', () => {
     const chainPct = runLock(chain).lockDamagePct;
     expect(chainPct).toBeLessThanOrEqual(90);
     expect((chainPct * arcadeLifePm(1_000_000, 2, 'pax')) / 1_000_000).toBeLessThanOrEqual(70);
+  });
+
+  // On purpose: a limit in 1v1 put Sindarosa above 60 % wins (super-chain-damage-cap-1227), so 1v1 has none.
+  it('1v1 has no limit: repeated Supers take 85 % and, with an Ember between them, 95 % of a life', () => {
+    expect([solo, soloEmber].map((setup) => Math.round(runLock(setup).lockDamagePct))).toEqual([85, 95]);
   });
 
   // The values measured without the limit: the one-bar locks must not be reduced by it.
