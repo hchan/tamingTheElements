@@ -91,6 +91,22 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT HUP
 set -m
 
+# stop_watchdog <pid>: a single TERM can land before the new subshell has set its own trap and is then lost, which left `wait` blocked for
+# the whole budget (1 in 400 with a step that exits at once). So keep asking until it is gone, and KILL its group after about 5 s.
+stop_watchdog() {
+  local n=0
+  while kill -TERM "$1" 2>/dev/null; do
+    n=$((n + 1))
+    if [ "$n" -ge 50 ]; then
+      kill -KILL -- "-$1" 2>/dev/null || kill -KILL "$1" 2>/dev/null
+      break
+    fi
+    sleep 0.1
+  done
+  wait "$1" 2>/dev/null
+  return 0
+}
+
 # run_step <top> <log> <gate script args...>; returns the step's exit code
 run_step() {
   local top="$1" log="$2" left
@@ -118,8 +134,7 @@ run_step() {
   wpid=$!
   wait "$gpid"
   local rc=$?
-  kill -TERM "$wpid" 2>/dev/null
-  wait "$wpid" 2>/dev/null
+  stop_watchdog "$wpid"
   gpid=""
   wpid=""
   return $rc
