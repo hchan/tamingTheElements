@@ -46,13 +46,14 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
       onState: (s) => { o.dock()?.sync(s); },
       element: () => heroElementByte(view.pick().race),
       adopt: o.adopt,
-      onFail: (failure) => {
+      onFail: (failure, hadKeys) => {
         if (failure && failureView(failure).state === 'update') { o.outdated(); return; }
         // The list is gone (connect failed or the socket closed): say so and offer it again; Find an opponent still works.
         const n = el('div', 'onlineNote', 'Open games unavailable');
         n.append(showListButton(() => { note = undefined; askAgain(n); }));
         note = n;
         view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(n);
+        if (hadKeys) n.querySelector('button')?.focus({ preventScroll: true });
       },
     });
     live = { holder: inner.holder, stop: () => { inner.stop(); note?.remove(); note = undefined; } };

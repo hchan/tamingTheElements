@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { TestWs } from '../../testing/net/fake-online-service';
 import { REMATCH_CAP_BIT } from '../net/ws/rematch-protocol';
+import { LOBBY_SHOW_ID } from './online-lobby-link';
+import { LOBBY_HOST_ID } from './online-lobby-view';
 import { click, memoryStorage, play, q, rig, run, say, type Rig } from './online-quick-kit';
 import { resetRestMemory } from './online-quick-model';
 
@@ -65,6 +67,21 @@ describe('Online: a redraw leaves the keyboard where the player put it', () => {
     (document.activeElement as HTMLElement).blur();
     socket(r).serve(QUEUED_9S);
     expect(document.activeElement).toBe(q(a, 'quickCancel'));
+  });
+
+  it('an open-games list that goes away while focused hands the keys to the button that asks for it again', async () => {
+    const r = named();
+    r.h.svc.caps = 2;
+    const a = r.mount();
+    click(a, LOBBY_SHOW_ID);
+    await run(r, 1500);
+    q(a, LOBBY_HOST_ID).focus();
+    expect(document.activeElement).toBe(q(a, LOBBY_HOST_ID));
+    r.h.svc.refuseSockets = 1000;
+    socket(r).drop(1006);
+    await run(r, 120_000);
+    expect(a.textContent).toContain('Open games unavailable');
+    expect(document.activeElement).toBe(q(a, LOBBY_SHOW_ID));
   });
 
   it('on the result card an opponent rematch notice does not pull focus from Back to Play again', async () => {
