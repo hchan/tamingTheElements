@@ -6,7 +6,7 @@
  */
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
-import { notePadUsed } from '../game/platform/input/pad-used';
+import { noteDevice, notePadUsed } from '../game/platform/input/pad-used';
 import { tabStops } from './tab-wrap';
 
 export const REPEAT_DELAY_MS = 400;
@@ -229,8 +229,11 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
     // Buttons already down at the first sight of a pad are not presses.
     const was = held;
     held = read(pad);
-    if (held.size > 0 || pad.buttons.some((b) => b.pressed)) notePadUsed();
+    const pressing = held.size > 0 || pad.buttons.some((b) => b.pressed);
+    if (pressing) notePadUsed();
     const scope = scopeOf(doc);
+    // A press in a menu, not in a fight or a dialog over one (where the pad may be a friend's).
+    if (pressing && scope && !scope.dialog) noteDevice('pad');
     if (!scope || scope.backOnly) taken = true;
     if (!scope || !was) {
       forget();
@@ -278,7 +281,14 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
   };
 }
 
-/** Polls every frame where the browser has the Gamepad API. Returns the remover. */
+/** A key that shows the player is at the keyboard: not typing in a field, a browser shortcut or Escape (B sends that, above). */
+function noteKey(e: KeyboardEvent): void {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Escape' || /^F\d/.test(e.key)) return;
+  if (e.target instanceof Element && e.target.matches('textarea, input:not([type="radio"], [type="checkbox"], [type="range"])')) return;
+  noteDevice('keys');
+}
+
+/** Polls every frame where the browser has the Gamepad API, and notes menu keys. Returns the remover. */
 export function installPadNav(doc: Document = document): () => void {
   if (typeof navigator.getGamepads !== 'function' || typeof requestAnimationFrame !== 'function') return () => undefined;
   const poll = createPadNav(doc);
@@ -288,5 +298,9 @@ export function installPadNav(doc: Document = document): () => void {
     if (!poll(now)) cancelAnimationFrame(raf);
   };
   raf = requestAnimationFrame(tick);
-  return () => { cancelAnimationFrame(raf); };
+  doc.addEventListener('keydown', noteKey, true);
+  return () => {
+    cancelAnimationFrame(raf);
+    doc.removeEventListener('keydown', noteKey, true);
+  };
 }
