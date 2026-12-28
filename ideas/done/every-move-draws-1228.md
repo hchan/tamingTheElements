@@ -33,7 +33,8 @@ texture itself. Tests (both failed before the fix): `src/game/scenes/every-move-
 `src/game/views/pose-vfx.test.ts`. No other fault: no error, unknown key, bad position, pile-up, left listener or unstopped
 made sound.
 
-The effects are visible in Arcade now, so a real-game screenshot check is still owed.
+Real-game pictures of the old and the new code (Sindarosa against Fiara, Curomo against Rokcore, seven moments each) show no
+harm, but also no clear difference: the glows seen there were in the old pictures too. The gain is proven by the tests only.
 
 Not covered: the HUD scene itself, real WebGL drawing and real texture sizes, recorded audio, online rollback, two local
 players, and the events these fights do not reach (the capture pair, Apocalypse, guard break, time over, patch heal, blocked
