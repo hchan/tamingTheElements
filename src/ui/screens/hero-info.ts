@@ -7,7 +7,6 @@ import {
   TRAP_DESCRIPTIONS,
   TRAP_NAMES,
   FIRE_BLAST_FALLOFF,
-  SNAG_DESCRIPTION,
   SNAG_NAME,
   describeAbility,
   HERO_STYLE,
@@ -17,6 +16,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
@@ -159,7 +159,7 @@ function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): st
       parts.push('Powers you up');
       break;
     case 'capture':
-      return SNAG_DESCRIPTION;
+      return SNAG_WORDS;
   }
   if (x.speedDelta !== undefined && x.speedDelta !== 0) {
     parts.push(x.speedDelta < 0 ? `foe moves ${String(-x.speedDelta)} slower` : `speed +${String(x.speedDelta)}`);
@@ -173,7 +173,7 @@ function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): st
 
 /** One plain line saying what an ability does: from `facts` when given (what players see), else from the raw data. */
 export function describeAbilityLine(def: AbilityDef | AbilityDefB, facts?: AbilityFacts): string {
-  if (def.kind === 'capture') return SNAG_DESCRIPTION;
+  if (def.kind === 'capture') return SNAG_WORDS;
   const lead = facts?.lead ?? dataLead(def, facts ? facts.damage : describeAbility(def, 0).damage);
   const falloff = String(def.id) === 'fire-blast' ? [FIRE_BLAST_FALLOFF] : [];
   const cooldown = facts ? `${String(facts.cooldownSecs)} s` : secsFromMs(def.cooldownMs);
@@ -269,7 +269,7 @@ export function heroProfile(id: CharacterId, life?: number, facts?: HeroFacts): 
       kind: isSnag ? KIND_WORDS.capture : KIND_WORDS[def.kind],
       mark: isSnag ? KIND_MARKS.capture : KIND_MARKS[def.kind],
       ...(isSnag ? {} : { sprite: def.sprite }),
-      description: isSnag ? SNAG_DESCRIPTION : describeAbilityLine(def, facts?.ability(def)),
+      description: isSnag ? SNAG_WORDS : describeAbilityLine(def, facts?.ability(def)),
     });
   });
   const sig = enabledSignatureHeroes().includes(id) ? signatureTrapVariants([id])[0] : undefined;

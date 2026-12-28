@@ -26,6 +26,8 @@ const SAFE = new Set([
   'src/ui/screens/showcase-data','src/game/hud/kit-names', 'src/ui/screens/signature-traps', 'src/game/fx/cutin-gate',
   // Number copies and help strings; no imports, no DOM globals (checked 2026-12-27).
   'src/game/platform/cleanse-info',
+  // Help text tables read by the words-match-rules tests; `tsc -b` stays clean with them in the node project (checked 2026-12-28).
+  'src/game/platform/ability-text', 'src/game/platform/gem-guide-info', 'src/ui/screens/guide-data',
 ]);
 const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;
