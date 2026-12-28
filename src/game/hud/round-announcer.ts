@@ -61,7 +61,19 @@ export class RoundAnnouncer {
     private readonly detail: (winner: number) => string = () => '',
     /** Local two-player: banners and lines name the player, never "you". */
     private readonly localTwo = false,
+    /** Online: a shown `roundEnded` comes from predicted ticks, so its line waits for `sayRound` from the confirmed fight. */
+    private readonly confirmedLater = false,
   ) {}
+
+  /** The live-region line of the round that `e` (`roundEnded`) closed: who won it, the score and `more` (its summary). */
+  sayRound(e: SimEvent, more: string): void {
+    const n = String(this.round);
+    const w = e['winner'] ?? -1;
+    this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
+    const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
+    const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
+    this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false, keep: true });
+  }
 
   /**
    * Catch-up when the view loads after the round already started (its code is a lazy chunk): an intro in progress, or
@@ -155,22 +167,19 @@ export class RoundAnnouncer {
         this.show(team < 0 ? 'DOUBLE K.O.' : 'K.O.', this.perfect ? 'PERFECT' : '', t, HOLD);
         const one = this.localTwo ? `K.O. Player ${String(2 - team)} knocked out Player ${String(team + 1)}.` : team === 1 ? 'K.O. You knocked out the enemy.' : 'K.O. You were knocked out.';
         const who = team < 0 ? 'Double K.O.' : one;
-        this.sink.say({ key: `ko${n}`, text: who + tail, important: true });
+        this.sink.say({ key: `ko${n}`, text: who + tail, important: true, closes: true });
         return;
       }
       case SimEventKind.timeOver:
         this.show('TIME', '', t, HOLD);
-        this.sink.say({ key: `time${n}`, text: 'Time over.', important: true });
+        this.sink.say({ key: `time${n}`, text: 'Time over.', important: true, closes: true });
         return;
       case SimEventKind.roundEnded: {
         const w = e['winner'] ?? -1;
         this.won = [e['won0'] ?? 0, e['won1'] ?? 0];
         const result = w < 0 ? `ROUND ${n} DRAW` : `${(this.localTwo ? TWO_RESULT : RESULT)[String(w)] ?? ''} ROUND ${n}`;
         this.show(this.perfect ? 'PERFECT' : this.main || 'TIME', result, t, HOLD);
-        const mine = w === 0 ? `You win round ${n}.` : `You lose round ${n}.`;
-        const said = w < 0 ? `Round ${n} is a draw.` : this.localTwo ? `Player ${String(w + 1)} wins round ${n}.` : mine;
-        const more = this.detail(w);
-        this.sink.say({ key: `roundEnded${n}`, text: `${said} Rounds ${String(this.won[0])} to ${String(this.won[1])}.${more === '' ? '' : ` ${more}`}`, important: false });
+        if (!this.confirmedLater) this.sayRound(e, this.detail(w));
         return;
       }
       default: {

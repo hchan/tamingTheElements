@@ -20,20 +20,20 @@ const ONE_OFF: ReadonlySet<number> = new Set(
 const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect'] as const;
 
 interface Seen {
-  /** `source:kind:seq` ids the session currently holds for the tick. */
+  /** `group:seq` ids the session currently holds for the tick. */
   readonly ids: Set<string>;
-  /** Per `source:kind`: how many of those ids there are, and how many events were passed on. */
+  /** Per `group` (source, kind and subject): how many of those ids there are, and how many events were passed on. */
   readonly groups: Map<string, { held: number; shown: number }>;
 }
 
-const group = (e: SimEvent): string => `${String(e.sourceId)}:${String(e.kind)}`;
+/** One source, kind and subject. The subject counts: one source holds both sides of a trade, and one hit is not the other's. */
+const group = (e: SimEvent): string => `${String(e.sourceId)}:${String(e.kind)}:${SUBJECT.map((f) => String(e[f])).join()}`;
 const id = (e: SimEvent): string => `${group(e)}:${String(e.seq)}`;
-const sameSubject = (a: SimEvent, b: SimEvent): boolean => group(a) === group(b) && SUBJECT.every((f) => a[f] === b[f]);
 
 /**
  * Under rollback the session re-emits an event whose payload changed (a correction) under the same stable id, and one whose
  * `seq` moved (a corrected input added an earlier event in the tick) under a new id while retracting the old one. Sounds and
- * effects must not play twice, so a tick passes on only as many events of one source and kind as it has not yet shown, and a
+ * effects must not play twice, so a tick passes on only as many events of one source, kind and subject as it has not yet shown, and a
  * one-off that was taken back and comes back within a rollback window of its tick counts as the one already shown. A
  * retracted short effect or sound cannot be un-played; one that leaves a trace (`leavesTrace`) and does not come back in the
  * same update is told to `withdrawn`, to be undone, and plays again if it returns. Ticks older than `keep` are forgotten
@@ -77,7 +77,7 @@ export class PlayOnce {
 
   /** True when `e` is a taken-back one-off on another tick; it is used up. */
   private cameBack(e: SimEvent): boolean {
-    const at = this.owed.findIndex((o) => Math.abs(o.tick - e.tick) <= ROLLBACK_WINDOW && sameSubject(o, e));
+    const at = this.owed.findIndex((o) => Math.abs(o.tick - e.tick) <= ROLLBACK_WINDOW && group(o) === group(e));
     if (at < 0) return false;
     this.owed.splice(at, 1);
     return true;

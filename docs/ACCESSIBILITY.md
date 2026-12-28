@@ -132,6 +132,11 @@ and enemy deaths, capture and failed capture, and low health (once at 25% or les
 Hits and movement are silent. Throttle: at least 1.5 s between lines, the same line not repeated within 6 s, at most 3
 waiting lines, and match start or end go out at once with any waiting line folded in.
 
+Knockouts, tags, round results and snags are never dropped to make room and are read before other waiting lines; the 6 s
+rule silences them only when the words are the same. K.O., "Time over." and the match end drop any other waiting line,
+which is old news by then. A line already waiting is not queued twice, waiting lines are held while the pause dialog is
+open, and a death that the K.O. or tag line tells is not also read as "defeated".
+
 Arcade rounds (WP-arcade-announcer-view) add their lines through the same throttle (`RoundAnnouncer` in
 `src/game/hud/round-announcer.ts`): "Round 1." (or "Final round." at 1-1) when a round starts; "Fight!", the KO ("K.O.
 You knocked out the enemy.", "K.O. You were knocked out.", "Double K.O.", plus "Perfect." when it was one) and "Time
