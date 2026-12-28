@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 priority: medium
 ---
@@ -18,7 +18,7 @@ priority: medium
 
 ## Outcome
 
-The idea is met by the hour-of-day rule of [archon-luminance-sim-slot](archon-luminance-sim-slot.md), live at SIM_VERSION 186; its numbers and balance measurement are there. The older +10% day and night swing (`LIGHT_CYCLE_ENABLED`, measured NO-GO on 2026-12-10) is removed. The sky tint from the first slice stays. Picture: docs/qa/light-cycle-night-chip-1227.png.
+The idea is met by the hour-of-day rule of [archon-luminance-sim-slot](../done/archon-luminance-sim-slot.md), live at SIM_VERSION 186; its numbers and balance measurement are there. The older +10% day and night swing (`LIGHT_CYCLE_ENABLED`, measured NO-GO on 2026-12-10) is removed. The sky tint from the first slice stays. Picture: docs/qa/light-cycle-night-chip-1227.png.
 
 Unproven: nothing beyond what the other idea lists.
 
@@ -64,4 +64,4 @@ Checked against main (185b3c666): slices A and B are on main (see above), `LIGHT
 
 ## Progress 2026-12-27 (luminance-seeded-exact-1227)
 
-Slice C's +10% retune is replaced by luminance ([archon-luminance-sim-slot](archon-luminance-sim-slot.md)): do not retune or re-measure this cycle; this supersedes the "next slice C" lines above. `LIGHT_CYCLE_ENABLED` stays false and is to be retired after luminance goes live (the two would stack).
+Slice C's +10% retune is replaced by luminance ([archon-luminance-sim-slot](../done/archon-luminance-sim-slot.md)): do not retune or re-measure this cycle; this supersedes the "next slice C" lines above. `LIGHT_CYCLE_ENABLED` stays false and is to be retired after luminance goes live (the two would stack).

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: yes | size: medium | blocked-by: none
 priority: medium
@@ -16,8 +16,11 @@ priority: medium
 - `docs/REPO-MAP.md`
 - `docs/design/dark-flags.md`
 - `docs/qa/light-cycle-night-chip-1227.png`
-- `ideas/brainstorm/archon-light-dark-cycle.md`
-- `ideas/brainstorm/archon-luminance-sim-slot.md`
+- `ideas/done/archon-light-dark-cycle.md`
+- `ideas/done/archon-luminance-sim-slot.md`
+- `ideas/done/archon-luminance-dark-phase-1223.md`
+- `ideas/done/light-cycle-damage-dark.md`
+- `ideas/epics/archon-board-game.md`
 - `src/core/agents/scripted-ai/arcade-moth.test.ts`
 - `src/core/agents/scripted-ai/arcade-tags.test.ts`
 - `src/core/agents/scripted-ai/arcade-wall.test.ts`
