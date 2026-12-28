@@ -7,7 +7,7 @@ sim: no
 class: bug
 ---
 
-# Fight keys never press a button by accident, slow pages say they are loading, and the Board, two-player fights and shared replays work as they read
+# Keys, mouse buttons and slow pages never spoil a fight, heroes and shots stay inside the arena, and fights, saves and defeats read right at any frame rate and zoom
 
 ## Findings
 
