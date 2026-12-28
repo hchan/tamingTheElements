@@ -22,6 +22,10 @@ around the start of a fight, odd names and messages, messages that arrive late, 
 - `src/game/app/online-quick-rematch.ts`
 - `src/ui/pad-nav.ts`
 - `src/ui/pad-nav.dom.test.ts`
+- `src/game/app/replay-viewer.ts`
+- `docs/TESTING.md`
+- `src/game/app/replay-viewer.dom.test.ts`
+- `ideas/done/replays-hold-up-1228.md`
 
 ## Outcome
 
