@@ -91,18 +91,12 @@ trap cleanup EXIT
 trap 'exit 143' TERM INT HUP
 set -m
 
-# stop_watchdog <pid>: a single TERM can land before the new subshell has set its own trap and is then lost, which left `wait` blocked for
-# the whole budget (1 in 400 with a step that exits at once). So keep asking until it is gone, and KILL its group after about 5 s.
+# stop_watchdog <pid>: freeze it (so it starts nothing more), KILL its sleep, KILL it. A TERM can land before the new subshell has set its
+# own trap and is then lost, which left `wait` blocked for the whole budget (1 in 400 with a step that exits at once).
 stop_watchdog() {
-  local n=0
-  while kill -TERM "$1" 2>/dev/null; do
-    n=$((n + 1))
-    if [ "$n" -ge 50 ]; then
-      kill -KILL -- "-$1" 2>/dev/null || kill -KILL "$1" 2>/dev/null
-      break
-    fi
-    sleep 0.1
-  done
+  kill -STOP "$1" 2>/dev/null
+  pkill -KILL -P "$1" 2>/dev/null
+  kill -KILL "$1" 2>/dev/null
   wait "$1" 2>/dev/null
   return 0
 }
@@ -119,8 +113,8 @@ run_step() {
     ( cd "$top" && exec "${PN[@]}" run --silent "$@" ) </dev/null >>"$log" 2>&1 &
   fi
   gpid=$!
-  # Watchdog: it owns its sleep and ends it on TERM, so stopping it needs only its pid (no process-group semantics: a missed
-  # group kill left `wait` blocked for the whole budget and the harness TERM turned the hook into exit 143, prepush-hook-143-flake-1222).
+  # Watchdog: ends the step at the budget. A watchdog that was not stopped left `wait` blocked for the whole budget and the harness TERM
+  # turned the hook into exit 143 (prepush-hook-143-flake-1222), so stop_watchdog never relies on a TERM.
   (
     sp=""
     trap '[ -n "$sp" ] && kill "$sp" 2>/dev/null; exit 0' TERM
