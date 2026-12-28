@@ -160,6 +160,8 @@ export interface ArcadeResult {
   readonly lifePm?: number;
   /** Set only when every hero of the losing side is down; absent after time over, giving up or the AI conceding. */
   readonly knockout?: boolean;
+  /** Set when the computer conceded (never when a player gave up); the result says so. */
+  readonly gaveUp?: boolean;
 }
 
 export interface ArcadeLaunchOptions {
@@ -234,7 +236,7 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
       mountAimIndicator(arena, v, alpha);
       // The hook's fraction is the Arena's hold-aware `pos` (HoldLerp), so the camera does not sawtooth in hit-stop.
       mountArenaPan(arena, v, alpha, () => getPrefs().reduceMotion, alpha);
-      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', pick, ...team() }); });
+      if (o.aiConcede === true && !local) mountAiConcede(arena.events, v, () => { o.onResult({ outcome: 'win', gaveUp: true, pick, ...team() }); });
       mountBattleSound(arena, v);
     },
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),

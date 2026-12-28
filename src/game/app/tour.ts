@@ -28,6 +28,7 @@ import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
+import { gaveUpFirst, showGaveUp, showGaveUpLastRound } from './gave-up-note';
 import { todayUtc } from './daily-pick';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
 import { browserTourStorage, clearRun, loadRun, type TourStorage } from './tour-store';
@@ -167,7 +168,7 @@ class TourController {
   }
 
   /** One Survival round on the lead hero: a win starts the next round (life carried), the first loss ends the run and shows the share line and the best. Never recorded as a replay. */
-  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx): void {
+  private startSurvivalRound(lead: CharacterId, back: () => void, seed: number, ctx: SurvivalCtx, gaveUp?: boolean): void {
     const battle = el('div');
     battle.id = 'battle';
     this.show(battle);
@@ -191,7 +192,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const step = survivalStep(deps, round, res);
-            if (step.next) this.startSurvivalRound(lead, back, seed, step.next);
+            if (step.next) this.startSurvivalRound(lead, back, seed, step.next, res.gaveUp);
             else this.showChallenges(lead, back, step.line, step.note);
           },
         });
@@ -200,6 +201,7 @@ class TourController {
         battle.replaceChildren(host);
         this.game = createGame(host, launch);
         host.append(...inVisualOrder(buttons));
+        if (gaveUp) showGaveUpLastRound(host);
       })
       .catch((e: unknown) => {
         if (this.epoch !== mine) return;
@@ -238,7 +240,8 @@ class TourController {
             if (this.epoch !== mine) return;
             const won = res.outcome === 'win';
             const next = climb(res.outcome);
-            this.showChallenges(lead, back, climbShareLine(season, next), won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.');
+            const moved = won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.';
+            this.showChallenges(lead, back, climbShareLine(season, next), gaveUpFirst(res.gaveUp, moved));
           },
         });
         const host = el('div');
@@ -283,7 +286,7 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const line = save(res.outcome);
-            this.showChallenges(lead, back, line, dailyResultNote(date, line, this.deps.dailyStore));
+            this.showChallenges(lead, back, line, gaveUpFirst(res.gaveUp, dailyResultNote(date, line, this.deps.dailyStore)));
           },
         });
         const host = el('div');
@@ -422,7 +425,9 @@ class TourController {
         if (this.epoch === mine && outcome === 'win') this.keep(advance(r, true));
       },
       onResult: (res) => {
-        if (this.epoch === mine) this.afterFight(r, res.outcome === 'win');
+        if (this.epoch !== mine) return;
+        this.afterFight(r, res.outcome === 'win');
+        if (res.gaveUp) showGaveUp(this.view);
       },
     });
     const host = el('div');

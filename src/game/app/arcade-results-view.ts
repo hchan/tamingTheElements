@@ -3,6 +3,7 @@ import type { CharacterId } from '@core/index';
 import type { ArcadePick } from './arcade-pick';
 import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
+import { showGaveUp } from './gave-up-note';
 import { CUTIN_HEROES } from '../fx/cutin-gate';
 
 /** The Versus results block (match-end view, summary text, result art), split from `arcade-versus.ts`. */
@@ -68,7 +69,7 @@ export function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
 /** The match-end view: headline, summary, hero portraits and the Rematch / Change / Download actions. */
 export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () => void): HTMLElement {
   const replay = r.replay;
-  return arcadeResultsView({
+  const page = arcadeResultsView({
     heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
     summary: resultSummary(r),
     ...heroesOf(r),
@@ -79,4 +80,6 @@ export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChan
     onChange,
     ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),
   });
+  if (r.gaveUp) showGaveUp(page);
+  return page;
 }

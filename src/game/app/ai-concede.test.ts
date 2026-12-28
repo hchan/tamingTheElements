@@ -155,6 +155,7 @@ describe('arcadeLaunch aiConcede', () => {
     expect(results).toHaveLength(1);
     expect(results[0]?.outcome).toBe('win');
     expect(results[0]?.replay).toBeUndefined();
+    expect(results[0]?.gaveUp).toBe(true);
   });
   it('never concedes with the flag off (default) or in two-player', () => {
     for (const [pick, flag] of [[DEFAULT_PICK, undefined], [DEFAULT_PICK, false], [{ ...DEFAULT_PICK, local: true }, true]] as const) {
