@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
@@ -47,3 +47,7 @@ Carried from the merged fight display branch:
 `src/game/hud/rooted-boxes-true.test.ts` runs the real sim (a scripted Snag rope and two computer team fights). With the old
 `action-bar.ts` and `assist-indicator.ts`, 2 of its 4 tests fail (the boxes read ready while stunned or rooted; the chip reads
 `ASSIST ok`).
+
+PC run of a temporary spec (a Treenoc rope catches Pax in a 2v2): both boxes read `Can't dash/charge: stunned`, then `rooted`,
+shaded, and the chip read `ASSIST WAIT` in the round intro and `ASSIST STUN` while stunned. `tests/e2e/assist-hud-shot.spec.ts`
+(long gate) passed on the PC with the two new words in its pattern.
