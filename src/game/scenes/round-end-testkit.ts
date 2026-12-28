@@ -57,7 +57,7 @@ function line(o: Obj): string | undefined {
 }
 
 /** Mounts one match. Round 1 has not started yet. */
-export async function mountRig(pick: ArcadePick, seed: number): Promise<Rig> {
+export async function buildRoundEndRig(pick: ArcadePick, seed: number): Promise<Rig> {
   let now = 1000;
   vi.spyOn(performance, 'now').mockImplementation(() => now);
   const fake = fakePhaser();
