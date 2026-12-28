@@ -6,7 +6,7 @@ priority: high
 size: small
 sim: no
 ---
-# Retry saving after a match no longer undoes what was saved since the match ended
+# Retry saving after a match keeps what was saved since, and one damaged save value no longer costs recent progress
 
 ## Goal
 
@@ -20,6 +20,14 @@ write may put back the older copy and lose the other change. Find out whether th
 - `src/game/app/flow-results.ts`
 - `src/game/app/flow-screens.ts`
 - `src/game/app/flow-retry-save.dom.test.ts`
+- `ideas/done/save-one-bad-field-1228.md`
+- `src/game/platform/storage/repair-save.ts`
+- `src/game/platform/storage/repair-save.test.ts`
+- `src/game/platform/storage/idb-save-store.ts`
+- `src/game/platform/storage/idb-save-store.test.ts`
+- `src/game/platform/storage/local-save-store.ts`
+- `src/game/platform/storage/local-save-store.test.ts`
+- `src/game/platform/storage/save-store.ts`
 
 ## Progress
 
