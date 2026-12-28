@@ -11,10 +11,11 @@ interface St { id: number; startTick: number; expireTick: number }
 function setup() {
   let tick = 100;
   let statuses: St[] = [];
+  let round: number | undefined;
   const hero = { id: 0, team: 0, flags: EntityFlag.alive, x: 80, y: 300, w: 80, h: 80 } as RenderCharacter;
   const view = {
     get tick() { return tick; },
-    arcade: () => undefined,
+    arcade: () => (round === undefined ? undefined : { round }),
     forEachCharacter: (visit: (c: RenderCharacter) => void) => { visit(hero); },
     forEachStatus: (_id: number, visit: (s: St) => void) => { statuses.forEach(visit); },
   } as unknown as RenderView;
@@ -27,6 +28,7 @@ function setup() {
     arena, cues,
     frame: (t: number) => { tick = t; arena.events.emit('postupdate', 0, 16); },
     set: (s: St[]) => { statuses = s; },
+    round: (n: number) => { round = n; },
   };
 }
 
@@ -77,6 +79,28 @@ describe('status-fx-view probe', () => {
     t.cues.length = 0;
     t.set([]);
     t.frame(130);
+    expect(statusFxState(t.arena.scene)?.fades.map((f) => f.status)).toEqual([FREEZE]);
+    expect(t.cues).toEqual([['cleanse', 'water']]);
+  });
+
+  it('shows and sounds no expiry when a new round takes the status away, but does for one that ends in the round', () => {
+    const t = setup();
+    t.round(1);
+    t.set([{ id: FREEZE, startTick: 101, expireTick: 400 }]);
+    t.frame(101);
+    t.frame(120);
+    t.cues.length = 0;
+    t.round(2);
+    t.set([]);
+    t.frame(121);
+    t.frame(122);
+    expect(statusFxState(t.arena.scene)?.fades).toEqual([]);
+    expect(t.cues).toEqual([]);
+    t.set([{ id: FREEZE, startTick: 130, expireTick: 400 }]);
+    t.frame(130);
+    t.cues.length = 0;
+    t.set([]);
+    t.frame(140);
     expect(statusFxState(t.arena.scene)?.fades.map((f) => f.status)).toEqual([FREEZE]);
     expect(t.cues).toEqual([['cleanse', 'water']]);
   });

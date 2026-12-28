@@ -28,7 +28,12 @@ export interface LobbyDeps {
 
 export const LOBBY_TICK_MS = 1000;
 
-export interface MountedLobby { readonly view: LobbyView; readonly stop: () => void }
+export interface MountedLobby {
+  readonly view: LobbyView;
+  readonly stop: () => void;
+  /** The link reconnected with nothing resumed: my game went with the old socket, so open it again. */
+  readonly relink: () => void;
+}
 
 export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   let state = initialLobbyState();
@@ -64,6 +69,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   tick();
   return {
     view,
+    relink() { if (!isStopped()) push({ t: 'relinked', nowMs: d.now() }); },
     stop() {
       stopped = true;
       cancelTimer?.();

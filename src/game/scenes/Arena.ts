@@ -1,6 +1,7 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
+import { CONFIRMED_FIGHT_KEY, publishConfirmedFight } from '../hud/result-count';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
@@ -222,6 +223,7 @@ export class Arena extends Phaser.Scene {
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
     this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
+    publishConfirmedFight(this.registry, setup, this.session, rollbackWindow);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, stageView, hud, pool, projPool, seed: setup.seed,
@@ -404,7 +406,7 @@ export class Arena extends Phaser.Scene {
     if (!driver || !view || !pool || !projPool) return;
     this.keyboard?.pollPad();
     this.second?.pollPad();
-    this.announcer?.flush();
+    if (this.pauseDialog?.isOpen !== true) this.announcer?.flush(); // the pause dialog is not talked over (a fight stepped by hand is held with no dialog, and still speaks)
     if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide());
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
@@ -479,6 +481,7 @@ export class Arena extends Phaser.Scene {
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
     this.registry.remove(LOCAL_TWO_KEY);
+    this.registry.remove(CONFIRMED_FIGHT_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;

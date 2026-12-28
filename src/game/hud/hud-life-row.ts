@@ -11,6 +11,7 @@ import {
 import { LOGICAL_WIDTH } from '../boot/viewport';
 import { fitLifeLabel } from './life-label-fit';
 import { HUD_FONT, hudText, type HudFlags } from './hud-ctx';
+import { setTextColor } from './text-color';
 import { HUD_TEXT } from './hud-depths';
 
 /** Hyper meter fill (high contrast: white) and the gap between the meter and its bar-count label. */
@@ -178,7 +179,7 @@ export class HudLifeRow {
       .setPosition(team === 0 ? x - METER_LABEL_GAP : x + METER_W + METER_LABEL_GAP, mid));
     const label = this.meterText(team, this.meterTight[team] === true); // named ("SUPER 0%"), so the segments are not mistaken for the round pips; just "0%" when the life line needs the room
     if (t.text !== label) t.setText(label);
-    t.setColor(ready ? (this.flags.highContrast ? '#ffffff' : '#ffe28a') : '#e0d8c6');
+    setTextColor(t, ready ? (this.flags.highContrast ? '#ffffff' : '#ffe28a') : '#e0d8c6');
     // Phones: the boosted label must not reach the bench portraits under it (qa-r8/r12 open item).
     t.setY(meterLabelY(mid, t.height, BENCH_CHIP_Y + getChipDrop(), SLIM_BAR_Y + SLIM_LINE_MAX / 2));
   }

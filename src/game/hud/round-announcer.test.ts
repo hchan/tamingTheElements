@@ -101,7 +101,7 @@ describe('RoundAnnouncer', () => {
     expect(last(f.lines)?.text).toBe('K.O. You knocked out the enemy. Perfect.');
     a.consume([ev(550, SimEventKind.roundEnded, { winner: 0, won0: 1, won1: 0 })]);
     expect(last(f.banners)).toEqual({ main: 'PERFECT', sub: 'YOU WIN ROUND 1', from: 550, until: HOLD });
-    expect(last(f.lines)).toEqual({ key: 'roundEnded1', text: 'You win round 1. Rounds 1 to 0.', important: false });
+    expect(last(f.lines)).toEqual({ key: 'roundEnded1', text: 'You win round 1. Rounds 1 to 0.', important: false, keep: true });
     // Hits and other events are not the announcer's.
     expect(f.banners).toHaveLength(4);
   });

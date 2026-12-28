@@ -41,6 +41,8 @@ export class HudStatusChips {
   private readonly stunTotals: number[] = [0, 0];
   /** Arcade status chip words, pooled per side: index team * CHIP_MAX + slot. */
   private chipTexts: (Phaser.GameObjects.Text | undefined)[] = [];
+  /** Per chip slot: the words, size and room its text was last fitted to. */
+  private chipFits: string[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -52,6 +54,7 @@ export class HudStatusChips {
     for (const t of this.chipTexts) t?.destroy();
     this.scene.registry.remove(CHIP_RECTS_KEY);
     this.chipTexts = [];
+    this.chipFits = [];
   }
 
   /** Classic buffs: a row of plus or cross squares in the free column under the health words (as measured). */
@@ -123,8 +126,13 @@ export class HudStatusChips {
       const low = chip.secs !== null && chip.secs <= 1;
       const shown = !low || chipBlink(now % 49, reduced);
       // A long label (DAZE IMMUNE) shrinks to the chip: its box starts 4 px in and must end at the chip's right edge.
-      t.setFontSize(px).setText(chip.text);
-      t.setFontSize(fitChipFont(px, t.width, chip.w - 4));
+      // Fitted again only when something changed: each size change re-measures and redraws the text.
+      const fit = `${String(px)}|${String(chip.w)}|${chip.text}`;
+      if (this.chipFits[slot] !== fit) {
+        this.chipFits[slot] = fit;
+        t.setFontSize(px).setText(chip.text);
+        t.setFontSize(fitChipFont(px, t.width, chip.w - 4));
+      }
       t.setPosition(chip.x + 4, chip.y + Math.round((chip.h - t.height) / 2)).setVisible(true).setAlpha(shown ? 1 : 0.45);
       gfx.fillStyle(0x0d0b09, CHIP_FILL_ALPHA).fillRect(x, y, w, h);
       const flash = chipFlash(age, reduced);
@@ -172,7 +180,12 @@ export class HudStatusChips {
   }
 
   hideChips(team: number, from: number): void {
-    if (from === 0) this.chipRects(team).length = 0;
+    if (from === 0) {
+      this.chipRects(team).length = 0;
+      // No chip is on screen, so each one that comes back pops in again. A knocked-out side is not read by
+      // drawStatusChips, so the tracker would otherwise still hold its last chips into the next round.
+      this.chipTrackers[team]?.update(0, new Map());
+    }
     for (let i = from; i < CHIP_MAX; i++) this.chipTexts[team * CHIP_MAX + i]?.setVisible(false);
   }
 }

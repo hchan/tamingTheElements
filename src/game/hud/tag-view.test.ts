@@ -43,6 +43,7 @@ function fakeObject(kind: string, made: Fake[]): Fake {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
     setScale: (s: number) => { o.scaleX = s; },
+    setColor: () => { if (kind === 'text') o.calls.push('setColor'); },
     clear: () => { o.calls = []; },
   };
   const proxy: Fake = new Proxy(o, {
@@ -203,6 +204,22 @@ describe('tag view (Phaser side, fake scenes)', () => {
     expect(s.said.at(-1)?.text).toBe('Pax is down. Sindarosa steps in.');
   });
 
+  it('a new round drops a call still up from the last one (time over just after a tag), and calls its own tags', () => {
+    const s = setup();
+    s.frame();
+    s.consume?.([s.tagIn(0, 1, 0)]);
+    s.frame();
+    expect(s.state()?.call).toBe('TAG!');
+    s.setTick(101);
+    s.consume?.([{ tick: 101, sourceId: -1, kind: SimEventKind.roundStarted, seq: 0 }]);
+    s.frame();
+    expect(s.state()?.call).toBe('');
+    s.setTick(102);
+    s.consume?.([s.tagIn(1, 0, 0)]);
+    s.frame();
+    expect(s.state()?.call).toBe('TAG!');
+  });
+
   it('words the tag line from side 1: its own tag is "Tag!", team 0 is the enemy', () => {
     const s = setup();
     (s.arena.scene as unknown as { registry: unknown }).registry = { get: (k: string) => (k === LOCAL_SIDE_KEY ? 1 : undefined), set: () => undefined, remove: () => undefined };
@@ -281,5 +298,21 @@ describe('tag view (Phaser side, fake scenes)', () => {
       expect([...s.arena.made, ...s.hud.made].every((m) => m.destroyed)).toBe(true);
       expect(s.state()).toBeUndefined();
     }
+  });
+});
+
+describe('tag countdown text', () => {
+  it('writes the countdown without writing its colour again (each colour write redraws the text)', () => {
+    const s = setup();
+    s.setSwapReady([300, 100]);
+    s.frame();
+    const colorWrites = (): number => s.hud.made.reduce((n, m) => n + m.calls.filter((c) => c === 'setColor').length, 0);
+    const before = colorWrites();
+    for (let t = 110; t <= 200; t += 10) {
+      s.setTick(t);
+      s.frame();
+    }
+    expect(s.state()?.lines[0]?.[2]).toBe('TAG 2.0s');
+    expect(colorWrites()).toBe(before);
   });
 });

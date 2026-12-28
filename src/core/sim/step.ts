@@ -55,10 +55,11 @@ export const SYSTEMS: readonly (readonly [string, System])[] = [
   ['collision', arcadeClashSystem],
   ['charge', chargeSystem],
   ['health', arcadeSuperSystem],
+  // Before death: a lethal wound knocks out on its own tick, so no heal (rest, drip, swing) can undo it on the next.
+  ['wound', woundSystem],
   ['death', deathSystem],
   ['debuffs', debuffSystem],
   ['cc', ccSystem],
-  ['wound', woundSystem],
   ['overTime', overTimeSystem],
   ['status', statusSystem],
   ['rest', restSystem],
