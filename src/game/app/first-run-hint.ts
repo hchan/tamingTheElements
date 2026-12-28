@@ -257,9 +257,10 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   return { card, done };
 }
 
-/** Tab, Escape, Shift P (they work the pause screen) and modifier keys alone are not a move. */
-function isNonMoveKey(e: Event): boolean {
-  return e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || (e.shiftKey && e.code === 'KeyP'));
+/** Tab, Escape, Shift P (they work the pause screen), modifier keys alone, browser shortcuts and a right or middle click are not a move. */
+function isNotAMove(e: Event): boolean {
+  if (e instanceof MouseEvent) return e.button > 0;
+  return e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey || e.altKey || e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta' || (e.shiftKey && e.code === 'KeyP'));
 }
 
 /** Removes the card once its opacity transition ends, or after FIRST_RUN_REMOVE_MS, whichever comes first. */
@@ -348,7 +349,7 @@ export function firstRunHint(
   const onInput = (e: Event): void => {
     // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
     // Got it is handled by the button.
-    if (isNonMoveKey(e) || isPauseDialogOpen()) return;
+    if (isNotAMove(e) || isPauseDialogOpen()) return;
     if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;
     fade();
   };
