@@ -1,5 +1,6 @@
 import { BEATS, CHARACTERS, seedSfc32, type CharacterId, type Element, type Sfc32 } from '@core/index';
 import { ARCADE_AI_LEVELS, ARCADE_RACES, type ArcadeAiLevel } from './arcade-pick';
+import { bonusStageDue } from './bonus-stage-model';
 
 /**
  * World Tour model (FUN-DESIGN 2.18, WP-tour-model): the deterministic ladder and the run state, pure (no Phaser, no DOM). The
@@ -109,6 +110,8 @@ export interface TourRun {
   readonly retries?: number;
   /** `lost` awaits Continue or Game Over; `over` and `won` are final. */
   readonly status: TourStatus;
+  /** The last win earned a Bonus Stage that has not ended yet (absent in older saves): it is played before the next fight. */
+  readonly bonusOwed?: true;
 }
 
 export const startRun = (hero: readonly CharacterId[], seed: number): TourRun => ({
@@ -125,6 +128,18 @@ export function advance(run: TourRun, win: boolean): TourRun {
   if (run.status !== 'playing') return run;
   if (!win) return { ...run, status: 'lost' };
   return run.stage >= TOUR_STAGES - 1 ? { ...run, status: 'won' } : { ...run, stage: run.stage + 1, retries: 0 };
+}
+
+/** A won fight: `advance`, noting a Bonus Stage owed before the next one. The ninth win has no next fight to hold it for. */
+export function winFight(run: TourRun): TourRun {
+  const next = advance(run, true);
+  return next.status === 'playing' && bonusStageDue(next.stage) ? { ...next, bonusOwed: true } : next;
+}
+
+/** The run once its Bonus Stage has ended. */
+export function bonusPlayed(run: TourRun): TourRun {
+  const { bonusOwed, ...rest } = run;
+  return bonusOwed ? rest : run;
 }
 
 /** Replays the lost fight, spending one continue; unchanged when not lost or none are left. */
@@ -161,9 +176,19 @@ export function parseRun(raw: string | null | undefined): TourRun | undefined {
   if (status === undefined) return undefined;
   const retries = r.retries;
   if (retries !== undefined && !isInt(retries, 0, TOUR_CONTINUES - r.continues)) return undefined;
-  const base = { seed: r.seed, hero: hero as CharacterId[], stage: r.stage, continues: r.continues, status, ...(retries === undefined ? {} : { retries }) };
-  if (r.v === 1) return base;
+  const owed = r.bonusOwed === true && status === 'playing' && bonusStageDue(r.stage);
+  const base = {
+    seed: r.seed,
+    hero: hero as CharacterId[],
+    stage: r.stage,
+    continues: r.continues,
+    status,
+    ...(retries === undefined ? {} : { retries }),
+    ...(owed ? { bonusOwed: true as const } : {}),
+  };
   const roster = r.roster;
+  // A version 1 run has no roster, and saving it again writes version 2 still without one.
+  if (r.v === 1 || roster === undefined) return base;
   const known = (id: unknown): boolean => ARCADE_RACES.some((h) => h === id);
   if (!Array.isArray(roster) || roster.length < TOUR_TEAM_SIZE || new Set(roster).size !== roster.length || !roster.every(known)) {
     return undefined;
