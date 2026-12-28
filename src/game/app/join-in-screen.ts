@@ -8,11 +8,14 @@ import { JOIN_IN_ID } from '../hud/hud-math';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
 import type { CutBand } from '../hud/cut-numbers';
 import { SUPER_BAND_EVENT } from '../platform/battle-window-events';
+import { cancelPadPick, confirmPadJoin, openPadJoin } from '../platform/input/pad-join';
 import { VOID_BOSS, type ArcadePick } from './arcade-pick';
 import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, type JoinInState } from './join-in-model';
+import { watchJoinPads } from './join-in-pad';
 
 /**
- * Join-in screen for the Versus battle: during a fight against the AI a second player presses the join key, picks a hero, and
+ * Join-in screen for the Versus battle: during a fight against the AI a second player presses the join key (or Start on a
+ * gamepad Player 1 is not using, `join-in-pad.ts`), picks a hero, and
  * the match RESTARTS on the same seed with that player on the AI's side (`local`). No live swap, nothing in src/core.
  */
 export const JOIN_KEY = 'j';
@@ -82,6 +85,7 @@ export function mountJoinIn(
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
   let banded = false;
+  let padWords = '';
   // Only the prompt steps aside: the open hero picker keeps its buttons on screen.
   const show = (): void => { root.style.visibility = banded && state.phase === 'open' ? 'hidden' : ''; };
   const onBand = (e: Event): void => {
@@ -94,7 +98,7 @@ export function mountJoinIn(
     const text = joinInPrompt(state);
     const kids: HTMLElement[] = [];
     if (state.phase === 'open') {
-      const line = el('p', undefined, `${text} (${joinKey.toUpperCase()})`);
+      const line = el('p', undefined, `${text} (${joinKey.toUpperCase()}${padWords})`);
       // One line tall: the default paragraph margins made the plate 47 px, over the DAY / NIGHT badge (weather-paint.ts).
       line.style.margin = '0';
       line.style.lineHeight = '16px';
@@ -112,6 +116,7 @@ export function mountJoinIn(
         kids.push(b);
       }
     }
+    else for (const a of ['role', 'aria-modal', 'aria-label']) root.removeAttribute(a);
     root.replaceChildren(...kids);
     show();
     if (state.phase === 'picking' && !wasPicking) {
@@ -123,9 +128,11 @@ export function mountJoinIn(
     }
   };
   const step = (e: JoinInEvent): void => {
+    if (e.type === 'cancel') cancelPadPick();
     state = joinInStep(state, e);
     const hero = joinedHero(state);
     if (hero) {
+      confirmPadJoin();
       onJoin(hero);
       return;
     }
@@ -137,11 +144,24 @@ export function mountJoinIn(
     e.preventDefault();
     step(ev);
   };
+  const closeOffer = openPadJoin(place === 'fight');
+  const stopPads = watchJoinPads({
+    root,
+    phase: () => state.phase,
+    press: () => { step({ type: 'press' }); },
+    cancel: () => { step({ type: 'cancel' }); },
+    say: (words) => {
+      padWords = words;
+      if (state.phase === 'open') render();
+    },
+  });
   document.addEventListener('keydown', onKey);
   window.addEventListener(SUPER_BAND_EVENT, onBand);
   host.append(root);
   step({ type: 'fightStart', vsAi: true });
   return () => {
+    stopPads();
+    closeOffer();
     document.removeEventListener('keydown', onKey);
     window.removeEventListener(SUPER_BAND_EVENT, onBand);
     root.remove();

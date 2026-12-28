@@ -127,4 +127,53 @@ describe('lazyScreen', () => {
     await flushMacrotask();
     expect(c.textContent).toBe('ok');
   });
+
+  const dropped = (): Error => new TypeError('Failed to fetch dynamically imported module: assets/x-abc.js');
+  /** Longer than the pause before the second try. */
+  const settle = (): Promise<void> => new Promise((done) => { setTimeout(done, 600); });
+
+  /** A visit to a screen named X from #settings; returns what mounted, unmounted and was said. */
+  function visit(load: () => Promise<object>): { c: HTMLElement; log: string[]; said: string[]; leave: () => void } {
+    resetNotices();
+    const said: string[] = [];
+    onNotice((m) => said.push(m));
+    const log: string[] = [];
+    const make = lazyScreen(load, 'X', (_m, c) => { log.push('mount'); c.textContent = 'screen'; }, () => { log.push('unmount'); c.replaceChildren(); });
+    const c = document.createElement('div');
+    location.hash = '#settings';
+    const s = make(null);
+    s.mount(c);
+    return { c, log, said, leave: () => { s.unmount(); } };
+  }
+
+  it('tries a dropped chunk once more and mounts the screen once, with no notice', async () => {
+    const load = vi.fn<() => Promise<object>>().mockRejectedValueOnce(dropped()).mockResolvedValue({});
+    const v = visit(load);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(v.log).toEqual(['mount']);
+    expect(v.said).toEqual([]);
+    expect(location.hash).toBe('#settings');
+  });
+
+  it('says once that the screen could not load when the second try fails too', async () => {
+    const load = vi.fn<() => Promise<object>>().mockImplementation(() => Promise.reject(dropped()));
+    const v = visit(load);
+    await settle();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(v.log).toEqual([]);
+    expect(v.said).toEqual(['X could not load. Reload the page.']);
+    expect(location.hash).toBe('#main');
+  });
+
+  it('leaves nothing mounted when the screen is left before the second try', async () => {
+    const load = vi.fn<() => Promise<object>>().mockRejectedValueOnce(dropped()).mockResolvedValue({});
+    const v = visit(load);
+    await flushMacrotask();
+    v.leave();
+    await settle();
+    expect(v.log).toEqual(['mount', 'unmount']);
+    expect(v.c.childNodes).toHaveLength(0);
+    expect(location.hash).toBe('#settings');
+  });
 });

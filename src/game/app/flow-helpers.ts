@@ -2,6 +2,7 @@ import { DEFAULT_SIM_FLAGS, SIM_VERSION, characterId, type Agent, type ChapterNu
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { MatchEnd } from '../scenes/launch';
 import { matchOutcome } from './match-outcome';
+import { retryLoad } from '../platform/retry-load';
 
 /** Legacy character names map to slugs the same way the garrison rows do. */
 export function slugOf(name: string): string {
@@ -45,7 +46,7 @@ export function toOutcome(ui: UiSetup, save: Pick<SaveV2, 'garrison'>, end: Matc
  * the agent only chooses commands, so sim hashes and goldens are untouched.
  */
 export async function enemyAgent(setup: Pick<CoreSetup, 'p1' | 'p2'>): Promise<Agent> {
-  const { ScriptedAI, scriptedProfileFor, getCharacter, RandomBot } = await import('@core/lazy-index');
+  const { ScriptedAI, scriptedProfileFor, getCharacter, RandomBot } = await retryLoad(() => import('@core/lazy-index'));
   const self = setup.p2[0];
   const foe = setup.p1[0];
   if (!self || !foe) return new RandomBot('p2');

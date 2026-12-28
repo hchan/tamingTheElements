@@ -12,3 +12,9 @@ export const TAG_CALL_EVENT = 'tte:tag-call';
 export const FIGHT_OVER_EVENT = 'tte:fight-over';
 /** Fired on `window` 125 fight ticks (2.5 s) after FIGHT_OVER_EVENT, from the round view: the card fades on fight time, not wall clock. */
 export const FIGHT_SETTLED_EVENT = 'tte:fight-settled';
+/** Fired on `window` when a player of a fight changes between gamepad and keys (`detail`: SeatDevice): the controls hint follows. */
+export const SEAT_DEVICE_EVENT = 'tte:seat-device';
+export interface SeatDevice {
+  readonly side: number;
+  readonly pad: boolean;
+}
