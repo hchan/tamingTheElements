@@ -50,8 +50,8 @@ Fixed, each with a test that fails on the old source:
   (`src/game/scenes/round-end.dom.test.ts`, "a dash, and the player is knocked out"). Small.
 
 Not fixed (off limits here): the ASSIST call of the last round is drawn again after FIGHT! (pinned with `it.fails` in
-`round-end.dom.test.ts`). `src/game/fx/event-fx.ts` holds the call's clock while banners are up and does not drop it on
-`roundStarted`; fix: on `roundStarted` call `this.hyper.reset()` and `this.sink.cancelBanner?.()`.
+`round-end.dom.test.ts`). `src/game/fx/event-fx.ts:156` resets `this.hyper` on `roundStarted` but leaves the call's banner
+up, its clock held while the round banners show; fix: there, also call `this.sink.cancelBanner?.()`.
 
 No sim fault found: what differs in the sim state is past timestamps, the hazard counter and the gem draw (a team draws
 each power once a match, on purpose).
