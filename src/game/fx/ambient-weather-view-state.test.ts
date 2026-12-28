@@ -2,9 +2,7 @@ import type Phaser from 'phaser';
 import { LUMINANCE_SIM_ON, type RenderView } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('./weather-particles-view', () => ({
-  createWeatherParticles: () => ({ set: () => undefined, setFade: () => undefined, setFrozen: () => undefined, count: () => 7, destroy: () => undefined }),
-}));
+vi.mock('./ambient-overlays-view', () => ({ setAmbientOverlay: () => true, ambientOverlayState: () => ({ emitters: 7 }) }));
 
 import { ambientState, mountAmbientWeatherView, STATE_INTENSITY } from './ambient-weather-view';
 import { BLEND_FULL, ambientAt } from './ambient-weather';
@@ -37,7 +35,7 @@ describe('ambientState (per-scene WeakMap reader)', () => {
     expect(ambientState(fakeScene().scene)).toBeUndefined();
   });
 
-  it('returns the clear idle frame after a mount, with the emitter count', () => {
+  it('returns the clear idle frame after a mount, with the overlay emitter count', () => {
     const f = fakeScene();
     mountAmbientWeatherView(f.scene, view(), 1, () => false);
     expect(ambientState(f.scene)).toEqual({
