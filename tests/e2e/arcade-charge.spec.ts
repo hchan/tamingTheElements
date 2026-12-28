@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { frames, waitFor, waitForArena } from './support/wait';
 import { FULL_FLAG, runsOn, utcDay } from './arcade-charge-pick';
+import { liveLog, recordLive } from './support/arcade-tag';
 
 // Arcade melee Charge view (WP-arcade-charge, FUN-DESIGN 2.17): the CHARGE! pop, afterimages along the rush, the
 // live-region line and the H key; reduced motion keeps the word and the line and drops the
@@ -24,8 +25,6 @@ const defence = async (page: Page): Promise<Defence | undefined> => {
   await frames(page);
   return page.evaluate<Defence | undefined>(`window.__TTE__.arena.defence()`);
 };
-const live = (page: Page): Promise<string> =>
-  page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
 
 async function place(page: Page): Promise<void> {
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 200, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
@@ -38,6 +37,9 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
+  // Every line the live regions hold from here: a region keeps only the latest one, and with fastAnnounce a waiting line
+  // ("You are burning.") replaces it 50 ms later (1.5 s in the real game), so a poll of the region itself can miss it.
+  await recordLive(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await place(page);
 }
@@ -55,7 +57,7 @@ test('Arcade Versus: H rushes Pax at the foe: CHARGE! pop, afterimages, a spoken
   expect(d?.pops).toContain('CHARGE!');
   expect(d?.ghosts).toBeGreaterThan(0);
   expect(await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.team === 0).x`)).toBeGreaterThan(x0 + 40);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge is announced' }).toContain('You charged.');
+  await expect.poll(() => liveLog(page), { timeout: 5000, message: 'the charge is announced' }).toContain('You charged.');
 
   await page.keyboard.press('Shift+P');
   await waitFor(page, 'the arena to unpause after Shift+P', `window.__TTE__.arena.paused === false`);
@@ -79,7 +81,7 @@ rotating('reduced-motion')('reduced motion: the charge keeps the CHARGE! word an
   const d = await defence(page);
   expect(d?.pops).toContain('CHARGE!');
   expect(d?.ghosts).toBe(0);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge is announced after resume' }).toContain('You charged.');
+  await expect.poll(() => liveLog(page), { timeout: 5000, message: 'the charge is announced after resume' }).toContain('You charged.');
 });
 
 rotating('no-op-reason')('a Charge press that does nothing says why: on screen and in the live region', async ({ page }) => {
@@ -96,6 +98,6 @@ rotating('no-op-reason')('a Charge press that does nothing says why: on screen a
   await page.evaluate(`window.__TTE__.arena.stepLive(30)`);
   await press();
   expect(await notice()).toMatch(/^Charge ready in \d\.\ds$/);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge cooldown is shown' }).toMatch(/Charge ready in \d\.\ds/);
+  await expect.poll(() => liveLog(page), { timeout: 5000, message: 'the charge cooldown is shown' }).toMatch(/Charge ready in \d\.\ds/);
   expect(errors).toEqual([]);
 });

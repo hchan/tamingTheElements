@@ -12,6 +12,10 @@ const TSX_ARGS = ['--import', 'tsx'];
 const FAKE_VITE = resolve('tests/repo/fixtures/fake-vite.cjs');
 const FAST = '{"probeMs":100,"probeTimeoutMs":1000,"startupGraceMs":500,"hangMs":3000,"strikes":3,"restartMs":50,"termDebounceMs":100,"backoffBaseMs":20,"backoffMaxMs":100,"fastFailLimit":4,"maxRestarts":10,"stopGraceMs":1000}';
 
+// H's timing: FAST's 3 s hang limit takes a preview that restarts slowly (a loaded machine) for a hung one and kills it, which
+// is one more start. H is about the held request; D covers the hang kill.
+const NO_HANG_KILL = JSON.stringify({ ...(JSON.parse(FAST) as Record<string, number>), hangMs: 60_000 });
+
 interface Sup {
   child: ChildProcess;
   log: string;
@@ -95,6 +99,10 @@ async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[]
 
 const logText = (s: Sup): string => (existsSync(s.log) ? readFileSync(s.log, 'utf8') : '');
 const pidsStarted = (s: Sup): number[] => [...logText(s).matchAll(/preview started pid=(\d+)/g)].map((m) => Number(m[1]));
+// A preview that finds its internal port taken is started once more on a new port, and says so: that start is accounted for.
+const portMoves = (log: string): number => [...log.matchAll(/moved the preview to internal port/g)].length;
+/** Preview starts beyond `wanted` that no logged port move explains. */
+const unexplainedStarts = (log: string, wanted: number): number => [...log.matchAll(/preview started pid=/g)].length - portMoves(log) - wanted;
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0);
@@ -130,25 +138,38 @@ describe('e2e-server supervisor (fake vite)', () => {
     await waitFor(() => answers(s.port), 'port answers again');
   });
 
-  it('H: with TTE_E2E_HOLD_FRONT a request during the preview restart waits and succeeds', async () => {
-    const s = await launch({ TTE_E2E_HOLD_FRONT: '1' });
-    await waitFor(() => pidsStarted(s).length === 1, 'first start');
-    await waitFor(() => answers(s.port), 'port answers via the front');
-    expect(logText(s)).toContain('hold front on port');
-    const old = pidsStarted(s)[0] as number;
-    process.kill(old, 'SIGTERM');
-    await waitFor(() => !alive(old), 'old preview gone');
-    // Fired right after the death: the upstream is down, the front must hold it until the new preview is up.
-    // A fresh connection (agent: false), not a pooled keep-alive one whose upstream just died.
-    const status = await new Promise<number>((res, rej) => {
-      const req = httpGet({ host: 'localhost', port: s.port, path: '/', agent: false, timeout: 20_000 }, (m) => {
-        m.resume();
-        res(m.statusCode ?? 0);
+  for (const [name, env, minMoves] of [
+    ['', {}, 0],
+    [' (the restart finds its internal port taken, so the preview moves)', { FAKE_MODE: 'busy-restart' }, 1],
+    [' (the restart is slow, as on a loaded machine)', { FAKE_MODE: 'slow-restart', FAKE_SLOW_MS: '4500' }, 0],
+  ] as const) {
+    it(`H: with TTE_E2E_HOLD_FRONT a request during the preview restart waits and succeeds${name}`, async () => {
+      const s = await launch({ TTE_E2E_HOLD_FRONT: '1', TTE_E2E_SERVER_TIMING: NO_HANG_KILL, ...env });
+      await waitFor(() => answers(s.port), 'port answers via the front');
+      expect(logText(s)).toContain('hold front on port');
+      expect(unexplainedStarts(logText(s), 1), logText(s)).toBe(0);
+      const old = pidsStarted(s).at(-1) as number;
+      process.kill(old, 'SIGTERM');
+      await waitFor(() => !alive(old), 'old preview gone');
+      // Fired right after the death: the upstream is down, the front must hold it until the new preview is up.
+      // A fresh connection (agent: false), not a pooled keep-alive one whose upstream just died.
+      const status = await new Promise<number>((res, rej) => {
+        const req = httpGet({ host: 'localhost', port: s.port, path: '/', agent: false, timeout: 20_000 }, (m) => {
+          m.resume();
+          res(m.statusCode ?? 0);
+        });
+        req.on('error', rej);
       });
-      req.on('error', rej);
+      expect(status).toBe(200);
+      expect(portMoves(logText(s))).toBeGreaterThanOrEqual(minMoves);
+      expect(unexplainedStarts(logText(s), 2), logText(s)).toBe(0);
     });
-    expect(status).toBe(200);
-    expect(pidsStarted(s).length).toBe(2);
+  }
+
+  it('H: a third start counts as unexplained unless a logged port move accounts for it', () => {
+    const starts = 'preview started pid=1\npreview started pid=2\npreview started pid=3\n';
+    expect(unexplainedStarts(starts, 2)).toBe(1);
+    expect(unexplainedStarts(`${starts}internal preview port was taken; moved the preview to internal port 5\n`, 2)).toBe(0);
   });
 
   it('H2: when the internal preview port is taken the preview and the front move to a new port and the public port answers', async () => {

@@ -6,6 +6,10 @@ import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
 import { ALIGNMENT_HINT, heroAbilityList, heroGrid, heroQuirks, heroPanel, heroStatsList, styleBadge, SUPER_DRAIN_QUIRK } from './hero-panel';
 
+// A string variable keeps `node:fs` out of the app tsconfig, which has no Node types.
+const fsSpecifier: string = 'node:fs';
+const { existsSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { existsSync: (p: string) => boolean };
+
 const RACES = CHARACTERS.slice(0, 14)
   .filter((c) => ELEMENT_ORDER.includes(c.element))
   .map((c): CharacterId => c.id);
@@ -164,6 +168,14 @@ describe('hero panel builders', () => {
     const ul = heroAbilityList(p.abilities);
     expect(ul.querySelectorAll('li.heroAbility')).toHaveLength(p.abilities.length);
     expect(ul.querySelector('.heroKey')?.getAttribute('title')).toMatch(/^Player 2: /);
+  });
+  it('every ability picture of every hero is a file the game ships (Circus of Slime and Adrenaline showed only a letter)', () => {
+    const heroes = CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element) && c.id !== 'dummy').map((c) => c.id);
+    const missing = heroes.flatMap((r) => [...heroAbilityList(heroProfile(r).abilities).querySelectorAll('.heroAbilityIcon img')]
+      .map((img) => `public/${(img.getAttribute('src') ?? '').replace(/^\//, '')}`)
+      .filter((file) => !existsSync(file))
+      .map((file) => `${r}: ${file}`));
+    expect(missing).toEqual([]);
   });
   describe('ability icon image handlers', () => {
     const firstIcon = (): { box: HTMLElement; img: HTMLImageElement } => {

@@ -68,8 +68,13 @@ export function byId(id: string): HTMLElement {
   return node;
 }
 
-/** Marks a scroll box `data-more` while content continues below its visible end (CSS draws the "More below" cue). Returns the updater. */
+/**
+ * Marks a scroll box `data-more` while content continues below its visible end (CSS draws the "More below" cue). Returns the updater.
+ * The box is never a Tab stop (its controls are): Firefox makes an overflowing box one, and on the pickers it overflows only while
+ * the "Jump to Fight" chip is shown, which trapped Tab between the chip and the body.
+ */
 export function markMoreBelow(box: HTMLElement): () => void {
+  box.tabIndex = -1;
   const update = (): void => {
     box.toggleAttribute('data-more', box.scrollTop + box.clientHeight < box.scrollHeight - 2);
   };

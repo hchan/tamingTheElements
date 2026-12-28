@@ -401,6 +401,7 @@ export class Arena extends Phaser.Scene {
     const { driver, view, pool, projPool } = this;
     if (!driver || !view || !pool || !projPool) return;
     this.keyboard?.pollPad();
+    this.second?.pollPad();
     this.announcer?.flush();
     if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife, this.localSide());
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
