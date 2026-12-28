@@ -210,7 +210,7 @@ class QuickScreen implements Screen, QuickHost {
 
   private readonly startArena = (g: number, s: MatchSetup | undefined): Promise<void> => startQuickArena(this, g, s);
 
-  readonly onMatch = (e: MatchEvent, g: number): void => {
+  readonly onMatch = (e: MatchEvent, g: number, sameOpponent: boolean): void => {
     if (e.resumed || (this.current !== undefined && this.current.matchId === e.matchId)) {
       // The same match again after a reconnect: only the note goes away.
       if (this.current !== undefined) this.view?.say(this.base);
@@ -226,7 +226,7 @@ class QuickScreen implements Screen, QuickHost {
     }
     if (this.client === undefined) return;
     this.current = e;
-    this.chat?.newMatch(e.matchId);
+    this.chat?.newMatch(e.matchId, sameOpponent);
     this.side = ok.slot;
     this.qs = new QuickSetup(this.client.transport.control, ok.slot, e.seed);
     this.queueConfirmed = false;

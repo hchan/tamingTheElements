@@ -51,7 +51,7 @@ export interface QuickHost {
   readonly deps: QuickDeps;
   readonly set: (s: QuickState, text?: string) => void;
   dropMatch(): void;
-  onMatch(e: MatchEvent, g: number): void;
+  onMatch(e: MatchEvent, g: number, sameOpponent: boolean): void;
   failWith(f: OnlineFailure): void;
   showRest(): void;
   rank(g: number, m: MatchEvent, winner: number | null): void;
@@ -188,14 +188,16 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       if (h.dropPending) h.dropMatch(); // The deferred queue frame went out: the old match is over.
       if (h.state === 'queued') h.set('queued', h.queueNote + waitText(e.waitingSec));
       break;
-    case 'match':
+    case 'match': {
+      let sameOpponent = false;
       if (!e.resumed && e.matchId !== h.current?.matchId) { // a resumed or duplicate MATCH_START is not a new match
-        h.rematch.matchStart();
+        sameOpponent = h.rematch.matchStart();
         h.goneMatch = -1; // match numbers come round again (one byte), so no number is held over from an earlier match
         h.stoppedMatch = -1;
       }
-      h.onMatch(e, g);
+      h.onMatch(e, g, sameOpponent);
       break;
+    }
     case 'peer':
       if (e.status === 'gone') h.goneMatch = e.matchId; // noted even after the end, where applyPeer changes nothing
       applyPeer(h, e);

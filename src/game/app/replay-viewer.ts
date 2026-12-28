@@ -41,8 +41,8 @@ export function describeProgress(s: PlaybackStatus): string {
  * only when something worth announcing changes (not 50 times a second).
  */
 export function describeAnnouncement(s: PlaybackStatus): string {
-  if (s.state === 'ok') return 'OK: all hashes verified';
-  if (s.state === 'diverged') return `DIVERGED at tick ${String(s.divergentTick ?? s.tick)}`;
+  if (s.state === 'ok') return 'Replay finished';
+  if (s.state === 'diverged') return `From ${formatReplayClock(s.divergentTick ?? s.tick)} this replay no longer matches the original fight`;
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x`;
 }
 
