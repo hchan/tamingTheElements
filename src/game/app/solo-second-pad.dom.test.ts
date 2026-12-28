@@ -14,7 +14,12 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
 import type { ArcadeResult } from './arcade-setup';
 import { createPadLeave } from './online-pad-leave';
-import { A, DOWN, MENU, RIGHT, START, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menus, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
+import { A, DOWN, MENU, RIGHT, START, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
+
+const menus = (html: string): ReturnType<typeof menuKeys> => {
+  document.body.insertAdjacentHTML('beforeend', html);
+  return menuKeys();
+};
 
 vi.mock('../hud/action-bar-view', () => ({ ActionBarView: function () { /* none */ } }));
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined, isOpen: false }) }));

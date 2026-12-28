@@ -6,7 +6,12 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cmd } from '@core/index';
-import { A, DOWN, fakePad, fight, join, keyInFight, menuKey, menus, MENU, picking, rig, setUpRig, startInFight, tapInFight, tearDownRig, teardown } from './solo-second-pad-testkit';
+import { A, DOWN, fakePad, fight, join, keyInFight, menuKey, menuKeys, MENU, picking, rig, setUpRig, startInFight, tapInFight, tearDownRig, teardown } from './solo-second-pad-testkit';
+
+const menus = (html: string): ReturnType<typeof menuKeys> => {
+  document.body.insertAdjacentHTML('beforeend', html);
+  return menuKeys();
+};
 
 vi.mock('../hud/action-bar-view', () => ({ ActionBarView: function () { /* none */ } }));
 vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined, isOpen: false }) }));

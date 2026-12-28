@@ -31,9 +31,8 @@ export const frame = (): void => { vi.advanceTimersByTime(20); };
 export const cleanups: (() => void)[] = [];
 export const teardown = (): void => { for (const off of cleanups.splice(0).reverse()) off(); };
 
-/** The menu keys, polling every frame as in the app. */
-export function menus(html: string): { press: (pad: number, button: number) => void; focused: () => string } {
-  document.body.insertAdjacentHTML('beforeend', html);
+/** The menu keys over the page as it is now, polling every frame as in the app. */
+export function menuKeys(): { press: (pad: number, button: number) => void; focused: () => string } {
   const poll = createPadNav(document);
   let now = 0;
   const tick = (): void => { poll((now += 20)); };
