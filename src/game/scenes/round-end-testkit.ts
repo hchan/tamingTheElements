@@ -11,7 +11,7 @@ import { vi } from 'vitest';
 import { arcadeLaunch } from '../app/arcade-setup';
 import type { ArcadePick } from '../app/arcade-pick';
 import { Arena } from './Arena';
-import { fakePhaser, type Obj } from './fake-arena-phaser';
+import { fakePhaser, type Obj } from './fake-arena-phaser-testkit';
 import { Hud, type HudData } from './Hud';
 
 /** How the round is cut short: `ko` and `loss` by a knockout of one side, `time` by the clock, `double` by both falling. */

@@ -21,7 +21,7 @@ vi.mock('../hud/banner-clear', async (real) => ({ ...(await real<Record<string, 
 
 import type { ArcadePick } from '../app/arcade-pick';
 import { DEFAULT_PICK } from '../app/arcade-pick';
-import { faults } from './fake-arena-phaser';
+import { faults } from './fake-arena-phaser-testkit';
 import { endRound, heard, mountRig, team, toFight, type Rig, type RoundEnd } from './round-end-testkit';
 
 /** The next round's intro and the first half second of its fight. */

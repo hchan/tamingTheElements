@@ -28,8 +28,9 @@ player sees and hears.
 - `src/game/scenes/arena-feeds.ts`
 - `src/game/scenes/round-end.dom.test.ts` (new)
 - `src/game/scenes/round-end-testkit.ts` (new)
-- `src/game/scenes/fake-arena-phaser.ts` (new: the fake scene, moved out of the test below)
+- `src/game/scenes/fake-arena-phaser-testkit.ts` (new: the fake scene, moved out of the test below)
 - `src/game/scenes/every-move-draws.dom.test.ts`
+- `tests/repo/no-orphan-game-modules.test.ts`
 
 ## Progress
 

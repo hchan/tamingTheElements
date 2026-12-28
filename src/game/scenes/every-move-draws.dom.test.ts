@@ -19,7 +19,7 @@ import { ARCADE_RACES, type ArcadePick } from '../app/arcade-pick';
 import manifest from '../assets/manifest.generated.json';
 import { cueFor } from '../audio/sound-map';
 import { Arena } from './Arena';
-import { fakePhaser, faults } from './fake-arena-phaser';
+import { fakePhaser, faults } from './fake-arena-phaser-testkit';
 
 const fault = (what: string): void => { faults.set(what, (faults.get(what) ?? 0) + 1); };
 
