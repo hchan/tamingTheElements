@@ -7,13 +7,12 @@ import { isCollectedConsoleMessage } from './console-filter';
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 export { ARENA_READY };
 /**
- * Skips the World Tour versus splash by a click (works without hasTouch), tapping only while it is visible: the splash auto-advances after 1.2 s, and under
- * CPU load the tap's actionability checks can outlast that, leaving `locator.click()` waiting 30 s for an element that has left.
- * The caller waits on ARENA_READY.
+ * Skips the World Tour versus splash if it is still up. One in-page click, not `locator.click()`: the splash auto-advances
+ * after 1.2 s, and under CPU load the pointer click's actionability checks outlast that and time out on an element that is
+ * leaving. A real pointer click on the splash is covered by tour.spec.ts (`holdSplash`). The caller waits on ARENA_READY.
  */
 export async function tapTourSplash(page: Page): Promise<void> {
-  const splash = page.locator('#tourSplash');
-  if (await splash.isVisible()) await splash.click({ timeout: 3_000 });
+  await page.evaluate(`document.getElementById('tourSplash')?.click()`);
 }
 export const SAVE_KEY = 'Taming the Elements';
 export const BACKUP_KEY = 'Taming the Elements.v0.bak';
