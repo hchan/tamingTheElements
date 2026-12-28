@@ -100,8 +100,12 @@ async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara', foeX 
   await settleCamera(page);
   // One press: a super lands at once, a light shot within a few ticks.
   const hold = 1;
+  // The shake is read in the page. That it started: in the same task as the blow. Its drawn offset: frame by frame, up to the
+  // first frame drawn with one, because a 250 ms shake is one or two SwiftShader frames, over before a round trip can read it.
+  // Do not call `shaking()` from the recorder: after a slow frame it hard-ends the shake (guardShake) and reads false.
+  await page.evaluate(`(() => { const s = window.__shake = { running: false, x: 0 }; const rec = () => { s.x = window.__TTE__.arena.hitFx().shakeX; if (s.x === 0) requestAnimationFrame(rec); }; requestAnimationFrame(rec); })()`);
   for (let i = 0; i < 90; i++) {
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(i < hold ? cmd : 0)}, 0])`);
+    await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(1, [${String(i < hold ? cmd : 0)}, 0]); window.__shake.running ||= a.shaking(); })()`);
     const hp = await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(f.id)}).hp`);
     if (hp < f.hp) return { hero: m.id, foe: f.id, foeX, foeY: 360 };
   }
@@ -120,9 +124,13 @@ test(names.fan, async ({ page }, info) => {
   expect(sx).toBeGreaterThan(100);
   expect(sx).toBeLessThan(1180);
   // Shake on: a super shakes the camera, and the draw offsets the scroll by a nonzero amount on at least one of the first frames.
-  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
-  let on = 0;
-  for (let i = 0; i < 6 && on === 0; i++) on = await shakeOffset(page);
+  let seen = { running: false, x: 0 };
+  for (let i = 0; i < 6 && seen.x === 0; i++) {
+    await frames(page);
+    seen = await page.evaluate<typeof seen>('window.__shake');
+  }
+  expect(seen.running).toBe(true);
+  const on = seen.x;
   expect(on).not.toBe(0);
   await shot(page, info, 'streak-fan-landing');
   const fan = await hitFx(page);
