@@ -31,6 +31,9 @@ When one dynamic `import()` needed to reach a screen or a fight fails to load, t
 - `src/ui/screens/guide-lazy.ts`
 - `tests/e2e/dropped-code-file.spec.ts`
 - `tools/ci/e2e-durations.json`
+- `src/game/platform/reload-advice.ts`
+- `src/ui/screens/kept-pick.ts`
+- `ideas/done/loading-failures-1227.md`
 
 ## Progress
 
