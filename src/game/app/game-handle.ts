@@ -12,6 +12,8 @@ export function destroyGame(doomed: GameHandle | undefined, doomedNode: HTMLElem
     doomedNode?.remove();
     return;
   }
+  // The next page mounts before that: its heading, not this dead one, must take the focus.
+  for (const h of doomedNode?.querySelectorAll('h1') ?? []) h.remove();
   const done = new Promise<void>((resolve) => {
     doomed.events.once('destroy', () => {
       doomedNode?.remove();
