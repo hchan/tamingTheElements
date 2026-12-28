@@ -11,16 +11,23 @@ const NOUN = ['Ember', 'Tide', 'Gust', 'Stone', 'Spark', 'Wave', 'Breeze', 'Boul
 
 export type NameCheck = { ok: true; name: string } | { ok: false; reason: 'short' | 'long' | 'chars' | 'rude' };
 
-/** Trim, collapse spaces, then check length, characters (letters, digits, space, _ -) and the rude-word list. */
+/**
+ * A letter with up to three combining marks (Hindi, Thai and others write vowels that way), a digit, a space, _ or -.
+ */
+const NAME_CHARS = /^(?:\p{L}\p{M}{0,3}|[\p{N} _-])+$/u;
+
+/** Trim, compose, collapse spaces, then check length, characters and the rude-word list. */
 export function checkDisplayName(raw: string): NameCheck {
-  const name = raw.trim().replace(/\s+/g, ' ');
+  const name = raw.normalize('NFC').trim().replace(/\s+/g, ' ');
   const len = Array.from(name).length;
   if (len < NAME_MIN) return { ok: false, reason: 'short' };
   if (len > NAME_MAX) return { ok: false, reason: 'long' };
   // The lobby caps UTF-8 bytes, not characters: an accented 16-character name can still be too long to host a room.
   if (nameBytes(name).length > LOBBY_NAME_MAX) return { ok: false, reason: 'long' };
-  if (!/^[\p{L}\p{N} _-]+$/u.test(name)) return { ok: false, reason: 'chars' };
-  if (maskRude(name) !== name) return { ok: false, reason: 'rude' };
+  if (!NAME_CHARS.test(name)) return { ok: false, reason: 'chars' };
+  // A mark left after composing must not break up a listed word.
+  const bare = name.replace(/\p{M}/gu, '');
+  if (maskRude(bare) !== bare) return { ok: false, reason: 'rude' };
   return { ok: true, name };
 }
 
