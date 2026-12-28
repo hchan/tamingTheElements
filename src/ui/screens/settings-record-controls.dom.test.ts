@@ -44,4 +44,7 @@ describe('recordControls', () => {
     const { box } = mount();
     expect(box.querySelector('a')?.getAttribute('href')).toBe('#replay');
   });
+  it('says it records Versus only, the one mode that does', () => {
+    expect(mount().box.querySelector('label')?.textContent).toBe(' Record Versus playtests (kept on this device only)');
+  });
 });

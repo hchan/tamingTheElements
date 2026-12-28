@@ -53,7 +53,7 @@ export function resultsScreen(ctx: FlowCtx): Screen {
       container.append(page);
       if (!r) {
         if (ctx.state.saveError) showErrorScreen(page, 'Match result lost', ctx.state.saveError);
-        else ctx.deps.navigate('main');
+        else ctx.deps.replace('main');
         return;
       }
       page.append(el('h1', 'heading', r.victory ? 'Victory!' : 'Defeat'));

@@ -17,6 +17,7 @@ import {
   type Bindings,
   type GameAction,
 } from '../../game/platform/input/bindings';
+import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platform/input/pad-bindings';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
@@ -37,7 +38,7 @@ export interface KeyBinding {
 
 /** Player-facing system keys; debug cheats (I Win, Freeze, CaptureWin) are deliberately omitted. */
 export const KEY_BINDINGS: readonly KeyBinding[] = [
-  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE (in the pause dialog)', 'GAMEPAD START']; } },
+  { action: 'Toggle Pause', get keys() { return [`SHIFT-${codeLabel('KeyP')}`, 'ESCAPE (in the pause dialog)', `GAMEPAD ${padButtonLabel(padButtonFor(getPadOverrides(), 'pause')).toUpperCase()}`]; } },
   { action: 'Toggle Mute', get keys() { return [`CTRL-${codeLabel('KeyM')}`]; } },
   { action: 'Back (menus)', keys: ['ESCAPE'] },
 ];
@@ -328,14 +329,20 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
       const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
 
-      const system = fixedKeysTable();
+      let system = fixedKeysTable();
+      // The pause button is rebindable just below, so the fixed rows are redrawn with each gamepad change.
+      const redrawSystem = (): void => {
+        const next = fixedKeysTable();
+        system.replaceWith(next);
+        system = next;
+      };
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).
       const padSlot = el('div');
       void retryLoad(() => import('./pad-bindings-section')).then((m) => {
         if (!padSlot.isConnected) return;
         padSection = m.padBindingsSection(() => {
           if (stopCapture !== null) s.finish(null);
-        });
+        }, redrawSystem);
         padSlot.append(padSection.node);
       }, () => undefined);
 
