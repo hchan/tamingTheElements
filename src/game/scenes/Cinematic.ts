@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { cinematicKeyAction } from '../cinematics/keys';
+import { cinematicPad, padCaption } from '../cinematics/pad';
 import { CinematicRunner, type CinematicScript, type CinematicSink, type Rect, type TweenTarget } from '../cinematics/runner';
 import { INTRO_SCRIPT } from '../cinematics/scripts';
 import { LAZY_CINEMATIC_SPRITES, spriteEntry } from '../assets/load-list';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, crisp, fitScene, phoneBoost } from '../boot/viewport';
 import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
+import { claimPad } from '../platform/input/pad-owner';
+import { padUsed } from '../platform/input/pad-used';
 import { planTween } from '../fx/motion';
 import { playSceneWipe } from './scene-wipe';
 
@@ -37,6 +40,8 @@ export class Cinematic extends Phaser.Scene {
   private header: Phaser.GameObjects.Text | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
   private finished = false;
+  private readPad?: () => 'advance' | 'skip' | 'none';
+  private releasePad?: () => void;
 
   constructor() {
     super(CINEMATIC_SCENE);
@@ -64,7 +69,7 @@ export class Cinematic extends Phaser.Scene {
     this.caption = this.add.text(width / 2, height - 140, '', crisp(this, TEXT_STYLE)).setOrigin(0.5).setDepth(10);
     const skip = this.add
       // Left of the DOM fullscreen button (44 css px, top right of the canvas), never under it; padded to a usable touch target.
-      .text(width - 24 - fullscreenClearance(this), 24, 'Skip', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: '#00000066', padding: { x: 12, y: 8 } }))
+      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: '#00000066', padding: { x: 12, y: 8 } }))
       .setOrigin(1, 0)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
@@ -83,11 +88,19 @@ export class Cinematic extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
 
+    // The story reads the pad itself; without the claim the menus would move focus around behind it.
+    this.releasePad = claimPad();
+    this.cleanups.push(this.releasePad);
+    this.readPad = cinematicPad();
+
     this.installProbe();
     this.runner = new CinematicRunner(this.launch?.script ?? INTRO_SCRIPT, this.sink());
   }
 
   override update(_time: number, delta: number): void {
+    const action = this.finished ? 'none' : this.readPad?.();
+    if (action === 'skip') this.runner?.skip();
+    else if (action === 'advance') this.runner?.key();
     this.runner?.advance(delta);
   }
 
@@ -109,7 +122,7 @@ export class Cinematic extends Phaser.Scene {
       },
       header: (text) => { this.header?.setText(text); },
       headerDone: () => { this.header?.setText(''); },
-      caption: (text) => { this.caption?.setText(text); },
+      caption: (text) => { this.caption?.setText(padUsed() ? padCaption(text) : text); },
       sprite: (id, key, r, alpha) => {
         if (!this.textures.exists(key)) return;
         const img = this.add.image(r.x + r.w / 2, r.y + r.h / 2, key).setDisplaySize(r.w, r.h).setAlpha(alpha);
@@ -118,6 +131,7 @@ export class Cinematic extends Phaser.Scene {
       tween: (id, to, ms) => { this.tweenSprite(id, to, ms); },
       done: (skipped) => {
         this.finished = true;
+        this.releasePad?.();
         this.launch?.onEnd?.(skipped);
         // With no owner callback the demo simply leaves the scene.
         if (!this.launch?.onEnd) this.scene.stop();
