@@ -5,7 +5,7 @@ import { DASH_COOLDOWN_TICKS } from '../../core/lazy-index';
 import { closeTraining, INTRO_TICKS, openTraining } from './training-page-testkit';
 import { dashFrameData } from './training-frame-data';
 import { frameDataText } from './training-panel-model';
-import { createPauseDialog } from '../a11y/pause-dialog';
+import { FixedStepDriver, pauseOnHidden } from '../loop/fixed-step-driver';
 
 /** The Training readouts found wrong in work id training-replay-readout-errors-1224; each is pinned on the real sim. */
 vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
@@ -78,33 +78,42 @@ describe('Training frame data: a weather', () => {
 });
 
 describe('Training: the input history and Motion line while paused', () => {
-  const wait = (ms: number): Promise<void> => new Promise((r) => { setTimeout(r, ms); });
   const counted = (page: HTMLElement): number =>
     [...page.querySelectorAll('#inputList1 li')].reduce((n, li) => n + Number(/(\d+) ticks?$/.exec(li.getAttribute('aria-label') ?? '')?.[1] ?? 0), 0);
 
   it('stand still while the pause dialog is open or the tab is hidden, and carry on after', async () => {
     const t = await openTraining();
-    const dialog = createPauseDialog({ onPause: () => undefined, onResume: () => undefined });
     const tab = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    let now = 0;
+    let cmd: number = Cmd.right;
+    const driver = new FixedStepDriver({ tick: () => { t.run(1, cmd); }, now: () => now });
+    const unwatch = pauseOnHidden(document, driver);
+    const pass = (ms: number): void => {
+      for (let done = 0; done < ms; done += 20) driver.frame((now += 20));
+    };
+    const hidden = (on: boolean): void => { tab.mockReturnValue(on); document.dispatchEvent(new Event('visibilitychange')); };
     const motion = (): string => t.page.root.querySelector('.trainingMotion')?.textContent ?? '';
-    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' }));
-    await wait(120);
-    document.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowRight' }));
-    await wait(60);
-    for (const [pause, resume] of [[() => { dialog.open(); }, () => { dialog.close(); }], [() => { tab.mockReturnValue(true); }, () => { tab.mockReturnValue(false); }]] as const) {
+    pass(120);
+    cmd = 0;
+    pass(60);
+    const holds = [
+      [() => { driver.pause('user'); }, () => { driver.resume('user'); }], // the pause dialog
+      [() => { hidden(true); }, () => { hidden(false); }],
+    ] as const;
+    for (const [pause, resume] of holds) {
       pause();
       const ticks = counted(t.page.root);
       const line = motion();
       expect(ticks).toBeGreaterThan(0);
-      // Longer than the 40-sample Motion window, so sampled neutrals would push the direction out.
-      await wait(1000);
+      // Longer than the 40-sample Motion window, so counted neutrals would push the direction out.
+      pass(1000);
       expect(counted(t.page.root)).toBe(ticks);
       expect(motion()).toBe(line);
       resume();
-      await wait(100);
+      pass(100);
       expect(counted(t.page.root)).toBeGreaterThan(ticks);
     }
+    unwatch();
     tab.mockRestore();
-    dialog.destroy();
   });
 });
