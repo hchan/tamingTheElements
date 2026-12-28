@@ -247,6 +247,10 @@ describe('touched-specs.json', () => {
     const orphans = orphanSpecs(allSpecs, rules, src);
     expect(orphans.length, orphanMessage(orphans, maxOrphans) || 'ok').toBeLessThanOrEqual(maxOrphans);
   });
+  it('a combo counter change selects the tutorial spec (a placement move broke it unnoticed until the full run)', () => {
+    const s = real(['src/game/hud/hud-combo.ts']);
+    expect(s.specs).toContain('tutorial.spec.ts');
+  });
   it('names the orphan specs and the file to map them in when over the limit', () => {
     const msg = orphanMessage(['a.spec.ts', 'b/c.spec.ts', 'd.spec.ts'], 2);
     expect(msg).toContain('a.spec.ts');
