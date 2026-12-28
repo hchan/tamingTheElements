@@ -131,10 +131,9 @@
     margin: 0.1em 0;
   }
 }
+/* Short windows: the one-line card (first-run-hint.ts) at 14px, placed by the base rule just above the action bar, below the fighters. */
 @media (max-height: 500px) {
   .firstRunHint {
-    top: auto;
-    bottom: calc(var(--picture-foot) + var(--picture-h) * 0.16);
     font-size: 14px;
     line-height: 1.25;
     padding: 0.3em 0.7em;
@@ -160,6 +159,22 @@
     grid-column: 2;
     grid-row: 1;
     margin: 0;
+  }
+}
+/* Short but wide enough: one row (heading, keys, Got it), so two players' card, above both bars, keeps under the fighters. */
+@media (max-height: 500px) {
+  @container game (min-width: 701px) {
+    .firstRunHint:not(.firstRunWait) {
+      grid-template-columns: auto 1fr auto;
+      max-width: 96%;
+    }
+    .firstRunHint p {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .firstRunHint .firstRunDone {
+      grid-column: 3;
+    }
   }
 }
 /* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up the picture), so the card goes above both. */
@@ -221,6 +236,32 @@
       min-height: 24px;
       padding-block: 0.1em;
     }
+  }
+}
+/* A window much taller than the picture (800x1000, or half of a 1920 screen) has an empty band under the arena: the card stands there
+   and covers nothing. Only where the band holds the tallest two-player card (218px at 800 wide, 171px at 960, 131px compact). */
+@container game ((max-aspect-ratio: 5/6) and (min-height: 600px)) or ((max-aspect-ratio: 16/15) and (min-height: 900px)) {
+  .firstRunHint:not(.firstRunWait),
+  .firstRunHint.firstRunTwo:not(.firstRunWait) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: 0.8em;
+    align-items: center;
+    top: calc(var(--picture-foot) + var(--picture-h) + 4px);
+    bottom: auto;
+  }
+  .firstRunHint h2 {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+  .firstRunHint p {
+    grid-column: 1 / -1;
+  }
+  .firstRunHint .firstRunDone {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
   }
 }
 

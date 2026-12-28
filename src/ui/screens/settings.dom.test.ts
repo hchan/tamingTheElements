@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { buildExport } from '../../game/platform/storage/export-import';
+import { notify, onNotice, resetNotices } from '../../game/platform/storage/notices';
+import { SAVE_UNREADABLE } from '../../game/platform/storage/save-store';
 import {
   DIFFICULTY,
   DISPLAY_SCALE,
@@ -186,6 +188,77 @@ describe('settingsScreen (DOM)', () => {
     await flush();
     expect(h.root.querySelector('form')).not.toBeNull();
     expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('Save imported.');
+  });
+
+  const startButton = (): HTMLButtonElement | undefined =>
+    [...h.root.querySelectorAll('button')].find((b) => b.textContent === 'Start a new save');
+  const unreadable = async (kind: 'corrupt' | 'invalid' | 'storage' | 'future-version'): Promise<FakeStore> => {
+    const store = fakeStore();
+    store.loadResult = { ok: false, error: { kind, message: 'x', issues: ['raw validator text'], version: 9 } as never };
+    await h.mountWith(store);
+    return store;
+  };
+
+  it.each(['corrupt', 'invalid'] as const)('a %s save says it is damaged, in plain words, and offers a new one', async (kind) => {
+    await unreadable(kind);
+    const alert = h.root.querySelector('[role=alert]')?.textContent;
+    expect(alert).toBe('Could not load your save. It is damaged.');
+    expect(startButton()).toBeDefined();
+  });
+
+  it.each(['storage', 'future-version'] as const)('a %s error offers no new save: that would destroy a good one', async (kind) => {
+    await unreadable(kind);
+    expect(h.root.querySelector('[role=alert]')?.textContent).toContain('Could not load your save');
+    expect(startButton()).toBeUndefined();
+  });
+
+  it('Start a new save asks first; Cancel writes nothing', async () => {
+    const store = await unreadable('corrupt');
+    startButton()?.click();
+    await flush();
+    expect(store.saved).toHaveLength(0);
+    const cancel = document.querySelector<HTMLButtonElement>('#askSafe');
+    expect(cancel?.textContent).toBe('Cancel');
+    cancel?.click();
+    await flush();
+    expect(store.saved).toHaveLength(0);
+    expect(h.root.querySelector('form')).toBeNull();
+  });
+
+  it('Start a new save, confirmed, saves an empty save and shows the form', async () => {
+    const store = await unreadable('corrupt');
+    startButton()?.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await flush();
+    expect(store.saved).toEqual([newEmptyState()]);
+    expect(h.root.querySelector('form')).not.toBeNull();
+    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('New save started.');
+  });
+
+  it('a replaced save takes the start-up notice back', async () => {
+    resetNotices();
+    await unreadable('corrupt');
+    notify(SAVE_UNREADABLE);
+    const heard: [string, boolean | undefined][] = [];
+    const off = onNotice((message, withdrawn) => heard.push([message, withdrawn]));
+    startButton()?.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await flush();
+    expect(heard).toEqual([[SAVE_UNREADABLE, undefined], [SAVE_UNREADABLE, true]]);
+    off();
+  });
+
+  it('a new save that cannot be written says so and stays on the error screen', async () => {
+    const store = await unreadable('corrupt');
+    store.saveResult = { ok: false, error: { kind: 'storage', message: 'quota' } };
+    startButton()?.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await flush();
+    expect(h.root.textContent).toContain('Could not start a new save.');
+    expect(h.root.querySelector('form')).toBeNull();
   });
 
   it('a bad import keeps the error screen and shows the message', async () => {
