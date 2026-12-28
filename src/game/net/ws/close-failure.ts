@@ -21,3 +21,19 @@ export function reconnectDelayMs(n: number, hintSec: number, abnormalStreak: num
   const abnormal = abnormalStreak >= 2 ? ABNORMAL_BASE_MS * 2 ** Math.min(abnormalStreak - 2, 16) : 0;
   return Math.min(maxMs, Math.max(step, hintSec * 1000, abnormal));
 }
+
+/**
+ * In a match: how long before the server's grace ends the last try that can still make it starts (estimate, not measured: the
+ * ticket, the socket and HELLO have to reach the relay in this time).
+ */
+export const LAST_TRY_LEAD_MS = 400;
+
+/**
+ * The ladder alone steps over the grace (tries at about 7 s and then 11 s against 10 s), so a wait that would end after `lastTryAtMs`
+ * (measured from the drop) is cut to end on it: once, as later waits start past it. `floorMs` is what must be waited anyway (the
+ * server's hint, the 1006 backoff); when that reaches past the last try, `waitMs` stands.
+ */
+export function lastTryWaitMs(waitMs: number, elapsedMs: number, lastTryAtMs: number, floorMs: number): number {
+  const left = lastTryAtMs - elapsedMs;
+  return left > 0 && waitMs > left && floorMs <= left ? left : waitMs;
+}

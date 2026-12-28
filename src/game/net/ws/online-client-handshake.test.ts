@@ -23,7 +23,7 @@ function setup(opts: { throwCtor?: boolean } = {}) {
   const accepted = vi.fn();
   const host: HandshakeHost = {
     current: () => undefined, reconnecting: () => false, countRedialAbnormal: vi.fn(), event: vi.fn(),
-    welcomeBytes: vi.fn(), errorFailure: () => ({ kind: 'update-needed' }), accepted, closed: vi.fn(), message: vi.fn(),
+    welcomeBytes: vi.fn(), errorFailure: () => ({ kind: 'update-needed' }), accepted, closed: vi.fn(), message: vi.fn(), resumeAbandoned: vi.fn(),
   };
   return { d, host, accepted, closed, listeners, fire: () => timer?.() };
 }

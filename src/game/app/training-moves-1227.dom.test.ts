@@ -1,35 +1,35 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Cmd, createMatch, createRenderView, MAGIC_SPELLS, MagicSpell, SimEventKind, step, type Command } from '@core/index';
-import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK } from './arcade-pick';
-import { createTrainingPage } from './training';
-import type { TrainingDummy } from './training-dummy';
+import { openArenaTraining } from './training-arena-testkit';
 import { LastCastTracker } from './training-frame-data';
 import { trainingLaunch } from './training-setup';
 
-const pages: ReturnType<typeof createTrainingPage>[] = [];
+vi.mock('phaser', () => {
+  // Stub only what the Arena and its modules touch at import time.
+  function Scene(): void {}
+  const Phaser = { WEBGL: 2, Scale: { FIT: 3, CENTER_BOTH: 4 }, Scene, Game: function Game(): void {}, Math: {}, Events: {}, Scenes: { Events: {} }, GameObjects: {}, Textures: {}, Tweens: {}, Input: {}, Sound: {}, Loader: {}, Cameras: {}, Physics: {} };
+  return { default: Phaser, ...Phaser };
+});
+
+const open: Awaited<ReturnType<typeof openArenaTraining>>[] = [];
 afterEach(() => {
-  for (const p of pages.splice(0)) p.dispose();
+  for (const t of open.splice(0)) t.close();
   vi.useRealTimers();
-  document.body.replaceChildren();
 });
 
 /** Records a dummy clip while `press` runs, and returns the clip handed to the live dummy. */
 async function recordClip(press: (page: HTMLElement) => void): Promise<readonly Command[]> {
   vi.useFakeTimers();
-  const launches: ArenaLaunch[] = [];
-  const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: () => undefined }), { list: () => Promise.resolve([]) });
-  pages.push(page);
-  document.body.append(page.root);
-  await vi.waitFor(() => { expect(launches).toHaveLength(1); });
-  const loadClip = vi.spyOn(launches[0]?.enemy as TrainingDummy, 'loadClip');
-  const click = (row: string): void => { page.root.querySelector<HTMLButtonElement>(`[data-row=${row}]`)?.click(); };
-  click('clipRecord');
-  press(page.root);
-  vi.advanceTimersByTime(100);
-  click('clipStop');
-  return loadClip.mock.lastCall?.[0] ?? [];
+  const t = await openArenaTraining();
+  open.push(t);
+  t.click('clipRecord');
+  press(t.page.root);
+  t.play(5);
+  const clip = t.stopClip();
+  expect(clip).toHaveLength(5);
+  return clip;
 }
 
 const tab = (target: Element, init: KeyboardEventInit = {}): void => {
@@ -39,7 +39,6 @@ const tab = (target: Element, init: KeyboardEventInit = {}): void => {
 describe('training dummy clip and the Tab run key', () => {
   it('records Run for the Tab press that runs in the fight', async () => {
     const clip = await recordClip(() => { tab(document.body); });
-    expect(clip.length).toBeGreaterThan(0);
     expect(clip.every((c) => (c & Cmd.run) !== 0)).toBe(true);
   });
 
@@ -55,7 +54,8 @@ describe('training dummy clip and the Tab run key', () => {
       tab(document.body);
       document.body.dispatchEvent(new KeyboardEvent('keyup', { code: 'Tab', key: 'Tab', bubbles: true }));
     });
-    expect(clip.some((c) => (c & Cmd.run) !== 0)).toBe(false);
+    // A tap shorter than a tick still reaches the fight on one tick, so the clip has it on that one only.
+    expect(clip.map((c) => (c & Cmd.run) !== 0)).toEqual([true, false, false, false, false]);
   });
 });
 

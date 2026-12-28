@@ -1,4 +1,4 @@
-import { ALL_ABILITIES, Cmd, getCharacter, NO_COMMAND, type Agent, type CharacterId, type Command } from '../../core';
+import { ALL_ABILITIES, Cmd, getCharacter, type Agent, type CharacterId, type Command } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -20,6 +20,8 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   /** Read every tick: true keeps team 0's hyper meter full (the panel's Infinite meter). */
   readonly infiniteMeter?: () => boolean;
   readonly onScene?: NonNullable<ArenaLaunch['arcadeView']>;
+  /** Called on every tick of the live fight with the player's and the dummy's commands. */
+  readonly onCommands?: ArenaLaunch['onCommands'];
   /** Sets the sim flag xTrainingHitStun: a plain hit always stuns the dummy (combo drills). Default off. */
   readonly forceHitStun?: boolean;
 }
@@ -51,7 +53,7 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
   };
   const tickCheats = o.infiniteMeter ? () => ({ godMode: false, instantSwap: false, arcadeMeter: o.infiniteMeter?.() === true }) : undefined;
   const setup = o.forceHitStun === true ? { ...base.setup, flags: { ...base.setup.flags, xTrainingHitStun: true } } : base.setup;
-  return { ...base, setup, arcadeView, enemy: dummy, ...(tickCheats ? { tickCheats } : {}) };
+  return { ...base, setup, arcadeView, enemy: dummy, ...(tickCheats ? { tickCheats } : {}), ...(o.onCommands ? { onCommands: o.onCommands } : {}) };
 }
 
 export interface TrainingSession {
@@ -67,8 +69,6 @@ export interface TrainingSession {
   setInfiniteMeter(on: boolean): void;
   /** A drill's forced hit-stun (sim flag xTrainingHitStun): a flag is fixed at match start, so a change restarts the match; no change does nothing. */
   setForceHitStun(on: boolean): void;
-  /** The dummy's commands since the last call, for the input display (`TrainingDummy.takeInput`). */
-  dummyInput(): Command;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -79,6 +79,7 @@ export function trainingSession(
   seed: number,
   pick: ArcadePick = DEFAULT_PICK,
   onScene?: TrainingLaunchOptions['onScene'],
+  onCommands?: TrainingLaunchOptions['onCommands'],
 ): TrainingSession {
   let dummy: TrainingDummy | undefined;
   let mode = DEFAULT_DUMMY_MODE;
@@ -87,7 +88,7 @@ export function trainingSession(
   let infinite = false;
   let hitStun = false;
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, infiniteMeter: () => infinite, ...(hitStun ? { forceHitStun: true } : {}), ...(onScene ? { onScene } : {}), ...(onCommands ? { onCommands } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,
@@ -111,7 +112,6 @@ export function trainingSession(
       ghost = make;
       launch();
     },
-    dummyInput: () => dummy?.takeInput() ?? NO_COMMAND,
     reset: launch,
   };
 }

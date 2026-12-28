@@ -73,6 +73,8 @@ export interface ArenaLaunch {
   readonly onConcede?: () => void;
   /** Records the final command pair of every tick (only present when recording is enabled). */
   readonly recorder?: PlaytestRecorder;
+  /** Local fights: the command pair the sim gets, once per tick it plays (Training's dummy clip and input history). */
+  readonly onCommands?: (cmds: readonly [number, number]) => void;
   readonly playback?: ArenaPlayback;
   /** Online match (docs/NETCODE.md): the keyboard drives `side`, a LockstepSession over `input` steps the shared sim. */
   readonly net?: {
