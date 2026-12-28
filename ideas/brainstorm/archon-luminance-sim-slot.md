@@ -5,7 +5,104 @@ sim: yes | size: medium | blocked-by: none
 priority: medium
 ---
 
-# Luminance as a sim slot (Arcade)
+# In fights the hour of day now changes damage: the favoured element hits 10% harder and the opposed one 5% softer
+
+## Files
+
+- `docs/ARCHITECTURE.md`
+- `docs/BALANCE.md`
+- `docs/DETERMINISM.md`
+- `docs/FUN-DESIGN.md`
+- `docs/REPO-MAP.md`
+- `docs/design/dark-flags.md`
+- `docs/qa/light-cycle-night-chip-1227.png`
+- `ideas/brainstorm/archon-light-dark-cycle.md`
+- `ideas/brainstorm/archon-luminance-sim-slot.md`
+- `src/core/agents/scripted-ai/arcade-moth.test.ts`
+- `src/core/agents/scripted-ai/arcade-tags.test.ts`
+- `src/core/agents/scripted-ai/arcade-wall.test.ts`
+- `src/core/data/arcade-luminance.ts`
+- `src/core/sim/events.ts`
+- `src/core/sim/systems/arcade/cc-iced.test.ts`
+- `src/core/sim/systems/arcade/cc.test.ts`
+- `src/core/sim/systems/arcade/charge.test.ts`
+- `src/core/sim/systems/arcade/combo.test.ts`
+- `src/core/sim/systems/arcade/hit.test.ts`
+- `src/core/sim/systems/arcade/hit.ts`
+- `src/core/sim/systems/arcade/light-cycle.test.ts`
+- `src/core/sim/systems/arcade/light-cycle.ts`
+- `src/core/sim/systems/arcade/luminance-step.test.ts`
+- `src/core/sim/systems/arcade/luminance-terrain-cap.test.ts`
+- `src/core/sim/systems/arcade/luminance.ts`
+- `src/core/sim/systems/arcade/meter.test.ts`
+- `src/core/sim/systems/arcade/run-boost.test.ts`
+- `src/core/sim/systems/arcade/super-timing.test.ts`
+- `src/core/sim/systems/arcade/super.test.ts`
+- `src/core/sim/systems/arcade/supers.test.ts`
+- `src/core/sim/systems/arcade/trap-chime.test.ts`
+- `src/core/sim/systems/arcade/weather-rules.test.ts`
+- `src/core/version.ts`
+- `src/game/a11y/announcer-words.test.ts`
+- `src/game/a11y/announcer.ts`
+- `src/game/app/tour-hour-card.dom.test.ts`
+- `src/game/app/tour-hour.test.ts`
+- `src/game/app/training-truth.dom.test.ts`
+- `src/game/audio/arcade-cues.test.ts`
+- `src/game/audio/arcade-cues.ts`
+- `src/game/audio/moved-stingers.test.ts`
+- `src/game/fx/ambient-weather-view-state.test.ts`
+- `src/game/fx/sky-badge-place.test.ts`
+- `src/game/hud/luminance-chip-view.test.ts`
+- `src/game/hud/luminance-chip-view.ts`
+- `src/game/hud/luminance-chip.test.ts`
+- `src/game/hud/luminance-chip.ts`
+- `src/game/scenes/arena-lazy-views.ts`
+- `src/ui/screens/guide-data.ts`
+- `src/ui/screens/help-arena-hazards.dom.test.ts`
+- `src/ui/screens/hero-facts.dom.test.ts`
+- `src/ui/screens/hero-facts.ts`
+- `tests/e2e/light-cycle.spec.ts`
+- `tests/fixtures/balance/arcade-2v2-baseline.json`
+- `tests/fixtures/balance/arcade-baseline.json`
+- `tests/fixtures/replays/arcade-1v1.replay.json`
+- `tests/fixtures/replays/arcade-assist.replay.json`
+- `tests/fixtures/replays/arcade-cc.replay.json`
+- `tests/fixtures/replays/arcade-elemental.replay.json`
+- `tests/fixtures/replays/arcade-magic.replay.json`
+- `tests/fixtures/replays/arcade-moves.replay.json`
+- `tests/fixtures/replays/arcade-ot.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b1.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b2.replay.json`
+- `tests/fixtures/replays/arcade-roster24-b3.replay.json`
+- `tests/fixtures/replays/arcade-run.replay.json`
+- `tests/fixtures/replays/arcade-tag.replay.json`
+- `tests/fixtures/replays/arcade-tag3.replay.json`
+- `tests/fixtures/replays/arcade-traps.replay.json`
+- `tests/fixtures/replays/arcade-weather.replay.json`
+- `tests/fixtures/replays/random-2v2-ch3.replay.json`
+- `tests/fixtures/replays/random-vs-random.replay.json`
+- `tests/repo/dark-flags-ledger.test.ts`
+- `tests/repo/fun-metrics.test.ts`
+- `tests/repo/help-arena-hazards.test.ts`
+- `tests/repo/luminance-dark.test.ts`
+- `tests/repo/run-match-sim.test.ts`
+- `tests/repo/tools-sim-ability-usage-audit-1218x.test.ts`
+- `tests/repo/tools-sim-fun-report-audit-1218x.test.ts`
+- `tests/repo/tools-sim-timing-probe-audit-1218x.test.ts`
+
+## Outcome
+
+Live at SIM_VERSION 186 (`LUMINANCE_SIM_ON` true). Eight phases of 750 game ticks, start phase from the match seed, favoured element 1100 pm and opposed element 950 pm, no state slot. The fight shows a chip with the hour and the favoured element, a quiet chime and a screen-reader line mark a change, and the Guide and hero panels give the numbers. The older unused +10% swing is removed.
+
+Balance GO measurement (64 seeds per arm, before the SIM 185 base): largest 2v2 moves quarrak -2.4 and cyclonius +2.3 points; largest 1v1 move abyssor -1.6; timeouts 0 and stalemates 6 on both sides.
+
+Re-recorded baselines against SIM 185: 1v1 (64 seeds) 42.4 to 58.8 %, largest move glimmaw +1.9 points; 2v2 (8 seeds) 39.1 to 60.9 %, largest moves kindrel +9.8, nykra -6.6, vortigal -5.5 points (184 matches per hero, noisy).
+
+Picture (PC, 1280x720): docs/qa/light-cycle-night-chip-1227.png. 1v1 by day, 1v1 by night and 2v2 were looked at.
+
+Unproven: the chime by ear, phones, the Hard and full-roster baselines (not re-measured), and the chip over the combo counter on screen (unit test only).
+
+## History
 
 Split from archon-bits. Only if the view-only version reads well: a deterministic tick-driven cycle (integer phase, no trig,
 LUT), a small per-element damage pm (cap shared with 2.14/2.15 `capDamage`), an event for the phase change, SIM_VERSION bump,
