@@ -171,7 +171,8 @@ The Key Bindings screen lists every action with a key and an alternate key. Choo
 cancels, Backspace clears an alternate, reserved keys (Escape, Tab, modifiers, Caps Lock, Context Menu, F1 to F12, which belong to the browser, and F, which toggles fullscreen; `RESERVED_CODES`) are refused, and a key already used by
 another action is reported with a **Move** button instead of being taken silently. Keys are bound by position
 (`KeyboardEvent.code`) and named by what the player's layout prints on them (`key-layout.ts`; a layout the browser
-cannot report is learnt from key presses). **Reset to defaults** restores
+cannot report is learnt from key presses, and until then a letter seen on another letter key is assumed to have swapped
+with it). The fixed keys (Player 2's, the hero picker's, the Board's, Ctrl-M) are named the same way. **Reset to defaults** restores
 everything. Bindings live in the save as `keyBindings` (all actions, written only when they differ from the defaults) and
 are sanitised on read (`parseBindings`). Pure model: `src/game/platform/input/bindings.ts`; `KeyboardAgent` reads it when
 a battle starts.

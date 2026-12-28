@@ -32,13 +32,18 @@ function p1Keys(b: Bindings): readonly (readonly [string, string])[] {
     ['Charge', first('charge')], ['Trap', first('trap')], ['Element', first('elemental')], ['Tag', first('slot3')], ['Tag 2', first('slot4')],
   ];
 }
-const P2_KEYS: readonly (readonly [string, string])[] = [
-  ['Move', 'I J K L'], ['Attack', 'U'], ['2nd attack', 'O'], ['Dash', 'Y'], ['Guard', 'N'], ['Super', 'B'], ['Weather', 'T'],
-  ['Charge', 'G'], ['Trap', 'M'], ['Element', ';'], ['Tag', '.'], ['Tag 2', ','],
-];
+/** The names of fixed physical keys, as the player's keyboard layout prints them. */
+const named = (...codes: readonly string[]): string => codes.map(codeLabel).join(' ');
+function p2Keys(): readonly (readonly [string, string])[] {
+  return [
+    ['Move', named('KeyI', 'KeyJ', 'KeyK', 'KeyL')], ['Attack', named('KeyU')], ['2nd attack', named('KeyO')], ['Dash', named('KeyY')],
+    ['Guard', named('KeyN')], ['Super', named('KeyB')], ['Weather', named('KeyT')], ['Charge', named('KeyG')], ['Trap', named('KeyM')],
+    ['Element', named('Semicolon')], ['Tag', named('Period')], ['Tag 2', named('Comma')],
+  ];
+}
 /** The picker's own keys (not the battle keys): move the cursor, pick, undo the last pick, swap it with the hero before. */
-const P1_PICK = 'On this screen: W A S D move the cursor, Space picks, Q cancels, E picks a random hero.';
-const P2_PICK = 'On this screen: I J K L move the cursor, U picks, O cancels, P picks a random hero.';
+const p1Pick = (): string => `On this screen: ${named('KeyW', 'KeyA', 'KeyS', 'KeyD')} move the cursor, Space picks, ${named('KeyQ')} cancels, ${named('KeyE')} picks a random hero.`;
+const p2Pick = (): string => `On this screen: ${named('KeyI', 'KeyJ', 'KeyK', 'KeyL')} move the cursor, ${named('KeyU')} picks, ${named('KeyO')} cancels, ${named('KeyP')} picks a random hero.`;
 
 export interface PickValues {
   readonly player: string;
@@ -198,8 +203,8 @@ function keysFold(p1: Bindings, lost: readonly string[]): HTMLDetailsElement {
   hint.id = 'arcadeLocalHelp';
   const keys = el('div', 'vsKeys');
   keys.append(
-    keyList('Player 1 keys', 'vsP1', P1_PICK, p1Keys(p1)),
-    keyList('Player 2 keys', 'vsP2', P2_PICK, P2_KEYS),
+    keyList('Player 1 keys', 'vsP1', p1Pick(), p1Keys(p1)),
+    keyList('Player 2 keys', 'vsP2', p2Pick(), p2Keys()),
     el('p', 'vsPads', 'Gamepads work too: the first one connected is Player 1, the second Player 2. A picks, B cancels, Y picks a random hero, Start fights. LB and RB reach the other choices.'),
   );
   // The summary says so too: the sheet is folded, and a silently dead key looks like a fault.

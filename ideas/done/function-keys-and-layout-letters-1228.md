@@ -16,8 +16,19 @@ class: bug
 
 ## Files
 
-- `src/game/platform/input/bindings.ts` (reserved keys and key labels)
+- `src/game/platform/input/bindings.ts` (reserved keys, key labels and the name of the spare Cleanse key)
+- `src/game/platform/input/key-layout.ts` (learns and guesses what each key prints)
 - `src/game/app/main.ts` (starts learning the layout at boot)
+- `src/ui/screens/help-controls.ts` (Player 2 keys and shortcuts)
+- `src/ui/screens/key-bindings.ts` (fixed keys and the preset note)
+- `src/ui/screens/settings-sections.ts` (mute shortcut)
+- `src/ui/screens/arcade-versus.ts` (Player 2 keys and picker keys)
+- `src/ui/screens/help-board.ts` (cursor keys)
+- `src/ui/screens/hero-info.ts` (Player 2 keys)
+- `docs/ACCESSIBILITY.md` (describes reserved and named keys)
+- `src/game/app/key-change.dom.test.ts` (the test)
+- `src/game/app/help-controls-truth.test.ts` (comment)
+- `src/ui/screens/key-bindings.dom.test.ts` (new row name)
 - `tests/repo/storage-keys-unique.test.ts` (checks the new storage key)
 
 ## Outcome
@@ -25,7 +36,12 @@ class: bug
 Done. F1 to F12 joined `RESERVED_CODES` (a saved one is dropped on load; F13 and up stay bindable). The new
 `src/game/platform/input/key-layout.ts` learns what each letter and punctuation key prints, from the Chromium layout map
 and from unmodified key presses, keeps it under `tte.keyLayout`, and `codeLabel` reads it. Test:
-`src/game/app/key-change.dom.test.ts` (4 of its 6 cases failed before the fix).
+`src/game/app/key-change.dom.test.ts` (4 of its first 6 cases failed before the fix).
 
-Not covered: Firefox and Safari show the US name until that key has been pressed once; the fight action bar picks up a
-newly learnt name at the next fight; the fixed Player 2 lists, the hero picker text and Ctrl-M still name US positions.
+Follow-up in the same branch (4 more cases, all failing first): the "Tag 3" row is now "Cleanse (extra key)", which is
+what it does in every menu fight (same stored id); Player 2's keys, the hero picker, Board help and Ctrl-M are named by
+the player's layout; a half-learnt layout guesses the swapped letter; Caps Lock presses no longer teach punctuation.
+
+Not covered: Firefox and Safari show a US name until the key, or its swapped partner, has been pressed; AZERTY's M key can
+share a name with the key that prints M until it is pressed; the fight action bar picks up a newly learnt name at the next
+fight; the fighting-game layout button and its status line still name US positions.

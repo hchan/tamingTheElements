@@ -39,7 +39,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Tag 1 and Tag 2 close the number row (9, 0); hero slots are 1, 2 and 3 (the signature trap), then Weather, Super, Guard, Dash, Charge.
   slot3: ['Digit9'],
   slot4: ['Digit0'],
-  // Tag 3 is the fourth hero, which only a Classic party has: no number key left, so Backslash.
+  // slot5 swaps in a fourth hero, which only a Classic party has; every menu fight reads it as Cleanse (same command bit).
   slot5: ['Backslash'],
   capture: ['KeyC'],
   // Arcade only (key-map drops it in Classic). Plain X: Shift-X stays the tester cheat.
@@ -77,7 +77,7 @@ export const ACTION_LABELS: Readonly<Record<GameAction, string>> = {
   slot2: 'Secondary Ability',
   slot3: 'Tag 1',
   slot4: 'Tag 2',
-  slot5: 'Tag 3',
+  slot5: 'Cleanse (extra key)',
   capture: 'Snag',
   super: 'Super',
   dash: 'Dash',
@@ -226,7 +226,7 @@ export const SF_PRESET_BINDINGS: Bindings = {
   ...DEFAULT_BINDINGS,
   slot1: ['KeyJ', 'Space'],
   slot2: ['KeyK', 'Enter'],
-  // Tag on the row under the attacks (N M ,), Trap beside Super, Element and Cleanse on the right hand too; the number row stays as the alternate.
+  // Tag on the row under the attacks (N M; the comma beside them is slot5, the spare Cleanse), Trap beside Super, Element and Cleanse on the right hand too; the number row stays as the alternate.
   slot3: ['KeyN', 'Digit9'],
   slot4: ['KeyM', 'Digit0'],
   slot5: ['Comma', 'Backslash'],

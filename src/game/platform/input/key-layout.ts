@@ -13,7 +13,12 @@ const PRINTABLE = /^[!-~¡-ÿ]$/;
 const printed = new Map<string, string>();
 
 export function layoutLabel(code: string): string | undefined {
-  return printed.get(code);
+  const own = printed.get(code);
+  if (own !== undefined || !code.startsWith('Key')) return own;
+  // A letter seen on another letter key has most likely swapped with this one (AZERTY A/Q and Z/W, QWERTZ Y/Z). A guess, never stored.
+  const letter = code.slice(3);
+  for (const [other, label] of printed) if (label === letter && other.startsWith('Key')) return other.slice(3);
+  return undefined;
 }
 
 /** Records that the key `code` types `char`; true when that changed its name. */
@@ -34,6 +39,7 @@ interface Press {
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
   readonly metaKey: boolean;
+  getModifierState?(modifier: string): boolean;
 }
 
 interface Page {
@@ -68,6 +74,8 @@ export function watchKeyLayout(win: Page, store: { getItem(k: string): string | 
     (e) => {
       // With a modifier held the character is not the one printed on the key (Shift, AltGr, Option).
       if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+      // Caps Lock changes what punctuation keys type (AZERTY), so then only a letter key typing a letter counts.
+      if (e.getModifierState?.('CapsLock') === true && !(e.code.startsWith('Key') && /\p{L}/u.test(e.key))) return;
       if (learn(e.code, e.key)) keep();
     },
     true,
