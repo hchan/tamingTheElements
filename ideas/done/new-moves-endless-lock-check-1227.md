@@ -92,4 +92,4 @@ stretch the attacker cannot be hurt. `pnpm exec tsx tools/sim/lock-search.ts 1v1
 
 Done: the search ran and found no endless lock and no endless safety. Pinned by `tests/repo/super-chain-one-lock.test.ts`.
 The one real fault, several Supers taking a whole life in one combo, is held there as `it.fails` and is fixed under
-[super-chain-damage-cap-1227](../brainstorm/super-chain-damage-cap-1227.md).
+[super-chain-damage-cap-1227](super-chain-damage-cap-1227.md).

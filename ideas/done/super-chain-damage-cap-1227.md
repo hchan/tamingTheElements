@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 class: bug
@@ -109,7 +109,7 @@ hero from 41 to 57 %, no timeouts. 3v3 takes the same limit and is not measured 
   Only slots with `alive` count now; `super-combo-cap.test.ts` tests it from both sides.
 - Left as is: when a combo restarts in the middle of one Super, a plain hit mixed in can still count as that Super's own.
 
-- Only the 2v2 baseline is recorded again: 1v1 fights do not change.
+- Only the 2v2 baseline is recorded again: 1v1 fights do not change. Recorded on the PC (8 seeds, 2208 matches): every hero 39 to 58 %.
 
 ## Outcome
 
@@ -124,7 +124,8 @@ hero from 41 to 57 %, no timeouts. 3v3 takes the same limit and is not measured 
 - `docs/FUN-DESIGN.md`
 - `docs/design/archon-magic.md`
 - `docs/design/dark-flags.md`
-- `ideas/brainstorm/super-chain-damage-cap-1227.md`
+- `ideas/done/new-moves-endless-lock-check-1227.md`
+- `ideas/done/super-chain-damage-cap-1227.md`
 - `src/core/agents/scripted-ai/arcade-tags.test.ts`
 - `src/core/data/arcade.ts`
 - `src/core/flags.test.ts`
