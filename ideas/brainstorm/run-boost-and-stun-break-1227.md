@@ -90,8 +90,23 @@ fall back to a longer cooldown after a break before dropping it.
 - `docs/ARCHITECTURE.md`
 - `docs/DETERMINISM.md`
 - `docs/ACCESSIBILITY.md`
+- `docs/adr/0013-trunk-based-wps-and-flags.md`
+- `tests/repo/docs-claims-adr-0013-1218bq.test.ts`
+- `tests/repo/fun-metrics.test.ts`
+- `src/core/flags.test.ts`
+- `src/core/sim/clock.test.ts`
+- `src/core/sim/match.test.ts`
+- `src/core/sim/systems/arcade/run.test.ts`
+- `src/core/tester/tester.test.ts`
+- `src/core/agents/scripted-ai/arcade-footsies-match.test.ts`
+- `src/core/agents/scripted-ai/arcade-moth.test.ts`
+- `src/core/agents/scripted-ai/arcade-observation.test.ts`
+- `src/core/agents/scripted-ai/arcade-tags.test.ts`
+- `src/core/agents/scripted-ai/arcade-trap-flag-matrix-match.test.ts`
+- `src/game/scenes/every-move-draws.dom.test.ts`
+- `src/game/scenes/run-refusal.dom.test.ts`
 
-## Rules as built (both off)
+## Rules as built (both on by default)
 
 - Flags: `experimentalRunBoost` (A) and `experimentalRunStunBreak` (B), renamed from two flags nothing read.
 - Only a press made after the hit breaks (one made during the hit-stop counts). A press before the hit does not.
@@ -102,19 +117,21 @@ fall back to a longer cooldown after a break before dropping it.
 - A hero hit while running has spent that run, so cannot break until the cooldown ends.
 - A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
 - Echo, Treenoc and Wispera primaries root, and a root refuses the break.
+- A knockout ends the hero's run (`death.ts`, one `runEnded` with reason interrupted), with the switches on or off.
 - The view's `runBreakReady(id)` is the sim's own test (`runBreakReady` in `arcade/run.ts`, which `startRun` also
   uses): the Run tile says "Run: break free" and the fight line "Run breaks free" when a press would break the stun.
 
 ## Progress
 
 - DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
-- OPEN slice: measure off / A / A+B in 1v1 and 2v2 (`TTE_SIM_FLAGS`), then switch on with SIM_VERSION, goldens,
-  baselines, help text and the training frame data
+- OPEN slice: the coordinator's balance measurement, then SIM_VERSION, goldens and baselines (checklist below)
+- DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
+  docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
   chevrons with reduced motion), a shard burst and BREAK FREE at a stun break, the "Run: break free" words, and the
   Training frame data's run length
 - DONE slice: both flags checked on headless before measuring, with the switch-on checklist (below)
-- DONE slice: the view read-out `runBreakReady`, one predicate shared with `startRun`; behaviour unchanged, flags still off
+- DONE slice: the view read-out `runBreakReady`, one predicate shared with `startRun`; behaviour unchanged
 
 ## Checks with both flags on (2026-12-28, headless, on top of the stronger computer opponent, SIM_VERSION 189)
 
@@ -136,44 +153,33 @@ Behaviour to watch when measuring (by design, not bugs): a held Super press can 
 guard-break stuns can be broken; after a break the usual stun-immune window still runs, so the next hit does not stun;
 the computer breaks on the first tick it may, with no reaction delay.
 
-Older bug, present with the flags off too (not fixed here): a hero knocked out with no partner to swap in keeps its
-`runUntil`, `view.arcade().running(id)` stays true and no `runEnded` is sent until the next round (`death.ts` benches
-it, `runTick` only runs for the controlled hero, `endRun` is only called by `tagEntrance`). With part A on, the speed
-streak or the chevrons would stay on the knocked-out body (from reading the code, not seen in a browser). Fix at the
-switch-on: `endRun(s, sink, id, RunEnd.interrupted)` in `deathSystem` (changes event streams, so it moves with the
-re-record).
+The older knockout bug (a hero knocked out with no partner stayed "running") is fixed: `deathSystem` calls `endRun`,
+tested in `run.test.ts`. It also changes event streams with the switches off, so it moves with the re-record.
 
 ## Switch-on checklist
 
-1. `src/core/flags.ts`: set `experimentalRunBoost` and `experimentalRunStunBreak` to true in `DEFAULT_SIM_FLAGS`.
-2. `src/core/version.ts`: bump SIM_VERSION with the reason; add the note to `docs/DETERMINISM.md`.
-3. `src/core/sim/systems/death.ts`: end the knocked-out hero's run (above), with a test.
-4. `src/core/data/text-ids.ts` lines 146-147 (and `text-ids.test.ts`): the Run tooltips still say "for 5 s" and "7 s
-   after the run ends"; change to 3 s and 5 s. `action-bar-tips.ts` shows them.
-5. Re-record: every golden (`pnpm golden:record`; the flag bits are hashed, so Classic goldens move too) and the
-   balance baselines (`pnpm balance:record`, 1v1 and team sizes).
-6. Docs: `docs/FUN-DESIGN.md` 2.29, `docs/ARCHITECTURE.md` (250 and 350 ticks), `docs/ACCESSIBILITY.md` Run line.
-7. Follows the flags without edits: Help and Guide words, Training frame data, action bar ("Run: break free"), the
-   BREAK FREE call-out, speed streak and chevrons. Check them with real-game screenshots.
-8. Who gets Run: Versus, World Tour, Daily, Survival, Online, Training, Tutorial, the demo match and a board fight
-   played in the Arena (all go through `arcadeSetup` or spread `DEFAULT_SIM_FLAGS` with Arcade rules). Not: an
-   auto-resolved board fight (`boardFightSetup`) and the Classic chapters (Classic rules have no Run). Online peers
-   must share the SIM_VERSION.
-9. Help line too long: "Run. " plus `RUN_BOOST_TEXT` in `src/ui/screens/help-guide.ts` is 102 characters, limit 100
-   (`help.dom.test.ts`). Use 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. A direction stops it.'
-10. Tests that fail with both defaults on (measured 2026-12-28: core and dom projects, then the repo and sim tests that
-    use the default flags; the flags were restored after). Not run: the rest of `tests/repo`, `tests/lint`, e2e, browser.
-    - Default-off or wire-bit claims: `flags.test.ts`, `match.test.ts`, `tester.test.ts`, `clock.test.ts`,
-      `run-boost.test.ts`, `run-cue.test.ts`, `tests/repo/docs-claims-adr-0013-1218bq.test.ts` (ADR-0013 says every
-      typed flag defaults off).
-    - Old Run numbers or rules: `run.test.ts`, `run-boost.test.ts`, `arcade-observation.test.ts` (new `runBreak`
-      field), `run-refusal.dom.test.ts` (a stunned press now breaks; a second press in the first 15 ticks no longer stops).
-    - Goldens (re-record): `replay.test.ts`, `tests/repo/arcade-magic-golden.test.ts`,
-      `arcade-assist-ai-dark.test.ts`, `arcade-moves-coverage.test.ts`.
-    - Fights that play out differently (re-pin): `arcade-footsies-match.test.ts`, `arcade-moth.test.ts`,
-      `arcade-tags.test.ts` (9 to 10 tags), `arcade-trap-flag-matrix-match.test.ts` (flutter plants 33 to 1, its other
-      checks pass), `every-move-draws.dom.test.ts` (no `hazardHit` any more, no faults),
-      `tests/repo/fun-metrics.test.ts`.
-    - `result-damage-real-fight.dom.test.ts`, the overkill case: trap drips send no damage event and are now 4.2 % of
-      one side's loss (limit 3 %; same total as with the flags off). Pick another seed or widen the share.
+Done on this branch (items 1, 3, 4, 6, 9, 10): defaults on, the knockout fix, tooltips, docs, the Help line, tests.
 
+Left:
+
+- `src/core/version.ts`: bump SIM_VERSION with the reason (flags on, knockout ends a run); add the note to
+  `docs/DETERMINISM.md`.
+- Re-record every golden (`pnpm golden:record`; the flag bits are hashed, so Classic goldens move too) and the balance
+  baselines (`pnpm balance:record`, 1v1 and team sizes); then the `docs/BALANCE.md` numbers.
+- Check with real-game screenshots what follows the flags without edits: Help and Guide words, Training frame data,
+  action bar ("Run: break free"), the BREAK FREE call-out, speed streak and chevrons.
+- Who gets Run: Versus, World Tour, Daily, Survival, Online, Training, Tutorial, the demo match and a board fight played
+  in the Arena. Not: an auto-resolved board fight (`boardFightSetup`) and the Classic chapters. Online peers must share
+  the SIM_VERSION.
+
+## Tests still red after the preparation (2026-12-28)
+
+- Goldens (re-record): `src/core/replay/replay.test.ts`, `tests/repo/arcade-magic-golden.test.ts`,
+  `tests/repo/arcade-assist-ai-dark.test.ts`, `tests/repo/arcade-moves-coverage.test.ts`.
+- `src/game/fx/run-cue.test.ts`, "draws nothing at all with both flags off" (file held by another builder): call
+  `brawl({ experimentalRunStunBreak: false, experimentalRunBoost: false })` instead of `brawl({})`.
+- `src/ui/screens/help-run-lessons.test.ts`, 3 cases (file held by another builder): it pins the old boosted Run line,
+  which is 102 characters with "Run. " against the limit of 100. Set `RUN_BOOSTED` to the new line: 'Ranged heroes Run
+  Away, melee heroes Run Towards, faster than walking. A direction stops it.'
+- `src/game/app/result-damage-real-fight.dom.test.ts`, the overkill case: red with the switches on or off (trap drips
+  send no damage event), inherited from the computer opponent base.

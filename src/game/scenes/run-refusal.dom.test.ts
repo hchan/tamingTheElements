@@ -3,7 +3,6 @@ import {
   ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, CHARACTERS, createMatch, createRenderView, DEFAULT_SIM_FLAGS, RoundPhase, ROUND_TIMER_TICKS, step,
   type CharacterId, type MatchSetup, type ObservationView, type SimWorld,
 } from '@core/index';
-import { RUN_BREAK_HOLD_TICKS } from '../../core/data/arcade';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const show = vi.fn<(line: string) => void>();
@@ -125,7 +124,7 @@ describe('a refused Run press says why, once', () => {
       expect(g.ranWithin(3)).toBe(true);
       g.press(input); // in the run's first ticks: ignored, and not a refusal either
       expect(g.running()).toBe(true);
-      g.run(RUN_BREAK_HOLD_TICKS);
+      g.run(15); // past the run's first 15 ticks (RUN_BREAK_HOLD_TICKS, which core's index does not export)
       g.press(input);
       g.run(3);
       expect(g.running()).toBe(false);
