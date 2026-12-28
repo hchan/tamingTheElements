@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
 /**
  * Two friends on one computer: the second one joins with Start on a gamepad Player 1 is not using, picks a hero with that pad,
- * and keeps it in the fight that follows. The join screen and the fight's input are the real ones; only the views are faked.
+ * and keeps it in the fight that follows. Start on the only pad of a player with no keyboard sign is that player's pause.
+ * The join screen and the fight's input are the real ones; only the views are faked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Cmd, type ObservationView, type RenderView, type SimWorld } from '@core/index';
 import { resetPadUsed, notePadUsed } from '../platform/input/pad-used';
 import { setBindings, DEFAULT_BINDINGS } from '../platform/input/bindings';
-import { createPadNav } from '@ui/pad-nav';
+import { createPadNav, installPadNav } from '@ui/pad-nav';
 import { create as createPickerInput } from '@ui/screens/pick-input';
 import { setPadOverrides } from '../platform/input/pad-bindings';
 import { DEFAULT_PICK } from './arcade-pick';
@@ -49,6 +50,13 @@ const tap = (n: number, button: number): void => {
   hold(n, button, false);
   frame();
 };
+
+/** A key pressed in the menus, heard the way the app hears it. */
+function menuKey(key = 'Tab', target: HTMLElement = document.body): void {
+  const off = installPadNav(document);
+  target.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
+  off();
+}
 
 const heroes = [DEFAULT_PICK.player, DEFAULT_PICK.enemy] as const;
 const cleanups: (() => void)[] = [];
@@ -95,6 +103,7 @@ afterEach(() => {
 
 describe('the prompt names the gamepad when one can join', () => {
   it('keyboard Player 1: any pad', () => {
+    menuKey();
     const s = join();
     expect(s.root().textContent).toBe('Press to join in (J)');
     pads = [fakePad(0)];
@@ -119,6 +128,7 @@ describe('the prompt names the gamepad when one can join', () => {
 
 describe('joining by gamepad', () => {
   it('Start on the only pad of a keyboard Player 1 opens the picker without pausing, and the pad stays Player 2\'s', () => {
+    menuKey();
     pads = [fakePad(0)];
     const s = join();
     const one = fight(false);
@@ -201,6 +211,7 @@ describe('joining by gamepad', () => {
   });
 
   it('a Start already held when the offer opens is not a press', () => {
+    menuKey();
     pads = [fakePad(0)];
     hold(0, START, true);
     const s = join();
@@ -210,6 +221,7 @@ describe('joining by gamepad', () => {
   });
 
   it('menu pad navigation really drives the picker from the only pad, and is off again once it closes', () => {
+    menuKey();
     pads = [fakePad(0)];
     const s = join();
     const nav = createPadNav(document);
@@ -238,6 +250,7 @@ describe('joining by gamepad', () => {
   });
 
   it('a new hero pick forgets the joined pad', () => {
+    menuKey();
     pads = [fakePad(0)];
     const s = join();
     tap(0, START);
@@ -260,5 +273,88 @@ describe('joining by gamepad', () => {
     hold(0, A, true);
     expect(sees(duel.keyboard) & Cmd.primary).toBe(Cmd.primary);
     expect(sees(duel.second) & Cmd.primary).toBe(0);
+  });
+});
+
+describe('a player who has used only the mouse', () => {
+  it('pauses with Start on the only pad, and is not told the pad can join', () => {
+    const s = join();
+    const one = fight(false);
+    pads = [fakePad(0)];
+    one.keyboard.pollPad();
+    hold(0, START, true);
+    frame();
+    one.keyboard.pollPad();
+    frame();
+    expect(one.toggles()).toBe(1);
+    expect(s.root().textContent).toBe('Press to join in (J)');
+  });
+
+  it('Escape and typing in a name field are not playing by keyboard', () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    cleanups.push(() => { field.remove(); });
+    menuKey('Escape');
+    menuKey('a', field);
+    pads = [fakePad(0)];
+    const s = join();
+    frame();
+    expect(s.root().textContent).toBe('Press to join in (J)');
+  });
+});
+
+describe('a keyboard Player 1 who has pressed no key yet in the fight', () => {
+  const sessionByKeys = (): { s: ReturnType<typeof join>; one: ReturnType<typeof fight> } => {
+    menuKey();
+    pads = [fakePad(0)];
+    const s = join();
+    return { s, one: fight(false) };
+  };
+  const press = (one: ReturnType<typeof fight>, button: number): void => {
+    hold(0, button, true);
+    one.keyboard.pollPad();
+    frame();
+    hold(0, button, false);
+    one.keyboard.pollPad();
+    frame();
+  };
+
+  it('keeps the join for a friend whose first presses are not Start', () => {
+    const { s, one } = sessionByKeys();
+    press(one, A);
+    press(one, B);
+    expect(s.root().textContent).toBe('Press to join in (J, or Start on a gamepad)');
+    press(one, START);
+    expect(one.toggles()).toBe(0);
+    expect(s.root().textContent).toContain('Pick your hero');
+  });
+
+  it('switches to the pad by playing with it: it drives the hero at once, and Start pauses', () => {
+    const { s, one } = sessionByKeys();
+    hold(0, A, true);
+    expect(sees(one.keyboard) & Cmd.primary).toBe(Cmd.primary);
+    hold(0, A, false);
+    one.keyboard.pollPad();
+    press(one, B);
+    press(one, A);
+    press(one, START);
+    expect(one.toggles()).toBe(1);
+    expect(s.root().textContent).not.toContain('Pick your hero');
+  });
+
+  it('a pad used in the menus since the last key is Player 1\'s', () => {
+    menuKey();
+    pads = [fakePad(0)];
+    const nav = createPadNav(document);
+    nav(20);
+    hold(0, RIGHT, true);
+    nav(40);
+    hold(0, RIGHT, false);
+    const s = join();
+    const one = fight(false);
+    one.keyboard.pollPad();
+    press(one, START);
+    expect(one.toggles()).toBe(1);
+    expect(s.root().textContent).not.toContain('Pick your hero');
   });
 });
