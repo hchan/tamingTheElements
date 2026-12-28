@@ -37,7 +37,8 @@ import { hasTouchScreen, readTouchForm, touchGroup } from './settings-touch';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { describeError } from '../../game/platform/storage/export-import';
 import { tester } from '../../game/platform/tester/session';
-import { isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
+import { withdraw } from '../../game/platform/storage/notices';
+import { SAVE_UNREADABLE, isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
 import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { loadSave as readSave } from './main-menu';
@@ -309,6 +310,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
         keepHeadingOnly(page, heading);
         // Import, or a new save when this one is damaged, is the way out; the form and Save stay hidden so nothing else overwrites it.
         const replaced = (note: string) => (next: SaveV2): void => {
+          withdraw(SAVE_UNREADABLE);
           if (alive) renderForm(page, heading, next, note);
         };
         page.append(msg, transferControls(store, replaced('Save imported.'), '', false));

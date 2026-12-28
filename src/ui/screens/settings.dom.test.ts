@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { buildExport } from '../../game/platform/storage/export-import';
+import { notify, onNotice, resetNotices } from '../../game/platform/storage/notices';
+import { SAVE_UNREADABLE } from '../../game/platform/storage/save-store';
 import {
   DIFFICULTY,
   DISPLAY_SCALE,
@@ -232,6 +234,20 @@ describe('settingsScreen (DOM)', () => {
     expect(store.saved).toEqual([newEmptyState()]);
     expect(h.root.querySelector('form')).not.toBeNull();
     expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('New save started.');
+  });
+
+  it('a replaced save takes the start-up notice back', async () => {
+    resetNotices();
+    await unreadable('corrupt');
+    notify(SAVE_UNREADABLE);
+    const heard: [string, boolean | undefined][] = [];
+    const off = onNotice((message, withdrawn) => heard.push([message, withdrawn]));
+    startButton()?.click();
+    await flush();
+    document.querySelector<HTMLButtonElement>('#askAction')?.click();
+    await flush();
+    expect(heard).toEqual([[SAVE_UNREADABLE, undefined], [SAVE_UNREADABLE, true]]);
+    off();
   });
 
   it('a new save that cannot be written says so and stays on the error screen', async () => {

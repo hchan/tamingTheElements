@@ -42,6 +42,7 @@ test('an unreadable save is said, can be replaced from Settings, and the new one
   await shot('3-confirm');
   await page.locator('#askAction').click();
   await expect(page.getByText('New save started.')).toBeVisible();
+  await expect(banner).toBeHidden();
   await shot('4-started');
 
   await reload();

@@ -10,6 +10,9 @@ export type StoreError = SaveError | { kind: 'corrupt'; message: string } | { ki
 /** The stored save itself cannot be read. A newer version's save or blocked storage is not damage: replacing it loses a good save. */
 export const isDamaged = (error: StoreError): boolean => error.kind === 'corrupt' || error.kind === 'invalid';
 
+/** Said at start-up, and taken back once the save is replaced. */
+export const SAVE_UNREADABLE = 'Your save could not be read. Open Settings to import a save or start a new one; until then your progress is not kept.';
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: StoreError };
 
 /** The subset of the DOM `Storage` the store needs; `localStorage` satisfies it. */

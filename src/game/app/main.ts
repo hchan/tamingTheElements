@@ -17,7 +17,7 @@ import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { notify } from '../platform/storage/notices';
 import { finishPendingBindings, withKeyRecord } from '../platform/storage/pending-bindings';
-import { isDamaged } from '../platform/storage/save-store';
+import { SAVE_UNREADABLE, isDamaged } from '../platform/storage/save-store';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
 import { installTestHook } from '../platform/test-hook';
@@ -35,9 +35,6 @@ const flags = getUiFlags(window.location.search);
 if (flags.cheats) tester.enable();
 const realStore = createSaveStore(() => Date.now());
 const store = createTesterStore(realStore, tester, () => Date.now());
-
-/** Said once at start-up: the menu looks as usual, but nothing is kept until the save is replaced. */
-const SAVE_UNREADABLE = 'Your save could not be read. Open Settings to import a save or start a new one; until then your progress is not kept.';
 
 async function enterPlay(app: HTMLElement): Promise<void> {
   if (!detectWebgl(flags.forceNoWebgl)) {

@@ -25,6 +25,9 @@ player would notice.
 - `src/game/app/main.ts`
 - `src/game/app/main-stale-mirror.dom.test.ts`
 - `src/game/platform/storage/save-store.ts`
+- `src/game/platform/storage/notices.ts`
+- `src/game/app/notice-banner.ts`
+- `src/game/app/notice-banner.dom.test.ts`
 - `src/game/platform/storage/idb-save-store.ts`
 - `src/game/platform/storage/idb-recovery.test.ts`
 
@@ -43,8 +46,8 @@ Seen in Chromium on the PC (2026-12-28):
 
 Fixed: a notice at start-up points to Settings; Settings says the save is damaged and offers "Start a new save" (asks first; not
 offered for blocked storage or a newer version's save); a record nothing can read is set aside in the database before a save
-replaces it. Tests: `src/game/app/main-stale-mirror.dom.test.ts`, `src/ui/screens/settings.dom.test.ts`,
-`src/game/platform/storage/idb-recovery.test.ts`, and in the browser `tests/e2e/damaged-save.spec.ts` (long gate: edge case).
+replaces it; the start-up notice is taken back once the save is replaced. Tests: `src/game/app/main-stale-mirror.dom.test.ts`, `src/ui/screens/settings.dom.test.ts`,
+`src/game/app/notice-banner.dom.test.ts`, `src/game/platform/storage/idb-recovery.test.ts`, and in the browser `tests/e2e/damaged-save.spec.ts` (long gate: edge case).
 
 Unproven: browsers other than Chromium; a browser without IndexedDB; a damaged old save that exists only in localStorage is not
 set aside before "Start a new save" replaces it.
