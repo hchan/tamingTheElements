@@ -74,6 +74,8 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
     if (over || taken || failed) return;
     // The socket ended (reconnect budget spent): the list would poll a dead link forever.
     if (e.t === 'closed') { fail(); return; }
+    // A new socket holds none of my game. A resumed one does not get here: it has a match, which follows.
+    if (e.t === 'reconnected') { if (!e.resumed) mounted?.relink(); return; }
     if (e.t !== 'match') return;
     taken = true;
     mounted?.stop(); // after a match the lobby leaves nothing open to close
