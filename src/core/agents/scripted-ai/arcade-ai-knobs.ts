@@ -238,3 +238,18 @@ export function aiWantsApocalypse(level: ArcadeAiLevel, left: number | undefined
  * decision, owner may overrule; also needs MINIONS_ENABLED). When on, the AI faces and attacks an armed foe minion in melee reach.
  */
 export const ARCADE_AI_STRIKE_MINION_ON: boolean = true;
+
+/** The five rules of idea computer-uses-every-move-1228, DARK (arcade-sharper.ts, arcade-first-move.ts); the px and tick values are estimates. */
+export const ARCADE_AI_CLINCH_STRIKE_ON: boolean = false;
+export const ARCADE_AI_FIRST_MOVE_ON: boolean = false;
+export const ARCADE_AI_STRIKE_REACH_ON: boolean = false;
+export const ARCADE_AI_SHOT_REACH_ON: boolean = false;
+export const ARCADE_AI_LINE_STEP_ON: boolean = false;
+/** A strike or shot this close to the foe is still pressed: the foe may walk into it. */
+export const ARCADE_AI_STRIKE_SLACK_PX = 40;
+export const ARCADE_AI_SHOT_SLACK_PX = 60;
+/** Centre distance within which a buff or ring of shots, and a slowing shot, is pressed as the first move. */
+export const ARCADE_AI_FIRST_BUFF_PX = 320;
+export const ARCADE_AI_FIRST_SHOT_PX = 600;
+/** Easy presses a first move only this many ticks into every 256. */
+export const ARCADE_AI_FIRST_EASY_TICKS = 96;

@@ -1,11 +1,12 @@
 // One headless match (`runMatch`) of the match runner (split from run-match.ts; pure move).
 import { type Agent, collectCommands } from '../../src/core/agents/agent';
+import { overrideSharperFixes } from '../../src/core/agents/scripted-ai/arcade-sharper';
 import { overrideStandStillFixes } from '../../src/core/agents/scripted-ai/arcade-stand-still';
 import { ASSIST_ENABLED } from '../../src/core/data/arcade-assist';
 import { MAGIC_ENABLED } from '../../src/core/data/arcade-magic';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS, assertNoTesterFlags } from '../../src/core/flags';
-import { standStillOverride } from './ai-knob-override';
+import { sharperOverride, standStillOverride } from './ai-knob-override';
 import { applySimFlagOverride } from './sim-flag-override';
 import { SIM_VERSION } from '../../src/core/index';
 import { type SimEvent, SimEventKind } from '../../src/core/sim/events';
@@ -101,6 +102,7 @@ export function runMatch(o: MatchOptions): MatchResult {
   const teamA = o.aIsTeam0 ? 0 : 1;
   const races = (r: { character: string }[]): string[] => r.map((m) => m.character);
   overrideStandStillFixes(standStillOverride()); // TTE_AI_KNOBS; absent: the shipped values
+  overrideSharperFixes(sharperOverride());
   const agentA = makeTeamAgent(o.agentA, races(rosterA), o.raceB, o.aIsTeam0 ? 0 : rosterB.length, o.aiLevel, o.frozenV1 === 'a');
   const agentB = makeTeamAgent(o.agentB, races(rosterB), o.raceA, o.aIsTeam0 ? rosterA.length : 0, o.aiLevel, o.frozenV1 === 'b');
   const pair: [Agent, Agent] = o.aIsTeam0 ? [agentA, agentB] : [agentB, agentA];

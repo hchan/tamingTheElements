@@ -9,6 +9,7 @@ import { DEFAULT_ARENA } from '../../sim/world';
 import { EntityFlag } from '../../sim/state';
 import { stateRecord, type Agent, type AgentState, type ObservationView } from '../agent';
 import { AgentRng } from '../agent-rng';
+import type { SharperFixes } from './arcade-sharper';
 import type { StandStillFixes } from './arcade-stand-still';
 import { AttackAgent, type AttackAbility, type AttackAgentOptions, type AttackProfile, type Facing } from './attack';
 import { ArcadeTactics } from './arcade';
@@ -39,6 +40,8 @@ export interface ScriptedAIOptions extends AttackAgentOptions {
   readonly personality?: Style;
   /** The rules against standing still (default the dark knobs, arcade-stand-still.ts); tests turn single ones on. */
   readonly fixes?: StandStillFixes;
+  /** The dark rules of arcade-sharper.ts (default the knobs); tests turn single ones on. */
+  readonly sharper?: SharperFixes;
 }
 
 const ABILITY_DEFS: readonly AbilityDef[] = ALL_ABILITIES;
@@ -131,7 +134,7 @@ export class ScriptedAI implements Agent {
     this.id = options.id ?? 'scripted-ai';
     this.activeCount = options.activeCount ?? (() => 0);
     this.attack = new AttackAgent(profile, { ...options, id: this.id });
-    this.arcade = new ArcadeTactics(options.level, options.personality, profile.unfavourable, profile.kit, undefined, undefined, undefined, undefined, undefined, undefined, undefined, options.fixes);
+    this.arcade = new ArcadeTactics(options.level, options.personality, profile.unfavourable, profile.kit, undefined, undefined, undefined, undefined, undefined, undefined, undefined, options.fixes, options.sharper);
   }
 
   get state(): MovementState {
