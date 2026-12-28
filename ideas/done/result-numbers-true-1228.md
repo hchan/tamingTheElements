@@ -24,6 +24,27 @@ would notice.
 - `src/game/scenes/arena-input.ts` (merge resolution)
 
 The merge of `worktree-agent-aa1acc0139db18208` brought that branch's own files; its ideas in `ideas/done` list them.
+- `src/game/app/first-run-hint.ts`
+- `src/game/app/arcade-keys-hint.ts`
+- `src/game/app/join-in-screen.ts`
+- `src/game/app/pause-holds-screen.dom.test.ts`
+- `src/game/app/join-in-pad.dom.test.ts`
+- `src/game/app/solo-second-pad.dom.test.ts`
+- `src/game/app/solo-second-pad-setups.dom.test.ts`
+- `src/ui/menu-keys.test.ts`
+- `src/game/app/arcade-versus-leaks.dom.test.ts`
+- `ideas/done/nothing-left-between-fights-1228.md`
+- `src/ui/keyboard.ts`
+- `src/game/app/held-press.dom.test.ts`
+- `ideas/done/quick-presses-everywhere-1228.md`
+- `src/game/a11y/pause-dialog.dom.test.ts`
+- `src/game/app/online-pad-leave.ts`
+- `src/game/app/pad-live-fight.dom.test.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/scenes/launch.ts`
+- `src/game/app/arcade-versus-whole-match.dom.test.ts`
+- `ideas/done/versus-whole-match-1228.md`
+- `ideas/done/pause-at-any-moment-1228.md`
 
 ## Progress
 
