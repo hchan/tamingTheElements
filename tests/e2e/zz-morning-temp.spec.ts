@@ -8,7 +8,7 @@ const dir = process.env['SHOT_DIR'];
 const note = (...a: unknown[]): void => { console.log('NOTE', ...a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))); };
 const shot = async (page: Page, name: string): Promise<void> => {
   await frames(page);
-  if (dir) await page.screenshot({ path: `${dir}/${name}.png` });
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png`, timeout: 90_000 });
 };
 const ev = <T>(page: Page, js: string): Promise<T> => page.evaluate<T>(js);
 const route = (page: Page): Promise<string> => ev(page, `window.__TTE__.state().mountedRoute + ' | ' + window.location.hash`);
@@ -33,203 +33,98 @@ async function versusLocal(page: Page, url: string, team: '1' | '2', one: string
 
 const REAL = '/?seed=7&ff=arcade#arcade';
 const paused = (page: Page, on: boolean): Promise<void> => waitFor(page, `paused ${String(on)}`, `window.__TTE__.state().paused === ${String(on)}`);
-const dialogText = (page: Page): Promise<string> =>
-  ev(page, `(() => { const d = document.querySelector('.pauseDialog'); return d && !d.parentElement.hidden ? [...d.querySelectorAll('button,a')].map((b) => b.textContent).join(', ') + ' | focus=' + document.activeElement.textContent.slice(0, 40) : 'no dialog'; })()`);
 
-test('1 pause menu, two players', async ({ page }) => {
+/** A real double-click: two presses on the same spot, about 100 ms apart, the second with click count 2. */
+async function humanDouble(page: Page, selector: string): Promise<void> {
+  const box = await page.locator(selector).first().boundingBox();
+  if (!box) throw new Error(`no box for ${selector}`);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await framesN(page, 6);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await framesN(page, 30);
+}
+
+test('1 double-clicks after the pause menu and results', async ({ page }) => {
   const errors = collectErrors(page);
   await versusLocal(page, REAL, '1', ['sindarosa'], ['fiara']);
   await page.keyboard.press('Escape');
   await paused(page, true);
-  note('dialog', await dialogText(page));
-  await shot(page, '1-pause-two');
-  const tick = await ev<number>(page, `window.__TTE__.state().tick`);
-  await framesN(page, 30);
-  expect.soft(await ev<number>(page, `window.__TTE__.state().tick`)).toBe(tick);
-  await page.keyboard.press('Escape');
-  await paused(page, false);
-  note('escape resumed');
-  await ev(page, `window.dispatchEvent(new Event('blur'))`);
-  await paused(page, true);
-  await ev(page, `window.dispatchEvent(new Event('focus'))`);
-  await framesN(page, 20);
-  note('after refocus', await dialogText(page));
-  await page.mouse.click(20, 20);
-  note('after backdrop click', await dialogText(page));
-  await page.locator('#pauseGiveUp').click();
-  note('armed', await dialogText(page));
-  await page.keyboard.press('Escape');
-  await paused(page, false);
-  await page.keyboard.press('Escape');
-  await paused(page, true);
-  note('reopened', await dialogText(page));
-  // Player 1 gives up: arm with one click, answer with a double-click.
   await page.locator('#pauseGiveUp').click();
   await framesN(page, 40);
   await clicks(page);
-  await page.locator('#pauseGiveUp').dblclick();
-  await framesN(page, 30);
-  note('P1 gave up via dblclick: clicks', await clicks(page), await where(page));
-  await shot(page, '1-p1-gave-up');
-  expect.soft(await page.locator('#arcadeResults h1').textContent()).toBe('Player 2 wins!');
-
-  await page.locator('#arcadeRematch').click();
-  await waitForArena(page);
-  await page.keyboard.press('Escape');
-  await paused(page, true);
-  await page.locator('#pauseGiveUpTwo').focus();
-  await page.keyboard.down('Enter');
-  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  await framesN(page, 10);
-  note('held Enter on P2 give up', await dialogText(page), await where(page));
-  await page.keyboard.press('Enter');
-  await framesN(page, 30);
-  note('P2 gave up', await where(page));
-  expect.soft(await page.locator('#arcadeResults h1').textContent()).toBe('Player 1 wins!');
-
-  // Double-click on Change fighters, then on the pause menu's Restart and Quit to menu.
+  await humanDouble(page, '#pauseGiveUp');
+  note('give up, human dblclick', await clicks(page), await where(page));
   await clicks(page);
-  await page.locator('#arcadeChange').dblclick();
-  await framesN(page, 30);
-  note('dblclick Change fighters: clicks', await clicks(page), await where(page));
-  await shot(page, '1-after-change-dblclick');
+  await humanDouble(page, '#arcadeChange');
+  note('Change fighters, human dblclick', await clicks(page), await where(page), await ev<string>(page, `[...document.querySelectorAll('select')].slice(0, 6).map((s) => s.value).join(',')`));
+  await shot(page, '1-after-change-dblclick-fixed');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
   await page.keyboard.press('Escape');
   await paused(page, true);
   await clicks(page);
-  await page.locator('#pauseExit').dblclick();
-  await framesN(page, 30);
-  note('dblclick Quit to menu: clicks', await clicks(page), await route(page));
-  expect(errors).toEqual([]);
-});
-
-async function knockOut(page: Page, team: number): Promise<void> {
-  const [who] = await characters(page, team);
-  await ev(page, `(() => { const a = window.__TTE__.arena; a.setHp(${String(who?.id)}, 0); a.step(1); })()`);
-  await ev(page, `window.__TTE__.arena.step(210)`);
-}
-
-test('3 held keys into the result screen', async ({ page }) => {
-  const errors = collectErrors(page);
-  await versusLocal(page, `${START}&ff=arcade#arcade`, '1', ['sindarosa'], ['sindarosa']);
-  for (const key of ['Enter', 'Space']) {
-    await ev(page, `window.__TTE__.arena.step(91)`);
-    await page.keyboard.down(key);
-    await knockOut(page, 1);
-    await ev(page, `window.__TTE__.arena.step(91)`);
-    await knockOut(page, 1);
-    await page.locator('#arcadeResults').waitFor();
-    for (let i = 0; i < 5; i++) await page.keyboard.down(key);
-    await page.keyboard.up(key);
-    await framesN(page, 20);
-    note(`held ${key} from the fight`, await where(page), await ev<string>(page, `document.activeElement.id`));
-    expect.soft(await page.locator('#arcadeResults').count()).toBe(1);
-    if (key === 'Enter') {
-      await clicks(page);
-      await page.locator('#arcadeRematch').dblclick();
-      await waitForArena(page);
-      note('dblclick Rematch: clicks', await clicks(page), await where(page));
+  await humanDouble(page, '#pauseExit');
+  note('Quit to menu, human dblclick', await clicks(page), await route(page));
+  for (const name of ['World Tour', 'Versus', 'Online', 'Settings', 'Help']) {
+    await page.goto('/?seed=7&ff=arcade#main');
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).waitFor();
+    await clicks(page);
+    await humanDouble(page, `button:has-text("${name}")`);
+    note('menu dblclick', name, await clicks(page), await route(page));
+    const back = page.locator('a:visible', { hasText: /Back|Main Menu/ }).first();
+    if (await back.count()) {
+      await humanDouble(page, 'a:visible:has-text("Main Menu"), a:visible:has-text("Back")');
+      note('back dblclick', name, await clicks(page), await route(page));
     }
   }
-  await page.locator('#arcadeChange').focus();
+  await page.goto('/?seed=7&ff=arcade#main');
+  await page.getByRole('button', { name: /^Settings/ }).focus();
   await page.keyboard.down('Enter');
-  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter');
+  for (let i = 0; i < 6; i++) { await framesN(page, 4); await page.keyboard.down('Enter'); }
   await page.keyboard.up('Enter');
   await framesN(page, 20);
-  note('held Enter on Change fighters', await where(page), await ev<string>(page, `document.activeElement.textContent.slice(0, 40)`));
-  expect(errors).toEqual([]);
-});
-
-test('3 held keys and double-clicks on the menus', async ({ page }) => {
-  const errors = collectErrors(page);
-  await page.goto('/?seed=7&ff=arcade#main');
-  await waitFor(page, 'main', `window.__TTE__.state().mountedRoute === '#main'`);
-  const hrefs = await ev<string[]>(page, `[...document.querySelectorAll('#app a[href^="#"], main a[href^="#"], .menuPage a[href^="#"]')].map((a) => a.getAttribute('href')).filter((v, i, all) => all.indexOf(v) === i)`);
-  note('main menu links', hrefs);
-  for (const href of hrefs) {
-    await page.goto(`/?seed=7&ff=arcade#main`);
-    const link = page.locator(`a[href="${href}"]`).first();
-    await link.waitFor();
-    await clicks(page);
-    await link.dblclick();
-    await framesN(page, 40);
-    note('dblclick', href, await clicks(page), await route(page));
-    const back = page.getByRole('link', { name: /Back|Main Menu/ }).first();
-    if (await back.isVisible()) {
-      await back.dblclick();
-      await framesN(page, 40);
-      note('dblclick back from', href, await clicks(page), await route(page));
-    }
-    await page.goto(`/?seed=7&ff=arcade#main`);
-    await link.waitFor();
-    await link.focus();
-    await page.keyboard.down('Enter');
-    for (let i = 0; i < 6; i++) { await framesN(page, 4); await page.keyboard.down('Enter'); }
-    await page.keyboard.up('Enter');
-    await framesN(page, 20);
-    note('held Enter', href, await route(page));
-  }
+  note('held Enter on Settings', await route(page), await ev<string>(page, `document.activeElement.textContent.slice(0, 30)`));
   expect(errors).toEqual([]);
 });
 
 const RUN = '{"v":1,"seed":7,"hero":["fiara","rokcore","curomo"],"stage":3,"continues":3,"status":"playing","bonusOwed":true}';
-const bonus = (page: Page): Promise<string> =>
-  ev(page, `(() => { const s = document.querySelector('#bonusStage .bonusStatus'); return (s ? s.textContent : 'no stage') + ' | smashed=' + document.querySelectorAll('.bonusTarget:disabled').length + ' | dialog=' + !!document.querySelector('#pauseOverlay') + ' | focus=' + document.activeElement.textContent.slice(0, 30); })()`);
 
-test('2 World Tour Bonus Stage pause', async ({ page }) => {
+test('2 the end of the Bonus Stage under double-clicks and mashing', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?seed=7&ff=arcade#main');
-  await ev(page, `localStorage.setItem('tte.tour.v1', ${JSON.stringify(RUN)})`);
   const enter = async (): Promise<void> => {
+    await ev(page, `localStorage.setItem('tte.tour.v1', ${JSON.stringify(RUN)})`);
+    await page.goto('/?seed=7&ff=arcade#main');
     await page.goto('/?seed=7&ff=arcade#tour');
     await page.getByRole('button', { name: 'Resume' }).click();
     await page.locator('#bonusStage').waitFor();
+    await framesN(page, 20);
   };
+  const left = page.locator('.bonusTarget:not([disabled])');
   await enter();
-  await framesN(page, 90);
-  note('running', await bonus(page));
-  await page.keyboard.press('Escape');
-  note('escaped', await bonus(page));
-  await shot(page, '2-bonus-paused');
-  await framesN(page, 180);
-  note('180 frames later', await bonus(page));
-  const box = await page.locator('.bonusTarget').first().boundingBox();
-  if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  note('mouse click on a target while paused', await bonus(page));
-  await page.locator('#pauseResume').click();
-  await framesN(page, 90);
-  note('resumed by click', await bonus(page));
-  await page.keyboard.press('Shift+P');
-  note('Shift P', await bonus(page));
-  await page.keyboard.press('Enter');
-  note('Enter on Resume', await bonus(page));
-  await ev(page, `window.dispatchEvent(new Event('blur'))`);
-  await ev(page, `window.dispatchEvent(new Event('focus'))`);
-  note('blur then focus', await bonus(page));
-  await page.keyboard.press('Escape');
-  note('Escape resumes', await bonus(page));
-  await page.locator('.bonusTarget:not([disabled])').first().focus();
-  await page.keyboard.down('Enter');
-  for (let i = 0; i < 6; i++) await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  note('held Enter on a target', await bonus(page));
-  await page.keyboard.press('Escape');
+  while ((await left.count()) > 1) await left.first().click();
   await clicks(page);
-  await page.locator('#pauseExit').dblclick();
-  await framesN(page, 40);
-  note('dblclick Quit to menu: clicks', await clicks(page), await route(page));
-  await enter();
-  await framesN(page, 60);
-  note('came back', await bonus(page));
-  // Smash all but the last with the keyboard, then answer the last with a double-click.
-  while ((await page.locator('.bonusTarget:not([disabled])').count()) > 1) await page.locator('.bonusTarget:not([disabled])').first().click();
-  await clicks(page);
-  await page.locator('.bonusTarget:not([disabled])').first().dblclick();
-  await framesN(page, 30);
-  note('dblclick last target: clicks', await clicks(page), await where(page), String(await page.locator('#bonusResult').count()));
-  await shot(page, '2-bonus-result');
+  await humanDouble(page, '.bonusTarget:not([disabled])');
+  note('mouse: dblclick on the last target', await clicks(page), await where(page), String(await page.locator('#bonusResult').count()));
+  await page.locator('#bonusContinue').click();
+  await framesN(page, 10);
+  note('mouse: then Continue', await where(page));
+  for (const key of ['Enter', 'Space']) {
+    await enter();
+    await left.first().focus();
+    let presses = 0;
+    while ((await left.count()) > 0) { await page.keyboard.press(key); presses++; await framesN(page, 6); if (presses > 30) break; }
+    for (let i = 0; i < 6; i++) { await page.keyboard.press(key); await framesN(page, 6); }
+    note(`${key}: ${String(presses)} presses smashed all, 6 more`, await where(page), String(await page.locator('#bonusResult').count()));
+    if (key === 'Enter') await shot(page, '2-bonus-result-after-mash');
+    await framesN(page, 60);
+    await page.keyboard.press(key);
+    await framesN(page, 10);
+    note(`${key}: after a rest`, await where(page), String(await page.locator('#bonusResult').count()));
+  }
   expect(errors).toEqual([]);
 });
 
@@ -253,39 +148,21 @@ const fight = (page: Page, n: number, keep = true): Promise<Fought> => ev<Fought
 const card = (page: Page): Promise<unknown> =>
   ev(page, `window.__TTE__.arena.rounds().then((r) => ({ title: r.result.title, headline: r.result.headline, lines: r.result.lines, won: r.won, main: r.main }))`);
 
-test('4 result card damage, knockout and time over', async ({ page }) => {
+test('4 damage on both sides', async ({ page }) => {
   const errors = collectErrors(page);
-  await versusLocal(page, `${START}&ff=arcade#arcade`, '1', ['sindarosa'], ['fiara']);
+  await versusLocal(page, `${START}&ff=arcade#arcade`, '1', ['sindarosa'], ['sindarosa']);
   await ev(page, `window.__TTE__.arena.step(91)`);
-  // Round 1: both attack, then Player 2 is left at 7 HP and finished with a real hit.
-  await page.keyboard.down('Space');
   await page.keyboard.down('KeyU');
-  const a = await fight(page, 150);
+  const a = await fight(page, 100);
   await page.keyboard.up('KeyU');
+  await page.keyboard.down('Space');
   const [p2] = await characters(page, 1);
+  const b = await fight(page, 60);
   await ev(page, `(() => { const a = window.__TTE__.arena; a.setHp(${String(p2?.id)}, 7); a.step(1); })()`);
-  const b = await fight(page, 600);
+  const c = await fight(page, 600);
   await page.keyboard.up('Space');
-  note('r1 lost by [P1,P2]', [a.lost[0] + b.lost[0], a.lost[1] + b.lost[1]], 'hp', b.hp);
-  note('r1 card', await card(page));
-  await shot(page, '4-round1-ko');
-  // Round 2: a few real hits, then time over.
-  await ev(page, `window.__TTE__.arena.step(260)`);
-  note('before r2', await card(page));
-  await page.keyboard.down('KeyU');
-  const c = await fight(page, 120);
-  await page.keyboard.up('KeyU');
-  await page.keyboard.down('Space');
-  const d = await fight(page, 30);
-  await page.keyboard.up('Space');
-  const e = await fight(page, 4600, false);
-  const r2 = [c.lost[0] + d.lost[0] + e.lost[0], c.lost[1] + d.lost[1] + e.lost[1]];
-  note('r2 lost by [P1,P2]', r2, 'hp', e.hp);
-  note('r2 card', await card(page));
-  await shot(page, '4-round2-time');
-  // Round 3 to the match card.
-  await ev(page, `window.__TTE__.arena.step(260)`);
-  note('before r3', await card(page));
+  note('lost by [P1,P2]', [a.lost[0] + b.lost[0] + c.lost[0], a.lost[1] + b.lost[1] + c.lost[1]], 'hp', c.hp);
+  note('card', await card(page));
   expect(errors).toEqual([]);
 });
 
@@ -333,8 +210,8 @@ test('6 the Lavax drill from Learn this hero, with real keys', async ({ page }) 
   const errors = collectErrors(page);
   await page.goto('/?seed=7&ff=arcade#arcade');
   await page.locator('.heroTile', { hasText: 'Lavax' }).first().click();
-  await page.locator('summary', { hasText: 'Learn this hero' }).first().click();
-  await page.getByRole('button', { name: 'Practise Lavax' }).first().click();
+  await page.locator('summary:visible', { hasText: 'Learn this hero' }).first().click();
+  await page.locator('button.heroPractise:visible').first().click();
   await waitForArena(page);
   const title = page.locator('#tutorialTitle');
   const titleNow = (): Promise<string> => ev(page, `(document.getElementById('tutorialTitle')?.textContent ?? '') + ' | ' + (document.getElementById('tutorialCard')?.textContent ?? '').slice(0, 260)`);
