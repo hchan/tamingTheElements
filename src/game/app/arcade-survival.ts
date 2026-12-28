@@ -42,6 +42,14 @@ export function beginSurvival(deps: SurvivalDeps, picked: ArcadePick): SurvivalC
   return { player: picked.player, stage: picked.stage, races, foes, run: { round: 1, wins: 0, over: false } };
 }
 
+/** A round about to be played: pins the best from before the run, so storing a round at its knockout leaves "New best!" right. */
+export const survivalRound = (deps: SurvivalDeps, ctx: SurvivalCtx): SurvivalCtx => ({ ...ctx, prevBest: ctx.prevBest ?? survivalBest(deps.survivalStore) });
+
+/** At the knockout of a won round (the player may leave before `survivalStep`): the streak counts it. A defeat adds nothing. */
+export function survivalWonRound(deps: SurvivalDeps, ctx: SurvivalCtx): void {
+  recordSurvivalWins(survivalAdvance(ctx.run, true).wins, deps.survivalStore);
+}
+
 /** After a Survival round: the next round on a win, else the finished run's share line. The best streak is stored after every round, so leaving mid-run keeps it. */
 export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResult): { next?: SurvivalCtx; line: string; note?: string } {
   const run = survivalAdvance(ctx.run, r.outcome === 'win', r.lifePm);
