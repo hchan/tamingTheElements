@@ -61,6 +61,13 @@ describe('barWatcher', () => {
     expect(seen(step, 1, bar(0.1))).toBeUndefined(); // the next step has not seen it ready
   });
 
+  it('says used when a slot that was never seen ready starts its cooldown again', () => {
+    const seen = barWatcher();
+    expect(seen(step, 0, bar(0.5))).toBeUndefined();
+    expect(seen(step, 0, bar(0.9))).toBeUndefined(); // only cooling down
+    expect(seen(step, 0, bar(0.05))).toEqual({ kind: 'used' }); // cast again between two polls
+  });
+
   it('says nothing for a step that wants a hit', () => {
     const seen = barWatcher();
     const hitStep = { ...step, use: undefined } as never;
