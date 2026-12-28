@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
