@@ -10,6 +10,7 @@ import { elementalShown } from '../platform/cleanse-info';
 import { abilityShortOfSprite, REAL_TRAP_FLAGS, signatureTrap, type SignatureTrapFlags } from './kit-names';
 import { ceilSecs, stunWord } from './stun-secs';
 import { fillPercent } from './meter-math';
+import { RUN_BREAK_NOTE, runBreakReady } from './run-break';
 import { SNAG_SPRITE, type ActionSlot, type TouchName } from './action-bar-types';
 import { elementalNote, trapNote, trapStock, trapElement } from './action-bar-tips';
 import { CLEANSE_ORBS, elementalOrbs, needsOrbsNote } from './magic-orbs';
@@ -159,6 +160,8 @@ export interface ArcadeBar {
   readonly swapBlock?: string;
   /** Why Run is refused right now ('rooted', 'stunned'), when the view can tell (QA r110); absent when nothing blocks it. */
   readonly runBlock?: RunBlock;
+  /** Set while the active hero is stunned and a Run press would break free (`run-break.ts`). */
+  readonly runBreak?: true;
   /** Game ticks of stun left on the active hero (QA r119); absent when not stunned. */
   readonly stunTicks?: number;
   /** The active hero's id (for its signature trap name); absent when the view does not know it, which keeps the element's trap name. */
@@ -183,6 +186,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
     ...(swapBlock !== undefined ? { swapBlock } : {}),
     ...(id >= 0 && ar.stunned(id) ? { runBlock: 'stunned' as const } : id >= 0 && ar.rooted(id) ? { runBlock: 'rooted' as const } : {}),
     ...(id >= 0 && ar.stunned(id) ? { stunTicks: ar.stunLeft(id) } : {}),
+    ...(id >= 0 && ar.stunned(id) && runBreakReady(ar, id) ? { runBreak: true as const } : {}),
     meter: ar.meter[team],
     weatherCharge: ar.weatherCharge[team],
     guard: id < 0 ? GUARD_MAX : ar.guard(id),
@@ -352,11 +356,12 @@ export function arcadeTailSlots(arcade: ArcadeBar, bar: RenderActionBar): [SlotI
     const r = bar.run;
     const running = bar.tick < r.activeUntil;
     const name = r.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME;
-    const block = running ? undefined : arcade.runBlock;
+    const breakFree = !running && arcade.runBreak === true; // the thick frame tells it apart from a shaded, refused tile
+    const block = running || breakFree ? undefined : arcade.runBlock;
     out.push([{
-      kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running, disabled: block !== undefined, runAway: r.away,
+      kind: 'run', cmd: 0, sprite: '', icon: ACTION_ICON.dash, touch: 'Run', highlight: running || breakFree, disabled: block !== undefined, runAway: r.away,
       progress: running ? clamp01((r.activeUntil - bar.tick) / (r.activeTicks ?? RUN_TICKS)) : cooldownProgress(bar.tick, r.readyTick, r.cooldownTicks),
-      note: running ? 'Running' : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
+      note: running ? 'Running' : breakFree ? RUN_BREAK_NOTE : block !== undefined ? RUN_BLOCK_NOTE[block] : leftNote(name, r.readyTick - bar.tick),
     }, ACTION_COMMAND.run]);
   }
   return out;
