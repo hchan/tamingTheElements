@@ -2,6 +2,9 @@
  * Whether the player has pressed something on a gamepad since the page loaded. Text over a fight names pad buttons only then,
  * so a keyboard player is not told about a pad they do not use. `pad-nav.ts` reports the presses (it reads the pad every
  * frame, in fights too).
+ *
+ * Also what the player last played with (`lastDevice`), for who owns Start on a gamepad (`pad-join.ts`): `pad-nav.ts` notes
+ * menu keys and menu pad presses, and `pad-join.ts` Player 1's in a fight.
  */
 export type Device = 'pad' | 'keys';
 
