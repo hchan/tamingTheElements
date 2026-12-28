@@ -141,6 +141,6 @@ describe('Snag, Dash and Super words', () => {
   it('the Super lesson does not read as "hold the 3 key"', () => {
     const text = LESSONS.find((l) => l.title === 'Super')?.text ?? '';
     expect(text).not.toMatch(/hold \d/);
-    expect(text).toContain(`hold it at ${String(METER_BARS)} bars`);
+    expect(text).toContain(`hold at ${String(METER_BARS)} bars`);
   });
 });

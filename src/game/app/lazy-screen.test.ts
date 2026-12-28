@@ -5,7 +5,7 @@ import { flushMacrotask } from './flow-kit';
 import { onNotice, resetNotices } from '../platform/storage/notices';
 
 describe('lazyScreen', () => {
-  it('loads once and runs mount, unmount, mount, unmount in order even when visits overlap', async () => {
+  it('loads once, and a visit left before the load builds nothing while the next one mounts', async () => {
     const log: string[] = [];
     const load = vi.fn(() => Promise.resolve({ id: 'm' }));
     const make = lazyScreen(
@@ -25,7 +25,7 @@ describe('lazyScreen', () => {
     s2.mount(b);
     await flushMacrotask();
     expect(load).toHaveBeenCalledTimes(1);
-    expect(log).toEqual(['mount a', 'unmount', 'mount b']);
+    expect(log).toEqual(['mount b']);
   });
 
   it('focuses the heading once the lazy mount adds it when focus was lost to body', async () => {
@@ -86,6 +86,19 @@ describe('lazyScreen', () => {
     expect(location.hash).toBe('#main');
   });
 
+  it('takes the failed screen out of the history, so Back does not return to it and bounce', async () => {
+    let reject: (e: Error) => void = () => undefined;
+    const load = () => new Promise<object>((_, rej) => { reject = rej; });
+    const make = lazyScreen(load, 'X', () => undefined, () => undefined);
+    location.hash = '#versus';
+    const entries = history.length;
+    make(null).mount(document.createElement('div'));
+    reject(new Error('offline'));
+    await flushMacrotask();
+    expect(location.hash).toBe('#main');
+    expect(history.length).toBe(entries);
+  });
+
   it('retries the load on the next visit after a failure', async () => {
     const load = vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
     const mount = vi.fn();
@@ -126,6 +139,29 @@ describe('lazyScreen', () => {
     make(null).mount(c);
     await flushMacrotask();
     expect(c.textContent).toBe('ok');
+  });
+
+  it('builds nothing for a screen left while its code was loading, so the menu keeps the keyboard', async () => {
+    let resolve: (m: object) => void = () => undefined;
+    const c = document.createElement('div');
+    const menuButton = document.createElement('button');
+    c.append(menuButton);
+    document.body.append(c);
+    const mount = vi.fn((_m: object, host: HTMLElement) => {
+      const h = document.createElement('h1');
+      h.tabIndex = -1;
+      host.append(h);
+      h.focus();
+    });
+    const make = lazyScreen(() => new Promise<object>((r) => { resolve = r; }), 'X', mount, () => { c.querySelector('h1')?.remove(); });
+    const s = make(null);
+    s.mount(c);
+    s.unmount();
+    menuButton.focus();
+    resolve({});
+    await flushMacrotask();
+    expect(mount).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(menuButton);
   });
 
   const dropped = (): Error => new TypeError('Failed to fetch dynamically imported module: assets/x-abc.js');
@@ -172,7 +208,7 @@ describe('lazyScreen', () => {
     await flushMacrotask();
     v.leave();
     await settle();
-    expect(v.log).toEqual(['mount', 'unmount']);
+    expect(v.log).toEqual([]);
     expect(v.c.childNodes).toHaveLength(0);
     expect(location.hash).toBe('#settings');
   });
