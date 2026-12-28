@@ -33,3 +33,65 @@ for (const [width, height] of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+// focus-ring-foe-label-1227: the keyboard focus ring reaches past the tile, over a grid gap narrower than itself, and the next tile painted over
+// it. For the focused tile: the outline's reach (width plus offset) against every clipping ancestor and against each sibling drawn above it.
+// Long gate (layout geometry, about 20 s, not @smoke).
+interface Ring { hero: string; visible: boolean; reach: number; hidden: string[] }
+const MEASURE_RING = `(() => {
+  const t = document.activeElement;
+  const reach = (el) => {
+    const s = getComputedStyle(el);
+    const clear = s.outlineStyle === 'none' || s.outlineColor === 'transparent' || /^rgba\\(.*, 0\\)$/.test(s.outlineColor);
+    return clear ? 0 : parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
+  };
+  const r = t.getBoundingClientRect(), n = reach(t);
+  const ring = { left: r.left - n, top: r.top - n, right: r.right + n, bottom: r.bottom + n };
+  const hidden = [];
+  for (let a = t.parentElement; a && a !== document.body; a = a.parentElement) {
+    const s = getComputedStyle(a);
+    if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+    const q = a.getBoundingClientRect(), left = q.left + a.clientLeft, top = q.top + a.clientTop;
+    if (ring.left < left - 0.5 || ring.top < top - 0.5 || ring.right > left + a.clientWidth + 0.5 || ring.bottom > top + a.clientHeight + 0.5) hidden.push('cut by ' + a.className);
+  }
+  if (ring.left < 0 || ring.top < 0 || ring.right > innerWidth || ring.bottom > innerHeight) hidden.push('off screen');
+  const z = (el) => Number(getComputedStyle(el).zIndex) || 0;
+  for (const o of t.parentElement.children) {
+    if (o === t || getComputedStyle(o).position === 'static') continue;
+    if (z(o) < z(t) || (z(o) === z(t) && !(t.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING))) continue;
+    const q = o.getBoundingClientRect(), m = Math.max(0, reach(o));
+    if (Math.min(ring.right, q.right + m) - Math.max(ring.left, q.left - m) > 0.5 && Math.min(ring.bottom, q.bottom + m) - Math.max(ring.top, q.top - m) > 0.5) hidden.push('covered by ' + (o.dataset.hero || o.className));
+  }
+  return { hero: t.dataset.hero || '', visible: t.matches('.heroTile:focus-visible'), reach: n, hidden };
+})()`;
+
+for (const [screen, hash, root] of [['Versus', 'arcade', '#arcadePick'], ['World Tour', 'tour', '#tourPick']] as const) {
+  test(`${screen}: the keyboard focus ring on every hero tile is neither cut nor covered, in normal and high contrast`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`${START}&ff=arcade#${hash}`);
+    const tiles = page.locator(`${root} .heroGrid .heroTile`);
+    await expect(tiles.first()).toBeVisible();
+    const count = await tiles.count();
+    expect(count).toBeGreaterThanOrEqual(12);
+    for (const contrast of ['false', 'true']) {
+      await page.evaluate(`Object.assign(document.documentElement.dataset, { highContrast: '${contrast}', reduceMotion: 'true' })`);
+      // Real Tab presses: step back off the first tile, then walk the whole grid.
+      await tiles.first().focus();
+      await page.keyboard.press('Shift+Tab');
+      const bad: string[] = [];
+      const seen = new Set<string>();
+      for (let i = 0; i < count; i++) {
+        await page.keyboard.press('Tab');
+        const ring = await page.evaluate<Ring>(MEASURE_RING);
+        expect(ring.visible, `a hero tile has keyboard focus after Tab ${String(i + 1)}`).toBe(true);
+        expect(ring.reach, `${ring.hero}: the ring is drawn outside the tile`).toBeGreaterThanOrEqual(3);
+        seen.add(ring.hero);
+        if (ring.hidden.length > 0) bad.push(`${ring.hero}: ${ring.hidden.join(', ')}`);
+      }
+      expect(seen.size).toBe(count);
+      expect(bad, `high contrast ${contrast}`).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+}
