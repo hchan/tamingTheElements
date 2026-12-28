@@ -1,6 +1,6 @@
 // Mutation probes (misc 5): pins for small pure src/ui helpers that no earlier probe file imports. Node-only, no DOM.
 import { describe, expect, it } from 'vitest';
-import { ARCADE_SNAG_SLOT, CHARACTERS, SIZE_ONE, SNAG_DESCRIPTION, SNAG_NAME, getCharacter } from '@core/menu-index';
+import { ARCADE_SNAG_SLOT, CHARACTERS, SIZE_ONE, SNAG_NAME, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { DEFAULT_BINDINGS } from '../game/platform/input/bindings';
 import { spawnEmber, stepEmbers } from './screens/portal-fx';
@@ -11,6 +11,7 @@ import { quoteText } from './screens/win-quotes-locale';
 import { lessonsFor, promptFor, SNAG_LESSON } from './screens/ability-lessons';
 import { elementRelations } from './screens/character-details';
 import { raceRows, findRace } from './screens/race';
+import { SNAG_WORDS } from '../game/platform/cleanse-info';
 
 const ids = CHARACTERS.map((c) => c.id);
 const ofElement = (el: string): CharacterId[] => ids.filter((i) => getCharacter(i).element === el);
@@ -130,7 +131,7 @@ describe('character-details and race', () => {
     const rows = raceRows(hero);
     expect(rows).toHaveLength(6);
     expect(rows[4]?.[1].split(", ")[slot]).toBe(SNAG_NAME);
-    expect(rows[5]).toEqual([SNAG_NAME, SNAG_DESCRIPTION]);
+    expect(rows[5]).toEqual([SNAG_NAME, SNAG_WORDS]);
     const plain = CHARACTERS.find((c) => ARCADE_SNAG_SLOT[c.id] === undefined);
     if (plain) expect(raceRows(plain)).toHaveLength(5);
     expect(lessonsFor(hero.id)[slot]).toBe(SNAG_LESSON);
