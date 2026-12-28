@@ -51,6 +51,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; texts: Fake[]; gra
   const keep = (list: Fake[]) => (): Fake => { const o = fake(); list.push(o); return o; };
   const scene = {
     events,
+    time: { now: 0 },
     sys: { isActive: () => true },
     scale: { width: 1280, displaySize: { width: 1280 } },
     registry: { get: () => undefined, set: () => undefined },

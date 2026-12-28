@@ -439,7 +439,7 @@ export class Arena extends Phaser.Scene {
     part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures); });
     part('the replay controls', () => { this.playbackCtl?.report(); });
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
-    if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
+    if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick, this.game.loop.delta);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
     let voidFight = false;
     view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
