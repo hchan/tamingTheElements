@@ -134,6 +134,17 @@ describe('pad menu keys', () => {
     expect([focused(), seen]).toEqual(['two', []]);
   });
 
+  it('B in the chat box closes the chat, it does not leave the screen', () => {
+    page('<a href="#a" id="back">Back</a><div data-keep-focus><input type="text" id="chat"></div>');
+    const keys: string[] = [];
+    const heard = (e: KeyboardEvent): void => { keys.push((e.target as HTMLElement).id); };
+    document.addEventListener('keydown', heard);
+    byId('chat').focus();
+    press(B);
+    document.removeEventListener('keydown', heard);
+    expect(keys).toEqual(['chat']);
+  });
+
   it('B is the Escape key', () => {
     page(`${MENU}<select id="sel"><option>x</option></select>`);
     const keys: string[] = [];

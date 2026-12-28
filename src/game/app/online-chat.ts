@@ -35,8 +35,8 @@ export interface OnlineChat {
   attach(c: OnlineClient): void;
   /** Dock visible in 'playing' and 'ended' only. */
   show(state: QuickState): void;
-  /** A new match (not a resume): log, seen-set, mute and the limit start over. */
-  newMatch(matchId?: number): void;
+  /** A new match (not a resume): log, seen-set and the limit start over; mute too, unless the opponent is the same as in the last one. */
+  newMatch(matchId?: number, sameOpponent?: boolean): void;
   /** Saves and applies chat on/off and emotes-only. */
   setPrefs(p: ChatPrefs): void;
   prefs(): ChatPrefs;
@@ -44,6 +44,14 @@ export interface OnlineChat {
   reconnecting(): void;
   reconnected(): void;
   destroy(): void;
+}
+
+/** A fight reads keys from the page, and the dock keeps every key to itself: focus leaves it. `keepDraft` leaves a half typed line alone. */
+function leaveDock(view: ChatView, keepDraft: boolean): void {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLElement) || !view.root.contains(at)) return;
+  if (keepDraft && at instanceof HTMLInputElement && at.type === 'text' && at.value.trim() !== '') return;
+  at.blur();
 }
 
 const isTextTarget = (t: EventTarget | null): boolean =>
@@ -136,7 +144,7 @@ function handleRefusal(view: ChatView, channel: ChatChannel, e: ChatRefused, upd
   if (r.reason === 'tooFast' && el !== null && el.value === '') view.setInputText(r.text);
 }
 
-/** Dock Enter-to-leave and the document key that opens the dock; returns the unbinder. */
+/** Dock Enter-to-leave, the document key that opens the dock and the press that leaves it in a fight; returns the unbinder. */
 function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => void): () => void {
   const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
   const onDockKey = (e: KeyboardEvent): void => {
@@ -147,13 +155,22 @@ function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => vo
     if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
     if (!chatKeyOpens(getState(), e)) return;
     if (actionForCode(getBindings(), e.code) !== undefined) return;
+    if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('button, a[href], summary') !== null) return; // it presses that control
     e.preventDefault();
     open();
     view.focusInput();
   };
+  // The arena cancels its own mouse press, so clicking it would leave the keys in the chat.
+  const onPress = (e: Event): void => {
+    if (getState() === 'playing' && !view.root.contains(e.target as Node)) leaveDock(view, false);
+  };
   view.root.addEventListener('keydown', onDockKey);
   document.addEventListener('keydown', onDocKey);
-  return () => { document.removeEventListener('keydown', onDocKey); };
+  document.addEventListener('mousedown', onPress, true);
+  return () => {
+    document.removeEventListener('keydown', onDocKey);
+    document.removeEventListener('mousedown', onPress, true);
+  };
 }
 
 export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView(), opts: OnlineChatOpts = {}): OnlineChat {
@@ -205,22 +222,26 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       reconnect = false; // a budget-exhausted reconnect never calls reconnected()
       away = false;
       // Emotes only hides what the opponent types, as the setting's hint says (emotes travel as their own fixed texts).
-      c.onChat = (m: ChatIn) => { if (client === c && (!prefs.emotesOnly || CHAT_EMOTES.some((e) => e.text === m.text))) channel.receive(m); };
+      c.onChat = (m: ChatIn) => { if (client === c && prefs.chatOn && (!prefs.emotesOnly || CHAT_EMOTES.some((e) => e.text === m.text))) channel.receive(m); };
       c.onChatError = (e: ChatRefused) => {
         if (client === c) handleRefusal(view, channel, e, updateInput);
       };
       updateInput();
     },
     show(s) {
+      const fightStarts = s === 'playing' && state !== 'playing';
       state = s;
       updateInput();
       refreshDock();
+      if (fightStarts) leaveDock(view, true);
     },
-    newMatch(id) {
+    newMatch(id, sameOpponent = false) {
       if (id !== undefined) matchId = id;
       away = false;
+      const muted = sameOpponent && channel.muted();
       channel.reset();
-      view.setMuted(false);
+      channel.setMuted(muted);
+      view.setMuted(muted);
       updateInput();
     },
     setPrefs(p) { prefs = p; saveChatPrefs(storage, p); updateInput(); refreshDock(); },

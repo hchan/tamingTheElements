@@ -69,6 +69,17 @@ describe('the first-fight card under the pause menu', () => {
     expect(card.classList.contains('firstRunFade')).toBe(true);
   });
 
+  it('is not dismissed by a mouse click on the Pause button', () => {
+    const { card, store } = show();
+    const menu = pauseMenu();
+    const pause = menu.button as HTMLButtonElement;
+    document.body.append(pause);
+    pause.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    menu.open();
+    expect(card.classList.contains('firstRunFade')).toBe(false);
+    expect(firstRunSeen(store)).toBe(false);
+  });
+
   it('does not appear under a pause taken during the fight intro', () => {
     const subs = new Map<string, () => void>();
     const events = { once: (n: string, f: () => void) => void subs.set(n, f), off: (n: string) => void subs.delete(n) };

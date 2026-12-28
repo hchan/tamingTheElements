@@ -184,9 +184,10 @@ function activate(root: HTMLElement): void {
 /** B: the Escape key, so every screen's own back, cancel and resume rules apply. */
 function back(doc: Document): void {
   const el = doc.activeElement;
-  // Escape in a list or a text field means something else; the player with a pad means "back".
+  // Escape in a list or a text field means something else; the player with a pad means "back". The chat box is the exception:
+  // its dock takes the Escape and closes, where on the page it would leave the Online screen.
   const typing = el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'range', 'button'].includes(el.type));
-  const target = el instanceof HTMLElement && !typing ? el : doc.body;
+  const target = el instanceof HTMLElement && (!typing || el.closest('[data-keep-focus]') !== null) ? el : doc.body;
   for (const type of ['keydown', 'keyup']) target.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
 }
 

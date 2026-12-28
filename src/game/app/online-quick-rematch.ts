@@ -17,8 +17,8 @@ export interface QuickRematch {
   arm(c: OnlineClient): void;
   /** Play again pressed: true when the rematch wire took it, false when the caller re-queues as before (no cap, not armed). */
   again(): boolean;
-  /** MATCH_START arrived: the same-opponent match began. */
-  matchStart(): void;
+  /** MATCH_START arrived. True when it is the same-opponent match this player asked for. */
+  matchStart(): boolean;
   disarm(): void;
 }
 
@@ -59,7 +59,10 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
       wire.again();
       return true;
     },
-    matchStart() { wire?.onMatchStart(); },
+    matchStart() {
+      wire?.onMatchStart();
+      return wire !== undefined && pressed;
+    },
     disarm,
   };
 }

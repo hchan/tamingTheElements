@@ -344,9 +344,10 @@ export function firstRunHint(
     removeCard();
   };
   const onInput = (e: Event): void => {
-    // What works the pause screen is not a move; a click on Got it is handled by the button.
+    // What works the pause screen is not a move, the Pause button included (its press comes before the screen is up); a click on
+    // Got it is handled by the button.
     if (isNonMoveKey(e) || isPauseDialogOpen()) return;
-    if (e.target instanceof Node && card.contains(e.target)) return;
+    if (e.target instanceof Element && (card.contains(e.target) || e.target.closest('#pauseButton'))) return;
     fade();
   };
   let stopTimer = (): void => undefined;
