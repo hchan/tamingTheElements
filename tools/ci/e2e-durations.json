@@ -63,6 +63,7 @@
     "delayed-hyper-shot.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "display-1440p.spec.ts": { "sec": 60, "tests": 3, "srcTests": 1 },
     "display-size.spec.ts": { "sec": 9, "tests": 1, "srcTests": 1 },
+    "dropped-code-file.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },
     "element-marks.spec.ts": { "sec": 14, "tests": 2, "srcTests": 1 },
     "fight-hud-shots.spec.ts": { "sec": 16, "tests": 2, "srcTests": 1 },
     "fire-blast-fade-shot.spec.ts": { "sec": 22, "tests": 1, "srcTests": 1 },
