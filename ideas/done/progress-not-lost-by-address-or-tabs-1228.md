@@ -1,0 +1,46 @@
+---
+status: done
+added: 2026-12-28
+priority: medium
+size: S
+sim: no
+class: bug
+---
+
+# The new game address asks before replacing a save, and two tabs keep each other's results
+
+## Goal
+
+Two known ways a player can lose saved progress: opening `#newGame` directly replaces the save without asking, and two tabs
+that save at about the same time drop one of the two results.
+
+## Outcome
+
+- `#newGame` asks "Start a new save?" (Cancel focused) whenever a save has been written or cannot be read. Declining goes to
+  the main menu in place of the address. With no save it goes straight in. The menu has had no New Game button since the menu
+  collapse, so there was no earlier question to reuse; the dialog is the one Settings uses.
+- `SaveStore.save` takes an optional `rebase`: the change is made again over the save as stored, inside the write transaction.
+  Used by fight results (and Retry saving), World Tour clears, Begin next chapter, Settings and key bindings.
+- Already safe: match history (one transaction per write) and the localStorage records (read and written with no await).
+- Still read-then-write: the Online ladder rating (`src/game/app/online-ladder.ts`, held by other work; it needs the same
+  `rebase` argument). Start-over, the dev editor, the tester panel and the new save itself replace the save on purpose.
+- Tests: `src/game/app/new-game-asks.dom.test.ts`, `src/game/app/two-tabs-both-kept.dom.test.ts` (real IndexedDB store over
+  fake-indexeddb). Not tried in two real browser tabs.
+
+## Files
+
+- `src/game/app/flow-screens.ts`
+- `src/game/app/flow-results.ts`
+- `src/game/app/tour-clears.ts`
+- `src/game/platform/storage/save-store.ts`
+- `src/game/platform/storage/idb-save-store.ts`
+- `src/game/platform/storage/local-save-store.ts`
+- `src/game/platform/storage/create-save-store.ts`
+- `src/game/platform/storage/pending-bindings.ts`
+- `src/game/platform/tester/session.ts`
+- `src/ui/screens/objectives.ts`
+- `src/ui/screens/settings.ts`
+- `src/ui/screens/key-bindings.ts`
+- `src/game/app/new-game-asks.dom.test.ts`
+- `src/game/app/two-tabs-both-kept.dom.test.ts`
+- `src/game/app/flow-screens.dom.test.ts`

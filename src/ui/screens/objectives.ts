@@ -142,10 +142,13 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           btn.addEventListener('click', () => {
             btn.disabled = true;
             saveStatus.textContent = '';
-            const next = advancedSave(save);
+            // Over the save as stored now, not as this screen read it; unchanged when the other tab began the chapter already.
+            const advance = (latest: SaveV2): SaveV2 =>
+              latest.chapter === save.chapter && objectivesMet(latest) ? advancedSave(latest) : latest;
+            let next = advance(save);
             const failed: Result<SaveV2> = { ok: false, error: { kind: 'storage', message: 'save rejected' } };
             // A rejecting store is treated like a failed save so the button never stays disabled.
-            void d.store.save(next).catch(() => failed).then((s) => {
+            void d.store.save(next, (latest) => (next = advance(latest))).catch(() => failed).then((s) => {
               // Unmounted while the save was pending: nothing to update or navigate from.
               if (node !== page) return;
               if (!s.ok) {

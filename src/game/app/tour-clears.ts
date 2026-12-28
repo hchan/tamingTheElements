@@ -6,7 +6,7 @@ import { el } from '@ui/dom';
 import { titleForTourClears } from '@ui/screens/titles';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { readStoredJson, safeLocalStorage } from '../platform/storage/local-save-store';
-import { isRecord, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
+import { isRecord, type Rebase, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
 
 /** The player's real save (IndexedDB, mirrored to localStorage), as the rest of the app uses it. */
 function defaultStore(): SaveStore {
@@ -51,10 +51,13 @@ export async function recordTourClear(store: SaveStore = defaultStore(), marks: 
   try {
     const loaded = await store.load();
     if (!loaded.ok) return null;
-    writeNote(marks, loaded.value.tourClears);
-    const tourClears = loaded.value.tourClears + 1;
-    const saved = await store.save({ ...loaded.value, tourClears });
-    return saved.ok ? tourClears : null;
+    // Added to the count as stored when it is written: the other tab may have added one since the read.
+    const add: Rebase = (latest) => {
+      writeNote(marks, latest.tourClears);
+      return { ...latest, tourClears: latest.tourClears + 1 };
+    };
+    const saved = await store.save(add(loaded.value), add);
+    return saved.ok ? saved.value.tourClears : null;
   } catch {
     return null;
   } finally {
@@ -74,10 +77,12 @@ async function finishNoted(store: SaveStore, marks: Marks): Promise<number | nul
       return now;
     }
     writeNote(marks, now);
-    const saved = await store.save({ ...loaded.value, tourClears: now + 1 });
+    // Only while the count is still the noted one: the other tab, or the write still in flight, may have added it.
+    const add: Rebase = (latest) => (latest.tourClears === now ? { ...latest, tourClears: now + 1 } : latest);
+    const saved = await store.save(add(loaded.value), add);
     if (!saved.ok) return null;
     dropNote(marks);
-    return now + 1;
+    return saved.value.tourClears;
   } catch {
     return null;
   }
