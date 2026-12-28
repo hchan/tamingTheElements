@@ -103,12 +103,16 @@ export function jumpToFightChip(targets: readonly HTMLButtonElement[]): HTMLButt
   return chip;
 }
 
-/** Appends `<link rel=stylesheet id=...>` for `assets/css/<file>` to the head once; a second call with the same id adds nothing. */
-export function ensureCss(id: string, file: string): void {
+/**
+ * Appends `<link rel=stylesheet id=...>` for `assets/css/<file>` to the head once; a second call with the same id adds nothing.
+ * A link whose request failed is removed, so the next use asks again; `onFail` lets the caller hide what would be unstyled.
+ */
+export function ensureCss(id: string, file: string, onFail?: () => void): void {
   if (document.getElementById(id)) return;
   const link = el('link');
   link.id = id;
   link.rel = 'stylesheet';
   link.href = `${import.meta.env.BASE_URL}assets/css/${file}`;
+  link.addEventListener('error', () => { link.remove(); onFail?.(); }, { once: true });
   document.head.append(link);
 }

@@ -170,15 +170,20 @@ export function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp
 
 export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void, onChallenges?: () => void): HTMLElement {
   const stage = String(saved.stage + 1);
+  const team = saved.hero.map(raceLabel).join(', ');
+  // Lost with no continues: the tour is over, though the player left before its summary. There is nothing to resume.
+  const over = saved.status === 'lost' && saved.continues === 0;
   return tourCardView({
     id: 'tourResume',
     heading: 'World Tour',
     panelElement: currentStage(saved).location,
     lines: [
-      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+      over
+        ? `Your last tour ended at stage ${stage} of ${String(TOUR_STAGES)}: no continues left, team ${team}.`
+        : `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${team}.`,
     ],
     actions: [
-      { id: 'tourResumeRun', label: 'Resume', onClick: onResume },
+      { id: 'tourResumeRun', label: over ? 'See results' : 'Resume', onClick: onResume },
       { id: 'tourNew', label: 'New tour', onClick: onNew },
       ...(onChallenges ? [{ id: 'tourChallenges', label: 'Challenges', onClick: onChallenges }] : []),
     ],

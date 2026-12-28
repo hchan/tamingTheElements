@@ -61,8 +61,9 @@ function image(hero: ShowcaseHero): HTMLImageElement {
 export function mountShowcase(container: HTMLElement): () => void {
   // The chunk resolves asynchronously; a test environment torn down meanwhile has no document left.
   if (typeof document === 'undefined') return () => undefined;
-  ensureCss('menuShowcaseCss', 'menu-showcase.css');
   const layer = el('div');
+  // Without its stylesheet the portraits would lie full size over the menu: drop the decoration (the next visit asks again).
+  ensureCss('menuShowcaseCss', 'menu-showcase.css', () => { layer.remove(); });
   layer.id = MENU_SHOWCASE_ID;
   layer.setAttribute('aria-hidden', 'true');
   // The stylesheet loads lazily: until it lands, the layer must not push the menu down the page (qa-fix-overflowing-screens-1220).

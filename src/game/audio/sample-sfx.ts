@@ -46,14 +46,28 @@ export function createSampler(
 ): Sampler {
   const buffers = new Map<string, BufferLike>();
   let playing = 0;
+  /** Samples whose first request failed: each is asked for once more, the next time its cue is wanted. */
+  const dropped = new Map<string, string>();
+  const load = async (id: string, url: string): Promise<boolean> => {
+    try {
+      buffers.set(id, await ctx.decodeAudioData(await fetchBytes(url)));
+      return true;
+    } catch { return false; /* no sample: the synth covers it */ }
+  };
   const settled = Promise.all(entries.map(async (e) => {
-    try { buffers.set(e.id, await ctx.decodeAudioData(await fetchBytes(e.url))); } catch { /* no sample: the synth covers it */ }
+    if (!(await load(e.id, e.url))) dropped.set(e.id, e.url);
   })).then(() => undefined);
   return {
     settled,
     loaded: () => buffers.size,
     play(kind, element, gain) {
-      const buf = buffers.get(sampleId(kind, element));
+      const id = sampleId(kind, element);
+      const again = dropped.get(id);
+      if (again !== undefined) {
+        dropped.delete(id);
+        void load(id, again);
+      }
+      const buf = buffers.get(id);
       if (!buf || !(gain > 0) || playing >= MAX_SAMPLE_VOICES) return false;
       const g = ctx.createGain();
       g.gain.value = Math.min(1, gain);

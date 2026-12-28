@@ -235,6 +235,22 @@ describe('a whole World Tour', () => {
     expect(await clears()).toBe(0);
   });
 
+  it('New tour loses nothing until Start tour: leaving the picker keeps the run, starting replaces it', async () => {
+    load(9);
+    pickTeam(teamOf(melee));
+    end(await startFight(), 0);
+    const saved = data.get(TOUR_KEY);
+    load(21);
+    $('#tourNew').click();
+    load(21); // Back, Main Menu or Escape from the picker, then World Tour again
+    expect(text('#tourResume')).toContain('stage 2 of 9');
+    expect(data.get(TOUR_KEY)).toBe(saved);
+    $('#tourNew').click();
+    pickTeam(teamOf(ranged));
+    expect(text('h1')).toBe('Stage 1 of 9');
+    expect(loadRun(storage)).toMatchObject({ seed: 21, stage: 0, continues: TOUR_CONTINUES, status: 'playing', hero: teamOf(ranged) });
+  });
+
   it('Challenges then Back on the team screen keeps the team that was picked', () => {
     load(3);
     const team = teamOf(melee);
