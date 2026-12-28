@@ -13,6 +13,19 @@ interface TourBonusHooks {
   readonly next: () => void;
 }
 
+/** How long the keys must rest before Continue listens. */
+const SETTLE_MS = 500;
+
+/** The stage is played by pressing fast: an Enter or Space already on its way when the card appears is not an answer to it. */
+function settleKeys(button: HTMLElement | null): void {
+  let last = performance.now();
+  button?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (performance.now() - last < SETTLE_MS) e.preventDefault();
+    last = performance.now();
+  });
+}
+
 /** The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. */
 export function tourBonus(wins: number, storage: TourStorage | undefined, on: TourBonusHooks): ReturnType<typeof bonusStageView> {
   return bonusStageView({
@@ -22,7 +35,9 @@ export function tourBonus(wins: number, storage: TourStorage | undefined, on: To
       on.ended();
       const grant = grantReward(storage, tier);
       on.show(withBonusRewards(bonusResultCard(final, tier, on.next), tier, grant));
-      document.getElementById('bonusContinue')?.focus();
+      const button = document.getElementById('bonusContinue');
+      settleKeys(button);
+      button?.focus();
     },
   });
 }

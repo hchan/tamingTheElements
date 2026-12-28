@@ -119,7 +119,7 @@ export function heroAbilityList(abilities: HeroProfileData['abilities'], trap?: 
     key.title = `Player 2: ${a.keyP2}`;
     const text = el('div', 'heroAbilityText');
     const title = el('p', 'heroAbilityName');
-    title.append(el('b', undefined, a.name), ` (${a.kind}) `, key);
+    title.append(el('b', undefined, a.name), a.kind === a.name ? ' ' : ` (${a.kind}) `, key); // "Snag", not "Snag (Snag)"
     text.append(title, el('p', 'heroAbilityDesc', a.description));
     li.append(abilityIcon(a.mark, a.sprite), text);
     ul.append(li);

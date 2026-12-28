@@ -153,7 +153,7 @@ export class EventFx {
     for (const e of events) {
       const k = e.kind; lessonBridge(e);
       if (k === SimEventKind.apocalypse) { if (this.deduper.firstSeen(e)) this.apocalypse(); continue; }
-      if (k === SimEventKind.roundStarted) this.hyper.reset();
+      if (k === SimEventKind.roundStarted) { this.hyper.reset(); this.sink.cancelBanner?.(); } // a call the banners held back is about the last round
       if (k === SimEventKind.assistCalled || k === SimEventKind.assistEnded) { if (this.deduper.firstSeen(e)) this.assistFx(e); continue; }
       if (k === SimEventKind.superStarted) { this.superId = e['superId'] ?? 0; if (this.deduper.firstSeen(e)) { simEventBridge(e); this.hyperChain(e); } }
       if (k === SimEventKind.damage ? this.opts.arcade === true : k !== SimEventKind.hitConfirmed && k !== SimEventKind.hitStop) continue;
