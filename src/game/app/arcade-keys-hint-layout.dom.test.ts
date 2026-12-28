@@ -154,5 +154,7 @@ describe('first-fight card stays off the action bars', () => {
   it('is the compact card in a small picture on a desktop window', async () => {
     const css = await cardCss();
     expect(css).toMatch(/@media \(min-height: 501px\) \{\s*@container game \(max-width: 700px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/);
+    // Tighter in the smallest pictures: at 500x281 the two-player card otherwise reaches 16 px into the top HUD (measured on the PC).
+    expect(css).toMatch(/@container game \(max-width: 520px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{\s*padding-block: 0\.15em;\s*line-height: 1\.2;/);
   });
 });

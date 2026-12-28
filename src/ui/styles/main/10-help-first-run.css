@@ -208,6 +208,20 @@
       display: none;
     }
   }
+  /* The smallest pictures (500x281: an 800px window at Smallest): tighter still, or the two-player lines reach into the top HUD. */
+  @container game (max-width: 520px) {
+    .firstRunHint:not(.firstRunWait) {
+      padding-block: 0.15em;
+      line-height: 1.2;
+    }
+    .firstRunHint p {
+      margin: 0;
+    }
+    .firstRunHint .firstRunDone {
+      min-height: 24px;
+      padding-block: 0.1em;
+    }
+  }
 }
 
 /* Replay viewer input display: the last commands of both fighters, in the bottom corners, above the control bar (the top is the HUD). */
