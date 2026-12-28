@@ -23,6 +23,8 @@ Two gaps when a player leaves (Back, Quit to menu, reload or tab close) at an aw
 - `src/game/app/tour-cards.ts`
 - `src/game/app/tour-leave-decided.dom.test.ts`
 - `src/game/app/tour-bonus-leave.dom.test.ts`
+- `tests/e2e/tour-win.spec.ts`
+- `tools/ci/e2e-durations.json`
 
 ## Progress
 
