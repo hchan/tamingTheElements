@@ -61,12 +61,18 @@ export function mountNoticeBanner(doc: Document = document, onReload?: () => voi
   keepKeys(dismiss);
   banner.append(text, ' ', dismiss);
   doc.body.prepend(banner);
-  const off = onNotice((message) => {
+  const off = onNotice((message, withdrawn) => {
     const said = reloadAdvice(message);
-    if (!shown.includes(said)) shown.push(said);
+    const at = shown.indexOf(said);
+    if (withdrawn) {
+      if (at < 0) return;
+      shown.splice(at, 1);
+    } else {
+      if (at < 0) shown.push(said);
+      if (asksReload(said)) addReload();
+    }
     text.textContent = shown.join('\n');
-    if (asksReload(said)) addReload();
-    banner.hidden = false;
+    banner.hidden = shown.length === 0;
     publishHeight(doc, banner);
   });
   // The text rewraps when the window or the text size changes.

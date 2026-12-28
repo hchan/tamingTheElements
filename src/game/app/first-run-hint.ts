@@ -244,8 +244,8 @@ function buildCard(keys: Bindings | undefined, snag: boolean, snagSlot: number |
   card.append(el('h2', undefined, 'First blood'));
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
   const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
-  // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
-  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
+  // A short window gets one line (QA r31), not three, so little of the arena is covered.
+  if (short) card.append(el('p', 'firstRunOne', pad ? padFirstRunShortLine(snagSlot, partner, names) : firstRunShortLine(bindings, snag, partner, names, snagSlot)));
   else for (const line of pad ? padFirstRunLines(snagSlot, partner, names) : firstRunLines(bindings, snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
   if (!short) card.append(el('p', 'firstRunMore', `Every ${pad ? 'button' : 'key'} is listed under Help, Controls.`));
   const done = el('button', 'firstRunDone', 'Got it');
