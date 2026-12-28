@@ -118,4 +118,10 @@ Unproven: no browser run and no screenshot of the notice or of the failed page.
 - `src/game/fx/ambient-weather-view-state.test.ts`
 - `src/game/fx/ambient-weather-wiring.test.ts`
 - `ideas/done/weather-through-a-match-1228.md`
+- `src/ui/screens/roster-view.ts`
+- `src/ui/screens/roster-render.ts`
+- `src/ui/screens/pick-model.ts`
+- `src/ui/screens/roster-side-words.dom.test.ts`
+- `src/ui/screens/roster-view-pick.dom.test.ts`
+- `ideas/done/built-sentences-read-right-1228.md`
 

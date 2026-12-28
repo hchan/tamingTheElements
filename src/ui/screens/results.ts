@@ -53,7 +53,7 @@ export function resultsView(ctx: ResultsContext): ResultsView {
     xpLines.push(
       xp.gained > 0
         ? `XP gained : ${String(xp.gained)}`
-        : `XP gained : ${String(xp.gained)} (this character has reached his max XP for this objective)`,
+        : `XP gained : ${String(xp.gained)} (this character has reached its max XP for this objective)`,
       `Current XP : ${String(xp.after)}`,
       xp.leveledUp
         ? `You are now Level : ${String(xp.levelAfter)}`
