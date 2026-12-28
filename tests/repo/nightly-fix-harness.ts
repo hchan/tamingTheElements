@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach } from 'vitest';
 import { fix, type FixDeps, type FixRun } from '../../tools/ci/nightly-fix';
+import { MERGE_WT } from '../../tools/ci/nightly-fix-state';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 export const SHA = 'c'.repeat(40);
@@ -96,6 +97,9 @@ export const resetCalls = (): void => {
   calls = [];
 };
 
+/** True for the job's merge worktree itself. The job runs these tests INSIDE that worktree, so a plain "path contains" matched every folder. */
+export const inMergeWt = (cwd: string): boolean => cwd.endsWith(MERGE_WT);
+
 /** Registers the per-test temp dir and call log; call inside a describe. */
 export function useHarness(): void {
   beforeEach(() => {
@@ -104,7 +108,8 @@ export function useHarness(): void {
     diffSeq = 0;
     timeoutEnds = [];
     mkdirSync(resolve('.scratch'), { recursive: true });
-    dir = mkdtempSync(join(resolve('.scratch'), 'nightly-fix-test-'));
+    // The name holds `nightly-fix-merge` as the real gate's path does (2026-12-27: that alone made a good fix fail its gate).
+    dir = mkdtempSync(join(resolve('.scratch'), 'nightly-fix-merge-test-'));
     out = '';
     calls = [];
     classifies = [];
@@ -230,14 +235,14 @@ export const deps = (sc: Scenario = {}): FixDeps => {
           if (git.includes('refs/heads/main')) return ok(`${mainAt}\n`);
           if (git.some((a) => a.startsWith('refs/heads/nightly-fix-merged/'))) return git.includes('-q') ? ok('', 1) : ok(`${MERGED}\n`);
           if (git[1] === 'origin/main') return ok(`${++originCalls > 1 && sc.originMoves ? MOVED : BASE}\n`);
-          if (git[1] === 'HEAD' && cwd.includes('nightly-fix-merge')) return ok(`${MERGED}\n`);
+          if (git[1] === 'HEAD' && inMergeWt(cwd)) return ok(`${MERGED}\n`);
           return ok(`${sc.headMoves && claudeCalls().length > 0 ? MOVED : BASE}\n`);
         case 'symbolic-ref':
           return ok('refs/heads/main\n');
         case 'worktree':
           return git[1] === 'list' ? ok(`worktree ${join(dir, 'repo')}\nHEAD ${BASE}\nbranch refs/heads/main\n`) : ok();
         case 'status':
-          return ok(sc.dirtyMain && !cwd.includes('nightly-fix-merge') ? ' M src/x.ts\n' : '');
+          return ok(sc.dirtyMain && !inMergeWt(cwd) ? ' M src/x.ts\n' : '');
         case 'merge-tree':
           return ok(`${TREE}\n`);
         case 'merge-base': {

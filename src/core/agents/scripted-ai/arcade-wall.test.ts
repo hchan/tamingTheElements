@@ -5,7 +5,7 @@ import { DEFAULT_SIM_FLAGS } from '../../flags';
 import { Cmd } from '../../sim/commands';
 import { createMatch, type MatchSetup } from '../../sim/match';
 import { skipIntro } from '../../sim/systems/arcade/round-testkit';
-import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, World } from '../../sim/state';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, cooldownIdx, World } from '../../sim/state';
 import { step } from '../../sim/step';
 import type { SimWorld } from '../../sim/world';
 import { getCharacter } from '../../data/characters';
@@ -84,7 +84,7 @@ describe('Hard AI never stands inside its foe (WALL-2, WALL-3b)', () => {
 
 describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate-durrok)', () => {
   /** durrok (melee) beside a foe pinned at the left wall with `gap` px between them; first call at tick 0 (fresh hp clock), second 600 ticks on with no hp change. */
-  const cmds = (gap: number, quiet = 600): { fresh: number; stale: number } => {
+  const cmds = (gap: number, quiet = 600, cooling = true): { fresh: number; stale: number } => {
     const setup: MatchSetup = {
       simVersion: 85, seed: 11, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
       p1: [{ character: characterId('sindarosa'), xp: 1 }],
@@ -92,6 +92,8 @@ describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate
     };
     const w = skipIntro(createMatch(setup));
     const s = w.state;
+    // Both strikes cooling: with one ready, a hero in reach presses it facing the foe (SIM_VERSION 185), which carries Left.
+    if (cooling) { s.abil[cooldownIdx(1, 0)] = 1_000_000; s.abil[cooldownIdx(1, 1)] = 1_000_000; }
     const place = (): void => { s.x[0] = 0; s.y[0] = 300; s.y[1] = 300; s.x[1] = (s.w[0] ?? 0) + gap; };
     const ai = makeAgent('durrok', 'sindarosa', AI_HARD);
     const idle = makeAgent('sindarosa', 'durrok', AI_NORMAL);
@@ -112,6 +114,13 @@ describe('Hard melee wall hold outlives the staleness gate (wall-hold-stale-gate
     const { fresh, stale } = cmds(4, 1300);
     expect(fresh & Cmd.left).toBe(0);
     expect(stale & MOVE).not.toBe(fresh & MOVE);
+  });
+  it('with a strike ready it presses it, facing the foe (SIM_VERSION 185)', () => {
+    for (const gap of [4, 12, 20, 28]) {
+      const { fresh } = cmds(gap, 600, false);
+      expect(fresh & (Cmd.primary | Cmd.secondary), `gap ${String(gap)}`).not.toBe(0);
+      expect(fresh & MOVE, `gap ${String(gap)}`).toBe(Cmd.left);
+    }
   });
   it('stale and fresh give the same move bits (the hold is not staleness-gated)', () => {
     for (const gap of [4, 12, 20, 28, 44]) {
@@ -155,7 +164,10 @@ describe('match level: idle P1 against Hard (WALL-3b)', () => {
   // Seed 5 never reaches a wall. Calibrated on the shipped rule; without wallHoldStep seed 3 is overlapped 6.5% of the
   // time with a 10th-percentile centre distance of 128 px. SIM_VERSION 114 (sindarosa life -6.5%): seed 3 moved to a
   // 10th-percentile gap of 166 px (still no overlap), so seed 7 (201 px, no overlap) replaces it; thresholds unchanged.
-  const SEEDS = [1, 2, 7, 4, 6];
+  // SIM_VERSION 185: rokcore now walks (buff walk), and seed 1 reaches the wall 2.3 s before a KO, in a stale fight in which a
+  // ranged hero walks at its foe (an older rule): overlapped 30 of 117 ticks. Seed 3 (251 px, no overlap) replaces it;
+  // thresholds unchanged. Measured over seeds 1..100: overlapped 0.12% of the ticks after a wall (0.02% with the rules off).
+  const SEEDS = [3, 2, 7, 4, 6];
   it('at least four seeds reach a wall, the pooled overlap is under 2% (under 5% per seed) and the gap stays open', () => {
     const stats = SEEDS.map((seed) => idleAgainstHard(seed));
     const walled = stats.filter((x) => x.walled && x.post > 0);

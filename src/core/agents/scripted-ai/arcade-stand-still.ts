@@ -10,8 +10,9 @@ import {
 import { isInMeleeRange, type MeleeReach } from './attack';
 
 /**
- * The four dark rules of idea computer-opponent-stands-still-1227 (a computer hero that stands still, presses into a wall or paces
- * behind a rock). Pure geometry: no draw and no memory, so with every switch off the AI's commands and random streams are unchanged.
+ * The four rules of idea computer-opponent-stands-still-1227 (a computer hero that stands still, presses into a wall or paces
+ * behind a rock), live since SIM_VERSION 185. Pure geometry: no draw and no memory, so with every switch off the AI's commands and random
+ * streams are those of SIM_VERSION 184.
  */
 
 /** One switch per rule; the shipped values are the `ARCADE_AI_*_ON` constants in arcade-ai-knobs.ts. */
