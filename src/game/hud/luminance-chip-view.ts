@@ -17,10 +17,12 @@ export interface ChipText {
 }
 
 /**
- * Right edge and top of the chip: the sky badge's row (y 146), left of the centre column. Above it are the timer block and the
- * join-in prompt (to y 148, x 580 to 700); the weather charge chip starts at x 567.
+ * Right edge and top of the chip: left of the centre column, on rows the sky badge (y 128 to 155, centred, SKY_BADGE_TOP in
+ * weather-paint.ts) also uses. Above are the timer block and the join-in prompt (to y 148, x 580 to 700); the weather charge
+ * chip starts at x 567. The widest sky word ("SKY SANDSTORM") starts the badge at x 544, so the chip ends before it
+ * (sky-badge-place.test.ts).
  */
-const CHIP_RIGHT = 560;
+const CHIP_RIGHT = 540;
 const CHIP_Y = 146;
 /** The chip's slot of HUD_AVOID_KEY (0 is the terrain badge, 1 the hazard chip, 2 the tutorial card). */
 const CHIP_AVOID_SLOT = 3;

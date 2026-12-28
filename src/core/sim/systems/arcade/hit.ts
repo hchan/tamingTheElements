@@ -25,7 +25,6 @@ import { elementalDamagePm } from './elemental-buff';
 import { breakRootOnHit } from './snag';
 import { applyStun, chargeTick, forcedHitStun, isGuarding, stunImmune } from './stun';
 import { capDamage, terrainDamagePm } from './terrain';
-import { lightCycleDamage } from './light-cycle';
 import { LUMINANCE_SIM_ON, luminanceDamage } from './luminance';
 import { weatherDamage } from './weather';
 
@@ -106,8 +105,6 @@ export function arcadeHitAmount(
   const racePm = trap ? 1000 : pm;
   const input = { base: hitBase, attackerMult: s.dmgMult[attacker] ?? 1, attEl, defEl, defReductionPct: damageDecreasePct(s, victim) };
   let charted = weatherDamage(s, computeDamage(input), attEl);
-  // Light/dark cycle (dark flag, estimate +10% for the favoured element); an identity while the flag is false.
-  charted = lightCycleDamage(charted, now(s), attEl);
   // Luminance (archon-luminance-sim-slot), before the terrain cap: skipped while `luminance` is false.
   if (luminance) charted = luminanceDamage(s, charted, attEl, computeDamage({ ...input, attEl: 'void', defEl: 'void' }), true);
   // Stage terrain (FUN-DESIGN 2.15): the attacker's patch bonus, the total modifier capped against the plain hit.

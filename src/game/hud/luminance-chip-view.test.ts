@@ -122,7 +122,7 @@ describe('mountLuminanceChip', () => {
     const lists = (): (HudRect[] | undefined)[] => Array.from((registry.get(HUD_AVOID_KEY) ?? []) as HudRect[][]);
     const published = (): HudRect[] => lists().flatMap((l) => l ?? []);
     a.emit('postupdate');
-    expect(published()).toEqual([{ x: 310, y: 146, w: 250, h: 24 }]);
+    expect(published()).toEqual([{ x: 290, y: 146, w: 250, h: 24 }]);
     expect(lists().every(Array.isArray)).toBe(true);
     clock.phase = RoundPhase.intro;
     a.emit('postupdate');

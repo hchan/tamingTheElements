@@ -11,7 +11,6 @@ import { EventSink, SimEventKind, type SimEvent } from '../../src/core/sim/event
 import { createMatch } from '../../src/core/sim/match';
 import { EntityFlag, ARCADE_WORLD_BASE, ArcadeW, HAZARD_BASE, HazardF } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
-import { LIGHT_CYCLE_ENABLED } from '../../src/core/sim/systems/arcade/light-cycle';
 import { LUMINANCE_SIM_ON } from '../../src/core/sim/systems/arcade/luminance';
 import { applyOt } from '../../src/core/sim/systems/arcade/over-time';
 import { chargedWeather, skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
@@ -121,9 +120,8 @@ describe('the facts the Practice lessons and the Guide state', () => {
     expect(burningAfter(700)).toBe(true);
   });
 
-  it('the day phase is the one light rule live, and the Guide gives its numbers', () => {
-    // Turning the older light/dark flag on too would stack a second bonus: rewrite SKY_LIGHT_LINE (guide-data.ts) first.
-    expect([LUMINANCE_SIM_ON, LIGHT_CYCLE_ENABLED]).toEqual([true, false]);
+  it('the day phase light rule is live, and the Guide gives its numbers', () => {
+    expect(LUMINANCE_SIM_ON).toBe(true);
     const up = (LUMINANCE_FAVOURED_PM - LUMINANCE_NEUTRAL_PM) / 10;
     const down = (LUMINANCE_NEUTRAL_PM - LUMINANCE_OPPOSED_PM) / 10;
     // Read as text: tests/** may not import guide-data (no-dom-imports-in-tests).

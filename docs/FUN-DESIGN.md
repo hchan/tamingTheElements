@@ -1950,7 +1950,7 @@ repeat; the match seed picks the first one.
   an air foe on the patch the cap swallows the -5% too.
 - Players see it as a chip in the arena ("Noon: Fire favoured"), the sky tint, a quiet chime on each change (not for the
   opening phase), a screen-reader line and one Help line.
-- The older `LIGHT_CYCLE_ENABLED` (a day and night swing) stays off; if both were on, their multipliers would stack.
+- The older day and night damage swing (a second, never released light rule) is removed, so no other hour bonus stacks on this one.
 
 ## 8. Magic
 
