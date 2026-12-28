@@ -1,8 +1,9 @@
 import type { SocketLike } from './transport';
-import type { FetchResponseLike, OnlineDeps, OnlineFailure, OnlineResult, WsLike } from './online-types';
+import type { FetchLike, FetchResponseLike, OnlineDeps, OnlineFailure, OnlineResult, WsLike } from './online-types';
 import { restingSec } from './failure-text';
 import { ERR_RESTING } from './relay-errors';
 import { encodeText } from './text-codec';
+import { HTTP_TIMEOUT_MS, deadline, unlessAborted } from './attempt-limit';
 
 /** Connect plumbing of `OnlineClient` (docs/ONLINE-PROTOCOL.md section 3, 5): HELLO bytes, the socket hub and the session/ticket HTTP calls. */
 export const PROTOCOL_VERSION = 3;
@@ -62,30 +63,40 @@ export class RelayHttp {
     return { kind: 'resting', retryAfterSec };
   }
 
-  async post(path: string, body: unknown, bearer?: string): Promise<OnlineResult<Record<string, unknown>>> {
+  /** Never waits longer than `HTTP_TIMEOUT_MS` (or `signal`): an answer that comes later is dropped and changes nothing. */
+  async post(path: string, body: unknown, bearer?: string, signal?: AbortSignal): Promise<OnlineResult<Record<string, unknown>>> {
     const cfg = this.d.config;
     if (!cfg.configured) return fail({ kind: 'not-configured' });
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (bearer !== undefined) headers['Authorization'] = `Bearer ${bearer}`;
-    let res: FetchResponseLike;
-    let json: Record<string, unknown> = {};
-    try {
-      res = await this.d.fetch(cfg.httpUrl + path, { method: 'POST', headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    } catch {
-      return fail(NET);
-    }
-    try {
-      json = rec(await res.json());
-    } catch {
-      // Body missing or not JSON: callers validate the fields they need.
-    }
+    const limit = deadline(this.d.after, HTTP_TIMEOUT_MS, signal);
+    const init = { method: 'POST', headers, signal: limit.signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+    const answer = await unlessAborted(this.send(cfg.httpUrl + path, init), limit.signal);
+    limit.done();
+    if (answer === undefined) return fail(NET);
+    const { res, json } = answer;
     const retry = retryAfter(json['retryAfterSec'], res.headers.get('Retry-After'));
     if (num(json['code']) === RESTING_CODE) return fail(this.rest(retry));
     if (res.status < 200 || res.status > 299) return fail({ kind: 'server', code: num(json['code']), retryAfterSec: retry, status: res.status });
     return ok(json);
   }
 
-  async session(body: unknown, force: boolean): Promise<OnlineResult<string>> {
+  /** The request and its body; undefined when it failed. No side effects, so it may be abandoned. */
+  private async send(url: string, init: Parameters<FetchLike>[1]): Promise<{ res: FetchResponseLike; json: Record<string, unknown> } | undefined> {
+    let res: FetchResponseLike;
+    try {
+      res = await this.d.fetch(url, init);
+    } catch {
+      return undefined;
+    }
+    try {
+      return { res, json: rec(await res.json()) };
+    } catch {
+      return { res, json: {} }; // Body missing or not JSON: callers validate the fields they need.
+    }
+  }
+
+  async session(body: unknown, force: boolean, signal?: AbortSignal): Promise<OnlineResult<string>> {
     if (!force && this.token && this.token.until > this.d.now()) return ok(this.token.value);
     if (!force) {
       const kept = this.d.guestStore?.load();
@@ -94,7 +105,7 @@ export class RelayHttp {
         return ok(kept);
       }
     }
-    const r = await this.post('/session', body);
+    const r = await this.post('/session', body, undefined, signal);
     if (!r.ok) return r;
     const value = r.value['session'];
     if (typeof value !== 'string' || value === '') return fail({ kind: 'bad-response' });
@@ -106,17 +117,17 @@ export class RelayHttp {
   }
 
   /** `{ticket, url}` of /ticket (wire v3): `url` is the full address to open, the ticket already in it. Anything else is a server fault. */
-  async ticket(again = false, remint = true): Promise<OnlineResult<string>> {
-    const s = await this.session({ kind: 'guest' }, false);
+  async ticket(again = false, remint = true, signal?: AbortSignal): Promise<OnlineResult<string>> {
+    const s = await this.session({ kind: 'guest' }, false, signal);
     if (!s.ok) return s;
-    const r = await this.post('/ticket', undefined, s.value);
+    const r = await this.post('/ticket', undefined, s.value, signal);
     if (!r.ok) {
       const f = r.failure;
       // A resume keeps its subject: a fresh guest session would be another player, so the resume could never match (never re-mint mid-match).
       if (f.kind !== 'server' || f.status !== 401 || again || !remint) return r;
       this.token = undefined;
       this.d.guestStore?.clear(); // The session ran out early: one fresh guest session.
-      return this.ticket(true, remint);
+      return this.ticket(true, remint, signal);
     }
     const t = r.value['ticket'];
     const url = r.value['url'];
