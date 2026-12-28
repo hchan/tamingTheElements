@@ -10,7 +10,8 @@ import { dailyPick } from './daily-pick';
 import { seedForStage } from './tour-match';
 import { SURVIVAL_LINEUP, survivalBestCaption, type SurvivalCtx } from './arcade-survival';
 import { survivalFoes } from './survival-run';
-import { CLIMB_RUNGS, climbFoes, climbSeason, climbTier, climbYouUp } from './climb-model';
+import { CLIMB_RUNGS, climbFoes, climbMove, climbSeason, climbTier, climbYouUp } from './climb-model';
+import { climbRung, recordClimbRung } from '../platform/climb-record';
 import { fnv1a } from './daily-challenge';
 import { dailyTwist } from './daily-twist';
 
@@ -51,6 +52,29 @@ export function ladderFight(lead: CharacterId, season: string, rung: number): { 
   const enemy = races[foes[r - 1] as number] as CharacterId;
   const pick: ArcadePick = { player: lead, enemy, level: climbTier(r), ...(climbYouUp(r) ? { handicap: 'player-up' as const } : {}) };
   return { pick, seed: survivalRoundSeed(fnv1a(season), r) };
+}
+
+/**
+ * The Ladder rung as this page knows it. The store is the truth, since another tab writes it too; a rung is remembered here
+ * only when the browser would not keep it.
+ */
+export class LadderClimb {
+  private unkept: { readonly season: string; readonly rung: number } | undefined;
+
+  constructor(private readonly store: Parameters<typeof climbRung>[1]) {}
+
+  rung(season: string): number {
+    return this.unkept?.season === season ? this.unkept.rung : climbRung(season, this.store);
+  }
+
+  /** One fight's move, from the rung as it is now: another tab may have climbed since the fight began. */
+  move(season: string, won: boolean): { readonly from: number; readonly to: number } {
+    const from = this.rung(season);
+    const to = climbMove(from, won);
+    recordClimbRung(season, to, this.store);
+    this.unkept = climbRung(season, this.store) === to ? undefined : { season, rung: to };
+    return { from, to };
+  }
 }
 
 /** A fight's result is stored once: at the knockout, or with the result when no knockout came first (Give up). */
@@ -101,7 +125,8 @@ export function challengesCard(o: ChallengesOptions): HTMLElement {
   const dailyBest = dailyBestLine(o.date, o.store) ?? '';
   // The just-played result is shown on its own row; do not print it a second time in the intro.
   const best = dailyBest === o.result ? '' : dailyBest;
-  const survivalBest = survivalBestCaption(o.survivalBest ?? 0) ?? '';
+  const streak = survivalBestCaption(o.survivalBest ?? 0) ?? '';
+  const survivalBest = streak === o.resultNote ? '' : streak; // a run that did not beat it says it on its result row
   const rung = o.ladderRung ?? 1;
   const ladderLine = `Ladder${o.season ? ` ${o.season}` : ''}: climb one rung per win, a loss drops you one, never below your tier. Rung ${String(rung)} of ${String(CLIMB_RUNGS)}${climbYouUp(rung) ? ', You up' : ''}.`;
   const lines = [
