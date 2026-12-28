@@ -17,11 +17,11 @@ describe('signature traps', () => {
 
   it('dust devil and stone shell carry the sim-backed break numbers, gnarlroot has no counterplay line', () => {
     expect(SIGNATURE_TRAP_COUNTERPLAY[DEVIL_OWNER]).toBe('A melee hit for 10 breaks it.');
-    expect(SIGNATURE_TRAP_COUNTERPLAY[SHELL_OWNER]).toBe('40 damage breaks it.');
+    expect(SIGNATURE_TRAP_COUNTERPLAY[SHELL_OWNER]).toBe('Only shots can break it: 40 damage.');
     expect(SIGNATURE_TRAP_COUNTERPLAY[GNARL_OWNER]).toBeUndefined();
     const on = signatureTrapVariants(enabledSignatureHeroes({ ...ALL_FLAGS, shell: true, gnarl: true }));
     expect(on.find((v) => v.heroId === DEVIL_OWNER)?.effect).toMatch(/ A melee hit for 10 breaks it\.$/);
-    expect(on.find((v) => v.heroId === SHELL_OWNER)?.effect).toMatch(/ 40 damage breaks it\.$/);
+    expect(on.find((v) => v.heroId === SHELL_OWNER)?.effect).toMatch(/ Only shots can break it: 40 damage\.$/);
   });
 
   it('every enabled hero has a variant with a non-empty name and effect', () => {

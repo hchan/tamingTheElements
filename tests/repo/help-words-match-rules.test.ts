@@ -1,0 +1,146 @@
+/**
+ * Help, hero panel and tooltip words against the sim as shipped. Each case runs the real rule (or reads the real data
+ * constant) and then checks the sentence the player reads about it.
+ */
+import { describe, expect, it } from 'vitest';
+import { SHELL_HP, SNAG_FIRE_ABILITIES, SNAG_ROOT_TICKS, TRAP_ARM_TICKS, TRAP_BOX_PX, METER_BARS } from '../../src/core/data/arcade';
+import { CHARACTERS } from '../../src/core/data/characters';
+import { abilityId, characterId } from '../../src/core/data/ids';
+import { sizeOfSlug } from '../../src/core/data/size';
+import { ABILITY_NAMES } from '../../src/core/data/text-ids';
+import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
+import { Cmd, type Command } from '../../src/core/sim/commands';
+import { createMatch } from '../../src/core/sim/match';
+import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityKind, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../src/core/sim/state';
+import { step } from '../../src/core/sim/step';
+import { skipIntro } from '../../src/core/sim/systems/arcade/round-testkit';
+import { snagRootTicks } from '../../src/core/sim/systems/arcade/snag';
+import { isGuarding } from '../../src/core/sim/systems/arcade/stun';
+import type { SimWorld } from '../../src/core/sim/world';
+import { COMMON_EFFECT } from '../../src/game/platform/ability-text';
+import { SNAG_WORDS } from '../../src/game/platform/cleanse-info';
+import { statusWordCards } from '../../src/ui/screens/guide-data';
+import { LESSONS } from '../../src/ui/screens/help-guide';
+import { SIGNATURE_TRAP_COUNTERPLAY } from '../../src/ui/screens/signature-traps';
+
+const shell = (s: SimWorld['state'], f: number): number => s.arcade[ARCADE_WORLD_BASE + TRAP_TABLE + 0 * TRAP_STRIDE + f] ?? 0;
+const words = (hero: string): string => SIGNATURE_TRAP_COUNTERPLAY[hero] ?? '';
+
+/** A real match on bare ground: team 0 is `p1`, team 1 is `p2`, far apart and both with plenty of life. */
+function duel(p1: string, p2 = 'fiara'): SimWorld {
+  const world = skipIntro(createMatch({
+    simVersion: 149, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withOverTime: true }, chapter: 1, difficulty: 1,
+    p1: [{ character: characterId(p1), xp: 1 }],
+    p2: [{ character: characterId(p2), xp: 1 }],
+  }));
+  const s = world.state;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] = 0;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.patchCount] = 0;
+  s.x[0] = 300; s.y[0] = 300; s.x[1] = 900; s.y[1] = 300;
+  s.hp[0] = 10_000; s.hp[1] = 10_000;
+  return world;
+}
+
+/** Team 0 presses Trap and waits until it is armed, the foe holding `foeCmd` well away from it. */
+function plantAndArm(world: SimWorld, foeCmd: Command = 0): void {
+  step(world, [Cmd.trap, foeCmd]);
+  for (let i = 0; i < TRAP_ARM_TICKS; i++) step(world, [0, foeCmd]);
+}
+
+/** One tick with the foe standing on the first trap. */
+function stand(world: SimWorld, foeCmd: Command): void {
+  const s = world.state;
+  s.x[1] = shell(s, TrapF.x); s.y[1] = shell(s, TrapF.y);
+  step(world, [0, foeCmd]);
+}
+
+describe('signature trap advice', () => {
+  it('Curomo: holding Guard does not stop the latch, so the words do not say it does', () => {
+    const w = duel('curomo');
+    plantAndArm(w, Cmd.guard);
+    for (let i = 0; i < 20 && shell(w.state, TrapF.armAt) >= 0; i++) stand(w, Cmd.guard);
+    expect(isGuarding(w.state, 1)).toBe(true);
+    expect(shell(w.state, TrapF.armAt)).toBe(-1);
+    expect(words('curomo')).not.toMatch(/Guard/);
+  });
+
+  it('Lavax: the pool still drips on a foe who holds Guard', () => {
+    const lifeAfter = (stay: boolean): number => {
+      const w = duel('lavax');
+      plantAndArm(w, Cmd.guard);
+      stand(w, Cmd.guard); // erupts
+      for (let i = 0; i < 100; i++) {
+        if (stay) stand(w, Cmd.guard);
+        else { w.state.x[1] = 900; step(w, [0, Cmd.guard]); }
+      }
+      return w.state.hp[1] ?? 0;
+    };
+    expect(lifeAfter(false) - lifeAfter(true)).toBeGreaterThan(0);
+    expect(words('lavax')).not.toMatch(/Guard stops/);
+    expect(words('lavax')).toContain('step out of the pool');
+  });
+
+  it('Echo: the first ring hurts too', () => {
+    const w = duel('echo');
+    plantAndArm(w);
+    const before = w.state.hp[1] ?? 0;
+    stand(w, 0);
+    expect(w.state.hp[1]).toBeLessThan(before);
+    expect(words('echo')).toContain('first ring hurts too');
+  });
+
+  it('Rokcore: a melee swing through the shell leaves it whole, a shot wears it down', () => {
+    const hitShell = (foe: string): number => {
+      const w = duel('rokcore', foe);
+      plantAndArm(w);
+      const s = w.state;
+      expect(shell(s, TrapF.armAt)).toBe(-SHELL_HP);
+      s.x[1] = shell(s, TrapF.x) + 60; s.y[1] = shell(s, TrapF.y) + TRAP_BOX_PX / 2 - (s.h[1] ?? 0) / 2;
+      step(w, [0, Cmd.secondary | Cmd.left]);
+      // The attack (swing or shot) is really on the board.
+      expect(s.kind.some((k) => k === EntityKind.melee || k === EntityKind.projectile)).toBe(true);
+      for (let i = 0; i < 30; i++) step(w, [0, 0]);
+      return shell(s, TrapF.armAt);
+    };
+    expect(hitShell('pax')).toBe(-SHELL_HP); // Ground Shock, all around Pax
+    expect(hitShell('fiara')).toBeGreaterThan(-SHELL_HP); // Fireball
+    expect(words('rokcore')).toBe(`Only shots can break it: ${String(SHELL_HP)} damage.`);
+  });
+});
+
+describe('Snag, Dash and Super words', () => {
+  /** Tooltip, status card and the menus' one sentence (hero panel, race rows, Help, lessons: pinned by the src/ui tests). */
+  const snagTexts = (): readonly string[] => [COMMON_EFFECT.snag, statusWordCards().find((c) => c.word === 'SNAGGED')?.text ?? '', SNAG_WORDS];
+
+  it('Snag names what really ends the rope, not fire in general', () => {
+    const fireHeroes = CHARACTERS.filter((c) => c.element === 'fire');
+    expect(fireHeroes.some((c) => !c.abilities.some((a) => SNAG_FIRE_ABILITIES.includes(a)))).toBe(true);
+    const shots = SNAG_FIRE_ABILITIES.filter((id) => CHARACTERS.some((c) => c.abilities.some((a) => a === id)));
+    expect(shots.length).toBeGreaterThan(0);
+    for (const text of snagTexts()) {
+      expect(text).not.toMatch(/fire and the Sun|fire burns/i);
+      for (const name of ['Cleanse', 'the Sun', 'Fire Bomb', ...shots.map((id) => ABILITY_NAMES.get(abilityId(id)) ?? id)]) expect(text).toContain(name);
+    }
+  });
+
+  it('Snag says the root time depends on size', () => {
+    expect(snagRootTicks(sizeOfSlug('rokcore'))).toBeLessThan(SNAG_ROOT_TICKS);
+    expect(snagRootTicks(sizeOfSlug('zephra'))).toBeGreaterThan(SNAG_ROOT_TICKS);
+    expect(COMMON_EFFECT.snag).toContain('less on big heroes, more on small ones');
+  });
+
+  it('Dash goes the held way even against the aim', () => {
+    const w = duel('fiara');
+    w.state.dir[0] = 0;
+    step(w, [Cmd.dash | Cmd.left, 0]);
+    expect(w.state.arcade[0 * ARCADE_E + ArcadeE.dashUntil]).toBeGreaterThan(0);
+    expect(w.state.vx[0]).toBeLessThan(0);
+    expect(COMMON_EFFECT.dash).toContain('the way you hold');
+  });
+
+  it('the Super lesson does not read as "hold the 3 key"', () => {
+    const text = LESSONS.find((l) => l.title === 'Super')?.text ?? '';
+    expect(text).not.toMatch(/hold \d/);
+    expect(text).toContain(`hold it at ${String(METER_BARS)} bars`);
+  });
+});
