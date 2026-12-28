@@ -77,6 +77,7 @@ export function arenaOptions(p: {
   readonly input: OnlineClient['transport'];
   readonly inputDelay: number;
   readonly batchEvery: number;
+  readonly onDecided: NonNullable<OnlineArenaOptions['onDecided']>;
   readonly onEnd: OnlineArenaOptions['onEnd'];
   readonly onStatus: OnlineArenaOptions['onStatus'];
 }): OnlineArenaOptions {
@@ -88,6 +89,7 @@ export function arenaOptions(p: {
     input: p.input,
     inputDelay: p.inputDelay,
     batchEvery: p.batchEvery,
+    onDecided: p.onDecided,
     onEnd: p.onEnd,
     onStatus: p.onStatus,
   };
@@ -99,6 +101,20 @@ export const PICKING: ReadonlySet<QuickState> = new Set<QuickState>(['matched', 
 /** A fight nobody has decided yet: leaving now is leaving it. */
 export const fightOn = (state: QuickState, session: Session | undefined): boolean =>
   state === 'playing' && session?.status !== 'ended' && session?.status !== 'desync';
+
+/**
+ * Leaving now gives the fight away: the concede can reach an opponent who has started, and their device records a win, so
+ * this one records the loss. Not while either link is down: then nothing says the other player gets it.
+ */
+export function concedes(p: {
+  readonly state: QuickState;
+  readonly session: Session | undefined;
+  readonly peerAway: boolean;
+  readonly ownLink: 'up' | 'down' | 'resumed';
+}): boolean {
+  const s = p.session;
+  return s !== undefined && fightOn(p.state, s) && s.status !== 'forfeit' && s.stats.packetsReceived > 0 && !p.peerAway && p.ownLink === 'up';
+}
 
 /**
  * Leaving a match on purpose tells the opponent that a player left, instead of leaving them on what looks like a dropped
@@ -122,26 +138,35 @@ export function leftThePick(transport: OnlineClient['transport'], matchId: numbe
 }
 
 const LEFT_PAGE_KEY = 'tte.online.leftPage';
+const OWED_LOSS_KEY = 'tte.online.owedLoss';
 
-/** The tab is going away mid-fight: keep a note in its session storage, so the screen after a reload can say what happened. */
-export function noteLeftPage(storage: Storage | undefined): void {
+/** A page that is going away cannot finish a save: it leaves a note instead, and the next screen reads it once. */
+function note(storage: Storage | undefined, key: string): void {
   try {
-    storage?.setItem(LEFT_PAGE_KEY, '1');
+    storage?.setItem(key, '1');
   } catch {
     // Blocked or full storage: the page still goes, the next one says nothing.
   }
 }
 
-/** Reads that note once. */
-export function takeLeftPage(storage: Storage | undefined): boolean {
+/** Reads a note once. */
+function take(storage: Storage | undefined, key: string): boolean {
   try {
-    const noted = storage?.getItem(LEFT_PAGE_KEY) === '1';
-    storage?.removeItem(LEFT_PAGE_KEY);
+    const noted = storage?.getItem(key) === '1';
+    storage?.removeItem(key);
     return noted;
   } catch {
     return false;
   }
 }
+
+/** In the tab's session storage, so the screen after a reload can say what happened. */
+export const noteLeftPage = (storage: Storage | undefined): void => { note(storage, LEFT_PAGE_KEY); };
+export const takeLeftPage = (storage: Storage | undefined): boolean => take(storage, LEFT_PAGE_KEY);
+
+/** In local storage, so a loss taken by closing the tab is still recorded by the next Online screen. */
+export const noteOwedLoss = (storage: Storage | undefined): void => { note(storage, OWED_LOSS_KEY); };
+export const takeOwedLoss = (storage: Storage | undefined): boolean => take(storage, OWED_LOSS_KEY);
 
 /** Updates in a row with nothing from the opponent (1 s at 50 Hz, a choice) before a stopped fight says why. */
 const FREEZE_UPDATES = 50;

@@ -27,12 +27,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | `SUPER_JUMP_ENABLED` | `src/core/data/arcade.ts` | [mvc-dash-roll-cancel](../../ideas/done/mvc-dash-roll-cancel.md) | NO-GO (6 of 24 heroes past 5 pp after the retune, 10 before) | [super-jump-retune-measure](../../ideas/done/super-jump-retune-measure.md) | Cooldown 360/420/500 NO-GO (3, 2, 4 of 24; [sweep](../../ideas/done/mvc-roll-superjump-sweep-1223.md)); per-hero (rokcore) cooldown 240/200 also NO-GO ([mvc-super-jump-per-hero-dark-1223](../../ideas/done/mvc-super-jump-per-hero-dark-1223.md): still 5-6 of 24); declined for this year 2026-12-24; to pick it up, a per-hero change (zephra), re-measure, then flip, SIM bump, goldens |
 | `ARCADE_AI_SUPER_JUMP_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [mvc-dash-roll-cancel](../../ideas/done/mvc-dash-roll-cancel.md) | NO-GO at Hard (10 of 24 past 5 pp) | [super-jump-hard-measure](../../ideas/done/super-jump-hard-measure.md) | Wait for the super jump retune |
 
-## Combo damage
-
-| Flag | File | Parent idea | Latest verdict | Done note | Left |
-| --- | --- | --- | --- | --- | --- |
-| `SUPER_COMBO_LIFE_CAP_ON` | `src/core/data/arcade.ts` | [super-chain-damage-cap-1227](../../ideas/brainstorm/super-chain-damage-cap-1227.md) | 2v2 failed at 650 pm (2026-12-27); team limit now 900 pm, not re-measured | none yet (built 2026-12-27) | Measure 1v1 and 2v2 with `TTE_SIM_FLAGS=zSuperComboCap`, then flip, SIM bump, goldens, and remove the sim flag `zSuperComboCap` |
-
 ## Terrain
 
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
