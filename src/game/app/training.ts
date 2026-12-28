@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import type { Command } from '@core/index';
 import { setPauseExtra } from '../a11y/pause-dialog';
+import { isMeta } from '../input/key-map';
 import { getBindings } from '../platform/input/bindings';
 import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { collapseHistory, formatHistory } from '../hud/input-history';
@@ -124,7 +125,8 @@ function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
     keys.dataset['empty'] = String(held.size === 0);
   };
   const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
-  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
+  // A Mac sends no key-up for a key let go while Command is down, so letting Command go empties the list.
+  const up = (e: KeyboardEvent): void => { if (isMeta(e.code)) held.clear(); else held.delete(e.code); show(); };
   const clear = (): void => { held.clear(); show(); };
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);

@@ -77,6 +77,9 @@ const TAB = 'Tab';
 /** Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser. */
 const QUICK_FIND: ReadonlySet<string> = new Set(['Slash', 'Quote']);
 
+/** The browser scrolls the page with these: under a fight, one the game uses must not move the page as well. */
+const SCROLL_KEYS: ReadonlySet<string> = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
+
 const isTyping = (t: EventTarget | null): boolean => {
   const n = t as { tagName?: string; isContentEditable?: boolean } | null;
   return n?.isContentEditable === true || n?.tagName === 'INPUT' || n?.tagName === 'TEXTAREA' || n?.tagName === 'SELECT';
@@ -273,17 +276,20 @@ export class KeyboardAgent implements Agent {
     return k.code === TAB && this.opts.tabRun === true && bare && isTabRunTarget(k.target);
   }
 
+  /** A bare press of a bound key the browser would act on too: Firefox's Quick Find, or a scroll of the page or canvas. */
+  private keptFromBrowser(k: KeyboardEvent): boolean {
+    if (k.ctrlKey || k.altKey || k.metaKey) return false;
+    const taken = (QUICK_FIND.has(k.code) && !isTyping(k.target)) || (SCROLL_KEYS.has(k.code) && isTabRunTarget(k.target));
+    return taken && actionForCode(this.bindings, k.code) !== undefined;
+  }
+
   /** Listens on a window-like source; returns a detach function. */
   attach(source: KeyEventSource): () => void {
     const onKey = (type: 'down' | 'up') => (e: Event) => {
       const k = e as KeyboardEvent;
       if (type === 'down' && (k.code === TAB ? !this.isRunTab(k) : pressesControl(k.code, k.target))) return;
-      if (type === 'down' && k.code === TAB) {
-        k.preventDefault();
-      } else if (type === 'down' && QUICK_FIND.has(k.code) && !k.ctrlKey && !k.altKey && !k.metaKey && !isTyping(k.target) && actionForCode(this.bindings, k.code) !== undefined) {
-        k.preventDefault();
-      }
-      this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, repeat: k.repeat });
+      if (type === 'down' && (k.code === TAB || this.keptFromBrowser(k))) k.preventDefault();
+      this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, altKey: k.altKey, metaKey: k.metaKey, repeat: k.repeat });
     };
     const down = onKey('down');
     const up = onKey('up');
