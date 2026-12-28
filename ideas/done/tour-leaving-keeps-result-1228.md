@@ -49,4 +49,4 @@ Saves stay version 2. The version before this one ignores the owed note on a won
 before this change is not offered the stage. One case in `src/game/app/tour-bonus-leave.dom.test.ts` used a won run with the
 note as a misfit; it now uses a finished, lost run.
 
-Unproven: no browser run, so no real reload or tab close, and no screenshot of the ending with the extra button.
+Browser run on the PC (each test twice, passed): `tests/e2e/tour-win.spec.ts` opens the ending with the Bonus Stage still owed; its picture shows "Play Bonus Stage" first and focused. Unproven: a real reload or tab close in the middle of a fight.
