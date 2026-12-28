@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WEATHER_WIND_DRIFT_EVERY } from '../../../data/arcade';
+import { Weather, WEATHER_WIND_DRIFT_EVERY } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -23,12 +23,13 @@ function setup(seed: number): { s: SimState; id: number } {
 }
 
 /** Change in projectile x after one weather step at (or just after) a drift tick with the given kind. */
-function dx(seed: number, kind: number, effects: boolean, onDrift = true): number {
+function dx(seed: number, kind: number, effects: boolean, onDrift = true, called: number = Weather.none): number {
   const { s, id } = setup(seed);
   const e = WEATHER_WIND_DRIFT_EVERY;
   const t = now(s) + e * 2;
   s.arcade[ARCADE_WORLD_BASE + ArcadeW.gameTick] = t - (t % e) + (onDrift ? 0 : 1);
   s.weather[WeatherA.kind] = kind;
+  s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] = called;
   stepAmbientWeather(s, effects);
   return (s.x[id] ?? 0) - 100;
 }
@@ -44,5 +45,16 @@ describe('weather effect: wind drifts projectiles (dark, WEATHER_EFFECTS_ENABLED
   });
   it('flag off: wind changes nothing', () => {
     expect(dx(8, AmbientKind.wind, false)).toBe(0);
+  });
+});
+
+describe('a called weather replaces the sky (never stacks)', () => {
+  it('the sky wind does not drift a shot while any called weather shows', () => {
+    for (const called of [Weather.sun, Weather.rain, Weather.sandstorm, Weather.gale, Weather.eclipse]) {
+      expect(dx(8, AmbientKind.wind, true, true, called)).toBe(0);
+    }
+  });
+  it('the sky wind still drifts a shot with no called weather', () => {
+    expect(dx(8, AmbientKind.wind, true, true, Weather.none)).toBe(1);
   });
 });

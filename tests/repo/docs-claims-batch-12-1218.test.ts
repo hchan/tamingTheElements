@@ -103,14 +103,14 @@ describe('docs/design claims', () => {
     expect(DELAYED_HYPER_COST).toBe(SUPER_COST);
   });
 
-  it('delayed-hyper: quoted line counts (doc says super.ts 290, swap.ts 243 lines; real values 319 and 245 pinned)', () => {
+  it('delayed-hyper: quoted line counts (doc says super.ts 290, swap.ts 261 lines; real values 319 and 261 pinned)', () => {
     const doc = read('docs/design/delayed-hyper.md');
     expect(doc).toContain('meter.ts (96 lines)');
     expect(doc).toContain('super.ts (290 lines)');
     expect(lines('src/core/sim/systems/arcade/meter.ts')).toBe(96);
     expect(lines('src/core/sim/systems/arcade/super.ts')).toBe(319);
-    expect(doc).toContain('swap.ts, 243 lines');
-    expect(lines('src/core/sim/systems/swap.ts')).toBe(245);
+    expect(doc).toContain('swap.ts, 261 lines');
+    expect(lines('src/core/sim/systems/swap.ts')).toBe(261);
   });
 
   it('signature-traps: Grave Tusks numbers match the data', () => {

@@ -16,6 +16,7 @@ import {
   TEAM_STRIDE,
   TeamField,
   World as W,
+  type SimState,
 } from '../state';
 import type { SimWorld } from '../world';
 import { P1_START_X, P2_START_X, START_Y } from '../match';
@@ -24,6 +25,7 @@ import { flagBit } from '../../flags';
 import { TAG_COOLDOWN_TICKS } from '../../data/arcade';
 import { COUNTER_SWAP_COST, COUNTER_SWAP_ENABLED, counterSwapAllowed } from '../../data/arcade-counter-swap';
 import { ccHeld } from './arcade/cc-state';
+import { GIANT_HURTBOX_PM, gemGrown } from './arcade/gem-effects';
 import { meterOf, spendMeter } from './arcade/meter';
 import { startRestTimer } from './rest';
 import { inSuper, inWeatherRecovery, isFree, isStunned } from './arcade/stun';
@@ -68,6 +70,14 @@ export function tagTargets(world: SimWorld, team: number, id: number): number[] 
   return teamMembers(world, team).filter((m) => m !== id && isLiving(world, m));
 }
 
+/** The body box the outgoing hero had in play: a knocked-out one has size 0 by now (death.ts), so it is worked out again. */
+function bodyBox(s: SimState, id: number): readonly [number, number] {
+  const w = s.w[id] ?? 0;
+  if (w > 0) return [w, s.h[id] ?? 0];
+  const [bw, bh] = boxOfDef(s.defId[id] ?? 0);
+  return gemGrown(s, id) ? [(bw * GIANT_HURTBOX_PM) / 1000, (bh * GIANT_HURTBOX_PM) / 1000] : [bw, bh];
+}
+
 /**
  * Legacy benchHelper/unbenchHelper plus the swap cooldown stamp. Keeps hp; halves the rest-heal gap; starts the rest timer.
  * Arcade (FUN-DESIGN 2.6): `to` enters at `from`'s position (not the team start), the cooldown is TAG_COOLDOWN_TICKS,
@@ -96,8 +106,9 @@ export function performSwap(
     s.x[to] = s.x[from] ?? 0;
     s.y[to] = s.y[from] ?? 0;
     // A partner of another size enters on the outgoing hero's centre, kept inside the arena (giants, data/size.ts).
-    const [wTo, hTo] = arcade ? boxOfDef(s.defId[to] ?? 0) : [CHARACTER_WIDTH, CHARACTER_HEIGHT];
-    const [wFrom, hFrom] = arcade ? boxOfDef(s.defId[from] ?? 0) : [CHARACTER_WIDTH, CHARACTER_HEIGHT];
+    // Sizes are the CURRENT ones, so a hero grown by the Giant gem counts as grown.
+    const [wTo, hTo] = arcade ? [s.w[to] ?? 0, s.h[to] ?? 0] : [CHARACTER_WIDTH, CHARACTER_HEIGHT];
+    const [wFrom, hFrom] = arcade ? bodyBox(s, from) : [CHARACTER_WIDTH, CHARACTER_HEIGHT];
     if (wTo !== wFrom || hTo !== hFrom) {
       const a = world.arena;
       const nx = (s.x[from] ?? 0) + (wFrom - wTo) / 2;
@@ -112,6 +123,11 @@ export function performSwap(
   s.teams[base + TeamField.activeSlot] = teamMembers(world, team).indexOf(to);
   s.teams[base + TeamField.swapCooldownUntil] = tick + (arcade ? TAG_COOLDOWN_TICKS : SWAP_COOLDOWN_TICKS);
   sink.emit(to, SimEventKind.swapped, { from, to, team });
+  // Knockback from before the bench is over; the entrance attack below may set a lunge of its own.
+  if (arcade) {
+    s.arcade[to * ARCADE_E + ArcadeE.kbVx] = 0;
+    s.arcade[to * ARCADE_E + ArcadeE.kbVy] = 0;
+  }
   tagEntrance(world, sink, team, from, to, entrance);
 }
 

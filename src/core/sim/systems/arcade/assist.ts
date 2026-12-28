@@ -9,7 +9,6 @@ import {
   type AssistRow,
 } from '../../../data/arcade-assist';
 import { CHARACTERS } from '../../../data/characters';
-import { boxOfDef } from '../../../data/size';
 import { DIR8_X, DIR8_Y } from '../../../math/dir8';
 import { inFight, isFrozen, now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
@@ -132,7 +131,9 @@ function placeAssistant(world: SimWorld, caller: number, assistant: number): voi
   const s = world.state;
   const d = (s.dir[caller] ?? 0) & 7;
   const ar = world.arena;
-  const [w, h] = boxOfDef(s.defId[assistant] ?? 0);
+  // The CURRENT size: an assistant grown by the Giant gem is kept inside too.
+  const w = s.w[assistant] ?? 0;
+  const h = s.h[assistant] ?? 0;
   const nx = (s.x[caller] ?? 0) - (DIR8_X[d] ?? 0) * ASSIST_OFFSET_PX;
   const ny = (s.y[caller] ?? 0) - (DIR8_Y[d] ?? 0) * ASSIST_OFFSET_PX;
   s.x[assistant] = Math.min(Math.max(nx, ar.x), ar.x + ar.w - w);
