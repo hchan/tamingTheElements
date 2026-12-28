@@ -22,6 +22,7 @@ screen. Both should be on the leaver's own rating and win/loss count.
 - `src/game/app/online-quick-flow.ts`
 - `src/game/app/online-arena.ts`
 - `src/game/app/online-links-kit.ts`
+- `src/game/app/online-quick-kit.ts`
 - `src/game/app/online-quick-record.idb.test.ts`
 - `docs/ONLINE-CLIENT.md`
 
