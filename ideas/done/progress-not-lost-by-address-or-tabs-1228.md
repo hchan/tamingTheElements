@@ -60,4 +60,12 @@ that save at about the same time drop one of the two results.
 - `src/ui/screens/roster-render.ts`
 - `src/ui/screens/roster-tile-speed.test.ts`
 - `ideas/done/shown-move-numbers-match-1228.md`
+- `src/game/app/daily-best-line.ts`
+- `src/game/app/ladder-whole-climb-1228.dom.test.ts`
+- `src/game/app/tour-challenges.ts`
+- `src/game/app/tour.ts`
+- `src/game/platform/climb-record.test.ts`
+- `src/game/platform/climb-record.ts`
+- `src/game/platform/daily-challenge-record.ts`
+- `ideas/done/whole-ladder-climb-1228.md`
 
