@@ -43,8 +43,9 @@ Faults fixed, each test failing without its fix:
 Checked in the real game on the PC (headless Chromium, temporary spec since removed), with movement on the number pad,
 attacks on P and Num 0, music 20, effects 30, high contrast and Reduce motion:
 
-- Training and local two-player: the new keys moved and attacked, the old ones did nothing, Player 2's keys worked, and the
-  action bar, keys hint and Versus lesson card showed the new keys.
+- Training: the new keys moved, both rebound attack keys used their moves, and the old keys did nothing.
+- Local two-player: Player 1's new movement keys and first attack worked, the old keys did nothing, and Player 2's keys
+  worked. The action bar, keys hint and Versus lesson card showed the new keys.
 - Online quick match between two local pages: the new movement keys worked, the action bar showed the new keys.
 - Versus, local, Training, replay viewer and Online: the volume, contrast and motion settings applied from the first frames;
   mute (Ctrl-M in Versus) carried into local, Training and the replay viewer. Bindings and settings survived a reload.
