@@ -159,7 +159,7 @@ export function tagLine(team: number, from: string, to: string, ko: boolean, loc
   // Two players at one screen: neither is "the enemy", so the line names the player.
   const two = `Player ${String(team + 1)}: ${ko ? `${a} is down. ${b} steps in.` : `tag! ${b} is in, ${a} rests.`}`;
   const text = localTwo ? two : one;
-  return { key: `${ko ? 'koIn' : 'tag'}${String(team)}`, text, important: false };
+  return { key: `${ko ? 'koIn' : 'tag'}${String(team)}`, text, important: false, keep: true };
 }
 
 /** The KO entrance call ("NAME IN!") is smaller and capped in width, so it pops in without swallowing the screen (WP-HF2). */
