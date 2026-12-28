@@ -36,8 +36,15 @@ interface AmbientBadge {
   readonly alpha: number;
 }
 
-/** The state the badge names: the new one from the crossfade's midpoint, the old one before it. */
+/** The states the sim acts on (src/core/data/ambient-effects.ts): rain shortens burning, wind pushes shots. */
+const EFFECT_STATES: ReadonlySet<AmbientState> = new Set(['rain', 'wind']);
+
+/**
+ * The state the badge names: the new one from the crossfade's midpoint, the old one before it. A change to or from a state
+ * that acts on the fight is named at once, as the sim starts and stops the effect when the crossfade starts.
+ */
 function shown(s: AmbientSample): AmbientState {
+  if (EFFECT_STATES.has(s.state) || EFFECT_STATES.has(s.prev)) return s.state;
   return s.blend * 2 >= BLEND_FULL ? s.state : s.prev;
 }
 
