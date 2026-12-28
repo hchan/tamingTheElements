@@ -11,14 +11,15 @@ vi.mock('phaser', () => {
 import { Announcer } from '../a11y/announcer';
 import { Arena } from './Arena';
 
-/** An Arena with only what `update` touches, its game stopped; `user` says the player's pause dialog is what stopped it. */
-function stopped(announcer: Announcer, user: () => boolean): Arena {
+/** An Arena with only what `update` touches, its game held; `open` says the player's pause dialog is up. */
+function stopped(announcer: Announcer, open: () => boolean): Arena {
   const nothing = (): void => undefined;
   const pool = { begin: nothing, end: nothing };
   const view = { tick: 100, arcade: () => undefined, forEachCharacter: nothing, forEachProjectile: nothing, heroElement: () => 'fire', actionBar: () => undefined };
   const arena = new Arena();
   Object.assign(arena, {
-    driver: { frame: () => 0, isPaused: true, isPausedFor: (reason: string) => reason === 'user' && user() },
+    driver: { frame: () => 0, isPaused: true, isPausedFor: (reason: string) => reason === 'user' },
+    pauseDialog: { get isOpen(): boolean { return open(); } },
     view,
     pool,
     projPool: pool,
@@ -44,5 +45,16 @@ describe('lines waiting when the player pauses', () => {
     paused = false;
     arena.update();
     expect(said).toEqual(['You charged.', 'Super ready.']);
+  });
+
+  it('are read while the fight is held with no dialog up (stepped by hand)', () => {
+    let now = 0;
+    const said: string[] = [];
+    const announcer = new Announcer((text) => void said.push(text), () => now);
+    announcer.say({ key: 'a', text: 'Dusk: Earth favoured.', important: false });
+    announcer.say({ key: 'b', text: 'You charged.', important: false });
+    now = 5000;
+    stopped(announcer, () => false).update();
+    expect(said).toEqual(['Dusk: Earth favoured.', 'You charged.']);
   });
 });

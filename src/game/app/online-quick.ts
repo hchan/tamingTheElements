@@ -241,14 +241,18 @@ class QuickScreen implements Screen, QuickHost {
 
   private readonly onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => { handleQuickEvent(this, e, c, g); };
 
+  /** This page is older than the service: no list, no more asking, only a reload helps. */
+  private readonly outdated = (): void => {
+    this.stopRecheck();
+    this.stopLive();
+    this.failWith({ kind: 'update-needed' });
+  };
   /** A tab from before a deploy is paired only with tabs as old as itself: say "reload" instead of waiting for nobody. */
   private readonly checkBuild = (): void => {
     const view = this.view;
     void this.deps.deployedSim?.().then((sim) => {
       if (view !== this.view || sim === undefined || sim <= this.deps.simVersion || !PRE_MATCH.has(this.state)) return;
-      this.stopRecheck();
-      this.stopLive();
-      this.failWith({ kind: 'update-needed' });
+      this.outdated();
     });
   };
   private readonly stopRecheck = (): void => { this.recheck?.(); this.recheck = undefined; };
@@ -274,6 +278,7 @@ class QuickScreen implements Screen, QuickHost {
       onAsk: () => { this.liveWanted = true; this.startLive(); this.checkBuild(); },
       name: this.nameNow,
       dock: () => this.dock,
+      outdated: this.outdated,
       adopt: (c, e) => {
         if (g !== this.gen) { c.close(); return; }
         this.live = undefined;

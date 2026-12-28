@@ -83,6 +83,10 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/flow-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/lobby-link-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/online-quick-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/scenes/fake-arena-phaser-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/scenes/round-end-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
   'src/game/audio/arcade-audio-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/game/audio/audio-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
