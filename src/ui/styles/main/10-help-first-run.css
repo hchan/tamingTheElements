@@ -265,6 +265,25 @@
     }
   }
 }
+/* 1280x1024 and 1200x1000 at the Smallest size (an 800 or 750px picture): one player's three lines do not fit between the heroes' feet
+   and the bar, so the card takes the band under the picture (95px or more; #game clips, so it is tightened to fit). */
+@media (min-height: 501px) {
+  @container game (min-width: 745px) and (max-width: 860px) and (min-aspect-ratio: 5/6) and (max-aspect-ratio: 5/4) {
+    .firstRunHint:where(:has(.firstRunMore)):not(.firstRunWait) {
+      top: calc(var(--picture-foot) + var(--picture-h) + 4px);
+      bottom: auto;
+      padding-block: 0.15em;
+      line-height: 1.2;
+    }
+    .firstRunHint:where(:has(.firstRunMore)) p {
+      margin: 0;
+    }
+    .firstRunHint:where(:has(.firstRunMore)) .firstRunDone {
+      min-height: 24px;
+      padding-block: 0.1em;
+    }
+  }
+}
 /* A window much taller than the picture (800x1000, or half of a 1920 screen) has an empty band under the arena: the card stands there
    and covers nothing. Only where the band holds the tallest two-player card (218px at 800 wide, 171px at 960, 131px compact). */
 @container game ((max-aspect-ratio: 5/6) and (min-height: 600px)) or ((max-aspect-ratio: 16/15) and (min-height: 900px)) {
