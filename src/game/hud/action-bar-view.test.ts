@@ -298,7 +298,7 @@ describe('ActionBarView', () => {
 
 describe('one cooldown renderer for every kind of box', () => {
   const ar = (over: Record<string, unknown> = {}) => ({
-    meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 15, chargeIn: () => 150, phase: RoundPhase.fight, stunned: () => false, swapBlock: () => 0, rooted: () => false, ...over,
+    meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 15, chargeIn: () => 150, phase: RoundPhase.fight, stunned: () => false, runBreakReady: () => false, swapBlock: () => 0, rooted: () => false, ...over,
   });
   const cooling = bar({
     abilities: [{ sprite: 'adrenaline', readyTick: 125, cooldownTicks: 50 }, { sprite: 'air', readyTick: 125, cooldownTicks: 50 }],
@@ -324,7 +324,7 @@ describe('one cooldown renderer for every kind of box', () => {
 
 describe('silence banner (cast-lock)', () => {
   const ar = (over: Record<string, unknown> = {}) => ({
-    meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => false, swapBlock: () => 0, rooted: () => false, stunLeft: () => 0, ...over,
+    meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => false, runBreakReady: () => false, swapBlock: () => 0, rooted: () => false, stunLeft: () => 0, ...over,
   });
   const silenced = [{ id: StatusId.silenced, startTick: 80, expireTick: 130 }];
   const banner = (r: ReturnType<typeof rig>): string | undefined => r.texts.find((t) => t.visible && /SILENCED|Stunned/.test(t.text))?.text;
@@ -373,7 +373,7 @@ describe('silence banner (cast-lock)', () => {
 describe('a tip over the stun line', () => {
   it('draws on top: both sit in the same strip over the bar, and the tip was asked for', () => {
     const arcade = {
-      meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => true, stunLeft: () => 30, swapBlock: () => 0, rooted: () => false,
+      meter: [0, 0], weatherCharge: [0, 0], active: (t: number) => (t === 0 ? 1 : -1), heroId: () => 'pax', guard: () => 0, guarding: () => false, dashIn: () => 0, chargeIn: () => 0, phase: RoundPhase.fight, stunned: () => true, runBreakReady: () => false, stunLeft: () => 30, swapBlock: () => 0, rooted: () => false,
     };
     const r = rig({ bar: bar(), arcade });
     r.v.update();

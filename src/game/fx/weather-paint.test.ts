@@ -5,7 +5,7 @@ import type { Particle } from './weather-fx';
 import { hex } from './color-css';
 import type { WeatherParts } from './weather-paint';
 import {
-  BADGE_SHIFT, BADGE_X, BADGE_Y, BAR_H, CHARGE_BAR_W, GLYPH, NOTCHES,
+  BADGE_X, BAR_H, CHARGE_BAR_W, GLYPH, NOTCHES, SKY_BADGE_TOP,
   createHudBoxes, createWeatherPaint, glyph, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
 } from './weather-paint';
 
@@ -100,13 +100,11 @@ describe('weather paint helpers', () => {
     expect(statusChips()).toEqual([[], []]);
   });
 
-  it('layoutSkyBadge centres the badge in the cast badge slot and records its box', () => {
+  it('layoutSkyBadge centres the badge in its fixed place and records its box', () => {
     const box = { x: 0, y: 0, w: 0, h: 0 };
-    const r = layoutSkyBadge(box, [[], []], 84, 20);
-    expect(r.w).toBe(100);
-    expect(r.x).toBe(BADGE_X + BADGE_SHIFT - 50);
-    expect(r.top).toBe(BADGE_Y - 4);
-    expect(box).toEqual({ x: r.x, y: r.top, w: 100, h: 28 });
+    const r = layoutSkyBadge(box, 84, 20);
+    expect(r).toEqual({ x: BADGE_X - 50, w: 100 });
+    expect(box).toEqual({ x: r.x, y: SKY_BADGE_TOP, w: 100, h: 22 });
   });
 });
 
