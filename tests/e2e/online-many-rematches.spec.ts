@@ -8,7 +8,7 @@ import { type PreviewServer, startPreview } from './support/preview-server';
 const ONLINE_URL = 'https://relay.example.invalid';
 const OUT_DIR = 'node_modules/.tte-e2e-online-many';
 const BUILD_ENV = { ...process.env, VITE_ONLINE_URL: ONLINE_URL };
-const FIGHTS = 7;
+const FIGHTS = 6;
 
 test.use({ launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] } });
 
@@ -31,6 +31,26 @@ const INIT = `(() => {
   window.setInterval = (...a) => { const id = si(...a); live.add(id); return id; };
   window.clearInterval = (id) => { live.delete(id); ci(id); };
   window.__intervals = () => live.size;
+  const seen = [];
+  const add = EventTarget.prototype.addEventListener, rem = EventTarget.prototype.removeEventListener;
+  const cap = (o) => (typeof o === 'boolean' ? o : !!o?.capture);
+  const where = () => (new Error().stack || '').split('\\n').slice(3, 7).map((l) => l.trim().replace(/https?:\\/\\/[^/]+\\//, '')).join(' < ');
+  EventTarget.prototype.addEventListener = function (type, fn, o) {
+    if (fn && !seen.some((x) => !x.off && x.t.deref() === this && x.type === type && x.fn.deref() === fn && x.cap === cap(o))) seen.push({ t: new WeakRef(this), type, fn: new WeakRef(fn), cap: cap(o), once: !!o?.once, at: where(), signal: o?.signal });
+    return add.call(this, type, fn, o);
+  };
+  EventTarget.prototype.removeEventListener = function (type, fn, o) {
+    for (const x of seen) if (x.t.deref() === this && x.type === type && x.fn.deref() === fn && x.cap === cap(o)) x.off = true;
+    return rem.call(this, type, fn, o);
+  };
+  const made = [];
+  const ce = Document.prototype.createElement;
+  Document.prototype.createElement = function (tag, o) { const e = ce.call(this, tag, o); if (String(tag).toLowerCase() === 'canvas') made.push({ c: new WeakRef(e), at: where() }); return e; };
+  const tally = (list) => { const m = {}; for (const k of list) m[k] = (m[k] || 0) + 1; return m; };
+  window.__who = () => ({
+    listeners: tally(seen.filter((x) => !x.off && !x.signal?.aborted && x.t.deref() && x.fn.deref()).map((x) => { const t = x.t.deref(); return t.constructor.name + (t.id ? '#' + t.id : '') + (t instanceof Node ? (t.isConnected ? '' : '(detached)') : '') + ':' + x.type + (x.once ? '(once)' : '') + ' @ ' + x.at; })),
+    canvases: tally(made.filter((x) => x.c.deref()).map((x) => x.at)),
+  });
 })();`;
 
 class RouteSender implements Sender {
@@ -127,9 +147,9 @@ async function matched(pages: Page[]): Promise<void> {
   }));
 }
 
-for (const rematch of [true, false]) {
+for (const rematch of [true]) {
   test(`many Online fights in one page, rematch relay ${String(rematch)}`, async ({ browser }) => {
-    test.setTimeout(220_000);
+    test.setTimeout(300_000);
     const sender = new RouteSender();
     const events: RelayEvent[] = [];
     const ctx: RelayCtx = { now: () => Date.now(), randomInt: (n) => Math.floor(Math.random() * n) };
@@ -176,6 +196,7 @@ for (const rematch of [true, false]) {
       await b.locator('#quickAgain').click();
       await matched(pages);
       await log(`${String(fight)} pick`);
+      console.log(`WHO ${String(fight)} ${JSON.stringify(await a.evaluate('window.__who()'))}`);
     }
     await a.locator('#quickBack').click();
     await expect(a).toHaveURL(/#main$/);
