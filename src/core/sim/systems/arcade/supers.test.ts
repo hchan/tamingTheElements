@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JUGGLE_STUN_STEP, METER_BAR, SUPER_FREEZE_TICKS } from '../../../data/arcade';
 import {
   RACE_SUPERS, SUPER_ARMOUR_PCT, SUPER_ICICLE_EVERY, SUPER_QUAKE_DAMAGE, SUPER_QUAKE_RING_EVERY, SUPER_QUAKE_RING_PX,
@@ -18,6 +18,9 @@ import type { SimWorld } from '../../world';
 import { damageDecreasePct } from '../status';
 import { applyStun } from './stun';
 import { skipIntro } from './round-testkit';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const METER = ARCADE_TEAM_BASE + ArcadeT.meter;
 const SUPER_STATE = ARCADE_TEAM_BASE + ArcadeT.superState;

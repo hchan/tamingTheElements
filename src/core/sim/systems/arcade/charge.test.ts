@@ -1,5 +1,5 @@
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CHARGE_AI_MIN_DIST, CHARGE_COOLDOWN_TICKS, CHARGE_DAMAGE, CHARGE_MAX_STEP_PX, CHARGE_SPEED_MULT, CHARGE_STUN_TICKS,
   CHARGE_TICKS, ChargeEnd, METER_CHARGE,
@@ -22,6 +22,9 @@ import type { SimWorld } from '../../world';
 import { meterOf, RANGED } from './meter';
 import { skipIntro } from './round-testkit';
 import { isStunned } from './stun';
+
+// The numbers here are about their own rule, not the hour: day phase damage (tested in luminance-*.test.ts) is off.
+vi.mock('./luminance', (orig) => orig<typeof import('./luminance')>().then((m) => ({ ...m, LUMINANCE_SIM_ON: false })));
 
 const C = Cmd.charge;
 const E = (id: number, f: number): number => id * ARCADE_E + f;

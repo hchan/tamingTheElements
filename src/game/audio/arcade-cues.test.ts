@@ -116,6 +116,7 @@ describe('Arcade cue coverage', () => {
       superStarted: 'super', chargeStarted: 'dash', assistCalled: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
       trapPlaced: 'trapSet', trapArmed: 'trapArm', trapTriggered: 'trapPop', elementalCast: 'elemental',
       hazardWarn: 'hazardWarn', hazardStrike: 'hazardStrike', ccStarted: 'ccDaze', ccResisted: 'ccResist', apocalypse: 'eclipse',
+      luminancePhase: 'chimeRipple',
     };
     const expected = Object.fromEntries(Object.entries(byName).map(([n, c]) => [String(SimEventKind[n as keyof typeof SimEventKind]), c]));
     expect(KIND_CUES).toEqual(expected);

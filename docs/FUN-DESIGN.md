@@ -1932,6 +1932,26 @@ nothing. Turning one on is a sim change (bump and re-record, with a stated reaso
   steps, -10 pm per step, 500 pm floor; an example entry). Fire Blast is not in the table: it already has its own always-on
   growth and fade (`fireBlastFadePm`), which this flag does not change. Off.
 
+### 2.34 Day phase (luminance; idea `archon-luminance-sim-slot`)
+
+The hour of the arena favours one element. Arcade only, `LUMINANCE_SIM_ON`. Eight phases of 15 s of game time (750 ticks)
+repeat; the match seed picks the first one.
+
+| Phase | Favoured (+10%) | Weakened (-5%) |
+| --- | --- | --- |
+| Dawn, Morning | Air | Earth |
+| Noon, Afternoon | Fire | Water |
+| Dusk, Evening | Earth | Air |
+| Midnight, Small hours | Water | Fire |
+
+- It scales direct hits only (attacks, supers, traps). Over-time, wound and thorns damage are not scaled.
+- The +10% obeys the terrain cap (2.5 times the plain hit). On the fire stage, a fire hero on a fire patch already reaches
+  that cap against an air foe, so the boost adds nothing there, and against a neutral foe in Sun it adds 4%. In Sun against
+  an air foe on the patch the cap swallows the -5% too.
+- Players see it as a chip in the arena ("Noon: Fire favoured"), the sky tint, a quiet chime on each change (not for the
+  opening phase), a screen-reader line and one Help line.
+- The older `LIGHT_CYCLE_ENABLED` (a day and night swing) stays off; if both were on, their multipliers would stack.
+
 ## 8. Magic
 
 Design: [design/archon-magic.md](design/archon-magic.md). One team magic pool behind the `withMagic` flag. It is live since SIM_VERSION 181: `MAGIC_ENABLED` is true, so production Arcade matches set the flag (`DEFAULT_SIM_FLAGS.withMagic` stays false; with the flag off the pool stays 0 and every cast keeps its old support-pool or cooldown pacing). Players see the pool as orbs. Data: `src/core/data/arcade-magic.ts`; logic: `src/core/sim/systems/arcade/magic.ts` (`magicOn`, `regenMagic`, `resetMagic`, `trySpell`) and `magic-math.ts`. The pool is `ArcadeT.magic` in the team block. The costs and regen passed the magic-on vs magic-off balance measurement (`ideas/done/magic-measure-golive-1224.md`; AI fights only).
