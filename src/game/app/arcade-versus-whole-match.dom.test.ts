@@ -100,7 +100,7 @@ describe('a whole match shows what the fight did', () => {
     expect(value('arcadeSize')).toBe(size);
     if (mode === 'ai') expect(value('arcadeLevel')).toBe(level);
     expect(h.created.every((g) => g.destroyed)).toBe(true);
-  }, 120_000);
+  });
 });
 
 /** The fight's input as the Arena mounts it, with its pause menu open; `off` takes it down. */
