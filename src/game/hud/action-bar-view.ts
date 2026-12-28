@@ -12,12 +12,12 @@ import { castLockOf } from './cast-lock';
 import { shakeOffset } from '../fx/camera-shake';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
-import { syncTouchOverlays } from './touch-overlay';
+import { publishBarLift, syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
 import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type KeyLabels } from './action-bar';
-import { groupSlots, readoutTop } from './bar-groups';
+import { groupSlots, HEADER_H, readoutTop } from './bar-groups';
 import { publishBar } from './bar-spot';
 import { RESULT_UP_KEY } from './banner-lanes';
 import { playerLine, twoPlayerStunY } from './swap-notice';
@@ -200,6 +200,7 @@ export class ActionBarView extends ActionBarSlotArt {
     if (!this.mirror) this.drawHint(bar?.tick ?? 0, noSnag);
     // Player 2's readout says its own fighter's stun too.
     this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'), ar ? this.silenceLabel(ar.active(this.team === 1 ? 1 : 0)) : undefined);
+    if (extras && this.frame % 5 === 1) publishBarLift(this.mirror ? '--mirror-lift' : '--bar-lift', this.screenSlots(), this.mirror ? 0 : HEADER_H, this.scene.game.canvas);
     if (!this.mirror) {
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
