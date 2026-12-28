@@ -142,4 +142,10 @@ describe('the Arena', () => {
   it('publishes the confirmed fight the result view counts', () => {
     expect(arenaSource).toContain('publishConfirmedFight(this.registry, setup, this.session, rollbackWindow)');
   });
+
+  // The stun and snag chips still count predicted events: that is safe only while Online has no crowd control.
+  it('plays Online without crowd control', () => {
+    const pick = { race: characterId('curomo'), bench: [], seed: 1 };
+    expect(onlineSetup(pick, pick).flags.withCrowdControl).toBeFalsy();
+  });
 });
