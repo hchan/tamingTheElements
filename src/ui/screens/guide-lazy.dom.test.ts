@@ -70,4 +70,31 @@ describe('guideScreen (lazy shell)', () => {
     expect(inner.mount).not.toHaveBeenCalled();
     expect(inner.unmount).not.toHaveBeenCalled();
   });
+
+  it('a slow chunk says Loading... with a way back to Help, then gives way to the guide', async () => {
+    vi.resetModules();
+    let arrive: () => void = () => undefined;
+    const gate = new Promise<void>((r) => { arrive = r; });
+    const mount = vi.fn((c: HTMLElement) => { c.insertAdjacentHTML('beforeend', '<h1>Guide</h1>'); });
+    vi.doMock('./guide', async () => {
+      await gate;
+      return { guideContent: (): Screen => ({ mount, unmount: () => undefined }) };
+    });
+    const { guideScreen: fresh } = await import('./guide-lazy');
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    vi.useFakeTimers();
+    const s = fresh();
+    s.mount(host);
+    vi.advanceTimersByTime(30_000);
+    vi.useRealTimers();
+    expect(host.querySelector('h1')?.textContent).toBe('Loading...');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('#help');
+    arrive();
+    await vi.waitFor(() => { expect(mount).toHaveBeenCalledOnce(); });
+    expect(host.textContent).toBe('Guide');
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+    s.unmount();
+    vi.doUnmock('./guide');
+  });
 });

@@ -261,6 +261,13 @@ describe('a loading screen', () => {
     escape();
     expect(window.location.hash).toBe('#versus');
   });
+
+  it('that takes long marks its way back for a pad (ui/pad-nav: B)', () => {
+    vi.useFakeTimers();
+    started();
+    vi.advanceTimersByTime(SLOW_LOAD_MS);
+    expect(menu()?.matches('[data-loading-back]')).toBe(true);
+  });
 });
 
 describe('a fight whose pictures did not arrive', () => {

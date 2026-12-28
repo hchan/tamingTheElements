@@ -51,6 +51,7 @@ export function isDeadGame(game: object): boolean {
 function loadingExit(host: HTMLElement): () => void {
   const link = menuLink();
   link.style.cssText = 'position:fixed;top:12px;left:12px;z-index:30';
+  link.dataset['loadingBack'] = ''; // ui/pad-nav: B takes a pad-only player back while the pictures download
   const startHash = window.location.hash;
   const onKey = (e: KeyboardEvent): void => {
     // On window, so every screen's own Escape runs first; one that already left the screen changed the hash.
