@@ -267,6 +267,13 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
 
   let open = false;
   let returnTo: Element | null = null;
+  // A local fight (it has `onPause`) gets its keys back: a button left focused would take Space and Enter from the hero,
+  // and a keyboard has no other way from it to the fight.
+  const giveBack = (): void => {
+    if (opts.onPause) (document.activeElement as HTMLElement | null)?.blur();
+    else if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+    returnTo = null;
+  };
   const slot = extraSlot(backdrop, box);
 
   const button = opts.onPause ? buildPauseButton(opts.onPause) : null;
@@ -320,17 +327,16 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       slot.end();
       backdrop.hidden = true;
       disarmGiveUp(box);
-      if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
-      returnTo = null;
+      giveBack();
       tellPause(false);
     },
     destroy() {
       document.removeEventListener('keydown', onKey);
       slot.end();
+      // Torn down while open (Restart or Give up): hand focus back like close() does.
+      if (open) giveBack();
       backdrop.remove();
       button?.remove();
-      // Torn down while open (Restart or Give up): hand focus back like close() does, not to <body>.
-      if (open && returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
       returnTo = null;
       open = false;
     },
