@@ -179,10 +179,15 @@ export const trapSlowPm = (s: SimState, id: number, leech: boolean = BRINE_LEECH
  * Always true in Classic (the block is empty).
  */
 export function isFree(s: SimState, id: number): boolean {
+  return !isStunned(s, id) && isFreeButStun(s, id);
+}
+
+/** `isFree` with the hit-stun left out. */
+function isFreeButStun(s: SimState, id: number): boolean {
   const e = id * ARCADE_E;
   const dash = s.arcade[e + ArcadeE.dashUntil] ?? 0;
   const g = now(s);
-  return !isStunned(s, id) && !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + dashRecoveryTicks(s, id)) &&
+  return !ccHeld(s, id) && !inSuper(s, id) && inFight(s) && !(dash > 0 && g < dash + dashRecoveryTicks(s, id)) &&
     (s.arcade[e + ArcadeE.chargeUntil] ?? 0) <= g &&
     (s.arcade[e + ArcadeE.blockUntil] ?? 0) <= g && (s.arcade[e + ArcadeE.supportCastUntil] ?? 0) <= g && !inWeatherRecovery(s, id);
 }
@@ -209,6 +214,12 @@ export function isGuarding(s: SimState, id: number): boolean {
 export function canAct(world: SimWorld, id: number): boolean {
   const s = world.state;
   return isReady(s, id) && !guardHeld(s, id);
+}
+
+/** `canAct` as it would be with no hit-stun on `id`: what a Run that breaks the stun still needs (arcade/run.ts). */
+export function canActButStun(world: SimWorld, id: number): boolean {
+  const s = world.state;
+  return ((s.flags[id] ?? 0) & EntityFlag.frozen) === 0 && isFreeButStun(s, id) && !guardHeld(s, id);
 }
 
 /** Post-cap invulnerability ticks: RECOVERY_INVULN_TICKS, or the parked lever's longer value when `enabled` (default off). */

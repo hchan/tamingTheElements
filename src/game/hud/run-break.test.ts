@@ -9,7 +9,7 @@ vi.mock('phaser', () => ({ default: {} }));
 
 import { runLineFor } from '../scenes/arena-logic';
 import { arcadeBarOf, arcadeTailSlots } from './action-bar';
-import { RUN_BREAK_NOTE, runBreakReady, type RunBreakRead } from './run-break';
+import { RUN_BREAK_NOTE, runBreakReady } from './run-break';
 import { stunLine } from './stun-line';
 
 /** P1 (ranged) against a melee foe that keeps attacking, straight into the fight. */
@@ -83,13 +83,14 @@ function play(breakOn: boolean, check: (accepted: boolean, world: SimWorld, view
   const s = world.state;
   const seen: Seen = { breaks: 0, refused: 0, superRefused: 0, cooldownRefused: 0 };
   let pressed = false;
+  let guarded: Command = 0; // the guard held on the last tick: what the read-out reflects
   for (let tick = 0; tick < ticks; tick++) {
     s.hp[0] = s.maxHp[0] ?? 0; // nobody falls: the match stays in one round
     s.hp[1] = s.maxHp[1] ?? 0;
     const held: Command = tick % 500 >= 400 ? Cmd.guard : 0;
     let cmd: Command = held;
     if (arcadeOf(view).stunned(0)) {
-      const accepted = simAccepts(world, view, held);
+      const accepted = simAccepts(world, view, guarded);
       check(accepted, world, view);
       if (accepted) {
         seen.breaks++;
@@ -102,18 +103,17 @@ function play(breakOn: boolean, check: (accepted: boolean, world: SimWorld, view
       }
     }
     pressed = (cmd & Cmd.run) !== 0;
+    guarded = held;
     step(world, [cmd, foe(world, tick)]);
   }
   return seen;
 }
 
 describe('the "break free" cue against the sim', () => {
-  it('says what the sim will do, on every stunned tick of a stepped match', () => {
+  it('says what the sim will do through the real view, on every stunned tick of a stepped match', () => {
     const seen = play(true, (accepted, _world, view) => {
-      // The view field this needs (see run-break.ts), answered by the sim itself.
       const ar = arcadeOf(view);
-      const read: RenderArcade & RunBreakRead = { ...ar, stunned: (id) => ar.stunned(id), runBreakReady: (id) => id === 0 && accepted };
-      const out = shown(view, read);
+      const out = shown(view, ar);
       if (ar.running(0)) {
         // Hit during a run, before the hit-stop ends: a press is the run's own stop, never a break.
         expect(accepted).toBe(false);
@@ -126,28 +126,27 @@ describe('the "break free" cue against the sim', () => {
         expect(out.stun).toMatch(/actions locked$/);
       }
     });
-    // The match reaches both answers, and the two refusals the view cannot see coming.
+    // The match reaches both answers, and the two refusals a HUD could not work out by itself.
     expect(seen.breaks).toBeGreaterThan(0);
     expect(seen.refused).toBeGreaterThan(0);
     expect(seen.superRefused).toBeGreaterThan(0);
     expect(seen.cooldownRefused).toBeGreaterThan(0);
   });
 
-  it('never promises a break with the real view, which has no read-out for it yet', () => {
-    const seen = play(true, (_accepted, _world, view) => {
+  it('with the stun break off neither the tile nor the line offers it, and the sim refuses every stunned press', () => {
+    let stunnedTicks = 0;
+    const matchTicks = 800;
+    const seen = play(false, (_accepted, _world, view) => {
+      stunnedTicks++;
       const out = shown(view, arcadeOf(view));
       expect(out.note).toBe(arcadeOf(view).running(0) ? 'Running' : "Can't run: stunned");
-      expect(out.stun ?? '').not.toContain('breaks free');
-    });
-    expect(seen.breaks).toBeGreaterThan(0);
+      expect(out.stun).toMatch(/actions locked$/);
+    }, matchTicks);
+    expect(stunnedTicks).toBeGreaterThan(0);
+    expect(seen.breaks).toBe(0);
   });
 
   it('reads no hero as not breakable', () => {
     expect(runBreakReady({ runBreakReady: () => true } as unknown as RenderArcade, -1)).toBe(false);
-    expect(runBreakReady({} as RenderArcade, 0)).toBe(false);
-  });
-
-  it('with the stun break off the sim refuses every stunned press', () => {
-    expect(play(false, () => undefined, 800).breaks).toBe(0);
   });
 });

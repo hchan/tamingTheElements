@@ -20,6 +20,7 @@ import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump, trapCooldow
 import { MINIONS_DEFAULT } from '../data/arcade-minions';
 import { isRooted } from './systems/arcade/snag';
 import { isRunning, runBoostOn, runCooldownTicks, runsAway, runTicks } from './systems/arcade/run-move';
+import { runBreakReady } from './systems/arcade/run';
 import { kindOf } from './systems/arcade/terrain';
 import { trapCount } from './systems/arcade/trap';
 import { CAPTURE_GRANTED_BIT } from './systems/capture';
@@ -126,6 +127,8 @@ export interface RenderArcade {
   runIn(id: number): number;
   /** True while character `id` is in a Run Away / Run Towards. */
   running(id: number): boolean;
+  /** True when a Run pressed now would break character `id`'s stun (flag experimentalRunStunBreak): the sim's own `runBreakReady`. */
+  runBreakReady(id: number): boolean;
   /** True while character `id`'s latest dash (and its recovery) is a super jump (`isSuperJump`); read-out only, so the view can cue it. */
   superJump(id: number): boolean;
   /** True while character `id`'s latest dash (and its recovery) is a roll (`isRoll`); read-out only, so the Training panel can label it. */
@@ -350,6 +353,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
     dashIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.dashReadyAt)) - now(s)),
     runIn: (id) => Math.max(0, (arcadeE(s, id, ArcadeE.runReadyAt)) - now(s)),
     running: (id) => isRunning(s, id),
+    runBreakReady: (id) => runBreakReady(world, id),
     superJump: (id) => isSuperJump(s, id),
     roll: (id) => isRoll(s, id),
     active: (team) => controlledId(world, team),

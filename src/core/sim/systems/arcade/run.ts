@@ -1,13 +1,35 @@
 import { RUN_BREAK_HOLD_TICKS, RUN_INVULN_TICKS, RunEnd } from '../../../data/arcade';
 import { now } from '../../clock';
 import { SimEventKind, type EventSink } from '../../events';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
 import { controlledId } from '../movement';
 import { pending, Press, pressAge, usePress } from './buffer';
 import { endRun, isRunning, runBreakOn, runCooldownTicks, runsAway, runTicks } from './run-move';
 import { isRooted } from './snag';
-import { canAct } from './stun';
+import { canActButStun, isStunned } from './stun';
+
+/** A stun that Run may break: flag experimentalRunStunBreak, `id` hit-stunned and no foe's Super running. */
+function breakableStun(s: SimState, team: number, id: number): boolean {
+  return runBreakOn(s) && isStunned(s, id) && (s.arcade[ARCADE_TEAM_BASE + (1 - team) * ARCADE_T + ArcadeT.superState] ?? 0) === 0;
+}
+
+/** What a run start needs besides its press and no hit-stun: a foe, Run ready, `id` otherwise able to act and not rooted. */
+function mayStart(world: SimWorld, team: number, id: number): boolean {
+  const s = world.state;
+  return controlledId(world, 1 - team) >= 0 && now(s) >= (s.arcade[id * ARCADE_E + ArcadeE.runReadyAt] ?? 0) &&
+    canActButStun(world, id) && !isRooted(s, id);
+}
+
+/**
+ * Whether a Run pressed now would break `id`'s stun: `startRun`'s own test, also the view's read-out. Only for a team's
+ * controlled hero that is not running (a running hero's press stops the run). Pure: it writes nothing.
+ */
+export function runBreakReady(world: SimWorld, id: number): boolean {
+  const s = world.state;
+  const team = s.team[id] ?? 0;
+  return breakableStun(s, team, id) && !isRunning(s, id) && controlledId(world, team) === id && mayStart(world, team, id);
+}
 
 /**
  * Starts or stops `team`'s run (FUN-DESIGN 2.29) on a pending run press, for the controlled hero. While running, a press
@@ -36,18 +58,13 @@ export function startRun(world: SimWorld, sink: EventSink, team: number): void {
     if (!runBreakOn(s) || age >= RUN_BREAK_HOLD_TICKS) endRun(s, sink, id, RunEnd.broken);
     return;
   }
-  const stunUntil = s.arcade[e + ArcadeE.stunUntil] ?? 0;
-  const breaking = runBreakOn(s) && stunUntil > g && pressAge(s, team, Press.run) === 0 &&
-    (s.arcade[ARCADE_TEAM_BASE + (1 - team) * ARCADE_T + ArcadeT.superState] ?? 0) === 0;
+  const breaking = pressAge(s, team, Press.run) === 0 && breakableStun(s, team, id);
   if (!breaking && (s.arcade[t + ArcadeT.dirRise] ?? 0) >= (s.arcade[t + ArcadeT.pressTick + Press.run] ?? 0)) {
     usePress(s, team, Press.run);
     return;
   }
+  if (breaking ? !runBreakReady(world, id) : isStunned(s, id) || !mayStart(world, team, id)) return;
   if (breaking) s.arcade[e + ArcadeE.stunUntil] = g;
-  if (controlledId(world, 1 - team) < 0 || g < (s.arcade[e + ArcadeE.runReadyAt] ?? 0) || !canAct(world, id) || isRooted(s, id)) {
-    if (breaking) s.arcade[e + ArcadeE.stunUntil] = stunUntil;
-    return;
-  }
   const until = g + runTicks(s);
   s.arcade[t + ArcadeT.dirRise] = 0;
   s.arcade[e + ArcadeE.runUntil] = until;
