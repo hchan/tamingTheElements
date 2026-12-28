@@ -14,7 +14,6 @@ const SECONDARY = 32;
 const CHARGE = 1 << 15;
 
 test.use({ viewport: { width: 1280, height: 720 }, launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } });
-test.describe.configure({ mode: 'serial' });
 test.setTimeout(420_000);
 
 const shot = async (page: Page, name: string): Promise<void> => {
@@ -31,12 +30,13 @@ async function setSettings(page: Page, base: string, quiet: boolean, turbo = fal
   await waitFor(page, 'main menu route is mounted', `window.__TTE__.state().mountedRoute === '#main'`);
 }
 
-interface Seen { frames: number; numberFrames: number; maxBoxes: number; shook: boolean }
+interface Seen { frames: number; numberFrames: number; maxBoxes: number; shook: boolean; tick: number; ms: number }
 
-/** Samples every drawn frame of a running fight until 40 of them held a damage number in the HUD model, or `limit` frames. */
-const watch = (page: Page, limit = 3000): Promise<Seen> =>
+/** Samples every drawn frame of a running fight until 8 of them held a damage number in the HUD model, or 150 s. */
+const watch = (page: Page): Promise<Seen> =>
   page.evaluate<Seen>(`new Promise((resolve) => {
-    const out = { frames: 0, numberFrames: 0, maxBoxes: 0, shook: false };
+    const out = { frames: 0, numberFrames: 0, maxBoxes: 0, shook: false, tick: 0, ms: 0 };
+    const t0 = performance.now();
     const f = () => {
       const a = window.__TTE__.arena;
       if (a) {
@@ -46,7 +46,8 @@ const watch = (page: Page, limit = 3000): Promise<Seen> =>
         const h = a.hitFx();
         if (a.shaking() || h.shakeX !== 0 || h.shakeY !== 0) out.shook = true;
       }
-      if (++out.frames < ${String(limit)} && out.numberFrames < 40) requestAnimationFrame(f); else resolve(out);
+      out.frames++; out.ms = Math.round(performance.now() - t0); out.tick = a ? a.tick : -1;
+      if (out.ms < 150000 && out.numberFrames < 8) requestAnimationFrame(f); else resolve(out);
     };
     requestAnimationFrame(f);
   })`);
@@ -60,6 +61,7 @@ for (const quiet of [false, true]) {
     expect(JSON.parse(readFileSync('tests/fixtures/replays/arcade-1v1.replay.json', 'utf8'))).toBeTruthy();
     await page.locator('#replayFile').setInputFiles('tests/fixtures/replays/arcade-1v1.replay.json');
     await waitForArena(page);
+    await page.locator('#replay2x').click();
     const seen = await watch(page);
     console.log(`PARITY replay ${mode} ${JSON.stringify(seen)}`);
     await shot(page, `replay-${mode}`);
