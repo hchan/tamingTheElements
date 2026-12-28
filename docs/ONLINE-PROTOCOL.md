@@ -237,8 +237,8 @@ Client codec: `src/game/net/ws/rematch-protocol.ts`; wiring: `RematchWire` in `s
   WELCOME has `resumed = 1`, the server re-sends MATCH_START (same `matchId`, seed, slot) and tells the peer PEER_STATUS `1`. `seq` counters continue (not reset), so frames in flight
   from before the drop are still correctly de-duplicated. The sessions' redundant batches refill the gap; no replay of the old frames is needed.
 - **Reset rule.** On MATCH_START with `resumed = 0` (a new match, including a rematch, on the same connection) the client resets its BATCH/PAUSE `seq` to 0, its reorder buffer, and the SETUP control link
-  (`nextIn`, `nextOut`, unacked) and drops queued inbound packets. On `resumed = 1` (the same match again) it resets nothing. The client treats a MATCH_START as resumed only when the last WELCOME had `resumed = 1`
-  and it carries the `matchId` already running. A peer's SETUP that arrives before our MATCH_START is lost to the reset; the peer's 200 ms resend repairs it.
+  (`nextIn`, `nextOut`, unacked) and drops queued inbound packets. On `resumed = 1` (the same match again) it resets nothing. The client treats a MATCH_START that carries the `matchId` of the match it is still in as that same match
+  (after a resumed WELCOME, or a repeated frame); a WELCOME with `resumed = 0` ends that state. A peer's SETUP that arrives before our MATCH_START is lost to the reset; the peer's 200 ms resend repairs it.
 - WELCOME carries no matchId, so after a WELCOME with `resumed = 1` the server always re-sends MATCH_START and the client may see it twice. A HELLO with an unknown `resumeSession` gets WELCOME with `resumed = 0` and the client re-queues.
 - The relay does not buffer or renumber frames for a player who has dropped: frames sent to them during the grace window are dropped, and after PEER_STATUS `1` (back) each client resends its state (the next BATCH covers it).
 - Outside a match (idle or queued) the client keeps reconnecting for 60 s [choice] before giving up; HELLO gets a 10 s timeout for WELCOME [choice].
