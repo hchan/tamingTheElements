@@ -59,10 +59,11 @@ describe('sim-event-bridge more', () => {
     const kinds = [
       SimEventKind.weatherChanged, SimEventKind.cleanse, SimEventKind.patchEntered, SimEventKind.patchLeft,
       SimEventKind.patchHeal, SimEventKind.projectileBlocked, SimEventKind.blastBlocked, SimEventKind.projectileDiverted,
+      SimEventKind.roundStarted,
     ];
     for (const [i, k] of kinds.entries()) lessonBridge(ev(k, base + i, { stage: 3 }));
     expect(details).toEqual(
-      ['weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked', 'blocked', 'diverted'].map((kind) => ({ kind, stage: 3 })),
+      ['weather', 'cleanse', 'patch', 'patchLeft', 'heal', 'blocked', 'blocked', 'diverted', 'round'].map((kind) => ({ kind, stage: 3 })),
     );
   });
   it('accepts team 0 and a missing team, rejects team 1 and 2', () => {

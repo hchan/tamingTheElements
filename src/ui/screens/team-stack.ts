@@ -46,6 +46,9 @@ export interface TeamStackProps {
   ready: boolean;
   /** Form field names for the chosen assist variant per row (e.g. assistLead); a hidden input per name carries it in the form data. */
   assistFields?: readonly string[];
+  /** The chosen assist variant per hero id, owned by the caller (it outlives this stack); a cycled chip writes it, then calls `onAssist`. */
+  assistChoices?: Map<string, number>;
+  onAssist?: () => void;
   onRowClick: (index: number) => void;
   onRowRemove: (index: number) => void;
 }
@@ -217,8 +220,9 @@ export function teamStack(initial: TeamStackProps): TeamStack {
 
   const views: RowView[] = [];
   let props = initial;
-  /** Chosen assist variant per hero id on this stack. */
-  const variants = new Map<string, number>();
+  /** Chosen assist variant per hero id on this stack, unless the caller keeps them. */
+  const own = new Map<string, number>();
+  const variants = (): Map<string, number> => props.assistChoices ?? own;
   /** Last painted lock per row ("" when not locked); the first update only records, so a fresh render never animates. */
   let locked: string[] | null = null;
   const fields = new Map<string, HTMLInputElement>();
@@ -234,17 +238,18 @@ export function teamStack(initial: TeamStackProps): TeamStack {
         root.append(input);
       }
       const hero = props.rows[i]?.hero;
-      input.value = String(hero?.assist ? (variants.get(hero.id) ?? 0) : 0);
+      input.value = String(hero?.assist ? (variants().get(hero.id) ?? 0) : 0);
     });
   };
 
   const cycleAssist = (i: number, delta: number): void => {
     const hero = props.rows[i]?.hero;
     if (!hero || !hero.assist) return;
-    variants.set(hero.id, stepAssistVariant(hero.id, variants.get(hero.id) ?? 0, delta));
+    variants().set(hero.id, stepAssistVariant(hero.id, variants().get(hero.id) ?? 0, delta));
     const v = views[i];
-    if (v) paintAssist(v, hero, variants.get(hero.id) ?? 0);
+    if (v) paintAssist(v, hero, variants().get(hero.id) ?? 0);
     syncFields();
+    props.onAssist?.();
   };
   list.addEventListener('click', (e) => {
     const p = views.findIndex((v) => v.pick?.contains(e.target as Node) === true);
@@ -285,7 +290,7 @@ export function teamStack(initial: TeamStackProps): TeamStack {
     next.rows.forEach((row, i) => {
       const v = views[i];
       if (!v) return;
-      paintRow(v, row, i, variants.get(row.hero?.id ?? '') ?? 0);
+      paintRow(v, row, i, variants().get(row.hero?.id ?? '') ?? 0);
       const id = now[i] ?? '';
       if (prev !== null && id !== '' && prev[i] !== id) startReveal(v.btn, row.hero?.element);
       else if (id === '') endReveal(v.btn);
