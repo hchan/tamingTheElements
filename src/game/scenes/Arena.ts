@@ -1,6 +1,7 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
 import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
+import { CONFIRMED_FIGHT_KEY, publishConfirmedFight } from '../hud/result-count';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
@@ -222,6 +223,7 @@ export class Arena extends Phaser.Scene {
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
     this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
+    publishConfirmedFight(this.registry, setup, this.session, rollbackWindow);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, stageView, hud, pool, projPool, seed: setup.seed,
@@ -479,6 +481,7 @@ export class Arena extends Phaser.Scene {
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
     this.registry.remove(LOCAL_TWO_KEY);
+    this.registry.remove(CONFIRMED_FIGHT_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;
     this.playbackCtl = undefined;
