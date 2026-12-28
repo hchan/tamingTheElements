@@ -95,6 +95,12 @@ describe('join-in screen', () => {
     expect(top).toBe(JOIN_IN_TOP_PCT);
     off();
   });
+  it('keeps the waiting prompt one line tall (no paragraph margins), so it ends above the DAY / NIGHT badge', () => {
+    const host = document.createElement('div');
+    const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
+    expect(host.querySelector<HTMLElement>(`#${JOIN_IN_ID} p`)?.style.margin).toBe('0px');
+    off();
+  });
   it('never takes a key Player 1 has bound: the fighting-game layout attacks with J, so another Player 2 key joins', () => {
     setBindings(SF_PRESET_BINDINGS);
     const host = document.createElement('div');
