@@ -17,6 +17,8 @@ export interface QuickDeps {
   /** One-shot timer; returns its canceller. */
   readonly after: (ms: number, fn: () => void) => () => void;
   readonly storage: Storage | undefined;
+  /** The tab's session storage: it carries "you left a fight" over a reload. */
+  readonly tabStorage?: Storage | undefined;
   /** Open games list. Absent in the browser build until the service offers the lobby (lobby-08-backend-request). */
   readonly lobby?: LobbyDeps;
   /** Open games over a socket of their own (online-lobby-link.ts); the saved display name goes on the game I host. */
@@ -51,10 +53,19 @@ export function browserDeps(): QuickDeps {
       return () => { clearTimeout(id); };
     },
     storage: safeStorage(),
+    tabStorage: safeTabStorage(),
     nameStorage: safeStorage(),
     deployedSim: () => readDeployedSim((u, i) => fetch(u, i), import.meta.env.BASE_URL),
     liveLobby: { name: () => ensureDisplayName(safeStorage(), (n) => Math.floor(Math.random() * n)) },
   };
+}
+
+function safeTabStorage(): Storage | undefined {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return undefined; // blocked storage throws on the property itself
+  }
 }
 
 /** Alias kept for existing importers; see safeLocalStorage. */

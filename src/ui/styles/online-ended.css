@@ -32,6 +32,15 @@
 #menu:has(.onlineEnded > #game:not(:empty)) {
   padding: 0;
 }
+/* The rank line is added after the arena (online-ladder.ts): the arena goes last, so that line joins the row above it instead of being cut off below the fold. */
+#menu .menuPage.onlineQuick.onlineEnded > #game:not(:empty) {
+  order: 1;
+}
+#menu .menuPage.onlineQuick.onlineEnded:has(> #game:not(:empty)) > #resultsRankTitle {
+  margin: 0;
+  padding: 0.2em 0.6em;
+  background: rgba(10, 10, 30, 0.82);
+}
 /* Measured 2026-11-28 at 1280x720 (PC run): the controls row spans y 13 to 71 and the arena began at y 89 (row gap, button margins), so 92 px clears it. The Your-name lobby field (a 50 px label with margins) stayed in the row and pushed the arena to y 108, 16 px below the fold (PC short lane 2026-11-30), so it is hidden here like in a live match. */
 #menu .menuPage.onlineQuick.onlineEnded > #game:not(:empty) {
   flex: 0 0 100%;
