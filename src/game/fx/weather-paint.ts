@@ -38,6 +38,13 @@ export const TALL_EXTRA = 2000;
 export const BADGE_X = LOGICAL_WIDTH / 2;
 export const BADGE_Y = 146;
 export const LABEL_PX = 28;
+/**
+ * The sky badge (DAY / NIGHT, or the SKY word) has one fixed place: centred under the timer block and the join-in prompt,
+ * above the weather charge chip (y 156) and the playfield (y 200). No status chip reaches the centre column, so it never
+ * moves (it used to share the cast badge's slot and slide under the chips, over the arena: sky-badge-place.test.ts).
+ */
+export const SKY_BADGE_TOP = 128;
+export const SKY_LABEL_PX = 18;
 export { GLYPH, glyph, paintParticle };
 export const BAR_H = 6;
 /** Time-bar notches every 2 s: the bar reads by its length and pattern, not colour. */
@@ -101,7 +108,7 @@ export function makeParts(arena: Phaser.Scene, hud: Phaser.Scene): WeatherParts 
     label: text(Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)))), 5).setOrigin(0, 0),
     call: text(CALL_PX, 5).setOrigin(0.5),
     sbadge: hud.add.graphics().setDepth(HUD_DEPTH),
-    slabel: text(Math.round(LABEL_PX * 0.7), 4).setOrigin(0, 0),
+    slabel: text(SKY_LABEL_PX, 4).setOrigin(0, 0),
     bar: hud.add.graphics().setDepth(HUD_DEPTH),
     // Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
     chip: text(Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280)))), 4).setOrigin(0.5, 0).setVisible(true),
@@ -178,18 +185,15 @@ export function createHudBoxes(hud: Phaser.Scene): {
   return { chipBox, badgeBox, statusChips, publish };
 }
 
-/** Where the ambient sky badge goes for a label of `labelW` x `labelH`: updates `badgeBox` and returns its x, width and top (clear of status chips). */
-export function layoutSkyBadge(
-  badgeBox: Box, chips: readonly (readonly HudRect[])[], labelW: number, labelH: number,
-): { x: number; w: number; top: number } {
+/** Where the ambient sky badge goes for a label of `labelW` x `labelH`: updates `badgeBox` and returns its left edge and width. */
+export function layoutSkyBadge(badgeBox: Box, labelW: number, labelH: number): { x: number; w: number } {
   const w = labelW + 16;
-  const x = BADGE_X + BADGE_SHIFT - w / 2;
+  const x = BADGE_X - w / 2;
   badgeBox.x = x;
+  badgeBox.y = SKY_BADGE_TOP;
   badgeBox.w = w;
-  badgeBox.h = labelH + 8;
-  const top = clearOfChips(chips, x, x + w, BADGE_Y - 4, badgeBox.h);
-  badgeBox.y = top;
-  return { x, w, top };
+  badgeBox.h = labelH + 2;
+  return { x, w };
 }
 
 /** The view's draw caches: what the last frame painted (the test probe reads them; a draw repaints only when one changes). */
@@ -203,7 +207,7 @@ export interface WeatherPaintView {
   /** Accessibility flags the view refreshes once a second. */
   readonly flags: { reduced: boolean; highContrast: boolean };
   readonly drawn: WeatherDrawn;
-  readonly sky: { text: string; alpha: number; top: number };
+  readonly sky: { text: string; alpha: number };
   readonly badgeBox: Box;
   readonly statusChips: () => readonly (readonly HudRect[])[];
   readonly publish: (chipShown: boolean, badgeShown: boolean, chipH: number) => void;
@@ -211,7 +215,7 @@ export interface WeatherPaintView {
   drawBadge(p: WeatherParts, kind: number, left: number): void;
   /** The charge chip: its text, then a plate, the bar and, ready, a blinking border. */
   drawCharge(p: WeatherParts, pm: number, clock: number): void;
-  /** The ambient sky badge in the cast badge's slot; speaks each change of sky. */
+  /** The ambient sky badge in its fixed place under the timer; speaks each change of sky. */
   drawSky(p: WeatherParts, a: number, castActive: boolean): void;
   /** The called line, timed on the view tick from `from`, under the badge. */
   drawCall(p: WeatherParts, clock: number, a: number, from: number, reduced: boolean): void;
@@ -227,7 +231,7 @@ export function createWeatherPaint(
   const drawn: WeatherDrawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
   const skyHud = ambientHud();
   const skyLight = lightAnnouncer();
-  const sky = { text: '', alpha: 0, top: 0 };
+  const sky = { text: '', alpha: 0 };
   const pt: Particle = { x: 0, y: 0, dx: 0, dy: 0, r: 0, a: 0 };
   const view: WeatherPaintView = {
     flags, drawn, sky, badgeBox, statusChips, publish,
@@ -272,7 +276,7 @@ export function createWeatherPaint(
       const vs = ambientState(arena);
       const f = skyHud(vs, castActive, flags.reduced);
       if (f.line) say(f.line);
-      // The DAY / NIGHT badge takes the slot while the sky is clear; a weather word wins it.
+      // The DAY / NIGHT badge takes the place while the sky is clear; a weather word wins it.
       const lb = !f.badge && vs?.light ? lightBadge(vs.light, castActive, flags.reduced) : undefined;
       if (vs?.light && !castActive) {
         const l = skyLight(vs.light.phase);
@@ -295,12 +299,11 @@ export function createWeatherPaint(
       p.slabel.setAlpha(alpha);
       sky.alpha = alpha;
       if (label !== sky.text) p.slabel.setText(label).setVisible(true);
-      const { x, w, top } = layoutSkyBadge(badgeBox, statusChips(), p.slabel.width, p.slabel.height);
-      if (label === sky.text && top === sky.top) return;
+      const { x, w } = layoutSkyBadge(badgeBox, p.slabel.width, p.slabel.height);
+      if (label === sky.text) return;
       sky.text = label;
-      sky.top = top;
-      p.slabel.setPosition(x + 8, top + 4);
-      plate(p.sbadge.clear(), x, top, w, p.slabel.height + 8, flags.highContrast);
+      p.slabel.setPosition(x + 8, SKY_BADGE_TOP + 1);
+      plate(p.sbadge.clear(), x, SKY_BADGE_TOP, w, badgeBox.h, flags.highContrast);
     },
     drawCall(p, clock, a, from, reduced): void {
       if (!p.call.visible) return;
