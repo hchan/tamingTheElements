@@ -16,13 +16,14 @@ wrong outside `src/core`; report what is wrong inside it.
 
 ## Outcome
 
-Three bugs fixed outside the sim, each with a test seen failing on the old code.
+Four bugs fixed outside the sim, each with a test seen failing on the old code.
 
 - A gem power-up chip stayed under a partner of another element, whom it does nothing for
   (`src/game/hud/gem-buff-chip.test.ts`).
 - An ability box flashed "ready" only because a tag put a hero with a ready box in place of one still cooling
   (`src/game/hud/action-bar-view.test.ts`).
 - The screen reader said "You are burning" about a partner burning on the bench (`src/game/scenes/arena-feeds.test.ts`).
+- The Giant ring was drawn round a partner of another element (`src/game/fx/gem-giant-ring-view.test.ts`).
 
 ## Left for a sim change
 
@@ -34,11 +35,6 @@ Three bugs fixed outside the sim, each with a test seen failing on the old code.
   Reproduction: `growGiant` on the active wispera, tag to durrok: the partner's feet are 32 px above the giant's.
   Fix: use `s.w[from]` and `s.h[from]`.
 
-## Left for the fx owner
-
-- The Giant ring is drawn round a partner of another element. In `src/game/fx/gem-view.ts` pass `element: c.element` to
-  each ring fighter, and in `src/game/fx/gem-giant-ring-view.ts` skip fighters whose element is not the stage's.
-
 ## Checked
 
 150 bot fights with mashed tag, assist, Super, trap and Snag: no shot without a living owner or on the wrong team, no
@@ -46,6 +42,10 @@ cooldown booked by a benched hero, no charge, dash or block carried in by a part
 
 ## Files
 
+- `src/game/fx/gem-view.ts`
+- `src/game/fx/gem-view.test.ts`
+- `src/game/fx/gem-giant-ring-view.ts`
+- `src/game/fx/gem-giant-ring-view.test.ts`
 - `src/game/hud/status-icons.ts`
 - `src/game/hud/gem-buff-chip.test.ts`
 - `src/game/hud/action-bar-view.ts`
