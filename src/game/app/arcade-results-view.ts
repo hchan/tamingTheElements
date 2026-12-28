@@ -3,6 +3,7 @@ import type { CharacterId } from '@core/index';
 import type { ArcadePick } from './arcade-pick';
 import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
+import { showGaveUp } from './gave-up-note';
 import { CUTIN_HEROES } from '../fx/cutin-gate';
 
 /** The Versus results block (match-end view, summary text, result art), split from `arcade-versus.ts`. */
@@ -79,6 +80,7 @@ export function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChan
     onChange,
     ...(replay ? { onDownload: () => downloadReplay(replay) } : {}),
   });
+  if (r.gaveUp) showGaveUp(view);
   // Two players' page: a button here must not hand Player 1's pad to Player 2 (ui/pad-nav).
   if (r.pick.local) view.dataset['twoPlayers'] = '';
   return view;

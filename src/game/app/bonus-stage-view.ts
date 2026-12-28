@@ -48,8 +48,8 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
 
   let finished = false;
-  // Out of focus (another window or tab) the timer holds: the stage has no pause dialog of its own.
-  let away = false;
+  // Out of focus (another window or tab) the timer holds: the stage has no pause dialog of its own. It can open that way.
+  let away = !document.hasFocus();
   const render = (): void => {
     status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${away ? ', paused' : ''}`;
   };
