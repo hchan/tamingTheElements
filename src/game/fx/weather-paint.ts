@@ -86,6 +86,8 @@ export interface Box {
 }
 
 
+const oldBadge = (): boolean => (globalThis as { __OLD_BADGE__?: boolean }).__OLD_BADGE__ === true; // TEMP before-shot
+
 /** A Hud text in the grim serif style, hidden until used. */
 function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
   return hud.add
@@ -108,7 +110,7 @@ export function makeParts(arena: Phaser.Scene, hud: Phaser.Scene): WeatherParts 
     label: text(Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)))), 5).setOrigin(0, 0),
     call: text(CALL_PX, 5).setOrigin(0.5),
     sbadge: hud.add.graphics().setDepth(HUD_DEPTH),
-    slabel: text(SKY_LABEL_PX, 4).setOrigin(0, 0),
+    slabel: text(oldBadge() ? 20 : SKY_LABEL_PX, 4).setOrigin(0, 0),
     bar: hud.add.graphics().setDepth(HUD_DEPTH),
     // Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
     chip: text(Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280)))), 4).setOrigin(0.5, 0).setVisible(true),
@@ -300,6 +302,17 @@ export function createWeatherPaint(
       sky.alpha = alpha;
       if (label !== sky.text) p.slabel.setText(label).setVisible(true);
       const { x, w } = layoutSkyBadge(badgeBox, p.slabel.width, p.slabel.height);
+      if (oldBadge()) { // TEMP before-shot
+        const ox = x + BADGE_SHIFT;
+        badgeBox.x = ox;
+        badgeBox.h = p.slabel.height + 8;
+        const top = clearOfChips(statusChips(), ox, ox + w, BADGE_Y - 4, badgeBox.h);
+        badgeBox.y = top;
+        sky.text = label;
+        p.slabel.setPosition(ox + 8, top + 4);
+        plate(p.sbadge.clear(), ox, top, w, badgeBox.h, flags.highContrast);
+        return;
+      }
       if (label === sky.text) return;
       sky.text = label;
       p.slabel.setPosition(x + 8, SKY_BADGE_TOP + 1);
