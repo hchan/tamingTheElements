@@ -11,7 +11,7 @@ class: bug
 ## Outcome
 
 - One dropped request no longer loses these for the visit: the fight's late layers, the arcade sounds, the sampled sounds (chunk and single files), the Training hitbox overlay and the gamepad section of Key Bindings. They ask once more; a fight layer that fails twice says the usual missing-part notice.
-- A stylesheet that did not load is asked for again: `ensureCss` forgets its own link, and `retryLoad` re-requests the ones the build added. A menu showcase without its stylesheet removes itself.
+- A stylesheet that did not load is asked for again: `ensureCss` forgets its own link, and `retryLoad` re-requests the ones the build added, waiting at most 3 s for them. A menu showcase without its stylesheet removes itself.
 - Tests (they failed before the fix): `src/game/app/late-parts-second-try.dom.test.ts`, `src/game/platform/retry-load.test.ts`, `src/game/audio/sample-sfx.test.ts`, `src/ui/dom.dom.test.ts`.
 - Checked and left alone: lazy screens, fight-start imports and Guide (already retried); tour preload and splash art (already forget a failed promise); help board (says so and the next visit asks); idle prefetch, World Tour extras, result stills and effect chunks (silent decoration, next use asks); download and board-fight index (already loaded by then); arena pan (dev hook only); Phaser picture loads (Phaser retries them).
 - Unproven: no browser run. Firefox and Safari may remember a failed `import()`, where only a reload helps. The build's stylesheet behaviour comes from reading the Vite source, not from watching it. The showcase and World Tour looks without their stylesheets come from reading the code.

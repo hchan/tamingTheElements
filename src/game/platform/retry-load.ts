@@ -14,7 +14,10 @@ let restyling: Promise<void> | undefined;
   if (typeof HTMLLinkElement !== 'undefined' && t instanceof HTMLLinkElement && t.rel === 'stylesheet' && !t.id) droppedStyles.add(t.href);
 }, true);
 
-/** Asks for one stylesheet again; settles either way (a second failure is noted again by the listener above). */
+/** The longest a late load waits for a stylesheet asked for again; a slower one still applies when it arrives. */
+export const STYLE_WAIT_MS = 3000;
+
+/** Asks for one stylesheet again; settles either way, or after `STYLE_WAIT_MS` (a second failure is noted again by the listener above). */
 function askAgain(href: string): Promise<void> {
   for (const old of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) if (old.href === href) old.remove();
   const link = document.createElement('link');
@@ -24,6 +27,7 @@ function askAgain(href: string): Promise<void> {
   return new Promise((done) => {
     link.addEventListener('load', () => { done(); });
     link.addEventListener('error', () => { done(); });
+    globalThis.setTimeout(done, STYLE_WAIT_MS);
     document.head.append(link);
   });
 }
@@ -33,8 +37,9 @@ function restyle(): Promise<void> | undefined {
   if (droppedStyles.size === 0) return restyling;
   const hrefs = [...droppedStyles];
   droppedStyles.clear();
-  restyling = Promise.all(hrefs.map(askAgain)).then(() => { restyling = undefined; });
-  return restyling;
+  const batch = Promise.all([restyling, ...hrefs.map(askAgain)]).then(() => { if (restyling === batch) restyling = undefined; });
+  restyling = batch;
+  return batch;
 }
 
 /** The pause before the second try, so a connection that blinked has a moment. */

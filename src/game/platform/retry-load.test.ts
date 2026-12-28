@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RETRY_PAUSE_MS, retryLoad } from './retry-load';
+import { RETRY_PAUSE_MS, retryLoad, STYLE_WAIT_MS } from './retry-load';
 
 /** The words of a failed `import()` in Chrome, Firefox and Safari. */
 const DROPPED = [
@@ -111,6 +111,19 @@ describe('a stylesheet that did not load', () => {
     expect(asked).toHaveLength(2);
     asked[1]?.dispatchEvent(new Event('load'));
     await expect(again).resolves.toBe('ok');
+  });
+
+  it('whose second request never answers holds the next late load up for a few seconds at most', async () => {
+    vi.useFakeTimers();
+    drop('https://x/assets/screen-3.css');
+    hold();
+    const load = loads();
+    const done = retryLoad(load);
+    await vi.advanceTimersByTimeAsync(STYLE_WAIT_MS - 1);
+    expect(load).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(done).resolves.toBe('ok');
   });
 
   it('is left alone when it has its own id: its owner asks again', async () => {
