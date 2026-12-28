@@ -1,4 +1,5 @@
-import { ARCADE_SNAG_SLOT, SNAG_DESCRIPTION, getCharacter, type CharacterId } from '@core/menu-index';
+import { ARCADE_SNAG_SLOT, getCharacter, type CharacterId } from '@core/menu-index';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { actionKeyLabel, type Bindings } from '../../game/platform/input/bindings';
 import { padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 
@@ -84,7 +85,7 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
 export const ABILITY_LESSONS: ReadonlyMap<string, AbilityLesson> = new Map(LESSON_LIST.map((l) => [l.abilityId, l]));
 
 /** The Snag lesson, shown on the box that holds the rope for the heroes in ARCADE_SNAG_SLOT. */
-export const SNAG_LESSON: AbilityLesson = L('snag', SNAG_DESCRIPTION, 'Throw it at a foe who is not guarding, then strike while they are rooted.');
+export const SNAG_LESSON: AbilityLesson = L('snag', SNAG_WORDS, 'Throw it at a foe who is not guarding, then strike while they are rooted.');
 
 /** The lesson for each ability box of `hero` (box 0 then box 1); the Snag box carries the Snag lesson. */
 export function lessonsFor(hero: CharacterId): readonly (AbilityLesson | undefined)[] {

@@ -56,7 +56,7 @@ describe('race', () => {
       return ch ? raceRows(ch) : [];
     };
     expect(rows('curomo')).toContainEqual(['Abilities', 'Ice Shock, Snag']);
-    expect(rows('curomo').find(([k]) => k === 'Snag')?.[1]).toMatch(/roots.*Fire burns it/);
+    expect(rows('curomo').find(([k]) => k === 'Snag')?.[1]).toMatch(/roots.*Fire Blast ends it early/);
     expect(rows('treenoc').flat().join(' ')).not.toMatch(/Capture|Entangling/);
     expect(rows('fiara').some(([k]) => k === 'Snag')).toBe(false);
   });

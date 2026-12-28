@@ -54,7 +54,7 @@ function elementIntro(): string {
   return intros.find((t) => t.startsWith('One extra button')) ?? '';
 }
 const statusText = (word: string): string => statusWordCards().find((c) => c.word === word)?.text ?? '';
-const SNAGGED_TEXT = 'Held in place by a rope, so you cannot walk until it wears off or fire burns it.';
+const SNAGGED_TEXT = 'Held in place by a rope, so you cannot walk until it wears off. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
 
 afterEach(() => {
   localStorage.clear();

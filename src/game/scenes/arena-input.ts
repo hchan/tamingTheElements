@@ -171,6 +171,7 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
     ...(ctx.online ? {} : { onPause: () => { ctx.togglePause(); } }),
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
     ...(launch.onConcede ? { onConcede: launch.onConcede } : {}),
+    ...(launch.local2 ? { twoPlayers: true } : {}),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
 }

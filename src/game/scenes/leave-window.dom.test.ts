@@ -19,9 +19,9 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function fight() {
+function fight(start: { readonly hidden?: boolean } = {}) {
   let now = 0;
-  let hidden = false;
+  let hidden = start.hidden === true;
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
   const keyboard = new KeyboardAgent({ capturable: () => false });
   const second = new KeyboardAgent({ capturable: () => false, bindings: P2_BINDINGS, cheatsEnabled: false });
@@ -57,6 +57,30 @@ function fight() {
     show: () => { visibility(false); },
   };
 }
+
+describe('a fight that starts while the window is already unfocused', () => {
+  // Survival chains its next fight with no press, so the blur can fall between two fights.
+  it('opens the pause menu at once and waits for the player', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const f = fight();
+    expect(overlays()).toBe(1);
+    expect(f.play(60_000)).toBe(0);
+    resume();
+    expect(f.play(STEP_MS)).toBe(1);
+  });
+
+  it('a tab hidden while it loaded: the menu is up when the player comes back', () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const f = fight({ hidden: true });
+    focus.mockReturnValue(true);
+    f.show();
+    f.focus();
+    expect(overlays()).toBe(1);
+    expect(f.play(60_000)).toBe(0);
+    resume();
+    expect(f.play(STEP_MS)).toBe(1);
+  });
+});
 
 const overlays = (): number => document.querySelectorAll('#pauseOverlay:not([hidden])').length;
 const resume = (): void => { document.getElementById('pauseResume')?.click(); };

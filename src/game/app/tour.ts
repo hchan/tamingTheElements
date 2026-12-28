@@ -436,7 +436,7 @@ class TourController {
 
   mount(c: HTMLElement): void {
     this.container = c;
-    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle');
+    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle' || this.view?.id === 'bonusStage');
     this.saves.open(() => this.view);
     // A win the last page stored but did not finish counting.
     this.clearCounted = finishPendingTourClear() ?? this.clearCounted;
