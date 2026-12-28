@@ -16,7 +16,9 @@ describe('Tour stage 1 opening damage to the player (first 6 s, Easy)', () => {
   it('a defending Easy bot player takes less on average', () => {
     const r = run('easy-bot', true);
     expect(r.max).toBeLessThanOrEqual(80);
-    expect(r.mean).toBeLessThan(25);
+    // Was < 25 (23.6 measured). SIM_VERSION 185: a buff hero in the foe's seat (Echo, Pax) walks in, so it is 31.8 over
+    // these 8 seeds; over 64 seeds 31.3 -> 34.3 (idle player 36.4). The foe's walk alone moves it, not the player bot's.
+    expect(r.mean).toBeLessThan(35);
   });
 
   it('is deterministic', () => {

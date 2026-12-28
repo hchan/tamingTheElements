@@ -39,17 +39,17 @@ export const ARCADE_AI_HARD_NO_SIDESTEP_ON = false;
 export const ARCADE_AI_HARD_NO_STILL_DODGE_ON = false;
 
 /**
- * Standing still, pressing into walls and pacing behind rocks (idea computer-opponent-stands-still-1227), built dark: four switches, read
- * through `standStillFixes` (arcade-stand-still.ts has the rules). Off: byte-identical. They go on together after a balance measure.
+ * Standing still, pressing into walls and pacing behind rocks (idea computer-opponent-stands-still-1227), live since SIM_VERSION 185: four
+ * switches, read through `standStillFixes` (arcade-stand-still.ts has the rules). They went on together after a balance measure.
  * Buff walk: a hero whose first ability is a buff, heal, omni or debuff walks to where its second one lands (Echo, Pax, Ishimi, Morblass, Fiara, Rokcore).
  */
-export const ARCADE_AI_BUFF_WALK_ON: boolean = false;
+export const ARCADE_AI_BUFF_WALK_ON: boolean = true;
 /** Hard's wall hold strikes a pinned foe that is in a strike's real reach, holds only there, and drops a step into a wall. */
-export const ARCADE_AI_WALL_REACH_ON: boolean = false;
+export const ARCADE_AI_WALL_REACH_ON: boolean = true;
 /** The step away before a Snag throw goes where the wall leaves room for it. */
-export const ARCADE_AI_SNAG_ROOM_ON: boolean = false;
+export const ARCADE_AI_SNAG_ROOM_ON: boolean = true;
 /** The walk round a rock skips a side the hero is too big for; with no side left it stops walking into the rock and shoots on. */
-export const ARCADE_AI_ROCK_ROOM_ON: boolean = false;
+export const ARCADE_AI_ROCK_ROOM_ON: boolean = true;
 /** Buff walk: px inside the edge of the press test or the firing line where the walk ends. Estimate. */
 export const ARCADE_AI_BUFF_WALK_EDGE_PX = 12;
 /** Buff walk: a hero with a shot walks in from beyond this centre distance, px. Estimate. */

@@ -46,6 +46,8 @@ function placedKinds(hero: string, foe: string): number[] {
  * rokcore never closes, so Ishimi plays a melee foe (pax); the others use the same rokcore foe as arcade-flutter-usage.test.ts.
  * Caveat (measured): arcade.ts also has generic trap rules that plant the hero's own kind, so switching off a hero rule alone
  * (ARCADE_AI_URCHIN_ON) fails only morblass; slime, tusks and flutter off leave their row green (same placed count).
+ * Lavax plays pax since SIM_VERSION 185: rokcore now walks in (buff walk) and seed 1 has no Lavax plant in it. Measured over
+ * seeds 1..30, Lavax plants in 23 matches against rokcore (24 before) and in all 30 against pax.
  */
 const LIVE: ReadonlyArray<readonly [string, number, string]> = [
   ['curomo', TrapKind.puddle, 'rokcore'],
@@ -53,7 +55,7 @@ const LIVE: ReadonlyArray<readonly [string, number, string]> = [
   ['morblass', TrapKind.spike, 'pax'],
   ['cyclonius', TrapKind.gust, 'rokcore'],
   ['fiara', TrapKind.fireBomb, 'pax'],
-  ['lavax', TrapKind.fireBomb, 'rokcore'],
+  ['lavax', TrapKind.fireBomb, 'pax'],
   ['sindarosa', TrapKind.spike, 'rokcore'],
   ['pax', TrapKind.spike, 'rokcore'],
   ['treenoc', TrapKind.spike, 'rokcore'],
