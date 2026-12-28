@@ -18,6 +18,9 @@ Find and fix faults a player would notice that come from two of the menu fixes m
 - `src/game/app/first-run-hint.ts`
 - `src/game/app/pause-holds-screen.dom.test.ts`
 - `ideas/done/menu-fixes-together-1228.md`
+- `src/game/scenes/Arena.ts`
+- `src/game/hud/assist-indicator.ts`
+- `ideas/done/fight-fixes-together-1228.md`
 
 ## Outcome
 
