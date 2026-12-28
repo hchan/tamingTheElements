@@ -16,6 +16,7 @@ pad button, with the clock stopped and a clear way to leave; losing focus should
 
 ## Files
 
+- `tests/repo/presentation-coverage.test.ts`
 - `src/game/app/bonus-stage-view.ts`
 - `src/game/app/bonus-stage-pause.ts`
 - `src/game/app/bonus-stage-view.dom.test.ts`
