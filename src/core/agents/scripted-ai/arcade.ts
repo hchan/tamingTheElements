@@ -26,6 +26,8 @@ import { minionHpAtFloor, minionPlantWanted } from './arcade-minion';
 import { benchHeal, elemental, cleanse, kitUse } from './arcade-kit';
 import { FRESH, Mem, type Memory } from './arcade-memory';
 import { snagApart, standStillFixes, withBuffWalk, type StandStillFixes } from './arcade-stand-still';
+import { clinchStrike, closeForShot, dropMisses, lineStep, sharperFixes, type SharperFixes } from './arcade-sharper';
+import { firstMove } from './arcade-first-move';
 import { gemWalk } from './arcade-gems';
 import { counterSwap } from './arcade-counter-swap';
 import { ARCADE_AI_HYPER_CHAIN_ON, hyperChain } from './arcade-hyper-chain';
@@ -144,6 +146,8 @@ export class ArcadeTactics {
     private readonly hyperChainOn: boolean = ARCADE_AI_HYPER_CHAIN_ON,
     /** The rules against standing still, wall pressing and rock pacing (default the four knobs, on since SIM_VERSION 185; idea computer-opponent-stands-still-1227). */
     private readonly fixes: StandStillFixes = standStillFixes(),
+    /** Strikes in a clinch, first moves, no attack that cannot hit, onto the foe's line (default the five knobs, live since SIM_VERSION 189; idea computer-uses-every-move-1228). */
+    private readonly sharper: SharperFixes = sharperFixes(),
   ) {}
 
   /**
@@ -162,9 +166,18 @@ export class ArcadeTactics {
     // Easy opening grace (SIM_VERSION 97): starts on each round's first fight tick, ends early when the AI hero is hit.
     if (a.phase !== RoundPhase.fight) this.mem[Mem.openAt] = view.tick + 1;
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
-    const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot), this.level));
+    const on = this.sharper;
+    const kitted = kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot), this.level);
+    const cmd = avoidTraps(this.level, this.mem, view, a, on.firstMove ? firstMove(this.level, view, a, kitted) : kitted);
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = minionStrike(view, a, assistCall(this.level, view, a, gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out), this.hardMoveOff), this.hardMoveOff, this.fixes.wallReach)))), (n) => this.rng.int(view, n))), this.hyperChainOn)), this.assistCallOn));
+    const quietSince = this.mem[Mem.hpChangeAt];
+    let walk = zone(this.level, this.mem, view, a, out);
+    if (on.shotReach) walk = closeForShot(this.level, quietSince, view, a, out, walk);
+    if (on.lineStep) walk = lineStep(this.level, quietSince, view, a, walk);
+    const held = wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, walk, this.hardMoveOff), this.hardMoveOff, this.fixes.wallReach);
+    const struck = on.clinchStrike ? clinchStrike(this.level, quietSince, view, a, held) : held;
+    const moved = assistCall(this.level, view, a, gemWalk(this.level, view, a, hyperChain(this.level, a, counterSwap(this.level, view, a, superJump(this.level, view, a, roll(this.level, view, a, hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, struck))), (n) => this.rng.int(view, n))), this.hyperChainOn)), this.assistCallOn);
+    const zoned = minionStrike(view, a, on.strikeReach || on.shotReach ? dropMisses(view, a, moved, quietSince, on.strikeReach, on.shotReach) : moved);
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
