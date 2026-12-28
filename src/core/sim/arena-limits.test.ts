@@ -23,7 +23,7 @@ import type { SimWorld } from './world';
 /**
  * The fight's physical limits under the real Arcade rules (ideas/done/nothing-leaves-the-arena-1228.md): every released hero
  * stays in the arena at walls and corners, spawned things end, a full entity table costs nothing, and nothing of a fighter that
- * left play (knockback, a whirlwind) carries on. The `it.fails` case is an open sim bug; flip it to `it` with its fix.
+ * left play (knockback, a whirlwind) carries on.
  */
 const HEROES = CHARACTERS.filter((c) => (isLegacyCharacter(c.id) || isReleased(c.id)) && c.element !== 'void').map((c) => c.id);
 const FLAGS = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true, withOverTime: true, withWeather: true, yAssist: true };
@@ -281,7 +281,7 @@ describe('a full entity table (not reached in play: 56 of 64 at most)', () => {
     expect(press('cinder-spray', false).cooldown).toBeGreaterThan(0);
   });
 
-  it.fails('OPEN: a ring (omni) ability that spawns no shot costs no cooldown', () => {
+  it('a ring (omni) ability that spawns no shot costs no cooldown', () => {
     expect(press('cinder-spray', true).cooldown).toBe(0);
   });
 });

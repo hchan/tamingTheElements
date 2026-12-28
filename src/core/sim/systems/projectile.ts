@@ -112,10 +112,14 @@ export function fire(world: SimWorld, sink: EventSink, team: number, charId: num
     // not incremented and the maxActive cap never applies. Replicated. The cooldown, however, is booked by
     // doAbility (`lastUsed = now`) for every ability cast from a slot, so it does apply (abilities-range.json
     // canFireAtCooldown 10000 false / 10001 true).
+    let spawned = false;
     for (const d of OMNI_DIRS) {
       const bid = spawnBulletId(world, charId, defIdx, def, d);
-      if (bid >= 0) gemOnSpawn(world, charId, bid);
+      if (bid < 0) continue;
+      gemOnSpawn(world, charId, bid);
+      spawned = true;
     }
+    if (!spawned) return; // a full entity table: no shot, no cooldown (as below)
     s.abil[cooldownIdx(charId, slot)] = tick + cooldownTicksFor(def, isArcade(s)) + 1;
     onArcadeCast(s, sink, charId, team, slot);
     return;
