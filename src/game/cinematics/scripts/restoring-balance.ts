@@ -43,7 +43,7 @@ export const RESTORING_BALANCE_SCRIPT: CineScript = {
   caption: {
     text:
       'And only then ... will you have the power to journey to the center of Pria and ' +
-      'chance to unravel the mystery of this disturbance and ' +
+      'a chance to unravel the mystery of this disturbance and ' +
       'restore the balance.<br/> The fate of Pria lies in your hands ...',
     startAlpha: 0.5,
     fadeInPerStep: 0.1,

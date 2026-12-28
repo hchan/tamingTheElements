@@ -4,7 +4,7 @@ import { destroyGame, type GameHandle } from './game-handle';
 
 const fakeNode = () => {
   const remove = vi.fn();
-  return { remove, node: { remove } as unknown as HTMLElement };
+  return { remove, node: { remove, querySelectorAll: () => [] } as unknown as HTMLElement };
 };
 
 const fakeGame = () => {
