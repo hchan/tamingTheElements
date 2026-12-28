@@ -32,6 +32,8 @@ test('arena renders two finite-positioned characters and steps deterministically
   // Four arena boots and 300 stepped ticks under SwiftShader take 27 s on a quiet lane; the loaded nightly hit 82 s (ideas/done/e2e-nightly-5reds-1128.md).
   test.slow();
   const errors = collectErrors(page);
+  let drops = 1; // TEMP PROOF
+  await page.route(/\/assets\/phaser-config-[^/]*\.js$/, (route) => (drops-- > 0 ? route.abort('connectionreset') : route.continue()));
   await openArena(page);
 
   const chars = await page.evaluate<Ch[]>(CHARS);
@@ -56,7 +58,7 @@ test('arena renders two finite-positioned characters and steps deterministically
   const other = await runOnce(page, [0, 0]);
   expect(other[1]).not.toBe(first[1]);
 
-  expect(errors).toEqual([]);
+  expect(errors.filter((e) => !e.includes('ERR_CONNECTION_RESET'))).toEqual([]); // TEMP PROOF
 });
 
 test('forceNoWebgl shows the error screen', async ({ page }) => {
