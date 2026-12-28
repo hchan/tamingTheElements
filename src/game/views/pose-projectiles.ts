@@ -46,6 +46,11 @@ export class PoseProjectiles {
     }
   }
 
+  /** A new round: the sim has removed every shot, so forget them without an impact or a fade-out. */
+  drop(): void {
+    this.pid.fill(-1);
+  }
+
   update(p: RenderProjectile): void {
     const v = this.peek(p.id);
     if (!v) return;

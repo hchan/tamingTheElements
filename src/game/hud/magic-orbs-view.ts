@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { hudText } from './hud-ctx';
+import { setTextColor } from './text-color';
 import { slimBar } from './slim-hud';
 import { chipHiddenByCut } from './combo-cut';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
@@ -90,7 +91,7 @@ export class MagicOrbsView {
       }
       const word = orbsWord(whole);
       if (t.text !== word) t.setText(word);
-      t.setColor(highContrast ? '#ffffff' : '#e6c86a').setVisible(!banded).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), oy);
+      setTextColor(t, highContrast ? '#ffffff' : '#e6c86a').setVisible(!banded).setPosition(orbX(team, MAGIC_ORB_COUNT - 1) + (team === 0 ? 1 : -1) * (ORB_RADIUS + TEXT_GAP), oy);
     }
   }
 

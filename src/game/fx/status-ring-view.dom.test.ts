@@ -3,7 +3,7 @@ import type { RenderCharacter, RenderView } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-ring-view';
 
-function chain(depths: number[], destroyed: number[], tints: number[] = []): Record<string, unknown> {
+function chain(depths: number[], destroyed: number[], tints: number[] = [], strokes = { n: 0 }): Record<string, unknown> {
   const idx = depths.length;
   depths.push(0);
   const self: Record<string, unknown> = new Proxy({}, {
@@ -11,19 +11,21 @@ function chain(depths: number[], destroyed: number[], tints: number[] = []): Rec
       if (k === 'setDepth') return (d: number) => { depths[idx] = d; return self; };
       if (k === 'destroy') return () => { destroyed.push(idx); };
       if (k === 'setTint') return (c: number) => { tints.push(c); return self; };
+      if (k === 'strokePoints') return () => { strokes.n++; return self; };
       return () => self;
     },
   });
   return self;
 }
 
-function setup(statuses: Record<number, number[]>, flags = 0, floor?: { stage: number; textured: boolean }) {
+function setup(statuses: Record<number, number[]>, flags = 0, floor?: { stage: number; textured: boolean; round?: number }) {
   const tints: number[] = [];
   const depths: number[] = [];
   const destroyed: number[] = [];
+  const strokes = { n: 0 };
   const handlers = new Map<string, () => void>();
   const scene = {
-    add: { graphics: () => chain(depths, destroyed, tints), image: () => chain(depths, destroyed, tints) },
+    add: { graphics: () => chain(depths, destroyed, tints, strokes), image: () => chain(depths, destroyed, tints) },
     textures: { exists: () => floor?.textured === true },
     load: { on: () => scene.load, off: () => scene.load, once: () => scene.load, image: () => scene.load, isLoading: () => true, start: () => scene.load },
     events: {
@@ -34,7 +36,7 @@ function setup(statuses: Record<number, number[]>, flags = 0, floor?: { stage: n
   };
   const view = {
     tick: 200,
-    arcade: () => (floor ? { stage: floor.stage } : undefined),
+    arcade: () => (floor ? { stage: floor.stage, round: floor.round ?? 1 } : undefined),
     forEachCharacter: (f: (c: RenderCharacter) => void) => {
       for (const id of [0, 1]) f({ id, flags, x: 300 + id * 500, y: 300, w: 80, h: 160, element: 'fire' } as unknown as RenderCharacter);
     },
@@ -44,7 +46,7 @@ function setup(statuses: Record<number, number[]>, flags = 0, floor?: { stage: n
   } as unknown as RenderView;
   const s = scene as unknown as Phaser.Scene;
   mountStatusRingView(s, view, () => false, () => false);
-  return { s, depths, destroyed, tints, draw: () => handlers.get('postupdate')?.(), shut: () => handlers.get('shutdown')?.() };
+  return { s, depths, destroyed, tints, strokes, draw: () => handlers.get('postupdate')?.(), shut: () => handlers.get('shutdown')?.() };
 }
 
 describe('status ring view', () => {
@@ -113,5 +115,20 @@ describe('status ring view', () => {
     const air = setup({ 0: [6] }, 0, { stage: 4, textured: true });
     air.draw();
     expect(air.tints).not.toContain(0xb4b08c);
+  });
+
+  it('draws no shrinking ring in a new round for a status the round reset took, but does for one that ends in the round', () => {
+    const live: Record<number, number[]> = { 0: [5] };
+    const floor = { stage: 4, textured: false, round: 1 };
+    const t = setup(live, 0, floor);
+    const strokesNow = (): number => { t.strokes.n = 0; t.draw(); return t.strokes.n; };
+    expect(strokesNow()).toBeGreaterThan(0);
+    live[0] = [];
+    expect(strokesNow()).toBeGreaterThan(0); // ended in the round: it shrinks away
+    live[0] = [5];
+    t.draw();
+    live[0] = [];
+    floor.round = 2;
+    expect(strokesNow()).toBe(0);
   });
 });

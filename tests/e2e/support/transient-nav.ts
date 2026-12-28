@@ -15,3 +15,43 @@ export async function withNavRetry<T>(nav: () => Promise<T>): Promise<T> {
     throw e;
   }
 }
+
+interface FailedRequest {
+  url(): string;
+  failure(): { errorText: string } | null;
+}
+
+/** The part of a Playwright `Page` that reports failed requests. */
+export interface FailingRequests {
+  on(event: 'requestfailed', listener: (request: FailedRequest) => void): unknown;
+  off(event: 'requestfailed', listener: (request: FailedRequest) => void): unknown;
+}
+
+/**
+ * Runs `load`: a page load up to the thing the test needs. A host network change also aborts the code files a page asks for after
+ * `goto` has returned, and the game then shows its load-failure page, which `withNavRetry` never sees. So when `load` fails and a
+ * request made meanwhile failed with a transient error, it runs once more. Any other failure, or a second one, propagates and
+ * names the requests that failed.
+ */
+export async function withLoadRetry<T>(page: FailingRequests, load: () => Promise<T>): Promise<T> {
+  const failed: string[] = [];
+  const note = (request: FailedRequest): void => {
+    failed.push(`${request.failure()?.errorText ?? 'unknown error'} ${new URL(request.url()).pathname}`);
+  };
+  page.on('requestfailed', note);
+  try {
+    try {
+      return await load();
+    } catch (e) {
+      if (!failed.some(isTransientNavError)) throw e;
+      console.warn(`The page load lost a request to the network, loading once more: ${failed.join(', ')}`);
+      failed.length = 0;
+      return await load();
+    }
+  } catch (e) {
+    if (failed.length === 0) throw e;
+    throw new Error(`${e instanceof Error ? e.message : String(e)}\n  requests that failed: ${failed.join(', ')}`, { cause: e });
+  } finally {
+    page.off('requestfailed', note);
+  }
+}

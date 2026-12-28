@@ -169,7 +169,7 @@ export class PoseLayer {
           break;
         case SimEventKind.roundStarted:
           this.fc.victoryTeam = -1;
-          this.charging.fill(0);
+          this.charging.fill(0); this.projectiles.drop();
           for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
           break;
         default:
