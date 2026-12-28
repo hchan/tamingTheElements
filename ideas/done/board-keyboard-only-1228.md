@@ -47,4 +47,4 @@ Fine as they were: held Enter and Escape act once; the press that closes a resul
 selection or the give-up question before it leaves; the end card takes Enter and Escape; input is dropped on the computer's turn.
 
 Not run in a browser. A screen reader in browse mode may keep the arrow keys for itself (same as the fight). Follow-up:
-[fight-focused-button-keys-1228](../brainstorm/fight-focused-button-keys-1228.md).
+[`keyboard-focus-in-fights-1228`](keyboard-focus-in-fights-1228.md).
