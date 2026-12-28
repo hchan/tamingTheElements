@@ -200,47 +200,31 @@ const run = (page: Page, label: string, n: number, first: string, rest = AI, opt
   page.evaluate(`window.__fx.run(${JSON.stringify(label)}, ${String(n)}, ${first}, ${rest}, ${opts})`);
 const arena = (page: Page, js: string): Promise<unknown> => page.evaluate(`(() => { const a = window.__TTE__.arena; ${js} })()`);
 
-async function fight(page: Page, team: boolean, name: string, short: boolean): Promise<void> {
+/** The busiest stretch of a team fight, kept short so one run holds the PC lane for a few minutes only. */
+async function fight(page: Page, name: string): Promise<void> {
   const full = `a.setMeter(0, 1000); a.setMeter(1, 1000);`;
   const call = `a.setWeatherCharge(0, 1000); a.setWeatherCharge(1, 1000);`;
-  await run(page, 'intro', 100, '[0, 0]', '[0, 0]', '{ stills: [20, 60] }');
+  await run(page, 'intro', 40, '[0, 0]', '[0, 0]', '{ stills: [30] }');
   await arena(page, call);
-  await run(page, 'weather-call', 80, `[${String(WEATHER)}, undefined]`, AI, '{ heal: true, stills: [10, 40] }');
-  for (let i = 0; i < (short ? 2 : 4); i++) {
+  await run(page, 'weather-call', 80, `[${String(WEATHER)}, undefined]`, AI, '{ heal: true, stills: [40] }');
+  for (let i = 0; i < 2; i++) {
     await arena(page, full);
-    await run(page, `super-${String(i)}`, 90, i % 2 ? `[undefined, ${String(SUPER)}]` : `[${String(SUPER)}, undefined]`, AI, i < 2 ? '{ heal: true, stills: [4, 10, 30] }' : '{ heal: true }');
-    if (team && i % 2 === 0) await run(page, `assist-${String(i)}`, 90, `[${String(ASSIST)}, ${String(ASSIST)}]`, AI, i === 0 ? '{ heal: true, stills: [4, 12, 40] }' : '{ heal: true }');
+    await run(page, `super-${String(i)}`, 90, i % 2 ? `[undefined, ${String(SUPER)}]` : `[${String(SUPER)}, undefined]`, AI, '{ heal: true, stills: [4, 10, 30, 60] }');
+    await run(page, `assist-${String(i)}`, 60, `[${String(ASSIST)}, ${String(ASSIST)}]`, AI, '{ heal: true, stills: [4, 12, 40] }');
   }
-  // Both supers on one tick, the busiest picture the game draws.
   await arena(page, full);
-  await run(page, 'double-super', 100, `[${String(SUPER)}, ${String(SUPER)}]`, AI, '{ heal: true, stills: [4, 20] }');
-  if (!short) {
-    for (let k = 1; k <= 5; k++) {
-      await arena(page, `a.setWeather(${String(k)}, 0);`);
-      await run(page, `weather-${String(k)}`, 60, AI, AI, '{ heal: true, stills: [40] }');
-    }
-    await arena(page, call);
-    await run(page, 'weather-again', 80, `[${String(WEATHER)}, ${String(WEATHER)}]`);
-    await run(page, 'hazards', 600, AI);
-    for (const s of ['lightning', 'storm']) {
-      await arena(page, `void a.ambientOverlay('${s}');`);
-      await run(page, `ambient-${s}`, s === 'lightning' ? 400 : 120, AI);
-    }
-    await arena(page, `void a.ambientOverlay('clear');`);
-    await finish(page, name);
+  await run(page, 'double-super', 100, `[${String(SUPER)}, ${String(SUPER)}]`, AI, '{ heal: true, stills: [4, 20, 50] }');
+  await run(page, 'hazards', 200, AI, AI, '{ heal: true, stills: [60, 160] }');
+  await run(page, 'ko-wait', 40, '[0, 0]', '[0, 0]', '{ heal: true }');
+  await arena(page, 'a.setRoundsWon(1, 0);');
+  for (let i = 0; i < 12; i++) {
+    await arena(page, `${full} const [me, ...rest] = a.characters(); const foe = rest.find((c) => c.team !== me.team); if (foe) { a.place(me.id, 700, 380, 0); a.place(foe.id, 820, 380, 4); for (const c of a.characters()) if (c.team !== me.team) a.setHp(c.id, 1); }`);
+    await run(page, `ko-${String(i)}`, 24, `[${String(i % 2 ? 16 : SUPER)}, 0]`, '[0, 0]', '{ stills: [4, 12] }');
+    const alive = (await arena(page, `const cs = a.characters(); return cs.some((c) => c.team !== cs[0].team && c.hp > 0);`)) as boolean;
+    if (!alive) break;
   }
-  for (const [label, rounds] of [['ko-round', ''], ['ko-match', 'a.setRoundsWon(1, 0);']] as const) {
-    if (short && label === 'ko-round') continue;
-    await run(page, `${label}-wait`, 100, '[0, 0]', '[0, 0]', '{ heal: true }');
-    await arena(page, rounds);
-    for (let i = 0; i < 12; i++) {
-      await arena(page, `${full} const [me, ...rest] = a.characters(); const foe = rest.find((c) => c.team !== me.team); if (foe) { a.place(me.id, 700, 380, 0); a.place(foe.id, 820, 380, 4); for (const c of a.characters()) if (c.team !== me.team) a.setHp(c.id, 1); }`);
-      await run(page, `${label}-${String(i)}`, 24, `[${String(i % 2 ? 16 : SUPER)}, 0]`, '[0, 0]', '{ stills: [4, 12] }');
-      const alive = (await arena(page, `const cs = a.characters(); return cs.some((c) => c.team !== cs[0].team && c.hp > 0) && cs.some((c) => c.team === 0);`)) as boolean;
-      if (!alive) break;
-    }
-    await run(page, `${label}-after`, 200, '[0, 0]', '[0, 0]', '{ stills: [10, 40, 120] }');
-  }
+  await run(page, 'ko-after', 160, '[0, 0]', '[0, 0]', '{ stills: [2, 10, 40, 120] }');
+  await finish(page, name);
 }
 
 type Mode = 'normal' | 'os-reduce' | 'setting-reduce';
@@ -292,14 +276,13 @@ test('flash-tmp: the detector catches injected flashes', async ({ page }) => {
   expect.soft(got.red, 'saturated red at 6 Hz').toBeGreaterThan(3);
 });
 
-for (const [mode, team, short] of [['normal', false, false], ['os-reduce', false, false], ['normal', true, false], ['os-reduce', true, false], ['setting-reduce', false, true]] as const) {
-  const name = `${team ? '2v2' : '1v1'}-${mode}`;
-  test(`flash-tmp: whole fight ${name}`, async ({ page }) => {
-    test.setTimeout(2_400_000);
+for (const mode of ['normal', 'setting-reduce'] as const) {
+  const name = `2v2-${mode}`;
+  test(`flash-tmp: busy team fight ${name}`, async ({ page }) => {
+    test.setTimeout(600_000);
     const errors = collectErrors(page);
-    await enter(page, mode, team);
-    await fight(page, team, name, short);
-    await finish(page, name);
+    await enter(page, mode, true);
+    await fight(page, name);
     expect(errors).toEqual([]);
   });
 }
