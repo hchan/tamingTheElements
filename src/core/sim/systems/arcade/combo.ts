@@ -51,7 +51,10 @@ export const isSuperShot = (s: SimState, source: number): boolean =>
 /** The limit in pm of the victim's max life: the team one when its team fields 2 or more heroes (KO'd and benched ones count). */
 function superCapPm(s: SimState, victim: number): number {
   let heroes = 0;
-  for (let id = 0; id < MAX_ENTITIES; id++) if (s.kind[id] === EntityKind.character && s.team[id] === s.team[victim]) heroes++;
+  for (let id = 0; id < MAX_ENTITIES; id++) {
+    // A free slot is all zeros, which reads as a character of team 0: only `alive` tells it apart (KO'd heroes keep it).
+    if (((s.flags[id] ?? 0) & EntityFlag.alive) !== 0 && s.kind[id] === EntityKind.character && s.team[id] === s.team[victim]) heroes++;
+  }
   return heroes > 1 ? SUPER_COMBO_LIFE_CAP_TEAM_PM : SUPER_COMBO_LIFE_CAP_PM;
 }
 

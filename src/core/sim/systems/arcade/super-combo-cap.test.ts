@@ -90,6 +90,16 @@ describe('super combo life limit', () => {
     }
   });
 
+  it('in 1v1 both players get the one-hero limit (free entity slots read as team 0 and are not heroes)', () => {
+    const w = fight();
+    w.state.maxHp[0] = w.state.hp[0] = MAX;
+    const sink = new EventSink(0);
+    for (let i = 0; i < 6; i++) applyArcadeHit(w, sink, 1, 1, 0, 400, SUPER_DEF, 0);
+    expect(w.state.hp[0]).toBeCloseTo(MAX - CAP, 6);
+    for (let i = 0; i < 6; i++) hit(w, SUPER_DEF, 400);
+    expect(w.state.hp[1]).toBeCloseTo(MAX - CAP, 6);
+  });
+
   it('is counted per victim: the next hero in does not inherit the total', () => {
     const w = fight(MAX, 2);
     for (let i = 0; i < 6; i++) hit(w, SUPER_DEF, 400);

@@ -85,12 +85,17 @@ Prepared:
   hash are identical), so no golden exercises the limit.
 - The `it.fails` lock case is now an `it` under the normal rules.
 - Seeded pins that moved because of the limit (each returns to its old value with the limit short-circuited): the
-  fun-report arcade 1v1 sample (supers 186 to 187, rokcore and sindarosa swap 0.5 and 0.75, among others) and the 2v2 AI
+  fun-report arcade 1v1 sample (supers 186 to 190, rokcore 0.5 to 0.75, treenoc 0.25 to 0, among others) and the 2v2 AI
   tag count in `arcade-tags.test.ts` (7 to 10).
+- Review fault, fixed: free entity slots are all zeros and read as team 0 heroes, so in 1v1 player 1 got the team limit (900 pm).
+  `superCapPm` now counts only slots with `alive`; the 1v1 case in `super-combo-cap.test.ts` failed before (900 of 1000
+  life lost instead of 650). The 2v2 result stands (both sides had 900 pm either way); every earlier 1v1 run is void.
+  The sample pins were taken again (supers 190, sindarosa 0.75, treenoc 0); all 17 recorded hashes still match.
+- Left as is: when a combo restarts in the middle of one Super, a plain hit mixed in can still count as that Super's own.
 
 Pending:
 
-- 1v1 balance result (still running); the coordinator decides the merge.
+- 1v1 balance result with the corrected count (running); the coordinator decides the merge.
 - Arcade balance baselines (`balance:record`).
 - PC check (gate and browser run).
 - Optional Help wording: no text says Super damage adds up without limit, but none mentions the limit either.
