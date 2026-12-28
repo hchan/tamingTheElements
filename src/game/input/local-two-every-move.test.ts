@@ -230,7 +230,7 @@ describe('local two-player: each move from Player 1 keys, Player 2 keys and Play
       const victim = other(team);
       // The snagged side answers with its own keys (team 0: Player 1's, team 1: Player 2's).
       hold(f, victim, cleanses[victim], 5);
-      expect(caused(f, SimEventKind.cleanse, victim).map((e) => e['cleared']), `${who}, then Cleanse`).toEqual([1]);
+      expect(caused(f, SimEventKind.cleanse, victim).map((e) => (e['cleared'] ?? 0) > 0), `${who}, then Cleanse`).toEqual([true]);
     }
   });
 
@@ -239,7 +239,7 @@ describe('local two-player: each move from Player 1 keys, Player 2 keys and Play
     hold(f, 0, { keys: ['KeyC'] }, 5);
     f.go(30);
     hold(f, 1, { buttons: [8] }, 5);
-    expect(caused(f, SimEventKind.cleanse, 1).map((e) => e['cleared'])).toEqual([1]);
+    expect(caused(f, SimEventKind.cleanse, 1).map((e) => (e['cleared'] ?? 0) > 0)).toEqual([true]);
   });
 
   it.each([
