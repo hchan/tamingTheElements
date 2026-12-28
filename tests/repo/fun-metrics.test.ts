@@ -167,8 +167,8 @@ describe('run-match rule options', () => {
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBe(9); // was 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1321.98, 2); // was 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
+    expect(r.fun?.supers).toBe(5); // was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(833.8, 2); // was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {

@@ -142,7 +142,7 @@ export class ArcadeTactics {
     private readonly assistCallOn: boolean = ARCADE_AI_ASSIST_ON,
     /** Whether Normal and Hard chain the partner's super after their own (default `ARCADE_AI_HYPER_CHAIN_ON`, dark; ai-hyper-chain-knob-override-1224). */
     private readonly hyperChainOn: boolean = ARCADE_AI_HYPER_CHAIN_ON,
-    /** The rules against standing still, wall pressing and rock pacing (default the four dark knobs; idea computer-opponent-stands-still-1227). */
+    /** The rules against standing still, wall pressing and rock pacing (default the four knobs, on since SIM_VERSION 185; idea computer-opponent-stands-still-1227). */
     private readonly fixes: StandStillFixes = standStillFixes(),
   ) {}
 

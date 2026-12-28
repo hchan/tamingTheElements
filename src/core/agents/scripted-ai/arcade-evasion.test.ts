@@ -18,20 +18,23 @@ import { ScriptedAI, scriptedProfileFor } from './index';
 import { SETUP, fighter, view } from './arcade-test-kit';
 
 describe('ArcadeTactics: rock avoidance (FUN-DESIGN 2.15)', () => {
-  /** A rock 100 px right of a fighter at (200, 300): x 380..480, y 260..460 (centre y 360). */
-  const rock = { x: 380, y: 260, w: 100, h: 200 };
-  const near = (rocks: ArcadeView['rocks'], self = fighter(296, 300), opp = fighter(900, 300), tick = 0): ObservationView =>
+  /** A rock 100 px right of a fighter at (200, 340): x 380..480, y 300..500 (centre y 400). An 80 px hero fits past either end. */
+  const rock = { x: 380, y: 300, w: 100, h: 200 };
+  const near = (rocks: ArcadeView['rocks'], self = fighter(296, 340), opp = fighter(900, 340), tick = 0): ObservationView =>
     view({ rocks }, tick, self, opp);
   const MOVES = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
 
   it('slides along the rock edge when a move would enter it, keeping the move and taking the nearer free side', () => {
-    // Fighter at y 300 (bottom 380): up clears the rock top (260) in 120 px, down its bottom (460) in 160: up.
+    // Fighter at y 340 (bottom 420): up clears the rock top (300) in 120 px, down its bottom (500) in 160: up.
     // Touching the rock a diagonal would still enter it, so the slide is the other axis alone; farther away it keeps the move.
     const up = new ArcadeTactics(AI_NORMAL, ZONER).apply(near([rock]), Cmd.right);
     expect(up).toBe(Cmd.up);
-    // Lower fighter (y 380, bottom 460): the bottom edge is nearer.
-    const down = new ArcadeTactics(AI_NORMAL, ZONER).apply(near([rock], fighter(296, 380)), Cmd.right);
+    // Lower fighter (y 420, bottom 500): the bottom edge is nearer.
+    const down = new ArcadeTactics(AI_NORMAL, ZONER).apply(near([rock], fighter(296, 420)), Cmd.right);
     expect(down).toBe(Cmd.down);
+    // SIM_VERSION 185: the 60 px above a rock at y 260 is no way round for an 80 px hero, so the nearer side is skipped.
+    const narrow = new ArcadeTactics(AI_NORMAL, ZONER).apply(near([{ ...rock, y: 260 }], fighter(296, 300), fighter(900, 300)), Cmd.right);
+    expect(narrow).toBe(Cmd.down);
   });
 
   it('breaks a tie upwards and a horizontal tie to the left, and never stands still against a rock', () => {
@@ -47,25 +50,25 @@ describe('ArcadeTactics: rock avoidance (FUN-DESIGN 2.15)', () => {
   it('holds the slide for ARCADE_AI_SLIDE_TICKS, whatever the base command says, then decides afresh', () => {
     const t = new ArcadeTactics(AI_NORMAL, ZONER);
     expect(t.apply(near([rock]), Cmd.right)).toBe(Cmd.up);
-    expect(t.apply(near([rock], fighter(296, 290), fighter(900, 300), 5), Cmd.down)).toBe(Cmd.up);
-    expect(t.apply(near([rock], fighter(296, 290), fighter(900, 300), ARCADE_AI_SLIDE_TICKS), Cmd.down)).toBe(Cmd.down);
+    expect(t.apply(near([rock], fighter(296, 330), fighter(900, 340), 5), Cmd.down)).toBe(Cmd.up);
+    expect(t.apply(near([rock], fighter(296, 330), fighter(900, 340), ARCADE_AI_SLIDE_TICKS), Cmd.down)).toBe(Cmd.down);
   });
 
   it('leaves the command alone with no rock in the way, for guard and super, inside a rock, and in Classic; a dash into a rock walks round it', () => {
     const t = (): ArcadeTactics => new ArcadeTactics(AI_NORMAL, ZONER);
     expect(t().apply(near([rock]), Cmd.left)).toBe(Cmd.left);
     expect(t().apply(near([rock]), Cmd.up)).toBe(Cmd.up);
-    expect(t().apply(near([rock], fighter(150, 300), fighter(1300, 300)), Cmd.right)).toBe(Cmd.right);
+    expect(t().apply(near([rock], fighter(150, 340), fighter(1300, 340)), Cmd.right)).toBe(Cmd.right);
     expect(t().apply(near([rock]), Cmd.guard)).toBe(Cmd.guard);
     expect(t().apply(near([rock]), Cmd.right | Cmd.dash)).toBe(Cmd.up); // the dash bit goes and the fighter walks round
-    expect(t().apply(near([rock], fighter(400, 300), fighter(1500, 300)), Cmd.right)).toBe(Cmd.right);
-    expect(t().apply(near([], fighter(296, 300), fighter(1500, 300)), Cmd.right)).toBe(Cmd.right);
+    expect(t().apply(near([rock], fighter(400, 340), fighter(1500, 340)), Cmd.right)).toBe(Cmd.right);
+    expect(t().apply(near([], fighter(296, 340), fighter(1500, 340)), Cmd.right)).toBe(Cmd.right);
     expect(t().apply(view(undefined), Cmd.right)).toBe(Cmd.right);
   });
 
   it('repositions instead of shooting into a rock: the attack goes, a slide to a clear line starts', () => {
     const t = new ArcadeTactics(AI_NORMAL, ZONER);
-    const cmd = t.apply(near([rock], fighter(200, 300)), Cmd.primary);
+    const cmd = t.apply(near([rock], fighter(200, 340)), Cmd.primary);
     expect(cmd & Cmd.primary).toBe(0);
     expect(cmd & MOVES).not.toBe(0);
     // A clear line fires as before.
@@ -83,7 +86,7 @@ describe('ArcadeTactics: rock avoidance (FUN-DESIGN 2.15)', () => {
     a.apply(near([rock]), Cmd.right);
     const b = new ArcadeTactics(AI_NORMAL, ZONER);
     b.load(JSON.parse(JSON.stringify(a.save())) as AgentState);
-    const v = near([rock], fighter(296, 290), fighter(900, 300), 5);
+    const v = near([rock], fighter(296, 330), fighter(900, 340), 5);
     expect(b.apply(v, Cmd.down)).toBe(a.apply(v, Cmd.down));
     expect(b.save()).toEqual(a.save());
     // An older memory without the slide slots loads as no slide.

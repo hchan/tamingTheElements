@@ -36,7 +36,7 @@ const RULES: Rule[] = [
   { name: 'leech', owner: 'curomo', spy: on(leech, 'leechPlantWanted') },
   { name: 'urchin', owner: 'morblass', spy: on(urchin, 'urchinPlantWanted'), live: true, gap: 110 }, // live since SIM_VERSION 163
   { name: 'flutter', owner: 'fiara', spy: on(flutter, 'flutterPlantWanted'), live: true }, // live since SIM_VERSION 156
-  { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted'), live: true }, // live since SIM_VERSION 161,
+  { name: 'tusks', owner: 'pax', spy: on(tusks, 'tusksPlantWanted'), live: true, gap: 130 }, // live since SIM_VERSION 161; gap inside the tusk band since 185 (buff walk)
   { name: 'devil', owner: 'cyclonius', spy: on(devil, 'devilPlantWanted'), live: true, gap: 160 }, // live since SIM_VERSION 169
   { name: 'minion', owner: 'fiara', spy: on(minion, 'minionPlantWanted') },
 ];

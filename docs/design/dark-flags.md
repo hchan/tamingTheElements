@@ -16,10 +16,6 @@ Where the 8-seed 2v2 run was noisy it was redone at 64 seeds. The flip is one br
 | Flag | File | Parent idea | Latest verdict | Done note | Left |
 | --- | --- | --- | --- | --- | --- |
 | `ARCADE_AI_SLIME_RANGED_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [signature-slot3-ishimi](../../ideas/done/signature-slot3-ishimi.md) | not measured | [ishimi-slime-vs-ranged-dark-1223](../../ideas/done/ishimi-slime-vs-ranged-dark-1223.md) | Dark AI band (112-300 px); needs a balance measure, then flip, SIM bump, goldens |
-| `ARCADE_AI_BUFF_WALK_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [computer-opponent-stands-still-1227](../../ideas/brainstorm/computer-opponent-stands-still-1227.md) | not measured | none | Dark AI rule: a buff-first hero walks to where its second ability lands; balance run with `TTE_AI_KNOBS`, then flip all four, SIM bump, goldens |
-| `ARCADE_AI_WALL_REACH_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [computer-opponent-stands-still-1227](../../ideas/brainstorm/computer-opponent-stands-still-1227.md) | not measured | none | Dark Hard rule: strike a cornered foe that is in real reach; balance run with `TTE_AI_KNOBS`, then flip all four, SIM bump, goldens |
-| `ARCADE_AI_SNAG_ROOM_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [computer-opponent-stands-still-1227](../../ideas/brainstorm/computer-opponent-stands-still-1227.md) | not measured | none | Dark AI rule: the step before a Snag goes where there is room; balance run with `TTE_AI_KNOBS`, then flip all four, SIM bump, goldens |
-| `ARCADE_AI_ROCK_ROOM_ON` | `src/core/agents/scripted-ai/arcade-ai-knobs.ts` | [computer-opponent-stands-still-1227](../../ideas/brainstorm/computer-opponent-stands-still-1227.md) | not measured | none | Dark AI rule: no walk round a rock on a side the hero does not fit; balance run with `TTE_AI_KNOBS`, then flip all four, SIM bump, goldens |
 
 ## Over-time effects, freeze, roll and super jump
 

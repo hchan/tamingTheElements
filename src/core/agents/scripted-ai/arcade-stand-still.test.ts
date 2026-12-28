@@ -14,10 +14,11 @@ import { collectCommands } from '../agent';
 import { buffWalk, overrideStandStillFixes, reachHold, rockSideFits, snagApart, STAND_STILL_DEFAULTS, standStillFixes, type StandStillFixes, withBuffWalk } from './arcade-stand-still';
 import { ScriptedAI, scriptedProfileFor } from './index';
 
-// Idea computer-opponent-stands-still-1227: the four switched-off rules. Each measured case shows its fault with the rule off
-// (as shipped) and none with it on.
+// Idea computer-opponent-stands-still-1227: the four rules, live since SIM_VERSION 185. Each measured case shows its fault with every
+// rule off (as before) and none with the named rule on.
 const MOVE = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
 const BOX = 24;
+const OFF: StandStillFixes = { buffWalk: false, wallReach: false, snagRoom: false, rockRoom: false };
 const PF = arcadePlayfield();
 const box = (x: number, y: number, w = 80, h = 80): { x: number; y: number; w: number; h: number } => ({ x, y, w, h });
 
@@ -46,7 +47,7 @@ function fight(f: Fight, fixes: Partial<StandStillFixes>): { hits: number; press
   if (f.corner === true) {
     s.x[0] = PF.x; s.px[0] = PF.x; s.y[0] = PF.y; s.py[0] = PF.y;
   }
-  const all = { ...STAND_STILL_DEFAULTS, ...fixes };
+  const all = { ...OFF, ...fixes };
   const agent = (me: typeof hero, other: typeof hero): ScriptedAI => new ScriptedAI(scriptedProfileFor(getCharacter(me), getCharacter(other)), { id: 'arcade-ai', level: f.level, fixes: all });
   const agents = [f.foePlays === true ? agent(foe, hero) : undefined, agent(hero, foe)] as const;
   const out = { hits: 0, presses: 0, idle: 0, push: 0 };
@@ -76,11 +77,11 @@ function fight(f: Fight, fixes: Partial<StandStillFixes>): { hits: number; press
 afterEach(() => { overrideStandStillFixes(); });
 
 describe('the switches', () => {
-  it('ship off, and the override turns on only what it names, until it is cleared', () => {
-    expect(STAND_STILL_DEFAULTS).toEqual({ buffWalk: false, wallReach: false, snagRoom: false, rockRoom: false });
+  it('ship on, and the override changes only what it names, until it is cleared', () => {
+    expect(STAND_STILL_DEFAULTS).toEqual({ buffWalk: true, wallReach: true, snagRoom: true, rockRoom: true });
     expect(standStillFixes()).toBe(STAND_STILL_DEFAULTS);
-    overrideStandStillFixes({ wallReach: true });
-    expect(standStillFixes()).toEqual({ ...STAND_STILL_DEFAULTS, wallReach: true });
+    overrideStandStillFixes({ wallReach: false });
+    expect(standStillFixes()).toEqual({ ...STAND_STILL_DEFAULTS, wallReach: false });
     overrideStandStillFixes();
     expect(standStillFixes()).toEqual(STAND_STILL_DEFAULTS);
   });
