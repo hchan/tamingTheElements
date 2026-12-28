@@ -50,8 +50,8 @@ const note = (info: TestInfo, name: string, text: string): void => {
 
 async function walkMenu(page: Page, info: TestInfo, tag: string): Promise<void> {
   for (const [hash, name] of [
-    ['#tour', 'tour'],
-    ['#arcade', 'versus'],
+    ['#play', 'tour'],
+    ['#versus', 'versus'],
     ['#online', 'online'],
     ['#settings', 'settings'],
     ['#help', 'help'],
