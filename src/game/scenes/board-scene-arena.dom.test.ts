@@ -14,6 +14,7 @@ import { contestFor, make } from './board-scene-testkit';
 import type { ArenaLaunch } from './launch';
 import { loadBoardRun, newBoardRun, playMove, type BoardRun } from '../app/board-run';
 import { AI_BEAT_MS } from '../app/board-ai-turn';
+import { mountAiConcede } from '../app/ai-concede';
 import type { BoardFrameModel } from '../app/board-frame';
 import { legalMoves, type Move, type Piece } from '../../core';
 
@@ -182,6 +183,27 @@ describe('Board scene fight in the Arena', () => {
     expect(pieceIds(m.run)).not.toContain(mine.id);
     expect(cardOf(m.addText)).toContain(`has ${String(theirs.hp)} health left`);
     m.scene.shutdown();
+  });
+
+  it('says on the contest card and aloud that the computer gave up, and only then', async () => {
+    const m = onArena(newBoardRun(1));
+    playerAttacks(m);
+    const launch = await m.launched();
+    seeHealth(launch, 90, 5);
+    // The watch itself is mocked here: run what it was given, as the real one does once it has seen enough.
+    vi.mocked(mountAiConcede).mock.calls.at(-1)?.[2]();
+    await flush();
+    expect(cardOf(m.addText)).toContain('The computer gave up.');
+    await vi.waitFor(() => { expect(document.querySelector('#liveRegion')?.textContent).toContain('The computer gave up.'); }, 3000);
+    m.scene.shutdown();
+    const other = onArena(newBoardRun(1));
+    playerAttacks(other);
+    const fought = await other.launched();
+    seeHealth(fought, 33, 0);
+    fought.onEnd?.({ winner: 0 } as never);
+    await flush();
+    expect(cardOf(other.addText)).not.toContain('gave up');
+    other.scene.shutdown();
   });
 
   it('leaves the contest unresolved when the game is closed mid-fight', async () => {
