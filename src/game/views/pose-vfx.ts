@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { BLEND_ADD } from '../fx/blend';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { impactFade, trailFade } from '../fx/fire-blast-fade';
+import { ensureMoteTexture } from './backdrop';
 import { MOTE_KEY } from './texture-keys';
 import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, ghostRecede, glowLook, lcg, spread, unit, vfxAnchor } from './pose-vfx-math';
 
@@ -77,7 +78,8 @@ export class PoseVfx {
   private aNext = 0;
 
   constructor(private readonly scene: Phaser.Scene) {
-    this.key = scene.textures.exists(MOTE_KEY) ? MOTE_KEY : '__DEFAULT';
+    ensureMoteTexture(scene);
+    this.key = MOTE_KEY;
   }
 
   /** Motes or glows currently showing (test probe). */

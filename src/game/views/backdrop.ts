@@ -91,18 +91,22 @@ function ensureTextures(scene: Phaser.Scene): void {
       t.refresh();
     }
   }
-  if (!tex.exists(MOTE_KEY)) {
-    const t = tex.createCanvas(MOTE_KEY, 16, 16);
-    const ctx = t?.getContext();
-    if (t && ctx) {
-      const g = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 16, 16);
-      t.refresh();
-    }
-  }
+  ensureMoteTexture(scene);
+}
+
+/** The soft round mote, shared by the backdrop's drifting motes and the pose effects (Arcade builds no Backdrop). */
+export function ensureMoteTexture(scene: Phaser.Scene): void {
+  const tex = scene.textures;
+  if (tex.exists(MOTE_KEY)) return;
+  const t = tex.createCanvas(MOTE_KEY, 16, 16);
+  const ctx = t?.getContext();
+  if (!t || !ctx) return;
+  const g = ctx.createRadialGradient(8, 8, 0, 8, 8, 8);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 16, 16);
+  t.refresh();
 }
 
 export class Backdrop {

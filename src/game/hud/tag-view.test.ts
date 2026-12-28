@@ -89,6 +89,7 @@ function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolea
     get tick() { return tick; },
     forEachCharacter: (visit: (c: RenderCharacter) => void) => { for (const c of chars) visit(c); },
     actionBar: (team: number) => ({ tick, swapReadyTick: swapReady[team] ?? 0 }),
+    arcade: () => undefined,
   } as unknown as RenderView;
   const arena = fakeScene();
   const hud = fakeScene(o.hudActive ?? true);

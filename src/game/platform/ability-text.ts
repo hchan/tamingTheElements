@@ -12,7 +12,7 @@ import {
   PARRY_TICKS,
   SNAG_ROOT_TICKS,
 } from '@core/lazy-index';
-import { CLEANSE_COOLDOWN, FREEZE_TEXT, elementalShown } from './cleanse-info';
+import { CLEANSE_COOLDOWN, FREEZE_TEXT, SNAG_ENDS, elementalShown } from './cleanse-info';
 
 /**
  * One-line effect text for every action-bar ability, the single source for the Guide cards and the in-fight tooltips
@@ -29,7 +29,7 @@ const ONE_ONLY = Object.keys(TRAP_HERO_CAPS).flatMap((hero) => SIGNATURE_TRAP_TE
 const ONE_ONLY_LINE = ONE_ONLY.length === 0 ? '' : ` ${new Intl.ListFormat('en-GB').format(ONE_ONLY)} can only be used when none is out.`;
 
 export const COMMON_EFFECT = {
-  dash: `Burst of speed along your aim. Safe from hits on ticks ${String(DASH_INVULN_FROM)} to ${String(DASH_INVULN_TO)}: dodge a shot for meter. Pressing a direction twice quickly dashes too.`,
+  dash: `Burst of speed the way you hold, or else along your aim. Safe from hits on ticks ${String(DASH_INVULN_FROM)} to ${String(DASH_INVULN_TO)}: dodge a shot for meter. Pressing a direction twice quickly dashes too.`,
   guard: `Blocks hits but ${String(GUARD_CHIP_PM / 10)}% still chips through and drains your guard. Press just before a hit (${String(PARRY_TICKS)} ticks) to parry; block-stun ${String(BLOCK_STUN_TICKS)} ticks. A fresh press also cancels your own unlanded swing or new shot.`,
   charge: 'Melee heroes only. Rush at the foe and stun them on touch. Not invulnerable: a foe who sees it coming can hit you.',
   super: 'Spends a bar of hyper meter; pressing both attacks together casts it too. Each hero has their own: a beam, a whirl around them, quake rings or a tidal wave. Meter fills as you deal and take damage. Late in a round, hold it with a full meter to hit every enemy, once a round.',
@@ -37,7 +37,7 @@ export const COMMON_EFFECT = {
   cleanse: `Ends your own roots, slows, burn, venom, bleed and shock. With a partner, hold Down to cleanse them instead; Cleanse then waits ${secs(CLEANSE_COOLDOWN)}.`,
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
   tag: 'Swap in a team-mate, who strikes on entry. Benched heroes slowly heal.',
-  snag: `Some heroes throw a rope that roots a foe for ${secs(SNAG_ROOT_TICKS)}. A guarding foe wastes it; fire and the Sun burn it away.`,
+  snag: `Some heroes throw a rope that roots a foe for about ${secs(SNAG_ROOT_TICKS)} (less on big heroes, more on small ones). A guarding foe wastes it. ${SNAG_ENDS} ends it early.`,
 } as const;
 
 /** What the hero's own two attack boxes do (the exact moves differ per hero; the Guide lists them). */

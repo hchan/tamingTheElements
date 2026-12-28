@@ -21,16 +21,16 @@ import { tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
-import { beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
-import { climbMove, climbShareLine } from './climb-model';
-import { climbRung, recordClimbRung } from '../platform/climb-record';
+import { LadderClimb, beginTourSurvival, challengesCard, dailyFight, focusMoved, ladderFight, ladderSeason, leadHero, storedOnce, survivalRoundSeed } from './tour-challenges';
+import { climbShareLine } from './climb-model';
+import type { climbRung } from '../platform/climb-record';
 import { dailyResultNote, saveDailyResult } from './daily-best-line';
 import { survivalPick, survivalRound, survivalStep, survivalWonRound, type SurvivalCtx } from './arcade-survival';
 import { survivalBest } from '../platform/survival-best';
 import { gaveUpFirst, showGaveUp, showGaveUpLastRound } from './gave-up-note';
 import { todayUtc } from './daily-pick';
 import { TOUR_TITLE_NOT_SAVED, TourSaveState, addTourNote } from './tour-save-note';
-import { browserTourStorage, clearRun, loadRun, type TourStorage } from './tour-store';
+import { browserTourStorage, type TourStorage } from './tour-store';
 
 /**
  * The `#tour` route (FUN-DESIGN 2.18, WP-tour-shell), its own lazy chunk: pick three heroes, then nine stage cards, each leading
@@ -64,13 +64,12 @@ class TourController {
   private run: TourRun | undefined;
   /** Removes the versus splash's timer and key listener, when one is up. */
   private offSplash: (() => void) | undefined;
-  /** The last Ladder rung reached on this page, so the climb holds when the browser blocks storage. */
-  private climbed: { readonly season: string; readonly rung: number } | undefined;
-
+  private readonly ladder: LadderClimb;
   private readonly saves: TourSaveState;
 
   constructor(private readonly deps: TourDeps) {
     this.saves = new TourSaveState(deps.storage);
+    this.ladder = new LadderClimb(deps.climbStore);
   }
 
   private readonly show = (next: HTMLElement): void => {
@@ -86,7 +85,8 @@ class TourController {
   };
 
   private readonly again = (): void => {
-    clearRun(this.deps.storage);
+    if (this.saves.stale()) { this.land(); return; }
+    this.saves.clear();
     this.showPick();
   };
 
@@ -97,6 +97,7 @@ class TourController {
   };
   /** Stores a transition: the run, and the clear it may have won. */
   private keep(next: TourRun): void {
+    if (this.saves.stale()) return; // another tab has moved the run on; `showRun` shows that one
     this.countClear(next);
     this.run = next;
     this.saves.save(next);
@@ -111,7 +112,7 @@ class TourController {
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
   private afterFight(r: TourRun, win: boolean): void {
     this.keep(win ? winFight(r) : advance(r, false));
-    if (win && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
+    if (win && !this.saves.stale() && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
     else this.showRun();
   }
 
@@ -139,10 +140,6 @@ class TourController {
     this.show(resumeCard(saved, () => { this.set(saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
   }
 
-  private rung(season: string): number {
-    return this.climbed?.season === season ? this.climbed.rung : climbRung(season, this.deps.climbStore);
-  }
-
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */
   private showChallenges(lead: CharacterId | undefined, back: () => void, result?: string, resultNote?: string, moved?: 'day' | 'season'): void {
     const date = this.today();
@@ -150,7 +147,7 @@ class TourController {
     const card = challengesCard({
       lead, date, store: this.deps.dailyStore, result, resultNote, moved,
       survivalBest: survivalBest(this.deps.survivalStore),
-      season, ladderRung: this.rung(season),
+      season, ladderRung: this.ladder.rung(season),
       clock: { today: () => this.today(), onMoved: (m) => { this.showChallenges(lead, back, undefined, undefined, m); } },
       onLadder: () => { if (lead) this.startLadder(lead, season, back); },
       onDaily: () => { if (lead) this.startDaily(lead, date, back); },
@@ -223,14 +220,9 @@ class TourController {
     }
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
-    const rung = this.rung(season);
+    const rung = this.ladder.rung(season);
     const { pick, seed } = ladderFight(lead, season, rung);
-    const climb = storedOnce((outcome) => {
-      const next = climbMove(rung, outcome === 'win');
-      recordClimbRung(season, next, this.deps.climbStore);
-      this.climbed = { season, rung: next };
-      return next;
-    });
+    const climb = storedOnce((outcome) => this.ladder.move(season, outcome === 'win'));
     preloadBattleModules()
       .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (this.epoch !== mine) return;
@@ -241,9 +233,9 @@ class TourController {
           onResult: (res) => {
             if (this.epoch !== mine) return;
             const won = res.outcome === 'win';
-            const next = climb(res.outcome);
-            const moved = won ? (next > rung ? 'Up a rung!' : 'Top of the ladder!') : next < rung ? 'Down a rung.' : 'Held your tier.';
-            this.showChallenges(lead, back, climbShareLine(season, next), gaveUpFirst(res.gaveUp, moved));
+            const { from, to } = climb(res.outcome);
+            const moved = won ? (to > from ? 'Up a rung!' : 'Top of the ladder!') : to < from ? 'Down a rung.' : 'Held your tier.';
+            this.showChallenges(lead, back, climbShareLine(season, to), gaveUpFirst(res.gaveUp, moved));
           },
         });
         const host = el('div');
@@ -313,7 +305,7 @@ class TourController {
   }
 
   private showStage(r: TourRun, stage: TourStage, n: string): void {
-    const card = stageCard(r, stage, n, () => { markFirstRunSeen(); this.showSplash(r); });
+    const card = stageCard(r, stage, n, () => { markFirstRunSeen(); if (this.saves.stale()) this.land(); else this.showSplash(r); });
     this.show(card);
     // The primary action is focused and pulses, so the stage card does not read as a loading screen (Enter starts the fight).
     const fight = card.querySelector<HTMLButtonElement>('#tourFight');
@@ -329,6 +321,7 @@ class TourController {
   }
 
   private showRun(): void {
+    if (this.saves.stale()) { this.land(); return; }
     const r = this.run;
     if (!r) {
       this.showPick();
@@ -443,11 +436,16 @@ class TourController {
 
   mount(c: HTMLElement): void {
     this.container = c;
-    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle');
-    const saved = loadRun(this.deps.storage);
-    this.saves.open(saved, () => this.view);
+    this.offKeys = listenEscape(this.deps.navigate, () => this.view?.id === 'battle' || this.view?.id === 'bonusStage');
+    this.saves.open(() => this.view);
     // A win the last page stored but did not finish counting.
     this.clearCounted = finishPendingTourClear() ?? this.clearCounted;
+    this.land();
+  }
+
+  /** The card for the run as stored: on arriving, and when another tab has moved it on. */
+  private land(): void {
+    const saved = this.saves.read();
     if (saved && (saved.status === 'playing' || saved.status === 'lost')) this.showResume(saved);
     else if (saved?.status === 'won') {
       // A finished tour reopens its victory screen, not the team picker.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_SNAG_SLOT, CHARACTERS, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
+import { ARCADE_SNAG_SLOT, CHARACTERS, SNAG_NAME } from '@core/menu-index';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { findRace, raceRows } from './race';
+import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 
 describe('race screen player-facing words', () => {
   it('has characters to check', () => {
@@ -22,7 +23,7 @@ describe('race screen player-facing words', () => {
     const ch = CHARACTERS.find((c) => ARCADE_SNAG_SLOT[c.id] !== undefined);
     expect(ch).toBeDefined();
     if (ch === undefined) return;
-    expect(raceRows(ch)).toContainEqual([SNAG_NAME, SNAG_DESCRIPTION]);
+    expect(raceRows(ch)).toContainEqual([SNAG_NAME, SNAG_WORDS]);
     expect(SNAG_NAME).toBe('Snag');
   });
 });

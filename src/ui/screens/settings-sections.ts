@@ -200,7 +200,7 @@ export function recordControls(): HTMLElement {
   input.addEventListener('change', () => {
     setRecordSetting(input.checked);
   });
-  row.append(input, ' Record playtests (kept on this device only)');
+  row.append(input, ' Record Versus playtests (kept on this device only)');
   const viewer = el('a', 'menuButton', 'Replay viewer');
   viewer.href = '#replay';
   box.append(row, viewer);

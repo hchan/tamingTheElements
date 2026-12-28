@@ -36,8 +36,8 @@ export function togglePause(i: PauseToggleInput): void {
 }
 
 /**
- * A live offline fight opens the pause dialog when the window loses focus (a second monitor leaves it visible and running).
- * Nothing to do with no dialog (replay, demo), with it already up, or while the user hold is on (e2e manual stepping), where
+ * A live offline fight opens the pause dialog when the window loses focus (a second monitor leaves it visible and running),
+ * and at once if it starts without focus (Survival chains fights with no press), as no blur will come then. Nothing to do with no dialog (replay, demo), with it already up, or while the user hold is on (e2e manual stepping), where
  * the toggle would resume instead. The toggle itself ignores an online match and a finished one.
  */
 export function pauseOnBlur(
@@ -45,11 +45,13 @@ export function pauseOnBlur(
   driver: Pick<PauseDriver, 'isPausedFor'>,
   dialog: { readonly isOpen: boolean } | undefined,
   toggle: () => void,
+  focused: () => boolean = () => typeof document === 'undefined' || document.hasFocus(),
 ): () => void {
   if (!dialog) return () => undefined;
   const blur = (): void => {
     if (!dialog.isOpen && !driver.isPausedFor('user')) toggle();
   };
   target.addEventListener('blur', blur);
+  if (!focused()) blur();
   return () => { target.removeEventListener('blur', blur); };
 }

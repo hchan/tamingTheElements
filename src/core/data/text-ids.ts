@@ -19,15 +19,15 @@ export const CHARACTER_TEXT: ReadonlyMap<CharacterId, { readonly name: string; r
   [characterId('treenoc'), { name: "Treenoc", description: "An ancient race in Pria.  These tree-like creatures hardly move, but when the unbalance first unfolded they were amongst the first races to notice it." }],
   [characterId('wispera'), { name: "Wispera", description: "Air creatures that neither sleep or rest" }],
   // Roster-24 batch 1 (not in legacy text.json).
-  [characterId('kindrel'), { name: "Kindrel", description: "A small ember-fox that darts through a fight, biting fast and leaving a ring of cinders behind." }],
-  [characterId('nykra'), { name: "Nykra", description: "A water-horse of the dark tarns. It crashes in with its hooves and lashes from afar with kelp." }],
+  [characterId('kindrel'), { name: "Kindrel", description: "A small ember-fox that darts through a fight, biting fast and throwing a ring of cinders all around." }],
+  [characterId('nykra'), { name: "Nykra", description: "A water-horse of the dark tarns. It crashes in with its hooves and lashes with a long whip of kelp." }],
   [characterId('quarrak'), { name: "Quarrak", description: "A slow stone quadruped, huge and patient, that rolls boulders across the arena." }],
   [characterId('brazgor'), { name: "Brazgor", description: "A hulking forge-boar, slag-skinned and slow. It gores like a hammer and can harden its hide so that melee strikes hurt the attacker." }],
-  [characterId('glimmaw'), { name: "Glimmaw", description: "An abyssal anglerfish that hangs lights in the dark and bites whatever follows them." }],
+  [characterId('glimmaw'), { name: "Glimmaw", description: "An abyssal anglerfish that hangs lights in the dark and stuns whatever comes close with a flash." }],
   [characterId('durrok'), { name: "Durrok", description: "An armoured tusker of the deep tunnels. It lunges, gores and stomps the ground bristling." }],
   [characterId('zephra'), { name: "Zephra", description: "A tiny storm-wisp, quick as a spark, that pelts from afar and skitters out of reach." }],
-  [characterId('ouroth'), { name: "Ouroth", description: "A coiled fire-wyrm of the old forges. It seizes foes in its length and hurls them away, breathing flame down the arena." }],
-  [characterId('abyssor'), { name: "Abyssor", description: "A kraken from the lightless trench. Its long arms lash across the arena and drag foes into its reach." }],
+  [characterId('ouroth'), { name: "Ouroth", description: "A coiled fire-wyrm of the old forges. It seizes foes in its length and hurls them away, or breathes a short gout of flame." }],
+  [characterId('abyssor'), { name: "Abyssor", description: "A kraken from the lightless trench. Its long arms lash out and drag foes into its reach." }],
   [characterId('vortigal'), { name: "Vortigal", description: "A raptor of the high winds that dives from above and rakes wounds that keep on bleeding." }],
   [characterId('umbrel'), { name: "Umbrel", description: "A walking fungus of the deep caves. It spits festering spores and mends itself from the rot." }],
   [characterId('hyalia'), { name: "Hyalia", description: "A drifting jellyfish of the high winds. Its filaments sting and its bell pushes foes away." }],
@@ -92,7 +92,7 @@ export const ABILITY_NAMES: ReadonlyMap<AbilityId, string> = new Map([
 
 /** Snag (FUN-DESIGN 2.20): the name and line of the rope throw on a hero's ARCADE_SNAG_SLOT (data/arcade.ts). */
 export const SNAG_NAME = 'Snag';
-export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash or Charge. Fire burns it.';
+export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash or Charge. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
 
 /** Fire Blast close-range falloff (FUN-DESIGN 2.27): full damage for the first 0.4 s, then it fades to under half by 1.5 s. Shown in the hero panel and Help. */
 export const FIRE_BLAST_NAME = 'Fire Blast';
@@ -105,15 +105,18 @@ const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and dr
 /** Whether players may read of the Mote Swarm on her hero: the sim's own minion flag. */
 export const MOTE_SWARM_SHOWN: boolean = MINIONS_ENABLED;
 
+/** What fire ends a Puddle, a Gust, a Rime Urchin or a Gnarlroot (SNAG_FIRE_ABILITIES and the Fire Bomb blast; no other fire move does). */
+const TRAP_FIRE = 'Fireball, Crimson Fire, Fire Blast or a Fire Bomb';
+
 /** Traps (WP 39): the button word, and the name and line of each kind, indexed by `TrapKind` (data/arcade.ts; 0 = none). */
 export const TRAP_WORD = 'Trap';
 export const TRAP_NAMES: readonly string[] = ['', 'Fire Bomb', 'Puddle', 'Spike', 'Gust', 'Ember Moth', MOTE_SWARM_NAME];
 export const TRAP_DESCRIPTIONS: readonly string[] = [
   '',
   'Plants a bomb ahead that arms after a moment, then blasts a foe who steps near, or blows up when its fuse runs out.',
-  'Plants a puddle ahead that slows a foe walking through it. Dash through it; fire dries it up.',
+  `Plants a puddle ahead that slows a foe walking through it. Dash through it. ${TRAP_FIRE} dries it up.`,
   'Plants a spike ahead that stabs a foe who steps on it, stunning longer than a normal hit.',
-  'Plants a gust ahead that shoves a foe who steps near it far away. Fire burns it.',
+  `Plants a gust ahead that shoves a foe who steps near it far away. ${TRAP_FIRE} ends it.`,
   'Summons an ember moth that drifts to a foe and bursts on them, or fades when its time runs out.',
   MOTE_SWARM_EFFECT,
 ];
@@ -124,16 +127,16 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
  */
 export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {
   pax: { name: 'Grave Tusks', effect: 'Plants tusks that stab a foe who steps on them, stunning longer than a normal hit.' },
-  curomo: { name: 'Brine Leech', effect: 'Plants a leech that creeps after a foe, latches on, slows them and drips health until it lets go.' },
+  curomo: { name: 'Brine Leech', effect: 'Plants a leech that creeps after a foe, latches on, slows them and drips health until it lets go. Costs a little health.' },
   sindarosa: { name: 'Ashen Maw', effect: 'Plants a maw that bites a foe who steps on it, rooting and burning them.' },
   lavax: { name: 'Lava Crack', effect: 'Plants a bomb that erupts, then leaves a lava pool that drains health from a foe standing in it.' },
   ishimi: { name: 'Bloat Slime', effect: 'Plants a slime that bursts on touch, slowing nearby foes and leaving a sticky floor.' },
-  morblass: { name: 'Rime Urchin', effect: 'Plants a frost urchin that jabs a foe who steps on it and stuns them briefly. Fire melts it.' },
-  echo: { name: 'Resonance Chime', effect: 'Plants a chime that rings twice, hurting a foe who stays in range for the second ring. Fire burns it.' },
-  rokcore: { name: 'Stone Shell', effect: 'Raises a shell that follows you and stops enemy shots until it breaks. It deals no damage.' },
+  morblass: { name: 'Rime Urchin', effect: `Plants a frost urchin that jabs a foe who steps on it and stuns them briefly. ${TRAP_FIRE} melts it.` },
+  echo: { name: 'Resonance Chime', effect: `Plants a chime that rings when a foe steps near, then again a second later and wider, hurting each time. ${TRAP_FIRE} ends it.` },
+  rokcore: { name: 'Stone Shell', effect: 'Raises a shell that follows you and stops enemy shots until it breaks or 6 s pass. It deals no damage.' },
   cyclonius: { name: 'Dust Devil', effect: 'Releases a whirl that drifts at the foe and shoves them. Shots that hit it can break it.' },
-  fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less, water puts it out. Costs a little health.' },
-  treenoc: { name: 'Gnarlroot', effect: 'Plants a sapling that whips a foe nearby and roots them on repeat hits. Fire burns it down.' },
+  fiara: { name: 'Ember Flutter', effect: 'Releases a fluttering ember that chases the foe and bursts on them. A shot pops it early for less; a Water hero\'s shot puts it out. Costs a little health.' },
+  treenoc: { name: 'Gnarlroot', effect: `Plants a sapling that whips a foe nearby and roots them on repeat hits. ${TRAP_FIRE} burns it down.` },
   [MOTE_SWARM_OWNER]: { name: MOTE_SWARM_NAME, effect: MOTE_SWARM_EFFECT },
 };
 

@@ -14,6 +14,10 @@ class FakeHTMLElement {
   getAttribute(): string | null {
     return null;
   }
+  /** Only `closest('button, a[href]')` is asked for: this element itself, when it is a button or a real link. */
+  closest(): FakeHTMLElement | null {
+    return this.tagName === 'BUTTON' || (this.tagName === 'A' && this.href) ? this : null;
+  }
   click(): void {
     this.clicked++;
   }

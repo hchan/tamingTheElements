@@ -64,4 +64,9 @@ describe('pauseOnBlur', () => {
     expect(setup(false, true).blur()).toBe(0);
     expect(setup(false, false, false).blur()).toBe(0);
   });
+  it('pauses at once a fight that starts in a window already out of focus, since no blur will come', () => {
+    let toggles = 0;
+    pauseOnBlur(new EventTarget(), { isPausedFor: () => false }, { isOpen: false }, () => { toggles++; }, () => false);
+    expect(toggles).toBe(1);
+  });
 });
