@@ -159,6 +159,16 @@ From reading the fight input, the Tab wrap and the pause dialog (to be proven by
 - `ideas/done/losing-again-and-again-1228.md`
 - `src/game/app/first-run-hint-shortcuts.dom.test.ts`
 - `ideas/done/loading-page-real-browser-look-1228.md`
+- `src/game/input/keyboard-other-layouts.dom.test.ts`
+- `src/game/app/join-in-screen-layouts.dom.test.ts`
+- `src/game/app/display-name.ts`
+- `src/game/app/display-name-scripts.dom.test.ts`
+- `src/game/platform/input/bindings.ts`
+- `src/ui/screens/key-bindings.ts`
+- `src/ui/screens/key-bindings-unknown-keys.dom.test.ts`
+- `ideas/done/other-keyboards-and-input-methods-1228.md`
+- `src/game/app/join-in-pause.dom.test.ts`
+- `ideas/done/todays-fixes-work-together-1228.md`
 
 ## Outcome
 
