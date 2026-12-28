@@ -20,10 +20,9 @@ that save at about the same time drop one of the two results.
   the main menu in place of the address. With no save it goes straight in. The menu has had no New Game button since the menu
   collapse, so there was no earlier question to reuse; the dialog is the one Settings uses.
 - `SaveStore.save` takes an optional `rebase`: the change is made again over the save as stored, inside the write transaction.
-  Used by fight results (and Retry saving), World Tour clears, Begin next chapter, Settings and key bindings.
+  Used by fight results (and Retry saving), World Tour clears, the Online rating, Begin next chapter, Settings and key bindings.
 - Already safe: match history (one transaction per write) and the localStorage records (read and written with no await).
-- Still read-then-write: the Online ladder rating (`src/game/app/online-ladder.ts`, held by other work; it needs the same
-  `rebase` argument). Start-over, the dev editor, the tester panel and the new save itself replace the save on purpose.
+- Start-over, the dev editor, the tester panel and the new save itself replace the save on purpose.
 - Tests: `src/game/app/new-game-asks.dom.test.ts`, `src/game/app/two-tabs-both-kept.dom.test.ts` (real IndexedDB store over
   fake-indexeddb). Not tried in two real browser tabs.
 
@@ -32,6 +31,7 @@ that save at about the same time drop one of the two results.
 - `src/game/app/flow-screens.ts`
 - `src/game/app/flow-results.ts`
 - `src/game/app/tour-clears.ts`
+- `src/game/app/online-ladder.ts`
 - `src/game/platform/storage/save-store.ts`
 - `src/game/platform/storage/idb-save-store.ts`
 - `src/game/platform/storage/local-save-store.ts`

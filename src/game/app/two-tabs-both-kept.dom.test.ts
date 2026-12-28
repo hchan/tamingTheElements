@@ -15,6 +15,7 @@ import { objectivesScreen } from '@ui/screens/objectives';
 import { settingsScreen } from '@ui/screens/settings';
 import { buttonById, keydownOnWindow } from '@ui/dom-nav-kit';
 import { createRigs, fakeGame, freshSave, WIN, type Rig } from './flow-kit';
+import { createLadderRecorder } from './online-ladder';
 import { recordTourClear } from './tour-clears';
 
 const m = vi.hoisted(() => ({ createGame: vi.fn() }));
@@ -110,6 +111,19 @@ describe('two tabs finishing at about the same time', () => {
     const marks = createMemoryStorage();
     await Promise.all([recordTourClear(a, marks), recordTourClear(b, marks)]);
     expect((await stored(a)).tourClears).toBe(2);
+  });
+});
+
+describe('an Online match ending while the other tab writes', () => {
+  it('counts the match and keeps the other tab’s write', async () => {
+    const [a, b] = [tab(), tab()];
+    await a.save(freshSave());
+    const mine = interrupted(a);
+    mine.arm(otherTabWins(b));
+    const shown = await createLadderRecorder(() => mine.store, () => Date.UTC(2026, 11, 28))(1, 0, 0);
+    const save = await stored(b);
+    expect([save.ladder.wins, save.tourClears]).toEqual([1, 1]);
+    expect(shown?.rating).toBe(save.ladder.rating);
   });
 });
 
