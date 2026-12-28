@@ -8,6 +8,7 @@ import type { ArcadeResult } from '../app/arcade-setup';
 import type { FightRequest } from '../app/board-run';
 import { SPLIT_FLASH_MS } from '../app/board-split-flash';
 import { getUiFlags, type UiFlags } from '../platform/flags';
+import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch } from './launch';
 import type { ARENA_SCENE } from './Arena';
 import type { HUD_SCENE } from './Hud';
@@ -88,7 +89,7 @@ export async function boardArenaLaunch(
   flags: Pick<UiFlags, 'cc'>,
   done: (result: BoardFightResult) => void,
 ): Promise<ArenaLaunch> {
-  const [{ arcadeLaunch }, { seedForStage }] = await Promise.all([import('../app/arcade-setup'), import('../app/tour-match')]);
+  const [{ arcadeLaunch }, { seedForStage }] = await Promise.all([retryLoad(() => import('../app/arcade-setup')), retryLoad(() => import('../app/tour-match'))]);
   const [player, enemy] = attackerSide === 0 ? [req.attackerHero, req.defenderHero] : [req.defenderHero, req.attackerHero];
   const pick: ArcadePick = {
     player: characterId(player),

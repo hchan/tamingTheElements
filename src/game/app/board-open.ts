@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
+import { retryLoad } from '../platform/retry-load';
 import { destroyGame, type GameHandle } from './game-handle';
 import type { ArcadeAiLevel } from './arcade-pick';
 
@@ -9,7 +10,7 @@ import type { ArcadeAiLevel } from './arcade-pick';
  * a saved unfinished game unless `fresh`; `level` is for a new game, a resumed one keeps its own.
  */
 export async function openBoard(battle: HTMLElement, seed: number, fresh = false, level?: ArcadeAiLevel): Promise<GameHandle> {
-  const [{ createGame }, { openBoardRun }] = await Promise.all([import('../boot/phaser-config'), import('./board-save')]);
+  const [{ createGame }, { openBoardRun }] = await Promise.all([retryLoad(() => import('../boot/phaser-config')), retryLoad(() => import('./board-save'))]);
   const host = el('div');
   host.id = 'game';
   battle.replaceChildren(host);
