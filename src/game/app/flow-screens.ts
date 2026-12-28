@@ -88,12 +88,16 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
 
 /**
  * `#newGame` is an address (typed, bookmarked, Back/Forward), and its new save replaces the old one: ask first whenever
- * there is one to lose. A save nothing has written was never stamped; one that cannot be read may still be recoverable.
+ * there is one to lose. A save nothing has written was never stamped, and is empty: a repaired save can have lost only its
+ * stamp. One that cannot be read may still be recoverable.
  */
 async function mayReplaceSave(ctx: FlowCtx, left: () => boolean): Promise<boolean> {
   const r = await ctx.deps.store.load().catch(() => undefined);
   if (left()) return false;
-  if (r?.ok && r.value.savedAt === 0) return true;
+  if (r?.ok) {
+    const { savedAt, chapter, garrison, tourClears } = r.value;
+    if (savedAt === 0 && chapter === 0 && garrison.length === 0 && tourClears === 0) return true;
+  }
   const yes = await askConfirm('Start a new save?', 'Your save is replaced with a new one. Its progress does not come back.', 'Start new save');
   if (left()) return false; // the address changed, which closes the question: do not pull the player back
   if (!yes) ctx.deps.replace('main'); // in place of the address, so Back does not ask again

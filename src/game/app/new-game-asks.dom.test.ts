@@ -104,6 +104,14 @@ describe('#newGame with a save to lose', () => {
     expect(m.createGame).not.toHaveBeenCalled();
   });
 
+  it('asks for a save with progress whose time stamp was damaged', async () => {
+    const saved = JSON.parse(await seedProgress()) as Record<string, unknown>;
+    storage.setItem(SAVE_KEY, JSON.stringify({ ...saved, savedAt: null }));
+    await open();
+    expect(dialog()).not.toBeNull();
+    expect(m.createGame).not.toHaveBeenCalled();
+  });
+
   it('leaving while asked closes the question and does not pull the player back', async () => {
     const before = await seedProgress();
     await open();
