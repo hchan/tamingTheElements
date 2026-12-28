@@ -1,3 +1,4 @@
+import { PAD_PRESS_EVENT } from '@ui/pad-nav';
 import { bonusElementFor, bonusTier } from './bonus-stage-model';
 import { grantReward } from './bonus-stage-store';
 import { bonusStageView, withBonusRewards } from './bonus-stage-view';
@@ -13,17 +14,20 @@ interface TourBonusHooks {
   readonly next: () => void;
 }
 
-/** How long the keys must rest before Continue listens. */
+/** How long the keys and pad buttons must rest before the card listens. */
 const SETTLE_MS = 500;
 
-/** The stage is played by pressing fast: an Enter or Space already on its way when the card appears is not an answer to it. */
-function settleKeys(button: HTMLElement | null): void {
+/** The stage is played by pressing fast: an Enter, Space, A or B already on its way when the card appears is not an answer to it. */
+function settlePresses(button: HTMLElement | null): void {
   let last = performance.now();
-  button?.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
+  const hold = (e: Event): void => {
     if (performance.now() - last < SETTLE_MS) e.preventDefault();
     last = performance.now();
+  };
+  button?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') hold(e);
   });
+  button?.addEventListener(PAD_PRESS_EVENT, hold);
 }
 
 /** The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. */
@@ -36,7 +40,7 @@ export function tourBonus(wins: number, storage: TourStorage | undefined, on: To
       const grant = grantReward(storage, tier);
       on.show(withBonusRewards(bonusResultCard(final, tier, on.next), tier, grant));
       const button = document.getElementById('bonusContinue');
-      settleKeys(button);
+      settlePresses(button);
       button?.focus();
     },
   });

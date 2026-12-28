@@ -5,6 +5,7 @@
  * until focus leaves the grid. Start is never read here.
  * The menus follow whichever pad has a button pressed, which then stays Player 1's (`platform/input/pad-hand.ts`).
  */
+import { menuStickThreshold } from '../game/platform/input/pad-bindings';
 import { createPressWatch, takeHand } from '../game/platform/input/pad-hand';
 import { mayTakeOver } from '../game/platform/input/pad-join';
 import { padClaimed } from '../game/platform/input/pad-owner';
@@ -16,8 +17,9 @@ export const REPEAT_DELAY_MS = 400;
 export const REPEAT_MS = 150;
 /** Presses ignored after a fight (or another pad owner) ends, so a mashed attack button does not choose on the next page. */
 export const SETTLE_MS = 500;
+/** Sent to the focused control before A or B is carried out there; a screen that is not ready for the press cancels it. */
+export const PAD_PRESS_EVENT = 'tte:padpress';
 
-const STICK = 0.6;
 const ROSTER = '.rosterPick';
 const MOVES = ['up', 'down', 'left', 'right', 'lb', 'rb'] as const;
 type Move = (typeof MOVES)[number];
@@ -29,10 +31,11 @@ function read(pad: PadSnapshot): ReadonlySet<Name> {
   const down = new Set<Name>(BUTTONS.filter(([, i]) => pad.buttons[i]?.pressed === true).map(([n]) => n));
   const x = pad.axes[0] ?? 0;
   const y = pad.axes[1] ?? 0;
-  if (x < -STICK) down.add('left');
-  if (x > STICK) down.add('right');
-  if (y < -STICK) down.add('up');
-  if (y > STICK) down.add('down');
+  const stick = menuStickThreshold();
+  if (x < -stick) down.add('left');
+  if (x > stick) down.add('right');
+  if (y < -stick) down.add('up');
+  if (y > stick) down.add('down');
   return down;
 }
 
@@ -302,6 +305,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
       const on = armed.get(b);
       armed.delete(b);
       if (on !== doc.activeElement) continue;
+      if (on?.dispatchEvent(new Event(PAD_PRESS_EVENT, { cancelable: true })) === false) continue;
       if (b === 'a') activate(scope.root);
       else back(doc);
     }

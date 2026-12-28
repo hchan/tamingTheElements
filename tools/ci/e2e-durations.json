@@ -177,7 +177,7 @@
     "tour-splash-bench-layout.spec.ts": { "sec": 2, "tests": 1, "srcTests": 1 },
     "tour-stage-fits-viewport.spec.ts": { "sec": 20, "tests": 1, "srcTests": 1 },
     "tour-tile-name-size.spec.ts": { "sec": 4, "tests": 2, "srcTests": 1 },
-    "tour-win.spec.ts": { "sec": 1, "tests": 1, "srcTests": 1 },
+    "tour-win.spec.ts": { "sec": 1, "tests": 1, "srcTests": 2 },
     "tour-windup.spec.ts": { "sec": 8, "tests": 1, "srcTests": 1 },
     "tour.spec.ts": { "sec": 35, "tests": 5, "srcTests": 5 },
     "training-clip.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },

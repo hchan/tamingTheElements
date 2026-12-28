@@ -2,13 +2,17 @@
 // knob names (AI_KNOB_NAMES) to turn on dark Arcade AI knobs the tool's ScriptedAI leaves at their defaults, so a flag that
 // needs the AI to use it can be measured (`assist` ships on since SIM_VERSION 183, so naming it changes nothing). Absent or blank means no change
 // (outputs stay byte-identical). `buffWalk`, `wallReach`, `snagRoom` and `rockRoom` are the four rules against standing still
-// (idea computer-opponent-stands-still-1227), on since SIM_VERSION 185, so naming them changes nothing; `runMatch` applies them. Parsed like tools/sim/sim-flag-override.ts.
+// (idea computer-opponent-stands-still-1227), on since SIM_VERSION 185, so naming them changes nothing; `runMatch` applies them.
+// `clinchStrike`, `firstMove`, `strikeReach`, `shotReach` and `lineStep` are the five rules of idea computer-uses-every-move-1228,
+// on since SIM_VERSION 189, so naming them changes nothing. Parsed like tools/sim/sim-flag-override.ts.
+import type { SharperFixes } from '../../src/core/agents/scripted-ai/arcade-sharper';
 import type { StandStillFixes } from '../../src/core/agents/scripted-ai/arcade-stand-still';
 
 export const AI_KNOBS_ENV = 'TTE_AI_KNOBS';
 
 const STAND_STILL_KNOBS = ['buffWalk', 'wallReach', 'snagRoom', 'rockRoom'] as const satisfies readonly (keyof StandStillFixes)[];
-export const AI_KNOB_NAMES = ['assist', 'hyperChain', ...STAND_STILL_KNOBS] as const;
+const SHARPER_KNOBS = ['clinchStrike', 'firstMove', 'strikeReach', 'shotReach', 'lineStep'] as const satisfies readonly (keyof SharperFixes)[];
+export const AI_KNOB_NAMES = ['assist', 'hyperChain', ...STAND_STILL_KNOBS, ...SHARPER_KNOBS] as const;
 export type AiKnobName = (typeof AI_KNOB_NAMES)[number];
 
 /** The knob names in the list (duplicates and unknown names throw); an empty list when raw is absent or blank. */
@@ -37,6 +41,12 @@ export function hyperChainOverride(raw: string | undefined = process.env[AI_KNOB
 export function standStillOverride(raw: string | undefined = process.env[AI_KNOBS_ENV]): Partial<StandStillFixes> {
   const names = parseAiKnobOverride(raw);
   return Object.fromEntries(STAND_STILL_KNOBS.filter((k) => names.includes(k)).map((k) => [k, true]));
+}
+
+/** The rules of idea computer-uses-every-move-1228 that are forced on (for `overrideSharperFixes`); empty without an override. */
+export function sharperOverride(raw: string | undefined = process.env[AI_KNOBS_ENV]): Partial<SharperFixes> {
+  const names = parseAiKnobOverride(raw);
+  return Object.fromEntries(SHARPER_KNOBS.filter((k) => names.includes(k)).map((k) => [k, true]));
 }
 
 /** The override as a normalized comma list, or undefined when there is none: what reports record and print. */

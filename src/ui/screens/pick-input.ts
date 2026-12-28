@@ -4,6 +4,7 @@
  * pad D-pad or stick moves, A(0) picks, B(1) cancels, Y(3) random, Start(9) fights; Player 1's
  * pad (`firstPad`) is P1 and the next one P2 (pinned to its Gamepad.index, as in the match; a pad that comes back keeps its side), edge-triggered. Escape leaves. Leaf module: no pick-model, no screen imports.
  */
+import { menuStickThreshold } from '../../game/platform/input/pad-bindings';
 import { forgetJoinedPad } from '../../game/platform/input/pad-join';
 import { createPinnedPad, type PadSeats, type PadSnapshot } from '../../game/platform/input/pad-select';
 import { padOnOtherControls } from '../pad-nav';
@@ -26,7 +27,6 @@ const KEYS: readonly Readonly<Record<string, Act>>[] = [
   { KeyI: 'up', KeyJ: 'left', KeyK: 'down', KeyL: 'right', KeyU: 'pick', KeyO: 'cancel', KeyP: 'random' },
 ];
 
-const STICK = 0.6;
 const BTN_A = 0;
 const BTN_B = 1;
 const BTN_Y = 3;
@@ -89,11 +89,12 @@ function padStates(pad: PadSnapshot): [string, boolean][] {
   const ax = pad.axes[0] ?? 0;
   const ay = pad.axes[1] ?? 0;
   const down = (b: number): boolean => pad.buttons[b]?.pressed === true;
+  const stick = menuStickThreshold();
   return [
-    ['up', down(DPAD_UP) || ay < -STICK],
-    ['down', down(DPAD_DOWN) || ay > STICK],
-    ['left', down(DPAD_LEFT) || ax < -STICK],
-    ['right', down(DPAD_RIGHT) || ax > STICK],
+    ['up', down(DPAD_UP) || ay < -stick],
+    ['down', down(DPAD_DOWN) || ay > stick],
+    ['left', down(DPAD_LEFT) || ax < -stick],
+    ['right', down(DPAD_RIGHT) || ax > stick],
     ['pick', down(BTN_A)],
     ['cancel', down(BTN_B)],
     ['random', down(BTN_Y)],
