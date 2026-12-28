@@ -1,4 +1,4 @@
-import { DEFAULT_SIM_FLAGS, SIM_VERSION, characterId, type Agent, type ChapterNumber, type MatchOutcome, type MatchSetup as CoreSetup, type SaveV2, type SimFlags } from '@core/menu-index';
+import { DEFAULT_SIM_FLAGS, SAVE_LIMITS, SIM_VERSION, characterId, type Agent, type ChapterNumber, type MatchOutcome, type MatchReport, type MatchSetup as CoreSetup, type SaveV2, type SimFlags } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { MatchEnd } from '../scenes/launch';
 import { matchOutcome } from './match-outcome';
@@ -37,6 +37,23 @@ export function toOutcome(ui: UiSetup, save: Pick<SaveV2, 'garrison'>, end: Matc
     practice: ui.mode === 'practice',
     activeIndex: save.garrison.findIndex((g) => g.id === hero?.id),
     capturedIndices: end.capturedIndices,
+  };
+}
+
+/** The match report plus the heroes Snagged into a full Garrison, who did not join. */
+export type ResultReport = MatchReport & { readonly turnedAway?: MatchReport['captured'] };
+
+/**
+ * The rules add every Snagged hero, but a save over the limit is refused when read back (a backup is restored, or the
+ * newest heroes are cut), so the ones past it are left out here. `size` is the Garrison before the match.
+ */
+export function capGarrison(size: number, result: { save: SaveV2; report: MatchReport }): { save: SaveV2; report: ResultReport } {
+  const { save, report } = result;
+  const room = Math.max(0, SAVE_LIMITS.garrisonMax - size);
+  if (report.captured.length <= room) return result;
+  return {
+    save: { ...save, garrison: save.garrison.slice(0, size + room) },
+    report: { ...report, captured: report.captured.slice(0, room), turnedAway: report.captured.slice(room) },
   };
 }
 

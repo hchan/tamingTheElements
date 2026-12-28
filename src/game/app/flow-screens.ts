@@ -30,7 +30,7 @@ import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
-import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
+import { capGarrison, enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
 
 export { FlowState };
@@ -297,12 +297,9 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
           lastModifiedTime: g.lastModifiedTime ?? now,
         })),
       };
-      return applyMatchResult(
-        current,
-        setup,
-        toOutcome(pending.ui, current, end),
-        seedSfc32(pending.seed, 'results'),
-        { now: ctx.deps.now },
+      return capGarrison(
+        current.garrison.length,
+        applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now }),
       );
     };
     let result = apply(loaded.value);

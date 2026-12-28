@@ -1,9 +1,10 @@
-import type { MatchReport, ReplayFile, SaveV2 } from '@core/menu-index';
+import type { ReplayFile, SaveV2 } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { UiFlags } from '../platform/flags';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import type { TesterSession } from '../platform/tester/session';
+import type { ResultReport } from './flow-helpers';
 
 // Leaf module (no flow-screens / flow-results imports): the shared flow context types.
 
@@ -28,7 +29,7 @@ export interface Pending {
 /** Mutable flow state shared by the screen builders (one per AppFlow). */
 export class FlowState {
   pending: Pending | undefined;
-  report: MatchReport | undefined;
+  report: ResultReport | undefined;
   /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
   opponentName: string | undefined;
   lastReplay: ReplayFile | undefined;

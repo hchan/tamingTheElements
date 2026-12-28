@@ -1,4 +1,4 @@
-import type { MatchReport, SaveV2 } from '@core/menu-index';
+import { SAVE_LIMITS, type SaveV2 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { WIN_QUOTE_CLASS } from '@ui/screens/results';
@@ -8,6 +8,7 @@ import { describeError } from '../platform/storage/export-import';
 import type { Rebase } from '../platform/storage/save-store';
 import { replayButtons } from './results-replay';
 import type { FlowCtx } from './flow-ctx';
+import type { ResultReport } from './flow-helpers';
 
 /** DOM id of the "Retry saving" button on the results screen. */
 export const RETRY_SAVE_ID = 'retrySave';
@@ -121,12 +122,18 @@ function appendStatusBlocks(ctx: FlowCtx, page: HTMLElement): void {
 }
 
 /** XP, captures, objectives note and completion line. */
-function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: MatchReport): void {
+function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: ResultReport): void {
   if (r.xp) {
     const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
-    page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
+    // Nothing is gained at the chapter's XP cap, or anywhere in the last chapter: say so instead of "gained 0 XP".
+    const xp = r.xp.gained > 0 ? `gained ${String(r.xp.gained)} XP` : 'has no XP left to earn in this chapter';
+    page.append(el('p', undefined, `${r.xp.characterName} ${xp}.${lvl}`));
   }
   for (const c of r.captured) page.append(el('p', undefined, `Snagged ${c.characterName}!`));
+  for (const c of r.turnedAway ?? []) {
+    const why = `your Garrison is full (${String(SAVE_LIMITS.garrisonMax)} heroes), so it did not join`;
+    page.append(el('p', undefined, `Snagged ${c.characterName}, but ${why}.`));
+  }
   if (r.victory && ctx.state.objectivesChapter !== undefined) {
     const note = el(
       'p',
