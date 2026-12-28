@@ -56,7 +56,8 @@ export function survivalStep(deps: SurvivalDeps, ctx: SurvivalCtx, r: ArcadeResu
   const prevBest = ctx.prevBest ?? survivalBest(deps.survivalStore);
   recordSurvivalWins(run.wins, deps.survivalStore);
   if (!run.over) return { next: { ...ctx, run, prevBest }, line: '' };
+  const stored = survivalBest(deps.survivalStore); // another tab may have stored a longer streak during the run
   // Blocked or full storage: the streak is gone with the page, so no record is claimed.
-  const note = run.wins > survivalBest(deps.survivalStore) ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, prevBest);
+  const note = run.wins > stored ? 'Not saved: this browser blocks storage.' : survivalBestNote(run.wins, stored > run.wins ? stored : prevBest);
   return { line: survivalShareLine(run.wins), ...(note === undefined ? {} : { note }) };
 }
