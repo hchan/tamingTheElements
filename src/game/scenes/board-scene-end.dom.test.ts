@@ -160,10 +160,11 @@ describe('Board resumed game', () => {
     expect(run.state.turn).toBe(0);
   });
 
-  it('a new game says nothing', () => {
+  it('a new game says whose turn it is, once, and saves nothing yet', () => {
     const b = start();
     b.scene.update(0);
-    expect(b.lines()).toEqual([]);
+    b.scene.update(16);
+    expect(b.lines()).toEqual(['New game. Your turn.']);
     expect(localStorage.getItem(BOARD_KEY)).toBeNull();
   });
 });

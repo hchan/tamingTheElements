@@ -53,8 +53,10 @@ export function boardInput(input: BoardInput, action: BoardAction): BoardInputRe
       const next = moveCursor(cursor, action.dir);
       return { cursor: next, boardLine: cursorLine(run, next), ...NONE };
     }
-    case 'cancel':
-      return { cursor: cancel(cursor), boardLine: undefined, ...NONE };
+    case 'cancel': {
+      const dropped = run.state.pieces.find((p) => p.id === cursor.selected);
+      return { cursor: cancel(cursor), boardLine: dropped === undefined ? undefined : boardLine({ kind: 'unselected', hero: dropped.hero.id }), ...NONE };
+    }
     case 'pass': {
       if (run.state.endedBy !== null || legalMoves(run.state).length > 0) return { cursor, boardLine: undefined, ...NONE };
       passTurn(run.state);

@@ -4,7 +4,7 @@ import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { cancel, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
-import { holdEscape } from '../app/board-keys';
+import { boardTakesKey, holdEscape, leaveControl } from '../app/board-keys';
 import { padFrameInput } from '../app/board-pad-poll';
 import { newBoardRun, type BoardRun, type FightRequest } from '../app/board-run';
 import type { DrawItem, DrawPoint } from '../app/board-draw';
@@ -34,6 +34,7 @@ const CARD_MIN_MS = 300;
 const CARD_MAX_MS = 8000;
 /** Standard-mapping Start: a pad's way out of the Board, as Escape is the keyboard's. */
 const PAD_START = 9;
+const NEW_GAME_LINE = 'New game. Your turn.';
 
 /** A function, so that a check made before the move does not narrow the one made after it. */
 const isOver = (run: BoardRun): boolean => run.state.endedBy !== null;
@@ -54,8 +55,10 @@ export class Board extends Phaser.Scene {
   private readonly keeper = new BoardKeeper();
   /** The card on screen is the end card: it never times out and waits for one of its two choices. */
   private over = false;
-  /** A resumed game's greeting, said on the first frame. */
+  /** A new or resumed game's greeting, said on the first frame. */
   private greeting: string | undefined;
+  /** Numbers the spoken lines, so none is dropped for repeating an earlier one's words. */
+  private said = 0;
   /** Leaves for the menu from the end card; replaceable in tests. */
   leave: () => void = openMenu;
   /** Buttons down at the last poll; undefined after a sleep, so one still held on wake is not a new press. */
@@ -86,8 +89,8 @@ export class Board extends Phaser.Scene {
     super('Board');
   }
 
-  private readonly onDown = (e: { code: string; repeat?: boolean }): void => {
-    this.keys.down(e.code, e.repeat === true);
+  private readonly onDown = (e: { code: string; repeat?: boolean; target?: EventTarget | null }): void => {
+    if (boardTakesKey(e.code, e.target)) this.keys.down(e.code, e.repeat === true);
   };
 
   /** Escape stays on the Board while it has something of its own to drop or finish; otherwise the page leaves. */
@@ -114,7 +117,8 @@ export class Board extends Phaser.Scene {
     // A frame's lines are read one by one, so a reach line keeps its place while a newer square replaces the cursor line.
     const at = this.model === undefined ? '' : `${String(this.model.cursor.x)},${String(this.model.cursor.y)} `;
     for (const text of urgent || parts === undefined ? [line] : parts) {
-      const key = isBoardCursorLine(text) ? `${at}${text}` : text;
+      // Only the cursor's square may go unread as already heard: every other line answers a press or tells news.
+      const key = isBoardCursorLine(text) ? `${at}${text}` : `${String(this.said++)} ${text}`;
       this.announcer?.say({ key, text, important: urgent });
     }
   };
@@ -131,8 +135,9 @@ export class Board extends Phaser.Scene {
     this.announcer = undefined;
   }
 
-  /** A fight takes the screen: no second live region under the Arena's, and no held key or split flash left to replay after it. */
+  /** A fight takes the screen: no second live region under the Arena's, and no held key, split flash or focused button left to act on it. */
   private readonly onSleep = (): void => {
+    leaveControl(document.activeElement);
     this.closeLive();
     this.keys.blur();
     this.padDown = undefined;
@@ -155,7 +160,7 @@ export class Board extends Phaser.Scene {
 
   create(run: BoardRun): void {
     this.open(run);
-    this.greeting = run.resumed === true ? boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }) : undefined;
+    this.greeting = run.resumed === true ? boardLine({ kind: 'resumed', round: run.state.round, yours: !isAiTurn(run) }) : NEW_GAME_LINE;
     this.gfx = this.add.graphics();
     this.labels = new PieceLabelPool(this);
     this.flashGfx = this.add.graphics().setDepth(10);
@@ -386,7 +391,7 @@ export class Board extends Phaser.Scene {
     this.open(newBoardRun(newGameSeed(this.model.run.seed), this.model.run.level));
     swallowHeldDir(this.model, { held: this.keys.held, pad, nowMs: time });
     this.repaint();
-    this.events.emit('board-line', 'New game. Your turn.', true);
+    this.events.emit('board-line', NEW_GAME_LINE, true);
   }
 
   /** Draws a card over the board and its tokens: one panel in its own Graphics, one centred Text. */

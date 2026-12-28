@@ -5,6 +5,7 @@ import { cap, plural } from '../platform/text';
 export type BoardLineEvent =
   | { readonly kind: 'cursor'; readonly band: BoardBand; readonly hero?: string; readonly health?: number }
   | { readonly kind: 'selected'; readonly hero: string; readonly targets: number }
+  | { readonly kind: 'unselected'; readonly hero: string }
   | { readonly kind: 'step'; readonly hero: string; readonly band: BoardBand }
   | { readonly kind: 'contest'; readonly attacker: string; readonly defender: string; readonly band: BoardBand }
   | { readonly kind: 'reach'; readonly hero: string; readonly squares: number; readonly contests: number }
@@ -51,6 +52,8 @@ export function boardLine(e: BoardLineEvent): string {
         : `${cap(bandName(e.band))}, ${heroName(e.hero)}, ${String(e.health ?? 0)} health.`;
     case 'selected':
       return `${heroName(e.hero)} selected, ${plural(e.targets, 'target')}.`;
+    case 'unselected':
+      return `${heroName(e.hero)} no longer selected.`;
     case 'step':
       return `${heroName(e.hero)} moves to ${bandName(e.band)}.`;
     case 'contest':
