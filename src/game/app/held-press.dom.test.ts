@@ -45,7 +45,7 @@ describe('a held Enter presses one button only', () => {
     enter(false);
     await vi.waitFor(() => { expect(document.activeElement?.closest('.mainMenuList')).not.toBeNull(); });
     enter(true);
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.dynamicImportSettled();
     expect(window.location.hash).toBe('#main');
   });
 
