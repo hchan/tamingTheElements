@@ -26,6 +26,7 @@ other player, in each phase. A clean result is valid.
 - `src/game/app/online-quick-rematch-lapse.dom.test.ts`
 - `src/testing/net/online-client-match.test.ts`
 - `src/testing/net/ws-int/online-client-binary.int.test.ts`
+- `tests/repo/live-match.test.ts`
 - `docs/ONLINE-CLIENT.md`
 - `docs/ONLINE-PROTOCOL.md`
 - `ideas/done/online-wrong-time-messages-1228.md`
