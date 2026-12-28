@@ -24,12 +24,14 @@ not fit a match that has not started yet.
 - `src/game/app/online-quick-model.ts`
 - `src/game/app/online-quick-deps.ts`
 - `src/game/app/online-links-kit.ts`
+- `src/game/app/online-small-faults.dom.test.ts`
 - `src/ui/styles/online-ended.css`
 - `docs/ONLINE-CLIENT.md`
 
 ## Progress
 
 - 2026-12-27: claimed.
+- 2026-12-27: all five reproduced and fixed with tests; browser pictures queued on the PC.
 
 ## Outcome
 
