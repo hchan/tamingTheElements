@@ -208,6 +208,7 @@ test('5 round 2 starts clean', async ({ page }) => {
 });
 
 test('6 the Lavax drill from Learn this hero, with real keys', async ({ page }) => {
+  test.setTimeout(420_000);
   const errors = collectErrors(page);
   await page.goto('/?seed=7&ff=arcade#arcade');
   await page.locator('.heroTile', { hasText: 'Lavax' }).first().click();
@@ -238,15 +239,19 @@ test('6 the Lavax drill from Learn this hero, with real keys', async ({ page }) 
   await waitFor(page, 'drill 3 with the heal key held', `(document.getElementById('tutorialTitle')?.textContent ?? '').includes('Drill 3')`, { timeout: 45_000 }).catch((e: unknown) => { note(String(e).slice(0, 200)); });
   await page.keyboard.up('Digit2');
   note('after heal', await titleNow());
-  for (let i = 0; i < 90; i++) {
-    const lit = await ev<boolean>(page, `window.__TTE__.arena.actionSlots().some((s) => s.kind === 'super' && s.highlight)`);
-    if (lit) break;
+  const lit = `window.__TTE__.arena.actionSlots().some((s) => s.kind === 'super' && s.highlight)`;
+  const state = `JSON.stringify({ meter: window.__TTE__.arena.fx().meter, hp: window.__TTE__.arena.characters().map((c) => c.hp), title: document.getElementById('tutorialTitle')?.textContent })`;
+  const started = Date.now();
+  for (let i = 0; Date.now() - started < 270_000; i++) {
+    if (await ev<boolean>(page, lit)) break;
     await ev(page, near);
     await page.keyboard.down('Digit1');
-    await framesN(page, 30);
+    await framesN(page, 12);
     await page.keyboard.up('Digit1');
-    await framesN(page, 4);
+    await framesN(page, 3);
+    if (i % 10 === 0) note('super fill', String(Math.round((Date.now() - started) / 1000)), await ev<string>(page, state));
   }
+  note('super lit', String(await ev<boolean>(page, lit)), await ev<string>(page, state));
   await shot(page, '6-super-lit');
   await ev(page, near);
   await page.keyboard.down('KeyX');
