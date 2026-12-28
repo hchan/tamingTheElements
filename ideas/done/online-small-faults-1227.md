@@ -49,8 +49,11 @@ The cut-off yellow line was the "Rank: ..." line under the arena.
 
 Unproven or not covered:
 
-- The browser run failed in its second half (the busy fault). It was not repeated, so that fix is proven only by the
-  dom test over the real relay rules, and the ended screen after a fight played to its end was not pictured at 960x540.
+- "Play again" after the other player left was then played in the browser on the PC (runs `20261228-051726-short-f36d62` and
+  `20261228-052304-short-240836`): a second match started and ran to its end. On its ended screen at 960x540 the status,
+  "Play again", "Back", rank line and arena were measured inside the window without overlap. The second run is still
+  recorded red: its last step, a screenshot, timed out, so that screen has no picture and the browser console was not
+  checked for errors.
 - The hero pick notice needs the leaver's link to be up; otherwise the old dropped-connection line appears.
 - Leaving while one's own arena is still loading sends nothing the other player reads.
 - A tab running an older build ignores the hero pick notice.
