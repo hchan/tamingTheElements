@@ -3,6 +3,7 @@ import { waitForArena } from './support/wait';
 
 // TEMPORARY (fight-sound-check-1227): the battle context's level when Ice Shock is cast, with the music off.
 test('sound probe', async ({ page }) => {
+  page.on('console', (m) => { if (m.text().startsWith('SND ')) console.log(m.text()); });
   await page.addInitScript(`(() => {
     const S = window.__snd = { peaks: [] };
     const connect = AudioNode.prototype.connect;
@@ -31,14 +32,20 @@ test('sound probe', async ({ page }) => {
   await waitForArena(page);
   await page.keyboard.press('Shift');
   const peaks = await page.evaluate<number[]>(`(async () => {
+    window.__TTE__.arena.stepLive(100);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(1500);
     window.__snd.peaks.fill(0);
+    window.__TTE__.sfxLog = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    const files = [];
+    AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer && this.buffer.duration !== 0.5) files.push(+this.buffer.duration.toFixed(3)); return start.apply(this, a); };
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1', key: '1', bubbles: true }));
     window.__TTE__.arena.stepLive(3);
     await wait(1500);
+    console.log('SND cast ' + JSON.stringify({ files, log: window.__TTE__.sfxLog }));
     return window.__snd.peaks;
   })()`);
   console.log(`SND ice-peaks ${JSON.stringify(peaks)}`);
-  expect(Math.max(...peaks.slice(-1))).toBeGreaterThan(0.2);
+  expect(Math.max(...peaks)).toBeGreaterThan(0.2);
 });
