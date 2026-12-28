@@ -2,6 +2,7 @@ import { seedSfc32 } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { backLink, el, navigateHash } from '../dom';
 import { showNotice } from '../in-page-dialog';
+import { focusHeading } from '../keyboard';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { createPortalFx, type PortalFx } from './portal-fx';
 import type { ScreenFactory } from './screen';
@@ -197,6 +198,7 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
                 retry.remove();
                 back.remove();
                 start();
+                focusHeading(page); // the pressed button is gone
               });
               const back = backLink();
               page.append(status, retry, back);
