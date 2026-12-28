@@ -5,6 +5,10 @@ import { JOIN_IN_START } from './join-in-model';
 import { setCutBand } from '../hud/cut-numbers';
 import { SKY_BADGE_TOP } from '../fx/weather-paint';
 import { DEFAULT_BINDINGS, SF_PRESET_BINDINGS, setBindings } from '../platform/input/bindings';
+import { ELEMENT_MARKS } from '@ui/element-marks';
+import { faceUrl } from '@ui/screens/hero-panel';
+import { raceLabel, shortName } from '@ui/screens/roster-hero-info';
+import { getCharacter } from '@core/index';
 
 describe('join-in screen', () => {
   it('offers join only in a 1v1 against the AI', () => {
@@ -112,6 +116,46 @@ describe('join-in screen', () => {
     const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
     expect(host.querySelector<HTMLElement>(`#${JOIN_IN_ID} p`)?.style.margin).toBe('0px');
     off();
+  });
+  it('draws each hero as a tile with face, element mark and name, keeping "Name (element)" as the button name', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const before = document.createElement('button');
+    host.append(before);
+    before.focus();
+    const heroes = [DEFAULT_PICK.player, DEFAULT_PICK.enemy];
+    const onJoin = vi.fn();
+    const off = mountJoinIn(host, heroes, raceLabel, onJoin);
+    const root = host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`);
+    expect(root?.classList.contains('joinInPick')).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: JOIN_KEY }));
+    expect(root?.classList.contains('joinInPick')).toBe(true);
+    expect(root?.dataset['place']).toBe('fight');
+    const tiles = [...(root?.querySelectorAll<HTMLButtonElement>('button.joinInTile') ?? [])];
+    expect(tiles).toHaveLength(heroes.length);
+    heroes.forEach((h, i) => {
+      const tile = tiles[i];
+      const element = getCharacter(h).element;
+      expect(tile?.getAttribute('aria-label')).toBe(raceLabel(h));
+      expect(tile?.title).toBe(raceLabel(h));
+      expect(tile?.dataset['element']).toBe(element);
+      const probe = document.createElement('span');
+      probe.style.backgroundImage = faceUrl(h);
+      expect(probe.style.backgroundImage).not.toBe('');
+      expect(tile?.querySelector<HTMLElement>('.heroFace')?.style.backgroundImage).toBe(probe.style.backgroundImage);
+      expect(tile?.querySelector('.joinInMark')?.textContent).toBe(ELEMENT_MARKS[element]);
+      expect(tile?.querySelector('.joinInName')?.textContent).toBe(shortName(h));
+    });
+    // Keyboard: the first tile has focus, Escape gives it back, and the focused tile (Enter clicks a button) takes that hero.
+    expect(document.activeElement).toBe(tiles[0]);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(document.activeElement).toBe(before);
+    expect(root?.classList.contains('joinInPick')).toBe(false);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: JOIN_KEY }));
+    (document.activeElement as HTMLButtonElement).click();
+    expect(onJoin).toHaveBeenCalledWith(heroes[0]);
+    off();
+    host.remove();
   });
   it('never takes a key Player 1 has bound: the fighting-game layout attacks with J, so another Player 2 key joins', () => {
     setBindings(SF_PRESET_BINDINGS);

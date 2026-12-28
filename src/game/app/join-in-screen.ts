@@ -1,8 +1,12 @@
+import '@ui/styles/join-in.css';
 import { el } from '@ui/dom';
+import { ELEMENT_MARKS } from '@ui/element-marks';
+import { faceUrl } from '@ui/screens/hero-panel';
+import { shortName } from '@ui/screens/roster-hero-info';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { boundCodes, P2_BINDINGS } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
-import type { CharacterId } from '@core/index';
+import { getCharacter, type CharacterId } from '@core/index';
 import { HINT_CSS } from '../hud/hint-style';
 import { JOIN_IN_ID } from '../hud/hud-math';
 import { PIP_R, PIP_Y } from '../hud/round-announcer';
@@ -70,6 +74,27 @@ export const joinInKeyEvent = (s: JoinInState, key: string, joinKey: string = JO
   return null;
 };
 
+/**
+ * One hero in the picker: face, element mark (a shape per element, so never colour alone) and name. The accessible name stays
+ * `label` ("Curomo (water)"); hovering shows it too, which gives the element in words.
+ */
+function heroTile(hero: CharacterId, label: string, pick: () => void): HTMLButtonElement {
+  const element = getCharacter(hero).element;
+  const tile = el('button', 'joinInTile');
+  tile.type = 'button';
+  tile.dataset['element'] = element;
+  tile.title = label;
+  tile.setAttribute('aria-label', label);
+  const face = el('span', 'heroFace joinInFace');
+  face.style.backgroundImage = faceUrl(hero);
+  const portrait = el('span', 'joinInPortrait');
+  portrait.setAttribute('aria-hidden', 'true');
+  portrait.append(face, el('span', 'joinInMark', ELEMENT_MARKS[element] ?? ''));
+  tile.append(portrait, el('span', 'joinInName', shortName(hero)));
+  tile.addEventListener('click', pick);
+  return tile;
+}
+
 /** Mounts the prompt and hero overlay on the battle host; returns a dispose. `onJoin` gets the confirmed hero. */
 export function mountJoinIn(
   host: HTMLElement,
@@ -81,6 +106,7 @@ export function mountJoinIn(
   let state: JoinInState = JOIN_IN_START;
   const root = el('div');
   root.id = JOIN_IN_ID;
+  root.dataset['place'] = place;
   root.style.cssText = `position:absolute;z-index:5;${HINT_CSS};${PLACE[place]};font-size:13px;text-align:center`;
   let returnFocus: Element | null = null;
   const joinKey = joinKeyFor(getBindings());
@@ -105,18 +131,15 @@ export function mountJoinIn(
       kids.push(line);
     }
     if (state.phase === 'picking') {
-      kids.push(el('p', undefined, text));
-      for (const h of heroes) {
-        const b = el('button', undefined, label(h));
-        b.type = 'button';
-        b.addEventListener('click', () => {
-          step({ type: 'pick', hero: h });
-          step({ type: 'confirm' });
-        });
-        kids.push(b);
-      }
+      const grid = el('div', 'joinInGrid');
+      grid.append(...heroes.map((h) => heroTile(h, label(h), () => {
+        step({ type: 'pick', hero: h });
+        step({ type: 'confirm' });
+      })));
+      kids.push(el('p', 'joinInTitle', text), grid);
     }
     else for (const a of ['role', 'aria-modal', 'aria-label']) root.removeAttribute(a);
+    root.classList.toggle('joinInPick', state.phase === 'picking');
     root.replaceChildren(...kids);
     show();
     if (state.phase === 'picking' && !wasPicking) {
