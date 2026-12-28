@@ -157,17 +157,22 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
 
   await step('move', async () => {
     await keepAlive();
-    let x = await myX();
-    await hold(RIGHT, true);
-    await waitTicks(25);
-    await hold(RIGHT, false);
-    const right = (await myX()) - x;
-    x = await myX();
-    await axis(0, -1);
-    await waitTicks(25);
-    await axis(0, 0);
-    const left = (await myX()) - x;
-    log(`move: d-pad right dx=${String(right)} stick left dx=${String(left)}`);
+    const dx = async (on: () => Promise<unknown>, off: () => Promise<unknown>): Promise<number> => {
+      await keepAlive();
+      const x = await myX();
+      await on();
+      await waitTicks(25);
+      await off();
+      await waitTicks(10);
+      return (await myX()) - x;
+    };
+    // Away from the foe first: walking into it is pushed back by its hits.
+    const padLeft = await dx(() => hold(LEFT, true), () => hold(LEFT, false));
+    const right = await dx(() => hold(RIGHT, true), () => hold(RIGHT, false));
+    const left = await dx(() => axis(0, -1), () => axis(0, 0));
+    const stickRight = await dx(() => axis(0, 1), () => axis(0, 0));
+    log(`move: d-pad left dx=${String(padLeft)} right dx=${String(right)} stick left dx=${String(left)} right dx=${String(stickRight)}`);
+    if (!(padLeft < 0)) bad(`d-pad left did not move the hero left (dx ${String(padLeft)})`);
     if (!(right > 0)) bad(`d-pad right did not move the hero right (dx ${String(right)})`);
     if (!(left < 0)) bad(`left stick did not move the hero left (dx ${String(left)})`);
   });
@@ -185,11 +190,17 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     }
     await press(HOME); // run toggle back
     await keepAlive();
+    await waitTicks(100);
+    await keepAlive();
     await hold(LT, true);
-    await waitTicks(10);
-    const d = await ev<{ shields: number } | undefined>(`window.__TTE__.arena.defence()`);
-    log(`guard: shields=${String(d?.shields ?? 'none')}`);
-    if (!((d?.shields ?? 0) > 0)) bad('LT did not raise a guard shield');
+    let shields = 0;
+    for (let i = 0; i < 12 && shields === 0; i++) {
+      await waitTicks(5);
+      const d = await ev<{ shields: number } | undefined>(`window.__TTE__.arena.defence()`);
+      shields = d?.shields ?? 0;
+      log(`guard sample ${String(i)}: ${JSON.stringify(d)} slots ${await slots()}`);
+    }
+    if (shields === 0) bad('LT did not raise a guard shield');
     await shot('fight-guard');
     await hold(LT, false);
     await waitTicks(30);
@@ -419,6 +430,25 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await pressFor(B, route('#main'), 'B leaves Help');
     await framesN(page, 10);
     await shot('menu-after-help');
+  });
+
+  await step('story', async () => {
+    if (!(await ev<boolean>(route('#help')))) await ev(`location.hash = '#help'`);
+    await framesN(page, 30);
+    await seek(DOWN, label('Watch the story'), 'Watch the story in Help');
+    await pressFor(A, `!!window.__TTE__.cinematic`, 'open the story');
+    await framesN(page, 600);
+    await shot('story-page-1');
+    await press(A);
+    await framesN(page, 420);
+    await shot('story-after-a');
+    await press(A);
+    await framesN(page, 420);
+    await shot('story-after-a-a');
+    await pressFor(B, `!window.__TTE__.cinematic`, 'B leaves the story');
+    await ev(`window.__TTE__.settled()`);
+    await framesN(page, 30);
+    await shot('after-story');
   });
 
   expect(errors).toEqual([]);
