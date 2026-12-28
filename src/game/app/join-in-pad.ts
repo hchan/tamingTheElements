@@ -3,6 +3,7 @@
  * pad (Player 1's) is left to `ui/pad-nav`, which drives any open dialog; another pad is read here, so Player 1's cannot
  * choose the friend's hero.
  */
+import { menuStickThreshold } from '../platform/input/pad-bindings';
 import { createPinnedPad, firstPad, type PadSnapshot } from '../platform/input/pad-select';
 import { PAD_START, playerOneKeepsStart, playerOneStartPad, startPadPick } from '../platform/input/pad-join';
 
@@ -17,7 +18,6 @@ export interface JoinPadScreen {
   say(words: string): void;
 }
 
-const STICK = 0.6;
 const BTN_A = 0;
 const BTN_B = 1;
 
@@ -27,9 +27,10 @@ function read(pad: PadSnapshot): ReadonlySet<Act> {
   const down = (b: number): boolean => pad.buttons[b]?.pressed === true;
   const x = pad.axes[0] ?? 0;
   const y = pad.axes[1] ?? 0;
+  const stick = menuStickThreshold();
   const acts: [Act, boolean][] = [
-    ['back', down(12) || down(14) || x < -STICK || y < -STICK],
-    ['on', down(13) || down(15) || x > STICK || y > STICK],
+    ['back', down(12) || down(14) || x < -stick || y < -stick],
+    ['on', down(13) || down(15) || x > stick || y > stick],
     ['a', down(BTN_A)],
     ['b', down(BTN_B)],
   ];
