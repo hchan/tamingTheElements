@@ -3,8 +3,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readStatus } from '../../tools/ci/nightly-e2e';
 import { fix, main, type FixDeps } from '../../tools/ci/nightly-fix';
+import { MERGE_WT } from '../../tools/ci/nightly-fix-state';
 import { shouldRun, morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
-import { calls, classifies, claudeCalls, deps, dir, envs, fullRunCalls, go, kept, out, pushes, resetCalls, status, writeRed, useHarness, SHA, MOVED, MERGED, WIDE, NOON } from './nightly-fix-harness';
+import { calls, classifies, claudeCalls, deps, dir, envs, fullRunCalls, go, kept, out, pushes, resetCalls, status, writeRed, inMergeWt, useHarness, SHA, MOVED, MERGED, WIDE, NOON } from './nightly-fix-harness';
 
 describe('nightly-fix command (fake runner)', () => {
   useHarness();
@@ -204,7 +205,7 @@ describe('nightly-fix command (fake runner)', () => {
     const d = deps();
     writeRed();
     const run: FixDeps['run'] = (cmd, args, cwd, env) => {
-      if (cmd === 'git' && args[0] === 'status' && cwd.includes('nightly-fix-merge')) return { code: 0, stdout: '?? junk.txt\n', stderr: '' };
+      if (cmd === 'git' && args[0] === 'status' && inMergeWt(cwd)) return { code: 0, stdout: '?? junk.txt\n', stderr: '' };
       return d.run(cmd, args, cwd, env);
     };
     expect(fix({ ...d, run }, false)).toBe(0);
@@ -265,7 +266,7 @@ describe('nightly-fix command (fake runner)', () => {
   });
   it('the merge worktree is removed on a non-push return, and no per-round merge branch is created', () => {
     go({ gate: 1 });
-    expect(calls.some((c) => c.startsWith('git worktree remove --force') && c.includes('nightly-fix-merge'))).toBe(true);
+    expect(calls.some((c) => c.startsWith('git worktree remove --force') && c.endsWith(MERGE_WT))).toBe(true);
     expect(calls.some((c) => c.includes('-merge') && c.startsWith('git branch'))).toBe(false);
   });
   it('the merge worktree is removed when a step throws, and a branch ahead of origin is kept', () => {
@@ -276,7 +277,7 @@ describe('nightly-fix command (fake runner)', () => {
       return d.run(cmd, args, cwd, env);
     };
     expect(fix({ ...d, run }, false)).toBe(1);
-    expect(calls.some((c) => c.startsWith('git worktree remove --force') && c.includes('nightly-fix-merge'))).toBe(true);
+    expect(calls.some((c) => c.startsWith('git worktree remove --force') && c.endsWith(MERGE_WT))).toBe(true);
     expect(kept()).toBe(true);
   });
 });

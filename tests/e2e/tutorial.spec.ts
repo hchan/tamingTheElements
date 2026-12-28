@@ -117,7 +117,7 @@ test('Escape leaves practice for Help without marking it done', async ({ page })
 
 // Combo counter vs lesson card: the card publishes its rect (tutorial-avoid.ts, slot 2) and the anchored counter dodges it.
 // Chain recipe (found with a Node search over the sim, fiara vs the idle foe, pinned 80 px away; near the right wall the camera clamps, so the foe is right of screen centre and the
-// counter's natural spot is under the centred card but one slide to the right clears it. At mid-arena the card spans the foe's head and the counter is stuck (faint) by design): hold Trap (bit 6) for 20 ticks, then
+// counter's natural spot is under the centred card but one slide to the right clears it. y=500 keeps that spot below the magic orb row, which would otherwise leave no room beside the card. Mid-arena the counter takes the band slot): hold Trap (bit 6) for 20 ticks, then
 // Secondary (bit 5): the trap hit stuns and the shot lands inside the stun, so the counter reaches 2. Fiara is ranged: Charge does nothing.
 test('a chained combo on the idle foe shows the counter clear of the lesson card', async ({ page }) => {
   test.slow();
@@ -129,10 +129,10 @@ test('a chained combo on the idle foe shows the counter clear of the lesson card
     const a = window.__TTE__.arena;
     const raf = () => new Promise((r) => requestAnimationFrame(r));
     const [me, foe] = a.characters();
-    a.place(me.id, 1420, 380, 0);
+    a.place(me.id, 1420, 500, 0);
     let n = 0;
     for (let t = 0; t < 300 && n < 2; t++) {
-      a.place(foe.id, 1500, 380, 4);
+      a.place(foe.id, 1500, 500, 4);
       a.step(1, [t < 20 ? 64 : 32, 0]);
       // The HUD only needs a painted frame to publish the counter, so look every 4th tick (a combo outlives 4 ticks).
       if (t % 4 !== 3) continue;
@@ -152,7 +152,8 @@ test('a chained combo on the idle foe shows the counter clear of the lesson card
   for (let i = 0; i < 150; i++) {
     await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
     c = await read();
-    if (c?.settled && !c.stuck) break;
+    // Band mode always reads settled and not stuck, so wait for the anchored counter.
+    if (c?.mode === 'anchored' && c.settled && !c.stuck) break;
   }
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
   expect(c, 'no combo counter for team 0 in the tutorial').toBeDefined();
