@@ -89,7 +89,15 @@ export async function launchOnlineArena(o: OnlineArenaOptions): Promise<OnlineAr
       onStatus: o.onStatus,
     },
   };
-  const game = createGame(holder, launch);
+  let game: GameHandle;
+  try {
+    game = createGame(holder, launch);
+  } catch (e) {
+    // Phaser refused to start: the caller says so, and no empty screen-sized box stays under its words.
+    holder.remove();
+    o.node.classList.remove(ONLINE_LIVE_CLASS);
+    throw e;
+  }
   holder.append(...inVisualOrder(buttons));
   return { game, holder };
 }

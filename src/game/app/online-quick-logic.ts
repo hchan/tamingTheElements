@@ -1,5 +1,5 @@
 import { ERR_BUSY, ERR_NO_ROOM } from '../net/ws/relay-errors';
-import { PacketFlag, type MatchSetup } from '@core/index';
+import { encodePacket, PacketFlag, type MatchSetup } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { MatchReporter } from '../net/ws/match-report';
 import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
@@ -121,7 +121,8 @@ export function concedes(p: {
 /**
  * Leaving a match on purpose tells the opponent that a player left, instead of leaving them on what looks like a dropped
  * connection (the service's own "gone" notice can take a minute). A running fight is conceded (a decided one is left as it
- * is); on the hero pick the protocol's PAUSE frame with the forfeit flag says it, which the relay passes to the other player.
+ * is), also one whose arena is not up (still loading, or it could not start): with no session to say it, the same packet is
+ * sent by hand. On the hero pick the protocol's PAUSE frame with the forfeit flag says it, which the relay passes to the other player.
  */
 export function sayLeaving(p: {
   readonly state: QuickState;
@@ -129,7 +130,10 @@ export function sayLeaving(p: {
   readonly client: OnlineClient | undefined;
   readonly current: MatchEvent | undefined;
 }): void {
-  if (fightOn(p.state, p.session)) p.session?.forfeit();
+  if (fightOn(p.state, p.session)) {
+    if (p.session !== undefined) p.session.forfeit();
+    else if (p.current !== undefined) p.client?.transport.send(encodePacket({ match: p.current.matchId, flags: PacketFlag.forfeit, ack: 0, firstTick: 0, inputs: [], hashes: [] }));
+  }
   if (PICKING.has(p.state) && p.current !== undefined) p.client?.transport.sendPause(p.current.matchId, PacketFlag.forfeit);
 }
 

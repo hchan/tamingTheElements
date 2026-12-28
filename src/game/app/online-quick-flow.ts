@@ -12,7 +12,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, createFreezeLine, errorShown, peerAction, reconnectAction, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, createFreezeLine, errorShown, peerAction, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -51,6 +51,7 @@ export interface QuickHost {
   readonly deps: QuickDeps;
   readonly set: (s: QuickState, text?: string) => void;
   dropMatch(): void;
+  closeClient(): void;
   onMatch(e: MatchEvent, g: number, sameOpponent: boolean): void;
   failWith(f: OnlineFailure): void;
   showRest(): void;
@@ -132,9 +133,13 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
   let a: OnlineArena;
   try {
     a = await launchOnlineArena(opts);
-  } catch {
-    // The game chunk failed to load: without this the screen would sit on 'playing' with no message.
+  } catch (e) {
+    // The game chunk failed to load or Phaser refused to start: without this the screen would sit on 'playing' with no message.
+    console.error('the match could not start', e);
     if (g !== h.gen || h.current !== m) return;
+    // As for any other leave: the opponent is told now, and no late news from this socket replaces our words.
+    sayLeaving(h);
+    h.closeClient();
     h.dropMatch();
     h.view?.fail(ARENA_START_FAIL_TEXT);
     h.set('failed', ARENA_START_FAIL_TEXT);
