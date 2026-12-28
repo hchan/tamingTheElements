@@ -81,7 +81,7 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     loading: () => battleScreen(ctx),
     victory: () => resultsScreen(ctx),
     replay: () =>
-      replayViewerScreen({ replays: ctx.recording() ? ctx.deps.replays : undefined, forceNoWebgl: ctx.deps.flags.forceNoWebgl, initial: () => ctx.state.watching.pop() }),
+      replayViewerScreen({ replays: ctx.deps.replays, forceNoWebgl: ctx.deps.flags.forceNoWebgl, initial: () => ctx.state.watching.pop() }),
   };
 }
 

@@ -1,12 +1,12 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 size: small
 sim: no
 class: bug
 ---
-# Check that every Settings option does what its label says
+# Settings options now do what their labels say
 
 ## Goal
 
@@ -35,8 +35,26 @@ options, and Settings cannot be opened during a fight, so no option can change u
 
 ## Files
 
+- `src/ui/screens/settings-sections.ts`
+- `src/ui/screens/key-bindings.ts`
+- `src/ui/screens/pad-bindings-section.ts`
+- `src/game/app/flow-screens.ts`
+- `src/game/app/replay-viewer.ts`
+- `src/ui/screens/settings-record-controls.dom.test.ts`
+- `src/ui/screens/pad-bindings-section.dom.test.ts`
+- `src/game/app/flow-screens.dom.test.ts`
+- `docs/TESTING.md`
+- `docs/TESTER-MODE.md`
+
 ## Progress
 
 - Audit done; three faults fixed, each with a DOM test seen failing first.
 
 ## Outcome
+
+Three faults fixed. The record option now says Versus (7 characters longer), because no other mode records. Recordings
+already kept stay listed in the Replay viewer after the option is unticked; this reverses the earlier wiring test that hid
+them. The Fixed keys table now names the gamepad button Pause is on. No real-game screenshot was taken (text only).
+
+Tests, each seen failing before its fix: `src/ui/screens/settings-record-controls.dom.test.ts`,
+`src/game/app/flow-screens.dom.test.ts`, `src/ui/screens/pad-bindings-section.dom.test.ts`.

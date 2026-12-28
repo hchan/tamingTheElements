@@ -167,8 +167,8 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 
 ## Turning a playtest into a regression test
 
-1. Record: play with `?ff=record` (dev and test builds) or tick **Record playtests** in Settings (default off; nothing is
-   recorded or stored without it, no telemetry, local only). Every tick's final command pair goes into a replay in the existing
+1. Record: play with `?ff=record` (dev and test builds) or tick **Record Versus playtests** in Settings (Versus only, default off;
+   nothing is recorded or stored without it, no telemetry, local only). Every tick's final command pair goes into a replay in the existing
    format (seed, rosters, flags, `simVersion`, RLE inputs, hash checkpoints every 50 ticks). Only a match that reaches its end counts.
 2. Save: on the results screen press **Download replay** (a `.replay.json` file). The last 5 are also kept in IndexedDB
    (`tte-replays`) and listed in the viewer.

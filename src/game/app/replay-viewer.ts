@@ -15,7 +15,7 @@ import { decodeShareText, encodeShareLink, encodeShareText, readShareLink, repla
 import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
-  /** Present only when recording is enabled; lists the last saved playtests. */
+  /** Lists the last saved playtests, also with recording switched off again; absent lists none. */
   readonly replays: ReplayStore | undefined;
   readonly forceNoWebgl: boolean;
   /** A replay to open as soon as the screen mounts (the results screen's "Watch replay"). */
