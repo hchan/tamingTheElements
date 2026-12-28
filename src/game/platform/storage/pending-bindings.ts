@@ -53,7 +53,8 @@ export function finishPendingBindings(
   storage: StorageAdapter | undefined = safeLocalStorage(),
 ): SaveV2 {
   const noted = readStoredJson(storage, KEY);
-  if (!isRecord(noted)) return save;
+  // A note holds the keys, or null for the default ones; anything else is damaged and must not reset the saved keys.
+  if (!isRecord(noted) || !(noted['keys'] === null || isRecord(noted['keys']))) return save;
   const note = JSON.stringify(noted);
   const keys = isRecord(noted['keys']) ? (noted['keys'] as KeyRecord) : undefined;
   void store
