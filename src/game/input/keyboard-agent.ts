@@ -74,8 +74,12 @@ const ACTION_MASK: Command = Cmd.super | Cmd.weather | Cmd.charge;
 /** The Tab pseudo-code `attach` feeds in for a Run Tab (see `tabRun`); never bindable. */
 const TAB = 'Tab';
 
-/** Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser. */
+/**
+ * Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser.
+ * Its US key codes, and what it types: other layouts print `'` and `/` on fight keys (AZERTY 4, Swiss and Spanish Minus).
+ */
 const QUICK_FIND: ReadonlySet<string> = new Set(['Slash', 'Quote']);
+const QUICK_FIND_CHARS: ReadonlySet<string> = new Set(['/', "'"]);
 
 /** The browser scrolls the page with these: under a fight, one the game uses must not move the page as well. */
 const SCROLL_KEYS: ReadonlySet<string> = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End']);
@@ -276,10 +280,15 @@ export class KeyboardAgent implements Agent {
     return k.code === TAB && this.opts.tabRun === true && bare && isTabRunTarget(k.target);
   }
 
-  /** A bare press of a bound key the browser would act on too: Firefox's Quick Find, or a scroll of the page or canvas. */
+  /**
+   * A bare press of a bound key the browser would act on too: Firefox's Quick Find, or a scroll of the page or canvas. The
+   * browser goes by what the key types, so `key` counts too (a numpad key with Num Lock off types an arrow).
+   */
   private keptFromBrowser(k: KeyboardEvent): boolean {
     if (k.ctrlKey || k.altKey || k.metaKey) return false;
-    const taken = (QUICK_FIND.has(k.code) && !isTyping(k.target)) || (SCROLL_KEYS.has(k.code) && isTabRunTarget(k.target));
+    const finds = QUICK_FIND.has(k.code) || QUICK_FIND_CHARS.has(k.key);
+    const scrolls = SCROLL_KEYS.has(k.code) || SCROLL_KEYS.has(k.key);
+    const taken = (finds && !isTyping(k.target)) || (scrolls && isTabRunTarget(k.target));
     return taken && actionForCode(this.bindings, k.code) !== undefined;
   }
 

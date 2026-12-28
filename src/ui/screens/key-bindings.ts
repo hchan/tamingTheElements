@@ -222,7 +222,8 @@ function captureKey(s: Session, e: KeyboardEvent, id: string): void {
     s.status.textContent = `${ACTION_LABELS[s.capture.action]} is now ${codeLabel(e.code)}.`;
     s.finish(id);
   } else if (r.reason === 'reserved') {
-    s.status.textContent = `${codeLabel(e.code) || 'That key'} cannot be used. Press another key, or Escape to cancel.`;
+    const name = e.code === 'Unidentified' ? '' : codeLabel(e.code);
+    s.status.textContent = `${name || 'That key'} cannot be used. Press another key, or Escape to cancel.`;
   } else {
     offerMove(s, e, r.with, id);
   }
