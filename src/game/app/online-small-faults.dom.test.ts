@@ -195,6 +195,23 @@ describe('Online: a player leaves on the hero pick', () => {
   });
 });
 
+describe('Online: Play again after the other player left mid-fight', () => {
+  // Found by the picture run: the relay still holds the old match, so a join on the same socket was answered "busy".
+  it.each(WAYS)('the other $name: the search starts and finds a match', async ({ leave }) => {
+    const p = await fighting();
+    const { w, a, b } = p;
+    leave(p);
+    await w.until('the end line', () => b.can('quickAgain'), 3000);
+    w.reload(0);
+    b.click('quickAgain');
+    await w.run(3000);
+    expect(b.text).toContain('Looking for an opponent');
+    a.click('quickFind');
+    await w.until('a new pick screen', () => a.can('quickReady') && b.can('quickReady'), 5000);
+    w.dispose();
+  });
+});
+
 describe('Online: the other side is still loading at the start', () => {
   it('says it is waiting for the opponent, not for the connection', async () => {
     const { w, a, b } = await picking();

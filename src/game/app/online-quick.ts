@@ -337,7 +337,8 @@ class QuickScreen implements Screen, QuickHost {
     this.startLive();
   };
   private readonly requeue = (note = ''): void => {
-    if (this.connected && this.client !== undefined) {
+    // An opponent who left mid-fight sent no result, so the service still holds the match and would call this socket busy.
+    if (this.connected && this.client !== undefined && this.session?.status !== 'forfeit') {
       this.dropPending = this.current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
       this.queueConfirmed = false;
       this.queueNote = note;
