@@ -3,7 +3,7 @@ import { assistLabel, assistVariantCount } from './assist-label';
 import { el } from '../dom';
 import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import type * as model from './pick-model';
-import { heroLife, shortName } from './roster-hero-info';
+import { heroLife, heroSpeed, shortName } from './roster-hero-info';
 import type { StackRow, TeamStack } from './team-stack';
 
 /** Rendering of the hero picker: stack rows, grid tile chips and row element tags. Reads the view state, owns none. */
@@ -54,7 +54,7 @@ export function stackRows(c: RenderView, s: SideIx, local = false): StackRow[] {
         id: hero,
         name: shortName(hero),
         element: getCharacter(hero).element,
-        stats: `HP ${String(heroLife(hero, size, c.o.difficulty?.(s) ?? 1))} · Spd ${String(getCharacter(hero).speed)}`,
+        stats: `HP ${String(heroLife(hero, size, c.o.difficulty?.(s) ?? 1))} · Spd ${String(heroSpeed(hero))}`,
         abilities: abilityChips(hero).map((a) => ({ mark: a.mark, title: `${a.name} (${a.kind})` })),
         abilitiesTitle: abilitiesSpeech(hero),
         assist: assists ? assistLabel(hero) : undefined,
