@@ -198,6 +198,39 @@ describe('online chat view', () => {
     expect(ev.defaultPrevented).toBe(true);
   });
 
+  it('a mouse press on any dock button leaves the focus alone, one added later too (Report, quick chat)', () => {
+    make();
+    const late = document.createElement('button');
+    q('chatPanel').append(late);
+    for (const b of [late, q('chatMute'), q('chatToggle'), q('chatFilter')]) {
+      const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      b.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    // The text field must still take the focus from a press.
+    const ev = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    q('chatInput').dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+  });
+
+  it('a click on the "Hide rude words" text toggles the box without focusing it', () => {
+    const v = make();
+    const changed = vi.fn();
+    v.onFilter(changed);
+    const box = q<HTMLInputElement>('chatFilter');
+    const text = box.nextElementSibling as HTMLElement;
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+    text.dispatchEvent(ev);
+    // Left to the browser, the label would focus the box and the movement keys would stop at the dock.
+    expect(ev.defaultPrevented).toBe(true);
+    expect(box.checked).toBe(false);
+    expect(changed).toHaveBeenCalledExactlyOnceWith(false);
+    expect(document.activeElement).not.toBe(box);
+    // The box itself still works as any checkbox.
+    box.click();
+    expect(box.checked).toBe(true);
+  });
+
   it('mute and filter toggles report and reflect state', () => {
     const v = make();
     q('chatToggle').click();

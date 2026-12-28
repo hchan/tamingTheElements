@@ -55,7 +55,7 @@ describe('createQuickView behaviour', () => {
     expect(menu?.hidden).toBe(true);
   });
 
-  it('Escape closes the open match panel and refocuses the icon; before a match it is left to Back', () => {
+  it('Escape closes the open match panel and hands the keys back to the fight; before a match it is left to Back', () => {
     const v = view();
     document.body.append(v.root);
     const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
@@ -68,7 +68,8 @@ describe('createQuickView behaviour', () => {
     expect(escape(v.root).defaultPrevented).toBe(true);
     expect(v.root.classList.contains('panelOpen')).toBe(false);
     expect(menu?.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(menu);
+    // Space and Enter are attacks: a focused icon would open the panel again on the next one.
+    expect(document.activeElement).toBe(document.body);
     v.show('ended');
     expect(escape(document.body).defaultPrevented).toBe(false);
     v.root.remove();
@@ -87,6 +88,25 @@ describe('createQuickView behaviour', () => {
     expect(v.root.classList.contains('panelOpen')).toBe(true);
     escape(document.body);
     expect(v.root.classList.contains('panelOpen')).toBe(false);
+    v.root.remove();
+  });
+
+  it('a mouse press on the match menu icon leaves it unfocused, so Space and Enter (attacks) cannot open it again', () => {
+    const v = view();
+    document.body.append(v.root);
+    v.show('playing');
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    const down = (): MouseEvent => {
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      menu?.dispatchEvent(e);
+      return e;
+    };
+    expect(down().defaultPrevented).toBe(true);
+    // Already focused (Escape opened the panel): a press on the icon lets go of it too.
+    escape(document.body);
+    expect(document.activeElement).toBe(menu);
+    down();
+    expect(document.activeElement).toBe(document.body);
     v.root.remove();
   });
 

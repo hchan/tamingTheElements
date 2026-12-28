@@ -107,7 +107,7 @@ function bindEnterSend(input: HTMLInputElement, doSend: () => void): void {
 }
 
 /** Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window). */
-function isolateDockKeys(dock: HTMLElement, buttons: HTMLElement[], onEscape: () => void): void {
+function isolateDockKeys(dock: HTMLElement, onEscape: () => void): void {
   const stop = (e: Event): void => {
     e.stopPropagation();
   };
@@ -119,7 +119,22 @@ function isolateDockKeys(dock: HTMLElement, buttons: HTMLElement[], onEscape: ()
     }
   });
   dock.addEventListener('keypress', stop);
-  for (const b of buttons) b.addEventListener('mousedown', (e) => { e.preventDefault(); });
+}
+
+/**
+ * A mouse press must not leave a dock control focused: the dock keeps every key to itself, so the fighter would stop moving and
+ * Space would press the control again. On the dock, not per button, so that the ones added later (Report, quick chat) count.
+ */
+function keepFocusOnPress(dock: HTMLElement, filter: HTMLInputElement): void {
+  dock.addEventListener('mousedown', (e) => {
+    if ((e.target as Element).closest('button, input[type="checkbox"]')) e.preventDefault();
+  });
+  // A click on a label's text focuses its box whatever the press did, so tick the box ourselves.
+  filter.parentElement?.addEventListener('click', (e) => {
+    if (e.target === filter) return;
+    e.preventDefault();
+    filter.click();
+  });
 }
 
 function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string): HTMLElement {
@@ -210,7 +225,8 @@ export function createChatView(): ChatView {
   filter.addEventListener('change', () => { filterCb(filter.checked); });
   // jsdom-style click() on a checkbox fires change; keep a click fallback out of the way.
   bindEnterSend(input, doSend);
-  isolateDockKeys(dock, [toggle, send, mute, filter], () => { setOpen(false); });
+  keepFocusOnPress(dock, filter);
+  isolateDockKeys(dock, () => { setOpen(false); });
 
   return {
     root: dock,
