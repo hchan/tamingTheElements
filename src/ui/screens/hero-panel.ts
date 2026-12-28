@@ -66,6 +66,9 @@ export interface HeroPanel {
   setAction: (label: string) => void;
 }
 
+/** Ability pictures that sit beside `img/fx/`, not in it (their own icon file, not an effect strip). */
+const OUTSIDE_FX: ReadonlySet<string> = new Set(['circusOfSlimeIcon', 'adrenaline']);
+
 /** An ability icon: the effect sprite's first frame, or the kind mark when the sprite is missing. */
 function abilityIcon(mark: string, sprite: string | undefined): HTMLElement {
   const box = el('span', 'heroAbilityIcon');
@@ -74,7 +77,7 @@ function abilityIcon(mark: string, sprite: string | undefined): HTMLElement {
   if (sprite) {
     const img = el('img');
     img.alt = '';
-    img.src = assetUrl('fx', sprite);
+    img.src = OUTSIDE_FX.has(sprite) ? `${import.meta.env.BASE_URL}assets/img/${sprite}.png` : assetUrl('fx', sprite);
     img.addEventListener('load', () => {
       // Wide strips are frames side by side: show the first, not the whole strip squeezed in.
       if (img.naturalWidth >= img.naturalHeight * 3) img.classList.add('heroIconStrip');
