@@ -54,10 +54,8 @@ describe('sim flags', () => {
       'withWeather',
       'xTrainingHitStun',
       'yAssist',
-      'zSuperComboCap',
     ]);
-    expect(FLAG_NAMES.at(-1)).toBe('zSuperComboCap');
-    expect(flagBit('zSuperComboCap')).toBe(16384);
+    expect(FLAG_NAMES.at(-1)).toBe('yAssist');
     // withMagic (SIM_VERSION 168, M2a) sorts after withCrowdControl and moves every later flag up one bit.
     expect(flagBit('yAssist')).toBe(8192);
     expect(flagBit('xTrainingHitStun')).toBe(4096);
@@ -103,7 +101,6 @@ describe('sim flag wire bits (net handshake flagBits)', () => {
     withWeather: 2048,
     xTrainingHitStun: 4096,
     yAssist: 8192,
-    zSuperComboCap: 16384,
   };
   const HINT =
     'An inserted, removed or reordered sim flag changes the net handshake and replay wire format: bump SIM_VERSION and update this table deliberately.';

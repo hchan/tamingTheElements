@@ -82,12 +82,6 @@ export interface SimFlags {
    * (flagBit 8192 since withMagic, SIM_VERSION 168; was 4096).
    */
   readonly yAssist: boolean;
-  /**
-   * Arcade only, measurement only (idea super-chain-damage-cap-1227): turns the dark Super combo life limit on for one match, as
-   * SUPER_COMBO_LIFE_CAP_ON (data/arcade.ts) would for all. The game never sets it; the balance tools do through TTE_SIM_FLAGS.
-   * Sorts last ("z" > "y"), so no existing flag bit moves; remove it once the limit is live or dropped.
-   */
-  readonly zSuperComboCap: boolean;
 }
 
 export type SimFlagName = keyof SimFlags;
@@ -107,7 +101,6 @@ export const DEFAULT_SIM_FLAGS: SimFlags = {
   withWeather: false,
   xTrainingHitStun: false,
   yAssist: false,
-  zSuperComboCap: false,
 };
 
 /** Flags that only tester mode may turn on. */
@@ -180,6 +173,5 @@ export function decodeFlags(encoded: string): SimFlags {
     withWeather: on.has('withWeather'),
     xTrainingHitStun: on.has('xTrainingHitStun'),
     yAssist: on.has('yAssist'),
-    zSuperComboCap: on.has('zSuperComboCap'),
   };
 }

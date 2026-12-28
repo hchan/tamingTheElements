@@ -535,5 +535,7 @@
  *    Re-record reason: the computer plays differently, on purpose; balance measured GO first (64 seeds, 1v1 largest move Ishimi -4.9 points, 2v2 all within 5 points).
  * 186: Arcade only (Classic hashes unchanged). The light/dark cycle goes live (archon-luminance-sim-slot): `LUMINANCE_SIM_ON` is true, so a phase of day that starts from the match seed and changes every 750 game ticks gives one element +10% direct-hit damage and its opposite -5% (the existing terrain cap applies), with a phase-change event. The older, never released day and night swing (`systems/arcade/light-cycle.ts`, a false flag) is removed with no behaviour change. No state layout change.
  *    Re-record reason: the light/dark cycle goes live, measured GO first (64 seeds, largest 2v2 moves quarrak -2.4 and cyclonius +2.3 points, largest 1v1 move abyssor -1.6, timeouts 0 and stalemates 6 on both sides); Arcade goldens and both Arcade balance baselines change on purpose.
+ * 187: Arcade only (Classic hashes unchanged). The Super combo life limit goes live (super-chain-damage-cap-1227): once one combo has taken 650 pm of the victim's max life (900 pm when the victim's team fields 2 or more heroes), further Super hits in it add no damage (`capSuperDamage`, `systems/arcade/combo.ts`). The measurement-only sim flag `zSuperComboCap` (bit 16384, the last one, so no other flag bit moves) is removed. No state layout change.
+ *    Re-record reason: repeated Supers in one combo could take a whole life (class bug), so Arcade fights with such a combo change on purpose.
  */
-export const SIM_VERSION = 186;
+export const SIM_VERSION = 187;
