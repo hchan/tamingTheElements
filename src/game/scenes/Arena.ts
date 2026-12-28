@@ -363,6 +363,7 @@ export class Arena extends Phaser.Scene {
       const c = f0 === undefined || f1 === undefined ? collectCommands(world, this.agents) : [0, 0];
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
+      this.launch?.onCommands?.(final);
       const side = this.localSide();
       announceEarlyTags(this.announcer, this.view, final, side, !!this.launch?.local2);
       const tester = this.launch?.tester?.session;

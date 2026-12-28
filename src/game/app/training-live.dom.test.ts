@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
 import { createTrainingPage } from './training';
 import { TrainingDummy } from './training-dummy';
-import { NO_COMMAND, rleEncode, type ReplayFile } from '../../core';
+import { Cmd, NO_COMMAND, rleEncode, type ReplayFile } from '../../core';
 import type { ReplayStore } from '../platform/storage/replay-store';
 
 const click = (page: ReturnType<typeof createTrainingPage>, row: string): void => {
   page.root.querySelector<HTMLButtonElement>(`[data-row=${row}]`)?.click();
 };
 
-// Every page a test mounts is disposed afterwards: its 50 Hz sampler must not outlive the jsdom/happy-dom environment.
+// Every page a test mounts is disposed afterwards: its listeners must not outlive the test.
 const pages: ReturnType<typeof createTrainingPage>[] = [];
 const mountPage = (runner: Parameters<typeof createTrainingPage>[1]): ReturnType<typeof createTrainingPage> => {
   const page = createTrainingPage(document, runner);
@@ -89,25 +89,17 @@ describe('training page live match', () => {
   });
 });
 
-describe('training page timers', () => {
-  it('dispose clears the input sampler so nothing fires after teardown', () => {
+describe('training page after dispose', () => {
+  it('a last fight tick, from a match not yet torn down, does not touch the DOM; no timer is left running', async () => {
     vi.useFakeTimers();
-    const page = mountPage(() => ({ run: () => undefined, stop: () => undefined }));
-    expect(vi.getTimerCount()).toBe(1);
+    const launches: ArenaLaunch[] = [];
+    const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+    await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+    launches[0]?.onCommands?.([Cmd.up, 0]);
     page.dispose();
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('a sampler tick that fires after dispose does not touch the DOM', () => {
-    vi.useFakeTimers();
-    const page = mountPage(() => ({ run: () => undefined, stop: () => undefined }));
-    vi.advanceTimersByTime(100);
-    // Simulate a clear that missed the interval: dispose cannot cancel it, so the tick itself must be inert.
-    const miss = vi.spyOn(globalThis, 'clearInterval').mockImplementation(() => undefined);
-    page.dispose();
-    miss.mockRestore();
     const before = page.root.innerHTML;
-    vi.advanceTimersByTime(1000);
+    launches[0]?.onCommands?.([Cmd.down, 0]);
     expect(page.root.innerHTML).toBe(before);
   });
 });
@@ -128,11 +120,10 @@ describe('training page dummy clip', () => {
 
       click(page, 'clipRecord');
       expect(status(page)).toBe('Dummy clip: recording...');
-      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
-      vi.advanceTimersByTime(100);
+      for (let i = 0; i < 5; i++) launches[0]?.onCommands?.([Cmd.dash, 0]);
       click(page, 'clipStop');
-      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
-      expect(loadClip.mock.lastCall?.[0].length).toBeGreaterThan(0);
+      expect(status(page)).toMatch(/^Dummy clip: 5f/);
+      expect(loadClip.mock.lastCall?.[0]).toEqual(Array(5).fill(Cmd.dash));
 
       click(page, 'clipClear');
       expect(status(page)).toBe('Dummy clip: none');
@@ -143,29 +134,19 @@ describe('training page dummy clip', () => {
     }
   });
 
-  it('a clip recorded before the session has loaded reaches the dummy once it is ready', async () => {
-    vi.useFakeTimers();
-    try {
-      const launches: ArenaLaunch[] = [];
-      const loadClip = vi.spyOn(TrainingDummy.prototype, 'loadClip');
-      const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
-      // Synchronously after mount: the dynamic import of the session has not resolved, so no match exists yet.
-      expect(launches).toHaveLength(0);
-      click(page, 'clipRecord');
-      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
-      vi.advanceTimersByTime(100);
-      click(page, 'clipStop');
-      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
-      expect(launches).toHaveLength(0);
-      await vi.waitFor(() => { expect(launches).toHaveLength(1); });
-      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
-      expect(launches[0]?.enemy).toBeInstanceOf(TrainingDummy);
-      expect(loadClip.mock.lastCall?.[0].length).toBeGreaterThan(0);
-      loadClip.mockRestore();
-      page.dispose();
-    } finally {
-      vi.useRealTimers();
-    }
+  it('Record pressed before the fight has loaded records from its first tick', async () => {
+    const launches: ArenaLaunch[] = [];
+    const loadClip = vi.spyOn(TrainingDummy.prototype, 'loadClip');
+    const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+    // Synchronously after mount: the dynamic import of the session has not resolved, so no match exists yet.
+    expect(launches).toHaveLength(0);
+    click(page, 'clipRecord');
+    await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+    for (let i = 0; i < 3; i++) launches[0]?.onCommands?.([Cmd.guard, 0]);
+    click(page, 'clipStop');
+    expect(status(page)).toMatch(/^Dummy clip: 3f/);
+    expect(loadClip.mock.lastCall?.[0]).toEqual(Array(3).fill(Cmd.guard));
+    loadClip.mockRestore();
   });
 });
 
@@ -192,7 +173,7 @@ describe('training page view probes', () => {
     vi.doMock('./training-setup', () => ({
       trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
         onScene({ events: arena }, view, () => 0);
-        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, dummyInput: () => 0, reset: () => undefined, start: () => undefined };
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, setInfiniteMeter: () => undefined, reset: () => undefined, start: () => undefined };
       },
     }));
     const page = await mountFresh();
