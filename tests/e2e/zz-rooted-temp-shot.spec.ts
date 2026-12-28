@@ -17,7 +17,7 @@ async function shot(page: Page, name: string): Promise<void> {
 }
 
 /** Steps one tick at a time (foe walks in and throws with `primary`, the player idles) until the Dash box reads `want`. */
-const until = (want: string): string => `(() => {
+const until = (want: string): string => `(async () => {
   const a = window.__TTE__.arena;
   for (let i = 0; i < 900; i++) {
     if (a.actionSlots().some((s) => s.kind === 'dash' && s.note === ${JSON.stringify(want)})) return i;
@@ -25,12 +25,14 @@ const until = (want: string): string => `(() => {
     const gx = me.x - foe.x, gy = me.y - foe.y;
     const walk = (gx < -150 ? 4 : gx > 150 ? 8 : 0) | (gy < -10 ? 1 : gy > 10 ? 2 : 0);
     a.step(1, [0, walk | (i % 2 === 0 ? 16 : 0)]);
+    // The boxes are redrawn on a rendered frame, not by a step.
+    await new Promise((r) => requestAnimationFrame(() => r()));
   }
   return -1;
 })()`;
 
 test('a roped hero: the Dash and Charge boxes say why', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(400_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(`(() => {
