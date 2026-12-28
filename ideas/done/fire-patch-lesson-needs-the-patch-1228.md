@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 class: bug
 added: 2026-12-28
 priority: medium
@@ -21,3 +21,11 @@ patch. Lesson 8 then completes on the first hit from the start spot, so the play
 - `src/game/app/tutorial-steps.ts`
 - `src/game/app/tutorial.ts`
 - `src/game/app/tutorial-inputs-sim.dom.test.ts`
+
+## Outcome
+
+Fixed: the event bridge now passes the round start to the lesson rule, which forgets that the hero stood on a patch (a restarted
+practice fight opens with the same event). Test `src/game/app/tutorial-inputs-sim.dom.test.ts` plays the real sim on three seeds
+and failed on all three before the fix. The same file checks that every key a lesson or drill names sends the command that
+finishes the step, and `src/game/app/tutorial-saved.dom.test.ts` checks that the finished marks are written by the real storage
+code; both of those found nothing.
