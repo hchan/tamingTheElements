@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
 import { collectErrors } from './parity/helpers';
 import { framesN, waitForArena } from './support/wait';
 
 // Temporary: pictures for pad-first-press-1227 with a scripted gamepad. Removed before the branch is handed over.
-const SHOT_DIR = process.env['SHOT_DIR'] ?? 'test-results';
+// Screenshots of a live SwiftShader fight take many seconds each.
+test.describe.configure({ timeout: 300_000 });
 
 const PADS = `(() => {
   const pad = { index: 0, id: 'Test pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
@@ -21,8 +21,7 @@ const tap = async (page: Page, button: number): Promise<void> => {
   await framesN(page, 4);
 };
 const shot = async (page: Page, name: string): Promise<void> => {
-  mkdirSync(SHOT_DIR, { recursive: true });
-  await page.screenshot({ path: `${SHOT_DIR}/${name}.png` });
+  await test.info().attach(name, { body: await page.screenshot({ timeout: 120_000 }), contentType: 'image/png' });
 };
 const open = async (page: Page): Promise<void> => {
   await page.addInitScript(PADS);
