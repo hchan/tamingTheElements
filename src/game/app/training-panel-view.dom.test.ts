@@ -30,6 +30,16 @@ describe('trainingPanel', () => {
       'Ghost: Play a match first to save a replay',
     ]);
   });
+  it('a mouse click on any panel button leaves it unfocused, so Space and Enter (attacks) cannot press it again', () => {
+    const p = trainingPanel({ initial: DEFAULT_TRAINING_PANEL, onChange: vi.fn(), onReset: vi.fn(), onClipRequest: vi.fn(), onDrillCycle: vi.fn() });
+    const buttons = [...p.root.querySelectorAll('button')];
+    expect(buttons.length).toBeGreaterThan(5);
+    for (const b of buttons) {
+      const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      b.dispatchEvent(e);
+      expect(e.defaultPrevented, b.textContent).toBe(true);
+    }
+  });
   it('toggle flips state, label and aria-pressed', () => {
     const { p, onChange } = make();
     btn(p.root, 'infiniteMeter').click();

@@ -158,6 +158,8 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   root.id = TRAINING_PANEL_ID;
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Training options');
+  // A click must not leave a button focused: Space and Enter are attacks in the fight above, and would press it again.
+  root.addEventListener('mousedown', (e) => { if ((e.target as Element).closest('button')) e.preventDefault(); });
   let state = o.initial;
   let frameData: (FrameData & { readonly label?: string }) | undefined;
   let foeFrameData: (FrameData & { readonly label?: string }) | undefined;

@@ -37,6 +37,13 @@ describe('createPauseDialog (DOM)', () => {
     expect(active()).toBe('pauseResume');
   });
 
+  it('a mouse click on the Pause button leaves it unfocused, so Space and Enter (attacks) cannot pause the fight again', () => {
+    dialog = open({ onPause: vi.fn() });
+    const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    document.getElementById('pauseButton')?.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
   it('keeps the keyboard on its button when a click back into the window lands beside the buttons', () => {
     dialog = open();
     dialog.open();
