@@ -3,6 +3,7 @@ import { createAssistFlick, type AssistFlick } from './assist-flick';
 import { commandFromPad, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
   type Bindings,
+  actionForCode,
   assistFromHeld,
   commandFromHeld,
   snagCommand,
@@ -22,6 +23,8 @@ interface KeyboardAgentOptions {
   readonly cheatsEnabled?: boolean;
   /** Receives pause/mute and cheat effects; these are app-level and never sim commands. */
   readonly onEffect?: (effect: KeyEffect) => void;
+  /** False for Player 2: the keyboard's shortcuts (Shift-P, Ctrl-M) are Player 1's to report, so one press acts once; the pad's Start still pauses. */
+  readonly keyEffects?: boolean;
   /** Current gamepad (e.g. `() => firstPad(navigator.getGamepads())`); mapped to the same Commands as the keys. */
   readonly gamepad?: () => PadSnapshot | null;
   /** True while the pause dialog is up, where the pad's A and B belong to the menu keys. */
@@ -68,6 +71,14 @@ const ACTION_MASK: Command = Cmd.super | Cmd.weather | Cmd.charge;
 
 /** The Tab pseudo-code `attach` feeds in for a Run Tab (see `tabRun`); never bindable. */
 const TAB = 'Tab';
+
+/** Firefox opens its Quick Find bar on these, which takes the focus off the fight; a key the game uses is kept from the browser. */
+const QUICK_FIND: ReadonlySet<string> = new Set(['Slash', 'Quote']);
+
+const isTyping = (t: EventTarget | null): boolean => {
+  const n = t as { tagName?: string; isContentEditable?: boolean } | null;
+  return n?.isContentEditable === true || n?.tagName === 'INPUT' || n?.tagName === 'TEXTAREA' || n?.tagName === 'SELECT';
+};
 
 /** The four swap bits: sent once per press (a key, pad button or slot click), never while held. */
 export const SWAP_MASK: Command = Cmd.swap1 | Cmd.swap2 | Cmd.swap3 | Cmd.swap4;
@@ -134,7 +145,7 @@ export class KeyboardAgent implements Agent {
       this.flickLatched = false;
     }
     this.state = r.state;
-    if (r.effect !== undefined) this.opts.onEffect?.(r.effect);
+    if (r.effect !== undefined && this.opts.keyEffects !== false) this.opts.onEffect?.(r.effect);
   }
 
   /** A pointer press on an action slot: its command bits are sent on the next observation only (one tick). */
@@ -243,6 +254,8 @@ export class KeyboardAgent implements Agent {
         const bare = !k.shiftKey && !k.ctrlKey && !k.altKey && !k.metaKey;
         if (type === 'down' && !(this.opts.tabRun === true && bare && isTabRunTarget(k.target))) return;
         if (type === 'down') k.preventDefault();
+      } else if (type === 'down' && QUICK_FIND.has(k.code) && !k.ctrlKey && !k.altKey && !k.metaKey && !isTyping(k.target) && actionForCode(this.bindings, k.code) !== undefined) {
+        k.preventDefault();
       }
       this.handle({ type, code: k.code, shiftKey: k.shiftKey, ctrlKey: k.ctrlKey, repeat: k.repeat });
     };
