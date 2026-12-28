@@ -167,20 +167,3 @@ test("online player 2 action bar shows the P2 hero's abilities, not P1's", async
   expect(rb.side).toBe(1);
   expect(rb.slots).not.toBe(ra.slots);
 });
-
-// TEMPORARY picture: the other page stands still for 4 s, so this one shows its message.
-test('TEMP message picture', async ({ browser }) => {
-  test.skip(test.info().repeatEachIndex > 0, 'one picture is enough');
-  test.setTimeout(240_000);
-  const { a, b } = await startMatch(browser, { ticks: 3000 });
-  await a.waitForTimeout(3000);
-  for (const open of [false, true]) {
-    if (open) await a.locator('#quickMenu').click();
-    const busy = b.evaluate(`(() => { const t = performance.now() + 9000; while (performance.now() < t); })()`);
-    await expect(a.locator('#quickStatus')).toBeVisible({ timeout: 9000 });
-    expect(await a.locator('.panelOpen').count()).toBe(open ? 1 : 0);
-    await a.screenshot({ path: `.scratch/shots/online-message-${open ? 'open' : 'closed'}.png`, timeout: 60_000 });
-    await busy;
-    await expect(a.locator('#quickStatus')).toBeHidden({ timeout: 20_000 });
-  }
-});
