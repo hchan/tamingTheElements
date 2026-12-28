@@ -4,6 +4,39 @@
  */
 const DROPPED_CODE = /dynamically imported module|Importing a module script failed/i;
 
+/** Stylesheets whose request failed. The build's preload helper never asks for one again, so `retryLoad` does. */
+const droppedStyles = new Set<string>();
+let restyling: Promise<void> | undefined;
+
+// A failed request does not bubble, so listen on the way down. A link with an id is `ensureCss`'s, which asks again itself.
+(globalThis as Partial<Pick<Window, 'addEventListener'>>).addEventListener?.('error', (e) => {
+  const t = e.target;
+  if (typeof HTMLLinkElement !== 'undefined' && t instanceof HTMLLinkElement && t.rel === 'stylesheet' && !t.id) droppedStyles.add(t.href);
+}, true);
+
+/** Asks for one stylesheet again; settles either way (a second failure is noted again by the listener above). */
+function askAgain(href: string): Promise<void> {
+  for (const old of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) if (old.href === href) old.remove();
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.crossOrigin = '';
+  link.href = href;
+  return new Promise((done) => {
+    link.addEventListener('load', () => { done(); });
+    link.addEventListener('error', () => { done(); });
+    document.head.append(link);
+  });
+}
+
+/** The pending second request for the dropped stylesheets, if there are any: what loads next needs them. */
+function restyle(): Promise<void> | undefined {
+  if (droppedStyles.size === 0) return restyling;
+  const hrefs = [...droppedStyles];
+  droppedStyles.clear();
+  restyling = Promise.all(hrefs.map(askAgain)).then(() => { restyling = undefined; });
+  return restyling;
+}
+
 /** The pause before the second try, so a connection that blinked has a moment. */
 export const RETRY_PAUSE_MS = 300;
 
@@ -11,9 +44,11 @@ export const RETRY_PAUSE_MS = 300;
  * Runs a dynamic `import()`, and once more when the browser could not fetch the file, so one dropped request shows the player
  * nothing. Everything else (code that throws while it runs, a second failure) reaches the caller as before. While the browser
  * says it is offline there is no second try, so the player is told at once. A browser that remembers a failed import answers
- * the second try with the same failure.
+ * the second try with the same failure. A stylesheet that was dropped earlier is asked for again before `load` runs.
  */
 export async function retryLoad<T>(load: () => Promise<T>): Promise<T> {
+  const styles = restyle();
+  if (styles) await styles;
   try {
     return await load();
   } catch (e) {
