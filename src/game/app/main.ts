@@ -1,6 +1,7 @@
 import { SIM_VERSION, type SaveV2 } from '@core/menu-index';
 import { el, navigateHash, replaceHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
+import { returnRoute } from '@ui/keyboard';
 import '@ui/styles/main.css';
 import '@ui/styles/menu-motion.css';
 import '@ui/styles/idle-aura.css';
@@ -162,8 +163,8 @@ if (root) {
       // use (see `lazyScreen`).
       arcade: lazyScreen(() => import('./arcade-versus'), 'Versus', (a, c) => { a.mountArcade(c); }, (a) => { a.unmountArcade(); }),
       // How to play (Help > Practice): lessons over a real fight with an idle foe, its own chunk.
-      tutorial: lazyScreen(() => import('./tutorial'), 'Practice', (a, c) => { a.mountTutorial(c); }, (a) => { a.unmountTutorial(); }),
-      training: lazyScreen(() => import('./training'), 'Training', (a, c) => { a.mountTraining(c); }, (a) => { a.unmountTraining(); }),
+      tutorial: lazyScreen(() => import('./tutorial'), 'Practice', (a, c) => { a.mountTutorial(c); }, (a) => { a.unmountTutorial(); }, () => `#${returnRoute('tutorial', 'help')}`),
+      training: lazyScreen(() => import('./training'), 'Training', (a, c) => { a.mountTraining(c); }, (a) => { a.unmountTraining(); }, () => '#help'),
       online: flags.lobbyDemo ? lobbyDemoRoute() : onlineRoute(),
       // World Tour (preview, FUN-DESIGN 2.18): its own chunk like Arcade; same failed-load handling.
       tour: lazyScreen(() => import('./tour'), 'World Tour', (a, c) => { a.mountTour(c); }, (a) => { a.unmountTour(); }),
