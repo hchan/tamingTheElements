@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BONUS_STAGE_TICKS, bonusTotalTargets, type BonusStageState } from './bonus-stage-model';
 import { BONUS_KEY, grantReward, loadRewards } from './bonus-stage-store';
 import { bonusResultLines, bonusStageView, withBonusRewards } from './bonus-stage-view';
@@ -31,38 +31,6 @@ describe('bonus stage view', () => {
     expect(bonusResultLines(final as BonusStageState)[0]).toMatch(/^Gold: 1600 points/);
   });
 
-  it('holds the clock while the window is out of focus', () => {
-    const t = manual();
-    let final: BonusStageState | undefined;
-    const { view, stop } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
-    const status = (): string => view.querySelector('.bonusStatus')?.textContent ?? '';
-    const start = status();
-    window.dispatchEvent(new Event('blur'));
-    t.tick(BONUS_STAGE_TICKS * 2);
-    expect(final).toBeUndefined();
-    expect(status()).toBe(`${start}, paused`);
-    window.dispatchEvent(new Event('focus'));
-    expect(status()).toBe(start);
-    t.tick(BONUS_STAGE_TICKS);
-    expect(final?.ticksLeft).toBe(0);
-    stop();
-  });
-
-  it('holds the clock from the start when the window is not in focus', () => {
-    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const t = manual();
-    let final: BonusStageState | undefined;
-    const { view, stop } = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
-    t.tick(BONUS_STAGE_TICKS * 2);
-    expect(final).toBeUndefined();
-    expect(view.querySelector('.bonusStatus')?.textContent).toBe('Time 20 s, score 0, paused');
-    window.dispatchEvent(new Event('focus'));
-    t.tick(BONUS_STAGE_TICKS);
-    expect(final?.ticksLeft).toBe(0);
-    stop();
-    focus.mockRestore();
-  });
-
   it('holds the clock while the tab is hidden, and gives no burst afterwards', () => {
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
     const t = manual();
@@ -78,19 +46,6 @@ describe('bonus stage view', () => {
     hidden.mockRestore();
   });
 
-  it('takes its focus listeners off the window when it ends or stops', () => {
-    const removed = vi.spyOn(window, 'removeEventListener');
-    const names = (): unknown[] => removed.mock.calls.map((c) => c[0]).sort();
-    bonusStageView({ element: 'fire', schedule: manual().schedule, onDone: () => undefined }).stop();
-    expect(names()).toEqual(['blur', 'focus']);
-    removed.mockClear();
-    const t = manual();
-    bonusStageView({ element: 'fire', schedule: t.schedule, onDone: () => undefined });
-    t.tick(BONUS_STAGE_TICKS);
-    expect(names()).toEqual(['blur', 'focus']);
-    removed.mockRestore();
-  });
-
   it('ends on the timer with a partial score', () => {
     const t = manual();
     let final: BonusStageState | undefined;
@@ -101,6 +56,128 @@ describe('bonus stage view', () => {
     t.tick(1);
     expect(final?.ticksLeft).toBe(0);
     expect(final?.smashed).toBe(1);
+  });
+});
+
+describe('bonus stage pause', () => {
+  const stops: (() => void)[] = [];
+  afterEach(() => {
+    for (const stop of stops.splice(0)) stop();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  function play() {
+    const t = manual();
+    let final: BonusStageState | undefined;
+    const stage = bonusStageView({ element: 'fire', schedule: t.schedule, onDone: (s) => { final = s; } });
+    stops.push(stage.stop);
+    document.body.append(stage.view);
+    const target = (): HTMLButtonElement => stage.view.querySelector<HTMLButtonElement>('.bonusTarget:not([disabled])') as HTMLButtonElement;
+    target().focus();
+    return { ...stage, tick: t.tick, target, final: () => final, status: () => stage.view.querySelector('.bonusStatus')?.textContent };
+  }
+  const press = (init: KeyboardEventInit): void => {
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+  };
+  const escape = (): void => { press({ key: 'Escape' }); };
+  const shiftP = (repeat = false): void => { press({ key: 'P', code: 'KeyP', shiftKey: true, repeat }); };
+  const menus = (): number => document.querySelectorAll('#pauseOverlay').length;
+  const click = (id: string): void => { document.getElementById(id)?.click(); };
+
+  it('Escape opens the pause menu with the clock and targets held, and Escape resumes', () => {
+    const f = play();
+    f.tick(50);
+    const running = f.status();
+    const on = document.activeElement;
+    escape();
+    expect(menus()).toBe(1);
+    expect(document.activeElement?.id).toBe('pauseResume');
+    expect(document.getElementById('pauseExit')?.getAttribute('href')).toBe('#main');
+    f.tick(BONUS_STAGE_TICKS * 2);
+    f.target().click();
+    expect(f.status()).toBe(`${String(running)}, paused`);
+    escape();
+    expect(menus()).toBe(0);
+    expect(f.status()).toBe(running);
+    expect(document.activeElement).toBe(on);
+    f.tick(BONUS_STAGE_TICKS);
+    expect(f.final()?.ticksLeft).toBe(0);
+    expect(f.final()?.smashed).toBe(0);
+  });
+
+  it('Shift P pauses and resumes, once per press', () => {
+    const f = play();
+    shiftP();
+    shiftP(true);
+    expect(menus()).toBe(1);
+    shiftP();
+    expect(menus()).toBe(0);
+    expect(f.status()).toBe('Time 20 s, score 0');
+  });
+
+  it("the pad's pause button pauses and resumes on each press, and one held from the fight does nothing", () => {
+    let start = true;
+    const buttons = (): { pressed: boolean; value: number }[] => Array.from({ length: 16 }, (_, i) => ({ pressed: i === 9 && start, value: 0 }));
+    vi.stubGlobal('navigator', { getGamepads: () => [{ connected: true, index: 0, id: 'pad', axes: [0, 0, 0, 0], buttons: buttons() }] });
+    const f = play();
+    const tap = (): void => {
+      start = false;
+      f.tick(1);
+      start = true;
+      f.tick(5);
+    };
+    f.tick(5);
+    expect(menus()).toBe(0);
+    tap();
+    expect(menus()).toBe(1);
+    tap();
+    expect(menus()).toBe(0);
+  });
+
+  it('losing focus pauses it, and coming back waits for the player', () => {
+    const f = play();
+    window.dispatchEvent(new Event('blur'));
+    window.dispatchEvent(new Event('blur'));
+    f.tick(BONUS_STAGE_TICKS * 2);
+    window.dispatchEvent(new Event('focus'));
+    f.tick(BONUS_STAGE_TICKS * 2);
+    expect(f.final()).toBeUndefined();
+    expect(menus()).toBe(1);
+    click('pauseResume');
+    f.tick(BONUS_STAGE_TICKS);
+    expect(f.final()?.ticksLeft).toBe(0);
+  });
+
+  it('opens paused in a window without focus, and Resume works though focus never comes', () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    const f = play();
+    f.tick(BONUS_STAGE_TICKS * 2);
+    expect(f.final()).toBeUndefined();
+    expect(menus()).toBe(1);
+    expect(f.status()).toBe('Time 20 s, score 0, paused');
+    click('pauseResume');
+    f.tick(BONUS_STAGE_TICKS);
+    expect(f.final()?.ticksLeft).toBe(0);
+  });
+
+  it('takes its menu and listeners away when it stops or ends', () => {
+    const paused = play();
+    escape();
+    expect(menus()).toBe(1);
+    paused.stop();
+    expect(menus()).toBe(0);
+    window.dispatchEvent(new Event('blur'));
+    escape();
+    shiftP();
+    expect(menus()).toBe(0);
+    paused.view.remove();
+    const ended = play();
+    ended.tick(BONUS_STAGE_TICKS);
+    window.dispatchEvent(new Event('blur'));
+    escape();
+    expect(menus()).toBe(0);
   });
 });
 
