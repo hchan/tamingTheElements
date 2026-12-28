@@ -80,6 +80,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
     current: { ...pickCurrent(lastPick), ...kept?.values, ...(kept?.board === true ? { board: true } : {}) },
     ...(kept ? { mine: kept.mine } : {}),
+    ...(kept?.assist ? { assist: kept.assist } : {}),
     onKeep: (p) => { keepPick('versus', p); },
     onStart,
     boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
