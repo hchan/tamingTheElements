@@ -12,6 +12,8 @@ import { KeyboardAgent } from '../input/keyboard-agent';
 import { P2_BINDINGS, playerOneForLocalTwo } from '../input/local-two';
 import { getBindings, type Bindings } from '../platform/input/bindings';
 import { getPadDeadzone } from '../platform/input/pad-bindings';
+import { SEAT_DEVICE_EVENT, type SeatDevice } from '../platform/battle-window-events';
+import { cameByPad, notePlayerOneDevice, playerOnePad, playerTwoSeats } from '../platform/input/pad-join';
 import { padUsed } from '../platform/input/pad-used';
 import { counted } from '../platform/test-hook';
 import type { SwapFeedback } from './swap-feedback';
@@ -71,19 +73,37 @@ interface Seat {
   readonly names: SeatLabels;
 }
 
-function createSeat(n: number, { seats, held }: FightPads, arcade: boolean): Seat {
+/** Tells the controls hint when player `side` changes device. */
+function deviceTeller(side: number): (pad: boolean) => void {
+  let told: boolean | undefined;
+  return (pad) => {
+    if (told === pad || typeof window.dispatchEvent !== 'function') return;
+    told = pad;
+    window.dispatchEvent(new CustomEvent<SeatDevice>(SEAT_DEVICE_EVENT, { detail: { side, pad } }));
+  };
+}
+
+function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, local2: boolean): Seat {
   const pin = createPinnedPad(n, seats);
-  // Before their first press: a player who worked the menus with a pad, and still holds one, reads pad names.
-  const names: SeatLabels = createSeatLabels(arcade, () => padUsed() && pad() !== null);
+  // Before their first press: a player who worked the menus with a pad (or joined with one), and still holds one, reads pad names.
+  const names: SeatLabels = createSeatLabels(arcade, () => (local2 ? cameByPad(n) : padUsed()) && pad() !== null);
+  const tell = deviceTeller(n);
+  const used = (device: 'pad' | 'keys'): void => {
+    if (device === 'pad') names.usedPad();
+    else names.usedKey();
+    if (n === 0) notePlayerOneDevice(device);
+    tell(device === 'pad');
+  };
   function pad(): PadSnapshot | null {
-    const p = pin(padsOrNull());
+    const own = pin(padsOrNull());
+    const p = n === 0 ? playerOnePad(own) : own;
     if (p && inUse(p)) {
-      names.usedPad();
+      used('pad');
       if (p.index !== undefined) held.add(p.index);
     }
     return p;
   }
-  return { pad, names };
+  return { pad, names: { ...names, usedKey: () => { used('keys'); } } };
 }
 
 /** A player's pad coming unplugged pauses the fight (an online match ignores the toggle). */
@@ -200,10 +220,14 @@ function createActionBar2(ctx: ArenaInputContext, seat: Seat): ActionBarView {
 /** Live (not replay) play: Player 1's keyboard and pad, Player 2 in local two-player, the action bars, pause dialog and announcer. */
 export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const { launch, world, cleanups } = ctx;
-  const pads: FightPads = { seats: new Map(), held: new Set<number>() };
+  const local2 = launch.local2 === true;
+  // A friend who joined by gamepad keeps that pad, whichever order the pads are in.
+  const seats = playerTwoSeats();
+  if (!local2) seats.clear();
+  const pads: FightPads = { seats, held: new Set<number>() };
   const pauseDialog = createPause(ctx);
-  const one = createSeat(0, pads, ctx.arcade);
-  const two = createSeat(1, pads, ctx.arcade);
+  const one = createSeat(0, pads, ctx.arcade, local2);
+  const two = createSeat(1, pads, ctx.arcade, local2);
   const keyboard = createPlayerOne(ctx, one, pauseDialog);
   const tester = launch.tester;
   if (tester) {

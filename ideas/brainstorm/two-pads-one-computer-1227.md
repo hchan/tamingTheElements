@@ -24,13 +24,12 @@ Close three gaps: the two-player controls hint lists keyboard keys to a player o
 - `src/game/platform/input/pad-join.ts`
 - `src/game/platform/battle-window-events.ts`
 - `src/game/scenes/arena-input.ts`
-- `src/game/scenes/arena-input-seat-labels.test.ts`
 - `src/ui/screens/pick-input.ts`
-- `src/ui/screens/pick-input.dom.test.ts`
 
 ## Progress
 
 - 2026-12-27: filed.
+- 2026-12-27: controls hint follows each player's device; a friend can join with Start on a free pad, picks and keeps that pad.
 
 ## Outcome
 

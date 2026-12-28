@@ -29,6 +29,15 @@ export function padFirstRunLines(snagSlot: number | undefined, partner: boolean,
   ];
 }
 
+/** One player's line of a two-player fight's controls hint (input/local-two's controlsHint, for a pad); `team` is the heroes a side. */
+export function padControlsHint(who: string, team: number): string {
+  const rows: (readonly [string, string])[] = [['primary', 'attack'], ['secondary', 'attack 2'], ['swap2', 'dash'], ['swap3', 'guard'], ['swap4', 'super']];
+  if (team >= 2) rows.push(['swap1', 'tag']);
+  const words = rows.map(([id, word]) => `${button(id)} ${word}`);
+  if (team >= 3) words.push(`${button('swap1')} + right stick tag 2`);
+  return `${who}: left stick move, ${words.join(', ')}`;
+}
+
 /** The one line for a short window (first-run-hint's firstRunShortLine for a pad). */
 export function padFirstRunShortLine(snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): string {
   const [a, b] = attackWords(snagSlot, names);
