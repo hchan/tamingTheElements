@@ -42,6 +42,8 @@ interface TteDb extends DBSchema {
 }
 
 type Db = IDBPDatabase<TteDb>;
+/** The stores one save writes. */
+type SaveStores = ['saves', 'backups', 'meta'];
 
 /** Upgrade steps, one case per old version; fall through so a fresh DB runs every step. */
 function upgrade(db: Db, oldVersion: number): void {
@@ -135,7 +137,7 @@ function warnOnOtherTabSave(channel: ChannelLike | null | undefined, self: strin
 }
 
 /** Deletes all but the newest MAX_BACKUPS records from the `backups` store of an open transaction. */
-async function trimBackups(backups: IDBPObjectStore<TteDb, ['saves', 'backups'], 'backups', 'readwrite'>): Promise<void> {
+async function trimBackups(backups: IDBPObjectStore<TteDb, SaveStores, 'backups', 'readwrite'>): Promise<void> {
   let cursor = await backups.openKeyCursor();
   const keys: number[] = [];
   while (cursor) {
@@ -248,7 +250,10 @@ export function createIdbSaveStore(
   const persist = async (state: SaveV2): Promise<SaveV2> => {
     const stamped = { ...state, savedAt: now() };
     const d = await db();
-    const tx = d.transaction(['saves', 'backups'], 'readwrite');
+    const tx = d.transaction(['saves', 'backups', 'meta'], 'readwrite');
+    // A record nothing can read (Start a new save, or an import) is set aside: it is never the only copy that is lost.
+    const old = await tx.objectStore('saves').get(SLOT);
+    if (old !== undefined && !(isRecord(old) && migrate(old).ok)) await tx.objectStore('meta').put(old, DAMAGED_SLOT);
     const backups = tx.objectStore('backups');
     await backups.add(stamped);
     await trimBackups(backups);

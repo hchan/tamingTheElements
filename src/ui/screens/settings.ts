@@ -30,13 +30,14 @@ import {
   cheatsButton,
   recordControls,
   section,
+  startOverControls,
   transferControls,
 } from './settings-sections';
 import { hasTouchScreen, readTouchForm, touchGroup } from './settings-touch';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { describeError } from '../../game/platform/storage/export-import';
 import { tester } from '../../game/platform/tester/session';
-import type { SaveStore } from '../../game/platform/storage/save-store';
+import { isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
 import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { loadSave as readSave } from './main-menu';
@@ -300,22 +301,19 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       const heading = el('h1', 'heading', 'Settings');
       screenBackdrop(heading, 'settings');
       page.append(heading, el('p', undefined, 'Loading...'));
-      const showLoadError = (detail: string): void => {
+      const showLoadError = (detail: string, damaged = false): void => {
         const msg = el('div', 'settingsStatus', `Could not load your save. ${detail}`);
         msg.setAttribute('role', 'alert');
         const back = el('a', 'menuLink', 'Back');
         back.href = '#main';
         keepHeadingOnly(page, heading);
-        // Import is the way out of an unreadable save; the form and Save stay hidden so nothing overwrites it.
-        const recover = transferControls(
-          store,
-          (imported) => {
-            if (alive) renderForm(page, heading, imported, 'Save imported.');
-          },
-          '',
-          false,
-        );
-        page.append(msg, recover, back);
+        // Import, or a new save when this one is damaged, is the way out; the form and Save stay hidden so nothing else overwrites it.
+        const replaced = (note: string) => (next: SaveV2): void => {
+          if (alive) renderForm(page, heading, next, note);
+        };
+        page.append(msg, transferControls(store, replaced('Save imported.'), '', false));
+        if (damaged) page.append(startOverControls(store, replaced('New save started.')));
+        page.append(back);
       };
       void store.load().then((r) => {
         if (!alive) return;
@@ -323,7 +321,9 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
           renderForm(page, heading, r.value);
           return;
         }
-        showLoadError(describeError(r.error));
+        // The validator's own words mean nothing to a player.
+        const damaged = isDamaged(r.error);
+        showLoadError(damaged ? 'It is damaged.' : describeError(r.error), damaged);
       }).catch(() => {
         if (alive) showLoadError('');
       });

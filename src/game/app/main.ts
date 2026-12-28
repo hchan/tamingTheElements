@@ -15,7 +15,9 @@ import { createReplayStore } from '../platform/storage/replay-store';
 import { setBindings } from '../platform/input/bindings';
 import { decideKeysMovedNote } from '../platform/input/keys-moved-note';
 import { createSaveStore } from '../platform/storage/create-save-store';
+import { notify } from '../platform/storage/notices';
 import { finishPendingBindings, withKeyRecord } from '../platform/storage/pending-bindings';
+import { isDamaged } from '../platform/storage/save-store';
 import { createTesterStore, tester } from '../platform/tester/session';
 import { installTesterUi } from '@ui/tester/install';
 import { installTestHook } from '../platform/test-hook';
@@ -33,6 +35,9 @@ const flags = getUiFlags(window.location.search);
 if (flags.cheats) tester.enable();
 const realStore = createSaveStore(() => Date.now());
 const store = createTesterStore(realStore, tester, () => Date.now());
+
+/** Said once at start-up: the menu looks as usual, but nothing is kept until the save is replaced. */
+const SAVE_UNREADABLE = 'Your save could not be read. Open Settings to import a save or start a new one; until then your progress is not kept.';
 
 async function enterPlay(app: HTMLElement): Promise<void> {
   if (!detectWebgl(flags.forceNoWebgl)) {
@@ -61,12 +66,17 @@ async function enterPlay(app: HTMLElement): Promise<void> {
 /**
  * The first screen is set up from the localStorage mirror, which stays behind when localStorage is full. The store holds
  * the truth: apply its settings and keys when it is newer. `keepKeys` keeps a key change still being written.
+ * A save the store cannot read is said here.
  */
 function catchUpWithStore(applied: SaveV2, keepKeys: boolean): void {
   void store
     .load()
     .then((r) => {
-      if (!r.ok || !(r.value.savedAt > applied.savedAt)) return;
+      if (!r.ok) {
+        if (isDamaged(r.error)) notify(SAVE_UNREADABLE);
+        return;
+      }
+      if (!(r.value.savedAt > applied.savedAt)) return;
       const save = keepKeys ? withKeyRecord(r.value, applied.keyBindings) : r.value;
       applyA11y(save);
       applyUiScale(save.displaySettings);

@@ -7,6 +7,9 @@ export const DAMAGED_KEY = 'Taming the Elements.damaged.bak';
 
 export type StoreError = SaveError | { kind: 'corrupt'; message: string } | { kind: 'storage'; message: string };
 
+/** The stored save itself cannot be read. A newer version's save or blocked storage is not damage: replacing it loses a good save. */
+export const isDamaged = (error: StoreError): boolean => error.kind === 'corrupt' || error.kind === 'invalid';
+
 export type Result<T> = { ok: true; value: T } | { ok: false; error: StoreError };
 
 /** The subset of the DOM `Storage` the store needs; `localStorage` satisfies it. */

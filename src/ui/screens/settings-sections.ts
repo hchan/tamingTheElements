@@ -1,9 +1,9 @@
-import type { SaveV2 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { parseBindings, setBindings } from '../../game/platform/input/bindings';
-import { prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
 import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
@@ -103,6 +103,37 @@ export function transferControls(
   if (withExport) box.append(exportBtn);
   box.append(importBtn, fileInput, status);
   if (withExport) box.append(el('p', 'settingsNote', LOCAL_ONLY_NOTE));
+  return box;
+}
+
+/** For a save that cannot be read and no export file to hand: replaces it with an empty one, after asking. */
+export function startOverControls(store: SaveStore, onStarted: (save: SaveV2) => void): HTMLElement {
+  const box = el('div', 'settingsTransfer');
+  const status = statusEl('div', 'settingsStatus');
+  const failed = (detail: string): void => {
+    status.textContent = `Could not start a new save. ${detail}`;
+  };
+  const start = async (): Promise<void> => {
+    const yes = await askConfirm('Start a new save?', 'The damaged save is replaced with an empty one. Its progress does not come back.', 'Start new save');
+    if (!yes) return;
+    const written = await store.save(newEmptyState());
+    if (!written.ok) {
+      failed(describeError(written.error));
+      return;
+    }
+    applyUiScale(written.value.displaySettings);
+    applyA11y(written.value);
+    setBindings(parseBindings(written.value.keyBindings));
+    onStarted(written.value);
+  };
+  const button = el('button', 'menuButton', 'Start a new save');
+  button.type = 'button';
+  button.addEventListener('click', () => {
+    void start().catch(() => {
+      failed('');
+    });
+  });
+  box.append(button, status);
   return box;
 }
 

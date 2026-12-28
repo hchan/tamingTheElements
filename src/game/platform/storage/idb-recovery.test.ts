@@ -61,6 +61,25 @@ describe('backup recovery', () => {
     },
   );
 
+  it.each([['text', 'garbage'], ['a record that is not a save', { schemaVersion: 2, chapter: 'x' }]])(
+    'sets an unreadable record (%s) aside before a new save replaces it',
+    async (_name, record) => {
+      const s = createIdbSaveStore(createMemoryStorage(), () => 5, { channel: null });
+      const aside = async (): Promise<unknown> => {
+        const d = await openDB(DB_NAME);
+        const v: unknown = await d.get('meta', 'damaged');
+        d.close();
+        return v;
+      };
+      await s.save(newEmptyState());
+      await s.save(newEmptyState());
+      expect(await aside()).toBeUndefined();
+      await damage(record);
+      await s.save(newEmptyState());
+      expect(await aside()).toEqual(record);
+    },
+  );
+
   it('reports a stored save that is not an object as corrupt when there is no backup', async () => {
     const s = createIdbSaveStore(createMemoryStorage(), () => 5, { channel: null });
     await s.load();
