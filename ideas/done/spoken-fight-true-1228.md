@@ -29,6 +29,14 @@ and banner still follow the predicted event.
 - `src/game/hud/tag-fx.test.ts`
 - `src/game/scenes/arena-duck-pause.dom.test.ts`
 - `src/game/scenes/arena-second-pad.dom.test.ts`
+- `src/game/net/play-once.ts`
+- `src/game/net/play-once.test.ts`
+- `src/game/hud/round-result-view.ts`
+- `src/game/hud/round-view.ts`
+- `tests/repo/presentation-coverage.test.ts`
+- `src/game/hud/result-count.ts`
+- `ideas/done/online-rollback-truth-1228.md`
+- `ideas/done/online-says-what-happened-1228.md`
 
 ## Outcome
 
