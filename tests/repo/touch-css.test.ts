@@ -16,14 +16,16 @@ describe('touch button overlay CSS', () => {
 });
 
 describe('first-run card vs the action bar', () => {
-  it('sits above the action bar (80/720 of the canvas) in the 720p block', () => {
+  it('sits above the action bar (80/720 of the picture) in the 720p block', () => {
+    // The base rule places the card from the picture; the 720p block must not override it (tall windows covered the bar).
     const start = css.indexOf('@media (min-height: 501px) and (max-height: 800px) {');
-    const block = css.slice(start, css.indexOf('@media (max-height: 500px)', start));
-    const m = /\.firstRunHint:not\(\.firstRunWait\) \{[^}]*bottom: calc\(([\d.]+)% \+ (\d+)px\)/.exec(block);
+    expect(css.slice(start, css.indexOf('@media (max-height: 500px)', start))).not.toMatch(/\sbottom:/);
+    const base = css.slice(css.indexOf('\n.firstRunHint {'), css.indexOf('}', css.indexOf('\n.firstRunHint {')));
+    const m = /bottom: calc\(var\(--picture-foot\) \+ var\(--picture-h\) \* ([\d.]+) \+ (\d+)px\);/.exec(base);
     expect(m).not.toBeNull();
-    // The gap is what matters, not how it is split between % and px: at least 8px above the bar at every height the block covers.
+    // At least 8px above the bar at every height the block covers.
     for (const height of [501, 720, 800]) {
-      const cardBottom = (Number(m?.[1]) / 100) * height + Number(m?.[2]);
+      const cardBottom = Number(m?.[1]) * height + Number(m?.[2]);
       expect(cardBottom - (80 / 720) * height, `gap above the bar at ${String(height)}px`).toBeGreaterThanOrEqual(8);
     }
   });

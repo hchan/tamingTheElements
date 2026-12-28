@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { LOGICAL_HEIGHT } from '../boot/viewport';
+import { canvasFraction } from '@ui/display-scale';
+import { DISPLAY_SCALE } from '@core/menu-index';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { BAR_Y } from '../hud/action-bar-layout';
 import { HEADER_H, readoutTop } from '../hud/bar-groups';
 import { hudBarRects } from '../hud/hud-bar-rects';
@@ -22,10 +24,9 @@ describe('local Versus key hint: text, floor and band', () => {
     expect(s.background).toMatch(/^rgba\(10, 10, 14, \.9\d?\)$/);
   });
 
-  it('sits between the top HUD bars and the action bar: its two 14 px lines end 40% above the bottom, over no bar', () => {
-    const s = keysHint().style;
-    expect(s.bottom).toBe('40%');
-    const bottom = LOGICAL_HEIGHT * (1 - 0.4);
+  it('sits between the top HUD bars and the action bar: its two 14 px lines end 40% up the picture, over no bar', () => {
+    const bottom = LOGICAL_HEIGHT - keysBottom(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    expect(keysBottom(LOGICAL_WIDTH, LOGICAL_HEIGHT)).toBeCloseTo(0.4 * LOGICAL_HEIGHT);
     const top = bottom - (2 * 14 * 1.25 + 2 * 3); // two lines at line-height 1.25 plus the 3 px padding above and below
     expect(bottom).toBeLessThan(BAR_Y);
     const bars = hudBarRects(true).flatMap((side) => [side.life, side.super]);
@@ -45,27 +46,90 @@ async function cardCss(): Promise<string> {
   const names = [...(await read('src/ui/styles/main.css')).matchAll(/@import '\.\/([^']+)';/g)].map((m) => m[1] ?? '');
   return (await Promise.all(names.map((n) => read(`src/ui/styles/${n}`)))).join('\n');
 }
-/** The `bottom: calc(N% + Mpx)` of a rule, in logical px above the foot of the 720 high arena. */
-const lift = (css: string, rule: RegExp): number => {
-  const m = rule.exec(css);
-  return (Number(m?.[1] ?? 0) / 100) * LOGICAL_HEIGHT + Number(m?.[2] ?? 0);
-};
+/** Evaluates the CSS lengths these rules use (px, %, cqw, cqh, var, calc, min) inside a #game box of `w` x `h` (a `bottom` percentage is of its height). */
+function cssPx(expr: string, w: number, h: number, vars: Readonly<Record<string, string>> = {}): number {
+  const src = expr.replace(/var\((--[\w-]+)\)/g, (_, name: string) => `(${String(cssPx(vars[name] ?? '', w, h, vars))}px)`);
+  const tokens = src.match(/calc\(|min\(|\d*\.?\d+(?:px|cqw|cqh|%)?|[-+*/(),]/g) ?? [];
+  expect(tokens.join(''), expr).toBe(src.replace(/\s+/g, '')); // nothing the evaluator would skip
+  let i = 0;
+  const unit: Record<string, number> = { px: 1, '%': h / 100, cqw: w / 100, cqh: h / 100 };
+  const atom = (): number => {
+    const t = tokens[i++] ?? '';
+    if (t === 'min(') {
+      const args = [sum()];
+      while (tokens[i] === ',') { i++; args.push(sum()); }
+      i++;
+      return Math.min(...args);
+    }
+    if (t === '(' || t === 'calc(') { const v = sum(); i++; return v; }
+    return parseFloat(t) * (unit[t.replace(/^[\d.]+/, '')] ?? 1);
+  };
+  const product = (): number => {
+    let v = atom();
+    while (tokens[i] === '*' || tokens[i] === '/') v = tokens[i++] === '*' ? v * atom() : v / atom();
+    return v;
+  };
+  function sum(): number {
+    let v = product();
+    while (tokens[i] === '+' || tokens[i] === '-') v = tokens[i++] === '+' ? v + product() : v - product();
+    return v;
+  }
+  return sum();
+}
+
+/** The key list's lift above the foot of a #game box. */
+function keysBottom(w: number, h: number): number {
+  const expr = /(?:^|;)\s*bottom:\s*([^;]+)/.exec(keysHint().getAttribute('style') ?? '')?.[1] ?? '';
+  return cssPx(expr, w, h);
+}
+
+/** The `bottom` the first rule with exactly this selector gives, and the custom properties the card's base rule sets for it. */
+async function cardBottom(selector: string): Promise<(w: number, h: number) => number> {
+  const css = (await cardCss()).replace(/\/\*[\s\S]*?\*\//g, '');
+  const body = (sel: string): string => css.slice(css.indexOf(`\n${sel} {`)).split('}')[0] ?? '';
+  const vars = Object.fromEntries([...body('.firstRunHint').matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', m[2] ?? '']));
+  const expr = /\sbottom:\s*([^;]+);/.exec(body(selector))?.[1] ?? '';
+  return (w, h) => cssPx(expr, w, h, vars);
+}
+
+/** 1280x720 and 1920x1080 (16:9), 900x700 and 800x1000 (taller, bands above and below), 2200x800 (wider). */
+const WINDOWS = [[1280, 720], [1920, 1080], [900, 700], [800, 1000], [2200, 800]] as const;
+/** #game is the window times the Display Size fraction; Phaser fits a 16:9 picture (wider boxes only widen it) in its middle. */
+const boxes = Object.values(DISPLAY_SCALE).flatMap((scale) =>
+  WINDOWS.map(([vw, vh]) => {
+    const w = vw * canvasFraction(scale);
+    const h = vh * canvasFraction(scale);
+    const picture = Math.min(h, (w * LOGICAL_HEIGHT) / LOGICAL_WIDTH);
+    return { name: `${String(vw)}x${String(vh)} at ${String(scale)}`, w, h, picture, foot: (h - picture) / 2 };
+  }),
+);
 
 describe('first-fight card stays off the action bars', () => {
   // The titles above the boxes (HERO, COMMON, TEAM) are HEADER_H tall on top of the bar.
   const titles = LOGICAL_HEIGHT - (BAR_Y + 1 - HEADER_H);
 
-  it('clears the group titles in a tall window and in the 720p strip', async () => {
-    const css = await cardCss();
-    expect(lift(css, /\n\.firstRunHint \{[^}]*?bottom: calc\(([\d.]+)% \+ (\d+)px\)/)).toBeGreaterThanOrEqual(titles);
-    expect(lift(css, /max-height: 800px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*?bottom: calc\(([\d.]+)% \+ (\d+)px\)/)).toBeGreaterThanOrEqual(titles);
+  it('sits just above the group titles of the picture in every window shape and Display Size', async () => {
+    const bottom = await cardBottom('.firstRunHint');
+    for (const b of boxes) {
+      const gap = bottom(b.w, b.h) - b.foot - (titles / LOGICAL_HEIGHT) * b.picture;
+      expect(gap, b.name).toBeGreaterThanOrEqual(0);
+      expect(gap, b.name).toBeLessThanOrEqual(8);
+    }
+    expect(bottom(LOGICAL_WIDTH, LOGICAL_HEIGHT)).toBeCloseTo(0.132 * LOGICAL_HEIGHT + 4); // 1280x720 as before
   });
 
   it('sits above Player 2 bar in a two-player fight, and under the key list', async () => {
-    const card = lift(await cardCss(), /\n\.firstRunHint\.firstRunTwo:not\(\.firstRunWait\) \{[^}]*?bottom: calc\(([\d.]+)% \+ (\d+)px\)/);
-    expect(card).toBeGreaterThanOrEqual(LOGICAL_HEIGHT - readoutTop(1));
-    // The tallest card (block layout at 1920x1080, about 170 px there) is about 16 percent of the arena.
-    const keysBottom = (parseFloat(keysHint().style.bottom) / 100) * LOGICAL_HEIGHT;
-    expect(keysBottom).toBeGreaterThanOrEqual(card + 0.16 * LOGICAL_HEIGHT);
+    const bottom = await cardBottom('.firstRunHint.firstRunTwo:not(.firstRunWait)');
+    for (const b of boxes) {
+      const card = bottom(b.w, b.h) - b.foot;
+      expect(card, b.name).toBeGreaterThanOrEqual(((LOGICAL_HEIGHT - readoutTop(1)) / LOGICAL_HEIGHT) * b.picture);
+      // The tallest card (block layout at 1920x1080, about 170 px there) is about 16 percent of the arena.
+      expect(keysBottom(b.w, b.h) - b.foot, b.name).toBeGreaterThanOrEqual(card + 0.16 * b.picture - 8);
+    }
+  });
+
+  it('is the compact card in a small picture on a desktop window', async () => {
+    const css = await cardCss();
+    expect(css).toMatch(/@media \(min-height: 501px\) \{\s*@container game \(max-width: 700px\) \{\s*\.firstRunHint:not\(\.firstRunWait\) \{[^}]*font-size: 14px;/);
   });
 });
