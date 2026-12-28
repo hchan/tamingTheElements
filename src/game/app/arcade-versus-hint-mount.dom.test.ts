@@ -43,7 +43,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
-      expect(p.style.bottom).toBe('40%');
+      expect(p.style.bottom).toMatch(/\* 0\.4\)$/); // 40% up the picture
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that

@@ -51,8 +51,13 @@
   /* A wide, low strip centred just above the action bar: the top holds the HUD and the fighters start left and right, so none is covered. Fades on its own or at the first input. */
   position: absolute;
   top: auto;
-  /* Above the action bar's group titles (80px bar plus 16px titles of 720: 13.2%). */
-  bottom: calc(13.2% + 4px);
+  /* The action bar belongs to the 16:9 picture Phaser fits into #game (a size container), not to the window: a box taller than 16:9
+     has a band above and below. --picture-h is the picture's height, --picture-foot the band under it. */
+  --picture-h: min(100cqh, 56.25cqw);
+  --picture-foot: calc((100cqh - var(--picture-h)) / 2);
+  /* Above the action bar's group titles (80px bar plus 16px titles of 720: 13.2% of the picture). In a small picture the boxes grow to
+     stay 48px and may wrap to a second row: the bar then says how high it reaches (--bar-lift, src/game/hud/touch-overlay.ts). */
+  bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.132, var(--bar-lift, 0px)) + 4px);
   right: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -110,8 +115,6 @@
     grid-template-columns: 1fr auto;
     column-gap: 0.8em;
     align-items: center;
-    /* Above the action bar and its group titles (qa-r65; 13.2% of the canvas). */
-    bottom: calc(13.2% + 4px);
     max-width: min(90em, 92%);
     font-size: 16px;
     padding: 0.3em 0.7em;
@@ -131,7 +134,7 @@
 @media (max-height: 500px) {
   .firstRunHint {
     top: auto;
-    bottom: 16%;
+    bottom: calc(var(--picture-foot) + var(--picture-h) * 0.16);
     font-size: 14px;
     line-height: 1.25;
     padding: 0.3em 0.7em;
@@ -159,9 +162,66 @@
     margin: 0;
   }
 }
-/* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up), so the card goes above both. */
+/* Two players: Player 2's bar sits on top of Player 1's (its top is about 21.5% up the picture), so the card goes above both. */
 .firstRunHint.firstRunTwo:not(.firstRunWait) {
-  bottom: calc(21.5% + 8px);
+  bottom: calc(var(--picture-foot) + max(var(--picture-h) * 0.215, var(--mirror-lift, 0px)) + 8px);
+}
+/* Two players in a tall window over a small picture: the full card reaches the key list 40% up (arcade-keys-hint.ts), so while the
+   card shows the list stands under the top HUD instead. */
+@media (min-height: 801px) {
+  @container game (max-width: 1720px) or (max-height: 968px) {
+    #arcadeKeysHint:has(~ .firstRunTwo:not(.firstRunWait)) {
+      top: calc((100cqh - min(100cqh, 56.25cqw)) / 2 + min(100cqh, 56.25cqw) * 0.12) !important;
+      bottom: auto !important;
+    }
+  }
+}
+/* A small picture (a narrow window, or a small Display Size in one): the full card is taller than the room between the top HUD and the
+   action bar, so Got it shares the heading's row, the footer goes and the text is 14px. */
+@media (min-height: 501px) {
+  @container game (max-width: 700px) {
+    .firstRunHint:not(.firstRunWait) {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      column-gap: 0.8em;
+      align-items: center;
+      max-width: 96%;
+      padding: 0.3em 0.6em;
+      font-size: 14px;
+      line-height: 1.25;
+    }
+    .firstRunHint h2 {
+      grid-column: 1;
+      grid-row: 1;
+      margin: 0;
+    }
+    .firstRunHint p {
+      grid-column: 1 / -1;
+      margin: 0.1em 0;
+    }
+    .firstRunHint .firstRunDone {
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+    }
+    .firstRunHint .firstRunMore {
+      display: none;
+    }
+  }
+  /* The smallest pictures (500x281: an 800px window at Smallest): tighter still, or the two-player lines reach into the top HUD. */
+  @container game (max-width: 520px) {
+    .firstRunHint:not(.firstRunWait) {
+      padding-block: 0.15em;
+      line-height: 1.2;
+    }
+    .firstRunHint p {
+      margin: 0;
+    }
+    .firstRunHint .firstRunDone {
+      min-height: 24px;
+      padding-block: 0.1em;
+    }
+  }
 }
 
 /* Replay viewer input display: the last commands of both fighters, in the bottom corners, above the control bar (the top is the HUD). */
