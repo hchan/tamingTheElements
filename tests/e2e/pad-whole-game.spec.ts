@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
 import { framesN, waitFor, waitForArena } from './support/wait';
 
@@ -188,7 +188,7 @@ test('TEMP: a gamepad-only session from menu to result', async ({ page }) => {
     await hold(LT, true);
     await waitTicks(10);
     const d = await ev<{ shields: number } | undefined>(`window.__TTE__.arena.defence()`);
-    log(`guard: shields=${String(d?.shields)}`);
+    log(`guard: shields=${String(d?.shields ?? 'none')}`);
     if (!((d?.shields ?? 0) > 0)) bad('LT did not raise a guard shield');
     await shot('fight-guard');
     await hold(LT, false);
