@@ -62,9 +62,11 @@ describe('trim-log.sh on mq-runner.log', () => {
 });
 
 describe('waitForResult across a trim', () => {
+  // The first read is the log at the call, every later one the log after the runner trimmed it.
   const wait = (before: string, after: string): ReturnType<typeof waitForResult> => {
     let t = 0;
-    return waitForResult('b', 3000, { readLog: () => after, now: () => t, sleep: (ms) => { t += ms; } }, 1000, before);
+    let reads = 0;
+    return waitForResult('b', 3000, { readLog: () => (reads++ === 0 ? before : after), now: () => t, sleep: (ms) => { t += ms; } }, 1000);
   };
   const lines = (tag: string, n: number): string => Array.from({ length: n }, (_, i) => `${tag} line ${String(i)}\n`).join('');
   const before = `${lines('older', 500)}${lines('old', 500)}mq: b rc=1 \n`;
