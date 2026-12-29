@@ -14,7 +14,7 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
 import type { ArcadeResult } from './arcade-setup';
 import { createPadLeave } from './online-pad-leave';
-import { A, DOWN, MENU, RIGHT, START, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
+import { A, DOWN, MENU, RIGHT, START, X, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
 
 const menus = (html: string): ReturnType<typeof menuKeys> => {
   document.body.insertAdjacentHTML('beforeend', html);
@@ -145,6 +145,7 @@ describe('a one-player fight with no friend to join', () => {
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
     rig.pads = [fakePad(0), rig.pads[1] ?? null];
+    f.keyboard.pollPad();
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 
@@ -372,5 +373,37 @@ describe('a join offer and a second pad bumped in the menus', () => {
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+  });
+});
+
+describe('a button already down when a pad is first read', () => {
+  it('a stuck Start on the second pad does not pause when Player 1 takes that pad up', () => {
+    hold(1, START, true);
+    const f = fight();
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    expect(f.toggles()).toBe(0);
+    hold(1, START, false);
+    f.keyboard.pollPad();
+    tapInFight(f, 1, START);
+    expect(f.toggles()).toBe(1);
+  });
+
+  it('a button held on the second pad does nothing for Player 1 until let go', () => {
+    hold(1, X, true);
+    const f = fight();
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    hold(1, X, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 1, X).one).not.toBe(0);
+  });
+
+  it('the same for the pad the fight starts on', () => {
+    hold(0, A, true);
+    const f = fight();
+    expect(sees(f.keyboard)).toBe(0);
+    hold(0, A, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 0, A).one).toBe(Cmd.primary);
   });
 });

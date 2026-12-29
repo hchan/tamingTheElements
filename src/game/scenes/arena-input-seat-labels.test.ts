@@ -61,6 +61,7 @@ const key = (code: string): void => {
 const press = (agent: KeyboardAgent | undefined, n: number, button: number): void => {
   const b = pads[n]?.buttons[button];
   if (!b) throw new Error('no such button');
+  agent?.pollPad(); // at rest first: what is down at a pad's first reading counts as nothing
   b.pressed = true;
   agent?.pollPad();
   b.pressed = false;

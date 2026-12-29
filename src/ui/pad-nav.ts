@@ -10,7 +10,7 @@ import { createPressWatch, takeHand } from '../game/platform/input/pad-hand';
 import { mayTakeOver } from '../game/platform/input/pad-join';
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
-import { noteDevice, notePadUsed } from '../game/platform/input/pad-used';
+import { followPads, forgetLostPads, noteDevice, notePadUsed } from '../game/platform/input/pad-used';
 import { firstWords } from './dom';
 import { tabStops } from './tab-wrap';
 
@@ -248,6 +248,7 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
     if (!pads) return false;
     const fresh = pressedPads(pads);
     for (const p of fresh) if (p.button && !seatsFixed(doc) && mayTakeOver(p.pad)) takeHand(p.pad);
+    followPads(pads, fresh);
     const pad = menuPad(pads);
     if (!pad) {
       held = undefined;
@@ -326,6 +327,8 @@ function noteKey(e: KeyboardEvent): void {
 export function installPadNav(doc: Document = document): () => void {
   if (typeof navigator.getGamepads !== 'function' || typeof requestAnimationFrame !== 'function') return () => undefined;
   const poll = createPadNav(doc);
+  // A key or a click on a page that is no fight: the player has gone on without any pad that is gone.
+  const wentOn = (): void => { if (!seatsFixed(doc)) forgetLostPads(); };
   let raf = 0;
   const tick = (now: number): void => {
     raf = requestAnimationFrame(tick);
@@ -333,8 +336,10 @@ export function installPadNav(doc: Document = document): () => void {
   };
   raf = requestAnimationFrame(tick);
   doc.addEventListener('keydown', noteKey, true);
+  for (const type of ['keydown', 'pointerdown']) doc.addEventListener(type, wentOn, true);
   return () => {
     cancelAnimationFrame(raf);
     doc.removeEventListener('keydown', noteKey, true);
+    for (const type of ['keydown', 'pointerdown']) doc.removeEventListener(type, wentOn, true);
   };
 }

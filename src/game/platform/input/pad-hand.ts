@@ -72,6 +72,34 @@ export function createPadMemory<T>(
   };
 }
 
+/** A copy of `pad` with the buttons `hide` names shown up. */
+export function withButtonsUp(pad: PadSnapshot, hide: (button: number) => boolean): PadSnapshot {
+  // Built field by field: a real Gamepad keeps these on its prototype, where a spread would drop them.
+  return {
+    ...(pad.connected === undefined ? {} : { connected: pad.connected }),
+    ...(pad.index === undefined ? {} : { index: pad.index }),
+    ...(pad.id === undefined ? {} : { id: pad.id }),
+    axes: pad.axes,
+    buttons: Array.from(pad.buttons, (b, i) => (hide(i) ? { pressed: false, value: 0 } : b)),
+  };
+}
+
+/**
+ * A pad's reading without the buttons that were down when it was first read (a stuck Start, one held since the last screen):
+ * such a button counts as nothing until it has been let go. Call on every reading of the pads.
+ */
+export function createPadSettle(): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => PadSnapshot | null {
+  const read = createPadMemory<ReadonlySet<number>>((p, was) => {
+    const down = inputs(p);
+    // Negative numbers are stick directions, which are left as they are.
+    return new Set([...(was ?? down)].filter((i) => i >= 0 && down.has(i)));
+  });
+  return (pads, pad) => {
+    const stuck = read(pads, pad);
+    return pad === null || !stuck?.size ? pad : withButtonsUp(pad, (i) => stuck.has(i));
+  };
+}
+
 /** The `buttons` let go on `pad` since its last reading. Each must first be seen up on it, so one already held does not count. */
 export function createPadRelease(
   buttons: readonly number[],

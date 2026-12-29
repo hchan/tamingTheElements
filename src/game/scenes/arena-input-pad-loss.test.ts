@@ -9,6 +9,8 @@ const asks: (() => boolean)[] = [];
 /** Buttons held and stick positions per pad index; a pad with neither is idle. */
 const buttons = new Map<number, number[]>();
 const sticks = new Map<number, number[]>();
+/** The buttons each pad's player presses once the fight is up. */
+const using = new Map<number, number[]>();
 const dialog = { isOpen: false, destroy: (): void => undefined };
 /** The `Gamepad.index` slots that hold a pad. */
 let plugged = [0, 1, 2];
@@ -72,6 +74,9 @@ function mount(local2: boolean, online = false): { togglePause: ReturnType<typeo
     swapNotice: () => undefined, audio: () => undefined, togglePause, cheat: () => undefined,
     clicks: [], cleanups,
   });
+  // The first reading has the pads at rest: what is down then counts as nothing until let go.
+  poll();
+  for (const [index, down] of using) buttons.set(index, down);
   poll();
   return { togglePause, paused, teardown: () => { for (const c of cleanups) c(); } };
 }
@@ -88,8 +93,9 @@ describe('a pad unplugged mid-fight', () => {
     plugged = [0, 1, 2];
     buttons.clear();
     sticks.clear();
-    buttons.set(0, [0]);
-    buttons.set(1, [0]);
+    using.clear();
+    using.set(0, [0]);
+    using.set(1, [0]);
   });
 
   it('pauses when it is Player 1\'s, not when nobody was using it', () => {
@@ -109,7 +115,7 @@ describe('a pad unplugged mid-fight', () => {
   });
 
   it('ignores a pad the player never touched: an idle one falling asleep leaves a keyboard fight running', () => {
-    buttons.clear();
+    using.clear();
     sticks.set(0, [0.2, -0.2, 0, 0]); // drift inside the deadzone
     const { togglePause, teardown } = mount(false);
     unplug(0);
@@ -118,7 +124,7 @@ describe('a pad unplugged mid-fight', () => {
   });
 
   it('counts a stick past the deadzone, on either stick, and a press later in the fight', () => {
-    buttons.clear();
+    using.clear();
     sticks.set(0, [0, 0, 0.9, 0]);
     const { togglePause, teardown } = mount(true);
     unplug(1);
@@ -162,6 +168,7 @@ describe('a pad unplugged mid-fight', () => {
     expect(at(one)).toBeUndefined();
     expect(at(two)).toBe(1);
     plugged = [1, 3];
+    expect(at(one)).toBe(3);
     buttons.set(3, [0]);
     expect(at(one)).toBe(3);
     expect(at(two)).toBe(1);

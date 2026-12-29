@@ -22,7 +22,7 @@
  * - With none known the pad is only lent. Its Start stays the friend's, and a Player 1 key, the first pad's button or the friend's
  *   pick takes the seat back, however long it has been played.
  */
-import { createPressWatch, dropHand, handIndex, takeHand } from './pad-hand';
+import { createPressWatch, dropHand, handIndex, takeHand, withButtonsUp } from './pad-hand';
 import { createPinnedPad, listedPad, type PadSeats, type PadSnapshot } from './pad-select';
 import { lastDevice, noteDevice, padUsed, type Device } from './pad-used';
 
@@ -204,13 +204,5 @@ export function playerOnePad(pad: PadSnapshot | null, keyHeld: boolean): PadSnap
   if (!pad || (joiner && pad.index === joiner.index)) return null;
   if (!offering || (playerOneKeepsStart() && pad.index !== lent)) return pad;
   if (keyHeld || performance.now() - keyAt < KEY_BUSY_MS) return null;
-  if (pad.buttons[PAD_START]?.pressed !== true) return pad;
-  // Built field by field: a real Gamepad keeps these on its prototype, where a spread would drop them.
-  return {
-    ...(pad.connected === undefined ? {} : { connected: pad.connected }),
-    ...(pad.index === undefined ? {} : { index: pad.index }),
-    ...(pad.id === undefined ? {} : { id: pad.id }),
-    axes: pad.axes,
-    buttons: Array.from(pad.buttons, (b, i) => (i === PAD_START ? { pressed: false, value: 0 } : b)),
-  };
+  return pad.buttons[PAD_START]?.pressed === true ? withButtonsUp(pad, (i) => i === PAD_START) : pad;
 }

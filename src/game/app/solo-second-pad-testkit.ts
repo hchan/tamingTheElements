@@ -14,6 +14,7 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { JOIN_IN_ID, mountJoinIn } from './join-in-screen';
 
 export const A = 0;
+export const X = 2;
 export const START = 9;
 export const DOWN = 13;
 export const RIGHT = 15;
