@@ -110,6 +110,6 @@ describe('Ember Moth AI use (dark, withSummons)', () => {
   it('with the flag off plants no moth and the command stream is the pre-change one', () => {
     const r = play(false);
     expect(r.maxMoths).toBe(0);
-    expect(digest(r.cmds)).toBe(2574624719); // re-pinned at 189: the five rules of computer-uses-every-move-1228 (4157519175 at 185, still so with the five off)
+    expect(digest(r.cmds)).toBe(3029828988); // re-pinned at 191 (effects-add-up-and-partners-aim-1228); 2574624719 at 189, 4157519175 at 185
   });
 });

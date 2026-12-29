@@ -92,6 +92,17 @@ describe('Brine Leech (Curomo slot 3, dark flag)', () => {
     expect(hp0 - (s.hp[1] ?? 0)).toBe(LEECH_MAX_HP);
   });
 
+  it('crawls at the walk speed of an owner whose slows sum to nothing', () => {
+    const w = duel('curomo');
+    const s = w.state;
+    s.speed[0] = 0;
+    plant(w, true);
+    tick(w, TRAP_ARM_TICKS);
+    const x0 = s.arcade[T(0, TrapF.x)] ?? 0;
+    tick(w, 5);
+    expect((s.arcade[T(0, TrapF.x)] ?? 0) - x0).toBe(5); // the slowest walk there is, 1 px a tick: it still moves, and no faster than its owner
+  });
+
   it('dies when the host lands a hit, and when Cleanse clears the slow', () => {
     for (const how of ['hit', 'cleanse'] as const) {
       const w = duel('curomo');

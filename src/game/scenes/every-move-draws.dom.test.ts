@@ -121,7 +121,7 @@ describe('every hero, move and rare situation in a drawn fight', () => {
     const r = ARCADE_RACES;
     const seen: Seen = { kinds: new Set(), heroes: new Set() };
     const three = (i: number): ArcadePick => ({ player: r[i] as CharacterId, partner: r[i + 1], partner2: r[i + 2], enemy: r[i + 3] as CharacterId, enemyBench: [r[i + 4] as CharacterId, r[i + 5] as CharacterId], level: 'hard' });
-    const fights: Fight[] = [0, 6, 12, 18].map((i) => ({ pick: three(i), seed: 100 + i, ticks: 4000, cc: true, summons: i % 12 === 6 }));
+    const fights: Fight[] = [0, 6, 12, 18].map((i) => ({ pick: three(i), seed: 200 + i, ticks: 4000, cc: true, summons: i % 12 === 6 }));
     // The Mote Swarm and the Ember Moth on top of each other, alone and with partners to tag and call.
     const [wispera, fiara] = ['wispera', 'fiara'] as CharacterId[] as [CharacterId, CharacterId];
     const duo: ArcadePick = { player: wispera, enemy: fiara, level: 'hard' };

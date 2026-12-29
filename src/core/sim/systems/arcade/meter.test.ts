@@ -181,6 +181,6 @@ describe('meter properties', () => {
       }),
       { numRuns: 30, seed: 0x3e7e },
     );
-    expect(gained).toBe(13428); // 13430 before the SIM_VERSION 185 Treenoc life buff, 13230 before Wispera's Mote Swarm went live (184), 13524 before the Guard feint (182)
+    expect(gained).toBe(13446); // 13428 before SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), 13430 before the SIM_VERSION 185 Treenoc life buff, 13230 before Wispera's Mote Swarm went live (184), 13524 before the Guard feint (182)
   });
 });

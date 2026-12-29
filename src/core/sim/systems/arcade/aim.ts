@@ -29,3 +29,15 @@ export function dirToward(s: SimState, id: number, foe: number): number {
 export function isDiagonal8(d: number): boolean {
   return d >= 0 && (DIR8_X[d] ?? 0) !== 0 && (DIR8_Y[d] ?? 0) !== 0;
 }
+
+/**
+ * Arcade shot boxes (SIM_VERSION 191). The data gives a `w` x `h` box for a shot flying east or west; this is the width of the
+ * same shot along dir8 `d` (its height is `shotSpan(h, w, d)`): the sides swap on north and south, a square of their mean on a
+ * diagonal. `shotTurns` is false for the shot whose picture never turns.
+ */
+export function shotSpan(w: number, h: number, d: number): number {
+  if (isDiagonal8(d)) return (w + h) / 2;
+  return (DIR8_X[d] ?? 0) === 0 ? h : w;
+}
+
+export const shotTurns = (abilityId: string): boolean => abilityId !== 'tornado';

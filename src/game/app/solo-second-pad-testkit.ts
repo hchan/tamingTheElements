@@ -68,6 +68,8 @@ export function fight(mode: 'solo' | 'local2' | 'online' = 'solo'): ReturnType<t
   return { ...input, toggles: () => toggles };
 }
 export const sees = (agent: { observe(v: ObservationView): number } | undefined): number => agent?.observe({} as ObservationView) ?? -1;
+/** The next tick, with the button up: a fight ticks between two presses, and the press queue shows the release first. */
+const letGo = (f: ReturnType<typeof fight>): void => { sees(f.keyboard); sees(f.second); };
 /** Holds a button through one fight frame and says what Player 1's (or 2's) command was, then lets go. */
 export function tapInFight(f: ReturnType<typeof fight>, pad: number, button: number): { one: number; two: number } {
   hold(pad, button, true);
@@ -77,6 +79,7 @@ export function tapInFight(f: ReturnType<typeof fight>, pad: number, button: num
   hold(pad, button, false);
   f.keyboard.pollPad();
   f.second?.pollPad();
+  letGo(f);
   frame();
   return out;
 }
@@ -102,6 +105,7 @@ export function keyInFight(f: ReturnType<typeof fight>): number {
   f.keyboard.pollPad();
   const out = sees(f.keyboard);
   window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyD', key: 'd' }));
+  letGo(f);
   vi.advanceTimersByTime(1100);
   return out;
 }

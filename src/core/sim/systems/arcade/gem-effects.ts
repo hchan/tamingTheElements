@@ -109,6 +109,9 @@ export function gemHoming(world: SimWorld, bullet: number): void {
   }
 }
 
+/** True while `victim` holds a bubble: the next hit, and every effect that rides on it, is absorbed. Ask before the hit. */
+export const gemBubbled = (s: SimState, victim: number): boolean => gemPower(s, victim, WATER, GemWater.bubble);
+
 /** Bubble guard: a water fighter under it absorbs one hit; true (and the bubble is spent) when `victim` absorbs this one. */
 export function gemBubbleAbsorb(s: SimState, victim: number): boolean {
   if (!gemPower(s, victim, WATER, GemWater.bubble)) return false;
@@ -120,7 +123,7 @@ export function gemBubbleAbsorb(s: SimState, victim: number): boolean {
 export function gemTidalSlow(world: SimWorld, attacker: number, victim: number): void {
   const s = world.state;
   if (!gemPower(s, attacker, WATER, GemWater.tidal) || hasStatus(s, victim, StatusId.superSlow)) return;
-  applyTimedStatus(world, victim, StatusId.superSlow, attacker, GEM_TIDAL_TICKS, -((s.speed[victim] ?? 0) * GEM_TIDAL_SLOW_PM) / 1000);
+  applyTimedStatus(world, victim, StatusId.superSlow, attacker, GEM_TIDAL_TICKS, -(Math.max(0, s.speed[victim] ?? 0) * GEM_TIDAL_SLOW_PM) / 1000);
 }
 
 /** True while a shard still ignores the foe it split off. */

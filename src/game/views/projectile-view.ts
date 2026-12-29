@@ -161,11 +161,14 @@ export class ProjectileView {
     if (hidesSporeSprite(p.sprite, reduced)) fade = 0;
     const grown = melee ? 0 : (p.growPx ?? 0);
     this.image.setVisible(true).setAlpha(fade);
-    const look = melee ? meleeLook(p.dir, p.w, p.h) : { angle: rotationForDir(p.dir, p.sprite), w: p.w, h: p.h, flip: false };
+    // A shot is drawn at its eastward size and then turned: its own box already lies along the flight, so using that would turn it twice.
+    const bw = p.drawW ?? p.w;
+    const bh = p.drawH ?? p.h;
+    const look = melee ? meleeLook(p.dir, p.w, p.h) : { angle: rotationForDir(p.dir, p.sprite), w: bw, h: bh, flip: false };
     const boost = SPRITE_BOOST[art];
     // Cardinal headings only: a diagonal box is a square, and thickening that would draw it far past what it hits.
     if (melee) look.h *= (p.dir & 1) === 0 ? (MELEE_ART_THICKNESS[p.sprite] ?? 1) : 1;
-    else if (this.artW > 0) Object.assign(look, boltDisplaySize(p.w - grown, p.h - grown, this.artW, this.artH, Math.max(MIN_BOLT_LONG_SIDE, boost?.minLong ?? 0)));
+    else if (this.artW > 0) Object.assign(look, boltDisplaySize(bw - grown, bh - grown, this.artW, this.artH, Math.max(MIN_BOLT_LONG_SIDE, boost?.minLong ?? 0)));
     if (grown > 0) { look.w += grown; look.h += grown; }
     look.w *= scale;
     look.h *= scale;

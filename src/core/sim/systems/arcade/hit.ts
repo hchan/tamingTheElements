@@ -157,7 +157,9 @@ export function applyArcadeHit(
   // A grab (roster batch 3) beats Guard and Parry like a super.
   const rdef = riderDef(defIdx);
   const grab = rdef?.grab === true;
-  if (!sup && !grab && parry(world, sink, source, attacker, victim)) {
+  // The point hero behind a partner's assist swing did not swing: a parry does not reach him. (A trap still stuns its planter.)
+  const swung = s.kind[source] !== EntityKind.melee || s.owner[source] === attacker;
+  if (!sup && !grab && parry(world, sink, source, attacker, victim, swung)) {
     spendKindled(s, attacker);
     hitStop(world, sink, source, PARRY_HIT_STOP_TICKS, HitStopCause.parry);
     return 0;

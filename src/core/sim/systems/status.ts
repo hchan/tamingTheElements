@@ -3,7 +3,7 @@ import type { AbilityDefB } from '../../data/abilities-b';
 import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, STATUS_STRIDE } from '../state';
 import type { SimState } from '../state';
 import type { SimWorld } from '../world';
-import { now } from '../clock';
+import { isArcade, now } from '../clock';
 import { SUPER_ARMOUR_PCT } from '../../data/arcade-supers';
 
 /**
@@ -144,11 +144,14 @@ export function applyHeal(world: SimWorld, id: number, abilitySlug: string): voi
   s.hp[id] = Math.min((s.hp[id] ?? 0) + amount, s.maxHp[id] ?? 0);
 }
 
-/** Total incoming-damage decrease percentage from active statuses (Adrenaline 25, Rock Armour 75, stacking). */
+/** Arcade: stacked armours stop here (Rock Armour alone), so no mix of them makes a fighter immune. */
+export const ARCADE_ARMOUR_CAP_PCT = 75;
+
+/** Total incoming-damage decrease percentage from active statuses (Adrenaline 25, Rock Armour 75, stacking; capped in Arcade). */
 export function damageDecreasePct(s: SimState, id: number): number {
   let pct = 0;
   for (let slot = 0; slot < STATUS_SLOTS; slot++) pct += damageDecreaseOf(s.status[base(id, slot) + F_ID] ?? 0);
-  return pct;
+  return isArcade(s) ? Math.min(pct, ARCADE_ARMOUR_CAP_PCT) : pct;
 }
 
 /** Damage a melee attacker takes per hit that lands on `id`: the thorns status (molten-hide), 0 without it. */
@@ -218,10 +221,11 @@ export function statusSystem(world: SimWorld): void {
       if (sid <= StatusId.superSlow) {
         s.speed[id] = (s.speed[id] ?? 0) - (s.status[b + F_MAG] ?? 0) / (sid >= StatusId.superSpeed ? SUPER_MAG_SCALE : 1);
       }
-      if (sid === StatusId.translucent && ((s.flags[id] ?? 0) & EntityFlag.alive) !== 0) {
+      s.status.fill(0, b, b + STATUS_STRIDE);
+      // Arcade: a second Fade still running keeps the fighter faded (Classic clears on the first expiry).
+      if (sid === StatusId.translucent && ((s.flags[id] ?? 0) & EntityFlag.alive) !== 0 && !(isArcade(s) && hasStatus(s, id, StatusId.translucent))) {
         s.flags[id] = (s.flags[id] ?? 0) & ~EntityFlag.translucent;
       }
-      s.status.fill(0, b, b + STATUS_STRIDE);
     }
   }
 }
