@@ -163,6 +163,12 @@ describe('numbered action row', () => {
     expect(touchButtons(1)).toHaveLength(9);
   });
 
+  it('an unbound action wears no key, never a number another action answers to', () => {
+    stubDom(true);
+    setBindings({ ...DEFAULT_BINDINGS, super: [], guard: [], dash: [], weather: [], charge: [], trap: [], slot3: [], slot4: [] });
+    for (const l of ['Super', 'Guard', 'Dash', 'Weather', 'Charge', 'Trap', 'Tag', 'Tag2'] as const) expect(touchKeyLabel(l), l).toBe('');
+  });
+
   it('shows the first key when the number key is rebound away', () => {
     stubDom(true);
     setBindings({ ...DEFAULT_BINDINGS, weather: ['KeyT'] });

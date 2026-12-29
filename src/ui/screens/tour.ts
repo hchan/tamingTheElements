@@ -256,6 +256,8 @@ export function tourSplashView(
 
 /** The one plain line under the Play heading (MENU-D); the dom test caps it at 100 characters. */
 export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Your run is saved in this browser.';
+/** The same line when storage is known not to keep the run: no promise of saving. */
+export const TOUR_INTRO_UNSAVED = 'Pick three heroes, then fight through nine stages.';
 
 export interface TourPickOptions {
   readonly races: readonly CharacterId[];

@@ -15,8 +15,8 @@ import { getUiFlags, type UiFlags } from '../platform/flags';
 import { boardHoldsEscape } from './board-keys';
 import { boardMenuOption } from './board-menu-option';
 import { routeForStart } from './board-route';
-import { loadBoardRun } from './board-run';
-import { browserTourStorage } from './tour-store';
+import { BOARD_KEY, loadBoardRun } from './board-run';
+import { browserTourStorage, heldText } from './tour-store';
 import { launchBoard } from './board-open';
 import { dropKeysHint, keysHint } from './arcade-keys-hint';
 import { afterArenaCreate, firstRunHint, firstRunPickArgs } from './first-run-hint';
@@ -93,7 +93,7 @@ function pickScreenView(onStart: (v: Parameters<typeof isCompletePick>[0]) => vo
     ...(kept?.assist ? { assist: kept.assist } : {}),
     onKeep: (p) => { keepPick('versus', p); },
     onStart,
-    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage())),
+    boardOption: boardMenuOption(freshBoard ? undefined : loadBoardRun(browserTourStorage()), heldText(browserTourStorage(), BOARD_KEY) !== undefined),
     handicapDifficulty: (h) => (HANDICAP_DIFFICULTY as Readonly<Record<string, number>>)[h] ?? 1,
     p1Bindings: playerOneForLocalTwo(getBindings()),
     p1Lost: keysLostToPlayerTwo(getBindings()),

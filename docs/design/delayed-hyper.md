@@ -1,4 +1,4 @@
-# Delayed hyper and team hyper (design decided 2026-12-14; data slice dark)
+# Delayed hyper and team hyper (design decided 2026-12-14; live since SIM_VERSION 174)
 
 Idea `mvc-delayed-hyper` (merged into `ideas/done/mvc-team-meter-and-dhc.md`). Source: Marvel vs Capcom, where a second
 super is chained from the partner while the first still runs. Follows Tag rule 6 in FUN-DESIGN 2.31. All numbers are ESTIMATES.
@@ -8,12 +8,12 @@ Data: `src/core/data/arcade-delayed-hyper.ts`, flag `DELAYED_HYPER_ENABLED = tru
 - **Cost.** `DELAYED_HYPER_COST` = 1 bar (`SUPER_COST`) per link (D2; S1 landed 2026-12-17, replacing the 1/2/3-bar level table).
 - **Window.** `DELAYED_HYPER_WINDOW_TICKS` = 50 (about 1 s at 50 Hz) after the first super starts. ESTIMATE.
 - **Rule.** Pure `delayedHyperAllowed(ctx)` is true only when a super is active, inside the window, the team has a living bench
-  hero, the meter covers the level cost, and the bench hero is not on screen as an assist (rule 6: a delayed hyper cannot be called
+  hero, the meter covers one bar, and the bench hero is not on screen as an assist (rule 6: a delayed hyper cannot be called
   as an assist while it runs).
 - **Superseded by the decisions below** (D2 replaces the 1/2/3-bar cost table with a flat 1 bar per link; D4 re-bases the window on the
   current link).
-- **Dark.** Nothing in `src/core/sim` imports the file, so there is no SIM_VERSION bump and goldens are unchanged. Wiring is a later
-  SIM_VERSION bump.
+- **Live.** `arcade/delayed-hyper.ts` reads the file and `arcade/super.ts` chains on it. The sections from Context down record the
+  plan as it was built, so their "dark" and "flag off" notes describe the slices before the flip.
 
 ## Context (as found 2026-12-14)
 - The shared team meter ALREADY EXISTS: per team, `SimState.arcade[ARCADE_TEAM_BASE + team*stride + ArcadeT.meter]`,
