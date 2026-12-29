@@ -1,7 +1,7 @@
 // TEMPORARY picture spec (career-page-reads-clearly-1228). Deleted before the final commit.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { test, type Page } from '@playwright/test';
-import { START, collectErrors, fixture, goToHash, seedViaGameMaster, waitForReady } from './parity/helpers';
+import { START, characters, collectErrors, fixture, seedViaGameMaster, startBattle, waitForReady, waitForRoute } from './parity/helpers';
 import { frames } from './support/wait';
 
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/pics';
@@ -15,7 +15,7 @@ async function shot(page: Page, name: string): Promise<void> {
   for (const [w, h] of SIZES) {
     await page.setViewportSize({ width: w, height: h });
     await frames(page);
-    writeFileSync(`${DIR}/${name}-${String(w)}.png`, await page.screenshot({ fullPage: true }));
+    writeFileSync(`${DIR}/${name}-${String(w)}.png`, await page.screenshot({ animations: 'disabled' }));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await frames(page);
@@ -35,7 +35,7 @@ async function contrast(page: Page, label: string, selector: string): Promise<vo
     content: '#menu * { color: transparent !important; text-shadow: none !important; -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; }',
   });
   await frames(page);
-  const png = (await page.screenshot()).toString('base64');
+  const png = (await page.screenshot({ animations: 'disabled' })).toString('base64');
   await style.evaluate((n) => (n as { remove: () => void }).remove());
   for (const b of boxes) {
     const res = await page.evaluate<string>(`(async () => {
@@ -57,48 +57,30 @@ async function contrast(page: Page, label: string, selector: string): Promise<vo
   }
 }
 
-test('career page and Settings title pictures', async ({ page }) => {
-  test.setTimeout(400_000);
-  const errors = collectErrors(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await seedViaGameMaster(page, { ...fixture('v0-ch4'), completeTime: 1577836860000 });
-  await page.goto(START);
-  await waitForReady(page);
-  await goToHash(page, '#currentObjectives');
-  await page.getByRole('button', { name: 'Begin next chapter' }).waitFor();
-  await shot(page, 'objectives-ch4-beaten');
-  await contrast(page, 'objectives', '#menu .menuPage p, #menu .menuPage a, #menu .menuPage button, #menu .abilityNotice strong, #menu .abilityNotice div div');
-  for (let i = 0; i < 12; i += 1) {
-    await page.keyboard.press('Tab');
-    if (await page.evaluate<boolean>(`document.activeElement?.textContent === 'Back'`)) break;
-  }
-  await shot(page, 'objectives-ch4-back-focus');
-  await page.getByRole('button', { name: 'Begin next chapter' }).click();
-  await page.waitForURL(/#garrison/);
-  await frames(page);
-  await shot(page, 'after-advance-garrison');
-  await goToHash(page, '#currentObjectives');
-  await page.getByRole('heading', { name: 'Chapter 5 Objectives' }).waitFor();
-  await shot(page, 'objectives-ch5');
-  await goToHash(page, '#settings');
-  await page.locator('#settingsPlayerTitle').waitFor({ state: 'attached' });
-  await shot(page, 'settings-title');
-  await page.locator('#settingsPlayerTitle').scrollIntoViewIfNeeded();
-  await frames(page);
-  writeFileSync(`${DIR}/settings-title-scrolled-1280.png`, await page.screenshot());
-  await contrast(page, 'settings', '#menu .playerTitle, #menu .menuPage > a, #menu .settingsForm a, #menu .settingsForm summary');
-  await goToHash(page, '#keyBindings');
-  await frames(page);
-  await shot(page, 'key-bindings');
-  await goToHash(page, '#main');
-  await frames(page);
-  await shot(page, 'main-menu');
-  // The unfinished chapter 4 page and chapter 2 (two objective lines) use the same page.
-  await seedViaGameMaster(page, fixture('v0-ch2'));
-  await page.goto(START);
-  await waitForReady(page);
-  await goToHash(page, '#currentObjectives');
-  await page.getByRole('heading', { name: 'Chapter 2 Objectives' }).waitFor();
-  await shot(page, 'objectives-ch2');
-  if (errors.length > 0) throw new Error(errors.join('\n'));
-});
+for (const [name, loser] of [['victory', 1], ['defeat', 0]] as const) {
+  test(`career ${name} result page pictures`, async ({ page }) => {
+    test.setTimeout(400_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const save = fixture('v0-new-game');
+    const first = save.garrison[0];
+    if (first) first.experience = 4;
+    await seedViaGameMaster(page, save);
+    await page.goto(START);
+    await waitForReady(page);
+    await startBattle(page, 'enterBattlegroundContainer');
+    const [who] = await characters(page, loser);
+    await page.evaluate(`window.__TTE__.arena.setHp(${String(who?.id)}, 0); window.__TTE__.arena.step(1)`);
+    await waitForRoute(page, '#victory');
+    await page.evaluate(`window.__TTE__.settled()`);
+    await frames(page);
+    await shot(page, `career-${name}`);
+    await contrast(page, name, '#menu .menuPage p, #menu .menuPage a, #menu .menuPage button');
+    for (let i = 0; i < 12; i += 1) {
+      await page.keyboard.press('Tab');
+      if (await page.evaluate<boolean>(`document.activeElement?.textContent === 'Main Menu'`)) break;
+    }
+    await shot(page, `career-${name}-focus`);
+    if (errors.length > 0) throw new Error(errors.join('\n'));
+  });
+}
