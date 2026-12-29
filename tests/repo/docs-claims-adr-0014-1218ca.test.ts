@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot as ROOT } from './helpers/repo-root';
+import { existsInRepo } from './helpers/repo-files';
 
 const adr = readFileSync(join(ROOT, 'docs/adr/0014-legacy-as-parity-oracle.md'), 'utf8');
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
@@ -20,7 +21,7 @@ describe('ADR-0014 legacy as parity oracle', () => {
 
   it('says war/ was deleted from the tree, and it is', () => {
     expect(adr).toMatch(/`war\/` was deleted from the tree/);
-    expect(existsSync(join(ROOT, 'war'))).toBe(false);
+    expect(existsInRepo(ROOT, 'war')).toBe(false);
   });
 
   it('restores the oracle with pnpm oracle:restore, wired to tools/oracle/restore.ts', () => {

@@ -1,17 +1,14 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { repoFiles } from './helpers/repo-files';
+import { repoRoot } from './helpers/repo-root';
 
 // The GPU PC is reached only through an ssh alias (TTE_REMOTE / git config tte.remote). Its address, user and key path live in
 // ~/.ssh/config and the owner's memory, never in the repo: these scripts and docs are public.
 // .claude/agent-memory is not scanned yet: gpu-redo-round1.md contains a real home path (owner to scrub).
 const ROOTS = ['tools/ci', 'tools/dev', '.github', '.claude/agents', '.claude/hooks', '.claude/rules', '.claude/skills', '.claude/workflows', '.claude/settings.json', 'CLAUDE.md', 'docs/TESTING.md'];
 
-function files(p: string): string[] {
-  if (!statSync(p).isDirectory()) return [p];
-  return readdirSync(p).flatMap((n) => files(join(p, n)));
-}
-const all = ROOTS.flatMap(files).filter((f) => !/\.(png|jpe?g|gif|webp|ico|zip|woff2?)$/i.test(f));
+const all = ROOTS.flatMap((p) => repoFiles(repoRoot, p)).filter((f) => !/\.(png|jpe?g|gif|webp|ico|zip|woff2?)$/i.test(f));
 
 const IPV4 = /(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w.])/g;
 const ALLOWED_IP = new Set(['127.0.0.1', '0.0.0.0']);

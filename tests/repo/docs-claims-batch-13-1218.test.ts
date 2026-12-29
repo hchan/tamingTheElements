@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { repoEntries } from './helpers/repo-files';
 
 /** Batch 13: claims in CLAUDE-SETUP, GPU-ART, ROUND-PACING, RELAY-PACKAGE and TESTER-MODE docs, pinned to real values. */
 const root = resolve(import.meta.dirname, '../..');
@@ -67,7 +68,7 @@ describe('CLAUDE-SETUP.md', () => {
   });
 
   it('the 12 skill folders are the ones the skills table lists', () => {
-    const dirs = readdirSync(resolve(root, '.claude/skills')).sort();
+    const dirs = repoEntries(root, '.claude/skills');
     expect(dirs).toHaveLength(12);
     for (const d of dirs) expect(doc).toContain(`/${d}\``);
   });

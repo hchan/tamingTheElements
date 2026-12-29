@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { repoRoot as root } from './helpers/repo-root';
+import { existsInRepo } from './helpers/repo-files';
 
 const read = (p: string): string => readFileSync(join(root, p), 'utf8');
 const lines = (p: string): number => read(p).split('\n').length - 1;
@@ -154,7 +155,7 @@ describe('docs/legacy/INVENTORY.md claims', () => {
   it('the retirement tag exists in the docs and ARCHIVE.md agrees', () => {
     expect(inv).toContain('`legacy-crafty-1.0`');
     expect(read('docs/legacy/ARCHIVE.md')).toContain('legacy-crafty-1.0');
-    expect(existsSync(join(root, 'war'))).toBe(false);
+    expect(existsInRepo(root, 'war')).toBe(false);
   });
 
   it('linked sibling docs exist', () => {
@@ -180,8 +181,8 @@ describe('docs/legacy/INVENTORY.md claims', () => {
   it('art new homes are still plans: art/png and art/diagrams do not exist', () => {
     expect(inv).toContain('`art/png/**`');
     expect(inv).toContain('`art/diagrams/`');
-    expect(existsSync(join(root, 'art/png'))).toBe(false);
-    expect(existsSync(join(root, 'art/diagrams'))).toBe(false);
+    expect(existsInRepo(root, 'art/png')).toBe(false);
+    expect(existsInRepo(root, 'art/diagrams')).toBe(false);
   });
 
   it('sim/systems/{movement,health,...}: movement exists, health is not a file', () => {

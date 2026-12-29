@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { existsInRepo } from './helpers/repo-files';
 
 /** Checkable claims of docs/ONLINE-LIVE-LOBBY-RUNBOOK.md and docs/WEBRTC-PLAN.md match the repo (source-text based). */
 const root = resolve(import.meta.dirname, '../..');
@@ -58,7 +59,7 @@ describe('WEBRTC-PLAN.md claims', () => {
   });
   it('the files it says were removed are really gone, and the still-live ones exist', () => {
     for (const gone of ['tools/signal-relay', 'src/game/net/peer.ts', 'src/game/net/rtc-channels.ts', 'src/game/app/online-versus.ts', 'tests/e2e/online-versus.spec.ts', 'tests/e2e/webrtc-peer.spec.ts']) {
-      expect(existsSync(resolve(root, gone)), gone).toBe(false);
+      expect(existsInRepo(root, gone), gone).toBe(false);
     }
     expect(text).toMatch(/Retired \(2026-11-19/);
     for (const live of ['src/core/net/handshake.ts', 'src/core/net/control.ts', 'src/core/net/session.ts', 'src/testing/net/pacing.test.ts', 'src/game/app/online-pick.ts', 'src/game/app/touch-controls.ts']) {

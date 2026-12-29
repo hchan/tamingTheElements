@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { KO_PHASE_TICKS, ROUND_END_TICKS, ROUND_INTRO_TICKS } from '../../src/core/data/arcade';
 import { ROLLBACK_WINDOW } from '../../src/core/net/limits';
 import { PROFILES } from '../../src/testing/net/online-measure';
+import { repoEntries } from './helpers/repo-files';
 
 /** Claims in ROUND-PACING, GPU-ART, ONLINE-MEASURE and CLAUDE-SETUP match the repo (source-text based). */
 const root = resolve(import.meta.dirname, '../..');
@@ -107,7 +108,7 @@ describe('docs/CLAUDE-SETUP.md claims', () => {
     .filter((f) => f.endsWith('.md'))
     .map((f) => f.replace(/\.md$/, ''))
     .sort();
-  const skillDirs = readdirSync(resolve(root, '.claude/skills')).sort();
+  const skillDirs = repoEntries(root, '.claude/skills');
   const agentSection = doc.split('## Agents')[1]?.split('## Skills')[0] ?? '';
   const skillSection = doc.split('## Skills')[1]?.split('## Workflow')[0] ?? '';
   it('the agent table lists exactly the agent files', () => {
