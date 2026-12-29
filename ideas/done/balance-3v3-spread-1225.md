@@ -29,8 +29,8 @@ it was. The Arcade goldens with a three-hero side (cc, elemental, tag3, traps, w
 Tests: `src/core/sim/arcade-numbers-team-life.test.ts` pins the 3v3 life of all 24 heroes and that the table moves team size
 3 only; `src/core/sim/arcade-numbers.test.ts` pins sample values; `tests/repo/replay-fixtures.test.ts` replays the goldens.
 
-The final 64-seed table, which the acceptance (every hero inside 40 to 60 %) is judged on, is recorded in docs/BALANCE.md
-"3v3 re-fit".
+Acceptance met: at 64 seeds (17,664 matches) every hero wins 44.0 % (Glimmaw) to 57.1 % (Umbrel), inside 40 to 60 %. The
+table is in docs/BALANCE.md "3v3 re-fit".
 
 Not done: 3v3 match length and time-over share were not measured (`fun:gates`), and tests/fixtures/balance has no 3v3
 baseline, so no test guards the 3v3 win rates themselves.
