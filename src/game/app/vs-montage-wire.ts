@@ -8,6 +8,8 @@ import { mountVsCard, playMontage, timeoutSchedule, type MontageDeps, type VsFig
 
 interface VsMontageWireDeps {
   readonly stage: string;
+  /** Two players: a mirror card calls them Player 1 and Player 2, else You and Computer. */
+  readonly local?: boolean;
   readonly reducedMotion?: () => boolean;
   readonly montage?: MontageDeps;
 }
@@ -23,7 +25,10 @@ const fighter = (id: CharacterId): VsFighter => {
 export function wireVsMontage(node: HTMLElement, p1Lead: CharacterId, p2Lead: CharacterId, deps: VsMontageWireDeps): () => void {
   const reduced = (deps.reducedMotion ?? ((): boolean => getPrefs().reduceMotion))();
   const plan = vsMontagePlan([hero(p1Lead)], [hero(p2Lead)], deps.stage, reduced);
-  const removeCard = mountVsCard(node, fighter(p1Lead), fighter(p2Lead));
+  // A mirror fight shows one name twice, so each plate then says who plays it.
+  const [left, right] = deps.local === true ? (['Player 1', 'Player 2'] as const) : (['You', 'Computer'] as const);
+  const side = (id: CharacterId, who: string): VsFighter => (p1Lead === p2Lead ? { ...fighter(id), who } : fighter(id));
+  const removeCard = mountVsCard(node, side(p1Lead, left), side(p2Lead, right));
   const stop = playMontage(node, plan, deps.montage ?? { schedule: timeoutSchedule });
   return () => {
     stop();
@@ -36,7 +41,7 @@ export function wireMatchEndMontage(
   node: HTMLElement,
   tone: MatchEndTone,
   winnerHero: CharacterId | undefined,
-  deps: Omit<VsMontageWireDeps, 'stage'> = {},
+  deps: Omit<VsMontageWireDeps, 'stage' | 'local'> = {},
 ): () => void {
   const reduced = (deps.reducedMotion ?? ((): boolean => getPrefs().reduceMotion))();
   const plan = matchEndMontagePlan(tone, winnerHero === undefined ? undefined : hero(winnerHero), reduced);

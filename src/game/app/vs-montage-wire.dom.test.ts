@@ -79,6 +79,25 @@ describe('wireVsMontage card', () => {
   });
 });
 
+describe('wireVsMontage card in a mirror fight', () => {
+  const plates = (local?: boolean, foe: CharacterId = SIN): string[] => {
+    const host = document.createElement('div');
+    const node = document.createElement('h1');
+    host.append(node);
+    wireVsMontage(node, SIN, foe, { stage: '', montage: fakeScheduler(), reducedMotion: () => true, ...(local === undefined ? {} : { local }) });
+    return [...host.querySelectorAll('.montageFighter')].map((f) => f.querySelector('.montageWho')?.textContent ?? '');
+  };
+
+  it('says who plays each side when both names are the same', () => {
+    expect(plates()).toEqual(['You', 'Computer']);
+    expect(plates(true)).toEqual(['Player 1', 'Player 2']);
+  });
+
+  it('adds nothing when the two names already tell the sides apart', () => {
+    expect(plates(false, PAX)).toEqual(['', '']);
+  });
+});
+
 describe('wireMatchEndMontage', () => {
   it('plays backdrop then intro in order', () => {
     const s = fakeScheduler();

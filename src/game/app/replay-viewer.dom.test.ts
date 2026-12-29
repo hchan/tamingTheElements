@@ -233,6 +233,23 @@ describe('replay viewer screen', () => {
     expect(host.querySelectorAll('#game')).toHaveLength(1);
   });
 
+  it('Restart plays the finished replay again from the start', async () => {
+    mount();
+    $('replayRestart').click();
+    await flush();
+    expect(h.created).toHaveLength(0);
+    await chooseFile(JSON.stringify(replayOf()));
+    h.created[0]?.launch.playback?.onStatus(status({ state: 'ok', tick: 100 }));
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Replay finished');
+    $('replayRestart').click();
+    await flush();
+    expect(h.created).toHaveLength(2);
+    expect(h.created[0]?.destroyed).toBe(true);
+    expect(h.created[1]?.destroyed).toBe(false);
+    expect(h.created[1]?.launch.playback?.replay).toEqual(h.created[0]?.launch.playback?.replay);
+    expect($('replayRestart').textContent).toBe('Restart');
+  });
+
   it('unmount destroys the running game and ignores a late open', async () => {
     const screen = mount();
     await chooseFile(JSON.stringify(replayOf()));
