@@ -69,6 +69,9 @@ export * from './net/limits';
 export * from './tester/cheats';
 export * from './tester/save-edits';
 export { WEATHER_RANGED_KINDS } from './data/arcade';
+// The time-over score, for the result card: the health it shows may not contradict the winner.
+export { HP_PM, SUDDEN_HP_PM } from './data/arcade';
+export { teamHpPm } from './sim/systems/arcade/round';
 export { AssistEnd } from './data/arcade';
 export { ARCADE_ARENA_WIDTH, ARCADE_P1_START_X, ARCADE_P2_START_X } from './data/arcade';
 export {

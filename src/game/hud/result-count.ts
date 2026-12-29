@@ -76,10 +76,11 @@ export function resultCounter(view: RenderView, side: 0 | 1, localTwo: boolean) 
     card(end: SimEvent): ResultCard {
       const match = end.kind === SimEventKind.matchEnded;
       const of = match ? 'match' : 'round';
+      const sudden = view.arcade()?.sudden === true;
       return resultCard({
         round: match ? 0 : view.arcade()?.round ?? 0, winner: end['winner'] ?? -1, won: [end['won0'] ?? 0, end['won1'] ?? 0],
-        how: tally.how, perfect: tally.perfect, healthPct: healthPct(rosterOf(view, side)), tally: tally[of],
-        player2: second && { healthPct: healthPct(rosterOf(view, 1)), tally: second[of] },
+        how: tally.how, perfect: tally.perfect, healthPct: healthPct(rosterOf(view, side), sudden), tally: tally[of],
+        player2: second && { healthPct: healthPct(rosterOf(view, 1), sudden), tally: second[of] },
       });
     },
     /** Counts the events of the ticks just stepped, handing each on once it is counted. */

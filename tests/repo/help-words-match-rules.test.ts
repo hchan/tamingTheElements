@@ -7,9 +7,11 @@ import { SHELL_HP, SNAG_FIRE_ABILITIES, SNAG_ROOT_TICKS, TRAP_ARM_TICKS, TRAP_BO
 import { CHARACTERS } from '../../src/core/data/characters';
 import { abilityId, characterId } from '../../src/core/data/ids';
 import { sizeOfSlug } from '../../src/core/data/size';
-import { ABILITY_NAMES } from '../../src/core/data/text-ids';
+import { ABILITY_NAMES, RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION } from '../../src/core/data/text-ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
+import { now } from '../../src/core/sim/clock';
 import { Cmd, type Command } from '../../src/core/sim/commands';
+import { SimEventKind } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { ARCADE_E, ARCADE_WORLD_BASE, ArcadeE, ArcadeW, EntityKind, TRAP_STRIDE, TRAP_TABLE, TrapF } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
@@ -142,5 +144,30 @@ describe('Snag, Dash and Super words', () => {
     const text = LESSONS.find((l) => l.title === 'Super')?.text ?? '';
     expect(text).not.toMatch(/hold \d/);
     expect(text).toContain(`hold at ${String(METER_BARS)} bars`);
+  });
+});
+
+describe('Run words', () => {
+  /** Team 0, stunned and with `also` done to it, presses Run: true when a run starts. */
+  const breaksFree = (also: (w: SimWorld, until: number) => void): boolean => {
+    const w = duel('fiara');
+    const until = now(w.state) + 100;
+    w.state.arcade[ArcadeE.stunUntil] = until;
+    also(w, until);
+    return step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted);
+  };
+
+  it('the stun break needs Run ready and a hero who is not rooted, and the words say so', () => {
+    expect(breaksFree(() => undefined)).toBe(true);
+    expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.runReadyAt] = until; })).toBe(false);
+    expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.rootUntil] = until; })).toBe(false);
+    for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) expect(text).toContain('If ready and not rooted, press while stunned to break free');
+  });
+
+  it('a snagged hero cannot Run, and the Snag line lists Run with the other moves', () => {
+    const w = duel('fiara');
+    w.state.arcade[ArcadeE.rootUntil] = now(w.state) + 100;
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false);
+    expect(SNAG_WORDS).toContain('no walking, Dash, Charge or Run.');
   });
 });
