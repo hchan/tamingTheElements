@@ -44,6 +44,9 @@ export { RETRY_SAVE_ID, resultsScreen } from './flow-results';
 /** DOM id of the story-mode cinematic mount node. */
 export const CINEMATIC_ID = 'cinematic';
 
+/** Not the same as no save: the screens offer Retry instead of an empty roster. */
+const LOAD_FAILED = { loadFailed: true } as const;
+
 /** The screen table AppFlow registers with the router. */
 export function flowScreens(ctx: FlowCtx): ScreenTable {
   const base = defaultScreens();
@@ -64,15 +67,15 @@ export function flowScreens(ctx: FlowCtx): ScreenTable {
     character: characterDetailsScreen({
       load: () =>
         ctx.deps.store.load().then(
-          (r) => (r.ok ? r.value : null),
-          () => null,
+          (r) => (r.ok ? r.value : LOAD_FAILED),
+          () => LOAD_FAILED,
         ),
     }),
     garrison: garrisonScreen({
       load: () =>
         ctx.deps.store.load().then(
-          (r) => (r.ok ? r.value : null),
-          () => null,
+          (r) => (r.ok ? r.value : LOAD_FAILED),
+          () => LOAD_FAILED,
         ),
       testerTeam: () => ctx.session.enabled && ctx.session.options.bigTeam,
       navigate,

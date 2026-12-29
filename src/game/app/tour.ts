@@ -17,7 +17,7 @@ import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
 import { bonusStageDue } from './bonus-stage-model';
-import { focusCardAction, tourBonus } from './tour-bonus';
+import { focusCardAction, focusPlayed, tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
@@ -196,7 +196,7 @@ class TourController {
             if (this.epoch !== mine) return;
             const step = survivalStep(deps, round, res);
             if (step.next) this.startSurvivalRound(lead, back, seed, step.next, res.gaveUp);
-            else this.showChallenges(lead, back, step.line, step.note);
+            else { this.showChallenges(lead, back, step.line, step.note); focusPlayed(this.view, 'tourSurvival'); }
           },
         });
         const host = el('div');
@@ -238,6 +238,7 @@ class TourController {
             if (this.epoch !== mine) return;
             const move = climb(res.outcome);
             this.showChallenges(lead, back, climbShareLine(season, move.to), reasonFirst(res, ladderNote(res.outcome === 'win', move)));
+            focusPlayed(this.view, 'tourLadder');
           },
         });
         const host = el('div');

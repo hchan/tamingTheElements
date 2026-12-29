@@ -13,6 +13,7 @@ function kit(caps: number) {
   const client = {
     relayCaps: () => caps,
     sendFrame: (f: Uint8Array) => { sent.push(f); return true; },
+    sendFrameAfterResult: (f: Uint8Array) => { sent.push(f); return true; },
     onFrame: (cb: (b: Uint8Array) => void) => { frameCb = cb; return offFrame; },
   } as unknown as OnlineClient;
   let clock = 0;

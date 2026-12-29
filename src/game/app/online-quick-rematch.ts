@@ -1,7 +1,7 @@
 import type { OnlineClient } from '../net/ws/online-client';
 import { decodeFrame } from '../net/ws/wire';
 import { OPPONENT_LEFT_TEXT } from './online-quick-model';
-import { RematchWire, rematchLine, requeueNote, type RematchState } from './online-rematch';
+import { REMATCH_OFFER_TIMEOUT_MS, RematchWire, rematchLine, requeueNote, type RematchState } from './online-rematch';
 
 export interface QuickRematchOptions {
   readonly now: () => number;
@@ -43,7 +43,9 @@ export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
         // Only a player who pressed Play again is searched for again; anyone else keeps the result screen and its buttons.
         if (pressed) o.requeue(requeueNote(s.reason)); else o.say(OPPONENT_LEFT_TEXT);
       };
-      const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now, o.after);
+      // An offer (byte 1 set) waits for the service to have both results; a withdraw goes at once.
+      const send = (f: Uint8Array): boolean => (f[1] === 1 ? c.sendFrameAfterResult(f, REMATCH_OFFER_TIMEOUT_MS) : c.sendFrame(f));
+      const w = new RematchWire({ send }, c.relayCaps(), onChange, o.now, o.after);
       wire = w;
       offFrame = c.onFrame((b) => {
         if (w.onFrame(b)) return;

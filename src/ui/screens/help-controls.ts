@@ -77,8 +77,10 @@ const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(
 export function player1Rows(b: Bindings): readonly ControlRow[] {
   const move = (['up', 'left', 'down', 'right'] as const).map((a) => keysOf(b, a)).join(', ');
   const rows = P1_ROWS.map(([action, a]) => {
-    // Tab also runs in a match (hard-wired, not a binding), so it is named beside the Run key.
-    const keys = a === 'run' ? [...b[a].map(codeLabel), 'Tab'] : b[a].map(codeLabel);
+    // Two rows name more than their own binding: the extra Cleanse key (slot5) Cleanses in a fight, and Tab also runs
+    // (hard-wired, not a binding).
+    const keys = [...b[a], ...(a === 'cleanse' ? b.slot5 : [])].map(codeLabel);
+    if (a === 'run') keys.push('Tab');
     return { action, keys: keys.length > 0 ? keys.join(' or ') : 'unbound', chips: keys };
   });
   const at = rows.findIndex((r) => r.action === 'Bench Heal') + 1;
@@ -155,7 +157,7 @@ export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly Contr
 export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 
 export const SYSTEM_ROWS: readonly ControlRow[] = [
-  { action: 'Pause (in a fight)', get keys() { return `Shift-${codeLabel('KeyP')}`; } },
+  { action: 'Pause (in a fight)', get keys() { return `Escape or Shift-${codeLabel('KeyP')}`; } },
   { action: 'Mute (in a fight)', get keys() { return `Ctrl-${codeLabel('KeyM')}`; } },
   { action: 'Fullscreen', get keys() { return codeLabel('KeyF'); } },
   { action: 'Back (menus)', keys: 'Escape' },

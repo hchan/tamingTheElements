@@ -118,3 +118,15 @@ describe('a whole Survival run', () => {
     expect(survivalBest()).toBe(40);
   });
 });
+
+describe('the card a Survival run ends on', () => {
+  it('has the focus on Survival, so Enter does not start the Daily Challenge', async () => {
+    $('#tourSurvival').click();
+    (await fight(1)).launch.onConcede?.();
+    expect(document.activeElement?.id).toBe('tourSurvival');
+    // A mashed Enter from the fight is held back, as on the other cards that follow a fight by themselves.
+    const press = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    $('#tourSurvival').dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+});

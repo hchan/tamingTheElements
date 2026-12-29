@@ -34,7 +34,7 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
   L('abyss-flash', 'A close burst of light that hurts and stuns the foe.', 'Use it when the foe is right next to you, then follow up.'),
   L('hoof-crash', 'A heavy stomp right in front of you that hits hard.', 'Use it up close and repeat it as soon as it is ready.'),
   L('kelp-lash', 'A long whip of kelp that reaches a good way out.', 'Lash from just outside the foe\'s reach, then step back.'),
-  L('tentacle-lash', 'A long, wide lash of tentacle that hits hard at a distance.', 'Keep the foe at the tip of its reach and lash again as soon as it is ready.'),
+  L('tentacle-lash', 'A long lash of tentacle that hits hard at a distance.', 'Keep the foe at the tip of its reach and lash again as soon as it is ready.'),
   L('abyssal-pull', 'A tendril that flies out and drags the foe in toward you.', 'Fire it at a foe who is holding back, then lash them as they arrive.'),
   // Fire
   L('fireball', 'A fireball that flies straight at the foe.', 'Line up your aim, then fire from mid range.', 'Watch for a foe who sidesteps or fades; a straight shot is easy to dodge.'),
