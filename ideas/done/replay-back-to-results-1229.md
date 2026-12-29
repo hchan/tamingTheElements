@@ -16,6 +16,7 @@ After watching the fight just played, Back and Escape return to its results.
 
 - `src/ui/keyboard.ts`
 - `src/game/app/replay-viewer.dom.test.ts`
+- `src/game/app/flow-battle.dom.test.ts`
 
 ## Outcome
 
@@ -23,5 +24,8 @@ Real: the viewer opened from the results screen sent Back and Escape to the main
 that fight were gone. The results screen is now a page the viewer returns to.
 
 Test: `src/game/app/replay-viewer.dom.test.ts`.
+
+Showing the results again after the replay draws the same fight and saves nothing a second time
+(`src/game/app/flow-battle.dom.test.ts`).
 
 Not checked: no browser run.
