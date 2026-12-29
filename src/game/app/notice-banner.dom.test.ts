@@ -166,3 +166,40 @@ describe('a notice that is no longer true', () => {
     off();
   });
 });
+
+describe('what the banner says again, takes back or keeps', () => {
+  const line = (): HTMLElement | null => banner().querySelector('span');
+  const reloadOf = (): HTMLButtonElement | undefined => [...banner().querySelectorAll('button')].find((b) => b.textContent === 'Reload page');
+
+  it('leaves the words and a focused Reload button alone when a notice repeats', () => {
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Versus could not load. Reload the page.');
+    const words = line()?.firstChild;
+    reloadOf()?.focus();
+    notify('Versus could not load. Reload the page.');
+    expect(line()?.firstChild).toBe(words);
+    expect(document.activeElement).toBe(reloadOf());
+    off();
+  });
+
+  it('takes the Reload button away with the last notice that asked for it', () => {
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Save recovered');
+    notify('Versus could not load. Reload the page.');
+    withdraw('Versus could not load. Reload the page.');
+    expect(line()?.textContent).toBe('Save recovered');
+    expect(reloadOf()).toBeUndefined();
+    off();
+  });
+
+  it('takes back a notice that went up while the browser was offline, once it is online again', () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    const off = mountNoticeBanner(document, vi.fn());
+    notify('Versus could not load. Reload the page.');
+    online.mockReturnValue(true);
+    withdraw('Versus could not load. Reload the page.');
+    expect(banner().hidden).toBe(true);
+    off();
+    vi.restoreAllMocks();
+  });
+});

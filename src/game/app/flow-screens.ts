@@ -23,7 +23,8 @@ import { detectWebgl } from '../boot/webgl-check';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { requestPersistence } from '../platform/storage/idb-save-store';
 import { NEW_GAME_SCRIPT } from '../cinematics/chain';
-import type { Result } from '../platform/storage/save-store';
+import { withdraw } from '../platform/storage/notices';
+import { SAVE_UNREADABLE, type Result } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
 import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
@@ -115,6 +116,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
     ctx.deps.store
       .save(newGame(meta, { now: ctx.deps.now }))
       .then((r) => {
+        if (r.ok) withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
         if (life.disposed) return;
         if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
         else fail(describeError(r.error));

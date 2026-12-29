@@ -60,6 +60,26 @@ describe('guideScreen (lazy shell)', () => {
     spy.mockRestore();
   });
 
+  it('takes its failure notice back when a later visit opens', async () => {
+    vi.resetModules();
+    const load = vi.fn<() => Promise<unknown>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue({ guideContent: (): Screen => inner });
+    vi.doMock('../../game/platform/retry-load', () => ({ retryLoad: load }));
+    const notices = await import('../../game/platform/storage/notices');
+    const events: (readonly [string, boolean])[] = [];
+    const off = notices.onNotice((m, withdrawn) => events.push([m, withdrawn === true]));
+    const { guideScreen: fresh } = await import('./guide-lazy');
+    vi.doUnmock('../../game/platform/retry-load'); // the import above keeps it; a failure here must not leak it
+    for (let visit = 0; visit < 3; visit++) {
+      fresh().mount(document.createElement('div'));
+      await flush();
+    }
+    const words = 'Guide could not load. Reload the page.';
+    expect(events).toEqual([[words, false], [words, true]]);
+    off();
+  });
+
   it('unmounting before the load finishes cancels the mount', async () => {
     inner.mount.mockClear();
     inner.unmount.mockClear();

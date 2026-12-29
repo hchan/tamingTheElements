@@ -63,7 +63,7 @@ describe('Start a new save against the real store', () => {
     await confirm();
     const r = await a.load();
     expect(r.ok && r.value.chapter).toBe(3);
-    expect(root.textContent).toContain('Your save can be read now, so it was kept.');
+    await vi.waitFor(() => { expect(root.textContent).toContain('Your save can be read now, so it was kept.'); });
     expect(root.textContent).not.toContain('New save started.');
   });
 
@@ -72,6 +72,6 @@ describe('Start a new save against the real store', () => {
     await confirm();
     const r = await a.load();
     expect(r.ok && r.value.chapter).toBe(0);
-    expect(root.textContent).toContain('New save started.');
+    await vi.waitFor(() => { expect(root.textContent).toContain('New save started.'); });
   });
 });

@@ -43,7 +43,15 @@ function openDialog({ title, message, action }: Spec): Promise<boolean> {
     };
     // The safe choice comes first and takes focus.
     const safe = menuButton(action === undefined ? 'OK' : 'Cancel', cancel, 'askSafe');
-    const buttons = action === undefined ? [safe] : [safe, menuButton(action, () => { done(true); }, 'askAction')];
+    const buttons = [safe];
+    if (action !== undefined) {
+      const act = menuButton(action, undefined, 'askAction');
+      // The second half of a double-click on the button that opened the dialog is not an answer to it.
+      act.addEventListener('click', (e) => {
+        if (e.detail <= 1) done(true);
+      });
+      buttons.push(act);
+    }
 
     // Capture on window: the page behind must not also act on Escape or move Tab out of the dialog.
     const onKey = (e: KeyboardEvent): void => {
