@@ -84,6 +84,7 @@ const ALLOWED: Record<string, string> = {
   'src/game/app/menu-walk-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/career-walk-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/career-model-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/story-walk-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/menu-walk-check-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/lobby-link-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/online-quick-kit.ts': 'test helper (kit/rig), imported only by tests by design',
