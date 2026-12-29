@@ -43,7 +43,7 @@ export function showWebglError(root: HTMLElement): void {
   showPage(
     root,
     'WebGL is required',
-    'Taming the Elements needs WebGL. Enable hardware acceleration or try a recent version of Chrome, Firefox, Edge or Safari.',
+    'Taming the Elements needs WebGL with room for large pictures. Enable hardware acceleration or try a recent version of Chrome, Firefox, Edge or Safari.',
     [menuLink()],
   );
 }
