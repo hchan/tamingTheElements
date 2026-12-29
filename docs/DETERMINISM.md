@@ -4,6 +4,10 @@ The rules `src/core` must obey so that a match replays bit-for-bit. The determin
 (`.claude/agents/determinism-reviewer.md`) checks diffs against this file. Architecture context:
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+The rules here are current. Text that starts `SIM_VERSION n` records what changed at that version and may describe switches and
+numbers as they were then. The version now, and the whole history, are in `src/core/version.ts`; current numbers are in
+`src/core/data/`. Where this file and the code differ, the code is right.
+
 ## Contract
 
 Inputs to a match are only the `MatchSetup` (`simVersion`, `seed`, `flags`, `chapter`, `difficulty`, rosters `p1`/`p2`; see
@@ -250,21 +254,17 @@ never silently drops a flag. In the world state, `flagBits` (`src/core/flags.ts`
 names, at most 16); internal world bits (`CAPTURE_GRANTED_BIT`, `WORLD_ENDED_BIT`) sit at bit 16 and up. Adding a flag
 shifts the bits of the names sorted after it, which changes hashes only of matches with those flags on; bump `SIM_VERSION`
 anyway. UI flags (`src/game/platform/flags.ts`) must not influence the sim and are not recorded. Unfinished
-sim work goes behind a default-off sim flag ([ADR 0013](adr/0013-trunk-based-wps-and-flags.md)).
-
-SIM_VERSION 168 (Arcade only; Classic bit-identical): magic slice M2a ([design/archon-magic.md](design/archon-magic.md)) adds the dark
-`withMagic` sim flag and one Int32 per team, `ArcadeT.magic` (`ARCADE_T` 26 -> 27, so `ARCADE_WORLD_BASE` moves by `TEAM_COUNT`).
-`withMagic` sorts between `withCrowdControl` and `withOverTime`, so the world flag bits of `withOverTime`, `withSummons`,
-`withWeather`, `xTrainingHitStun` and `yAssist` move up by one. Nothing reads or writes the field yet; with the flag off it stays 0
-(a property test pins it). The field is part of the hashed, snapshotted Arcade block, so Arcade hashes move; Classic has no
-Arcade block and sets none of the moved flags. Arcade goldens were re-recorded (inputs and events unchanged, only hashes and the
-header moved); Classic goldens change only in the `simVersion` header.
+sim work goes behind a default-off sim flag ([ADR 0013](adr/0013-trunk-based-wps-and-flags.md)). The defaults are not the
+whole story: Arcade matches (`src/game/app/arcade-setup.ts`) also set `rulesetArcade`, `withMagic`, `withOverTime`,
+`withWeather` and, for team fights (not local two-player or online), `yAssist`.
 
 ## Save format
 
 Saves are outside the hashed sim state and are never read by `step`. The format, versions and migrations are in
 [SAVE-FORMAT.md](SAVE-FORMAT.md) (code: `src/core/save/`). A save-affecting change needs a schema version, not a `SIM_VERSION`
 bump, unless it also changes sim inputs.
+
+## Change notes (history, not rules)
 
 SIM_VERSION 104 (Arcade only; Classic bit-identical): `JUGGLE_STUN_STEP` 2 -> 6 and `COMBO_STUN_CAP_TICKS` 150 -> 120 (both retuned later; now 4 and 60 in `src/core/data/arcade.ts`), so juggle and combo stun are shorter. Arcade goldens and the Arcade baselines were re-recorded; Classic goldens change only in the `simVersion` header.
 
@@ -303,6 +303,8 @@ A changed golden without a bump, or a bump without a golden diff, is a blocker.
 2. `pnpm lint` (the bans) and `pnpm test` (replay, snapshot and property tests such as `src/core/sim/sim-property-*.test.ts`).
 3. Millisecond values divide into ticks; randomness from named streams only; new state is in `SimState`.
 4. `SIM_VERSION` and goldens move together.
+
+## Later change notes (history, not rules)
 
 SIM_VERSION 152 (Arcade only; Classic bit-identical): Wyrm Coil's melee box is built by `centreBox` (ability flag `fromCentre`: it starts at the caster's centre line, so a foe overlapping the body is hit) and a grab throws along the cast aim (`s.dir` of the melee) rather than `knockbackDir`. Integer/half-integer box arithmetic only; no new state, no RNG. Arcade goldens with a Wyrm Coil and the Arcade baselines were re-recorded because Arcade behaviour changed on purpose.
 

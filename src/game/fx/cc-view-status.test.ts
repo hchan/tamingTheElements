@@ -91,18 +91,21 @@ describe('visitHero', () => {
     });
   });
 
-  it('a wall bounce latches one puff, drawn at the foe-facing edge, and is not re-latched while it persists', () => {
-    const { s, arena } = makePaint({ arcade: { stunLeft: () => 0, rootLeft: () => 0, rootImmuneLeft: () => 0, mireLeft: () => 0, kbSpeed: () => 0, wallBounced: () => true } });
+  // The puff marks the wall that was hit, so the hero here is at one: it used to go on the foe-facing edge wherever the hero
+  // was (wall-bounce-puff-side-1229). cc-wall-puff.test.ts drives the same path from real sim bounces.
+  it('a wall bounce latches one puff, drawn on the wall side, and is not re-latched while it persists', () => {
+    const { s, arena } = makePaint({ arcade: { stunLeft: () => 20, rootLeft: () => 0, rootImmuneLeft: () => 0, mireLeft: () => 0, kbSpeed: () => 0, wallBounced: () => true, guarding: () => false } });
     s.tick = 5;
     s.fracTick = 5;
     s.teamX[1] = 100;
     s.teamSeen[1] = 1;
-    visitHero(s, hero({ id: 0, team: 0, x: 400 }), still, still);
+    const atRightWall = hero({ id: 0, team: 0, x: 1840, px: 1826 });
+    visitHero(s, atRightWall, still, still);
     expect(s.sPuff).toBe(1);
-    expect(s.puffDir[0]).toBe(-1);
+    expect(s.puffDir[0]).toBe(1);
     expect(s.nPuff).toBe(1);
     expect(arena.imgs.filter((i) => i.frame === 'puff')).toHaveLength(2);
-    visitHero(s, hero({ id: 0, team: 0, x: 400 }), still, still);
+    visitHero(s, atRightWall, still, still);
     expect(s.sPuff).toBe(1);
   });
 });

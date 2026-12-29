@@ -1,7 +1,7 @@
 'use strict';
 /* eslint-disable @typescript-eslint/no-require-imports -- a CommonJS stand-in script, not project code */
 // Stand-in for vite's CLI, used by tests/repo/e2e-server.test.ts through TTE_E2E_SERVER_VITE_BIN.
-//   build   writes <outDir>/index.html, exits with FAKE_BUILD_EXIT (default 0)
+//   build   writes <outDir>/index.html, exits with FAKE_BUILD_EXIT (default 0); FAKE_BUILD_HANG=1: never exits
 //   preview answers 200 on localhost:<port>; EADDRINUSE on stderr + exit 1 when the port is taken;
 //           FAKE_MODE=slow-first: the first instance (counted in FAKE_STATE_DIR) waits FAKE_SLOW_MS before it listens, like a
 //           preview start on a starved machine
@@ -23,7 +23,9 @@ const flag = (name) => {
 };
 const outDir = flag('--outDir');
 
-if (cmd === 'build') {
+if (cmd === 'build' && process.env.FAKE_BUILD_HANG === '1') {
+  setInterval(() => {}, 1000);
+} else if (cmd === 'build') {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), '<html>fake</html>');
   process.exit(Number(process.env.FAKE_BUILD_EXIT ?? 0));

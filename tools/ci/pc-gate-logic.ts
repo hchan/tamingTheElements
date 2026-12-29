@@ -212,6 +212,9 @@ export type FinishInput = {
 };
 export const NOT_RUN_RCS: readonly number[] = [93, 94, 97, TEARDOWN_HANG_EXIT];
 
+/** The PC job guard gave up on the lane lock, load or RAM wait before any check ran (pc-job.ts `fail 95`). */
+export const EXIT_PC_BUSY = 95;
+
 /** Any red verdict freezes at once (first red); a pass lifts it. */
 function freezeFor(s: { state: GateState }): PcGateStatus['freeze'] {
   return s.state === 'red' ? { on: true, reason: RED_FREEZE_REASON } : { on: false, reason: '' };

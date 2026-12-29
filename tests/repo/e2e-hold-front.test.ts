@@ -84,3 +84,33 @@ describe('e2e hold front', () => {
     expect(hits).toBe(0);
   });
 });
+
+describe('startHoldFront upstream connect limit', () => {
+  // A connect that neither succeeds nor fails: a socket that was never asked to connect.
+  it('drops a stalled connect, says so once, and gives the client up at the hold limit', async () => {
+    const told: string[] = [];
+    let attempts = 0;
+    const f = await startHoldFront({
+      listenPort: 0,
+      upstreamPort: 1,
+      holdMs: 200,
+      retryMs: 10,
+      connectMs: 40,
+      onStall: (m) => told.push(m),
+      connect: () => {
+        attempts++;
+        return new net.Socket();
+      },
+    });
+    closers.push(async () => { await f.close(); });
+    const client = net.connect({ host: '127.0.0.1', port: f.port });
+    await new Promise<void>((resolve, reject) => {
+      const bound = setTimeout(() => { client.destroy(); reject(new Error('the client is still held after 5 s')); }, 5_000);
+      client.on('error', () => undefined);
+      client.on('close', () => { clearTimeout(bound); resolve(); });
+    });
+    expect(attempts).toBeGreaterThan(1);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('neither succeeded nor failed within 0.04 s');
+  });
+});

@@ -14,6 +14,12 @@ interface HoldFrontOptions {
   holdMs?: number;
   /** Delay between upstream connect retries. */
   retryMs?: number;
+  /** One upstream connect that neither succeeds nor fails is dropped after this long (the kernel's own limit is 75 s on macOS). */
+  connectMs?: number;
+  /** Told once, the first time a connect is dropped that way. */
+  onStall?: (msg: string) => void;
+  /** Tests only: how an upstream connect is made. */
+  connect?: (target: { host: string; port: number }) => net.Socket;
 }
 
 export interface HoldFront {
@@ -28,11 +34,15 @@ export interface HoldFront {
 
 export const DEFAULT_HOLD_MS = 30_000;
 export const DEFAULT_RETRY_MS = 200;
+const DEFAULT_CONNECT_MS = 5_000;
 
 export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront> {
   const host = opts.host ?? '127.0.0.1';
   const holdMs = opts.holdMs ?? DEFAULT_HOLD_MS;
   const retryMs = opts.retryMs ?? DEFAULT_RETRY_MS;
+  const connectMs = opts.connectMs ?? DEFAULT_CONNECT_MS;
+  const connect = opts.connect ?? ((target: { host: string; port: number }): net.Socket => net.connect(target));
+  let stallTold = false;
   const sockets = new Set<net.Socket>();
   let held = 0;
   let upstreamPort = opts.upstreamPort;
@@ -56,10 +66,19 @@ export async function startHoldFront(opts: HoldFrontOptions): Promise<HoldFront>
 
     const attempt = (): void => {
       if (client.destroyed) return;
-      const up = net.connect({ host, port: upstreamPort });
+      const up = connect({ host, port: upstreamPort });
       sockets.add(up);
-      up.on('close', () => sockets.delete(up));
+      const stall = setTimeout(() => {
+        if (!stallTold) opts.onStall?.(`hold front: a connect to upstream port ${String(upstreamPort)} neither succeeded nor failed within ${String(connectMs / 1000)} s; dropped`);
+        stallTold = true;
+        up.destroy(new Error('connect limit'));
+      }, connectMs);
+      up.on('close', () => {
+        clearTimeout(stall);
+        sockets.delete(up);
+      });
       up.once('connect', () => {
+        clearTimeout(stall);
         release();
         up.on('error', () => client.destroy());
         client.on('close', () => up.destroy());

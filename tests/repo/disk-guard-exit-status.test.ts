@@ -20,7 +20,7 @@ function run(freeGb: number, extra: Record<string, string>, args: string[] = ['g
     const r = spawnSync('bash', [SCRIPT, ...args], {
       encoding: 'utf8',
       timeout: 120_000,
-      env: { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+      env: { ...hermetic(process.env), PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
         T1_GB: '40', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '40', ...extra },
     });
     return { status: r.status, out: r.stdout + r.stderr };
@@ -48,7 +48,29 @@ describe('disk-guard failure counter is quiet', () => {
   });
 });
 
+// Tier 4 with stubs for pip3 and corepack, so the case does not depend on the installed pip (Apple's 21.x exits 1 on an empty cache).
+const stubPip = (message: string) => (home: string): void => {
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'pip3'), `#!/bin/sh\necho "${message}" >&2\nexit 1\n`, { mode: 0o755 });
+  writeFileSync(join(bin, 'corepack'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+};
+
 describe('disk-guard exit status is honest', () => {
+  it('an already empty pip cache is not a failed action, even when pip exits 1 for it', () => {
+    const r = run(30, { T4_GB: '40' }, ['go'], stubPip('ERROR: No matching packages'));
+    expect(r.out).toContain('== tier 4');
+    expect(r.out).not.toContain('FAILED');
+    expect(r.status).toBe(0);
+  });
+
+  it('any other pip cache purge error is still a failed action', () => {
+    const r = run(30, { T4_GB: '40' }, ['go'], stubPip('ERROR: permission denied'));
+    expect(r.out).toContain('FAILED: pip cache purge');
+    expect(r.out).toContain('permission denied');
+    expect(r.status).toBe(1);
+  });
+
   it('exits 0 for a clean go run with free space above the floor', () => {
     const r = run(30, {});
     expect(r.out).toContain('== tier 7');

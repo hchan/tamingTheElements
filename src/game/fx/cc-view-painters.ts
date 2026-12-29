@@ -9,6 +9,7 @@ import {
 import type { FlashGate } from './flash-gate';
 import { mute } from './grim-fx';
 import { RING_TICKS, drawCrack, drawLines, drawRing } from './cc-view-line-painters';
+import { axisContact, hitWall } from './cc-wall-contact';
 import { ATLAS_KEY, CELL } from './cc-view-atlas';
 import type { IdleTier } from './idle-aura';
 
@@ -31,6 +32,8 @@ const SIZE_BOOST = 1.7;
 const PUFF_TICKS = 14;
 const GLOW_FRAMES: Readonly<Record<string, boolean>> = {};
 const PUFF_COLOR = mute(0x9a9486);
+/** The drawn box where the hero touched the wall (scratch: the frame's own box is interpolated, short of the wall). */
+const CONTACT: Box = { x: 0, y: 0, w: 0, h: 0 };
 
 export { drawCrack, drawLines, drawRing };
 
@@ -132,7 +135,7 @@ export function drawPuff(s: CcPaint, slot: number, age: number, depth: number): 
   for (let i = 0; i < 2; i++) {
     const im = imageAt(s, s.usedParts++, 'puff');
     const sc = (s.reducedNow ? 30 : 22 + 26 * u) * (i ? 0.7 : 1) / CELL;
-    im.setVisible(true).setPosition((s.puffX[slot] ?? 0) + (i ? -(s.puffDir[slot] ?? 1) * 6 : 0), (s.puffY[slot] ?? 0) - (s.reducedNow ? 0 : u * 12 * (i + 1)))
+    im.setVisible(true).setPosition((s.puffX[slot] ?? 0) + (i ? -(s.puffDir[slot] || -1) * 6 : 0), (s.puffY[slot] ?? 0) - (s.reducedNow ? 0 : u * 12 * (i + 1)))
       .setScale(sc, sc * 0.8).setRotation(i * 0.9).setAlpha(fade * (i ? 0.7 : 1)).setTint(PUFF_COLOR).setBlendMode(0);
     if (im.depth !== depth) im.setDepth(depth);
   }
@@ -184,9 +187,28 @@ function readHero(s: CcPaint, c: RenderCharacter, slot: number, foe: number): Cc
   return s.tracker.update(slot, s.tick, read);
 }
 
+/** Starts the dust puff on the edge (or corner) of the hero that touches the wall it bounced off; none if it touched none. */
+function latchPuff(s: CcPaint, c: RenderCharacter, slot: number): void {
+  const ar = s.view.arcade();
+  if (!ar) return;
+  const pf = arcadePlayfield();
+  const hit = s.read.stunLeft > 0 || ar.guarding(c.id);
+  const ax = axisContact(c.x - pf.x, pf.x + pf.w - c.x - c.w, c.x - c.px, hit);
+  const ay = axisContact(c.y - pf.y, pf.y + pf.h - c.y - c.h, c.y - c.py, hit);
+  const wx = hitWall(ax, ay);
+  const wy = hitWall(ay, ax);
+  if (wx === 0 && wy === 0) return;
+  const b = visualBox(c.x, c.y, c.w, c.h, arcadeBodyScale(c.sprite, c.h), CONTACT, pf.w);
+  s.puffBorn[slot] = s.tick;
+  s.puffDir[slot] = wx;
+  s.puffX[slot] = b.x + (b.w * (1 + wx)) / 2;
+  s.puffY[slot] = b.y + b.h * (wy === 0 ? 0.8 : (1 + wy) / 2);
+  s.sPuff++;
+}
+
 /** One-shot cues, each once per release or edge (a frame drawn twice for one tick does not repeat them). */
-function latchCues(s: CcPaint, c: RenderCharacter, slot: number, foe: number, st: CcState): void {
-  const { box, tick } = s;
+function latchCues(s: CcPaint, c: RenderCharacter, slot: number, st: CcState): void {
+  const { tick } = s;
   if (st.releaseFresh && st.releaseSeq !== s.ringSeq[slot]) {
     s.ringSeq[slot] = st.releaseSeq;
     if (st.breakout) {
@@ -201,13 +223,7 @@ function latchCues(s: CcPaint, c: RenderCharacter, slot: number, foe: number, st
     }
   }
   const bounced = s.view.arcade()?.wallBounced(c.id) === true ? 1 : 0;
-  if (bounced === 1 && s.wallPrev[slot] === 0) {
-    s.puffBorn[slot] = tick;
-    s.puffDir[slot] = (s.teamX[foe] ?? 0) < c.x + c.w / 2 ? -1 : 1;
-    s.puffX[slot] = s.puffDir[slot] === 1 ? box.x + box.w : box.x;
-    s.puffY[slot] = box.y + box.h * 0.8;
-    s.sPuff++;
-  }
+  if (bounced === 1 && s.wallPrev[slot] === 0) latchPuff(s, c, slot);
   s.wallPrev[slot] = bounced;
 }
 
@@ -226,7 +242,7 @@ export function visitHero(s: CcPaint, c: RenderCharacter, alpha: () => number, p
   visualBox(x, y, c.w, c.h, ar ? arcadeBodyScale(c.sprite, c.h) : 1, box, ar ? arcadePlayfield().w : undefined);
   const foe = 1 - (c.team & 1);
   const st = readHero(s, c, slot, foe);
-  latchCues(s, c, slot, foe, st);
+  latchCues(s, c, slot, st);
 
   const salt = c.id * 977;
   const g = (s.gfx ??= arena.add.graphics().setDepth(CC_DEPTH));
