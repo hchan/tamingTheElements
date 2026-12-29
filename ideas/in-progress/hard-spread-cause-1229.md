@@ -42,3 +42,32 @@ ticks per match for ten melee heroes and never for ten of the ranged ones (1 see
 
 Proposed, at most one of: (A) switch the clinch strike off (keeps the wall reach, a stand-still fix); (B) switch both off. Either needs a
 SIM_VERSION bump and new Hard numbers. Not measured: how often the computer stands still without these rules, and Hard team fights.
+
+## Decision (2026-12-29): neither option ships
+
+Rule given: ship B (both off) if standing still stays inside the SIM 185 bar and Hard's win rate over Normal drops no more than 5 points
+from as is; else ship A (clinch strike off) if its win rate meets the same condition; else stop. Both fail, so no constant is flipped.
+
+Strength: Hard against Normal, the same hero on both sides, 24 heroes, 8 seeds, sides swapped (384 matches a row). Control of the harness,
+Normal against Normal: 47.4 %.
+
+| Tree | Hard wins | Change | Lowest hero (16 matches) |
+| --- | --- | --- | --- |
+| as is | 70.1 % | | lavax 13 % |
+| A: clinch strike off | 59.0 % | -11.1 | lavax 13 % |
+| B: both off | 60.4 % | -9.7 | lavax 13 % |
+
+Standing still on Hard. Bar (`arcade-stand-still.test.ts`): against a cornered standing foe the longest push is under 200 ticks and the hero
+lands over 10 hits; three cases at match seeds 1 to 8. Sweep: 24 heroes, 8 seeds (two a stage), foes computer, standing, behind each rock and
+cornered, 960 matches of 2500 ticks, 1v1; shares are of the ticks the hero could act.
+
+| Tree | Bar | Idle | Idle 3 s or more | Stuck pressing 3 s or more | Most idle hero | Most stuck hero |
+| --- | --- | --- | --- | --- | --- | --- |
+| as is | 24/24 | 17.7 % | 5.3 % | 1.6 % | pax 65.4 % | abyssor 14.5 % |
+| A: clinch strike off | 22/24 (test seeds 3/3) | 16.3 % | 4.8 % | 2.4 % | pax 62.5 % | abyssor 15.9 % |
+| B: both off | 0/24 | 17.4 % | 6.9 % | 9.8 % | pax 67.8 % | brazgor 44.5 % |
+
+The two A misses are brazgor against quarrak at seeds 4 and 6 (push 64, 7 and 8 hits). Without the wall reach (B) the standing-still fault
+returns: pushes of 850 to 1769 ticks. So the wall reach must stay, and switching the clinch strike off costs most of a Hard computer's edge
+over Normal for the sake of the hero spread. Separately, as is, Hard lavax, echo and zephra beat their Normal selves under 40 % of the time.
+The Hard baseline is not re-recorded.
