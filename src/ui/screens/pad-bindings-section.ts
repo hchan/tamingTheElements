@@ -14,6 +14,7 @@ import {
   setPadOverrides,
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
+import { isShortcut } from '../../game/platform/input/bindings';
 import { claimPad } from '../../game/platform/input/pad-owner';
 import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { percentWords } from '../../game/platform/text';
@@ -224,6 +225,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
         finish(btn.id);
         return;
       }
+      if (isShortcut(e)) return;
       e.preventDefault();
       e.stopPropagation();
       if (e.repeat || e.code !== 'Escape') return;

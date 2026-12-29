@@ -37,6 +37,15 @@ describe('replay viewer screen', () => {
     expect(host.querySelector('a[href="#main"]')).not.toBeNull();
   });
 
+  it('names the bar, which scrolls in a short window and is then a Tab stop in Firefox', () => {
+    mount();
+    const box = host.querySelector('.replayBar');
+    expect(box?.getAttribute('role')).toBe('group');
+    expect(box?.getAttribute('aria-label')).toBe('Replay controls');
+    // No tabindex=-1: that would take away keyboard scrolling of the box.
+    expect(box?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('opened from Settings, Back returns to Settings', () => {
     noteRouteChange('settings', 'replay');
     mount();

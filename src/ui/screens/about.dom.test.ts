@@ -31,6 +31,15 @@ describe('aboutScreen', () => {
     expect(container.querySelector('a.contactLink')?.getAttribute('aria-label')).toMatch(/opens in a new tab/);
     expect(container.querySelectorAll('ul.creditsList > li').length).toBeGreaterThan(1);
   });
+  it('names the scrolling box, which Firefox makes a Tab stop', () => {
+    const container = document.createElement('div');
+    aboutScreen().mount(container);
+    const box = container.querySelector('.aboutPanel');
+    expect(box?.getAttribute('role')).toBe('region');
+    expect(box?.getAttribute('aria-label')).toBe('About the game');
+    // No tabindex=-1: that would take away keyboard scrolling of the box.
+    expect(box?.hasAttribute('tabindex')).toBe(false);
+  });
   it('unmount removes everything and is safe to repeat', () => {
     const container = document.createElement('div');
     const screen = aboutScreen();
