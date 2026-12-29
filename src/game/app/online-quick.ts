@@ -41,6 +41,8 @@ export type { QuickDeps };
 
 /** How often a tab that waits (queued, or idle with a game open for others) asks whether the site has moved on. */
 export const BUILD_RECHECK_MS = 5 * 60_000;
+/** The longest a resting screen goes without reading the wall clock: a timer does not count the time a computer sleeps. */
+const REST_LOOK_MS = 30_000;
 
 /** No match is on screen, so a reload loses nothing. */
 const PRE_MATCH: ReadonlySet<QuickState> = new Set<QuickState>(['idle', 'connecting', 'queued', 'busy', 'failed', 'resting']);
@@ -163,11 +165,16 @@ class QuickScreen implements Screen, QuickHost {
     this.view?.fail('');
     this.set('resting', text);
     const g = this.gen;
-    this.restTimer = this.deps.after(left, () => {
-      if (g !== this.gen || this.state !== 'resting') return;
-      this.set('idle', IDLE_TEXT);
-      if (!this.lobby) this.startLive();
-    });
+    const wait = (ms: number): void => {
+      this.restTimer = this.deps.after(Math.min(ms, REST_LOOK_MS), () => {
+        if (g !== this.gen || this.state !== 'resting') return;
+        const still = this.store.remainingMs(this.deps.wallNow());
+        if (still > 0) { wait(still); return; }
+        this.set('idle', IDLE_TEXT);
+        if (!this.lobby) this.startLive();
+      });
+    };
+    wait(left);
   };
   readonly failWith = (f: OnlineFailure): void => {
     if (f.kind === 'resting') {
