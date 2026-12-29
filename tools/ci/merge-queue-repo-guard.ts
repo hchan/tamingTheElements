@@ -25,7 +25,7 @@ export function repoTestsShouldRun(changed: readonly string[]): boolean {
 
 /** Changes that can alter which tests are selected or how vitest runs them: these (and an unusable selection) fall back to the whole repo project. */
 const FULL_FALLBACK_DIRS = /^tsconfig[^/]*\.json$|^tests\/setup\/|^tests\/(?!repo\/[^/]+\.test\.ts$|(?:e2e|e2e-pages|visual|browser)\/.*\.spec\.ts$)/;
-const FULL_FALLBACK = /^(vitest[^/]*\.config\.|package\.json$|pnpm-lock\.yaml$|tools\/ci\/(gate-fast|merge-queue-repo-guard|merge-queue-repo-tests)\.ts$)/;
+const FULL_FALLBACK = /^(vitest[^/]*\.config\.|package\.json$|pnpm-lock\.yaml$|tools\/ci\/(gate-fast|merge-queue-repo-guard|merge-queue-repo-tests|merge-queue-pc-pass)\.ts$)/;
 
 /**
  * Repo tests to run for the merged diff, reusing the per-merge selection: gate:fast's always-run pin tests (PIN_TESTS, MODULE_GUARD_TESTS)
