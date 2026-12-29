@@ -145,6 +145,8 @@ export class CharacterView {
       this.flashLeft = 0;
       this.holdLeft = 0;
       this.washAlpha = 0;
+      this.wasGhost = false;
+      this.ghostEndAt = -1;
       return;
     }
     if (c.sprite !== this.pt.spriteName) {

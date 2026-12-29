@@ -143,4 +143,17 @@ describe('GhostPool', () => {
     pool.destroy();
     expect(g.destroyed).toBe(true);
   });
+
+  it('a shot fading in the image a mirrored KO fall used is not drawn mirrored', () => {
+    const { r, clk, pool } = setup();
+    const fallen = new FakeImage();
+    fallen.flipX = true;
+    pool.knockOut(fallen as never, 0, new Float64Array(256), 0, 'hero', 0);
+    clk.animMs = 700;
+    pool.fade();
+    pool.fadeProjectile(false, snap(), 0, 1, 'k', 'f');
+    pool.fade();
+    expect(r.images.length).toBe(1);
+    expect((r.images[0] as FakeImage).flipX).toBe(false);
+  });
 });
