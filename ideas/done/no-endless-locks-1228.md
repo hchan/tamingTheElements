@@ -1,10 +1,11 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 sim: yes
+class: bug
 ---
-# The Quake step gem stuns a foe again inside the window where no new stun may start
+# The Quake step gem starts no new stun inside the stun-immune window
 
 ## Problem
 
@@ -22,15 +23,16 @@ missing check:
 - Dash, Super, then both casts, against a foe that keeps dashing: stunned for 373 ticks then 176; longest lock 105
   wall ticks (65 game ticks) then 47 (29).
 
-## Fix
+## Outcome
 
-One line: return from `quake()` when `stunImmune(s, foe)`. It changes Arcade play, so it needs a SIM_VERSION bump
-and re-recorded goldens. A test that fails without it: a foe whose stun ended 10 ticks ago takes no new stun from a
-Quake step, and one whose stun ended `STUN_IMMUNE_TICKS` ago does.
+Fixed under SIM_VERSION 191: `quake()` returns when `stunImmune(s, foe)`, so a Quake step starts no stun inside the window
+and staggers again once it has passed. Tested in `src/core/sim/systems/arcade/gem-quake-immune.test.ts`; the combo stun cap
+under mashed casts is tested in `src/core/sim/systems/arcade/no-endless-lock.test.ts`.
 
-Open question, not part of the fix: Quake step also staggers a foe that is holding guard.
+Not changed: Quake step still staggers a foe that is holding guard.
 
 ## Files
 
 - `src/core/sim/systems/arcade/gem-earth-air.ts`
-- `src/core/sim/systems/arcade/gem-quake-immune.test.ts` (new)
+- `src/core/sim/systems/arcade/gem-quake-immune.test.ts`
+- `src/core/sim/systems/arcade/no-endless-lock.test.ts`
