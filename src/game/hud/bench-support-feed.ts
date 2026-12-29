@@ -31,6 +31,14 @@ export class BenchSupportFeed {
     this.events = [];
   }
 
+  /** Moves the held numbers to their heroes' chips after a tag: `to` gives an old slot's new one, undefined once that hero left the bench. */
+  reslot(to: (team: number, slot: number) => number | undefined): void {
+    this.events = this.events.flatMap((e) => {
+      const slot = to(e.team, e.slot);
+      return slot === undefined ? [] : [{ ...e, slot }];
+    });
+  }
+
   /** The marker grid `[team][slot]` at `tick` (prunes first). Empty rows when nothing is live, so callers can assign it directly. */
   markers(tick: number, reducedMotion: boolean): SupportMarker[][][] {
     this.prune(tick);

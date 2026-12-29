@@ -58,6 +58,12 @@ export class CharacterView {
   private wasGhost = false;
   private ghostEndAt = -1;
   private lastAlpha = 0;
+
+  /** A new round wipes a fade with the hero still on stage: that end is not a shimmer ending. */
+  newRound(): void {
+    this.wasGhost = false;
+    this.ghostEndAt = -1;
+  }
   /** True once this frame's recoil has been applied after the pose layer (it must not compound while paused). */
   private recoilDone = false;
   /** Scratch for the drawn body box and its rotated x-span (no per-frame allocation). */
@@ -145,6 +151,8 @@ export class CharacterView {
       this.flashLeft = 0;
       this.holdLeft = 0;
       this.washAlpha = 0;
+      this.wasGhost = false;
+      this.ghostEndAt = -1;
       return;
     }
     if (c.sprite !== this.pt.spriteName) {

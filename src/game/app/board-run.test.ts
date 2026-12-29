@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_SIZE, legalMoves } from '../../core';
+import { BOARD_ROSTER, BOARD_SIZE, legalMoves } from '../../core';
 import {
-  BOARD_KEY, clearBoardRun, fightFor, fightSeed, loadBoardRun, newBoardRun, parseBoardRun, playMove, saveBoardRun, serializeBoardRun,
+  BOARD_KEY, SAVED_LIFE_CEILING, clearBoardRun, fightFor, fightSeed, loadBoardRun, newBoardRun, parseBoardRun, playMove, saveBoardRun, serializeBoardRun,
 } from './board-run';
 import { memoryStorage } from './online-quick-kit';
 
@@ -58,6 +58,25 @@ describe('board run (slice C)', () => {
     const parsed = parseBoardRun(corner);
     expect(parsed?.state.pieces).toHaveLength(1);
     expect(parsed?.state.pieces[0]).toMatchObject({ id: 0, x: BOARD_SIZE - 1, y: BOARD_SIZE - 1 });
+  });
+
+  it('keeps a game whose hero has since had their maximum life lowered, and still rejects a damaged one', () => {
+    const hero = BOARD_ROSTER.find((h) => h.id === 'quarrak');
+    if (!hero) throw new Error('quarrak left the board');
+    const withLife = (hp: number): string => {
+      const o = JSON.parse(serializeBoardRun(newBoardRun(5))) as { pieces: unknown[][] };
+      o.pieces = [[0, hero.id, 0, hp, 0, 0]];
+      return JSON.stringify(o);
+    };
+    expect(hero.maxHealth).toBeLessThan(SAVED_LIFE_CEILING);
+    expect(parseBoardRun(withLife(SAVED_LIFE_CEILING))?.state.pieces[0]?.hp).toBe(hero.maxHealth);
+    expect(parseBoardRun(withLife(hero.maxHealth + 1))?.state.pieces[0]?.hp).toBe(hero.maxHealth);
+    expect(parseBoardRun(withLife(1))?.state.pieces[0]?.hp).toBe(1);
+    for (const hp of [0, -1, 1.5, SAVED_LIFE_CEILING + 1, 999_999]) expect(parseBoardRun(withLife(hp))).toBeUndefined();
+  });
+
+  it('has no hero above the life a save may hold (raise the ceiling with the hero, never lower it)', () => {
+    for (const h of BOARD_ROSTER) expect(h.maxHealth).toBeLessThanOrEqual(SAVED_LIFE_CEILING);
   });
 
   it('hands a contest to the fight and reads the result back into board health', () => {

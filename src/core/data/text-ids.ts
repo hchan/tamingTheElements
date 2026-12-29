@@ -92,7 +92,7 @@ export const ABILITY_NAMES: ReadonlyMap<AbilityId, string> = new Map([
 
 /** Snag (FUN-DESIGN 2.20): the name and line of the rope throw on a hero's ARCADE_SNAG_SLOT (data/arcade.ts). */
 export const SNAG_NAME = 'Snag';
-export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash or Charge. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
+export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash, Charge or Run. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
 
 /** Fire Blast close-range falloff (FUN-DESIGN 2.27): full damage for the first 0.4 s, then it fades to under half by 1.5 s. Shown in the hero panel and Help. */
 export const FIRE_BLAST_NAME = 'Fire Blast';
@@ -143,5 +143,5 @@ export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: strin
 /** Run Away (a ranged hero) and Run Towards (a melee hero), FUN-DESIGN 2.29: display strings only, the sim never reads them. */
 export const RUN_AWAY_NAME = 'Run Away';
 export const RUN_TOWARDS_NAME = 'Run Towards';
-export const RUN_AWAY_DESCRIPTION = "Runs away from the foe for 3 s, still facing it. Move to stop early. Ready 5 s after it ends. Press while stunned to break free, but not from a Super's stun.";
-export const RUN_TOWARDS_DESCRIPTION = "Runs at the foe for 3 s and sticks to it. Move to stop early. Ready 5 s after it ends. Press while stunned to break free, but not from a Super's stun.";
+export const RUN_AWAY_DESCRIPTION = "Runs away from the foe for 3 s, still facing it. Move to stop early. Ready 5 s after it ends. If ready and not rooted, press while stunned to break free, but not from a Super's stun.";
+export const RUN_TOWARDS_DESCRIPTION = "Runs at the foe for 3 s and sticks to it. Move to stop early. Ready 5 s after it ends. If ready and not rooted, press while stunned to break free, but not from a Super's stun.";

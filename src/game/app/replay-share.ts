@@ -1,4 +1,6 @@
 /** Copy-text sharing for replays: the same JSON as the .replay.json file, wrapped so it survives chat apps. */
+import { CHARACTER_TEXT, type CharacterId } from '@core/menu-index';
+
 export const SHARE_PREFIX = 'TTE-REPLAY1:';
 
 /** Wraps serialized replay JSON as one line of copyable text. */
@@ -105,6 +107,23 @@ export function replayRefusal(message: string, candidate: unknown, current: numb
 export function versionMark(simVersion: unknown, current: number): '' | 'older version' | 'newer version' {
   if (typeof simVersion !== 'number' || !Number.isInteger(simVersion) || simVersion === current) return '';
   return simVersion < current ? 'older version' : 'newer version';
+}
+
+/** The names players see for one side of a saved header; '' when it cannot be read (damaged storage). */
+function sideNames(roster: unknown): string {
+  if (!Array.isArray(roster)) return '';
+  return (roster as readonly ({ character?: unknown } | null)[])
+    .map((m) => (typeof m?.character === 'string' ? (CHARACTER_TEXT.get(m.character as CharacterId)?.name ?? m.character) : ''))
+    .filter((name) => name !== '')
+    .join(', ');
+}
+
+/** "Fiara, Pax vs Rokcore": who fought, from the header every saved replay already has; '' when a side cannot be read. */
+export function matchup(header: unknown): string {
+  const setup = (header as { setup?: { p1?: unknown; p2?: unknown } } | undefined)?.setup;
+  const one = sideNames(setup?.p1);
+  const two = sideNames(setup?.p2);
+  return one && two ? `${one} vs ${two}` : '';
 }
 
 /** `replayRefusal` for replay text that has not been parsed yet. */

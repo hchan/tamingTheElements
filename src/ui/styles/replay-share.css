@@ -13,3 +13,15 @@
   position: absolute;
   bottom: 100%;
 }
+
+/* The recent fights: rows of their own in the bar, so the running frame counter cannot push them about, spaced like the
+   controls above, a long 3v3 line of names wrapping inside its button. Smaller type, so five 3v3 fights take two rows at
+   1280 wide, not three over the arena. */
+#replayViewer .replayRecent {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8em;
+}

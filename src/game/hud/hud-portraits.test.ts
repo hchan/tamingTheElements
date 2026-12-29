@@ -51,7 +51,7 @@ interface Call { m: string; args: unknown[] }
 function fakeGfx(): { gfx: never; calls: Call[] } {
   const calls: Call[] = [];
   const g: Record<string, unknown> = {};
-  for (const m of ['fillStyle', 'fillCircle', 'fillPoints', 'fillRect', 'lineStyle', 'strokeRect', 'strokePoints', 'lineBetween']) g[m] = (...args: unknown[]): unknown => { calls.push({ m, args }); return g; };
+  for (const m of ['fillStyle', 'fillCircle', 'fillPoints', 'fillRect', 'lineStyle', 'strokeRect', 'strokeRoundedRect', 'strokePoints', 'lineBetween']) g[m] = (...args: unknown[]): unknown => { calls.push({ m, args }); return g; };
   return { gfx: g as never, calls };
 }
 
@@ -100,6 +100,14 @@ describe('HudPortraits', () => {
     const { p, images } = make();
     for (const im of images) im.visible = true;
     p.hideTeam(1);
+    expect(images.map((im, i) => (im.visible ? -1 : i)).filter((i) => i >= 0)).toEqual([1, 6, 7, 8, 9]);
+  });
+
+  it("the arcade avatar clears last frame's bench pictures, so a shorter bench leaves none behind (trio-fights-seen-1229)", () => {
+    const { p, images } = make();
+    for (const im of images) im.visible = true;
+    p.drawArcadeAvatar(fakeGfx().gfx, 1, hero());
+    // Index 1 is the avatar itself (no texture in this fake); 6..9 are team 1's chips, drawChip puts back those still benched.
     expect(images.map((im, i) => (im.visible ? -1 : i)).filter((i) => i >= 0)).toEqual([1, 6, 7, 8, 9]);
   });
 

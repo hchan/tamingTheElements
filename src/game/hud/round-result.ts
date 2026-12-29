@@ -1,4 +1,6 @@
-import type { SimEvent, SimEventKind } from '@core/index';
+import {
+  createSimState, EntityFlag, EntityKind, HP_PM, SUDDEN_HP_PM, teamHpPm, type SimEvent, type SimEventKind,
+} from '@core/index';
 import { playerName } from '../platform/local-side';
 import { plural } from '../platform/text';
 import { FreezeRoots } from './freeze-root';
@@ -138,15 +140,30 @@ export class ResultTally {
   }
 }
 
-/** Roster health left in whole percent: sum of hp over sum of max hp. */
-export function healthPct(chars: readonly { hp: number; maxHp: number }[]): number {
-  let hp = 0;
-  let max = 0;
-  for (const c of chars) {
-    hp += Math.max(0, c.hp);
-    max += Math.max(0, c.maxHp);
-  }
-  return max <= 0 ? 0 : Math.round((hp * 100) / max);
+/**
+ * Roster health left in percent, unrounded, scored by the sim's own time-over rule (`teamHpPm`) so the card agrees with
+ * the winner. In sudden death the rule measures against the life each hero started the round with; that start is shown as
+ * the tenth of maximum life it is, as the life bars do.
+ */
+export function healthPct(chars: readonly { hp: number; maxHp: number }[], sudden = false): number {
+  const s = createSimState();
+  chars.forEach((c, id) => {
+    s.kind[id] = EntityKind.character;
+    s.flags[id] = EntityFlag.alive;
+    s.hp[id] = Math.max(0, c.hp);
+    s.maxHp[id] = c.maxHp;
+  });
+  const { score, full } = teamHpPm(s, 0, sudden);
+  if (full === 0) return 0;
+  return sudden ? (score * 100 * SUDDEN_HP_PM) / (full * HP_PM) : (score * 100) / full;
+}
+
+/** The health numbers as shown: whole percent, with decimals only where two different scores would otherwise read the same. */
+function healthShown(health: readonly number[]): string[] {
+  const at = (digits: number): string[] => health.map((h) => String(Number(h.toFixed(digits))));
+  let digits = 0;
+  while (digits < 3 && health.length > 1 && health[0] !== health[1] && at(digits)[0] === at(digits)[1]) digits++;
+  return at(digits);
 }
 
 export interface ResultInput {
@@ -200,19 +217,20 @@ const EXTRAS = [
 ] as const;
 
 /** The stat lines and spoken sentences for the one player at this screen. */
-function oneStats({ healthPct: health, tally: t }: Side): { lines: string[]; said: string[] } {
+function oneStats({ healthPct: left, tally: t }: Side): { lines: string[]; said: string[] } {
+  const [health = ''] = healthShown([left]);
   const extras = EXTRAS.filter((x) => t[x.key] > 0);
   const dealt = Math.round(t.dealt);
   const taken = Math.round(t.taken);
   return {
     lines: [
-      `HEALTH LEFT ${String(health)}%`,
+      `HEALTH LEFT ${health}%`,
       `DAMAGE ${String(dealt)} DEALT  /  ${String(taken)} TAKEN`,
       `LONGEST COMBO ${String(t.combo)}  /  ${String(t.hits)} ${hitsWord(t.hits)}`,
       ...(extras.length > 0 ? [extras.map((x) => `${x.label} ${String(t[x.key])}`).join('  /  ')] : []),
     ],
     said: [
-      `Health left ${String(health)} percent.`,
+      `Health left ${health} percent.`,
       `Dealt ${String(dealt)} damage, took ${String(taken)}.`,
       `Longest combo ${String(t.combo)}.`,
       ...extras.map((x) => `${x.said(t[x.key])}.`),
@@ -226,15 +244,17 @@ function twoStats(one: Side, two: Side): { lines: string[]; said: string[] } {
   const each = (f: (s: Side) => string): string => sides.map((s, n) => `P${String(n + 1)} ${f(s)}`).join('  /  ');
   const aloud = (f: (s: Side) => string): string => sides.map((s, n) => `${playerName(n)} ${f(s)}`).join(', ');
   const extras = EXTRAS.filter((x) => sides.some((s) => s.tally[x.key] > 0));
+  const health = healthShown(sides.map((s) => s.healthPct));
+  const left = (f: (value: string, n: number) => string, between: string): string => health.map(f).join(between);
   return {
     lines: [
-      `HEALTH LEFT  ${each((s) => `${String(s.healthPct)}%`)}`,
+      `HEALTH LEFT  ${left((v, n) => `P${String(n + 1)} ${v}%`, '  /  ')}`,
       `DAMAGE DEALT  ${each((s) => String(Math.round(s.tally.dealt)))}`,
       `COMBO  ${each((s) => `${String(s.tally.combo)} (${String(s.tally.hits)} ${hitsWord(s.tally.hits)})`)}`,
       ...(extras.length > 0 ? [extras.map((x) => `${x.label} ${sides.map((s, n) => `P${String(n + 1)} ${String(s.tally[x.key])}`).join(' ')}`).join('  /  ')] : []),
     ],
     said: [
-      `Health left: ${aloud((s) => `${String(s.healthPct)} percent`)}.`,
+      `Health left: ${left((v, n) => `${playerName(n)} ${v} percent`, ', ')}.`,
       `Damage dealt: ${aloud((s) => String(Math.round(s.tally.dealt)))}.`,
       `Longest combo: ${aloud((s) => String(s.tally.combo))}.`,
       ...sides.map((s, n) => {

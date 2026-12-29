@@ -191,6 +191,7 @@ export class Hud extends Phaser.Scene {
     gfx.clear();
     this.back?.clear();
     part('the partner marks', () => { this.portraitView.refreshMarkers(view.tick); });
+    this.bars.seeRound(view.arcade()?.round);
     if (++this.flags.frame % PREFS_REFRESH_FRAMES === 0) this.refreshPrefs();
     if (this.arcade) part('the status chip row', () => { this.lifeRow.dropChips(); });
     for (const team of TEAMS) {
@@ -222,7 +223,7 @@ export class Hud extends Phaser.Scene {
           this.bars.drawBar(gfx, benchBar(x, i), c, false);
           if (this.classic) this.classicRow.drawRegenText(team, i, c);
         });
-        this.classicRow.hideFrom(team, bench.length);
+        this.classicRow.hideFrom(team, this.classic ? bench.length : 0);
       });
     }
     if (this.arcade) {

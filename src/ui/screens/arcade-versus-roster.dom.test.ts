@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ARCADE_RANDOM_ID, ARCADE_START_ID, arcadePickView } from './arcade-versus';
 import { RACES, change, key, mount, sel } from './arcade-versus-kit';
+import { heroLife } from './roster-hero-info';
 import { VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import type { CharacterId } from '@core/index';
 
@@ -227,5 +228,19 @@ describe('arcadePickView (DOM)', () => {
       'true',
     );
     expect(sel('arcadeLevel').closest('.settingsOption')?.hasAttribute('aria-hidden')).toBe(false);
+  });
+});
+
+describe('the computer card in a tag team fight', () => {
+  const HERO = 'rokcore' as CharacterId;
+  const cardHp = (): string => (document.querySelector('#roster-enemy .tsStats')?.textContent ?? '').split(' · ')[0] ?? '';
+
+  it('shows the HP its hero starts the fight with at every team size, not the 1v1 HP', () => {
+    mount(vi.fn(), { size: '1' });
+    expect(new Set([1, 2, 3].map((n) => heroLife(HERO, n))).size).toBe(3);
+    for (const n of [1, 2, 3, 1]) {
+      change(sel('arcadeSize'), String(n));
+      expect(cardHp()).toBe(`HP ${String(heroLife(HERO, n))}`);
+    }
   });
 });

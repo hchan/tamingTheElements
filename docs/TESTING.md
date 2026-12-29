@@ -222,6 +222,12 @@ save-backed screens show "Loading...") still need their own wait (`loaded()` in 
 - **Boot readiness**: main suite `waitForReady` / `gotoReady(page, url)` (`tests/e2e/parity/helpers.ts`) = `__TTE__.ready`; then `waitForRoute`
   (`mountedRoute`) after navigation and `ARENA_READY` for battles. Pages suite (production build, no hook): `gotoMenu` in
   `tests/e2e-pages/helpers.ts` waits for the first menu button to be visible and enabled.
+- **A code file lost on the first load** (the PC's network changes now and then): `retryFirstLoad`
+  (`tests/e2e/support/transient-nav.ts`) loads once more when a document, script or style file of the first `goto` was lost to a
+  transient network error; any other loss fails at once and names the file, and later loads are not touched. It is armed by
+  `collectErrors`, `seedViaGameMaster`, `gotoReady` and the shared fixture, so call one of them before the first `goto`.
+- **Leaving a live arena:** close the page and open another with `freshPage` (`tests/e2e/support/fresh-page.ts`), never
+  `goto('about:blank')`, which took over 20 s on a loaded PC. `tests/repo/e2e-no-arena-about-blank.test.ts` lists the allowed uses.
 - **Never** `waitForTimeout` in `tests/e2e*` (teardown: `__TTE__.settled()`; async saves: wait for `#main`; Settings/other save-backed
   screens: wait for their own content). Assert on what the player sees; do not click a selector the menu does not have. The menu is
   World Tour, Versus, Online, Settings, Help; About, Wiki, Key Bindings and Story live on Help (`li[data-route=...] a`).

@@ -8,7 +8,7 @@ import {
   CharacterView, FLASH_FILL_FRAMES, MAX_HOLD_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, JITTER_PX, flipForDir, frameSetFor, lerp, MAP_SPRITES,
   tintStage, frozenTintOf, FLASH_WASH_ALPHA, FLASH_TAIL_ALPHA, flashWashAlpha, liftToWhite,
 } from './character-view';
-import { char } from './pose-layer-test-kit';
+import { char, rig } from './pose-layer-test-kit';
 
 /** Fake scene typed as the real one; the single cast for every test scene stub. */
 const asScene = (fake: object): Phaser.Scene => fake as unknown as Phaser.Scene;
@@ -270,5 +270,18 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
     const { view, made } = make(false);
     view.apply(at(0), 0, 1);
     expect(made.slice(1).some((a) => a.x !== 0)).toBe(true);
+  });
+});
+
+describe('CharacterView translucency off stage', () => {
+  it.each([
+    ['tagged out', EntityFlag.benched],
+    ['knocked out', EntityFlag.dead],
+  ])('a hero %s while translucent comes back with no late shimmer-end flash', (_name, gone) => {
+    const view = new CharacterView(rig().scene);
+    view.apply(char({ flags: EntityFlag.translucent }), 10, 1);
+    view.apply(char({ flags: gone }), 11, 1);
+    view.apply(char(), 500, 1);
+    expect(view.washAlpha).toBe(0);
   });
 });

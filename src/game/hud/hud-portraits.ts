@@ -103,7 +103,12 @@ export class HudPortraits {
 
   /** A side with no active hero: its portrait and bench pictures go. */
   hideTeam(team: number): void {
-    for (const i of [team, ...[0, 1, 2, 3].map((k) => TEAMS.length + team * 4 + k)]) this.images[i]?.setVisible(false);
+    this.images[team]?.setVisible(false);
+    this.hideChips(team);
+  }
+
+  private hideChips(team: number): void {
+    for (let k = 0; k < 4; k++) this.images[TEAMS.length + team * 4 + k]?.setVisible(false);
   }
 
   /** Arcade bench chip: a 68 px portrait with its element mark, a life bar under it, and a gold pulsing frame when a tag would work now (dimmed with a cross when down). */
@@ -178,6 +183,8 @@ export class HudPortraits {
   /** Arcade: the active hero's picture at the end of its health bar (`arcadeAvatar`), in an element-coloured frame. */
   drawArcadeAvatar(gfx: Phaser.GameObjects.Graphics, team: number, c: HudCharacter): void {
     const a = slimPortrait(team);
+    // At a round end every hero counts as bench, one more than after the restart: clear last frame's chips, drawChip shows the current ones.
+    this.hideChips(team);
     this.back()?.fillStyle(PORTRAIT_BACK, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.placePortrait(this.images[team], c, a.x, a.y, a.size, team === 1);
     gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : ringTint(c.element), RING_ALPHA);

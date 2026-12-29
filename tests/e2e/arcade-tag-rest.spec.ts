@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { START, characters, collectErrors } from './parity/helpers';
+import { freshPage } from './support/fresh-page';
 import { waitForArena } from './support/wait';
 import { INTRO, KO_TO_ROUND_END, fight2v2, step, tag, type Tag } from './support/arcade-tag';
 
@@ -12,18 +13,20 @@ import { INTRO, KO_TO_ROUND_END, fight2v2, step, tag, type Tag } from './support
 
 // Split from arcade-tag.spec.ts.
 
-// One shared Arcade page (reduced motion on, so the call scale is checked on the first tag) for the three tests: each loads its own
-// state with a goto, so no cooldown or HP carries over, but the browser context and page boot are paid once.
+// One shared Arcade context (reduced motion on, so the call scale is checked on the first tag) for the three tests, so the context
+// boot is paid once. Each test gets its own page, so no cooldown or HP carries over.
 test.describe.serial('arcade tag rest', () => {
+  let context: BrowserContext;
   let page: Page;
   test.beforeAll(async ({ browser }, info) => {
-    page = await browser.newPage({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    context = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+    page = await context.newPage();
   });
   test.beforeEach(async () => {
-    await page.goto('about:blank'); // a hash-only goto would not reload: leave the previous arena first
+    page = await freshPage(page); // a hash-only goto would keep the previous arena
   });
   test.afterAll(async () => {
-    await page.close();
+    await context.close();
   });
 
   test('1v1 builds no tag view and no Tag button', async () => {

@@ -15,6 +15,7 @@ const FRAME_COLOR = 0x050403;
 export class HudBarPainter {
   /** Arcade: the white chip-drain trail per hero id. */
   private readonly trails = new Map<number, Trail>();
+  private round: number | undefined;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -22,6 +23,13 @@ export class HudBarPainter {
   ) {}
 
   reset(): void {
+    this.trails.clear();
+  }
+
+  /** A new round drops the trails: last round's end life would show as life just lost (sudden death starts at a tenth). */
+  seeRound(round: number | undefined): void {
+    if (round === this.round) return;
+    this.round = round;
     this.trails.clear();
   }
 

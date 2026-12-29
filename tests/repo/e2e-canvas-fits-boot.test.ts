@@ -31,6 +31,7 @@ function fakePage(lost: number, errorText = 'net::ERR_NETWORK_CHANGED'): { page:
     return self;
   };
   const page = {
+    url: () => 'about:blank',
     on: (event: string, listener: typeof onFail) => {
       if (event === 'requestfailed') onFail = listener;
     },

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { withLoadRetry } from './transient-nav';
+import { ownFirstLoad, withLoadRetry } from './transient-nav';
 import { waitForArena } from './wait';
 
 /**
@@ -8,6 +8,7 @@ import { waitForArena } from './wait';
  * at once, with the browser's own message when the page holds it (`data-cause`).
  */
 export async function openArenaDemo(page: Page): Promise<void> {
+  ownFirstLoad(page); // the retry here covers the whole boot, so there is one reload, not two
   await withLoadRetry(page, async () => {
     await page.goto('/?ff=arenaDemo&manual=1');
     const failure = page.locator('[role="alert"] h1');

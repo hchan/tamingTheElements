@@ -73,9 +73,36 @@ describe('HealthLedger', () => {
 });
 
 describe('healthPct', () => {
-  it('is the roster hp over the roster max, whole percent, never negative', () => {
-    expect(healthPct([{ hp: 50, maxHp: 100 }, { hp: 0, maxHp: 100 }, { hp: -5, maxHp: 100 }])).toBe(17);
+  it('is the mean of each hero\'s hp over their max, whole percent, never negative', () => {
+    expect(healthPct([{ hp: 50, maxHp: 100 }, { hp: 0, maxHp: 100 }, { hp: -5, maxHp: 100 }])).toBeCloseTo(50 / 3, 1);
     expect(healthPct([])).toBe(0);
+  });
+
+  it('rounds a team once, as the sim does, so a drawn team reads one number', () => {
+    const uneven = [{ hp: 505.9, maxHp: 1000 }, { hp: 504.9, maxHp: 1000 }];
+    const even = [{ hp: 505, maxHp: 1000 }, { hp: 505, maxHp: 1000 }];
+    expect(healthPct(uneven)).toBe(healthPct(even));
+  });
+
+  it('measures sudden death against the life each hero started it with', () => {
+    // 259 max life starts on 25, 200 on 20: the first hero lost 1 of 25, the second 1 of 20.
+    const winner = healthPct([{ hp: 24, maxHp: 259 }], true);
+    const loser = healthPct([{ hp: 19, maxHp: 200 }], true);
+    expect([winner, loser]).toEqual([9.6, 9.5]);
+    expect([healthPct([{ hp: 25, maxHp: 259 }], true), healthPct([{ hp: 20, maxHp: 200 }], true)]).toEqual([10, 10]);
+  });
+
+  it('gives teams that tie on time over the same number, as the sim scores them (a share per hero)', () => {
+    // Each side has one full hero and one out: the sim calls this a draw, whatever the two heroes' maximums are.
+    const bigLeft = [{ hp: 150, maxHp: 150 }, { hp: 0, maxHp: 60 }];
+    const smallLeft = [{ hp: 0, maxHp: 150 }, { hp: 60, maxHp: 60 }];
+    expect([healthPct(bigLeft), healthPct(smallLeft)]).toEqual([50, 50]);
+  });
+
+  it('never shows the side that won on time with less health than the side that lost', () => {
+    const winner = [{ hp: 15, maxHp: 150 }, { hp: 54, maxHp: 60 }]; // shares 10% and 90%: 50%
+    const loser = [{ hp: 135, maxHp: 150 }, { hp: 0, maxHp: 60 }]; // shares 90% and 0%: 45%
+    expect([healthPct(winner), healthPct(loser)]).toEqual([50, 45]);
   });
 });
 
@@ -113,6 +140,16 @@ describe('resultCard', () => {
     expect(resultCard({ ...base, how: 'double', winner: -1 }).headline).toBe('DOUBLE K.O.');
     const m = resultCard({ ...base, round: 0, won: [2, 1] });
     expect(m).toMatchObject({ kicker: 'MATCH', title: 'YOU WIN', headline: 'FINAL ROUNDS 2 - 1' });
+  });
+
+  it('adds a decimal only where two different scores would read the same', () => {
+    const line = (p1: number, p2: number): string | undefined =>
+      resultCard({ ...base, healthPct: p1, player2: { healthPct: p2, tally: base.tally } }).lines[0];
+    expect(line(10, 9.78)).toBe('HEALTH LEFT  P1 10%  /  P2 9.8%');
+    expect(line(99.96, 100)).toBe('HEALTH LEFT  P1 99.96%  /  P2 100%');
+    expect(line(50.5, 50.5)).toBe('HEALTH LEFT  P1 51%  /  P2 51%');
+    expect(line(62.4, 30)).toBe('HEALTH LEFT  P1 62%  /  P2 30%');
+    expect(resultCard({ ...base, healthPct: 16.6 }).lines[0]).toBe('HEALTH LEFT 17%');
   });
 
   it('names the winning player in a local two-player match and gives the numbers of both', () => {

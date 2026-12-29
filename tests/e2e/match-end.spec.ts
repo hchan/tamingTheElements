@@ -103,3 +103,28 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+// The empty "download failed" line took a row under the buttons, so the results scrolled by 60 px with nothing down there.
+// A real fight, not a forced KO: placing a hero or setting its health throws the recording away, and no download is offered.
+test('match end at 1280x720 with a replay to download: the results do not scroll', async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${START}&ff=arcade,record#arcade`);
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  // Player 1 stands still and the computer wins both rounds.
+  await expect(async () => {
+    await page.evaluate(`window.__TTE__.arena?.stepLive(1000)`);
+    expect(await page.locator('#arcadeResults').isVisible()).toBe(true);
+  }).toPass({ timeout: 90_000, intervals: [100] });
+  await expect(page.locator('#downloadReplay')).toBeVisible();
+  await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
+  await expect(async () => {
+    expect(await page.evaluate<number>(`document.documentElement.scrollHeight`)).toBeLessThanOrEqual(720);
+  }).toPass({ timeout: 10_000 });
+  const dir = process.env['SHOT_DIR'];
+  if (dir) await page.screenshot({ path: `${dir}/match-end-download-1280.png` });
+  expect(errors).toEqual([]);
+});

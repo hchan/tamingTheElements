@@ -37,6 +37,26 @@ describe('replay viewer screen', () => {
     expect(buttons.map((b) => b.textContent)).toEqual(['#1 (0:00, older version)', '#2 (0:01)', '#3 (0:01, newer version)']);
   });
 
+  it('names the fighters on both sides, so two fights of one length read apart', async () => {
+    const fight = (p1: string[], p2: string[], simVersion: number = SIM_VERSION) => ({
+      replay: { header: { simVersion, tickCount: 100, setup: { p1: p1.map((character) => ({ character })), p2: p2.map((character) => ({ character })) } } },
+    });
+    const list = () => Promise.resolve([
+      fight(['fiara'], ['pax']),
+      fight(['fiara', 'treenoc', 'eternal-void'], ['rokcore', 'echo', 'lavax'], SIM_VERSION - 1),
+      { replay: { header: { simVersion: SIM_VERSION, tickCount: 100, setup: { p1: [null], p2: 'damaged' } } } },
+    ]);
+    mount({ replays: { list } as unknown as ReplayStore });
+    await flush();
+    const group = host.querySelector('[role="group"][aria-label="Recent replays"]');
+    expect(group?.classList.contains('replayRecent')).toBe(true);
+    expect([...(group?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toEqual([
+      '#1 Fiara vs Pax (0:02)',
+      '#2 Fiara, Treenoc, Eternal Void vs Rokcore, Echo, Lavax (0:02, older version)',
+      '#3 (0:02)',
+    ]);
+  });
+
   it('shows no recent list when empty or after unmount', async () => {
     mount({ replays: { list: () => Promise.resolve([]) } as unknown as ReplayStore });
     await flush();

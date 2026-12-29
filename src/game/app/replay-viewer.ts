@@ -11,7 +11,7 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
-import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
+import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, matchup, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
 import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
@@ -52,6 +52,7 @@ function menuButton(label: string): HTMLButtonElement {
 
 function controlButton(
   controls: { current: PlaybackControls | undefined },
+  idle: () => void,
 ): (id: string, label: string, run: (c: PlaybackControls) => void) => HTMLButtonElement {
   return (id, label, run) => {
     const b = menuButton(label);
@@ -59,6 +60,7 @@ function controlButton(
     b.id = id;
     b.addEventListener('click', () => {
       if (controls.current) run(controls.current);
+      else idle();
     });
     return b;
   };
@@ -80,12 +82,15 @@ function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { sho
 }
 
 function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (r: ReplayFile) => void): HTMLElement {
-  const recent = el('span');
-  recent.append('Recent: ');
+  const recent = el('div', 'replayRecent');
+  recent.setAttribute('role', 'group');
+  recent.setAttribute('aria-label', 'Recent replays');
+  recent.append('Recent:');
   entries.forEach((entry, i) => {
     // Marked before the click: a replay from another version is only refused once opened.
     const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
-    const b = menuButton(`#${String(i + 1)} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
+    const who = matchup(entry.replay.header);
+    const b = menuButton(`#${String(i + 1)}${who ? ` ${who}` : ''} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -108,12 +113,14 @@ interface BarParts {
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
+const NO_REPLAY = 'Open a replay first.';
 export const REPLAY_PROMPT = 'Choose a .replay.json file. To record your own fights, turn on Record Versus playtests in Settings, Advanced.';
 
 function buildBar(
   controls: { current: PlaybackControls | undefined },
   inputs: { current: InputDisplay | undefined },
   view: { showInputs: boolean },
+  current: { replay: ReplayFile | undefined },
 ): BarParts {
   const bar = el('div', 'replayBar');
   bar.append(el('h1', 'heading', 'Replay Viewer'));
@@ -129,23 +136,33 @@ function buildBar(
   // Visible progress (frame counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
-  const button = controlButton(controls);
+  // With nothing open a playback button says why it did nothing (a replay still loading is not "nothing open").
+  const button = controlButton(controls, () => {
+    if (!current.replay) status.textContent = NO_REPLAY;
+  });
   // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
   const toggle = inputsToggle(inputs, view);
   const restart = menuButton('Restart');
   restart.type = 'button';
   restart.id = 'replayRestart';
+  // Once playback is over the Arena holds it: Play starts it again, the others say so instead of doing nothing.
+  const live = (run: (c: PlaybackControls) => void, over?: () => void) => (c: PlaybackControls): void => {
+    const ended = status.dataset['ended'];
+    if (ended === undefined) run(c);
+    else if (over) over();
+    else status.textContent = `${ended}. Press Restart or Play to watch it again.`;
+  };
   const back = el('a', 'menuButton', 'Back');
   back.href = backTarget('replay');
   bar.append(
     input,
     restart,
-    button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
-    button('replayPlay', 'Play', (c) => { c.setPaused(false); }),
-    button('replayHalf', '0.5x', (c) => { c.setSpeed(0.5); }),
-    button('replay1x', '1x', (c) => { c.setSpeed(1); }),
-    button('replay2x', '2x', (c) => { c.setSpeed(2); }),
-    button('replayStep', 'Step', (c) => { c.step(); }),
+    button('replayPause', 'Pause', live((c) => { c.setPaused(true); })),
+    button('replayPlay', 'Play', live((c) => { c.setPaused(false); }, () => { restart.click(); })),
+    button('replayHalf', '0.5x', live((c) => { c.setSpeed(0.5); })),
+    button('replay1x', '1x', live((c) => { c.setSpeed(1); })),
+    button('replay2x', '2x', live((c) => { c.setSpeed(2); })),
+    button('replayStep', 'Step', live((c) => { c.step(); })),
     toggle,
     status,
     progress,
@@ -245,7 +262,7 @@ function wireCopyText(
   const copy = (link: boolean): void => {
     const replay = current.replay;
     if (!replay) {
-      status.textContent = 'Open a replay first.';
+      status.textContent = NO_REPLAY;
       return;
     }
     void import('@core/lazy-index')
@@ -311,8 +328,10 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
       if (text !== announced) status.textContent = text;
       announced = text;
       // A message (copy, error) that took the status line would hide the state, so the progress carries it until the next change.
-      progress.textContent = status.textContent === text ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
+      progress.textContent = status.textContent.startsWith(text) ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
       status.dataset['state'] = s.state;
+      if (s.state === 'playing') delete status.dataset['ended'];
+      else status.dataset['ended'] = text;
     },
     attach: (c) => {
       controls.current = c;
@@ -336,6 +355,7 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   const mine = ++life.generation;
   const stale = (): boolean => life.disposed || mine !== life.generation;
   ctx.controls.current = undefined;
+  delete status.dataset['ended'];
   destroyGame(session.game, session.host);
   session.game = undefined;
   session.host = undefined;
@@ -392,10 +412,10 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const controls: ViewerCtx['controls'] = { current: undefined };
       const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
-      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view);
+      const current: ViewerCtx['current'] = { replay: undefined };
+      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view, current);
       root.append(bar);
       container.append(root);
-      const current: ViewerCtx['current'] = { replay: undefined };
       const shareParts = buildShare();
       bar.after(shareParts.share);
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
@@ -404,6 +424,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       wireFileInput(input, status, open);
       restart.addEventListener('click', () => {
         if (current.replay) safeOpen(status, open, current.replay);
+        else status.textContent = NO_REPLAY;
       });
       wireLoadText(shareParts, status, open);
       wireCopyText(shareParts, status, current);
