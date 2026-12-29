@@ -31,7 +31,8 @@ const [STATUS_DAZED, STATUS_ICED, STATUS_DOWNED, STATUS_SILENCED] = [10, 11, 12,
 const SIZE_BOOST = 1.7;
 const PUFF_TICKS = 14;
 const GLOW_FRAMES: Readonly<Record<string, boolean>> = {};
-const PUFF_COLOR = mute(0x9a9486);
+/** Pale dust: the atlas cell is itself translucent, so a darker tone vanished against stone heroes. */
+const PUFF_COLOR = mute(0xd8cbaa);
 /** The drawn box where the hero touched the wall (scratch: the frame's own box is interpolated, short of the wall). */
 const CONTACT: Box = { x: 0, y: 0, w: 0, h: 0 };
 
@@ -130,12 +131,15 @@ function imageAt(s: CcPaint, n: number, frame: string): Phaser.GameObjects.Image
 
 export function drawPuff(s: CcPaint, slot: number, age: number, depth: number): void {
   const u = Math.min(1, age / PUFF_TICKS);
-  const fade = (s.reducedNow ? 1 - Math.min(1, age / 6) : 1 - u) * 0.7;
+  const fade = s.reducedNow ? 1 - Math.min(1, age / 6) : 1 - u * u;
   if (fade <= 0.02 || s.usedParts + 2 > MAX_CC_PARTS_TOTAL) return;
+  const size = s.reducedNow ? 58 : 44 + 32 * u;
+  // A side wall is also the screen edge: the dust sits wholly on the play side of it, its outer rim touching the wall.
+  const x = (s.puffX[slot] ?? 0) - (s.puffDir[slot] ?? 0) * size / 2;
   for (let i = 0; i < 2; i++) {
     const im = imageAt(s, s.usedParts++, 'puff');
-    const sc = (s.reducedNow ? 30 : 22 + 26 * u) * (i ? 0.7 : 1) / CELL;
-    im.setVisible(true).setPosition((s.puffX[slot] ?? 0) + (i ? -(s.puffDir[slot] || -1) * 6 : 0), (s.puffY[slot] ?? 0) - (s.reducedNow ? 0 : u * 12 * (i + 1)))
+    const sc = size * (i ? 0.7 : 1) / CELL;
+    im.setVisible(true).setPosition(x + (i ? -(s.puffDir[slot] || -1) * 6 : 0), (s.puffY[slot] ?? 0) - (s.reducedNow ? 0 : u * 12 * (i + 1)))
       .setScale(sc, sc * 0.8).setRotation(i * 0.9).setAlpha(fade * (i ? 0.7 : 1)).setTint(PUFF_COLOR).setBlendMode(0);
     if (im.depth !== depth) im.setDepth(depth);
   }

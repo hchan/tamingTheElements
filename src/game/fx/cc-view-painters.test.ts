@@ -161,11 +161,11 @@ describe('drawPuff', () => {
     drawPuff(s, 2, 0, 6.26);
     expect(arena.imgs).toHaveLength(2);
     const [a, b] = arena.imgs;
-    expect(a).toMatchObject({ frame: 'puff', x: 180, y: 328, rot: 0, tint: mute(0x9a9486), blend: 0, depth: 6.26, visible: true });
-    expect(a?.alpha).toBeCloseTo(0.7, 9);
-    expect(b).toMatchObject({ x: 174, rot: 0.9, tint: mute(0x9a9486) });
+    expect(a).toMatchObject({ frame: 'puff', x: 158, y: 328, rot: 0, tint: mute(0xd8cbaa), blend: 0, depth: 6.26, visible: true });
+    expect(a?.alpha).toBeCloseTo(1, 9);
+    expect(b).toMatchObject({ x: 152, rot: 0.9, tint: mute(0xd8cbaa) });
     expect(b?.y).toBeCloseTo(328 - 0, 9);
-    expect(b?.alpha).toBeCloseTo(0.49, 9);
+    expect(b?.alpha).toBeCloseTo(0.7, 9);
     expect(b?.sx).toBeCloseTo((a?.sx ?? 0) * 0.7, 9);
     expect(b?.sy).toBeCloseTo((b?.sx ?? 0) * 0.8, 9);
     expect(s.usedParts).toBe(2);

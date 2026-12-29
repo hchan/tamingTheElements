@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { makePaint } from './cc-view-painters-testkit';
 import { onTeam, visitHero } from './cc-view-painters';
+import { CELL } from './cc-view-atlas';
 
 const PF = arcadePlayfield();
 const W = 80;
@@ -72,7 +73,8 @@ function fight(foe: [number, number], at: [number, number], reducedMotion = fals
     }
     return undefined;
   };
-  const puffs = (): { x: number; y: number; sx: number }[] => arena.imgs.filter((i) => i.frame === 'puff' && i.visible).map(({ x, y, sx }) => ({ x, y, sx }));
+  const puffs = (): { x: number; y: number; sx: number; alpha: number }[] =>
+    arena.imgs.filter((i) => i.frame === 'puff' && i.visible).map(({ x, y, sx, alpha }) => ({ x, y, sx, alpha }));
   const between = (p: number): void => { part = p; };
   return { w, paint, draw, between, fly, bounce, puffs, kb: (): [number, number] => [a[hero(1, ArcadeE.kbVx)] ?? 0, a[hero(1, ArcadeE.kbVy)] ?? 0] };
 }
@@ -183,15 +185,38 @@ describe('wall-bounce puff', () => {
     expect(f.paint.sPuff).toBe(0);
   });
 
+  // A hero on a side wall stands on the screen edge: a puff centred on that edge was half off screen and too faint to see.
+  it.each([
+    ['left', PF.x + 40, -HEAVY, false],
+    ['right', MAX_X - 20, HEAVY, false],
+    ['right, Reduce motion', MAX_X - 20, HEAVY, true],
+  ])('the %s wall dust is drawn wholly inside the wall, touching it, large and solid enough to see', (wall, x, vx, reduced) => {
+    const f = fight([PF.x + 700, MID_Y], [x, MID_Y], reduced);
+    f.fly(vx, 0);
+    expect(f.bounce()).toBeDefined();
+    const [main, small] = f.puffs();
+    expect(main).toBeDefined();
+    if (!main || !small) return;
+    for (const p of [main, small]) {
+      expect(p.x - (p.sx * CELL) / 2).toBeGreaterThanOrEqual(PF.x - 0.01);
+      expect(p.x + (p.sx * CELL) / 2).toBeLessThanOrEqual(PF.x + PF.w + 0.01);
+    }
+    const near = wall === 'left' ? main.x - (main.sx * CELL) / 2 - PF.x : PF.x + PF.w - main.x - (main.sx * CELL) / 2;
+    expect(near).toBeCloseTo(0, 0);
+    expect(main.sx * CELL).toBeGreaterThanOrEqual(44);
+    expect(main.alpha).toBeGreaterThanOrEqual(0.9);
+  });
+
   it('Reduce motion keeps the puff where it started', () => {
     const f = fight([MAX_X - 400, MID_Y], [MAX_X - 20, MID_Y], true);
     f.fly(HEAVY, 0);
     onRight(f.bounce());
-    const first = f.puffs();
+    const places = (): number[][] => f.puffs().map((p) => [p.x, p.y, p.sx]);
+    const first = places();
     expect(first).toHaveLength(2);
     step(f.w, [0, 0]);
     step(f.w, [0, 0]);
     f.draw();
-    expect(f.puffs()).toEqual(first);
+    expect(places()).toEqual(first);
   });
 });

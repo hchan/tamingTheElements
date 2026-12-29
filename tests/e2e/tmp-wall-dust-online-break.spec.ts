@@ -49,10 +49,10 @@ interface Wall { name: string; hero: string; h: [number, number, number]; f: [nu
 const WALLS: readonly Wall[] = [
   { name: 'left', hero: 'fiara', h: [340, 360, 4], f: [40, 360, 0], cmd: Cmd.secondary, bounce: 45 },
   { name: 'right', hero: 'fiara', h: [1500, 360, 0], f: [1816, 360, 4], cmd: Cmd.secondary, bounce: 44 },
-  { name: 'lunge', hero: 'vortigal', h: [400, 360, 0], f: [1400, 360, 4], cmd: Cmd.primary, bounce: 1 },
 ];
 
-test('wall-bounce dust on the left wall and the right wall, none on a mid-arena lunge', async ({ page }, info) => {
+// The mid-arena lunge (no puff) and the held and corrected online views were pictured by the first run.
+test('wall-bounce dust on the left wall and the right wall', async ({ page }, info) => {
   test.setTimeout(300_000);
   const errors = collectErrors(page);
   for (const w of WALLS) {
@@ -222,8 +222,6 @@ test.describe('online', () => {
     console.log(`HELD a tick ${String((await net(a)).simTick)} pops ${JSON.stringify(await pops(a))} b tick ${String((await net(b)).simTick)} pops ${JSON.stringify(await pops(b))}`);
     expect.soft(await pops(a), 'a has not heard of the break yet').not.toContain('BREAK FREE');
     expect.soft(await pops(b), 'b shows its own break').toContain('BREAK FREE');
-    await shot(b, test.info(), 'online-held-b-runner');
-    await shot(a, test.info(), 'online-held-a-before-correction');
 
     const before = (await net(a)).stats.rollbacks;
     sender.release();
@@ -237,8 +235,6 @@ test.describe('online', () => {
     expect.soft((await net(a)).stats.rollbacks, 'a corrected').toBeGreaterThan(before);
     expect.soft(await pops(a), 'BREAK FREE on a').toContain('BREAK FREE');
     expect.soft(await pops(b), 'BREAK FREE on b').toContain('BREAK FREE');
-    await shot(a, test.info(), 'online-corrected-a');
-    await shot(b, test.info(), 'online-corrected-b');
 
     await runTo(pages, 216);
     for (const p of pages) await frames(p);
