@@ -33,7 +33,7 @@ import {
   type EndReason,
   type MatchOptions,
   type MatchResult,
-  partnerOffsets,
+  lineUpOf,
   r3,
   xpForLevel,
 } from './run-match-types';
@@ -55,12 +55,7 @@ function buildSetup(o: MatchOptions, arcade: boolean): { setup: MatchSetup; rost
   // repeat a race of the other side (a mirror of identical bots stands on one spot and its shots cancel forever).
   // 3v3 (WP-arcade-3v3): the two partners are a third and two thirds of the list on, on the same reasoning.
   const list = o.races ?? RACES;
-  const offsets = partnerOffsets(list.length, o.teamSize ?? 1);
-  const roster = (race: string): { character: ReturnType<typeof characterId>; xp: number }[] =>
-    [race, ...offsets.map((k) => list[(list.indexOf(race) + k) % list.length] ?? race)].map((r) => ({
-      character: characterId(r),
-      xp,
-    }));
+  const roster = (race: string): Roster => lineUpOf(list, race, o.teamSize ?? 1).map((r) => ({ character: characterId(r), xp }));
   const rosterA = o.rosterA === undefined ? roster(o.raceA) : o.rosterA.map((r) => ({ character: characterId(r), xp }));
   const rosterB = o.rosterB === undefined ? roster(o.raceB) : o.rosterB.map((r) => ({ character: characterId(r), xp }));
   // As the launcher (`arcadeSetup`): an Arcade team fight sets yAssist while the switch is on; `TTE_SIM_FLAGS=yAssist=0` turns it off.

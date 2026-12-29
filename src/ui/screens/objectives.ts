@@ -1,6 +1,8 @@
 import { CAPTURE_HEALTH_FRACTION, advanceChapter, objectivesMet, progress } from '@core/menu-index';
 import type { SaveV2 } from '@core/menu-index';
 import { codeLabel, getBindings } from '../../game/platform/input/bindings';
+import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platform/input/pad-bindings';
+import { padUsed } from '../../game/platform/input/pad-used';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
@@ -87,8 +89,10 @@ export function snagKeyLabel(codes: readonly string[]): string {
   return first === undefined ? 'the Snag key (unbound)' : codeLabel(first);
 }
 
+/** The key, with the pad button that sends Snag in a story fight beside it once a pad has been used. */
 function liveCaptureKey(): string {
-  return snagKeyLabel(getBindings().capture);
+  const key = snagKeyLabel(getBindings().capture);
+  return padUsed() ? `${key} (gamepad: ${padButtonLabel(padButtonFor(getPadOverrides(), 'capture'))})` : key;
 }
 
 /** The real save is IndexedDB; the local-storage mirror is read back only when IndexedDB is empty. */

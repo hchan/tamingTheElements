@@ -73,7 +73,7 @@ const CARD_W = 420;
 const CARD_H = 150;
 
 /** Pure layout and text of the result card for a view of `width` x `height`; the scene only draws it. */
-export function boardCardLayout(card: BoardResultCard, width: number, height: number): BoardCardLayout {
+export function boardCardLayout(card: BoardResultCard, width: number, height: number, pad = false): BoardCardLayout {
   const out = `${cap(card.loser.hero)} is out. ${cap(card.winner.hero)} has ${String(Math.ceil(card.hpLeft))} health left`;
-  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, ...(card.gaveUp ? [GAVE_UP_LINE] : []), out, 'Press any key']);
+  return cardPanel(CARD_W, CARD_H, width, height, [card.headline, ...(card.gaveUp ? [GAVE_UP_LINE] : []), out, pad ? 'Press A to continue' : 'Press any key']);
 }

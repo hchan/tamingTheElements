@@ -6,6 +6,7 @@ vi.mock('phaser', () => ({
 
 import { make } from './board-scene-testkit';
 import { newBoardRun } from '../app/board-run';
+import { notePadUsed, resetPadUsed } from '../platform/input/pad-used';
 
 function started() {
   const m = make();
@@ -126,5 +127,34 @@ describe('Board scene leave by pad', () => {
     stubPad(9);
     scene.update(64);
     expect(leave).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Board result card', () => {
+  afterEach(() => { vi.unstubAllGlobals(); resetPadUsed(); });
+
+  /** A fight won, its card up and past the time it cannot be dismissed. */
+  function carded() {
+    stubPad(-1);
+    const m = started();
+    (m.scene as unknown as { testContest: (attackerWins: boolean) => boolean }).testContest(true);
+    m.scene.update(0);
+    m.scene.update(400);
+    const lines = String((m.addText.mock.calls.at(-1) as unknown[] | undefined)?.[2]).split('\n');
+    return { ...m, hint: lines.at(-1), shown: () => (m.scene as unknown as { cardText?: object }).cardText !== undefined };
+  }
+
+  it('names the pad button to a player who has used a pad, and that button dismisses it', () => {
+    notePadUsed();
+    const card = carded();
+    expect(card.hint).toBe('Press A to continue');
+    expect(card.shown()).toBe(true);
+    stubPad(0);
+    card.scene.update(416);
+    expect(card.shown()).toBe(false);
+  });
+
+  it('asks for a key when no pad has been used', () => {
+    expect(carded().hint).toBe('Press any key');
   });
 });

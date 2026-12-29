@@ -24,7 +24,7 @@
  */
 import { createPressWatch, dropHand, handIndex, takeHand, withButtonsUp } from './pad-hand';
 import { createPinnedPad, listedPad, type PadSeats, type PadSnapshot } from './pad-select';
-import { lastDevice, noteDevice, padUsed, type Device } from './pad-used';
+import { lastDevice, noteDevice, padUsed, pressedSince, pressMark, type Device } from './pad-used';
 
 export const PAD_START = 9;
 export const SWITCH_PRESSES = 3;
@@ -47,8 +47,10 @@ let keyAt = -Infinity;
 let lent: number | undefined;
 /** The pad a friend is picking a hero with. */
 let joiner: PadRef | undefined;
-/** The pad a friend joined with, until the hero picker or a keyboard join replaces it. */
-let joined: { readonly two: PadRef; readonly oneByPad: boolean } | undefined;
+/** The friend who joined, and their pad unless they came by the keyboard; until the hero picker or another join replaces it. */
+let joined: { readonly two: PadRef | undefined; readonly oneByPad: boolean } | undefined;
+/** Where the run of pad presses stood when Player 2 last used their keys on the hero picker; undefined while they have not. */
+let twoKeyed: number | undefined;
 
 const playsWith = (): Device | undefined => (switched ? 'pad' : (one ?? before));
 
@@ -99,13 +101,19 @@ function mayTakeAsListed(pad: PadSnapshot, listed: number | undefined): boolean 
   return playsWith() !== 'keys' && pad.buttons[PAD_START]?.pressed !== true;
 }
 
+interface PlayerOneClaim {
+  (pads: ArrayLike<PadSnapshot | null> | null): void;
+  /** The index of the pad another took the seat from on one press only. That may have been a bump: it is still Player 1's. */
+  readonly displaced: () => number | undefined;
+}
+
 /** Player 1's claim on a pad in a one-player fight: call on every reading of the pads, before `seat` (their pinned pad) is read. */
-export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> | null) => PadSnapshot | null): (pads: ArrayLike<PadSnapshot | null> | null) => void {
+export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> | null) => PadSnapshot | null): PlayerOneClaim {
   const watch = createPressWatch();
   let kept = false;
   /** The index of the pad whose seat another took in this fight, while its button can still take it back. */
   let displaced: number | undefined;
-  return (pads) => {
+  const claim = (pads: ArrayLike<PadSnapshot | null> | null): void => {
     const fresh = watch(pads);
     if (fresh.length === 0) return;
     const mine = seat(pads);
@@ -134,6 +142,7 @@ export function createPlayerOneClaim(seat: (pads: ArrayLike<PadSnapshot | null> 
     if (offering && handIndex() === undefined) lent = other.pad.index;
     takeHand(other.pad);
   };
+  return Object.assign(claim, { displaced: () => displaced });
 }
 
 /** A join is on offer until the returned function is called. A new fight forgets what Player 1 played the last one with. */
@@ -172,23 +181,44 @@ export function cancelPadPick(): void {
   joiner = undefined;
 }
 
-/** The friend has a hero. Without a pad pick this was a keyboard join, and the pads keep their usual seats. */
+/** The friend has a hero. Without a pad pick this was a keyboard join: the pads keep their usual seats, none of them theirs. */
 export function confirmPadJoin(): void {
   // What a lent pad did was the friend's doing, not Player 1's.
-  joined = joiner ? { two: joiner, oneByPad: joiner.index !== lent && playerOneUsesPad() } : undefined;
+  joined = { two: joiner, oneByPad: !(joiner && joiner.index === lent) && playerOneUsesPad() };
   joiner = undefined;
   lent = undefined;
 }
 
 export function forgetJoinedPad(): void {
   joined = undefined;
+  twoKeyed = undefined;
+}
+
+/** Player 2 used one of their keys on the two-player hero picker. */
+export function notePlayerTwoKey(): void {
+  twoKeyed = pressMark();
 }
 
 /** The seats a two-player fight starts with: Player 2's when they joined by pad, else none (first pad, second pad). */
-export const playerTwoSeats = (): PadSeats => new Map(joined ? [[1, joined.two]] : []);
+export const playerTwoSeats = (): PadSeats => new Map(joined?.two ? [[1, joined.two]] : []);
 
 /** Whether a player of a two-player fight arrived holding a gamepad. */
-export const cameByPad = (side: number): boolean => (joined ? side === 1 || joined.oneByPad : padUsed());
+export const cameByPad = (side: number): boolean => (joined ? (side === 1 ? joined.two !== undefined : joined.oneByPad) : padUsed());
+
+/** Player 2 picked by key and the pad their seat is dealt has not been pressed since: it is not known to be theirs. */
+const leftForKeys = (side: number, index: number): boolean => side === 1 && !joined && twoKeyed !== undefined && !pressedSince(index, twoKeyed);
+
+/**
+ * The numbers of the pads the players of a two-player fight arrive on, dealt from `pads` as their seats will be. Any other pad
+ * is spare, one seated for a player who came by the keyboard included.
+ */
+export function playersPads(pads: ArrayLike<PadSnapshot | null> | null | undefined): number[] {
+  const seats = playerTwoSeats();
+  return [0, 1].flatMap((side) => {
+    const index = createPinnedPad(side, seats)(pads)?.index;
+    return index !== undefined && cameByPad(side) && !leftForKeys(side, index) ? [index] : [];
+  });
+}
 
 /** Whether that player's words name pad buttons as the fight starts: they came by pad and a pad is seated for them. */
 export function startsOnPad(side: number): boolean {
