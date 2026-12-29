@@ -24,14 +24,14 @@ describe('cues under rollback', () => {
       ticks += run.ticks;
       diverged += run.diverged;
     }
-    console.log(tallyTable(tallies));
+    console.info(tallyTable(tallies));
     const listed = new Map<string, number>();
-    console.log(missed.filter((m) => {
+    console.info(missed.filter((m) => {
       const label = m.split(' ')[0] as string;
       listed.set(label, (listed.get(label) ?? 0) + 1);
       return !label.startsWith('event:') && (listed.get(label) as number) <= 3;
     }).join('\n'));
-    console.log(`matches ${String(n)} ticks ${String(ticks)} rollbacks ${String(rollbacks)} unfinished ${String(diverged)} faults ${String(missed.length)} seconds ${String((Date.now() - started) / 1000)}`);
+    console.info(`matches ${String(n)} ticks ${String(ticks)} rollbacks ${String(rollbacks)} unfinished ${String(diverged)} faults ${String(missed.length)} seconds ${String((Date.now() - started) / 1000)}`);
     expect(ticks).toBeGreaterThan(0);
     expect(rollbacks).toBeGreaterThan(0);
     expect(diverged).toBe(0);
