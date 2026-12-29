@@ -140,7 +140,7 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   const speed = pm === 1000 ? walkSpeed(s, id) : (walkSpeed(s, id) * pm) / 1000;
   if (plan?.routed === true) {
     // Round a rock (arcade/run-route.ts): one ramped speed for both axes, stopping exactly at the leg's end, so it never enters the rock.
-    // Only speed already along `d` carries over: a turn back starts from a stand (FUN-DESIGN 2.3a).
+    // Only speed already along `d` carries over; speed the other way is dropped at once, without the turn brake of a walk (WALK_TURN_PM).
     const along = Math.max((s.vx[id] ?? 0) * (DIR8_X[d] ?? 0), (s.vy[id] ?? 0) * (DIR8_Y[d] ?? 0), 0);
     const v = d < 0 ? 0 : gridDown(approachWalk(Math.min(along, speed), speed, speed));
     s.vx[id] = (DIR8_X[d] ?? 0) * v;

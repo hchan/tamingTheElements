@@ -200,7 +200,7 @@ describe('a run and one rock', () => {
     expect(overRock([big], at(w, 0).x, at(w, 0).y, at(w, 0).w, at(w, 0).h)).toBe(false);
   });
 
-  it('a turn back into the run starts from a stand, as every walk does', () => {
+  it('a turn back into the run drops the old speed and ramps up, not at full speed at once', () => {
     const w = scene('fiara', 700, 380, 'curomo', 1000, 380, [ROCK]);
     const s = w.state;
     for (let i = 0; i < 10; i++) step(w, [Cmd.right, 0]);
