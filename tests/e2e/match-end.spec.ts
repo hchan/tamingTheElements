@@ -103,3 +103,25 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+// The empty "download failed" line took a row under the buttons, so the results scrolled by 60 px with nothing down there.
+test('match end at 1280x720 with a replay to download: the results do not scroll', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`${START}&ff=arcade,record#arcade`);
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
+  await koFoe(page);
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
+  await koFoe(page);
+  await expect(page.locator('#downloadReplay')).toBeVisible();
+  await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
+  await expect(async () => {
+    expect(await page.evaluate<number>(`document.documentElement.scrollHeight`)).toBeLessThanOrEqual(720);
+  }).toPass({ timeout: 10_000 });
+  const dir = process.env['SHOT_DIR'];
+  if (dir) await page.screenshot({ path: `${dir}/match-end-download-1280.png` });
+  expect(errors).toEqual([]);
+});

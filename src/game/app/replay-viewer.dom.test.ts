@@ -44,7 +44,7 @@ describe('replay viewer screen', () => {
     noteRouteChange('main', 'replay');
   });
 
-  it('control buttons do nothing before a replay plays', async () => {
+  it('with nothing open, playback buttons start nothing and say to open a replay', async () => {
     mount();
     const errors: unknown[] = [];
     const onError = (e: ErrorEvent): void => {
@@ -52,10 +52,13 @@ describe('replay viewer screen', () => {
     };
     window.addEventListener('error', onError);
     const progress = $('replayProgress').textContent;
-    const statusText = $(REPLAY_STATUS_ID).textContent;
     const state = $(REPLAY_STATUS_ID).dataset['state'];
     try {
-      for (const id of ['replayPause', 'replayPlay', 'replayHalf', 'replay1x', 'replay2x', 'replayStep']) $(id).click();
+      for (const id of ['replayRestart', 'replayPause', 'replayPlay', 'replayHalf', 'replay1x', 'replay2x', 'replayStep']) {
+        $(REPLAY_STATUS_ID).textContent = REPLAY_PROMPT;
+        $(id).click();
+        expect($(REPLAY_STATUS_ID).textContent, id).toBe('Open a replay first.');
+      }
     } finally {
       window.removeEventListener('error', onError);
     }
@@ -63,7 +66,6 @@ describe('replay viewer screen', () => {
     expect(host.querySelector('#replayViewer > #game')).toBeNull();
     expect(h.created).toHaveLength(0);
     expect($('replayProgress').textContent).toBe(progress);
-    expect($(REPLAY_STATUS_ID).textContent).toBe(statusText);
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe(state);
 
     await chooseFile(JSON.stringify(replayOf()));
