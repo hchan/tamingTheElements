@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The inline script of index.html: the one thing still running when the entry file does not.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import page from '../../../index.html?raw';
 import { OFFLINE_ADVICE } from '../platform/reload-advice';
 
@@ -62,6 +62,71 @@ describe('the entry file that does not start', () => {
   it("still answers the game's own file by its address", () => {
     fail({ target: win, filename: 'https://example.test/assets/main-abcdefgh.js', message: 'Uncaught TypeError' });
     expect(box().getAttribute('role')).toBe('alert');
+  });
+
+  describe('the style file that did not load', () => {
+    // Held outside the page: happy-dom fails a connected stylesheet link by itself, at once.
+    let head = document.createElement('div');
+    const sheet = (): HTMLLinkElement => {
+      const link = Object.assign(document.createElement('link'), { rel: 'stylesheet' });
+      link.setAttribute('href', 'assets/index-abc.css');
+      head.append(link);
+      return link;
+    };
+    const links = (): HTMLLinkElement[] => [...head.querySelectorAll('link')];
+    const note = (): Element | null => document.querySelector('[role=alert]');
+    /** The second request, which happy-dom does not make: its failure is raised by hand. */
+    const failAgain = (): void => {
+      const again = links()[0] as HTMLLinkElement;
+      fail({ target: again }); // the window listener hears it too, and must not ask a third time
+      again.onerror?.(new Event('error'));
+    };
+
+    beforeEach(() => {
+      head = document.createElement('div');
+      vi.useFakeTimers();
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('is asked for once more, and nothing is said meanwhile', () => {
+      const first = sheet();
+      fail({ target: first });
+      vi.advanceTimersByTime(300);
+      expect(links()).toHaveLength(1);
+      expect(links()[0]).not.toBe(first);
+      expect(links()[0]?.getAttribute('href')).toBe('assets/index-abc.css');
+      expect(box().textContent).toBe('Loading...');
+      expect(note()).toBeNull();
+    });
+
+    it('that fails twice is said once, with Reload, outside the box the game takes over', () => {
+      fail({ target: sheet() });
+      vi.advanceTimersByTime(300);
+      box().remove(); // the game has drawn its menu
+      failAgain();
+      vi.advanceTimersByTime(5000);
+      expect(links()).toHaveLength(1);
+      expect(document.querySelectorAll('[role=alert]')).toHaveLength(1);
+      expect(note()?.querySelector('p')?.textContent).toBe('Part of the game did not load. Reload the page to fix it.');
+      note()?.querySelector('button')?.click();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('names the connection while the browser is offline', () => {
+      onLine = false;
+      fail({ target: sheet() });
+      vi.advanceTimersByTime(300);
+      failAgain();
+      expect(note()?.querySelector('p')?.textContent).toBe(`Part of the game did not load. ${OFFLINE_ADVICE}`);
+    });
+
+    it('is left to the game once the game has taken the page over', () => {
+      const late = sheet();
+      box().remove();
+      fail({ target: late });
+      vi.advanceTimersByTime(5000);
+      expect(links()[0]).toBe(late);
+    });
   });
 
   it('ignores a picture that fails, and does nothing once the game has taken the page over', () => {
