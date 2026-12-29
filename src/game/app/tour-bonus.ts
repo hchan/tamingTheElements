@@ -1,3 +1,4 @@
+import { TOUR_ENDING_ID } from '@ui/screens/tour';
 import { bonusElementFor, bonusTier } from './bonus-stage-model';
 import { grantReward } from './bonus-stage-store';
 import { bonusStageView, withBonusRewards } from './bonus-stage-view';
@@ -16,8 +17,8 @@ interface TourBonusHooks {
 
 /** These cards draw their first action in gold, as the chosen one: it takes the focus, so Enter does what the card looks like it will. */
 export function focusCardAction(view: HTMLElement): void {
-  if (!['tourResume', 'tourLost', 'tourOver', 'tourChallengesCard'].includes(view.id)) return;
-  const button = view.querySelector<HTMLElement>('.tourPanelCta');
+  if (!['tourResume', 'tourLost', 'tourOver', 'tourChallengesCard', TOUR_ENDING_ID].includes(view.id)) return;
+  const button = view.querySelector<HTMLElement>('.tourPanelCta, .tourFightCta'); // the victory card's gold one is the latter
   settlePresses(button); // the defeat card follows a fight by itself: a mashed Enter must not spend a continue
   button?.focus({ preventScroll: true });
 }
