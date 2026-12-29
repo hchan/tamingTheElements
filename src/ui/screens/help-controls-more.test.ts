@@ -31,7 +31,7 @@ describe('help controls (more)', () => {
     expect(rows[1]).toEqual({ action: 'Attack', keys: '1 or Space', chips: ['1', 'Space'] });
     expect(rows[2]?.keys).toBe('2 or Enter');
     expect(rows[10]?.keys).toBe('V or -');
-    expect(rows[11]?.keys).toBe('=');
+    expect(rows[11]?.keys).toBe('= or \\');
     expect(rows[12]?.keys).toBe('[');
     expect(rows[16]?.keys).toBe('0');
   });
