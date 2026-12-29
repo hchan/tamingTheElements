@@ -6,8 +6,8 @@ import { arcadeBodyScale } from '../views/display-scale';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { popWordStyle } from './pop-word-style';
-import { clearOfRectLists, dropUnderRectLists, popCeil, popLaneLift } from './pop-lanes';
-import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { ceilUnderChip, clearOfRectLists, dropUnderRectLists, popCeil, popLaneLift } from './pop-lanes';
+import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, HUD_AVOID_KEY, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { easeToward } from '../hud/avoid-rects';
 import { viewHeight, viewWidth } from '../boot/viewport';
 import { BREATH_BOX, COIL_BOX, meleeBox, type Box } from './ouroth-fx';
@@ -234,7 +234,7 @@ function updatePop(arena: Phaser.Scene, st: AuraState, p: Pop, anchor: Anchors, 
     .setDepth(DEPTH + 1);
   const head = anchor.get(p.team);
   if (head) { p.x = head.x; p.y = head.y - 8; }
-  // Stay below the scrim and the status chips (they draw over the Arena): clamp the word's top to the chips' bottom.
+  // Stay below the scrim, the status chips and the time-of-day chip (they draw over the Arena): clamp the word's top to their bottom.
   let bottom = p.y - p.lift + look.dy;
   const words = [arena.registry.get(POP_RECTS_KEY) as HudRect[] | undefined, arena.registry.get(CALLOUT_RECTS_KEY) as HudRect[] | undefined];
   {
@@ -248,7 +248,9 @@ function updatePop(arena: Phaser.Scene, st: AuraState, p: Pop, anchor: Anchors, 
   const to: HudRect = hudFrame(viewWidth(arena), toFrame, viewHeight(arena));
   const hw = (p.text.displayWidth / from.w) * to.w;
   const hx = projectToHud(p.x, bottom, from, to, pt).x;
-  const ceil = popCeil(arena.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined, hx - hw / 2, hx + hw / 2);
+  const start = projectToHud(p.x, p.y - p.lift, from, to, pt).y;
+  const chips = popCeil(arena.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined, hx - hw / 2, hx + hw / 2);
+  const ceil = ceilUnderChip(chips, arena.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined, hx - hw / 2, hx + hw / 2, start, (p.text.displayHeight / from.h) * to.h);
   const ceilWorld = projectToHud(hx, ceil, to, from, pt).y;
   // Pushed back down by the ceiling: go under the damage pops and call-outs there rather than print on them.
   if (bottom < ceilWorld + p.text.displayHeight) bottom = dropUnderRectLists(p.x, ceilWorld + p.text.displayHeight, p.text.displayWidth / 2, p.text.displayHeight, words, NUMBER_POP_GAP);
