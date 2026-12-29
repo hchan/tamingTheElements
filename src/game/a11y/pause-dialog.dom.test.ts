@@ -151,6 +151,25 @@ describe('createPauseDialog (DOM)', () => {
     expect(document.activeElement).toBe(other);
   });
 
+  it('destroy while open leaves the keys with a screen that has already taken them', () => {
+    dialog = open({ onPause: vi.fn(), onConcede: vi.fn() });
+    dialog.open();
+    // Give up or Quit to menu: the next screen is drawn and focused first, the game (and this dialog) goes a frame later.
+    const next = document.createElement('button');
+    document.body.append(next);
+    next.focus();
+    dialog.destroy();
+    expect(document.activeElement).toBe(next);
+  });
+
+  it('destroy while open does not leave the keys on its own buttons', () => {
+    dialog = open({ onPause: vi.fn(), onRestart: vi.fn() });
+    dialog.open();
+    document.getElementById('pauseRestart')?.focus();
+    dialog.destroy();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('destroy while open does not throw when the opener was removed', () => {
     const opener = document.createElement('button');
     document.body.append(opener);

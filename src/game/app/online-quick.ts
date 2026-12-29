@@ -16,7 +16,7 @@ import { destroyGame } from './game-handle';
 import { ONLINE_LIVE_CLASS, type OnlineArena } from './online-arena';
 import {
   checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, LEFT_PAGE_TEXT, MATCHED_TEXT,
-  GENERIC_TEXT, PICK_SILENT_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  GENERIC_TEXT, HOSTED_CLOSED_NOTE, OPPONENT_READY_TEXT, PICK_SILENT_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
@@ -64,7 +64,7 @@ class QuickScreen implements Screen, QuickHost {
   client: OnlineClient | undefined;
   connected = false;
   queueConfirmed = false;
-  /** Why this search started, in front of the queue line (Play again that found no rematch). */
+  /** Why or how this search started, in front of the queue line (no rematch; my open game was closed). */
   queueNote = '';
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
   base = IDLE_TEXT;
@@ -164,14 +164,15 @@ class QuickScreen implements Screen, QuickHost {
     this.view?.say(text);
   }
 
-  readonly showRest = (): void => {
+  /** `note` stays in front of the countdown: a search the wait refused has closed my open game. */
+  readonly showRest = (note = ''): void => {
     const left = this.store.remainingMs(this.deps.wallNow());
     this.dropMatch();
     this.closeClient();
     this.stopLive(); // no open games to offer while resting
     this.restTimer?.();
     this.restTimer = undefined;
-    const text = restText(left);
+    const text = note + restText(left);
     this.view?.fail('');
     this.set('resting', text);
     const g = this.gen;
@@ -179,7 +180,7 @@ class QuickScreen implements Screen, QuickHost {
       this.restTimer = this.deps.after(Math.min(ms, REST_LOOK_MS), () => {
         if (g !== this.gen || this.state !== 'resting') return;
         const still = this.store.remainingMs(this.deps.wallNow());
-        if (still > 0) { this.sayRest(restText(still)); wait(still); return; }
+        if (still > 0) { this.sayRest(note + restText(still)); wait(still); return; }
         this.set('idle', IDLE_TEXT);
         if (!this.lobby) this.startLive();
       });
@@ -199,6 +200,12 @@ class QuickScreen implements Screen, QuickHost {
     this.set(plan.state, plan.text);
   };
 
+  /** Not through `set`: redrawing the pick screen could take the keys from where the player has them. */
+  private sayOpponentReady(): void {
+    this.base = OPPONENT_READY_TEXT;
+    if (this.ownLink !== 'down' && !this.peerAway) this.view?.say(this.base);
+  }
+
   private readonly tickOnce = (g: number): void => {
     if (g !== this.gen || this.client === undefined || this.qs === undefined) return;
     this.client.transport.tick();
@@ -210,7 +217,10 @@ class QuickScreen implements Screen, QuickHost {
         opponentLeft(this);
         // The service holds the old match until its own notice and calls a join on this socket busy: Play again takes a new one.
         this.closeClient();
-      } else if (this.state === 'waiting-pick' && this.qs.opponentPicked) this.set('checking', CHECKING_TEXT);
+      } else if (this.qs.opponentPicked) {
+        if (this.state === 'waiting-pick') this.set('checking', CHECKING_TEXT);
+        else if (this.state === 'matched' && this.base !== OPPONENT_READY_TEXT) this.sayOpponentReady();
+      }
       return;
     }
     this.stopTicker();
@@ -310,18 +320,19 @@ class QuickScreen implements Screen, QuickHost {
   };
 
   private readonly find = (): void => {
+    const note = this.live?.hosting?.() === true ? HOSTED_CLOSED_NOTE : ''; // asked first: stopping the list closes the game
     this.stopLive();
     if (this.store.remainingMs(this.deps.wallNow()) > 0) {
-      this.showRest();
+      this.showRest(note); // the service is switched off: no open game is kept (docs/ONLINE-PROTOCOL.md, resting)
       return;
     }
     sayLeaving(this); // "Find a new opponent" leaves the one on the pick screen
     const g = ++this.gen;
-    this.queueNote = '';
+    this.queueNote = note;
     this.dropMatch();
     this.closeClient();
     this.view?.fail('');
-    this.set('connecting', CONNECTING_TEXT);
+    this.set('connecting', this.queueNote + CONNECTING_TEXT);
     this.checkBuild();
     const c = this.deps.client();
     this.client = c;
@@ -334,7 +345,7 @@ class QuickScreen implements Screen, QuickHost {
         return;
       }
       this.connected = true;
-      this.set('queued', waitText(0));
+      this.set('queued', this.queueNote + waitText(0));
       c.joinQueue();
     });
   };

@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { matchStart, type TestWs } from '../../testing/net/fake-online-service';
-import { click, frames, q, rig, run, shown } from './online-quick-kit';
+import { click, frames, q, rig, run, say, shown, WALL } from './online-quick-kit';
 import { pingBucket, pingHintFromRtt } from './lobby-ping';
 import { heroElementByte, LOBBY_SHOW_ID } from './online-lobby-link';
 import { LOBBY_HOST_ID, LOBBY_LIST_ID } from './online-lobby-view';
+import { REST_KEY, resetRestMemory } from './online-quick-model';
 
 const OPEN = 0x26;
 const rows = (name: string): Uint8Array => {
@@ -12,7 +13,7 @@ const rows = (name: string): Uint8Array => {
   return Uint8Array.of(0x25, 1, ...new TextEncoder().encode('QWE234'), 3, 2, 0, 5, n.length, ...n);
 };
 
-afterEach(() => { document.body.replaceChildren(); });
+afterEach(() => { document.body.replaceChildren(); resetRestMemory(); });
 
 describe('live open games list on the Online screen', () => {
   it('lists games from the real client socket, hosts with the saved name and starts the pick on a match', async () => {
@@ -63,6 +64,89 @@ describe('live open games list on the Online screen', () => {
     expect(n.querySelector(`#${LOBBY_LIST_ID}`)).toBeNull();
     expect(r.clients).toHaveLength(2);
     expect(frames(r.h.svc.sockets[1] as TestWs, 0x10)).toBe(1);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  const created = Uint8Array.of(0x21, ...new TextEncoder().encode('QWE234'), 2, 88);
+
+  it.each([
+    ['my open game', [created]],
+    ['my open game while someone is joining it', [created, Uint8Array.of(0x23, 1)]],
+    ['my game that is still opening', []],
+  ])('says so when Find an opponent closes %s', async (_name, served) => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 2;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 500);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    click(n, LOBBY_HOST_ID);
+    for (const f of served) ws.serve(f);
+    await run(r, 50);
+    click(n, 'quickFind');
+    expect(frames(ws, 0x27)).toBe(1); // ROOM_LEAVE: the open game really is closed
+    expect(say(n)).toBe('Your open game was closed. Connecting...');
+    await run(r, 200);
+    expect(say(n)).toMatch(/^Your open game was closed\. Looking for an opponent\.\.\./);
+    // The next search closes nothing, so it says nothing about a game.
+    click(n, 'quickCancel');
+    click(n, 'quickFind');
+    await run(r, 200);
+    expect(say(n)).toMatch(/^Looking for an opponent/);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('says nothing about a game when there was none to close', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 2;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 500);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    click(n, LOBBY_HOST_ID);
+    ws.serve(created);
+    await run(r, 50);
+    click(n, 'lobbyCancel'); // the player closed it
+    click(n, 'quickFind');
+    expect(say(n)).toBe('Connecting...');
+    await run(r, 200);
+    expect(say(n)).toMatch(/^Looking for an opponent/);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('says so when a search refused by the resting wait closes my open game, through the countdown', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 2;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 500);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    click(n, LOBBY_HOST_ID);
+    ws.serve(created);
+    await run(r, 50);
+    r.storage.setItem(REST_KEY, String(WALL + r.h.clock.ms + 300_000)); // another tab was told the service is resting
+    click(n, 'quickFind');
+    expect(frames(ws, 0x27)).toBe(1);
+    expect(say(n)).toBe('Your open game was closed. The game is resting. Please look again in about 5 min.');
+    await run(r, 90_000);
+    expect(say(n)).toBe('Your open game was closed. The game is resting. Please look again in about 4 min.');
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('offers no hosting or joining while a search is running', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 2;
+    const n = r.mount();
+    click(n, LOBBY_SHOW_ID);
+    await run(r, 500);
+    (r.h.svc.sockets[0] as TestWs).serve(rows('Ashe'));
+    await run(r, 50);
+    expect(n.querySelector(`#${LOBBY_LIST_ID} button`)).not.toBeNull();
+    click(n, 'quickFind');
+    const offers = (): Element | null => n.querySelector(`#${LOBBY_SHOW_ID}, #${LOBBY_HOST_ID}, #${LOBBY_LIST_ID}`);
+    expect(offers()).toBeNull();
+    await run(r, 200);
+    expect(offers()).toBeNull();
     r.unmounts.forEach((u) => { u(); });
   });
 

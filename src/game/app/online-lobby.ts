@@ -30,6 +30,8 @@ export const LOBBY_TICK_MS = 1000;
 
 export interface MountedLobby {
   readonly view: LobbyView;
+  /** A game of mine is open or opening with no match yet: `stop` would close it. */
+  readonly hosting: () => boolean;
   readonly stop: () => void;
   /** The link reconnected with nothing resumed: my game went with the old socket, so open it again. */
   readonly relink: () => void;
@@ -67,14 +69,16 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
   };
   view.render(state);
   tick();
+  const hosting = (): boolean => !state.match && (state.hosted !== undefined || state.opening);
   return {
     view,
+    hosting,
     relink() { if (!isStopped()) push({ t: 'relinked', nowMs: d.now() }); },
     stop() {
       stopped = true;
       cancelTimer?.();
       off();
-      if (!state.match && (state.hosted || state.opening)) push({ t: 'leave', nowMs: d.now() });
+      if (hosting()) push({ t: 'leave', nowMs: d.now() });
       view.root.remove();
     },
   };
