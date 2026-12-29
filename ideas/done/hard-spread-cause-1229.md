@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-29
 priority: high
 sim: no
@@ -22,7 +22,12 @@ propose at most two fixes (computer side preferred, no hero stat change, no chan
 
 The cause is named with measurements and seed counts, and each proposed fix is measured at the same seeds.
 
-## Findings (2026-12-29, not yet decided)
+## Outcome (2026-12-29)
+
+Cause found, both candidate fixes measured and rejected, spread accepted for this year. No constant was flipped. Follow-up for the heroes that are
+weaker on Hard than on Normal: [hard-weaker-than-normal-1229](../in-progress/hard-weaker-than-normal-1229.md).
+
+## Findings (2026-12-29)
 
 Hard, 1v1, 24 heroes, SIM 193 (branch `hard-spread-193`), 8 seeds per row (2208 matches), stalemates and timeouts 0 in the rows checked
 (as is, clinch strike off, both off).
