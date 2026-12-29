@@ -14,7 +14,7 @@ export const SimEventKind = {
   ccStarted: 79, ccEnded: 80, ccResisted: 81,
   /** Over-time (flag withOverTime): otPulse {id, status, amount, source, heal: 0|1}, otEnded {id, status, reason (an OtEnd)}. */
   otPulse: 82, otEnded: 83,
-  /** Run Away / Run Towards (FUN-DESIGN 2.29): runStarted {away: 0|1, until (game tick)}, runEnded {reason (a RunEnd)}. */
+  /** Run Away / Run Towards (FUN-DESIGN 2.29): runStarted {away: 0|1, until (game tick), broke: 0|1 (it ended a stun)}, runEnded {reason (a RunEnd)}. */
   runStarted: 84, runEnded: 85,
   /** Earth stage cover (FUN-DESIGN 2.15, SIM_VERSION 134): blastBlocked {x, y} when a rock covers a Fire Bomb blast. */
   blastBlocked: 86,

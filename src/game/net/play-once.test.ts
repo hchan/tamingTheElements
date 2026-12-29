@@ -177,3 +177,20 @@ describe('PlayOnce: a one-off that a rollback moves to another tick', () => {
     expect(p.fresh([{ ...ko, tick: 12 }])).toHaveLength(1);
   });
 });
+
+describe('PlayOnce: a run start a rollback moved', () => {
+  const run = (tick: number, broke: number): SimEvent => ({ tick, sourceId: 1, kind: SimEventKind.runStarted, seq: 0, away: 1, until: tick + 150, broke });
+  it('is not heard again on its new tick', () => {
+    const p = new PlayOnce();
+    expect(p.fresh([run(10, 0)])).toHaveLength(1);
+    expect(p.fresh([run(12, 0)], [run(10, 0)])).toEqual([]);
+  });
+  it('still passes when the corrected start turns out to break a stun', () => {
+    const p = new PlayOnce();
+    p.fresh([run(10, 0)]);
+    expect(p.fresh([run(12, 1)], [run(10, 0)])).toEqual([run(12, 1)]);
+    const same = new PlayOnce();
+    same.fresh([run(10, 0)]);
+    expect(same.fresh([run(10, 1)])).toEqual([run(10, 1)]);
+  });
+});

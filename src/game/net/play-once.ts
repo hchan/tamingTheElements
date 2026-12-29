@@ -14,10 +14,10 @@ export function leavesTrace(e: SimEvent): boolean {
 
 /** One-off effects and calls: a second showing on another tick reads as a second hit, tag or super. */
 const ONE_OFF: ReadonlySet<number> = new Set(
-  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken'] as const).map((n) => SimEventKind[n]),
+  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken', 'runStarted'] as const).map((n) => SimEventKind[n]),
 );
 /** The fields that say who and what; amounts and positions may differ when the same thing happens a few ticks away. */
-const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect'] as const;
+const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect', 'broke'] as const;
 
 interface Seen {
   /** `group:seq` ids the session currently holds for the tick. */

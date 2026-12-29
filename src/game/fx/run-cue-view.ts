@@ -6,7 +6,7 @@ import { BREAK_LIFE_TICKS, breakIds, chevronMarks, shardMarks, streakMarks, type
 /**
  * Draws the Run cues (`run-cue.ts`) into the defence view's two layers: the streak or chevrons of a boosted run under the
  * fighters, the break shards over them. Both come from the match itself (the action bar's `activeTicks`, which only the
- * boost rule sets; a run that starts on a stunned hero, which only the break rule does), so it draws nothing otherwise.
+ * boost rule sets; a `runStarted` marked `broke`, which only the break rule does), so it draws nothing otherwise.
  */
 const OUTLINE = 0x0b0a09;
 /** Below this many px a tick the hero is not moving, so there is nothing to trail. */
@@ -42,7 +42,6 @@ function paint(g: Phaser.GameObjects.Graphics, marks: readonly Mark[], highContr
 }
 
 export function createRunCue(view: RenderView, fighters: RunCueFighters): RunCue {
-  const stunned = new Set<number>();
   const team = new Map<number, number>();
   /** Heroes on a boosted run; `west` is the way each last moved. */
   const boosted = new Map<number, { west: boolean }>();
@@ -51,11 +50,10 @@ export function createRunCue(view: RenderView, fighters: RunCueFighters): RunCue
 
   const remember = (c: RenderCharacter): void => {
     team.set(c.id, c.team);
-    if (view.arcade()?.stunned(c.id) === true) stunned.add(c.id);
   };
 
   const consume = (events: readonly SimEvent[]): readonly number[] => {
-    const broke = breakIds(events, stunned);
+    const broke = breakIds(events);
     for (const id of broke) shatters.push({ id, born: view.tick });
     for (const e of events) {
       if (e.kind === SimEventKind.runEnded) boosted.delete(e.sourceId);
@@ -63,7 +61,6 @@ export function createRunCue(view: RenderView, fighters: RunCueFighters): RunCue
       const run = view.actionBar(team.get(e.sourceId) === 1 ? 1 : 0)?.run;
       if (run?.activeTicks !== undefined) boosted.set(e.sourceId, { west: false });
     }
-    stunned.clear();
     view.forEachCharacter(remember);
     return broke;
   };
@@ -96,7 +93,6 @@ export function createRunCue(view: RenderView, fighters: RunCueFighters): RunCue
       }
     },
     reset(): void {
-      stunned.clear();
       boosted.clear();
       shatters = [];
     },
