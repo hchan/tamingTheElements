@@ -24,6 +24,9 @@ test('Escape pauses a local fight and shows Resume, Restart and Quit to menu', {
   await expect(page.locator('#pauseRestart')).toBeVisible();
   await expect(page.locator('#pauseExit')).toHaveText('Quit to menu');
   if (shotDir) await page.screenshot({ path: `${shotDir}/pause-desktop.png` });
+  // The key list stands beside the buttons and the whole dialog fits the window without scrolling.
+  await expect(page.locator('#pauseKeys')).toContainText('Attack');
+  expect(await page.evaluate<number>(`(() => { const d = document.querySelector('.pauseDialog'); return d.scrollHeight - d.clientHeight; })()`)).toBeLessThanOrEqual(0);
   const tick = await page.evaluate<number>(`window.__TTE__.state().tick`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   expect(await page.evaluate<number>(`window.__TTE__.state().tick`)).toBe(tick);
