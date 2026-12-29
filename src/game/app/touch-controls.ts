@@ -236,8 +236,9 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
   b.addEventListener('keyup', (e) => {
     if (!activation(e)) return;
     e.preventDefault();
-    e.stopPropagation();
+    // Not this button's press: the key went down on the fight before focus came here, so its release must get there too.
     if (!byKey) return;
+    e.stopPropagation();
     const wait = MIN_KEY_HOLD_MS - (Date.now() - keyDownAt);
     if (wait > 0) keyTimer = setTimeout(releaseKey, wait);
     else releaseKey();
