@@ -38,6 +38,16 @@ describe('startQuickLobby socket close', () => {
   }
   const flush = async (): Promise<void> => { await Promise.resolve(); await Promise.resolve(); };
 
+  it('says it is connecting until the list arrives (the ask button is already gone)', async () => {
+    const { q } = rig();
+    expect(q.holder.textContent).toBe('Connecting...');
+    expect(q.holder.querySelector('.onlineLobby [role="status"]')).not.toBeNull();
+    await flush();
+    // The line made way for the list itself, which keeps its own note.
+    expect([...q.holder.children].map((e) => e.id)).toEqual(['lobby']);
+    q.stop();
+  });
+
   it('a closed event stops the list, detaches the holder and fails once', async () => {
     const { c, q, timers, onFail } = rig();
     await flush();
