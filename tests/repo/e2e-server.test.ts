@@ -1,9 +1,9 @@
 import { createServer as createHttpServer, get as httpGet } from 'node:http';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdFrontOn, viteBinPath } from '../../tools/ci/e2e-server';
 
 // Not the tsx CLI launcher: on SIGTERM it waits 30 ms for the child to ack, then re-sends SIGTERM and SIGKILLs (tsx cli relaySignals),
@@ -59,7 +59,12 @@ function report(s: Sup): string {
 async function waitFor(s: Sup, cond: () => boolean | Promise<boolean>, what: string, timeoutMs = 60_000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!(await cond())) {
-    if (Date.now() > deadline) throw new Error(`timed out waiting for: ${what}\n${report(s)}`);
+    if (Date.now() > deadline) {
+      const message = `timed out waiting for: ${what}\n${report(s)}`;
+      // Printed at once: vitest shows a failure's text only at the end of the run, and a gate stopped before that loses the log.
+      console.error(message);
+      throw new Error(message);
+    }
     await new Promise((r) => setTimeout(r, 50));
   }
 }
@@ -244,6 +249,16 @@ describe('e2e-server supervisor (fake vite)', () => {
     expect(logText(s)).not.toContain('gave up');
   });
 
+  // lsof can take as long as its 20 s limit on a loaded Mac (the PC has none): naming the holder must not delay the move.
+  it('H3: a slow lsof does not delay the port move, and is asked about the taken internal port', async () => {
+    writeFileSync(join(work, 'lsof'), '#!/bin/sh\necho "$@" >> "$FAKE_STATE_DIR/lsof-args"\nexec sleep 30\n', { mode: 0o755 });
+    const s = await launch({ FAKE_MODE: 'busy-port', PATH: `${work}:${process.env['PATH'] ?? ''}` });
+    await waitFor(s, () => answers(s.port), 'port answers while lsof still runs', 10_000);
+    const lsofArgs = join(work, 'lsof-args');
+    await waitLive(s, () => existsSync(lsofArgs), 'lsof asked');
+    expect(readFileSync(lsofArgs, 'utf8')).toContain(`-iTCP:${readFileSync(join(work, 'badport'), 'utf8')} `);
+  });
+
   // Starts before the SIGTERM are not B's business: on a loaded machine the first preview may find its port taken and start again
   // (the second case forces that). B is about what follows the SIGTERM: a clean stop and no further start.
   for (const [name, env] of [
@@ -372,6 +387,17 @@ describe('e2e-server test helper', () => {
     const s = await launch({ FAKE_BUILD_EXIT: '3' }, [], { pick: p.pick });
     expect(p.picks()).toBe(1);
     await expect(waitLive(s, () => false, 'port answers')).rejects.toThrow(/supervisor exited while waiting for: port answers[\s\S]*code=3[\s\S]*build failed status=3/);
+  });
+
+  it('a timed-out wait prints the supervisor log at once', async () => {
+    const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const s = await launch();
+      await expect(waitFor(s, () => false, 'nothing', 1)).rejects.toThrow(/timed out waiting for: nothing/);
+      expect(printed).toHaveBeenCalledWith(expect.stringContaining('--- log ---'));
+    } finally {
+      printed.mockRestore();
+    }
   });
 
   it('does not retry the same exit code 2 when no port was lost, and prints the error that only stderr has', async () => {
