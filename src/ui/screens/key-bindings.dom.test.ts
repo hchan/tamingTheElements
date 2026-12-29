@@ -229,6 +229,16 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(status()).toContain('lost that key');
   });
 
+  it('keeps the keyboard on the button that was pressed when the capture moves to it', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    for (const id of ['bind-dash-0', 'bind-slot1-1', 'bind-slot1-1']) {
+      btn(id).focus();
+      btn(id).click();
+      expect(document.activeElement).toBe(btn(id));
+    }
+  });
+
   it('Reset to defaults restores bindings and announces', () => {
     screen = keyBindingsScreen();
     screen.mount(root);

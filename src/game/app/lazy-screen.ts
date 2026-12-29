@@ -6,13 +6,11 @@ import { notify, withdraw } from '../platform/storage/notices';
 import { retryLoad } from '../platform/retry-load';
 
 /**
- * A route whose screen lives in its own chunk, loaded on first use. All visits share ONE load promise: its `then` callbacks run in
- * registration order, so a visit's mount and unmount both run before the next visit's mount. (A fresh `import()` per visit gives
- * distinct promises with no ordering between them; the router mounts twice at boot for `?hero=`, and the late unmount of the first
- * visit then tore down the second visit's screen, leaving an empty menu.) A failed load (offline, or a newer deploy removed the
- * chunk) is tried once more at once (`retryLoad`); if that fails
- * too it says so in the notice banner,
- * returns to the menu (taking over the history entry, so Back does not bounce off it) and is retried on the next visit.
+ * A route whose screen lives in its own chunk, loaded on first use. All visits share ONE load promise, and a mounted screen is taken
+ * down as it is left, not a turn later: the router then gives the keyboard to the next page's heading, never to one about to go
+ * (and the late unmount of an old visit cannot tear down the next one, which left an empty menu after the boot's two `?hero=`
+ * mounts). A failed load (offline, or a newer deploy removed the chunk) is tried once more at once (`retryLoad`); if that fails
+ * too it says so in the notice banner, returns to the menu (taking over the history entry, so Back does not bounce off it) and is retried on the next visit.
  * A screen left before its chunk arrived is never built. While the chunk is slow to arrive the page says so, with a way `back`.
  */
 export function lazyScreen<M>(
@@ -33,7 +31,7 @@ export function lazyScreen<M>(
     chunk ??= retryLoad(load);
     const mine = chunk;
     let gone = false;
-    let mounted = false;
+    let built: { readonly m: M } | undefined;
     let stopLoading = (): void => undefined;
     return {
       mount: (c) => {
@@ -44,7 +42,7 @@ export function lazyScreen<M>(
             // is on and take its keyboard focus.
             if (gone) return;
             stopLoading();
-            mounted = true;
+            built = { m };
             try {
               mount(m, c);
             } catch {
@@ -75,12 +73,7 @@ export function lazyScreen<M>(
       unmount: () => {
         gone = true;
         stopLoading();
-        mine.then(
-          (m) => {
-            if (mounted) unmount(m);
-          },
-          () => undefined,
-        );
+        if (built) unmount(built.m);
       },
     };
   };

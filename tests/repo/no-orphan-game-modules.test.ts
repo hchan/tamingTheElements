@@ -81,6 +81,8 @@ const ALLOWED: Record<string, string> = {
   'src/game/fx/trap-paint-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/net/ws/fake-lobby-relay.ts': 'test fake, imported only by test kits by design',
   'src/game/app/flow-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/menu-walk-kit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/game/app/menu-walk-check-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/lobby-link-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/app/online-quick-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/game/scenes/fake-arena-phaser-testkit.ts':

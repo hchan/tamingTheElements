@@ -328,6 +328,8 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           // Switching from another capture: finish it with a re-render so its button reads its real label again.
           s.finish(null);
           target = document.getElementById(btn.id) ?? btn;
+          // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
+          target.focus();
         }
         startCapture(s, target, action, slot, (stop) => {
           stopCapture = stop;

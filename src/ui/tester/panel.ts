@@ -12,6 +12,7 @@ import {
 } from '@core/menu-index';
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
 import { el, menuButton } from '../dom';
+import { focusHeading } from '../keyboard';
 import { buildOptionBoxes } from './panel-options';
 import '../styles/tester-panel.css';
 
@@ -267,6 +268,8 @@ export function openTesterPanel(deps: PanelDeps): void {
     backdrop.remove();
     open = undefined;
     if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+    // A save edit or a new address rebuilt the page under the panel: its heading takes the keyboard.
+    else focusHeading(document.getElementById('menu') ?? document);
   }
   close.addEventListener('click', done);
   turnOff.addEventListener('click', () => {
