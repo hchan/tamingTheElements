@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { workTreeFiles } from '../../tools/ci/changed-files';
 import { timeoutsAtOrAbove, unboundedSpawns } from '../../tools/ci/timeout-guard-scan';
 import { TEST_TIMEOUT_MS } from '../../vitest.config';
 
@@ -29,9 +29,7 @@ describe('spawn timeout guard', () => {
   });
 
   it('no tests/repo spawn call lacks a timeout ', () => {
-    const files = execFileSync('git', ['ls-files', 'tests/repo/*.test.ts'], { cwd: root, encoding: 'utf8', timeout: 30_000 })
-      .split('\n')
-      .filter((f) => f && f !== 'tests/repo/spawn-timeout-guard.test.ts');
+    const files = workTreeFiles(['tests/repo/*.test.ts'], root).filter((f) => f !== 'tests/repo/spawn-timeout-guard.test.ts');
     expect(files.length).toBeGreaterThan(100);
     const found: Record<string, number> = {};
     const high: string[] = [];
