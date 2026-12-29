@@ -16,6 +16,9 @@ export type NameCheck = { ok: true; name: string } | { ok: false; reason: 'short
  */
 const NAME_CHARS = /^(?:\p{L}\p{M}{0,3}|[\p{N} _-])+$/u;
 
+/** Letters that draw nothing (the Hangul fillers, such as U+3164): a name of them looks empty. */
+const BLANK_LETTER = /(?=\p{L})\p{Default_Ignorable_Code_Point}/u;
+
 /** Trim, compose, collapse spaces, then check length, characters and the rude-word list. */
 export function checkDisplayName(raw: string): NameCheck {
   const name = raw.normalize('NFC').trim().replace(/\s+/g, ' ');
@@ -24,7 +27,7 @@ export function checkDisplayName(raw: string): NameCheck {
   if (len > NAME_MAX) return { ok: false, reason: 'long' };
   // The lobby caps UTF-8 bytes, not characters: an accented 16-character name can still be too long to host a room.
   if (nameBytes(name).length > LOBBY_NAME_MAX) return { ok: false, reason: 'long' };
-  if (!NAME_CHARS.test(name)) return { ok: false, reason: 'chars' };
+  if (!NAME_CHARS.test(name) || BLANK_LETTER.test(name)) return { ok: false, reason: 'chars' };
   // A mark left after composing must not break up a listed word.
   const bare = name.replace(/\p{M}/gu, '');
   if (maskRude(bare) !== bare) return { ok: false, reason: 'rude' };

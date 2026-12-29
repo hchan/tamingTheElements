@@ -103,6 +103,8 @@ interface BarParts {
   readonly input: HTMLInputElement;
   readonly status: HTMLElement;
   readonly progress: HTMLElement;
+  /** Opens the current replay again from frame 0, also once it has finished. */
+  readonly restart: HTMLButtonElement;
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
@@ -130,10 +132,14 @@ function buildBar(
   const button = controlButton(controls);
   // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
   const toggle = inputsToggle(inputs, view);
+  const restart = menuButton('Restart');
+  restart.type = 'button';
+  restart.id = 'replayRestart';
   const back = el('a', 'menuButton', 'Back');
   back.href = backTarget('replay');
   bar.append(
     input,
+    restart,
     button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
     button('replayPlay', 'Play', (c) => { c.setPaused(false); }),
     button('replayHalf', '0.5x', (c) => { c.setSpeed(0.5); }),
@@ -145,7 +151,7 @@ function buildBar(
     progress,
     back,
   );
-  return { bar, input, status, progress };
+  return { bar, input, status, progress, restart };
 }
 
 interface ShareParts {
@@ -386,7 +392,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const controls: ViewerCtx['controls'] = { current: undefined };
       const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
-      const { bar, input, status, progress } = buildBar(controls, inputs, view);
+      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view);
       root.append(bar);
       container.append(root);
       const current: ViewerCtx['current'] = { replay: undefined };
@@ -396,6 +402,9 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
       wireFileInput(input, status, open);
+      restart.addEventListener('click', () => {
+        if (current.replay) safeOpen(status, open, current.replay);
+      });
       wireLoadText(shareParts, status, open);
       wireCopyText(shareParts, status, current);
       openInitial(ctx, open);

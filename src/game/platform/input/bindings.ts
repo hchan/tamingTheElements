@@ -149,6 +149,11 @@ export function codeLabel(code: string): string {
   if (code === 'Period') return '.';
   if (code === 'Quote') return "'";
   if (code.startsWith('Numpad')) return `Num ${code.slice(6)}`;
+  // The extra keys of a Japanese keyboard, named by what is printed on them.
+  if (code === 'IntlRo') return 'Ro';
+  if (code === 'IntlYen') return '¥';
+  // Media, volume and launch keys as words: `MediaPlayPause` -> `Media Play Pause`, `AudioVolumeUp` -> `Volume Up`.
+  if (/^(Media|AudioVolume|Volume|Launch)/.test(code)) return code.replace(/^Audio/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2');
   return code;
 }
 

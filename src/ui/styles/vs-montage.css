@@ -187,6 +187,11 @@
   color: #fff3d6;
   overflow-wrap: anywhere;
 }
+.montageWho {
+  margin: 0;
+  font-weight: bold;
+  color: #fff3d6;
+}
 .montageElement {
   margin: 0;
   font-weight: bold;
