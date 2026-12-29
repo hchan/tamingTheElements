@@ -48,6 +48,8 @@ export const CONNECTING_TEXT = 'Connecting...';
 /** In front of the search lines when the search closed the game this player was hosting. */
 export const HOSTED_CLOSED_NOTE = 'Your open game was closed. ';
 export const MATCHED_TEXT = 'Opponent found. Choose your heroes, then press Ready.';
+/** Their pick is in and ours is not: says only that they wait, never what they picked. */
+export const OPPONENT_READY_TEXT = 'Your opponent is ready. Choose your heroes, then press Ready.';
 export const WAITING_PICK_TEXT = 'Waiting for your opponent to choose...';
 export const CHECKING_TEXT = 'Checking that both games match...';
 /** The pick screen has waited a long time (online-pick-wait.ts). */

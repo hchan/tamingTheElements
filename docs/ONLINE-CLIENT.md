@@ -89,7 +89,7 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 |---|---|---|
 | idle | "You choose three heroes once an opponent is found." | Find, Back |
 | connecting, queued | Connecting, then waiting time | Cancel (sends the queue-leave frame) |
-| matched | Opponent found, hero pick (three heroes) | Ready, Leave |
+| matched | Opponent found, hero pick (three heroes); once the opponent's pick is in, that they are ready (never what they picked) | Ready, Leave |
 | waiting-pick, checking | Waiting for the opponent's pick, then the setup check | Leave |
 | playing | The arena, link line (round trip and loss) | Leave |
 | ended | Winner and rounds, or opponent left | Play again, Back |
