@@ -1,5 +1,6 @@
 /**
  * Menus by gamepad (standard mapping): D-pad or left stick moves focus (left and right change a radio group, slider or list),
+ * Up and Down also scroll a long page (`pad-scroll.ts`),
  * A activates, B is Escape, LB and RB step through the controls with the hero grid counted as one. It stands down while
  * something else reads the pad (a fight, the Board, a button capture); on the hero picker `pick-input.ts` keeps D-pad, A and B
  * until focus leaves the grid. Start is never read here.
@@ -12,6 +13,7 @@ import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
 import { followPads, forgetLostPads, noteDevice, notePadUsed } from '../game/platform/input/pad-used';
 import { firstWords } from './dom';
+import { scrollFirst } from './pad-scroll';
 import { tabStops } from './tab-wrap';
 
 export const REPEAT_DELAY_MS = 400;
@@ -110,7 +112,8 @@ function show(el: HTMLElement): void {
   if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
 }
 
-function step(root: HTMLElement, by: 1 | -1): void {
+/** `reading` (Up and Down on a page, not LB, RB or a dialog): a long page scrolls before focus would jump past its text. */
+function step(root: HTMLElement, by: 1 | -1, reading = false): void {
   const active = root.ownerDocument.activeElement;
   const stops = stopsOf(root, active);
   const at = stops.findIndex((e) => e === active);
@@ -120,6 +123,8 @@ function step(root: HTMLElement, by: 1 | -1): void {
     const after = (e: Element): boolean => (active.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     to = by > 0 ? stops.find(after) : stops.filter((e) => !after(e)).at(-1);
   }
+  // `to` went round the end: there is no control further that way.
+  if (reading && scrollFirst(root.ownerDocument, at >= 0 ? stops[at + by] : to, by)) return;
   to ??= by > 0 ? stops[0] : stops.at(-1);
   if (to) show(to);
 }
@@ -169,7 +174,7 @@ function sideways(root: HTMLElement, by: 1 | -1): void {
 
 function move(root: HTMLElement, m: Move): void {
   if (m === 'left' || m === 'right') sideways(root, m === 'left' ? -1 : 1);
-  else step(root, m === 'up' || m === 'lb' ? -1 : 1);
+  else step(root, m === 'up' || m === 'lb' ? -1 : 1, (m === 'up' || m === 'down') && root === root.ownerDocument.body);
 }
 
 /** A: the focused control, or with none focused just the first one. */
