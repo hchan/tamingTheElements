@@ -192,4 +192,3 @@ Not done:
 - No real-game screenshots of the cues, words or screens are recorded (plan item 5 and the switch-on checklist asked for them).
 - No measurement of part A alone, or of combo length off against on, is recorded; speeds 1.15 and 1.25 were not tried.
 - Ishimi's and Brazgor's 1v1 moves are over the plan's 5-point limit and were accepted, being towards 50 % (docs/BALANCE.md).
-- 3v3 match length and time-over share were not measured.

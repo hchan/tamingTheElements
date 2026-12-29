@@ -935,4 +935,4 @@ Rates below are MEASUREMENT: `tools/sim/balance.ts --ruleset arcade --team-size 
 | 8 | hyalia | 1000 | 960 | 988 | 988 | 4495 -> 4441 (-1.2 %) | 58.4 | 59.2 | 41.3 | 50.7 | 48.0 | 49.9 | 50.6 |
 | 8 | umbrel | 1000 | 960 | 988 | 988 | 5973 -> 5901 (-1.2 %) | 58.5 | 59.0 | 45.6 | 56.0 | 54.3 | 55.4 | 57.1 |
 
-MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Not measured: match length and time-over share in 3v3 (`fun:gates`).
+MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Match length on SIM_VERSION 192 (`fun:report --ruleset arcade --team-size 3 --seeds 8 --all --roster released`, 2208 matches, 5470 rounds, MEASUREMENT): median round 68.0 s (p10 47.4, p90 99.5), median match 174 s, 3.1 % of rounds end on time, no stalemates.
