@@ -209,6 +209,7 @@ export function createChatView(): ChatView {
     } else blurIfInDock();
   };
   const doSend = (): void => {
+    renderCount(); // a grammar checker or text expander may write the box with no `input` event
     if (send.disabled) return;
     if (sendCb(input.value) === false) return;
     input.value = '';
@@ -219,6 +220,7 @@ export function createChatView(): ChatView {
   toggle.addEventListener('click', () => { setOpen(!open); });
   send.addEventListener('click', doSend);
   input.addEventListener('input', renderCount);
+  input.addEventListener('change', renderCount); // a form filler may send only this; it wakes the Send button
   mute.addEventListener('click', () => {
     const next = mute.getAttribute('aria-pressed') !== 'true';
     mute.setAttribute('aria-pressed', String(next));

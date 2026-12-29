@@ -6,7 +6,7 @@ sim: no
 class: bug
 ---
 
-# The game keeps working with common browser extensions
+# Online chat sends text that a browser extension wrote into the box
 
 ## Goal
 
@@ -15,3 +15,12 @@ Ad and tracker blockers, password managers, grammar checkers, form fillers, dark
 ## Files
 
 - src/game/app/online-chat-view.ts
+- src/game/app/online-chat-view.dom.test.ts
+
+## Outcome
+
+Text written into the chat box with no `input` event (or only `change`) left Send dead and Enter did nothing; a too long rewrite kept the old byte count. The dock now counts again on `change` and before it sends. Test: src/game/app/online-chat-view.dom.test.ts (seen failing without the fix).
+
+Checked, fine: no game code listens for window `error` or `unhandledrejection` once the entry script runs (only the stylesheet retry), so extension errors never end a fight or open an error page; keydown events with no `key` or `code` (autofill) do not throw; sound is Web Audio only, with no media elements; no asset file or lazy chunk name matches a common blocker pattern, and no class or id certainly matches a generic hiding rule; nothing reads document.body or head children, and dark-mode style elements change nothing the code reads.
+
+Still open (index.html): the inline loading-error handler also answers extension errors raised before the entry script runs, and shows "The game did not load" until the script replaces it.
