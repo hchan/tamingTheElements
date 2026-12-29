@@ -88,6 +88,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
     if (e.t === 'closed') { fail(e.failure); return; }
     // Host or Join refused because this page's game is older than the service's: polling on would not help.
     if (e.t === 'error') { if (failureView(e.failure).state === 'update') fail(e.failure); return; }
+    if (e.t === 'reconnecting') { mounted?.unlink(); return; }
     // A new socket holds none of my game. A resumed one does not get here: it has a match, which follows.
     if (e.t === 'reconnected') { if (!e.resumed) mounted?.relink(); return; }
     if (e.t !== 'match') return;

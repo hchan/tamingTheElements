@@ -134,6 +134,7 @@ function actionButton(id: string, cls: string, text: string, onClick: () => void
 export function createLobbyView(h: LobbyHandlers): LobbyView {
   const root = el('section', 'onlineLobby');
   root.id = 'lobby';
+  root.tabIndex = -1; // holds the keys when every button goes (link down)
   root.setAttribute('aria-labelledby', 'lobbyHeading');
   const heading = el('h2', 'onlineLobbyHeading', 'Open games');
   heading.id = 'lobbyHeading';
@@ -175,7 +176,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const hosting = s.hosted !== undefined || s.opening;
       if (usable && rows.length === 0) items.push(el('li', 'onlineLobbyEmpty', hosting ? 'No other open games yet.' : 'No open games yet. Host one and wait here.'));
       patchList(list, items);
-      mine.hidden = !hosting;
+      mine.hidden = !hosting || !s.connected; // a dropped link holds no game of mine
       writeWords(mine, s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...');
       // Only my own private game shows its code (to hand to a friend); a public game is found in the list, no code.
       const shareCode = s.hosted?.private === true ? s.hosted.code : undefined;
@@ -193,10 +194,11 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       if (focusedCode !== undefined) {
         const next = [...list.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.dataset['code'] === focusedCode && !b.disabled);
         const fallback = [hostBtn, cancelBtn].find((b) => !b.hidden && !b.disabled);
-        (next ?? fallback)?.focus();
+        (next ?? fallback ?? root).focus();
       }
       if (hadHost && hostBtn.hidden && !cancelBtn.hidden) cancelBtn.focus();
       else if (hadCancel && cancelBtn.hidden && !hostBtn.hidden) hostBtn.focus();
+      else if (hadHost && hostBtn.hidden) root.focus();
     },
   };
 }
