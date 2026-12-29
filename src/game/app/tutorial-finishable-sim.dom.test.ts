@@ -43,14 +43,16 @@ describe('tutorial lessons can be finished by following their cards', () => {
 
 describe('no lesson finishes on its own', () => {
   const TEN_MINUTES = 10 * 60 * 50;
-  it.each(tutorialSteps(DEFAULT_BINDINGS).map((s, i) => [i + 1, s.id] as const))('lesson %i (%s): ten minutes without a press', (_n, id) => {
-    const p = practice(undefined, 3);
-    while (p.step()?.id !== id) p.skip();
-    for (let t = 0; t < TEN_MINUTES; t += 50) {
-      p.settle();
-      p.hold(0, 50);
-    }
-    expect(p.step()?.id).toBe(id);
+  const lessons = tutorialSteps(DEFAULT_BINDINGS);
+  // The lessons of one stage share its fight (hands off, same seed), so it is played once and each of them judged on it.
+  const runs = new Map<string, number[]>();
+  const finishedOn = (scene: string): number[] => {
+    let done = runs.get(scene);
+    if (!done) runs.set(scene, (done = practice(undefined, 3).idle(lessons.flatMap((s, i) => (s.scene === scene ? [i] : [])), TEN_MINUTES)));
+    return done;
+  };
+  it.each(lessons.map((s, i) => [i + 1, s.id, s.scene] as const))('lesson %i (%s): ten minutes without a press', (n, _id, scene) => {
+    expect(finishedOn(scene)).not.toContain(n - 1);
   });
 });
 
@@ -65,15 +67,9 @@ describe('hero drills can be finished by following their cards', () => {
 
   // Two minutes is far longer than any cooldown, and the fight restarts as it does on screen if a round ends.
   it.each(ARCADE_RACES)('%s: no step finishes without a press', (hero) => {
-    const p = practice(hero, 3);
-    for (const [i, step] of heroDrillSteps(hero).entries()) {
-      for (let t = 0; t < TWO_MINUTES; t += 50) {
-        p.settle();
-        p.hold(0, 50);
-      }
-      expect(p.index(), `${hero} ${step.title}`).toBe(i);
-      p.skip();
-    }
+    const steps = heroDrillSteps(hero);
+    const finished = practice(hero, 3).idle(steps.map((_, i) => i), TWO_MINUTES);
+    expect(finished.map((i) => `${hero} ${String(steps[i]?.title)}`)).toEqual([]);
   });
 
   // A held key casts again the tick the cooldown ends, so the bar is never seen ready. The player tries the self-cast

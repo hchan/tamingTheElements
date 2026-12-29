@@ -44,60 +44,9 @@ const patchesOf = (view: View): { x: number; y: number; w: number; h: number }[]
   });
 };
 
-export function practice(drill?: CharacterId, seed = 7) {
-  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(DEFAULT_BINDINGS);
-  const seenOnBar = barWatcher();
-  let progress: TutorialProgress = initialProgress();
-  let world: SimWorld, view: View, fx: EventFx, launch: ReturnType<typeof tutorialLaunch>;
-  let restart = false;
-  let ticks = 0;
-
-  const boot = (): void => {
-    const scene = drill ? heroDrillScene(drill) : (steps[progress.index]?.scene ?? 'fire');
-    launch = tutorialLaunch(seed, scene, { onResult: () => undefined, onWalk: () => { if (!drill && !progress.walked) feed({ kind: 'walk' }); } });
-    world = createMatch(launch.setup);
-    view = createRenderView(world);
-    fx = new EventFx(new Proxy({}, { get: () => () => undefined }) as never, { arcade: true, reducedMotion: () => true });
-    restart = false;
-  };
-
-  const feed = (ev: TutorialEvent): void => {
-    const before = steps[progress.index]?.scene;
-    progress = drill ? advanceDrill(progress, drill, steps, ev) : advance(progress, ev);
-    const after = steps[progress.index]?.scene;
-    if (after !== undefined && after !== before) restart = true;
-    else readBar();
-  };
-  const onSim = (e: Event): void => {
-    const ev = parseSimEvent(e);
-    if (ev) feed(ev);
-  };
-
-  const slots = (): ActionSlot[] => slotsOf(view);
-
-  /** What `tutorial.ts` reads off the action bar. */
-  function readBar(): void {
-    const s = steps[progress.index];
-    const seen = s ? seenOnBar(s, progress.index, slots()) : undefined;
-    if (seen) feed(seen);
-  }
-
-  const tick = (cmd: Command = 0): void => {
-    // The screen has been torn down: whatever the player was doing stops until the new fight is past its intro (settle).
-    if (restart) return;
-    launch.onCommands?.([cmd, 0]);
-    window.addEventListener(SIM_EVENT, onSim);
-    const events = simStep(world, [cmd, 0]);
-    fx.consume(events);
-    window.removeEventListener(SIM_EVENT, onSim);
-    if (++ticks % POLL_TICKS === 0) readBar();
-    if (events.some((e) => e.kind === SimEventKind.matchEnded) && progress.index < steps.length) restart = true;
-  };
-  const hold = (cmd: Command, ticks: number): void => {
-    for (let t = 0; t < ticks; t++) tick(cmd);
-  };
-
-  const fighter = (team: number): RenderCharacter => fighterOf(view, team);
+/** The hero's footwork and key presses on whichever fight is up. */
+function footwork(view: () => View, tick: (cmd: Command) => void, hold: (cmd: Command, ticks: number) => void) {
+  const fighter = (team: number): RenderCharacter => fighterOf(view(), team);
 
   const cx = (c: RenderCharacter): number => c.x + c.w / 2;
   const cy = (c: RenderCharacter): number => c.y + c.h / 2;
@@ -128,13 +77,7 @@ export function practice(drill?: CharacterId, seed = 7) {
     hold(0, wait);
   };
 
-  const ringed = (): ActionSlot | undefined => {
-    const target = steps[progress.index]?.target;
-    const list = slots();
-    return target ? list[slotIndex(list, target)] : undefined;
-  };
-
-  const patches = (): ReturnType<typeof patchesOf> => patchesOf(view);
+  const patches = (): ReturnType<typeof patchesOf> => patchesOf(view());
   const patch = (): { x: number; y: number; w: number; h: number } => {
     const first = patches()[0];
     if (!first) throw new Error('no patch');
@@ -146,23 +89,123 @@ export function practice(drill?: CharacterId, seed = 7) {
     hold(0, 30);
   };
 
+  return { fighter, walkTo, approach, press, patches, patch, walkOntoPatch };
+}
+
+export function practice(drill?: CharacterId, seed = 7) {
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : tutorialSteps(DEFAULT_BINDINGS);
+  /** A lesson rule with its own place in the lessons and its own reading of the action bar. */
+  interface Mind { progress: TutorialProgress; readonly seenOnBar: ReturnType<typeof barWatcher> }
+  const mind = (index: number): Mind => ({ progress: { ...initialProgress(), index }, seenOnBar: barWatcher() });
+  let me = mind(0);
+  /** Set by `idle`: these steps are judged on the fight instead of the player's, which then only picks the scene. */
+  let idlers: Mind[] = [];
+  let world: SimWorld, view: View, fx: EventFx, launch: ReturnType<typeof tutorialLaunch>;
+  let restart = false;
+  let ticks = 0;
+
+  const boot = (): void => {
+    const scene = drill ? heroDrillScene(drill) : (steps[me.progress.index]?.scene ?? 'fire');
+    launch = tutorialLaunch(seed, scene, { onResult: () => undefined, onWalk: () => { if (!drill && !me.progress.walked) feed({ kind: 'walk' }); } });
+    world = createMatch(launch.setup);
+    view = createRenderView(world);
+    fx = new EventFx(new Proxy({}, { get: () => () => undefined }) as never, { arcade: true, reducedMotion: () => true });
+    restart = false;
+  };
+
+  /** One event for one rule; true when it moved the player on to another fight. */
+  const judge = (m: Mind, ev: TutorialEvent): boolean => {
+    const before = steps[m.progress.index]?.scene;
+    m.progress = drill ? advanceDrill(m.progress, drill, steps, ev) : advance(m.progress, ev);
+    const after = steps[m.progress.index]?.scene;
+    if (after !== undefined && after !== before) return true;
+    readBarFor(m);
+    return false;
+  };
+  const feed = (ev: TutorialEvent): void => {
+    if (idlers.length > 0) for (const m of idlers) judge(m, ev);
+    else if (judge(me, ev)) restart = true;
+  };
+  const onSim = (e: Event): void => {
+    const ev = parseSimEvent(e);
+    if (ev) feed(ev);
+  };
+
+  const slots = (): ActionSlot[] => slotsOf(view);
+
+  /** What `tutorial.ts` reads off the action bar. */
+  function readBarFor(m: Mind): void {
+    const s = steps[m.progress.index];
+    const seen = s ? m.seenOnBar(s, m.progress.index, slots()) : undefined;
+    if (!seen) return;
+    if (m === me) feed(seen);
+    else judge(m, seen);
+  }
+  const readBar = (): void => {
+    for (const m of idlers.length > 0 ? idlers : [me]) readBarFor(m);
+  };
+
+  const tick = (cmd: Command = 0): void => {
+    // The screen has been torn down: whatever the player was doing stops until the new fight is past its intro (settle).
+    if (restart) return;
+    launch.onCommands?.([cmd, 0]);
+    window.addEventListener(SIM_EVENT, onSim);
+    const events = simStep(world, [cmd, 0]);
+    fx.consume(events);
+    window.removeEventListener(SIM_EVENT, onSim);
+    if (++ticks % POLL_TICKS === 0) readBar();
+    if (events.some((e) => e.kind === SimEventKind.matchEnded) && me.progress.index < steps.length) restart = true;
+  };
+  const hold = (cmd: Command, ticks: number): void => {
+    for (let t = 0; t < ticks; t++) tick(cmd);
+  };
+
+  const { fighter, walkTo, approach, press, patches, patch, walkOntoPatch } = footwork(() => view, tick, hold);
+
+  const ringed = (): ActionSlot | undefined => {
+    const target = steps[me.progress.index]?.target;
+    const list = slots();
+    return target ? list[slotIndex(list, target)] : undefined;
+  };
+
   boot();
   hold(0, 160); // round intro
 
   return {
     steps,
-    index: () => progress.index,
-    step: () => steps[progress.index],
+    index: () => me.progress.index,
+    step: () => steps[me.progress.index],
     slots,
     ringed,
     tick,
     /** Moves past a step the player cannot finish, on that next step's own fight. */
     skip: (): void => {
-      progress = { ...progress, index: progress.index + 1, hits: 0, onPatch: false, walked: false };
-      if (steps[progress.index]) {
+      me.progress = { ...me.progress, index: me.progress.index + 1, hits: 0, onPatch: false, walked: false };
+      if (steps[me.progress.index]) {
         boot();
         hold(0, 160);
       }
+    },
+    /**
+     * Leaves the hero alone for `ticks` on a new fight of these steps' scene (a fight depends only on the seed and the scene,
+     * so steps of one scene would each get this very one), judges every one of them on it and returns those that finished.
+     */
+    idle: (indexes: readonly number[], ticks: number): number[] => {
+      const [first = 0] = indexes;
+      if (indexes.some((i) => steps[i]?.scene !== steps[first]?.scene)) throw new Error('idle: steps of different scenes need fights of their own');
+      me = mind(first);
+      const judged = (idlers = indexes.map(mind));
+      boot();
+      hold(0, 160);
+      for (let t = 0; t < ticks; t += 50) {
+        if (restart) {
+          boot();
+          hold(0, 160);
+        }
+        hold(0, 50);
+      }
+      idlers = [];
+      return indexes.filter((i, k) => judged[k]?.progress.index !== i);
     },
     hold,
     press,

@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, raceLevels, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, compareLevels, foeDistance, formatCompare, splitDelta, parseUsageRows, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, parseSeeds, parseUsageArgs, raceLevels, report, type SlotUsage, type UsageRow } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
+import { nativeRun } from '../support/native-run-testkit';
+import type { usageRuns } from '../support/sim-runs-testkit';
 
 const slot = (over: Partial<SlotUsage>): SlotUsage => ({ race: 'x', slot: 0, ability: 'a', kind: 'range', matches: 1, ticks: 3000, casts: 0, activeTicks: 0, hits: 0, damage: 0, ...over });
 
@@ -84,27 +86,21 @@ describe('ability usage verdicts', () => {
 });
 
 // No explicit timeout: vitest.config.ts sets the generous load-proof one (an explicit 120 s here overrode it and failed under load).
-// One shared full round-robin (usage plus move counts) serves both the measurement and the move-usage tests; the
-// determinism re-run below stays a separate plain call, so passing `moves` is also checked not to change the usage.
-let sharedRun: { usage: ReturnType<typeof measure>; moves: ReturnType<typeof emptyMoves> } | undefined;
-const shared = (): NonNullable<typeof sharedRun> => {
-  if (!sharedRun) {
-    const moves = emptyMoves();
-    sharedRun = { usage: measure('arcade', 1, 1, 3, RACES, moves), moves };
-  }
-  return sharedRun;
-};
+// The round robins run once, in plain Node (native-run-testkit.ts), and serve both the measurement and the move-usage tests: the
+// first with move counts, the second without, so passing `moves` is also checked not to change the usage.
+let sharedRun: Promise<ReturnType<typeof usageRuns>> | undefined;
+const shared = (): NonNullable<typeof sharedRun> => (sharedRun ??= nativeRun('tests/support/sim-runs-testkit.ts', 'usageRuns'));
 
 describe('ability usage measurement', () => {
-  it('counts casts and hits from a real Arcade run, deterministically, without touching the sim', () => {
-    const run = (): ReturnType<typeof report> => report(measure('arcade', 1, 1, 3));
-    const a = report(shared().usage);
+  it('counts casts and hits from a real Arcade run, deterministically, without touching the sim', async () => {
+    const { usage, again } = await shared();
+    const a = report(usage);
     expect(a.rows).toHaveLength(RACES.length * SLOTS);
     // One seed, all pairings: every hero plays one match against each other hero.
     expect(a.rows.every((r) => r.matches === RACES.length - 1)).toBe(true);
     expect(a.rows.reduce((n, r) => n + r.casts, 0)).toBeGreaterThan(0);
     expect(a.rows.reduce((n, r) => n + r.hits, 0)).toBeGreaterThan(0);
-    expect(run().rows.map((r) => r.casts)).toEqual(a.rows.map((r) => r.casts));
+    expect(report(again).rows.map((r) => r.casts)).toEqual(a.rows.map((r) => r.casts));
   });
 });
 
@@ -119,8 +115,8 @@ describe('non-slot move usage', () => {
     expect(m.get('b')).toMatchObject({ dashes: 0, weather: 1, parries: 1, guards: 0 });
   });
 
-  it('counts moves from a real Arcade run', () => {
-    const { moves } = shared();
+  it('counts moves from a real Arcade run', async () => {
+    const { moves } = await shared();
     const sum = (f: 'dashes' | 'parries' | 'guards' | 'weather' | 'charges'): number => [...moves.values()].reduce((n, m) => n + m[f], 0);
     expect(sum('dashes')).toBeGreaterThan(0);
     expect(moves.size).toBeGreaterThan(0);
