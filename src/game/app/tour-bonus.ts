@@ -40,7 +40,8 @@ export function tourBonus(wins: number, storage: TourStorage | undefined, on: To
     onDone: (final) => {
       const tier = bonusTier(final.score);
       on.ended();
-      const grant = grantReward(storage, tier);
+      // Named by the run and its wins, so that the same stage finished in a second tab pays nothing more.
+      const grant = grantReward(storage, tier, `${String(seed)}:${String(wins)}`);
       on.show(withBonusRewards(bonusResultCard(final, tier, on.next), tier, grant));
       const button = document.getElementById('bonusContinue');
       settlePresses(button);
