@@ -207,6 +207,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     const upSince = Date.now();
     const lastStderr: string[] = [];
     log(`preview started pid=${String(c.pid)}`);
+    const stderrEnded = new Promise<void>((res) => c.stderr.once('close', () => res()));
     c.stderr.on('data', (d: Buffer) => {
       process.stderr.write(d);
       lastStderr.push(...d.toString().split('\n').filter((l) => l.trim() !== ''));
@@ -214,7 +215,16 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     });
     c.on('exit', (code, signal) => {
       if (stopping || c !== child) return;
-      void onExit(code, signal, Date.now() - upSince, lastStderr);
+      const uptimeMs = Date.now() - upSince;
+      // `exit` can come before the last of stderr, which says why it died; `close` alone could wait for ever.
+      let bound: NodeJS.Timeout | undefined;
+      const timedOut = new Promise<void>((res) => {
+        bound = setTimeout(res, timing.stderrDrainMs);
+      });
+      void Promise.race([stderrEnded, timedOut]).then(() => {
+        clearTimeout(bound);
+        if (!stopping) void onExit(code, signal, uptimeMs, lastStderr);
+      });
     });
   };
 
@@ -227,16 +237,22 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     const decision = restartDecision({ uptimeMs, fastFails, restarts, sigterm: code === 143 || signal === 'SIGTERM' }, timing);
     fastFails = decision.fastFails;
     restarts = decision.restarts;
+    let holderLogged: Promise<void> | undefined;
     if (n <= 3) {
       const tail = stderrLines.slice(-6).map((l) => l.trim().slice(0, 200)).join(' | ');
       log(
         `preview EXITED unexpectedly after ${(uptimeMs / 1000).toFixed(1)} s: ${how}${cls ? `; stderr says: ${cls}` : ''}; ` +
           `index.html ${existsSync(join(outDir, 'index.html')) ? 'present' : 'MISSING'}${tail ? `; last stderr: ${tail}` : ''}`,
       );
-      if (cls === 'port in use') log(`port ${port} holder: ${await portHolders(port)}`);
+      // The port the preview wanted: behind the front that is the internal one (the public one is the front's own).
+      const taken = previewPort;
+      if (cls === 'port in use') holderLogged = portHolders(taken).then((who) => log(`port ${taken} holder: ${who}`));
     } else if (n === 4) {
       log(`same failure again (${how}${cls ? `, ${cls}` : ''}); further identical exits are not logged one by one`);
     }
+    // lsof and ps can take many seconds on a loaded Mac. A preview that moves to a new port must not wait for them; the
+    // other ends do, so the holder is named before the same port is tried again or the supervisor gives up.
+    if (!front || decision.action === 'give up') await holderLogged;
     if (stopping) return;
     // The internal port was free when picked but another process (or a self-connected retry socket of the front) took it before
     // the preview bound it: restarting on the same port can never succeed, so move the preview and the front to a fresh port.
