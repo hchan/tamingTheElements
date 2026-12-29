@@ -1,4 +1,3 @@
-import { expect, test } from '@playwright/test';
 import { START, leaveBattle, newGameToGarrison, startBattle } from './parity/helpers';
 import {
   RECT,
@@ -8,6 +7,7 @@ import {
   menuHelpGarrisonBattleCase,
   type Rect,
 } from './support/responsive-viewports';
+import { expect, test } from './support/test';
 
 // P1 runs the two @smoke widths; the other widths live in responsive-wide.spec.ts (P2, e2e-30min-t4-demote-p1-shots-1220).
 // The step 'battle: action bar clicks map through the scaling, chrome stays visible' is in support/responsive-viewports.ts.

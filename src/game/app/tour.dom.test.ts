@@ -235,6 +235,25 @@ describe('defeat flow', () => {
   });
 });
 
+describe('the gold action of a card', () => {
+  const run: TourRun = { ...startRun([A, B, C], 5), stage: 2, continues: 1 };
+  // It is drawn as the chosen one, so Enter must press it; a key already on its way from the fight must not.
+  const taken = (id: string): void => {
+    expect(document.activeElement).toBe($(id));
+    expect($(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))).toBe(false);
+  };
+
+  it('has the focus on the resume, defeat and game over cards', () => {
+    mount({ ...run, status: 'lost' });
+    taken('tourResumeRun');
+    $('tourResumeRun').click();
+    taken('tourContinue');
+    $('tourGiveUp').click();
+    $('tourGiveUp').click();
+    taken(TOUR_AGAIN_ID);
+  });
+});
+
 describe('stage card controls fact', () => {
   const playing: TourRun = { ...startRun([A, B, C], 5), stage: 1 };
   const kbds = (host: HTMLElement): string[] => [...host.querySelectorAll('[data-fact="controls"] kbd')].map((k) => k.textContent);

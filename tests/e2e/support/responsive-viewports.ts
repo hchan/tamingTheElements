@@ -7,7 +7,8 @@ import {
   startBattle,
 } from '../parity/helpers';
 import { pickResolution } from '../../../src/game/boot/viewport';
-import { waitFor, waitForArena } from './wait';
+import { openArenaDemo } from './arena-demo';
+import { waitFor } from './wait';
 
 export interface Vp {
   readonly name: string;
@@ -84,9 +85,7 @@ export const WIDE_VIEWPORTS: readonly Vp[] = ALL.filter((v) => !(v.w === 800 || 
 /** The body of the 'canvas fits ...' test at one viewport. */
 export async function canvasFitsCase(page: Page, vp: Vp): Promise<void> {
   const errors = collectErrors(page);
-  await page.goto('/?ff=arenaDemo&manual=1');
-  await page.locator('#game canvas').waitFor();
-  await waitForArena(page);
+  await openArenaDemo(page);
   const r = await expectCanvasFits(page);
   // Same rule as the game (a 1x 1440p window renders at 2, support-1440p-display).
   const res = pickResolution(vp.dsf, vp.w, vp.h);

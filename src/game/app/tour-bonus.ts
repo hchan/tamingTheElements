@@ -30,6 +30,14 @@ function settlePresses(button: HTMLElement | null): void {
   button?.addEventListener(PAD_PRESS_EVENT, hold);
 }
 
+/** These cards draw their first action in gold, as the chosen one: it takes the focus, so Enter does what the card looks like it will. */
+export function focusCardAction(view: HTMLElement): void {
+  if (!['tourResume', 'tourLost', 'tourOver'].includes(view.id)) return;
+  const button = view.querySelector<HTMLElement>('.tourPanelCta');
+  settlePresses(button); // the defeat card follows a fight by itself: a mashed Enter must not spend a continue
+  button?.focus({ preventScroll: true });
+}
+
 /**
  * The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. A run
  * has three of them for four elements, so its `seed` says where the cycle starts.
