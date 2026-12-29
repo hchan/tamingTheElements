@@ -98,4 +98,44 @@ describe('Online: a redraw leaves the keyboard where the player put it', () => {
     expect(say(a)).not.toBe(before); // the card was redrawn with the notice
     expect(document.activeElement).toBe(q(a, 'quickBack'));
   });
+
+  it('a second Enter after Ready does not reach Leave, which gives the match up', async () => {
+    const r = (live = rig());
+    const a = r.mount();
+    const b = r.mount();
+    click(a, 'quickFind');
+    await r.h.flush();
+    click(b, 'quickFind');
+    await r.h.flush();
+    r.h.svc.wire(r.h.svc.sockets[0] as TestWs, r.h.svc.sockets[1] as TestWs);
+    await run(r, 100);
+    q(a, 'quickReady').focus();
+    click(a, 'quickReady');
+    expect(q(a, 'quickLeave').hidden).toBe(false); // still one Tab away
+    expect(document.activeElement).toBe(a.querySelector('h1'));
+  });
+
+  it('after Show open games the keys are on the list, not on Find an opponent', async () => {
+    const r = named();
+    r.h.svc.caps = 2;
+    const a = r.mount();
+    q(a, LOBBY_SHOW_ID).focus();
+    click(a, LOBBY_SHOW_ID);
+    expect(document.activeElement).not.toBe(q(a, 'quickFind'));
+    const list = document.activeElement as HTMLElement;
+    expect(list.getAttribute('aria-label')).toBe('Open games');
+    await run(r, 1500);
+    expect(list.contains(q(a, LOBBY_HOST_ID))).toBe(true); // the list arrived where the keys are
+    expect(document.activeElement).toBe(list);
+  });
+
+  it('the result card keeps the finished arena but not its fight buttons, which are invisible Tab stops', async () => {
+    const r = (live = rig());
+    const [a] = await play(r);
+    expect(a.querySelectorAll('button.touchBtn').length).toBeGreaterThan(0);
+    h$.created[0]?.launch.onEnd?.({ winner: 0, activeSlot: 0, capturedIndices: [] });
+    await run(r, 100);
+    expect(a.querySelector('#game')).not.toBeNull();
+    expect(a.querySelectorAll('button.touchBtn')).toHaveLength(0);
+  });
 });

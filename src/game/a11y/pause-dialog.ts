@@ -338,8 +338,10 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
     destroy() {
       document.removeEventListener('keydown', onKey);
       slot.end();
-      // Torn down while open (Restart or Give up): hand focus back like close() does.
-      if (open) giveBack();
+      // Torn down while open (Restart, Give up, Quit to menu): hand focus back like close() does, unless the next
+      // screen has already taken the keys (the game goes a frame after that screen is drawn and focused).
+      const at = document.activeElement;
+      if (open && (at === document.body || backdrop.contains(at) || at === button)) giveBack();
       backdrop.remove();
       button?.remove();
       returnTo = null;

@@ -252,6 +252,12 @@ describe('the gold action of a card', () => {
     $('tourGiveUp').click();
     taken(TOUR_AGAIN_ID);
   });
+
+  it('has the focus on the Challenges card', () => {
+    mount({ ...run, status: 'playing' });
+    $('tourChallenges').click();
+    taken('tourDaily');
+  });
 });
 
 describe('stage card controls fact', () => {

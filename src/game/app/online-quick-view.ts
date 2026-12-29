@@ -8,6 +8,8 @@ import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { ONLINE_LIVE_CLASS } from './online-arena';
 import { createPadLeave, LEAVE_PROMPT_ID } from './online-pad-leave';
+import { settlePresses } from './settle-presses';
+import { releaseTouch } from './touch-controls';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
 /** Id of the failure notice box. */
@@ -243,6 +245,8 @@ export function createQuickView(h: QuickHandlers): QuickView {
     root,
     show(state) {
       const on = controlsFor(state);
+      // A finished fight's arena stays on screen: its invisible action buttons must not stay behind as Tab stops.
+      if (state !== 'playing') for (const b of root.querySelectorAll<HTMLButtonElement>('button.touchBtn')) { releaseTouch(b); b.remove(); }
       for (const id of all) control(id).hidden = !on.includes(id);
       newOne.hidden = true;
       const live = state === 'playing';
@@ -258,11 +262,16 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const lead = on[0];
       const before = shownState;
       shownState = state;
-      if (before === undefined) {
+      if (before === undefined && state === 'idle') {
+        settlePresses(buttons.quickFind); // a double press on the menu's Online must not start looking for a stranger
+        buttons.quickFind.focus({ preventScroll: true }); // the gold action takes the keys, as on the World Tour cards
+      } else if (before === undefined) {
         focusHeading(root);
       } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within') && !keepsFocus(root, before === state, live)) {
-        const target = state === 'matched' ? sels[0] : control(lead);
-        target?.focus();
+        if (state === 'matched') sels[0]?.focus();
+        // Ready was just pressed: a second press of that key must not reach Leave, which gives the match up. Tab does.
+        else if (state !== 'waiting-pick' && state !== 'checking') control(lead).focus();
+        else if (document.activeElement !== buttons.quickLeave) focusHeading(root);
       }
     },
     say,

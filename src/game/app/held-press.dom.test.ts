@@ -54,7 +54,10 @@ describe('a held Enter presses one button only', () => {
     const r = rig();
     const n = r.mount();
     n.querySelector<HTMLElement>('#quickFind')?.focus();
+    const later = performance.now() + 1000; // the screen ignores presses in its first half second
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(later);
     enter(false);
+    clock.mockRestore();
     expect(document.activeElement?.id).toBe('quickCancel');
     const searching = say(n);
     enter(true);
