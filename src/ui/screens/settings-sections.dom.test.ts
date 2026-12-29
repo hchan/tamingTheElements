@@ -52,6 +52,18 @@ describe('rendered Settings screen sections', () => {
     document.body.replaceChildren();
   });
 
+  it('names the scrolling form, which Firefox makes a Tab stop, and leaves it keyboard-reachable', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    screen = settings.settingsScreen(store);
+    screen.mount(root);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    const form = root.querySelector('form.settingsForm');
+    expect(form?.getAttribute('aria-label')).toBe('Settings options');
+    // No tabindex=-1: that would take away keyboard scrolling of the box.
+    expect(form?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('has Audio, Controls, Display and Advanced sections with the expected open state', async () => {
     const root = document.createElement('div');
     document.body.append(root);

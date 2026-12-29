@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { coreDisplayWidth, crisp, phoneBoost } from '../boot/viewport';
+import { coreDisplayWidth, crisp, followFontPx, phoneBoost } from '../boot/viewport';
 import {
   CHARGE_DASH, METER_W, METER_Y, SEGMENT_H, SEGMENT_W, meterCaption, meterFlashAlpha, readyGlow,
   meterLabelY, meterSegments, meterX, type ArcadeHudModel,
@@ -38,6 +38,8 @@ export class HudLifeRow {
   /** Centre y of the SUPER segments and label: the plain METER_Y row, (set by `dropChips`). */
   private meterRowY = METER_Y + SEGMENT_H / 2;
   private readonly meterTight: boolean[] = [false, false];
+  /** The slim HUD's words (set by `createLabels`). */
+  private arcadeRow = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -48,9 +50,9 @@ export class HudLifeRow {
   /** One text per side next to the bar: health state in words, so it never depends on red versus green. */
   createLabels(arcade: boolean): void {
     const scene = this.scene;
+    this.arcadeRow = arcade;
     // Larger on phones (the canvas is drawn about 0.3x there), wrapped to the free column left of the bench pictures, and outlined so it
     // reads on bright arenas without touching the bars beside it.
-    const boost = arcade ? this.arcadeBoost() : phoneBoost(scene, 2);
     this.labels = TEAMS.map((team) =>
       scene.add
         .text(
@@ -59,7 +61,7 @@ export class HudLifeRow {
           '',
           crisp(scene, {
             fontFamily: HUD_FONT,
-            fontSize: `${String(Math.round((arcade ? 14 : 16) * boost))}px`,
+            fontSize: `${String(this.labelPx())}px`,
             color: '#e6dfd0',
             fontStyle: 'bold',
             stroke: '#0a0806',
@@ -77,6 +79,25 @@ export class HudLifeRow {
     for (const t of [...this.labels, ...this.meterTexts]) t?.destroy();
     this.labels = [];
     this.meterTexts = [];
+  }
+
+  /**
+   * Re-sizes the words for the window as it is now (resized, or gone full screen). Call each frame before the life line is
+   * fitted: `baseSize` is the size the fit steps down from (life-label-fit.ts).
+   */
+  followWindow(): void {
+    const px = this.labelPx();
+    for (const t of this.labels) if (followFontPx(t, px)) t.setData('baseSize', px);
+    const meterPx = this.meterPx();
+    for (const t of this.meterTexts) if (t) followFontPx(t, meterPx);
+  }
+
+  private labelPx(): number {
+    return Math.round(this.arcadeRow ? 14 * this.arcadeBoost() : 16 * phoneBoost(this.scene, 2));
+  }
+
+  private meterPx(): number {
+    return Math.round(12 * Math.min(this.superBoost(), SUPER_LABEL_BOOST));
   }
 
   /** Text multiplier for the slim Arcade HUD: 1 from SLIM_TEXT_REF_CSS_PX of (1280-box) canvas width up, to PHONE_ARCADE_BOOST (about 12 CSS px of text) on a phone. */
@@ -174,7 +195,7 @@ export class HudLifeRow {
   }
 
   private drawMeterLabel(team: 0 | 1, x: number, mid: number, ready: boolean): void {
-    const t = (this.meterTexts[team] ??= hudText(this.scene, Math.round(12 * Math.min(this.superBoost(), SUPER_LABEL_BOOST)))
+    const t = (this.meterTexts[team] ??= hudText(this.scene, this.meterPx())
       .setOrigin(team === 0 ? 1 : 0, 0.5)
       .setPosition(team === 0 ? x - METER_LABEL_GAP : x + METER_W + METER_LABEL_GAP, mid));
     const label = this.meterText(team, this.meterTight[team] === true); // named ("SUPER 0%"), so the segments are not mistaken for the round pips; just "0%" when the life line needs the room
