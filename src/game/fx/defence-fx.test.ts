@@ -4,6 +4,7 @@ import {
   createRenderView, step, type SimEvent,
 } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
+import { PlayOnce } from '../net/play-once';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
   FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
@@ -302,5 +303,27 @@ describe('DefenceFx: a wasted Snag on a real match', () => {
     // Held guard: the wasted rope and the chip of its hit each spark.
     expect(throwAt('guard')).toEqual([...sparks(GUARD_COLOR), ...sparks(GUARD_COLOR)]);
     expect(throwAt('stunned')).toEqual(sparks(ROPE_COLOR));
+  });
+});
+
+describe('a Snag a rollback changed on the same tick, past PlayOnce', () => {
+  const snag = (reason: number): SimEvent => ev(SimEventKind.snag, 100, 0, 1, { id: 0, reason });
+  const online = (predicted: number, confirmed: number): string[] => {
+    const { sink, log } = recorder();
+    const effects = fx(sink);
+    const once = new PlayOnce();
+    effects.consume(once.fresh([snag(predicted)]));
+    log.length = 0;
+    effects.consume(once.fresh([snag(confirmed)]));
+    effects.consume([snag(confirmed)]);
+    return log;
+  };
+
+  it('says the root after all when the predicted rope was guarded', () => {
+    expect(online(SnagEvent.guarded, SnagEvent.rooted).filter((l) => l.startsWith('say:'))).toEqual(['say:You are rooted.']);
+  });
+
+  it('shows the guard sparks after all when the predicted rope rooted', () => {
+    expect(online(SnagEvent.rooted, SnagEvent.guarded).filter((l) => l.startsWith('sparks'))).toHaveLength(1);
   });
 });

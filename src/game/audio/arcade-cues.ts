@@ -182,7 +182,7 @@ export const OPENING_PHASE_TICKS = 750;
  * The day phase cue goes by the phase instead: a corrected hit-stop can move its event further than `MOVED_TICKS`.
  */
 export class MovedStingers {
-  private readonly at = new Map<number, number>();
+  private readonly at = new Map<number, { readonly tick: number; readonly winner: number | undefined }>();
   private phase: number | undefined;
 
   /**
@@ -197,8 +197,10 @@ export class MovedStingers {
     }
     if (!ONCE.has(e.kind)) return false;
     const last = this.at.get(e.kind);
-    this.at.set(e.kind, e.tick);
-    return last !== undefined && Math.abs(e.tick - last) <= MOVED_TICKS;
+    // A result corrected to the other side is news, not the same stinger again.
+    const winner = e.kind === ROUND_ENDED || e.kind === MATCH_END ? e['winner'] : undefined;
+    this.at.set(e.kind, { tick: e.tick, winner });
+    return last !== undefined && last.winner === winner && Math.abs(e.tick - last.tick) <= MOVED_TICKS;
   }
 }
 

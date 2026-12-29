@@ -222,3 +222,17 @@ describe('AudioManager', () => {
     expect(connects).toEqual([a.buses.sfx]);
   });
 });
+
+describe('a result a rollback gives to the other side', () => {
+  const end = (winner: number): SimEvent => ({ tick: 500, sourceId: -1, kind: SimEventKind.matchEnded, seq: 0, winner });
+
+  it('plays the other fanfare, on the tail player that stops the wrong one, and not the same one twice', async () => {
+    const tail = vi.fn(() => true);
+    const manager = new AudioManager({ ctx: fakeCtx('running').ctx, buffers: new Map([['victory', 'victory'], ['death', 'death']]), tail });
+    await manager.unlock();
+    manager.consume([end(0)]);
+    manager.consume([end(1)]);
+    manager.consume([end(1)]);
+    expect(tail.mock.calls).toEqual([['victory'], ['death']]);
+  });
+});

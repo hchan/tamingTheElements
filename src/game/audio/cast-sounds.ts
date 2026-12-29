@@ -89,6 +89,11 @@ export class CastDetector {
 
 /** Shortest gap between two ready chimes of one slot, in ticks (50 Hz): 0.5 s. */
 const READY_GAP_TICKS = 25;
+/**
+ * A slot chimes only when its cooldown (the wait from the cast to ready, game-clock ticks) is at least this long: 2 s. A chime
+ * for every short cooldown was noise. The length is the slot's own, so a rollback shift does not change whether it chimes.
+ */
+export const READY_MIN_COOLDOWN_TICKS = 100;
 
 /**
  * Decides when a slot's "ready again" chime plays (presentational). The first sight of a slot is silent, a slot chimes once
@@ -131,7 +136,8 @@ export class ReadyDetector {
       if (!bar) continue;
       bar.abilities.forEach((slot, i) => {
         // The ready ticks are on the game clock (`bar.tick`); `view.tick` also counts hit-stops and super freezes.
-        if (this.throttle.update(`${String(team)}:${String(i)}:${slot.sprite}`, slot.readyTick, bar.tick)) out.push(team);
+        const due = this.throttle.update(`${String(team)}:${String(i)}:${slot.sprite}`, slot.readyTick, bar.tick);
+        if (due && slot.cooldownTicks >= READY_MIN_COOLDOWN_TICKS) out.push(team);
       });
     }
     return out;

@@ -24,11 +24,11 @@ with an older tick than events already shown, and it moves the things that are r
 | `fx/terrain-fx`, `fx/clash-fx`, `fx/weather-fx` | newest (tick, seq) shown | skips a late event |
 | `hud/round-announcer` | newest (tick, seq) shown | skips a late event; a corrected winner is dropped by `PlayOnce` |
 | `audio/cast-sounds` `CastDetector` | casts heard by exact ready tick | a moved cast sounds twice |
-| `audio/cast-sounds` `ReadyChimeThrottle` | whether the slot has chimed | a correction shown after the cooldown ended is silent |
+| `audio/cast-sounds` `ReadyChimeThrottle` | whether the slot has chimed | a correction shown after the cooldown ended is silent (fixed; only cooldowns of 2 s or more chime) |
 | `audio/arcade-cues` `MovedStingers`, reload chime | recent casts | already rollback-aware |
 | `fx/event-fx` | ids seen; the last hit, to pair its stop | forgets withdrawn events; see leftovers |
 | `a11y/announcer` `meterBars` | super bars already announced | see leftovers |
-| `audio/cast-sounds` `ReadyDetector` | (compared the ready tick with the wrong clock) | early or missing chime, offline too |
+| `audio/cast-sounds` `ReadyDetector` | (compared the ready tick with the wrong clock) | early or missing chime, offline too (fixed) |
 | `a11y/announcer` `LowHealthWatch` | armed latch with a wide re-arm gap | no fault measured |
 | `fx/heal-fx` `HealWatch` | the hp of the last frame | a hit taken back reads as a heal (false "Healed.", chime, pulse) |
 | `fx/ability-aura-view`, `fx/sting-fx` (cast effects and words) | the ready tick of the last frame | a moved cast shows twice |
@@ -49,8 +49,30 @@ Fixed (no rule, hash, golden, SIM_VERSION or `src/core` change). Faults a player
 - Cast sounds, effects and words came twice (`src/game/audio/cast-sounds.test.ts`,
   `src/game/fx/ability-aura-view.cast.test.ts`, `src/game/fx/sting-fx-mount.test.ts`).
 - The ready-again chime was silent after a shift, and compared the wrong clock, offline too: it was early or missing once a
-  match had freezes. With the fix it is heard far more often (8,782 chimes owed before, 32,754 after, same 120 matches)
-  (`src/game/audio/cast-sounds.test.ts`).
+  match had freezes (`src/game/audio/cast-sounds.test.ts`). With that fixed every short cooldown chimed (32,754 owed against
+  8,782 before, same 120 matches), which was noise, so a slot now chimes only when its cooldown (cast to ready, game clock)
+  is at least 2 s (`READY_MIN_COOLDOWN_TICKS`): see the table below. The length is the slot's own, so a rollback shift does
+  not change it. Super and the elemental reload chime are unchanged.
+- A result corrected to the other side kept the first fanfare and never played the other one
+  (`src/game/audio/audio-manager.test.ts`, `src/game/audio/moved-stingers.test.ts`).
+- A Snag whose reason was corrected on the same tick (guarded and rooted, either way) was not shown
+  (`src/game/fx/defence-fx.test.ts`).
+
+## Ready chime by cooldown length
+
+Ready chimes owed in the 120 matches below (705,319 ticks, 14,106 s), by the minimum cooldown a slot needs to chime.
+The counts add both screens of each match; one screen hears half. Team 0 and team 1 are the two sides.
+
+| Minimum | Team 0 | Team 1 | Total | A second, both screens | A second, one screen |
+|---|---|---|---|---|---|
+| none | 16352 | 16402 | 32754 | 2.32 | 1.16 |
+| 1 s | 8820 | 8414 | 17234 | 1.22 | 0.61 |
+| 2 s (chosen) | 3704 | 3912 | 7616 | 0.54 | 0.27 |
+| 3 s | 3310 | 3346 | 6656 | 0.47 | 0.24 |
+| 4 s | 1770 | 1918 | 3688 | 0.26 | 0.13 |
+| 5 s | 1702 | 1678 | 3380 | 0.24 | 0.12 |
+
+2 s is the smallest whole number of seconds at 0.6 a second or less.
 
 ## Measured
 
@@ -88,7 +110,7 @@ roster, against a straight run of the confirmed inputs. 120 mixed matches: 705,3
 | `event:gemTaken` | 518 / 518 / 0 / 0 / 16 | 518 / 518 / 0 / 0 / 16 |
 | `say:died` | 298 / 298 / 0 / 0 / 7 | 298 / 298 / 0 / 0 / 7 |
 | `state:lowHealth` | 216 / 216 / 0 / 0 / 0 | 216 / 216 / 0 / 0 / 0 |
-| `state:ready` | 8782 / 8618 / 156 / 8 / 61 | 32754 / 32477 / 215 / 62 / 130 |
+| `state:ready` | 8782 / 8618 / 156 / 8 / 61 | 7616 / 7514 / 93 / 9 / 77 |
 | `state:cast` | 38984 / 38088 / 29 / 867 / 610 | 38976 / 38576 / 34 / 366 / 609 |
 | `hit:hitConfirmed` | 13684 / 13678 / 1 / 5 / 642 | 13684 / 13678 / 1 / 5 / 642 |
 | `hit:hitStop` | 15794 / 15588 / 193 / 13 / 746 | 15794 / 15588 / 193 / 13 / 746 |
