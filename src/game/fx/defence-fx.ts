@@ -88,6 +88,8 @@ interface DefenceOptions {
   readonly superJump?: (id: number) => boolean;
   /** Whether fighter `id`'s dash is a roll (read at the `dashed` event; `RenderArcade.roll`, gated by `ROLL_ENABLED`); absent: never. */
   readonly roll?: (id: number) => boolean;
+  /** Whether fighter `id` has its guard up (`RenderArcade.guarding`, read at a wasted Snag); absent: every wasted rope was guarded. */
+  readonly guarding?: (id: number) => boolean;
   /** Whether the match runs `withMagic`, where a root can be a Freeze; absent: never. */
   readonly magic?: () => boolean;
 }
@@ -178,7 +180,8 @@ export class DefenceFx {
   }
 
   /**
-   * A Snag rooted (ring, word, line), was guarded (chip sparks) or burnt free (sparks, word); an expiry shows nothing.
+   * A Snag rooted (ring, word, line), was wasted (guard chip sparks, or rope sparks off a fighter with no guard up) or
+   * burnt free (sparks, word); an expiry shows nothing.
    * A Freeze root is an icy ring and word only: the announcer has its own line, and its end breaks no rope.
    */
   private snag(e: SimEvent, events: readonly SimEvent[]): void {
@@ -194,8 +197,10 @@ export class DefenceFx {
       sink.ring(id, ROPE_COLOR, reduced);
       sink.pop(id, ROOTED_WORD, ROPE_COLOR, reduced);
       this.say({ key: 'snag', text: this.opts.teamOf(id) === 0 ? 'You are rooted.' : 'Enemy rooted.', important: false }, id, ' is rooted.');
-    } else if (reason === SnagEvent.guarded) sink.sparks(id, reduced ? 1 : CHIP_SPARKS, GUARD_COLOR, SPARK_TICKS, reduced);
-    else if (reason === SnagEvent.freed) {
+    } else if (reason === SnagEvent.guarded) {
+      // The sim says `guarded` for a rope refused after a long stun too, where nobody guards: that one is not a block.
+      sink.sparks(id, reduced ? 1 : CHIP_SPARKS, this.opts.guarding?.(id) === false ? ROPE_COLOR : GUARD_COLOR, SPARK_TICKS, reduced);
+    } else if (reason === SnagEvent.freed) {
       sink.sparks(id, reduced ? 1 : CHIP_SPARKS, BREAK_COLOR, SPARK_TICKS, reduced);
       sink.pop(id, FREED_WORD, BREAK_COLOR, reduced);
     }
