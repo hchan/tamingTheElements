@@ -122,7 +122,7 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
 ];
 
 /**
- * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed dark trap, shown in
+ * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed trap, shown in
  * the Guide only while the hero's flag is on (src/ui/screens/guide-data.ts). Display strings only, the sim never reads them.
  */
 export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {

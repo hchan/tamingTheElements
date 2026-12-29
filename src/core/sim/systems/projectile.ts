@@ -313,17 +313,17 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
+    // Arcade only (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
     if (isArcade(s) && shellBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
+    // Arcade only (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
     if (isArcade(s) && devilBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (no hero row ships): an armed enemy minion ends the shot and takes its damage.
+    // Arcade only: an armed enemy minion ends the shot and takes its damage.
     if (isArcade(s) && minionBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
@@ -361,7 +361,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     const box = { x, y, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
     if (target < 0 || ((s.flags[target] ?? 0) & EntityFlag.translucent) !== 0
       || !aabbOverlap(box, { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 })) {
-      // Assist is hittable (flag yAssist, dark): a shot that misses the active hero may hit the enemy assistant (no
+      // Assist is hittable (flag yAssist): a shot that misses the active hero may hit the enemy assistant (no
       // onProjectileHit, no split or pierce); it ends there. A no-op without the assist block.
       if (shotHitsAssistant(s, sink, id, box)) despawn(world, id, s.owner[id] ?? 0);
       continue;

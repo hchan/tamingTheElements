@@ -23,7 +23,7 @@ export type Roster = readonly {
   readonly xp: number;
   /** Start life in per-mille of max life (default 1000, clamped to 1..1000); max life and the rest cap stay full. */
   readonly lifePm?: number;
-  /** Assist variant (0 alpha, 1 beta, 2 gamma), validated against the hero's variant count by the replay validator. Written into the assist block at spawn (flag yAssist, Arcade only); nothing reads it during a tick yet. */
+  /** Assist variant (0 alpha, 1 beta, 2 gamma), validated against the hero's variant count by the replay validator. Written into the assist block at spawn (flag yAssist, Arcade only); read by arcade/assist.ts. */
   readonly assist?: 0 | 1 | 2;
 }[];
 
@@ -67,7 +67,7 @@ function spawnTeam(world: SimWorld, team: number, roster: Roster, setup: MatchSe
     const id = allocEntity(s);
     if (id < 0) throw new RangeError('entity capacity exceeded');
     const x = (setup.flags.rulesetArcade ? ARCADE_START_X : CLASSIC_START_X)[team] ?? 0;
-    // Dark assist block (flag yAssist, Arcade only): the variant is written once here; nothing reads it during a tick yet.
+    // Assist block (flag yAssist, Arcade only): the variant is written once here; arcade/assist.ts reads it.
     if (s.assist.length > 0) s.assist[id * ASSIST_E + AssistE.variant] = member.assist ?? 0;
     s.kind[id] = EntityKind.character;
     s.defId[id] = CHARACTERS.indexOf(def);

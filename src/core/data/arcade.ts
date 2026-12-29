@@ -141,7 +141,7 @@ export const RUN_BOOST_COOLDOWN_TICKS = 250;
 export const RUN_BOOST_SPEED_PM = 1200;
 /** Flag experimentalRunStunBreak (default on): a Run press within the first ticks of a run does not stop it. */
 export const RUN_BREAK_HOLD_TICKS = 15;
-/** `assistEnded` reason (dark, flag yAssist): the assistant left, was hit, a KO swap replaced it, or the round reset. */
+/** `assistEnded` reason (flag yAssist): the assistant left, was hit, a KO swap replaced it, or the round reset. */
 export const AssistEnd = { left: 0, hit: 1, koSwap: 2, roundReset: 3 } as const;
 
 export const RecoveredReason = { stunEnded: 0, juggleCap: 1, stunCap: 2 } as const;
@@ -475,7 +475,7 @@ export const CcResist = { immune: 0, busy: 1, full: 2 } as const;
  * table). CB1: a Tornado hit dazes (replacing its 60-tick Arcade stun); CB2 adds the water ice hits (`chilled`: only on a foe already chilled by Ice Blast, TIDE or a Puddle); CB3 adds Pax's Ground Shock (knockdown, the only host).
  */
 /**
- * Freeze rider switch (default OFF, like BLEED_ENABLED; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
+ * Freeze rider switch (default OFF; ideas/done/freeze-rider-ability-dark.md): true adds a CC_RIDERS row so a landed,
  * unguarded, non-super Kelp Lash hit freezes its victim (CcKind.frozen, CC_FREEZE_TICKS) while withCrowdControl is on. Off: readers (cc.ts, observation.ts) skip the row
  * so every sim and AI read behaves exactly as before. Kelp Lash is no ice rider, so it never overlaps the iced rows.
  */
@@ -584,8 +584,7 @@ export const SUPER_JUMP_COOLDOWN_TICKS = 300;
 export const DASH_CURVE_SUM_PM = 12050;
 
 /**
- * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md); was OFF like ROLL_ENABLED, so
- * goldens and balance stay put): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super held for
+ * Apocalypse (docs/FUN-DESIGN.md "Apocalypse", ideas/done/apocalypse-core-sim-dark-slice.md; ON since SIM 155 (ideas/done/apocalypse-golive-flip.md)): in the last APOCALYPSE_WINDOW_TICKS of a normal round (not sudden death) a Super held for
  * APOCALYPSE_HOLD_TICKS (hold live since SIM_VERSION 178, systems/arcade/apocalypse.ts) with a full meter spends it all and hits every living enemy for APOCALYPSE_DAMAGE_PM of its max life, never below 1 HP,
  * once per team per round. All values are design estimates until balance runs.
  */
