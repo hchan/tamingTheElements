@@ -148,7 +148,7 @@ export function retryFirstLoad(page: Page, { discard, later }: FirstLoadOptions 
   };
 }
 
-/** For a helper with its own retry (`openArenaDemo`): the first load of this page is not retried a second time here. */
+/** For a page that must not be loaded again: a helper with its own retry (`openArenaDemo`), or a second page within one test. */
 export function ownFirstLoad(page: object): void {
   const state = firstLoads.get(page);
   if (state) state.spent = true;

@@ -2,6 +2,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { runsOnDay, utcDay } from './support/day-subset';
+import { freshPage } from './support/fresh-page';
+import { ownFirstLoad } from './support/transient-nav';
 import { waitForArena } from './support/wait';
 
 // Cost (e2e-status-ring-rotate-1223): 458 s for the whole file on the PC. By default only a third of the CASES run per night, rotating by UTC day
@@ -219,7 +221,6 @@ if (runCase('plates-lazy')) test('freeze and daze plates load lazily and the rin
 // Long gate: slow (6) on the Arcade water floor. There is no separate water plate; plateStyle() tints slow.png amber with a dark outline, so this shoots that look for the art-director.
 // Both frames (no status, slow) replay the same seeded run to the same tick with the same positions; only the status differs (art-director 2026-11-29).
 async function waterFrame(page: Page, withSlow: boolean): Promise<Buffer> {
-  if (withSlow) await page.goto('about:blank'); // the second frame must be a fresh load (a hash-only goto would keep the old arena)
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
@@ -250,7 +251,10 @@ if (runCase('water-slow')) test('slow ring on the water floor draws (shot)', asy
   const errors = collectErrors(page);
   test.setTimeout(240_000);
   const bare = await waterFrame(page, false);
-  const tile = await waterFrame(page, true);
+  const second = await freshPage(page); // the second frame must be a fresh load (a hash-only goto would keep the old arena)
+  ownFirstLoad(second); // mid-test, so no reload for a lost file
+  const laterErrors = collectErrors(second);
+  const tile = await waterFrame(second, true);
   expect(tile.equals(bare), 'slow ring changes the crop on water').toBe(false);
-  expect(errors).toEqual([]);
+  expect([...errors, ...laterErrors]).toEqual([]);
 });
