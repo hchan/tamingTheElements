@@ -12,7 +12,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, PICKING, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -266,7 +266,9 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.ownLink = 'resumed'; // the opponent may be cut too, and the service does not say: keep waiting until their input shows
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
         case 'note':
-          if (h.peerAway) h.awayHeard = h.session?.stats.packetsReceived ?? 0;
+          // On the hero pick nothing of theirs need arrive, so the mark goes now; if they are still away, "gone" follows.
+          if (h.peerAway && PICKING.has(h.state)) peerBack(h);
+          else if (h.peerAway) h.awayHeard = h.session?.stats.packetsReceived ?? 0;
           sayResumed(h);
           break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;

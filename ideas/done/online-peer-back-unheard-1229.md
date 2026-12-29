@@ -19,8 +19,10 @@ after our rejoin, the line naming them was also cleared.
 After a rejoin with the opponent marked away, the next packet from them clears the mark; until then their line stays up.
 Test: `src/game/app/online-both-cut.dom.test.ts` (both cases failed before the fix). Screen code only, no sim or protocol change.
 
-Not covered: the same overlap on the hero pick; no hosted relay or browser run. The loss record and chat effects were read
-from the code, not tested separately.
+Follow-up: on the hero pick the mark stayed too (chat shut, Ready unanswered), since no input arrives there. A rejoin on the
+pick now drops the mark at once. The same file tests that, the open chat in the fight and the loss recorded on leaving.
+
+Not covered: no hosted relay or browser run. An opponent still away after our rejoin on the pick is not named (as before).
 
 ## Files
 
