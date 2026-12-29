@@ -19,4 +19,4 @@ Online: read in the code, no fault. In the matched state Back is hidden (`contro
 
 ## Outcome
 
-Done 2026-12-29. `tests/e2e/training-panel.spec.ts` passed on the PC (3 of 3) and its 1280x720 shot of a used page shows the whole page with the Motion line in view. Test: `tests/repo/training-fit-720-css.test.ts`. The matched Online screen was judged from the code only, not measured on screen.
+Done 2026-12-29. `tests/e2e/training-panel.spec.ts` passed on the PC (3 of 3) and its 1280x720 shot of a used page shows the whole page with the Motion line in view: `docs/qa/training-fit-720-1229.png`. Test: `tests/repo/training-fit-720-css.test.ts`. The matched Online screen was judged from the code only, not measured on screen.
