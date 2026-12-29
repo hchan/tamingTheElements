@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RUN_BOOST_COOLDOWN_TICKS, RUN_BOOST_TICKS, RUN_BREAK_HOLD_TICKS, RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
+import { ROUNDS_TO_WIN, RoundPhase, RUN_BOOST_COOLDOWN_TICKS, RUN_BOOST_TICKS, RUN_BREAK_HOLD_TICKS, RUN_COOLDOWN_TICKS, RUN_INVULN_TICKS, RUN_TICKS, RunEnd } from '../../../data/arcade';
 import { characterId } from '../../../data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../../flags';
 import { now } from '../../clock';
@@ -8,9 +8,10 @@ import { SimEventKind, type SimEvent } from '../../events';
 import { hash } from '../../hash';
 import { createMatch, type MatchSetup } from '../../match';
 import { createSnapshotBuf, restore, snapshot } from '../../snapshot';
-import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, EntityKind, MAX_ENTITIES } from '../../state';
+import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, ArcadeW, EntityFlag, EntityKind, MAX_ENTITIES } from '../../state';
 import { step } from '../../step';
 import type { SimWorld } from '../../world';
+import { AW, duel as roundDuel, toFight } from './round-helpers';
 import { skipIntro } from './round-testkit';
 import { applyTickCheats } from '../../../tester/cheats';
 import { createRenderView } from '../../view';
@@ -417,5 +418,50 @@ describe('a knockout ends the run', () => {
     expect([...step(world, IDLE)]).toEqual(first);
     expect(hash(world.state)).toBe(h);
     expect(ofKind(first, SimEventKind.runEnded)).toHaveLength(1);
+  });
+});
+
+describe('a knockout while running in sudden death', () => {
+  /** The sudden-death round in its fight: both teams on match point, played through the round end and the intro. */
+  function suddenDeath(): SimWorld {
+    const world = roundDuel(['pax'], ['sindarosa']);
+    const a = world.state.arcade;
+    step(world, IDLE);
+    for (const t of [0, 1]) a[ARCADE_TEAM_BASE + t * ARCADE_T + ArcadeT.roundsWon] = ROUNDS_TO_WIN;
+    a[AW(ArcadeW.phase)] = RoundPhase.roundEnd;
+    a[AW(ArcadeW.phaseUntil)] = 0;
+    toFight(world);
+    expect(a[AW(ArcadeW.sudden)]).toBe(1);
+    return world;
+  }
+
+  it('ends the run on the knockout tick, and a restore mid-run resimulates to the same events and hash', () => {
+    const world = suddenDeath();
+    world.state.hp[0] = 1; // one hit from the KO
+    // Pax runs towards Sindarosa and into its Fire Blast.
+    expect(ofKind(step(world, [R, Cmd.primary]), SimEventKind.runStarted)).toMatchObject([{ sourceId: 0, away: 0 }]);
+    const buf = createSnapshotBuf(world.state);
+    snapshot(world.state, buf);
+    const toTheKo = (): SimEvent[][] => {
+      const ticks: SimEvent[][] = [];
+      for (let i = 0; i < 300 && ofKind(ticks.at(-1) ?? [], SimEventKind.ko).length === 0; i++) {
+        expect(world.state.arcade[E(0, ArcadeE.runUntil)]).not.toBe(0);
+        ticks.push([...step(world, IDLE)]);
+      }
+      ticks.push(idle(world, 30));
+      return ticks;
+    };
+
+    const first = toTheKo();
+    const koTick = first.at(-2) ?? [];
+    expect(ofKind(koTick, SimEventKind.ko)).toMatchObject([{ team: 0 }]);
+    expect(ofKind(koTick, SimEventKind.runEnded)).toMatchObject([{ sourceId: 0, reason: RunEnd.interrupted }]);
+    expect(ofKind(first.flat(), SimEventKind.runEnded)).toHaveLength(1);
+    expect(world.state.arcade[E(0, ArcadeE.runUntil)]).toBe(0);
+    const h = hash(world.state);
+
+    restore(world.state, buf);
+    expect(toTheKo()).toEqual(first);
+    expect(hash(world.state)).toBe(h);
   });
 });

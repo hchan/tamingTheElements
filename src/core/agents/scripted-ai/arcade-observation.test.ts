@@ -51,6 +51,7 @@ describe('ObservationView.arcade', () => {
       meter: 1200, oppMeter: 300, selfStun: 0, oppStun: 14, freeze: 6, combo: 2, oppCombo: 0, superActive: true, superId: 1,
       prevCmd: Cmd.primary, primaryAge: 2, secondaryAge: -1, phase: 0,
       shots: [{ x: 600, y: 330, w: 20, h: 20, vx: -8, vy: 0 }], dashIn: 9, weatherIn: 0, chargeIn: -1, weatherCharge: 0, tagIn: 0, partnerPm: -1, partner2Pm: -1, benchHealIn: -1, selfHero: expect.any(String) as string, selfBlockStun: 0, rocks: [],
+      // Next line, both sides (sindarosa, lavax): no Snag slot (-1), fire (elemKind 1), ranged (runAway), nothing used yet (0: ready, no trap), stun break on (runBreak).
   snagSlot: -1, oppGuarding: false, oppRooted: 0, oppRootImmune: 0, traps: [], trapIn: 0, trapCount: 0, fireShot: true, elemKind: 1, elemIn: 0, cleanseIn: 0, selfRooted: 0, selfSlowed: false, oppSuperActive: false, hazard: undefined, runIn: 0, running: false, runAway: true, runBreak: true, gems: [],
     });
     expect(createObservationView(world, 1).arcade).toEqual({
