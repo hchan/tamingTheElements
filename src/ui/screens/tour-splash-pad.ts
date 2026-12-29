@@ -3,17 +3,18 @@
  * pad itself and clicks the page, which is the caller's skip.
  */
 import { writeWords } from '../dom';
+import { createPadRelease } from '../../game/platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../../game/platform/input/pad-select';
 
 export const SPLASH_SKIP = 'Press Enter, Space or tap to skip.';
 export const SPLASH_SKIP_PAD = 'Press A, Enter, Space or tap to skip.';
 
-/** The connected pad, or null (also when the browser refuses the read). */
-function readPad(): PadSnapshot | null {
+/** The listed pads; none when the browser refuses the read. */
+function listPads(): ArrayLike<PadSnapshot | null> {
   try {
-    return firstPad(navigator.getGamepads());
+    return navigator.getGamepads();
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -24,20 +25,16 @@ function readPad(): PadSnapshot | null {
  */
 export function skipSplashByPad(page: HTMLElement, line: HTMLElement): void {
   if (typeof navigator.getGamepads !== 'function' || typeof requestAnimationFrame !== 'function') return;
-  let up = false;
-  let pressed = false;
+  const released = createPadRelease([0]);
   const poll = (): void => {
     if (!page.isConnected) return;
-    const pad = readPad();
-    const text = pad ? SPLASH_SKIP_PAD : SPLASH_SKIP;
-    writeWords(line, text);
-    const down = pad?.buttons[0]?.pressed === true;
-    if (pad && !down && pressed) {
+    const pads = listPads();
+    const pad = firstPad(pads);
+    writeWords(line, pad ? SPLASH_SKIP_PAD : SPLASH_SKIP);
+    if (released(pads, pad).length > 0) {
       page.click();
       return;
     }
-    pressed = down && (pressed || up);
-    up = pad !== null && !down;
     requestAnimationFrame(poll);
   };
   requestAnimationFrame(poll);

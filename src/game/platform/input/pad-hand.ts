@@ -56,6 +56,46 @@ function inputs(pad: PadSnapshot): ReadonlySet<number> {
   return down;
 }
 
+/**
+ * What is remembered of a pad's last reading, kept for each pad on its own, so a pad pulled out is not one let go and what rests
+ * on another is not a new press. Every connected pad goes through `next`; the reader returns `pad`'s result.
+ */
+export function createPadMemory<T>(
+  next: (pad: PadSnapshot, was: T | undefined) => T,
+): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => T | undefined {
+  let last = new Map<number | undefined, T>();
+  return (pads, pad) => {
+    const now = new Map<number | undefined, T>();
+    for (const p of Array.from(pads ?? [])) if (p !== null && p.connected !== false) now.set(p.index, next(p, last.get(p.index)));
+    last = now;
+    return pad === null ? undefined : now.get(pad.index);
+  };
+}
+
+/** The `buttons` let go on `pad` since its last reading. Each must first be seen up on it, so one already held does not count. */
+export function createPadRelease(
+  buttons: readonly number[],
+): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => readonly number[] {
+  interface Seen { readonly up: ReadonlySet<number>; readonly armed: readonly number[]; readonly released: readonly number[] }
+  const read = createPadMemory<Seen>((p, was) => {
+    const down = buttons.filter((b) => p.buttons[b]?.pressed === true);
+    const up = new Set([...(was?.up ?? []), ...buttons.filter((b) => !down.includes(b))]);
+    return { up, armed: down.filter((b) => up.has(b)), released: (was?.armed ?? []).filter((b) => !down.includes(b)) };
+  });
+  return (pads, pad) => read(pads, pad)?.released ?? [];
+}
+
+/** True on the reading where `isDown` begins on `pad`; what is down when a pad is first seen is not a press. */
+export function createPadPress(
+  isDown: (pad: PadSnapshot) => boolean,
+): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => boolean {
+  const read = createPadMemory<{ readonly down: boolean; readonly pressed: boolean }>((p, was) => {
+    const down = isDown(p);
+    return { down, pressed: down && was?.down === false };
+  });
+  return (pads, pad) => read(pads, pad)?.pressed === true;
+}
+
 export interface Press {
   readonly pad: PadSnapshot;
   /** A button (the d-pad is one), not only the stick. */

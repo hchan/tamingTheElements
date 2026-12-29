@@ -254,12 +254,13 @@ export function createPadNav(doc: Document = document): (nowMs: number) => boole
       forget();
       return true;
     }
-    // A pad just taken up: what is down on it is this press, and nothing the last pad held or armed carries over.
-    const takenUp = pad.index !== heldOn && fresh.some((p) => p.pad.index === pad.index);
-    if (takenUp) forget();
+    // Another pad than last time: nothing the last one held or armed carries over, also when it was pulled out mid-press.
+    const switched = pad.index !== heldOn;
+    const takenUp = switched && fresh.some((p) => p.pad.index === pad.index);
+    if (switched) forget();
     heldOn = pad.index;
-    // Buttons already down at the first sight of a pad are not presses.
-    const was = takenUp ? new Set<Name>() : held;
+    // Buttons already down at the first sight of a pad are not presses; on one just taken up, they are this press.
+    const was = takenUp ? new Set<Name>() : switched ? undefined : held;
     held = read(pad);
     const pressing = held.size > 0 || pad.buttons.some((b) => b.pressed);
     if (pressing) notePadUsed();
