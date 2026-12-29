@@ -137,6 +137,15 @@ export function announcementsFor(
         out.push({ key: mine ? 'superMine' : 'superFoe', text: `${possessive(team, localTwo)} super: ${title}.`, important: false });
         break;
       }
+      case SimEventKind.apocalypse: {
+        // Seen only as a shake and a wash. It starts no `superStarted`, so this is its one line.
+        const team = teamOf(e['caster'] ?? -1);
+        const mine = team === 0;
+        const whom = localTwo ? `all of ${possessive(mine ? 1 : 0, true)} team` : mine ? 'all enemies' : 'your whole team';
+        const what = (e['hits'] ?? 0) > 0 ? `hits ${whom}` : 'did no damage';
+        out.push({ key: mine ? 'allHitMine' : 'allHitFoe', text: `${possessive(team, localTwo)} super ${what}.`, important: false });
+        break;
+      }
       case SimEventKind.meterLevel: {
         // One bar pays for a Super, so speak when your meter first holds one; the foe, hits and combos stay silent. Two players: each their own.
         const team = e['team'] ?? 0;

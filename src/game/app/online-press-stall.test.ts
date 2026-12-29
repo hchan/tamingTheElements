@@ -21,9 +21,13 @@ function pair() {
     const world = createMatch(setup);
     const session = new LockstepSession({ world, side, transport: side === 0 ? net.a : net.b, adaptive: false, inputDelay: 4, rollbackWindow: ROLLBACK_WINDOW });
     const agent = new KeyboardAgent({ capturable: () => true, cheatsEnabled: false, arcade: true, clock: () => session.simTick });
-    const deps: OnlineStepDeps = { world, session, agent, pacer: new FramePacer(), pacing: false, playOnce: undefined, launch: undefined, pause: () => undefined };
+    let skipNext = false;
+    const pacer = Object.assign(new FramePacer(), { shouldSkip: () => { const now = skipNext; skipNext = false; return now; } });
+    const deps: OnlineStepDeps = { world, session, agent, pacer, pacing: true, playOnce: undefined, launch: undefined, pause: () => undefined };
     const key = (type: 'down' | 'up', code: string): void => { agent.handle({ type, code, shiftKey: false, ctrlKey: false, repeat: false }); };
-    return { session, key, step: () => stepOnline(deps) };
+    /** The next update is one the pacer leaves out. */
+    const skip = (): void => { skipNext = true; };
+    return { session, key, skip, step: () => stepOnline(deps) };
   });
   const [host, guest] = peers as [(typeof peers)[number], (typeof peers)[number]];
   const both = (rounds: number): void => {
@@ -50,6 +54,12 @@ function edges(log: readonly number[], bit: Command): [number, number] {
     if (!is && was) up++;
   });
   return [down, up];
+}
+
+/** The direction in each command where `bit` goes from up to down. */
+function directions(log: readonly number[], bit: Command): number[] {
+  const all = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
+  return log.flatMap((c, i) => ((c & bit) !== 0 && ((log[i - 1] ?? 0) & bit) === 0 ? [c & all] : []));
 }
 
 /** Digit1 is the first attack, KeyQ Guard, ArrowDown a direction. */
@@ -137,5 +147,63 @@ describe('Online: keys pressed while the session waits for the peer', () => {
     expect(edges(log, Cmd.primary)).toEqual([2, 2]);
     const second = log.reduce((at, c, i) => ((c & Cmd.primary) !== 0 && ((log[i - 1] ?? 0) & Cmd.primary) === 0 ? i : at), -1);
     expect((log[second] ?? 0) & Cmd.down).toBe(Cmd.down);
+  });
+
+  it('a direction let go right after a paced-out update still goes with the press made on it', () => {
+    const m = pair();
+    m.both(40);
+    m.host.key('down', 'ArrowDown');
+    m.host.key('down', 'Digit1');
+    m.host.skip();
+    m.host.step();
+    m.host.key('up', 'Digit1');
+    m.host.key('up', 'ArrowDown');
+    m.both(60);
+    for (const p of [m.host, m.guest]) expect(directions(p.session.commandLog()[0], Cmd.primary)).toEqual([Cmd.down]);
+  });
+
+  /** Taps `code`, with `held` down around it, while the host waits. */
+  const tap = (m: ReturnType<typeof pair>, code: string, held?: string): void => {
+    if (held !== undefined) m.host.key('down', held);
+    m.host.key('down', code);
+    m.host.step();
+    m.host.key('up', code);
+    if (held !== undefined) m.host.key('up', held);
+    m.host.step();
+  };
+
+  it('a press made with no direction is not given the direction of the next one', () => {
+    const m = pair();
+    m.both(40);
+    m.stall();
+    tap(m, 'Digit1');
+    tap(m, 'Digit1', 'ArrowDown');
+    m.both(60);
+    for (const p of [m.host, m.guest]) expect(directions(p.session.commandLog()[0], Cmd.primary)).toEqual([0, Cmd.down]);
+  });
+
+  it('two different buttons keep their own directions', () => {
+    const m = pair();
+    m.both(40);
+    m.stall();
+    tap(m, 'Digit1', 'ArrowDown');
+    tap(m, 'KeyQ');
+    m.both(60);
+    for (const p of [m.host, m.guest]) {
+      expect(directions(p.session.commandLog()[0], Cmd.primary)).toEqual([Cmd.down]);
+      expect(directions(p.session.commandLog()[0], Cmd.guard)).toEqual([0]);
+    }
+  });
+
+  it('a button held from a later press does not come early with the direction of an earlier one', () => {
+    const m = pair();
+    m.both(40);
+    m.stall();
+    tap(m, 'Digit1');
+    m.host.key('down', 'ArrowDown');
+    m.host.key('down', 'KeyQ');
+    m.host.step();
+    m.both(60);
+    expect(directions(m.guest.session.commandLog()[0], Cmd.guard)).toEqual([Cmd.down]);
   });
 });

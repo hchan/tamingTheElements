@@ -83,3 +83,21 @@ describe('super start and ready lines', () => {
     expect(announcementsFor([ev(SimEventKind.hitConfirmed, { team: 0 }), ev(SimEventKind.comboEnded, { team: 0 })])).toEqual([]);
   });
 });
+
+describe('the late super that hits every enemy', () => {
+  const teamOf = (id: number): number => (id === 0 ? 0 : 1);
+  const lines = (caster: number, hits: number, side: 0 | 1 = 0, localTwo = false) =>
+    announcementsFor([ev(SimEventKind.apocalypse, { caster, hits })], teamOf, undefined, undefined, false, side, localTwo);
+  it('is spoken for both sides, with its own key so a super line just before it cannot silence it', () => {
+    expect(lines(0, 3)).toEqual([{ key: 'allHitMine', text: 'Your super hits all enemies.', important: false }]);
+    expect(lines(1, 1)).toEqual([{ key: 'allHitFoe', text: 'Enemy super hits your whole team.', important: false }]);
+  });
+  it('is told from the guest side and names the players with two at one screen', () => {
+    expect(lines(1, 2, 1)[0]?.text).toBe('Your super hits all enemies.');
+    expect(lines(0, 2, 0, true)[0]?.text).toBe("Player 1's super hits all of Player 2's team.");
+    expect(lines(1, 2, 0, true)[0]?.text).toBe("Player 2's super hits all of Player 1's team.");
+  });
+  it('says so when nobody took damage', () => {
+    expect(lines(0, 0)[0]?.text).toBe('Your super did no damage.');
+  });
+});
