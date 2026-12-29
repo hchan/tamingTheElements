@@ -164,12 +164,12 @@ describe('merge:queue CLI: the post-merge tests/repo run', () => {
     expect(x.calls).not.toContain('--project repo');
     expect(x.err.split('\n').filter((l) => l.includes('tests/repo skipped:'))).toHaveLength(1);
     expect(x.err).toContain(tip);
-  }, 150_000);
+  });
 
   it('runs as before without a PC pass', () => {
     const x = run(() => undefined);
     expect(x.status, x.err).toBe(0);
     expect(x.calls).toContain('--project repo');
     expect(x.err).not.toContain('tests/repo skipped:');
-  }, 150_000);
+  });
 });
