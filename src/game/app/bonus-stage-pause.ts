@@ -5,6 +5,7 @@
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { padConfigFor, pauseEdge } from '../input/gamepad';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
+import { onWake } from '../platform/wake-watch';
 
 export interface BonusStagePause {
   readonly paused: boolean;
@@ -54,6 +55,7 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
   };
   window.addEventListener('keydown', onKey);
   window.addEventListener('blur', pause);
+  const stopWake = onWake(pause);
   return {
     get paused() {
       return dialog !== undefined;
@@ -69,6 +71,7 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
     destroy() {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', pause);
+      stopWake();
       dialog?.destroy();
       dialog = undefined;
     },

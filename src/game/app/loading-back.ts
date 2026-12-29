@@ -3,6 +3,7 @@
  * the view, and Escape. Leaving the route is what cancels: every screen drops a late download once it is unmounted. Once the
  * game is on the page, `boot/game-guard.ts` takes over.
  */
+import { firstWords } from '@ui/dom';
 import { menuLink } from '../boot/error-screen';
 
 /** `CINEMATIC_ID` in `flow-screens.ts` (a test keeps the two equal). */
@@ -10,7 +11,7 @@ const INTRO_ID = 'cinematic';
 
 /** The view that is waiting for its game, if any. */
 function loadingView(doc: Document): HTMLElement | undefined {
-  const heading = [...doc.querySelectorAll('#battle > h1')].find((h) => h.textContent.startsWith('Loading...'));
+  const heading = [...doc.querySelectorAll('#battle > h1')].find((h) => firstWords(h).startsWith('Loading...'));
   const view = heading?.parentElement ?? doc.getElementById(INTRO_ID);
   // An error page replaces the view's content; a game host means the download is done.
   return view && !view.querySelector(':scope > #game, :scope > [role="alert"]') ? view : undefined;

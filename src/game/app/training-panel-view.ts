@@ -12,7 +12,7 @@ import {
 } from './training-panel-model';
 import { comboText, type ComboReadout } from './training-combo';
 import { drillText, type DrillProgress } from './training-drills';
-import { el } from '@ui/dom';
+import { el, writeWords } from '@ui/dom';
 import { abilityNameOfSprite } from '../hud/kit-names';
 
 interface TrainingPanelHandle {
@@ -136,10 +136,13 @@ function patchRows(root: HTMLElement, next: readonly HTMLElement[]): void {
   const old = new Map([...root.children].map((c) => [keyOf(c), c]));
   const rows = next.map((n) => {
     const o = old.get(keyOf(n));
-    if (!o) return n;
+    if (!o) {
+      writeWords(n, n.textContent); // remembered, so a later paint does not have to read the page
+      return n;
+    }
     for (const a of o.getAttributeNames()) if (!n.hasAttribute(a)) o.removeAttribute(a);
     for (const a of n.getAttributeNames()) if (o.getAttribute(a) !== n.getAttribute(a)) o.setAttribute(a, n.getAttribute(a) ?? '');
-    if (o.textContent !== n.textContent) o.textContent = n.textContent;
+    writeWords(o, n.textContent);
     return o;
   });
   const focused = root.contains(document.activeElement) ? document.activeElement : null;

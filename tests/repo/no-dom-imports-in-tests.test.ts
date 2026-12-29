@@ -28,6 +28,8 @@ const SAFE = new Set([
   'src/game/platform/cleanse-info',
   // Help text tables read by the words-match-rules tests; `tsc -b` stays clean with them in the node project (checked 2026-12-28).
   'src/game/platform/ability-text', 'src/game/platform/gem-guide-info', 'src/ui/screens/guide-data',
+  // Which files to load and in which sound format; no DOM globals at import (checked 2026-12-28).
+  'src/game/assets/load-list',
 ]);
 const SKIP = /^tests\/(e2e|e2e-pages|visual|browser|oracle|lint\/fixtures)\//;
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)'((?:\.\.\/)+src\/(?:game|ui)\/[^']+)'/g;

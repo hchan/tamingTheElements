@@ -7,7 +7,7 @@ import { weatherState } from '../fx/weather-view';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { rollbackPlayOnce } from '../net/withdrawn';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT } from '../platform/battle-window-events';
-import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY, WATCHING_KEY } from '../platform/local-side';
 import { FIGHT_BANNER_TICKS, LOW_TIMER_COLOR, finalSecondsLine } from './round-announcer';
 import { FIGHT_SETTLED_TICKS, mountRoundView, roundState } from './round-view';
 
@@ -118,6 +118,26 @@ describe('round view (Phaser side, fake scenes)', () => {
     v.setTick(350);
     hud.events.emit('update');
     expect(roundState(hud.scene)).toMatchObject({ sub: 'PLAYER 2 WINS ROUND 1', result: { title: 'PLAYER 2 WINS' } });
+  });
+
+  it('speaks and draws to a spectator while a replay is watched', () => {
+    const arena = fakeScene(true);
+    arena.scene.registry.set(WATCHING_KEY, true);
+    const hud = fakeScene(true);
+    hud.scene.registry.set(WATCHING_KEY, true);
+    const v = fakeView();
+    const lines: Announcement[] = [];
+    const feed = mountRoundView(arena.scene, hud.scene, v.view, (l) => lines.push(l), prefs(false));
+    Object.assign(v.arcade, { round: 1, phase: RoundPhase.fight, timer: 3000 });
+    v.setTick(100);
+    feed([ev(200, SimEventKind.ko, 0, { team: 0, perfect: 0 }), ev(350, SimEventKind.roundEnded, 0, { winner: 1, won0: 0, won1: 1 })]);
+    v.setTick(350);
+    hud.events.emit('update');
+    expect(roundState(hud.scene)).toMatchObject({ sub: 'PLAYER 2 WINS ROUND 1', result: { title: 'PLAYER 2 WINS' } });
+    const said = lines.map((l) => l.text).join(' ');
+    expect(said).toContain('K.O. Player 2 knocked out Player 1.');
+    expect(said).toContain('Player 2 wins round 1.');
+    expect(said).not.toMatch(/\byou\b/i);
   });
 
   it.each([false, true])('gives the WINS captions\' row to FINAL SECONDS while it shows (reduced motion %s)', (reduced) => {

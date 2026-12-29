@@ -1,8 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { NO_COMMAND, rleEncode, SIM_VERSION, type ReplayFile } from '../../core';
 import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { TrainingDummy } from './training-dummy';
 import { ghostReplayLabel } from './training-panel-model';
+
+// The expected dates are UTC ones; the label shows the local day (ghost-label-local-day.test.ts).
+beforeAll(() => { vi.stubEnv('TZ', 'UTC'); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 const p1 = [0, 5, 5, 9];
 const p2 = [3, 3, 0, 7];

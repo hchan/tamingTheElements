@@ -41,7 +41,7 @@ describe('training clip, input history and Motion line take every input device',
     t.click('clipRecord');
     t.pad(gamepad([0], 1));
     t.play(5);
-    expect(newest(t, '#inputList1')).toBe('right, attack, 5 ticks');
+    expect(newest(t, '#inputList1')).toBe('right, attack, 5 frames');
     expect(motion(t)).toBe('Motion: 6');
     const clip = t.stopClip();
     expect(clip).toEqual(Array(5).fill(Cmd.right | Cmd.primary));
@@ -73,6 +73,6 @@ describe('training clip length', () => {
     vi.advanceTimersByTime(5000);
     t.play(1);
     expect(t.stopClip()).toHaveLength(4);
-    expect(newest(t, '#inputList1')).toBe('no input, 4 ticks');
+    expect(newest(t, '#inputList1')).toBe('no input, 4 frames');
   });
 });

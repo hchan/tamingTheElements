@@ -28,6 +28,8 @@ export interface Rig {
   clients: OnlineClient[];
   mount: () => HTMLElement;
   unmounts: Array<() => void>;
+  /** The computer sleeps: the wall clock moves, the timers' clock does not. */
+  sleep: (ms: number) => void;
 }
 
 export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage, deployedSim?: QuickDeps['deployedSim']): Rig {
@@ -37,6 +39,8 @@ export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string
   const storage = memoryStorage();
   const clients: OnlineClient[] = [];
   const unmounts: Array<() => void> = [];
+  let asleep = 0;
+  const sleep = (ms: number): void => { asleep += ms; };
   const mount = (): HTMLElement => {
     const node = document.createElement('div');
     document.body.append(node);
@@ -48,7 +52,7 @@ export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string
       },
       simVersion: SIM_VERSION,
       now: () => h.clock.ms,
-      wallNow: () => WALL + h.clock.ms,
+      wallNow: () => WALL + h.clock.ms + asleep,
       after: (ms, fn) => h.after(ms, fn),
       storage,
       lobby,
@@ -60,7 +64,7 @@ export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string
     unmounts.push(() => { s.unmount(); });
     return node;
   };
-  return { h, storage, clients, mount, unmounts };
+  return { h, storage, clients, mount, unmounts, sleep };
 }
 
 export const q = (n: HTMLElement, id: string): HTMLElement => {

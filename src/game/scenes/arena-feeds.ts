@@ -1,9 +1,9 @@
-import { CHARACTERS, EntityFlag, SimEventKind, World, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
+import { ALL_ABILITIES, ARCADE_SNAG_SLOT, CHARACTERS, EntityFlag, SNAG_ABILITY, SimEventKind, World, assistRowFor, flagBit, type Element, type RenderView, type SimEvent, type SimWorld } from '@core/index';
 import { playSfx } from '../audio/sfx';
 import { heroName } from '../hud/tag-fx';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import { freezeRootsOf } from '../hud/freeze-root';
-import type { CastDetector } from '../audio/cast-sounds';
+import { castSoundFor, type CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { RefusalAudio } from '../audio/arcade-audio';
 import type Phaser from 'phaser';
@@ -48,8 +48,24 @@ export function feedCleanse(
   }
 }
 
+/**
+ * What a called partner just cast, read off `assistCast`: the sim puts the partner's cooldown back, so no action bar shows
+ * it. The sound is undefined for an ability without one.
+ */
+function assistCastOf(view: RenderView, e: SimEvent): { sound: string | undefined; element: Element } | undefined {
+  let sprite = '';
+  view.forEachCharacter((c) => {
+    if (c.id === e.sourceId) sprite = c.sprite;
+  });
+  const hero = CHARACTERS.find((c) => c.sprite === sprite);
+  const row = hero && assistRowFor(hero.id, e['variant'] ?? 0);
+  if (!hero || !row) return undefined;
+  const ability = ARCADE_SNAG_SLOT[hero.id] === row.ability ? SNAG_ABILITY : hero.abilities[row.ability];
+  return { sound: castSoundFor(ALL_ABILITIES.find((d) => d.id === ability)?.sprite ?? ''), element: hero.element };
+}
+
 /** Legacy plays a sound when an ability is cast; the sim has no cast event, so the action bars are watched. */
-export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, view: RenderView | undefined): void {
+export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, view: RenderView | undefined, events: readonly SimEvent[] = []): void {
   const audio = audioOf?.audio;
   if (!audio || !view) return;
   for (const { id, team } of casts.detectCasts(view)) {
@@ -60,6 +76,12 @@ export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, 
       if (!found && c.team === team && (c.flags & (EntityFlag.dead | EntityFlag.benched)) === 0) { element = c.element; found = true; }
     });
     playSfx('cast', element);
+  }
+  for (const e of events) {
+    const cast = e.kind === SimEventKind.assistCast ? assistCastOf(view, e) : undefined;
+    if (!cast) continue;
+    if (cast.sound) audio.playSfx(cast.sound);
+    playSfx('cast', cast.element);
   }
   // Ready-again chimes (the Arcade synth layer is absent in Classic, where this is a no-op; it respects mute and volume).
   const chime = (audio as RefusalAudio).abilityReady;

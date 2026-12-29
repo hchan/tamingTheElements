@@ -8,6 +8,7 @@ import { counted } from '../platform/test-hook';
 import { Backdrop } from '../views/backdrop';
 import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
 import { createStageMusic, type StageMusic } from '../audio/stage-music-hook';
+import { sceneryElementOf } from './arena-logic';
 
 /** The stage layers behind the fighters (view only); each is undefined when the match has none. */
 export interface ArenaStage {
@@ -16,7 +17,7 @@ export interface ArenaStage {
   ambient: StageAmbient | undefined;
 }
 
-/** Mounts the Classic backdrop or the Arcade background image, the stage ambient particles. */
+/** Mounts the Classic backdrop or the Arcade background image, and the ambient particles (of the stage on screen, `sceneryElementOf`). */
 export function mountStage(scene: Phaser.Scene, view: RenderView, arcade: boolean): ArenaStage {
   const width = LOGICAL_WIDTH;
   const height = LOGICAL_HEIGHT;
@@ -25,7 +26,7 @@ export function mountStage(scene: Phaser.Scene, view: RenderView, arcade: boolea
   const bg = element && scene.textures.exists(`bg:${element}`) ? element : undefined;
   if (!arcade && element) stage.backdrop = new Backdrop(scene, element, bg && `bg:${bg}`);
   else if (bg) stage.arcadeBg = scene.add.image(0, 0, `bg:${bg}`).setOrigin(0, 0).setDisplaySize(arcade ? arcadePlayfield().w : width, height).setDepth(-1).setVisible(!arcade); // QA r126: hidden until the sim stage is known (syncArcadeBg)
-  if (element) stage.ambient = createStageAmbient(scene, element, arcade ? arcadePlayfield().w : width);
+  if (element) stage.ambient = createStageAmbient(scene, sceneryElementOf(view), arcade ? arcadePlayfield().w : width);
   return stage;
 }
 
@@ -61,7 +62,7 @@ export function cameraArenaView(scene: Phaser.Scene): { x: number; y: number; w:
 
 /** Starts the stage score on the audio manager's music bus (mute and volume apply); disposed with the scene. */
 export function mountStageMusic(audio: ArenaAudio | undefined, view: RenderView, cleanups: (() => void)[]): StageMusic | undefined {
-  const music = createStageMusic(audio?.audio as never, view.heroElement());
+  const music = createStageMusic(audio?.audio as never, view.arcade() ? sceneryElementOf(view) : view.heroElement());
   if (music) cleanups.push(() => { music.dispose(); });
   return music;
 }

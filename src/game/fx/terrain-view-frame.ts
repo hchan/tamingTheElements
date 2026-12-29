@@ -15,6 +15,8 @@ import {
 import { MAX_PATCHES, MAX_SPARKS, STAGE_ELEMENTS, badgeText, nextBackdropAlpha } from './terrain-fx';
 import { paintSparks } from './terrain-particle-paint';
 
+export { hasVoidFighter } from '../scenes/arena-logic';
+
 /** Pooled sparks: a ring of MAX_SPARKS slots, the oldest overwritten. */
 export interface SparkPool {
   readonly x: Float64Array;
@@ -143,13 +145,6 @@ export function layoutChanged(drawn: LayoutDrawn, stage: number, count: number, 
   drawn.count = count;
   for (let i = 0; i < drawn.rects.length; i++) drawn.rects[i] = patches[i] ?? 0;
   return true;
-}
-
-/** True when the Void character is on the field (the Tour's last boss). */
-export function hasVoidFighter(view: RenderView): boolean {
-  let found = false;
-  view.forEachCharacter((c) => { if (c.element === 'void') found = true; });
-  return found;
 }
 
 /** The terrain view's Phaser objects, made on the first frame the Hud runs. */

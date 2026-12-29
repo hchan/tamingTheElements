@@ -84,6 +84,18 @@
   }
 }
 
+/* 1440p and 4K windows (big-and-ultra-wide-screens-1228): the option rows grow with the window but the stage stayed at 18 px, so the team
+   stacks and tile names read tiny on a 4K screen. */
+@media (min-width: 2400px) and (min-height: 1200px) and (pointer: fine) {
+  #menu #arcadePick .vsStage {
+    font-size: clamp(20px, 1.1vh, 24px);
+  }
+  #menu #arcadePick .heroTileFace {
+    width: clamp(72px, 5vh, 104px);
+    height: clamp(72px, 5vh, 104px);
+  }
+}
+
 /* screens-at-common-sizes-1227: the empty foot of the Versus frame (margin, padding, hint line margins) was 60 px at 1920x1080, so a page that showed
    everything still scrolled and said "More below"; at 1366x768 it pushed the pad hint into the Fight bar. */
 @media (min-width: 1001px) and (pointer: fine) {

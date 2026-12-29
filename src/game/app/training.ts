@@ -18,7 +18,7 @@ import type { FrameData } from './training-panel-model';
 import { CancelWindowTracker, cancelWindowText } from '../hud/cancel-window';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
-import { showErrorScreen } from '../boot/error-screen';
+import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { SLOW_LOAD_MS } from '../boot/game-guard';
 import { detectWebgl } from '../boot/webgl-check';
 import { getUiFlags } from '../platform/flags';
@@ -329,6 +329,7 @@ export function createTrainingPage(
     if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });
   }, () => undefined);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
+  if (!mount) showWebglError(arena); // say so where the fight would be, not an empty box
   const match = mount?.(arena);
   // With a fight up, a pad reaches the panel from the pause dialog, with the fight held.
   const offExtra = match ? setPauseExtra({ id: 'pauseTraining', label: () => 'Training options', run: (aside) => { aside(panel.root); } }) : undefined;

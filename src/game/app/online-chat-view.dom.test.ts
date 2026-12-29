@@ -268,3 +268,53 @@ describe('online chat view', () => {
     expect(q('chatToggle').getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+// Grammar checkers, text expanders and form fillers may write the box without the `input` event.
+describe('online chat view with text written by a browser extension', () => {
+  const fill = (text: string): HTMLInputElement => {
+    const input = q<HTMLInputElement>('chatInput');
+    input.value = text;
+    return input;
+  };
+  const enter = (input: HTMLInputElement): void => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  };
+  const listen = (): string[] => {
+    const sent: string[] = [];
+    make().onSend((t) => { sent.push(t); return true; });
+    return sent;
+  };
+
+  it('sends it on Enter although no event told the dock', () => {
+    const sent = listen();
+    enter(fill('good game'));
+    expect(sent).toEqual(['good game']);
+    expect(q<HTMLButtonElement>('chatSend').disabled).toBe(true);
+  });
+
+  it('lets Send be pressed after a bare change event', () => {
+    const sent = listen();
+    fill('good game').dispatchEvent(new Event('change', { bubbles: true }));
+    const send = q<HTMLButtonElement>('chatSend');
+    expect(send.disabled).toBe(false);
+    send.click();
+    expect(sent).toEqual(['good game']);
+  });
+
+  it('keeps a too long rewrite in the box', () => {
+    const sent = listen();
+    const input = fill('hi');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    enter(fill('x'.repeat(CHAT_MAX_BYTES + 1)));
+    expect(sent).toEqual([]);
+    expect(input.value).toHaveLength(CHAT_MAX_BYTES + 1);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('sends nothing from a closed (disabled) box', () => {
+    const sent = listen();
+    view?.setInputEnabled(false, 'Reconnecting');
+    enter(fill('good game'));
+    expect(sent).toEqual([]);
+  });
+});

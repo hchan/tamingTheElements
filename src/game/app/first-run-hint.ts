@@ -317,6 +317,8 @@ export function firstRunHint(
     card.remove();
   });
   card.append(done);
+  // Safari before 16 (and Chrome before 105) has no container units, so the stylesheet's `bottom` is lost: above the bar, or both bars.
+  if (typeof CSS !== 'undefined' && !CSS.supports('top', '1cqh')) card.style.bottom = oneLine ? '23%' : '14%';
   // The card gets out of the way on its own: after the delay, or at the first move or tap (a held key is a move).
   // Its position is CSS (a low strip above the action bar on a desktop, the top-left corner on a phone), clear of the fighters at round start.
   // Once faded it leaves the DOM (a removal timer, or transitionend first), so no invisible Got it stays tappable; the listeners remove themselves.
