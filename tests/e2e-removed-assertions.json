@@ -274,5 +274,11 @@
     "assertion": "after the lesson 10 patch the title shows Lesson 11",
     "newHome": "tests/e2e/tutorial.spec.ts",
     "note": "still checked: walkOnPatch polls the title with expect.poll while it walks, which the counter does not count"
+  },
+  {
+    "spec": "tests/e2e/tour.spec.ts",
+    "assertion": "after the first See results press the tour card shows Continue disabled",
+    "newHome": "src/game/app/tour.dom.test.ts",
+    "note": "small-leftovers-closed-1228: one press now goes straight to the summary, so that step no longer exists; the dom test checks the single press"
   }
 ]

@@ -495,7 +495,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 46
+    "expects": 45
   },
   "trap-art.spec.ts": {
     "poll": 0,

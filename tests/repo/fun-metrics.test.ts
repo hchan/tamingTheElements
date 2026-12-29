@@ -161,7 +161,7 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBe(100); // SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
+    expect(a.fun?.hits).toBe(108); // Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 100; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(8496); // SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 8343; SIM_VERSION 190 (the sky no longer acts under a called weather); was 7061 with only the arena fixes, 9128 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 8403 at SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(12387); // Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 8496; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 8343; SIM_VERSION 190 (the sky no longer acts under a called weather); was 7061 with only the arena fixes, 9128 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 8403 at SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {
