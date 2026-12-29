@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-27
 priority: high
 size: M
@@ -129,7 +129,8 @@ fall back to a longer cooldown after a break before dropping it.
   first-guess 2v2 life re-fit of Ishimi, Brazgor, Vortigal and Echo with 3v3 life unchanged (docs/BALANCE.md)
 - DONE slice: second life step after the coordinator's 64-seed measurement: Quarrak only, 2v2 55.8 -> 50.5 % (team life -4.4 %,
   3v3 life unchanged) and 1v1 39.8 -> 41.2 % (`hpPm` 3796 -> 3872); Ishimi and Brazgor 1v1 moves accepted (docs/BALANCE.md)
-- OPEN slice: the coordinator's final full measurement, the balance baselines, and real-game screenshots
+- DONE slice: the final measurement and the balance baselines, recorded in docs/BALANCE.md and tests/fixtures/balance (no real-game
+  screenshots; see Outcome)
 - DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
   docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
@@ -165,7 +166,7 @@ tested in `run.test.ts`. It also changes event streams with the switches off, so
 
 Done on this branch (items 1, 3, 4, 6, 9, 10): defaults on, the knockout fix, tooltips, docs, the Help line, tests.
 
-Left:
+Left at the switch-on (see Outcome for where each stands):
 
 - The balance baselines (`pnpm balance:record`, 1v1 and team sizes), then the `docs/BALANCE.md` numbers.
 - Check with real-game screenshots what follows the flags without edits: Help and Guide words, Training frame data,
@@ -173,3 +174,22 @@ Left:
 - Who gets Run: Versus, World Tour, Daily, Survival, Online, Training, Tutorial, the demo match and a board fight played
   in the Arena. Not: an auto-resolved board fight (`boardFightSetup`) and the Classic chapters. Online peers must share
   the SIM_VERSION.
+
+## Outcome
+
+Shipped in SIM_VERSION 192, both parts on by default: the 3 s run at 1.2 times walking speed with a 5 s cooldown, the stun
+break, and a knockout ending a run. The computer opponent breaks stuns on Normal and Hard, not on Easy. The cues, the "Run:
+break free" words, the tooltips, Help and the Training frame data follow. Life was re-fit for Ishimi, Brazgor, Vortigal, Echo
+and Quarrak (docs/BALANCE.md). The re-recorded 1v1 and 2v2 baselines are in tests/fixtures/balance, with their numbers in
+docs/BALANCE.md.
+
+Tests: `src/core/sim/systems/arcade/run-boost.test.ts`, `src/core/sim/systems/arcade/run-stun-break.test.ts`,
+`src/core/sim/systems/arcade/run.test.ts`, `src/core/agents/scripted-ai/arcade-run.test.ts`, `src/game/fx/run-cue.test.ts`,
+`src/game/hud/run-break.test.ts` and `tests/repo/help-words-match-rules.test.ts`.
+
+Not done:
+
+- No real-game screenshots of the cues, words or screens are recorded (plan item 5 and the switch-on checklist asked for them).
+- No measurement of part A alone, or of combo length off against on, is recorded; speeds 1.15 and 1.25 were not tried.
+- Ishimi's and Brazgor's 1v1 moves are over the plan's 5-point limit and were accepted, being towards 50 % (docs/BALANCE.md).
+- 3v3 match length and time-over share were not measured.

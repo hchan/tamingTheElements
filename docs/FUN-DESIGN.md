@@ -1805,6 +1805,8 @@ SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6)
 - `experimentalRunBoost`: a run lasts 3 s (`RUN_BOOST_TICKS`) at 1.2 times walking speed (`RUN_BOOST_SPEED_PM`), both directions, and is ready 5 s after it ends (`RUN_BOOST_COOLDOWN_TICKS`).
 - `experimentalRunStunBreak`: a Run press made after a hit ends the stun and starts the run, with no invulnerability. It is refused while Run is on cooldown, for a Super's stun or while the foe's Super runs, while rooted or held by crowd control, while guarding, and in the hero's own attack or dash recovery. A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable. A second Run press does not stop a run in its first 15 ticks (`RUN_BREAK_HOLD_TICKS`), because players mash Run while stunned.
 
+The computer opponent uses the break on Normal and Hard, never on Easy (`runStep` in `src/core/agents/scripted-ai/arcade-movement.ts`, pinned by `arcade-run.test.ts`): stunned after two or more hits, with Run ready and not held, not rooted and no Super of the foe running, it presses Run alone on the first tick it may.
+
 A knockout ends the hero's run (`death.ts`). While a press would break a stun, the Run tile reads "Run: break free". The Run tooltips and Help's "How to fight" (`src/ui/screens/help-guide.ts`) say the same.
 
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)

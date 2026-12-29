@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-28
 priority: medium
 class: bug
@@ -27,10 +27,6 @@ sim: yes
 - `src/core/sim/systems/arcade/steer.ts` turns a heading without turning the box, but no shipped ability steers
   (`src/core/data/abilities-b-helper.test.ts` pins the list as empty). Turn the box there before any ability does.
 
-## Owed
-
-Balance baselines. These rules are in `SIM_VERSION` 192 and its goldens are re-recorded (Classic hashes unchanged).
-
 ## Files
 
 `src/core/sim/systems/rest.ts`
@@ -46,6 +42,16 @@ Balance baselines. These rules are in `SIM_VERSION` 192 and its goldens are re-r
 `docs/DETERMINISM.md`
 
 ## Outcome
+
+Shipped in `SIM_VERSION` 192: all the faults listed above are fixed, for the live rules only (Classic golden hashes are
+unchanged). The goldens are re-recorded, and the re-recorded 1v1 and 2v2 baselines are in tests/fixtures/balance, with their
+numbers in docs/BALANCE.md.
+
+Three golden replays reach the rest, wall-shot and time-over rules ([sim192-golden-cover-1229](sim192-golden-cover-1229.md)):
+`tests/repo/arcade-rules-golden.test.ts` and `tests/repo/replay-fixtures.test.ts`.
+
+Not done: the balance effect of these rules was not measured apart from the rest of `SIM_VERSION` 192, and 3v3 match length
+and time-over share were not measured. The cases under "Looked at and left alone" are unchanged.
 
 Tests: `src/core/sim/systems/arcade/rest-slow-wall.test.ts` and `src/core/sim/systems/arcade/team-fights-rules.test.ts`
 (its two tolerances for the rest and slow faults are gone). Parried shots at both side walls:
