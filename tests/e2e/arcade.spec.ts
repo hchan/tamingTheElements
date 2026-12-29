@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { SAVE_KEY, START, characters, collectErrors, fixture, goToHash, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { freshPage } from './support/fresh-page';
 import { frames, waitFor, waitForArena } from './support/wait';
 
 // Arcade Versus (FUN-DESIGN WP 11): the Settings opt-in (the live site's way in; `?ff=` only works in dev and test
@@ -21,16 +22,17 @@ async function overlapsArena(page: Page): Promise<string[]> {
 }
 
 test('desktop 1280x720: the Arcade touch buttons stay clickable but never overlap the walkable playfield (2v2 and 3v3)', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+  let live = page;
   for (const [size, buttons] of [['2', 10], ['3', 11]] as const) {
-    await page.goto('about:blank');
-    await page.goto(`${START}&ff=arcade#arcade`);
-    await page.getByLabel('Team').selectOption(size);
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    await expect(page.locator('#arcadeTag')).toBeVisible();
-    expect(await page.locator('#game button[id^="arcade"]').count()).toBe(buttons);
-    expect(await overlapsArena(page)).toEqual([]);
+    if (size === '3') live = await freshPage(live); // a hash-only goto would keep the 2v2 arena
+    await live.setViewportSize({ width: 1280, height: 720 });
+    await live.goto(`${START}&ff=arcade#arcade`);
+    await live.getByLabel('Team').selectOption(size);
+    await live.getByRole('button', { name: 'Fight!' }).click();
+    await waitForArena(live);
+    await expect(live.locator('#arcadeTag')).toBeVisible();
+    expect(await live.locator('#game button[id^="arcade"]').count()).toBe(buttons);
+    expect(await overlapsArena(live)).toEqual([]);
   }
 });
 

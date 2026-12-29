@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
+import { retryFirstLoad } from '../support/transient-nav';
 import { ARENA_READY, waitFor, waitForArena } from '../support/wait';
 import { isCollectedConsoleMessage } from './console-filter';
 
@@ -35,8 +36,10 @@ export interface Save {
   keyBindings?: Record<string, string[]>;
 }
 
+/** Records the page's errors. Called before the first load, it also gives that load its one retry (`retryFirstLoad`). */
 export function collectErrors(page: Page): string[] {
   const errors: string[] = [];
+  retryFirstLoad(page, { discard: () => { errors.length = 0; } });
   page.on('console', (m) => {
     if (isCollectedConsoleMessage(m.type(), m.text())) errors.push(m.text());
   });
@@ -55,6 +58,7 @@ export function fixture(name: string): Save {
 
 /** Seeds a save through the dev/test-only game master route (it migrates v0 to v1 on apply). */
 export async function seedViaGameMaster(page: Page, save: unknown): Promise<void> {
+  retryFirstLoad(page);
   await page.goto(`${START}#gameMaster`);
   await page.locator('#gameMasterTextArea').fill(JSON.stringify(save));
   await page.getByText('Apply JSON', { exact: true }).click();
@@ -79,6 +83,7 @@ export async function waitForReady(page: Page): Promise<void> {
 
 /** `page.goto` + `waitForReady`: use instead of a bare goto so the first click never races the boot. */
 export async function gotoReady(page: Page, url: string): Promise<void> {
+  retryFirstLoad(page);
   await page.goto(url);
   await waitForReady(page);
 }
