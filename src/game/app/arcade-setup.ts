@@ -224,6 +224,15 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
   let view: RenderView | undefined;
   /** 2v2 and 3v3: every hero as they stand now, whichever way the match ends. */
   const team = (): { heroes?: ArcadeHero[] } => (pick.partner && view ? { heroes: heroesOf(view, setup) } : {});
+  let kept: { readonly replay: ReplayFile | undefined } | undefined;
+  /** Stored once, as soon as the fight is decided: `onEnd` waits out the K.O. banner, and a page left or reloaded then never gets it. */
+  const keepReplay = (): ReplayFile | undefined => {
+    if (!kept) {
+      kept = { replay: recorder?.finish() };
+      if (kept.replay) void o.replays.add(kept.replay).catch(() => undefined);
+    }
+    return kept.replay;
+  };
   return {
     setup,
     ...(local ? { local2: true } : { enemy: arcadeEnemy(pick, setup) }),
@@ -242,9 +251,9 @@ export function arcadeLaunch(pick: ArcadePick, seed: number, o: ArcadeLaunchOpti
     ...(o.onRestart ? { onRestart: o.onRestart } : {}),
     // Give up: a loss for the player who gives up with no sim winner invented, so no replay is attached (a forfeit is never a recorded win).
     onConcede: (side) => { o.onResult({ outcome: side === 1 ? 'win' : 'lose', pick, ...team() }); },
+    onDecided: () => { keepReplay(); },
     onEnd: (end) => {
-      const replay = recorder?.finish();
-      if (replay) void o.replays.add(replay).catch(() => undefined);
+      const replay = keepReplay();
       const outcome: ArcadeOutcome = end.winner === 0 ? 'win' : end.winner === 1 ? 'lose' : 'draw';
       const lifePm = pick.partner ? undefined : leadLifePm(view);
       const knockout = view !== undefined && loserKnockedOut(view, end.winner);
