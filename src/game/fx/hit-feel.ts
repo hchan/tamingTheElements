@@ -87,6 +87,8 @@ export function ringFrame(ageMs: number, weight: number): RingFrame | null {
 export const SUPER_NUMBER_COLOR = '#d9b24c';
 export const SUPER_NUMBER_POOL = 3;
 export const SUPER_NUMBER_MS = 900;
+/** How far the gold number climbs over its life (world px). */
+export const SUPER_NUMBER_RISE_PX = 46;
 /** A gold number landing within this many ms and px of a live one merges into it (one number per spot, r19). */
 export const SUPER_NUMBER_MERGE_MS = 600;
 export const SUPER_NUMBER_MERGE_PX = 140;
@@ -122,7 +124,7 @@ export function superNumberFrame(ageMs: number, reduced: boolean): SuperNumberFr
   const alpha = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
   if (reduced) return { scale: 1, rise: 0, alpha };
   const pop = ageMs < 140 ? 1 + 0.45 * Math.sin((Math.PI * ageMs) / 140) : 1;
-  return { scale: pop, rise: 46 * (1 - (1 - t) ** 2), alpha };
+  return { scale: pop, rise: SUPER_NUMBER_RISE_PX * (1 - (1 - t) ** 2), alpha };
 }
 
 /** Peak alpha and length of the super screen flash (a pale pulse well under the 3-flashes-a-second rule: one per super). */
