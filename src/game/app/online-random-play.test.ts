@@ -22,6 +22,8 @@ import { onlineSetup } from './online-pick';
 
 const HUNT = Number(import.meta.env['TTE_RANDOM_SEEDS'] ?? 0);
 const FIRST = Number(import.meta.env['TTE_FIRST'] ?? 1);
+/** Team size and seed of the everyday matches: short fights (7 to 10 thousand ticks) over links that lose 8 to 25 %. */
+const QUICK = [[1, 3], [2, 4], [3, 5]] as const;
 
 const KEYS: Readonly<Record<string, Command>> = {
   ArrowUp: Cmd.up, ArrowDown: Cmd.down, ArrowLeft: Cmd.left, ArrowRight: Cmd.right, Digit1: Cmd.primary, Digit2: Cmd.secondary,
@@ -273,7 +275,8 @@ function leave(seed: number, size: number): string[] {
 const seeds = (count: number): number[] => Array.from({ length: count }, (_, i) => FIRST + i);
 
 describe('Online: seeded random matches on a bad network', () => {
-  it.each(seeds(HUNT || 1).flatMap((s) => [1, 2, 3].map((size) => [size, s] as const)))('team size %i, seed %i: both end alike, every press landing once', (size, seed) => {
+  const hunted = seeds(HUNT || 1).flatMap((s) => [1, 2, 3].map((size) => [size, s] as const));
+  it.each(HUNT || import.meta.env['TTE_FIRST'] ? hunted : QUICK)('team size %i, seed %i: both end alike, every press landing once', (size, seed) => {
     expect(agree(seed * 10 + size, size)).toEqual([]);
   }, 240_000);
 

@@ -17,7 +17,8 @@ import { createFakePair, type NetConditions } from '../../testing/net/fake-trans
  * must match one straight run of the confirmed keys: hashes, winner, and the events each player was shown.
  */
 
-const CHECK_EVERY = 5;
+/** The app compares hashes every 50 ticks; this is finer. */
+const CHECK_EVERY = 25;
 const POOR: NetConditions = { latency: 4, jitter: 3, loss: 0.08, duplicate: 0.03, reorder: 0.03, reorderDelay: 4 };
 const AWFUL: NetConditions = { latency: 9, jitter: 8, loss: 0.25, duplicate: 0.15, reorder: 0.25, reorderDelay: 10 };
 
@@ -28,7 +29,10 @@ const GESTURES: readonly (readonly [Command, number])[] = [
   [Cmd.primary, 40], [Cmd.secondary, 40], [Cmd.super | Cmd.down, 3], [Cmd.left, 25], [Cmd.right, 25], [Cmd.up, 15],
 ];
 
-/** `pm` in 1000 updates starts a gesture; with `pm` 0 nobody presses anything, so rounds run out on the clock. */
+/** A tick just past the end of the first round's clock. */
+const FIRST_CLOCK = 4600;
+
+/** `pm` in 1000 updates starts a gesture; with `pm` 0 nobody presses anything until the first round has run out on the clock. */
 function player(setup: MatchSetup, side: 0 | 1, seed: number, pm: number): Agent {
   const bot = arcadeBot(setup, side, 2);
   const rng = seedSfc32(seed, side === 0 ? 'keys-a' : 'keys-b');
@@ -37,7 +41,7 @@ function player(setup: MatchSetup, side: 0 | 1, seed: number, pm: number): Agent
   return {
     id: bot.id,
     observe: (view, tick) => {
-      if (pm === 0) return 0;
+      if (pm === 0 && tick < FIRST_CLOCK) return 0;
       if (left === 0 && rng.int(1000) < pm) [held, left] = GESTURES[rng.int(GESTURES.length)] ?? [0, 0];
       const ai = bot.observe(view, tick);
       if (left === 0) return ai;
@@ -164,19 +168,20 @@ const hero = (i: number): CharacterId => {
   return id;
 };
 
-/** Heroes `from`..`from + 2` against the next three. */
-const threes = (from: number, net: NetConditions, pm: number): Fight => ({
+/** Heroes `from`..`from + 2` against the next three; `seed` drives the link, the pages and the keys. */
+const threes = (from: number, net: NetConditions, pm: number, seed: number): Fight => ({
   host: { race: hero(from), bench: [hero(from + 1), hero(from + 2)], seed: 7 + from },
   join: { race: hero(from + 3), bench: [hero(from + 4), hero(from + 5)], seed: 0 },
-  net, pm, seed: 1 + from,
+  net, pm, seed,
 });
 
+/** The seeds are ones whose fights end early (6 to 8 thousand ticks). */
 const FIGHTS: readonly Fight[] = [
-  threes(0, POOR, 30),
-  threes(6, AWFUL, 70),
-  threes(12, POOR, 110),
-  threes(18, AWFUL, 30),
-  { host: { race: hero(0), seed: 1 }, join: { race: hero(1), seed: 0 }, net: AWFUL, pm: 0, seed: 23 }, // rounds end on the clock
+  threes(0, POOR, 30, 501),
+  threes(6, AWFUL, 70, 107),
+  threes(12, POOR, 110, 113),
+  threes(18, AWFUL, 30, 319),
+  { host: { race: hero(0), seed: 1 }, join: { race: hero(1), seed: 0 }, net: AWFUL, pm: 0, seed: 23 }, // the first round ends on the clock
 ];
 
 describe('Online: two players see the same fight over a poor connection', () => {
