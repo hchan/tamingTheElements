@@ -67,6 +67,23 @@ describe('AppFlow.screens', () => {
     expect(r.host.querySelector('h1')?.textContent).toBe('Fiara');
   });
 
+  it.each([
+    ['garrison', null],
+    ['character', 'hx'],
+  ] as const)('the %s screen says an unreadable save could not be loaded, never that it has no heroes', async (k, param) => {
+    const r = await rig();
+    await r.store.save({ ...r.save, garrison: [{ id: 'hx', experience: 0, characterName: 'Fiara' }] });
+    const load = vi.spyOn(r.store, 'load').mockResolvedValue({ ok: false, error: { kind: 'storage', message: 'database busy' } });
+    r.screens[k](param).mount(r.host);
+    await flush();
+    expect(r.host.textContent).toContain('Could not load your heroes. Try again.');
+    expect(r.host.textContent).not.toMatch(/No heroes yet|Unknown character/);
+    load.mockRestore();
+    [...r.host.querySelectorAll('button')].find((b) => b.textContent === 'Retry')?.click();
+    await flush();
+    expect(r.host.textContent).toContain('Fiara');
+  });
+
   it('mounts and unmounts the objectives, settings, key-binding and replay screens', async () => {
     const r = await rig();
     const expected = [
