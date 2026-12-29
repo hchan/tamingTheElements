@@ -42,7 +42,7 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
   L('crimson-fire', 'A wide gout of fire that covers a lot of ground.', 'Fire it down a lane the foe is about to step into.'),
   L('fire-dance', 'A burst of speed for a few seconds.', 'Press it, then dash around the foe to set up a shot.'),
   L('fire-blast', 'A big blast that hits hardest up close and fades with distance.', 'Wait for the foe to come close, then let it go.'),
-  L('translucent-flame', 'Become translucent for a moment so attacks pass through you.', 'Press it just as the foe fires.'),
+  L('translucent-flame', 'Become translucent for a moment so shots and most strikes pass through you.', 'Press it just as the foe fires.'),
   L('ember-bite', 'A rapid chain of light bites that hurt a little and recover fast.', 'Stay close and keep biting between the foe\'s attacks.'),
   L('cinder-spray', 'A close ring of embers bursts out all round you.', 'Fire it when the foe closes in from any side.'),
   L('wyrm-coil', 'A close grab that holds the foe and throws them; Guard does not stop it.', 'Use it on a foe who is guarding, then follow up; it takes a while to be ready again.'),
@@ -65,7 +65,7 @@ export const LESSON_LIST: readonly AbilityLesson[] = [
   // Air
   L('tornado', 'Sends a spinning tornado out ahead of you.', 'Fire it in front of the foe so they run into it.'),
   L('wind-cone', 'A quick gust of wind that flies straight ahead.', 'Fire it in a steady rhythm from range.'),
-  L('fade', 'Fade out for a few seconds so attacks go through you.', 'Press it when a hit is about to land.'),
+  L('fade', 'Fade out for a few seconds so shots and most strikes go through you.', 'Press it when a hit is about to land.'),
   L('hurricane', 'A hurricane that follows you and hurts anyone inside it.', 'Press it, then stay close to the foe.'),
   L('sonar-blast', 'A pulse of sound that flies out and hits the foe.', 'Aim along the line to the foe and fire.'),
   L('steal-health', 'A strike that heals you for the harm it does.', 'Land it when you are hurt, then keep landing it.'),
