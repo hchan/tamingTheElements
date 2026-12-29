@@ -245,6 +245,31 @@ describe('two players', () => {
   });
 });
 
+describe('one player with two pads: only the one driving the hero is missed', () => {
+  it('the pad left for another before its first press in the fight is spare', () => {
+    menus(MENU).press(0, DOWN);
+    const f = fight();
+    f.checkPads();
+    tapInFight(f, 1, A);
+    unplugged(0);
+    expect(f.toggles()).toBe(0);
+    unplugged(1);
+    expect(f.toggles()).toBe(1);
+  });
+
+  it('so is a pad that had the seat until Player 1\'s own took it back', () => {
+    menus(MENU).press(0, DOWN);
+    const f = fight();
+    f.checkPads();
+    tapInFight(f, 1, A);
+    tapInFight(f, 0, A);
+    unplugged(1);
+    expect(f.toggles()).toBe(0);
+    unplugged(0);
+    expect(f.toggles()).toBe(1);
+  });
+});
+
 describe('a seat taken by a press Player 1 did not make', () => {
   it('a second pad bumped before their first press: their own pad takes the seat back', () => {
     menus(MENU).press(0, DOWN);

@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { Result } from '../../game/platform/storage/save-store';
+import { notePadUsed, resetPadUsed } from '../../game/platform/input/pad-used';
 import { CAPTURE_NOTICE_ID, objectivesScreen, type ObjectivesDeps } from './objectives';
 import { fakeStore, type FakeStore } from './settings-kit';
 
@@ -355,5 +356,23 @@ describe('objectives screen in the DOM', () => {
       });
       expect(s.loads).toBe(2);
     });
+  });
+});
+
+describe('the Snag notice for a player on a pad', () => {
+  afterEach(() => { resetPadUsed(); });
+
+  const notice = async (): Promise<string | null | undefined> => {
+    const h = await mount({ store: store({ ok: true, value: save(2, 1) }), navigate: () => undefined });
+    return h.querySelector(`#${CAPTURE_NOTICE_ID}`)?.textContent;
+  };
+
+  it('names the pad button that sends Snag beside the key', async () => {
+    notePadUsed();
+    expect(await notice()).toContain('Press C (gamepad: Y) when the enemy is at');
+  });
+
+  it('names only the key when no pad has been used', async () => {
+    expect(await notice()).toContain('Press C when the enemy is at');
   });
 });

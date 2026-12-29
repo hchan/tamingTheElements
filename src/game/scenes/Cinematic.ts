@@ -9,7 +9,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, crisp, fitScene, phoneBoost } from '../b
 import { counted, teardown } from '../platform/test-hook';
 import { getPrefs } from '../platform/a11y/prefs';
 import { claimPad } from '../platform/input/pad-owner';
-import { padUsed } from '../platform/input/pad-used';
+import { onPadUsed, padUsed } from '../platform/input/pad-used';
 import { planTween } from '../fx/motion';
 import { playSceneWipe } from './scene-wipe';
 
@@ -43,6 +43,8 @@ export class Cinematic extends Phaser.Scene {
   private backgrounds: Phaser.GameObjects.Image[] = [];
   private header: Phaser.GameObjects.Text | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
+  /** The caption as the script words it. */
+  private page = '';
   private finished = false;
   private readPad?: () => 'advance' | 'skip' | 'none';
   private releasePad?: () => void;
@@ -54,6 +56,7 @@ export class Cinematic extends Phaser.Scene {
   init(data?: CinematicLaunch): void {
     this.launch = data ?? { script: INTRO_SCRIPT };
     this.finished = false;
+    this.page = '';
   }
 
   /** Test builds skip some boot art (`deferUnusedArt`); the cinematic fetches the pieces it draws, so it still shows real art. */
@@ -74,10 +77,11 @@ export class Cinematic extends Phaser.Scene {
     this.caption = this.add.text(width / 2, height - 16, '', crisp(this, TEXT_STYLE)).setOrigin(0.5, 1).setDepth(10);
     write(this.header, '');
     write(this.caption, '');
+    const skipLabel = (): string => (padUsed() ? 'Skip (B)' : 'Skip (Enter)');
     const skip = this.add
       // Left of the DOM fullscreen button (44 css px, top right of the canvas), never under it; padded to a usable touch target.
       // The page says any key continues, but Enter ends the whole story (keys.ts), so the button says so.
-      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip (Enter)', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: TEXT_BACKING.backgroundColor, padding: { x: 12, y: 8 } }))
+      .text(width - 24 - fullscreenClearance(this), 24, skipLabel(), crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: TEXT_BACKING.backgroundColor, padding: { x: 12, y: 8 } }))
       .setOrigin(1, 0)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
@@ -88,6 +92,8 @@ export class Cinematic extends Phaser.Scene {
     const onClick = (p: Phaser.Input.Pointer, over: readonly unknown[]): void => { if (p.button === 0 && over.length === 0) this.runner?.key(); };
     this.input.on(Phaser.Input.Events.POINTER_DOWN, onClick);
     this.cleanups.push(() => { this.input.off(Phaser.Input.Events.POINTER_DOWN, onClick); });
+    // The first pad press may come during the story: the words already up then name the pad too.
+    this.cleanups.push(onPadUsed(() => { skip.setText(skipLabel()); this.writeCaption(); }));
 
     const win = counted(window);
     const onKey = (e: KeyboardEvent): void => {
@@ -126,7 +132,8 @@ export class Cinematic extends Phaser.Scene {
         this.sprites.clear();
         this.backgrounds = [];
         write(this.header, '');
-        write(this.caption, '');
+        this.page = '';
+        this.writeCaption();
       },
       background: (key) => {
         const width = LOGICAL_WIDTH;
@@ -136,7 +143,7 @@ export class Cinematic extends Phaser.Scene {
       },
       header: (text) => { write(this.header, text); },
       headerDone: () => { write(this.header, ''); },
-      caption: (text) => { write(this.caption, padUsed() ? padCaption(text) : text); },
+      caption: (text) => { this.page = text; this.writeCaption(); },
       sprite: (id, key, r, alpha) => {
         if (!this.textures.exists(key)) return;
         const img = this.add.image(r.x + r.w / 2, r.y + r.h / 2, key).setDisplaySize(r.w, r.h).setAlpha(alpha);
@@ -151,6 +158,10 @@ export class Cinematic extends Phaser.Scene {
         if (!this.launch?.onEnd) this.scene.stop();
       },
     };
+  }
+
+  private writeCaption(): void {
+    write(this.caption, padUsed() ? padCaption(this.page) : this.page);
   }
 
   /** Reduced motion (Settings or the OS) swaps spins and moves for an instant change plus a short cross-fade. */
