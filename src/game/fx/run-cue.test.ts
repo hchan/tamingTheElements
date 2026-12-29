@@ -39,12 +39,12 @@ describe('Run cue shapes', () => {
     expect(new Set(all.map((m) => m.color))).toEqual(new Set([0xffffff]));
   });
 
-  it('reads a break as a run that starts on a stunned hero whose stun did not just run out', () => {
-    const started = ev(SimEventKind.runStarted, 0);
-    expect(breakIds([started], new Set([0]))).toEqual([0]);
-    expect(breakIds([started], new Set())).toEqual([]);
-    expect(breakIds([ev(SimEventKind.recovered, 0, { id: 0 }), started], new Set([0]))).toEqual([]);
-    expect(breakIds([ev(SimEventKind.recovered, 1, { id: 1 }), started], new Set([0]))).toEqual([0]);
+  it('reads a break from the mark on the run start, whatever else the batch holds', () => {
+    const started = ev(SimEventKind.runStarted, 0, { broke: 1 });
+    expect(breakIds([started])).toEqual([0]);
+    expect(breakIds([ev(SimEventKind.runStarted, 0, { broke: 0 })])).toEqual([]);
+    // A rollback hands the break and the stun's end on the next tick over together.
+    expect(breakIds([started, { ...ev(SimEventKind.recovered, 0, { id: 0 }), tick: 2 }])).toEqual([0]);
   });
 });
 
@@ -76,7 +76,7 @@ function cue(flags: Partial<SimFlags>) {
     run.draw(layer, layer, view.tick, reducedMotion, false);
     return { broke, events, drawn: fills };
   };
-  return { world, tick };
+  return { world, tick, run };
 }
 
 /** Both fighters hammer each other while P1 taps Run: stuns, runs, natural recoveries and (flag on) breaks. */
@@ -114,6 +114,16 @@ describe('Run cues over a stepped match', () => {
     const r = brawl({ experimentalRunStunBreak: false, experimentalRunBoost: false });
     expect(r.runs).toBeGreaterThan(0);
     expect(r).toMatchObject({ broke: 0, drawn: 0 });
+  });
+
+  it('keeps the trail when a rollback takes back an end it had predicted, and needs no start event', () => {
+    const { world, run } = cue({ experimentalRunBoost: true });
+    let fills = 0;
+    const layer = { lineStyle: () => undefined, strokeTriangle: () => undefined, fillStyle: () => undefined, fillTriangle: () => { fills++; } } as unknown as Phaser.GameObjects.Graphics;
+    step(world, [Cmd.run, 0]);
+    run.consume([ev(SimEventKind.runEnded, 0, { reason: 1 })]);
+    run.draw(layer, layer, 0, true, false);
+    expect(fills).toBeGreaterThan(0);
   });
 
   it.each([false, true])('draws the boosted run (reduced motion %s) only while it runs', (reducedMotion) => {

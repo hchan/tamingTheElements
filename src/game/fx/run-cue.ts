@@ -35,18 +35,9 @@ const IRON = 0x8d8577;
 const SOOT = 0x4f493f;
 const WHITE = 0xffffff;
 
-/**
- * Who broke free this tick: a `runStarted` of a hero stunned after the last tick, with no `recovered` for it in the same
- * batch (a stun that runs out on the tick of the press reports `recovered` first; a broken one only on the next tick).
- */
-export function breakIds(events: readonly SimEvent[], wasStunned: ReadonlySet<number>): number[] {
-  const out: number[] = [];
-  for (const e of events) {
-    if (e.kind !== SimEventKind.runStarted || !wasStunned.has(e.sourceId)) continue;
-    if (events.some((r) => r.kind === SimEventKind.recovered && r['id'] === e.sourceId)) continue;
-    out.push(e.sourceId);
-  }
-  return out;
+/** Who broke free: the sim marks the `runStarted` that ended a stun, so a batch a rollback stretches over several ticks reads the same. */
+export function breakIds(events: readonly SimEvent[]): number[] {
+  return events.filter((e) => e.kind === SimEventKind.runStarted && e['broke'] === 1).map((e) => e.sourceId);
 }
 
 /** A wedge from the two ends of its base (`width` across the unit direction `ux, uy`) to a tip `len` further along it. */

@@ -24,6 +24,7 @@ const EXEMPT_EVENTS: Readonly<Partial<Record<keyof typeof SimEventKind, string>>
   meterLevel: 'the HUD meter reads arcade().meter',
   patchHeal: 'fx/heal-fx.ts pulses on any life rise',
   elementalEnded: 'the effect is drawn from state and goes with it',
+  runEnded: 'the run trail reads arcade().running and goes with it',
   otEnded: 'the status chip leaves with the status',
 };
 

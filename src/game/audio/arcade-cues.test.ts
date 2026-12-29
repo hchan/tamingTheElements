@@ -104,6 +104,7 @@ describe('Assist call cue', () => {
 describe('Run cue', () => {
   it('a run starting plays the dash whoosh, and its end stays silent', () => {
     expect(cues(ev(SimEventKind.runStarted, { away: 0, until: 200 }))).toEqual([['dash', 1, 1]]);
+    expect(cues(ev(SimEventKind.runStarted, { away: 0, until: 200, broke: 1, heard: 1 }))).toEqual([]);
     expect(cues(ev(SimEventKind.runEnded))).toEqual([]);
   });
 });
