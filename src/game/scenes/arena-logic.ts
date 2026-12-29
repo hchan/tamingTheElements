@@ -193,6 +193,19 @@ export function firstBackdropElement(stage: number, heroElement: string | undefi
   return STAGE_ELEMENTS[stage - 1] ?? heroElement;
 }
 
+/**
+ * The element of the arena the fight is in, for its stage music and particles: the sim's stage (the Void's arena in a void
+ * fight), else the player's element where there is no stage. `null` while the sim has yet to draw one (before tick 1).
+ */
+export function arenaElement(view: Pick<RenderView, 'tick' | 'arcade' | 'heroElement' | 'forEachCharacter'>): string | undefined | null {
+  const arcade = view.arcade();
+  if (!arcade) return view.heroElement();
+  if (arcade.stage === 0 && view.tick === 0) return null;
+  let voidFight = false;
+  view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
+  return firstBackdropElement(arcade.stage, view.heroElement(), voidFight);
+}
+
 /** The Arcade floor image the Arena adds under the terrain view: duck-typed so the pure logic needs no Phaser. */
 export interface ArcadeBgImage {
   visible: boolean;
