@@ -96,7 +96,8 @@ describe('help guide data', () => {
     expect(KEY_WORDS['=']).toBe('equals');
     expect(KEY_WORDS['`']).toBe('backquote');
     expect(KEY_WORDS['.']).toBe('full stop');
-    expect(Object.keys(KEY_WORDS)).toHaveLength(10);
+    expect(KEY_WORDS['\\']).toBe('backslash');
+    expect(Object.keys(KEY_WORDS)).toHaveLength(11);
   });
 
   it('World Tour line mentions the Challenges button and its three modes (help-modes-tour-challenges)', () => {
