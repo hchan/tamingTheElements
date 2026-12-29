@@ -67,7 +67,9 @@ describe('launchOnlineArena', () => {
     const o = opts();
     await launchOnlineArena(o);
     const n = net();
-    expect(n).toMatchObject({ side: 0, match: 7, input, onStatus: o.onStatus });
+    expect(n).toMatchObject({ side: 0, match: 7, input });
+    n.onStatus?.('running', {} as never);
+    expect(o.onStatus).toHaveBeenCalledWith('running', {});
     for (const k of ['inputDelay', 'batchEvery', 'tickLimit', 'agent']) expect(k in n).toBe(false);
     expect(h.created[0]?.launch.onEnd).toBe(o.onEnd);
   });
