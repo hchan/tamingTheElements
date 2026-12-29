@@ -14,4 +14,10 @@ describe('training page fits a 720 px window', () => {
     expect(rule('#menu .trainingPage > .menuLink')).toMatch(/grid-row:\s*4;/);
     expect(rule('#menu .trainingPage > .heading,\n  #menu .trainingPage > .trainingHint')).toMatch(/grid-column:\s*1 \/ 4;/);
   });
+
+  // training-and-online-fit-leftovers-1229: a full 6-line history made the page about 42 px taller than a 720 px window.
+  it('leaves room under the arena for a full input history', () => {
+    expect(css).toMatch(/max-height:\s*calc\(100vh - 320px\);/);
+    expect(css).toMatch(/> #inputDisplay \{[^}]*grid-row:\s*6;[^}]*line-height:\s*1\.15;/);
+  });
 });
