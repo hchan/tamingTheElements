@@ -5,7 +5,8 @@ const RETURNS_TO: Readonly<Partial<Record<string, readonly string[]>>> = {
   about: ['help'],
   storyMode: ['help'],
   keyBindings: ['help', 'settings'],
-  replay: ['settings'],
+  // The viewer is opened from Settings, or with "Watch replay" on the results screen.
+  replay: ['settings', 'victory'],
   // A hero drill is opened from a hero picker (World Tour, Versus); the lessons from Help or the main menu's new-player line.
   tutorial: ['tour', 'arcade', 'help', 'main'],
 };
