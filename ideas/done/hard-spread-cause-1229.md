@@ -25,7 +25,7 @@ The cause is named with measurements and seed counts, and each proposed fix is m
 ## Outcome (2026-12-29)
 
 Cause found, both candidate fixes measured and rejected, spread accepted for this year. No constant was flipped. Follow-up for the heroes that are
-weaker on Hard than on Normal: [hard-weaker-than-normal-1229](../in-progress/hard-weaker-than-normal-1229.md).
+weaker on Hard than on Normal: [hard-weaker-than-normal-1229](hard-weaker-than-normal-1229.md).
 
 ## Findings (2026-12-29)
 

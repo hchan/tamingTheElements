@@ -557,5 +557,7 @@
  * 193: Arcade only (Classic hashes unchanged). A run goes round the rocks of an earth stage (run-stops-at-earth-rocks-1229): Run Away and Run Towards of a hero that rocks hold take the shortest way round to where they were heading
  *    (the edge away from the foe, or contact), planned anew each tick from the positions (`systems/arcade/run-route.ts`), and stand only where no way fits. A dash in a run goes the same way. Runs with no rock near their way, earth heroes and the other stages play as in 192. No state layout change.
  *    Re-record reason: earth-stage fights with a run near a rock change on purpose; every golden also changes its version header.
+ *    Also 193 (hard-weaker-than-normal-1229): the Hard footsies jitter hold is for melee heroes only. Held to its old step for up to 7 ticks, a Hard ranged hero could neither line up nor leave a shot's line and fired behind itself; lavax won 30 % and zephra 41 % against
+ *    their own Normal selves, now 53 and 52 % (32 seeds, sides swapped). Easy and Normal play bit-identically.
  */
 export const SIM_VERSION = 193;
