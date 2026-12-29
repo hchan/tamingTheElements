@@ -70,7 +70,7 @@ export class TickPipeline {
       // The match end cue is picked by winner 0, so the audio hears the events from the local side (two players: either wins).
       const localTwo = h.localTwo?.() ?? false;
       part('the sounds', () => { h.audio()?.audio.consume(cueEventsFor(events, side, localTwo)); });
-      part('the cast sounds', () => { playCasts(this.casts, h.audio(), h.view()); });
+      part('the cast sounds', () => { playCasts(this.casts, h.audio(), h.view(), events); });
       part('the spoken lines', () => { announceEvents(h.announcer(), h.world(), events, side, localTwo); });
     }
     part('the round banners', () => { h.rounds()?.(events); });
