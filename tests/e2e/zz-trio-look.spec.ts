@@ -12,9 +12,9 @@ test.beforeEach(() => {
   mkdirSync(DIR, { recursive: true });
 });
 
-async function pick(page: Page, url: string, team: string): Promise<void> {
+async function pick(page: Page, team: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(url);
+  await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption(team);
   await page.getByLabel('Your race').selectOption('sindarosa');
   if (team === '3') {
@@ -24,59 +24,74 @@ async function pick(page: Page, url: string, team: string): Promise<void> {
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-}
-
-test('1v1 round 2 HUD', async ({ page }) => {
-  const errors = collectErrors(page);
-  await pick(page, `${START}&ff=arcade#arcade`, '1');
   await step(page, INTRO + 20);
-  const [foe] = await characters(page, 1);
-  await page.evaluate(`window.__TTE__.arena.setHp(${String(foe?.id)}, 0)`);
-  await step(page, 1);
-  await step(page, KO_TO_ROUND_END + INTRO + 10);
-  await page.screenshot({ path: `${DIR}/e-1v1-round2.png` });
-  expect(errors).toEqual([]);
-});
-
-/** Runs `before` in the page, then copies 12 consecutive rendered frames of the live game into one sheet. */
-async function film(page: Page, name: string, before: string): Promise<void> {
-  const url = await page.evaluate<string>(`(async () => {
-    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-    const sheet = document.createElement('canvas'); sheet.width = 1920; sheet.height = 1080;
-    const g = sheet.getContext('2d');
-    const arena = window.__TTE__.arena;
-    const of = (team) => arena.characters().find((c) => c.team === team);
-    await (async () => { ${before} })();
-    const t0 = performance.now();
-    for (let i = 0; i < 12; i++) {
-      await frame();
-      const src = document.querySelector('#game canvas');
-      const x = (i % 3) * 640, y = Math.floor(i / 3) * 270;
-      g.drawImage(src, 0, src.height / 4, src.width, (src.height * 3) / 4, x, y, 640, 270);
-      const label = 'f' + i + ' ' + Math.round(performance.now() - t0) + 'ms ' + arena.characters().map((c) => c.team + ':' + c.id + '@' + Math.round(c.x)).join(' ');
-      g.fillStyle = '#fff'; g.fillRect(x, y + 252, 300, 18); g.fillStyle = '#000'; g.font = '14px monospace'; g.fillText(label, x + 4, y + 266);
-      g.strokeStyle = '#fff'; g.strokeRect(x, y, 640, 270);
-    }
-    return sheet.toDataURL('image/png');
-  })()`);
-  writeFileSync(`${DIR}/${name}.png`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 }
 
-const nap = (ms: number): string => `await new Promise((r) => setTimeout(r, ${String(ms)}));`;
+async function knockOut(page: Page, team: number): Promise<void> {
+  const [c] = await characters(page, team);
+  await page.evaluate(`window.__TTE__.arena.setHp(${String(c?.id)}, 0)`);
+  await step(page, 1);
+}
 
-test('live entrances 3v3', async ({ page }) => {
+for (const team of ['1', '3']) {
+  test(`round 2 HUD ${team}`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await pick(page, team);
+    for (let i = 0; i < Number(team); i++) {
+      if (i > 0) await step(page, 60);
+      await knockOut(page, 1);
+    }
+    await step(page, KO_TO_ROUND_END + INTRO + 10);
+    await page.screenshot({ path: `${DIR}/g-${team}-round2.png` });
+    expect(errors).toEqual([]);
+  });
+}
+
+/** Twelve screenshots three ticks apart, each saved at once, then joined into one sheet. */
+async function frames(page: Page, name: string): Promise<void> {
+  const shots: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const png = await page.screenshot({ clip: { x: 0, y: 90, width: 1280, height: 530 }, type: 'jpeg', quality: 80 });
+    writeFileSync(`${DIR}/${name}-${String(i)}.jpg`, png);
+    shots.push(png.toString('base64'));
+    await step(page, 3);
+  }
+  const url = await page.evaluate<string, string[]>(async (all) => {
+    const sheet = document.createElement('canvas');
+    sheet.width = 1920;
+    sheet.height = 1060;
+    const g = sheet.getContext('2d');
+    if (!g) return '';
+    for (const [i, data] of all.entries()) {
+      const img = new Image();
+      img.src = `data:image/jpeg;base64,${data}`;
+      await img.decode();
+      const x = (i % 3) * 640;
+      const y = Math.floor(i / 3) * 265;
+      g.drawImage(img, x, y, 640, 265);
+      g.strokeStyle = '#fff';
+      g.strokeRect(x, y, 640, 265);
+      g.fillStyle = '#fff';
+      g.font = '16px monospace';
+      g.fillText(`f${String(i)}`, x + 6, y + 18);
+    }
+    return sheet.toDataURL('image/jpeg', 0.85);
+  }, shots);
+  writeFileSync(`${DIR}/${name}.jpg`, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+}
+
+test('knockout entrances in motion', async ({ page }) => {
   const errors = collectErrors(page);
-  await pick(page, '/?seed=7&ff=arcade#arcade', '3');
-  await film(page, 'f-live-tag', `${nap(4000)} arena.tag && window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit9', key: '9', keyCode: 57, bubbles: true }));`);
-  await film(
-    page,
-    'f-live-wall-left',
-    `${nap(1500)} const me = of(0), foe = of(1); arena.place(foe.id, 4, foe.y, 1); arena.place(me.id, 110, me.y, 3); ${nap(900)} arena.setHp(of(1).id, 0);`,
+  await pick(page, '3');
+  await knockOut(page, 1);
+  await frames(page, 'h-ko-foe');
+  const me = (await characters(page, 0))[0];
+  const foe = (await characters(page, 1))[0];
+  await page.evaluate(
+    `window.__TTE__.arena.place(${String(me?.id)}, 1840, ${String(me?.y)}, 3); window.__TTE__.arena.place(${String(foe?.id)}, 1720, ${String(foe?.y)}, 1)`,
   );
-  await film(
-    page,
-    'f-live-wall-right',
-    `${nap(1500)} const me = of(0), foe = of(1); arena.place(me.id, 1840, me.y, 3); arena.place(foe.id, 1720, foe.y, 1); ${nap(900)} arena.setHp(of(0).id, 0);`,
-  );
+  await step(page, 40);
+  await knockOut(page, 0);
+  await frames(page, 'i-ko-wall');
   expect(errors).toEqual([]);
 });
