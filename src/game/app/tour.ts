@@ -17,7 +17,7 @@ import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
 import { bonusStageDue } from './bonus-stage-model';
-import { focusCardAction, tourBonus } from './tour-bonus';
+import { focusCardAction, settleStageFight, tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
@@ -115,13 +115,14 @@ class TourController {
     this.keep(win ? winFight(r) : advance(r, false));
     if (win && !this.saves.stale() && bonusStageDue(r.stage + 1)) this.showBonus(r.stage + 1);
     else this.showRun();
+    settleStageFight(this.view); // Space and Enter attack
   }
 
   private showBonus(wins: number): void {
     const stage = tourBonus(wins, this.deps.storage, {
       show: this.show,
       ended: () => { if (this.run?.bonusOwed) this.keep(bonusPlayed(this.run)); },
-      next: () => { this.showRun(); },
+      next: () => { this.showRun(); settleStageFight(this.view); },
     }, this.run?.seed);
     this.show(stage.view);
     // Focus starts on a target, as on the stage card's Fight: Enter smashes at once.
