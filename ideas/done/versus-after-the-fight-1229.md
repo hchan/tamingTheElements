@@ -34,6 +34,9 @@ replay first.". Test: `src/game/app/replay-viewer.dom.test.ts`.
 Fixed: the Versus results with "Download replay" scrolled at 1280x720, because the empty download status line kept a row
 under the buttons. Test: `tests/e2e/match-end.spec.ts` (long gate: it needs a recorded match).
 
+Checked in a live two-player fight at 1280x720 and 1920x1080: Escape opens the pause screen, and Player 2 can give up with
+the mouse and with the keyboard (Tab, Enter, Enter). The results, Rematch, Change fighters and Main Menu all work.
+
 Seen, not changed:
 
 - The Recent list names no heroes, so two replays of equal length read the same.
