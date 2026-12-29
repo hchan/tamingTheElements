@@ -33,26 +33,27 @@ async function toEnd(page: Page, name: string): Promise<void> {
   await look(page, `${name}-results`);
 }
 
-async function giveUp(page: Page, button: string): Promise<void> {
+async function giveUp(page: Page, id: string): Promise<void> {
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: button }).click();
-  await look(page, `pause-${button.replace(/\W+/g, '')}`);
-  await page.locator('button', { hasText: /really give up|again/i }).click();
+  await page.locator(`#${id}`).click();
+  await look(page, `pause-${id}`);
+  await page.locator(`#${id}`).click();
 }
 
 for (const size of SIZES) {
   test(`walk results ${String(size.width)}`, async ({ page }) => {
     test.setTimeout(420_000);
+    page.setDefaultTimeout(12_000);
     const errors = collectErrors(page);
     await page.setViewportSize(size);
     await page.goto('/?manual=1');
-    await page.getByRole('link', { name: 'Versus' }).click();
+    await page.getByRole('button', { name: /^Versus/ }).click();
     await page.locator('#arcadePick').waitFor();
     await look(page, 'a1-picker');
     await page.getByLabel('Your race').selectOption('sindarosa');
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('radio', { name: '3v3 tag team' }).click();
-    await page.getByRole('radio', { name: 'Hard' }).click();
+    await page.getByRole('radio', { name: 'Hard', exact: true }).click();
     await page.getByRole('radio', { name: 'Foe up' }).click();
     await page.getByLabel('Arena').selectOption('water');
     await look(page, 'a2-picker-set');
@@ -64,6 +65,17 @@ for (const size of SIZES) {
     await page.locator('#arcadePick').waitFor();
     await settled(page);
     await look(page, 'a5-change');
+    expect(errors).toEqual([]);
+  });
+
+  test(`walk two players ${String(size.width)}`, async ({ page }) => {
+    test.setTimeout(420_000);
+    page.setDefaultTimeout(12_000);
+    const errors = collectErrors(page);
+    await page.setViewportSize(size);
+    await page.goto('/?manual=1');
+    await page.getByRole('button', { name: /^Versus/ }).click();
+    await page.getByLabel('Your race').selectOption('sindarosa');
     await page.getByRole('radio', { name: 'Two players, same screen' }).click();
     await page.getByRole('radio', { name: '1v1' }).click();
     await page.locator('#arcadeEnemy').selectOption('fiara');
@@ -72,7 +84,7 @@ for (const size of SIZES) {
     await waitForArena(page);
     await step(page, 100);
     await look(page, 'a7-two-fight');
-    await giveUp(page, 'Player 1 gives up');
+    await giveUp(page, 'pauseGiveUp');
     await step(page, 200);
     await expect(page.locator('#arcadeResults')).toBeVisible();
     await settled(page);
@@ -83,14 +95,14 @@ for (const size of SIZES) {
     await page.locator('#arcadeChange').click();
     await page.locator('#arcadePick').waitFor();
     await look(page, 'b1-two-change');
-    await page.getByRole('radio', { name: 'Computer' }).click();
+    await page.getByRole('radio', { name: 'Computer', exact: true }).click();
     await look(page, 'b2-back-to-computer');
     await page.getByRole('button', { name: 'Fight!' }).click();
     await toEnd(page, 'b3-again');
     await page.locator('#arcadeResults a.menuButton').click();
     await settled(page);
     await look(page, 'b4-main');
-    await page.getByRole('link', { name: 'Versus' }).click();
+    await page.getByRole('button', { name: /^Versus/ }).click();
     await page.locator('#arcadePick').waitFor();
     await look(page, 'b5-versus-again');
     expect(errors).toEqual([]);
@@ -98,16 +110,17 @@ for (const size of SIZES) {
 
   test(`walk replays ${String(size.width)}`, async ({ page }, testInfo) => {
     test.setTimeout(420_000);
+    page.setDefaultTimeout(12_000);
     const errors = collectErrors(page);
     await page.setViewportSize(size);
     await page.goto('/?manual=1');
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /^Settings/ }).click();
     await page.locator('#settingsAdvanced > summary').click();
     await page.locator('#recordPlaytests').check();
     await page.locator('#recordPlaytests').scrollIntoViewIfNeeded();
     await look(page, 'c1-settings');
     await page.goto('/?manual=1#main');
-    await page.getByRole('link', { name: 'Versus' }).click();
+    await page.getByRole('button', { name: /^Versus/ }).click();
     await page.getByLabel('Your race').selectOption('rokcore');
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('radio', { name: '2v2 tag team' }).click();
@@ -129,7 +142,7 @@ for (const size of SIZES) {
     console.log(`HEAD2 ${head(second)}`);
     await page.locator('#arcadeResults a.menuButton').click();
     await settled(page);
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /^Settings/ }).click();
     await page.locator('#settingsAdvanced > summary').click().catch(() => undefined);
     if (!(await page.getByRole('link', { name: 'Replay viewer' }).isVisible())) await page.locator('#settingsAdvanced > summary').click();
     await page.getByRole('link', { name: 'Replay viewer' }).click();
