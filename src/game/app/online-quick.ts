@@ -384,6 +384,13 @@ class QuickScreen implements Screen, QuickHost {
       this.find();
     }
   };
+  /** The service refused the search after Play again: it still holds the old match (no result from them). Leave it: new socket. */
+  readonly searchAnew = (): void => {
+    const note = this.queueNote;
+    this.find();
+    this.queueNote = note;
+    if (this.state === 'connecting') this.set('connecting', note + CONNECTING_TEXT);
+  };
   /** Same opponent first when the relay offers it (caps bit 2); else, and when that gives up, the normal queue. */
   private readonly again = (): void => { if (!this.rematch.again()) this.requeue(); };
   private readonly leave = (): void => { this.teardown(); navigateHash('main'); };
