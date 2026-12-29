@@ -127,6 +127,19 @@ export function crisp(scene: Phaser.Scene, style: Phaser.Types.GameObjects.Text.
   return { ...style, resolution: resolutionOf(scene) };
 }
 
+const followed = new WeakMap<Phaser.GameObjects.Text, number>();
+
+/**
+ * Keeps `text` at `px` logical px. A boosted size depends on the window, so call this each frame with the size for the
+ * window as it is now: a resize or full screen then re-sizes the text. True when the size changed.
+ */
+export function followFontPx(text: Phaser.GameObjects.Text, px: number): boolean {
+  if (followed.get(text) === px) return false;
+  followed.set(text, px);
+  text.setFontSize(px);
+  return true;
+}
+
 /**
  * Text multiplier for small screens (`base` CSS px of box width, 900 by default; 1100 for the slim HUD): 1 from about 900 CSS px of canvas width up, growing (to `max`) as the canvas shrinks,
  * so HUD labels stay near 12 CSS px on a phone where the 1280 logical width is drawn about 0.3x.
