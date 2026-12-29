@@ -30,7 +30,7 @@ function resultSummary(r: ArcadeResult): string {
   return (r.pick.local
     ? r.heroes
       ? `P1: ${team(r.heroes, 0)}. P2: ${team(r.heroes, 1)}. `
-      : `Player 1 (${raceLabel(r.pick.player)}) against Player 2 (${raceLabel(r.pick.enemy)}). `
+      : `Player 1: ${raceLabel(r.pick.player)}. Player 2: ${raceLabel(r.pick.enemy)}. ` // the label brackets its element already
     : r.heroes
     ? `Your team: ${team(r.heroes, 0)}. AI (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
     : `${raceLabel(r.pick.player)} against the AI's ${raceLabel(r.pick.enemy)}, AI ${LEVEL_LABELS[r.pick.level]}.`).trim();
