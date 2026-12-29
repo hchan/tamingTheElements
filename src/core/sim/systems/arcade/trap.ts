@@ -38,7 +38,8 @@ import { applyArcadeHit, TRAP_BOMB_DEF, TRAP_CHIME_DEF, TRAP_MAW_DEF, TRAP_SPIKE
 import { applyOt, douseBurn } from './over-time';
 import { setKnockback } from './knockback';
 import { freeRoot } from './snag';
-import { isFree, isInvulnerable } from './stun';
+import { walkSpeed } from '../debuffs';
+import { isFree, isGuarding, isInvulnerable } from './stun';
 import { blastCover, kindOf, patchOver, stageOf } from './terrain';
 
 /**
@@ -230,7 +231,7 @@ function stepLeech(world: SimWorld, sink: EventSink, slot: number, foe: number):
       return;
     }
   } else {
-    const step = Math.max(1, Math.trunc(((s.speed[a[b + TrapF.owner] ?? 0] ?? 0) * LEECH_SPEED_PM) / 1000));
+    const step = Math.max(1, Math.trunc((walkSpeed(s, a[b + TrapF.owner] ?? 0) * LEECH_SPEED_PM) / 1000));
     const ar = world.arena;
     const x = a[b + TrapF.x] ?? 0;
     const y = a[b + TrapF.y] ?? 0;
@@ -240,7 +241,7 @@ function stepLeech(world: SimWorld, sink: EventSink, slot: number, foe: number):
     a[b + TrapF.y] = Math.min(Math.max(y + Math.min(Math.max(dy, -step), step), ar.y), ar.y + ar.h - TRAP_BOX_PX);
     const cx = (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2;
     const cy = (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2;
-    if (isInvulnerable(s, foe) || g < (a[foe * ARCADE_E + ArcadeE.blockUntil] ?? 0) || !inSquare(s, foe, cx, cy, TRAP_BOX_PX)) return;
+    if (isInvulnerable(s, foe) || isGuarding(s, foe) || !inSquare(s, foe, cx, cy, TRAP_BOX_PX)) return;
     a[b + TrapF.armAt] = -1;
     a[b + TrapF.endAt] = g + Math.min(LEECH_LATCH_TICKS, LEECH_MAX_HP * LEECH_DRIP_TICKS);
   }
@@ -382,7 +383,7 @@ function stepLavaPool(world: SimWorld, sink: EventSink, slot: number, foe: numbe
   const b = slotBase(slot);
   const g = now(s);
   const endAt = a[b + TrapF.endAt] ?? 0;
-  if (fight && foe >= 0 && g <= endAt && (endAt - g) % LAVA_POOL_DRIP_TICKS === 0 && !isInvulnerable(s, foe) && g >= (a[foe * ARCADE_E + ArcadeE.blockUntil] ?? 0)
+  if (fight && foe >= 0 && g <= endAt && (endAt - g) % LAVA_POOL_DRIP_TICKS === 0 && !isInvulnerable(s, foe) && !isGuarding(s, foe)
     && inSquare(s, foe, (a[b + TrapF.x] ?? 0) + TRAP_BOX_PX / 2, (a[b + TrapF.y] ?? 0) + TRAP_BOX_PX / 2, TRAP_BOX_PX + 2 * TRAP_TRIGGER_PX)) {
     s.hp[foe] = Math.max(1, (s.hp[foe] ?? 0) - LAVA_POOL_DRIP_HP);
   }

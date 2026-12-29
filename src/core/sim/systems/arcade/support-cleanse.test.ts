@@ -154,7 +154,8 @@ describe('support slice D: partner cleanse', () => {
     it('an Ice Blast slow ends on the benched partner and gives its speed back', () => {
       const w = arcade(['sindarosa', 'cyclonius']);
       const s = w.state;
-      s.speed[1] = 0.1; // below 0.2 a cleansed Ice Blast snaps to the base speed
+      // SIM_VERSION 191: the speed an Ice Blast leaves is the exact sum, and a Cleanse adds the 2 back (no snap to the base).
+      s.speed[1] = (s.baseSpeed[1] ?? 0) - 2;
       const b = 1 * STATUS_SLOTS * STATUS_STRIDE;
       s.status[b] = StatusId.iceBlast; s.status[b + 1] = 2; s.status[b + 2] = now(s); s.status[b + 3] = now(s) + 500; s.status[b + 4] = 0;
       expect(cleanses(step(w, [CAST, 0]))).toMatchObject([{ target: 1, cleared: 1 }]);

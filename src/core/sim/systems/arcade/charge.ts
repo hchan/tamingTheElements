@@ -11,6 +11,7 @@ import { castDir, dirToward, setAim } from './aim';
 import { pending, Press, usePress } from './buffer';
 import { applyArcadeHit, CHARGE_DEF } from './hit';
 import { gainMeter, RANGED } from './meter';
+import { walkSpeed } from '../debuffs';
 import { controlledId, facingFor } from '../movement';
 import { endCharge } from './charge-move';
 import { minionAreaHit } from './trap-minion-area';
@@ -29,7 +30,7 @@ export function startCharge(world: SimWorld, sink: EventSink, team: number, id: 
   if (id < 0 || !pending(s, team, Press.charge) || RANGED[s.defId[id] ?? 0]) return;
   if (g < (s.arcade[id * ARCADE_E + ArcadeE.chargeReadyAt] ?? 0) || !canAct(world, id) || isRooted(s, id)) return;
   const dir = foe >= 0 ? dirToward(s, id, foe) : castDir(s, id);
-  const step = Math.min((s.speed[id] ?? 0) * CHARGE_SPEED_MULT, CHARGE_MAX_STEP_PX);
+  const step = Math.min(walkSpeed(s, id) * CHARGE_SPEED_MULT, CHARGE_MAX_STEP_PX);
   const ax = DIR8_X[dir] ?? 0;
   const ay = DIR8_Y[dir] ?? 0;
   s.vx[id] = ax * step;

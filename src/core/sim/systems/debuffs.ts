@@ -2,6 +2,7 @@ import { ABILITIES_A } from '../../data/abilities-a';
 import { ABILITIES_B } from '../../data/abilities-b';
 import { EntityFlag, MAX_ENTITIES, STATUS_SLOTS, STATUS_STRIDE } from '../state';
 import type { SimWorld } from '../world';
+import type { SimState } from '../state';
 import { StatusId, SUPER_MAG_SCALE } from './status';
 import { isArcade, now } from '../clock';
 import { CcKind } from '../../data/arcade';
@@ -64,8 +65,9 @@ export function onProjectileHit(world: SimWorld, abilitySlug: string, victim: nu
     // Slow only when a status slot was free, else no expiry would ever restore the speed (fixed 2026-12-19).
     if (!addSlot(world, victim, StatusId.iceBlast, caster, ICE_BLAST_TICKS)) return false;
     s.speed[victim] = (s.speed[victim] ?? 0) + ICE_BLAST_DELTA;
-    // Legacy clamp: a negative speed becomes half the default speed.
-    if ((s.speed[victim] ?? 0) < 0) s.speed[victim] = (s.baseSpeed[victim] ?? 0) / 2;
+    // Legacy clamp: a negative speed becomes half the default speed. Arcade keeps the exact sum, so every slow and boost
+    // gives back what it took, and floors the speed where it is read instead (walkSpeed).
+    if (!isArcade(s) && (s.speed[victim] ?? 0) < 0) s.speed[victim] = (s.baseSpeed[victim] ?? 0) / 2;
     return true;
   }
   return false;
@@ -89,7 +91,7 @@ export function debuffSystem(world: SimWorld): void {
       if (!isDead(s.flags, caster)) {
         if (sid === StatusId.tornado) {
           s.flags[id] = (s.flags[id] ?? 0) & ~EntityFlag.frozen;
-        } else if ((s.speed[id] ?? 0) < 0.2) {
+        } else if (!isArcade(s) && (s.speed[id] ?? 0) < 0.2) {
           s.speed[id] = s.baseSpeed[id] ?? 0;
         } else {
           s.speed[id] = (s.speed[id] ?? 0) - ICE_BLAST_DELTA;
@@ -98,6 +100,12 @@ export function debuffSystem(world: SimWorld): void {
       s.status.fill(0, b, b + STATUS_STRIDE);
     }
   }
+}
+
+/** The speed `id` walks, dashes and charges at: its stored speed, or half its default when Arcade slows sum to nothing. */
+export function walkSpeed(s: SimState, id: number): number {
+  const v = s.speed[id] ?? 0;
+  return v >= 0.2 || !isArcade(s) ? v : (s.baseSpeed[id] ?? 0) / 2;
 }
 
 /** True while `id` carries an Ice Blast or tidal slow (what a Cleanse ends besides the root and the Puddle slow). */
@@ -111,8 +119,7 @@ export function hasSlow(status: Int32Array, id: number): boolean {
 
 /**
  * Arcade Cleanse (FUN-DESIGN 2.24): ends `id`'s Ice Blast and tidal slows at once and gives their speed back, whoever cast
- * them (an Ice Blast restores as at expiry: below 0.2 snaps to the default speed, otherwise the slow is added back; a
- * tidal slow adds back its stored magnitude). Returns how many slots were cleared.
+ * them (each adds back exactly what it took). Returns how many slots were cleared.
  */
 export function cleanseSlows(world: SimWorld, id: number, countOnly = false): number {
   const s = world.state;
@@ -125,7 +132,7 @@ export function cleanseSlows(world: SimWorld, id: number, countOnly = false): nu
       continue;
     }
     if (sid === StatusId.iceBlast) {
-      s.speed[id] = (s.speed[id] ?? 0) < 0.2 ? (s.baseSpeed[id] ?? 0) : (s.speed[id] ?? 0) - ICE_BLAST_DELTA;
+      s.speed[id] = (s.speed[id] ?? 0) - ICE_BLAST_DELTA;
     } else if (sid === StatusId.superSlow) {
       s.speed[id] = (s.speed[id] ?? 0) - (s.status[b + 4] ?? 0) / SUPER_MAG_SCALE;
     } else {

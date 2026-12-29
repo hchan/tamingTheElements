@@ -10,7 +10,7 @@ import { computeDamage } from '../../rules/damage';
 import { allocEntity, freeEntity } from '../alloc';
 import { Cmd, hasCmd, type Command } from '../commands';
 import { SimEventKind, type EventSink } from '../events';
-import { ARCADE_WORLD_BASE, ArcadeW, cooldownIdx, countIdx, EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT } from '../state';
+import { ARCADE_WORLD_BASE, ArcadeW, cooldownIdx, countIdx, EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT, type SimState } from '../state';
 import type { SimWorld } from '../world';
 import { onProjectileHit } from './debuffs';
 import { damageDecreasePct } from './status';
@@ -23,8 +23,8 @@ import { blindDir, isSilenced } from './arcade/cc-state';
 import { canAct, isInvulnerable } from './arcade/stun';
 import { checkPerfectDodge } from './arcade/dash';
 import { releaseCount, slotAbility, SUPER_BULLET } from './ability-info';
-import { castDir } from './arcade/aim';
-import { gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
+import { castDir, isDiagonal8, shotSpan, shotTurns } from './arcade/aim';
+import { gemBubbled, gemHoming, gemOnSpawn, gemPower, shardGrace } from './arcade/gem-effects';
 import { gemPierce, gemPierced } from './arcade/gem-earth-air';
 import { kindOf, shotBlocked, shotDiverted } from './arcade/terrain';
 import { devilBlocks } from './arcade/trap-devil';
@@ -69,10 +69,19 @@ export function spawnBulletId(world: SimWorld, charId: number, defIdx: number, d
   const id = allocEntity(s);
   if (id < 0) return -1;
   // Set A sizes are fractions of the character box; set B (Ice Blast, the only projectile there) stores pixels.
-  const w = def.kind === 'debuff' ? (def.w ?? 0) : (def.w ?? 0) * CHARACTER_WIDTH;
-  const h = def.kind === 'debuff' ? (def.h ?? 0) : (def.h ?? 0) * CHARACTER_HEIGHT;
-  const x = (s.x[charId] ?? 0) + ((s.w[charId] ?? 0) - w) / 2;
-  const y = (s.y[charId] ?? 0) + ((s.h[charId] ?? 0) - h) / 2;
+  const ew = def.kind === 'debuff' ? (def.w ?? 0) : (def.w ?? 0) * CHARACTER_WIDTH;
+  const eh = def.kind === 'debuff' ? (def.h ?? 0) : (def.h ?? 0) * CHARACTER_HEIGHT;
+  // Arcade: the box lies along the flight (arcade/aim.ts `shotSpan`), about the same centre.
+  const turned = isArcade(s) && shotTurns(def.id) && ew !== eh && (dir & 3) !== 0;
+  const w = turned ? shotSpan(ew, eh, dir) : ew;
+  const h = turned ? shotSpan(eh, ew, dir) : eh;
+  let x = (s.x[charId] ?? 0) + ((s.w[charId] ?? 0) - w) / 2;
+  let y = (s.y[charId] ?? 0) + ((s.h[charId] ?? 0) - h) / 2;
+  // A turned box stays at or past the arena's left and top: the despawn test reads that corner.
+  if (turned) {
+    x = Math.max(world.arena.x, x);
+    y = Math.max(world.arena.y, y);
+  }
   let speed = def.speed ?? 0;
   // Sandstorm (Arcade): a shot spawned under it flies slower; the speed is exact (float, like damagePm).
   if (isArcade(s) && (s.arcade[ARCADE_WORLD_BASE + ArcadeW.weather] ?? 0) === Weather.sandstorm) speed = (speed * SANDSTORM_SHOT_SPEED_PM) / 1000;
@@ -149,6 +158,22 @@ function despawn(world: SimWorld, id: number, holder: number): void {
 }
 
 /**
+ * Live Arcade shot `id`'s box as if it flew east, undoing the turn `spawnBulletId` gave it; a diagonal square takes the
+ * data's proportions back. `grown` px of each side (Fire Blast) are added after the proportions.
+ */
+export function eastBox(s: SimState, id: number, def: AbilityDef, grown = 0): readonly [number, number] {
+  const w = s.w[id] ?? 0;
+  const h = s.h[id] ?? 0;
+  const d = s.dir[id] ?? 0;
+  const dw = def.w ?? 0;
+  const dh = def.h ?? 0;
+  if (!shotTurns(def.id) || dw === dh) return [w, h];
+  if (!isDiagonal8(d)) return [shotSpan(w, h, d), shotSpan(h, w, d)];
+  const k = (2 * (w - grown)) / (dw + dh);
+  return [dw * k + grown, dh * k + grown];
+}
+
+/**
  * Splitting shards (gem, water power 1): a bullet of a water fighter under it ends (a hit, or leaving the arena at max range)
  * in GEM_SHARD_COUNT shards fanned from `x, y` along `dir` and its neighbours. Shards are small, uncounted (SUPER_BULLET),
  * never split again and ignore the foe for GEM_SHARD_GRACE_TICKS (`expireTick` is their no-hit-before tick).
@@ -162,17 +187,18 @@ function gemSplit(world: SimWorld, bullet: number, x: number, y: number, dir: nu
   const def = ABILITY_DEFS[defIdx];
   const alt: AbilityDefB | undefined = ALL_ABILITIES[defIdx];
   if (def === undefined || alt?.hoverStopPx !== undefined) return;
-  const w = ((s.w[bullet] ?? 0) * GEM_SHARD_SIZE_PM) / 1000;
-  const h = ((s.h[bullet] ?? 0) * GEM_SHARD_SIZE_PM) / 1000;
+  const [ew, eh] = eastBox(s, bullet, def);
+  const turns = shotTurns(def.id);
   const hp = ((s.hp[bullet] ?? 0) * GEM_SHARD_DAMAGE_PM) / 1000;
   for (let i = 0; i < GEM_SHARD_COUNT; i++) {
-    const id = spawnBulletId(world, owner, defIdx, def, (dir + 7 + i) & 7);
+    const d = (dir + 7 + i) & 7;
+    const id = spawnBulletId(world, owner, defIdx, def, d);
     if (id < 0) return;
     s.hitMask[id] = SUPER_BULLET;
     markGemShard(s, id);
     s.expireTick[id] = now(s) + GEM_SHARD_GRACE_TICKS;
-    s.w[id] = w;
-    s.h[id] = h;
+    s.w[id] = ((turns ? shotSpan(ew, eh, d) : ew) * GEM_SHARD_SIZE_PM) / 1000;
+    s.h[id] = ((turns ? shotSpan(eh, ew, d) : eh) * GEM_SHARD_SIZE_PM) / 1000;
     s.x[id] = x;
     s.px[id] = x;
     s.y[id] = y;
@@ -231,9 +257,19 @@ function shrinkStep(world: SimWorld, id: number, tick: number, falloffOn: boolea
     tableFalloffStep(world, id, tick, falloffOn);
     return;
   }
-  const newH = (s.h[id] ?? 0) * 1.015;
-  if (newH < GROW_H_LIMIT) s.h[id] = newH;
-  else s.w[id] = (s.w[id] ?? 0) * 1.015;
+  // Across the flight first, then along it; in Arcade an upright shot mirrors that and a diagonal square grows evenly.
+  const d = s.dir[id] ?? 0;
+  if (isArcade(s) && isDiagonal8(d)) {
+    s.w[id] = (s.w[id] ?? 0) * 1.0075;
+    s.h[id] = (s.h[id] ?? 0) * 1.0075;
+  } else {
+    const upright = isArcade(s) && (d & 3) === 2;
+    const across = upright ? s.w : s.h;
+    const along = upright ? s.h : s.w;
+    const grownAcross = (across[id] ?? 0) * 1.015;
+    if (grownAcross < GROW_H_LIMIT) across[id] = grownAcross;
+    else along[id] = (along[id] ?? 0) * 1.015;
+  }
   // KNOWN-BUG:fireball-damage-cap-typo: legacy caps against `defaults.damge` (undefined), so
   // Fireball damage never caps. Replicated.
   s.hp[id] = (s.hp[id] ?? 0) * (slug === SONAR ? 0.98 : 1.02);
@@ -332,6 +368,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       continue;
     }
     const attacker = s.owner[id] ?? 0;
+    const bubbled = isArcade(s) && gemBubbled(s, target); // read before the hit spends it
     if (isArcade(s)) {
       applyArcadeHit(world, sink, id, attacker, target, s.hp[id] ?? 0, s.defId[id] ?? 0, s.dir[id] ?? 0);
       // A parry reflected it (arcade/guard.ts): it flies on for the parrier's team.
@@ -350,7 +387,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       sink.emit(id, SimEventKind.damage, { target, attacker, amount });
     }
     if (isArcade(s) && s.team[id] !== s.team[target]) gemSplit(world, id, x, y, s.dir[id] ?? 0);
-    onProjectileHit(world, ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '', target, attacker);
+    if (!bubbled) onProjectileHit(world, ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '', target, attacker);
     if (isArcade(s) && s.team[id] !== s.team[target] && gemPierce(s, id)) continue; // Rolling boulder (gem): flies on after its first hit
     // Arcade releases on the shooter (KNOWN-BUG:bullet-count-on-active fixed there: a tag must not strand its count).
     despawn(world, id, isArcade(s) ? attacker : hitHolder(world, id));

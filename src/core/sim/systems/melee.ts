@@ -14,6 +14,7 @@ import { damageDecreasePct } from './status';
 import type { EventSink } from '../events';
 import { isArcade, now } from '../clock';
 import { applyArcadeHit } from './arcade/hit';
+import { healFactorPm } from './arcade/over-time';
 import { enemyAssistant, hitAssistant } from './arcade/assist-hit';
 import { bufferedCmd, onArcadeCast } from './arcade/buffer';
 import { checkPerfectDodge } from './arcade/dash';
@@ -21,6 +22,7 @@ import { isSilenced } from './arcade/cc-state';
 import { canAct, isInvulnerable } from './arcade/stun';
 import { releaseCount, slotAbility } from './ability-info';
 import { snagHit } from './arcade/snag';
+import { gemBubbled } from './arcade/gem-effects';
 import { devilMeleeHit } from './arcade/trap-devil';
 import { minionMeleeHit } from './arcade/trap-minion';
 import { cooldownTicksFor } from '../arcade-numbers';
@@ -171,7 +173,7 @@ function meleeHit(world: SimWorld, sink: EventSink, id: number, victim: number):
     if (isArcade(s)) {
       // Arcade: the Snag throw (FUN-DESIGN 2.20) roots once per cast instead of the 150-tick freeze.
       if ((s.hitMask[id] ?? 0) === 0) {
-        snagHit(world, sink, id, victim);
+        if (!gemBubbled(s, victim)) snagHit(world, sink, id, victim);
         s.hitMask[id] = HIT;
         // WP-snag-tune: the rope also hurts (SNAG_DAMAGE, the hit path of every Arcade melee).
         applyHit(world, sink, id, caster, victim, s.hp[id] ?? 0);
@@ -204,7 +206,9 @@ function meleeHit(world: SimWorld, sink: EventSink, id: number, victim: number):
     if (((s.flags[caster] ?? 0) & EntityFlag.translucent) !== 0) return;
     const dealt = applyHit(world, sink, id, caster, victim, s.hp[id] ?? 0);
     // A knocked-out caster's swing still lands but heals no one (an Arcade knockout keeps `alive`, so read `dead`).
-    if (((s.flags[caster] ?? 0) & EntityFlag.dead) === 0) s.hp[caster] = computeHeal(s.hp[caster] ?? 0, dealt, s.healMult[caster] ?? 1, s.maxHp[caster] ?? 0);
+    const pm = healFactorPm(s, caster); // venom halves a lifesteal like every other heal
+    const stolen = pm === 1000 ? dealt : (dealt * pm) / 1000;
+    if (((s.flags[caster] ?? 0) & EntityFlag.dead) === 0) s.hp[caster] = computeHeal(s.hp[caster] ?? 0, stolen, s.healMult[caster] ?? 1, s.maxHp[caster] ?? 0);
   } else if (defId === ICE_SHOCK) {
     // KNOWN-BUG:ice-shock-ignores-translucent  legacy Ice Shock has no translucency check.
     applyHit(world, sink, id, caster, victim, s.hp[id] ?? 0);

@@ -6,6 +6,7 @@ import type { Aabb } from '../../math/aabb';
 import { DIR8_X, DIR8_Y, dir8FromSigns } from '../../math/dir8';
 import { Cmd, type Command } from '../../sim/commands';
 import { EntityFlag } from '../../sim/state';
+import { shotSpan, shotTurns } from '../../sim/systems/arcade/aim';
 import { centreBox, directionalBox } from '../../sim/systems/melee';
 import type { ArcadeView, ObservationView } from '../agent';
 import { AI_HARD, AI_NORMAL, toward, type ArcadeAiLevel } from './arcade-ai';
@@ -100,8 +101,11 @@ export function strikeLands(def: AbilityDefB, self: Aabb, opp: Aabb, dir: number
 /** Does shot `def` flying straight along `dir` pass within `slack` px of `opp`, before it stops (`hoverStopPx`, px per axis)? */
 export function shotLands(def: AbilityDefB, self: Aabb, opp: Aabb, dir: number, slack = 0): boolean {
   const unit = def.kind === 'debuff' ? 1 : TILE;
-  const hw = (opp.w + (def.w ?? 0) * unit) / 2 + slack;
-  const hh = (opp.h + (def.h ?? 0) * unit) / 2 + slack;
+  const w = (def.w ?? 0) * unit;
+  const h = (def.h ?? 0) * unit;
+  const turns = shotTurns(def.id); // the sim turns the box along the flight
+  const hw = (opp.w + (turns ? shotSpan(w, h, dir) : w)) / 2 + slack;
+  const hh = (opp.h + (turns ? shotSpan(h, w, dir) : h)) / 2 + slack;
   const dx = offX(self, opp);
   const dy = offY(self, opp);
   const vx = DIR8_X[dir] ?? 0;

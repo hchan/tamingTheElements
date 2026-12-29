@@ -122,7 +122,9 @@ describe('debuffs audit 1218q', () => {
     onProjectileHit(low.world, 'ice-blast', 1, 0);
     low.s.speed[1] = 0.1;
     expect(cleanseSlows(low.world, 1)).toBe(1);
-    expect(low.s.speed[1]).toBe(9);
+    // SIM_VERSION 191: a Cleanse gives back exactly the 2 the Ice Blast took, with no snap to the base speed (a snap left a
+    // speed boost when other slows made up the rest).
+    expect(low.s.speed[1]).toBeCloseTo(2.1, 10);
     expect(hasSlow(low.s.status, 0)).toBe(false);
     const tidal = rig(5);
     applyTimedStatus(tidal.world, 1, StatusId.superSlow, 0, 100, -1);

@@ -61,7 +61,7 @@ describe('cleanseSlows', () => {
     expect(Array.from(w.state.status)).toEqual(before);
     expect(w.state.speed[1]).toBe(3);
   });
-  it('adds an Ice Blast slow back, snaps a near-zero speed to the base, and clears only slow slots', () => {
+  it('adds an Ice Blast slow back, also from a near-zero speed, and clears only slow slots', () => {
     const w = rig(3, 9);
     put(w, 1, 0, StatusId.iceBlast, 0, 77);
     put(w, 1, 1, StatusId.tornado, 0, 77);
@@ -74,7 +74,8 @@ describe('cleanseSlows', () => {
     const low = rig(0.19, 9);
     put(low, 1, 0, StatusId.iceBlast);
     expect(cleanseSlows(low, 1)).toBe(1);
-    expect(low.state.speed[1]).toBe(9);
+    // SIM_VERSION 191: exactly what the slow took comes back; the old snap to the base could leave a speed boost.
+    expect(low.state.speed[1]).toBeCloseTo(0.19 - DELTA, 10);
 
     const edge = rig(0.2, 9);
     put(edge, 1, 0, StatusId.iceBlast);
