@@ -74,7 +74,7 @@ describe('mountVoidFloor', () => {
     expect(made).toHaveLength(2);
     expect(made[0]?.depth).toBe(5);
     expect(made[1]?.depth).toBeCloseTo(5.01);
-    expect(made[0]?.fills.filter((k) => k === 'rect')).toHaveLength(VOID_FLOOR_BANDS + 1);
+    expect(made[0]?.fills.filter((k) => k === 'rect')).toHaveLength(VOID_FLOOR_BANDS + 2);
     expect(made[1]?.fills).toHaveLength(voidPoolRings(1920).length);
     expect(f.visible).toBe(true);
   });

@@ -5,8 +5,9 @@ import { mountAmbient } from './terrain-ambient';
 import { mountCloudShadows } from './terrain-clouds';
 import { mountTileFloor } from './terrain-floor';
 import { WALL_Y } from './terrain-stage-layout';
-import { fakeScene, PAINT, TILES } from './terrain-view-testkit';
-import { mountLayers } from './terrain-view-frame';
+import { BGS, fakeScene, PAINT, TILES } from './terrain-view-testkit';
+import { drawBackdrops, mountLayers } from './terrain-view-frame';
+import { mountVoidFloor } from './void-floor';
 
 /** The lowest world y the camera shows: it stays centred on 360, so fully zoomed out this is 900. */
 const LOWEST = 360 + 360 / CAMERA_ZOOM_MIN;
@@ -85,6 +86,38 @@ describe('floor under the zoomed-out camera', () => {
     const bottoms: number[] = [];
     const g = chain({ fillRect: (_x: number, y: number, _w: number, h: number) => bottoms.push(y + h) });
     draw({ add: { graphics: () => g } } as never);
+    expect(Math.max(...bottoms)).toBeGreaterThanOrEqual(LOWEST + SHAKE);
+  });
+});
+
+describe('floor under the zoomed-out camera, in motion', () => {
+  it('stops the painted floor where its mirrored copy starts, so a fading floor draws no row twice', () => {
+    const { arena, floor, paints } = mount();
+    floor.update(1, 0.5);
+    const paint = paints().find((o) => !o.flipY);
+    const copy = paints().find((o) => o.flipY);
+    const frame = arena.frames.get(`${PAINT}/${paint?.frame || 'floor1'}`);
+    expect((paint?.y ?? 0) + (frame?.h ?? 0)).toBe(copy?.y);
+  });
+
+  it('puts a flipped copy of both backdrops under the arena during a stage swap', () => {
+    const arena = fakeScene(BGS);
+    const p = { bg: undefined, next: undefined, bgBelow: undefined, nextBelow: undefined } as unknown as Parameters<typeof drawBackdrops>[1];
+    const drawn = { backdrop: '', nextBackdrop: 0 };
+    drawBackdrops(arena.scene, p, { swapLeft: 5, swapTo: 2 } as never, 1, false, false, drawn);
+    const copies = arena.made.filter((o) => o.flipY);
+    expect(copies.map((o) => [o.texture.key, o.y, o.visible])).toEqual([['bg:fire', 720, true], ['bg:water', 720, true]]);
+    expect(copies[1]?.alpha).toBe(drawn.nextBackdrop);
+    expect(copies[0]?.depth).toBeLessThan(copies[1]?.depth ?? 0);
+    drawBackdrops(arena.scene, p, { swapLeft: 0, swapTo: 0 } as never, 2, false, false, drawn);
+    expect(copies.map((o) => [o.texture.key, o.visible])).toEqual([['bg:water', true], ['bg:water', false]]);
+    expect(arena.made.filter((o) => o.flipY)).toHaveLength(2);
+  });
+
+  it('carries the Void floor down past the lowest view', () => {
+    const bottoms: number[] = [];
+    const g = chain({ fillRect: (_x: number, y: number, _w: number, h: number) => bottoms.push(y + h) });
+    mountVoidFloor({ add: { graphics: () => g } } as never, 1920, 720, 0).update(true, 1, 0, true);
     expect(Math.max(...bottoms)).toBeGreaterThanOrEqual(LOWEST + SHAKE);
   });
 });
