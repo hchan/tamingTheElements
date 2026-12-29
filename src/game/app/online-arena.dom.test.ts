@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MatchSetup, Transport } from '@core/index';
+import type { MatchSetup, RenderView, Transport } from '@core/index';
 import type { ArenaLaunch } from '../scenes/launch';
 
 const h = vi.hoisted(() => ({
@@ -14,6 +14,10 @@ vi.mock('../boot/phaser-config', () => ({
     return g;
   },
 }));
+
+vi.mock('../fx/arena-pan', () => ({ mountArenaPan: () => undefined }));
+vi.mock('../fx/aim-view', () => ({ mountAimIndicator: () => undefined }));
+vi.mock('./battle-sound', () => ({ mountBattleSound: () => undefined }));
 
 import { launchOnlineArena, ONLINE_LIVE_CLASS, type OnlineArenaOptions } from './online-arena';
 
@@ -89,5 +93,34 @@ describe('launchOnlineArena', () => {
     window.history.replaceState(null, '', '/?matchticks=-1');
     await launchOnlineArena(opts());
     expect('tickLimit' in net()).toBe(false);
+  });
+});
+
+/** Side 0's hero (id 0) has everything up; side 1's (id 1) is at 40% Super with a 3 s Tag and a 2 s Dash, and runs towards. */
+const view = {
+  arcade: () => ({
+    meter: [1000, 400], weatherCharge: [0, 0], active: (team: number) => team, guarding: () => false, guard: () => 0, chargeIn: () => -1,
+    dashIn: (id: number) => (id === 1 ? 100 : 0),
+  }),
+  actionBar: (team: number) => ({ tick: 0, swapReadyTick: team === 1 ? 150 : 0, run: { readyTick: 0, activeUntil: 0, away: team === 0 } }),
+} as unknown as RenderView;
+
+describe('online touch buttons', () => {
+  it("say the guest's own hero's state, not the host's", async () => {
+    vi.useFakeTimers();
+    h.created.length = 0;
+    const two = { p1: [{ character: 'Fiara' }, { character: 'Treenoc' }], p2: [{ character: 'Fiara' }, { character: 'Treenoc' }] } as unknown as MatchSetup;
+    const node = document.body.appendChild(document.createElement('div'));
+    try {
+      await launchOnlineArena(opts({ node, setup: two, side: 1 }));
+      h.created[0]?.launch.arcadeView?.({ audio: undefined } as never, view, () => 0);
+      vi.advanceTimersByTime(250);
+      const said = (id: string): string | null | undefined => node.querySelector(`#arcade${id}`)?.getAttribute('aria-label')?.replace(/^\S+ /, '');
+      expect([said('Super'), said('Tag'), said('Dash'), said('Run')]).toEqual(['Super, 40%', 'Tag, 3s', 'Dash, 2s', 'Run Towards, ready']);
+    } finally {
+      node.remove();
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+    }
   });
 });
