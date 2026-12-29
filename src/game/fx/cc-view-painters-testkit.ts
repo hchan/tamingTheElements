@@ -55,10 +55,11 @@ export function fakeArena(): { scene: Phaser.Scene; imgs: ImgRec[]; gfx: Rec[] }
   return { scene: scene as unknown as Phaser.Scene, imgs, gfx };
 }
 
-export interface Opts { arcade?: Record<string, unknown>; statuses?: RenderStatus[] }
+/** `view` replaces the stub read-outs with a real one (tests that drive the painters from a sim). */
+export interface Opts { arcade?: Record<string, unknown>; statuses?: RenderStatus[]; view?: RenderView }
 export function makePaint(o: Opts = {}): { s: CcPaint; arena: ReturnType<typeof fakeArena> } {
   const arena = fakeArena();
-  const view = {
+  const view = o.view ?? {
     arcade: () => o.arcade,
     forEachStatus: (_id: number, cb: (st: RenderStatus) => void) => { for (const st of o.statuses ?? []) cb(st); },
   } as unknown as RenderView;
