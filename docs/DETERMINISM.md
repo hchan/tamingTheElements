@@ -178,7 +178,8 @@ KO slow motion (`arcade/round.ts`) is the same gate: for the 60 ticks before `sl
 `isSlowMoHold` is true on every second tick, so `step` runs only the `input` slot there and the game clock advances at
 half speed (`clockHeld` = frozen or held). Round phases, the timer and round wins are Int32 in the Arcade world and team
 blocks; phase deadlines are `W.tick` values, the timer counts game ticks, the time-over score is
-`Math.floor(hp * 1000 / maxHp)` summed per roster (an IEEE-exact multiply and divide), and the reset between rounds writes
+`hp * 1000 / maxHp` summed per roster in id order and floored once (IEEE-exact operations in a fixed order; in sudden death
+the divisor is the hero's starting share), and the reset between rounds writes
 fixed start values (and clears the buffered presses), so a snapshot anywhere in a round, the KO or a reset restores to the same future.
 A dash (`arcade/dash.ts`) is Int32 game-tick deadlines in the entity block (`dashUntil`, `dashReadyAt`, the
 `dashDodged` flag) plus its velocity in the Float64 `vx`/`vy` (`DIR8 * speed * 3`, an exact product); the double tap
@@ -243,7 +244,7 @@ combo through the entrance attack, a KO entrance, a round that ends only when bo
 
 ## Feature flags in replay headers
 
-Sim flags (`SimFlags`, `src/core/flags.ts`, all default off) change the simulation, so they are recorded in the replay header
+Sim flags (`SimFlags`, `src/core/flags.ts`; all default off except the two finished Run switches, `experimentalRunBoost` and `experimentalRunStunBreak`) change the simulation, so they are recorded in the replay header
 as `encodeFlags` output (sorted names of enabled flags, joined by `,`) and `decodeFlags` throws on an unknown name so a replay
 never silently drops a flag. In the world state, `flagBits` (`src/core/flags.ts`) sets bit `i` for `FLAG_NAMES[i]` (sorted
 names, at most 16); internal world bits (`CAPTURE_GRANTED_BIT`, `WORLD_ENDED_BIT`) sit at bit 16 and up. Adding a flag
@@ -338,3 +339,5 @@ SIM_VERSION 189 (Arcade only; Classic bit-identical): the computer opponent hits
 SIM_VERSION 190 (Arcade only; Classic bit-identical): nothing leaves the arena or carries on after leaving play. A fighter the Giant gem grows at a wall or ceiling is clamped back inside; tag and assist place a fighter by its current `w`/`h` (grown ones included); a Double Missile shot stays at or past the arena's left and top; a tag clears the incoming fighter's old knockback (`kbVx`, `kbVy`) before the entrance attack; a knocked-out caster's Hurricane ends (a tagged-out caster's goes on); and while a called weather shows, the sky's own rain (burn trim) and wind (shot drift) do nothing, since a called weather replaces the sky and never stacks with it. No new state, no RNG, no layout change.
 
 SIM_VERSION 191 (Arcade only; Classic bit-identical): effects add up to what they say, shots are shaped as drawn and defending works as shown. Armour stops at 75%, slows and boosts return exactly what they took, an upright or diagonal shot turns its hit box about the same centre (plain float arithmetic, no banned maths), the computer's partner and Tag rules changed, and a parry or held guard no longer lets a partner's swing, a Snag, the Brine Leech or Lava Crack through, and the Quake step gem obeys the stun-immune window. No new state, no RNG, no layout change. Goldens re-recorded on purpose.
+
+SIM_VERSION 192 (Arcade rules; Classic plays bit-identically and its goldens, recorded with every flag off (`CLASSIC_GOLDEN_FLAGS`), keep their hashes; a Classic match started with the default flags hashes differently only because the flag bits are part of the hashed state): Run's speed boost and stun break go live (`experimentalRunBoost`, `experimentalRunStunBreak` true in `DEFAULT_SIM_FLAGS`) and a knockout ends a run. A rest tick never lowers a hero's health; a timed slow or boost moves `speed` by the stored integer milli amount, so expiry returns exactly it; a shot that has not flown yet tests its far corner at the left and top wall; the time-over score is floored once per team, against the starting share in sudden death. Four 2v2 life rows move and their 3v3 rows cancel it exactly. No new state, no RNG, no layout change. Goldens re-recorded on purpose; the SIM_VERSION 191 goldens replay to their old hashes under their own (off) flags, except the four that field a re-fitted hero in a team of two.

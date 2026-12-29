@@ -94,15 +94,18 @@ export const ARCADE_3V3_LIFE_ADJ_PM: Readonly<Record<string, number>> = {
   wispera: 1050,
   sindarosa: 1040,
   curomo: 940,
-  ishimi: 960,
+  ishimi: 1004, // SIM_VERSION 192 (was 960); this and the three rows below only cancel the 2v2 re-fit: 3v3 life is bit-identical
+  brazgor: 1035,
+  vortigal: 957,
+  echo: 964,
   rokcore: 880,
 };
 export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
   curomo: 637, // SIM_VERSION 127 (was 733; 1v1 life retune, team life kept); SIM_VERSION 120 (was 777; 1v1 life retune, team life kept); 700 before SIM_VERSION 118 (2v2 32.6%); 740 before SIM_VERSION 101
   cyclonius: 973, // SIM_VERSION 120 (was 905; 1v1 life retune, team life kept); SIM_VERSION 118 (was 810; 1v1 life cut, 2v2 33.7% at 862); 770 before SIM_VERSION 86
-  echo: 614, // SIM_VERSION 120 (was 651; 1v1 life retune, team life kept); 680 before SIM_VERSION 118 (1v1 life +4.5%, team life kept); 700 before SIM_VERSION 112 (1v1 life +3%, team life unchanged); 661 before SIM_VERSION 109; 710 before SIM_VERSION 108 (1v1 life re-fit, team life unchanged); 680 before SIM_VERSION 101; 650 before SIM_VERSION 100
+  echo: 637, // SIM_VERSION 192 (was 614; 2v2 life re-fit for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 120 (was 651; 1v1 life retune, team life kept); 680 before SIM_VERSION 118 (1v1 life +4.5%, team life kept); 700 before SIM_VERSION 112 (1v1 life +3%, team life unchanged); 661 before SIM_VERSION 109; 710 before SIM_VERSION 108 (1v1 life re-fit, team life unchanged); 680 before SIM_VERSION 101; 650 before SIM_VERSION 100
   fiara: 639, // 726 before SIM_VERSION 118 (2v2 67.9%); 682 before SIM_VERSION 114 (1v1 life cut, team life 3074 kept); 730 before SIM_VERSION 109; 700 before SIM_VERSION 69 (roster WP 0.4: ranged, so a fiara + sindarosa team is all ranged); 760 before SIM_VERSION 86
-  ishimi: 729, // SIM_VERSION 120 (was 765; 1v1 life retune, team life kept); round 3: 37% 2v2; // 630 before SIM_VERSION 118 (2v2 21.7%); 670 before SIM_VERSION 101; 720 before SIM_VERSION 86
+  ishimi: 697, // SIM_VERSION 192 (was 729; 2v2 life re-fit for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 120 (was 765; 1v1 life retune, team life kept); round 3: 37% 2v2; // 630 before SIM_VERSION 118 (2v2 21.7%); 670 before SIM_VERSION 101; 720 before SIM_VERSION 86
   lavax: 780, // SIM_VERSION 132 (was 826; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // 874 before SIM_VERSION 118 (2v2 60.9%); 804 before SIM_VERSION 108 (1v1 life re-fit, team life unchanged)
   morblass: 960, // SIM_VERSION 132 (was 842; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 120: 915 tried and reverted with its life (v119 value); SIM_VERSION 118 (was 810; 1v1 life cut, team life kept, 38% 2v2 at 817); 865 before SIM_VERSION 109; 881 before SIM_VERSION 69 (roster WP 0.4); 920 before SIM_VERSION 86
   pax: 580, // SIM_VERSION 132 (was 593; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 546; 1v1 life retune, team life kept); SIM_VERSION 120 (was 628; 1v1 life retune, team life kept); 647 before SIM_VERSION 112 (1v1 life +3%, team life unchanged); 675 before SIM_VERSION 108 (1v1 life re-fit, team life unchanged); 660 before SIM_VERSION 100
@@ -114,13 +117,13 @@ export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
   quarrak: 640, // SIM_VERSION 132 (was 625; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 120 (was 675; 1v1 life retune, team life kept); 725 before SIM_VERSION 102
   kindrel: 660, // SIM_VERSION 132 (was 642; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 687; 1v1 life retune, team life kept); SIM_VERSION 120 (was 770; 1v1 life retune, team life kept); 730 before SIM_VERSION 118 (2v2 28.3%); 710 before SIM_VERSION 116 (kindrel-led 2v2 was the lowest entry); 755 before SIM_VERSION 103; 725 before 102; 650 before SIM_VERSION 90 (the lighter Ember Bite chain: 37.1% in 2v2 at 650, 59.7% at 780)
   nykra: 459, // SIM_VERSION 127 (was 551; 1v1 life retune, team life kept); SIM_VERSION 120 (was 595; 1v1 life retune, team life kept); 692 before SIM_VERSION 118 (1v1 life +6.5%, 2v2 62.5%); 655 before SIM_VERSION 109; 740 before SIM_VERSION 102
-  brazgor: 419, // SIM_VERSION 127 (was 377; 1v1 life retune, team life kept); SIM_VERSION 120 (was 400; 1v1 life retune, team life kept); SIM_VERSION 118 (was 570; 1v1 life +35%, team life 2912 at 2v2 after 520/570 rounds); 513 before SIM_VERSION 113; 490 before SIM_VERSION 110; 460 before SIM_VERSION 102
+  brazgor: 405, // SIM_VERSION 192 (was 419; 2v2 life re-fit for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 127 (was 377; 1v1 life retune, team life kept); SIM_VERSION 120 (was 400; 1v1 life retune, team life kept); SIM_VERSION 118 (was 570; 1v1 life +35%, team life 2912 at 2v2 after 520/570 rounds); 513 before SIM_VERSION 113; 490 before SIM_VERSION 110; 460 before SIM_VERSION 102
   glimmaw: 650, // SIM_VERSION 132 (was 682; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 600; 1v1 life retune, team life kept); round 3: 60% 2v2; // 670 before SIM_VERSION 118 (2v2 68.2%, team life -8%)
   durrok: 490, // SIM_VERSION 132 (was 472; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 557; 1v1 life retune, team life kept); SIM_VERSION 120 (was 630; 1v1 life retune, team life kept); round 3: 41% 2v2; // round 2: 59.8% 2v2 at 647; // 675 before SIM_VERSION 110; 625 before SIM_VERSION 109; 590 before SIM_VERSION 102
   zephra: 918, // 830 before SIM_VERSION 118 (1v1 life cut, team life kept); 760 before SIM_VERSION 102
   ouroth: 503, // SIM_VERSION 189 (was 483; 1v1 life cut, team life kept); SIM_VERSION 127 (was 502; 1v1 life retune, team life kept); SIM_VERSION 120 (was 552; 1v1 life retune, team life kept); 628 before SIM_VERSION 118 (1v1 life +6.5%); 590 before SIM_VERSION 113 (1v1 life cut, team life kept)
   abyssor: 420, // SIM_VERSION 132 (was 453; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 485; 1v1 life retune, team life kept); round 2: 63% 2v2 at 510; // 560 before SIM_VERSION 118 (2v2 65.2%); 590 before SIM_VERSION 115 (abyssor-led 2v2 63.0%); 550 before SIM_VERSION 106; 475 before SIM_VERSION 103; 430 before 102
-  vortigal: 579, // SIM_VERSION 127 (was 602; 1v1 life retune, team life kept); SIM_VERSION 120 (was 650; 1v1 life retune, team life kept); 740 before SIM_VERSION 102; 665 before SIM_VERSION 94 (41.6% in 2v2)
+  vortigal: 605, // SIM_VERSION 192 (was 579; 2v2 life re-fit for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 127 (was 602; 1v1 life retune, team life kept); SIM_VERSION 120 (was 650; 1v1 life retune, team life kept); 740 before SIM_VERSION 102; 665 before SIM_VERSION 94 (41.6% in 2v2)
   umbrel: 720, // SIM_VERSION 132 (was 660; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds); 
 };
 /**

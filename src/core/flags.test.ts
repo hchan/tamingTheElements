@@ -12,26 +12,27 @@ import {
 } from './flags';
 
 describe('sim flags', () => {
-  it('are all off by default', () => {
-    expect(Object.values(DEFAULT_SIM_FLAGS).every((v) => v === false)).toBe(true);
-    expect(encodeFlags(DEFAULT_SIM_FLAGS)).toBe('');
+  it('are off by default except the two Run switches', () => {
+    expect(FLAG_NAMES.filter((n) => DEFAULT_SIM_FLAGS[n])).toEqual(['experimentalRunBoost', 'experimentalRunStunBreak']);
+    expect(encodeFlags(DEFAULT_SIM_FLAGS)).toBe('experimentalRunBoost,experimentalRunStunBreak');
   });
 
-  it('encodes sorted and round-trips', () => {
-    const f = { ...DEFAULT_SIM_FLAGS, experimentalRunStunBreak: true, experimentalRunBoost: true };
-    expect(encodeFlags(f)).toBe('experimentalRunBoost,experimentalRunStunBreak');
+  it('encodes sorted and round-trips, and an empty header decodes every flag off', () => {
+    const f = { ...DEFAULT_SIM_FLAGS, withWeather: true, elementalAdvantage: true };
+    expect(encodeFlags(f)).toBe('elementalAdvantage,experimentalRunBoost,experimentalRunStunBreak,withWeather');
     expect(decodeFlags(encodeFlags(f))).toEqual(f);
-    expect(decodeFlags('')).toEqual(DEFAULT_SIM_FLAGS);
+    expect(Object.values(decodeFlags('')).some(Boolean)).toBe(false);
   });
 
   it('encodes withMagic in sorted position and round-trips it (M2a)', () => {
     const f = { ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withCrowdControl: true, withMagic: true, withOverTime: true };
     expect(DEFAULT_SIM_FLAGS.withMagic).toBe(false);
-    expect(encodeFlags(f)).toBe('rulesetArcade,withCrowdControl,withMagic,withOverTime');
+    expect(encodeFlags(f)).toBe('experimentalRunBoost,experimentalRunStunBreak,rulesetArcade,withCrowdControl,withMagic,withOverTime');
     expect(decodeFlags(encodeFlags(f))).toEqual(f);
-    expect(decodeFlags('withMagic')).toEqual({ ...DEFAULT_SIM_FLAGS, withMagic: true });
-    expect(flagBits(f)).toBe(8 | 128 | 256 | 512);
-    expect(flagsFromBits(256)).toEqual({ ...DEFAULT_SIM_FLAGS, withMagic: true });
+    const onlyMagic = { ...decodeFlags(''), withMagic: true };
+    expect(decodeFlags('withMagic')).toEqual(onlyMagic);
+    expect(flagBits(f)).toBe(2 | 4 | 8 | 128 | 256 | 512);
+    expect(flagsFromBits(256)).toEqual(onlyMagic);
   });
 
   it('rejects unknown flags', () => {
@@ -75,7 +76,7 @@ describe('sim flags', () => {
 
   it('encodes rulesetArcade in the replay header and flagsFromBits inverts flagBits', () => {
     const f = { ...DEFAULT_SIM_FLAGS, elementalAdvantage: true, rulesetArcade: true };
-    expect(encodeFlags(f)).toBe('elementalAdvantage,rulesetArcade');
+    expect(encodeFlags(f)).toBe('elementalAdvantage,experimentalRunBoost,experimentalRunStunBreak,rulesetArcade');
     expect(decodeFlags(encodeFlags(f))).toEqual(f);
     for (let bits = 0; bits < 1 << FLAG_NAMES.length; bits++) {
       expect(flagBits(flagsFromBits(bits))).toBe(bits);
@@ -109,7 +110,7 @@ describe('sim flag wire bits (net handshake flagBits)', () => {
     for (const name of FLAG_NAMES) {
       expect(PINNED_BITS[name], `${name} is not pinned. ${HINT}`).toBeDefined();
       expect(flagBit(name), `${name} bit moved. ${HINT}`).toBe(PINNED_BITS[name]);
-      expect(flagBits({ ...DEFAULT_SIM_FLAGS, [name]: true }), `${name} flagBits moved. ${HINT}`).toBe(PINNED_BITS[name]);
+      expect(flagBits({ ...decodeFlags(''), [name]: true }), `${name} flagBits moved. ${HINT}`).toBe(PINNED_BITS[name]);
     }
   });
 

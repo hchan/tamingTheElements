@@ -281,6 +281,8 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
   const tick = now(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
+    // Read before anything moves it: a spawned shot has its previous position equal to its position until its first step.
+    const unflown = isArcade(s) && s.px[id] === s.x[id] && s.py[id] === s.y[id];
     shrinkStep(world, id, tick, falloffOn);
     gemHoming(world, id);
     if (isArcade(s)) {
@@ -297,8 +299,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     s.y[id] = (s.y[id] ?? 0) + (s.vy[id] ?? 0);
     const x = s.x[id] ?? 0;
     const y = s.y[id] ?? 0;
-    // Legacy tests only the top-left corner against the viewport.
-    if (x > a.x + a.w || x < a.x || y > a.y + a.h || y < a.y) {
+    // Legacy tests only the top-left corner against the viewport. Going left or up that corner leads, so an Arcade shot's
+    // first step tests the far corner there: a wide shot fired into the left or top wall still gets its hit test.
+    const farX = unflown ? x + (s.w[id] ?? 0) : x;
+    const farY = unflown ? y + (s.h[id] ?? 0) : y;
+    if (x > a.x + a.w || farX < a.x || y > a.y + a.h || farY < a.y) {
       gemSplit(world, id, Math.max(a.x, Math.min(a.x + a.w, x)), Math.max(a.y, Math.min(a.y + a.h, y)), (((s.dir[id] ?? 0) + 4) & 7));
       despawn(world, id, s.owner[id] ?? 0);
       continue;

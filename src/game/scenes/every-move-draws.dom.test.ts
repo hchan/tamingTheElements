@@ -127,7 +127,9 @@ describe('every hero, move and rare situation in a drawn fight', () => {
     const seen: Seen = { kinds: new Set(), heroes: new Set() };
     const three = (i: number): ArcadePick => ({ player: r[i] as CharacterId, partner: r[i + 1], partner2: r[i + 2], enemy: r[i + 3] as CharacterId, enemyBench: [r[i + 4] as CharacterId, r[i + 5] as CharacterId], level: 'hard' });
     // The second fight has a longer first round, so the weather turns and the ground changes.
-    const fights: Fight[] = ([[0, 300, 800], [6, 406, 1000], [12, 212, 800], [18, 218, 800]] as const).map(([i, seed, cutAfter]) => ({ pick: three(i), seed, ticks: 4000, cutAfter, cc: true, summons: i % 12 === 6 }));
+    // Seeds and cuts are picked so that every hero and event kind turns up with Run on (SIM_VERSION 192): the first
+    // fight's seed lands a stage hazard, and the last one runs long enough for both enemy partners to tag in.
+    const fights: Fight[] = ([[0, 1100, 800], [6, 406, 1000], [12, 212, 800], [18, 218, 1000]] as const).map(([i, seed, cutAfter]) => ({ pick: three(i), seed, ticks: 4000, cutAfter, cc: true, summons: i % 12 === 6 }));
     // The Mote Swarm and the Ember Moth on top of each other, alone and with partners to tag and call.
     const [wispera, fiara] = ['wispera', 'fiara'] as CharacterId[] as [CharacterId, CharacterId];
     const duo: ArcadePick = { player: wispera, enemy: fiara, level: 'hard' };

@@ -846,3 +846,22 @@ MEASUREMENT (after the adjustments, only that hero's 1v1 fights, 64 seeds, 1472 
 Recorded baselines: 1v1 (64 seeds) 40.2 % (quarrak) to 59.1 % (lavax), 5 stalemates, no timeouts. 2v2 (8 seeds, 2208 matches, PC) 40.8 % (vortigal) to 63.0 % (ouroth), inside the 35 to
 65 % gate; with 184 matches per hero that file is far noisier than the 64-seed figures above. The Hard and full-roster baselines and
 3v3 were not re-measured.
+
+## Run boost and stun break go live, 2v2 life first guess (SIM_VERSION 192)
+
+MEASUREMENT (2v2, 64 seeds, Run switches off against on, before the adjustment): Ishimi 47.7 to 55.7, Brazgor 55.6 to 60.5, Vortigal
+43.3 to 38.9 and Echo 47.4 to 44.0 %; every other hero moved by less than 3 points. The rule is that no hero moves more than 5 points
+and the spread does not widen.
+
+ESTIMATE, not measured yet: about 1 point per 1 % of team life (the pooled slope of the SIM_VERSION 109 re-fit; single heroes ran from
+0.2 to 1.5).
+
+| hero | `ARCADE_2V2_LIFE_PM` | 2v2 life | `ARCADE_3V3_LIFE_ADJ_PM` | 3v3 life | expected 2v2 |
+|---|---|---|---|---|---|
+| ishimi | 729 -> 697 | 5370 -> 5135 (-4.4 %) | 960 -> 1004 | 3965, unchanged | about 51 % |
+| brazgor | 419 -> 405 | 2912 -> 2814 (-3.4 %) | 1000 -> 1035 | 2240, unchanged | about 57 % |
+| vortigal | 579 -> 605 | 5162 -> 5395 (+4.5 %) | 1000 -> 957 | 3971, unchanged | about 43 % |
+| echo | 614 -> 637 | 6600 -> 6847 (+3.7 %) | 1000 -> 964 | 5077, unchanged | about 48 % |
+
+The factors were picked among the near values so that the 3v3 product comes out exactly. 1v1 numbers are untouched. The balance
+baselines are not re-recorded yet: they still hold SIM_VERSION 191 play.

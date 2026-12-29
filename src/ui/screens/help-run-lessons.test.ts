@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LESSONS, lessons } from './help-guide';
 
 const RUN_TODAY = 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.';
-const RUN_BOOSTED = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. Press a direction to stop.';
+const RUN_BOOSTED = 'Ranged heroes Run Away, melee heroes Run Towards, faster than walking. A direction stops it.';
 const BREAK_FREE = { title: 'Break free', text: 'Stunned? Press Run, if it is ready, to break free. Not after a Super or while rooted.' };
 
 const flags = (boost: boolean, stunBreak: boolean): { experimentalRunBoost: boolean; experimentalRunStunBreak: boolean } =>

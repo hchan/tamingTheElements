@@ -1,6 +1,9 @@
 import { compareStrings } from './math/compare';
 
-/** Sim-affecting feature flags. All default off; they must be recorded in the replay header. */
+/**
+ * Sim-affecting feature flags; they must be recorded in the replay header. A new flag defaults off. The two Run switches are
+ * finished and default on (a replay recorded without their names still decodes them off).
+ */
 export interface SimFlags {
   /**
    * Arcade only (idea run-boost-and-stun-break-1227, part A): Run lasts RUN_BOOST_TICKS at RUN_BOOST_SPEED_PM of walking
@@ -87,8 +90,8 @@ export interface SimFlags {
 export type SimFlagName = keyof SimFlags;
 
 export const DEFAULT_SIM_FLAGS: SimFlags = {
-  experimentalRunBoost: false,
-  experimentalRunStunBreak: false,
+  experimentalRunBoost: true,
+  experimentalRunStunBreak: true,
   elementalAdvantage: false,
   testerCapture: false,
   rulesetArcade: false,

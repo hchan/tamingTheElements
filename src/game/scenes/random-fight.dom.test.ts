@@ -31,9 +31,7 @@ describe('the rare moments of a fight drawn with the HUD', () => {
     expect(shared.notified).toEqual([]);
   }, 240_000);
 
-  // Core fault (rules/round.ts): sudden death starts on floor(10% of max life), so the time-out compares rounding
-  // remainders (58/588 is 98 per mille, 71/717 is 99). Delete `.fails` with the fix.
-  it.fails('an untouched sudden death is drawn, not lost', () => {
+  it('an untouched sudden death is drawn, not lost', () => {
     expect(said.get('tiedTimeOut')?.join(' ')).toContain('The match ended in a draw.');
   });
 });

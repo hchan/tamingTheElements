@@ -60,7 +60,7 @@ describe('arcade-magic golden: every magic event fires', () => {
   });
 
   it('runs withMagic in Arcade', () => {
-    expect(replay.header.flags).toBe('rulesetArcade,withMagic');
+    expect(replay.header.flags).toBe('experimentalRunBoost,experimentalRunStunBreak,rulesetArcade,withMagic'); // the two Run flags are on by default since SIM_VERSION 192
   });
 
   it('Remove: void destroys the foe Fire Bomb (doused) and pays one orb', () => {

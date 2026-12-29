@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ABILITY_NAMES, CHARACTER_TEXT, SIGNATURE_TRAP_TEXT, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION, SNAG_NAME, FIRE_BLAST_NAME } from './text-ids';
 import { CHARACTERS } from './characters';
 import { abilityId, characterId } from './ids';
+import { RUN_BOOST_COOLDOWN_TICKS, RUN_BOOST_TICKS } from './arcade';
+import { DEFAULT_SIM_FLAGS } from '../flags';
 
 describe('CHARACTER_TEXT', () => {
   it('has a non-empty name and description for every roster character', () => {
@@ -58,6 +60,15 @@ describe('signature trap and run text', () => {
     const all = [RUN_AWAY_NAME, RUN_TOWARDS_NAME, RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION, SNAG_NAME];
     for (const s of all) expect(s.length).toBeGreaterThan(0);
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('run tooltips give the times of the run the default flags play, and say a Super stun cannot be broken', () => {
+    expect([DEFAULT_SIM_FLAGS.experimentalRunBoost, DEFAULT_SIM_FLAGS.experimentalRunStunBreak]).toEqual([true, true]);
+    for (const t of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) {
+      expect(t).toContain(`for ${String(RUN_BOOST_TICKS / 50)} s`);
+      expect(t).toContain(`Ready ${String(RUN_BOOST_COOLDOWN_TICKS / 50)} s after it ends.`);
+      expect(t).toContain("break free, but not from a Super's stun.");
+    }
   });
 
   it('player-facing trap and run text avoids banned words', () => {
