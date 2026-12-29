@@ -65,7 +65,7 @@ interface ArenaAudioDeps {
 /**
  * Builds the battle's AudioManager from the sounds Phaser already loaded and decoded, restores the saved mute
  * choice and unlocks: at once when the browser already runs audio (a menu click led here), else on the first
- * gesture. Stops the last battle's match-end sound. Returns undefined when the browser has no Web Audio.
+ * gesture. Stops the last battle's match-end sound, as muting does. Returns undefined when the browser has no Web Audio.
  */
 export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
   if (!deps.ctx) return undefined;
@@ -82,7 +82,7 @@ export function createArenaAudio(deps: ArenaAudioDeps): ArenaAudio | undefined {
     buffers,
     tail: tail.play,
     muted: readMuted(storage),
-    onMuteChange: (m) => { writeMuted(m, storage); },
+    onMuteChange: (m) => { writeMuted(m, storage); if (m) tail.stop(); }, // the match end plays outside this context
   });
   const vol = readVolumes(storage);
   audio.setBusVolume('music', vol.music);

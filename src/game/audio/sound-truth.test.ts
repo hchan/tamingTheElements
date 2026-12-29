@@ -121,6 +121,46 @@ describe('the match-end sound outlives the battle', () => {
   });
 });
 
+describe('a match-end sound already playing stops with the rest (ideas/done/match-end-sound-blur-mute-1229)', () => {
+  it('is cut when the window loses focus or the tab is hidden', () => {
+    const { ctx, nodes } = fakeCtx();
+    const listeners = new Map<string, () => void>();
+    const events = {
+      addEventListener: (t: string, l: () => void) => void listeners.set(t, l),
+      removeEventListener: () => undefined,
+    };
+    const sfx = createSfx({
+      makeContext: () => ctx as never,
+      loadSynth: () => new Promise(() => undefined),
+      storage: undefined,
+      target: events,
+      page: { ...events, location: { hash: '#results' } },
+    });
+    listeners.get('pointerdown')?.();
+    sfx.playTail('death');
+    const source = nodes.filter((n) => n.kind === 'buffer').at(-1);
+    expect(source?.stopped).toBeUndefined();
+    listeners.get('blur')?.();
+    expect(source?.stopped).toBe(0);
+  });
+
+  it('is cut by muting in the battle, not by unmuting', () => {
+    const stop = vi.fn();
+    const arena = createArenaAudio({
+      ctx: fakeCtx().ctx,
+      buffer: () => undefined,
+      gestures: quiet,
+      storage: { getItem: () => null, setItem: () => undefined },
+      tail: { play: () => true, stop },
+    });
+    stop.mockClear(); // the new battle's own cut of the last one's sound
+    arena?.audio.handleInputEffect({ kind: 'toggleMute' });
+    expect(stop).toHaveBeenCalledTimes(1);
+    arena?.audio.handleInputEffect({ kind: 'toggleMute' });
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('a battle started from a menu click is heard from its first tick', () => {
   const start = (state: string) => {
     const { ctx } = fakeCtx();

@@ -54,7 +54,7 @@ export interface Sfx {
   play(kind: SfxKind, element: Element): void;
   /** A menu control was clicked: cuts the tail (the player has moved on from the results), then plays. */
   menu(kind: SfxKind, element: Element): void;
-  /** Plays a decoded buffer on this page-long context (see `TailPlayer`); a menu click or the main menu cuts it. */
+  /** Plays a decoded buffer on this page-long context (see `TailPlayer`); a menu click, the main menu or losing focus cuts it. */
   playTail(buffer: unknown): boolean;
   stopTail(): void;
   /** Removes the listeners (test teardown). */
@@ -116,9 +116,9 @@ export function createSfx(deps: SfxDeps): Sfx {
   const stopTail = (): void => { tail?.stop(); tail = undefined; };
   const onRoute = (): void => { const h = deps.page?.location.hash; if (h === '#main' || h === '') stopTail(); };
   const muted = (): boolean => readMuted(deps.storage);
-  // Out of focus: Phaser holds the battle's context, so this one says nothing either (the fight goes on behind).
+  // Out of focus: Phaser holds the battle's context, so this one says nothing either, and a sound already playing is cut.
   let away = false;
-  const onBlur = (): void => { away = true; };
+  const onBlur = (): void => { away = true; stopTail(); };
   const onFocus = (): void => { away = false; };
   const watched = [['hashchange', onRoute], ['blur', onBlur], ['focus', onFocus]] as const;
   for (const [t, l] of watched) deps.page?.addEventListener(t, l);
