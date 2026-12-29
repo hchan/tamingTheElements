@@ -20,6 +20,7 @@ import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { DEFAULT_BINDINGS, actionKeyLabel, codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { enabledSignatureHeroes, signatureTrapVariants } from './signature-traps';
 import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
+import { abilityNote } from './ability-words';
 
 /**
  * What the hero select shows about a hero, generated from the character and ability data in `src/core/data` (never typed by hand),
@@ -167,7 +168,7 @@ function dataLead(def: AbilityDef | AbilityDefB, damage: number | undefined): st
   if (x.damageDecreasePercentage !== undefined) parts.push(`${String(x.damageDecreasePercentage)}% less damage taken`);
   if (def.durationMs !== undefined) parts.push(`lasts ${secsFromMs(def.durationMs)}`);
   const line = parts.join(', ');
-  const note = d.additional;
+  const note = abilityNote(def.id) ?? d.additional;
   return note !== undefined && note !== '' ? `${line}. ${cap(note)}` : line;
 }
 

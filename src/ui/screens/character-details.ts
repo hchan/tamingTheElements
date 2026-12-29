@@ -17,6 +17,7 @@ import type { AbilityDef, AbilityDefB, ChapterNumber, CombatantStats, Element, G
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import { el } from '../dom';
 import { focusHeading } from '../keyboard';
+import { FIREBALL_START, abilityNote, fireballDamageWords } from './ability-words';
 import { avatarCss } from './garrison';
 import type { LoadFailure } from './garrison';
 import type { Screen, ScreenFactory } from './screen';
@@ -65,7 +66,8 @@ function stealHealthWords(healMultiplier: number): { additional?: string } {
 /** Plain-text lines from the legacy HTML-ish description (no markup reaches the DOM). `scale`: the battle's multipliers. */
 export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, scale?: Scale): string[] {
   if (def.kind === 'capture') return [SNAG_LINE, `Cooldown : ${String(def.cooldownMs)}ms`];
-  const d = describeAbility(def, level);
+  const note = abilityNote(def.id);
+  const d = { ...describeAbility(def, level), ...(note !== undefined && { additional: note }) };
   const scaled =
     scale === undefined
       ? d
@@ -78,7 +80,14 @@ export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, s
   return renderAbilityDescription(scaled)
     .split('<br/>')
     .map((s) => s.trim())
-    .filter((s) => s !== '');
+    .filter((s) => s !== '')
+    .map((s) => ((def.id as string) === 'fireball' && s.startsWith('Damage :') ? fireballLine(def, scale) : s));
+}
+
+/** Fireball's data damage is what it reaches in flight, not what it hits for: say the figure it starts from. */
+function fireballLine(def: AbilityDef | AbilityDefB, scale?: Scale): string {
+  const upClose = (def.damage ?? 0) * FIREBALL_START * (scale?.damageMultiplier ?? 1);
+  return `Damage : ${fireballDamageWords(String(Math.round(upClose)))}`;
 }
 
 export function elementRelations(element: Element): {
