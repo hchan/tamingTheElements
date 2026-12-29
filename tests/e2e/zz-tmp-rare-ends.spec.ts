@@ -3,6 +3,7 @@ import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Temporary look (rare-match-ends-1229): time over, a draw and a refused download. Deleted after the run.
+test.describe.configure({ retries: 0 });
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }];
 const LIVE = `[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`;
 
@@ -23,28 +24,36 @@ async function twoPlayers(page: Page, size: { width: number; height: number }, t
 
 /** Steps with nobody pressing until a new round card or the results show; returns what they say. */
 async function toNext(page: Page, seen: string): Promise<{ key: string; done: boolean; text: string }> {
-  return page.evaluate<{ key: string; done: boolean; text: string }>(`(() => {
+  return page.evaluate<{ key: string; done: boolean; text: string }>(`(async () => {
     const a = window.__TTE__.arena;
     for (let i = 0; i < 900; i++) {
       if (document.querySelector('#arcadeResults h1')) return { key: 'results', done: true, text: document.getElementById('arcadeResults').innerText };
-      const r = a.rounds();
+      const r = await a.rounds();
       const key = r.result.visible ? r.result.kicker + ' ' + r.result.title : '';
       if (key && key !== ${JSON.stringify(seen)}) return { key, done: false, text: JSON.stringify(r) };
       a.step(10);
     }
-    return { key: 'stuck', done: true, text: JSON.stringify(a.rounds()) };
+    return { key: 'stuck', done: true, text: JSON.stringify(await a.rounds()) };
   })()`);
 }
 
-/** Player 1 walks in and attacks until Player 2's team has lost some life (or gives up after 15 s). */
+/** Player 1 walks to Player 2 and attacks, with no direction held, until the foe has lost some life. */
 async function hit(page: Page): Promise<void> {
-  await page.evaluate(`(() => {
+  console.log(`TMP hit ${await page.evaluate<string>(`(() => {
     const a = window.__TTE__.arena;
     a.step(100);
-    const hp = () => a.characters().filter((c) => c.team === 1).reduce((s, c) => s + c.hp, 0);
-    const start = hp();
-    for (let i = 0; i < 750 && hp() > start - 20; i++) a.step(1, [i % 24 < 12 ? 8 | 16 : 8, 0]);
-  })()`);
+    const of = (t) => a.characters().find((c) => c.team === t);
+    const start = of(1).hp;
+    let i = 0;
+    for (; i < 900 && of(1).hp > start - 8; i++) {
+      const dx = of(1).x - of(0).x;
+      const dy = of(1).y - of(0).y;
+      const far = Math.abs(dx) > 220 || Math.abs(dy) > 60;
+      const move = far ? (Math.abs(dx) > 220 ? (dx > 0 ? 8 : 4) : 0) | (Math.abs(dy) > 60 ? (dy > 0 ? 2 : 1) : 0) : 0;
+      a.step(1, [move | (!far && i % 30 < 15 ? 16 : 0), 0]);
+    }
+    return JSON.stringify({ ticks: i, hp: [of(0).hp, of(0).maxHp, of(1).hp, of(1).maxHp], x: [of(0).x, of(1).x], y: [of(0).y, of(1).y] });
+  })()`)}`);
 }
 
 for (const size of SIZES) {
