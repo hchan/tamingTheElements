@@ -3,7 +3,7 @@ import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel, ty
 import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { cancel, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
-import { BoardKeys } from '../app/board-held';
+import { BoardKeys, watchLostKeyUps } from '../app/board-held';
 import { boardTakesKey, holdEscape, leaveControl } from '../app/board-keys';
 import { createBoardPad } from '../app/board-pad-poll';
 import { newBoardRun, type BoardRun, type FightRequest } from '../app/board-run';
@@ -65,6 +65,7 @@ export class Board extends Phaser.Scene {
   private boardPad = createBoardPad();
   private releaseEscape: (() => void) | undefined;
   private stopWatch: (() => void) | undefined;
+  private stopKeyWatch: (() => void) | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
   private heldText: Phaser.GameObjects.Text | undefined;
   private bannerText: Phaser.GameObjects.Text | undefined;
@@ -182,6 +183,7 @@ export class Board extends Phaser.Scene {
     this.input.keyboard?.on('keydown', this.onDown);
     this.input.keyboard?.on('keyup', this.onUp);
     this.game.events.on('blur', this.onBlur);
+    this.stopKeyWatch = watchLostKeyUps(window, this.onBlur);
     this.releaseEscape = holdEscape(this.holdsEscape);
     this.stopWatch = this.keeper.watch();
     // game.destroy(true) sends DESTROY and never SHUTDOWN: run the teardown once for either (as Hud.ts does).
@@ -429,6 +431,8 @@ export class Board extends Phaser.Scene {
     this.releaseEscape = undefined;
     this.stopWatch?.();
     this.stopWatch = undefined;
+    this.stopKeyWatch?.();
+    this.stopKeyWatch = undefined;
     this.events.off('board-line', this.onLine);
     this.events.off('sleep', this.onSleep);
     this.events.off('wake', this.onWake);

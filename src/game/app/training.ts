@@ -128,11 +128,15 @@ function watchHeldKeys(doc: Document, keys: HTMLElement): () => void {
   // A Mac sends no key-up for a key let go while Command is down, so letting Command go empties the list.
   const up = (e: KeyboardEvent): void => { if (isMeta(e.code)) held.clear(); else held.delete(e.code); show(); };
   const clear = (): void => { held.clear(); show(); };
+  // A browser menu takes the key-up of a held key; a cancelled one (the arena's) does not open.
+  const menu = (e: Event): void => { if (!e.defaultPrevented) clear(); };
+  doc.addEventListener('contextmenu', menu);
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   doc.addEventListener('visibilitychange', clear);
   return () => {
+    doc.removeEventListener('contextmenu', menu);
     doc.removeEventListener('keydown', down);
     doc.removeEventListener('keyup', up);
     window.removeEventListener('blur', clear);
