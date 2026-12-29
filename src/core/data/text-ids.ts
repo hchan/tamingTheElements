@@ -2,22 +2,25 @@ import { MINIONS_ENABLED } from './arcade-minions';
 import { abilityId, characterId } from './ids';
 import type { AbilityId, CharacterId } from './ids';
 
-/** Display strings only (text.json); the sim never reads this module. */
+/**
+ * Display strings only (text.json); the sim never reads this module. The legacy spelling, grammar and double spaces are
+ * corrected on purpose (KNOWN-BUGS `description-typos`); characters.test.ts lists every word changed from the fixture.
+ */
 export const CHARACTER_TEXT: ReadonlyMap<CharacterId, { readonly name: string; readonly description: string }> = new Map([
-  [characterId('curomo'), { name: "Curomo", description: "A race of water serpents.  They have rarely travelled above water, but have been more frequently since the imbalance" }],
-  [characterId('cyclonius'), { name: "Cyclonius", description: "A race of Wind creatures born as sons from the Air Titan.  They are determined to make their lineage proud.  However, their over-zealous  ambitions have twisted their ideals for their quest for power and have caused them to slowly lose their sanity..." }],
+  [characterId('curomo'), { name: "Curomo", description: "A race of water serpents. They have rarely travelled above water, but have done so more frequently since the imbalance" }],
+  [characterId('cyclonius'), { name: "Cyclonius", description: "A race of Wind creatures born as sons of the Air Titan. They are determined to make their lineage proud. However, their over-zealous ambitions have twisted their ideals for their quest for power and have caused them to slowly lose their sanity..." }],
   [characterId('dummy'), { name: "Dummy", description: "Dummy Target - not very useful in combat, but great in practice" }],
-  [characterId('echo'), { name: "Echo", description: "A race of beings with no emotions.  Tho their life spans are short, they are known to travel many miles in their lifetime." }],
+  [characterId('echo'), { name: "Echo", description: "A race of beings with no emotions. Though their life spans are short, they are known to travel many miles in their lifetime." }],
   [characterId('eternal-void'), { name: "Eternal Void", description: "Last Boss" }],
-  [characterId('fiara'), { name: "Fiara", description: "A cousin of phoenixes.  They are fierce but yet uphold truth and justice" }],
-  [characterId('ishimi'), { name: "Ishimi", description: "One of the newer races inPria.  Although gross in nature, these slime-like creatures have developed a symbiotic relationship with the oceans and rivers in Pria" }],
-  [characterId('lavax'), { name: "Lavax", description: "A race born in molten.  They are good friends with rokcores, but would rather stay neutral over the battles in Pria" }],
-  [characterId('morblass'), { name: "Morblass", description: "Little is known of this race.  What is known is that they are guardians to the oceans in Pria" }],
-  [characterId('pax'), { name: "Pax", description: "A race of rock creatures that were born in the center of Pria.  They were once guardions of this planet, but having seen so much destruction over the millennium, their desire is now rule Pria" }],
-  [characterId('rokcore'), { name: "Rokcore", description: "A race of stone golems.  They are the cousins of paxes, and they still believe in peace above everything else" }],
-  [characterId('sindarosa'), { name: "Sindarosa", description: "A race of red dragons born in the depths of molten lava.  They have little respect for mankind and are one of the first races born in Pria" }],
-  [characterId('treenoc'), { name: "Treenoc", description: "An ancient race in Pria.  These tree-like creatures hardly move, but when the unbalance first unfolded they were amongst the first races to notice it." }],
-  [characterId('wispera'), { name: "Wispera", description: "Air creatures that neither sleep or rest" }],
+  [characterId('fiara'), { name: "Fiara", description: "A cousin of phoenixes. They are fierce but yet uphold truth and justice" }],
+  [characterId('ishimi'), { name: "Ishimi", description: "One of the newer races in Pria. Although gross in nature, these slime-like creatures have developed a symbiotic relationship with the oceans and rivers in Pria" }],
+  [characterId('lavax'), { name: "Lavax", description: "A race born in molten lava. They are good friends with rokcores, but would rather stay neutral over the battles in Pria" }],
+  [characterId('morblass'), { name: "Morblass", description: "Little is known of this race. What is known is that they are guardians of the oceans in Pria" }],
+  [characterId('pax'), { name: "Pax", description: "A race of rock creatures that were born in the center of Pria. They were once guardians of this planet, but having seen so much destruction over the millennia, their desire is now to rule Pria" }],
+  [characterId('rokcore'), { name: "Rokcore", description: "A race of stone golems. They are the cousins of paxes, and they still believe in peace above everything else" }],
+  [characterId('sindarosa'), { name: "Sindarosa", description: "A race of red dragons born in the depths of molten lava. They have little respect for mankind and are one of the first races born in Pria" }],
+  [characterId('treenoc'), { name: "Treenoc", description: "An ancient race in Pria. These tree-like creatures hardly move, but when the imbalance first unfolded they were amongst the first races to notice it." }],
+  [characterId('wispera'), { name: "Wispera", description: "Air creatures that neither sleep nor rest" }],
   // Roster-24 batch 1 (not in legacy text.json).
   [characterId('kindrel'), { name: "Kindrel", description: "A small ember-fox that darts through a fight, biting fast and throwing a ring of cinders all around." }],
   [characterId('nykra'), { name: "Nykra", description: "A water-horse of the dark tarns. It crashes in with its hooves and lashes with a long whip of kelp." }],

@@ -48,16 +48,42 @@ describe('character defs vs legacy data.json', () => {
   });
 });
 
+/** Legacy words changed on purpose (KNOWN-BUGS `description-typos`): hero, legacy words, shown words. */
+const CORRECTIONS: readonly (readonly [hero: string, legacy: string, shown: string])[] = [
+  ['Curomo', 'but have been more frequently', 'but have done so more frequently'],
+  ['Cyclonius', 'born as sons from the Air Titan', 'born as sons of the Air Titan'],
+  ['Echo', 'Tho their', 'Though their'],
+  ['Ishimi', 'inPria', 'in Pria'],
+  ['Lavax', 'born in molten.', 'born in molten lava.'],
+  ['Morblass', 'guardians to the oceans', 'guardians of the oceans'],
+  ['Pax', 'guardions', 'guardians'],
+  ['Pax', 'over the millennium,', 'over the millennia,'],
+  ['Pax', 'is now rule Pria', 'is now to rule Pria'],
+  ['Treenoc', 'unbalance', 'imbalance'],
+  ['Wispera', 'sleep or rest', 'sleep nor rest'],
+];
+
+/** The legacy description with its listed corrections, and every run of spaces made one. A row that no longer applies fails. */
+function corrected(hero: string, legacy: string): string {
+  let out = legacy;
+  for (const [, from, to] of CORRECTIONS.filter(([h]) => h === hero)) {
+    expect(out, `${hero}: ${from}`).toContain(from);
+    out = out.replace(from, to);
+  }
+  return out.replace(/ {2,}/g, ' ');
+}
+
 describe('text ids', () => {
   it('covers every legacy name and description', () => {
     expect(Object.keys(text.characters)).toHaveLength(14);
     expect(Object.keys(text.abilities)).toHaveLength(30);
     for (const [k, v] of Object.entries(text.characters)) {
-      expect(CHARACTER_TEXT.get(characterId(slug(k)))).toEqual({ name: k, description: v });
+      expect(CHARACTER_TEXT.get(characterId(slug(k)))).toEqual({ name: k, description: corrected(k, v) });
     }
     for (const k of Object.keys(text.abilities)) {
       expect(ABILITY_NAMES.get(abilityId(slug(k)))).toBe(k);
     }
+    expect(CORRECTIONS.filter(([hero]) => !(hero in text.characters))).toEqual([]);
     expect(CHARACTER_TEXT.size).toBe(26);
     expect(ABILITY_NAMES.size).toBe(53);
   });
