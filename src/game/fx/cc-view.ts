@@ -61,6 +61,7 @@ function makePaint(arena: Phaser.Scene, view: RenderView, tracker: CcTracker): C
     puffX: new Float32Array(SLOTS),
     puffY: new Float32Array(SLOTS),
     puffDir: new Int8Array(SLOTS),
+    puffRise: new Int8Array(SLOTS),
     teamX: new Float64Array(2),
     teamSeen: new Uint8Array(2),
     meleeLive: new Uint8Array(2),
