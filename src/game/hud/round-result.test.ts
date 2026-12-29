@@ -73,9 +73,22 @@ describe('HealthLedger', () => {
 });
 
 describe('healthPct', () => {
-  it('is the roster hp over the roster max, whole percent, never negative', () => {
+  it('is the mean of each hero\'s hp over their max, whole percent, never negative', () => {
     expect(healthPct([{ hp: 50, maxHp: 100 }, { hp: 0, maxHp: 100 }, { hp: -5, maxHp: 100 }])).toBe(17);
     expect(healthPct([])).toBe(0);
+  });
+
+  it('gives teams that tie on time over the same number, as the sim scores them (a share per hero)', () => {
+    // Each side has one full hero and one out: the sim calls this a draw, whatever the two heroes' maximums are.
+    const bigLeft = [{ hp: 150, maxHp: 150 }, { hp: 0, maxHp: 60 }];
+    const smallLeft = [{ hp: 0, maxHp: 150 }, { hp: 60, maxHp: 60 }];
+    expect([healthPct(bigLeft), healthPct(smallLeft)]).toEqual([50, 50]);
+  });
+
+  it('never shows the side that won on time with less health than the side that lost', () => {
+    const winner = [{ hp: 15, maxHp: 150 }, { hp: 54, maxHp: 60 }]; // shares 10% and 90%: 50%
+    const loser = [{ hp: 135, maxHp: 150 }, { hp: 0, maxHp: 60 }]; // shares 90% and 0%: 45%
+    expect([healthPct(winner), healthPct(loser)]).toEqual([50, 45]);
   });
 });
 
