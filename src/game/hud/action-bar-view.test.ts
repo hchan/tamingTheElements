@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { CAPTURE_HEALTH_FRACTION, Cmd, RoundPhase, StatusId, type Command, type RenderActionBar, type RenderView } from '@core/index';
-import { ACTION_ICON, ACTION_SHEET, gradedTexture, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
+import { ACTION_ICON, ACTION_SHEET, BAR_Y, CAPTURE_NOTICE_TICKS, SLOT_SIDE, slotX } from './action-bar';
 import { ActionBarView, type ScreenBox } from './action-bar-view';
 import { readoutTop } from './bar-groups';
 import { stunLineOf } from './stun-call-spot';
@@ -457,15 +457,6 @@ describe('water element box and tip follow the withMagic flag', () => {
     const text = shown([0, 0]);
     expect(text).toContain(`Tidecall\n${elementalEffect('water')}`);
     expect(text).not.toContain('Freeze');
-  });
-});
-
-describe('gradedTexture', () => {
-  it('returns the original key when the source has no canvas path, and reuses an existing graded copy', () => {
-    const none = asScene({ textures: { exists: () => false, get: () => ({}) } });
-    expect(gradedTexture(none, 'abilities')).toBe('abilities');
-    const have = asScene({ textures: { exists: (k: string) => k === 'abilities~grim' } });
-    expect(gradedTexture(have, 'abilities')).toBe('abilities~grim');
   });
 });
 

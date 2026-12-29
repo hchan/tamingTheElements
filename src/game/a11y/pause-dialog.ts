@@ -268,10 +268,13 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
   let open = false;
   let returnTo: Element | null = null;
   // A local fight (it has `onPause`) gets its keys back: a button left focused would take Space and Enter from the hero,
-  // and a keyboard has no other way from it to the fight.
+  // and a keyboard has no other way from it to the fight. The join-in picker's hero is the exception: it is the friend's
+  // highlight, and Space and Enter on it stay Player 1's (join-in-keys.ts).
   const giveBack = (): void => {
-    if (opts.onPause) (document.activeElement as HTMLElement | null)?.blur();
-    else if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+    const to = returnTo instanceof HTMLElement && returnTo.isConnected ? returnTo : null;
+    const picking = to?.closest('.joinInPick') != null;
+    if (opts.onPause && !picking) (document.activeElement as HTMLElement | null)?.blur();
+    else to?.focus(picking ? { focusVisible: true } : undefined);
     returnTo = null;
   };
   const slot = extraSlot(backdrop, box);
