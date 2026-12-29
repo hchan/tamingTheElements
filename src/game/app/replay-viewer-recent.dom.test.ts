@@ -57,6 +57,15 @@ describe('replay viewer screen', () => {
     ]);
   });
 
+  it('does not offer a fight saved with Cheats on, which it would only refuse', async () => {
+    const cheat = { header: { ...replayOf(SIM_VERSION, 40).header, cheats: true } };
+    const list = () => Promise.resolve([{ replay: cheat }, { replay: replayOf(SIM_VERSION, 80) }]);
+    mount({ replays: { list } as unknown as ReplayStore });
+    await flush();
+    const buttons = [...host.querySelectorAll('button')].filter((b) => b.textContent.startsWith('#'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (0:01)']);
+  });
+
   it('shows no recent list when empty or after unmount', async () => {
     mount({ replays: { list: () => Promise.resolve([]) } as unknown as ReplayStore });
     await flush();

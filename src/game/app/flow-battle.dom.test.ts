@@ -112,6 +112,24 @@ describe('battle screen', () => {
     expect(m.download).toHaveBeenCalledTimes(1);
   });
 
+  it('with Cheats on records nothing, and the results offer no replay', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const session = newSession();
+    session.enable();
+    const r = await pendingRig({ record: true }, { tester: session });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    expect(launch.recorder).toBeUndefined();
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.replays.add).not.toHaveBeenCalled();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('#watchReplay')).toBeNull();
+    expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
+  });
+
   it('a failed replay write leaves a console.warn trace and still ends the match', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     m.createGame.mockReturnValue(fakeGame());

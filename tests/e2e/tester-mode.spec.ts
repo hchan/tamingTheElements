@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import {
   SAVE_KEY,
@@ -204,7 +203,7 @@ test.describe('Tester mode', () => {
     expect(errors).toEqual([]);
   });
 
-  test('a tester win never reaches the real save; its replay is flagged cheats; Keep cheat progress writes to the real save; God mode and the HP buttons act on the battle; with God mode off the opponent really hurts an idle player', async ({ page }, testInfo) => {
+  test('a tester win never reaches the real save; it offers no replay; Keep cheat progress writes to the real save; God mode and the HP buttons act on the battle; with God mode off the opponent really hurts an idle player', async ({ page }) => {
     test.setTimeout(180_000);
     const errors = collectErrors(page);
     await seedViaGameMaster(page, fixture('v0-new-game'));
@@ -221,12 +220,9 @@ test.describe('Tester mode', () => {
     // The throwaway slot lives in memory only: nothing reaches sessionStorage.
     expect(await page.evaluate<string | null>(`window.sessionStorage.getItem(${JSON.stringify(SAVE_KEY)})`)).toBeNull();
 
-    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadReplay').click()]);
-    const file = testInfo.outputPath('tester.replay.json');
-    await download.saveAs(file);
-    const replay = JSON.parse(readFileSync(file, 'utf8')) as { header: { cheats?: boolean; flags: string } };
-    expect(replay.header.cheats).toBe(true);
-    expect(replay.header.flags).toContain('testerCapture');
+    // The viewer refuses a tester-mode replay, so none is recorded or offered, though recording is on.
+    await expect(page.locator('#watchReplay')).toHaveCount(0);
+    await expect(page.locator('#downloadReplay')).toHaveCount(0);
 
     // Keep cheat progress writes to the real save (same page: the save from the win above is level-up input).
     await goToHash(page, '#garrison');

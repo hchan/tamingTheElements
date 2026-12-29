@@ -255,10 +255,10 @@ async function startBattle(
     if (flags.failSetup) throw new Error('injected setup failure');
     const session = ctx.session;
     const setup = toCoreSetup(pending.ui, r.value, pending.seed, session.simFlags({ ...DEFAULT_SIM_FLAGS, walkAboveActionBar: true, walkSwapInPlace: true }));
-    // Tester mode: the replay is kept but flagged `cheats` in its header, and verifiers refuse it.
+    // Tester mode: nothing is recorded, as the viewer and the verifiers refuse such a replay.
     const { PlaytestRecorder } = await retryLoad(() => import('../replay/playtest-recorder'));
     if (life.isDisposed()) return;
-    const recorder = ctx.recording() ? new PlaytestRecorder(setup, session.enabled) : undefined;
+    const recorder = ctx.recording() && !session.enabled ? new PlaytestRecorder(setup) : undefined;
     const enemy = await enemyAgent(setup);
     if (life.isDisposed()) return;
     ctx.state.lastReplay = undefined;

@@ -37,9 +37,9 @@ const kinds: readonly (readonly [string, ArcadePick])[] = [
 ];
 
 /** Plays a whole fight as the Arena does, up to the deciding tick (`onDecided`); `onEnd` is left to the caller. */
-function decide(pick: ArcadePick, seed: number, replays: Pick<ReplayStore, 'add'>) {
+function decide(pick: ArcadePick, seed: number, replays: Pick<ReplayStore, 'add'>, cheats = false) {
   const results: ArcadeResult[] = [];
-  const launch: ArenaLaunch = arcadeLaunch(pick, seed, { record: true, replays, onResult: (r) => { results.push(r); } });
+  const launch: ArenaLaunch = arcadeLaunch(pick, seed, { record: true, cheats, replays, onResult: (r) => { results.push(r); } });
   const world = createMatch(launch.setup);
   const agents: [Agent, Agent] = [new RandomBot('p1'), launch.enemy ?? arcadeBot(launch.setup, 1)];
   let winner: number | undefined;
@@ -71,6 +71,16 @@ describe('a finished Versus fight is listed in the replay viewer', () => {
     expect(validateReplay(replay)).toMatchObject({ ok: true });
     expect(playReplay(replay, SIM_VERSION)).toMatchObject({ ok: true });
     expect(setupFromHeader(replay.header)).toEqual(launch.setup);
+  });
+
+  it('keeps nothing and offers nothing with Cheats on: the viewer would refuse it', async () => {
+    const store = createReplayStore(() => 1);
+    const { launch, end, results } = decide(solo, 5, store, true);
+    launch.onEnd?.(end);
+    expect(launch.recorder).toBeUndefined();
+    expect(await store.list()).toEqual([]);
+    expect(results[0]).toBeDefined();
+    expect(results[0]?.replay).toBeUndefined();
   });
 
   it('is saved once, and the results get that same replay', async () => {
