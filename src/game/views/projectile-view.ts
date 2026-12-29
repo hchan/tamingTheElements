@@ -163,15 +163,17 @@ export class ProjectileView {
     this.image.setVisible(true).setAlpha(fade);
     const look = melee ? meleeLook(p.dir, p.w, p.h) : { angle: rotationForDir(p.dir, p.sprite), w: p.w, h: p.h, flip: false };
     const boost = SPRITE_BOOST[art];
-    if (melee) look.h *= MELEE_ART_THICKNESS[p.sprite] ?? 1;
+    // Cardinal headings only: a diagonal box is a square, and thickening that would draw it far past what it hits.
+    if (melee) look.h *= (p.dir & 1) === 0 ? (MELEE_ART_THICKNESS[p.sprite] ?? 1) : 1;
     else if (this.artW > 0) Object.assign(look, boltDisplaySize(p.w - grown, p.h - grown, this.artW, this.artH, Math.max(MIN_BOLT_LONG_SIDE, boost?.minLong ?? 0)));
     if (grown > 0) { look.w += grown; look.h += grown; }
     look.w *= scale;
     look.h *= scale;
     const tweak = FX_DRAW_TWEAKS[p.sprite];
     if (tweak?.headingRotate) { look.angle = rotationForDir(p.dir, p.sprite); look.flip = false; }
+    if (tweak?.turn) look.angle += tweak.turn;
     const tw = applyFxTweak(p.sprite, look.w, look.h, fade);
-    look.w = tw.w;
+    look.w = tw.w * (tweak?.widthMul ?? 1);
     look.h = tw.h;
     this.image.setDisplaySize(look.w, look.h).setFlipX(look.flip).setAlpha(tw.alpha).setBlendMode(tw.additive ? BLEND_ADD : BLEND_NORMAL);
     this.image.setTint(FX_DRAW_TWEAKS[p.sprite]?.tint ?? 0xffffff);
@@ -197,8 +199,9 @@ export class ProjectileView {
     const found = lookup(art);
     if (found) {
       const tex = this.scene.textures.get(found.key);
-      const [fx = 0, fy = 0, fw = 80, fh = 80] = found.entry.coords;
-      if (!tex.has(FRAME)) tex.add(FRAME, 0, fx, fy, fw, fh);
+      const [ex = 0, ey = 0, ew = 80, eh = 80] = found.entry.coords;
+      const [cx, cy, fw, fh] = FX_DRAW_TWEAKS[art]?.crop ?? [0, 0, ew, eh];
+      if (!tex.has(FRAME)) tex.add(FRAME, 0, ex + cx, ey + cy, fw, fh);
       this.artW = fw;
       this.artH = fh;
       this.image.setTexture(found.key, FRAME);
