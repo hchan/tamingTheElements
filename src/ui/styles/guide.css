@@ -214,6 +214,10 @@
 @keyframes guideDrift {
   to { transform: translateX(26em); }
 }
+/* With the loop stopped, park the streaks inside the box: their start is just outside it, which left the preview empty. */
+html[data-reduce-motion='true'] .preview-rain i { top: calc(var(--n, 0) * 13%); }
+html[data-reduce-motion='true'] .preview-sandstorm i,
+html[data-reduce-motion='true'] .preview-gale i { left: calc(var(--n, 0) * 15%); }
 
 .guideBack {
   min-height: 48px;
