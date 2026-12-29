@@ -5,8 +5,7 @@ import { dirname, basename, resolve } from 'node:path';
 import { busyFromLsof, cleanupPlan, OWED_LEDGER, parseMergeTreeConflicts, resolveIdeasRebase, resolveLedgerConflict, type RefreshResult } from './merge-queue-pure';
 import type { Args } from './merge-queue-args';
 import { syncCleanTree, type TreeGit } from './clean-tree-test';
-
-const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
+import { worktreeOf } from './mq-rebuild';
 
 /** True when `branch` is checked out in some worktree. */
 export function branchHasWorktree(branch: string, cwd?: string): boolean {
@@ -33,8 +32,7 @@ const gitIn = (args: string[], cwd?: string): string => execFileSync('git', args
 
 /** Path of the worktree that has `branch` checked out, if any. */
 export function worktreePath(branch: string, cwd?: string): string | undefined {
-  const wt = gitIn(['worktree', 'list', '--porcelain'], cwd).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
-  return wt?.match(/^worktree (.+)$/m)?.[1];
+  return worktreeOf(gitIn(['worktree', 'list', '--porcelain'], cwd), branch);
 }
 
 /**
@@ -108,8 +106,7 @@ export function worktreeBusy(path: string, run: () => string = () => spawnSync('
 
 /** Removes the merged branch's worktree per cleanupPlan; returns the one outcome line. Never uses -D and never stashes. */
 export function removeBranchWorktree(args: Args, common: string): string {
-  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
-  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  const path = worktreePath(args.branch);
   const statusLines = path ? spawnSync('git', ['status', '--porcelain'], { cwd: path, encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
   const busy = path ? worktreeBusy(path) : false;
   const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines, busy });

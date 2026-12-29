@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { mqDir } from './mq-dir';
+import { worktreeOf } from './mq-rebuild';
 import { join, resolve } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind, isFrozen } from './merge-queue-pure';
@@ -244,8 +245,7 @@ export function writeStatusFile(b: string, text: string, dir: string = process.e
 }
 
 export const branchWorktree = (branch: string): string | undefined =>
-  spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout.split('\n\n')
-    .find((blk) => blk.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+  worktreeOf(spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout, branch);
 
 export interface LintIo {
   worktree: (branch: string) => string | undefined;

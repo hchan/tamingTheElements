@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gatherRc21Facts, rc21Fixes } from './mq-rc21-hints';
 import { TRAILER } from './merge-queue-args';
+import { worktreeOf } from './mq-rebuild';
 
 /** Deleted paths are healable only when there is at least one, every one exists on main and the branch never touched any. */
 export function healable(deleted: readonly string[], onMain: (p: string) => boolean, touched: (p: string) => boolean): boolean {
@@ -101,7 +102,7 @@ export const gitHealDeps: HealDeps = {
   deleted: (b) => git(['diff', '--name-only', '--diff-filter=D', `main...${b}`]).out.split('\n').filter(Boolean),
   onMain: (p) => git(['cat-file', '-e', `main:${p}`]).ok,
   touchedByBranch: (b, p) => git(['log', '--format=%H', `main..${b}`, '--', p]).out.trim() !== '',
-  worktreeOf: (b) => git(['worktree', 'list', '--porcelain']).out.split('\n\n').find((blk) => blk.includes(`branch refs/heads/${b}`))?.match(/^worktree (.+)$/m)?.[1],
+  worktreeOf: (b) => worktreeOf(git(['worktree', 'list', '--porcelain']).out, b),
   mergeMain: (wt) => {
     if (git(['status', '--porcelain'], wt).out.trim() !== '') return false;
     if (git(['merge', '--no-edit', 'main'], wt).ok) return true;

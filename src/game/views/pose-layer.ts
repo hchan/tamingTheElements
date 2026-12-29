@@ -139,6 +139,8 @@ export class PoseLayer {
         case SimEventKind.tagIn:
           this.ghosts.clearKo(e['team'] ?? 0); this.deps.view.forEachCharacter(this.eachX);
           this.start((e['to'] ?? 0) & (SLOTS - 1), PoseKind.tagIn, ...tagEntryOf(e, SLOTS - 1, this.s.team, this.s.have, this.s.simX));
+          // The outgoing hero has left the stage: a wound that fells it this same tick drops no KO ghost on its partner.
+          this.s.have[(e['from'] ?? 0) & (SLOTS - 1)] = 0;
           break;
         case SimEventKind.superStarted: {
           const s = (e['caster'] ?? e.sourceId) & (SLOTS - 1);
@@ -351,11 +353,14 @@ export class PoseLayer {
     this.vfx.dust((this.s.base[o] ?? 0) + (this.s.base[o + 2] ?? 0) / 2, (this.s.base[o + 1] ?? 0) + (this.s.base[o + 3] ?? 0), this.s.elem[j] ?? 0, this.clk.reduced);
   }
 
-  /** The KO fall of character `id`: a ghost copy of its last drawn image falls over and fades while the real one is hidden. */
+  /**
+   * The KO fall of character `id`: a ghost copy of its last drawn image falls over and fades while the real one is hidden.
+   * A hero the last frame did not show on stage (benched, or not drawn since it tagged in) has an empty or old image: no ghost.
+   */
   private knockOut(id: number, team: number): void {
     const v = this.deps.characters.peek(id);
-    if (!v) return;
     const slot = id & (SLOTS - 1);
+    if (!v || this.s.have[slot] !== 1) return;
     this.ghosts.knockOut(v.image, team, this.s.base, id, this.s.spriteOf[slot] ?? '', this.s.face[slot] ?? 0);
   }
 
