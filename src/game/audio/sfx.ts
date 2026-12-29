@@ -1,7 +1,8 @@
 import type { Element } from '@core/index';
-import { orPageStorage, safeLocalStorage } from '../platform/storage/local-save-store';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { readVolumes } from '../platform/volume-setting';
-import { SFX_MUTE_KEY } from './mute-key';
+import { readMuted } from '../platform/mute-choice';
+import { SFX_MUTE_KEY } from '../platform/mute-key';
 import { limiterFor, type Limiter } from './limiter';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
 import type { SampleContext, Sampler } from './sample-sfx';
@@ -18,7 +19,7 @@ import type { SampleContext, Sampler } from './sample-sfx';
  */
 export type { SfxKind } from './element-sfx';
 
-/** The one mute key literal lives in `mute-key.ts` (tiny, DOM-free), shared with `arena-audio.ts`. */
+/** The one mute key literal lives in `platform/mute-key.ts` (tiny, DOM-free), shared with `arena-audio.ts`. */
 export { SFX_MUTE_KEY };
 
 type Ctx = SfxContext & { resume?(): Promise<void> | void };
@@ -114,9 +115,7 @@ export function createSfx(deps: SfxDeps): Sfx {
   let tail: { stop(): void } | undefined;
   const stopTail = (): void => { tail?.stop(); tail = undefined; };
   const onRoute = (): void => { const h = deps.page?.location.hash; if (h === '#main' || h === '') stopTail(); };
-  const muted = (): boolean => {
-    try { return orPageStorage(deps.storage).getItem(SFX_MUTE_KEY) === '1'; } catch { return false; /* treat as unmuted */ }
-  };
+  const muted = (): boolean => readMuted(deps.storage);
   // Out of focus: Phaser holds the battle's context, so this one says nothing either (the fight goes on behind).
   let away = false;
   const onBlur = (): void => { away = true; };
