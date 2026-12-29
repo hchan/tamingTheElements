@@ -1,5 +1,6 @@
 import { SimEventKind, StatusId, SUPER_SPECS, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import { ffSet } from '../platform/ff-list';
+import { codeLabel } from '../platform/input/bindings';
 import { elementalShown } from '../platform/cleanse-info';
 import { eventsFor, playerName, teamFor } from '../platform/local-side';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
@@ -250,7 +251,10 @@ export function tagNotReady(ticksLeft: number): Announcement | undefined {
 
 export const MATCH_START: Announcement = {
   key: 'matchStart',
-  text: 'Match started. Press Shift P to pause.',
+  /** Read when said: the key is physical (KeyP), and its name is what this keyboard prints there. */
+  get text() {
+    return `Match started. Press Shift ${codeLabel('KeyP')} to pause.`;
+  },
   important: true,
 };
 

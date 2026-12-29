@@ -1,4 +1,5 @@
 /** Pure key-binding model: defaults, validation, conflict detection and (de)serialisation. No DOM, no Phaser. */
+import { SAVE_KEY } from '../storage/save-store';
 import { layoutLabel } from './key-layout';
 
 /** Gameplay actions a key can be bound to. */
@@ -356,3 +357,25 @@ export function getBindings(): Bindings {
 export function setBindings(next: Bindings): void {
   current = next;
 }
+
+/** The key record of a stored save, as text; undefined when the text is no save. */
+function storedKeys(text: string | null): string | undefined {
+  try {
+    const save = JSON.parse(text ?? '{}') as { keyBindings?: unknown } | null;
+    return save === null ? undefined : JSON.stringify(save.keyBindings ?? null);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A second tab's rebind, so this tab's keys and its next rebind start from it. Only a changed key record counts: any other
+ * save from that tab leaves this tab's keys alone (a rebind that could not be stored here applies for the session).
+ */
+function onStored(e: { readonly key: string | null; readonly oldValue: string | null; readonly newValue: string | null }): void {
+  if (e.key !== SAVE_KEY || e.newValue === null) return;
+  const now = storedKeys(e.newValue);
+  if (now !== undefined && now !== storedKeys(e.oldValue)) current = parseBindings(JSON.parse(now));
+}
+// globalThis and optional: there is no page in the no-DOM test projects, which import this module.
+(globalThis as { addEventListener?: (type: 'storage', fn: typeof onStored) => void }).addEventListener?.('storage', onStored);

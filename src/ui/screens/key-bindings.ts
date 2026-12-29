@@ -298,14 +298,20 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const body = el('tbody');
       table.append(body);
 
+      // With a store the bindings in use (set from the real save at start-up) are the truth; the localStorage
+      // mirror may be stale or empty and a rebind would then wipe the player's other custom keys.
+      if (!store) setBindings(bindingsFromSave(readLocal()));
       const s: Session = {
-        // With a store the bindings in use (set from the real save at start-up) are the truth; the localStorage
-        // mirror may be stale or empty and a rebind would then wipe the player's other custom keys.
-        bindings: store ? getBindings() : bindingsFromSave(readLocal()),
+        // Never a copy kept here: a second tab may change the keys while this screen is open (bindings.ts).
+        get bindings() {
+          return getBindings();
+        },
+        set bindings(next) {
+          setBindings(next);
+        },
         capture: null,
         status,
         save: () => {
-          setBindings(s.bindings);
           void persist(store, s.bindings).then((ok) => {
             if (!ok) status.append(NOT_SAVED_NOTE);
           });
@@ -319,7 +325,6 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           if (focusId !== null) document.getElementById(focusId)?.focus();
         },
       };
-      setBindings(s.bindings);
 
       const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
         let target = btn;
