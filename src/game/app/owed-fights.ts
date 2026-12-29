@@ -36,7 +36,7 @@ export class OwedFights {
 
   /** The write now in hand for some of the slot's fights. It may never answer, so nothing may wait on it to go on. */
   writing(throwaway: boolean): Promise<WriteOutcome> | undefined {
-    return [...this.fights].find(([f, write]) => f.throwaway === throwaway && write)?.[1];
+    return [...this.fights].find(([f, write]) => f.throwaway === throwaway && write !== undefined)?.[1];
   }
 
   /** `write` has `batch` in hand until it answers. A failed write leaves them owed; any other answer takes them off. */

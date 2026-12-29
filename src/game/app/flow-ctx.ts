@@ -1,4 +1,4 @@
-import type { ReplayFile, SaveV2 } from '@core/menu-index';
+import type { ReplayFile } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { UiFlags } from '../platform/flags';
 import type { ReplayStore } from '../platform/storage/replay-store';
