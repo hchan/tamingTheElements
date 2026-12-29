@@ -70,11 +70,14 @@ function seatsFixed(doc: Document): boolean {
 }
 
 /**
- * Where the pad may move: the topmost open dialog (the last in the page), else the page; null while something else reads the pad.
+ * Where the pad may move: a notice covering the screen (`data-pad-cover`; settled like a page, so a mashed attack button does
+ * not press it), else the topmost open dialog (the last in the page), else the page; null while something else reads the pad.
  * `backOnly`: a view still loading with its Back link (app/loading-back.ts), where B is all a pad may press, so a mashed A or
  * d-pad never leaves it.
  */
 function scopeOf(doc: Document): { readonly root: HTMLElement; readonly dialog: boolean; readonly backOnly?: boolean } | null {
+  const cover = doc.querySelector<HTMLElement>('[data-pad-cover]');
+  if (cover) return { root: cover, dialog: false };
   const modal = [...doc.querySelectorAll<HTMLElement>('[aria-modal="true"]')].filter((m) => m.closest('[hidden], [inert]') === null).at(-1);
   if (modal) return { root: modal, dialog: true };
   if (padClaimed()) return null;
