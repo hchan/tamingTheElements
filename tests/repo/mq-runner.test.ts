@@ -136,6 +136,17 @@ describe('mq-runner main loop (fake git and pnpm)', () => {
     expect(r.calls.filter((c) => c.startsWith('corepack'))).toEqual(['corepack pnpm merge:queue a one']);
     expect(r.queue).toBe('');
   });
+  // stdio must be inherited: the script cuts only the file open as its own stdout.
+  it('caps mq-runner.log before each merge, never during one', async () => {
+    const r = await runOnce('a\tone\n', { mergeRc: 0 });
+    const trims = r.calls.filter((c) => c.includes('trim-log.sh'));
+    expect(trims).toHaveLength(1);
+    expect(trims[0]).toMatch(/^sh \S+\/tools\/ci\/launchd\/trim-log\.sh \S+ mq-runner\\\.log$/);
+    expect(r.calls.indexOf(trims[0] as string)).toBeLessThan(r.calls.findIndex((c) => c.startsWith('corepack pnpm merge:queue')));
+    const cp = await import('node:child_process');
+    const call = vi.mocked(cp.spawnSync).mock.calls.find((c) => String((c[1] as string[] | undefined)?.[0]).endsWith('trim-log.sh'));
+    expect(call?.[2]).toMatchObject({ stdio: 'inherit' });
+  });
   it('skips a branch with 0 ahead, logs it and drops it', async () => {
     const r = await runOnce('a\tone\n', { ahead: '0' });
     expect(merged(r.calls)).toBe(false);

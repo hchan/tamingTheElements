@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, unlinkSync, mkdirSync, readFileSync, fstatS
 import { mqDir } from './mq-dir';
 import { conflictSuffix, repoRedSuffix, takeConflicts, takeRepoRed } from './mq-repo-red-note';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen, lockRootFor } from './merge-queue-pure';
 import { releaseClaims } from './pool-claim-store';
@@ -20,6 +21,9 @@ import { gatherRc21Facts, rc21Hints } from './mq-rc21-hints';
 import { sleep } from '../sleep';
 import { endLine, startLine } from './mq-row-timings';
 import { createHeldLog } from './mq-held-log';
+
+/** The one log cap, shared with the launchd jobs (tte-run.sh). */
+const TRIM_LOG = fileURLToPath(new URL('./launchd/trim-log.sh', import.meta.url));
 
 async function main(): Promise<void> {
   const argsError = runnerArgsError(process.argv.slice(2));
@@ -65,6 +69,8 @@ async function main(): Promise<void> {
       drop();
       continue;
     }
+    // Between merges, so none is writing the log. Cuts only when this runner's stdout is the log, opened for append.
+    spawnSync('sh', [TRIM_LOG, mqDir(), 'mq-runner\\.log'], { stdio: 'inherit', timeout: 60_000 });
     const rowStart = Date.now();
     if (!heldLog.quiet(branch)) emit(startLine(branch, rowStart));
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
