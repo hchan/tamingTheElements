@@ -31,7 +31,7 @@ describe('help controls (more)', () => {
     expect(rows[1]).toEqual({ action: 'Attack', keys: '1 or Space', chips: ['1', 'Space'] });
     expect(rows[2]?.keys).toBe('2 or Enter');
     expect(rows[10]?.keys).toBe('V or -');
-    expect(rows[11]?.keys).toBe('=');
+    expect(rows[11]?.keys).toBe('= or \\');
     expect(rows[12]?.keys).toBe('[');
     expect(rows[16]?.keys).toBe('0');
   });
@@ -69,7 +69,7 @@ describe('help controls (more)', () => {
 
   it('pins shortcuts', () => {
     expect(SYSTEM_ROWS).toEqual([
-      { action: 'Pause (in a fight)', keys: 'Shift-P' },
+      { action: 'Pause (in a fight)', keys: 'Escape or Shift-P' },
       { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
       { action: 'Fullscreen', keys: 'F' },
       { action: 'Back (menus)', keys: 'Escape' },
