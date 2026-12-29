@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SaveV2 } from '@core/menu-index';
 import type { UiFlags } from '../platform/flags';
@@ -97,6 +96,9 @@ describe('results screen', () => {
       ['Garrison', '#garrison', 'menuButton', ''],
       ['Main Menu', '#main', 'menuButton', ''],
     ]);
+    // A string variable keeps `node:fs` out of the app tsconfig, which has no Node types.
+    const fsSpecifier: string = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (p: string, e: 'utf8') => string };
     const css = readFileSync('src/ui/styles/career-result.css', 'utf8');
     expect(css).toMatch(/\.careerResult\s*\{[^}]*text-align:\s*center/);
     expect(css).toMatch(/\.careerResult \.careerResultLinks\s*\{[^}]*align-items:\s*center/);
