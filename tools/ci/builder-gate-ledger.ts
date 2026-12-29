@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { blockingSleep } from '../sleep';
 import type { GateQueue } from './pc-gate-real';
 import { logCrashes, logHasFinding, plainLine, unpassedLines } from './gate-pure';
+import { EXIT_PC_BUSY } from './pc-gate-logic';
 
 export const BUILDER_GATES_FILE = 'builder-gates.jsonl';
 export const MAX_ROWS = 200;
@@ -199,6 +200,8 @@ export async function collectBuilderGates(d: CollectDeps): Promise<void> {
             if (!res.ok) return;
             row.mqAdded = true;
           }
+        } else if (rc === EXIT_PC_BUSY) {
+          d.out(`BUSY ${row.branch} ${row.jobId}: PC busy, nothing was tested; rerun check:builder`);
         } else {
           d.out(`FAIL ${row.branch} ${firstFailingTest(log) || `(exit ${String(rc)}, job ${row.jobId}: see gpu:log)`}`);
         }

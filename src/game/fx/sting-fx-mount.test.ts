@@ -78,6 +78,23 @@ describe('mountStingFx', () => {
     h.tick();
     expect(h.explodes).toHaveLength(1);
   });
+  it('spawns one fan for a cast an online rollback moves a few ticks', () => {
+    const h = harness();
+    mountStingFx(h.arena, h.view, () => false);
+    h.tick();
+    h.setReady(200);
+    h.tick();
+    h.setReady(203);
+    h.tick();
+    h.setReady(10);
+    h.tick();
+    h.setReady(200);
+    h.tick();
+    expect(h.explodes).toEqual([STING_COUNT]);
+    h.setReady(400);
+    h.tick();
+    expect(h.explodes).toHaveLength(2);
+  });
   it('spawns fewer rays under reduced motion', () => {
     const h = harness();
     mountStingFx(h.arena, h.view, () => true);

@@ -15,6 +15,7 @@ import { CAST_FX, castFollowUps, castShowsPop } from './cast-fx-table';
 import { paintCastFx, type CastFx } from './cast-fx-paint';
 import { mountStingFx } from './sting-fx';
 import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, popLook, snagLash } from './ability-aura';
+import { CastEdge } from './cast-edge';
 
 /**
  * Phaser side of the buff auras and the Fire Heal pop (see ability-aura.ts). Lazy chunk mounted by the Arena: one Graphics
@@ -77,7 +78,7 @@ interface AuraState {
   readonly aim: Map<number, { x: number; y: number; dir: number }>;
   /** Each fighter's sim box (top-left, size), for FX drawn to a melee hitbox. */
   readonly simBox: Map<number, Box>;
-  readonly lastReady: Map<number, number>;
+  readonly casts: CastEdge<number>;
   popId: number;
   readonly ceils: Map<number, { hudTop: number; hudX0: number; hudX1: number; ceil: number }>;
   lastRound: number;
@@ -139,7 +140,7 @@ function resetOnNewRound(view: RenderView, st: AuraState): void {
     st.pops = [];
     st.lashes = [];
     st.kfx = [];
-    st.lastReady.clear();
+    st.casts.clear();
   }
   st.lastRound = round;
 }
@@ -149,19 +150,17 @@ function detectHealAndSnag(view: RenderView, st: AuraState, anchor: Anchors, now
   for (const team of [0, 1]) {
     const slot = view.actionBar(team)?.abilities.find((s) => s.sprite === 'fireHeal');
     if (!slot) continue;
-    const prev = st.lastReady.get(team);
-    st.lastReady.set(team, slot.readyTick);
+    const cast = st.casts.cast(team, slot.readyTick);
     const at = anchor.get(team);
-    if (prev !== undefined && slot.readyTick > prev && at) addPop(st, 'HEAL', team, at.x, at.y - 8, now);
+    if (cast && at) addPop(st, 'HEAL', team, at.x, at.y - 8, now);
   }
   for (const team of [0, 1]) {
     const slot = view.actionBar(team)?.abilities.find((s) => s.sprite === SNAG_SPRITE);
     if (!slot) continue;
     const key = team + 2;
-    const prev = st.lastReady.get(key);
-    st.lastReady.set(key, slot.readyTick);
+    const cast = st.casts.cast(key, slot.readyTick);
     const at = st.aim.get(team);
-    if (prev !== undefined && slot.readyTick > prev && at) {
+    if (cast && at) {
       st.lashes.push({ team, ...at, born: now });
       addPop(st, 'SNAG', team, at.x, anchor.get(team)?.y ?? at.y - 8, now);
     }
@@ -175,10 +174,9 @@ function detectCastFx(view: RenderView, st: AuraState, anchor: Anchors, now: num
       const slot = view.actionBar(team)?.abilities.find((s) => s.sprite === k.sprite);
       if (!slot) continue;
       const key = team + k.base * 2;
-      const prev = st.lastReady.get(key);
-      st.lastReady.set(key, slot.readyTick);
+      const cast = st.casts.cast(key, slot.readyTick);
       const at = st.aim.get(team);
-      if (prev === undefined || slot.readyTick <= prev || !at) continue;
+      if (!cast || !at) continue;
       const me = st.simBox.get(team);
       const size = k.kind === 'coil' ? COIL_BOX : BREATH_BOX;
       const box = me && (k.kind === 'coil' || k.kind === 'breath') ? meleeBox(at.dir, me.x, me.y, me.w, me.h, size.w, size.h) : undefined;
@@ -275,7 +273,7 @@ function readProbe(st: AuraState): AbilityFxProbe {
 export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   mountStingFx(arena, view, reduceMotion);
   const st: AuraState = {
-    born: new Map(), drawn: [], pops: [], lashes: [], kfx: [], lashDrawn: [], aim: new Map(), simBox: new Map(), lastReady: new Map(), popId: 0, ceils: new Map(), lastRound: -1,
+    born: new Map(), drawn: [], pops: [], lashes: [], kfx: [], lashDrawn: [], aim: new Map(), simBox: new Map(), casts: new CastEdge(), popId: 0, ceils: new Map(), lastRound: -1,
   };
 
   const draw = (): void => {

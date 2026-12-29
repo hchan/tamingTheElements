@@ -7,23 +7,46 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <script>
       // If the game's entry file does not load, or fails before it takes over, "Loading..." would stay for ever.
+      // The same for its style file, without which the game looks broken: it is asked for once more, then said.
       addEventListener('error', function (e) {
         var box = document.getElementById('loadingMessage');
-        if (!box || box.firstElementChild || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+        var sheet = e.target.tagName === 'LINK' && e.target.rel === 'stylesheet';
+        // The style file can fail before the page's body is read.
+        if (box ? box.firstElementChild : !(sheet && document.readyState === 'loading')) return;
+        function say(into, what) {
+          var text = document.createElement('p');
+          text.textContent = navigator.onLine === false
+            ? what + ' Your connection is down. Reload the page when it is back.'
+            : what + ' Reload the page to fix it.';
+          var reload = document.createElement('button');
+          reload.type = 'button';
+          reload.className = 'menuButton';
+          reload.textContent = 'Reload page';
+          reload.onclick = function () { location.reload(); };
+          into.setAttribute('role', 'alert');
+          into.replaceChildren(text, reload);
+        }
+        if (sheet) {
+          var old = e.target;
+          if (old.hasAttribute('data-again')) return;
+          setTimeout(function () {
+            var again = old.cloneNode();
+            again.setAttribute('data-again', '');
+            // Outside the game's own box: the game may have taken the page over by now.
+            again.onerror = function () {
+              var note = document.createElement('div');
+              say(note, 'Part of the game did not load.');
+              document.body.prepend(note);
+            };
+            old.replaceWith(again);
+          }, 300);
+          return;
+        }
+        if (e.target !== window && e.target.tagName !== 'SCRIPT') return;
         // A browser extension's own error is not the game failing ("Script error." is one with its address hidden).
         var from = (e.target === window ? e.filename : e.target.src) || '';
         if (/^[a-z-]*extension:|^webkit-masked-url:/.test(from) || e.message === 'Script error.') return;
-        var text = document.createElement('p');
-        text.textContent = navigator.onLine === false
-          ? 'The game did not load. Your connection is down. Reload the page when it is back.'
-          : 'The game did not load. Reload the page to fix it.';
-        var reload = document.createElement('button');
-        reload.type = 'button';
-        reload.className = 'menuButton';
-        reload.textContent = 'Reload page';
-        reload.onclick = function () { location.reload(); };
-        box.setAttribute('role', 'alert');
-        box.replaceChildren(text, reload);
+        say(box, 'The game did not load.');
       }, true);
     </script>
   </head>

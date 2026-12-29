@@ -102,6 +102,18 @@ describe('builder-gate-collect main', () => {
     expect(readRows(dir)[0]?.collected).toBe(true);
   });
 
+  it('a job that only timed out waiting for the PC (95) prints BUSY, not FAIL, skips mq-add and collects the row', async () => {
+    const { repo, dir } = gitRepo();
+    appendRow(dir, { jobId: 'jb', branch: 'bb', sha: 'a', subject: 'Merge b (wp-b)', owner: 'o' });
+    const { lines } = capture();
+    const { makeQueue } = fakeQueues({ o: { jb: { state: 'final', raw: 'failed', rc: 95 } } });
+    const mqAdd = vi.fn(() => ({ ok: true, line: 'no' }));
+    expect(await main([], { repo, makeQueue, mqAdd, head: () => 'a' })).toBe(0);
+    expect(lines).toEqual(['BUSY bb jb: PC busy, nothing was tested; rerun check:builder']);
+    expect(mqAdd).not.toHaveBeenCalled();
+    expect(readRows(dir)[0]?.collected).toBe(true);
+  });
+
   it.each(['cancelled', 'lost'])('a %s job prints the upper-case state with branch and job and is collected', async (raw) => {
     const { repo, dir } = gitRepo();
     appendRow(dir, { jobId: 'jc', branch: 'bc', sha: 'a', owner: 'o' });

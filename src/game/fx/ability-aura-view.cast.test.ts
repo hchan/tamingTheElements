@@ -22,6 +22,8 @@ function setup(reduced: boolean) {
     frame: () => { arena.events.emit('postupdate', 0, 16); },
     setStatus: (s: number[]) => { statuses[0] = s; },
     cast: () => { ready += 300; },
+    /** An online correction that puts the same cast a few ticks later. */
+    shift: () => { ready += 3; },
   };
 }
 
@@ -40,5 +42,15 @@ describe('ability aura view: cast fx the e2e spec used to check', () => {
     t.cast();
     t.frame();
     expect(abilityFxState(t.scene)?.pops.map((p) => p.word)).toContain('HEAL');
+  });
+
+  it('a cast an online rollback moves a few ticks pops once', () => {
+    const t = setup(false);
+    t.frame();
+    t.cast();
+    t.frame();
+    t.shift();
+    t.frame();
+    expect(abilityFxState(t.scene)?.pops.map((p) => p.word)).toEqual(['HEAL']);
   });
 });

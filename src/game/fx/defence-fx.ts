@@ -3,6 +3,7 @@ import type { Announcement } from '../a11y/announcer';
 import { FreezeRoots } from '../hud/freeze-root';
 import { playerName } from '../platform/local-side';
 import { clamp01 } from '../views/pose-math';
+import { EventDeduper } from './event-deduper';
 
 /**
  * Pure rules of the Arcade defence view (FUN-DESIGN 2.7, 2.8 and section 3, WP-arcade-defence-view): which effect each
@@ -95,12 +96,11 @@ interface DefenceOptions {
 }
 
 /**
- * Turns the five defence events into effects, once each: the Arena delivers every tick's events in order, so an event
- * at or before the last one seen (tick, then seq) is a re-delivery and is skipped (no allocation, unlike a key set).
+ * Turns the five defence events into effects, once each: only an event already seen is skipped, because online a
+ * rollback hands one on late, behind newer ones.
  */
 export class DefenceFx {
-  private lastTick = -1;
-  private lastSeq = -1;
+  private readonly seen = new EventDeduper();
   /** Its own record: the arena feeds have already dropped an ended root from the view's by the time events reach here. */
   private readonly freezes = new FreezeRoots(() => this.opts.magic?.() === true);
 
@@ -118,9 +118,7 @@ export class DefenceFx {
     for (const e of events) {
       const k = e.kind;
       if ((k < SimEventKind.guarded || k > SimEventKind.perfectDodge) && k !== SimEventKind.chargeStarted && k !== SimEventKind.snag) continue;
-      if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
-      this.lastTick = e.tick;
-      this.lastSeq = e.seq;
+      if (!this.seen.firstSeen(e)) continue;
       this.one(e, k, events);
     }
   }
