@@ -49,7 +49,7 @@ test('the Skip button and a click on a story page', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?ff=cinematicDemo');
   await waitFor(page, 'cinematic ready', CINEMATIC_READY);
-  await framesN(page, 30);
+  await page.waitForTimeout(25_000);
   await shot(page, 'joined-story-page');
   await page.mouse.click(400, 400);
   await framesN(page, 30);
@@ -60,7 +60,7 @@ test('the Skip button and a click on a story page', async ({ page }) => {
 test('a watched replay names the players', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = collectErrors(page);
-  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.goto(`${START}&ff=arcade,record#arcade`);
   await page.locator('#arcadeLevel').selectOption('hard');
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
@@ -69,7 +69,7 @@ test('a watched replay names the players', async ({ page }) => {
   await expect.poll(() => page.evaluate('window.__TTE__.state().route'), { timeout: 60_000 }).not.toBe('#loading');
   await page.evaluate('window.__TTE__.settled()');
   await page.goto('/?ff=arcade#replay');
-  await page.getByRole('button', { name: /frames/ }).first().click();
+  await page.getByRole('button', { name: /^#1/ }).first().click();
   await waitForArena(page);
   await page.locator('#replay2x').click();
   await waitFor(page, 'a round result card in the replay', 'window.__TTE__.arena && window.__TTE__.arena.rounds().then((r) => !!r && r.result.visible)', { timeout: 150_000 });
@@ -77,4 +77,14 @@ test('a watched replay names the players', async ({ page }) => {
   const r = await page.evaluate<{ main: string; result: { title: string; headline: string } }>('window.__TTE__.arena.rounds()');
   expect(`${r.main} ${r.result.title}`).not.toMatch(/YOU/);
   expect(errors).toEqual([]);
+});
+
+test('weather previews with Reduce motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#guide');
+  for (const kind of ['sandstorm', 'gale', 'rain']) {
+    const box = page.locator(`.preview-${kind}`).first();
+    await box.scrollIntoViewIfNeeded();
+    await shot(page, `joined-still-${kind}`);
+  }
 });

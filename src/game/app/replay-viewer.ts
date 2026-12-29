@@ -4,7 +4,7 @@ import { backTarget } from '@ui/keyboard';
 import type { Screen } from '@ui/screens/screen';
 import { isMissingPart, MISSING_PART_TEXT, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
-import { mmss, plural } from '../platform/text';
+import { mmss } from '../platform/text';
 import { retryLoad } from '../platform/retry-load';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
@@ -85,7 +85,7 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   entries.forEach((entry, i) => {
     // Marked before the click: a replay from another version is only refused once opened.
     const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
-    const b = menuButton(`#${String(i + 1)} (${plural(entry.replay.header.tickCount, 'frame')}${mark ? `, ${mark}` : ''})`);
+    const b = menuButton(`#${String(i + 1)} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -106,7 +106,7 @@ interface BarParts {
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
-export const REPLAY_PROMPT = 'Choose a .replay.json file.';
+export const REPLAY_PROMPT = 'Choose a .replay.json file. To record your own fights, turn on Record Versus playtests in Settings, Advanced.';
 
 function buildBar(
   controls: { current: PlaybackControls | undefined },

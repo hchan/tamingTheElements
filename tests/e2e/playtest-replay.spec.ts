@@ -78,7 +78,7 @@ test('a recorded scripted playtest downloads and verifies in the replay viewer',
   await page.locator('#replayFile').setInputFiles(file);
   await waitFor(page, 'replay viewer arena scene', `window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`);
   await page.locator('#replay2x').click();
-  await expect(page.locator('#replayStatus')).toContainText('OK', { timeout: 120_000 });
+  await expect(page.locator('#replayStatus')).toHaveText('Replay finished', { timeout: 120_000 });
   expect(await page.evaluate<number>(`window.__TTE__.state().tick`)).toBe(replay.header.tickCount);
 
   await page.evaluate(`window.location.hash = '#main'`);
