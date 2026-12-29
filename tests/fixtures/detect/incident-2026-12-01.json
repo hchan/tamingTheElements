@@ -1,4 +1,4 @@
-{"name":"2026-12-01 incident: last verdict 16:59Z then 4 no-verdict gates","expect":["gate-no-verdict:a946fa0","gate-no-verdict:c2c2c2c","gate-no-verdict:d3d3d3d","gate-no-verdict:e4e4e4e"],"snapshot":{
+{"name":"2026-12-01 incident: last verdict 16:59Z then 4 no-verdict gates","expect":["gate-no-verdict:main"],"snapshot":{
 "now":{"iso":"2026-12-01T21:30:00+01:00","tzOffsetMin":60},
 "loaded":["dev.tte.pc-gate-tick","dev.tte.nightly-e2e-watch","dev.tte.redmain-fix-tick","dev.tte.disk-guard"],
 "beats":{"dev.tte.pc-gate-tick":{"at":"2026-12-01T21:28:00+01:00","exit":0},"dev.tte.nightly-e2e-watch":{"at":"2026-12-01T21:20:00+01:00","exit":0},"dev.tte.redmain-fix-tick":{"at":"2026-12-01T21:25:00+01:00","exit":0},"dev.tte.disk-guard":{"at":"2026-12-01T21:00:00+01:00","exit":0}},

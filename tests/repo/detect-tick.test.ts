@@ -1,7 +1,8 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { awakeSpans, snapshot, tick, type Deps } from '../../tools/ci/detect-tick';
+import { awakeSpans, logLine, realDeps, snapshot, tick, type Deps } from '../../tools/ci/detect-tick';
 import { openKeys, readInbox } from '../../tools/ci/red-inbox';
 import { inboxLines } from '../../tools/ci/red-inbox-cli';
 
@@ -108,5 +109,72 @@ describe('detect-tick', () => {
     snapshot(d);
     expect(d.stored[0]?.at(-1)).toBe(iso(NOW));
     expect(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')).toContain('"detect:tick"');
+  });
+});
+
+describe('detect-tick gate gap', () => {
+  const H = 60 * MIN;
+  const gap = { commits: () => [{ sha: 'c2', at: iso(NOW - 3 * H) }, { sha: 'c3', at: iso(NOW - 2 * H) }], ledger: () => [] };
+  const gated = { ...gap, ledger: () => [{ sha: 'c3', kind: 'gate', verdict: 'ok', finishedAt: iso(NOW - H) }] };
+  /** The inbox the old per-commit rule left behind. */
+  const seed = (file: string, n: number): void => {
+    appendFileSync(file, Array.from({ length: n }, (_, i) => `${JSON.stringify({ key: `gate-no-verdict:${String(i).padStart(40, '0')}`, firstAt: iso(NOW - H), lastAt: iso(NOW - H), detail: 'detect-tick' })}\n`).join(''));
+  };
+
+  it('opens one row for the gap, adds nothing next tick, and closes it when a gate covers it', () => {
+    const f = inbox();
+    expect(tick(fake(gap), f).opened).toEqual(['gate-no-verdict:main']);
+    expect(tick(fake(gap), f)).toMatchObject({ opened: [], closed: [] });
+    expect(readInbox(f)).toHaveLength(1);
+    expect(tick(fake(gated), f).closed).toEqual(['gate-no-verdict:main']);
+    expect(openKeys(f)).toEqual([]);
+  });
+
+  it('closes 975 old per-commit keys once, with one short row each', () => {
+    const f = inbox();
+    seed(f, 975);
+    const before = statSync(f).size;
+    const r = tick(fake(gap), f);
+    expect(r.closed).toHaveLength(975);
+    expect(openKeys(f).map((x) => x.key)).toEqual(['gate-no-verdict:main']);
+    expect(statSync(f).size - before).toBeLessThan(150_000);
+    const after = statSync(f).size;
+    expect(tick(fake(gap), f)).toMatchObject({ opened: [], closed: [] });
+    expect(statSync(f).size).toBe(after);
+  });
+
+  it('the log line keeps the totals and prints at most 10 keys', () => {
+    const keys = Array.from({ length: 975 }, (_, i) => `k${String(i)}`);
+    expect(logLine({ red: keys, opened: keys.slice(0, 3), closed: keys.slice(0, 2) })).toBe(
+      'detect-tick: 975 red, 3 opened, 2 closed: k0, k1, k2, k3, k4, k5, k6, k7, k8, k9 and 965 more',
+    );
+    expect(logLine({ red: keys.slice(0, 10), opened: [], closed: [] })).toBe('detect-tick: 10 red, 0 opened, 0 closed: k0, k1, k2, k3, k4, k5, k6, k7, k8, k9');
+    expect(logLine({ red: [], opened: [], closed: [] })).toBe('detect-tick: 0 red, 0 opened, 0 closed');
+  });
+
+  it('reads only main first-parent commits, oldest first, never the commits inside a merged branch', () => {
+    const scratch = join(process.cwd(), '.scratch', 'detect-first-parent');
+    mkdirSync(scratch, { recursive: true });
+    const repo = mkdtempSync(join(scratch, 'repo-'));
+    let minute = 0;
+    const git = (...args: string[]): string => {
+      const date = new Date(Date.now() - 60 * MIN + ++minute * 1000).toISOString();
+      return execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], {
+        timeout: 60_000, cwd: repo, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      }).trim();
+    };
+    try {
+      git('init', '-q', '-b', 'main');
+      git('commit', '-q', '--allow-empty', '-m', 'base');
+      git('checkout', '-q', '-b', 'topic');
+      git('commit', '-q', '--allow-empty', '-m', 'branch one');
+      git('commit', '-q', '--allow-empty', '-m', 'branch two');
+      git('checkout', '-q', 'main');
+      git('merge', '-q', '--no-ff', '-m', 'merge topic', 'topic');
+      const seen = realDeps(repo).commits()?.map((c) => c.sha);
+      expect(seen).toEqual([git('rev-parse', 'main^1'), git('rev-parse', 'main')]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 });

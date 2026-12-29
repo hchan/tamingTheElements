@@ -58,9 +58,18 @@ export function openKey(file: string, key: string, at: string, detail: string): 
   return true;
 }
 
+/** Closes every listed key that is open, reading the inbox once and appending once. Returns the keys closed. */
+export function closeKeys(file: string, keys: readonly string[], at: string, by: string): string[] {
+  const open = new Set(openKeys(file).map((r) => r.key));
+  const closed = keys.filter((k) => open.delete(k));
+  if (closed.length) {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+    appendFileSync(file, closed.map((key) => `${JSON.stringify({ key, closedAt: at, by })}\n`).join(''));
+  }
+  return closed;
+}
+
 /** Closes the key when open. Returns true when a row was written. */
 export function closeKey(file: string, key: string, at: string, by: string): boolean {
-  if (!openKeys(file).some((r) => r.key === key)) return false;
-  append(file, { key, closedAt: at, by });
-  return true;
+  return closeKeys(file, [key], at, by).length === 1;
 }
