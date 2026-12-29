@@ -1,5 +1,5 @@
 import type { CharacterId } from '@core/index';
-import { el, jumpToFightChip, markMoreBelow } from '../dom';
+import { asWritten, el, jumpToFightChip, markMoreBelow } from '../dom';
 import { select } from './arcade-versus';
 import { faceUrl } from './hero-panel';
 import { heroSelectBackdrop } from './hero-select-backdrop';
@@ -79,7 +79,7 @@ export function tourCardView(o: TourCardOptions): HTMLElement {
           if (i > 0) r.append(' ');
           const chip = el('span', 'tourKey');
           // A space between keys, so copied or spoken text does not read "9" "0" as "90".
-          chip.append(...c.keys.flatMap((k, j) => (j > 0 ? [' ', el('kbd', undefined, k)] : [el('kbd', undefined, k)])));
+          chip.append(...c.keys.flatMap((k, j) => (j > 0 ? [' ', asWritten(el('kbd', undefined, k))] : [asWritten(el('kbd', undefined, k))])));
           if (c.action !== '') chip.append(' ', c.action);
           if (c.note !== undefined) chip.append(' ', el('span', 'tourKeyNote', c.note));
           r.append(chip);

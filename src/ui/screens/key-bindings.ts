@@ -22,7 +22,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
 import { retryLoad } from '../../game/platform/retry-load';
-import { el, statusEl } from '../dom';
+import { asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { bindingTable } from './binding-table';
@@ -106,13 +106,23 @@ function bindingTableShell(): HTMLTableElement {
   return bindingTable('Game controls', ['Action', 'Key', 'Alternate key']);
 }
 
+/** The words of `formatKeys`, with each key's name kept as printed by a page translator and the words around it left to it. */
+function fixedKeysCell(keys: readonly string[]): HTMLTableCellElement {
+  const td = el('td');
+  keys.forEach((k, i) => {
+    const [name = k, ...aside] = k.split(' (');
+    td.append(i > 0 ? ' or ' : '', asWritten(el('span', undefined, name)), aside.map((a) => ` (${a}`).join(''));
+  });
+  return td;
+}
+
 function fixedKeysTable(): HTMLTableElement {
   const system = bindingTable('Fixed keys');
   for (const b of KEY_BINDINGS) {
     const tr = el('tr');
     const th = el('th', undefined, b.action);
     th.scope = 'row';
-    tr.append(th, el('td', undefined, formatKeys(b.keys)));
+    tr.append(th, fixedKeysCell(b.keys));
     system.append(tr);
   }
   return system;
@@ -156,7 +166,8 @@ function bindingRow(bindings: Bindings, action: GameAction, startCapture: (actio
   tr.append(th);
   for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) {
     const code = bindings[action][slot];
-    const btn = el('button', 'menuButton', code === undefined ? 'None' : codeLabel(code));
+    const btn = el('button', 'menuButton');
+    btn.append(code === undefined ? 'None' : asWritten(el('span', undefined, codeLabel(code))));
     btn.type = 'button';
     btn.id = `bind-${action}-${String(slot)}`;
     btn.setAttribute(

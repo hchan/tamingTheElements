@@ -2,6 +2,7 @@
  * Gamepad A on the World Tour versus splash. The splash has no button for the menu keys (`pad-nav.ts`) to press, so it reads the
  * pad itself and clicks the page, which is the caller's skip.
  */
+import { writeWords } from '../dom';
 import { firstPad, type PadSnapshot } from '../../game/platform/input/pad-select';
 
 export const SPLASH_SKIP = 'Press Enter, Space or tap to skip.';
@@ -29,7 +30,7 @@ export function skipSplashByPad(page: HTMLElement, line: HTMLElement): void {
     if (!page.isConnected) return;
     const pad = readPad();
     const text = pad ? SPLASH_SKIP_PAD : SPLASH_SKIP;
-    if (line.textContent !== text) line.textContent = text;
+    writeWords(line, text);
     const down = pad?.buttons[0]?.pressed === true;
     if (pad && !down && pressed) {
       page.click();

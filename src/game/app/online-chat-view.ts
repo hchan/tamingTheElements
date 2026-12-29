@@ -1,5 +1,6 @@
 // DOM chat dock for online matches. No network knowledge beyond reading the wire byte limit: the glue
 // feeds lines and state in and takes sends, mute and filter changes out. Text goes in with textContent only.
+import { asWritten } from '@ui/dom';
 import '@ui/styles/online-chat.css';
 import { CHAT_MAX_BYTES } from '../net/ws/chat-rules';
 
@@ -142,7 +143,7 @@ function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string
   line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
   const body = el('span', undefined, 'chat-text', text);
   body.dir = 'auto';
-  line.append(body);
+  line.append(asWritten(body));
   log.append(line);
   return line;
 }
