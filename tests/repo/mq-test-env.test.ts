@@ -95,7 +95,7 @@ it('records', () => { writeFileSync(${JSON.stringify(seen)}, JSON.stringify(Obje
 
   // These launches sit inside each tool's real dependencies, which no test can call without touching this checkout.
   it.each(['mq-add.ts', 'merge-queue.ts', 'merge-queue-sheets-conflict.ts'])('%s gives its test launches the cleaned environment', (file) => {
-    const launches = readFileSync(`tools/ci/${file}`, 'utf8').split('\n').filter((l) => l.includes("spawnSync('corepack'") && !/'eslint'|\['pnpm', \.\.\.args\]/.test(l));
+    const launches = readFileSync(`tools/ci/${file}`, 'utf8').split('\n').filter((l) => /spawnSync\('corepack'/.test(l) && !/'eslint'|\['pnpm', \.\.\.args\]/.test(l));
     expect(launches.length).toBeGreaterThan(0);
     for (const l of launches) expect(l).toContain('queueTestEnv(');
   });
