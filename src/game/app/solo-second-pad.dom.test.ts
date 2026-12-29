@@ -251,10 +251,30 @@ describe('one player with two pads: only the one driving the hero is missed', ()
     const f = fight();
     f.checkPads();
     tapInFight(f, 1, A);
+    tapInFight(f, 1, A);
     unplugged(0);
     expect(f.toggles()).toBe(0);
     unplugged(1);
     expect(f.toggles()).toBe(1);
+  });
+
+  it('one press on a second pad may be a bump: Player 1\'s pulled before they press anything still pauses', () => {
+    menus(MENU).press(0, DOWN);
+    const f = fight();
+    f.checkPads();
+    tapInFight(f, 1, A);
+    unplugged(0);
+    expect(f.toggles()).toBe(1);
+  });
+
+  it('a bump beside a keyboard player: the pad they left in the menus is not missed', () => {
+    menus(MENU).press(0, DOWN);
+    const f = fight();
+    f.checkPads();
+    keyInFight(f);
+    tapInFight(f, 1, A);
+    unplugged(0);
+    expect(f.toggles()).toBe(0);
   });
 
   it('so is a pad that had the seat until Player 1\'s own took it back', () => {

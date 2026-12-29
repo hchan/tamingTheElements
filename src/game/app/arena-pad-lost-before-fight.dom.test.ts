@@ -17,21 +17,21 @@ vi.mock('phaser', () => {
 
 const tour = vi.hoisted(() => ({ launches: [] as unknown[] }));
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
+const phaserConfig = vi.hoisted(() => ({
+  createGame: (_host: unknown, launch: unknown) => {
+    tour.launches.push(launch);
+    return { destroy: () => undefined, events: { once: (_e: string, f: () => void) => { f(); } } };
+  },
+}));
+vi.mock('../boot/phaser-config', () => phaserConfig);
 vi.mock('./tour-preload', () => ({
-  preloadBattleModules: async () => ({
-    arcadeSetup: await import('./arcade-setup'),
-    phaserConfig: {
-      createGame: (_host: unknown, launch: unknown) => {
-        tour.launches.push(launch);
-        return { destroy: () => undefined, events: { once: (_e: string, f: () => void) => { f(); } } };
-      },
-    },
-  }),
+  preloadBattleModules: async () => ({ arcadeSetup: await import('./arcade-setup'), phaserConfig }),
 }));
 
 import { installPadNav } from '@ui/pad-nav';
 import { DEFAULT_PICK, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch } from './arcade-setup';
+import { arcadeVersusScreen } from './arcade-versus';
 import { JOIN_IN_ID, mountJoinIn } from './join-in-screen';
 import { tourScreen } from './tour';
 import { isPauseDialogOpen } from '../a11y/pause-dialog';
@@ -247,6 +247,65 @@ describe('a spare gamepad in a two-player fight', () => {
   it.each([0, 1])('player pad %i pulled before the fight: it starts paused', async (n) => {
     pull(n);
     expect((await versus({ local: true })).paused()).toBe(true);
+  });
+});
+
+describe('two players from the menu, Player 2 on the keyboard', () => {
+  /** The Versus page set to two players, Player 1 on pad 0, the spare (pad 1) pressed before it. */
+  function picker(): HTMLElement {
+    press(1, DOWN);
+    press(0, DOWN);
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    const screen = arcadeVersusScreen({ flags: { ...DEFAULT_UI_FLAGS }, now: () => 7, navigate: vi.fn(), replays: { add: () => Promise.resolve(undefined as never) } });
+    screen.mount(host);
+    teardowns.push(() => { screen.unmount(); });
+    const mode = host.querySelector<HTMLSelectElement>('#arcadeMode');
+    if (mode) mode.value = 'local';
+    mode?.dispatchEvent(new Event('change', { bubbles: true }));
+    frame();
+    return host;
+  }
+
+  /** A key of Player 2's on the picker. */
+  const key = (code: string): void => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.slice(3).toLowerCase(), bubbles: true }));
+  };
+
+  async function fightFrom(host: HTMLElement, loading: () => void = () => undefined): Promise<Fight> {
+    host.querySelector('#arcadePick form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    frame();
+    loading();
+    await vi.waitFor(() => { expect(tour.launches.length).toBe(1); });
+    const launch = tour.launches[0] as ArenaLaunch;
+    expect(launch.local2).toBe(true);
+    return start(launch);
+  }
+
+  it.each(['before the fight', 'in the fight'])('the spare pad pulled %s pauses nothing', async (when) => {
+    const host = picker();
+    key('KeyL');
+    key('KeyU');
+    const fight = await fightFrom(host, () => { if (when === 'before the fight') pull(1); });
+    if (when === 'in the fight') pull(1);
+    expect(fight.paused()).toBe(false);
+  });
+
+  it('Player 1\'s own pad still pauses', async () => {
+    const host = picker();
+    key('KeyU');
+    const fight = await fightFrom(host);
+    pull(0);
+    expect(fight.paused()).toBe(true);
+  });
+
+  it.each(['before the fight', 'in the fight'])('a second pad Player 2 presses after their keys is theirs: pulled %s, it pauses', async (when) => {
+    const host = picker();
+    key('KeyU');
+    press(1, DOWN);
+    const fight = await fightFrom(host, () => { if (when === 'before the fight') pull(1); });
+    if (when === 'in the fight') pull(1);
+    expect(fight.paused()).toBe(true);
   });
 });
 

@@ -46,6 +46,8 @@ interface Followed {
   /** Where it is, or last was. */
   index: number;
   gone: boolean;
+  /** Which press, counted over all the pads, was its latest. */
+  pressed: number;
 }
 
 type Pads = ArrayLike<PadSnapshot | null> | null | undefined;
@@ -55,6 +57,12 @@ const seats: PadSeats = new Map();
 let followed: Followed[] = [];
 /** Side numbers for `createPinnedPad`: never 0, whose pin Player 1 taking up a pad deals again. */
 let sides = 0;
+let pressCount = 0;
+
+/** A place in the run of pad presses, for `pressedSince`. */
+export const pressMark = (): number => pressCount;
+
+export const pressedSince = (index: number, mark: number): boolean => followed.some((f) => f.index === index && f.pressed > mark);
 
 /** Call on every reading of the pads, with the presses that began on it. */
 export function followPads(pads: Pads, presses: readonly Press[] = []): void {
@@ -70,10 +78,11 @@ export function followPads(pads: Pads, presses: readonly Press[] = []): void {
     if (!f) {
       const side = ++sides;
       seats.set(side, { index: pad.index, id: pad.id });
-      f = { read: createPinnedPad(side, seats), side, index: pad.index, gone: false };
+      f = { read: createPinnedPad(side, seats), side, index: pad.index, gone: false, pressed: 0 };
       // Notes which pads are connected beside it, none of which is it coming back.
       f.read(pads);
     }
+    f.pressed = ++pressCount;
     followed = [...followed.filter((o) => o !== f), f];
   }
 }

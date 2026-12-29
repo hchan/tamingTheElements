@@ -72,6 +72,8 @@ interface Seat {
   readonly pad: () => PadSnapshot | null;
   /** Pins the seat to its pad without reading it, so it is known which one it is on. */
   readonly sit: () => void;
+  /** The pad this seat was taken from on one press only (`createPlayerOneClaim`). */
+  readonly displaced: () => number | undefined;
   readonly names: SeatLabels;
 }
 
@@ -116,13 +118,13 @@ function createSeat(n: number, { seats, held }: FightPads, arcade: boolean, loca
     if (n === 0 && notePlayerOneKey()) held.clear();
     used('keys');
   };
-  return { pad, sit: () => { pin(readPads()); }, names: { ...names, usedKey: key } };
+  return { pad, sit: () => { pin(readPads()); }, displaced: () => claim?.displaced(), names: { ...names, usedKey: key } };
 }
 
 /**
  * A player's pad coming unplugged pauses the fight (an online match ignores the toggle). Only a pad a seat is on counts: not a
- * spare one, nor one Player 1 has left for another. `check`, when the fight is ready: one already pulled out (versus splash,
- * loading) pauses it at once, and those brought in count before their first press.
+ * spare one, nor one Player 1 has left for another by pressing it twice (one press may be a bump). `check`, when the fight is
+ * ready: one already pulled out (versus splash, loading) pauses it at once, and those brought in count before their first press.
  */
 function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, { seats, held }: FightPads, players: readonly Seat[]): { check: () => void; remove: () => void } {
   if (typeof window.addEventListener !== 'function') return { check: () => undefined, remove: () => undefined };
@@ -131,7 +133,7 @@ function pauseOnPadLoss(ctx: ArenaInputContext, dialog: PauseDialog, { seats, he
   const pause = (): void => { if (!dialog.isOpen) ctx.togglePause(); };
   const lost = (e: GamepadEvent): void => {
     const at = e.gamepad.index;
-    if (![...seats.values()].some((s) => s.index === at)) return;
+    if (![...seats.values()].some((s) => s.index === at) && !players.some((p) => p.displaced() === at)) return;
     // Alone, a pad brought in but left for the keys is not missed.
     if (held.has(at) || (brought.includes(at) && (local2 || lastDevice() === 'pad'))) pause();
   };
