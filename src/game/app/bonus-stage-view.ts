@@ -46,7 +46,9 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   status.setAttribute('role', 'status');
   const field = el('div', 'bonusField');
   field.tabIndex = -1;
-  page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
+  const how = el('p', undefined, 'Smash every barrel and crystal before time runs out.');
+  how.id = 'bonusStageHow';
+  page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), how, status, field);
 
   let finished = false;
   /** A stage that opens out of focus gets no blur. Looked at on the first tick, when the card is on screen and can keep the focus. */
@@ -66,6 +68,8 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     for (let i = 0; i < t.count; i++) {
       const b = el('button', `menuButton bonusTarget ${t.kind}`, theme[t.kind]);
       b.type = 'button';
+      // The stage opens on the first target: it reads the instructions along.
+      if (field.childElementCount === 0) b.setAttribute('aria-describedby', how.id);
       b.addEventListener('click', () => {
         if (finished || pause.paused || b.disabled) return;
         b.disabled = true;

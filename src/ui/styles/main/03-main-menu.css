@@ -39,6 +39,7 @@ the four element circles as the crest (see docs/VISUAL-QA.md). */
 }
 .mainMenuList li button.clickable:hover,
 .mainMenuList li button.clickable:focus-visible {
+  color: #fff; /* or the legacy link hover paints dark red on the dark fill */
   text-decoration: underline;
   border-color: var(--color-gold);
 }

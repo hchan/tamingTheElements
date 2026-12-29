@@ -201,6 +201,7 @@
   }
   #menu .helpLinks a.menuButton:hover,
   #menu .helpLinks a.menuButton:focus-visible {
+    color: #fff;
     background: #4a42a0;
     outline: 2px solid #ffd678;
   }
