@@ -40,8 +40,6 @@ jobs:
           cache: pnpm
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm lint
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192 # the default 4 GB ran out on 2026-12-28 (runner has 16 GB)
       - run: corepack pnpm typecheck
       - run: corepack pnpm depcruise
       - run: corepack pnpm test

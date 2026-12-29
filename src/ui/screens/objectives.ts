@@ -30,10 +30,13 @@ function plainLine(line: string): string {
 export function objectivesView(save: SaveV2 | null): ObjectivesView {
   const started = save !== null && save.chapter !== 0;
   const lines = started ? progress(save).map((l) => plainLine(l.text)) : [];
+  const met = started && objectivesMet(save);
+  // The core has no line for a beaten chapter 4, the only way to meet objectives and have nothing listed.
+  const none = met ? 'The dark menace is defeated - objective complete' : 'No objectives at this time.';
   return {
     title: started ? `Chapter ${String(save.chapter)} Objectives` : 'Current Objectives',
-    lines: started && lines.length === 0 ? ['No objectives at this time.'] : lines,
-    canAdvance: started && objectivesMet(save),
+    lines: started && lines.length === 0 ? [none] : lines,
+    canAdvance: met,
     advanceLabel: 'Begin next chapter',
   };
 }
