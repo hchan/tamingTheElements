@@ -120,17 +120,17 @@ describe('createInputDisplay', () => {
     d.update(4);
     expect(rows(d, 'inputList1')).toEqual(['→ A×2', '·×2']);
     expect(rows(d, 'inputList2')).toEqual(['→×4']);
-    expect(d.root.querySelector('#inputList1 li')?.getAttribute('aria-label')).toBe('right, attack, 2 ticks');
+    expect(d.root.querySelector('#inputList1 li')?.getAttribute('aria-label')).toBe('right, attack, 2 frames');
     expect(d.root.querySelector('#inputList1 li')?.classList.contains('inputNow')).toBe(true);
   });
 
-  it('says "1 tick" for a one-tick run and "N ticks" otherwise', () => {
+  it('says "1 frame" for a one-tick run and "N frames" otherwise', () => {
     const d = createInputDisplay();
     d.setInputs([[0, 2, 24, 3], [8, 5]]);
     d.update(3);
-    expect(d.root.querySelector('#inputList1 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 1 tick$/);
+    expect(d.root.querySelector('#inputList1 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 1 frame$/);
     d.update(5);
-    expect(d.root.querySelector('#inputList2 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 5 ticks$/);
+    expect(d.root.querySelector('#inputList2 li.inputNow')?.getAttribute('aria-label')).toMatch(/, 5 frames$/);
   });
 
   it('changes its key as the tick advances, so stepping redraws the lists', () => {
@@ -153,7 +153,7 @@ describe('createInputDisplay', () => {
     expect(d.root.hidden).toBe(false);
     const lis = [...d.root.querySelectorAll<HTMLElement>('#inputList1 li')];
     expect(lis.map((li) => li.dataset['cmd'])).toEqual([String(0x7fff0), '0']);
-    expect(lis[0]?.getAttribute('aria-label')).toContain('3 ticks');
+    expect(lis[0]?.getAttribute('aria-label')).toContain('3 frames');
     expect(d.root.innerHTML).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
