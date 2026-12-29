@@ -22,6 +22,8 @@ class: bug
 - `src/game/platform/input/bindings-labels.test.ts`
 - `src/game/app/replay-viewer.ts`
 - `src/game/app/replay-viewer.dom.test.ts`
+- `src/game/app/arcade-setup.ts`
+- `src/game/app/ai-concede-match.test.ts`
 - `ideas/done/more-small-leftovers-closed-1228.md`
 
 ## Outcome
@@ -48,5 +50,8 @@ Not changed:
 - Survival text: right. Later rounds refill to full life (`resetRound` in the arcade round system); only the match start
   takes the carried life.
 
-Seen on the way, not fixed: a Survival win by the computer giving up carries no life, so the next fight starts full.
-`IntlBackslash` still shows as its code name until the browser says what that key prints.
+Follow-up: a fight the computer gives up now reports the life left, like a finished one
+(`src/game/app/ai-concede-match.test.ts`). No player saw this as a fault: Tour and Survival fights are launched by
+`src/game/app/tour-arena.ts` without `aiConcede`, so the computer cannot give up there (only Versus and the Board).
+
+Seen on the way, not fixed: `IntlBackslash` still shows as its code name until the browser says what that key prints.
