@@ -400,10 +400,3 @@
   min-height: 44px;
   margin: 0;
 }
-
-/* The download status is empty until a download fails: out of the layout until then, so it cannot push the page past the window. */
-#arcadeResults .matchEndDownloadStatus:empty {
-  position: absolute;
-  min-height: 0;
-  margin: 0;
-}

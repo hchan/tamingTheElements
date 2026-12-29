@@ -105,17 +105,20 @@ for (const size of SIZES) {
 }
 
 // The empty "download failed" line took a row under the buttons, so the results scrolled by 60 px with nothing down there.
+// A real fight, not a forced KO: placing a hero or setting its health throws the recording away, and no download is offered.
 test('match end at 1280x720 with a replay to download: the results do not scroll', async ({ page }) => {
+  test.setTimeout(120_000);
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${START}&ff=arcade,record#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await waitForArena(page);
-  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-  await koFoe(page);
-  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-  await koFoe(page);
+  // Player 1 stands still and the computer wins both rounds.
+  await expect(async () => {
+    await page.evaluate(`window.__TTE__.arena?.stepLive(1000)`);
+    expect(await page.locator('#arcadeResults').isVisible()).toBe(true);
+  }).toPass({ timeout: 90_000, intervals: [100] });
   await expect(page.locator('#downloadReplay')).toBeVisible();
   await waitFor(page, 'Phaser teardown settled', 'window.__TTE__.settled()');
   await expect(async () => {
