@@ -48,6 +48,9 @@ The five new-boot attempts still ended red on the last assertion, `errors` being
 the error seen in the earlier runs, and the filter was left as it is. So a lost request with another error code still fails the
 test, and no browser run showed a whole test green after a lost request.
 
+The committed code (d651c0c86c, no temporary drop) passed `responsive.spec.ts` once: 5/5, 16 s, job
+raw-20261229-090259-short-9c1d1a.
+
 Still unproven:
 
 - The network error of the failed attempt itself was not recorded (no trace or console capture on a first attempt), so it is
