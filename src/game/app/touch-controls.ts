@@ -23,17 +23,13 @@ const TOUCH_KEY = {
   Element: 'elemental', Cleanse: 'cleanse', Run: 'run',
 } as const;
 /**
- * The numbered action row (FUN-DESIGN 2.17): each button wears its number key, 3 Tag, 4 Tag 2, 5 Charge, 6 Weather, 7 Dash,
- * 8 Guard, 9 Super, 0 Trap. The numbers are fixed, so hiding Charge for a team without a melee hero never renumbers the others.
- * Element wears the number-row key after 0 (Minus, shown as -) while it is bound, else its first key.
+ * The key shown on a button: the one name the action bar's box wears (`actionKeyLabel`), so a layout preset reads the same on the
+ * bar and here; on the default keys that is the numbered row of FUN-DESIGN 2.17. It names a key, not a position, so hiding Charge
+ * for a team without a melee hero never renumbers the others. An unbound action wears none: any fixed number would name a key
+ * that does something else, or nothing.
  */
-const TOUCH_DIGIT = { Super: 9, Guard: 8, Dash: 7, Weather: 6, Charge: 5, Tag: 3, Tag2: 4, Trap: 0 } as const;
-
-/** The key shown on a button: the one name the action bar's box wears (`actionKeyLabel`), so a layout preset reads the same on the bar and here. */
 export function touchKeyLabel(label: TouchLabel): string {
-  const shown = actionKeyLabel(getBindings(), TOUCH_KEY[label]);
-  if (shown !== undefined) return shown;
-  return label === 'Element' || label === 'Cleanse' || label === 'Run' ? '' : String(TOUCH_DIGIT[label]);
+  return actionKeyLabel(getBindings(), TOUCH_KEY[label]) ?? '';
 }
 
 /**
