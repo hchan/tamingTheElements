@@ -14,10 +14,10 @@ export function leavesTrace(e: SimEvent): boolean {
 
 /** One-off effects and calls: a second showing on another tick reads as a second hit, tag or super. */
 const ONE_OFF: ReadonlySet<number> = new Set(
-  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken'] as const).map((n) => SimEventKind[n]),
+  (['damage', 'hitConfirmed', 'hitStop', 'blocked', 'guarded', 'parried', 'guardBroken', 'dashed', 'perfectDodge', 'clash', 'superStarted', 'tagIn', 'ko', 'died', 'weatherChanged', 'cleanse', 'trapTriggered', 'gemTaken', 'runStarted'] as const).map((n) => SimEventKind[n]),
 );
 /** The fields that say who and what; amounts and positions may differ when the same thing happens a few ticks away. */
-const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect'] as const;
+const SUBJECT = ['attacker', 'target', 'caster', 'team', 'id', 'ability', 'cause', 'element', 'weather', 'trap', 'perfect', 'broke'] as const;
 
 interface Seen {
   /** `group:seq` ids the session currently holds for the tick. */
@@ -59,10 +59,20 @@ export class PlayOnce {
     const unseen = events.filter((e) => this.show(e));
     const gone = this.takeBack(dropped);
     this.owed.push(...gone.filter((e) => ONE_OFF.has(e.kind)));
-    const out = unseen.filter((e) => !this.cameBack(e));
+    const passed = unseen.filter((e) => !this.cameBack(e));
+    const out = passed.map((e) => this.restated(e));
     this.tellLost(gone);
     if (events.length > 0) this.forget((events[events.length - 1] as SimEvent).tick);
-    return out.length === events.length ? events : out;
+    return out.length === events.length && out.every((e, i) => e === events[i]) ? events : out;
+  }
+
+  /** A run start a rollback turned into a break (or back) is still one start: passed on for its call-out, marked `heard` so it sounds once. */
+  private restated(e: SimEvent): SimEvent {
+    if (e.kind !== SimEventKind.runStarted) return e;
+    const at = this.owed.findIndex((o) => o.kind === e.kind && o.sourceId === e.sourceId && Math.abs(o.tick - e.tick) <= ROLLBACK_WINDOW);
+    if (at >= 0) this.owed.splice(at, 1);
+    else if (!this.seen.get(e.tick)?.groups.get(group({ ...e, broke: e['broke'] === 1 ? 0 : 1 }))?.shown) return e;
+    return { ...e, heard: 1 };
   }
 
   /** Of the dropped events, those no new one of the same tick stands in for (a renumbered event is still there): they count as not shown. */

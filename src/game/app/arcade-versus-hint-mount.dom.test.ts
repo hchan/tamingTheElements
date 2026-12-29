@@ -178,7 +178,7 @@ describe('arcade versus screen: key hint, join-in, errors and mounting', () => {
     expect(ctx.host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)?.textContent.length).toBeGreaterThan(10);
     lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
     expect(ctx.host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
-    expect(ctx.host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');
+    expect(ctx.host.textContent).toContain('Player 1: Sindarosa (fire). Player 2: Pax (earth).');
     (ctx.host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     lastOpts().onResult(

@@ -30,6 +30,14 @@ export interface Timing {
   stopGraceMs: number;
   /** After the preview exits, the longest wait for the rest of its stderr (a child of it may hold the pipe open). */
   stderrDrainMs: number;
+  /** `git` for the start line: SIGKILL after this long. */
+  gitLimitMs: number;
+  /** `lsof` and `ps` naming a port's holder: SIGKILL after this long, each. */
+  holderLimitMs: number;
+  /** `vite build`: SIGKILL after this long (just under the 120 s webServer timeout, so the reason is printed). */
+  buildLimitMs: number;
+  /** Picking a free port, or the front's listen: fail after this long. */
+  portLimitMs: number;
 }
 
 export const DEFAULT_TIMING: Timing = {
@@ -48,6 +56,10 @@ export const DEFAULT_TIMING: Timing = {
   maxRestarts: 50,
   stopGraceMs: 2_000,
   stderrDrainMs: 500,
+  gitLimitMs: 5_000,
+  holderLimitMs: 20_000,
+  buildLimitMs: 115_000,
+  portLimitMs: 10_000,
 };
 
 /** Defaults, overridden by the tests-only TTE_E2E_SERVER_TIMING JSON (validated: known keys, finite non-negative numbers). */

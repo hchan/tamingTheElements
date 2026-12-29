@@ -79,7 +79,7 @@ export function descriptionLines(def: AbilityDef | AbilityDefB, level: number, s
         };
   return renderAbilityDescription(scaled)
     .split('<br/>')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/^Addtional info/, 'Additional info')) // describe.ts keeps the legacy label, pinned by parity
     .filter((s) => s !== '')
     .map((s) => ((def.id as string) === 'fireball' && s.startsWith('Damage :') ? fireballLine(def, scale) : s));
 }

@@ -64,7 +64,8 @@ describe('resultsScreenView', () => {
     expect(text(p2, 'h1')).toBe('Player 2 wins!');
     expect(p2.dataset['tone']).toBe('win');
     expect(p2.dataset['player']).toBe('2');
-    expect(text(p2, '.matchEndSummary')).toBe(`Player 1 (${raceLabel(FIARA)}) against Player 2 (${raceLabel(ROCK)}).`);
+    // The hero's label already carries its element in brackets, so the sentence adds none of its own around it.
+    expect(text(p2, '.matchEndSummary')).toBe(`Player 1: ${raceLabel(FIARA)}. Player 2: ${raceLabel(ROCK)}.`);
     const p1 = view(result('win', { local: true }));
     expect(text(p1, 'h1')).toBe('Player 1 wins!');
     expect(p1.dataset['player']).toBe('1');

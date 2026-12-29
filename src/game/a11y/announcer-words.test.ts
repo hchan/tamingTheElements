@@ -1,4 +1,4 @@
-import { LUMINANCE_PHASES, METER_BARS, SimEventKind, StatusId, TrapReason } from '@core/index';
+import { LUMINANCE_PHASES, METER_BARS, SimEventKind, StatusId, TrapKind, TrapReason } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { luminancePhaseLabel } from '../hud/luminance-chip';
 import { ev } from './a11y-event-kit';
@@ -70,6 +70,17 @@ describe('the day phase line', () => {
       announcer.flush();
     }
     expect(said).toEqual(['Noon: Fire favoured.', 'Afternoon: Fire favoured.']);
+  });
+});
+
+describe('the armed trap line agrees with the trap name', () => {
+  const armed = (hero: string, localTwo: boolean): string | undefined =>
+    announcementsFor([{ ...ev(SimEventKind.trapArmed, { trap: TrapKind.spike }), sourceId: 0 }], () => 0, undefined, () => hero, false, 0, localTwo)[0]?.text;
+
+  it('says "are" for a plural name and "is" for a singular one', () => {
+    expect(armed('pax', false)).toBe('Your Grave Tusks are armed.');
+    expect(armed('pax', true)).toBe("Player 1's Grave Tusks are armed.");
+    expect(armed('sindarosa', false)).toBe('Your Ashen Maw is armed.');
   });
 });
 
