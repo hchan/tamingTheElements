@@ -17,7 +17,7 @@ import { noLaptopGatesOn } from './merge-queue-pure';
 import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
-import { buildGateSummary } from './gate-pure';
+import { buildGateSummary, crashLine } from './gate-pure';
 import { redDetailFromReport, writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS, IDEAS_PIN_TESTS } from './gate-docs-only';
@@ -133,8 +133,17 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
     const chunks: Buffer[] = [];
     c.stdout.on('data', (d: Buffer) => chunks.push(d));
     c.stderr.on('data', (d: Buffer) => chunks.push(d));
-    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((performance.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
+    c.on('close', (code, signal) => {
+      if (signal) chunks.push(Buffer.from(`\ngate: ${step.name} killed by ${signal}\n`));
+      res({ name: step.name, code: code ?? 1, sec: Math.round((performance.now() - t0) / 1000), out: Buffer.concat(chunks).toString() });
+    });
   });
+
+/** The printed block of a red step: its last 40 lines and, when it died without a finding, the line that says why. */
+export function withCrashLine(r: { name: string; code: number; out: string }): string {
+  const died = crashLine(r.name, r.out, r.code);
+  return `--- ${r.name} ---\n${r.out.split('\n').slice(-40).join('\n')}${died ? `\n${died}` : ''}`;
+}
 
 /** Exit code of a skipped gate:fast: nothing was checked, so it is neither pass (0) nor fail (1). */
 export const EXIT_NOT_VERIFIED = 3;
@@ -214,7 +223,7 @@ async function main(): Promise<number> {
   for (const r of results) {
     if (r.code !== 0) {
       bad++;
-      console.log(`--- ${r.name} ---\n${r.out.split('\n').slice(-40).join('\n')}`);
+      console.log(withCrashLine(r));
     }
     console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(13)} ${r.sec} s`);
   }
@@ -223,7 +232,8 @@ async function main(): Promise<number> {
     // per-file evidence for the PC hourly job (pc-gate collects it); never changes the result
     const tails: Record<string, string> = {};
     for (const r of results) tails[r.name] = r.out.split('\n').slice(-400).join('\n');
-    writeStamp(process.cwd(), 'gate-summary.json', buildGateSummary({ results, tails, totalSec: 0, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), finishedAt: new Date().toISOString() }));
+    const outputs = Object.fromEntries(results.map((r) => [r.name, r.out]));
+    writeStamp(process.cwd(), 'gate-summary.json', buildGateSummary({ results, tails, outputs, totalSec: 0, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), finishedAt: new Date().toISOString() }));
   } catch { /* evidence only */ }
   console.log(`gate:fast (changed vs ${base}): ${bad ? 'FAIL' : 'pass'}; full gate:commit runs nightly`);
   return bad ? 1 : 0;

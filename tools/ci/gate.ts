@@ -16,7 +16,7 @@ import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
 import { buildImporters, buildTestsIn, changedFiles, isE2eRelevant, listSpecs, loadDurations, loadRules, selectSpecs, type Selection } from './touched-specs';
 import {
-  buildGateSummary, childEnv, SKIPPED_EXIT, skipReason, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
+  buildGateSummary, childEnv, crashLine, crashReason, SKIPPED_EXIT, skipReason, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
@@ -92,10 +92,11 @@ export function stepLogger(cwd: string, live: boolean): (step: string, chunk: st
 
 type Progress = (results: readonly StepRow[], tails: Readonly<Record<string, string>>, running: readonly string[]) => void;
 
-async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progress: Progress = () => undefined): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
+async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progress: Progress = () => undefined): Promise<{ results: StepRow[]; tails: Record<string, string>; outputs: Record<string, string>; failedTail: string }> {
   const results: StepRow[] = [];
   let failedTail = '';
   const tails: Record<string, string> = {};
+  const outputs: Record<string, string> = {};
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
   const shown: { name: string; out: string; code: number }[] = [];
   const live = !a.hook && !a.json;
@@ -115,7 +116,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
       const rr = runStep(cwd, r.name, true);
       r.code = rr.code; r.sec = rr.sec; r.tail = rr.tail;
       const s = shown.find((x) => x.name === r.name);
-      if (s) { s.code = rr.code; s.out = rr.tail; }
+      if (s) { s.code = rr.code; s.out = rr.out; }
     }
   }
   if (live) process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
@@ -124,6 +125,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) {
     results.push({ name: r.name, sec: r.sec, code: r.code });
     tails[r.name] = r.tail;
+    outputs[r.name] = shown.find((x) => x.name === r.name)?.out ?? r.tail;
   }
   if (pairFail) failedTail = pairFail.tail;
   if (!pairFail || a.keepGoing) {
@@ -142,21 +144,26 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
       if (r.clock) log(r.clock);
       results.push({ name: s, sec: r.sec, code: r.code });
       tails[s] = r.tail;
+      outputs[s] = r.out;
       if (r.code !== 0) {
         if (!failedTail) failedTail = r.tail;
         if (!a.keepGoing) break;
       }
     }
   }
-  return { results, tails, failedTail };
+  return { results, tails, outputs, failedTail };
 }
 
 /** Prints the `gate:commit` result (JSON or the step table). */
-function printCommitReport(a: Args, r: { results: StepRow[]; failed: StepRow[]; totalSec: number; key: string; dirty: string[] }): void {
-  const { results, failed, totalSec, dirty } = r;
+function printCommitReport(a: Args, r: { results: StepRow[]; failed: StepRow[]; totalSec: number; key: string; dirty: string[]; outputs: Record<string, string> }): void {
+  const { results, failed, totalSec, dirty, outputs } = r;
   if (a.json) console.log(JSON.stringify({ pass: failed.length === 0, totalSec, steps: results, key: r.key }, null, 2));
   else {
-    for (const r of results) console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(12)} ${r.sec} s`);
+    for (const r of results) {
+      console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(12)} ${r.sec} s`);
+      const died = r.code === 0 ? null : crashLine(r.name, outputs[r.name] ?? '', r.code);
+      if (died) console.log(`       ${died}`);
+    }
     console.log(`gate:commit: ${failed.length ? 'FAIL' : 'pass'} in ${totalSec} s`);
     if (totalSec > WARN_SEC) console.log(`gate:commit: warning, over ${WARN_SEC} s total; look for a step to speed up`);
     if (dirty.length) console.log(`gate:commit: dirty tree (${dirty.length} paths): ${dirty.slice(0, 10).join(', ')}${dirty.length > 10 ? ', ...' : ''}`);
@@ -193,20 +200,22 @@ async function runCommit(a: Args, cwd: string, setDetail: (d: string) => void = 
   const progress: Progress = (res, tl, running) => {
     try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
   };
-  const { results, tails, failedTail } = await runT1Steps(a, cwd, log, progress);
+  const { results, tails, outputs, failedTail } = await runT1Steps(a, cwd, log, progress);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
   const totalSec = Math.round((performance.now() - wall0) / 1000);
   try {
-    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
+    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, outputs, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
   } catch {
     // the summary is evidence only; never change the gate result
   }
-  printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
+  printCommitReport(a, { results, failed, totalSec, key: key0, dirty, outputs });
   if (!a.hook && process.platform === 'darwin') recordMacRun(cwd, { kind: 'gate', verdict: failed.length ? 'red' : 'ok', code: failed.length ? 1 : 0, ...(failed[0] ? { stage: failed[0].name } : {}) });
   if (failed.length) {
     const first = (failed.find((r) => r.code !== SKIPPED_EXIT) ?? failed[0]) as StepRow;
-    setDetail(redDetail(first.name, tails[first.name] ?? failedTail));
+    // a step that died is judged over its whole output: the reason, and any real finding, can be far above the tail
+    const full = outputs[first.name] ?? '';
+    setDetail(redDetail(first.name, crashReason(full, first.code) ? full : tails[first.name] ?? failedTail, first.code));
     if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
   }

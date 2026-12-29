@@ -193,6 +193,109 @@ export type GateSummary = {
   overlapGates: number;
 };
 
+// --- crashed steps: a step that died (heap limit, signal) has no finding of its own, so its one-line detail says why ---
+
+const ESC_SEQ = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+const STAGE_PREFIX = /^\[([\w:-]+)\] /;
+const OOM = 'ran out of memory (Node heap limit)';
+const HEAP_LINE = /^\s*(?:FATAL ERROR: .*JavaScript heap out of memory|(?:Error(?: \[ERR_WORKER_OUT_OF_MEMORY\])?: )?Worker terminated due to reaching memory limit: JS heap out of memory)/;
+/** pnpm's own words, or the line the step runners add when the child dies of a signal. */
+const SIGNAL_LINE = /^(?:\s*(?:(?:ERR_PNPM_\w+|ELIFECYCLE)\s+)?Command (?:was killed with|failed with signal) "?|gate: [\w:-]+ killed by )(SIG[A-Z]+)\b/;
+/** The line crashLine writes, so a later reader of the log takes it as it stands. */
+const CRASH_LINE = /^\s*([\w:-]+): (ran out of memory \(Node heap limit\)|killed by SIG[A-Z]+), no \1 finding$/;
+const FINDING_LINES: readonly RegExp[] = [
+  /\berror TS\d+:/, // tsc
+  /^\s+\d+:\d+\s+error\s+\S/, // eslint stylish
+  /^\/?[\w@./-]+\.\w+:\d+:\d+:?\s+error\b/, // eslint unix
+  /^\s*(?:FAIL|×|✗)\s+(?:\|[^|]+\|\s+)?(?:src|tests|tools)\//, // vitest file
+  /^\s*×\s+\S/, // vitest case
+  /^\s*AssertionError\b/,
+  /^\s*error [\w-]+: \S/, // depcruise
+  /^size:check FAILED\b/,
+];
+const EXIT_SIGNAL: Readonly<Record<number, string>> = { 134: 'SIGABRT', 137: 'SIGKILL', 139: 'SIGSEGV' };
+
+/** A log line without ANSI colour and without its `[stage] ` prefix. */
+export const plainLine = (raw: string): string => raw.replace(ESC_SEQ, '').replace(STAGE_PREFIX, '').trimEnd();
+
+export const isCrashLine = (line: string): boolean => CRASH_LINE.test(plainLine(line));
+
+const hasFinding = (lines: readonly string[]): boolean => lines.some((l) => FINDING_LINES.some((p) => p.test(plainLine(l))));
+
+/** Why a step died, from its output or exit code; the heap limit beats the SIGABRT it ends with. Null when it did not die. */
+export function crashReason(output: string, exitCode?: number): string | null {
+  let why: string | null = null;
+  for (const raw of output.split('\n')) {
+    const l = plainLine(raw);
+    const told = CRASH_LINE.exec(l)?.[2];
+    if (told === OOM || HEAP_LINE.test(l)) return OOM;
+    const sig = SIGNAL_LINE.exec(l)?.[1];
+    why = told ?? (sig ? `killed by ${sig}` : why);
+  }
+  const fromExit = exitCode === undefined ? undefined : EXIT_SIGNAL[exitCode];
+  return why ?? (fromExit ? `killed by ${fromExit}` : null);
+}
+
+/** `<step>: <why>, no <step> finding` for a failed step that died without reporting anything; null otherwise (a real finding wins). */
+export function crashLine(step: string, output: string, exitCode?: number): string | null {
+  const why = crashReason(output, exitCode);
+  return why && !hasFinding(output.split('\n')) ? `${step}: ${why}, no ${step} finding` : null;
+}
+
+/** The stages a gate table in the log shows as `ok`: whatever they printed is neither a crash nor a finding. */
+function passedStages(log: string): Set<string> {
+  return new Set([...log.replace(ESC_SEQ, '').matchAll(/^ {2}ok {3}([\w:-]+) +[\d.]+ s$/gm)].map((m) => m[1] as string));
+}
+
+/** The log lines of every stage that did not pass, still carrying their prefixes. */
+export function unpassedLines(log: string): string[] {
+  const passed = passedStages(log);
+  return log.split('\n').filter((l) => !passed.has(STAGE_PREFIX.exec(l.replace(ESC_SEQ, ''))?.[1] ?? ''));
+}
+
+export const logHasFinding = (log: string): boolean => hasFinding(unpassedLines(log));
+
+/** The tool of an unprefixed, unheaded log, from the command pnpm says was killed. */
+function toolStep(lines: readonly string[]): string {
+  const cmd = lines.map((l) => /Command was killed with SIG[A-Z]+[^:]*: (.*)$/.exec(l)?.[1]).find(Boolean) ?? '';
+  if (/\beslint\b/.test(cmd)) return 'lint';
+  if (/\bvitest\b/.test(cmd)) return 'test';
+  return /\btsc\b/.test(cmd) ? 'typecheck' : 'check';
+}
+
+/**
+ * crashLine for every stage of a whole job log. A line belongs to its `[stage] ` prefix, else to the last
+ * `gate:commit: <stage> ...` header; with neither, the stage is named after the killed command.
+ */
+export function logCrashes(log: string): string[] {
+  const told: string[] = [];
+  const stages = new Map<string, string[]>();
+  let header = '';
+  for (const raw of unpassedLines(log)) {
+    const line = raw.replace(ESC_SEQ, '').trimEnd();
+    header = /^gate:commit: ([\w:-]+) \.\.\.$/.exec(line)?.[1] ?? header;
+    if (isCrashLine(line)) {
+      told.push(plainLine(line).trim());
+      continue;
+    }
+    // SIGTERM and SIGINT in a job log are our own fail-fast or a cancel, not a step that died
+    if (SIGNAL_LINE.test(plainLine(line)) && /SIG(?:TERM|INT)\b/.test(line)) continue;
+    const stage = STAGE_PREFIX.exec(line)?.[1] ?? header;
+    const lines = stages.get(stage) ?? [];
+    if (lines.length === 0) stages.set(stage, lines);
+    lines.push(plainLine(line));
+  }
+  const passed = passedStages(log);
+  for (const [stage, lines] of stages) {
+    const step = stage || toolStep(lines);
+    // a gate:fast report already names the step under the raw line, which alone cannot
+    const unnamed = step === 'check' && told.length > 0;
+    const line = passed.has(step) || unnamed ? null : crashLine(step, lines.join('\n'));
+    if (line) told.push(line);
+  }
+  return [...new Set(told)];
+}
+
 /** First line of a step's output tail that looks like a cause (error, FAIL, assertion), trimmed; '' when none. */
 export function firstErrorLine(tail: string): string {
   const lines = tail.split('\n');
@@ -212,6 +315,8 @@ const num = (v: number | undefined): number => (v === undefined || !Number.isFin
 export function buildGateSummary(o: {
   results: readonly { name: string; sec: number; code: number }[];
   tails?: Readonly<Record<string, string>>;
+  /** Full output per step when the caller has it: the crash reason can be thousands of lines above the tail. */
+  outputs?: Readonly<Record<string, string>>;
   totalSec: number;
   head: string;
   finishedAt: string;
@@ -225,13 +330,15 @@ export function buildGateSummary(o: {
   load1?: number;
   overlapGates?: number;
 }): GateSummary {
+  const died = (r: { name: string; code: number }): string | null =>
+    crashLine(r.name, o.outputs?.[r.name] ?? o.tails?.[r.name] ?? '', r.code)?.slice(r.name.length + 2) ?? null;
   const steps = o.results.map((r) => ({
     name: r.name,
     ok: r.code === 0,
     exit: r.code,
     sec: r.sec,
     failingFiles: r.code === 0 ? [] : failingFiles(o.tails?.[r.name] ?? ''),
-    firstError: r.code === 0 ? '' : firstErrorLine(o.tails?.[r.name] ?? ''),
+    firstError: r.code === 0 ? '' : died(r) ?? firstErrorLine(o.tails?.[r.name] ?? ''),
   }));
   return { schema: 1, pass: (o.complete ?? true) && steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
     node: o.node ?? process.version, platform: o.platform ?? currentPlatform(), arch: o.arch ?? process.arch, steps,

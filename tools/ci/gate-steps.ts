@@ -35,12 +35,16 @@ export function rerunLoneRed(cwd: string, step: string, code: number, out: strin
   return files;
 }
 
-export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string; clock: string | null } => {
+/** `out` is empty for an inherited-stdio step, apart from the line naming the signal that killed it. */
+export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string; out: string; clock: string | null } => {
   const t0 = performance.now();
   const w0 = Date.now();
   const r = spawnSync('corepack', ['pnpm', 'run', step], { cwd, encoding: 'utf8', stdio: quiet ? 'pipe' : 'inherit', maxBuffer: 1 << 28, env: loadEnv() });
-  const tail = quiet ? `${r.stdout}${r.stderr}`.trim().split('\n').slice(-30).join('\n') : '';
-  return { code: r.status ?? 1, sec: Math.round((performance.now() - t0) / 100) / 10, tail, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) };
+  const died = r.signal ? `gate: ${step} killed by ${r.signal}` : '';
+  if (died && !quiet) console.log(died);
+  const out = [quiet ? `${r.stdout}${r.stderr}`.trim() : '', died].filter(Boolean).join('\n');
+  const tail = out.split('\n').slice(-30).join('\n');
+  return { code: r.status ?? 1, sec: Math.round((performance.now() - t0) / 100) / 10, tail, out, clock: clockStepLine(Date.now() - w0, performance.now() - t0, step) };
 };
 
 export interface StepResult {
@@ -96,7 +100,9 @@ export function runStepAsync(cwd: string, step: string, run: readonly string[] =
     }
   };
   const done = new Promise<StepResult>((resolveDone) => {
-    const fin = (code: number | null): void => {
+    const fin = (code: number | null, signal?: NodeJS.Signals | null): void => {
+      // Our own fail-fast or teardown-hang kill is not a crash of the step.
+      if (signal && !killed && !hang) take(Buffer.from(`\ngate: ${step} killed by ${signal}\n`));
       const out = Buffer.concat(chunks).toString('utf8');
       const tail = out.trim().split('\n').slice(-30).join('\n');
       if (watch) clearInterval(watch);

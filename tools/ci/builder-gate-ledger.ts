@@ -9,6 +9,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { blockingSleep } from '../sleep';
 import type { GateQueue } from './pc-gate-real';
+import { logCrashes, logHasFinding, plainLine, unpassedLines } from './gate-pure';
 
 export const BUILDER_GATES_FILE = 'builder-gates.jsonl';
 export const MAX_ROWS = 200;
@@ -106,13 +107,22 @@ export function markQueued(dir: string, branch: string, sha: string): void {
   });
 }
 
-/** First failing test (vitest `FAIL` line, Playwright `✘`, tsc error) of a job log; empty when none is recognisable. */
+/**
+ * First failing test (vitest `FAIL` line, Playwright `✘`, tsc error) of a job log; else why a step died, else the gate
+ * table's `FAIL <step> N s` row; empty when none is recognisable.
+ */
 export function firstFailingTest(log: string): string {
-  for (const line of log.split('\n')) {
+  let row = '';
+  for (const raw of unpassedLines(log)) {
+    const line = plainLine(raw);
     const m = /^\s*(?:FAIL|✘|×)\s+(\S.*)$/.exec(line) ?? /^(\S+\(\d+,\d+\): error TS\d+:.*)$/.exec(line);
-    if (m?.[1]) return m[1].trim().slice(0, 200);
+    const found = m?.[1]?.trim().slice(0, 200);
+    if (!found) continue;
+    if (!/^[\w:-]+\s+[\d.]+ s$/.test(found)) return found;
+    row ||= found;
   }
-  return '';
+  const died = logCrashes(log)[0];
+  return (logHasFinding(log) ? row || died : died || row) ?? '';
 }
 
 export interface MqResult { ok: boolean; line: string }

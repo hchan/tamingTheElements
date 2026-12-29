@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { crashLine } from './gate-pure';
 
 export interface GateResult {
   gate: string;
@@ -27,7 +28,9 @@ export function isStale(result: Pick<GateResult, 'sha'>, headSha: string): boole
 }
 
 /** Pure: `step` plus the first file:line found in a failing step's output (tsc `f(1,2)`, vitest/stack `f:1:2`, eslint stylish path then `1:2 error`); just the step name when none. */
-export function redDetail(step: string, output: string): string {
+export function redDetail(step: string, output: string, exitCode?: number): string {
+  const died = crashLine(step, output, exitCode);
+  if (died) return died;
   const file = '([\\w./@-]+\\.(?:tsx?|mts|cts|[cm]?js|json|md))';
   const direct = new RegExp(`${file}(?:\\((\\d+),\\d+\\)|:(\\d+)(?::\\d+)?)`).exec(output);
   if (direct) return `${step} ${direct[1]}:${direct[2] ?? direct[3]}`;
