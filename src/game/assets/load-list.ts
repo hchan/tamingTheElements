@@ -66,7 +66,10 @@ export function spriteEntry(base: string, id: string, m: ManifestShape = manifes
   return v ? { key: `sprite:${id}`, url: join(base, v.url) } : undefined;
 }
 
-/** Pure: flatten the manifest into an ordered, deduplicated load list (ogg only for now); `audio: false` leaves the sounds out, `arenaOnly` or `deferArt` the map portraits and `ARENA_SKIPPED_SPRITES`. */
+/** A sound's address and its AAC twin (tools/assets/snd-m4a.sh): Safari before 18.4 cannot play Ogg. Phaser takes the first it can. */
+export const soundUrls = (url: string): string[] => [url, url.replace(/\.ogg$/, '.m4a')];
+
+/** Pure: flatten the manifest into an ordered, deduplicated load list (sounds by their ogg address, see `soundUrls`); `audio: false` leaves the sounds out, `arenaOnly` or `deferArt` the map portraits and `ARENA_SKIPPED_SPRITES`. */
 export function manifestToLoadList(base: string, m: ManifestShape = manifest, audio = true, arenaOnly = false, deferArt = false): LoadEntry[] {
   const out: LoadEntry[] = [];
   const seen = new Set<string>();

@@ -209,7 +209,7 @@ const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
   ['', ''],
   ['Ember', 'attack up'],
   ['Tidecall', 'debuffs cleared'],
-  ['Stoneskin', 'armor up'],
+  ['Stoneskin', 'armour up'],
   ['Gale', 'speed up'],
 ];
 

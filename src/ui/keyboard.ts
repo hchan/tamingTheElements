@@ -6,8 +6,8 @@ const RETURNS_TO: Readonly<Partial<Record<string, readonly string[]>>> = {
   storyMode: ['help'],
   keyBindings: ['help', 'settings'],
   replay: ['settings'],
-  // A hero drill is opened from a hero picker (World Tour, Versus); the lessons from Help.
-  tutorial: ['tour', 'arcade', 'help'],
+  // A hero drill is opened from a hero picker (World Tour, Versus); the lessons from Help or the main menu's new-player line.
+  tutorial: ['tour', 'arcade', 'help', 'main'],
 };
 const openedFrom = new Map<string, string>();
 

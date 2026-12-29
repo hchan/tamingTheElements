@@ -12,7 +12,7 @@ import { GLYPH, glyph, paintParticle } from './weather-glyph';
 import { emittersFrozen } from './weather-particles';
 import type { createWeatherParticles } from './weather-particles-view';
 import {
-  CALL_TICKS, MAX_PARTICLES, PARTICLE_COUNTS, SKY_TINTS, TICK_MS, WEATHER_COLORS, badgeFill, badgeLabel, callAlpha, callScale, chargeFill, chargeLabel,
+  CALL_TICKS, MAX_PARTICLES, PARTICLE_COUNTS, PARTICLE_SPANS, SKY_TINTS, TICK_MS, WEATHER_COLORS, badgeFill, badgeLabel, callAlpha, callScale, chargeFill, chargeLabel,
   particle, progress, readyAlpha, tintAlpha, type Particle,
 } from './weather-fx';
 
@@ -328,9 +328,13 @@ export function createWeatherPaint(
       wp.setWindow(cam);
       wp.setFade(fade);
       wp.setFrozen(emittersFrozen(sub, TICK_MS));
+      const span = PARTICLE_SPANS[kind - 1] ?? 0;
       for (let i = 0; i < n; i++) {
         particle(kind, i, clock, pt);
         paintParticle(fall, kind, color, pt, fade);
+        // One repeat to the right: the pan and the wide view show arena past the end of the path's span.
+        pt.x += span;
+        if (span > 0 && pt.x - pt.r < cam.scrollX + cam.viewW) paintParticle(fall, kind, color, pt, fade);
       }
       drawn.particles = n;
     },

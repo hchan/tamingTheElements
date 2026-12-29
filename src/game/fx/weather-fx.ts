@@ -41,6 +41,8 @@ export const TINT_RAMP_TICKS = 25;
 /** Arena size (logical px) the particles cover. */
 const W = LOGICAL_WIDTH;
 const H = LOGICAL_HEIGHT;
+/** The width each kind's paths repeat over (index kind - 1; the sun draws none). The arena and a wide view are wider, so the painter repeats them. */
+export const PARTICLE_SPANS = [0, 1440, W + 40, 1600, W] as const;
 
 /**
  * Live-region line when a team calls weather `kind` (team 0 is the player). Keys differ per weather, side and kind of
@@ -212,27 +214,27 @@ export function particle(kind: number, i: number, t: number, out: Particle): voi
       break;
     }
     case 2:
-      out.x = wrap(u * 1440 - 6 * t, 1440) - 80;
+      out.x = wrap(u * PARTICLE_SPANS[1] - 6 * t, PARTICLE_SPANS[1]) - 80;
       out.y = wrap(v * (H + 40) + 22 * t, H + 40) - 30;
       out.dx = -5;
       out.dy = 20;
       out.a = 0.75;
       break;
     case 3:
-      out.x = wrap(u * (W + 40) + 9 * t, W + 40) - 20;
+      out.x = wrap(u * PARTICLE_SPANS[2] + 9 * t, PARTICLE_SPANS[2]) - 20;
       out.y = v * H + 10 * Math.sin(t * 0.08 + i);
       out.r = 2 + 2 * v;
       out.a = 0.85;
       break;
     case 4:
-      out.x = wrap(u * 1600 + 32 * t, 1600) - 220;
+      out.x = wrap(u * PARTICLE_SPANS[3] + 32 * t, PARTICLE_SPANS[3]) - 220;
       out.y = 40 + v * (H - 80);
       out.dx = 90 + 80 * v;
       out.dy = -3;
       out.a = 0.7;
       break;
     default:
-      out.x = u * W;
+      out.x = u * PARTICLE_SPANS[4];
       out.y = wrap(v * (H + 20) - 1.5 * t, H + 20) - 10;
       out.r = 3 + 3 * u;
       out.a = 0.45;

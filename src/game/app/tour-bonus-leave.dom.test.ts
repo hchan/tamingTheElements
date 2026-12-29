@@ -221,3 +221,18 @@ describe('saves from before', () => {
     expect(loadRun(storage)).toMatchObject({ stage: 3, continues: 2 });
   });
 });
+
+describe('the Bonus Stage elements', () => {
+  it('differ from run to run, so that each of the four comes up on the first one', async () => {
+    const seen: string[] = [];
+    for (const seed of [0, 0x40000000, 0x80000000, 0xc0000000]) {
+      put({ stage: 2, seed });
+      resume();
+      const launch = await startFight();
+      launch.onDecided?.(won);
+      launch.onEnd?.(won);
+      seen.push(heading());
+    }
+    expect(seen.sort()).toEqual(['Air', 'Earth', 'Fire', 'Ice'].map((e) => `Bonus Stage: ${e}`));
+  });
+});

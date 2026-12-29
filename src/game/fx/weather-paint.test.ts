@@ -165,6 +165,25 @@ describe('createWeatherPaint view object', () => {
     expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number), { scrollX: 700, viewW: 640 });
   });
 
+  // Rain, sand, gale and eclipse paths repeat every 1280 to 1600 px, the arena is 1920: without a repeat its right side stayed dry.
+  it.each([2, 3, 4, 5])('weather %i reaches the right edge of a wide view panned to the far side of the arena', (kind) => {
+    const { p } = make();
+    const fall = recorder();
+    const hud = asScene({ registry: { get: () => undefined, set: () => undefined } });
+    const wp = { set: vi.fn(), setWindow: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
+    const view = createWeatherPaint(asScene({ cameras: { main: { worldView: { x: 200, width: 1720 } } } }), hud, wp as never, () => undefined, { reduced: false, highContrast: false });
+    const xs: number[] = [];
+    for (let t = 0; t < 200; t += 20) view.drawWeather({ ...p, fall: fall.g }, kind, t, 150, 0, 0);
+    for (const c of fall.calls) {
+      const [name, args = ''] = c.split(':');
+      if (name === 'lineBetween' || name === 'fillCircle') xs.push(Number(args.split(',')[0]));
+    }
+    // No dry strip in the visible window (200 to 1920): the eclipse's ten motes leave about 300 px between clusters.
+    const marks = [200, ...xs.filter((x) => x > 200 && x < 1920).sort((a, b) => a - b), 1920];
+    const widest = Math.max(...marks.slice(1).map((x, i) => x - (marks[i] ?? x)));
+    expect(widest).toBeLessThan(360);
+  });
+
   it('reduced motion draws no particles, and drawCall hides a finished line', () => {
     const { v, p } = make();
     v.flags.reduced = true;

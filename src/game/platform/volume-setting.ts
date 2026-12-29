@@ -1,4 +1,4 @@
-import { readStoredJson } from './storage/local-save-store';
+import { orPageStorage, readStoredJson } from './storage/local-save-store';
 
 /**
  * Per-bus volume the player chose in Settings (music, sfx). Device-local like the mute flag and the touch layout: kept in
@@ -18,7 +18,7 @@ const clamp01 = (v: unknown, fallback: number): number =>
 
 /** Reads the stored volumes; anything unrecognised falls back to full volume for that bus. */
 export function readVolumes(store: Pick<Store, 'getItem'> | undefined): Volumes {
-  const parsed = readStoredJson(store, VOLUME_KEY);
+  const parsed = readStoredJson(orPageStorage(store), VOLUME_KEY);
   if (parsed === undefined) return DEFAULT_VOLUMES;
   const o = parsed as Record<string, unknown> | null;
   return { music: clamp01(o?.['music'], 1), sfx: clamp01(o?.['sfx'], 1) };
@@ -28,7 +28,7 @@ export function readVolumes(store: Pick<Store, 'getItem'> | undefined): Volumes 
 export function writeVolume(bus: VolumeBus, v: number, store: Store | undefined): Volumes {
   const next = { ...readVolumes(store), [bus]: clamp01(v, 1) };
   try {
-    store?.setItem(VOLUME_KEY, JSON.stringify(next));
+    orPageStorage(store).setItem(VOLUME_KEY, JSON.stringify(next));
   } catch {
     // not persisted; nothing else to do
   }

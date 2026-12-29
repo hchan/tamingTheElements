@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DUMMY_MODES } from './training-dummy';
 import {
   DEFAULT_TRAINING_PANEL,
@@ -13,6 +13,10 @@ import {
   ghostReplayLabel,
   trainingPanelRows,
 } from './training-panel-model';
+
+// The expected dates are UTC ones; the label shows the local day (ghost-label-local-day.test.ts).
+beforeAll(() => { vi.stubEnv('TZ', 'UTC'); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 describe('training panel model', () => {
   it('lists reset, infinite meter, dummy in order', () => {

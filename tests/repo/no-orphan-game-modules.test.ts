@@ -111,6 +111,7 @@ const ALLOWED: Record<string, string> = {
   'src/ui/screens/splash-backdrop-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/ui/screens/tour-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
+  'src/ui/translator-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/ui/tab-wrap-kit.ts': 'test helper (kit/rig), imported only by tests by design',
   'src/ui/typed-byid-testkit.ts': 'test helper (kit/rig), imported only by tests by design',
 };

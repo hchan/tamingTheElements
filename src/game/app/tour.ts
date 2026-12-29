@@ -121,7 +121,7 @@ class TourController {
       show: this.show,
       ended: () => { if (this.run?.bonusOwed) this.keep(bonusPlayed(this.run)); },
       next: () => { this.showRun(); },
-    });
+    }, this.run?.seed);
     this.show(stage.view);
     this.offSplash = stage.stop;
   }

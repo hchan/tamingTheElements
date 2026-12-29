@@ -209,6 +209,8 @@ export function startRouter(
 ): () => void {
   let active: Screen | null = null;
   let current: RouteName = 'main';
+  /** Nothing came before the first screen: an address opened on a fresh page was not opened from the main menu. */
+  let shown = false;
   /** A screen that will not close must not hold the player on it: its page is cleared by hand. */
   const leave = (): void => {
     const was = active;
@@ -222,7 +224,8 @@ export function startRouter(
   };
   const show = (): void => {
     const route = resolveRoute(window.location.hash);
-    noteRouteChange(current, route.name);
+    if (shown) noteRouteChange(current, route.name);
+    shown = true;
     current = route.name;
     // Old #arcade / #tour links keep working, but the address bar shows the neutral name.
     if (CANONICAL_HASH[route.name] !== undefined && window.location.hash !== routeHash(route.name)) {

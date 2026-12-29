@@ -7,6 +7,9 @@ import { type MatchEndRecord } from '../net/match-end';
 import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { createLadderRecorder, showRankRow } from './online-ladder';
+import { showWebglError } from '../boot/error-screen';
+import { detectWebgl } from '../boot/webgl-check';
+import { getUiFlags } from '../platform/flags';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import { destroyGame } from './game-handle';
@@ -41,6 +44,8 @@ export type { QuickDeps };
 
 /** How often a tab that waits (queued, or idle with a game open for others) asks whether the site has moved on. */
 export const BUILD_RECHECK_MS = 5 * 60_000;
+/** The longest a resting screen goes without reading the wall clock: a timer does not count the time a computer sleeps. */
+const REST_LOOK_MS = 30_000;
 
 /** No match is on screen, so a reload loses nothing. */
 const PRE_MATCH: ReadonlySet<QuickState> = new Set<QuickState>(['idle', 'connecting', 'queued', 'busy', 'failed', 'resting']);
@@ -152,6 +157,13 @@ class QuickScreen implements Screen, QuickHost {
     c?.close();
   };
 
+  /** The resting words count down with the wait; unchanged words are not written again, so they are not spoken again. */
+  private sayRest(text: string): void {
+    if (text === this.base) return;
+    this.base = text;
+    this.view?.say(text);
+  }
+
   readonly showRest = (): void => {
     const left = this.store.remainingMs(this.deps.wallNow());
     this.dropMatch();
@@ -163,11 +175,16 @@ class QuickScreen implements Screen, QuickHost {
     this.view?.fail('');
     this.set('resting', text);
     const g = this.gen;
-    this.restTimer = this.deps.after(left, () => {
-      if (g !== this.gen || this.state !== 'resting') return;
-      this.set('idle', IDLE_TEXT);
-      if (!this.lobby) this.startLive();
-    });
+    const wait = (ms: number): void => {
+      this.restTimer = this.deps.after(Math.min(ms, REST_LOOK_MS), () => {
+        if (g !== this.gen || this.state !== 'resting') return;
+        const still = this.store.remainingMs(this.deps.wallNow());
+        if (still > 0) { this.sayRest(restText(still)); wait(still); return; }
+        this.set('idle', IDLE_TEXT);
+        if (!this.lobby) this.startLive();
+      });
+    };
+    wait(left);
   };
   readonly failWith = (f: OnlineFailure): void => {
     if (f.kind === 'resting') {
@@ -436,7 +453,12 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
 
 let active: Screen | undefined;
 export function mountQuickMatch(container: HTMLElement): void {
-  active?.unmount();
+  unmountQuickMatch();
+  // A match needs the renderer: say so before an opponent is found for this player and then left waiting.
+  if (!detectWebgl(getUiFlags(window.location.search).forceNoWebgl)) {
+    showWebglError(container);
+    return;
+  }
   active = quickMatchScreen();
   active.mount(container);
 }

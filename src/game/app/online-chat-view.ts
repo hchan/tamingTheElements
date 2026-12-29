@@ -1,5 +1,6 @@
 // DOM chat dock for online matches. No network knowledge beyond reading the wire byte limit: the glue
 // feeds lines and state in and takes sends, mute and filter changes out. Text goes in with textContent only.
+import { asWritten } from '@ui/dom';
 import '@ui/styles/online-chat.css';
 import { CHAT_MAX_BYTES } from '../net/ws/chat-rules';
 
@@ -142,7 +143,7 @@ function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string
   line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
   const body = el('span', undefined, 'chat-text', text);
   body.dir = 'auto';
-  line.append(body);
+  line.append(asWritten(body));
   log.append(line);
   return line;
 }
@@ -208,6 +209,7 @@ export function createChatView(): ChatView {
     } else blurIfInDock();
   };
   const doSend = (): void => {
+    renderCount(); // a grammar checker or text expander may write the box with no `input` event
     if (send.disabled) return;
     if (sendCb(input.value) === false) return;
     input.value = '';
@@ -218,6 +220,7 @@ export function createChatView(): ChatView {
   toggle.addEventListener('click', () => { setOpen(!open); });
   send.addEventListener('click', doSend);
   input.addEventListener('input', renderCount);
+  input.addEventListener('change', renderCount); // a form filler may send only this; it wakes the Send button
   mute.addEventListener('click', () => {
     const next = mute.getAttribute('aria-pressed') !== 'true';
     mute.setAttribute('aria-pressed', String(next));

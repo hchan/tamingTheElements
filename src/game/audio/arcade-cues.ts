@@ -21,7 +21,7 @@ export const SUPER_STARTED: Kinds['superStarted'] = 50;
 export { NOISE, WAVES } from './white-noise';
 export { CUES, type CueName, type Layer } from './arcade-cue-table';
 
-/** Round and match stingers always play; any other cue is dropped when the voice pool is full. */
+/** Round and match stingers always play; any other cue but the Super start is dropped when the voice pool is full. */
 export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden', 'fight', 'ko', 'roundEnd', 'youWin', 'youLose', 'match']);
 
 /**
@@ -30,7 +30,7 @@ export const STINGERS: ReadonlySet<CueName> = new Set<CueName>(['round', 'sudden
  */
 export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   43: 'guard', 44: 'parry', 45: 'crack', 46: 'dash', 47: 'dodge', 48: 'clang', 50: 'super', 53: 'round', 54: 'fight',
-  55: 'ko', 57: 'roundEnd', 67: 'dash', 90: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
+  55: 'ko', 57: 'roundEnd', 67: 'dash', 84: 'dash', 90: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
   73: 'elemental', 88: 'eclipse', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist', 93: 'chimeRipple',
 };
 export const ROUND_STARTED: Kinds['roundStarted'] = 53;
@@ -89,7 +89,6 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   projectileBlocked: 'terrain feedback is the view work package (WP 32)',
   blastBlocked: 'the view cue (spark and line, fx/terrain-fx) carries it; the bomb blast itself is audible',
   elementalEnded: 'the HUD slot says it (the name, then its cooldown)',
-  runStarted: 'the HUD slot and the hero moving say it',
   runEnded: 'the HUD slot says it',
   chargeEnded: 'the arrival hit plays the thump; the charge start plays the dash whoosh',
   cleanse: 'the view plays playSfx(cleanse, element) from the event (fx/cleanse-view, Arena)',
@@ -97,7 +96,7 @@ export const SILENT: Readonly<Partial<Record<keyof Kinds, string>>> = {
   ccEnded: 'a CC running out is silent; only an ice shatter (reason 2) cracks, see pickCues',
   otPulse: 'a DoT pulse and self-mending are silent; only a heal from another hero chimes (bench heal, partner mending), see pickCues',
   otEnded: 'over-time feedback is a later work package (HUD, FX, audio)',
-  assistCast: 'live in team fights (flag yAssist); assist audio is a later slice',
+  assistCast: 'the view plays the partner ability cast sound from the event (arena-feeds playCasts)',
   assistEnded: 'live in team fights (flag yAssist); assistStep emits it for left, koSwap and roundReset, and assist-hit for hit (an enemy struck the assistant; a `damage` cue already plays); assist audio is a later slice',
 };
 
@@ -358,9 +357,9 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
 
 /**
  * The voice pool: a cue needs one voice per layer. Times are ms on the audio clock; a voice is the function that
- * disconnects it. A cue other than a stinger is dropped when its voices would take the pool over `MAX_VOICES`, or when
- * the same cue played under `MIN_GAP_MS` ago (a multi-hit volley gives one thump per gap); a stinger (at most four
- * voices, a few per round) always plays.
+ * disconnects it. A cue other than a stinger is dropped when its voices would take the pool over `MAX_VOICES` (the Super
+ * start is never lost to a full pool), or when the same cue played under `MIN_GAP_MS` ago (a multi-hit volley gives one
+ * thump per gap); a stinger (at most four voices, a few per round) always plays.
  */
 export class Voices {
   private readonly ends: number[] = [];
@@ -381,7 +380,7 @@ export class Voices {
   /** Whether cue `name` of `layers` voices may start at `now`. */
   admit(name: CueName, layers: number, now: number): boolean {
     if (STINGERS.has(name)) return true;
-    if (now - (this.last.get(name) ?? -Infinity) < MIN_GAP_MS || this.active(now) + layers > MAX_VOICES) return false;
+    if (now - (this.last.get(name) ?? -Infinity) < MIN_GAP_MS || (name !== 'super' && this.active(now) + layers > MAX_VOICES)) return false;
     this.last.set(name, now);
     return true;
   }

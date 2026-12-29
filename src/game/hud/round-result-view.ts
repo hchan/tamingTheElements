@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
-import { localSideOf, localTwoOf } from '../platform/local-side';
+import { localSideOf, namesPlayersOf } from '../platform/local-side';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
 import { BANNER_BONE } from './round-cards';
@@ -179,7 +179,7 @@ export function mountResultView(
   roundFinal: (end: SimEvent, detail: string) => void = () => undefined,
 ): { result: ResultView; destroy: () => void } {
   const side = localSideOf(hud);
-  const live = resultCounter(view, side, localTwoOf(hud));
+  const live = resultCounter(view, side, namesPlayersOf(hud));
   let card: ResultCard | undefined;
   let from = 0;
   let until = 0;

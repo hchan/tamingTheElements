@@ -286,3 +286,17 @@ html[data-high-contrast='true'] #menu .tourPanelCard h1.heading {
 html[data-high-contrast='true'] #menu .tourPanelActions .tourPanelCta {
   background: #000;
 }
+
+/* 1440p and 4K windows (big-and-ultra-wide-screens-1228): a 1200 px card with 16 px text filled only the top third of a 4K screen. */
+@media (min-width: 2400px) and (min-height: 1200px) and (pointer: fine) {
+  #menu #tourPick {
+    max-width: min(96vw, 80em);
+  }
+  #menu #tourPick .vsStage {
+    font-size: clamp(20px, 1.1vh, 24px);
+  }
+  #menu #tourPick .heroTileFace {
+    width: clamp(72px, 5vh, 104px);
+    height: clamp(72px, 5vh, 104px);
+  }
+}

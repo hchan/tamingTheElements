@@ -91,7 +91,7 @@ describe('replay viewer screen', () => {
     expect(calls).toEqual(['pausedtrue', 'pausedfalse', 'speed0.5', 'speed1', 'speed2', 'step']);
 
     pb?.onStatus(status());
-    expect($('replayProgress').textContent).toBe('tick 5 / 100 (0:00 / 0:02)');
+    expect($('replayProgress').textContent).toBe('frame 5 / 100 (0:00 / 0:02)');
     expect($(REPLAY_STATUS_ID).textContent).toBe('Playing 1x');
     expect($(REPLAY_STATUS_ID).dataset['state']).toBe('playing');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
@@ -106,15 +106,15 @@ describe('replay viewer screen', () => {
     pb?.attach({ setSpeed: () => undefined, setPaused: () => undefined, step: () => undefined });
     const line = (): string => `${$(REPLAY_STATUS_ID).textContent} | ${$('replayProgress').textContent}`;
     pb?.onStatus(status({ paused: true, speed: 2 }));
-    expect(line()).toBe('Paused 2x | tick 5 / 100 (0:00 / 0:02)');
+    expect(line()).toBe('Paused 2x | frame 5 / 100 (0:00 / 0:02)');
     pb?.onStatus(status({ state: 'ok', tick: 100 }));
-    expect(line()).toBe('Replay finished | tick 100 / 100 (0:02 / 0:02)');
+    expect(line()).toBe('Replay finished | frame 100 / 100 (0:02 / 0:02)');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
-    expect(line()).toBe('From 0:01 this replay no longer matches the original fight | tick 5 / 100 (0:00 / 0:02)');
+    expect(line()).toBe('From 0:01 this replay no longer matches the original fight | frame 5 / 100 (0:00 / 0:02)');
     pb?.onStatus(status({ paused: true }));
     $(REPLAY_STATUS_ID).textContent = 'Replay text copied.';
     pb?.onStatus(status({ paused: true }));
-    expect(line()).toBe('Replay text copied. | Paused 1x, tick 5 / 100 (0:00 / 0:02)');
+    expect(line()).toBe('Replay text copied. | Paused 1x, frame 5 / 100 (0:00 / 0:02)');
   });
 
   it('reports a parse failure and an unexpected exception', async () => {
