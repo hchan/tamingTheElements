@@ -14,7 +14,7 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
 import type { ArcadeResult } from './arcade-setup';
 import { createPadLeave } from './online-pad-leave';
-import { A, DOWN, MENU, RIGHT, START, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
+import { A, DOWN, MENU, RB, RIGHT, START, X, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
 
 const menus = (html: string): ReturnType<typeof menuKeys> => {
   document.body.insertAdjacentHTML('beforeend', html);
@@ -145,6 +145,7 @@ describe('a one-player fight with no friend to join', () => {
     f.keyboard.pollPad();
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
     rig.pads = [fakePad(0), rig.pads[1] ?? null];
+    f.keyboard.pollPad();
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
   });
 
@@ -372,5 +373,72 @@ describe('a join offer and a second pad bumped in the menus', () => {
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
     expect(tapInFight(f, 1, A).one & Cmd.primary).toBe(0);
     expect(tapInFight(f, 0, A).one & Cmd.primary).toBe(Cmd.primary);
+  });
+});
+
+describe('a button already down when a pad is first read', () => {
+  it('a stuck Start on the second pad does not pause when Player 1 takes that pad up', () => {
+    hold(1, START, true);
+    const f = fight();
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    expect(f.toggles()).toBe(0);
+    hold(1, START, false);
+    f.keyboard.pollPad();
+    tapInFight(f, 1, START);
+    expect(f.toggles()).toBe(1);
+  });
+
+  it('a button held on the second pad does nothing for Player 1 until let go', () => {
+    hold(1, X, true);
+    const f = fight();
+    expect(tapInFight(f, 1, A).one).toBe(Cmd.primary);
+    hold(1, X, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 1, X).one).not.toBe(0);
+  });
+
+  it('the same for the pad the fight starts on', () => {
+    hold(0, A, true);
+    const f = fight();
+    expect(sees(f.keyboard)).toBe(0);
+    hold(0, A, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 0, A).one).toBe(Cmd.primary);
+  });
+});
+
+describe('what is held on a pad when the fight starts', () => {
+  it('a d-pad direction moves the hero at once', () => {
+    hold(0, RIGHT, true);
+    const f = fight();
+    expect(sees(f.keyboard)).toBe(Cmd.right);
+  });
+
+  it('Start, X and a shoulder button count as nothing until let go', () => {
+    const held = [START, X, RB];
+    for (const button of held) hold(0, button, true);
+    const f = fight();
+    expect([sees(f.keyboard), f.toggles()]).toEqual([0, 0]);
+    for (const button of held) hold(0, button, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 0, X).one).not.toBe(0);
+    expect(tapInFight(f, 0, RB).one & Cmd.dash).toBe(Cmd.dash);
+    startInFight(f, 0);
+    expect(f.toggles()).toBe(1);
+  });
+});
+
+describe('a second pad first seen with Start down', () => {
+  // Browsers list a pad only once a button on it is pressed, so a friend's first Start looks like one already held.
+  it('opens the hero picker on that press', () => {
+    menuKey();
+    rig.pads = [fakePad(0)];
+    const root = join();
+    frame();
+    rig.pads = [fakePad(0), fakePad(1)];
+    hold(1, START, true);
+    frame();
+    expect(picking(root())).toBe(true);
   });
 });

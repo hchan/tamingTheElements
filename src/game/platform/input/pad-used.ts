@@ -5,8 +5,12 @@
  *
  * Also what the player last played with (`lastDevice`), for who owns Start on a gamepad (`pad-join.ts`): `pad-nav.ts` notes
  * menu keys and menu pad presses, and `pad-join.ts` Player 1's in a fight.
+ *
+ * And which pads have had a button pressed, followed from screen to screen, so that one pulled out while nothing of the next
+ * fight is listening yet (versus splash, loading) is still noticed when it starts (`padsAtStart`).
  */
-import { dropHand } from './pad-hand';
+import { dropHand, handIndex, type Press } from './pad-hand';
+import { createPinnedPad, type PadSeats, type PadSnapshot } from './pad-select';
 
 export type Device = 'pad' | 'keys';
 
@@ -35,9 +39,69 @@ export function onPadUsed(fn: () => void): () => void {
   return () => { listeners.delete(fn); };
 }
 
+/** A pressed pad, pinned as a fight's seat is: it follows the pad that comes back under another number. */
+interface Followed {
+  readonly read: ReturnType<typeof createPinnedPad>;
+  readonly side: number;
+  /** Where it is, or last was. */
+  index: number;
+  gone: boolean;
+}
+
+type Pads = ArrayLike<PadSnapshot | null> | null | undefined;
+
+const seats: PadSeats = new Map();
+/** The latest pressed is last. */
+let followed: Followed[] = [];
+/** Side numbers for `createPinnedPad`: never 0, whose pin Player 1 taking up a pad deals again. */
+let sides = 0;
+
+/** Call on every reading of the pads, with the presses that began on it. */
+export function followPads(pads: Pads, presses: readonly Press[] = []): void {
+  for (const f of followed) {
+    const at = f.read(pads)?.index;
+    f.gone = at === undefined;
+    f.index = at ?? f.index;
+  }
+  for (const { pad, button } of presses) {
+    // A stick can drift.
+    if (!button || pad.index === undefined) continue;
+    let f = followed.find((o) => o.index === pad.index);
+    if (!f) {
+      const side = ++sides;
+      seats.set(side, { index: pad.index, id: pad.id });
+      f = { read: createPinnedPad(side, seats), side, index: pad.index, gone: false };
+      // Notes which pads are connected beside it, none of which is it coming back.
+      f.read(pads);
+    }
+    followed = [...followed.filter((o) => o !== f), f];
+  }
+}
+
+/** The player has gone on without the pads that are gone: they are not told of again. */
+export function forgetLostPads(): void {
+  for (const f of followed) if (f.gone) seats.delete(f.side);
+  followed = followed.filter((f) => !f.gone);
+}
+
+/**
+ * For a fight about to start: `here` are the connected pads its players were using, `lost` says one of theirs has gone. One
+ * player's is the pad in their hand, else the last one pressed, and only while they play by pad; of two players, either's counts.
+ */
+export function padsAtStart(pads: Pads, twoPlayers: boolean): { readonly lost: boolean; readonly here: readonly number[] } {
+  followPads(pads);
+  const hand = followed.find((f) => f.index === handIndex()) ?? followed.at(-1);
+  const theirs = twoPlayers ? followed : lastDevice() === 'pad' && hand ? [hand] : [];
+  const out = { lost: theirs.some((f) => f.gone), here: theirs.filter((f) => !f.gone).map((f) => f.index) };
+  forgetLostPads();
+  return out;
+}
+
 /** Tests only. */
 export function resetPadUsed(): void {
   used = false;
   last = undefined;
+  followed = [];
+  seats.clear();
   dropHand();
 }
