@@ -38,7 +38,7 @@ import { readDoneIdeas, reverifyLines } from './nightly-done-ideas';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { REST_SUBDIR, decideRestRetry, restAlarmLine, restDeps, restShard } from './nightly-rest';
 import { countPreviewExited, describeStatus, finishStatus, makeTouchedSince, makeFixedBy, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tierOf, NIGHTLY_TIERS, type NightlyTier, type NightlyStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, verdictLine } from './nightly-status';
-import { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecEnv, tierSpecs, writeStatus } from './nightly-e2e-helpers';
+import { stoppedFollowing, COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectRestamp, spawnRun, collectVerdict, freeResources, historyPath, knownRedOrUndefined, ranOnLine, readStatus, routerTail, statusPath, statusProblem, tierSpecEnv, tierSpecs, writeStatus } from './nightly-e2e-helpers';
 export { COLLECT_CORRUPT_STATUS, SUBMIT_TAIL_LINES, collectVerdict, historyPath, readStatus, routerTail, statusPath, statusProblem, tierSpecs };
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -293,6 +293,7 @@ export function collect(d: Deps): number {
   const jsonOut = join(d.statusDir, 'nightly-results.json');
   rmSync(jsonOut, { force: true });
   const r = routerCmd(d, existsSync(wt) ? wt : d.repo, ['--pc-attach', prev.rawId], { PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut });
+  if (stoppedFollowing(r, prev.rawId, d.out)) return 0;
   let results;
   if (existsSync(jsonOut)) {
     try {
@@ -326,9 +327,7 @@ export function collect(d: Deps): number {
       if (closed.length > 0) d.out(`known-red: ${String(closed.length)} entries closable after the green run; in a worktree run 'tsx tools/ci/known-red.ts close' and commit\n`);
     } catch { /* no known-red file or unreadable: nothing to close */ }
   }
-  if (died.length > 0) {
-    try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
-  }
+  if (died.length > 0) try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
   if (next.state === 'pass' || next.state === 'red') collectRestamp(d.repo, d.statusDir, jsonOut, next.sha, tierOf(next), d.now(), (l) => d.out(`${l}\n`), spawnRun);
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   // A collect that ends "PC job lost" is no longer waiting for the 00:15/01:15 submit-retry: decideResubmit decides now (probe, one per night, 07:00 deadline).
