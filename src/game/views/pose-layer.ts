@@ -53,7 +53,7 @@ type ShadedDrawn = SheetDrawn & { shaded: boolean };
 export interface PoseLayerDeps {
   readonly scene: Phaser.Scene;
   readonly view: RenderView;
-  readonly characters: { peek(id: number): Pick<CharacterView, 'image' | 'drawnScale' | 'shadowPose'> | undefined };
+  readonly characters: { peek(id: number): Pick<CharacterView, 'image' | 'drawnScale' | 'shadowPose' | 'newRound'> | undefined };
   readonly projectiles: { peek(id: number): Pick<ProjectileView, 'image' | 'glow'> | undefined };
   readonly reduced: () => boolean;
   /** Sprite sheet lookup (default: the shipped manifest) and the URL base its atlases load from. */
@@ -176,7 +176,7 @@ export class PoseLayer {
           this.charging.fill(0); this.projectiles.drop();
           // Back on the mark is not a step, however short the way: forget where each hero was drawn and any stride still on.
           this.s.have.fill(0); this.s.moving.fill(0); this.s.move.fill(0);
-          for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); }
+          for (let s = 0; s < SLOTS; s++) { this.depth.reset(s); this.shade.off(s); this.deps.characters.peek(s)?.newRound(); }
           break;
         default:
       }

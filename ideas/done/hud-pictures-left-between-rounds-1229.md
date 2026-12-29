@@ -17,11 +17,13 @@ A 3v3 knockout left a spare bench portrait on screen into the next round (fixed 
 
 ## Files
 
-`src/game/views/pose-ghosts.ts`, `src/game/views/projectile-view.ts`, `src/game/views/character-view.ts` and their tests.
+`src/game/views/pose-ghosts.ts`, `src/game/views/projectile-view.ts`, `src/game/views/character-view.ts`,
+`src/game/views/pose-layer.ts`, `src/game/scenes/Hud.ts`, `src/game/hud/hud-bar-painter.ts`,
+`src/game/hud/bench-support-feed.ts`, `src/game/hud/bench-support-wiring.ts` and their tests.
 
 ## Outcome
 
-Three faults, each with a test that failed on the old code:
+First pass, three faults, each with a test that failed on the old code:
 
 - A shot fading out in the image a mirrored KO fall had used was drawn mirrored (`src/game/views/pose-ghosts.test.ts`).
 - A projectile view reused after an Abyssal Pull kept its draw depth of 400, over the Super dim and cut-in
@@ -34,7 +36,30 @@ support markers, buffs, the top HUD, life rows, numbers, combo and round view; a
 draw, pose layer, crowd-control tint, depth states, pose effects and frost rim. FoeTray and AssistIndicator are not
 destroyed with the Hud scene, but a Hud instance serves one match only.
 
-Not seen in a real browser (unit tests only). Unproven and left as they are: a hero still faded when a round resets
-without ever leaving the stage would get the same white flash; the health bar trail frozen at tag-out might replay on
-tag-in; the regen words if high contrast changes during a match; the round result view and the trap and bench support
-feeds were only partly read.
+Second pass, the points the first one left open. Four faults, each with a test that failed on the old code:
+
+- A hero still faded when a round ended got the white shimmer-end flash as the next one began
+  (`src/game/views/pose-layer-rounds.test.ts`).
+- Sudden death opened with a lost-life streak from the life each hero ended the last round with
+  (`src/game/scenes/hud-left-over.dom.test.ts`).
+- The bench regen words stayed on screen when high contrast came on during a fight
+  (`src/game/scenes/hud-left-over.dom.test.ts`). There is no in-match switch: this needs the system's contrast setting
+  to change mid-match, with no saved choice, in a match with the full life plates (reached by typed address only).
+- A number on a bench chip stayed on that chip after a later tag, so it sat on another hero
+  (`src/game/hud/bench-support-rounds.test.ts`, `src/game/hud/bench-support-wiring.test.ts`). A support landing on the
+  same tick as a tag still shows on the chip the hero had before it, as designed
+  ([support-bench-hud-swap-tick-slice](support-bench-hud-swap-tick-slice.md)).
+
+Settled as not visible to a player:
+
+- Health bar trail on tag-in: a benched hero's chip draws and steps its trail every frame, so nothing is frozen to
+  replay.
+- Low-health screen grain: the strength is set on every poll, a hero who is out or knocked out sets it to nothing
+  (which hides the grain), and it is destroyed with the scene.
+- Round result view: its five objects are shown or hidden every frame and laid out afresh for each new card, and a
+  held match card is dropped when the next round starts.
+- Trap markers, life marks, swarm ends and the trap refusal line: the drawings are cleared every frame, a label is
+  hidden or rewritten with its slot, a swarm only ends during the fight or at a knockout (both more than the 36 ticks
+  of its ending picture before a reset), and a waiting press is forgotten when the fight stops.
+
+Not seen in a real browser (unit tests only).

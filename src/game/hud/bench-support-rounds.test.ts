@@ -24,6 +24,28 @@ function match() {
   return { world, view, tick, labels };
 }
 
+describe('a tag while a number is on a bench chip (hud-pictures-left-between-rounds-1229)', () => {
+  it('never leaves a healed hero\'s number on another hero\'s chip', () => {
+    const m = match();
+    const bench = (): number[] => {
+      const ids: number[] = [];
+      m.view.forEachCharacter((c) => { if (c.team === 0 && (c.flags & EntityFlag.benched) !== 0) ids.push(c.id); });
+      return ids;
+    };
+    for (let t = 0; t < 500 && m.view.arcade()?.phase !== RoundPhase.fight; t++) m.tick();
+    const first = bench()[0] ?? -1;
+    const max = m.world.state.maxHp[first] ?? 0;
+    m.world.state.restCap[first] = max;
+    m.world.state.hp[first] = max >> 2;
+    m.tick(Cmd.elemental | Cmd.down);
+    for (let t = 0; t < 30; t++) m.tick(); // the cast ends, the number stays up for 75 ticks
+    expect(m.labels()).toHaveLength(1);
+    m.tick(Cmd.swap1); // the healed hero comes in
+    expect(bench()).not.toContain(first);
+    expect(m.labels()).toEqual([]);
+  });
+});
+
 describe('a new round on the bench chips (every-round-starts-clean-1228)', () => {
   it('a bench heal just before time runs out shows no number in the next round', () => {
     const m = match();

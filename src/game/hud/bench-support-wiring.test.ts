@@ -60,6 +60,21 @@ describe('BenchSupportStep (same-tick tag swap)', () => {
     expect(feed.markers(101, false)[0]?.[0]?.map((m) => m.label)).toEqual(['9']);
   });
 
+  it('moves a number with its hero to another chip on a later tag, and drops it when that hero goes in', () => {
+    const feed = new BenchSupportFeed();
+    const step = new BenchSupportStep();
+    const on4 = ev({ kind: SimEventKind.otPulse, tick: 100, id: 4, heal: 1, amount: 7 });
+    step.feed(feed, before, [on4]); // 4 is on slot 1
+    const onChips = (): string[][] => (feed.markers(101, false)[0] ?? []).map((row) => row.map((m) => m.label));
+    expect(onChips()).toEqual([[], ['7'], [], []]);
+    step.feed(feed, walk([ch(1, 0, EntityFlag.benched), ch(2, 0, EntityFlag.benched), ch(4, 0, 0)]), []); // 4 goes in
+    expect(onChips()).toEqual([[], [], [], []]);
+    step.feed(feed, before, []);
+    step.feed(feed, before, [on4]);
+    step.feed(feed, walk([ch(1, 0, 0), ch(2, 0, 0), ch(4, 0, EntityFlag.benched)]), []); // 4 is now the only one on the bench
+    expect(onChips()).toEqual([['7'], [], [], []]);
+  });
+
   it('the stateless feed misses it (post-step view shows hero 2 active)', () => {
     const feed = new BenchSupportFeed();
     feedBenchSupport(feed, after, [heal]);

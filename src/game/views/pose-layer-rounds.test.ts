@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCADE_WORLD_BASE, ArcadeW, Cmd, RoundPhase, SimEventKind, TICK_MS, characterId, createMatch, createRenderView, step,
+  ARCADE_WORLD_BASE, ArcadeW, Cmd, EntityFlag, RoundPhase, SimEventKind, TICK_MS, characterId, createMatch, createRenderView, step,
   type RenderProjectile,
 } from '@core/index';
 import { arcadeSetup } from '../app/arcade-setup';
@@ -84,5 +84,15 @@ describe('a new round in the pose layer (every-round-starts-clean-1228)', () => 
       drawn.push(h.img.frame.name);
     }
     expect(drawn.filter((n) => !n.startsWith('idle'))).toEqual([]);
+  });
+
+  it('a hero still faded when the round turns over starts the next one with no shimmer-end flash', () => {
+    const h = harness({ arcade: true, vx: 0 });
+    h.c.flags = EntityFlag.translucent;
+    for (let i = 0; i < 3; i++) h.step(TICK_MS);
+    h.consume([{ tick: h.sim.tick, sourceId: -1, kind: SimEventKind.roundStarted, seq: 0 }]);
+    h.c.flags = 0; // the reset wipes the fade without the hero ever leaving the stage
+    h.step(TICK_MS);
+    expect(h.cv.washAlpha).toBe(0);
   });
 });
