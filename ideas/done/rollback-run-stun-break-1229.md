@@ -26,7 +26,12 @@ run of the confirmed inputs:
 - Dash sound: `runStarted` is a one-off in `PlayOnce`; a start restated as a break is marked `heard` and not sounded again.
 - Trail: read from the match state (`running`), not from start and end events.
 
-A cue that was only predicted and then rolled back still shows once: it cannot be un-played.
+- After (420 matches, the same 300 and 120 more): 2,000,294 tick hashes, no mismatch. BREAK FREE came once for all 1,440
+  showings owed. Of 12,904 dash sounds owed none came twice; one start was moved 9 ticks by two corrections and sounded once,
+  at the first prediction. The run trail was missing on no tick.
+
+A cue that was only predicted and then rolled back still shows once: it cannot be un-played (after the fix, 438 dash sounds
+and 1 BREAK FREE for starts that did not happen).
 
 Tests: `src/game/app/online-run-rollback.test.ts`, `src/game/net/play-once.test.ts`, `src/game/fx/run-cue.test.ts`,
 `src/game/audio/arcade-cues.test.ts`.
