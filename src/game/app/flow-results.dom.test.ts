@@ -8,6 +8,7 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { WIN_QUOTE_CLASS } from '@ui/screens/results';
+import { LOSS_QUOTES } from '@ui/screens/win-quotes';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -90,6 +91,8 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.textContent).toContain('Defeat');
+    const quote = page.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent ?? '';
+    expect(LOSS_QUOTES.map((q) => `“${q}”`)).toContain(quote);
   });
 
   it('failSave leaves the result unsaved and Retry saving recovers it', async () => {

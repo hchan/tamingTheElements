@@ -78,6 +78,23 @@ export function idbAvailable(): boolean {
   }
 }
 
+/** How long `open` may stay silent before the browser counts as not answering: far beyond a slow device's first open. */
+export const OPEN_WAIT_MS = 10_000;
+
+/** `opening`, or a `TimeoutError` after OPEN_WAIT_MS. A connection that arrives later is closed and never used. */
+function answered(opening: Promise<Db>): Promise<Db> {
+  let late = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const silent = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      late = true;
+      reject(new DOMException('The save database did not answer.', 'TimeoutError'));
+    }, OPEN_WAIT_MS);
+  });
+  void opening.then((d) => { if (late) d.close(); }, () => undefined);
+  return Promise.race([opening, silent]).finally(() => { clearTimeout(timer); });
+}
+
 /** One sender id per tab (module-level), so every store in this tab recognises its siblings' saves as its own. */
 let tabSenderId: string | undefined;
 
@@ -284,7 +301,7 @@ export function createIdbSaveStore(
   const db = (): Promise<Db> => {
     if (dbPromise) return dbPromise;
     // Inside a promise: a browser that blocks site data may throw from `open` itself.
-    const p = new Promise<Db>((resolve) => {
+    const p = answered(new Promise<Db>((resolve) => {
       resolve(openDB<TteDb>(DB_NAME, DB_VERSION, {
         upgrade: (d, old) => {
           upgrade(d, old);
@@ -303,7 +320,7 @@ export function createIdbSaveStore(
           dbPromise = undefined;
         },
       }));
-    });
+    }));
     dbPromise = p;
     // A failed open must not poison the store for the session: the next call retries.
     p.catch((e: unknown) => {

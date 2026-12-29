@@ -7,6 +7,7 @@ import { TOUR_KEY, loadRun } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
 import { createPauseDialog } from '../a11y/pause-dialog';
 import { tourScreen, type TourDeps } from './tour';
+import { lostCard } from './tour-cards';
 import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { setSavedPrefs } from '../platform/a11y/prefs';
 
@@ -131,13 +132,12 @@ describe('resume', () => {
     expect(r.host.textContent).not.toContain('1 continues left');
   });
 
-  it('a tour lost with no continues left is called ended, and See results leads to its summary', () => {
+  it('a tour lost with no continues left is called ended, and one press of See results shows its summary', () => {
     const r = mount({ ...mid, continues: 0, status: 'lost' });
     expect(r.host.textContent).toContain('Your last tour ended at stage 5 of 9: no continues left');
     expect(r.host.textContent).not.toContain('in progress');
     expect($('tourResumeRun').textContent).toBe('See results');
     $('tourResumeRun').click();
-    $('tourGiveUp').click();
     expect(heading(r.host)).toBe('Game over');
   });
 
@@ -208,13 +208,15 @@ describe('defeat flow', () => {
   });
 
   it('disables Continue when none are left and says the tour is over', () => {
-    const r = mount(lost(0));
-    $('tourResumeRun').click();
+    // The card as it stands right after the last defeat; coming back to it later goes straight to the summary.
+    const goOn = vi.fn();
+    const card = lostCard(lost(0), 'Stage 3 of 9', goOn, vi.fn());
+    document.body.append(card);
     expect(($('tourContinue') as HTMLButtonElement).disabled).toBe(true);
     $('tourContinue').click();
-    expect(saved(r)).toMatchObject({ status: 'lost', continues: 0 });
-    expect(r.host.textContent).toContain('No continues left: the tour is over.');
-    expect(r.host.textContent).not.toContain('0 of 3');
+    expect(goOn).not.toHaveBeenCalled();
+    expect(card.textContent).toContain('No continues left: the tour is over.');
+    expect(card.textContent).not.toContain('0 of 3');
     expect($('tourContinue').textContent).toBe('Continue');
   });
 

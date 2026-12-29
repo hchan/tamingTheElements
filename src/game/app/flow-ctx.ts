@@ -32,6 +32,8 @@ export class FlowState {
   report: ResultReport | undefined;
   /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
   opponentName: string | undefined;
+  /** Seed of the finished fight, for the defeat quote. */
+  matchSeed = 0;
   lastReplay: ReplayFile | undefined;
   /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
   readonly watching: ReplayFile[] = [];

@@ -38,12 +38,13 @@ function standIn(ls: StorageAdapter, now: () => number): SaveStore {
 
 /**
  * A browser that blocks site data keeps `indexedDB` but refuses to open it. Without localStorage either, any such refusal
- * is that; with localStorage, only the errors that mean "not allowed here" are, and a passing fault is tried again.
+ * is that; with localStorage, only the errors that mean "not allowed here" are (and an `open` that never answered, which
+ * would leave every screen loading), and a passing fault is tried again.
  * Never for `VersionError`: a newer version of the game holds the real save.
  */
 function refusedForGood(error: unknown, ls: StorageAdapter | undefined): boolean {
   const name = error instanceof Error ? error.name : '';
-  if (ls) return name === 'SecurityError' || name === 'InvalidStateError';
+  if (ls) return name === 'SecurityError' || name === 'InvalidStateError' || name === 'TimeoutError';
   return name !== 'VersionError';
 }
 

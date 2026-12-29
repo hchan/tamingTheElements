@@ -17,6 +17,8 @@ export class ArenaPlayback {
     private readonly playback: NonNullable<ArenaLaunch['playback']>,
     /** The Arena's tick pipeline; each verified tick goes in with the replay options (no sound, no announcer). */
     private readonly pipeline: { consume(events: readonly SimEvent[], opts: TickOptions): void },
+    /** The replay is over: what a live fight stops at its end (the stage music). May be called again. */
+    private readonly onEnd: () => void,
   ) {}
 
   /** One verified tick per call (two at 2x); a finished or diverged replay holds the driver. */
@@ -29,7 +31,9 @@ export class ArenaPlayback {
       if (!events) break;
       this.pipeline.consume(events, REPLAY_TICK);
     }
-    if (cursor.state !== 'playing') this.driver.pause('ended');
+    if (cursor.state === 'playing') return;
+    this.driver.pause('ended');
+    this.onEnd();
   }
 
   attach(): void {
