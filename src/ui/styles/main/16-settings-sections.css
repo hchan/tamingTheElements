@@ -48,6 +48,9 @@
   clip-path: inset(50%);
 }
 #menu .settingsOption input[type='range'] {
+  /* Safari keeps its own white knob unless the input itself drops the native look. */
+  -webkit-appearance: none;
+  appearance: none;
   width: min(100%, 18em);
   height: 1.4em;
   accent-color: #ffe600;
