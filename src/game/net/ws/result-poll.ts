@@ -44,10 +44,10 @@ export class ResultPoll {
   }
 
   /**
-   * Runs `action` now, or (while RESULT is unanswered) after ACK 0/2 or PLAY_AGAIN_ACK_WAIT_MS (never on ACK 1); a newer action replaces an older one.
+   * Runs `action` now, or (while RESULT is unanswered) after ACK 0/2 or `waitMs` (never on ACK 1); a newer action replaces an older one.
    * Returns false only when an action that ran now returned false (a failed send); a held action is accepted (true) and its outcome goes to `onDone`.
    */
-  defer(action: () => boolean | undefined, onDone?: (ok: boolean) => void): boolean {
+  defer(action: () => boolean | undefined, onDone?: (ok: boolean) => void, waitMs: number = PLAY_AGAIN_ACK_WAIT_MS): boolean {
     if (!this.active) {
       const ok = action() !== false;
       onDone?.(ok);
@@ -61,7 +61,7 @@ export class ResultPoll {
       onDone?.(ok);
     };
     this.held = go;
-    this.cancelHeld = this.d.after(PLAY_AGAIN_ACK_WAIT_MS, go);
+    this.cancelHeld = this.d.after(waitMs, go);
     return true;
   }
 
