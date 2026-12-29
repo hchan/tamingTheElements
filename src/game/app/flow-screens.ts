@@ -325,6 +325,7 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     let result = apply(loaded.value);
     const show = (): void => {
       ctx.state.report = result.report;
+      ctx.state.writtenTo = undefined;
       ctx.state.objectivesChapter = result.report.victory && objectivesMet(result.save) ? result.save.chapter : undefined;
     };
     show();
@@ -335,6 +336,7 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     const write = persist(ctx, result.save, (latest) => (result = apply(latest)).save);
     const saved = (await ctx.state.owed.carry(batch, write.then((ok) => (ok ? 'saved' : 'failed')))) === 'saved';
     show();
+    if (saved) ctx.state.writtenTo = throwaway ? 'throwaway' : 'real';
     // Never added to another game: a new save or an import may have taken this one's place by then.
     const sameGame = (latest: SaveV2): boolean =>
       latest.createdTime === loaded.value.createdTime && pending.ui.heroes.every((h) => latest.garrison.some((g) => g.id === h.id));
