@@ -93,6 +93,8 @@ export function trainingSession(
   return {
     start: launch,
     setMode: (m) => {
+      // The panel sends the mode on every change: only a new one may wipe what the dummy remembers.
+      if (m === mode) return;
       mode = m;
       dummy?.setMode(m);
     },
