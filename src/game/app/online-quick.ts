@@ -157,6 +157,13 @@ class QuickScreen implements Screen, QuickHost {
     c?.close();
   };
 
+  /** The resting words count down with the wait; unchanged words are not written again, so they are not spoken again. */
+  private sayRest(text: string): void {
+    if (text === this.base) return;
+    this.base = text;
+    this.view?.say(text);
+  }
+
   readonly showRest = (): void => {
     const left = this.store.remainingMs(this.deps.wallNow());
     this.dropMatch();
@@ -172,7 +179,7 @@ class QuickScreen implements Screen, QuickHost {
       this.restTimer = this.deps.after(Math.min(ms, REST_LOOK_MS), () => {
         if (g !== this.gen || this.state !== 'resting') return;
         const still = this.store.remainingMs(this.deps.wallNow());
-        if (still > 0) { wait(still); return; }
+        if (still > 0) { this.sayRest(restText(still)); wait(still); return; }
         this.set('idle', IDLE_TEXT);
         if (!this.lobby) this.startLive();
       });
