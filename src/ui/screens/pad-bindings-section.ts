@@ -211,7 +211,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       finish(null);
       btn = document.getElementById(clicked.id) ?? clicked;
       // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
-      btn.focus();
+      btn.focus({ preventScroll: true });
     }
     onCaptureStart?.();
     btn.textContent = 'Press a button...';

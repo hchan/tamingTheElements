@@ -329,7 +329,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           s.finish(null);
           target = document.getElementById(btn.id) ?? btn;
           // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
-          target.focus();
+          target.focus({ preventScroll: true });
         }
         startCapture(s, target, action, slot, (stop) => {
           stopCapture = stop;

@@ -267,7 +267,7 @@ export function openTesterPanel(deps: PanelDeps): void {
     offSub();
     backdrop.remove();
     open = undefined;
-    if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
+    if (returnTo instanceof HTMLElement && returnTo !== document.body && returnTo.isConnected) returnTo.focus();
     // A save edit or a new address rebuilt the page under the panel: its heading takes the keyboard.
     else focusHeading(document.getElementById('menu') ?? document);
   }
