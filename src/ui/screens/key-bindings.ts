@@ -21,6 +21,7 @@ import { getPadOverrides, padButtonFor, padButtonLabel } from '../../game/platfo
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { notePendingBindings, withKeyRecord } from '../../game/platform/storage/pending-bindings';
 import { tester } from '../../game/platform/tester/session';
+import { reloadAdvice, reloadButton } from '../../game/platform/reload-advice';
 import { retryLoad } from '../../game/platform/retry-load';
 import { asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
@@ -371,7 +372,9 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           if (stopCapture !== null) s.finish(null);
         }, redrawSystem);
         padSlot.append(padSection.node);
-      }, () => undefined);
+      }, () => {
+        padSlot.append(el('p', undefined, reloadAdvice('This part could not load. Reload the page.')), reloadButton());
+      });
 
       page.append(table, sf, ' ', reset, status, assistNote, el('h2', undefined, 'Other controls'), system, padSlot);
       render();
