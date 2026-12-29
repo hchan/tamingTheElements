@@ -64,7 +64,8 @@ function words(seat: PauseKeysSeat, keyboard: 'first' | 'second', byPad: boolean
     const action = plain(r.action);
     // Help lists the key only; the chord works too (the pad's words already say so).
     const chord = action === 'Bench Heal' && !byPad ? (r.keys === 'unbound' ? 'Hold Down + Element' : `${r.keys}, or hold Down + Element`) : r.keys;
-    return [action, chord];
+    // The list only shows partner rows when there is one, so Help's opening words go.
+    return [action, chord.replace(/^With a partner, hold Down and press /, 'Hold Down + ')];
   }));
 }
 

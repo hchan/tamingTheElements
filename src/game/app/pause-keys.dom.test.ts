@@ -71,7 +71,7 @@ describe('the pause screen key list', () => {
   it('has a gamepad column once a pad is in use', () => {
     const t = shown(() => pauseKeys(view({ heroes: 2 }), [seat(0)], true, false));
     expect(t.get('Attack')).toEqual(['1 or Space', 'A']);
-    expect(t.get('Bench Heal')?.[1]).toBe('With a partner, hold Down and press Element');
+    expect(t.get('Bench Heal')?.[1]).toBe('Hold Down + Element');
     expect(t.has('Pause')).toBe(false);
   });
 
