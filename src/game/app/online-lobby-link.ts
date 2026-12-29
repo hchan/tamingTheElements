@@ -49,6 +49,8 @@ interface QuickLobbyOptions {
 
 export interface QuickLobby {
   readonly holder: HTMLElement;
+  /** My own game is open in this list (`stop` closes it); absent while there is only the button that asks for the list. */
+  readonly hosting?: () => boolean;
   /** Ends the list; closes its socket unless a match took it over. */
   readonly stop: () => void;
 }
@@ -107,6 +109,7 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   });
   return {
     holder,
+    hosting: () => mounted?.hosting() ?? false,
     stop() {
       if (failed) return;
       over = true;
