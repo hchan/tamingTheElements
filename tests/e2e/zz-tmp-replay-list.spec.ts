@@ -19,6 +19,7 @@ async function checkList(page: Page, label: string): Promise<void> {
   const bar = await page.locator('.replayBar').boundingBox();
   console.log(label, 'bar', JSON.stringify(bar), 'buttons', JSON.stringify(boxes));
   expect(boxes).toHaveLength(5);
+  if (size.width === 1280) expect(bar?.height).toBeLessThanOrEqual(170);
   boxes.forEach((a, i) => {
     if (!a) throw new Error('button without a box');
     expect(a.x >= 0 && a.x + a.width <= size.width && a.y + a.height <= size.height, `${label} button ${String(i)} inside`).toBe(true);
