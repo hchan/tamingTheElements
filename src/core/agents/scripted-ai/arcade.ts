@@ -423,7 +423,8 @@ export class ArcadeTactics {
     const pm = (self.hp * 1000) / self.maxHp;
     // Tags in the healthier bench hero (3v3: Tag 2 when the other one is healthier; WP-arcade-3v3).
     const tag = tagChoice(this.level, a.tagIn, pm, a.partnerPm, a.partner2Pm);
-    if (tag !== 0) return cmd | (tag === 2 ? Cmd.swap2 : Cmd.swap1);
+    // While the team's assist is on screen the sim refuses a tag, so the rest of the plan runs instead.
+    if (tag !== 0 && (a.assist?.own.phase ?? 0) === 0) return cmd | (tag === 2 ? Cmd.swap2 : Cmd.swap1);
     // Traps: an approaching foe in the personality's band, or own back to a wall, at the level's rate per tick.
     if (reason !== TRAP_NONE && reason !== TRAP_ROOT && this.canPlant(self, opp, a) && draw(1000) < ARCADE_AI_TRAP_RATE[this.level]) return plant(cmd);
     if (a.chargeIn === 0 && far >= CHARGE_AI_MIN_DIST && chargeSensible(style === RUSHDOWN, a.oppGuarding)) return Cmd.charge;

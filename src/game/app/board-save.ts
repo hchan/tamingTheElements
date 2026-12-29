@@ -1,7 +1,7 @@
 import { BOARD_KEY, clearBoardRun, loadBoardRun, newBoardRun, saveBoardRun, type BoardRun } from './board-run';
 import { browserTourStorage, type TourStorage } from './tour-store';
 import { watchStoredKey } from '../platform/storage/watch-stored-key';
-import { notify } from '../platform/storage/notices';
+import { notify, withdraw } from '../platform/storage/notices';
 
 /** When the Board reads and writes its saved game (docs/design/archon-board.md "Saving"). Storage that is missing or refuses never stops play. */
 
@@ -30,6 +30,9 @@ export function keepBoardRun(run: BoardRun, storage: TourStorage | undefined): b
   clearBoardRun(storage);
   return true;
 }
+
+/** The "not being saved" notice is up. Module-wide: each visit to the Board makes its own keeper. */
+let complained = false;
 
 /** The scene's side of saving: it calls `moved` every frame and only a completed move (or an ending) writes. */
 export class BoardKeeper {
@@ -60,7 +63,13 @@ export class BoardKeeper {
   keep(run: BoardRun): void {
     this.last = stamp(run);
     const kept = keepBoardRun(run, this.storage());
-    if (!kept && !this.failing) notify(BOARD_NOT_SAVED);
+    if (!kept && !this.failing) {
+      notify(BOARD_NOT_SAVED);
+      complained = true;
+    } else if (kept && complained) {
+      withdraw(BOARD_NOT_SAVED); // a write that works takes the notice back, also one from an earlier visit
+      complained = false;
+    }
     this.failing = !kept;
   }
 }

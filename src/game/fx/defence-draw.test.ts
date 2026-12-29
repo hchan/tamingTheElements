@@ -243,6 +243,11 @@ describe('drawTrailDots', () => {
     expect(circles[4]?.[3]).toBeLessThan(circles[0]?.[3] as number);
   });
 
+  it('gives a diagonal shot the same dots as an eastward one, although its hit box is a bigger square', () => {
+    const size = (p: RenderProjectile): number | undefined => { const f = fakeGfx(); drawTrailDots(f.g, fed(), p, 1, 6); return f.of('fillCircle')[0]?.[3]; };
+    expect(size(proj({ w: 85, h: 85, drawW: 110, drawH: 10 }))).toBe(size(proj({ w: 110, h: 10, drawW: 110, drawH: 10 })));
+  });
+
   it('draws nothing for a projectile not sampled this tick', () => {
     const f = fakeGfx();
     expect(drawTrailDots(f.g, fed(), proj(), 1, 9)).toBe(0);

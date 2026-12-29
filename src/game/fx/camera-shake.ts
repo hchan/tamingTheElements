@@ -3,6 +3,13 @@ import { registerFxProbe } from './fx-probe';
 
 type ShakeEffect = { isRunning: boolean; _offsetX: number; _offsetY: number; preRender: () => void };
 
+/** World width per panning camera: its shake never shows past the side walls. */
+const walls = new WeakMap<Phaser.Cameras.Scene2D.Camera, number>();
+
+export function limitShake(cam: Phaser.Cameras.Scene2D.Camera, worldWidth: number): void {
+  walls.set(cam, worldWidth);
+}
+
 /**
  * World px by which this frame's render will move the camera scroll back ({0, 0} when no shake runs). The effect has already
  * stepped when the scene's `update` runs, so a screen-fixed layer subtracts this to stand still while the world shakes.
@@ -10,7 +17,14 @@ type ShakeEffect = { isRunning: boolean; _offsetX: number; _offsetY: number; pre
 export function shakeOffset(cam: Phaser.Cameras.Scene2D.Camera): { x: number; y: number } {
   const fx = cam.shakeEffect as unknown as ShakeEffect | undefined;
   if (!fx?.isRunning) return { x: 0, y: 0 };
-  return { x: Math.round(fx._offsetX / cam.zoom), y: Math.round(fx._offsetY / cam.zoom) };
+  const x = Math.round(fx._offsetX / cam.zoom);
+  const y = Math.round(fx._offsetY / cam.zoom);
+  const world = walls.get(cam);
+  if (world === undefined) return { x, y };
+  // The window is [left, left + span] and the offset moves it left by x, so x may not take it past either wall.
+  const span = cam.width / cam.zoom;
+  const left = cam.scrollX + (cam.width - span) / 2;
+  return { x: Math.max(Math.min(0, left + span - world), Math.min(Math.max(0, left), x)), y };
 }
 
 /**

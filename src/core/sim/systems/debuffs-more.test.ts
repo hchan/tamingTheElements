@@ -99,12 +99,14 @@ describe('debuffs more: mutation-killing assertions', () => {
     expect(listStatuses(s, 3)).toHaveLength(0);
   });
 
-  it('cleanseSlows snaps a near-zero ice-blast speed to the base speed', () => {
+  // SIM_VERSION 191: a Cleanse gives back exactly the 2 the Ice Blast took, however low the speed is (the old snap to the
+  // base speed left a speed boost when other slows made up the rest).
+  it('cleanseSlows adds an ice blast back to a near-zero speed without snapping to the base speed', () => {
     const { world, s } = rig(7);
     onProjectileHit(world, 'ice-blast', 3, 2);
     s.speed[3] = 0.1;
     expect(cleanseSlows(world, 3)).toBe(1);
-    expect(s.speed[3]).toBe(7);
+    expect(s.speed[3]).toBeCloseTo(2.1, 10);
   });
 
   it('cleanseSlows gives a tidal slow its stored magnitude back, in speed units, and leaves other statuses', () => {

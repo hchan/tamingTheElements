@@ -9,7 +9,7 @@ import { controlledId } from '../movement';
 import { dirToward } from './aim';
 import { setLunge } from './knockback';
 import { gemPower } from './gem-power';
-import { applyStun, isInvulnerable } from './stun';
+import { applyStun, isInvulnerable, stunImmune } from './stun';
 
 /**
  * Earth and air gem effects (slice G3, docs/design/element-gems.md "Power-ups"). Each is a no-op unless the gem block exists
@@ -62,7 +62,7 @@ export function stepGemEarthAir(world: SimWorld, sink: EventSink): void {
 function quake(world: SimWorld, sink: EventSink, id: number, team: number): void {
   const s = world.state;
   const foe = controlledId(world, 1 - team);
-  if (foe < 0 || (s.hp[foe] ?? 0) <= 0 || ((s.flags[foe] ?? 0) & EntityFlag.alive) === 0 || isInvulnerable(s, foe)) return;
+  if (foe < 0 || (s.hp[foe] ?? 0) <= 0 || ((s.flags[foe] ?? 0) & EntityFlag.alive) === 0 || isInvulnerable(s, foe) || stunImmune(s, foe)) return;
   const dx = (s.x[foe] ?? 0) + (s.w[foe] ?? 0) / 2 - (s.x[id] ?? 0) - (s.w[id] ?? 0) / 2;
   const dy = (s.y[foe] ?? 0) + (s.h[foe] ?? 0) / 2 - (s.y[id] ?? 0) - (s.h[id] ?? 0) / 2;
   if (dx * dx + dy * dy > GEM_QUAKE_RADIUS_PX * GEM_QUAKE_RADIUS_PX) return;

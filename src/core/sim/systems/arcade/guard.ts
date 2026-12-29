@@ -38,10 +38,11 @@ export function guardTick(world: SimWorld, team: number): void {
 /**
  * Parries the hit of `source` on `victim` when the victim's parry window is open (FUN-DESIGN 2.8) and returns true: the
  * window closes and the whiff lock clears, a projectile is reflected (its velocity and dir reverse, its team and owner
- * become the parrier's, and its active count moves with it), a melee stuns `attacker` for PARRY_STUN_TICKS; then
+ * become the parrier's, and its active count moves with it), a melee stuns `attacker` for PARRY_STUN_TICKS when `stuns`
+ * (the caller's "this fighter swung it": not a partner's assist swing); then
  * `parried {target, attacker, reflected}` and METER_PARRY for the parrier. The caller adds the hit-stop.
  */
-export function parry(world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number): boolean {
+export function parry(world: SimWorld, sink: EventSink, source: number, attacker: number, victim: number, stuns = true): boolean {
   const s = world.state;
   const a = s.arcade;
   const e = victim * ARCADE_E;
@@ -61,7 +62,7 @@ export function parry(world: SimWorld, sink: EventSink, source: number, attacker
     s.dir[source] = ((s.dir[source] ?? 0) + 4) & 7;
     s.team[source] = team;
     s.owner[source] = victim;
-  } else {
+  } else if (stuns) {
     applyStun(world, sink, source, attacker, PARRY_STUN_TICKS);
   }
   sink.emit(source, SimEventKind.parried, { target: victim, attacker, reflected });

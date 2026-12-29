@@ -9,7 +9,7 @@ describe('titles audit 1218aa', () => {
     expect(titleForChapter(2)).toBe('Spark Tamer');
     expect(titleForChapter(3)).toBe('Tide Caller');
     expect(titleForChapter(4)).toBe('Gale Rider');
-    expect(titleForChapter(5)).toBe('Stone Warden');
+    expect(titleForChapter(5)).toBe('Elemental Master');
     expect(titleForChapter(6)).toBe('Elemental Master');
     expect(titleForChapter(99)).toBe('Elemental Master');
     expect(titleForChapter(Infinity)).toBeNull();

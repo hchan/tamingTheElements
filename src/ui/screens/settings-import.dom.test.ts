@@ -70,7 +70,18 @@ describe('settings import status (DOM)', () => {
   it('confirmed import persists and shows "Save imported."', async () => {
     const r = await pickFile(true, envelope());
     expect(r.imports).toHaveLength(1);
-    expect(r.status).toBe('Save imported.');
+    await vi.waitFor(() => { expect(root.querySelector('.settingsTransfer [role=status]')?.textContent).toBe('Save imported.'); });
+  });
+
+  it('brings "Save imported." into view, and writes it after the line is on the page so it is read out', async () => {
+    const seen: [string, string | null][] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(function (this: HTMLElement) {
+      seen.push([this.className, this.textContent]);
+    });
+    await pickFile(true, envelope());
+    expect(seen).toEqual([['settingsStatus', '']]);
+    await vi.waitFor(() => { expect(root.querySelector('.settingsTransfer [role=status]')?.textContent).toBe('Save imported.'); });
+    scroll.mockRestore();
   });
 
   it('keeps keyboard focus on the heading after the form re-renders', async () => {

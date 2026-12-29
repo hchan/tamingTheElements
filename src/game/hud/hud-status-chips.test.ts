@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
 import type { RenderView } from '@core/index';
-import { StatusId } from '@core/index';
+import {
+  ARCADE_WORLD_BASE, ArcadeW, characterId, createMatch, createRenderView, DEFAULT_SIM_FLAGS, EntityFlag, GEM_WORLD_BASE, GemF, GemW,
+  SimEventKind, StatusId, step, type SimEvent,
+} from '@core/index';
 
 vi.mock('phaser', () => ({ default: {} }));
 vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, phoneBoost: () => 1, crisp: (_s: unknown, st: unknown) => st }));
@@ -9,6 +12,7 @@ vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, p
 import { HudStatusChips } from './hud-status-chips';
 import { BUFF_SLOT, FRIENDLY_COLOR, HOSTILE_COLOR, HC_FRIENDLY_COLOR } from './buffs';
 import { CHIP_RECTS_KEY } from './arcade-hud';
+import { GEM_CHIP_WORD, GEMS_REGISTRY_KEY } from './gem-buff-chip';
 import { newHudFlags } from './hud-ctx';
 import { mainBar, sideOffset, type HudCharacter } from './bars';
 import type { HudRect } from './arcade-hud';
@@ -124,5 +128,46 @@ describe('HudStatusChips DR feed (cc-dr-hud-feed-wiring)', () => {
     tracker.reset();
     expect(drawKeys(tracker, 20)).toHaveLength(0);
     expect(drawKeys(undefined, 20)).toHaveLength(0);
+  });
+});
+
+describe('HudStatusChips gem power-up chip', () => {
+  /** A real 2v2 on a fire stage, stepped until team 0's fighter has taken a gem (held on it by a state edit). */
+  function teamFightWithGem() {
+    const hero = (name: string) => ({ character: characterId(name), xp: 1 });
+    const world = createMatch({
+      simVersion: 0, seed: 5, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [hero('fiara'), hero('pax')], p2: [hero('pax'), hero('fiara')],
+    }, true);
+    const s = world.state;
+    const view = createRenderView(world);
+    let active: HudCharacter | undefined;
+    view.forEachCharacter((c) => {
+      if (c.team === 0 && (c.flags & EntityFlag.benched) === 0) active = { id: c.id, element: c.element } as unknown as HudCharacter;
+    });
+    if (!active) throw new Error('no fighter');
+    for (let t = 0; t < 600; t++) {
+      s.arcade[ARCADE_WORLD_BASE + ArcadeW.stage] = 1;
+      if ((s.gems[GEM_WORLD_BASE + GemW.placed] ?? 0) !== 0) {
+        s.x[active.id] = (s.gems[GemF.x] ?? 0) - 40;
+        s.y[active.id] = (s.gems[GemF.y] ?? 0) - 40;
+      }
+      const events: readonly SimEvent[] = step(world, [0, 0]);
+      if (events.some((e) => e.kind === SimEventKind.gemTaken)) return { world, view, active };
+    }
+    throw new Error('no gem taken');
+  }
+
+  it('shows the chip in a team fight, where the side has a bench', () => {
+    const { world, view, active } = teamFightWithGem();
+    const words: string[] = [];
+    const text: unknown = new Proxy({ height: 12, width: 40 }, {
+      get: (t, n: string) => (n in t ? (t as Record<string, unknown>)[n] : (arg: unknown) => { if (n === 'setText') words.push(String(arg)); return text; }),
+    });
+    const store = new Map<string, unknown>([[GEMS_REGISTRY_KEY, () => world.state.gems]]);
+    const scene = { registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => store.set(k, v), remove: () => undefined }, add: { text: () => text } } as unknown as Phaser.Scene;
+    new HudStatusChips(scene, newHudFlags(), { label: () => undefined }).drawStatusChips(fakeGfx().gfx, view, 0, active, 0, true);
+    const gemWords = Object.values(GEM_CHIP_WORD);
+    expect(words.filter((w) => gemWords.some((g) => w.includes(g)))).toHaveLength(1);
   });
 });

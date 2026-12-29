@@ -55,16 +55,16 @@ function stand(world: SimWorld, foeCmd: Command): void {
 }
 
 describe('signature trap advice', () => {
-  it('Curomo: holding Guard does not stop the latch, so the words do not say it does', () => {
+  it('Curomo: holding Guard stops the latch, and the words say so', () => {
     const w = duel('curomo');
     plantAndArm(w, Cmd.guard);
     for (let i = 0; i < 20 && shell(w.state, TrapF.armAt) >= 0; i++) stand(w, Cmd.guard);
     expect(isGuarding(w.state, 1)).toBe(true);
-    expect(shell(w.state, TrapF.armAt)).toBe(-1);
-    expect(words('curomo')).not.toMatch(/Guard/);
+    expect(shell(w.state, TrapF.armAt)).toBeGreaterThanOrEqual(0); // never latched (SIM_VERSION 191)
+    expect(words('curomo')).toContain('Guard stops it latching on');
   });
 
-  it('Lavax: the pool still drips on a foe who holds Guard', () => {
+  it('Lavax: the pool does not drip on a foe who holds Guard, and the words say so', () => {
     const lifeAfter = (stay: boolean): number => {
       const w = duel('lavax');
       plantAndArm(w, Cmd.guard);
@@ -75,8 +75,8 @@ describe('signature trap advice', () => {
       }
       return w.state.hp[1] ?? 0;
     };
-    expect(lifeAfter(false) - lifeAfter(true)).toBeGreaterThan(0);
-    expect(words('lavax')).not.toMatch(/Guard stops/);
+    expect(lifeAfter(true)).toBe(lifeAfter(false)); // SIM_VERSION 191: staying in the pool costs a guarding foe nothing more
+    expect(words('lavax')).toContain('stops the drip while held');
     expect(words('lavax')).toContain('step out of the pool');
   });
 

@@ -10,6 +10,8 @@ describe('benchHealPip', () => {
     ['dead', { dead: true }, undefined],
     ['cooling', { readyIn: 120 }, 'cooling'],
     ['ready', {}, 'ready'],
+    ['magic short', { magic: 999 }, 'cooling'],
+    ['magic enough', { magic: 1000 }, 'ready'],
   ] as const)('%s', (_n, over, want) => {
     expect(benchHealPip({ ...base, ...over })).toBe(want);
   });

@@ -5,6 +5,7 @@ import { SimEventKind, type EventSink } from '../events';
 import { EntityFlag, EntityKind, MAX_ENTITIES, TEAM_COUNT } from '../state';
 import type { SimWorld } from '../world';
 import { isArcade } from '../clock';
+import { walkSpeed } from './debuffs';
 import { gemSpeedPm } from './arcade/gem-power';
 import { stepKnockback } from './arcade/knockback';
 import { endCharge } from './arcade/charge-move';
@@ -134,7 +135,7 @@ function arcadeMove(world: SimWorld, id: number, team: number, cmd: Command, sin
   const pm0 = tw === 1000 ? pm00 : (pm00 * tw) / 1000;
   const rpm = running ? runSpeedPm(s, id) : 1000;
   const pm = rpm === 1000 ? pm0 : (pm0 * rpm) / 1000;
-  const speed = pm === 1000 ? (s.speed[id] ?? 0) : ((s.speed[id] ?? 0) * pm) / 1000;
+  const speed = pm === 1000 ? walkSpeed(s, id) : (walkSpeed(s, id) * pm) / 1000;
   // Walk inertia (FUN-DESIGN 2.3a): velocity ramps towards the held direction (stale dash or charge speed is capped first).
   const vx = approachWalk(Math.min(Math.max(s.vx[id] ?? 0, -speed), speed), d < 0 ? 0 : running ? (DIR8_X[d] ?? 0) * speed : backwardWalkX(s.x[id] ?? 0, foe >= 0 ? (s.x[foe] ?? 0) : null, (DIR8_X[d] ?? 0) * speed), speed);
   const vy = approachWalk(Math.min(Math.max(s.vy[id] ?? 0, -speed), speed), d < 0 ? 0 : (DIR8_Y[d] ?? 0) * speed, speed);

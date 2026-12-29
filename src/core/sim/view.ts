@@ -4,7 +4,7 @@ import {
 import { MAGIC_SPELLS, MagicSpell } from '../data/arcade-magic';
 import { CHIME_OWNER, LAVA_OWNER, LEECH_OWNER, TrapKind } from '../data/arcade-traps';
 import { createTrapMoments, TRAP_MOMENT_STRIDE } from './view-trap-moments';
-import { CHARACTER_HEIGHT } from '../data/chapters';
+import { CHARACTER_HEIGHT, CHARACTER_WIDTH } from '../data/chapters';
 import { CHARACTERS } from '../data/characters';
 import type { Element } from '../data/elements';
 import type { AbilityDef } from '../data/types';
@@ -13,7 +13,7 @@ import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ArcadeE, Arcad
 import { arcadeE, hazardField, trapField } from './arcade-read';
 import { elementalSpell, magicPool } from './magic-read';
 import { magicOn } from './systems/arcade/magic';
-import { castDir } from './systems/arcade/aim';
+import { castDir, shotSpan } from './systems/arcade/aim';
 import { APOCALYPSE_HOLD_ENABLED, apocalypseOpen } from './systems/arcade/apocalypse';
 import { RANGED } from './systems/arcade/meter';
 import { isGuarding, isInvulnerable, isRoll, isStunned, isSuperJump, trapCooldownTicks } from './systems/arcade/stun';
@@ -27,7 +27,7 @@ import { CAPTURE_GRANTED_BIT } from './systems/capture';
 import { slotAbility } from './systems/ability-info';
 import { controlledId } from './systems/movement';
 import { StatusId, listStatuses } from './systems/status';
-import { ABILITY_DEFS } from './systems/projectile';
+import { ABILITY_DEFS, eastBox } from './systems/projectile';
 import { SWAP_COOLDOWN_TICKS, partnerId, swapAllowed, tagTargets, teamMembers } from './systems/swap';
 import { benchHealAmount } from './systems/arcade/bench-heal';
 import { supportReadyAt } from './systems/arcade/support';
@@ -218,6 +218,9 @@ export interface RenderProjectile {
   alphaPm?: number;
   /** View only: px the box has grown per axis since spawn (Arcade Fire Blast, 0..40); absent means 0. */
   growPx?: number;
+  /** View only: the size as if flying east, for a picture rotated to `dir` (an Arcade shot's `w`/`h` box is turned with it). */
+  drawW?: number;
+  drawH?: number;
 }
 
 /** One ability slot of the action bar. `readyTick` is the first tick the slot can fire again. */
@@ -305,7 +308,7 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
   const scratch: RenderCharacter = { id: 0, team: 0, sprite: '', dir: 0, flags: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, hp: 0, maxHp: 0, restCap: 0, element: 'void' };
   const trapMoments = createTrapMoments(s);
   const aw: RenderAmbientWeather = { stage: 0, kind: 0, prev: 0, blend: 1000 };
-  const pScratch: RenderProjectile = { id: 0, team: 0, sprite: '', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, alphaPm: 1000, growPx: 0 };
+  const pScratch: RenderProjectile = { id: 0, team: 0, sprite: '', dir: 0, x: 0, y: 0, px: 0, py: 0, w: 0, h: 0, alphaPm: 1000, growPx: 0, drawW: 0, drawH: 0 };
   const eachBox = (kind: number, visit: (p: RenderProjectile) => void): void => {
     for (let i = 0; i < MAX_ENTITIES; i++) {
       if (s.kind[i] !== kind || ((s.flags[i] ?? 0) & EntityFlag.alive) === 0) continue;
@@ -323,7 +326,10 @@ export function createRenderView(world: SimWorld, falloffOn: boolean = PROJECTIL
       const fb = kind === EntityKind.projectile && isArcade(s) && def?.id === FIRE_BLAST_ABILITY;
       const spec = falloffOn && !fb && kind === EntityKind.projectile && isArcade(s) ? PROJECTILE_FALLOFF[def?.id ?? ''] : undefined;
       pScratch.alphaPm = fb ? fireBlastAlphaPm(s.hp[i] ?? 0, def.damage ?? 0) : spec !== undefined ? falloffAlphaPm(s.hp[i] ?? 0, def?.damage ?? 0, spec) : 1000;
-      pScratch.growPx = fb ? Math.max(0, (s.h[i] ?? 0) - (def.h ?? 0) * CHARACTER_HEIGHT) : 0;
+      pScratch.growPx = fb ? Math.max(0, pScratch.w - shotSpan((def.w ?? 0) * CHARACTER_WIDTH, (def.h ?? 0) * CHARACTER_HEIGHT, pScratch.dir)) : 0;
+      const east = kind === EntityKind.projectile && isArcade(s) && def !== undefined ? eastBox(s, i, def, pScratch.growPx) : undefined;
+      pScratch.drawW = east?.[0] ?? pScratch.w;
+      pScratch.drawH = east?.[1] ?? pScratch.h;
       visit(pScratch);
     }
   };

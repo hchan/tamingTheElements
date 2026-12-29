@@ -117,6 +117,9 @@ function play(c: Case) {
   });
 }
 
+/** A card without its health number: a small heal in the last predicted ticks may still move that by a percent. */
+const steady = (card: string): string => card.replace(/HEALTH LEFT \d+%/, 'HEALTH LEFT');
+
 /** What a card says without the numbers: the round, the verdict, how it ended and the score. */
 const verdict = (card: string): string => card.split(' | ').slice(0, 3).join(' | ');
 
@@ -139,9 +142,9 @@ describe.each<Case & { readonly ends: RegExp }>([
       expect(p.said, `${who} spoken round results`).toEqual(p.truthSaid);
       // The match line and banner are told from the predicted `matchEnded`: safe only while the deciding round is final by then.
       expect(p.ends.match - p.ends.round, `${who} ticks from the last round to the match end`).toBeGreaterThan(ROLLBACK_WINDOW);
-      // After a K.O. the card is right as it comes up; on time over only its numbers may settle a moment later.
+      // After a K.O. the card is right as it comes up, but for the health number; on time over all its numbers may settle a moment later.
       expect(p.shown.map((s) => verdict(s.first)), who).toEqual(p.truth.map(verdict));
-      for (const [i, s] of p.shown.entries()) if (!s.last.includes('TIME OVER')) expect(s.first, `${who} card ${String(i)}`).toBe(s.last);
+      for (const [i, s] of p.shown.entries()) if (!s.last.includes('TIME OVER')) expect(steady(s.first), `${who} card ${String(i)}`).toBe(steady(s.last));
     }
   }, 600_000);
 });

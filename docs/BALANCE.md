@@ -128,6 +128,8 @@ Classes: (a) real port gap, fixed; (b) bot limitation, improved; (c) legacy imba
 
 Also fixed under (a): Adrenaline and Rock Armour changed speed only, because projectile and melee hits passed `defReductionPct: 0`; they now use `damageDecreasePct` of the victim (legacy `applyDamage` tail).
 
+Arcade since SIM_VERSION 191 (Classic unchanged): stacked armour stops at 75% (`ARCADE_ARMOUR_CAP_PCT`), a second Fade protects its full time, slows and boosts give back exactly what they took (slowed to nothing still moves at half speed), a Bubble guard takes the effects riding on the hit, and venom halves lifesteal and draining Supers. An upright or diagonal shot's hit box lies along its flight, and the computer no longer calls a partner while its aim is off the foe or presses Tag while its partner is on screen. These rules were not measured for balance here.
+
 ### Findings by class
 
 - (a) Real port gaps, all fixed in `src/core/sim`: the `abilities` system slot was a no-op, so no buff or heal ever fired (`systems/abilities.ts`); damage decrease ignored; Ice Blast never fired and its bullet size was wrong; omni abilities had no cooldown. Legacy quirk kept and recorded in `docs/legacy/KNOWN-BUGS.md` (`omni-no-cooldown`: no `curCount` / `maxActive` for omni, but `doAbility` sets `lastUsed`, so the cooldown holds in play).

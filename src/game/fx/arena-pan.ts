@@ -2,7 +2,9 @@ import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, enableWideView, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { arcadeBodyScale } from '../views/display-scale';
-import { cameraTarget, punchAnchor, type CameraFraming } from './arena-camera';
+import { wallTuck } from '../views/hero-scale';
+import { cameraTarget, clampCenter, punchAnchor, punchKeeping, zoomFloor, type CameraFraming } from './arena-camera';
+import { limitShake } from './camera-shake';
 import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
 
 /**
@@ -103,11 +105,15 @@ export function viewBox(scene: Phaser.Scene, z = 1, px = LOGICAL_WIDTH / 2, py =
 export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () => number, reducedMotion: () => boolean, pos: () => number = alpha): void {
   const s = state(scene);
   enableWideView(scene, arcadePlayfield().w);
-  const mid = { x1: 0, x2: 0, n1: 0, n2: 0, reach: 40 };
+  const mid = { x1: 0, x2: 0, n1: 0, n2: 0, reach: 40, lo: 0, hi: 0 };
   const visit = (c: RenderCharacter): void => {
     if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
     const x = c.px + (c.x - c.px) * pos() + c.w / 2;
-    mid.reach = Math.max(mid.reach, (arcadeBodyScale(c.sprite, c.h) * c.w) / 2);
+    const drawn = arcadeBodyScale(c.sprite, c.h) * c.w;
+    const left = wallTuck(x - drawn / 2, drawn, arcadePlayfield().w);
+    mid.reach = Math.max(mid.reach, drawn / 2);
+    mid.lo = Math.min(mid.lo, left);
+    mid.hi = Math.max(mid.hi, left + drawn);
     if (c.team === 0 && mid.n1++ === 0) mid.x1 = x;
     else if (c.team !== 0 && mid.n2++ === 0) mid.x2 = x;
   };
@@ -123,40 +129,57 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
     const p = koPunchZoom(s.punchAge, reducedMotion());
     return p;
   };
+  /** Aims the camera: the framing, under the punch-in zoom `p` about the K.O.'d fighter (else `midX`). */
+  const aim = (p: number, midX: number): void => {
+    const px = punchKeeping(s.punchAt?.x ?? midX, s.centerX, p, viewWidth(scene) / 2 / (s.zoom * p), mid.lo, mid.hi);
+    applyCamera(scene, p, px, s.punchAt?.y ?? LOGICAL_HEIGHT / 2);
+  };
   let lastMid = Number.NaN;
   let lastTick = -1;
   let first = true;
   let lastH = viewHeight(scene);
+  let lastW = viewWidth(scene);
+  let lastRound = 0;
+  limitShake(scene.cameras.main, arcadePlayfield().w);
   const update = (_time: number, delta: number): void => {
     if (s.hold) return;
     mid.n1 = mid.n2 = 0;
     mid.reach = 40;
+    mid.lo = Infinity;
+    mid.hi = -Infinity;
     view.forEachCharacter(visit);
-    // A fighter missing (the KO'd one is dead, so the punch-in must still run): keep the framing where it is.
+    const world = arcadePlayfield().w;
+    const w = viewWidth(scene);
+    // A fighter missing (the KO'd one is dead, so the punch-in must still run): keep the same stretch of arena in view.
+    // Applied every frame, so a resize or the end of the punch-in cannot leave the camera somewhere else.
     if (mid.n1 === 0 || mid.n2 === 0) {
-      const p = punchZoom(delta);
-      if (p !== 1) applyCamera(scene, p, s.punchAt?.x ?? s.centerX, s.punchAt?.y ?? LOGICAL_HEIGHT / 2);
+      s.zoom = Math.min(1, Math.max(zoomFloor(world, w), (s.zoom * w) / lastW));
+      s.centerX = clampCenter(s.centerX, s.zoom, world, w);
+      lastW = w;
+      aim(punchZoom(delta), s.centerX);
       return;
     }
     const midpoint = (mid.x1 + mid.x2) / 2;
-    // A new view height (rotation, the flag flipping, the deck growing) re-frames at once instead of easing from the old picture.
+    // A new view size (window, rotation, the deck growing) or a new round re-frames at once instead of easing from the old picture.
     const h = viewHeight(scene);
-    const resized = Math.abs(h - lastH) >= 2;
+    const resized = Math.abs(h - lastH) >= 2 || Math.abs(w - lastW) >= 2;
+    const round = view.arcade()?.round ?? 0;
+    const snap = first || resized || round !== lastRound || view.tick < lastTick || Math.abs(midpoint - lastMid) > SNAP_JUMP_PX;
     lastH = h;
-    const snap = first || resized || view.tick < lastTick || Math.abs(midpoint - lastMid) > SNAP_JUMP_PX;
+    lastW = w;
+    lastRound = round;
     first = false;
     lastMid = midpoint;
     lastTick = view.tick;
     const next = cameraTarget(
-      { x1: mid.x1, x2: mid.x2, worldWidth: arcadePlayfield().w, reach: mid.reach, viewWidth: viewWidth(scene), reducedMotion: reducedMotion() },
+      { x1: mid.x1, x2: mid.x2, worldWidth: world, reach: mid.reach, viewWidth: w, reducedMotion: reducedMotion() },
       s,
       delta / 1000,
       snap,
     );
     s.centerX = next.centerX;
     s.zoom = next.zoom;
-    const punch = punchZoom(delta);
-    applyCamera(scene, punch, s.punchAt?.x ?? midpoint, s.punchAt?.y ?? LOGICAL_HEIGHT / 2);
+    aim(punchZoom(delta), midpoint);
   };
   scene.events.on('update', update);
   const off = (): void => {

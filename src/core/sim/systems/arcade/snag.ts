@@ -37,6 +37,8 @@ export function snagHit(world: SimWorld, sink: EventSink, source: number, victim
     sink.emit(source, SimEventKind.snag, { id: victim, reason: SnagEvent.guarded });
     return;
   }
+  // A tapped parry (guard let go, window still open): the hit that follows is parried, so the rope takes no hold.
+  if ((s.arcade[e + ArcadeE.parryUntil] ?? 0) > g) return;
   if ((isStunned(s, victim) || stunImmune(s, victim)) && Math.abs(s.arcade[e + ArcadeE.comboStunTotal] ?? 0) > SNAG_REFUSE_STUN_TICKS) {
     sink.emit(source, SimEventKind.snag, { id: victim, reason: SnagEvent.guarded });
     return;

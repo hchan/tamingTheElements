@@ -111,8 +111,9 @@ describe('Arcade 8-way aim (FUN-DESIGN 2.12)', () => {
     const id = b ?? 0;
     expect(s.y[0]).toBe(203);
     expect(s.abil[countIdx(0, 0)]).toBe(1);
-    // Top-left y starts at 203 + (80 - 15) / 2 = 235.5 and drops 9 a tick in Arcade (8 speed + 1 of the centred Fire Blast growth, FUN-DESIGN 2.27): 226.5, 217.5, 208.5, then 199.5 (< playfield y 200) on the 4th move.
-    for (let t = 0; t < 3; t++) step(world, [0, 0]);
+    // SIM_VERSION 191: on a diagonal the 75 x 15 Fire Blast is a 45 px square, so its top-left y starts at 203 + (80 - 45) / 2 = 220.5
+    // and drops a little over 8 a tick (8 speed plus the centred growth, FUN-DESIGN 2.27): below the playfield y 200 on the 3rd move.
+    for (let t = 0; t < 2; t++) step(world, [0, 0]);
     expect(bullets(world)).toEqual([id]);
     expect(s.x[id] ?? 0).toBeLessThan(world.arena.x + world.arena.w);
     step(world, [0, 0]);

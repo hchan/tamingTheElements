@@ -5,6 +5,7 @@ import {
   objectivesMet,
   seedSfc32,
   type MatchSetup as CoreSetup,
+  type ReplayFile,
   type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
@@ -23,7 +24,8 @@ import { detectWebgl } from '../boot/webgl-check';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { requestPersistence } from '../platform/storage/idb-save-store';
 import { NEW_GAME_SCRIPT } from '../cinematics/chain';
-import type { Result } from '../platform/storage/save-store';
+import { withdraw } from '../platform/storage/notices';
+import { SAVE_UNREADABLE, type Result } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
 import { retryLoad } from '../platform/retry-load';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
@@ -115,6 +117,7 @@ function newGameScreen(ctx: FlowCtx): Screen {
     ctx.deps.store
       .save(newGame(meta, { now: ctx.deps.now }))
       .then((r) => {
+        if (r.ok) withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
         if (life.disposed) return;
         if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
         else fail(describeError(r.error));
@@ -254,18 +257,21 @@ async function startBattle(
     const enemy = await enemyAgent(setup);
     if (life.isDisposed()) return;
     ctx.state.lastReplay = undefined;
+    // Recorded at the knockout, once: leaving in the beat before the results screen must not lose the fight.
+    let recorded: Promise<void> | undefined;
+    const record = (end: MatchEnd): Promise<void> =>
+      (recorded ??= finish(ctx, pending, setup, end, recorder?.finish()));
     const launch: ArenaLaunch = {
       setup,
       enemy,
       ...(recorder ? { recorder } : {}),
       ...(session.enabled ? { tester: { session, openPanel: requestOpenTesterPanel } } : {}),
+      onDecided: (end) => {
+        void record(end);
+      },
       onEnd: (end) => {
-        const replay = recorder?.finish();
-        if (replay) {
-          ctx.state.lastReplay = replay;
-          void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
-        }
-        void finish(ctx, pending, setup, end, () => !life.isDisposed());
+        // The player may have left while the save was in flight; the result is stored but not navigated to.
+        void record(end).then(() => { if (!life.isDisposed()) ctx.deps.navigate('victory'); });
       },
     };
     const { createGame } = await retryLoad(() => import('../boot/phaser-config'));
@@ -281,7 +287,11 @@ async function startBattle(
   }
 }
 
-async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: MatchEnd, screenIsCurrent: () => boolean): Promise<void> {
+async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: MatchEnd, replay: ReplayFile | undefined): Promise<void> {
+  if (replay) {
+    ctx.state.lastReplay = replay;
+    void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
+  }
   ctx.state.unsaved = undefined;
   try {
     const loaded = await ctx.deps.store.load();
@@ -322,8 +332,6 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     ctx.state.opponentName = undefined;
     ctx.state.saveError = `Could not apply the match result: ${e instanceof Error ? e.message : String(e)}`;
   }
-  // The player may have left while the save was in flight; the result is stored but not navigated to.
-  if (screenIsCurrent()) ctx.deps.navigate('victory');
 }
 
 function redirect(navigate: (route: string) => void, route: string): Screen {

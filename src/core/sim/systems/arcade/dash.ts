@@ -9,6 +9,7 @@ import { Cmd, cmdAxisX, cmdAxisY, hasCmd, type Command } from '../../commands';
 import { SimEventKind, type EventSink } from '../../events';
 import { ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ArcadeE, ArcadeT, EntityFlag, type SimState } from '../../state';
 import type { SimWorld } from '../../world';
+import { walkSpeed } from '../debuffs';
 import { controlledId } from '../movement';
 import { castDir } from './aim';
 import { isRooted } from './snag';
@@ -41,7 +42,7 @@ export function startDash(world: SimWorld, sink: EventSink, team: number, raw: C
   const run = foe >= 0 && isRunning(s, id) ? runDirection(world, id, foe) : -1; // a dash in a run goes the run's way (FUN-DESIGN 2.29)
   const dir = run >= 0 ? run : held >= 0 ? held : castDir(s, id);
   const jump = SUPER_JUMP_ENABLED && run < 0 && hasCmd(raw, Cmd.up) && hasCmd(raw, Cmd.down); // the up+down chord (see SUPER_JUMP_ENABLED)
-  const speed = jump ? ((s.speed[id] ?? 0) * DASH_SPEED_MULT * SUPER_JUMP_SPEED_MULT_PM) / 1000 : (s.speed[id] ?? 0) * DASH_SPEED_MULT;
+  const speed = jump ? (walkSpeed(s, id) * DASH_SPEED_MULT * SUPER_JUMP_SPEED_MULT_PM) / 1000 : walkSpeed(s, id) * DASH_SPEED_MULT;
   s.vx[id] = (DIR8_X[dir] ?? 0) * speed;
   s.vy[id] = (DIR8_Y[dir] ?? 0) * speed;
   const roll = !jump && held >= 0 && run < 0 ? rollTravel(s, id, foe, DIR8_X[dir] ?? 0) : 0;

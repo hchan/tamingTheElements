@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import { GEM_STRIDE, GEM_TEAM_BASE, GEMS_LENGTH, GemF, GEM_WORLD_BASE, GemW, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, GEM_STRIDE, GEM_T, GEM_TEAM_BASE, GEMS_LENGTH, GemF, GemT, GEM_WORLD_BASE, GemW, type RenderView, type SimEvent } from '@core/index';
+import { GEM_POWERUPS } from '../app/gem-powerups';
 import { gemElementOfStage, gemTakenView } from '../hud/gem-taken-view';
 import { GEM_RADIUS, GEM_SPOTS_KEY } from './gem-boxes';
 import { burstLife, gemBurst, shardOutline, type BurstKind } from './gem-burst';
@@ -9,7 +10,7 @@ import { drawGem, type GemElement } from './gem-shapes';
 /**
  * Phaser side of the element gems (G4 mount slice, ideas/done/element-gems-g4.md): draws every untaken gem of the round in
  * the stage element (gem-shapes.ts painters; reduced motion holds a steady glow) and a pickup or fizzle burst at each `gemTaken`
- * event (gem-burst.ts). Reads `SimState.gems` and the event feed only, no new sim events. One Graphics, made on first use;
+ * event (gem-burst.ts), plus a water burst when a Bubble guard is spent. Reads `SimState.gems` and the event feed only, no new sim events. One Graphics, made on first use;
  * one `postupdate` listener, removed with the scene. Lazy chunk, mounted by arena-lazy-views.
  */
 const DEPTH = -0.3;
@@ -70,11 +71,27 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
   let bursts: Burst[] = [];
   let rings: GiantRingSpot[] = [];
   let seq = 0;
+  /** Per team: the deadline of the Bubble guard seen on the last frame, else 0. */
+  const bubbles = [0, 0];
 
   const feed = (events: readonly SimEvent[]): void => {
     for (const e of events) {
       const v = gemTakenView(e);
       if (v) bursts.push({ element: v.element, kind: v.burst, x: v.x, y: v.y, seed: seq++ % 64, tick: view.tick });
+    }
+  };
+
+  /** A hit spends a Bubble guard with no sim event: the kind goes but its deadline stays (expiry and a new round clear both). */
+  const popBubbles = (block: Int32Array, fighters: readonly GiantRingFighter[]): void => {
+    for (const team of [0, 1]) {
+      const base = GEM_TEAM_BASE + team * GEM_T;
+      const kind = (block[base + GemT.active] ?? 0) - 1;
+      const until = block[base + GemT.until] ?? 0;
+      if (kind < 0 && until !== 0 && until === bubbles[team]) {
+        const f = fighters.find((c) => c.team === team && c.element === 'water' && (c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0);
+        if (f) bursts.push({ element: 'water', kind: 'pickup', x: f.x + f.w / 2, y: f.y + f.h / 2, seed: seq++ % 64, tick: view.tick });
+      }
+      bubbles[team] = GEM_POWERUPS.water?.[kind]?.id === 'water-bubble' ? until : 0;
     }
   };
 
@@ -89,6 +106,7 @@ export function mountGemView(arena: Phaser.Scene, view: RenderView, gems: () => 
       const fighters: GiantRingFighter[] = [];
       view.forEachCharacter((c) => fighters.push({ team: c.team, element: c.element, flags: c.flags, x: c.x, y: c.y, w: c.w, h: c.h }));
       rings = giantRingSpots(block, stage, view.arcade()?.gameTick ?? view.tick, fighters, reduced);
+      popBubbles(block, fighters);
     }
     if (spots.length === 0 && bursts.length === 0 && rings.length === 0 && !g) return;
     g ??= arena.add.graphics().setDepth(DEPTH);

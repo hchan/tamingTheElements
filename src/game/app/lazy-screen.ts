@@ -2,7 +2,7 @@ import type { ScreenFactory } from '@ui/screens/screen';
 import { replaceHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { loadingPage } from '@ui/screens/loading-page';
-import { notify } from '../platform/storage/notices';
+import { notify, withdraw } from '../platform/storage/notices';
 import { retryLoad } from '../platform/retry-load';
 
 /**
@@ -23,6 +23,12 @@ export function lazyScreen<M>(
   back: () => string = () => '#main',
 ): ScreenFactory {
   let chunk: Promise<M> | undefined;
+  /** This route's failure notices still standing: a later visit that opens takes them back. */
+  const said = new Set<string>();
+  const complain = (message: string): void => {
+    said.add(message);
+    notify(message);
+  };
   return () => {
     chunk ??= retryLoad(load);
     const mine = chunk;
@@ -43,7 +49,7 @@ export function lazyScreen<M>(
               mount(m, c);
             } catch {
               // The chunk stays cached, so a later visit can mount again.
-              notify(`${label} could not open. Reload the page.`);
+              complain(`${label} could not open. Reload the page.`);
               try {
                 unmount(m);
               } catch {
@@ -52,6 +58,8 @@ export function lazyScreen<M>(
               replaceHash('main');
               return;
             }
+            for (const message of said) withdraw(message);
+            said.clear();
             // The router's own focusHeading ran before this chunk loaded; redo it unless the screen moved focus itself.
             const a = document.activeElement;
             if (a === null || a === document.body) focusHeading(c);
@@ -59,7 +67,7 @@ export function lazyScreen<M>(
           () => {
             if (chunk === mine) chunk = undefined;
             stopLoading();
-            notify(`${label} could not load. Reload the page.`);
+            complain(`${label} could not load. Reload the page.`);
             if (!gone) replaceHash('main');
           },
         );

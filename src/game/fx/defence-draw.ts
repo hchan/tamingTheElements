@@ -255,7 +255,7 @@ export class DashGhosts {
 /** One projectile's trail dots under the fighters (the team's element colour with a white core); returns the dots drawn. */
 export function drawTrailDots(under: Gfx, trails: DefenceTrail, p: RenderProjectile, color: number, tick: number): number {
   if (!trails.live(p.id, tick) || hidesSporeSprite(p.sprite, false)) return 0;
-  const r = Math.max(6, (p.w + p.h) / 4 + 2);
+  const r = Math.max(6, ((p.drawW ?? p.w) + (p.drawH ?? p.h)) / 4 + 2); // the eastward size: a diagonal shot's square box would swell the dots
   let n = 0;
   trails.forEachDot(p.id, (x, y, j) => {
     const a = AFTERIMAGE_ALPHA[j - 1] ?? 0;

@@ -26,7 +26,9 @@ import { APOCALYPSE_HOLD_ENABLED, APOCALYPSE_HOLD_TICKS, apocalypseReady, castAp
 import { bufferedCmd, Press, pressAge, usePress } from './buffer';
 import { isSilenced } from './cc-state';
 import { minionAreaHit, waveMinionHit } from './trap-minion-area';
+import { healFactorPm } from './over-time';
 import { chainPressReady, chainTarget, delayedHyperReady } from './delayed-hyper';
+import { gemBubbled } from './gem-effects';
 import { applyArcadeHit, hitStop, SUPER_DEF } from './hit';
 import { setKnockback } from './knockback';
 import { meterOf, spendMeter } from './meter';
@@ -121,7 +123,11 @@ function strike(world: SimWorld, sink: EventSink, fx: number, victim: number, sp
     world, sink, fx, caster, victim, opener ? spec.opener : spec.damage, SUPER_DEF, s.dir[fx] ?? 0,
     opener ? undefined : SUPER_FOLLOW_STOP_TICKS,
   );
-  if (spec.drainPm > 0) s.hp[caster] = Math.min((s.hp[caster] ?? 0) + (dealt * spec.drainPm) / 1000, s.maxHp[caster] ?? 0);
+  if (spec.drainPm > 0) {
+    const heal = (dealt * spec.drainPm) / 1000;
+    const pm = healFactorPm(s, caster); // venom halves a drain like every other heal
+    s.hp[caster] = Math.min((s.hp[caster] ?? 0) + (pm === 1000 ? heal : (heal * pm) / 1000), s.maxHp[caster] ?? 0);
+  }
 }
 
 /** Extra stun (Overgrowth's root, Glacier Crash's freeze) on top of the hit's own, counted as stun. */
@@ -165,10 +171,13 @@ function runTide(world: SimWorld, sink: EventSink, team: number, fx: number, spe
   if ((s.hp[fx] ?? 0) === 0) {
     const victim = targetOf(world, team);
     if (victim >= 0 && aabbOverlap(box(s, fx), box(s, victim))) {
+      const bubbled = gemBubbled(s, victim); // read before the strike spends it
       strike(world, sink, fx, victim, spec);
       if ((s.hp[victim] ?? 0) <= 0) return true;
-      applyTimedStatus(world, victim, StatusId.superSlow, caster, SUPER_TIDE_SLOW_TICKS, -(s.speed[victim] ?? 0) / 2);
-      rootVictim(world, sink, fx, victim, spec.rootTicks);
+      if (!bubbled) {
+        applyTimedStatus(world, victim, StatusId.superSlow, caster, SUPER_TIDE_SLOW_TICKS, -Math.max(0, s.speed[victim] ?? 0) / 2);
+        rootVictim(world, sink, fx, victim, spec.rootTicks);
+      }
     }
   }
   if ((DIR8_X[dir] ?? 1) !== 0) s.x[fx] = (s.x[fx] ?? 0) + (DIR8_X[dir] ?? 1) * SUPER_TIDE_SPEED_PX;
@@ -212,11 +221,13 @@ function runSuper(world: SimWorld, sink: EventSink, team: number): void {
   minionAreaHit(s, sink, team, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0, spec.damage); // dark minions: the pulse wears down foe minions in the area
   const victim = targetOf(world, team);
   if (victim < 0 || !aabbOverlap(box(s, fx), box(s, victim))) return;
+  const bubbled = gemBubbled(s, victim); // read before the strike spends it
   strike(world, sink, fx, victim, spec);
   if ((s.hp[victim] ?? 0) <= 0) {
     endSuper(world, sink, team, fx, true);
     return;
   }
+  if (bubbled) return; // the bubble took the pull and the root with the hit
   if (spec.shape === SuperShape.vortex) {
     const pull = dir8FromSigns(
       Math.sign((s.x[caster] ?? 0) + (s.w[caster] ?? 0) / 2 - ((s.x[victim] ?? 0) + (s.w[victim] ?? 0) / 2)),

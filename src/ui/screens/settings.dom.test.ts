@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { buildExport } from '../../game/platform/storage/export-import';
 import { notify, onNotice, resetNotices } from '../../game/platform/storage/notices';
 import { SAVE_UNREADABLE } from '../../game/platform/storage/save-store';
@@ -159,6 +159,19 @@ describe('settingsScreen (DOM)', () => {
     expect(window.location.hash).toBe('');
   });
 
+  it('brings a failed Save into view: the line is at the top and Save follows the player down', async () => {
+    const store = fakeStore();
+    await h.mountWith(store);
+    const status = h.root.querySelector<HTMLElement>('form [role=status]');
+    if (!status) throw new Error('no status');
+    const scroll = vi.spyOn(status, 'scrollIntoView');
+    store.saveResult = { ok: false, error: { kind: 'storage', message: 'quota' } };
+    await h.submit();
+    store.loadResult = { ok: false, error: { kind: 'corrupt', message: 'bad json' } };
+    await h.submit();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
   it('an unreadable save at mount shows an alert and only a Back link', async () => {
     const store = fakeStore();
     store.loadResult = { ok: false, error: { kind: 'corrupt', message: 'bad json' } };
@@ -187,7 +200,7 @@ describe('settingsScreen (DOM)', () => {
     document.querySelector<HTMLButtonElement>('#askAction')?.click();
     await flush();
     expect(h.root.querySelector('form')).not.toBeNull();
-    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('Save imported.');
+    await vi.waitFor(() => { expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('Save imported.'); });
   });
 
   const startButton = (): HTMLButtonElement | undefined =>
@@ -233,7 +246,7 @@ describe('settingsScreen (DOM)', () => {
     await flush();
     expect(store.saved).toEqual([newEmptyState()]);
     expect(h.root.querySelector('form')).not.toBeNull();
-    expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('New save started.');
+    await vi.waitFor(() => { expect(h.root.querySelector('.settingsTransfer .settingsStatus')?.textContent).toBe('New save started.'); });
   });
 
   it('a replaced save takes the start-up notice back', async () => {

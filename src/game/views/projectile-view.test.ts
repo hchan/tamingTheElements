@@ -290,3 +290,67 @@ describe('loopFrameAt', () => {
     expect(loopFrameAt(5000, 0)).toBe(0);
   });
 });
+
+describe('ProjectileView thickened melee art on a diagonal', () => {
+  it('thickens the art on cardinal headings only: a diagonal box is a square already', () => {
+    const sizes: number[][] = [];
+    const scene = fakeScene({
+      add: { image: () => { const i = fakeImage(); i.setDisplaySize = (w: number, h: number) => { sizes.push([w, h]); return i; }; return i; } },
+      textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
+      time: { now: 0 },
+    });
+    const view = new ProjectileView(scene);
+    const drawn = (dir: number, w: number, h: number): number[] => {
+      view.apply({ id: 1, team: 0, sprite: 'iceShock', dir, x: 0, y: 0, px: 0, py: 0, w, h }, 1, true);
+      return sizes[sizes.length - 2] ?? [];
+    };
+    expect(drawn(0, 100, 40)).toEqual([100, 72]);
+    for (const dir of [1, 3, 5, 7]) expect(drawn(dir, 140, 140)).toEqual([140, 140]);
+  });
+});
+
+describe('ProjectileView upright art on a thin shot', () => {
+  it('lays the Stinging Filament whip along its flight, so a 110x10 shot is not drawn 95 px tall', () => {
+    const sizes: number[][] = [];
+    const angles: number[] = [];
+    const scene = fakeScene({
+      add: {
+        image: () => {
+          const i = fakeImage();
+          i.setDisplaySize = (w: number, h: number) => { sizes.push([w, h]); return i; };
+          i.setAngle = (a: number) => { angles.push(a); return i; };
+          return i;
+        },
+      },
+      textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
+      time: { now: 0 },
+    });
+    const view = new ProjectileView(scene);
+    for (const [dir, heading] of [[0, 90], [2, 0], [4, 270], [1, 45]] as const) {
+      view.apply({ id: 1, team: 0, sprite: 'stingingFilament', dir, x: 0, y: 0, px: 0, py: 0, w: 110, h: 10 }, 1);
+      // Local width is across the flight once turned, local height along it.
+      expect(sizes[sizes.length - 2]).toEqual([44, 110]);
+      expect((angles[angles.length - 2] ?? -1) % 360).toBe(heading);
+    }
+  });
+});
+
+describe('ProjectileView size of a turned shot', () => {
+  it('draws an upright or diagonal shot the same size as an eastward one, whose box lies along its flight', () => {
+    const sizes: number[][] = [];
+    const scene = fakeScene({
+      add: { image: () => { const i = fakeImage(); i.setDisplaySize = (w: number, h: number) => { sizes.push([w, h]); return i; }; return i; } },
+      textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
+      time: { now: 0 },
+    });
+    const view = new ProjectileView(scene);
+    const drawn = (dir: number, w: number, h: number): number[] => {
+      view.apply({ id: 1, team: 0, sprite: 'stingingFilament', dir, x: 0, y: 0, px: 0, py: 0, w, h, drawW: 110, drawH: 10 }, 1);
+      return sizes[sizes.length - 2] ?? [];
+    };
+    const east = drawn(0, 110, 10);
+    expect(east).toEqual([44, 110]);
+    for (const dir of [2, 6]) expect(drawn(dir, 10, 110)).toEqual(east);
+    for (const dir of [1, 3, 5, 7]) expect(drawn(dir, 85, 85)).toEqual(east);
+  });
+});

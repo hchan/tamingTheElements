@@ -4,6 +4,7 @@ import { Cmd, type Command } from '../../sim/commands';
 import type { ArcadeView, FighterView, ObservationView } from '../agent';
 import { centreDist, soonestShot } from './arcade-ai';
 import { AI_NORMAL, ARCADE_AI_LOOKAHEAD, type ArcadeAiLevel } from './arcade-ai-knobs';
+import { aimOf } from './arcade-sharper';
 
 /**
  * Assist call (assist-s12-ai-rules-1223, FUN-DESIGN 2.31b; live since SIM_VERSION 183). Own knob, kept here so
@@ -57,6 +58,8 @@ export function assistCall(level: ArcadeAiLevel, view: ObservationView, a: Arcad
   if (a.selfStun !== 0 || (a.selfBlockStun ?? 0) !== 0 || a.freeze !== 0 || a.superActive) return cmd;
   if (a.partnerPm < ARCADE_AI_ASSIST_PARTNER_MIN_PM || (cmd & BLOCKED) !== 0) return cmd;
   if (!kindFits(a.assist.kind, self, opp)) return cmd;
+  // The assistant copies the caller's aim (set by last tick's command), so a held diagonal beside the foe would send its cast there.
+  if (a.assist.kind !== 'heal' && aimOf(self, opp, a.prevCmd) !== aimOf(self, opp, 0)) return cmd;
   if (soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD) !== undefined) return cmd;
   return cmd | Cmd.assist;
 }

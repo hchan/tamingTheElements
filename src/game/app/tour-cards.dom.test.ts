@@ -94,6 +94,16 @@ describe('tour cards', () => {
     expect(onGiveUp).toHaveBeenCalledTimes(1);
   });
 
+  it('a double-click on Give up does not answer its own question', () => {
+    const onGiveUp = vi.fn();
+    const giveUp = btn(lostCard(run({ status: 'lost', continues: 2 }), 'Stage 2', vi.fn(), onGiveUp), 'tourGiveUp');
+    for (const detail of [1, 2]) giveUp.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    expect(onGiveUp).not.toHaveBeenCalled();
+    expect(giveUp.textContent).toBe('Really give up?');
+    giveUp.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    expect(onGiveUp).toHaveBeenCalledTimes(1);
+  });
+
   it('with no continues left the defeat card says See results, on one press, and disables Continue', () => {
     const onContinue = vi.fn();
     const onGiveUp = vi.fn();

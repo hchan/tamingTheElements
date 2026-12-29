@@ -139,7 +139,7 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
   only (`src/game/fx/arena-camera.ts` pure rules, `arena-pan.ts` Phaser glue; no sim state, no hash): it follows the
   midpoint of the two live fighters (active fighter per team in 2v2), keeps each at least 160 px inside the visible edge by
   zooming out down to 2/3 (the whole 1920 world visible), clamps the view to the world so walls show and no void appears, and eases
-  exponentially (snaps on a round reset or a jump over 400 px). Reduced motion: snap, zoom fixed at 1. Both fighters are always on screen (the zoom floor shows the whole world, as in SF2 and MvC nobody leaves the picture); screen walls would be a sim
+  exponentially (snaps on a round reset, a window resize or a jump over 400 px). Reduced motion: snap, zoom 1 while both bodies fit, else a cut to the whole world. Both fighters are always on screen (the zoom floor shows the whole world, as in SF2 and MvC nobody leaves the picture); screen walls would be a sim
   change and are not built. The super cinematic composes on top (`applyCamera`, `viewBox`); the HUD is its own scene so
   it does not move. Classic never pans (1280 arena, fit camera). Browser test: `tests/e2e/arcade-pan.spec.ts`.
 - **Legacy quirks fixed in Arcade only:** `bounds-y-typo` (knockback needs real walls; since WP-parity-fixes Classic
@@ -1204,6 +1204,10 @@ dropped, so the aim snaps to the nearest of 8) and the 4-way reel facing follows
 Shots, melee boxes, knockback, dash and charge already read `castDir`, so they need no change; the super band stays on the 4-way facing.
 Classic is untouched. Arcade goldens and baselines were re-recorded (`SIM_VERSION` 28 to 29) because every Arcade aim now differs.
 
+**Shot boxes follow the flight (SIM_VERSION 191).** A shot's data box is its east and west shape. Flying up or down it swaps width and
+height; on a diagonal it is a square of side (w + h) / 2, about the same centre (`shotSpan` in `aim.ts`). The Tornado, whose picture never
+turns, keeps its box. Classic is unchanged.
+
 ### 2.23 Trap AI (agents, WP 39c)
 
 The scripted Arcade AI (`ArcadeTactics`) plants and avoids the traps of WP 39a/39b. `ArcadeView` lists every live trap
@@ -1881,7 +1885,7 @@ With `DELAYED_HYPER_ENABLED`, the delayed hyper chained from the bench hero (a h
   (`mvc-variable-counter`) is a tag allowed while block-stunned, costs meter and runs the entrance attack as a hit; it is the only
   tag that ignores `isFree` for block-stun (wired dark in `swapAllowed`/`swapSystem` behind `COUNTER_SWAP_ENABLED`, false). (6) A delayed hyper (`mvc-delayed-hyper`) cannot be called as an assist while it
   runs. All of these need a living benched hero. None is built; they only need these rules to stay true.
-- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls. Built (S12, `assist-s12-ai-rules-1223`): `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` true since 183; the call also needs the bench partner at 400 permille or more and no shot due within the lookahead (ESTIMATES); per-kind trigger is `assist-s12b-kind-trigger-1223`.
+- **AI.** Calls an assist only on a free tick, cooldown ready, opponent within range; no new RNG. Easy never calls. Since SIM_VERSION 191 it also waits until the aim the partner will copy points at the foe (a healing call is exempt), and it does not press Tag while its own partner is on screen. Built (S12, `assist-s12-ai-rules-1223`): `scripted-ai/arcade-assist-call.ts`, knob `ARCADE_AI_ASSIST_ON` true since 183; the call also needs the bench partner at 400 permille or more and no shot due within the lookahead (ESTIMATES); per-kind trigger is `assist-s12b-kind-trigger-1223`.
 - **Training mode** (`mvc-training-mode-assists`; its real blocker was `delayed-hyper-core-export`, done) records the assist as an ordinary command bit; the clip model needs no change
   beyond showing the cooldown.
 - **Remaining.** No action bar slot and no in-fight key hint names G yet (the HUD chip and Help do); local two-player and
