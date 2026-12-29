@@ -40,7 +40,7 @@ import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { COMMON_EFFECT, elementalEffect, secs } from '../../game/platform/ability-text';
 import type { Bindings, GameAction } from '../../game/platform/input/bindings';
 import { actionKeyLabel, codeLabel } from '../../game/platform/input/bindings';
-import { ASSIST_EXTRA_DAMAGE_PCT, CLEANSE_COOLDOWN, SNAG_ENDS, elementalShown } from '../../game/platform/cleanse-info';
+import { ASSIST_EXTRA_DAMAGE_PCT, CLEANSE_COOLDOWN, ROOT_BLOCKS, SNAG_ENDS, elementalShown } from '../../game/platform/cleanse-info';
 import { assistKeyFree, orbsText } from './help-controls';
 
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
@@ -354,7 +354,7 @@ const CC_CARDS: readonly StatusWordCard[] = [
  */
 export function statusWordCards(magic: boolean = MAGIC_ENABLED, cc: boolean = DEFAULT_SIM_FLAGS.withCrowdControl): readonly StatusWordCard[] {
   // FREEZE is only ever put up by magic's Freeze: a Tornado roots nobody in a shipped match (systems/debuffs.ts).
-  const freeze: readonly StatusWordCard[] = magic ? [{ word: 'FREEZE', hostile: true, text: 'Rooted by a Freeze. You cannot walk until it wears off.' }] : [];
+  const freeze: readonly StatusWordCard[] = magic ? [{ word: 'FREEZE', hostile: true, text: `Rooted by a Freeze: ${ROOT_BLOCKS} until it wears off.` }] : [];
   return [
     { word: 'WOUND', hostile: true, text: 'A deep cut that hurts again and again for a short time. A new wound replaces the old one.' },
     ...freeze,
@@ -365,10 +365,10 @@ export function statusWordCards(magic: boolean = MAGIC_ENABLED, cc: boolean = DE
     { word: 'DANCE', hostile: false, text: 'Fire Dance: you walk faster for a few seconds.' },
     { word: 'STONE', hostile: false, text: 'Rock Armour: you take 75% less damage for a few seconds.' },
     { word: 'THORNS', hostile: false, text: `Molten Hide: you take ${String(THORNS?.damageDecreasePercentage)}% less damage, and each melee strike that lands on you costs the attacker ${String(THORNS?.thornsDamage)} health.` },
-    { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
+    { word: 'FADE', hostile: false, text: 'See-through: shots, most strikes and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
-    { word: 'SNAGGED', hostile: true, text: `Held in place by a rope, so you cannot walk until it wears off. ${SNAG_ENDS} ends it early.` },
+    { word: 'SNAGGED', hostile: true, text: `Held in place by a rope: ${ROOT_BLOCKS} until it wears off. ${SNAG_ENDS} ends it early.` },
     { word: 'NO SNAG', hostile: false, text: magic ? 'Rope-proof and Freeze-proof for a short while after being snagged or hit by a Freeze.' : 'Rope-proof for a short while after being snagged, so you cannot be roped again yet.' },
     { word: 'MIRED', hostile: true, text: 'Caught in a trap puddle: you walk slower until it wears off.' },
     { word: 'GUARD', hostile: false, text: 'You are holding your guard up: hits are softened and a Snag rope is wasted. Supers and grabs still get through.' },

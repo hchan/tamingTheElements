@@ -110,6 +110,6 @@ describe('Ember Moth AI use (dark, withSummons)', () => {
   it('with the flag off plants no moth and the command stream is the pre-change one', () => {
     const r = play(false);
     expect(r.maxMoths).toBe(0);
-    expect(digest(r.cmds)).toBe(2795881580); // re-pinned at 192: Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), 3029828988 still so with both Run flags off; at 191 (effects-add-up-and-partners-aim-1228); 2574624719 at 189, 4157519175 at 185
+    expect(digest(r.cmds)).toBe(874609317); // re-pinned at 193: a run goes round earth-stage rocks (run-stops-at-earth-rocks-1229), 2795881580 still so with no rock planning; at 192: Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), 3029828988 still so with both Run flags off; at 191 (effects-add-up-and-partners-aim-1228); 2574624719 at 189, 4157519175 at 185
   });
 });

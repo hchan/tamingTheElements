@@ -9,7 +9,7 @@ import { mountStageShade, type StageShade } from './stage-shade';
 import { FLOOR_OVERHANG_H } from './arena-camera';
 import { coreDisplayWidth } from '../boot/viewport';
 import { mountAmbient } from './terrain-ambient';
-import { backdropImage, makeText, type TerrainParts } from './terrain-view-draw';
+import { backdropImage, makeText, mirrorBelow, type TerrainParts } from './terrain-view-draw';
 import {
   AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BG_DEPTH, CHIP_DEPTH, FLOOR_DEPTH, FX_DEPTH, GLOW_DEPTH, HUD_DEPTH, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, type TerrainState,
 } from './terrain-view-consts';
@@ -128,6 +128,8 @@ export function drawBackdrops(arena: Phaser.Scene, p: TerrainParts, ar: RenderAr
   drawn.nextBackdrop = voidFight ? 0 : nextBackdropAlpha(ar.swapLeft, reduced);
   if (drawn.nextBackdrop > 0) p.next = backdropImage(arena, voidFight, p.next, ar.swapTo, BG_DEPTH + 0.01)?.setAlpha(drawn.nextBackdrop).setVisible(true);
   else p.next?.setVisible(false);
+  p.bgBelow = mirrorBelow(arena, p.bg, p.bgBelow);
+  p.nextBelow = mirrorBelow(arena, p.next, p.nextBelow);
 }
 
 /** The layout last drawn: stage, patch count and the patches' ints. */
@@ -155,6 +157,8 @@ export function makeTerrainParts(arena: Phaser.Scene, hud: Phaser.Scene): Terrai
   return {
     bg: undefined,
     next: undefined,
+    bgBelow: undefined,
+    nextBelow: undefined,
     glow: arena.add.graphics().setDepth(GLOW_DEPTH),
     floor: arena.add.graphics().setDepth(FLOOR_DEPTH),
     fx: arena.add.graphics().setDepth(FX_DEPTH),
@@ -169,7 +173,7 @@ export function makeTerrainParts(arena: Phaser.Scene, hud: Phaser.Scene): Terrai
 /** Destroys every Phaser object the parts hold. */
 export function destroyParts(parts: TerrainParts): void {
   parts.ambient.destroy();
-  for (const o of [parts.bg, parts.next, parts.glow, parts.floor, parts.fx, parts.plate, parts.badge, ...parts.labels, ...parts.chips]) o?.destroy();
+  for (const o of [parts.bg, parts.next, parts.bgBelow, parts.nextBelow, parts.glow, parts.floor, parts.fx, parts.plate, parts.badge, ...parts.labels, ...parts.chips]) o?.destroy();
 }
 
 /** The test probe's chip and fighter-box lists (the chip arrays hold x, y, w, h per chip). */

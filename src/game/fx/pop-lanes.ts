@@ -3,6 +3,7 @@
  * all started on the same spot and read as one smear). A new pop takes the lowest lane no live pop near it occupies. Pure.
  */
 import { EntityFlag } from '@core/index';
+import { HUD_AVOID_LUMINANCE } from '../hud/arcade-hud';
 import { chipRect, tagPill } from '../hud/slim-hud';
 import { drop, lift as liftAbove, type AvoidRect } from '../hud/avoid-rects';
 
@@ -39,6 +40,20 @@ export function popCeil(rects: readonly (readonly RectLike[])[] | undefined, x0:
   let ceil = floor;
   if (!rects) return ceil;
   for (const team of rects) for (const r of team) if (x1 > r.x && x0 < r.x + r.w) ceil = Math.max(ceil, r.y + r.h + pad);
+  return ceil;
+}
+
+/**
+ * `ceil` (from `popCeil`), moved under the time-of-day chip for a word `h` tall spanning HUD x `x0`..`x1` that would touch it.
+ * A word that starts (bottom `start`) clear above the chip, with room under `ceil`, stays up there instead of being pushed down
+ * over its fighter. `avoid` is the HUD_AVOID_KEY registry value; a hidden chip publishes no rect.
+ */
+export function ceilUnderChip(
+  ceil: number, avoid: readonly (readonly RectLike[])[] | undefined, x0: number, x1: number, start: number, h: number, pad = POP_CEIL_PAD,
+): number {
+  for (const r of avoid?.[HUD_AVOID_LUMINANCE] ?? []) {
+    if (x1 > r.x && x0 < r.x + r.w && Math.max(start, ceil + h) > r.y - pad) ceil = Math.max(ceil, r.y + r.h + pad);
+  }
   return ceil;
 }
 

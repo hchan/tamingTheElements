@@ -5,6 +5,7 @@ import {
   riderTable,
 } from '@core/lazy-index';
 import { ALL_ABILITIES, TICK_MS, type AbilityDef, type AbilityDefB, type CharacterId } from '@core/menu-index';
+import { FIREBALL_START, fireballDamageWords } from './ability-words';
 import type { AbilityFacts, HeroFacts } from './hero-info';
 
 /**
@@ -16,9 +17,6 @@ type Def = AbilityDef | AbilityDefB;
 
 const seconds = (ticks: number): string => `${String(Math.round((ticks * TICK_MS) / 10) / 100)} s`;
 const round1 = (n: number): number => Math.round(n * 10) / 10;
-
-/** Fireball leaves the hand at this share of its data damage and grows in flight (sim/systems/projectile.ts). */
-const FIREBALL_START = 0.25;
 
 const RIDERS = riderTable(BLEED_ENABLED, STATIC_ENABLED, HOT_ENABLED, MELEE_HOT_ENABLED);
 
@@ -94,7 +92,7 @@ export function heroFacts(id: CharacterId): HeroFacts {
         lead = `No damage. Stuns the foe it hits for ${seconds(FREEZE_STUN_TICKS)}`;
         break;
       case 'fireball':
-        lead = `A shot that grows as it flies: about ${String(hit(base * FIREBALL_START))} damage up close, more the farther it goes`;
+        lead = `A shot that grows as it flies: ${fireballDamageWords(`${String(hit(base * FIREBALL_START))} damage`)}`;
         break;
       case 'hurricane':
         lead = `A storm that moves with you for ${seconds((def.durationMs ?? 0) / TICK_MS)}. It hits for ${String(damage)}, then half as much each time`;

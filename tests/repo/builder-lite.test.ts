@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { IDEA_TESTS, changedVsMain, finalLine, liteSteps, untrackedNote } from '../../tools/ci/builder-lite';
+import { IDEA_TESTS, browserTestsNote, changedVsMain, finalLine, liteSteps, untrackedNote } from '../../tools/ci/builder-lite';
 import { workTreeFiles } from '../../tools/ci/changed-files';
 import { NOT_ADDED_SCANNERS, repoGuardTests } from '../../tools/ci/check-builder';
 import { isUiGameScanTest, scanTests } from '../../tools/ci/check-pc-scan-tests';
@@ -23,6 +23,13 @@ describe('gate:builder-lite', () => {
   it('adds idea tests when ideas/ changed', () => {
     const v = liteSteps(['ideas/done/x.md']).find((s) => s.name === 'vitest');
     expect(v?.args).toEqual(expect.arrayContaining(IDEA_TESTS));
+  });
+  it('leaves a changed browser test to the PC and names the command', () => {
+    const browser = 'tests/browser/determinism.browser.test.ts';
+    expect(liteSteps([browser]).map((s) => s.name)).not.toContain('vitest');
+    expect(liteSteps([browser, 'tests/repo/x.test.ts']).find((s) => s.name === 'vitest')?.args.slice(-2)).toEqual(['run', 'tests/repo/x.test.ts']);
+    expect(browserTestsNote([browser, 'src/a.ts'])).toContain(`test:browser:pc -- ${browser}`);
+    expect(browserTestsNote(['tests/repo/x.test.ts'])).toBeUndefined();
   });
   it('runs the mq-add pre-queue guard set (rc 85 causes) as a repo-guards step', () => {
     const g = liteSteps(['tools/ci/x.ts'], ['tests/repo/file-size.test.ts']).find((s) => s.name === 'repo-guards');

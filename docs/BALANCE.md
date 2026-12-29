@@ -45,19 +45,19 @@ corepack pnpm exec tsx tools/sim/balance.ts --ruleset arcade --team-size 2 --see
 corepack pnpm exec tsx tools/sim/balance.ts --ruleset arcade --team-size 3 --heroes quarrak
 ```
 
-They play 23, 45 and 66 of the 276 pairings (1472 of 17664 matches at 1v1, 2880 of 17664 at 2v2 with 64 seeds, 528 of 2208 at 3v3 with its 8). Only the listed heroes' rates are printed and written; they equal the full run's (in a team run, the rate of the team the hero leads). Their rows are compared with the baseline and exit 1 means one moved beyond the tolerance; exit 0 says nothing about the other heroes, so it is not the gate. (`--allow-seed-mismatch` is there because the 2v2 baseline has 8 seeds, not 64.)
+They play 23, 45 and 66 of the 276 pairings (1472 of 17664 matches at 1v1, 2880 of 17664 at 2v2 with 64 seeds, 1056 of 4416 at 3v3 with its 16). Only the listed heroes' rates are printed and written; they equal the full run's (in a team run, the rate of the team the hero leads). Their rows are compared with the baseline and exit 1 means one moved beyond the tolerance; exit 0 says nothing about the other heroes, so it is not the gate. (`--allow-seed-mismatch` is there because the 2v2 baseline has 8 seeds, not 64.)
 
 It refuses `--record`, `--seed-range` and `--counts-out`, and `balance:compare` and `balance:pc` refuse it (`unknown flag --heroes`), so call `balance.ts` directly. An earlier full report cannot be combined with such a run to update the other heroes: a report holds each hero's rate and the totals, not the results by pairing.
 
-### 3v3 (no baseline yet)
+### 3v3
 
 ```
-corepack pnpm balance:pc -- --ruleset arcade --team-size 3 --roster released --seeds-3v3 64 --chunk-seeds auto
+corepack pnpm balance:pc -- --ruleset arcade --team-size 3 --roster released --seeds-3v3 64 --chunk-seeds auto --allow-seed-mismatch
 ```
 
-Run it from a committed HEAD. It plays the same line-ups and match seeds as `pnpm sim:match --tournament --ruleset arcade --team-size 3 --roster released --seeds 64` (276 pairings, 1472 games per hero at 64 seeds), split into PC jobs and merged into one per-hero table. At 0.61 to 0.63 s per match (PC, measured 2026-12-27) 64 seeds are about 3 hours of match time in 13 jobs, plus queue waits; a job that is not done 60 minutes after submit is cancelled, and the same command resumes. `--seeds-3v3` defaults to 8 (as `--seeds-2v2`); `--seed`, `--chunk-seeds`, `--sec-per-match` and `--allow-seed-mismatch` work as for 2v2. `--roster released` is optional: it is the default set.
+Run it from a committed HEAD. It plays the same line-ups and match seeds as `pnpm sim:match --tournament --ruleset arcade --team-size 3 --roster released --seeds 64` (276 pairings, 1472 games per hero at 64 seeds), split into PC jobs and merged into one per-hero table. At 0.61 to 0.63 s per match (PC, measured 2026-12-27) 64 seeds are about 3 hours of match time in 13 jobs, plus queue waits; a job that is not done 60 minutes after submit is cancelled, and the same command resumes. `--seeds-3v3` defaults to 16; `--seed`, `--chunk-seeds`, `--sec-per-match` and `--allow-seed-mismatch` work as for 2v2. `--roster released` is optional: it is the default set.
 
-No 3v3 baseline is recorded, so the run prints the win rates alone, compares nothing, writes no baseline and exits 0. Exit 1 means drift only when a baseline exists (otherwise it can still be a failed or timed-out chunk, which the output names). The report is under `.scratch/balance/chunks/`, its path is printed, and its `current` block holds the win rates.
+The default 16 seeds compare with the recorded `tests/fixtures/balance/arcade-3v3-baseline.json` ("3v3 re-fit" below); the 64-seed command above has another seed count, hence its `--allow-seed-mismatch`. Exit 1 means drift, or a failed or timed-out chunk, which the output names. The report is under `.scratch/balance/chunks/`, its path is printed, and its `current` block holds the win rates.
 
 To compare an "on" worktree with an "off" worktree, run the command in both and compare the two tables. For a delta column instead, save the "off" report's `current` block to a file and give the "on" run `--baseline <that file>` with `--chunk-seeds auto` (that compare is local; a PC job cannot read an uncommitted file). It then exits 1 on a move over the tolerance.
 
@@ -936,7 +936,9 @@ Rates below are MEASUREMENT: `tools/sim/balance.ts --ruleset arcade --team-size 
 | 8 | hyalia | 1000 | 960 | 988 | 988 | 4495 -> 4441 (-1.2 %) | 58.4 | 59.2 | 41.3 | 50.7 | 48.0 | 49.9 | 50.6 |
 | 8 | umbrel | 1000 | 960 | 988 | 988 | 5973 -> 5901 (-1.2 %) | 58.5 | 59.0 | 45.6 | 56.0 | 54.3 | 55.4 | 57.1 |
 
-MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Not measured: match length and time-over share in 3v3 (`fun:gates`).
+MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. At 64 seeds (17,664 matches), which decides the idea: 44.0 % (glimmaw) to 57.1 % (umbrel), every hero inside the band, one stalemate, no timeouts. Match length on SIM_VERSION 192 (`fun:report --ruleset arcade --team-size 3 --seeds 8 --all --roster released`, 2208 matches, 5470 rounds, MEASUREMENT): median round 68.0 s (p10 47.4, p90 99.5), median match 174 s, 3.1 % of rounds end on time, no stalemates.
+
+The recorded 3v3 baseline is `tests/fixtures/balance/arcade-3v3-baseline.json` (`pnpm balance:record --ruleset arcade --team-size 3`: released roster, 16 seeds, seed 1, 4416 matches, 368 games per hero; `pnpm balance:compare --ruleset arcade --team-size 3` reads it). MEASUREMENT: 44.6 % (rokcore) to 56.0 % (quarrak), one stalemate, no timeouts, every hero inside 40 to 60. `tests/repo/balance-gate.test.ts` holds the file to that band. The compare replays the same matches, so unchanged play moves nothing. ESTIMATE of the noise once play changes: a rate has a standard error of about 2.6 points, so two unrelated samples differ by about 3.7 points (one standard deviation) and a hero can pass the 5 point tolerance, or leave the band, by chance (ouroth reads 47.3 here and 52.5 at 64 seeds). Before tuning on such a move, measure again at 64 seeds.
 
 ## Hard and full-roster baselines (SIM_VERSION 192, 2026-12-29)
 

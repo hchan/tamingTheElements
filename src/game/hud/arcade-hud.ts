@@ -208,6 +208,8 @@ export const TAG_CALL_KEY = 'tte.tagCall';
 export const COMBO_RECTS_KEY = 'tte.comboRects';
 /** Registry key: lists of HUD-px rects other sources want the anchored combo counter to stay clear of, one slot per source (slot 0 = the terrain badge). */
 export const HUD_AVOID_KEY = 'tte.hudAvoid';
+/** The time-of-day chip's slot of HUD_AVOID_KEY (0 is the terrain badge, 1 the hazard chip, 2 the tutorial card). Call-outs stay off it too. */
+export const HUD_AVOID_LUMINANCE = 3;
 /** Registry key: the status chips' un-popped rects in HUD px, `[team 0 rects, team 1 rects]` (arrays reused every frame). Pops stay below them. */
 export const CHIP_RECTS_KEY = 'tte.chipRects';
 

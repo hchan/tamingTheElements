@@ -37,7 +37,11 @@ describe('characterDetails', () => {
     const stat = (id: string, label: string): number =>
       Number(v?.abilities.find((a) => a.id === id)?.lines.find((l) => l.startsWith(`${label} : `))?.split(' : ')[1]);
     const def = (id: string): { damage?: number; heal?: number } => ALL_ABILITIES.find((a) => a.id === id) ?? {};
-    expect(stat('fireball', 'Damage')).toBe(Math.floor((def('fireball').damage ?? 0) * (world.state.dmgMult[0] ?? 0)));
+    // Fireball leaves the hand at a quarter of its data damage, so its line says that figure in words.
+    const upClose = Math.round((def('fireball').damage ?? 0) * 0.25 * (world.state.dmgMult[0] ?? 0));
+    expect(v?.abilities.find((a) => a.id === 'fireball')?.lines).toContain(
+      `Damage : about ${String(upClose)} up close, more the farther it goes`,
+    );
     expect(stat('fire-heal', 'Heal')).toBe(Math.floor((def('fire-heal').heal ?? 0) * (world.state.healMult[0] ?? 0)));
   });
 

@@ -32,7 +32,7 @@ export function helpBoardBody(): Node[] {
       `A contest is a real fight that you play. Win ${String(ROUNDS_TO_WIN)} rounds to take it.`,
       'Both heroes start the fight at full health.',
       'The ring of the square picks the arena. A fight for the Nexus can be in any arena.',
-      'A drawn fight goes to the hero with more health left; if level, to the defender.',
+      'A drawn fight goes to the defender, who keeps the square.',
       'The winner keeps the square and the loser leaves the board.',
       'The winner loses some board health, more for a tougher foe, but cannot be knocked out.',
       'Board health does not weaken you in fights. It counts if the round limit is reached.',

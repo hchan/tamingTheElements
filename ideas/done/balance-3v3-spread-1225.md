@@ -32,5 +32,7 @@ Tests: `src/core/sim/arcade-numbers-team-life.test.ts` pins the 3v3 life of all 
 Acceptance met: at 64 seeds (17,664 matches) every hero wins 44.0 % (Glimmaw) to 57.1 % (Umbrel), inside 40 to 60 %. The
 table is in docs/BALANCE.md "3v3 re-fit".
 
-Not done: 3v3 match length and time-over share were not measured (`fun:gates`), and tests/fixtures/balance has no 3v3
-baseline, so no test guards the 3v3 win rates themselves.
+3v3 match length: median round 68.0 s, 3.1 % of rounds end on time (docs/BALANCE.md).
+
+The 3v3 win rates are guarded by tests/fixtures/balance/arcade-3v3-baseline.json, added by
+`balance-3v3-baseline-guard-1229`.

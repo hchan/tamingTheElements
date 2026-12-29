@@ -129,8 +129,7 @@ fall back to a longer cooldown after a break before dropping it.
   first-guess 2v2 life re-fit of Ishimi, Brazgor, Vortigal and Echo with 3v3 life unchanged (docs/BALANCE.md)
 - DONE slice: second life step after the coordinator's 64-seed measurement: Quarrak only, 2v2 55.8 -> 50.5 % (team life -4.4 %,
   3v3 life unchanged) and 1v1 39.8 -> 41.2 % (`hpPm` 3796 -> 3872); Ishimi and Brazgor 1v1 moves accepted (docs/BALANCE.md)
-- DONE slice: the final measurement and the balance baselines, recorded in docs/BALANCE.md and tests/fixtures/balance (no real-game
-  screenshots; see Outcome)
+- DONE slice: the final measurement and the balance baselines, recorded in docs/BALANCE.md and tests/fixtures/balance
 - DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
   docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
@@ -187,9 +186,11 @@ Tests: `src/core/sim/systems/arcade/run-boost.test.ts`, `src/core/sim/systems/ar
 `src/core/sim/systems/arcade/run.test.ts`, `src/core/agents/scripted-ai/arcade-run.test.ts`, `src/game/fx/run-cue.test.ts`,
 `src/game/hud/run-break.test.ts` and `tests/repo/help-words-match-rules.test.ts`.
 
+Seen in real-game pictures from a temporary browser spec on the PC (not committed, 2026-12-29), for Pax and Fiara, with and
+without reduced motion, at 1280x720 and 1920x1080: the stunned banner "Run breaks free" with the Run tile "Run: break free",
+then "BREAK FREE" with shards and the tile "Running". Also seen: tooltips, Help, hero panels, the Snag rope and the rooted hero.
+
 Not done:
 
-- No real-game screenshots of the cues, words or screens are recorded (plan item 5 and the switch-on checklist asked for them).
 - No measurement of part A alone, or of combo length off against on, is recorded; speeds 1.15 and 1.25 were not tried.
 - Ishimi's and Brazgor's 1v1 moves are over the plan's 5-point limit and were accepted, being towards 50 % (docs/BALANCE.md).
-- 3v3 match length and time-over share were not measured.

@@ -1807,6 +1807,12 @@ SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6)
 
 The computer opponent uses the break on Normal and Hard, never on Easy (`runStep` in `src/core/agents/scripted-ai/arcade-movement.ts`, pinned by `arcade-run.test.ts`): stunned after two or more hits, with Run ready and not held, not rooted and no Super of the foe running, it presses Run alone on the first tick it may.
 
+**Rocks (SIM_VERSION 193, idea `run-stops-at-earth-rocks-1229`).** On an earth stage a run goes round a rock in its way instead of standing against it, in both directions (`planRun` in `src/core/sim/systems/arcade/run-route.ts`, `run-rocks.test.ts`):
+
+- The run takes the shortest way round to where it was already heading: contact with the foe (Run Towards), or the arena edge, both edges for a diagonal, away from the foe (Run Away). It plans from the positions each tick, so it needs no memory; against a foe that stands still the side once taken stays the shorter one, and an exact tie always goes the same way.
+- It stands at contact, in the corner, and where no way round fits the hero's size: then it goes to the nearest place it can reach and stops there.
+- A dash in a run goes the same way. Earth heroes run through rocks as before, and nothing changes on the other stages.
+
 A knockout ends the hero's run (`death.ts`). While a press would break a stun, the Run tile reads "Run: break free". The Run tooltips and Help's "How to fight" (`src/ui/screens/help-guide.ts`) say the same.
 
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
@@ -1825,8 +1831,8 @@ changed by playtest; the simulation numbers are measurements of a throwaway scri
   1, otherwise 2, in any of the 8 directions, no jumping over pieces (every hero walks; no fliers in the first slice).
 - **Contest:** moving onto an enemy piece starts a fight in the arena of that square's band (section 2.15 rules apply from the
   fight start; weather can still change the stage mid-fight). The winner keeps the square and loses half of the loser's maximum
-  health from its board health, never below 1; the loser leaves the board. A drawn fight (time over) is decided by remaining
-  health, as in a normal round.
+  health from its board health, never below 1; the loser leaves the board. A drawn fight (the sudden-death round ends level)
+  goes to the defender: time over compares each hero's share of life, as in any round, so more life points give no edge.
 - **Healing:** at the start of your turn each of your pieces standing on a square of its own element recovers 10% of its max health.
 - **Win:** remove all enemy pieces, or keep a piece on the Nexus for 3 of your own consecutive turns. After 40 rounds the side with
   more total board health wins (equal is a tie). Holding all six power points does not win.

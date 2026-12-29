@@ -24,6 +24,8 @@ Tests: `src/core/sim/systems/arcade/trap-minion-spells.test.ts` (runs with the s
 
 Measured 1v1 (64 seeds, seed 1, Wispera's 1472 fights): Wispera 42.05 % off, 41.71 % on (-0.34 pp); largest move of any other hero 0.14 pp (Fiara, Ishimi, Abyssor).
 
+Measured 2v2 (64 seeds, seed 1, all 17664 matches): Wispera 52.7 % off and on; largest move of any hero 0.2 pp (Hyalia, Umbrel); no stalemates or timeouts either way. The control was the SIM_VERSION 192 run with the switch off.
+
 Board-form summoning is not part of this idea; it stays in epic AR-2.
 
 ## Settled 2026-12-24

@@ -1,17 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BOARD_FIGHT_MAX_TICKS, attackerWinsFrom, boardArenaLaunch, boardFightSetup, runBoardFight } from './board-fight-runner';
+import { BOARD_FIGHT_MAX_TICKS, attackerWinsFrom, boardArenaLaunch, boardFightSetup, runBoardFight, type BoardFightResult } from './board-fight-runner';
 import type { FightRequest } from '../app/board-run';
-import { arcadeSetup } from '../app/arcade-setup';
+import { arcadeSetup, type ArcadeResult } from '../app/arcade-setup';
 import { seedForStage } from '../app/tour-match';
-import { BOARD_ROSTER, characterId } from '../../core';
+import { BOARD_ROSTER, characterId, type RenderView } from '../../core';
 
-/** The level of every pick handed to the real match builder. */
+/** The level of every pick handed to the real match builder, and the options of each launch. */
 const levels = vi.hoisted(() => [] as string[]);
+const options = vi.hoisted(() => [] as import('../app/arcade-setup').ArcadeLaunchOptions[]);
 vi.mock('../app/arcade-setup', async (importOriginal) => {
   const real = await importOriginal<typeof import('../app/arcade-setup')>();
-  const arcadeLaunch: typeof real.arcadeLaunch = (pick, ...rest) => {
+  const arcadeLaunch: typeof real.arcadeLaunch = (pick, seed, o) => {
     levels.push(pick.level);
-    return real.arcadeLaunch(pick, ...rest);
+    options.push(o);
+    return real.arcadeLaunch(pick, seed, o);
   };
   return { ...real, arcadeLaunch };
 });
@@ -24,12 +26,15 @@ const req = (seed: number): FightRequest => ({
 });
 
 describe('board fight runner', () => {
-  it('reads the result from the match winner, then health, and a tie holds for the defender', () => {
-    expect(attackerWinsFrom(0, 0, 100)).toBe(true);
-    expect(attackerWinsFrom(1, 100, 0)).toBe(false);
-    expect(attackerWinsFrom(undefined, 50, 40)).toBe(true);
-    expect(attackerWinsFrom(undefined, 40, 50)).toBe(false);
-    expect(attackerWinsFrom(-1, 40, 40)).toBe(false);
+  it('reads the result from the match winner, then the share of maximum life, and a tie holds for the defender', () => {
+    const life = (hp: number, maxHp: number) => ({ hp, maxHp });
+    expect(attackerWinsFrom(0, life(0, 100), life(100, 100))).toBe(true);
+    expect(attackerWinsFrom(1, life(100, 100), life(0, 100))).toBe(false);
+    // More raw life but a smaller share loses; less raw life but a larger share wins.
+    expect(attackerWinsFrom(undefined, life(200, 900), life(90, 100))).toBe(false);
+    expect(attackerWinsFrom(undefined, life(90, 100), life(200, 900))).toBe(true);
+    // Equal shares of different maxima (no rounding on the way).
+    expect(attackerWinsFrom(-1, life(110, 550), life(73.6, 368))).toBe(false);
   });
 
   it('puts the attacker on team 0 and seeds the match from the request', () => {
@@ -82,6 +87,21 @@ describe('board fight in the Arena', () => {
     await launchFor({ ...contest('fire'), level: 'hard' }, 0);
     await launchFor(contest('fire'), 1);
     expect(levels).toEqual(['hard', 'normal']);
+  });
+
+  it.each([
+    ['attacks', 0],
+    ['defends', 1],
+  ] as const)('gives a drawn match to the defender when the player %s, whoever has more raw life', async (_, attackerSide) => {
+    const done = vi.fn<(r: BoardFightResult) => void>();
+    options.length = 0;
+    await boardArenaLaunch(contest('fire'), attackerSide, { cc: false }, done);
+    // Both unhurt in sudden death: level by the Arena's rule, but the attacker's larger hero has more life points.
+    const [mine, theirs] = attackerSide === 0 ? [55, 36] : [36, 55];
+    const view = { forEachCharacter: (f: (c: { id: number; hp: number }) => void) => { f({ id: 0, hp: mine }); f({ id: 1, hp: theirs }); } };
+    options[0]?.onView?.(view as unknown as RenderView);
+    options[0]?.onResult({ outcome: 'draw' } as ArcadeResult);
+    expect(done).toHaveBeenCalledWith({ attackerWins: false, attackerHp: 55, defenderHp: 36 });
   });
 
   it('takes the Versus flags', async () => {

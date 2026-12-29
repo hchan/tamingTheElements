@@ -38,9 +38,10 @@ export const ARCADE_2V2_PARAMS = { ...ARCADE_PARAMS, seeds: 8, maxTicks: ARCADE_
 
 /**
  * The Arcade 3v3 tournament (`--team-size 3`): the line-ups, match seeds and match cap of
- * `sim:match --tournament --ruleset arcade --team-size 3 --roster released`. No baseline is recorded yet (report only).
+ * `sim:match --tournament --ruleset arcade --team-size 3 --roster released`. 16 seeds (4416 matches, 368 per hero): a
+ * rate's standard error is about 2.6 points, against 3.7 at the 8 seeds of 2v2 and 1.3 at 64.
  */
-export const ARCADE_3V3_PARAMS = { ...ARCADE_PARAMS, seeds: 8, maxTicks: ARCADE_MAX_TICKS * 3, teamSize: 3 } as const;
+export const ARCADE_3V3_PARAMS = { ...ARCADE_PARAMS, seeds: 16, maxTicks: ARCADE_MAX_TICKS * 3, teamSize: 3 } as const;
 
 /**
  * The report-only full-roster Arcade 1v1 tournament (`--roster full`): all 24 non-void heroes, hidden ones included. A separate
@@ -84,7 +85,6 @@ export const ARCADE_BASELINE_PATH = 'tests/fixtures/balance/arcade-baseline.json
 
 export const ARCADE_2V2_BASELINE_PATH = 'tests/fixtures/balance/arcade-2v2-baseline.json';
 
-/** Not recorded yet: a 3v3 run without this file prints the win rates and compares nothing. */
 export const ARCADE_3V3_BASELINE_PATH = 'tests/fixtures/balance/arcade-3v3-baseline.json';
 
 export const ARCADE_FULL_BASELINE_PATH = 'tests/fixtures/balance/arcade-full-baseline.json';
