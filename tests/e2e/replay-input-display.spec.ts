@@ -26,8 +26,21 @@ test('the replay viewer shows both fighters inputs and the display can be toggle
     expect(apart, `input column ${JSON.stringify(c)} over Choose File ${JSON.stringify(file)}`).toBe(true);
   }
 
+  // The whole arena ends above the bar and between the input columns (Phaser refits within half a second of a change).
+  const arenaClear = (): Promise<boolean> => page.evaluate(`(() => {
+    const r = (s) => document.querySelector(s).getBoundingClientRect();
+    const c = r('#game canvas');
+    const cols = [...document.querySelectorAll('#inputDisplay:not([hidden]) .inputCol')].map((e) => e.getBoundingClientRect());
+    return c.width > 0 && c.bottom <= r('.replayBar').top + 1 && Math.abs(c.width / c.height - 16 / 9) < 0.02
+      && cols.every((k) => k.right <= c.left + 1 || k.left >= c.right - 1);
+  })()`);
+  await expect.poll(arenaClear, { message: 'arena clear of the control bar and the input columns' }).toBe(true);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect.poll(arenaClear, { message: 'arena still clear after a window resize' }).toBe(true);
+
   await page.locator('#replayInputs').click();
   await expect(page.locator('#inputDisplay')).toBeHidden();
+  await expect.poll(arenaClear, { message: 'arena clear of the control bar with the inputs off' }).toBe(true);
   await page.locator('#replayInputs').click();
   await expect(page.locator('#inputDisplay')).toBeVisible();
 

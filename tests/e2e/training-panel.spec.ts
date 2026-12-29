@@ -128,7 +128,7 @@ test('Training Ghost row walks the saved replays once a replay is saved', async 
   await expect(ghost, 'Ghost row is enabled with the seeded replays').toHaveText('Ghost: Off', { timeout: 15_000 });
   await waitFor(page, 'the training match to run 50 ticks before the shots', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);
   // The Ghost row dates use U+2011 non-breaking hyphens (00c5bfef0) so a date never wraps mid-date.
-  const walk = ['Ghost: Newest (2026‑12‑01) P1', 'Ghost: Newest (2026‑12‑01) P2', 'Ghost: Replay 2 of 2 (2026‑11‑30) P1', 'Ghost: Replay 2 of 2 (2026‑11‑30) P2', 'Ghost: Off'];
+  const walk = ['Ghost: Newest, Lavax vs Pax (2026‑12‑01) P1', 'Ghost: Newest, Lavax vs Pax (2026‑12‑01) P2', 'Ghost: Replay 2 of 2, Lavax vs Pax (2026‑11‑30) P1', 'Ghost: Replay 2 of 2, Lavax vs Pax (2026‑11‑30) P2', 'Ghost: Off'];
   for (const [i, text] of walk.entries()) {
     // Each Ghost choice restarts the match: before a shot, mark the old game node and wait for the fresh one to run (a restart is a black frame).
     const shoot = i === 0 || i === 2;
