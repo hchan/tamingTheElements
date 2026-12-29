@@ -112,7 +112,9 @@ describe('a Board game that cannot be saved or read is reported', () => {
   beforeEach(() => {
     resetNotices();
     heard.length = 0;
-    off = onNotice((m) => heard.push(m));
+    off = onNotice((m, withdrawn) => {
+      if (!withdrawn) heard.push(m);
+    });
   });
   afterEach(() => { off(); });
 
@@ -134,6 +136,17 @@ describe('a Board game that cannot be saved or read is reported', () => {
     full = true;
     keeper.keep(run);
     expect(heard).toEqual([BOARD_NOT_SAVED, BOARD_NOT_SAVED]);
+  });
+
+  it('takes the notice back once a save works, also from a later visit to the Board', () => {
+    const withdrawn: boolean[] = [];
+    const stop = onNotice((m, gone) => {
+      if (m === BOARD_NOT_SAVED) withdrawn.push(gone === true);
+    });
+    new BoardKeeper(() => refusing).keep(newBoardRun(4));
+    new BoardKeeper(() => memoryStorage()).keep(newBoardRun(4));
+    expect(withdrawn).toEqual([false, true]);
+    stop();
   });
 
   it('says so when the stored game cannot be read, and leaves the stored text alone', () => {

@@ -6,7 +6,8 @@ import { navigateHash, replaceHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
-import { SAVE_KEY, createMemoryStorage, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
+import { onNotice } from '../platform/storage/notices';
+import { SAVE_KEY, SAVE_UNREADABLE, createMemoryStorage, type SaveStore, type StorageAdapter } from '../platform/storage/save-store';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import { AppFlow } from './flow';
 import { flush, freshSave } from './flow-kit';
@@ -102,6 +103,20 @@ describe('#newGame with a save to lose', () => {
     await open();
     expect(dialog()).not.toBeNull();
     expect(m.createGame).not.toHaveBeenCalled();
+  });
+
+  it('takes back the notice that the save cannot be read once the new one is written', async () => {
+    storage.setItem(SAVE_KEY, 'not json');
+    const taken: string[] = [];
+    const off = onNotice((message, withdrawn) => {
+      if (withdrawn) taken.push(message);
+    });
+    await open();
+    await answer('askAction');
+    expect(taken).not.toContain(SAVE_UNREADABLE);
+    await endIntro();
+    expect(taken).toContain(SAVE_UNREADABLE);
+    off();
   });
 
   it('asks for a repaired save that lost only its time stamp, which IndexedDB hands back as 0', async () => {
