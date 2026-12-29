@@ -141,6 +141,20 @@ describe('lazyScreen', () => {
     expect(c.textContent).toBe('ok');
   });
 
+  it('takes its failure notice back when a later visit opens', async () => {
+    resetNotices();
+    const events: (readonly [string, boolean])[] = [];
+    onNotice((m, withdrawn) => events.push([m, withdrawn === true]));
+    const load = vi.fn<() => Promise<object>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
+    const make = lazyScreen(load, 'X', () => undefined, () => undefined);
+    for (let visit = 0; visit < 3; visit++) {
+      make(null).mount(document.createElement('div'));
+      await flushMacrotask();
+    }
+    const words = 'X could not load. Reload the page.';
+    expect(events).toEqual([[words, false], [words, true]]);
+  });
+
   it('builds nothing for a screen left while its code was loading, so the menu keeps the keyboard', async () => {
     let resolve: (m: object) => void = () => undefined;
     const c = document.createElement('div');

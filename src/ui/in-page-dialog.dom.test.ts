@@ -61,6 +61,16 @@ describe('askConfirm', () => {
     expect(await yes).toBe(true);
   });
 
+  it('the second half of a double-click on the opening button does not answer yes', async () => {
+    const answered = vi.fn();
+    const answer = askConfirm('t', 'm', 'Go').then(answered);
+    byId('askAction').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(box()).not.toBeNull();
+    byId('askAction').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await answer;
+    expect(answered).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   it('Escape cancels and the page behind never hears it; a held Escape does nothing', async () => {
     const behind = vi.fn();
     document.addEventListener('keydown', behind);
