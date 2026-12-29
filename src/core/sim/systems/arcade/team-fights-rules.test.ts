@@ -6,8 +6,13 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ASSIST_TABLE } from '../../../data/arcade-assist';
+import { TrapKind } from '../../../data/arcade-traps';
 import { characterId } from '../../../data/ids';
-import { fightSetup, playFight } from './team-fights-rules-kit';
+import { seedSfc32 } from '../../../rng/seed';
+import { SimEventKind } from '../../events';
+import { controlledId } from '../movement';
+import { isStunned } from './stun';
+import { fightSetup, playFight, runner } from './team-fights-rules-kit';
 
 const FIGHTS = 14;
 const MAX_TICKS = 3000;
@@ -31,5 +36,39 @@ describe('random team fights keep the fight rules', () => {
     expect(broken).toEqual([]);
     // The fights must reach the cases the rules are about.
     for (const n of Object.values(seen)) expect(n).toBeGreaterThan(0);
+  });
+});
+
+describe('random fights that lean on Run, stun break and Mote Swarm keep the same rules', () => {
+  it('1v1, 2v2 and 3v3 end with no rule broken', () => {
+    const broken: string[] = [];
+    const seen = { stunBreaks: 0, motesBroken: 0, ended: 0 };
+    for (let i = 0; i < 3; i++) {
+      const size = 1 + (i % 3);
+      const base = fightSetup(i);
+      const team = (heroes: readonly string[]) => heroes.slice(0, size).map((h) => ({ character: characterId(h), xp: 0 }));
+      const setup = {
+        ...base, flags: { ...base.flags, yAssist: size > 1 },
+        p1: team(['wispera', 'sindarosa', 'curomo']), p2: team(['wispera', 'kindrel', 'fiara']),
+      };
+      let stunned: number[] = [];
+      const r = playFight(i, 30_000, {
+        setup,
+        players: [runner(seedSfc32(i, 'runner-p1'), 0), runner(seedSfc32(i, 'runner-p2'), 1)],
+        check: (w, events) => {
+          for (const e of events) {
+            if (e.kind === SimEventKind.runStarted && stunned.includes(e.sourceId)) seen.stunBreaks++;
+            if (e.kind === SimEventKind.trapTriggered && e['trap'] === TrapKind.minion && e['reason'] === 3) seen.motesBroken++;
+            if (e.kind === SimEventKind.matchEnded) seen.ended++;
+          }
+          stunned = [0, 1].map((t) => controlledId(w, t)).filter((id) => id >= 0 && isStunned(w.state, id));
+        },
+      });
+      for (const [rule, first] of r.broken) broken.push(`${rule}: ${first}`);
+    }
+    expect(broken).toEqual([]);
+    expect(seen.ended).toBe(3);
+    expect(seen.stunBreaks).toBeGreaterThan(0);
+    expect(seen.motesBroken).toBeGreaterThan(0);
   });
 });

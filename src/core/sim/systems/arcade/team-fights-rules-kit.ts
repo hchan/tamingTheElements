@@ -28,6 +28,7 @@ import { SUPER_BULLET } from '../ability-info';
 import { StatusId, SUPER_MAG_SCALE } from '../status';
 import { assistantOf } from './assist-phase';
 import { chargedWeather, skipIntro } from './round-testkit';
+import { isStunned } from './stun';
 import { kindOf } from './terrain';
 
 const ICE_DELTA = ABILITIES_B.find((d) => d.id === 'ice-blast')?.speedDelta ?? 0;
@@ -94,6 +95,22 @@ export function player(rng: Sfc32, team: number): (w: SimWorld) => number {
     }
     // A button is let go for the last tick of a hold, so the next hold is a new press.
     return walk | (left > 0 ? held : 0);
+  };
+}
+
+/** `player`, pressing Run, tag, traps and supers far more often, and Run again and again while its hero is stunned. */
+export function runner(rng: Sfc32, team: number): (w: SimWorld) => number {
+  const base = player(rng, team);
+  let extra = 0;
+  let left = 0;
+  return (w) => {
+    const me = controlledId(w, team);
+    if (left-- <= 0) {
+      left = 1 + rng.int(6);
+      extra = rng.chance(0.45) ? rng.pick([Cmd.run, Cmd.run, Cmd.run, Cmd.trap, Cmd.trap, Cmd.super, Cmd.swap1, Cmd.cleanse]) : 0;
+    }
+    const breaking = me >= 0 && isStunned(w.state, me) && rng.chance(0.25);
+    return base(w) | (left > 0 ? extra : 0) | (breaking ? Cmd.run : 0);
   };
 }
 
@@ -273,7 +290,7 @@ function checkReset(w: SimWorld, boxes: readonly (readonly [number, number])[], 
   for (let team = 0; team < 2; team++) {
     const b = ARCADE_TEAM_BASE + team * ARCADE_T;
     for (const f of [ArcadeT.comboHits, ArcadeT.superState, ArcadeT.supportReadyAt, ArcadeT.weatherCharge]) left(say`team field ${f}`, s.arcade[b + f] !== 0);
-    for (let f = 0; f < ASSIST_T; f++) left('assist', s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + f] !== 0);
+    for (let f = 0; f < ASSIST_T; f++) left('assist', (s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + f] ?? 0) !== 0);
     left('gem power', s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.active] !== 0 || s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.grown] !== 0);
   }
   for (let id = 0; id < MAX_ENTITIES; id++) {
@@ -316,16 +333,24 @@ function sharedRules(w: SimWorld, prevTick: number, events: readonly SimEvent[],
   for (const [at, v] of kept) a[at] = v;
 }
 
+/** What a caller may change: the setup, the two players, whether the state is nudged, and one more check after every tick. */
+export interface FightOptions {
+  readonly setup?: MatchSetup;
+  readonly players?: readonly [(w: SimWorld) => number, (w: SimWorld) => number];
+  readonly noNudge?: boolean;
+  readonly check?: (w: SimWorld, events: readonly SimEvent[], tick: number, fail: Fail) => void;
+}
+
 /**
  * Plays fight `i` for at most `maxTicks`. After a tag, knockout, assist call or super (at most once per REPLAY_TICKS) the
  * state is snapshot, restored into a fresh world and stepped with the same commands: both must end on the same hash.
  */
-export function playFight(i: number, maxTicks: number): FightResult {
-  const setup = fightSetup(i);
+export function playFight(i: number, maxTicks: number, o: FightOptions = {}): FightResult {
+  const setup = o.setup ?? fightSetup(i);
   const w = skipIntro(createMatch(setup));
   const s = w.state;
   const boxes = Array.from({ length: MAX_ENTITIES }, (_, id) => [s.w[id] ?? 0, s.h[id] ?? 0] as const);
-  const inputs = [player(seedSfc32(i, 'team-fight-p1'), 0), player(seedSfc32(i, 'team-fight-p2'), 1)] as const;
+  const inputs = o.players ?? [player(seedSfc32(i, 'team-fight-p1'), 0), player(seedSfc32(i, 'team-fight-p2'), 1)];
   const edits = seedSfc32(i, 'team-fight-edits');
   const broken = new Map<string, string>();
   const seen = { tags: 0, knockouts: 0, assists: 0, supers: 0, resets: 0, gems: 0, replays: 0 };
@@ -333,7 +358,7 @@ export function playFight(i: number, maxTicks: number): FightResult {
   let replay: { at: number; world: SimWorld; cmds: [number, number][] } | undefined;
   let t = 0;
   for (; t < maxTicks; t++) {
-    if (replay === undefined) nudge(w, edits);
+    if (replay === undefined && o.noNudge !== true) nudge(w, edits);
     const cmds: [number, number] = [inputs[0](w), inputs[1](w)];
     const before = capture(w);
     const wasFrozen = (s.world[World.tick] ?? 0) < (s.arcade[ARCADE_WORLD_BASE + ArcadeW.freezeUntil] ?? 0);
@@ -353,6 +378,7 @@ export function playFight(i: number, maxTicks: number): FightResult {
       if (e.kind === SimEventKind.superStarted) seen.supers++;
       if (e.kind === SimEventKind.gemTaken) seen.gems++;
     }
+    o.check?.(w, events, t, fail);
     if (replay !== undefined) {
       replay.cmds.push(cmds);
       if (replay.cmds.length === REPLAY_TICKS) {
