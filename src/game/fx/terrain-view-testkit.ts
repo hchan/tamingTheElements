@@ -42,16 +42,23 @@ export interface Fake {
   destroyed: boolean;
   calls: string[];
   depth: number;
+  y: number;
+  height: number;
+  frame: string;
+  flipY: boolean;
 }
 
 /** A game object whose every setter chains; graphics record their draw calls (cleared by `clear`). */
 export function fakeObject(kind: string, made: Fake[], key = ''): Fake {
-  const o: Fake = { kind, visible: true, text: '', alpha: 1, scale: 1, texture: { key }, destroyed: false, calls: [], depth: 0 };
+  const o: Fake = { kind, visible: true, text: '', alpha: 1, scale: 1, texture: { key }, destroyed: false, calls: [], depth: 0, y: 0, height: 30, frame: '', flipY: false };
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
     setAlpha: (a: number) => { o.alpha = a; },
     setDepth: (d: number) => { o.depth = d; },
+    setFrame: (f: string) => { o.frame = f; },
+    setFlipY: (v: boolean) => { o.flipY = v; },
+    setDisplaySize: (_w: number, h: number) => { o.height = h; },
     setScale: (s: number) => { o.scale = s; },
     setTexture: (k: string) => { o.texture = { key: k }; },
     clear: () => { o.calls = []; },
@@ -59,7 +66,6 @@ export function fakeObject(kind: string, made: Fake[], key = ''): Fake {
   const proxy: Fake = new Proxy(o, {
     get(target, k: string) {
       if (k in target) return target[k as keyof Fake];
-      if (k === 'height') return 30;
       if (k === 'width') return 100;
       if (k === 'destroy') return () => { o.destroyed = true; };
       return (...a: never[]) => {
@@ -73,10 +79,12 @@ export function fakeObject(kind: string, made: Fake[], key = ''): Fake {
   return proxy;
 }
 
-export function fakeScene(textures: string[] = [], camera: Record<string, unknown> = { midPoint: { x: 960 } }): { scene: Phaser.Scene; events: Emitter; made: Fake[]; setActive: (a: boolean) => void; loads: string[]; layers: { data: number[][]; puts: number[][][] }[] } {
+export function fakeScene(textures: string[] = [], camera: Record<string, unknown> = { midPoint: { x: 960 } }): { scene: Phaser.Scene; events: Emitter; made: Fake[]; setActive: (a: boolean) => void; loads: string[]; layers: { data: number[][]; puts: number[][][] }[]; frames: Map<string, { y: number; h: number }> } {
   const events = new Emitter();
   const made: Fake[] = [];
   const loads: string[] = [];
+  /** Atlas sub-frames added, by `texture/frame`: their top row and height. */
+  const frames = new Map<string, { y: number; h: number }>();
   const layers: { data: number[][]; puts: number[][][] }[] = [];
   let active = true;
   const reg = new Map<string, unknown>();
@@ -88,7 +96,10 @@ export function fakeScene(textures: string[] = [], camera: Record<string, unknow
     sys: { isActive: () => active },
     textures: {
       exists: (k: string) => textures.includes(k),
-      get: () => ({ add: () => undefined, has: () => false }),
+      get: (key: string) => ({
+        add: (name: string, _source: number, _x: number, y: number, _w: number, h: number) => { frames.set(`${key}/${name}`, { y, h }); },
+        has: (name: string) => frames.has(`${key}/${name}`),
+      }),
       createCanvas: () => ({ getContext: () => null, refresh: () => undefined }),
       remove: () => undefined,
     },
@@ -105,11 +116,11 @@ export function fakeScene(textures: string[] = [], camera: Record<string, unknow
     add: {
       graphics: () => fakeObject('graphics', made),
       text: () => fakeObject('text', made),
-      rectangle: () => fakeObject('rectangle', made),
-      image: (_x: number, _y: number, key: string) => fakeObject('image', made, key),
+      rectangle: (_x: number, y: number, _w: number, h: number) => Object.assign(fakeObject('rectangle', made), { y, height: h }),
+      image: (_x: number, y: number, key: string, frame = '') => Object.assign(fakeObject('image', made, key), { y, frame }),
     },
   } as unknown as Phaser.Scene;
-  return { scene, events, made, setActive: (a) => { active = a; }, loads, layers };
+  return { scene, events, made, setActive: (a) => { active = a; }, loads, layers, frames };
 }
 
 let seq = 0;

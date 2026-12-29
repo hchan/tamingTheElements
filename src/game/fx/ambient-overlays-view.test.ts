@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import type { RenderView } from '@core/index';
 import { overlayLayers, strikeTick } from './ambient-overlays';
+import { CAMERA_ZOOM_MIN } from './arena-camera';
 import { ambientOverlayState, mountAmbientOverlays, setAmbientOverlay } from './ambient-overlays-view';
 
 type Fn = (...a: unknown[]) => void;
@@ -41,7 +42,7 @@ interface FakeEmitter {
   paused: boolean;
   destroyed: boolean;
 }
-interface FakeWash {
+interface FakeWash { height: number;
   visible: boolean;
   alpha: number;
   destroyed: boolean;
@@ -77,8 +78,9 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmit
         emitters.push(e);
         return e;
       },
-      rectangle: () => {
+      rectangle: (_x: number, _y: number, _w: number, h: number) => {
         const r: FakeWash & Record<string, unknown> = {
+          height: h,
           visible: true,
           alpha: 1,
           destroyed: false,
@@ -205,6 +207,7 @@ describe('ambient overlays view handle', () => {
     events.emit('postupdate');
     expect(washes).toHaveLength(1);
     expect(washes[0]?.visible).toBe(true);
+    expect(washes[0]?.height).toBeGreaterThanOrEqual(360 + 360 / CAMERA_ZOOM_MIN); // down to the lowest the camera sees
     expect(ambientOverlayState(scene)).toMatchObject({ flashes: 1 });
     expect(ambientOverlayState(scene)?.flash).toBe(0.3);
     view.tick = strike + 50;

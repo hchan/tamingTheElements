@@ -7,6 +7,11 @@
 export const CAMERA_MARGIN = 160;
 /** Widest view allowed: 1920 px (the whole Arcade world), so both fighters are always on screen (SF2/MvC: nobody leaves the picture). */
 export const CAMERA_ZOOM_MIN = 1280 / 1920;
+/**
+ * World px of floor drawn below the arena's bottom edge (y 720): the camera stays centred on y 360, so zoomed out it sees down
+ * to 360 + 360 / CAMERA_ZOOM_MIN (900). The rest is room for the shake.
+ */
+export const FLOOR_OVERHANG_H = 200;
 /** Ease rate per second: 1 - exp(-rate * dt) equals about 0.15 per frame at 60 fps. */
 const CAMERA_EASE_RATE = 12;
 

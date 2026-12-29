@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
 import { WALL_Y } from './terrain-stage-layout';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 
 /**
  * Earth stage light (QA r24: earth read murky and olive, fighters dark silhouettes). View only, earth stage only: a faint warm
@@ -85,7 +86,7 @@ export function mountEarthLight(scene: Phaser.Scene): EarthLight {
   let shown = 0;
   const build = (): void => {
     ensureTextures(scene);
-    wash = scene.add.image(0, WALL_Y, WASH_KEY).setOrigin(0, 0).setDisplaySize(w, 720 - WALL_Y).setTint(EARTH_GOLD).setBlendMode('ADD').setDepth(EARTH_LIGHT_DEPTH).setVisible(false);
+    wash = scene.add.image(0, WALL_Y, WASH_KEY).setOrigin(0, 0).setDisplaySize(w, 720 - WALL_Y + FLOOR_OVERHANG_H).setTint(EARTH_GOLD).setBlendMode('ADD').setDepth(EARTH_LIGHT_DEPTH).setVisible(false);
     shafts = Array.from({ length: SHAFTS }, (_, i) =>
       scene.add.image(shaftX(i, w), WALL_Y - 20, SHAFT_KEY).setOrigin(0.5, 0).setRotation(SHAFT_TILT).setTint(EARTH_GOLD).setBlendMode('ADD').setDepth(EARTH_LIGHT_DEPTH + 0.01).setVisible(false));
   };
