@@ -32,7 +32,7 @@ let off: (() => void) | undefined;
 /** One text object the scene made: its style, and whether it is on screen with what words. */
 interface Words { readonly style: { color?: string; backgroundColor?: string }; value: string; visible: boolean }
 
-function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void; click: (button: number) => void } {
+function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void; click: (button: number) => void; page: (button: number) => void } {
   Object.defineProperty(navigator, 'getGamepads', {
     configurable: true,
     value: () => [connected ? { index: 0, connected: true, axes: [0, 0], buttons: buttons.map((pressed) => ({ pressed })) } : null],
@@ -55,7 +55,10 @@ function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]
   };
   const handlers = new Map<string, () => void>();
   const clicks: ((p: { button: number }) => void)[] = [];
+  // The scene's own pointer input: Phaser hands it every press on the canvas, with what was under the pointer.
+  let onScene: ((p: { button: number }, over: readonly unknown[]) => void) | undefined;
   const scene = Object.assign(new Cinematic(), {
+    input: { on: (_e: string, fn: NonNullable<typeof onScene>) => { onScene = fn; }, off: () => { onScene = undefined; } },
     add: { text: (_x: number, _y: number, s: string, style: Words['style']) => text(s, style) },
     cameras: { main: {} },
     scale: { displaySize: { width: 1280 } },
@@ -75,8 +78,10 @@ function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]
     frame();
   };
   frame();
-  const click = (button: number): void => { for (const fn of clicks) fn({ button }); frame(); };
-  return { texts, made, ended, frame, press, click };
+  // A press on the Skip button reaches the button first, then the scene; one on the page reaches the scene only.
+  const click = (button: number): void => { for (const fn of clicks) fn({ button }); onScene?.({ button }, ['skip']); frame(); };
+  const page = (button: number): void => { onScene?.({ button }, []); frame(); };
+  return { texts, made, ended, frame, press, click, page };
 }
 
 afterEach(() => {
@@ -179,5 +184,38 @@ describe('the Skip button and the mouse', () => {
     expect(s.ended).toEqual([]);
     s.click(0);
     expect(s.ended).toEqual([true]);
+  });
+});
+
+describe('a story page and the mouse', () => {
+  it('a left click turns one page, as any key does', () => {
+    const s = play();
+    s.page(0);
+    expect(s.texts.join('|')).toContain('Page two');
+    expect(s.ended).toEqual([]);
+    s.page(0);
+    expect(s.ended).toEqual([false]);
+  });
+
+  it('a right or middle click turns nothing', () => {
+    const s = play();
+    s.page(2);
+    s.page(1);
+    expect(s.texts.join('|')).not.toContain('Page two');
+    expect(s.ended).toEqual([]);
+  });
+
+  it('a click on the Skip button skips the story and turns no page first', () => {
+    const s = play();
+    s.click(0);
+    expect(s.ended).toEqual([true]);
+    expect(s.texts.join('|')).not.toContain('Page two');
+  });
+
+  it('a right click on the Skip button does nothing at all', () => {
+    const s = play();
+    s.click(2);
+    expect(s.ended).toEqual([]);
+    expect(s.texts.join('|')).not.toContain('Page two');
   });
 });

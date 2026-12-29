@@ -1,6 +1,6 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
-import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, clearSeats, publishSeats } from '../platform/local-side';
 import { CONFIRMED_FIGHT_KEY, publishConfirmedFight } from '../hud/result-count';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
@@ -223,7 +223,7 @@ export class Arena extends Phaser.Scene {
     const hudData: HudData = { view: this.view, part: this.pipeline.faults.run, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
-    this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
+    publishSeats(this.registry, this.launch);
     publishConfirmedFight(this.registry, setup, this.session, rollbackWindow);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
@@ -483,7 +483,7 @@ export class Arena extends Phaser.Scene {
     this.gemFx = this.trapFx = undefined;
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
-    this.registry.remove(LOCAL_TWO_KEY);
+    clearSeats(this.registry);
     this.registry.remove(CONFIRMED_FIGHT_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;

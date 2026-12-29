@@ -15,6 +15,7 @@ vi.mock('phaser', () => {
 import { ARCADE_RACES, type ArcadePick } from '../app/arcade-pick';
 import { arcadeBot, arcadeLaunch, type ArcadeResult } from '../app/arcade-setup';
 import { decodeShareText, encodeShareText } from '../app/replay-share';
+import { roundState } from '../hud/round-view';
 import { createReplayStore } from '../platform/storage/replay-store';
 import { Arena } from './Arena';
 import { fakePhaser } from './fake-arena-phaser-testkit';
@@ -42,6 +43,8 @@ async function mount(launch: ArenaLaunch) {
   const seen: Partial<Record<number, number>> = {};
   const ends: string[] = [];
   const hashes: number[] = [];
+  /** What the round banner and the result card said as each round and the match ended. */
+  const verdicts: string[] = [];
   const consume = inner.pipeline.consume.bind(inner.pipeline);
   inner.pipeline.consume = (events, opts) => {
     // Right after the tick's step, live or replayed, whichever call drove it (the loop below or a drawn frame).
@@ -51,9 +54,12 @@ async function mount(launch: ArenaLaunch) {
       if (e.kind === SimEventKind.matchEnded || e.kind === SimEventKind.roundEnded) ends.push(JSON.stringify(e));
     }
     consume(events, opts);
+    if (!events.some((e) => e.kind === SimEventKind.matchEnded || e.kind === SimEventKind.roundEnded)) return;
+    const said = roundState(fake.hudScene as unknown as Parameters<typeof roundState>[0]);
+    if (said) verdicts.push(`${said.main} | ${said.sub} | ${said.result.title}`);
   };
   const trace = () => ({ hashes, ends, seen, final: hash(inner.world.state), ticks: tickOf(inner.world) });
-  return { arena, inner, seen, trace, shutdown: () => { fake.events.emit('shutdown'); } };
+  return { arena, inner, seen, verdicts, trace, shutdown: () => { fake.events.emit('shutdown'); } };
 }
 
 /** A player at the keyboard: the scripted AI plus a seeded mash of the Super, assist, tag and option buttons. */
@@ -118,7 +124,7 @@ async function playBack(store: ReturnType<typeof createReplayStore>) {
   m.arena.update();
   const trace = m.trace();
   m.shutdown();
-  return { trace, status };
+  return { trace, status, verdicts: m.verdicts };
 }
 
 const hero = (n: number) => characterId(ARCADE_RACES[n % ARCADE_RACES.length] as string);
@@ -168,5 +174,25 @@ describe('a saved replay plays the fight that was played', () => {
     live.shutdown();
     expect(live.results.map((r) => [r.outcome, r.replay])).toEqual([['lose', undefined]]);
     expect(await live.store.list()).toEqual([]);
+  }, 240_000);
+});
+
+describe('the verdicts of a watched replay', () => {
+  // Player 1 only steps now and then, so the other side wins every round.
+  it.each([
+    { name: 'a fight against the computer says "you" live and names the player in the replay', local: false, round: 'YOU LOSE ROUND 1', match: 'DEFEAT' },
+    { name: 'a fight between two players names the player both live and in the replay', local: true, round: 'PLAYER 2 WINS ROUND 1', match: 'PLAYER 2 WINS' },
+  ])('$name', async (c) => {
+    const live = await startLive({ ...teams(2, 6), level: 'normal', ...(c.local ? { local: true as const } : {}) }, 7, `verdicts ${String(c.local)}`, 'idle');
+    live.inner.agents = [live.inner.agents[0] as Agent, arcadeBot(live.launch.setup, 1, 2)];
+    live.run(80_000);
+    await vi.waitFor(() => { expect(live.results).toHaveLength(1); }, { timeout: 240_000, interval: 50 });
+    live.shutdown();
+    expect(live.verdicts[0]).toContain(c.round);
+    expect(live.verdicts.at(-1)).toContain(c.match);
+    const back = await playBack(live.store);
+    expect(back.verdicts[0]).toContain('PLAYER 2 WINS ROUND 1 | PLAYER 2 WINS');
+    expect(back.verdicts.at(-1)).toMatch(/^PLAYER 2 WINS \| .* \| PLAYER 2 WINS$/);
+    expect(back.verdicts.join('\n')).not.toMatch(/\bYOU\b|VICTORY|DEFEAT/);
   }, 240_000);
 });
