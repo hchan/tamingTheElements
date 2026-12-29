@@ -12,7 +12,7 @@ import {
   type restStore, type QuickState,
 } from './online-quick-model';
 import type { QuickDeps } from './online-quick-deps';
-import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import { applyArenaStatus, arenaOptions, concedes, createFreezeLine, errorShown, peerAction, PICKING, reconnectAction, sayLeaving, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
 import type { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { QuickView } from './online-quick-view';
@@ -259,7 +259,10 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       else h.showRest();
       break;
     case 'error':
-      if (errorShown(e, h.state, h.queueConfirmed)) h.failWith(e.failure);
+      if (!errorShown(e, h.state, h.queueConfirmed)) break;
+      // On the hero pick the link can stay up and the service then says nothing to the opponent: leave, so they are told.
+      if (PICKING.has(h.state)) leaveBrokenMatch(h);
+      h.failWith(e.failure);
       break;
     case 'closed':
       h.connected = false;
