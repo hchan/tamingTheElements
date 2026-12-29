@@ -231,7 +231,10 @@ export function createQuickView(h: QuickHandlers): QuickView {
       pick().bench.forEach((hero, i) => { const other = sels[i + 1]; if (other) other.value = hero; });
     });
   }
+  /** The words on the status line, kept here: read back from the page they would be the page translator's. */
+  let said = '';
   const say = (text: string): void => {
+    said = text;
     status.textContent = text;
     status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
   };
@@ -264,7 +267,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
     },
     say,
     unsay(text) {
-      if (status.textContent === text) say('');
+      if (said === text) say('');
     },
     fail(text) {
       failBox.textContent = text;

@@ -1,7 +1,7 @@
 import { CHARACTERS, RACE_SUPERS, getCharacter, type CharacterId } from '@core/menu-index';
 import { applyBackdrop } from '../../game/platform/splash-art';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
-import { el } from '../dom';
+import { asWritten, el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
 import { heroFacts } from './hero-facts';
@@ -115,22 +115,24 @@ export function heroAbilityList(abilities: HeroProfileData['abilities'], trap?: 
   const ul = el('ul', 'heroAbilities');
   for (const a of abilities) {
     const li = el('li', 'heroAbility');
-    const key = el('span', 'heroKey', a.key);
+    const key = asWritten(el('span', 'heroKey', a.key));
     key.title = `Player 2: ${a.keyP2}`;
     const text = el('div', 'heroAbilityText');
     const title = el('p', 'heroAbilityName');
-    title.append(el('b', undefined, a.name), a.kind === a.name ? ' ' : ` (${a.kind}) `, key); // "Snag", not "Snag (Snag)"
+    title.append(asWritten(el('b', undefined, a.name)), a.kind === a.name ? ' ' : ` (${a.kind}) `, key); // "Snag", not "Snag (Snag)"
     text.append(title, el('p', 'heroAbilityDesc', a.description));
     li.append(abilityIcon(a.mark, a.sprite), text);
     ul.append(li);
   }
   if (trap) {
     const li = el('li', 'heroAbility heroTrap');
-    const key = el('span', 'heroKey', trap.key);
+    const key = asWritten(el('span', 'heroKey', trap.key));
     key.title = `Player 2: ${trap.keyP2}`;
     const text = el('div', 'heroAbilityText');
     const title = el('p', 'heroAbilityName');
-    title.append(el('b', undefined, `Trap: ${trap.name}`), ' ', key);
+    const name = el('b', undefined, 'Trap: ');
+    name.append(asWritten(el('span', undefined, trap.name)));
+    title.append(name, ' ', key);
     text.append(title, el('p', 'heroAbilityDesc', trap.description));
     li.append(text);
     ul.append(li);
@@ -163,7 +165,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const head = el('div', 'heroHead');
     const mark = el('span', 'heroMark', ELEMENT_MARKS[p.element] ?? '');
     mark.setAttribute('aria-hidden', 'true');
-    head.append(el('h3', 'heroName', p.name), el('p', 'heroKind'), el('p', 'heroBlurb', p.blurb));
+    head.append(asWritten(el('h3', 'heroName', p.name)), el('p', 'heroKind'), el('p', 'heroBlurb', p.blurb));
     const badge = styleBadge(p.style, true);
     badge.title = RUN_WORDS[p.style].slice(1, -1); // the Run hint lives in a tooltip, not on the panel (MENU-B trim)
     head.querySelector('.heroKind')?.append(mark, ` ${p.element} `, badge);
@@ -234,7 +236,7 @@ export function heroGrid(o: HeroGridOptions): { grid: HTMLElement; order: Charac
     face.setAttribute('aria-hidden', 'true');
     const badge = styleBadge(p.style, false);
     badge.setAttribute('aria-hidden', 'true');
-    t.append(face, el('span', 'heroTileName', p.name), badge, el('span', 'srOnly', ` (${p.element}, ${STYLE_WORDS[p.style]})`));
+    t.append(face, asWritten(el('span', 'heroTileName', p.name)), badge, el('span', 'srOnly', ` (${p.element}, ${STYLE_WORDS[p.style]})`));
     t.dataset['hero'] = id;
     if (isHeroLessonDone(id)) t.append(tileDoneChip());
     o.onTile?.(t, id, i);

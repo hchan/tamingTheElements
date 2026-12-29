@@ -1,4 +1,4 @@
-import { el } from '@ui/dom';
+import { el, asWritten, writeWords } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
 import { onlineBackdrop } from '@ui/screens/online-backdrop';
@@ -73,7 +73,7 @@ function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | 
   const who = maskRude(nameText(r.name));
   const ping = pingWord(r.pingHint);
   li.append(
-    el('span', 'onlineLobbyName', who),
+    asWritten(el('span', 'onlineLobbyName', who)),
     el('span', 'onlineLobbyMeta', [lobbyElementName(r.element), ping].filter((x) => x !== '').join(' · ')),
   );
   if (old) li.append(el('span', 'onlineLobbyAge', 'Old'));
@@ -87,13 +87,21 @@ function lobbyRow(s: LobbyState, r: LobbyState['rows'][number], nowMs: number | 
   return li;
 }
 
+const asBuilt = new WeakMap<Node, Node>();
+
+function remember(n: HTMLElement): HTMLElement {
+  asBuilt.set(n, n.cloneNode(true));
+  return n;
+}
+
 /**
  * Makes `list` hold `next`, keeping every child that already reads the same. The list is painted once a second: a button that
  * is rebuilt or moved between press and release loses the click, and drops keyboard focus.
  */
 function patchList(list: HTMLElement, next: readonly HTMLElement[]): void {
   const old = [...list.children] as HTMLElement[];
-  const want = next.map((n) => old.find((o) => o.isEqualNode(n)) ?? n);
+  // Compared as built, not as on screen: the browser's page translator changes the words in place.
+  const want = next.map((n) => old.find((o) => asBuilt.get(o)?.isEqualNode(n) === true) ?? remember(n));
   for (const o of old) if (!want.includes(o)) o.remove();
   want.forEach((n, i) => { if (list.children[i] !== n) list.insertBefore(n, list.children[i] ?? null); });
 }
@@ -146,12 +154,14 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   wrapTabInside(root);
   onlineBackdrop(root);
 
+  let paintedCode = '';
+
   return {
     root,
     render(s, nowMs) {
       const usable = s.connected && s.supported && !s.mismatch;
       const text = noteFor(s);
-      if (note.textContent !== text) note.textContent = text; // a status line written again is read out again
+      writeWords(note, text); // a status line written again is read out again
       note.hidden = text === '';
       const rows = usable ? openGames(s) : [];
       // A row that changed or went takes its focused Join button with it; remember its code and hand focus on.
@@ -164,11 +174,15 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       if (usable && rows.length === 0) items.push(el('li', 'onlineLobbyEmpty', hosting ? 'No other open games yet.' : 'No open games yet. Host one and wait here.'));
       patchList(list, items);
       mine.hidden = !hosting;
-      mine.textContent = s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...';
+      writeWords(mine, s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...');
       // Only my own private game shows its code (to hand to a friend); a public game is found in the list, no code.
       const shareCode = s.hosted?.private === true ? s.hosted.code : undefined;
       code.hidden = shareCode === undefined;
-      code.textContent = shareCode === undefined ? '' : `Game code: ${formatRoomCode(shareCode)}`;
+      const shown = shareCode === undefined ? '' : formatRoomCode(shareCode);
+      if (shown !== paintedCode) {
+        paintedCode = shown;
+        code.replaceChildren(...(shown === '' ? [] : ['Game code: ', asWritten(el('span', undefined, shown))]));
+      }
       // Host and Cancel swap places: a focused button that gets hidden would drop focus to the page, so hand it to its partner.
       const hadHost = root.contains(document.activeElement) && document.activeElement === hostBtn;
       const hadCancel = root.contains(document.activeElement) && document.activeElement === cancelBtn;

@@ -1,5 +1,5 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_NAME } from '@core/menu-index';
-import { el } from '../dom';
+import { asWritten, el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { SNAG_WORDS } from '../../game/platform/cleanse-info';
 import { getPrefs } from '../../game/platform/a11y/prefs';
@@ -174,7 +174,7 @@ function collapsible(cls: string, id: string, title: string, open: boolean, body
 
 /** A key as a chip; a symbol key also carries its word as a tooltip. */
 function keyChip(k: string): HTMLElement {
-  const kbd = el('kbd', undefined, k);
+  const kbd = asWritten(el('kbd', undefined, k));
   const w = KEY_WORDS[k];
   if (w) kbd.title = w;
   return kbd;
