@@ -1,3 +1,5 @@
+import { orPageStorage } from './storage/local-save-store';
+
 /**
  * Game speed the player chose in Settings (Normal, Fast, Turbo). Device-local like the volumes: kept in localStorage, read when a
  * battle starts. It only scales how much real time the fixed-step driver hands to the 50 Hz sim per frame; the sim itself and its
@@ -19,7 +21,7 @@ const isId = (v: unknown): v is GameSpeedId => GAME_SPEEDS.some((s) => s.id === 
 
 export function readGameSpeed(store: Pick<Store, 'getItem'> | undefined): GameSpeedId {
   try {
-    const raw = store?.getItem(GAME_SPEED_KEY);
+    const raw = orPageStorage(store).getItem(GAME_SPEED_KEY);
     return isId(raw) ? raw : DEFAULT_GAME_SPEED;
   } catch {
     return DEFAULT_GAME_SPEED;
@@ -28,7 +30,7 @@ export function readGameSpeed(store: Pick<Store, 'getItem'> | undefined): GameSp
 
 export function writeGameSpeed(id: GameSpeedId, store: Store | undefined): void {
   try {
-    store?.setItem(GAME_SPEED_KEY, id);
+    orPageStorage(store).setItem(GAME_SPEED_KEY, id);
   } catch {
     // not persisted; nothing else to do
   }

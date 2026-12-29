@@ -10,6 +10,9 @@
       addEventListener('error', function (e) {
         var box = document.getElementById('loadingMessage');
         if (!box || box.firstElementChild || (e.target !== window && e.target.tagName !== 'SCRIPT')) return;
+        // A browser extension's own error is not the game failing ("Script error." is one with its address hidden).
+        var from = (e.target === window ? e.filename : e.target.src) || '';
+        if (/^[a-z-]*extension:|^webkit-masked-url:/.test(from) || e.message === 'Script error.') return;
         var text = document.createElement('p');
         text.textContent = navigator.onLine === false
           ? 'The game did not load. Your connection is down. Reload the page when it is back.'

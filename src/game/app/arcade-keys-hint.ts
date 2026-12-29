@@ -47,6 +47,8 @@ export function keysHint(fadeMs = KEYS_HINT_MS, team = 3): HTMLElement {
   p.id = ARCADE_KEYS_HINT_ID;
   p.style.cssText =
     'position:absolute;left:4px;top:calc((100cqh - min(100cqh,56.25cqw)) / 2 + min(100cqh,56.25cqw) * 0.25);max-width:calc(100% - 8px);width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
+  // Safari before 16 (and Chrome before 105) has no container units and drops that `top`: a share of the arena instead.
+  if (typeof CSS !== 'undefined' && !CSS.supports('top', '1cqh')) p.style.top = '25%';
   // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
   // run out and fades `fadeMs` later. The event name comes from the platform leaf module, which keeps first-run-hint out of this chunk.
   p.style.visibility = 'hidden';

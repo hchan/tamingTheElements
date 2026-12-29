@@ -101,7 +101,7 @@ export function netStatusText(status: SessionStatus, reason: string | undefined)
 export function rejectText(reason: string | undefined): string {
   return reason === 'simVersion'
     ? 'Your opponent has a different version. Reload the page.'
-    : `The two games do not match (${reason ?? 'unknown'}).`;
+    : 'The two games do not match. Reload the page and try again.';
 }
 
 interface FailureView {

@@ -1,4 +1,4 @@
-import { el } from '@ui/dom';
+import { el, writeWords } from '@ui/dom';
 import {
   BONUS_TARGETS,
   BONUS_TICKS_PER_SECOND,
@@ -52,7 +52,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   /** A stage that opens out of focus gets no blur. Looked at on the first tick, when the card is on screen and can keep the focus. */
   let looked = false;
   const render = (): void => {
-    status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${pause.paused ? ', paused' : ''}`;
+    writeWords(status, `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}${pause.paused ? ', paused' : ''}`);
   };
   const pause = bonusStagePause(() => { render(); });
   const finish = (): void => {

@@ -109,7 +109,8 @@ test('Training Ghost row walks the saved replays once a replay is saved', async 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
-  const savedAt = [Date.UTC(2026, 10, 30), Date.UTC(2026, 11, 1)];
+  // Noon UTC: the label shows the local day, which is this one from UTC-11 to UTC+11.
+  const savedAt = [Date.UTC(2026, 10, 30, 12), Date.UTC(2026, 11, 1, 12)];
   await page.evaluate(`new Promise((resolve, reject) => {
     const open = indexedDB.open('tte-replays', 1);
     open.onupgradeneeded = () => { open.result.createObjectStore('replays', { autoIncrement: true }); };

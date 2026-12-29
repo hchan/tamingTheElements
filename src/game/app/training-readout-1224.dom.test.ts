@@ -79,7 +79,7 @@ describe('Training frame data: a weather', () => {
 
 describe('Training: the input history and Motion line while paused', () => {
   const counted = (page: HTMLElement): number =>
-    [...page.querySelectorAll('#inputList1 li')].reduce((n, li) => n + Number(/(\d+) ticks?$/.exec(li.getAttribute('aria-label') ?? '')?.[1] ?? 0), 0);
+    [...page.querySelectorAll('#inputList1 li')].reduce((n, li) => n + Number(/(\d+) frames?$/.exec(li.getAttribute('aria-label') ?? '')?.[1] ?? 0), 0);
 
   it('stand still while the pause dialog is open or the tab is hidden, and carry on after', async () => {
     const t = await openTraining();

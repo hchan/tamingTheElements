@@ -38,7 +38,7 @@ export interface RoundSink {
 
 const RESULT: Readonly<Record<string, string>> = { '0': 'YOU WIN', '1': 'YOU LOSE', '-1': 'DRAW' };
 const MATCH: Readonly<Record<string, string>> = { '0': 'VICTORY', '1': 'DEFEAT', '-1': 'DRAW' };
-/** Two players at one screen: "you" would be Player 1 only, so the winner is named. */
+/** Two players at one screen, or a watched replay: "you" would be Player 1 only, so the winner is named. */
 const TWO_RESULT: Readonly<Record<string, string>> = { '0': 'PLAYER 1 WINS', '1': 'PLAYER 2 WINS', '-1': 'DRAW' };
 
 export class RoundAnnouncer {
@@ -59,7 +59,7 @@ export class RoundAnnouncer {
     private readonly sudden: () => boolean = () => false,
     /** The round's summary (`round-result.ts`), spoken after the verdict and the score; '' says nothing more. */
     private readonly detail: (winner: number) => string = () => '',
-    /** Local two-player: banners and lines name the player, never "you". */
+    /** Local two-player or a replay: banners and lines name the player, never "you". */
     private readonly localTwo = false,
     /** Online: a shown `roundEnded` comes from predicted ticks, so its line waits for `sayRound` from the confirmed fight. */
     private readonly confirmedLater = false,

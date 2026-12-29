@@ -17,6 +17,15 @@ function isTypingTarget(t: EventTarget | null): boolean {
   return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || ce === '' || ce === 'true';
 }
 
+/** Safari before 16.4 has only the webkit names (Phaser enters fullscreen with them). */
+interface WebkitDocument { readonly webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
+
+function leaveFullscreen(page: Element): void {
+  if (document.fullscreenElement === page) void document.exitFullscreen().catch(() => undefined);
+  const old = document as Document & WebkitDocument;
+  if (old.webkitFullscreenElement === page && !document.fullscreenElement) old.webkitExitFullscreen?.();
+}
+
 /**
  * DOM chrome around the Phaser canvas: fullscreen toggle (button and F key, both user gestures) Everything is removed when the game is destroyed.
  */
@@ -31,7 +40,7 @@ export function installPresentation(game: Phaser.Game, host: HTMLElement): void 
     const page = document.documentElement;
     game.scale.fullscreenTarget = page;
     // Leaving the fight leaves fullscreen. Asked of the document: Phaser's ScaleManager is already destroyed here.
-    cleanups.push(() => { if (document.fullscreenElement === page) void document.exitFullscreen().catch(() => undefined); });
+    cleanups.push(() => { leaveFullscreen(page); });
     const fs = button('fullscreenToggle', 'Toggle fullscreen', '⛶');
     const toggle = (): void => {
       game.scale.toggleFullscreen();

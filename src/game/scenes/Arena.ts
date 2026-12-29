@@ -1,6 +1,6 @@
 import { loadArenaPan } from './arena-pan-load';
 import { GEMS_REGISTRY_KEY } from '../hud/gem-buff-chip';
-import { LOCAL_SIDE_KEY, LOCAL_TWO_KEY } from '../platform/local-side';
+import { LOCAL_SIDE_KEY, clearSeats, publishSeats } from '../platform/local-side';
 import { CONFIRMED_FIGHT_KEY, publishConfirmedFight } from '../hud/result-count';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
@@ -57,7 +57,7 @@ import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
 import { detectMatchEnd, scheduleMatchEnd } from './arena-match-end';
-import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg, syncSuperHold } from './arena-logic';
+import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, hasVoidFighter, syncArcadeBg, syncSuperHold } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
 import { guardFrameListeners, runCleanups } from './arena-faults';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
@@ -223,7 +223,7 @@ export class Arena extends Phaser.Scene {
     const hudData: HudData = { view: this.view, part: this.pipeline.faults.run, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), ...(this.benchFeed ? { benchSupport: this.benchFeed } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     if (hud) this.registry.set(GEMS_REGISTRY_KEY, () => this.world?.state.gems);
     this.registry.set(LOCAL_SIDE_KEY, this.localSide()); // HUD and fx modules word and tint from this side
-    this.registry.set(LOCAL_TWO_KEY, !!this.launch?.local2);
+    publishSeats(this.registry, this.launch);
     publishConfirmedFight(this.registry, setup, this.session, rollbackWindow);
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
@@ -436,14 +436,12 @@ export class Arena extends Phaser.Scene {
     part('the music', () => { this.music?.tick(); });
     part('the sound levels', () => { this.audio?.audio.updateDuck(); }); // a duck or a KO cut ends in real time, also while the game is paused
     part('the background', () => { this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion); });
-    part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures); });
+    part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, hasVoidFighter(view) ? 'void' : view.heroElement(), this.textures); });
     part('the replay controls', () => { this.playbackCtl?.report(); });
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
     if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick, this.game.loop.delta);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
-    let voidFight = false;
-    view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
-    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
+    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), hasVoidFighter(view)) : undefined);
     part('the move animation', () => { this.motion?.advance(view.tick); });
     pool.begin();
     (this.stageView ?? view).forEachCharacter(this.draw.drawCharacter);
@@ -483,7 +481,7 @@ export class Arena extends Phaser.Scene {
     this.gemFx = this.trapFx = undefined;
     this.registry.remove(GEMS_REGISTRY_KEY);
     this.registry.remove(LOCAL_SIDE_KEY);
-    this.registry.remove(LOCAL_TWO_KEY);
+    clearSeats(this.registry);
     this.registry.remove(CONFIRMED_FIGHT_KEY);
     this.ccDr = undefined;
     this.benchFeed = undefined;

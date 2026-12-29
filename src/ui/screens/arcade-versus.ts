@@ -377,9 +377,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     ...(o.assist ? { assist: o.assist } : {}),
     difficulty: (side) => (side === 0 && !sel(f, 'handicap').disabled ? (o.handicapDifficulty?.(sel(f, 'handicap').value) ?? 1) : 1),
     changed: () => form.dispatchEvent(new Event('change')),
-    fight: () => {
-      if (!start.disabled) form.requestSubmit();
-    },
+    // click(), not form.requestSubmit(): Safari before 16 has none. A disabled button ignores it.
+    fight: () => { start.click(); },
   });
   const { hints, stageHint, teamHint, padHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');

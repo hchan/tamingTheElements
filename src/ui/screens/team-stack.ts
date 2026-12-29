@@ -2,6 +2,7 @@ import '../styles/team-stack.css';
 import '../styles/team-reveal.css';
 import { getPrefs } from '../../game/platform/a11y/prefs';
 import { assistVariantText, stepAssistVariant } from './assist-label';
+import { asWritten } from '../dom';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
@@ -119,7 +120,7 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
     d.append(el('span', 'tsEmpty', 'Empty'));
     return;
   }
-  d.append(el('span', 'tsName', hero.name));
+  d.append(asWritten(el('span', 'tsName', hero.name)));
   if (row.state === 'suggested') d.append(el('span', 'tsTag', 'Suggested'));
   if (hero.stats) {
     const stats = el('span', 'tsStats', hero.stats);

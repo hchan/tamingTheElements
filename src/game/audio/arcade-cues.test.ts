@@ -101,6 +101,13 @@ describe('Assist call cue', () => {
   });
 });
 
+describe('Run cue', () => {
+  it('a run starting plays the dash whoosh, and its end stays silent', () => {
+    expect(cues(ev(SimEventKind.runStarted, { away: 0, until: 200 }))).toEqual([['dash', 1, 1]]);
+    expect(cues(ev(SimEventKind.runEnded))).toEqual([]);
+  });
+});
+
 describe('Arcade cue coverage', () => {
   it('gives every Arcade event kind a cue unless it is silent on purpose', () => {
     expect(arcadeKinds.length).toBeGreaterThan(15);
@@ -113,7 +120,7 @@ describe('Arcade cue coverage', () => {
   it('keys the fixed cues by real event kinds, as the names say', () => {
     const byName: Partial<Record<keyof typeof SimEventKind, CueName>> = {
       guarded: 'guard', parried: 'parry', guardBroken: 'crack', dashed: 'dash', perfectDodge: 'dodge', clash: 'clang',
-      superStarted: 'super', chargeStarted: 'dash', assistCalled: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
+      superStarted: 'super', chargeStarted: 'dash', assistCalled: 'dash', runStarted: 'dash', roundStarted: 'round', fight: 'fight', ko: 'ko', roundEnded: 'roundEnd',
       trapPlaced: 'trapSet', trapArmed: 'trapArm', trapTriggered: 'trapPop', elementalCast: 'elemental',
       hazardWarn: 'hazardWarn', hazardStrike: 'hazardStrike', ccStarted: 'ccDaze', ccResisted: 'ccResist', apocalypse: 'eclipse',
       luminancePhase: 'chimeRipple',
@@ -349,7 +356,7 @@ describe('Voices', () => {
   it('never lets ordinary cues take the pool past MAX_VOICES, and releases ended voices', () => {
     const v = new Voices();
     const kill = vi.fn();
-    const order: CueName[] = ['thump', 'guard', 'parry', 'crack', 'dash', 'dodge', 'clang', 'super', 'sand', 'gale', 'eclipse'];
+    const order: CueName[] = ['thump', 'guard', 'parry', 'crack', 'dash', 'dodge', 'clang', 'sand', 'gale', 'eclipse'];
     let held = 0;
     for (const name of order) {
       if (!v.admit(name, CUES[name].length, 0)) continue;
@@ -378,6 +385,13 @@ describe('Voices', () => {
     expect(v.admit('dash', 1, 0)).toBe(false);
     expect(v.admit('ko', 2, 0)).toBe(true);
     expect(v.admit('ko', 2, 1)).toBe(true);
+  });
+
+  it('never drops the Super cue, however full the pool is', () => {
+    const v = new Voices();
+    for (let i = 0; i < MAX_VOICES; i++) v.add(() => undefined, 1000);
+    expect(v.admit('super', CUES.super.length, 0)).toBe(true);
+    expect(v.admit('super', CUES.super.length, MIN_GAP_MS - 1)).toBe(false);
   });
 
   it('disconnects every held voice on clear', () => {

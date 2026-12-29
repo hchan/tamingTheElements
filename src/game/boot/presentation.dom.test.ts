@@ -82,6 +82,21 @@ describe('installPresentation', () => {
       Reflect.deleteProperty(document, 'fullscreenElement');
     }
   });
+  it('leaves fullscreen on Safari before 16.4, which only has the webkit names', () => {
+    const exit = vi.fn();
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => undefined });
+    Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: undefined });
+    Object.defineProperty(document, 'webkitFullscreenElement', { configurable: true, get: () => document.documentElement });
+    Object.defineProperty(document, 'webkitExitFullscreen', { configurable: true, value: exit });
+    try {
+      const full = fakeGame(true);
+      installPresentation(full.game, document.body);
+      full.destroy();
+      expect(exit).toHaveBeenCalledTimes(1);
+    } finally {
+      for (const name of ['fullscreenElement', 'exitFullscreen', 'webkitFullscreenElement', 'webkitExitFullscreen']) Reflect.deleteProperty(document, name);
+    }
+  });
   it('does not take the keyboard when clicked, so Space and Enter stay attacks', () => {
     installPresentation(fakeGame(true).game, document.body);
     const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });

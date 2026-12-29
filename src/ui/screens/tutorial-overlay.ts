@@ -1,4 +1,4 @@
-import { el } from '@ui/dom';
+import { el, writeWords } from '@ui/dom';
 
 /**
  * The how-to-play overlay: a prompt card, a highlight ring over one action-bar slot and a Skip button, laid over the battle
@@ -102,12 +102,12 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
     setLesson(lesson, index, total) {
       card.hidden = lesson === null;
       if (!lesson) return;
-      step.textContent = `${String(index + 1)} of ${String(total)}`;
-      title.textContent = lesson.title;
-      prompt.textContent = lesson.prompt;
+      writeWords(step, `${String(index + 1)} of ${String(total)}`);
+      writeWords(title, lesson.title);
+      writeWords(prompt, lesson.prompt);
     },
     setPadHint(text) {
-      if (pad.textContent !== text) pad.textContent = text;
+      writeWords(pad, text);
       pad.hidden = text === '';
     },
     setRing(box) {
@@ -123,9 +123,9 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
     },
     showDone(message, backLabel = 'Back to Help') {
       card.hidden = false;
-      step.textContent = 'Done';
-      title.textContent = 'Practice complete';
-      prompt.textContent = message;
+      writeWords(step, 'Done');
+      writeWords(title, 'Practice complete');
+      writeWords(prompt, message);
       skip.textContent = backLabel;
       ring.style.display = 'none';
       // A keyboard player gets an obvious next key (Enter leaves; Escape still works).

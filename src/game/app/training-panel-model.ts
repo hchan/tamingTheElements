@@ -42,13 +42,18 @@ export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   ghostReplayId: undefined,
 };
 
-/** Label of the picked replay: its place in the newest-first list and its save date (UTC); empty when none is listed. */
+/** The player's own calendar day of an instant (`YYYY-MM-DD`, always Gregorian). U+2011 non-breaking hyphens keep the date whole when the panel button wraps. */
+function localDay(ms: number): string {
+  const d = new Date(ms);
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('\u2011');
+}
+
+/** Label of the picked replay: its place in the newest-first list and the local date it was saved on; empty when none is listed. */
 export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | undefined): string {
   const i = id === undefined ? 0 : replays.findIndex((r) => r.id === id);
   const hit = replays[i < 0 ? 0 : i];
   if (!hit) return '';
-  // U+2011 non-breaking hyphens keep the date whole when the panel button wraps.
-  const date = new Date(hit.savedAt).toISOString().slice(0, 10).replace(/-/g, '‑');
+  const date = localDay(hit.savedAt);
   return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${date}${hit.mark ? `, ${hit.mark}` : ''})`;
 }
 

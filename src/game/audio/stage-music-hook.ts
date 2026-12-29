@@ -22,31 +22,36 @@ export function musicElementOf(stage: string | undefined): MusicElement | undefi
   return MUSIC_ELEMENTS.find((e) => e === stage);
 }
 
-/** Lifecycle for one battle's stage music; undefined when there is no audio or no scored stage. */
+/**
+ * Lifecycle for one battle's stage music; undefined when there is no audio or no scored stage. `stage` may be a getter: the
+ * score changes with the stage it names (and none starts while it names none).
+ */
 export function createStageMusic(
   host: MusicHost | undefined,
-  stage: string | undefined,
+  stage: string | undefined | (() => string | undefined),
   make: MusicPlayerFactory = (h, e) => new StageMusicPlayer(h, e),
 ): StageMusic | undefined {
-  const element = musicElementOf(stage);
-  if (!host || !element) return undefined;
-  const player = make(host, element);
-  let started = false;
+  const wanted = typeof stage === 'function' ? stage : (): string | undefined => stage;
+  if (!host || (typeof stage !== 'function' && !musicElementOf(stage))) return undefined;
+  let player: MusicPlayerLike | undefined;
+  let playing: MusicElement | undefined;
   let disposed = false;
   return {
     tick(): void {
       if (disposed) return;
-      if (!started) {
-        if (!host.isUnlocked) return;
-        started = true;
+      const element = musicElementOf(wanted());
+      if (element && element !== playing && host.isUnlocked) {
+        player?.dispose();
+        player = make(host, element);
+        playing = element;
         player.start();
       }
-      player.tick();
+      player?.tick();
     },
     dispose(): void {
       if (disposed) return;
       disposed = true;
-      player.dispose();
+      player?.dispose();
     },
   };
 }
