@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import page from '../../../index.html?raw';
 import { OFFLINE_ADVICE } from '../platform/reload-advice';
 
-type OnError = (e: { target: unknown }) => void;
+type OnError = (e: { target: unknown; filename?: string; message?: string }) => void;
 const win = {};
 const reload = vi.fn();
 let onLine = true;
@@ -47,6 +47,21 @@ describe('the entry file that does not start', () => {
     onLine = false;
     fail({ target: script() });
     expect(box().querySelector('p')?.textContent).toBe(`The game did not load. ${OFFLINE_ADVICE}`);
+  });
+
+  it.each([
+    ['threw', () => ({ target: win, filename: 'chrome-extension://abc/content.js', message: 'Uncaught TypeError' })],
+    ['threw in Firefox', () => ({ target: win, filename: 'moz-extension://abc/content.js' })],
+    ['threw with its address hidden', () => ({ target: win, filename: '', message: 'Script error.' })],
+    ['did not load', () => ({ target: Object.assign(script(), { src: 'safari-web-extension://abc/x.js' }) })],
+  ])("keeps Loading for a browser extension's script that %s", (_why, event) => {
+    fail(event());
+    expect(box().textContent).toBe('Loading...');
+  });
+
+  it("still answers the game's own file by its address", () => {
+    fail({ target: win, filename: 'https://example.test/assets/main-abcdefgh.js', message: 'Uncaught TypeError' });
+    expect(box().getAttribute('role')).toBe('alert');
   });
 
   it('ignores a picture that fails, and does nothing once the game has taken the page over', () => {
