@@ -106,4 +106,16 @@ describe('replay viewer: the control bar hides no part of the fight', () => {
     expect(rule(css, '#replayViewer .replayShare')).toContain('display: flex;');
     expect(rule(css, '#replayViewer .replayShare')).toContain('gap: 8px;');
   });
+
+  it('shares a window over 500px high between the arena, the copy and paste row and the bar, so nothing scrolls', async () => {
+    const css = await read('src/ui/styles/replay-share.css');
+    const tall = css.slice(css.indexOf('@media not all and (max-height: 500px)'));
+    expect(tall).toMatch(/^@media/);
+    expect(tall).toMatch(/#replayViewer \{[^}]*display: flex;[^}]*flex-direction: column;[^}]*height: calc\(100dvh - var\(--notice-h, 0px\)\);/);
+    expect(tall).toMatch(/#replayViewer #game \{[^}]*flex: var\(--canvas-fraction, 1\) 1 0;[^}]*min-height: 0;/);
+    // The room kept below the row for a bar floating over it would be scrolled to again.
+    expect(tall).toMatch(/\.replayShare \{[^}]*margin-top: 0;[^}]*padding-block: 4px;/);
+    // In the page, not floating over its foot, and at the foot also with no replay open.
+    expect(tall).toMatch(/#replayViewer \.replayBar \{[^}]*position: relative;[^}]*margin-top: auto;/);
+  });
 });
