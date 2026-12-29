@@ -1,9 +1,10 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReplayFile } from '@core/index';
 import { getRecordSetting, setRecordSetting } from '../record-setting';
+import { OPEN_WAIT_MS } from './idb-save-store';
 import { onNotice, resetNotices } from './notices';
 import { createReplayStore, MAX_REPLAYS, REPLAY_NOT_SAVED } from './replay-store';
 
@@ -105,5 +106,38 @@ describe('record setting', () => {
     expect(getRecordSetting(s)).toBe(false);
     setRecordSetting(true, s);
     expect(getRecordSetting(s)).toBe(true);
+  });
+});
+
+describe('an indexedDB.open that never answers', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('is given up on, a late connection is closed, and the next use opens again', async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    let request: IDBOpenDBRequest | undefined;
+    const real = indexedDB.open.bind(indexedDB);
+    vi.spyOn(indexedDB, 'open').mockImplementationOnce((name, version) => {
+      const req = real(name, version);
+      const add = req.addEventListener.bind(req);
+      req.addEventListener = ((type: string, listener: (e: Event) => void) => {
+        add(type, type === 'success' ? (e: Event) => { void held.then(() => { listener(e); }); } : listener);
+      }) as typeof req.addEventListener;
+      request = req;
+      return req;
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const store = createReplayStore(() => 1);
+    let failed: unknown;
+    void store.add(fake(1)).catch((e: unknown) => { failed = e; });
+    await vi.advanceTimersByTimeAsync(OPEN_WAIT_MS);
+    await vi.waitFor(() => { expect(failed).toMatchObject({ name: 'TimeoutError' }); });
+    if (!request) throw new Error('never opened');
+    const close = vi.spyOn(request.result, 'close');
+    answer();
+    await vi.waitFor(() => { expect(close).toHaveBeenCalled(); });
+    vi.useRealTimers();
+    await store.add(fake(2));
+    expect((await store.list()).map((e) => e.replay.finalHash)).toEqual([2]);
   });
 });

@@ -7,9 +7,9 @@ import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
-import { createSaveStore } from './create-save-store';
+import { SAVE_NOT_ANSWERING, createSaveStore } from './create-save-store';
 import { OPEN_WAIT_MS } from './idb-save-store';
-import { resetNotices } from './notices';
+import { onNotice, resetNotices } from './notices';
 import { SAVE_KEY, type SaveStore } from './save-store';
 
 /** The database on disk, kept from visit to visit. */
@@ -184,5 +184,62 @@ describe('an indexedDB.open that never answers', () => {
     vi.useRealTimers();
     expect(await chapterOf(visit())).toBe(4);
     expect(await backupChapters()).toEqual([1, 4]);
+  });
+});
+
+describe('an indexedDB.open that never answers, with no localStorage copy', () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** A silent page: `run` is started, the page gives up on the database, and `run` finishes on localStorage. */
+  async function gaveUp(run: (s: SaveStore) => Promise<{ ok: boolean }>): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = run(silentVisit().store);
+    await vi.advanceTimersByTimeAsync(OPEN_WAIT_MS);
+    expect((await done).ok).toBe(true);
+    vi.useRealTimers();
+  }
+
+  it('does not write the empty game it showed over the real record', async () => {
+    await gaveUp((s) => s.save(at(0)));
+    expect(await chapterOf(visit())).toBe(1);
+    expect(await backupChapters()).toEqual([1]);
+  });
+
+  it('nor after a second such visit, silent or refused', async () => {
+    await gaveUp((s) => s.save(at(0)));
+    await gaveUp((s) => s.save(at(2)));
+    await visit('SecurityError').save(at(3));
+    expect(await chapterOf(visit())).toBe(1);
+  });
+
+  it('prefers a backup to that copy when the record is damaged', async () => {
+    clock = 2000;
+    await gaveUp((s) => s.save(at(0)));
+    await onDisk((d) => d.put('saves', 'junk', 'main'));
+    expect(await chapterOf(visit())).toBe(1);
+  });
+
+  it('still gives an empty database the save made during it', async () => {
+    disk = new IDBFactory();
+    await gaveUp((s) => s.save(at(4)));
+    expect(await chapterOf(visit())).toBe(4);
+    localStorage.clear();
+    expect(await chapterOf(visit())).toBe(4);
+  });
+
+  it('still keeps a save imported during it', async () => {
+    await gaveUp((s) => s.importJson(JSON.stringify(at(5))));
+    expect(await chapterOf(visit())).toBe(5);
+  });
+
+  it('tells the player, once', async () => {
+    const said: string[] = [];
+    onNotice((m) => said.push(m));
+    await gaveUp(async (s) => {
+      await s.load();
+      return s.load();
+    });
+    expect(said).toEqual([SAVE_NOT_ANSWERING]);
   });
 });

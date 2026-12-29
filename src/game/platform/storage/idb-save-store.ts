@@ -7,6 +7,7 @@ import {
   AHEAD_KEY,
   DAMAGED_KEY,
   SAVE_KEY,
+  UNTIED_KEY,
   errorMessage,
   isRecord,
   markAhead,
@@ -82,7 +83,7 @@ export function idbAvailable(): boolean {
 export const OPEN_WAIT_MS = 10_000;
 
 /** `opening`, or a `TimeoutError` after OPEN_WAIT_MS. A connection that arrives later is closed and never used. */
-function answered(opening: Promise<Db>): Promise<Db> {
+export function answered<T extends { close(): void }>(opening: Promise<T>): Promise<T> {
   let late = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const silent = new Promise<never>((_, reject) => {
@@ -115,6 +116,7 @@ function mirrorSave(mirror: StorageAdapter | undefined, state: SaveV2): void {
     const old = mirror?.getItem(SAVE_KEY);
     if (old != null && !readMirror(mirror)) mirror?.setItem(DAMAGED_KEY, old);
     mirror?.setItem(SAVE_KEY, JSON.stringify(state));
+    mirror?.removeItem(UNTIED_KEY);
   } catch {
     // quota or privacy mode: ignore
   }
@@ -210,7 +212,7 @@ async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, sin
   const backup = await findNewestGoodBackup(d);
   const copy = readMirror(mirror);
   if (!copy) return backup;
-  if (backup) return copy.savedAt > backup.savedAt ? copy : backup;
+  if (backup) return copy.savedAt > backup.savedAt && mirror?.getItem(UNTIED_KEY) == null ? copy : backup;
   return copy.savedAt >= since ? copy : undefined;
 }
 
@@ -220,6 +222,7 @@ function forgetMirror(mirror: StorageAdapter | undefined, owed: boolean): void {
     mirror?.removeItem(SAVE_KEY);
     mirror?.removeItem(DAMAGED_KEY);
     mirror?.removeItem(AHEAD_KEY);
+    mirror?.removeItem(UNTIED_KEY);
     if (owed && mirror) markAhead(mirror, 'cleared');
   } catch {
     // mirror unavailable: nothing to clear

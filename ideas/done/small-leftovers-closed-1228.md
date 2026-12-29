@@ -19,7 +19,10 @@ Earlier hunts wrote these down and moved on. All six turned out to be real.
   `src/game/scenes/replay-music-1228.dom.test.ts`, `src/game/scenes/arena-playback.test.ts`.
 - A save database whose `open` never answers is given up on after 10 seconds: the page goes on with the localStorage copy, a
   late connection is closed unused, and the database takes the changes on a later visit.
-  `src/game/platform/storage/refused-then-opened.dom.test.ts`.
+  The player is told to reload, and the replay database has the same time limit.
+  With no localStorage copy to build on, the page shows an empty game and what is saved there does not replace the real
+  record later (an import or a clear still does).
+  `src/game/platform/storage/refused-then-opened.dom.test.ts`, `src/game/platform/storage/replay-store.test.ts`.
 - A replay file over 32 MB, or pasted text or a link over the same size, is refused with a sentence before it is read.
   Measured: a 10 minute 3v3 between random bots is 36 KB; the longest the format allows is about 7 MB.
   `src/game/app/replay-too-big-1228.dom.test.ts`.
@@ -30,8 +33,9 @@ Earlier hunts wrote these down and moved on. All six turned out to be real.
   `src/ui/screens/results.ts` stays on the `#defeat` page, which the game itself never opens.
 
 None of the six was left alone. Not seen in a real browser: the music stopping, the 10 second fallback and the new defeat line.
-If the localStorage copy is missing while the database holds a save and `open` never answers, the page starts empty, as it
-already does for a refused database; the old record stays in the backups.
+Progress made on such an empty page is dropped once the database answers again. A database that refuses outright (not one
+that stays silent) with no localStorage copy behaves as before: a save made then replaces the record, which is left only in
+the backups.
 
 ## Files
 
@@ -47,6 +51,9 @@ already does for a refused database; the old record stays in the backups.
 - `src/game/platform/storage/idb-save-store.ts`
 - `src/game/platform/storage/create-save-store.ts`
 - `src/game/platform/storage/refused-then-opened.dom.test.ts`
+- `src/game/platform/storage/save-store.ts`
+- `src/game/platform/storage/replay-store.ts`
+- `src/game/platform/storage/replay-store.test.ts`
 - `src/game/app/replay-share.ts`
 - `src/game/app/replay-viewer.ts`
 - `src/game/app/replay-too-big-1228.dom.test.ts`

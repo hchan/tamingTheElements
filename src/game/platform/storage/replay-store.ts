@@ -1,5 +1,6 @@
 import { openDB, type DBSchema } from 'idb';
 import type { ReplayFile } from '@core/menu-index';
+import { answered } from './idb-save-store';
 import { notify } from './notices';
 
 const REPLAY_DB = 'tte-replays';
@@ -49,7 +50,7 @@ function connect(name: string): Db {
   const forget = (): void => {
     if (open.get(name) === p) open.delete(name);
   };
-  const p: Db = openDB<ReplayDb>(name, 1, {
+  const p: Db = answered(openDB<ReplayDb>(name, 1, {
     upgrade: (d) => {
       d.createObjectStore('replays', { autoIncrement: true });
     },
@@ -59,7 +60,7 @@ function connect(name: string): Db {
       void p.then((d) => { d.close(); }, () => undefined);
     },
     terminated: () => { forget(); },
-  });
+  }));
   open.set(name, p);
   // A failed open must not poison the store for the session: the next call retries.
   p.catch(forget);
