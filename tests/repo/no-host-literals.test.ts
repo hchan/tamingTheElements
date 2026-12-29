@@ -26,6 +26,10 @@ function hits(re: RegExp, keep: (m: string) => boolean = () => true): string[] {
 }
 
 describe('no host literals in public tooling', () => {
+  it('every scanned place still holds files, so a renamed one is not skipped silently', () => {
+    expect(ROOTS.filter((p) => repoFiles(repoRoot, p).length === 0)).toEqual([]);
+  });
+
   it('scans a non-trivial file set', () => {
     expect(all).toContain('tools/dev/remote-run.sh');
     expect(all).toContain('tools/ci/browser-slot.ts');
