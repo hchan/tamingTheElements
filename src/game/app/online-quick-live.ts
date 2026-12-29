@@ -63,7 +63,7 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
     inner.holder.tabIndex = -1;
     inner.holder.setAttribute('role', 'group');
     inner.holder.setAttribute('aria-label', 'Open games');
-    live = { holder: inner.holder, stop: () => { inner.stop(); note?.remove(); note = undefined; } };
+    live = { holder: inner.holder, hosting: inner.hosting, stop: () => { inner.stop(); note?.remove(); note = undefined; } };
   }
   view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(live.holder);
   return live;
