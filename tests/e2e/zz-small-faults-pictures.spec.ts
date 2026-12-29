@@ -86,9 +86,11 @@ test('career defeat result page, reached by the #newGame address', async ({ page
   const [me] = await characters(page, 0);
   expect(me).toBeDefined();
   await page.evaluate(`window.__TTE__.arena.setHp(${String(me?.id)}, 0); window.__TTE__.arena.step(1)`);
-  await waitForRoute(page, '#defeat');
+  // A lost career fight lands on the same address as a won one; the heading says which it was.
+  await waitForRoute(page, '#victory');
   await expect(page.locator('#menu h1.heading')).toHaveText('Defeat');
   await page.evaluate(`window.__TTE__.settled()`);
   await shot(page, 'career-defeat');
+  console.log(`career defeat: title=${JSON.stringify(await page.title())} hash=${await page.evaluate<string>('window.location.hash')}`);
   expect(errors).toEqual([]);
 });
