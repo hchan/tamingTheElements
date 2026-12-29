@@ -12,7 +12,7 @@ import {
   PARRY_TICKS,
   SNAG_ROOT_TICKS,
 } from '@core/lazy-index';
-import { CLEANSE_COOLDOWN, FREEZE_TEXT, SNAG_ENDS, elementalShown } from './cleanse-info';
+import { CLEANSE_COOLDOWN, FREEZE_TEXT, ROOT_BLOCKS, SNAG_ENDS, elementalShown } from './cleanse-info';
 
 /**
  * One-line effect text for every action-bar ability, the single source for the Guide cards and the in-fight tooltips
@@ -37,7 +37,7 @@ export const COMMON_EFFECT = {
   cleanse: `Ends your own roots, slows, burn, venom, bleed and shock. With a partner, hold Down to cleanse them instead; Cleanse then waits ${secs(CLEANSE_COOLDOWN)}.`,
   weather: 'Needs a full weather charge. Calls the weather of your element for the whole stage. See the weather cards below.',
   tag: 'Swap in a team-mate, who strikes on entry. Benched heroes slowly heal.',
-  snag: `Some heroes throw a rope that roots a foe for about ${secs(SNAG_ROOT_TICKS)} (less on big heroes, more on small ones). A guarding foe wastes it. ${SNAG_ENDS} ends it early.`,
+  snag: `Some heroes throw a rope that roots a foe for about ${secs(SNAG_ROOT_TICKS)} (less on big heroes, more on small ones): ${ROOT_BLOCKS}. A guarding foe wastes it. ${SNAG_ENDS} ends it early.`,
 } as const;
 
 /** What the hero's own two attack boxes do (the exact moves differ per hero; the Guide lists them). */

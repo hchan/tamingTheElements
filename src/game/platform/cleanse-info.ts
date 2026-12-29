@@ -22,8 +22,11 @@ export const SUPPORT_HEAL_COOLDOWN = 400;
 /** How much more damage an assistant takes, in percent (core `ASSIST_DAMAGE_TAKEN_PM`; pinned by the same test). */
 export const ASSIST_EXTRA_DAMAGE_PCT = 50;
 
+/** The moves a root takes away, a Snag rope's or a Freeze's (core systems/movement.ts, arcade/dash.ts, charge.ts, run.ts). */
+export const ROOT_BLOCKS = 'no walking, Dash, Charge or Run';
+
 /** What a Freeze does (core systems/arcade/spell-freeze.ts): one wording for the tooltip, the Guide card and the Help row. */
-export const FREEZE_TEXT = `Roots a nearby foe for ${String(FREEZE_ROOT_TICKS / 50)} s, even through a guard: no walking, Dash, Charge or Run. Nothing is spent if it cannot land.`;
+export const FREEZE_TEXT = `Roots a nearby foe for ${String(FREEZE_ROOT_TICKS / 50)} s, even through a guard: ${ROOT_BLOCKS}. Nothing is spent if it cannot land.`;
 
 const SHOWN: ReadonlyMap<string, string> = new Map([['Cleanse', 'Tidecall']]);
 const SHOWN_MAGIC: ReadonlyMap<string, string> = new Map([['Cleanse', 'Freeze']]);
@@ -31,7 +34,7 @@ const SHOWN_MAGIC: ReadonlyMap<string, string> = new Map([['Cleanse', 'Freeze']]
 /** Everything that frees a Snag rope early (arcade/cleanse.ts, weather.ts, trap.ts and SNAG_FIRE_ABILITIES). */
 export const SNAG_ENDS = 'Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast';
 /** The Snag sentence of the menus (hero panel, World Tour rows, Help, lessons); no imports here, so the menu chunk stays sim-free. */
-export const SNAG_WORDS = `Throws a rope that roots the foe for a moment: no walking, Dash, Charge or Run. ${SNAG_ENDS} ends it early.`;
+export const SNAG_WORDS = `Throws a rope that roots the foe for a moment: ${ROOT_BLOCKS}. ${SNAG_ENDS} ends it early.`;
 
 /** `magic`: the match runs `withMagic`. */
 export function elementalShown(name: string, magic = false): string {
