@@ -7,7 +7,8 @@ import type { QuickDeps } from './online-quick-deps';
 import { memoryStorage } from './online-quick-kit';
 
 const noop = (): void => undefined;
-const h$ = vi.hoisted(() => ({ made: 0 }));
+const h$ = vi.hoisted(() => ({ made: 0, webgl: true }));
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => h$.webgl }));
 
 function fakeDeps(): QuickDeps {
   return {
@@ -33,7 +34,7 @@ vi.mock('./online-quick-deps', async (orig) => {
 
 import { GENERIC_TEXT, mountQuickMatch, quickMatchScreen, restingSec, unmountQuickMatch } from './online-quick';
 
-afterEach(() => { unmountQuickMatch(); document.body.replaceChildren(); h$.made = 0; });
+afterEach(() => { unmountQuickMatch(); document.body.replaceChildren(); h$.made = 0; h$.webgl = true; });
 
 describe('online-quick module', () => {
   it('re-exports the model text and the client restingSec', () => {
@@ -49,6 +50,16 @@ describe('online-quick module', () => {
     mountQuickMatch(host);
     expect(host.querySelectorAll('#quickFind')).toHaveLength(1);
     expect(h$.made).toBe(2);
+  });
+
+  it('without the graphics for a fight says so and finds no opponent to leave in the lurch', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    h$.webgl = false;
+    mountQuickMatch(host);
+    expect(host.querySelector('[role="alert"] h1')?.textContent).toBe('WebGL is required');
+    expect(host.querySelector('#quickFind')).toBeNull();
+    expect(h$.made).toBe(0);
   });
 
   it('unmountQuickMatch removes the screen and is safe to repeat', () => {

@@ -5,9 +5,9 @@ import { teardown } from '../platform/test-hook';
 import { flushMacrotask } from './flow-kit';
 import { createTrainingPage, type TrainingPage } from './training';
 
-const h = vi.hoisted(() => ({ refuse: false, started: 0 }));
+const h = vi.hoisted(() => ({ refuse: false, started: 0, webgl: true }));
 
-vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => true }));
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => h.webgl }));
 // Like Phaser, a game says `destroy` only once: destroying it again is never answered.
 vi.mock('../boot/phaser-config', () => ({
   createGame: () => {
@@ -47,6 +47,7 @@ describe('training page when the fight cannot start', () => {
   beforeEach(() => {
     h.refuse = false;
     h.started = 0;
+    h.webgl = true;
     rejections.length = 0;
     logged.mockClear();
     vi.spyOn(console, 'error').mockImplementation(logged);
@@ -68,6 +69,14 @@ describe('training page when the fight cannot start', () => {
     expect(alert()?.querySelector('a')?.getAttribute('href')).toBe('#main');
     expect(logged).toHaveBeenCalledTimes(1);
     expect(rejections).toEqual([]);
+  });
+
+  it('says where the fight would be that this browser cannot draw one', async () => {
+    h.webgl = false;
+    open();
+    await flushMacrotask();
+    expect(alert()?.querySelector('h1')?.textContent).toBe('WebGL is required');
+    expect(h.started).toBe(0);
   });
 
   it('takes the message away once Reset position starts a fight', async () => {

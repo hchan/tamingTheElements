@@ -7,6 +7,9 @@ import { type MatchEndRecord } from '../net/match-end';
 import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { createLadderRecorder, showRankRow } from './online-ladder';
+import { showWebglError } from '../boot/error-screen';
+import { detectWebgl } from '../boot/webgl-check';
+import { getUiFlags } from '../platform/flags';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import { destroyGame } from './game-handle';
@@ -443,7 +446,12 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
 
 let active: Screen | undefined;
 export function mountQuickMatch(container: HTMLElement): void {
-  active?.unmount();
+  unmountQuickMatch();
+  // A match needs the renderer: say so before an opponent is found for this player and then left waiting.
+  if (!detectWebgl(getUiFlags(window.location.search).forceNoWebgl)) {
+    showWebglError(container);
+    return;
+  }
   active = quickMatchScreen();
   active.mount(container);
 }
