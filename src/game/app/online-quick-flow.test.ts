@@ -118,7 +118,7 @@ describe('startQuickArena', () => {
     const fail = vi.fn();
     const h = k.h as unknown as Record<string, unknown>;
     h.current = { matchId: 7, simVersion: 1, slot: 0, inputDelay: 2, batchEvery: 1, seed: 1 };
-    h.client = { transport: { send: vi.fn() } };
+    h.client = { transport: { send: vi.fn(), sendPause: vi.fn() } };
     h.closeClient = vi.fn();
     h.session = undefined; // no arena yet, so no session
     h.deps = { simVersion: 1, now: () => 0, wallNow: () => 0 };
