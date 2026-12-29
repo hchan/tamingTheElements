@@ -120,6 +120,10 @@ async function winTour(lead: CharacterId, seed: number): Promise<void> {
     expect(loadRun(storage)?.stage).toBe(boss ? i : i + 1);
     if ((i + 1) % 3 === 0) {
       expect(document.querySelector('#bonusStage')).not.toBeNull();
+      // As on the stage card: the focus is on the action, so Enter smashes at once, with the instructions read along.
+      const first = $('#bonusStage .bonusTarget');
+      expect(document.activeElement).toBe(first);
+      expect(text(`#${String(first.getAttribute('aria-describedby'))}`)).toBe('Smash every barrel and crystal before time runs out.');
       smashBonus();
       expect(text('#bonusResult h1')).toBe('Bonus Stage: Gold');
       expect(text('#bonusResult .bonusMedals')).toBe(`Gold medal earned. Medals so far: ${String(golds + (i + 1) / 3)} gold, 0 silver, 0 bronze.`);

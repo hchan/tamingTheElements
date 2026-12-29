@@ -17,7 +17,7 @@ import { launchArena } from './tour-arena';
 import { SPLASH_MS, listenEscape } from './tour-keys';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, bonusPlayed, gameOver, startRun, useContinue, winFight, type TourRun, type TourStage } from './tour-model';
 import { bonusStageDue } from './bonus-stage-model';
-import { tourBonus } from './tour-bonus';
+import { focusCardAction, tourBonus } from './tour-bonus';
 import { appendEarnedTitle } from './tour-summary';
 import { lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { appendTourClearTitle, finishPendingTourClear, recordTourClear } from './tour-clears';
@@ -82,6 +82,7 @@ class TourController {
     this.saves.mark(next);
     this.container?.append(next);
     focusHeading(next);
+    focusCardAction(next);
   };
 
   private readonly again = (): void => {
@@ -123,6 +124,8 @@ class TourController {
       next: () => { this.showRun(); },
     }, this.run?.seed);
     this.show(stage.view);
+    // Focus starts on a target, as on the stage card's Fight: Enter smashes at once.
+    stage.view.querySelector<HTMLElement>('.bonusTarget')?.focus();
     this.offSplash = stage.stop;
   }
 
