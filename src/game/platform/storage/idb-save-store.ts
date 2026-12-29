@@ -204,6 +204,16 @@ async function findNewestGoodBackup(d: Db): Promise<SaveV2 | undefined> {
   return undefined;
 }
 
+/** A copy begun from nothing (`UNTIED_KEY`) is not the player's game, however new it is. */
+const tied = (mirror: StorageAdapter | undefined): boolean => mirror?.getItem(UNTIED_KEY) == null;
+
+/** A newer version of the game wrote the localStorage copy: not this page's to replace. */
+function fromNewerVersion(mirror: StorageAdapter | undefined): boolean {
+  const raw = readStoredJson(mirror, SAVE_KEY);
+  const m = isRecord(raw) ? migrate(raw) : undefined;
+  return m?.ok === false && m.error.kind === 'future-version';
+}
+
 /**
  * What stands in for a record that cannot be read: the newest good backup, or the localStorage copy when that is strictly
  * newer (the start-up's rule for a copy behind the store). With no backup, a copy saved before `since` does not count.
@@ -212,7 +222,7 @@ async function findNewestGoodCopy(d: Db, mirror: StorageAdapter | undefined, sin
   const backup = await findNewestGoodBackup(d);
   const copy = readMirror(mirror);
   if (!copy) return backup;
-  if (backup) return copy.savedAt > backup.savedAt && mirror?.getItem(UNTIED_KEY) == null ? copy : backup;
+  if (backup) return copy.savedAt > backup.savedAt && tied(mirror) ? copy : backup;
   return copy.savedAt >= since ? copy : undefined;
 }
 
@@ -267,10 +277,11 @@ async function readStored(
 ): Promise<Result<SaveV2> | undefined> {
   const raw = await d.get('saves', SLOT);
   if (raw === undefined) {
-    // No live record. When the mirror has no save either, the backups are the only copy left.
-    if (mirror && mirror.getItem(SAVE_KEY) != null) return undefined;
+    // No live record: the start-up takes the localStorage copy, unless a backup holds more of the player's game.
     const lost = await findNewestGoodBackup(d);
-    if (!lost) return undefined;
+    const copy = readMirror(mirror);
+    // A copy as new as the backup is the same save: taking it says nothing about a restore.
+    if (!lost || (copy && copy.savedAt >= lost.savedAt && tied(mirror)) || fromNewerVersion(mirror)) return undefined;
     return restoreBackup(d, lost, mirror, say);
   }
   if (!isRecord(raw)) {
