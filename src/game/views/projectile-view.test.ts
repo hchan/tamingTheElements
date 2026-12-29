@@ -334,3 +334,23 @@ describe('ProjectileView upright art on a thin shot', () => {
     }
   });
 });
+
+describe('ProjectileView size of a turned shot', () => {
+  it('draws an upright or diagonal shot the same size as an eastward one, whose box lies along its flight', () => {
+    const sizes: number[][] = [];
+    const scene = fakeScene({
+      add: { image: () => { const i = fakeImage(); i.setDisplaySize = (w: number, h: number) => { sizes.push([w, h]); return i; }; return i; } },
+      textures: { get: () => ({ has: () => true, add: () => undefined }), exists: () => false },
+      time: { now: 0 },
+    });
+    const view = new ProjectileView(scene);
+    const drawn = (dir: number, w: number, h: number): number[] => {
+      view.apply({ id: 1, team: 0, sprite: 'stingingFilament', dir, x: 0, y: 0, px: 0, py: 0, w, h, drawW: 110, drawH: 10 }, 1);
+      return sizes[sizes.length - 2] ?? [];
+    };
+    const east = drawn(0, 110, 10);
+    expect(east).toEqual([44, 110]);
+    for (const dir of [2, 6]) expect(drawn(dir, 10, 110)).toEqual(east);
+    for (const dir of [1, 3, 5, 7]) expect(drawn(dir, 85, 85)).toEqual(east);
+  });
+});
