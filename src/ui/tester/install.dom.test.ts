@@ -170,6 +170,22 @@ describe('installTesterUi', () => {
     expect(s.options.keepProgress).toBe(false);
   });
 
+  it('a save edit redraws the page under the panel and leaves the keyboard in the panel', async () => {
+    setup().enable();
+    const heading = document.createElement('h1');
+    heading.tabIndex = -1;
+    document.body.append(heading);
+    await vi.dynamicImportSettled();
+    let redrawn = false;
+    // What the router does when the page is drawn again.
+    const draw = (): void => { redrawn = true; heading.focus(); };
+    window.addEventListener('hashchange', draw);
+    requestOpenTesterPanel(true);
+    await vi.waitFor(() => { expect(redrawn).toBe(true); });
+    window.removeEventListener('hashchange', draw);
+    expect(document.activeElement?.id).toBe('testerClose');
+  });
+
   it('teardown removes the key listener', () => {
     const s = setup();
     const spy = vi.spyOn(window, 'removeEventListener');

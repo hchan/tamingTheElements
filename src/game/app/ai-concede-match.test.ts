@@ -56,7 +56,7 @@ function match(pick: ArcadePick) {
   const giveUp = (): void => { launch.onConcede?.(); };
   /** The Arena's end of a match: a knockout, or a win on time. */
   const end = (winner: 0 | 1): void => { launch.onEnd?.({ winner, activeSlot: 0, capturedIndices: [] }); };
-  return { view, results, tick, toFight, knockOut, holdHopeless, giveUp, end };
+  return { view, results, tick, toFight, setLife, knockOut, holdHopeless, giveUp, end };
 }
 
 describe.each<[string, ArcadePick]>([['1v1', solo], ['3v3', trio]])('the computer giving up, %s', (_size, pick) => {
@@ -106,6 +106,22 @@ describe.each<[string, ArcadePick]>([['1v1', solo], ['3v3', trio]])('the compute
     expect(computer.results[0]?.heroes?.length ?? 0).toBe(size);
     expect(player.results[0]?.heroes?.length ?? 0).toBe(size);
     if (size) expect(computer.results[0]?.heroes?.filter((h) => h.team === COMPUTER).map((h) => h.pct)).toEqual([5, 5, 5]);
+  });
+});
+
+describe('the life left when the computer gives up', () => {
+  it('is reported as after a finished fight, so a run that carries life can use it', () => {
+    const m = match(solo);
+    m.toFight(1);
+    m.knockOut(COMPUTER);
+    m.toFight(2);
+    m.setLife(PLAYER, 0.8);
+    m.holdHopeless(10);
+    m.end(PLAYER);
+    const [gaveUp, finished] = m.results;
+    expect(gaveUp).toMatchObject({ gaveUp: true });
+    expect(finished?.lifePm).toBeLessThan(1000);
+    expect(gaveUp?.lifePm).toBe(finished?.lifePm);
   });
 });
 

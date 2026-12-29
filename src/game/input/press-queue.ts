@@ -10,6 +10,10 @@ export interface PressQueue {
   add(bits: Command): void;
   /** The command for this tick: `held` (what is down now) plus the presses still owed. */
   take(held: Command): Command;
+  /** The command of the last `take` was not used: owe it again, as if it had not been taken. */
+  putBack(): void;
+  /** True while a press has not been shown yet. */
+  owes(): boolean;
   /** Forget what is owed of these bits. */
   drop(bits: Command): void;
 }
@@ -19,12 +23,15 @@ export function createPressQueue(): PressQueue {
   let twice = 0;
   /** The bits of the last command taken: what the sim still sees as down. */
   let last = 0;
+  /** How things stood before the last `take`. */
+  let before = { once, twice, last };
   return {
     add(bits) {
       twice |= once & bits;
       once |= bits;
     },
     take(held) {
+      before = { once, twice, last };
       // While one press waits for its release to show, the others wait too: keys pressed together stay together.
       const out = (once & last) === 0 ? held | once : held & ~once;
       const shown = once & out;
@@ -32,6 +39,12 @@ export function createPressQueue(): PressQueue {
       twice &= ~shown;
       last = out;
       return out;
+    },
+    putBack() {
+      ({ once, twice, last } = before);
+    },
+    owes() {
+      return once !== 0;
     },
     drop(bits) {
       once &= ~bits;

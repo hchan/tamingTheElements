@@ -50,3 +50,18 @@ describe('a display name in a script with combining marks', () => {
     expect(type([first, '̸', ...rest].join(''))).toEqual({ saved: undefined, invalid: true });
   });
 });
+
+describe('a display name with a letter that draws nothing', () => {
+  it.each([
+    ['the Hangul filler alone', '\u3164\u3164'],
+    ['the half-width Hangul filler', '\uFFA0\uFFA0'],
+    ['the initial and vowel fillers', '\u115F\u1160'],
+    ['a filler inside a name', 'ab\u3164cd'],
+  ])('is refused: %s', (_name, value) => {
+    expect(type(value)).toEqual({ saved: undefined, invalid: true });
+  });
+
+  it('keeps a Korean name of visible letters', () => {
+    expect(type('\uBBFC\uC9C0')).toEqual({ saved: '\uBBFC\uC9C0', invalid: false });
+  });
+});

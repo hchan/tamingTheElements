@@ -178,7 +178,8 @@ KO slow motion (`arcade/round.ts`) is the same gate: for the 60 ticks before `sl
 `isSlowMoHold` is true on every second tick, so `step` runs only the `input` slot there and the game clock advances at
 half speed (`clockHeld` = frozen or held). Round phases, the timer and round wins are Int32 in the Arcade world and team
 blocks; phase deadlines are `W.tick` values, the timer counts game ticks, the time-over score is
-`Math.floor(hp * 1000 / maxHp)` summed per roster (an IEEE-exact multiply and divide), and the reset between rounds writes
+`hp * 1000 / maxHp` summed per roster in id order and floored once (IEEE-exact operations in a fixed order; in sudden death
+the divisor is the hero's starting share), and the reset between rounds writes
 fixed start values (and clears the buffered presses), so a snapshot anywhere in a round, the KO or a reset restores to the same future.
 A dash (`arcade/dash.ts`) is Int32 game-tick deadlines in the entity block (`dashUntil`, `dashReadyAt`, the
 `dashDodged` flag) plus its velocity in the Float64 `vx`/`vy` (`DIR8 * speed * 3`, an exact product); the double tap

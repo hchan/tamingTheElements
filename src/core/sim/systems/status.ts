@@ -131,8 +131,10 @@ export function applyTimedStatus(
   s.status[b + F_SOURCE] = sourceId;
   s.status[b + F_START] = tick;
   s.status[b + F_EXPIRE] = tick + ticks;
-  s.status[b + F_MAG] = Math.round(speedDelta * SUPER_MAG_SCALE);
-  s.speed[id] = (s.speed[id] ?? 0) + speedDelta;
+  const milli = Math.round(speedDelta * SUPER_MAG_SCALE);
+  s.status[b + F_MAG] = milli;
+  // The stored amount is the one taken, so expiry and Cleanse give back exactly it.
+  s.speed[id] = (s.speed[id] ?? 0) + milli / SUPER_MAG_SCALE;
   if (statusId === StatusId.translucent) s.flags[id] = (s.flags[id] ?? 0) | EntityFlag.translucent;
   return true;
 }

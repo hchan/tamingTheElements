@@ -137,7 +137,8 @@ class TourController {
 
   private showResume(saved: TourRun): void {
     // New tour only opens the picker: the run in progress stays saved until Start tour replaces it.
-    this.show(resumeCard(saved, () => { this.set(saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
+    // With no continues left the tour is over, so "See results" goes straight to the summary.
+    this.show(resumeCard(saved, () => { this.set(saved.continues === 0 ? gameOver(saved) : saved); }, () => { this.showPick(); }, () => { this.showChallenges(saved.hero[0], () => { this.showResume(saved); }); }));
   }
 
   /** The Challenges card; `back` returns to the card it was opened from. `result` is the share line of the fight just played. */

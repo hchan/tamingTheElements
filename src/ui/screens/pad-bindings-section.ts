@@ -210,6 +210,8 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       // Switching from another capture: finish it with a re-render so its button reads its real label again.
       finish(null);
       btn = document.getElementById(clicked.id) ?? clicked;
+      // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
+      btn.focus({ preventScroll: true });
     }
     onCaptureStart?.();
     btn.textContent = 'Press a button...';

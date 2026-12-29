@@ -69,6 +69,8 @@ interface Ctx {
   readonly o: RosterOptions;
   readonly assist: Map<string, number>;
   readonly teams: [model.Team, model.Team];
+  /** Heroes the player chose for slots that a smaller team size has closed, by select name. */
+  readonly closed: Map<string, string>;
   readonly cursor: [number, number];
   aim: SideIx;
   /** Index (grid order) of the hero the panel shows. */
@@ -103,7 +105,31 @@ const announce = (c: Ctx, msg: string): void => {
 function claimMine(c: Ctx, s: SideIx): void {
   c.o.sides[s].forEach((name, i) => {
     const hero = field(c, name)?.value;
-    if (hero && c.o.mine?.includes(name) === true) model.setAt(c.teams[s], i, hero);
+    if (!hero || c.o.mine?.includes(name) !== true) return;
+    if (i < c.teams[s].slots.length) model.setAt(c.teams[s], i, hero);
+    else c.closed.set(name, hero);
+  });
+}
+
+/** Before a smaller size cuts slots off, notes which of them the player had chosen. */
+function noteClosing(c: Ctx, s: SideIx, size: number): void {
+  c.teams[s].slots.forEach((slot, i) => {
+    const name = c.o.sides[s][i] ?? '';
+    if (i < size) return;
+    if (slot?.mine) c.closed.set(name, slot.hero);
+    else c.closed.delete(name);
+  });
+}
+
+/** A slot open again is the player's own if it still holds the hero they chose and no other chosen slot has taken it. */
+function reopen(c: Ctx, s: SideIx): void {
+  const team = c.teams[s];
+  team.slots.forEach((_, i) => {
+    const name = c.o.sides[s][i] ?? '';
+    const hero = c.closed.get(name);
+    if (hero === undefined) return;
+    c.closed.delete(name);
+    if (field(c, name)?.value === hero && !team.slots.some((x) => x?.mine === true && x.hero === hero)) model.setAt(team, i, hero);
   });
 }
 
@@ -113,8 +139,10 @@ function syncSizes(c: Ctx): void {
     const n = openOf(c, s).length;
     const team = c.teams[s];
     if (team.slots.length === n) continue;
+    noteClosing(c, s, n);
     model.setSize(team, n, c.o.sides[s].map((k) => field(c, k)?.value ?? ''));
-    if (!c.seeded) claimMine(c, s);
+    if (c.seeded) reopen(c, s);
+    else claimMine(c, s);
     // The same preference as the match builder's partners: Pax, then Curomo, then the grid.
     const preferred = ['pax', 'curomo'].filter((h) => c.order.includes(h as CharacterId));
     if (!model.replaceRepeats(team, [...preferred, ...c.order])) continue;
@@ -386,14 +414,15 @@ export function rosterView(o: RosterOptions): RosterView {
   // DOM order = screen order (stack 1, grid, panel, stack 2); the CSS grid areas place them.
   node.append(stacks[0].el, heroes.grid, panel.node, stacks[1].el, live);
   const c: Ctx = {
-    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false, local: undefined,
+    o, assist: new Map(Object.entries(o.assist ?? {})), teams: [model.createTeam(0), model.createTeam(0)], closed: new Map(), cursor: [0, Math.min(1, heroes.order.length - 1)], aim: 0, focus: 0, moving: false, seeded: false, locked: false, local: undefined,
     order: heroes.order, tiles: heroes.tiles, columns: heroes.columns, stacks, panel, live, node,
   };
   bindInput(c);
   return {
     node,
     refresh: () => { refresh(c); },
-    mine: () => SIDES.flatMap((s) => o.sides[s].filter((_, i) => c.teams[s].slots[i]?.mine === true)),
+    // A chosen hero in a slot the size has closed stays chosen, also for a picker built again.
+    mine: () => SIDES.flatMap((s) => o.sides[s].filter((name, i) => c.teams[s].slots[i]?.mine === true || c.closed.has(name))),
     empties: () => c.teams.reduce((n, t) => n + t.slots.filter((x) => x === null).length, 0),
     assist: () => Object.fromEntries(c.assist),
     randomAimed: () => { randomPick(c, c.aim); },

@@ -217,7 +217,7 @@ function showLoadingOrWebglError(battle: HTMLElement, deps: ArcadeVersusDeps, pi
   else screenBackdrop(heading, 'loading');
   battle.append(heading);
   focusHeading(battle);
-  return wireVsMontage(heading, pick.player, pick.enemy, { stage: stage ?? '' });
+  return wireVsMontage(heading, pick.player, pick.enemy, { stage: stage ?? '', local: pick.local === true });
 }
 
 /** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */

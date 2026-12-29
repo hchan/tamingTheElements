@@ -11,6 +11,15 @@ export function encodeShareText(json: string): string {
 
 type ShareDecode = { readonly ok: true; readonly json: string } | { readonly ok: false; readonly message: string };
 
+/**
+ * The largest replay opened, so that a wrong or made-up one cannot hang the page. The longest the format allows (2 hours, a new
+ * command on every tick) is about 7 MB; a real 10 minute 3v3 is well under 1 MB.
+ */
+export const MAX_REPLAY_BYTES = 32 * 1024 * 1024;
+/** The same as share text (base64, a third longer), with room for the chat around it. */
+const MAX_SHARE_CHARS = Math.ceil(MAX_REPLAY_BYTES / 3) * 4 + 1000;
+export const REPLAY_TOO_BIG = 'This is far too big to be a replay, so it was not opened.';
+
 /** The replay JSON in a base64 body, or undefined when the body is not all of it. */
 function decodeBody(body: string): string | undefined {
   try {
@@ -41,6 +50,7 @@ function decodeAfterPrefix(rest: string): ShareDecode {
  * .replay.json body; the result still goes through parseReplayChecked and the playback hash verification.
  */
 export function decodeShareText(text: string): ShareDecode {
+  if (text.length > MAX_SHARE_CHARS) return { ok: false, message: REPLAY_TOO_BIG };
   const t = text.trim();
   if (t === '') return { ok: false, message: 'Paste replay text first.' };
   if (t.startsWith('{')) return { ok: true, json: t };

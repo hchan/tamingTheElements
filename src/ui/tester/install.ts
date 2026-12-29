@@ -30,7 +30,10 @@ function editable(target: EventTarget | null): boolean {
 }
 
 function refresh(): void {
+  const held = document.activeElement;
   window.dispatchEvent(new HashChangeEvent('hashchange'));
+  // The router gave the keyboard to the page it drew again; with the panel open it stays in the panel.
+  if (held instanceof HTMLElement && held.closest('#testerPanel')) held.focus({ preventScroll: true });
 }
 
 /**

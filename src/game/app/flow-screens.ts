@@ -320,6 +320,7 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     };
     show();
     ctx.state.opponentName = pending.ui.opponents[0]?.characterName;
+    ctx.state.matchSeed = setup.seed;
     ctx.state.pending = undefined;
     // Added again to the save as stored when it is written: another tab may have finished a fight since the read above.
     const saved = await persist(ctx, result.save, (latest) => (result = apply(latest)).save);

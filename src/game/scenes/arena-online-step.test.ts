@@ -9,7 +9,8 @@ vi.mock('@core/index', async (orig) => ({
 }));
 
 const world = {} as never;
-const CMD = { tag: 'mine' } as never;
+/** A command no other path sends. */
+const CMD = 0x2a as never;
 
 function make(over: { side?: 0 | 1; update?: unknown; skip?: boolean; pacing?: boolean; playOnce?: unknown; launch?: unknown } = {}) {
   const observe = vi.fn(() => CMD);

@@ -132,6 +132,19 @@ describe('open / close / focus', () => {
     document.body.removeEventListener('keydown', other);
   });
 
+  it('Close on a page rebuilt under the panel puts the keyboard on that page, not on nothing', () => {
+    const menu = document.createElement('div');
+    menu.id = 'menu';
+    menu.innerHTML = '<h1>Settings</h1><button>Tester options</button>';
+    document.body.append(menu);
+    const opener = menu.querySelector('button') as HTMLButtonElement;
+    opener.focus();
+    rig().open();
+    opener.remove();
+    $('testerClose').click();
+    expect(document.activeElement).toBe(menu.querySelector('h1'));
+  });
+
   it('Close removes the panel and the panel can be reopened afterwards', () => {
     const r = rig();
     r.open();

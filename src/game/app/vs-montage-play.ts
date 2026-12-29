@@ -46,7 +46,13 @@ export function playMontage(node: HTMLElement, steps: readonly MontageStep[], de
   };
 }
 
-export interface VsFighter { readonly name: string; readonly element: string; readonly art: string }
+export interface VsFighter {
+  readonly name: string;
+  readonly element: string;
+  readonly art: string;
+  /** Who plays this side, written above the name; given when both leads are the same hero. */
+  readonly who?: string;
+}
 
 function fighterNode(f: VsFighter, side: 'left' | 'right'): HTMLElement {
   const node = el('div', 'montageFighter');
@@ -56,6 +62,7 @@ function fighterNode(f: VsFighter, side: 'left' | 'right'): HTMLElement {
   art.alt = ''; // decoration: the plate below names the hero and element
   art.src = f.art;
   const plate = el('div', 'montagePlate');
+  if (f.who !== undefined) plate.append(el('p', 'montageWho', f.who));
   plate.append(asWritten(el('p', 'montageName', f.name)), el('p', 'montageElement', f.element));
   node.append(art, plate);
   return node;

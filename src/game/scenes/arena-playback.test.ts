@@ -46,17 +46,19 @@ function setup(opts: { frames?: number; divergeAt?: number } = {}) {
   const fed: number[] = [];
   const statuses: PlaybackStatus[] = [];
   let controls: PlaybackControls | undefined;
+  const ended = vi.fn();
   const pb = new ArenaPlayback(
     cur as unknown as ReplayCursor,
     driver as unknown as FixedStepDriver,
     { replay: {} as never, onStatus: (s) => statuses.push(s), attach: (c) => (controls = c) },
     { consume: () => { fed.push(tick); } },
+    ended,
   );
   pb.attach();
   return { pb, controls: (): PlaybackControls => {
       if (!controls) throw new Error('not attached');
       return controls;
-    }, fed, pauses, statuses };
+    }, fed, pauses, statuses, ended };
 }
 
 describe('ArenaPlayback', () => {
@@ -112,5 +114,16 @@ describe('ArenaPlayback', () => {
     bad.pb.advance();
     bad.pb.report();
     expect(bad.statuses[0]).toMatchObject({ state: 'diverged', divergentTick: 2, paused: true });
+  });
+});
+
+describe('the end of a watched replay', () => {
+  it.each([{ frames: 3 }, { frames: 10, divergeAt: 3 }])('is told once the replay stops, not before (%o)', (opts) => {
+    const { pb, ended } = setup(opts);
+    pb.advance();
+    pb.advance();
+    expect(ended).not.toHaveBeenCalled();
+    pb.advance();
+    expect(ended).toHaveBeenCalled();
   });
 });
