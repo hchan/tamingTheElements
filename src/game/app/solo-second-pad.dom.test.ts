@@ -14,7 +14,7 @@ import { DEFAULT_PICK } from './arcade-pick';
 import { resultsScreenView } from './arcade-results-view';
 import type { ArcadeResult } from './arcade-setup';
 import { createPadLeave } from './online-pad-leave';
-import { A, DOWN, MENU, RIGHT, START, X, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
+import { A, DOWN, MENU, RB, RIGHT, START, X, cleanups, fakePad, fight, frame, hold, join, keyInFight, menuKey, menuKeys, picking, push, rig, sees, setUpRig, startInFight, tapInFight, tearDownRig, teardown, unplugged } from './solo-second-pad-testkit';
 
 const menus = (html: string): ReturnType<typeof menuKeys> => {
   document.body.insertAdjacentHTML('beforeend', html);
@@ -405,5 +405,66 @@ describe('a button already down when a pad is first read', () => {
     hold(0, A, false);
     f.keyboard.pollPad();
     expect(tapInFight(f, 0, A).one).toBe(Cmd.primary);
+  });
+});
+
+describe('what is held on a pad when the fight starts', () => {
+  it('a d-pad direction moves the hero at once', () => {
+    hold(0, RIGHT, true);
+    const f = fight();
+    expect(sees(f.keyboard)).toBe(Cmd.right);
+  });
+
+  it('Start, X and a shoulder button count as nothing until let go', () => {
+    const held = [START, X, RB];
+    for (const button of held) hold(0, button, true);
+    const f = fight();
+    expect([sees(f.keyboard), f.toggles()]).toEqual([0, 0]);
+    for (const button of held) hold(0, button, false);
+    f.keyboard.pollPad();
+    expect(tapInFight(f, 0, X).one).not.toBe(0);
+    expect(tapInFight(f, 0, RB).one & Cmd.dash).toBe(Cmd.dash);
+    startInFight(f, 0);
+    expect(f.toggles()).toBe(1);
+  });
+});
+
+describe('a second pad connected with Start already held', () => {
+  const heldStart = (): void => {
+    hold(1, START, true);
+    frame();
+    frame();
+  };
+  const pressStartAgain = (): void => {
+    hold(1, START, false);
+    frame();
+    hold(1, START, true);
+    frame();
+  };
+
+  it('does not open the hero picker, until Start is let go and pressed', () => {
+    menuKey();
+    rig.pads = [fakePad(0)];
+    const root = join();
+    frame();
+    rig.pads = [fakePad(0), fakePad(1)];
+    heldStart();
+    expect(picking(root())).toBe(false);
+    pressStartAgain();
+    expect(picking(root())).toBe(true);
+  });
+
+  it('nor does one pulled out and plugged back, with no other pad there', () => {
+    menuKey();
+    rig.pads = [null, fakePad(1)];
+    const root = join();
+    frame();
+    rig.pads = [];
+    frame();
+    rig.pads = [null, fakePad(1)];
+    heldStart();
+    expect(picking(root())).toBe(false);
+    pressStartAgain();
+    expect(picking(root())).toBe(true);
   });
 });

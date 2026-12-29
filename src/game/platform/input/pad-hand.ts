@@ -84,15 +84,19 @@ export function withButtonsUp(pad: PadSnapshot, hide: (button: number) => boolea
   };
 }
 
+/** Buttons 12 to 15: a direction, held into a fight's start as the stick is. */
+const isDpad = (button: number): boolean => button >= 12 && button <= 15;
+
 /**
  * A pad's reading without the buttons that were down when it was first read (a stuck Start, one held since the last screen):
- * such a button counts as nothing until it has been let go. Call on every reading of the pads.
+ * such a button counts as nothing until it has been let go. The d-pad and stick are left alone. Call on every reading of the
+ * pads.
  */
 export function createPadSettle(): (pads: ArrayLike<PadSnapshot | null> | null | undefined, pad: PadSnapshot | null) => PadSnapshot | null {
   const read = createPadMemory<ReadonlySet<number>>((p, was) => {
     const down = inputs(p);
-    // Negative numbers are stick directions, which are left as they are.
-    return new Set([...(was ?? down)].filter((i) => i >= 0 && down.has(i)));
+    // Negative numbers are stick directions.
+    return new Set([...(was ?? down)].filter((i) => i >= 0 && !isDpad(i) && down.has(i)));
   });
   return (pads, pad) => {
     const stuck = read(pads, pad);

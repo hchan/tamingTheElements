@@ -20,7 +20,7 @@ class: bug
 
 - `src/game/platform/input/pad-used.ts`, `pad-hand.ts`, `pad-join.ts`
 - `src/game/scenes/arena-input.ts`, `Arena.ts`
-- `src/ui/pad-nav.ts`
+- `src/ui/pad-nav.ts`, `src/game/app/join-in-pad.ts`
 
 ## Acceptance
 
@@ -36,6 +36,10 @@ Both faults were real; each test below failed before the fix.
   in does not pause. A pad brought into a fight and pulled before its first press there now pauses too. Online fights are
   unchanged: the pause toggle already does nothing there. Test: `src/game/app/arena-pad-lost-before-fight.dom.test.ts`.
 - Held or stuck button: `createPadSettle` (`pad-hand.ts`) hides a button that is down at a pad's first reading until it is
-  let go. Test: `src/game/app/solo-second-pad.dom.test.ts`.
+  let go. The d-pad is left alone, as the stick is: a direction held into the start of a fight moves the hero at once.
+  Test: `src/game/app/solo-second-pad.dom.test.ts`.
+- A second pad connected, or plugged back, with Start held opened the join-in hero picker. `join-in-pad.ts` now reads Start
+  through the same `createPadSettle`. Test: `src/game/app/solo-second-pad.dom.test.ts`.
 
-So a button held while the fight first reads a pad does nothing until pressed again. Not checked with a real gamepad.
+So a button other than the d-pad held while a pad is first read does nothing until pressed again. That includes a friend's
+first Start on a pad the browser only reveals on that press. Not checked with a real gamepad.
