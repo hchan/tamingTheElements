@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { LUMINANCE_SIM_ON, RoundPhase, type RenderView } from '@core/index';
 import { publishAvoidSlot } from '../fx/hazard-look';
-import { HUD_AVOID_KEY, type HudRect } from './arcade-hud';
+import { HUD_AVOID_KEY, HUD_AVOID_LUMINANCE, type HudRect } from './arcade-hud';
 import { luminanceChipAt } from './luminance-chip';
 import { styleCombatText } from './combat-text';
 import { HUD_NOTICE } from './hud-depths';
@@ -24,8 +24,6 @@ export interface ChipText {
  */
 const CHIP_RIGHT = 540;
 const CHIP_Y = 146;
-/** The chip's slot of HUD_AVOID_KEY (0 is the terrain badge, 1 the hazard chip, 2 the tutorial card). */
-const CHIP_AVOID_SLOT = 3;
 
 function phaserText(scene: Phaser.Scene): ChipText {
   return styleCombatText(scene.add.text(CHIP_RIGHT, CHIP_Y, '', { fontSize: '20px' }), 'call')
@@ -44,11 +42,11 @@ export function mountLuminanceChip(arena: Phaser.Scene, hud: Phaser.Scene, view:
   const text = makeText(hud);
   let last = '';
   const box = { x: 0, y: CHIP_Y, w: 0, h: 0 };
-  // The combo counter floats over its victim and can cross this row: it steers clear of the boxes published here.
+  // The combo counter and the call-outs float over the fighters and can cross this row: they steer clear of the box published here.
   const avoid = (rect: HudRect | undefined): void => {
     let all = hud.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
     if (!all) hud.registry.set(HUD_AVOID_KEY, (all = []));
-    publishAvoidSlot(all, CHIP_AVOID_SLOT, rect);
+    publishAvoidSlot(all, HUD_AVOID_LUMINANCE, rect);
   };
   const draw = (): void => {
     const arcade = view.arcade();

@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { createBench, POP_NEAR_X, POP_NEAR_Y, POP_NUMBER_CLEAR_PX, popCeil, popLaneLift, type LivePop } from './pop-lanes';
+import { ceilUnderChip, createBench, POP_NEAR_X, POP_NEAR_Y, POP_NUMBER_CLEAR_PX, popCeil, popLaneLift, type LivePop } from './pop-lanes';
 import { type Box, clearAbove, dropBelow, easeTo, easeUp, overlapsAny, slideClear } from './defence-callouts';
 import { styleCombatText } from '../hud/combat-text';
 import {
-  CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_BANNER_ALPHA, NUMBER_MARGIN, NUMBER_MAX_SLIDE, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect,
+  CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, HUD_AVOID_KEY, NUMBER_BANNER_ALPHA, NUMBER_MARGIN, NUMBER_MAX_SLIDE, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect,
 } from '../hud/arcade-hud';
 import { POP_TICKS, popAlpha, popRise, progress } from './defence-fx';
 
@@ -55,6 +55,7 @@ interface PlaceState {
   hudPt: { x: number; y: number };
   bench: ReturnType<typeof createBench>;
   chips: readonly (readonly HudRect[])[] | undefined;
+  avoid: readonly (readonly HudRect[])[] | undefined;
   // Per-frame values set by place().
   placed: number;
   nObst: number;
@@ -65,7 +66,7 @@ interface PlaceState {
   isReduced: boolean;
   delta: number;
   clampX(x: number, hw: number): number;
-  ceilAt(cx: number, halfW: number): number;
+  ceilAt(cx: number, halfW: number, h: number, start: number): number;
 }
 
 function newPlaceState(): PlaceState {
@@ -86,6 +87,7 @@ function newPlaceState(): PlaceState {
     hudPt: { x: 0, y: 0 },
     bench: createBench(), // the bench row under the scrim is a ceiling obstacle too
     chips: undefined,
+    avoid: undefined,
     placed: 0,
     nObst: 0,
     s: 1,
@@ -95,11 +97,15 @@ function newPlaceState(): PlaceState {
     isReduced: false,
     delta: 0,
     clampX: (x, hw) => (c.proj ? Math.min(Math.max(x, c.xLo + hw), c.xHi - hw) : x),
-    // World y of the lowest line a call-out centred on cx may reach: the HUD ceiling (scrim and chips) mapped back to the world.
-    ceilAt: (cx, halfW) => {
-      const hx = projectToHud(cx, 0, c.camView, c.hudView, c.hudPt).x;
-      const top = Math.max(popCeil(c.chips, hx - halfW / c.s, hx + halfW / c.s), c.bench.ceil(hx - halfW / c.s, hx + halfW / c.s));
-      return projectToHud(hx, top, c.hudView, c.camView, c.hudPt).y;
+    // World y of the lowest line a call-out centred on cx (starting with its bottom at world y `start`) may reach: the HUD
+    // ceiling (scrim, status chips and the time-of-day chip) mapped back to the world.
+    ceilAt: (cx, halfW, h, start) => {
+      const at = projectToHud(cx, start, c.camView, c.hudView, c.hudPt);
+      const hx = at.x;
+      const x0 = hx - halfW / c.s;
+      const x1 = hx + halfW / c.s;
+      const top = Math.max(popCeil(c.chips, x0, x1), c.bench.ceil(x0, x1));
+      return projectToHud(hx, ceilUnderChip(top, c.avoid, x0, x1, at.y, h / c.s), c.hudView, c.camView, c.hudPt).y;
     },
   };
   return c;
@@ -125,7 +131,7 @@ function placeOne(c: PlaceState, i: number, t0: Phaser.GameObjects.Text, p: numb
     const sx = c.shownX[i] ?? Number.NaN;
     cx = Number.isFinite(sx) ? c.clampX(sx, halfW) : storedX;
     bottom = Number.isFinite(dropped) ? dropped : natural - (c.shownLift[i] ?? 0);
-    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW) + h);
+    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW, h, storedY) + h);
     tx = cx;
     tb = bottom;
   } else {
@@ -141,12 +147,12 @@ function placeOne(c: PlaceState, i: number, t0: Phaser.GameObjects.Text, p: numb
       tb = clearAbove(tx, natural - lf, halfW, h, c.obst, NUMBER_POP_GAP);
       c.lift[i] = natural - tb;
       if (c.proj) {
-        tb = Math.max(tb, c.ceilAt(tx, halfW) + h);
+        tb = Math.max(tb, c.ceilAt(tx, halfW, h, storedY) + h);
         if (overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP)) {
           const nx = slideClear(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP, c.xLo, c.xHi, NUMBER_MAX_SLIDE * c.s, c.camView.x + c.camView.w / 2, storedX);
           if (nx !== tx) {
             c.slideX[i] = tx = nx;
-            tb = Math.max(clearAbove(tx, natural - lf, halfW, h, c.obst, NUMBER_POP_GAP), c.ceilAt(tx, halfW) + h);
+            tb = Math.max(clearAbove(tx, natural - lf, halfW, h, c.obst, NUMBER_POP_GAP), c.ceilAt(tx, halfW, h, storedY) + h);
           }
         }
         if (overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP)) {
@@ -164,7 +170,7 @@ function placeOne(c: PlaceState, i: number, t0: Phaser.GameObjects.Text, p: numb
       c.shownX[i] = easeTo(Number.isFinite(sx) ? sx : storedX, tx, c.delta, snap);
       cx = c.clampX(c.shownX[i] ?? tx, halfW);
     }
-    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW) + h);
+    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW, h, storedY) + h);
   }
   c.held[i] = 1;
   const dim = overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP);
@@ -190,6 +196,7 @@ function beginFrame(c: PlaceState, scene: Phaser.Scene, view: RenderView, reduce
   c.xLo = 0;
   c.xHi = 0;
   c.chips = undefined;
+  c.avoid = undefined;
   if (c.proj && cam !== undefined) {
     viewOfCamera(cam, c.camView);
     hudFrame(vw, c.hudView, vh);
@@ -197,6 +204,7 @@ function beginFrame(c: PlaceState, scene: Phaser.Scene, view: RenderView, reduce
     c.xLo = c.camView.x + NUMBER_MARGIN * c.s;
     c.xHi = c.camView.x + c.camView.w - NUMBER_MARGIN * c.s;
     c.chips = reg?.get(CHIP_RECTS_KEY) as (readonly (readonly HudRect[])[]) | undefined;
+    c.avoid = reg?.get(HUD_AVOID_KEY) as (readonly (readonly HudRect[])[]) | undefined;
     c.bench.refresh((cb) => { view.forEachCharacter(cb); });
   }
   c.nObst = pops.length;
