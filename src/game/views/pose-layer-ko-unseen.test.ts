@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Cmd, DEFAULT_SIM_FLAGS, ROUND_INTRO_TICKS, SimEventKind, characterId, createMatch, createRenderView, step,
-  type Command, type SimEvent,
+  type SimEvent,
 } from '@core/index';
 import { CharacterView } from './character-view';
 import { PoseLayer } from './pose-layer';
@@ -35,7 +35,7 @@ function fight(p1: readonly [string, string], foe: string) {
   };
   /** One sim tick with these commands, its events fed to the pose layer as the Arena does, before any drawing. */
   const tick = (a = 0, b = 0): readonly SimEvent[] => {
-    const events = step(world, [a as Command, b as Command]);
+    const events = step(world, [a, b]);
     layer.consume(events);
     return events;
   };
