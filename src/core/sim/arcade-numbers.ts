@@ -94,10 +94,11 @@ export const ARCADE_3V3_LIFE_ADJ_PM: Readonly<Record<string, number>> = {
   wispera: 1050,
   sindarosa: 1040,
   curomo: 940,
-  ishimi: 1004, // SIM_VERSION 192 (was 960); this and the three rows below only cancel the 2v2 re-fit: 3v3 life is bit-identical
+  ishimi: 1004, // SIM_VERSION 192 (was 960); this, the three rows below and quarrak only cancel the 2v2 re-fit: 3v3 life is bit-identical
   brazgor: 1035,
   vortigal: 957,
   echo: 964,
+  quarrak: 1046,
   rokcore: 880,
 };
 export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
@@ -114,7 +115,7 @@ export const ARCADE_2V2_LIFE_PM: Readonly<Record<string, number>> = {
   treenoc: 686, // SIM_VERSION 185 (was 706; 1v1 life retune, team life kept: 6987 x 686 = 4793); SIM_VERSION 127 (was 763; 1v1 life retune, team life kept); SIM_VERSION 120 (was 733; 6282 x 763 = 4793 exactly); 695 before SIM_VERSION 118 (2v2 39.7%); 720 before SIM_VERSION 116 (2v2/3v3 only: takes back the team-mode side of the v114 +10% damage); 785 before SIM_VERSION 108 (1v1 life re-fit, team life unchanged); 695 before SIM_VERSION 101; 714 before SIM_VERSION 86
   wispera: 570, // SIM_VERSION 132 (was 555; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 577; 1v1 life retune, team life kept); SIM_VERSION 120 (was 658; 1v1 life retune, team life kept); 689 before SIM_VERSION 118 (2v2 60.3%); 710 before SIM_VERSION 112 (1v1 life +3.04%, team life unchanged); 690 before SIM_VERSION 101; 650 before SIM_VERSION 100; 632 before SIM_VERSION 86
   hyalia: 645, // SIM_VERSION 120 (was 613; 1v1 life retune, team life kept); 650 before SIM_VERSION 118 (2v2 64.4%)
-  quarrak: 640, // SIM_VERSION 132 (was 625; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 120 (was 675; 1v1 life retune, team life kept); 725 before SIM_VERSION 102
+  quarrak: 612, // SIM_VERSION 192 (was 640; 2v2 life cut for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 132 (was 625; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 120 (was 675; 1v1 life retune, team life kept); 725 before SIM_VERSION 102
   kindrel: 660, // SIM_VERSION 132 (was 642; 2v2 life re-fit after the v124 stun retune and v126 push-apart, 16 seeds);  // SIM_VERSION 127 (was 687; 1v1 life retune, team life kept); SIM_VERSION 120 (was 770; 1v1 life retune, team life kept); 730 before SIM_VERSION 118 (2v2 28.3%); 710 before SIM_VERSION 116 (kindrel-led 2v2 was the lowest entry); 755 before SIM_VERSION 103; 725 before 102; 650 before SIM_VERSION 90 (the lighter Ember Bite chain: 37.1% in 2v2 at 650, 59.7% at 780)
   nykra: 459, // SIM_VERSION 127 (was 551; 1v1 life retune, team life kept); SIM_VERSION 120 (was 595; 1v1 life retune, team life kept); 692 before SIM_VERSION 118 (1v1 life +6.5%, 2v2 62.5%); 655 before SIM_VERSION 109; 740 before SIM_VERSION 102
   brazgor: 405, // SIM_VERSION 192 (was 419; 2v2 life re-fit for the faster Run and its stun break, 3v3 life kept); SIM_VERSION 127 (was 377; 1v1 life retune, team life kept); SIM_VERSION 120 (was 400; 1v1 life retune, team life kept); SIM_VERSION 118 (was 570; 1v1 life +35%, team life 2912 at 2v2 after 520/570 rounds); 513 before SIM_VERSION 113; 490 before SIM_VERSION 110; 460 before SIM_VERSION 102
