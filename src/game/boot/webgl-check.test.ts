@@ -78,7 +78,7 @@ describe('webgl check on weak graphics', () => {
       readFileSync: (p: string) => Uint8Array;
     };
     const root = 'public/assets/img';
-    // The menu backdrop is a CSS background, never a WebGL texture (ui/styles/main/01-base.css).
+    // The menu backdrop is a CSS background, never a WebGL texture (the base part of main.css).
     const files = fs.readdirSync(root, { recursive: true }).filter((f) => /\.(png|webp)$/.test(f) && f !== 'menu/keyart-hires.webp');
     const sides = (f: string): number[] => {
       const b = fs.readFileSync(`${root}/${f}`);
