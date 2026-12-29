@@ -21,7 +21,7 @@ import { getBindings } from '../platform/input/bindings';
 import { advance, initialProgress, tutorialSteps, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
 
 /**
- * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
+ * The `#tutorial` route (Help > Practice, or the main menu's new-player line), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
  * the slot to use and a Skip practice / Skip drill button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
  * hero against a fixed foe, one step per ability box, then Super; Skip, Escape and the end go back to the screen the drill was opened from
  * (World Tour, Versus or Help; Versus for a typed address). No save store, no recording. If the match ends before the lessons are done
@@ -70,7 +70,8 @@ function saveDone(hero: CharacterId | undefined): void {
 /** Where leaving goes (the screen this one was opened from) and what players call it. */
 function exitPlace(hero: CharacterId | undefined): { readonly route: string; readonly name: string } {
   const route = returnRoute('tutorial', hero ? 'arcade' : 'help');
-  return { route, name: route === 'tour' ? 'World Tour' : route === 'arcade' ? 'Versus' : 'Help' };
+  const names: Readonly<Record<string, string>> = { tour: 'World Tour', arcade: 'Versus', main: 'Main Menu' };
+  return { route, name: names[route] ?? 'Help' };
 }
 
 /** Shows the done card; its button goes where Escape does. */
