@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CHARGE_TICKS, Cmd, ChargeEnd, DASH_TICKS, DEFAULT_SIM_FLAGS, ROUND_INTRO_TICKS, SIM_VERSION, SimEventKind, SnagEvent, characterId, createMatch, step, type SimEvent,
+  ARCADE_E, ArcadeE, CHARGE_TICKS, Cmd, ChargeEnd, DASH_TICKS, DEFAULT_SIM_FLAGS, ROUND_INTRO_TICKS, SIM_VERSION, SimEventKind, SnagEvent, characterId, createMatch,
+  createRenderView, step, type SimEvent,
 } from '@core/index';
 import { announcementsFor } from '../a11y/announcer';
 import {
@@ -269,5 +270,37 @@ describe('DefenceFx: a Freeze is announced once', () => {
   it('keeps the line for a rope root with magic on, and for every root with magic off', () => {
     expect(run([ev(SimEventKind.snag, 100, 0, 0, { id: 1, reason: SnagEvent.rooted })], true)).toEqual([...rope, 'say:Enemy rooted.']);
     expect(run(freezeEvents(), false)).toEqual([...rope, 'say:Enemy rooted.']);
+  });
+});
+
+describe('DefenceFx: a wasted Snag on a real match', () => {
+  /** Treenoc (entity 0) throws its Snag at Pax (entity 1), who guards, or has just taken too much stun to be roped. */
+  function throwAt(how: 'guard' | 'stunned'): string[] {
+    const world = createMatch({
+      simVersion: SIM_VERSION, seed: 9, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true }, chapter: 1, difficulty: 1,
+      p1: [{ character: characterId('treenoc'), xp: 1 }], p2: [{ character: characterId('pax'), xp: 1 }],
+    });
+    const s = world.state;
+    for (let i = 0; i < ROUND_INTRO_TICKS + 1; i++) step(world, [0, 0]);
+    s.x[0] = 300; s.y[0] = 300; s.dir[0] = 0; s.x[1] = 450; s.y[1] = 300; s.dir[1] = 4;
+    const view = createRenderView(world);
+    const { sink, log } = recorder();
+    const f = new DefenceFx(sink, { reducedMotion: () => false, teamOf: (id) => id, guarding: (id) => view.arcade()?.guarding(id) === true });
+    const foe = how === 'guard' ? Cmd.guard : 0;
+    // The guard goes up well before the throw, so no parry window is open when the rope lands.
+    for (let t = 0; t < 15; t++) f.consume(step(world, [0, foe]));
+    if (how === 'stunned') {
+      s.arcade[ARCADE_E + ArcadeE.stunUntil] = 1_000_000; // far past the throw
+      s.arcade[ARCADE_E + ArcadeE.comboStunTotal] = 1000;
+    }
+    for (let t = 0; t < 30; t++) f.consume(step(world, [t === 0 ? Cmd.primary : 0, foe]));
+    return log.filter((l) => l.startsWith('sparks1'));
+  }
+
+  it('chips in the guard colour off a held guard, in the rope colour off a stunned foe with no guard', () => {
+    const sparks = (c: number): string[] => [`sparks1x${String(CHIP_SPARKS)}:${hex(c)}/${String(SPARK_TICKS)}`];
+    // Held guard: the wasted rope and the chip of its hit each spark.
+    expect(throwAt('guard')).toEqual([...sparks(GUARD_COLOR), ...sparks(GUARD_COLOR)]);
+    expect(throwAt('stunned')).toEqual(sparks(ROPE_COLOR));
   });
 });

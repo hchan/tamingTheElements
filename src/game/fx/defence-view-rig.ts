@@ -40,17 +40,20 @@ export interface Fake {
   y: number;
   destroyed: boolean;
   calls: string[];
+  /** The colour of every `fillStyle` since the last `clear` (graphics only). */
+  fills: number[];
 }
 
 /** A game object whose every setter chains; the ones the view reads back are recorded. */
 export function fakeObject(kind: string, made: Fake[]): Fake {
-  const o: Fake = { kind, visible: true, text: '', alpha: 1, x: 0, y: 0, destroyed: false, calls: [] };
+  const o: Fake = { kind, visible: true, text: '', alpha: 1, x: 0, y: 0, destroyed: false, calls: [], fills: [] };
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
     setAlpha: (a: number) => { o.alpha = a; },
     setPosition: (x: number, y: number) => { o.x = x; o.y = y; },
-    clear: () => { o.calls = []; },
+    clear: () => { o.calls = []; o.fills = []; },
+    fillStyle: (c: number) => { o.fills.push(c); },
   };
   const proxy: Fake = new Proxy(o, {
     get(target, key: string) {
