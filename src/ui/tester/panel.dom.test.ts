@@ -356,3 +356,14 @@ describe('Keep cheat progress', () => {
     expect(status()).toMatch(/throwaway slot/);
   });
 });
+
+describe('tester panel scroll box', () => {
+  it('names the scrolling box, which Firefox makes a Tab stop', () => {
+    rig().open();
+    const box = document.querySelector('.testerBody');
+    expect(box?.getAttribute('role')).toBe('group');
+    expect(box?.getAttribute('aria-label')).toBe('Tester controls');
+    // No tabindex=-1: that would take away keyboard scrolling of the box.
+    expect(box?.hasAttribute('tabindex')).toBe(false);
+  });
+});
