@@ -57,7 +57,7 @@ import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
 import { detectMatchEnd, scheduleMatchEnd } from './arena-match-end';
-import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, syncArcadeBg, syncSuperHold } from './arena-logic';
+import { DEMO_SETUP, buildMatchEnd, firstBackdropElement, demoMatch, effectsHeld, hasVoidFighter, syncArcadeBg, syncSuperHold } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
 import { guardFrameListeners, runCleanups } from './arena-faults';
 import { destroyArenaParts, removeProbeHook } from './arena-teardown';
@@ -436,14 +436,12 @@ export class Arena extends Phaser.Scene {
     part('the music', () => { this.music?.tick(); });
     part('the sound levels', () => { this.audio?.audio.updateDuck(); }); // a duck or a KO cut ends in real time, also while the game is paused
     part('the background', () => { this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion); });
-    part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures); });
+    part('the weather', () => { this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, hasVoidFighter(view) ? 'void' : view.heroElement(), this.textures); });
     part('the replay controls', () => { this.playbackCtl?.report(); });
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
     if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick, this.game.loop.delta);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
-    let voidFight = false;
-    view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
-    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
+    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), hasVoidFighter(view)) : undefined);
     part('the move animation', () => { this.motion?.advance(view.tick); });
     pool.begin();
     (this.stageView ?? view).forEachCharacter(this.draw.drawCharacter);
