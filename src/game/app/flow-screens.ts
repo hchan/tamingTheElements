@@ -292,17 +292,19 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     ctx.state.lastReplay = replay;
     void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
   }
-  ctx.state.unsaved = undefined;
+  // A fight that did not save is still owed: this one is added on top of it, so playing on does not drop it.
+  const owed = ctx.state.unsaved;
   try {
     const loaded = await ctx.deps.store.load();
     if (!loaded.ok) throw new Error(describeError(loaded.error));
     // Reseeded on every call, so a retry gives the same XP and capture ids.
     const apply = (latest: SaveV2) => {
       const now = ctx.deps.now();
+      const base = owed ? owed(latest) : latest;
       // Results rules need stamped garrison entries; older saves may lack the timestamps.
       const current = {
-        ...latest,
-        garrison: latest.garrison.map((g) => ({
+        ...base,
+        garrison: base.garrison.map((g) => ({
           ...g,
           createdTime: g.createdTime ?? now,
           lastModifiedTime: g.lastModifiedTime ?? now,
@@ -325,8 +327,11 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     // Added again to the save as stored when it is written: another tab may have finished a fight since the read above.
     const saved = await persist(ctx, result.save, (latest) => (result = apply(latest)).save);
     show();
-    if (!saved) ctx.state.unsaved = (latest) => apply(latest).save;
-    else if (result.report.captured.length > 0 || result.report.xp?.leveledUp === true) void requestPersistence();
+    // Never added to another game: a new save or an import may have taken this one's place by then.
+    const sameGame = (latest: SaveV2): boolean =>
+      latest.createdTime === loaded.value.createdTime && pending.ui.heroes.every((h) => latest.garrison.some((g) => g.id === h.id));
+    ctx.state.unsaved = saved ? undefined : (latest) => (sameGame(latest) ? apply(latest).save : latest);
+    if (saved && (result.report.captured.length > 0 || result.report.xp?.leveledUp === true)) void requestPersistence();
   } catch (e) {
     // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.
     ctx.state.report = undefined;

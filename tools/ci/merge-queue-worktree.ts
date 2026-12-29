@@ -32,7 +32,7 @@ export function refreshWithoutWorktree(branch: string, cwd?: string, into = 'HEA
 const gitIn = (args: string[], cwd?: string): string => execFileSync('git', args, { encoding: 'utf8', cwd });
 
 /** Path of the worktree that has `branch` checked out, if any. */
-function worktreePath(branch: string, cwd?: string): string | undefined {
+export function worktreePath(branch: string, cwd?: string): string | undefined {
   const wt = gitIn(['worktree', 'list', '--porcelain'], cwd).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
   return wt?.match(/^worktree (.+)$/m)?.[1];
 }

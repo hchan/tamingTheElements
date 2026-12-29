@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveV2 } from '@core/menu-index';
+import { newGame, seedSfc32, type SaveV2 } from '@core/menu-index';
+import type { ArenaLaunch } from '../scenes/launch';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
-import { clock, createRigs, fakeGame, flush, launchOf as launchOfKit, started as startedKit, WIN } from './flow-kit';
+import { clock, createRigs, fakeGame, flush, launchOf as launchOfKit, started as startedKit, uiFor, WIN } from './flow-kit';
 
 const m = vi.hoisted(() => ({
   webgl: true,
@@ -177,5 +178,46 @@ describe('Retry saving after something else was saved', () => {
     expect(results.querySelector('[role="alert"]')?.textContent).toContain('unreadable');
     expect(results.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.disabled).toBe(false);
     expect(await t.stored()).toEqual(before);
+  });
+});
+
+describe('A fight played before the last one was saved', () => {
+  /** The next fight of the same rig, won with writes working again. */
+  async function fightAgain(t: Awaited<ReturnType<typeof lostWin>>, save: SaveV2 = t.r.save): Promise<void> {
+    (t.r.flow as unknown as { ctx: { state: { pending: unknown } } }).ctx.state.pending = { ui: uiFor(save), seed: 9 };
+    const battle = t.r.screens.loading(null);
+    battle.mount(t.r.host);
+    await vi.waitFor(() => { expect(m.createGame).toHaveBeenCalledTimes(2); });
+    (m.createGame.mock.calls[1]?.[1] as ArenaLaunch).onEnd?.(WIN);
+    await flush();
+    battle.unmount();
+  }
+  const newSave = (): SaveV2 => newGame(seedSfc32(2, 'meta'), { now: () => clock() + 1 });
+
+  it('is saved with the next one, its Snag and XP with it', async () => {
+    const t = await lostWin({ ...WIN, capturedIndices: [0] });
+    await fightAgain(t);
+    const after = await t.stored();
+    expect(after.garrison).toHaveLength(t.r.save.garrison.length + 1);
+    // Chapter 1 gives 1 XP a win: two wins.
+    expect(after.garrison[0]?.experience).toBe((t.r.save.garrison[0]?.experience ?? 0) + 2);
+  });
+
+  it('is left out of a new game started in between', async () => {
+    const t = await lostWin({ ...WIN, capturedIndices: [0] });
+    const fresh = newSave();
+    await t.r.store.save(fresh);
+    await fightAgain(t, fresh);
+    const after = await t.stored();
+    expect(after.garrison).toHaveLength(1);
+    expect(after.garrison[0]?.experience).toBe(2);
+  });
+
+  it('is not added to a new game by Retry either', async () => {
+    const t = await lostWin({ ...WIN, capturedIndices: [0] });
+    const fresh = newSave();
+    await t.r.store.save(fresh);
+    await t.retry();
+    expect((await t.stored()).garrison).toEqual(fresh.garrison);
   });
 });

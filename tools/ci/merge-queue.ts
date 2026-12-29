@@ -23,6 +23,7 @@ import { repointMovedIdeasInRepo } from './merge-queue-idea-links';
 import { premergeRevertedRefusal, recordRevertedMerge, revertedFile } from './mq-reverted-shas';
 import { silentRevertMessage, silentRevertsInRepo } from './merge-queue-revert-guard';
 import { mergedPathsNoRenames, repoTestSelection, repoTestsGuard, repoTestsShouldRun } from './merge-queue-repo-guard';
+import { pcPassForMerge, pcPassLine } from './merge-queue-pc-pass';
 import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
@@ -380,7 +381,10 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     console.log(`merge:queue: recent merged tests: ${String(recent.files.length)} files${recent.warn ? ' RED' : ' pass'}`);
     if (recent.warn) console.error(recent.warn);
   }
-  const repoRed = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed) ? timedStep(args.branch, 'repo-tests', () => repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json']))) : undefined;
+  const repoWanted = !failedCmd && mergeSha !== pre && repoTestsShouldRun(changed);
+  const pcPass = repoWanted ? pcPassForMerge(process.cwd(), common, mergeSha, args.branch) : undefined; // read before the worktree is removed
+  if (pcPass) console.error(`merge:queue: ${pcPassLine(pcPass)}`);
+  const repoRed = repoWanted && !pcPass ? timedStep(args.branch, 'repo-tests', () => repoTestsGuard(process.cwd(), resolve('.scratch', 'merge-queue-parent'), (s) => runOnParent(pre, s), (s) => runOnParent(mergeSha, s), undefined, repoTestSelection(mergedPathsNoRenames(process.cwd(), pre, mergeSha) ?? ['package.json']))) : undefined;
   for (const l of repoRed?.log ?? []) console.error(`merge:queue: ${l}`);
   if (repoRed?.fresh.length) { recordRevertedMerge(process.cwd(), mergeSha, args.branch); if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; writeRepoRed(mqDir(), repoRed.fresh); console.error(`merge:queue: reverted; new tests/repo red(s):\n${repoRed.fresh.slice(0, 20).join('\n')}`); console.error(repoRedLine(repoRed.fresh)); return EXIT_NEW_REPO_RED; }
   let note = '';
