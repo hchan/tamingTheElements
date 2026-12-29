@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_2V2_LIFE_PM, ARCADE_3V3_LIFE_ADJ_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
 
-/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). SIM_VERSION 192 moved the 2v2 life of echo, ishimi, brazgor and vortigal and kept their 3v3 life. */
+/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). SIM_VERSION 192 moved the 2v2 life of echo, ishimi, brazgor, vortigal and quarrak and kept their 3v3 life. */
 const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   curomo: [4293, 5938],
   cyclonius: [4763, 6191],
@@ -17,7 +17,7 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   wispera: [4994, 6184],
   kindrel: [5287, 6873],
   nykra: [3443, 4475],
-  quarrak: [2429, 3157],
+  quarrak: [2429, 3019],
   hyalia: [4495, 5843],
   brazgor: [2240, 2814],
   glimmaw: [4117, 5352],
@@ -29,10 +29,10 @@ const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
   umbrel: [5973, 7764],
 };
 
-/** 1v1 life `hpPm` of all 24 heroes: the SIM_VERSION 127 values (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw), with treenoc raised 6789 -> 6987 at SIM_VERSION 185. */
+/** 1v1 life `hpPm` of all 24 heroes: the SIM_VERSION 127 values (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw), with treenoc raised 6789 -> 6987 at SIM_VERSION 185 and quarrak 3796 -> 3872 at SIM_VERSION 192. */
 const HP_PM_V127: Record<string, number> = {
   curomo: 7172, cyclonius: 4896, echo: 8269, fiara: 4235, ishimi: 5668, lavax: 3680, morblass: 3600, pax: 4953,
-  rokcore: 1787, sindarosa: 2708, treenoc: 6987, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3796,
+  rokcore: 1787, sindarosa: 2708, treenoc: 6987, wispera: 8347, kindrel: 8011, nykra: 7502, quarrak: 3872,
   hyalia: 6969, brazgor: 5348, glimmaw: 6335, durrok: 6528, zephra: 6100, ouroth: 7298, abyssor: 6109,
   vortigal: 6860, umbrel: 8296,
 };
