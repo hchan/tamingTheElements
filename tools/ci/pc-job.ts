@@ -10,6 +10,7 @@ import { FULL_LANE_HARD_SEC, softDeadlineSec } from './soft-deadline';
 import { createHash } from 'node:crypto';
 import { HANG_EXIT, HANG_IDLE_SEC } from './vitest-hang-detect';
 import { BESIDE_MAX_LOAD, FULL_HOLDER, SLOT_B, VIEW_SH } from './pc-lane-concurrency';
+import { WAIT_SH, WAIT_UNIT_SH } from './pc-wait-line';
 
 /** Header of health.csv (sampled every 30 s by job.sh; cores is nproc, constant per run). */
 export const HEALTH_HEADER = 'ts,load1,memavail_mb,gpu_temp,gpu_util,cores';
@@ -256,10 +257,10 @@ while :; do
   fi
   if why=$(tte_try unit-b); then
     exec 9>"$BASE/${SLOT_B.lock}"
-    if flock -n 9; then LOCK=$BASE/${SLOT_B.lock}; CLONE=$BASE/${SLOT_B.clone}; export TMPDIR=$BASE/${SLOT_B.tmp}; mkdir -p "$TMPDIR"; echo "unit slot b (beside $(cat "$BASE/locks/unit.lock.holder" 2>/dev/null || echo unknown))"; break; fi
+    if flock -n 9; then LOCK=$BASE/${SLOT_B.lock}; CLONE=$BASE/${SLOT_B.clone}; export TMPDIR=$BASE/${SLOT_B.tmp}; mkdir -p "$TMPDIR"; echo "unit slot b (beside $(tte_owner "$BASE/locks/unit.lock"))"; break; fi
   fi
   exec 9>&-
-  echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown) (slot b: \${why:-n/a})"
+  tte_wait_unit "\${why:-n/a}" "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
   sleep 15
 done
@@ -348,7 +349,8 @@ fail() { finish "$1"; }
 trap 'fail 143' TERM INT
 trap 'finish $?' EXIT
 status queued 0 pending
-${beside ? `${VIEW_SH}\n` : ''}
+${WAIT_SH}
+${beside ? `${VIEW_SH}\n` : ''}${unitSlots ? `${WAIT_UNIT_SH}\n` : ''}
 # 1. Queue: the RAM${reserved ? '' : ', load'} guard${reserved ? '' : 's'} first (no lane lock held while waiting), then the lane lock, then disk.
 mkdir -p "$(dirname "$LOCK")" "$TMPDIR"
 GW=$SECONDS
@@ -356,13 +358,15 @@ ${reserved ? `# Reserved (the hourly gate): no load wait, only the RAM floor.
 while :; do
   mem=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
   if [ "$mem" -ge ${minMemKb} ] && flock -n "$BASE/locks/full.lock" true 2>/dev/null; then break; fi
+  tte_blocked 0 0 "$mem" ${minMemKb} "full lane held"
   [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: MemAvailable $mem kB or full lane held"; fail 95; }
   sleep 15
 done
 touch "$PENDING"; PENDING_MINE=1` : `while :; do
   load=$(cut -d. -f1 /proc/loadavg)
   mem=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
-  if [ "$load" -le ${maxLoad} ] && [ "$mem" -ge ${minMemKb} ]${beside && laneName === 'short' ? ' && tte_try short >/dev/null' : ''}; then break; fi
+  if [ "$load" -le ${maxLoad} ] && [ "$mem" -ge ${minMemKb} ]${beside && laneName === 'short' ? ' && why=$(tte_try short)' : ''}; then break; fi
+  tte_blocked "$load" ${maxLoad} "$mem" ${minMemKb} "\${why:-}"
   [ $((SECONDS - GW)) -gt 1200 ] && { echo "PC busy: load $load, MemAvailable $mem kB"; fail 95; }
   sleep 15
 done
@@ -374,13 +378,14 @@ while [ -n "$(find "$PENDING" -mmin -${PENDING_FRESH_MIN} 2>/dev/null)" ]; do
 done` : ':'}`}
 ${unitSlots ? '' : `exec 9>"$LOCK"
 until flock -w ${Math.min(60, waitSec)} 9; do
-  echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown)"
+  echo "queued behind $(tte_owner "$LOCK")"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
   ${reserved ? 'touch "$PENDING"' : ':'}
 done
 HOLDING=1
 echo ${id} > "$LOCK.holder"
-`}${reserved ? `rm -f "$PENDING"; PENDING_MINE=0\necho ${id} > "$BASE/${FULL_HOLDER}"\n` : ''}[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
+`}${reserved ? `rm -f "$PENDING"; PENDING_MINE=0\necho ${id} > "$BASE/${FULL_HOLDER}"\n` : ''}echo "lane acquired after $((SECONDS - T0)) s"
+[ "$(df -Pk "$HOME" | awk 'NR==2 {print $4}')" -ge 10485760 ] || { echo "PC disk under 10 GB free"; fail 97; }
 TQ=$((SECONDS - T0)); T1=$SECONDS; status syncing 0 pending
 
 # 2. Sync the source into the lane clone.
