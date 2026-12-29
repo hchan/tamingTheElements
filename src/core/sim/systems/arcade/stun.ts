@@ -116,7 +116,7 @@ export function inSuper(s: SimState, id: number): boolean {
 export const inWeatherRecovery = (s: SimState, id: number): boolean =>
   now(s) < (s.arcade[id * ARCADE_E + ArcadeE.weatherReadyAt] ?? 0) - WEATHER_COOLDOWN_TICKS + WEATHER_RECOVERY_TICKS;
 
-/** Dark trap kinds by owner hero id: the cooldown `castTrap` (arcade/trap.ts) sets and the flag default that turns the kind on. */
+/** Signature trap kinds by owner hero id: the cooldown `castTrap` (arcade/trap.ts) sets and the flag default that turns the kind on. */
 export const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ticks: number; readonly on: boolean }[] = [
   { owner: GNARL_OWNER, ticks: GNARL_COOLDOWN_TICKS, on: GNARLROOT_ENABLED },
   { owner: FLUTTER_OWNER, ticks: FLUTTER_COOLDOWN_TICKS, on: EMBER_FLUTTER_ENABLED },
@@ -132,7 +132,7 @@ export const TRAP_KIND_COOLDOWNS: readonly { readonly owner: string; readonly ti
 ];
 
 /**
- * The cooldown `castTrap` (arcade/trap.ts) set for the trap `id` planted: the dark kind's own cooldown (TUSK, SHELL, GNARL, ...) when that
+ * The cooldown `castTrap` (arcade/trap.ts) set for the trap `id` planted: the signature kind's own cooldown (TUSK, SHELL, GNARL, ...) when that
  * owner's flag is on, else TRAP_COOLDOWN_TICKS. `thorn` (default GNARLROOT_ENABLED) is the Gnarlroot flag; `flags` (owner hero id -> on, default
  * each kind's flag constant) overrides the others (tests). Keyed by owner only, like the cast; the cast also needs the trap kind to match (Lavax
  * with `withSummons` plants a Moth, not Lava), which this does not model.
@@ -166,7 +166,7 @@ function leechLatched(s: SimState, id: number): boolean {
 }
 
 /**
- * `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. With `leech` (the dark
+ * `id`'s walk speed per mille from a Puddle trap: TRAP_PUDDLE_SLOW_PM while its `trapSlowUntil` runs, else 1000. With `leech` (the
  * BRINE_LEECH_ENABLED flag) on and a Brine Leech latched on `id` it is LEECH_SLOW_PM instead (a 30% slow).
  */
 export const trapSlowPm = (s: SimState, id: number, leech: boolean = BRINE_LEECH_ENABLED): number =>

@@ -2,8 +2,8 @@ import { METER_BAR, METER_MAX } from './arcade';
 
 /**
  * Snapback (FUN-DESIGN 2.32, idea `mvc-snapback`): a meter move that forces the opponent to swap to their next Tag hero.
- * Dark data slice: nothing in `src/core/sim` imports this file, so no SIM_VERSION bump and goldens are unchanged. The flag
- * stays false until the sim wiring lands behind a SIM_VERSION bump.
+ * Dark: the flag is false and nothing calls the sim side (sim/systems/arcade/snapback.ts), so goldens are unchanged. Turning
+ * it on needs a SIM_VERSION bump.
  */
 export const SNAPBACK_ENABLED = false;
 

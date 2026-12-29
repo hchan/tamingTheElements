@@ -161,14 +161,14 @@ describe('run-match rule options', () => {
   it('Arcade runs deterministically with fun metrics and attributes every hit', () => {
     const a = runMatch({ ...base, ruleset: 'arcade' });
     expect(runMatch({ ...base, ruleset: 'arcade' })).toEqual(a);
-    expect(a.fun?.hits).toBe(100); // SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
+    expect(a.fun?.hits).toBe(108); // Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 100; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 104; SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 68; was 120 before Magma Vent went live (SIM_VERSION 167)
     expect(a.damageByAbility['unknown']).toBeUndefined();
   });
 
   it('names super damage', () => {
     const r = runMatch({ ...base, raceA: 'fiara', raceB: 'morblass', ruleset: 'arcade' });
-    expect(r.fun?.supers).toBe(7); // SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 5; was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
-    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1066.83, 2); // SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 850.3 at SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
+    expect(r.fun?.supers).toBe(7); // Run on by default (run-boost-and-stun-break-1227; 7 with it off since SIM_VERSION 189, 5 before); was 9 before the stand-still rules went live (SIM_VERSION 185); 12 before the Guard feint went live (SIM_VERSION 182), 9 before Orbs went live (SIM_VERSION 181), 7 before the Homing gem fix (SIM_VERSION 171)
+    expect(r.damageByAbility[SUPER_SOURCE]).toBeCloseTo(1201.324, 2); // Run on by default (run-boost-and-stun-break-1227; 1066.83 with it off since SIM_VERSION 189, 850.3 before); SIM_VERSION 186 (day-phase damage live); was 833.8; was 1321.98 before SIM_VERSION 185; 1765.5 before the Guard feint went live (SIM_VERSION 182); 1350.8 before Orbs went live (SIM_VERSION 181); 980.87 before SIM_VERSION 171
   });
 
   it('the scripted agent (Arcade layer included) rewinds with save/load through JSON', () => {
@@ -198,7 +198,7 @@ describe('run-match rule options', () => {
   });
 
   it('Arcade 2v2 runs', () => {
-    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(8496); // SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 8343; SIM_VERSION 190 (the sky no longer acts under a called weather); was 7061 with only the arena fixes, 9128 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 8403 at SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
+    expect(runMatch({ ...base, ruleset: 'arcade', teamSize: 2 }).ticks).toBe(12387); // Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192), was 8496; SIM_VERSION 191 (effects-add-up-and-partners-aim-1228), was 8343; SIM_VERSION 190 (the sky no longer acts under a called weather); was 7061 with only the arena fixes, 9128 before a tag cleared the incoming hero's old knockback (nothing-leaves-the-arena-1228, SIM_VERSION 190); SIM_VERSION 189 (the computer opponent hits instead of dancing; Morblass super 750, Ouroth life 7298); was 8403 at SIM_VERSION 186 (day-phase damage live); was 5420; was 6408 before Wispera's Mote Swarm went live (SIM_VERSION 184), 11387 before partner assists went live (SIM_VERSION 183), 8817 before the Guard feint went live (SIM_VERSION 182), 8864 before Orbs went live (SIM_VERSION 181); 10126 before SIM_VERSION 180 (the computer casts Cleanse for a slow or snag)
   });
 
   it('Arcade 3v3 runs to a winner (WP-arcade-3v3)', () => {

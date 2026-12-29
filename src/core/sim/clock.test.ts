@@ -267,7 +267,7 @@ describe('an Arcade match is Classic shifted by its freezes', () => {
       ),
       { numRuns: 40, seed: 0xa4c },
     );
-    expect(hits).toBe(33); // was 32 before the 1 px walk floor replaced half speed (191), 29 before turned shot boxes (SIM_VERSION 191), 31 before the Guard feint went live (182), 35 before Dust Devil (169), 34 before Gnarlroot (175), 32 before the Resonance Chime went live (176)
+    expect(hits).toBe(30); // was 33 before Run boost and stun break live (run-boost-and-stun-break-1227, SIM_VERSION 192),  32 before the 1 px walk floor replaced half speed (191), 29 before turned shot boxes (SIM_VERSION 191), 31 before the Guard feint went live (182), 35 before Dust Devil (169), 34 before Gnarlroot (175), 32 before the Resonance Chime went live (176)
   });
 
   it('Hurricane hit intervals (hitMask) run on the game clock across a freeze', () => {
@@ -324,7 +324,7 @@ describe('Arcade snapshot and replay', () => {
   it('an Arcade bot replay records the flag, validates and re-simulates identically', () => {
     const a = recordBotMatch(ARCADE, 600);
     const b = recordBotMatch(ARCADE, 600);
-    expect(a.header.flags).toBe('rulesetArcade');
+    expect(a.header.flags).toBe('experimentalRunBoost,experimentalRunStunBreak,rulesetArcade');
     expect(b).toEqual(a);
     expect(validateReplay(JSON.parse(JSON.stringify(a))).ok).toBe(true);
     expect(playReplay(a)).toEqual({ ok: true, finalHash: a.finalHash });
