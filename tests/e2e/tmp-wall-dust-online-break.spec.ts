@@ -146,10 +146,10 @@ test.describe('online', () => {
 
   /** Both pages to `tick`, in turns and in short chunks, so neither runs past what the rollback window covers. */
   async function runTo(pages: readonly Page[], tick: number): Promise<void> {
-    for (let i = 0; i < 200; i++) {
+    for (let i = 0; i < 600; i++) {
       let behind = false;
       for (const p of pages) {
-        await frames(p);
+        // The evaluate round trip alone delivers the relay frames; two animation frames a turn cost the 5-minute limit.
         const at = (await net(p)).simTick;
         if (at >= tick) continue;
         behind = true;
@@ -176,7 +176,8 @@ test.describe('online', () => {
     const pages: Page[] = [];
     const errors: string[][] = [];
     for (const name of ['a', 'b']) {
-      const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      // SwiftShader steps far faster small; the pages go to 1280x720 for the pictures.
+      const context = await browser.newContext({ viewport: { width: 640, height: 360 } });
       opened.push(context);
       const page = await context.newPage();
       captureConsole(page, test.info(), name);
@@ -237,7 +238,8 @@ test.describe('online', () => {
     expect.soft(await pops(b), 'BREAK FREE on b').toContain('BREAK FREE');
 
     await runTo(pages, 216);
-    for (const p of pages) await frames(p);
+    for (const p of pages) await p.setViewportSize({ width: 1280, height: 720 });
+    for (const p of pages) { await frames(p); await frames(p); }
     console.log(`RUN a ${JSON.stringify(await chars(a))} pops ${JSON.stringify(await pops(a))} b ${JSON.stringify(await chars(b))} pops ${JSON.stringify(await pops(b))}`);
     await shot(a, test.info(), 'online-run-a');
     await shot(b, test.info(), 'online-run-b');
