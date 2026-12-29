@@ -11,7 +11,7 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
-import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
+import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, matchup, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
 import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
@@ -82,12 +82,15 @@ function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { sho
 }
 
 function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (r: ReplayFile) => void): HTMLElement {
-  const recent = el('span');
-  recent.append('Recent: ');
+  const recent = el('div', 'replayRecent');
+  recent.setAttribute('role', 'group');
+  recent.setAttribute('aria-label', 'Recent replays');
+  recent.append('Recent:');
   entries.forEach((entry, i) => {
     // Marked before the click: a replay from another version is only refused once opened.
     const mark = versionMark(entry.replay.header.simVersion, SIM_VERSION);
-    const b = menuButton(`#${String(i + 1)} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
+    const who = matchup(entry.replay.header);
+    const b = menuButton(`#${String(i + 1)}${who ? ` ${who}` : ''} (${formatReplayClock(entry.replay.header.tickCount)}${mark ? `, ${mark}` : ''})`);
     b.type = 'button';
     b.addEventListener('click', () => {
       open(entry.replay);
@@ -95,6 +98,28 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
     recent.append(b);
   });
   return recent;
+}
+
+/**
+ * Phaser reads its box again only every 500 ms of game time, and on a window resize before this screen has moved the box, so
+ * a box changed from here is refitted at once.
+ */
+function refit(game: GameHandle | undefined): void {
+  if (game?.scale?.getParentBounds()) game.scale.refresh();
+}
+
+/**
+ * Keeps `--replay-bar-h` on the screen at the bar's height, which changes with the window and with what the bar holds: the
+ * arena is sized to end where the bar starts (replay-share.css). Returns the stop.
+ */
+function trackBarHeight(root: HTMLElement, bar: HTMLElement, changed: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(() => {
+    root.style.setProperty('--replay-bar-h', `${String(bar.offsetHeight)}px`);
+    changed();
+  });
+  observer.observe(bar, { box: 'border-box' });
+  return () => { observer.disconnect(); };
 }
 
 type Open = (candidate: ReplayFile) => Promise<void>;
@@ -107,6 +132,8 @@ interface BarParts {
   readonly progress: HTMLElement;
   /** Opens the current replay again from frame 0, also once it has finished. */
   readonly restart: HTMLButtonElement;
+  /** Shows and hides the input columns, which changes the arena's width. */
+  readonly toggle: HTMLButtonElement;
 }
 
 export const REPLAY_STATUS_ID = 'replayStatus';
@@ -142,23 +169,30 @@ function buildBar(
   const restart = menuButton('Restart');
   restart.type = 'button';
   restart.id = 'replayRestart';
+  // Once playback is over the Arena holds it: Play starts it again, the others say so instead of doing nothing.
+  const live = (run: (c: PlaybackControls) => void, over?: () => void) => (c: PlaybackControls): void => {
+    const ended = status.dataset['ended'];
+    if (ended === undefined) run(c);
+    else if (over) over();
+    else status.textContent = `${ended}. Press Restart or Play to watch it again.`;
+  };
   const back = el('a', 'menuButton', 'Back');
   back.href = backTarget('replay');
   bar.append(
     input,
     restart,
-    button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
-    button('replayPlay', 'Play', (c) => { c.setPaused(false); }),
-    button('replayHalf', '0.5x', (c) => { c.setSpeed(0.5); }),
-    button('replay1x', '1x', (c) => { c.setSpeed(1); }),
-    button('replay2x', '2x', (c) => { c.setSpeed(2); }),
-    button('replayStep', 'Step', (c) => { c.step(); }),
+    button('replayPause', 'Pause', live((c) => { c.setPaused(true); })),
+    button('replayPlay', 'Play', live((c) => { c.setPaused(false); }, () => { restart.click(); })),
+    button('replayHalf', '0.5x', live((c) => { c.setSpeed(0.5); })),
+    button('replay1x', '1x', live((c) => { c.setSpeed(1); })),
+    button('replay2x', '2x', live((c) => { c.setSpeed(2); })),
+    button('replayStep', 'Step', live((c) => { c.step(); })),
     toggle,
     status,
     progress,
     back,
   );
-  return { bar, input, status, progress, restart };
+  return { bar, input, status, progress, restart, toggle };
 }
 
 interface ShareParts {
@@ -318,8 +352,10 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
       if (text !== announced) status.textContent = text;
       announced = text;
       // A message (copy, error) that took the status line would hide the state, so the progress carries it until the next change.
-      progress.textContent = status.textContent === text ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
+      progress.textContent = status.textContent.startsWith(text) ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
       status.dataset['state'] = s.state;
+      if (s.state === 'playing') delete status.dataset['ended'];
+      else status.dataset['ended'] = text;
     },
     attach: (c) => {
       controls.current = c;
@@ -343,6 +379,7 @@ async function openReplay(ctx: ViewerCtx, candidate: ReplayFile): Promise<void> 
   const mine = ++life.generation;
   const stale = (): boolean => life.disposed || mine !== life.generation;
   ctx.controls.current = undefined;
+  delete status.dataset['ended'];
   destroyGame(session.game, session.host);
   session.game = undefined;
   session.host = undefined;
@@ -390,6 +427,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
   const life = { disposed: false, generation: 0 };
   const session: ViewerCtx['session'] = { game: undefined, host: undefined };
+  let stopTracking: (() => void) | undefined;
 
   return {
     mount: (container) => {
@@ -400,11 +438,14 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const inputs: ViewerCtx['inputs'] = { current: undefined };
       const view = { showInputs: true };
       const current: ViewerCtx['current'] = { replay: undefined };
-      const { bar, input, status, progress, restart } = buildBar(controls, inputs, view, current);
+      const { bar, input, status, progress, restart, toggle } = buildBar(controls, inputs, view, current);
       root.append(bar);
       container.append(root);
       const shareParts = buildShare();
       bar.after(shareParts.share);
+      const fitGame = (): void => { refit(session.game); };
+      stopTracking = trackBarHeight(root, bar, fitGame);
+      toggle.addEventListener('click', fitGame);
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
@@ -424,6 +465,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
     },
     unmount: () => {
       life.disposed = true;
+      stopTracking?.();
       // Phaser removes the canvas itself on destroy, so the DOM stays until then.
       destroyGame(session.game, node);
       session.game = undefined;

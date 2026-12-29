@@ -252,6 +252,57 @@ describe('replay viewer screen', () => {
     expect($('replayRestart').textContent).toBe('Restart');
   });
 
+  it('after the end, Play starts the replay again and the other buttons say it has finished', async () => {
+    mount();
+    await chooseFile(JSON.stringify(replayOf()));
+    const calls: string[] = [];
+    const controls: PlaybackControls = {
+      setSpeed: () => calls.push('speed'),
+      setPaused: () => calls.push('paused'),
+      step: () => calls.push('step'),
+    };
+    const first = h.created[0]?.launch.playback;
+    first?.attach(controls);
+    const hint = 'Replay finished. Press Restart or Play to watch it again.';
+    first?.onStatus(status({ state: 'ok', tick: 100 }));
+    for (const id of ['replayStep', 'replayPause', 'replayHalf', 'replay1x', 'replay2x']) {
+      $(REPLAY_STATUS_ID).textContent = 'Replay finished';
+      $(id).click();
+      expect($(REPLAY_STATUS_ID).textContent, id).toBe(hint);
+    }
+    expect(calls).toEqual([]);
+    // The playback goes on reporting: the answer stays, and the bar does not say "finished" twice.
+    first?.onStatus(status({ state: 'ok', tick: 100 }));
+    expect($(REPLAY_STATUS_ID).textContent).toBe(hint);
+    expect($('replayProgress').textContent).toBe('frame 100 / 100 (0:02 / 0:02)');
+
+    $('replayPlay').click();
+    await flush();
+    expect(h.created).toHaveLength(2);
+    expect(h.created[0]?.destroyed).toBe(true);
+    const second = h.created[1]?.launch.playback;
+    expect(second?.replay).toEqual(first?.replay);
+    second?.attach(controls);
+    // Before its first report the new playback already takes the buttons.
+    $('replayStep').click();
+    expect(calls).toEqual(['step']);
+    second?.onStatus(status({ tick: 0 }));
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Playing 1x');
+    $('replayPlay').click();
+    expect(calls).toEqual(['step', 'paused']);
+    expect(h.created).toHaveLength(2);
+  });
+
+  it('after a replay stops matching the fight, Step says that and not that it finished', async () => {
+    mount();
+    await chooseFile(JSON.stringify(replayOf()));
+    const pb = h.created[0]?.launch.playback;
+    pb?.attach({ setSpeed: () => undefined, setPaused: () => undefined, step: () => undefined });
+    pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
+    $('replayStep').click();
+    expect($(REPLAY_STATUS_ID).textContent).toBe('From 0:01 this replay no longer matches the original fight. Press Restart or Play to watch it again.');
+  });
+
   it('unmount destroys the running game and ignores a late open', async () => {
     const screen = mount();
     await chooseFile(JSON.stringify(replayOf()));

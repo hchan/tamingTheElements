@@ -138,15 +138,19 @@ export class ResultTally {
   }
 }
 
-/** Roster health left in whole percent: sum of hp over sum of max hp. */
+/**
+ * Roster health left in whole percent: the mean of each hero's share of their own maximum, in the per mille steps the sim
+ * scores a time over with, so the card never says more for the side that lost on time, or two numbers for a draw.
+ */
 export function healthPct(chars: readonly { hp: number; maxHp: number }[]): number {
-  let hp = 0;
-  let max = 0;
+  let score = 0;
+  let count = 0;
   for (const c of chars) {
-    hp += Math.max(0, c.hp);
-    max += Math.max(0, c.maxHp);
+    if (c.maxHp <= 0) continue;
+    score += Math.floor((Math.max(0, c.hp) * 1000) / c.maxHp);
+    count++;
   }
-  return max <= 0 ? 0 : Math.round((hp * 100) / max);
+  return count === 0 ? 0 : Math.round(score / (count * 10));
 }
 
 export interface ResultInput {
