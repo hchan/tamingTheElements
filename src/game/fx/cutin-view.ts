@@ -43,20 +43,24 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
     }
     const pending = new Map<string, () => void>();
     const failed = new Set<string>();
+    /** The newest cut-in asked for. A picture that arrives late shows that one, or nothing when another hero's came after. */
+    let want = { key: '', hero: '', from: 0, reduced: false, side: 1 as -1 | 1 };
+    const begin = (): void => {
+      const { key, hero: h, from: f, reduced: r, side: s } = want;
+      if (tick() - f >= CUTIN_MS / TICK_MS) return; // the load came too late to show
+      t0 = f;
+      rd = r;
+      sd = s;
+      lastTick = -1;
+      img ??= scene.add.image(0, 0, key).setDepth(CUTIN_DEPTH);
+      img.setTexture(key).setFlipX(cutinFlipX(CUTIN_NATIVE_FACING[h] ?? 0, s)).setVisible(true).setAlpha(0);
+      scene.events.off('update', update);
+      scene.events.on('update', update);
+      update(0, 0);
+    };
     const go: Go = (h, f, r, s) => {
       const key = cutinKey(h);
-      const begin = (): void => {
-        t0 = f;
-        rd = r;
-        sd = s;
-        lastTick = -1;
-        if (tick() - f >= CUTIN_MS / TICK_MS) return; // the first load came too late to show
-        img ??= scene.add.image(0, 0, key).setDepth(CUTIN_DEPTH);
-        img.setTexture(key).setFlipX(cutinFlipX(CUTIN_NATIVE_FACING[h] ?? 0, s)).setVisible(true).setAlpha(0);
-        scene.events.off('update', update);
-        scene.events.on('update', update);
-        update(0, 0);
-      };
+      want = { key, hero: h, from: f, reduced: r, side: s };
       if (scene.textures.exists(key)) {
         begin();
         return;
@@ -70,7 +74,7 @@ export function showCutin(scene: Phaser.Scene, hero: string, from: number, reduc
       };
       const done = (): void => {
         clear();
-        begin();
+        if (want.key === key) begin();
       };
       const onError = (file: { key?: string }): void => {
         if (file.key !== key) return;

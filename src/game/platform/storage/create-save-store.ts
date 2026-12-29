@@ -1,9 +1,20 @@
 import { createIdbSaveStore, idbAvailable } from './idb-save-store';
 import { browserStorage, createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { createMemoryStorage, markAhead, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import {
+  AHEAD_KEY,
+  SAVE_KEY,
+  UNTIED_KEY,
+  createMemoryStorage,
+  markAhead,
+  type Result,
+  type SaveStore,
+  type StorageAdapter,
+} from './save-store';
 
 export const SAVE_IN_MEMORY_ONLY = 'Not saved: this browser blocks storage, so your progress is lost when you leave this page.';
+export const SAVE_NOT_ANSWERING =
+  'Your saved game did not load in time, so the game may look empty or older than you left it. Reload the page to try again.';
 
 /** A store that only lasts as long as the page: writes succeed, so play goes on, and each one says it was not kept. */
 function sessionOnly(store: SaveStore): SaveStore {
@@ -18,18 +29,44 @@ function sessionOnly(store: SaveStore): SaveStore {
   };
 }
 
-/** localStorage standing in for the database: each change is marked, so the database takes it when it opens again. */
-function standIn(ls: StorageAdapter, now: () => number): SaveStore {
+/**
+ * localStorage standing in for the database: each change is marked, so the database takes it when it opens again. After a
+ * `silent` database and with no copy to build on, what is saved here is not the player's game: only an import or a clear,
+ * which they asked for, is marked then.
+ */
+function standIn(ls: StorageAdapter, now: () => number, silent = false): SaveStore {
   const store = createLocalSaveStore(ls, now);
-  const marked = <T>(r: Result<T>): Result<T> => {
-    if (r.ok) markAhead(ls, 'saved');
-    return r;
+  let untied = silent && ls.getItem(SAVE_KEY) === null && ls.getItem(AHEAD_KEY) === null;
+  const noteUntied = (): void => {
+    try {
+      ls.setItem(UNTIED_KEY, 'yes');
+    } catch {
+      // no room for the note: `untied` still holds for this page
+    }
   };
+  const tie = (): void => {
+    untied = false;
+    ls.removeItem(UNTIED_KEY);
+  };
+  if (untied) noteUntied();
   return {
     ...store,
-    save: (state, rebase) => store.save(state, rebase).then(marked),
-    importJson: (text) => store.importJson(text).then(marked),
+    save: (state, rebase) =>
+      store.save(state, rebase).then((r) => {
+        if (!r.ok) return r;
+        if (untied) noteUntied();
+        else if (ls.getItem(UNTIED_KEY) === null) markAhead(ls, 'saved');
+        return r;
+      }),
+    importJson: (text) =>
+      store.importJson(text).then((r) => {
+        if (!r.ok) return r;
+        tie();
+        markAhead(ls, 'saved');
+        return r;
+      }),
     clear: () => {
+      tie();
       markAhead(ls, 'cleared');
       return store.clear();
     },
@@ -38,12 +75,13 @@ function standIn(ls: StorageAdapter, now: () => number): SaveStore {
 
 /**
  * A browser that blocks site data keeps `indexedDB` but refuses to open it. Without localStorage either, any such refusal
- * is that; with localStorage, only the errors that mean "not allowed here" are, and a passing fault is tried again.
+ * is that; with localStorage, only the errors that mean "not allowed here" are (and an `open` that never answered, which
+ * would leave every screen loading), and a passing fault is tried again.
  * Never for `VersionError`: a newer version of the game holds the real save.
  */
 function refusedForGood(error: unknown, ls: StorageAdapter | undefined): boolean {
   const name = error instanceof Error ? error.name : '';
-  if (ls) return name === 'SecurityError' || name === 'InvalidStateError';
+  if (ls) return name === 'SecurityError' || name === 'InvalidStateError' || name === 'TimeoutError';
   return name !== 'VersionError';
 }
 
@@ -52,7 +90,10 @@ function idbOrElse(ls: StorageAdapter | undefined, now: () => number): SaveStore
   let other: SaveStore | undefined;
   const idb = createIdbSaveStore(ls, now, {
     onOpenError: (e) => {
-      if (refusedForGood(e, ls)) other ??= ls ? standIn(ls, now) : inMemory(now);
+      if (other || !refusedForGood(e, ls)) return;
+      const silent = e instanceof Error && e.name === 'TimeoutError';
+      if (silent) notify(SAVE_NOT_ANSWERING);
+      other = ls ? standIn(ls, now, silent) : inMemory(now);
     },
   });
   const run = async <T>(op: (s: SaveStore) => Promise<Result<T>>): Promise<Result<T>> => {

@@ -8,6 +8,12 @@ export const DAMAGED_KEY = 'Taming the Elements.damaged.bak';
 /** Set when localStorage was changed while the database was refused: it is ahead, and the database takes the change. */
 export const AHEAD_KEY = 'Taming the Elements.ahead';
 
+/**
+ * Set while the localStorage copy was started from nothing because the database did not answer in time. The database may
+ * hold the real save, so an ordinary save onto this copy is not marked ahead.
+ */
+export const UNTIED_KEY = 'Taming the Elements.untied';
+
 export function markAhead(storage: StorageAdapter, change: 'saved' | 'cleared'): void {
   try {
     // 'cleared' outlasts later saves: the database still has to forget what it holds.

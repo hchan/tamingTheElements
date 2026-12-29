@@ -2,7 +2,7 @@ import { SAVE_LIMITS, type SaveV2 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { WIN_QUOTE_CLASS } from '@ui/screens/results';
-import { winQuote } from '@ui/screens/win-quotes';
+import { lossQuote, winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen } from '../boot/error-screen';
 import { describeError } from '../platform/storage/export-import';
 import type { Rebase } from '../platform/storage/save-store';
@@ -145,10 +145,11 @@ function appendResultBody(ctx: FlowCtx, page: HTMLElement, r: ResultReport): voi
     note.id = 'objectivesMet';
     page.append(note);
   }
-  if (r.victory) {
-    const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, ctx.state.opponentName)}”`);
-    page.append(q);
-  }
+  // The winner's line after a win; after a loss, one of the defeat lines, picked by the fight's seed.
+  const quote = r.victory
+    ? winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, ctx.state.opponentName)
+    : lossQuote(ctx.state.matchSeed);
+  page.append(el('p', WIN_QUOTE_CLASS, `“${quote}”`));
   if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
   const replay = ctx.state.lastReplay;
   if (replay) page.append(...replayButtons(replay, () => { ctx.state.watching.push(replay); ctx.deps.navigate('replay'); }));

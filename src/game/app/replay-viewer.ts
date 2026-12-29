@@ -11,7 +11,7 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
-import { decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
+import { MAX_REPLAY_BYTES, REPLAY_TOO_BIG, decodeShareText, encodeShareLink, encodeShareText, readShareLink, replayRefusal, replayTextRefusal, versionMark } from './replay-share';
 import '@ui/styles/replay-share.css';
 
 export interface ViewerDeps {
@@ -187,6 +187,10 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
+    if (file.size > MAX_REPLAY_BYTES) {
+      status.textContent = REPLAY_TOO_BIG;
+      return;
+    }
     void file
       .text()
       .then(async (text) => {
