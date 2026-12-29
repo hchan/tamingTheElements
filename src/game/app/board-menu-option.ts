@@ -24,9 +24,10 @@ const LEVEL_WORDS: Readonly<Record<ArcadeAiLevel, string>> = { easy: 'Easy', nor
 
 /**
  * The toggle for the Board game on disk: an unfinished one is what ticking opens (`openBoardRun`), with the heroes and the
- * computer level it began with, so the line says that and not "random heroes".
+ * computer level it began with, so the line says that and not "random heroes". `unsaved`: the browser would not keep it and
+ * only the page holds it, so the line does not call it saved.
  */
-export function boardMenuOption(saved?: { readonly state: { readonly endedBy: unknown }; readonly level?: ArcadeAiLevel }): BoardMenuOption {
+export function boardMenuOption(saved?: { readonly state: { readonly endedBy: unknown }; readonly level?: ArcadeAiLevel }, unsaved = false): BoardMenuOption {
   if (saved?.state.endedBy !== null) return BOARD_MENU_OPTION;
-  return { ...BOARD_MENU_OPTION, subOn: `Your saved game resumes (${LEVEL_WORDS[saved.level ?? 'normal']} AI)`, resumes: true };
+  return { ...BOARD_MENU_OPTION, subOn: `Your ${unsaved ? '' : 'saved '}game resumes (${LEVEL_WORDS[saved.level ?? 'normal']} AI)`, resumes: true };
 }

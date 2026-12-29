@@ -48,7 +48,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function open(storage: TourStorage): void {
+function open(storage: TourStorage | undefined): void {
   leave();
   const host = document.createElement('div');
   document.body.append(host);
@@ -95,6 +95,36 @@ describe('World Tour when storage fails', () => {
     open(storage);
     expect(text()).toContain('stage 1 of 9');
     expect(note()).toBe(TOUR_NOT_SAVED);
+  });
+});
+
+const PROMISE = 'saved in this browser';
+const intro = (): [string, string] => {
+  const p = document.querySelector<HTMLElement>('.tourIntro');
+  return [p?.textContent ?? '', p?.title ?? ''];
+};
+const PLAIN = 'Pick three heroes, then fight through nine stages.';
+
+describe('the team picker and its promise to save', () => {
+  it('is made when the browser has storage', () => {
+    open(page(new Map()));
+    for (const t of intro()) expect(t).toContain(PROMISE);
+  });
+
+  it('is left out when the browser blocks storage', () => {
+    open(undefined);
+    expect(intro()).toEqual([PLAIN, PLAIN]);
+  });
+
+  it('is left out once a run was refused', () => {
+    const storage = page(new Map());
+    open(storage);
+    storage.full = true;
+    startTour();
+    open(storage);
+    document.getElementById('tourNew')?.click();
+    expect(note()).toBe(TOUR_NOT_SAVED);
+    expect(intro()).toEqual([PLAIN, PLAIN]);
   });
 });
 
