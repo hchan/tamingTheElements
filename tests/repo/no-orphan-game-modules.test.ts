@@ -91,6 +91,10 @@ const ALLOWED: Record<string, string> = {
     'test helper (kit/rig), imported only by tests by design',
   'src/game/scenes/random-fight-checks-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
+  'src/game/scenes/random-fight-window-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
+  'src/game/scenes/random-fight-moments-testkit.ts':
+    'test helper (kit/rig), imported only by tests by design',
   'src/game/scenes/round-end-testkit.ts':
     'test helper (kit/rig), imported only by tests by design',
   'src/game/audio/arcade-audio-testkit.ts':
