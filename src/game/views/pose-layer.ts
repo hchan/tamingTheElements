@@ -79,6 +79,7 @@ export class PoseLayer {
   private readonly charging = new Uint8Array(SLOTS);
   private readonly eachChar =(c: RenderCharacter): void => { this.character(c); };
   private readonly eachX = (c: RenderCharacter): void => { this.s.simX[c.id & (SLOTS - 1)] = c.x; };
+  private readonly readSimX = (): void => { this.deps.view.forEachCharacter(this.eachX); };
   private readonly eachProj = (p: RenderProjectile): void => { this.projectiles.update(p); };
   private readonly eachMelee = (p: RenderProjectile): void => { this.abil.update(p); };
 
@@ -127,7 +128,7 @@ export class PoseLayer {
     for (const e of events) {
       switch (e.kind) {
         case SimEventKind.hitConfirmed: {
-          const h = confirmHit(e, this.s, this.clk, this.abil);
+          const h = confirmHit(e, this.s, this.clk, this.abil, this.readSimX);
           this.start(h.slot, PoseKind.hurt, h.dir, h.power);
           break;
         }
@@ -200,7 +201,7 @@ export class PoseLayer {
     this.clk.arcade = ar !== undefined;
     this.clk.reduced = this.deps.reduced();
     this.clk.advance(nowMs, deltaMs, view.tick, ar?.frozen === true);
-    if (this.clk.arcade) this.vfx.frame(this.clk.fxDt, this.clk.reduced);
+    if (this.clk.arcade) this.vfx.frame(this.clk.fxDt, this.clk.reduced, this.s.have);
     if (ar?.frozen !== true) this.depth.expireHolds();
     this.clk.frameNo++;
     this.posed = 0;
