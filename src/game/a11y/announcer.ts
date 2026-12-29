@@ -137,15 +137,9 @@ export function announcementsFor(
         out.push({ key: mine ? 'superMine' : 'superFoe', text: `${possessive(team, localTwo)} super: ${title}.`, important: false });
         break;
       }
-      case SimEventKind.apocalypse: {
-        // Seen only as a shake and a wash. It starts no `superStarted`, so this is its one line.
-        const team = teamOf(e['caster'] ?? -1);
-        const mine = team === 0;
-        const whom = localTwo ? `all of ${possessive(mine ? 1 : 0, true)} team` : mine ? 'all enemies' : 'your whole team';
-        const what = (e['hits'] ?? 0) > 0 ? `hits ${whom}` : 'did no damage';
-        out.push({ key: mine ? 'allHitMine' : 'allHitFoe', text: `${possessive(team, localTwo)} super ${what}.`, important: false });
+      case SimEventKind.apocalypse:
+        out.push(allHitAnnouncement(e, teamOf, localTwo));
         break;
-      }
       case SimEventKind.meterLevel: {
         // One bar pays for a Super, so speak when your meter first holds one; the foe, hits and combos stay silent. Two players: each their own.
         const team = e['team'] ?? 0;
@@ -171,6 +165,15 @@ export function announcementsFor(
 
 /** Whose thing it is: "Your" / "Enemy" from the local side, or "Player N's" with two players at one screen. */
 const possessive = (team: number, localTwo: boolean): string => (localTwo ? `${playerName(team)}'s` : team === 0 ? 'Your' : 'Enemy');
+
+/** The late super that hits every enemy is seen only as a shake and a wash, and starts no `superStarted`: this is its one line. */
+function allHitAnnouncement(e: SimEvent, teamOf: (entity: number) => number, localTwo: boolean): Announcement {
+  const team = teamOf(e['caster'] ?? -1);
+  const mine = team === 0;
+  const whom = localTwo ? `all of ${possessive(mine ? 1 : 0, true)} team` : mine ? 'all enemies' : 'your whole team';
+  const what = (e['hits'] ?? 0) > 0 ? `hits ${whom}` : 'did no damage';
+  return { key: mine ? 'allHitMine' : 'allHitFoe', text: `${possessive(team, localTwo)} super ${what}.`, important: false };
+}
 
 /** A Mote Swarm a hit or a Cleanse broke up (not one that ran out or lost its owner). */
 function isScatteredSwarm(e: SimEvent): boolean {
