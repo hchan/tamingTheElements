@@ -14,7 +14,7 @@ import { inFight, now } from '../../clock';
 import { Cmd } from '../../commands';
 import { SimEventKind, type SimEvent } from '../../events';
 import { hash } from '../../hash';
-import { createMatch, type MatchSetup, type RosterEntry } from '../../match';
+import { createMatch, type MatchSetup } from '../../match';
 import { checkInvariants } from '../../sim-property-checks';
 import {
   ARCADE_E, ARCADE_T, ARCADE_TEAM_BASE, ARCADE_WORLD_BASE, ASSIST_T, ASSIST_TEAM_BASE, ArcadeE, ArcadeT, ArcadeW,
@@ -52,6 +52,8 @@ export interface FightResult {
   readonly seen: { tags: number; knockouts: number; assists: number; supers: number; resets: number; gems: number; replays: number };
 }
 
+type RosterEntry = MatchSetup['p1'][number];
+
 /** Fight `i`'s setup: team size 2 or 3, heroes dealt from the released list so every hero turns up. */
 export function fightSetup(i: number): MatchSetup {
   const rng = seedSfc32(i, 'team-fight-setup');
@@ -62,7 +64,7 @@ export function fightSetup(i: number): MatchSetup {
     lifePm: 80 + rng.int(rng.chance(0.3) ? 920 : 200), assist: rng.int(3) as 0 | 1 | 2,
   }));
   return {
-    simVersion: 1, seed: 5000 + i, chapter: 1 + rng.int(3), difficulty: 1,
+    simVersion: 1, seed: 5000 + i, chapter: rng.pick([1, 2, 3] as const), difficulty: 1,
     flags: {
       ...DEFAULT_SIM_FLAGS, rulesetArcade: true, withMagic: true, withOverTime: true, withWeather: true, yAssist: true,
       withCrowdControl: rng.chance(0.5),
@@ -79,7 +81,7 @@ export function player(rng: Sfc32, team: number): (w: SimWorld) => number {
   return (w) => {
     if (left-- <= 0) {
       left = 1 + rng.int(7);
-      held = rng.chance(0.8) ? (rng.pick(BUTTONS) ?? 0) : 0;
+      held = rng.chance(0.8) ? rng.pick(BUTTONS) : 0;
       const me = controlledId(w, team);
       const foe = controlledId(w, 1 - team);
       if (me >= 0 && foe >= 0 && rng.chance(0.7)) {
@@ -150,6 +152,9 @@ function statusSpeed(w: SimWorld, id: number): number {
 
 type Fail = (rule: string, detail: string) => void;
 
+/** A template string that takes numbers as they are. */
+const say = (parts: TemplateStringsArray, ...values: unknown[]): string => String.raw(parts, ...values);
+
 /** Rules that hold on any tick, read from the state alone. */
 function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], speedSlack: number, fail: Fail): void {
   const s = w.state;
@@ -162,8 +167,8 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
     if ((f & EntityFlag.alive) === 0) continue;
     const kind = s.kind[id];
     if (kind !== EntityKind.character) {
-      if (g - (s.spawnTick[id] ?? 0) > MAX_OBJECT_AGE) fail('object outlives its limit', `entity ${id} kind ${kind} def ${s.defId[id]}`);
-      if (kind === EntityKind.melee && (s.expireTick[id] ?? 0) < g - 1) fail('swing outlives its end', `entity ${id} def ${s.defId[id]}`);
+      if (g - (s.spawnTick[id] ?? 0) > MAX_OBJECT_AGE) fail('object outlives its limit', say`entity ${id} kind ${kind} def ${s.defId[id]}`);
+      if (kind === EntityKind.melee && (s.expireTick[id] ?? 0) < g - 1) fail('swing outlives its end', say`entity ${id} def ${s.defId[id]}`);
       continue;
     }
     const team = s.team[id] ?? 0;
@@ -173,14 +178,14 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
     if (!benched) up[team] = (up[team] ?? 0) + 1;
     const want = (s.baseSpeed[id] ?? 0) + statusSpeed(w, id);
     if (!(Math.abs((s.speed[id] ?? 0) - want) < speedSlack)) {
-      fail('speed is base plus running statuses', `hero ${id}: speed ${s.speed[id]} want ${want}`);
+      fail('speed is base plus running statuses', say`hero ${id}: speed ${s.speed[id]} want ${want}`);
     }
     let fades = 0;
     for (let slot = 0; slot < STATUS_SLOTS; slot++) {
       const b = (id * STATUS_SLOTS + slot) * STATUS_STRIDE;
       if ((s.status[b] ?? 0) === 0) continue;
       if (s.status[b] === StatusId.translucent) fades++;
-      if ((s.status[b + 3] ?? 0) - g > MAX_STATUS_TICKS) fail('status outlives its limit', `hero ${id} status ${s.status[b]}`);
+      if ((s.status[b + 3] ?? 0) - g > MAX_STATUS_TICKS) fail('status outlives its limit', say`hero ${id} status ${s.status[b]}`);
     }
     // Also a knocked-out or benched hero: its last swing may still be out, and nothing else may hold it.
     if ((f & EntityFlag.frozen) !== 0) {
@@ -188,35 +193,35 @@ function checkState(w: SimWorld, boxes: readonly (readonly [number, number])[], 
       for (let e = 0; e < MAX_ENTITIES; e++) {
         swing ||= ((s.flags[e] ?? 0) & EntityFlag.alive) !== 0 && s.kind[e] === EntityKind.melee && s.owner[e] === id;
       }
-      if (!swing) fail('held only by its own swing', `hero ${id} frozen with no swing`);
+      if (!swing) fail('held only by its own swing', say`hero ${id} frozen with no swing`);
     }
     if (dead) {
-      if (s.w[id] !== 0 || s.h[id] !== 0) fail('knocked-out hero keeps a body', `hero ${id}`);
+      if (s.w[id] !== 0 || s.h[id] !== 0) fail('knocked-out hero keeps a body', say`hero ${id}`);
       continue;
     }
-    if (((f & EntityFlag.translucent) !== 0) !== fades > 0) fail('faded exactly while a Fade runs', `hero ${id}: ${fades} fades, flags ${f}`);
+    if (((f & EntityFlag.translucent) !== 0) !== fades > 0) fail('faded exactly while a Fade runs', say`hero ${id}: ${fades} fades, flags ${f}`);
     const grown = (s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.grown] ?? 0) === id + 1;
     const [bw, bh] = boxes[id] ?? [0, 0];
     if (!grown && !(Math.abs((s.w[id] ?? 0) - bw) < 1e-6 && Math.abs((s.h[id] ?? 0) - bh) < 1e-6)) {
-      fail('size is the hero size', `hero ${id}: ${s.w[id]}x${s.h[id]} want ${bw}x${bh}`);
+      fail('size is the hero size', say`hero ${id}: ${s.w[id]}x${s.h[id]} want ${bw}x${bh}`);
     }
     if (!benched || assistantOf(s, team) === id) {
       const x = s.x[id] ?? 0;
       const y = s.y[id] ?? 0;
       if (x < a.x - 1e-9 || y < a.y - 1e-9 || x + (s.w[id] ?? 0) > a.x + a.w + 1e-9 || y + (s.h[id] ?? 0) > a.y + a.h + 1e-9) {
-        fail('fighter in play is inside the arena', `hero ${id} at ${x},${y} benched ${benched}`);
+        fail('fighter in play is inside the arena', say`hero ${id} at ${x},${y} benched ${benched}`);
       }
     }
   }
   for (let team = 0; team < 2; team++) {
-    if ((up[team] ?? 0) !== ((living[team] ?? 0) > 0 ? 1 : 0)) fail('one hero on the field', `team ${team}: ${up[team]} of ${living[team]}`);
+    if ((up[team] ?? 0) !== ((living[team] ?? 0) > 0 ? 1 : 0)) fail('one hero on the field', say`team ${team}: ${up[team]} of ${living[team]}`);
   }
   for (let k = 0; k < TRAP_WORLD_MAX; k++) {
     const b = ARCADE_WORLD_BASE + TRAP_TABLE + k * TRAP_STRIDE;
     // A trap past its end waits in the table outside the fight (stepTraps); the round reset then drops it.
     if ((s.arcade[b + TrapF.kind] ?? 0) === 0 || !inFight(s)) continue;
     if ((s.arcade[b + TrapF.endAt] ?? 0) < g - 1 || (s.arcade[b + TrapF.endAt] ?? 0) - g > MAX_STATUS_TICKS) {
-      fail('trap outlives its limit', `slot ${k} ends ${s.arcade[b + TrapF.endAt]} now ${g}`);
+      fail('trap outlives its limit', say`slot ${k} ends ${s.arcade[b + TrapF.endAt]} now ${g}`);
     }
   }
 }
@@ -234,7 +239,7 @@ function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRe
   for (const e of events) {
     if (e.kind !== SimEventKind.hitConfirmed && e.kind !== SimEventKind.guarded && e.kind !== SimEventKind.parried) continue;
     const target = e['target'];
-    if (target !== undefined && onBench(target)) fail('no hit on a benched hero', `event ${e.kind} on hero ${target}`);
+    if (target !== undefined && onBench(target)) fail('no hit on a benched hero', say`event ${e.kind} on hero ${target}`);
   }
   for (let id = 0; id < MAX_ENTITIES; id++) {
     const alive = ((s.flags[id] ?? 0) & EntityFlag.alive) !== 0;
@@ -244,16 +249,16 @@ function checkTick(w: SimWorld, p: Before, events: readonly SimEvent[], strictRe
       let hurt = false;
       for (let slot = 0; slot < STATUS_SLOTS; slot++) hurt ||= BENCH_HURTS.includes(p.status[(id * STATUS_SLOTS + slot) * STATUS_STRIDE] ?? 0);
       const clamped = !strictRestCap && s.hp[id] === s.restCap[id];
-      if (!hurt && !clamped && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', `hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
+      if (!hurt && !clamped && (s.hp[id] ?? 0) < (p.hp[id] ?? 0)) fail('bench health never drops by itself', say`hero ${id}: ${p.hp[id]} to ${s.hp[id]}`);
       for (let k = 0; k < 4; k++) {
-        if (s.abil[cooldownIdx(id, k)] !== p.cooldowns[cooldownIdx(id, k)]) fail('benched hero casts nothing', `hero ${id} slot ${k}`);
+        if (s.abil[cooldownIdx(id, k)] !== p.cooldowns[cooldownIdx(id, k)]) fail('benched hero casts nothing', say`hero ${id} slot ${k}`);
       }
       continue;
     }
     const fresh = ((p.flags[id] ?? 0) & EntityFlag.alive) === 0 || p.kind[id] !== s.kind[id] || p.spawn[id] !== s.spawnTick[id] || p.def[id] !== s.defId[id];
     // Gem shards and Hailstorm icicles carry the super mark: they are not casts of the hero who owns them.
     if (fresh && onBench(s.owner[id] ?? 0) && !(s.kind[id] === EntityKind.projectile && s.hitMask[id] === SUPER_BULLET)) {
-      fail('benched hero casts nothing', `new entity ${id} def ${s.defId[id]} of hero ${s.owner[id]}`);
+      fail('benched hero casts nothing', say`new entity ${id} def ${s.defId[id]} of hero ${s.owner[id]}`);
     }
   }
 }
@@ -268,16 +273,16 @@ function checkReset(w: SimWorld, boxes: readonly (readonly [number, number])[], 
   for (let k = 0; k < TRAP_WORLD_MAX * TRAP_STRIDE; k++) left('traps', s.arcade[ARCADE_WORLD_BASE + TRAP_TABLE + k] !== 0);
   for (let team = 0; team < 2; team++) {
     const b = ARCADE_TEAM_BASE + team * ARCADE_T;
-    for (const f of [ArcadeT.comboHits, ArcadeT.superState, ArcadeT.supportReadyAt, ArcadeT.weatherCharge]) left(`team field ${f}`, s.arcade[b + f] !== 0);
+    for (const f of [ArcadeT.comboHits, ArcadeT.superState, ArcadeT.supportReadyAt, ArcadeT.weatherCharge]) left(say`team field ${f}`, s.arcade[b + f] !== 0);
     for (let f = 0; f < ASSIST_T; f++) left('assist', s.assist[ASSIST_TEAM_BASE + team * ASSIST_T + f] !== 0);
     left('gem power', s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.active] !== 0 || s.gems[GEM_TEAM_BASE + team * GEM_T + GemT.grown] !== 0);
   }
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
-    if (s.kind[id] !== EntityKind.character) { left(`entity ${id} kind ${s.kind[id]}`, true); continue; }
-    left(`hero ${id} flags ${s.flags[id]}`, ((s.flags[id] ?? 0) & ~EntityFlag.benched) !== EntityFlag.alive);
-    left(`hero ${id} speed`, s.speed[id] !== s.baseSpeed[id]);
-    left(`hero ${id} size`, s.w[id] !== boxes[id]?.[0] || s.h[id] !== boxes[id]?.[1]);
+    if (s.kind[id] !== EntityKind.character) { left(say`entity ${id} kind ${s.kind[id]}`, true); continue; }
+    left(say`hero ${id} flags ${s.flags[id]}`, ((s.flags[id] ?? 0) & ~EntityFlag.benched) !== EntityFlag.alive);
+    left(say`hero ${id} speed`, s.speed[id] !== s.baseSpeed[id]);
+    left(say`hero ${id} size`, s.w[id] !== boxes[id]?.[0] || s.h[id] !== boxes[id]?.[1]);
   }
 }
 
@@ -301,13 +306,13 @@ function sharedRules(w: SimWorld, prevTick: number, events: readonly SimEvent[],
     const started = events.some((e) => e.kind === SimEventKind.superStarted && w.state.team[e['caster'] ?? 0] === team);
     superIn[team] = started || (a[b + ArcadeT.superState] ?? 0) !== 0 || ((superIn[team] ?? false) && (a[b + ArcadeT.comboHits] ?? 0) > 0);
     const hits = a[b + ArcadeT.comboHits] ?? 0;
-    if (clamp(b + ArcadeT.comboHits, JUGGLE_LIMIT + 2) && !superIn[team]) fail('a combo without a Super stays short', `team ${team}: ${hits} hits`);
+    if (clamp(b + ArcadeT.comboHits, JUGGLE_LIMIT + 2) && !superIn[team]) fail('a combo without a Super stays short', say`team ${team}: ${hits} hits`);
   }
   try {
     checkInvariants(w, prevTick, events, wasFrozen);
   } catch (e) {
     const msg = (e as Error).message;
-    fail(`shared invariant: ${msg.replace(/[0-9.]+/g, 'N')}`, msg);
+    fail(say`shared invariant: ${msg.replace(/[0-9.]+/g, 'N')}`, msg);
   }
   for (const [at, v] of kept) a[at] = v;
 }
@@ -343,7 +348,7 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
     const wasFrozen = (s.world[World.tick] ?? 0) < (s.arcade[ARCADE_WORLD_BASE + ArcadeW.freezeUntil] ?? 0);
     const tick = s.world[World.tick] ?? 0;
     const events = step(w, cmds);
-    const fail: Fail = (rule, detail) => { if (!broken.has(rule)) broken.set(rule, `fight ${i} tick ${t}: ${detail}`); };
+    const fail: Fail = (rule, detail) => { if (!broken.has(rule)) broken.set(rule, say`fight ${i} tick ${t}: ${detail}`); };
     sharedRules(w, tick, events, wasFrozen, superIn, fail);
     checkState(w, boxes, strict.speed === true ? 1e-9 : 0.003, fail);
     if ((s.arcade[ARCADE_WORLD_BASE + ArcadeW.round] ?? 0) !== before.round) {
@@ -361,7 +366,7 @@ export function playFight(i: number, maxTicks: number, strict: Strict = {}): Fig
       replay.cmds.push(cmds);
       if (replay.cmds.length === REPLAY_TICKS) {
         for (const c of replay.cmds) step(replay.world, c);
-        if (hash(replay.world.state) !== hash(s)) fail('a restored snapshot replays to the same hash', `snapshot after tick ${replay.at}`);
+        if (hash(replay.world.state) !== hash(s)) fail('a restored snapshot replays to the same hash', say`snapshot after tick ${replay.at}`);
         seen.replays++;
         replay = undefined;
       }

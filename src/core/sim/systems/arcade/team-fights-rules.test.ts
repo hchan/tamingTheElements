@@ -17,8 +17,7 @@ describe('random team fights keep the fight rules', () => {
     const setups = Array.from({ length: FIGHTS }, (_, i) => fightSetup(i));
     expect(new Set(setups.map((s) => s.p1.length))).toEqual(new Set([2, 3]));
     const used = new Set(setups.flatMap((s) => [...s.p1, ...s.p2].map((r) => r.character)));
-    expect(used.size).toBe(ASSIST_TABLE.length);
-    expect([...used].sort()).toEqual(ASSIST_TABLE.map((r) => characterId(r.hero)).sort());
+    expect(used).toEqual(new Set(ASSIST_TABLE.map((r) => characterId(r.hero))));
   });
 
   it('breaks no rule on any tick', { timeout: 240_000 }, () => {
