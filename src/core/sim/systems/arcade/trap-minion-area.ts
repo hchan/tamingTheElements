@@ -46,14 +46,14 @@ export function minionAreaHit(s: SimState, sink: EventSink, team: number, x: num
 }
 
 /**
- * Tidal Wave against minions, one tick of super entity `fx` (dark behind MINION_AREA_HITS_ON): each foe minion its box overlaps loses
+ * Tidal Wave against minions, one tick of super entity `fx` (switch MINION_AREA_HITS_ON): each foe minion its box overlaps loses
  * `damage` once per wave. The slots already hit are bits in the wave entity's `rollMark` (unused by super entities, cleared with it).
  */
 export function waveMinionHit(s: SimState, sink: EventSink, team: number, fx: number, damage: number, on: boolean = MINION_AREA_HITS_ON): void {
   if (on) minionAreaHit(s, sink, team, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0, damage, 0, fx * ARCADE_E + ArcadeE.rollMark);
 }
 
-/** A trap burst of `team` against minions (dark behind MINION_AREA_HITS_ON): the `size` square centred on (`cx`, `cy`); one instant, so once. */
+/** A trap burst of `team` against minions (switch MINION_AREA_HITS_ON): the `size` square centred on (`cx`, `cy`); one instant, so once. */
 export function burstMinionHit(s: SimState, sink: EventSink, team: number, cx: number, cy: number, size: number, damage: number, on: boolean = MINION_AREA_HITS_ON): void {
   if (on) minionAreaHit(s, sink, team, cx - size / 2, cy - size / 2, size, size, damage);
 }

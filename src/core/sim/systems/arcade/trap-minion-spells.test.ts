@@ -19,22 +19,23 @@ import { skipIntro } from './round-testkit';
 import { flutterPops } from './trap-flutter';
 import { minionBoxOverlaps } from './trap-minion-area';
 
-// The switch ships off; `flag.on` forces MINION_AREA_HITS_ON for one run, so the whole sim step is driven with it.
-const flag = vi.hoisted(() => ({ on: false }));
-const shipped = vi.hoisted(() => ({ on: true }));
+// The switch ships on, and every run here uses the shipped value unless `flag.force` pins MINION_AREA_HITS_ON for one run.
+const flag = vi.hoisted((): { force: boolean | undefined } => ({ force: undefined }));
+const shipped = vi.hoisted(() => ({ on: false }));
 vi.mock('../../../data/arcade-minions', (orig) =>
   orig<typeof import('../../../data/arcade-minions')>().then((m) => {
     shipped.on = m.MINION_AREA_HITS_ON;
-    return { ...m, get MINION_AREA_HITS_ON() { return flag.on; } };
+    return { ...m, get MINION_AREA_HITS_ON() { return flag.force ?? shipped.on; } };
   }),
 );
 
-const forced = <T>(f: () => T): T => {
-  flag.on = true;
+/** Runs `f` with the switch forced off, the control for the shipped behaviour. */
+const switchedOff = <T>(f: () => T): T => {
+  flag.force = false;
   try {
     return f();
   } finally {
-    flag.on = false;
+    flag.force = undefined;
   }
 };
 
@@ -92,33 +93,30 @@ function run(w: SimWorld, n: number, cast = false): SimEvent[] {
 const broken = (ev: readonly SimEvent[]): SimEvent[] => ev.filter((e) => e.kind === SimEventKind.trapTriggered && e['trap'] === TrapKind.minion && e['reason'] === TrapReason.broken);
 
 describe('switch', () => {
-  it('ships off', () => {
-    expect(shipped.on).toBe(false);
+  it('ships on', () => {
+    expect(shipped.on).toBe(true);
   });
 });
 
 describe('Tidal Wave on a minion', () => {
-  const wave = (team: number, x: number, hp = BIG_HP): { w: SimWorld; ev: SimEvent[] } =>
-    forced(() => {
-      const w = duel('curomo');
-      minion(w, 0, team, x, hp);
-      const ev = run(w, 80, true);
-      expect(ev.filter((e) => e.kind === SimEventKind.superEnded)).toHaveLength(1);
-      return { w, ev };
-    });
+  const wave = (team: number, x: number, hp = BIG_HP): { w: SimWorld; ev: SimEvent[] } => {
+    const w = duel('curomo');
+    minion(w, 0, team, x, hp);
+    const ev = run(w, 80, true);
+    expect(ev.filter((e) => e.kind === SimEventKind.superEnded)).toHaveLength(1);
+    return { w, ev };
+  };
 
   it('damages a foe minion exactly once, though the wave overlaps it for many ticks', () => {
     expect(hpOf(wave(1, 600).w, 0)).toBe(BIG_HP - SUPER_TIDE_DAMAGE);
   });
 
   it('marks each minion on its own: two foe minions each take one hit', () => {
-    forced(() => {
-      const w = duel('curomo');
-      minion(w, 0, 1, 600);
-      minion(w, 1, 1, 640);
-      run(w, 80, true);
-      expect([hpOf(w, 0), hpOf(w, 1)]).toEqual([BIG_HP - SUPER_TIDE_DAMAGE, BIG_HP - SUPER_TIDE_DAMAGE]);
-    });
+    const w = duel('curomo');
+    minion(w, 0, 1, 600);
+    minion(w, 1, 1, 640);
+    run(w, 80, true);
+    expect([hpOf(w, 0), hpOf(w, 1)]).toEqual([BIG_HP - SUPER_TIDE_DAMAGE, BIG_HP - SUPER_TIDE_DAMAGE]);
   });
 
   it('kills a minion of real hp with one broken event', () => {
@@ -136,30 +134,25 @@ describe('Tidal Wave on a minion', () => {
   });
 
   it('a snapshot restored mid-wave does not hit twice', () => {
-    forced(() => {
-      const w = duel('curomo');
-      minion(w, 0, 1, 600);
-      run(w, 1, true);
-      for (let t = 0; hpOf(w, 0) === BIG_HP && t < 80; t++) run(w, 1);
-      const fx = (w.state.arcade[ARCADE_TEAM_BASE + ArcadeT.superState] ?? 0) - 1;
-      const s = w.state;
-      expect(minionBoxOverlaps(600, 300, 0, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0)).toBe(true); // it would hit again
-      const buf = createSnapshotBuf(s);
-      snapshot(s, buf);
-      run(w, 40);
-      const end = hash(s);
-      restore(s, buf);
-      run(w, 40);
-      expect(hpOf(w, 0)).toBe(BIG_HP - SUPER_TIDE_DAMAGE);
-      expect(hash(s)).toBe(end);
-    });
+    const w = duel('curomo');
+    minion(w, 0, 1, 600);
+    run(w, 1, true);
+    for (let t = 0; hpOf(w, 0) === BIG_HP && t < 80; t++) run(w, 1);
+    const fx = (w.state.arcade[ARCADE_TEAM_BASE + ArcadeT.superState] ?? 0) - 1;
+    const s = w.state;
+    expect(minionBoxOverlaps(600, 300, 0, s.x[fx] ?? 0, s.y[fx] ?? 0, s.w[fx] ?? 0, s.h[fx] ?? 0)).toBe(true); // it would hit again
+    const buf = createSnapshotBuf(s);
+    snapshot(s, buf);
+    run(w, 40);
+    const end = hash(s);
+    restore(s, buf);
+    run(w, 40);
+    expect(hpOf(w, 0)).toBe(BIG_HP - SUPER_TIDE_DAMAGE);
+    expect(hash(s)).toBe(end);
   });
 
   it('switched off, the wave passes over a foe minion and leaves no mark', () => {
-    const w = duel('curomo');
-    minion(w, 0, 1, 600);
-    const ev = run(w, 80, true);
-    expect(ev.filter((e) => e.kind === SimEventKind.superEnded)).toHaveLength(1);
+    const { w } = switchedOff(() => wave(1, 600));
     expect(hpOf(w, 0)).toBe(BIG_HP);
   });
 
@@ -171,7 +164,7 @@ describe('Tidal Wave on a minion', () => {
         return hash(w.state);
       });
     };
-    expect(forced(hashes)).toEqual(hashes());
+    expect(switchedOff(hashes)).toEqual(hashes());
   });
 });
 
@@ -184,40 +177,38 @@ describe('Ember Flutter burst on a minion', () => {
   };
 
   it('damages a foe minion exactly once', () => {
-    const { w } = forced(() => burst(1, 600));
+    const { w } = burst(1, 600);
     expect(w.state.arcade[T(TrapF.kind, 0)]).toBe(0); // it burst
     expect(hpOf(w, 1)).toBe(BIG_HP - FLUTTER_DAMAGE);
   });
 
   it('kills a minion of real hp with one broken event', () => {
-    const { w, ev } = forced(() => burst(1, 600, MOTE_HP));
+    const { w, ev } = burst(1, 600, MOTE_HP);
     expect(w.state.arcade[T(TrapF.kind, 1)]).toBe(0);
     expect(broken(ev)).toMatchObject([{ team: 1 }]);
   });
 
   it("leaves the caster's own minion alone", () => {
-    expect(hpOf(forced(() => burst(0, 600)).w, 1)).toBe(BIG_HP);
+    expect(hpOf(burst(0, 600).w, 1)).toBe(BIG_HP);
   });
 
   it('a miss does nothing: a minion outside the blast', () => {
-    expect(hpOf(forced(() => burst(1, 800)).w, 1)).toBe(BIG_HP);
+    expect(hpOf(burst(1, 800).w, 1)).toBe(BIG_HP);
   });
 
   it('the half burst of a shot-popped flutter hurts the shooter team minion once', () => {
-    forced(() => {
-      const w = duel('fiara');
-      const s = w.state;
-      flutter(w, 600, 100);
-      minion(w, 1, 1, 600);
-      const shot = allocEntity(s);
-      s.team[shot] = 1; s.x[shot] = 600; s.y[shot] = 300; s.w[shot] = TRAP_BOX_PX; s.h[shot] = TRAP_BOX_PX;
-      expect(flutterPops(w, new EventSink(now(s)), shot)).toBe(true);
-      expect(hpOf(w, 1)).toBe(BIG_HP - FLUTTER_HALF_DAMAGE);
-    });
+    const w = duel('fiara');
+    const s = w.state;
+    flutter(w, 600, 100);
+    minion(w, 1, 1, 600);
+    const shot = allocEntity(s);
+    s.team[shot] = 1; s.x[shot] = 600; s.y[shot] = 300; s.w[shot] = TRAP_BOX_PX; s.h[shot] = TRAP_BOX_PX;
+    expect(flutterPops(w, new EventSink(now(s)), shot)).toBe(true);
+    expect(hpOf(w, 1)).toBe(BIG_HP - FLUTTER_HALF_DAMAGE);
   });
 
   it('switched off, the burst passes over a foe minion', () => {
-    const { w } = burst(1, 600);
+    const { w } = switchedOff(() => burst(1, 600));
     expect(w.state.arcade[T(TrapF.kind, 0)]).toBe(0);
     expect(hpOf(w, 1)).toBe(BIG_HP);
   });

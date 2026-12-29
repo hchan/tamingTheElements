@@ -2,7 +2,7 @@
 
 Status: live since SIM_VERSION 181 (2026-12-25): `MAGIC_ENABLED` is true, so production Arcade matches set `withMagic`; players see the pool as "orbs". Design decided 2026-12-14 (owner delegated design decisions); slice M2a built the dark `withMagic` flag first (SIM_VERSION 168). The slice list below is the build plan as it was written. Idea:
 `ideas/done/archon-magic-resource.md`. Related: `ideas/done/archon-freeze-heal-remove.md`,
-`ideas/brainstorm/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
+`ideas/done/archon-adept-minion-foundation.md`. Source: Archon II, a slow magic pool for spells (heal, freeze,
 unfreeze, remove) kept apart from the super meter, so the super stays a payoff. Arcade only; Classic hashes must not move.
 The costs and regen passed the magic-on vs magic-off measurement (`ideas/done/magic-measure-golive-1224.md`; AI fights, 3v3 not measured); the live values are in `src/core/data/arcade-magic.ts`.
 

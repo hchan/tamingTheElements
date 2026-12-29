@@ -10,7 +10,7 @@ priority: medium
 
 ## Problem
 
-Wispera's Mote Swarm (the summon once called "Familiar") has no minion row, and the dark minion foundation drains its owner's hp every second on top of the cast tithe. Parent: [archon-adept-minion-foundation](../brainstorm/archon-adept-minion-foundation.md).
+Wispera's Mote Swarm (the summon once called "Familiar") has no minion row, and the dark minion foundation drains its owner's hp every second on top of the cast tithe. Parent: [archon-adept-minion-foundation](../done/archon-adept-minion-foundation.md).
 
 ## Proposed fix
 
