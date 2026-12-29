@@ -32,6 +32,7 @@ interface Fake {
   visible: boolean;
   text: string;
   scaleX: number;
+  px?: number;
   destroyed: boolean;
   calls: string[];
 }
@@ -43,6 +44,7 @@ function fakeObject(kind: string, made: Fake[]): Fake {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
     setScale: (s: number) => { o.scaleX = s; },
+    setFontSize: (n: number) => { o.px = n; },
     setColor: () => { if (kind === 'text') o.calls.push('setColor'); },
     clear: () => { o.calls = []; },
   };
@@ -67,7 +69,7 @@ function fakeScene(active = true): { scene: Phaser.Scene; events: Emitter; made:
   const scene = {
     events,
     sys: { isActive: () => active },
-    scale: { width: 1280, displaySize: { width: 1280 } },
+    scale: { width: 1280, height: 720, displaySize: { width: 1280 } },
     add: { graphics: () => fakeObject('graphics', made), text: () => fakeObject('text', made), image: () => fakeObject('image', made) },
   } as unknown as Phaser.Scene;
   return { scene, events, made };
@@ -315,6 +317,22 @@ describe('the leaving ghost of a tag', () => {
 
   it('copies nothing from a hero never drawn since it tagged in (hidden: an empty or old picture)', () => {
     expect(copies(false)).toBe(0);
+  });
+});
+
+describe('tag words and the window size', () => {
+  it('follow a resize and a full screen, even while no tick passes (hud-text-after-resize-1229)', () => {
+    const s = setup();
+    const words = (): (number | undefined)[] => s.hud.made.filter((m) => m.kind === 'text' && m.visible && m.text === 'TAG').map((m) => m.px);
+    const window = s.hud.scene.scale.displaySize;
+    s.frame();
+    expect(words()).toEqual([12, 12]);
+    window.width = 640;
+    s.frame();
+    expect(words()).toEqual([16, 16]);
+    window.width = 1280;
+    s.frame();
+    expect(words()).toEqual([12, 12]);
   });
 });
 

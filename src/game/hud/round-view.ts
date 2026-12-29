@@ -20,7 +20,7 @@ import { HUD_INK_CSS } from './hud-math';
 import { setTextColor } from './text-color';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
-import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
+import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, sizePipLabels, type RoundParts } from './round-parts';
 import { RESULT_TICKS } from './round-result';
 import { mountResultView, type ResultState } from './round-result-view';
 
@@ -276,6 +276,7 @@ function draw(c: Ctx): void {
   // the result card says who won the round, so its duplicate under the banner is hidden while the card is up
   parts.sub.setVisible(on && banner.sub !== '' && !results.result.state().visible).setAlpha(Math.max(0, fade));
   drawBand(c, on, Math.max(0, fade));
+  sizePipLabels(hud, parts.pipLabels);
   drawTimerAndPips(c, parts, ar);
 }
 

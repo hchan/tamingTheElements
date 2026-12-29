@@ -46,6 +46,7 @@ export interface Fake {
   height: number;
   frame: string;
   flipY: boolean;
+  fontPx?: number;
 }
 
 /** A game object whose every setter chains; graphics record their draw calls (cleared by `clear`). */
@@ -54,6 +55,7 @@ export function fakeObject(kind: string, made: Fake[], key = ''): Fake {
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; },
+    setFontSize: (n: number) => { o.fontPx = n; },
     setAlpha: (a: number) => { o.alpha = a; },
     setDepth: (d: number) => { o.depth = d; },
     setFrame: (f: string) => { o.frame = f; },
@@ -91,7 +93,7 @@ export function fakeScene(textures: string[] = [], camera: Record<string, unknow
   const scene = {
     events,
     cameras: { main: camera },
-    scale: { width: 1280, displaySize: { width: 1280 }, on: () => undefined, off: () => undefined },
+    scale: { width: 1280, height: 720, displaySize: { width: 1280 }, on: () => undefined, off: () => undefined },
     registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => { reg.set(k, v); } },
     sys: { isActive: () => active },
     textures: {
