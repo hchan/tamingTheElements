@@ -863,5 +863,25 @@ ESTIMATE, not measured yet: about 1 point per 1 % of team life (the pooled slope
 | vortigal | 579 -> 605 | 5162 -> 5395 (+4.5 %) | 1000 -> 957 | 3971, unchanged | about 43 % |
 | echo | 614 -> 637 | 6600 -> 6847 (+3.7 %) | 1000 -> 964 | 5077, unchanged | about 48 % |
 
-The factors were picked among the near values so that the 3v3 product comes out exactly. 1v1 numbers are untouched. The balance
-baselines are not re-recorded yet: they still hold SIM_VERSION 191 play.
+The factors were picked among the near values so that the 3v3 product comes out exactly. These four keep their 1v1 numbers. The
+balance baselines are not re-recorded yet: they still hold SIM_VERSION 191 play.
+
+### Second step: Quarrak (64 seeds, computer against computer)
+
+MEASUREMENT of SIM_VERSION 192 with the four rows above: Quarrak's 2v2 rose from 50.2 % (SIM_VERSION 191) to 55.8 %, past the 5-point
+limit, and Quarrak's 1v1 was 39.8 % (39.2 on SIM_VERSION 191), just under the 40 to 60 % band. Both were fixed with Quarrak's own
+values. Each rate below is from `tools/sim/balance.ts --ruleset arcade --seeds 64` (`--seeds-2v2 64` for 2v2) with `--seed 1
+--heroes quarrak`: 1472 games at 1v1, 2880 at 2v2.
+
+| step | `hpPm` | `ARCADE_2V2_LIFE_PM` | `ARCADE_3V3_LIFE_ADJ_PM` | 2v2 life | 3v3 life | measured |
+|---|---|---|---|---|---|---|
+| start | 3796 | 640 | 1000 | 3157 | 2429 | 1v1 39.8 %, 2v2 55.8 % |
+| 2v2 cut | 3796 | 612 | 1046 | 3019 (-4.4 %) | 2429 | 2v2 50.5 % |
+| 1v1 rise (kept) | 3872 (+2.0 %) | 600 | 1046 | 3019 | 2429 | 1v1 41.2 % |
+
+The last row has the same team life as the row above it (life is read once, at spawn, from the roster size), so the 2v2 rate was not
+measured again. 3v3 was not measured.
+
+Accepted without tuning: Ishimi's 1v1 moved 44.6 to 50.5 % (+5.9) and Brazgor's 46.5 to 51.7 % (+5.2). Both are over the 5-point
+limit, but towards 50 %. In the 1v1 measurement before Quarrak's rise no other hero moved more than 4 points, and all the others were
+between 42 and 60 %.

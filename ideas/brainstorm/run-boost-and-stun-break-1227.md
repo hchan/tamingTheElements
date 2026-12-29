@@ -127,8 +127,9 @@ fall back to a longer cooldown after a break before dropping it.
 - DONE slice: built switched off (both flags, tests, the computer opponent's break, the lock tool's `runTap` victim)
 - DONE slice: SIM_VERSION 192 assembled with rests-slows-and-wall-shots-right-1228: goldens re-recorded, pins re-measured, and a
   first-guess 2v2 life re-fit of Ishimi, Brazgor, Vortigal and Echo with 3v3 life unchanged (docs/BALANCE.md)
-- OPEN slice: the coordinator's 64-seed measurement of SIM_VERSION 192, a second life step if a hero is still more than 5 points
-  off, the balance baselines, and real-game screenshots
+- DONE slice: second life step after the coordinator's 64-seed measurement: Quarrak only, 2v2 55.8 -> 50.5 % (team life -4.4 %,
+  3v3 life unchanged) and 1v1 39.8 -> 41.2 % (`hpPm` 3796 -> 3872); Ishimi and Brazgor 1v1 moves accepted (docs/BALANCE.md)
+- OPEN slice: the coordinator's final full measurement, the balance baselines, and real-game screenshots
 - DONE slice: switch-on prepared without recordings: the knockout fix, both defaults on, tooltips, the Help Run line,
   docs and the tests that pinned the old values
 - DONE slice: cues, shown only when the match's own flags make them happen: a speed streak on a boosted run (two still
