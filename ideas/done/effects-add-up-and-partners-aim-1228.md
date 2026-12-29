@@ -144,6 +144,7 @@ One SIM_VERSION 191 batch, Arcade only. Classic goldens change only in the simVe
 - `src/ui/screens/titles-audit-1218aa.test.ts`
 - `ideas/done/objectives-tick-when-earned-1228.md`
 - `src/game/input/press-queue.ts`
+- `src/game/app/solo-second-pad-testkit.ts`
 - `src/game/input/keyboard-agent.ts`
 - `src/game/input/every-press.test.ts`
 - `ideas/done/every-press-counts-1228.md`
