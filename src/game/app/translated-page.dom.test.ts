@@ -15,7 +15,7 @@ import { bonusStageView } from './bonus-stage-view';
 import { mountVsCard } from './vs-montage-play';
 
 const noop = (): void => undefined;
-const mutations = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+const mutations = (): Promise<void> => vi.dynamicImportSettled();
 const must = <T>(v: T | null | undefined): T => {
   if (v === null || v === undefined) throw new Error('missing');
   return v;

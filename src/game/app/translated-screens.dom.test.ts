@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 5; i++) await vi.dynamicImportSettled();
 };
 
 /** What the player would read and see chosen, with the translator's mark taken off. */
