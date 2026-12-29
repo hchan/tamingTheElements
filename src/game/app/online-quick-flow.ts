@@ -32,6 +32,8 @@ export interface QuickHost {
   dropPending: boolean;
   restAfter: boolean;
   peerAway: boolean;
+  /** Set when we rejoined with the opponent marked away: their 'back' may have gone to our dead socket, so a packet past this count says it. */
+  awayHeard: number | undefined;
   /** Our own link: 'resumed' is back on the match with no input from the opponent seen yet. */
   ownLink: 'up' | 'down' | 'resumed';
   current: MatchEvent | undefined;
@@ -125,6 +127,7 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
       if (g !== h.gen || h.current !== m) return;
       const first = h.session === undefined;
       h.session = sess;
+      if (h.peerAway && h.awayHeard !== undefined && sess.stats.packetsReceived > h.awayHeard) peerBack(h);
       if (first && (h.peerAway || h.ownLink !== 'up')) sess.setPeerAway(true);
       else if (h.ownLink === 'resumed' && st === 'running') {
         h.ownLink = 'up';
@@ -176,6 +179,20 @@ export function opponentLeft(h: QuickHost): void {
   h.set('ended', OPPONENT_LEFT_TEXT);
 }
 
+/** Our own dropped-link line comes down; an opponent still away keeps theirs. */
+export function sayResumed(h: QuickHost): void {
+  h.view?.say(h.peerAway && h.state === 'playing' ? OPPONENT_AWAY_TEXT : h.base);
+}
+
+/** The opponent's input arrived although no notice said they are back. */
+function peerBack(h: QuickHost): void {
+  h.awayHeard = undefined;
+  h.peerAway = false;
+  h.session?.setPeerAway(false);
+  h.chat?.peerAway(false);
+  h.view?.unsay(OPPONENT_AWAY_TEXT);
+}
+
 /** The opponent's link state changed: show away/back, or end the match when they left. */
 function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   const act = peerAction(e, h.current, h.state, h.stoppedMatch);
@@ -184,6 +201,7 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   // Their concede is here but the fight has not run since (a tab in the background): the session reads it and ends it as theirs.
   if (act === 'left' && h.state === 'playing' && h.client?.transport.peerConceded === true) return;
   if (act === 'away') {
+    h.awayHeard = undefined;
     h.peerAway = true;
     h.session?.setPeerAway(true);
     h.view?.say(OPPONENT_AWAY_TEXT);
@@ -247,7 +265,10 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.chat?.reconnected();
       h.ownLink = 'resumed'; // the opponent may be cut too, and the service does not say: keep waiting until their input shows
       switch (reconnectAction(e, h.state, h.current !== undefined)) {
-        case 'note': h.view?.say(h.base); break;
+        case 'note':
+          if (h.peerAway) h.awayHeard = h.session?.stats.packetsReceived ?? 0;
+          sayResumed(h);
+          break;
         case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
         case 'lost': h.failWith({ kind: 'match-lost' }); break;
         default: break;
