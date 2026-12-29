@@ -5,6 +5,7 @@
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { padConfigFor, pauseEdge } from '../input/gamepad';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
+import { lastDevice } from '../platform/input/pad-used';
 import { onWake } from '../platform/wake-watch';
 
 export interface BonusStagePause {
@@ -28,6 +29,8 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
   let dialog: PauseDialog | undefined;
   /** True at first: a pause button still held from the fight just won is not a press. */
   let padDown = true;
+  /** The pad the player would be playing on, as last listed. */
+  let mine: number | undefined;
   const resume = (): void => {
     if (!dialog) return;
     dialog.close();
@@ -53,6 +56,11 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
     e.preventDefault();
     if (!e.repeat) toggle();
   };
+  // As in a fight (arena-input): the time waits for a player whose pad came unplugged.
+  const onPadLost = (e: GamepadEvent): void => {
+    if (e.gamepad.index === mine && lastDevice() === 'pad') pause();
+  };
+  window.addEventListener('gamepaddisconnected', onPadLost);
   window.addEventListener('keydown', onKey);
   window.addEventListener('blur', pause);
   const stopWake = onWake(pause);
@@ -63,12 +71,15 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
     pause,
     pollPad() {
       const cfg = padConfigFor(true);
-      const edge = pauseEdge(padDown, playerPad(), cfg);
+      const pad = playerPad();
+      mine = pad?.index ?? mine;
+      const edge = pauseEdge(padDown, pad, cfg);
       padDown = edge.down;
       // A and B are menu keys here (B sends Escape), so a pause button rebound to either is left to them.
       if (edge.pressed && cfg.pauseButton > 1) toggle();
     },
     destroy() {
+      window.removeEventListener('gamepaddisconnected', onPadLost);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', pause);
       stopWake();

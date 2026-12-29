@@ -202,6 +202,14 @@ export function setPadDeadzone(v: number, persist = false): void {
   if (persist) writePadDeadzone(currentDeadzone);
 }
 
+/** A second tab's change: forget the cached choice, so it is read again and this tab's next rebind starts from it. */
+function onStored({ key }: { readonly key: string | null }): void {
+  if (key === PAD_BINDINGS_KEY) current = null;
+  if (key === PAD_DEADZONE_KEY) currentDeadzone = null;
+}
+// globalThis and optional, as `defaultStore`: there is no page in the no-DOM test projects.
+(globalThis as { addEventListener?: (type: 'storage', fn: typeof onStored) => void }).addEventListener?.('storage', onStored);
+
 /** How far the stick goes before a menu counts it: further than in a fight, and never short of the player's own deadzone. */
 export function menuStickThreshold(): number {
   return Math.max(0.6, getPadDeadzone());

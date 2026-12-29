@@ -1,3 +1,4 @@
+import { codeLabel } from '../platform/input/bindings';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
 import { padUsed } from '../platform/input/pad-used';
 import { pauseAside, type PauseAside } from './pause-aside';
@@ -58,7 +59,8 @@ const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"
 
 /** The pause hint: the keyboard line, and the pad's once a pad is in use. */
 export function pauseHint(): string {
-  const keys = 'Press Escape or Shift P to resume.';
+  // The key is physical (KeyP); its name is what this keyboard prints there.
+  const keys = `Press Escape or Shift ${codeLabel('KeyP')} to resume.`;
   if (!padUsed()) return keys;
   // In the dialog B goes back. A pause button rebound to A or B is a menu key there, so only B resumes (keyboard-agent).
   const start = padButtonFor(getPadOverrides(), 'pause');

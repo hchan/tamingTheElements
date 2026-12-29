@@ -165,7 +165,6 @@ function boundStatus(label: string, name: string, swappedWith: string | undefine
  * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
  */
 export function padBindingsSection(onCaptureStart?: () => void, onChange?: () => void): PadSection {
-  let overrides: PadOverrides = getPadOverrides();
   let stop: (() => void) | null = null;
   const node = el('section', 'padBindings');
   node.setAttribute('aria-labelledby', PAD_BINDINGS_HEADING_ID);
@@ -179,8 +178,8 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   const status = statusEl('div', 'menuStatus');
   const { table, body } = buildTable();
 
+  // Never a copy kept here: a second tab may have changed the buttons since this screen opened.
   const save = (next: PadOverrides): void => {
-    overrides = next;
     setPadOverrides(next, true);
     onChange?.();
   };
@@ -188,7 +187,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   const render = (): void => {
     body.replaceChildren();
     for (const row of PAD_ROWS) {
-      const label = padButtonLabel(padButtonFor(overrides, row.id));
+      const label = padButtonLabel(padButtonFor(getPadOverrides(), row.id));
       body.append(
         padRow(row, label, (btn) => {
           startCapture(row.id, row.label, btn);
@@ -235,7 +234,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       ignore = polled.ignore;
       const hit = polled.hit;
       if (hit === undefined) return;
-      const r = padBind(overrides, id, hit);
+      const r = padBind(getPadOverrides(), id, hit);
       save(r.overrides);
       const name = padButtonLabel(hit);
       status.textContent = boundStatus(label, name, r.swappedWith);
