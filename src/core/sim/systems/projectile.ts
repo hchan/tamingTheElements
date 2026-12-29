@@ -377,7 +377,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     if (isArcade(s)) {
       applyArcadeHit(world, sink, id, attacker, target, s.hp[id] ?? 0, s.defId[id] ?? 0, s.dir[id] ?? 0);
       // A parry reflected it (arcade/guard.ts): it flies on for the parrier's team.
-      if (s.team[id] === s.team[target]) continue;
+      if (s.team[id] === s.team[target]) {
+        // It retraces its step: a wide shot parried on its first one would be back past the left wall, and end there.
+        s.x[id] = Math.max(s.x[id] ?? 0, a.x - (s.vx[id] ?? 0));
+        continue;
+      }
       // Fire burns a Snag rope (FUN-DESIGN 2.20): the hit lands as usual and the root ends.
       if (SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) freeRoot(s, sink, id, target);
     } else {

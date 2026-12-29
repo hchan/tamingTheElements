@@ -15,19 +15,21 @@ sim: yes
   Fire, Fire Blast and Stinging Filament. A shot's first step now tests its far corner on that side.
 - Time over measured sudden-death life against full max life, though each hero starts on a rounded-down tenth of it, so
   rounding picked the winner (Kindrel 58/588 lost to an unhurt Curomo 71/717). It now measures against the start.
+- A Stinging Filament spawned past the left wall and parried on its first step vanished: turned round, its corner was
+  still past the wall and it no longer got the far-corner test. A parry now puts it back inside.
 - A team's score rounded each hero down, so a team with two scratches could lose to one that lost more. It now rounds
   down once per team.
 
 ## Looked at and left alone
 
-- Stinging Filament fired east from the left wall: only Hyalia has it, its body is 100 px wide, so the shot starts at -5
-  and its first step (12 px, 10.8 in a sandstorm) brings it inside. It does not disappear in a real fight.
+- Stinging Filament fired east from the left wall without a parry: only Hyalia has it, its body is 100 px wide, so the
+  shot starts at -5 and its first step (12 px, 10.8 in a sandstorm) brings it inside.
 - `src/core/sim/systems/arcade/steer.ts` turns a heading without turning the box, but no shipped ability steers
   (`src/core/data/abilities-b-helper.test.ts` pins the list as empty). Turn the box there before any ability does.
 
 ## Owed
 
-`SIM_VERSION` bump, goldens and baselines, to be done once together with another rule change.
+Balance baselines. These rules are in `SIM_VERSION` 192 and its goldens are re-recorded (Classic hashes unchanged).
 
 ## Files
 
@@ -35,6 +37,7 @@ sim: yes
 `src/core/sim/systems/status.ts`
 `src/core/sim/systems/projectile.ts`
 `src/core/sim/systems/arcade/rest-slow-wall.test.ts`
+`src/core/sim/systems/arcade/parry-wall.test.ts`
 `src/core/sim/systems/arcade/team-fights-rules-kit.ts`
 `src/core/sim/systems/arcade/round.ts`
 `src/core/sim/systems/arcade/sudden-death-time-over.test.ts`
@@ -45,5 +48,6 @@ sim: yes
 ## Outcome
 
 Tests: `src/core/sim/systems/arcade/rest-slow-wall.test.ts` and `src/core/sim/systems/arcade/team-fights-rules.test.ts`
-(its two tolerances for the rest and slow faults are gone). Sudden death and team scores:
+(its two tolerances for the rest and slow faults are gone). Parried shots at both side walls:
+`src/core/sim/systems/arcade/parry-wall.test.ts`. Sudden death and team scores:
 `src/core/sim/systems/arcade/sudden-death-time-over.test.ts` and `src/game/scenes/random-fight.dom.test.ts`.

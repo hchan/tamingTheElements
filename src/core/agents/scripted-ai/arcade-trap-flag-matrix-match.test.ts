@@ -31,9 +31,10 @@ import * as tusks from './arcade-tusks';
  * Flag matrix over a stepped 1v1 match for the six dark slot-3 hero rules. Two flags gate each plant: the sim flag (castTrap's
  * optional trailing argument, the sim-side seam) and the AI flag (the last `<x>PlantWanted` argument). ArcadeTactics has no
  * constructor seam for either (both are module constants read as default arguments), so the rule call it makes is wrapped:
- * `mode` appends (simFlag, aiFlag) to the real rule, and the planting itself is run through castTrap with the sim flag as given.
+ * `mode` appends (simFlag, aiFlag) to the real rule (and counts its yes answers in `fires`), and the planting itself is run through
+ * castTrap with the sim flag as given.
  */
-const mode = { sim: false, ai: false };
+const mode = { sim: false, ai: false, fires: 0 };
 type Wanted = (...args: unknown[]) => boolean;
 interface Hero {
   name: string; hero: string; foeDx: number; guardDx?: number; life: number; cooldown: number; castIdx: number;
@@ -49,6 +50,9 @@ const HEROES: Hero[] = [
   { name: 'chime', hero: 'echo', foeDx: 110, life: CHIME_LIFE_TICKS, cooldown: CHIME_COOLDOWN_TICKS, castIdx: 6, mod: chime, fn: 'chimePlantWanted' },
 ];
 const TICKS = 100;
+/** Where a match starts: the hero's x and the side the foe stands on. The own-trap test plays one match per spot. */
+interface Spot { x: number; side: 1 | -1 }
+const SPOTS: readonly Spot[] = [{ x: 400, side: 1 }, { x: 400, side: -1 }, { x: 300, side: 1 }, { x: 500, side: -1 }];
 type CastFlags = [boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean];
 
 const REAL = new Map<string, Wanted>(HEROES.map((h) => [h.fn, h.mod[h.fn] as Wanted]));
@@ -56,7 +60,11 @@ const REAL = new Map<string, Wanted>(HEROES.map((h) => [h.fn, h.mod[h.fn] as Wan
 beforeAll(() => {
   for (const h of HEROES) {
     const real = REAL.get(h.fn) as Wanted;
-    vi.spyOn(h.mod as Record<string, Wanted>, h.fn).mockImplementation((...args: unknown[]) => real(...args, mode.sim, mode.ai));
+    vi.spyOn(h.mod as Record<string, Wanted>, h.fn).mockImplementation((...args: unknown[]) => {
+      const wanted = real(...args, mode.sim, mode.ai);
+      if (wanted) mode.fires++;
+      return wanted;
+    });
   }
 });
 afterEach(() => { mode.sim = false; mode.ai = false; });
@@ -71,7 +79,7 @@ function ask(h: Hero, v: ReturnType<typeof createObservationView>, traps: NonNul
   return real(h.hero, self, opp, false, traps, true, true);
 }
 
-interface Run { ruleWithOwn: boolean; ruleWithout: boolean; plants: number; firstPlant: number; planted: number; live: number; life: number; cooldown: number; whileLive: number }
+interface Run { ruleWithOwn: boolean; ruleWithout: boolean; plants: number; lands: number; firstPlant: number; planted: number; live: number; life: number; cooldown: number; whileLive: number }
 
 /** The life (endAt - armAt) of team 0's last trap slot in the table (0: none). */
 function ownLife(s: SimWorld['state']): number {
@@ -83,29 +91,36 @@ function ownLife(s: SimWorld['state']): number {
   return life;
 }
 
-/** Side 0 (the hero, AI) faces a foe foeDx px away on the same row; the foe guards when asked. `noCooldown` clears the plant cooldown each tick. */
-function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldown?: boolean; near?: boolean } = {}): Run {
+/** Side 0 (the hero, AI) faces a foe foeDx px away on the same row (`spot`); the foe guards when asked. `noCooldown` clears the plant cooldown each tick. */
+function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldown?: boolean; near?: boolean; spot?: Spot } = {}): Run {
   mode.sim = sim; mode.ai = ai;
   const w: SimWorld = skipIntro(createMatch({
     ...SETUP, flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
     p1: [{ character: characterId(h.hero), xp: 1 }], p2: [{ character: characterId('rokcore'), xp: 1 }],
   }));
   const s = w.state;
-  s.x[0] = 400; s.y[0] = 300; s.x[1] = 400 + (o.guard === true || o.near === true ? h.guardDx ?? h.foeDx : h.foeDx); s.y[1] = 300; s.hp[0] = 10_000; s.hp[1] = 10_000;
+  const { x, side } = o.spot ?? { x: 400, side: 1 };
+  s.x[0] = x; s.y[0] = 300; s.x[1] = x + side * (o.guard === true || o.near === true ? h.guardDx ?? h.foeDx : h.foeDx); s.y[1] = 300; s.hp[0] = 10_000; s.hp[1] = 10_000;
   const flags = Array.from({ length: 11 }, (_, i) => sim && i === h.castIdx) as CastFlags;
   const agent = new ArcadeTactics(AI_NORMAL, ZONER);
-  const r: Run = { plants: 0, firstPlant: -1, planted: -1, live: 0, life: 0, cooldown: 0, whileLive: 0, ruleWithOwn: true, ruleWithout: false };
+  const r: Run = { plants: 0, lands: 0, firstPlant: -1, planted: -1, live: 0, life: 0, cooldown: 0, whileLive: 0, ruleWithOwn: true, ruleWithout: false };
   if (o.guard === true) for (let i = 0; i < 5; i++) step(w, [0, Cmd.guard]); // let the foe's guard come up before the AI looks
   for (let i = 0; i < TICKS; i++) {
     if (o.noCooldown === true) s.arcade[ArcadeE.trapReadyAt] = 0;
+    const fires = mode.fires;
     const cmd = agent.apply(createObservationView(w, 0), 0);
     if ((cmd & Cmd.trap) !== 0) {
       r.plants++;
-      if (trapCount(s, 0) > 0) r.whileLive++;
+      // Only the hero rule's commands: the AI's generic trap reasons still command up to TRAP_TEAM_MAX (the sim's hero cap refuses).
+      if (mode.fires > fires && trapCount(s, 0) > 0) r.whileLive++;
       if (r.firstPlant < 0) r.firstPlant = i;
       // The sim-side plant with the sim flag as given (step's own trap pass reads the dark defaults and cannot be told otherwise).
+      // Each command is a new press (step never sees the trap bit), so clear the used mark as recordTeam does; else only the first lands.
       s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressTick + Press.trap] = now(s) + 1;
+      s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] = (s.arcade[ARCADE_TEAM_BASE + ArcadeT.pressUsed] ?? 0) & ~(1 << Press.trap);
+      const before = trapCount(s, 0);
       castTrap(w, new EventSink(now(s)), 0, ...flags);
+      if (trapCount(s, 0) > before) r.lands++;
       if (r.planted < 0 && trapCount(s, 0) > 0) r.planted = i;
       r.life = ownLife(s);
       r.cooldown = (s.arcade[ArcadeE.trapReadyAt] ?? 0) - now(s);
@@ -121,11 +136,11 @@ function play(h: Hero, sim: boolean, ai: boolean, o: { guard?: boolean; noCooldo
   return r;
 }
 
-// Pinned seeded plant counts with the cooldown cleared every tick (measured twice); the cap/spot checks bound them.
-// tusks 67 -> 70 at SIM_VERSION 185: Pax now walks to where its second ability lands (buff walk).
-// flutter 33 -> 1 with Run's boost on (run-boost-and-stun-break-1227): Fiara's Run Away now carries her past the flutter's
-// reach and she is not back inside it before the window ends (the 32 other commands of the old run planted nothing).
-const FREE_PLANTS: Record<string, number> = { chime: 2, devil: 1, flutter: 1, leech: 1, slime: 1, tusks: 70 };
+// Pinned seeded counts of traps that landed per SPOTS match, with the cooldown cleared every tick (measured). Tusks and
+// chime re-plant inside a match once the foe has set the last one off; the others plant once per match, hence several matches.
+const FREE_LANDS: Record<string, number[]> = {
+  chime: [2, 1, 2, 1], devil: [1, 1, 1, 1], flutter: [1, 1, 1, 1], leech: [1, 1, 1, 1], slime: [1, 1, 1, 1], tusks: [3, 3, 3, 3],
+};
 
 describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h) => {
   it('(a) sim flag on, AI flag off: the AI never plants and nothing lands', () => {
@@ -149,14 +164,16 @@ describe.each(HEROES)('trap flag matrix over a stepped match: $name ($hero)', (h
     expect(r.life).toBe(h.life); // the hero's own dark trap (the sim flag took effect), not the generic life
   });
 
-  it('(c) own trap live: never a plant command while one stands, even with the cooldown cleared every tick', () => {
-    const r = play(h, true, true, { noCooldown: true });
-    expect(r.plants).toBe(FREE_PLANTS[h.name]); // the rule does fire when no own trap stands (so the check below can bite)
-    expect(r.live).toBe(1);
-    expect(r.whileLive).toBe(0);
-    // The AI's own canPlant spot check can also stop a re-plant, so the rule's own-trap clause is probed directly on the live state.
-    expect(r.ruleWithout).toBe(true);
-    expect(r.ruleWithOwn).toBe(false);
+  it('(c) own trap live: the hero rule never plants while one stands, even with the cooldown cleared every tick', () => {
+    const runs = SPOTS.map((spot) => play(h, true, true, { noCooldown: true, spot }));
+    expect(runs.map((r) => r.lands)).toEqual(FREE_LANDS[h.name]); // the rule does fire when no own trap stands (so the check below can bite)
+    for (const r of runs) {
+      expect(r.live).toBe(1);
+      expect(r.whileLive).toBe(0);
+      // The AI's own canPlant spot check can also stop a re-plant, so the rule's own-trap clause is probed directly on the live state.
+      expect(r.ruleWithout).toBe(true);
+      expect(r.ruleWithOwn).toBe(false);
+    }
   });
 
   it('(c) foe guarding: the AI does not plant', () => {
