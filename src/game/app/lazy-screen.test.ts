@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
+import { defaultScreens, startRouter } from '@ui/router';
 import { lazyScreen } from './lazy-screen';
 import { flushMacrotask } from './flow-kit';
 import { onNotice, resetNotices } from '../platform/storage/notices';
@@ -26,6 +27,27 @@ describe('lazyScreen', () => {
     await flushMacrotask();
     expect(load).toHaveBeenCalledTimes(1);
     expect(log).toEqual(['mount b']);
+  });
+
+  it('takes its page down as it is left, so the next page gets the keyboard and keeps it', async () => {
+    let node: HTMLElement | undefined;
+    const make = lazyScreen(
+      () => Promise.resolve({}),
+      'X',
+      (_m, c) => { node = document.createElement('div'); node.innerHTML = '<h1>Lazy page</h1>'; c.append(node); },
+      () => { node?.remove(); },
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    location.hash = '#training';
+    const stop = startRouter(host, { ...defaultScreens(), training: make });
+    await flushMacrotask();
+    location.hash = '#exit';
+    await flushMacrotask();
+    expect([...host.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Exit']);
+    expect(document.activeElement).toBe(host.querySelector('h1'));
+    stop();
+    host.remove();
   });
 
   it('focuses the heading once the lazy mount adds it when focus was lost to body', async () => {

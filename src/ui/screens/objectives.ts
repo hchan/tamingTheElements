@@ -26,16 +26,23 @@ function plainLine(line: string): string {
     .replace(/ 1 more characters\b/, ' 1 more character');
 }
 
+/** The core lists nothing for a beaten chapter 4 (its objective met), the last chapter (no objectives) or an empty garrison. */
+function nothingListed(save: SaveV2, met: boolean): readonly string[] {
+  if (met) return ['The dark menace is defeated - objective complete'];
+  if (save.chapter < 5) return ['No objectives at this time.'];
+  return save.completeTime != null
+    ? ['You completed the game!', 'You can still Enter Battleground and Enter Portal from the Garrison.']
+    : ['The dark menace still awaits you on the other side of the portal ...'];
+}
+
 /** Pure view-model for the objectives screen. */
 export function objectivesView(save: SaveV2 | null): ObjectivesView {
   const started = save !== null && save.chapter !== 0;
   const lines = started ? progress(save).map((l) => plainLine(l.text)) : [];
   const met = started && objectivesMet(save);
-  // The core has no line for a beaten chapter 4, the only way to meet objectives and have nothing listed.
-  const none = met ? 'The dark menace is defeated - objective complete' : 'No objectives at this time.';
   return {
     title: started ? `Chapter ${String(save.chapter)} Objectives` : 'Current Objectives',
-    lines: started && lines.length === 0 ? [none] : lines,
+    lines: started && lines.length === 0 ? nothingListed(save, met) : lines,
     canAdvance: met,
     advanceLabel: 'Begin next chapter',
   };

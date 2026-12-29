@@ -4,7 +4,9 @@
  */
 import { createPauseDialog, type PauseDialog } from '../a11y/pause-dialog';
 import { padConfigFor, pauseEdge } from '../input/gamepad';
+import { createPadPress } from '../platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
+import { lastDevice } from '../platform/input/pad-used';
 import { onWake } from '../platform/wake-watch';
 
 export interface BonusStagePause {
@@ -15,19 +17,21 @@ export interface BonusStagePause {
   destroy(): void;
 }
 
-function playerPad(): PadSnapshot | null {
+function listPads(): ArrayLike<PadSnapshot | null> {
   try {
-    return typeof navigator.getGamepads === 'function' ? firstPad(navigator.getGamepads()) : null;
+    return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
   } catch {
-    return null; // a permissions policy can refuse the read
+    return []; // a permissions policy can refuse the read
   }
 }
 
 /** `onChange` runs after the menu opens or closes. */
 export function bonusStagePause(onChange: () => void): BonusStagePause {
   let dialog: PauseDialog | undefined;
-  /** True at first: a pause button still held from the fight just won is not a press. */
-  let padDown = true;
+  /** A button already held on a pad, as from the fight just won, is not a press. */
+  const pausePressed = createPadPress((p) => pauseEdge(false, p, padConfigFor(true)).down);
+  /** The pad the player would be playing on, as last listed. */
+  let mine: number | undefined;
   const resume = (): void => {
     if (!dialog) return;
     dialog.close();
@@ -53,6 +57,11 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
     e.preventDefault();
     if (!e.repeat) toggle();
   };
+  // As in a fight (arena-input): the time waits for a player whose pad came unplugged.
+  const onPadLost = (e: GamepadEvent): void => {
+    if (e.gamepad.index === mine && lastDevice() === 'pad') pause();
+  };
+  window.addEventListener('gamepaddisconnected', onPadLost);
   window.addEventListener('keydown', onKey);
   window.addEventListener('blur', pause);
   const stopWake = onWake(pause);
@@ -62,13 +71,14 @@ export function bonusStagePause(onChange: () => void): BonusStagePause {
     },
     pause,
     pollPad() {
-      const cfg = padConfigFor(true);
-      const edge = pauseEdge(padDown, playerPad(), cfg);
-      padDown = edge.down;
+      const pads = listPads();
+      const pad = firstPad(pads);
+      mine = pad?.index ?? mine;
       // A and B are menu keys here (B sends Escape), so a pause button rebound to either is left to them.
-      if (edge.pressed && cfg.pauseButton > 1) toggle();
+      if (pausePressed(pads, pad) && padConfigFor(true).pauseButton > 1) toggle();
     },
     destroy() {
+      window.removeEventListener('gamepaddisconnected', onPadLost);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('blur', pause);
       stopWake();

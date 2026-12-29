@@ -10,7 +10,12 @@ describe('codeLabel punctuation and numpad', () => {
   });
   it('prefixes numpad keys and passes unknown codes through', () => {
     expect(codeLabel('Numpad7')).toBe('Num 7');
-    expect(codeLabel('IntlRo')).toBe('IntlRo');
+    expect(codeLabel('Space')).toBe('Space');
+    expect(codeLabel('Unheard1')).toBe('Unheard1');
+  });
+  it('names the Japanese, media, volume and launch keys for a player', () => {
+    const codes = ['IntlRo', 'IntlYen', 'MediaPlayPause', 'MediaTrackNext', 'AudioVolumeUp', 'AudioVolumeMute', 'VolumeDown', 'LaunchMail', 'LaunchApp1'];
+    expect(codes.map(codeLabel)).toEqual(['Ro', '¥', 'Media Play Pause', 'Media Track Next', 'Volume Up', 'Volume Mute', 'Volume Down', 'Launch Mail', 'Launch App1']);
   });
   it('maps Comma, Period and Quote to glyphs so the P1 bar matches the P2 bar', () => {
     expect(codeLabel('Comma')).toBe(',');

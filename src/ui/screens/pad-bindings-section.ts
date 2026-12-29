@@ -1,5 +1,7 @@
 import {
+  PAD_BINDINGS_KEY,
   PAD_DEADZONE_DEFAULT,
+  PAD_DEADZONE_KEY,
   PAD_DEADZONE_MAX,
   PAD_DEADZONE_MIN,
   PAD_ROWS,
@@ -13,9 +15,10 @@ import {
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
 import { claimPad } from '../../game/platform/input/pad-owner';
+import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { percentWords } from '../../game/platform/text';
 import { el, statusEl } from '../dom';
-import { bindingTable } from './binding-table';
+import { bindingTable, relabelRows } from './binding-table';
 
 export interface PadSection {
   readonly node: HTMLElement;
@@ -79,7 +82,7 @@ function buildTable(): { table: HTMLElement; body: HTMLElement } {
 }
 
 /** The stick-deadzone slider, its help text and its reset button; announces the reset through `status`. */
-function deadzoneBox(status: HTMLElement): HTMLElement {
+function deadzoneBox(status: HTMLElement): { readonly node: HTMLElement; readonly refresh: () => void } {
   const dzLabel = el('label', 'settingsOption', 'Stick deadzone: ');
   const dz = el('input');
   dz.type = 'range';
@@ -117,7 +120,7 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
   dzLabel.append(dz, dzText);
   const dzBox = el('div');
   dzBox.append(dzLabel, dzHelp, dzReset);
-  return dzBox;
+  return { node: dzBox, refresh: () => { showDz(getPadDeadzone()); } };
 }
 
 function padRow(
@@ -165,7 +168,6 @@ function boundStatus(label: string, name: string, swappedWith: string | undefine
  * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
  */
 export function padBindingsSection(onCaptureStart?: () => void, onChange?: () => void): PadSection {
-  let overrides: PadOverrides = getPadOverrides();
   let stop: (() => void) | null = null;
   const node = el('section', 'padBindings');
   node.setAttribute('aria-labelledby', PAD_BINDINGS_HEADING_ID);
@@ -179,22 +181,20 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   const status = statusEl('div', 'menuStatus');
   const { table, body } = buildTable();
 
+  // Never a copy kept here: a second tab may have changed the buttons since this screen opened.
   const save = (next: PadOverrides): void => {
-    overrides = next;
     setPadOverrides(next, true);
     onChange?.();
   };
 
+  const rows = (): HTMLElement[] =>
+    PAD_ROWS.map((row) =>
+      padRow(row, padButtonLabel(padButtonFor(getPadOverrides(), row.id)), (btn) => {
+        startCapture(row.id, row.label, btn);
+      }),
+    );
   const render = (): void => {
-    body.replaceChildren();
-    for (const row of PAD_ROWS) {
-      const label = padButtonLabel(padButtonFor(overrides, row.id));
-      body.append(
-        padRow(row, label, (btn) => {
-          startCapture(row.id, row.label, btn);
-        }),
-      );
-    }
+    body.replaceChildren(...rows());
   };
 
   const finish = (focusId: string | null): void => {
@@ -210,6 +210,8 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       // Switching from another capture: finish it with a re-render so its button reads its real label again.
       finish(null);
       btn = document.getElementById(clicked.id) ?? clicked;
+      // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
+      btn.focus({ preventScroll: true });
     }
     onCaptureStart?.();
     btn.textContent = 'Press a button...';
@@ -233,7 +235,7 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
       ignore = polled.ignore;
       const hit = polled.hit;
       if (hit === undefined) return;
-      const r = padBind(overrides, id, hit);
+      const r = padBind(getPadOverrides(), id, hit);
       save(r.overrides);
       const name = padButtonLabel(hit);
       status.textContent = boundStatus(label, name, r.swappedWith);
@@ -260,14 +262,23 @@ export function padBindingsSection(onCaptureStart?: () => void, onChange?: () =>
   });
 
   render();
-  const dzBox = deadzoneBox(status);
-  node.append(heading, help, table, reset, dzBox, status);
+  const deadzone = deadzoneBox(status);
+  node.append(heading, help, table, reset, deadzone.node, status);
+  // A second tab's change is read again by now (pad-bindings.ts listens first): write it into what is on screen.
+  const unwatch = [PAD_BINDINGS_KEY, PAD_DEADZONE_KEY].map((key) =>
+    watchStoredKey(key, () => {
+      relabelRows(body, rows());
+      deadzone.refresh();
+      onChange?.();
+    }),
+  );
   return {
     node,
     cancel() {
       if (stop !== null) finish(null);
     },
     dispose() {
+      for (const off of unwatch) off();
       stop?.();
       stop = null;
     },

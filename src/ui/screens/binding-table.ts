@@ -20,3 +20,21 @@ export function bindingTable(caption: string, headers?: readonly string[]): HTML
   }
   return table;
 }
+
+/**
+ * Writes the words of freshly built rows into the rows on screen. The buttons themselves stay, so keyboard focus does, and a
+ * button waiting for a press keeps its prompt.
+ */
+export function relabelRows(body: Element, fresh: readonly Element[]): void {
+  fresh.forEach((row, i) => {
+    const old = body.children[i];
+    old?.querySelector('th')?.replaceChildren(...(row.querySelector('th')?.childNodes ?? []));
+    const buttons = old?.querySelectorAll('button');
+    row.querySelectorAll('button').forEach((next, j) => {
+      const button = buttons?.[j];
+      if (!button || button.classList.contains('keyCapturing')) return;
+      button.replaceChildren(...next.childNodes);
+      button.setAttribute('aria-label', next.getAttribute('aria-label') ?? '');
+    });
+  });
+}

@@ -1,5 +1,5 @@
 /** PC gate failure parsing: log and gate-summary analysis behind the status failure detail (split from pc-gate-logic.ts, which re-exports it). Pure, no IO. */
-import { SKIPPED_EXIT, SKIP_BUILD_FAILED } from './gate-pure';
+import { SKIPPED_EXIT, SKIP_BUILD_FAILED, isCrashLine, logCrashes, logHasFinding } from './gate-pure';
 import { clockStepLines } from './clock-step';
 import { TEARDOWN_HANG_EXIT, VITEST_TEARDOWN_HANG } from './e2e-result';
 import { stripAnsi } from './e2e-report';
@@ -22,7 +22,8 @@ const clean = (raw: string): string => stripAnsi(raw).trimEnd();
 
 /**
  * Pure: the first failing lines (lint file:line, tsc errors, vitest FAIL names, playwright failure headings) from a job
- * log, ANSI stripped, trimmed, redacted, de-duplicated, at most `max` lines. Empty when nothing matches.
+ * log, ANSI stripped, trimmed, redacted, de-duplicated, at most `max` lines. Empty when nothing matches. A stage that died
+ * (logCrashes) leads when the log has no finding, else follows the findings.
  */
 export function parseFailureDetail(log: string, redactFn: (s: string) => string, max = FAILURE_DETAIL_MAX): string[] {
   const out: string[] = [];
@@ -49,7 +50,8 @@ export function parseFailureDetail(log: string, redactFn: (s: string) => string,
     if (!out.includes(t)) out.push(t);
     if (out.length >= max) break;
   }
-  return out;
+  const died = logCrashes(log).map((l) => redactFn(l)).filter((l) => !out.includes(l));
+  return (logHasFinding(log) ? [...out, ...died] : [...died, ...out]).slice(0, max);
 }
 
 export const VITEST_FAIL_MAX = 20;
@@ -176,7 +178,7 @@ const stageLine = (s: StageInfo): string => (s.exit === SKIPPED_EXIT && !s.ok ? 
 export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string, summary: SummaryInfo | null = null): FailureInfo {
   let detail = parseFailureDetail(log, redactFn);
   const vt = vitestFailures(log, redactFn);
-  if (vt.length > 0) detail = [...detail.filter((d) => !/^(?:FAIL|×|✗)\s/.test(d)), ...vt];
+  if (vt.length > 0) detail = [...detail.filter((d) => !/^(?:FAIL|×|✗)\s/.test(d) && !isCrashLine(d)), ...vt, ...detail.filter(isCrashLine)];
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
   info.stageTail = stageOutputTail(log, stage, redactFn);

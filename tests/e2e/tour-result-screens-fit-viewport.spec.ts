@@ -23,18 +23,19 @@ async function seed(page: Page, json: string): Promise<void> {
 
 async function check(page: Page, name: string, vp: { width: number; height: number }, lastSel: string): Promise<void> {
   await page.evaluate(`window.__TTE__.settled()`);
-  const dir = process.env['SHOT_DIR'];
-  if (dir) {
-    mkdirSync(dir, { recursive: true });
-    const tag = process.env['SHOT_TAG'] ?? 'after';
-    await page.screenshot({ path: `${dir}/${tag}-${name}-${String(vp.width)}x${String(vp.height)}.png` });
-  }
+  // Measure before the shot: a slow screenshot on a loaded runner can outlast the Bonus Stage's 20 s timer.
   const m = await page.evaluate<{ sh: number; ih: number; last: number }>(`(() => {
     const els = [...document.querySelectorAll(${JSON.stringify(lastSel)})].filter((e) => e.getClientRects().length);
     const last = els.pop();
     const se = document.scrollingElement;
     return { sh: se.scrollHeight, ih: innerHeight, last: last ? last.getBoundingClientRect().bottom : 99999 };
   })()`);
+  const dir = process.env['SHOT_DIR'];
+  if (dir) {
+    mkdirSync(dir, { recursive: true });
+    const tag = process.env['SHOT_TAG'] ?? 'after';
+    await page.screenshot({ path: `${dir}/${tag}-${name}-${String(vp.width)}x${String(vp.height)}.png` });
+  }
   expect(m.sh, `${name}: scrollHeight ${String(m.sh)} vs innerHeight ${String(m.ih)}`).toBeLessThanOrEqual(m.ih);
   expect(m.last, `${name}: last control bottom`).toBeLessThanOrEqual(m.ih);
 }

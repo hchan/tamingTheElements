@@ -1,6 +1,7 @@
 /** merge:queue: a stale-fork main-merge whose only conflict is the generated tools/ci/e2e-durations.json is resolved by taking main's side and re-running the sync. */
 import { spawnSync } from 'node:child_process';
 import type { RefreshResult } from './merge-queue-fork';
+import { worktreeOf } from './mq-rebuild';
 
 export const DURATIONS_FILE = 'tools/ci/e2e-durations.json';
 
@@ -39,7 +40,7 @@ export function resolveDurationsConflict(mainRef: string, d: DurationsResolveDep
 /** Real runners for the worktree of `branch` (path looked up from `git worktree list`). */
 export function resolveDurationsInWorktree(branch: string, cwd?: string): RefreshResult {
   const list = spawnSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', timeout: 60_000 }).stdout;
-  const path = list.split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+  const path = worktreeOf(list, branch);
   if (!path) return { ok: false, conflicts: [] };
   const main = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 60_000 }).stdout.trim();
   const env = { ...process.env, GIT_EDITOR: 'true' };

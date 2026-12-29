@@ -8,6 +8,7 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
 import { WIN_QUOTE_CLASS } from '@ui/screens/results';
+import { LOSS_QUOTES } from '@ui/screens/win-quotes';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -78,11 +79,29 @@ describe('results screen', () => {
     expect(page.textContent).toContain('Victory!');
     expect(page.textContent).toContain('XP');
     expect(page.querySelector(`.${WIN_QUOTE_CLASS}`)).not.toBeNull();
-    expect(page.querySelectorAll('a.menuLink').length).toBe(3);
+    expect(page.querySelectorAll('a.menuButton').length).toBe(3);
     expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     s.unmount();
     expect(page.querySelector('.menuPage')).toBeNull();
+  });
+
+  it('centres the whole page and draws its three links as filled buttons, not text links', async () => {
+    const r = await played();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    const links = [...page.querySelectorAll<HTMLAnchorElement>('.careerResult .careerResultLinks > a')];
+    expect(links.map((a) => [a.textContent, a.getAttribute('href'), a.className, a.style.display])).toEqual([
+      ['Current Objectives', '#currentObjectives', 'menuButton', ''],
+      ['Garrison', '#garrison', 'menuButton', ''],
+      ['Main Menu', '#main', 'menuButton', ''],
+    ]);
+    // A string variable keeps `node:fs` out of the app tsconfig, which has no Node types.
+    const fsSpecifier: string = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as { readFileSync: (p: string, e: 'utf8') => string };
+    const css = readFileSync('src/ui/styles/career-result.css', 'utf8');
+    expect(css).toMatch(/\.careerResult\s*\{[^}]*text-align:\s*center/);
+    expect(css).toMatch(/\.careerResult \.careerResultLinks\s*\{[^}]*align-items:\s*center/);
   });
 
   it('shows defeat', async () => {
@@ -90,6 +109,8 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.textContent).toContain('Defeat');
+    const quote = page.querySelector(`.${WIN_QUOTE_CLASS}`)?.textContent ?? '';
+    expect(LOSS_QUOTES.map((q) => `“${q}”`)).toContain(quote);
   });
 
   it('failSave leaves the result unsaved and Retry saving recovers it', async () => {

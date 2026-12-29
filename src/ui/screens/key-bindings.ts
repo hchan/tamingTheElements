@@ -24,8 +24,9 @@ import { tester } from '../../game/platform/tester/session';
 import { retryLoad } from '../../game/platform/retry-load';
 import { asWritten, el, statusEl } from '../dom';
 import { backTarget } from '../keyboard';
+import { watchStoredKey } from '../../game/platform/storage/watch-stored-key';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
-import { bindingTable } from './binding-table';
+import { bindingTable, relabelRows } from './binding-table';
 import { assistKeyFree } from './help-controls';
 import { loadSave } from './main-menu';
 import type { PadSection } from './pad-bindings-section';
@@ -287,6 +288,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
   let padSection: PadSection | null = null;
+  let unwatch: (() => void) | null = null;
   return {
     mount(container) {
       const page = el('div', 'menuPage');
@@ -298,14 +300,20 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const body = el('tbody');
       table.append(body);
 
+      // With a store the bindings in use (set from the real save at start-up) are the truth; the localStorage
+      // mirror may be stale or empty and a rebind would then wipe the player's other custom keys.
+      if (!store) setBindings(bindingsFromSave(readLocal()));
       const s: Session = {
-        // With a store the bindings in use (set from the real save at start-up) are the truth; the localStorage
-        // mirror may be stale or empty and a rebind would then wipe the player's other custom keys.
-        bindings: store ? getBindings() : bindingsFromSave(readLocal()),
+        // Never a copy kept here: a second tab may change the keys while this screen is open (bindings.ts).
+        get bindings() {
+          return getBindings();
+        },
+        set bindings(next) {
+          setBindings(next);
+        },
         capture: null,
         status,
         save: () => {
-          setBindings(s.bindings);
           void persist(store, s.bindings).then((ok) => {
             if (!ok) status.append(NOT_SAVED_NOTE);
           });
@@ -319,7 +327,6 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           if (focusId !== null) document.getElementById(focusId)?.focus();
         },
       };
-      setBindings(s.bindings);
 
       const begin = (action: GameAction, slot: number, btn: HTMLElement): void => {
         let target = btn;
@@ -328,16 +335,23 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
           // Switching from another capture: finish it with a re-render so its button reads its real label again.
           s.finish(null);
           target = document.getElementById(btn.id) ?? btn;
+          // The pressed button was rebuilt with the rest: the keyboard goes to the new one, not to the page.
+          target.focus({ preventScroll: true });
         }
         startCapture(s, target, action, slot, (stop) => {
           stopCapture = stop;
         });
       };
+      const rows = (): HTMLTableRowElement[] => GAME_ACTIONS.map((action) => bindingRow(s.bindings, action, begin));
       const render = (): void => {
-        body.replaceChildren();
-        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, begin));
+        body.replaceChildren(...rows());
         showAssistKeyNote(assistNote, s.bindings);
       };
+      // A second tab's rebind is already in the live bindings (bindings.ts listens first): write it into the table.
+      unwatch = watchStoredKey(SAVE_KEY, () => {
+        relabelRows(body, rows());
+        showAssistKeyNote(assistNote, s.bindings);
+      });
 
       const reset = presetButton(s, 'resetBindings', 'Reset to defaults', RESET_STATUS, resetBindings);
       const sf = presetButton(s, 'presetFighting', 'Fighting-game layout (J K L, U I O, N M)', PRESET_STATUS, () => SF_PRESET_BINDINGS);
@@ -364,6 +378,8 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       container.append(page);
     },
     unmount() {
+      unwatch?.();
+      unwatch = null;
       padSection?.dispose();
       padSection = null;
       stopCapture?.();

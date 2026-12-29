@@ -30,18 +30,52 @@ export function loadRewards(storage: TourStorage | undefined): BonusRewards {
 export interface RewardGrant {
   readonly totals: BonusRewards;
   readonly saved: boolean;
+  /** This stage had been finished before, with a medal or without: two tabs can have the same stage open. */
+  readonly already?: true;
 }
 
-/** Adds one tier to the saved rewards. When storage is missing or refuses, the totals stay as they were and `saved` is false. */
-export function grantReward(storage: TourStorage | undefined, tier: BonusTier): RewardGrant {
+/** The stages finished, newest last, with a medal or without: a key of its own, so the totals keep their shape. */
+const PAID_KEY = 'tte.tour.bonus.paid';
+/** How many of them are remembered; a run has three. */
+const PAID_KEPT = 8;
+
+/** Reads `PAID_KEY`; anything but a list of names there counts as none. */
+function paidStages(storage: TourStorage | undefined): string[] {
+  try {
+    const o: unknown = JSON.parse(storage?.getItem(PAID_KEY) ?? '');
+    return Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+const withStage = (paid: readonly string[], stage: string): string => JSON.stringify([...paid, stage].slice(-PAID_KEPT));
+
+/**
+ * Adds one tier to the saved rewards, once for each `stage` named: the first finish closes it, even with no medal. When
+ * storage is missing or refuses, the totals stay as they were and `saved` is false for a medal.
+ */
+export function grantReward(storage: TourStorage | undefined, tier: BonusTier, stage?: string): RewardGrant {
   const cur = loadRewards(storage);
-  if (tier === 'none') return { totals: cur, saved: true };
+  const paid = paidStages(storage);
+  if (stage !== undefined && paid.includes(stage)) return { totals: cur, saved: true, already: true };
+  if (tier === 'none') {
+    try {
+      if (stage !== undefined) storage?.setItem(PAID_KEY, withStage(paid, stage));
+    } catch {
+      // No medal, so nothing the player can lose.
+    }
+    return { totals: cur, saved: true };
+  }
   if (!storage) return { totals: cur, saved: false };
   const next = { ...cur, [tier]: Math.min(9999, cur[tier] + 1) };
   try {
     storage.setItem(BONUS_KEY, JSON.stringify(next));
+    if (stage !== undefined) storage.setItem(PAID_KEY, withStage(paid, stage));
   } catch {
-    return { totals: cur, saved: false };
+    // The medal may be on disk with its stage unnamed: then it is saved all the same.
+    const now = loadRewards(storage);
+    return { totals: now, saved: now[tier] === next[tier] };
   }
   return { totals: next, saved: true };
 }

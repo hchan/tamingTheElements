@@ -198,6 +198,45 @@ describe('a Bonus Stage the player left before it ended', () => {
   });
 });
 
+describe('a Bonus Stage open in two tabs', () => {
+  it('pays one medal: the tab that finishes second is told it was already finished', async () => {
+    (await knockOut(2)).onEnd?.(won);
+    const first = $('#bonusStage');
+    const host = document.createElement('div');
+    document.body.prepend(host);
+    const second = tourScreen({ flags: { ...DEFAULT_UI_FLAGS }, navigate, storage, randomSeed: () => 1 });
+    second.mount(host);
+    rigs.push(second);
+    $('#tourResumeRun').click();
+    host.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
+    expect(golds()).toBe(1);
+    host.remove(); // the second tab is closed again
+    first.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
+    expect(golds()).toBe(1);
+    expect($('#bonusResult').textContent).toContain('already finished in another tab. Medals so far: 1 gold');
+  });
+
+  it('gives one try: a finish with no medal in one tab leaves none to win in the other', async () => {
+    (await knockOut(2)).onEnd?.(won);
+    const first = $('#bonusStage');
+    const host = document.createElement('div');
+    document.body.prepend(host);
+    const second = tourScreen({ flags: { ...DEFAULT_UI_FLAGS }, navigate, storage, randomSeed: () => 1 });
+    second.mount(host);
+    rigs.push(second);
+    vi.useFakeTimers();
+    $('#tourResumeRun').click();
+    first.remove(); // the first tab waits while the second runs out its clock
+    vi.advanceTimersByTime((BONUS_STAGE_TICKS / BONUS_TICKS_PER_SECOND) * 1000);
+    expect(heading()).toBe('Bonus Stage: No reward');
+    host.remove();
+    document.body.append(first);
+    first.querySelectorAll<HTMLButtonElement>('.bonusTarget').forEach((b) => { b.click(); });
+    expect(golds()).toBe(0);
+    expect($('#bonusResult').textContent).toContain('already finished in another tab. Medals so far: 0 gold');
+  });
+});
+
 describe('saves from before', () => {
   it.each([3, 6])('a run at stage index %i with no note of an owed stage goes straight to the fight', (stage) => {
     put({ stage });

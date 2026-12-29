@@ -9,19 +9,26 @@ import { dirname, join } from 'node:path';
 export const CHECK_BUILDER_RESULT_FILE = join('.scratch', 'check-builder-result.json');
 const GATE_RAN_RE = /^gate ran on: .*$/m;
 const JOB_RE = /^gate: submitted (\S+) for /m;
+const SUBMITS_RE = /^gate: submitted (\S+) for ([0-9a-f]{7,40}) /gm;
+const RAN_JOB_RE = /\(job ([^,)]+),/;
 
 export interface CheckBuilderResult {
   sha: string;
   exit: number;
   gateRanOn: string | null;
   jobId: string | null;
+  /** Short sha of the commit given to the PC job named in `gateRanOn` (merge-queue-pc-pass.ts). */
+  jobSha: string | null;
   finishedAt: string;
 }
 
 /** Pure: build the record from the captured stdout text. The last `gate ran on:` line wins (a busy retry prints twice). */
 export function buildCheckBuilderResult(sha: string, exit: number, output: string, now: Date): CheckBuilderResult {
   const ran = output.match(new RegExp(GATE_RAN_RE.source, 'gm'));
-  return { sha, exit, gateRanOn: ran ? (ran.at(-1) ?? null) : null, jobId: JOB_RE.exec(output)?.[1] ?? null, finishedAt: now.toISOString() };
+  const gateRanOn = ran?.at(-1) ?? null;
+  const ranJob = gateRanOn === null ? undefined : RAN_JOB_RE.exec(gateRanOn)?.[1];
+  const jobSha = [...output.matchAll(SUBMITS_RE)].find((m) => m[1] === ranJob)?.[2] ?? null;
+  return { sha, exit, gateRanOn, jobId: JOB_RE.exec(output)?.[1] ?? null, jobSha, finishedAt: now.toISOString() };
 }
 
 export function writeCheckBuilderResult(file: string, result: CheckBuilderResult): void {

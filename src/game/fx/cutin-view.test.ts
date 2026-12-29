@@ -250,3 +250,23 @@ describe('showCutin load failure', () => {
     expect(t.s.loaderListeners('loaderror')).toBe(0);
   });
 });
+
+describe('showCutin while a picture is still loading', () => {
+  it('a second cut-in of the same hero is the one shown when the picture arrives', () => {
+    const t = setup();
+    t.show('nykra', 100, false, -1);
+    t.setTick(140);
+    t.show('nykra', 140, false, 1); // too late for the first, in time for this one
+    t.s.finish(cutinKey('nykra'));
+    expect(t.s.images[0]).toMatchObject({ key: cutinKey('nykra'), visible: true, flipX: true });
+  });
+
+  it('a picture that arrives late does not cover the hero who came after', () => {
+    const t = setup([cutinKey('curomo')]);
+    t.show('nykra', 100);
+    t.show('curomo', 100);
+    t.s.finish(cutinKey('nykra'));
+    expect(t.s.images[0]?.key).toBe(cutinKey('curomo'));
+    expect(t.s.events.listeners('update')).toBe(1);
+  });
+});

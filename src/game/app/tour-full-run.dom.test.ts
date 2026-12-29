@@ -188,11 +188,10 @@ describe('a whole World Tour', () => {
       // A reload between the defeat and the answer keeps the defeat.
       load(5);
       $('#tourResumeRun').click();
-      expect(($('#tourContinue') as HTMLButtonElement).disabled).toBe(left === 0);
+      // With none left the tour is over: "See results" is already the summary.
       if (left > 0) $('#tourContinue').click();
     }
     expect(seeds.size).toBe(TOUR_CONTINUES + 1);
-    $('#tourGiveUp').click();
     expect(text('h1')).toBe('Game over');
     expect(text('#tourOver')).toContain('Stages cleared: 1 of 9.');
     expect(text('#tourOver')).toContain('Continues used: 3 of 3');

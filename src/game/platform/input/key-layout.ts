@@ -27,6 +27,8 @@ function learn(code: string, char: unknown): boolean {
   const upper = char.toUpperCase();
   const label = upper.length === 1 ? upper : char;
   if (printed.get(code) === label) return false;
+  // A layout prints a letter on one key only: whichever key had it before is from the old layout. Marks can be on two.
+  if (label.toLowerCase() !== label.toUpperCase()) for (const [other, name] of printed) if (name === label) printed.delete(other);
   printed.set(code, label);
   return true;
 }

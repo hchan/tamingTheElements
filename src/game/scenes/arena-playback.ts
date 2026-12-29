@@ -17,19 +17,27 @@ export class ArenaPlayback {
     private readonly playback: NonNullable<ArenaLaunch['playback']>,
     /** The Arena's tick pipeline; each verified tick goes in with the replay options (no sound, no announcer). */
     private readonly pipeline: { consume(events: readonly SimEvent[], opts: TickOptions): void },
+    /** The replay is over: what a live fight stops at its end (the stage music). May be called again. */
+    private readonly onEnd: () => void,
   ) {}
 
-  /** One verified tick per call (two at 2x); a finished or diverged replay holds the driver. */
+  /** One verified tick per call (two at 2x, one every other call at 0.5x); a finished or diverged replay holds the driver. */
   advance(): void {
-    const cursor = this.cursor;
     const frame = playbackFrame(this.speed, this.slowFrame);
     this.slowFrame = frame.slowFrame;
-    for (let k = 0; k < frame.ticks; k++) {
+    this.play(frame.ticks);
+  }
+
+  private play(ticks: number): void {
+    const cursor = this.cursor;
+    for (let k = 0; k < ticks; k++) {
       const events = cursor.next();
       if (!events) break;
       this.pipeline.consume(events, REPLAY_TICK);
     }
-    if (cursor.state !== 'playing') this.driver.pause('ended');
+    if (cursor.state === 'playing') return;
+    this.driver.pause('ended');
+    this.onEnd();
   }
 
   attach(): void {
@@ -45,7 +53,7 @@ export class ArenaPlayback {
       },
       step: () => {
         driver.pause('replay');
-        this.advance();
+        this.play(1); // one tick whatever the speed: Step is for frame by frame
       },
     });
   }

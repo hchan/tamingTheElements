@@ -1,4 +1,4 @@
-import type { ControlPipe, Transport } from '@core/index';
+import { decodePacket, encodePacket, PacketFlag, type ControlPipe, type Transport } from '@core/index';
 import { ControlLink } from './control-link';
 import { RTT_WINDOW } from '../link-quality';
 import { ReorderBuffer } from './reorder';
@@ -45,6 +45,10 @@ export class WebSocketTransport implements Transport {
   /** Latest peer PAUSE frame, if any; `lastError` is the latest ERROR frame from the server. */
   peerPause: { readonly matchId: number; readonly flags: number } | undefined;
   lastError: Extract<Frame, { t: 'error' }> | undefined;
+  /** The peer's concede of this match has arrived, whether or not the session has read it yet. */
+  peerConceded = false;
+  /** A BATCH of this match has come from the peer: they have a fight of their own to concede. */
+  private peerFought = false;
   closed = false;
   malformed = 0;
   /** Match-phase frames dropped for carrying another matchId than the current one. */
@@ -89,6 +93,8 @@ export class WebSocketTransport implements Transport {
     this.retries.clear();
     this.lastResult = undefined;
     this.peerPause = undefined;
+    this.peerConceded = false;
+    this.peerFought = false;
   }
 
   /** The match is over: stop sending match frames until the next `startMatch`. */
@@ -203,6 +209,7 @@ export class WebSocketTransport implements Transport {
           this.staleMatch++;
           break;
         }
+        if (f.t === 'pause') this.notePause(f.matchId, f.flags);
         for (const d of this.reorder.push((f as Match).seq, f, this.now(), f.t === 'batch', f.t === 'batch')) this.deliver(d);
         break;
       case 'setup':
@@ -224,11 +231,29 @@ export class WebSocketTransport implements Transport {
     }
   }
 
+  /**
+   * A player who leaves mid-fight says so twice, in a BATCH and in a PAUSE (`sayLeaving`), so that one lost frame does not turn
+   * it into a dropped connection. The PAUSE is read on arrival (the reorder buffer would hold it behind the very frame that was
+   * lost) and reaches the session as the packet would, once. A leave from the hero pick or the check sends a PAUSE too: no BATCH
+   * came before that one, and it concedes no fight.
+   */
+  private notePause(matchId: number, flags: number): void {
+    if (!this.peerFought || this.peerConceded || (flags & PacketFlag.forfeit) === 0) return;
+    this.peerConceded = true;
+    this.enqueue(encodePacket({ match: matchId, flags: PacketFlag.forfeit, ack: 0, firstTick: 0, inputs: [], hashes: [] }));
+  }
+
+  private enqueue(packet: Uint8Array): void {
+    if (this.queue.length >= MAX_QUEUED) this.queue.shift();
+    this.queue.push(packet);
+  }
+
   private deliver(f: Frame): void {
     if (f.t === 'pause') this.peerPause = { matchId: f.matchId, flags: f.flags };
     else if (f.t === 'batch') {
-      if (this.queue.length >= MAX_QUEUED) this.queue.shift();
-      this.queue.push(f.packet);
+      this.peerFought = true;
+      if (((decodePacket(f.packet)?.flags ?? 0) & PacketFlag.forfeit) !== 0) this.peerConceded = true;
+      this.enqueue(f.packet);
     }
   }
 }

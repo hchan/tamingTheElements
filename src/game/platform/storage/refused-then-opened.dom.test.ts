@@ -5,10 +5,11 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { openDB } from 'idb';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
-import { createSaveStore } from './create-save-store';
-import { resetNotices } from './notices';
+import { SAVE_NOT_ANSWERING, createSaveStore } from './create-save-store';
+import { OPEN_WAIT_MS } from './idb-save-store';
+import { onNotice, resetNotices } from './notices';
 import { SAVE_KEY, type SaveStore } from './save-store';
 
 /** The database on disk, kept from visit to visit. */
@@ -134,4 +135,111 @@ it('never writes over the record of a newer version of the game', async () => {
 it('does not forget a newer database when its old page clears', async () => {
   await visit('VersionError').clear();
   expect(await chapterOf(visit())).toBe(1);
+});
+
+/** A page load whose `open` says nothing until `answer()` is called. */
+function silentVisit(): { store: SaveStore; answer: () => void; connection: () => IDBDatabase } {
+  let answer: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  let request: IDBOpenDBRequest | undefined;
+  globalThis.indexedDB = {
+    open: (name: string, version?: number) => {
+      const req = disk.open(name, version);
+      const add = req.addEventListener.bind(req);
+      req.addEventListener = ((type: string, listener: (e: Event) => void) => {
+        add(type, type === 'success' ? (e: Event) => { void held.then(() => { listener(e); }); } : listener);
+      }) as typeof req.addEventListener;
+      request = req;
+      return req;
+    },
+  } as unknown as IDBFactory;
+  return {
+    store: createSaveStore(() => clock),
+    answer,
+    connection: () => {
+      if (!request) throw new Error('never opened');
+      return request.result;
+    },
+  };
+}
+
+describe('an indexedDB.open that never answers', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('falls back to the localStorage copy after a wait, and a late answer changes nothing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    clock = 2000;
+    const page = silentVisit();
+    let loaded: number | string | undefined;
+    void chapterOf(page.store).then((c) => { loaded = c; });
+    await vi.advanceTimersByTimeAsync(OPEN_WAIT_MS - 1);
+    expect(loaded).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.waitFor(() => { expect(loaded).toBe(1); });
+    expect((await page.store.save(at(4))).ok).toBe(true);
+    const close = vi.spyOn(page.connection(), 'close');
+    page.answer();
+    await vi.waitFor(() => { expect(close).toHaveBeenCalled(); });
+    expect(await chapterOf(page.store)).toBe(4);
+    vi.useRealTimers();
+    expect(await chapterOf(visit())).toBe(4);
+    expect(await backupChapters()).toEqual([1, 4]);
+  });
+});
+
+describe('an indexedDB.open that never answers, with no localStorage copy', () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** A silent page: `run` is started, the page gives up on the database, and `run` finishes on localStorage. */
+  async function gaveUp(run: (s: SaveStore) => Promise<{ ok: boolean }>): Promise<void> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const done = run(silentVisit().store);
+    await vi.advanceTimersByTimeAsync(OPEN_WAIT_MS);
+    expect((await done).ok).toBe(true);
+    vi.useRealTimers();
+  }
+
+  it('does not write the empty game it showed over the real record', async () => {
+    await gaveUp((s) => s.save(at(0)));
+    expect(await chapterOf(visit())).toBe(1);
+    expect(await backupChapters()).toEqual([1]);
+  });
+
+  it('nor after a second such visit, silent or refused', async () => {
+    await gaveUp((s) => s.save(at(0)));
+    await gaveUp((s) => s.save(at(2)));
+    await visit('SecurityError').save(at(3));
+    expect(await chapterOf(visit())).toBe(1);
+  });
+
+  it('prefers a backup to that copy when the record is damaged', async () => {
+    clock = 2000;
+    await gaveUp((s) => s.save(at(0)));
+    await onDisk((d) => d.put('saves', 'junk', 'main'));
+    expect(await chapterOf(visit())).toBe(1);
+  });
+
+  it('still gives an empty database the save made during it', async () => {
+    disk = new IDBFactory();
+    await gaveUp((s) => s.save(at(4)));
+    expect(await chapterOf(visit())).toBe(4);
+    localStorage.clear();
+    expect(await chapterOf(visit())).toBe(4);
+  });
+
+  it('still keeps a save imported during it', async () => {
+    await gaveUp((s) => s.importJson(JSON.stringify(at(5))));
+    expect(await chapterOf(visit())).toBe(5);
+  });
+
+  it('tells the player, once', async () => {
+    const said: string[] = [];
+    onNotice((m) => said.push(m));
+    await gaveUp(async (s) => {
+      await s.load();
+      return s.load();
+    });
+    expect(said).toEqual([SAVE_NOT_ANSWERING]);
+  });
 });

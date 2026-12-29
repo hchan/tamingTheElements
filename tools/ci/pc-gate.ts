@@ -106,7 +106,7 @@ export { statusFile, historyFile, readStored, errText, type StoredStatus } from 
 export { emitNotices, emitMissedAlarm, missedUnknownLine, emitSloBreaches, emitStalledAlarms } from './pc-gate-alarms';
 import { failedFromSummary, collect, submitJob, recordRun, recordNotRunEvidence, noJobId } from './pc-gate-collect';
 export { failedFromSummary };
-import { statusFile, readStored, writeStored, errText } from './pc-gate-store';
+import { statusFile, readStored, writeStored, errText, markTick } from './pc-gate-store';
 import { unreadableLine, describe, detailLines, passesOnMain, downLine, status, builderJobLines } from './pc-gate-status';
 export { unreadableLine, describe, detailLines, passesOnMain, status };
 import { emitNotices, emitMissedAlarm, emitSloBreaches, emitStalledAlarms } from './pc-gate-alarms';
@@ -140,7 +140,18 @@ export function probeAgeText(d: Deps): string {
   return s < 120 ? `${String(s)}s ago` : `${String(Math.round(s / 60))} min ago`;
 }
 
+/**
+ * One tick. A completed one leaves its time for the `no tick` alarm; a tick that throws, or is turned away by another
+ * tick's lock (the holder may be hung), does not.
+ */
 export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
+  let turnedAway = false;
+  const code = await runTick(d, o, () => { turnedAway = true; });
+  if (!turnedAway && d.optIn()) markTick(d.dir, d.now());
+  return code;
+}
+
+async function runTick(d: Deps, o: TickOpts, onLocked: () => void): Promise<number> {
   if (!d.optIn()) {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
     return 0;
@@ -167,6 +178,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   const held = acquireTickLease(join(d.dir, 'locks'), LOCK, { ttlHard: TICK_LEASE_TTL_MS, heartbeatMs: TICK_LEASE_TTL_MS / 3, log: (l) => d.out(`pc-gate: ${l}\n`) });
   if (!held) {
     d.out('pc-gate: another tick holds the lock, skipping\n');
+    onLocked();
     return 0;
   }
   try {

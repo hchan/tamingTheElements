@@ -43,6 +43,12 @@ export class DrillTracker {
   private opening = false;
   private punishing = false;
 
+  /** A fresh match (Reset, Restart): the dummy has not attacked in it. Best and clears stay. */
+  restarted(): void {
+    this.opening = false;
+    this.punishing = false;
+  }
+
   /** The dummy attacked: the next combo is a punish. */
   countered(): void {
     this.opening = true;

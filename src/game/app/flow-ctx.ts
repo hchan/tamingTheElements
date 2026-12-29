@@ -1,10 +1,11 @@
-import type { ReplayFile, SaveV2 } from '@core/menu-index';
+import type { ReplayFile } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { UiFlags } from '../platform/flags';
 import type { ReplayStore } from '../platform/storage/replay-store';
 import type { SaveStore } from '../platform/storage/save-store';
 import type { TesterSession } from '../platform/tester/session';
 import type { ResultReport } from './garrison-cap';
+import { OwedFights } from './owed-fights';
 
 // Leaf module (no flow-screens / flow-results imports): the shared flow context types.
 
@@ -32,14 +33,16 @@ export class FlowState {
   report: ResultReport | undefined;
   /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
   opponentName: string | undefined;
+  /** Seed of the finished fight, for the defeat quote. */
+  matchSeed = 0;
   lastReplay: ReplayFile | undefined;
   /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
   readonly watching: ReplayFile[] = [];
   /**
-   * A finished match whose save failed; the results screen offers a retry. It applies the result to the save as it is
-   * then, not as it was at match end, so a retry keeps what was saved in between.
+   * Finished fights whose save failed; the results screen offers a retry. Each is applied to the save as it is then,
+   * not as it was at match end, so a retry keeps what was saved in between.
    */
-  unsaved: ((latest: SaveV2) => SaveV2) | undefined;
+  readonly owed = new OwedFights();
   saveError = '';
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   objectivesChapter: number | undefined;

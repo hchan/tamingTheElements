@@ -99,6 +99,14 @@ describe('gamepad bindings section', () => {
     expect(btn('pad-pause').classList.contains('keyCapturing')).toBe(true);
   });
 
+  it('keeps the keyboard on the button that was pressed when the capture moves to it', () => {
+    for (const id of ['pad-primary', 'pad-pause', 'pad-pause']) {
+      btn(id).focus();
+      btn(id).click();
+      expect(document.activeElement).toBe(btn(id));
+    }
+  });
+
   it('keeps the pad from the menu keys while it waits for a button', () => {
     btn('pad-primary').click();
     expect(padClaimed()).toBe(true);

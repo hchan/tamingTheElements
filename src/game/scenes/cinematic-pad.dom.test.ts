@@ -27,6 +27,8 @@ const B = 1;
 
 const buttons = [false, false];
 let connected = true;
+/** A second device the computer lists, idle. */
+let spare = false;
 let off: (() => void) | undefined;
 
 /** One text object the scene made: its style, and whether it is on screen with what words. */
@@ -35,7 +37,10 @@ interface Words { readonly style: { color?: string; backgroundColor?: string }; 
 function play(script: CinematicScript = PAGES): { texts: string[]; made: Words[]; ended: boolean[]; frame: () => void; press: (b: number) => void; click: (button: number) => void; page: (button: number) => void } {
   Object.defineProperty(navigator, 'getGamepads', {
     configurable: true,
-    value: () => [connected ? { index: 0, connected: true, axes: [0, 0], buttons: buttons.map((pressed) => ({ pressed })) } : null],
+    value: () => [
+      connected ? { index: 0, connected: true, axes: [0, 0], buttons: buttons.map((pressed) => ({ pressed })) } : null,
+      ...(spare ? [{ index: 1, connected: true, axes: [0, 0], buttons: [{ pressed: false }, { pressed: false }] }] : []),
+    ],
   });
   const texts: string[] = [];
   const ended: boolean[] = [];
@@ -89,6 +94,7 @@ afterEach(() => {
   off = undefined;
   buttons.fill(false);
   connected = true;
+  spare = false;
   resetPadUsed();
 });
 
@@ -114,6 +120,18 @@ describe('the story with a gamepad', () => {
     buttons[A] = false;
     s.frame();
     expect(s.texts.join('|')).not.toContain('Page two');
+  });
+
+  it.each([['A', A], ['B', B]])('does nothing when the pad is pulled out with %s held and a second one is listed', (_name, button) => {
+    spare = true;
+    const s = play();
+    buttons[button] = true;
+    s.frame();
+    connected = false;
+    s.frame();
+    s.frame();
+    expect(s.texts.join('|')).not.toContain('Page two');
+    expect(s.ended).toEqual([]);
   });
 
   it('keeps the menu pad out while it plays and gives it back at the end', () => {

@@ -214,7 +214,7 @@ export class Arena extends Phaser.Scene {
     this.ambient = stage.ambient;
 
     if (playback && cursor) {
-      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);
+      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline, () => { this.pipeline.faults.run('the end of the music', () => { this.music?.dispose(); }); });
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);

@@ -1,0 +1,17 @@
+/* The World Tour result page (#victory): one centred column. The links are filled buttons, so they read over any arena art. */
+.careerResult {
+  text-align: center;
+}
+
+.careerResult .careerResultLinks {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 0.8em;
+}
+
+.careerResult .careerResultLinks .menuButton {
+  margin: 0;
+  min-width: 14em;
+}

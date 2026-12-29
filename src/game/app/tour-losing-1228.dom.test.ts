@@ -128,7 +128,6 @@ describe('a player who keeps losing', () => {
   it('the Game Over card says no continues were left when that is why it ended', () => {
     mount({ ...FRESH, continues: 0, status: 'lost' });
     $('tourResumeRun').click();
-    $('tourGiveUp').click();
     expect($('tourOver').textContent).toContain('Stage 1 of 9: no continues were left.');
     expect($('tourOver').textContent).not.toContain('gave up');
   });
