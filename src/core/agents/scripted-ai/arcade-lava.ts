@@ -2,7 +2,7 @@ import { TrapKind } from '../../data/arcade';
 import { LAVA_CRACK_ENABLED, LAVA_OWNER, TRAP_BLAST_PX } from '../../data/arcade-traps';
 import type { TrapView } from '../observation';
 
-/** Dark (AI usage rule for Lava Crack, signature-slot3-lavax): Lavax's AI plants the crack when the foe stands close. */
+/** AI usage rule for Lava Crack (signature-slot3-lavax): Lavax's AI plants the crack when the foe stands close. */
 export const ARCADE_AI_LAVA_ON = true;
 
 /** The foe's centre must be within this many px of Lavax's: the TRAP_BLAST_PX (112) eruption radius, so a plant beside Lavax reaches it. Estimate. */

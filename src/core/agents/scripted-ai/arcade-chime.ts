@@ -6,7 +6,7 @@ import type { TrapView } from '../agent';
 import { AI_NORMAL, type ArcadeAiLevel } from './arcade-ai-knobs';
 
 /**
- * Resonance Chime ring-2 escape (DARK: ideas/done/signature-slot3-echo.md, slice echo-chime-ai-ring2-escape). Flag on: while a foe's
+ * Resonance Chime ring-2 escape (ideas/done/signature-slot3-echo.md, slice echo-chime-ai-ring2-escape). Flag on: while a foe's
  * chime waits on its second ring (`TrapView.ringIn` set), Normal and Hard AI step out of the larger ring square (`CHIME_RING2_PM`) when
  * the exit fits in the ticks left at ARCADE_AI_CHIME_STEP_PX per tick, else guard. Pure, no draw, no memory. Estimate constants.
  */
@@ -43,7 +43,7 @@ export function chimeEscape(
   return undefined;
 }
 
-/** Dark (AI usage rule for the Resonance Chime, signature-slot3-echo): Echo's AI plants the chime where a closing foe will step. */
+/** AI usage rule for the Resonance Chime (signature-slot3-echo): Echo's AI plants the chime where a closing foe will step. */
 export const ARCADE_AI_CHIME_ON = true;
 /** Nearest and farthest foe centre distance (px, Chebyshev) that still plants: the chime lands TRAP_PLACE_PX ahead; the far edge adds its box and trigger margin. Estimate. */
 export const ARCADE_AI_CHIME_MIN_PX = TRAP_PLACE_PX;

@@ -275,7 +275,7 @@ export class ArcadeTactics {
     const line = shot === 0 || (base & ATTACK) !== 0 ? 0 : diagonalLine(self, opp);
     const axisShot = (base & ATTACK) !== 0 && (base & (Cmd.left | Cmd.right)) !== 0;
     let cmd = line !== 0 ? (base & ~MOVE) | line | shot : axisShot ? base & ~(Cmd.up | Cmd.down) : base;
-    cmd = gnarlKiteDir(a.selfHero, self, opp, a.traps) || cmd; // Gnarlroot kite (dark, both flags): back toward the sapling
+    cmd = gnarlKiteDir(a.selfHero, self, opp, a.traps) || cmd; // Gnarlroot kite: back toward the sapling
     const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
     const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0;
     // Apocalypse (flag APOCALYPSE_ENABLED; `apocalypseLeft` is absent while off): a full meter in the window casts it (Normal last 3 s, Hard from the start).
@@ -294,17 +294,17 @@ export class ArcadeTactics {
     const soon = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD);
     const t = soon?.t ?? ARCADE_AI_LOOKAHEAD + 1;
     const threat = soon !== undefined;
-    // Stone Shell (dark, both flags): Rokcore plants slot 3 when a foe shot is about to land.
+    // Stone Shell: Rokcore plants slot 3 when a foe shot is about to land.
     if (free && shellPlantWanted(a.selfHero, soon?.t, a.traps) && this.canPlant(self, opp, a)) return plant(cmd);
-    if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack (dark, both flags)
-    if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw (dark, both flags)
-    if (free && slimePlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Bloat Slime (dark, both flags)
-    if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech (dark, both flags)
-    if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin (dark, both flags)
-    if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks (dark, both flags)
-    if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil (dark, both flags)
-    if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime (dark, both flags)
-    if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter (dark, both flags)
+    if (free && lavaPlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Lava Crack
+    if (free && mawPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.oppRooted, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ashen Maw
+    if (free && slimePlantWanted(a.selfHero, dist, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Bloat Slime
+    if (free && leechPlantWanted(a.selfHero, self, opp, a.oppGuarding, self.hp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Brine Leech
+    if (free && urchinPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Rime Urchin
+    if (free && tusksPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Grave Tusks
+    if (free && devilPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Dust Devil
+    if (free && chimePlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Resonance Chime
+    if (free && flutterPlantWanted(a.selfHero, self, opp, a.oppGuarding, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Ember Flutter
     if (free && minionPlantWanted(a.selfHero, self, opp, a.traps) && this.canPlant(self, opp, a)) return plant(cmd); // Minion (wispera's Mote Swarm)
     if (!threat) {
       m[Mem.threatSince] = -1;

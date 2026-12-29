@@ -85,8 +85,8 @@ export const TRAP_TEAM_MAX = 2;
 export const TRAP_MIN_GAP_PX = 64;
 
 /**
- * Grave Tusks (Pax slot 3, ideas/done/signature-slot3-pax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
- * is false). Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
+ * Grave Tusks (Pax slot 3, ideas/done/signature-slot3-pax.md, docs/design/signature-traps.md; live since SIM_VERSION 161).
+ * Flag on: Pax's Spike (TrapKind.spike, unchanged) does TUSK_DAMAGE and a TUSK_STUN_TICKS stun (hit def TRAP_TUSK_DEF),
  * lives TUSK_LIFE_TICKS after arming, has a TUSK_COOLDOWN_TICKS cooldown and a cap of TUSK_TEAM_MAX live traps. Estimates.
  */
 export const GRAVE_TUSKS_ENABLED = true;
@@ -119,8 +119,8 @@ export const LEECH_COOLDOWN_TICKS = 600;
 export const LEECH_TITHE_HP = 5;
 
 /**
- * Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
- * is false). Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
+ * Ashen Maw (Sindarosa slot 3, ideas/done/signature-slot3-sindarosa.md, docs/design/signature-traps.md; live since SIM_VERSION 162).
+ * Flag on: Sindarosa plants a Spike (TrapKind.spike, unchanged) that deals MAW_DAMAGE, roots the foe MAW_ROOT_TICKS (the Snag root)
  * and burns it (applyOt, needs withOverTime); cooldown MAW_COOLDOWN_TICKS, life MAW_LIFE_TICKS after arming. Estimates.
  */
 export const ASH_MAW_ENABLED = true;
@@ -131,8 +131,8 @@ export const MAW_LIFE_TICKS = 160;
 export const MAW_COOLDOWN_TICKS = 550;
 
 /**
- * Lava Crack (Lavax slot 3, ideas/done/signature-slot3-lavax.md, docs/design/signature-traps.md; LIVE since SIM_VERSION 167, was dark: nothing used it while this
- * is false). Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
+ * Lava Crack (Lavax slot 3, ideas/done/signature-slot3-lavax.md, docs/design/signature-traps.md; live since SIM_VERSION 167).
+ * Flag on: Lavax's Fire Bomb (TrapKind.fireBomb, unchanged) has a LAVA_TEAM_MAX cap, cooldown LAVA_COOLDOWN_TICKS and life
  * LAVA_LIFE_TICKS after arming; on trigger (touch or timeout) it erupts (TRAP_FIRE_DAMAGE, the TRAP_BLAST_PX blast, burning via applyOt,
  * needs withOverTime) and leaves a lava pool in the same slot (a fireBomb entry with armAt -1, endAt the pool end) that costs
  * LAVA_POOL_DRIP_HP per LAVA_POOL_DRIP_TICKS for LAVA_POOL_TICKS to a foe standing in it (not guarding, not invulnerable, never below 1 hp). Estimates.
@@ -162,8 +162,8 @@ export const SLIME_LINGER_TICKS = 60;
 export const SLIME_SPLASH_PX = 112;
 
 /**
- * Ember Moth (TrapKind.moth 5, ideas/done/summon-temporary-minions.md; DARK: nothing in the sim uses it yet, flag withSummons).
- * Life TRAP_LIFE_TICKS[5] = 200; a later slice chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
+ * Ember Moth (TrapKind.moth 5, ideas/done/summon-temporary-minions.md; DARK: flag withSummons, which no real match sets).
+ * Life TRAP_LIFE_TICKS[5] = 200; it chases a foe MOTH_STEP_PX per tick and bursts for MOTH_DAMAGE in a MOTH_BLAST_PX blast.
  * Minion tuning lives in arcade-minions.ts (reference only).
  */
 export const MOTH_BLAST_PX = 56;
@@ -243,7 +243,7 @@ export const URCHIN_LIFE_TICKS = 160;
 export const URCHIN_COOLDOWN_TICKS = 550;
 
 /**
- * Resonance Chime (Echo slot 3, ideas/done/signature-slot3-echo.md; live since SIM_VERSION 163). Flag on: Echo's Gust
+ * Resonance Chime (Echo slot 3, ideas/done/signature-slot3-echo.md; live since SIM_VERSION 176). Flag on: Echo's Gust
  * (TrapKind.gust, unchanged kind) rings twice: the first ring (touch or timeout with a foe in the trigger box) deals CHIME_DAMAGE (hit def
  * TRAP_CHIME_DEF, guardable, no knockback); the slot then stays as stage 2 (armAt -1, endAt = ring 1 + CHIME_RING_GAP_TICKS) and rings again on
  * `endAt` over a square CHIME_RING2_PM per mille as wide, dealing CHIME_DAMAGE more unless the foe left, guards or is invulnerable. Life
@@ -258,7 +258,7 @@ export const CHIME_LIFE_TICKS = 150;
 export const CHIME_COOLDOWN_TICKS = 800;
 
 /**
- * Stone Shell (Rokcore slot 3, ideas/done/signature-slot3-rokcore.md; live since SIM_VERSION 163). Flag on: Rokcore's
+ * Stone Shell (Rokcore slot 3, ideas/done/signature-slot3-rokcore.md; live since SIM_VERSION 177). Flag on: Rokcore's
  * Spike (TrapKind.spike, unchanged kind) becomes a shell that deals no damage, follows its owner SHELL_FRONT_PX ahead along the owner's facing
  * once armed, and ends every foe shot that overlaps it (`projectileBlocked`). It breaks (TrapReason.broken) once blocked shots have dealt
  * SHELL_HP damage, else expires SHELL_LIFE_TICKS after arming; cooldown SHELL_COOLDOWN_TICKS, one live shell per team. The remaining hp is
@@ -273,7 +273,7 @@ export const SHELL_FRONT_PX = 56;
 export const SHELL_TEAM_MAX = 1;
 
 /**
- * Dust Devil (dark slice, ideas/done/signature-slot3-cyclonius-dark.md): with `DUST_DEVIL_ENABLED` on, Cyclonius's slot-3 Gust (TrapKind.gust,
+ * Dust Devil (live since SIM_VERSION 169, ideas/done/signature-slot3-cyclonius-dark.md): with `DUST_DEVIL_ENABLED` on, Cyclonius's slot-3 Gust (TrapKind.gust,
  * unchanged kind) becomes a whirl that drifts DEVIL_STEP_PX per axis toward the foe (plus a DEVIL_SWAY_PX sideways sway that flips every 16
  * ticks), shoves a touching foe with light knockback every DEVIL_SHOVE_TICKS ticks (no damage; a guarding or invulnerable foe is skipped) and
  * expires DEVIL_LIFE_TICKS after arming; cooldown DEVIL_COOLDOWN_TICKS. Foe shots that overlap it end on it and take DEVIL_HP damage to kill it
@@ -308,7 +308,7 @@ export const FLUTTER_LIFE_TICKS = 200;
 export const FLUTTER_COOLDOWN_TICKS = 500;
 
 /**
- * Gnarlroot (dark slice, ideas/done/signature-slot3-treenoc-dark.md): with `GNARLROOT_ENABLED` on, Treenoc's slot-3 Spike (TrapKind.spike,
+ * Gnarlroot (live since SIM_VERSION 175, ideas/done/signature-slot3-treenoc-dark.md): with `GNARLROOT_ENABLED` on, Treenoc's slot-3 Spike (TrapKind.spike,
  * unchanged kind) is a rooted sapling. It never moves; from its arming tick every GNARL_WHIP_TICKS it whips a foe within GNARL_REACH_PX
  * (a square of that side around it) for GNARL_DAMAGE (hit def TRAP_URCHIN_DEF, no TRAP_HIT_FLOOR) with light knockback, and from the second
  * whip on a foe that lingered is also Snag-rooted. A fire hit shortens its life to GNARL_BURN_TICKS (ends `timeout`); a Cleanse already frees the root.

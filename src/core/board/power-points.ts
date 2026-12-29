@@ -1,7 +1,7 @@
 /**
  * Power points on the strategic board (docs/design/archon-board.md "How power points sit on the board", slice H, pure core).
  * Six flagged squares: three mirrored pairs, one pair on each of the rings 1 to 3 (water, air, fire bands), picked from the seed.
- * The mirror is the point reflection through the centre, so both sides see the same layout. Pure data; the board does not use it yet.
+ * The mirror is the point reflection through the centre, so both sides see the same layout. `enablePowerPoints` (below) turns the perks on; the Board scene calls it.
  * Randomness only through `seedSfc32`; no Date, Math.random or trig.
  */
 import { seedSfc32 } from '../rng/seed';

@@ -4,7 +4,7 @@ import { ASSIST_T, ASSIST_TEAM_BASE, AssistPhase, AssistT, TEAM_COUNT, type SimS
 import type { SimWorld } from '../../world';
 
 /**
- * Assist phase helpers (dark, flag yAssist). Import-light on purpose (state and events only): `rest.ts` imports this, and
+ * Assist phase helpers (flag yAssist). Import-light on purpose (state and events only): `rest.ts` imports this, and
  * `rest.ts` is imported by `swap.ts`, which `assist.ts` imports.
  */
 

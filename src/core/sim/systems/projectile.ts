@@ -281,6 +281,8 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
   const tick = now(s);
   for (let id = 0; id < MAX_ENTITIES; id++) {
     if (s.kind[id] !== EntityKind.projectile || ((s.flags[id] ?? 0) & EntityFlag.alive) === 0) continue;
+    // Read before anything moves it: a spawned shot has its previous position equal to its position until its first step.
+    const unflown = isArcade(s) && s.px[id] === s.x[id] && s.py[id] === s.y[id];
     shrinkStep(world, id, tick, falloffOn);
     gemHoming(world, id);
     if (isArcade(s)) {
@@ -297,8 +299,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     s.y[id] = (s.y[id] ?? 0) + (s.vy[id] ?? 0);
     const x = s.x[id] ?? 0;
     const y = s.y[id] ?? 0;
-    // Legacy tests only the top-left corner against the viewport.
-    if (x > a.x + a.w || x < a.x || y > a.y + a.h || y < a.y) {
+    // Legacy tests only the top-left corner against the viewport. Going left or up that corner leads, so an Arcade shot's
+    // first step tests the far corner there: a wide shot fired into the left or top wall still gets its hit test.
+    const farX = unflown ? x + (s.w[id] ?? 0) : x;
+    const farY = unflown ? y + (s.h[id] ?? 0) : y;
+    if (x > a.x + a.w || farX < a.x || y > a.y + a.h || farY < a.y) {
       gemSplit(world, id, Math.max(a.x, Math.min(a.x + a.w, x)), Math.max(a.y, Math.min(a.y + a.h, y)), (((s.dir[id] ?? 0) + 4) & 7));
       despawn(world, id, s.owner[id] ?? 0);
       continue;
@@ -308,17 +313,17 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
+    // Arcade only (STONE_SHELL_ENABLED): an armed enemy Stone Shell ends the shot and takes its damage.
     if (isArcade(s) && shellBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
+    // Arcade only (DUST_DEVIL_ENABLED): an armed enemy Dust Devil ends the shot and takes its damage.
     if (isArcade(s) && devilBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
     }
-    // Arcade only, dark (no hero row ships): an armed enemy minion ends the shot and takes its damage.
+    // Arcade only: an armed enemy minion ends the shot and takes its damage.
     if (isArcade(s) && minionBlocks(s, sink, id)) {
       despawn(world, id, s.owner[id] ?? 0);
       continue;
@@ -356,7 +361,7 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     const box = { x, y, w: s.w[id] ?? 0, h: s.h[id] ?? 0 };
     if (target < 0 || ((s.flags[target] ?? 0) & EntityFlag.translucent) !== 0
       || !aabbOverlap(box, { x: s.x[target] ?? 0, y: s.y[target] ?? 0, w: s.w[target] ?? 0, h: s.h[target] ?? 0 })) {
-      // Assist is hittable (flag yAssist, dark): a shot that misses the active hero may hit the enemy assistant (no
+      // Assist is hittable (flag yAssist): a shot that misses the active hero may hit the enemy assistant (no
       // onProjectileHit, no split or pierce); it ends there. A no-op without the assist block.
       if (shotHitsAssistant(s, sink, id, box)) despawn(world, id, s.owner[id] ?? 0);
       continue;
@@ -372,7 +377,11 @@ export function projectileSystem(world: SimWorld, cmds: readonly [Command, Comma
     if (isArcade(s)) {
       applyArcadeHit(world, sink, id, attacker, target, s.hp[id] ?? 0, s.defId[id] ?? 0, s.dir[id] ?? 0);
       // A parry reflected it (arcade/guard.ts): it flies on for the parrier's team.
-      if (s.team[id] === s.team[target]) continue;
+      if (s.team[id] === s.team[target]) {
+        // It retraces its step: a wide shot parried on its first one would be back past the left wall, and end there.
+        s.x[id] = Math.max(s.x[id] ?? 0, a.x - (s.vx[id] ?? 0));
+        continue;
+      }
       // Fire burns a Snag rope (FUN-DESIGN 2.20): the hit lands as usual and the root ends.
       if (SNAG_FIRE_ABILITIES.includes(ABILITY_DEFS[s.defId[id] ?? 0]?.id ?? '')) freeRoot(s, sink, id, target);
     } else {
