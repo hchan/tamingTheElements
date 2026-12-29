@@ -56,6 +56,12 @@ describe('the pause screen key list', () => {
     expect([...t.keys()]).toEqual(['Move', 'Attack', 'Second attack', 'Dash', 'Guard (hold)', 'Weather', 'Charge', 'Super', 'Trap', 'Element', 'Cleanse']);
   });
 
+  it('names the extra Cleanse key, which Cleanses too, as bound now', () => {
+    const cleanse = (b = DEFAULT_BINDINGS) => shown(() => pauseKeys(view({ heroes: 1 }), [seat(0, b)], false, false)).get('Cleanse');
+    expect(cleanse()).toEqual(['= or \\']);
+    expect(cleanse(rebind(DEFAULT_BINDINGS, 'slot5', ['KeyP']))).toEqual(['= or P']);
+  });
+
   it('adds Tag, Bench Heal (both ways), Partner Cleanse, Run and Snag where they apply', () => {
     const t = shown(() => pauseKeys(view({ heroes: 2, ranged: true, snag: true }), [seat(0)], false, false));
     expect(t.get('Bench Heal')).toEqual(['[, or hold Down + Element']);
