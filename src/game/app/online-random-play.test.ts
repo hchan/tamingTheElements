@@ -113,10 +113,12 @@ function page(setup: MatchSetup, side: 0 | 1, link: ReturnType<typeof createFake
   let period = pick(FRAMES, rng.int(FRAMES.length));
   let next = rng.int(20);
   let awake = 0;
+  let woke = -Infinity;
   return {
     session, world, presses, bad,
     get next() { return next; },
-    get asleep() { return awake !== 0; },
+    /** Hidden, or back so lately that the other side may not have heard it yet. */
+    get maybeAsleep() { return awake !== 0 || now() - woke < 2000; },
     frame: (): void => {
       // A hidden tab: the page says so, lets go of every key and draws nothing for a while.
       if (rng.int(1500) === 0 && awake === 0) {
@@ -132,7 +134,7 @@ function page(setup: MatchSetup, side: 0 | 1, link: ReturnType<typeof createFake
         down.clear();
         return;
       }
-      if (awake !== 0) { awake = 0; session.setHidden(false); }
+      if (awake !== 0) { awake = 0; woke = now(); session.setHidden(false); }
       if (rng.int(500) === 0) period = pick(FRAMES, rng.int(FRAMES.length));
       hands();
       driver.frame();
@@ -204,7 +206,7 @@ function play(seed: number, size: number, leaver?: Leaver) {
     now = Math.min(nextNet, ...pages.filter(here).map((p) => p.next));
     if (leaver && !left && now >= leaver.afterMs) {
       const gone = pick<Page>(pages, leaver.side);
-      left = { updates: stays?.session.stats.updates ?? 0, asleep: gone.asleep };
+      left = { updates: stays?.session.stats.updates ?? 0, asleep: gone.maybeAsleep };
       if (leaver.says) gone.session.forfeit();
       continue;
     }
@@ -261,7 +263,7 @@ function leave(seed: number, size: number): string[] {
   } else if (forfeitReason === 'timeout') {
     if (winner !== null) bad.push(`a timeout with winner ${String(winner)}`);
   } else if (forfeitReason !== 'remote-conceded' || winner !== side) bad.push(`left with ${status} ${String(forfeitReason)}, winner ${String(winner)}`);
-  // 5 s of silence; 30 s when the leaver was never heard from, or went while its tab was hidden.
+  // 5 s of silence; 30 s when the leaver was never heard from, or the last word from it was that its tab was hidden.
   const allowed = left.asleep || leaver.afterMs < 3000 ? 1500 + DEFAULT_TIMEOUT_TICKS : DEFAULT_TIMEOUT_TICKS + 100;
   if (waited > allowed) bad.push(`waited ${String(waited)} updates`);
   if (peak > 300) bad.push(`${String(peak)} items held`);
@@ -277,5 +279,5 @@ describe('Online: seeded random matches on a bad network', () => {
 
   it('a leaver at a random moment leaves the other exactly one result', () => {
     for (const seed of seeds(HUNT ? HUNT * 10 : 6)) expect(leave(seed, 1 + (seed % 3)), `seed ${String(seed)}`).toEqual([]);
-  }, 240_000);
+  }, Math.max(240_000, HUNT * 120_000));
 });
