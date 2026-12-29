@@ -6,7 +6,7 @@ import {
   callText, dashes, mainBarOf, placeCall, redSpan, tagHeld, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
 } from './tag-fx';
 import { pillFontPx, pillWord, tagPill } from './slim-hud';
-import { coreDisplayWidth, viewHeight, viewWidth } from '../boot/viewport';
+import { coreDisplayWidth, followFontPx, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, hudText, poseCall, publishCallRect, type Flash, type HudBox } from './tag-view-draw';
 import { styleCombatText } from './combat-text';
@@ -183,7 +183,8 @@ interface HudCtx {
   readonly barFlash: [number, number];
   readonly flashRect: HudBox;
   readonly barPose: { on: boolean; rim: number; wash: number; color: number; width: number; glintX: number; glintW: number };
-  readonly boost: number;
+  /** The word boost for the window as it is now. */
+  boost: number;
   reduced: boolean;
   highContrast: boolean;
 }
@@ -216,7 +217,8 @@ function drawTeamHud(g: Phaser.GameObjects.Graphics, texts: readonly Phaser.Game
   const prev = c.lines[team] ?? line;
   line.forEach((l, i) => {
     const o = texts[team]?.[i];
-    if (o && (prev[i] !== l || (relight && i === line.length - 1))) setTextColor(o.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), c.boost) : LINE_PX * c.boost), i === line.length - 1 && tag.fill >= 1 && !held ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
+    if (o && (prev[i] !== l || (relight && i === line.length - 1))) setTextColor(o.setText(i === line.length - 1 ? pillWord(l) : l), i === line.length - 1 && tag.fill >= 1 && !held ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
+    if (o) followFontPx(o, i === line.length - 1 ? pillFontPx(o.text, c.boost) : LINE_PX * c.boost);
   });
   c.lines[team] = line;
 }
@@ -328,6 +330,12 @@ export function mountTagView(
   function draw(): void {
     const now = view.tick;
     const call = parts?.call;
+    // A resize or full screen redraws the words even while no tick passes (paused).
+    const boost = tagScale(coreDisplayWidth(hud)).boost;
+    if (boost !== ctx.boost) {
+      ctx.boost = boost;
+      shownTick = -1;
+    }
     if (parts && now !== shownTick) {
       shownTick = now;
       drawHud(parts.g, parts.texts);

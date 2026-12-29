@@ -193,6 +193,7 @@ export class Hud extends Phaser.Scene {
     part('the partner marks', () => { this.portraitView.refreshMarkers(view.tick); });
     this.bars.seeRound(view.arcade()?.round);
     if (++this.flags.frame % PREFS_REFRESH_FRAMES === 0) this.refreshPrefs();
+    part('the text sizes', () => { this.lifeRow.followWindow(); });
     if (this.arcade) part('the status chip row', () => { this.lifeRow.dropChips(); });
     for (const team of TEAMS) {
       const side = collectSide(view, team);
@@ -286,7 +287,7 @@ export class Hud extends Phaser.Scene {
     const hudAvoid = this.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
     const { gfx } = this;
     if (gfx) part('the super meters', () => { for (const team of TEAMS) this.lifeRow.drawMeter(gfx, model, team); });
-    part("the other side's moves", () => { this.foeTray.draw(model.foe, this.flags.highContrast); });
+    part("the other side's moves", () => { this.foeTray.draw(model.foe, this.flags.highContrast, this.lifeRow.labels); });
     const ar = this.view?.arcade();
     for (const team of TEAMS) this.swapBits[team] = ar?.swapBlock(team) ?? 0;
     part('the assist chip', () => { this.assistIndicator.draw(model.assist, this.flags.highContrast, this.partnerUp, this.swapBits); });

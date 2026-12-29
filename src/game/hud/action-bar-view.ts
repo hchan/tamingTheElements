@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { CHARACTERS, StatusId, type Command, type RenderView } from '@core/index';
-import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
+import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, followFontPx, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
@@ -412,13 +412,15 @@ export class ActionBarView extends ActionBarSlotArt {
       return;
     }
     const tip = slotTip(s, this.magicSeen);
+    const tipPx = Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX));
     this.tipText ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, {
-        fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, color: '#e8dfc8',
+        fontFamily: HUD_FONT, fontSize: `${String(tipPx)}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
     ).setDepth(HUD_TIP);
+    followFontPx(this.tipText, tipPx);
     const line = `${tip.title}\n${tip.text}`;
     if (this.tipText.text !== line) this.tipText.setText(line);
     const sc = this.box.scale;
@@ -435,10 +437,12 @@ export class ActionBarView extends ActionBarSlotArt {
       if (!this.mirror) publishStunLine(this.scene, undefined);
       return;
     }
+    const stunPx = Math.round(26 * phoneBoost(this.scene, 1.4));
     this.stunText ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(stunPx)}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
     ).setDepth(104).setOrigin(0.5, 1);
+    followFontPx(this.stunText, stunPx);
     // In local two-player the rows over the bar are Player 2's readout and the refusal lines: the line goes above them,
     // named, Player 2's on a row of its own.
     const two = twoPlayerScenes.has(this.scene);
@@ -474,10 +478,12 @@ export class ActionBarView extends ActionBarSlotArt {
       this.hint?.setVisible(false);
       return;
     }
+    const hintPx = Math.round(17 * phoneBoost(this.scene, 1.4));
     this.hint ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', ...HINT_STYLE, padding: { x: 8, y: 3 } }),
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(hintPx)}px`, fontStyle: 'bold', ...HINT_STYLE, padding: { x: 8, y: 3 } }),
     ).setDepth(HUD_LABEL);
+    followFontPx(this.hint, hintPx);
     this.hint.setVisible(true).setPosition(this.wx(h.x), this.wy(h.y)).setScale(this.box.scale);
     if (this.hint.text !== h.text) this.hint.setText(h.text);
   }
