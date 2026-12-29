@@ -92,7 +92,7 @@ export const ABILITY_NAMES: ReadonlyMap<AbilityId, string> = new Map([
 
 /** Snag (FUN-DESIGN 2.20): the name and line of the rope throw on a hero's ARCADE_SNAG_SLOT (data/arcade.ts). */
 export const SNAG_NAME = 'Snag';
-export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash or Charge. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
+export const SNAG_DESCRIPTION = 'Throws a rope that roots the foe for a moment: no walking, Dash, Charge or Run. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
 
 /** Fire Blast close-range falloff (FUN-DESIGN 2.27): full damage for the first 0.4 s, then it fades to under half by 1.5 s. Shown in the hero panel and Help. */
 export const FIRE_BLAST_NAME = 'Fire Blast';
@@ -101,7 +101,7 @@ export const FIRE_BLAST_FALLOFF = 'Hits hardest up close: the flame spreads wide
 /** Wispera's minion ability (data/arcade-minions.ts): its owner, its name and its one line. */
 export const MOTE_SWARM_OWNER = 'wispera';
 export const MOTE_SWARM_NAME = 'Mote Swarm';
-const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and drains up to 10 of their health into you, ending early if attacks deal it 10 damage (a Tidal Wave and most traps pass over it), they Cleanse while it is on them, or you are knocked out.';
+const MOTE_SWARM_EFFECT = 'Costs 4 health: a swarm chases the foe for 3 s and drains up to 10 of their health into you, ending early if attacks deal it 10 damage (a Tidal Wave counts, most traps do not), they Cleanse while it is on them, or you are knocked out.';
 /** Whether players may read of the Mote Swarm on her hero: the sim's own minion flag. */
 export const MOTE_SWARM_SHOWN: boolean = MINIONS_ENABLED;
 
@@ -122,7 +122,7 @@ export const TRAP_DESCRIPTIONS: readonly string[] = [
 ];
 
 /**
- * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed dark trap, shown in
+ * Signature slot-3 traps (docs/design/signature-traps.md), by hero id: display name and one-line effect of each landed trap, shown in
  * the Guide only while the hero's flag is on (src/ui/screens/guide-data.ts). Display strings only, the sim never reads them.
  */
 export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: string; readonly effect: string }>> = {
@@ -143,5 +143,5 @@ export const SIGNATURE_TRAP_TEXT: Readonly<Record<string, { readonly name: strin
 /** Run Away (a ranged hero) and Run Towards (a melee hero), FUN-DESIGN 2.29: display strings only, the sim never reads them. */
 export const RUN_AWAY_NAME = 'Run Away';
 export const RUN_TOWARDS_NAME = 'Run Towards';
-export const RUN_AWAY_DESCRIPTION = 'Runs away from the foe for 5 s, still facing it. Move to stop early. Ready again 7 s after the run ends.';
-export const RUN_TOWARDS_DESCRIPTION = 'Runs at the foe for 5 s and sticks to it. Move to stop early. Ready again 7 s after the run ends.';
+export const RUN_AWAY_DESCRIPTION = "Runs away from the foe for 3 s, still facing it. Move to stop early. Ready 5 s after it ends. If ready and not rooted, press while stunned to break free, but not from a Super's stun.";
+export const RUN_TOWARDS_DESCRIPTION = "Runs at the foe for 3 s and sticks to it. Move to stop early. Ready 5 s after it ends. If ready and not rooted, press while stunned to break free, but not from a Super's stun.";

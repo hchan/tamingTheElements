@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: yes
 size: S
@@ -12,26 +12,17 @@ One `minion` trap-table kind with a `chase` flag, per-kind life and cooldown tab
 
 Live since 2026-12-27 (SIM_VERSION 184) for Wispera's Mote Swarm; every other hero keeps its own trap. Rules: [mote-swarm-rules-1224](../done/mote-swarm-rules-1224.md); words: [archon-adept-minion-foundation-trap-words](../done/archon-adept-minion-foundation-trap-words.md); AI and hits: [archon-adept-minion-ai-and-hits](../done/archon-adept-minion-ai-and-hits.md); play check: [mote-swarm-prelive-play-check-1224](../done/mote-swarm-prelive-play-check-1224.md).
 
-## OPEN
+## Outcome
 
-Only the switch-on below.
-
-## Built, switched off (2026-12-27)
-
-`MINION_AREA_HITS_ON` (`src/core/data/arcade-minions.ts`, false). While it is off the player line and the design tables still hold as written.
+Done 2026-12-29: `MINION_AREA_HITS_ON` (`src/core/data/arcade-minions.ts`) is true, shipped inside SIM_VERSION 192 (no bump of its own).
 
 - Tidal Wave damages a foe minion once per wave, by the wave's own hit damage. The once-only mark is one bit per trap slot in the wave entity's `rollMark`, so no state layout change. A wave that hits the hero is spent, as before, so it never reaches a minion behind the hero.
 - The Ember Flutter burst (full, and the half burst of a popped one) damages a foe minion by the burst's damage, once. As with the Fire Bomb blast on a minion, terrain cover does not shield it.
+- The Mote Swarm help line and the three design tables say so.
 
-Tests: `src/core/sim/systems/arcade/trap-minion-spells.test.ts`.
+Tests: `src/core/sim/systems/arcade/trap-minion-spells.test.ts` (runs with the shipped value; its `ships on` test fails if the switch goes off), `src/core/data/text-ids-mote-swarm.test.ts`. All golden replays verify unchanged (no fixture has Wispera).
 
-Switch-on steps:
-
-1. Set `MINION_AREA_HITS_ON` true and remove its row in `docs/design/dark-flags.md`.
-2. Bump `SIM_VERSION`, with its note.
-3. Re-record goldens and baselines, with the reason in the commit.
-4. Fix the words that say a Tidal Wave passes over it (`MOTE_SWARM_EFFECT` in `src/core/data/text-ids.ts` and its test) and the design tables (`docs/design/action-bar-hero-kits.md`, `docs/design/action-bar-kits.md`, `docs/design/signature-traps.md`).
-5. Measure Wispera on 64 seeds in 1v1 and 2v2 against a switched-off control (before the flip ships).
+Measured 1v1 (64 seeds, seed 1, Wispera's 1472 fights): Wispera 42.05 % off, 41.71 % on (-0.34 pp); largest move of any other hero 0.14 pp (Fiara, Ishimi, Abyssor).
 
 Board-form summoning is not part of this idea; it stays in epic AR-2.
 
@@ -46,5 +37,3 @@ One-off tithe with no upkeep drain; hero-to-row map (`MINION_HERO_ROWS`); live m
 The 8-seed 2v2 baseline moved Umbrel -9.8, Cyclonius -6.0 and Hyalia -6.0; that is sample noise, not balance. The team-bot rock fix recorded with it
 (`team-ai-walks-into-rock-1227`) was measured on 64 seeds (17,664 matches): biggest move 1.4 pp, Cyclonius 43.3 to 43.3, Hyalia 52.1 to 50.7. The baseline
 commit's message says the fix has no 64-seed measurement; that is out of date.
-
-This idea stays open only for the list above.

@@ -48,11 +48,11 @@ export const CHARGE_DEF = 0x101;
 /** Def ids of the Fire Bomb blast and the Spike (arcade/trap.ts, WP 39): medium strength; the Spike stuns longer. */
 export const TRAP_BOMB_DEF = 0x102;
 export const TRAP_SPIKE_DEF = 0x103;
-/** Def id of the Grave Tusks hit (arcade/trap.ts, dark flag GRAVE_TUSKS_ENABLED): a Spike hit with TUSK_STUN_TICKS of stun. */
+/** Def id of the Grave Tusks hit (arcade/trap.ts, flag GRAVE_TUSKS_ENABLED): a Spike hit with TUSK_STUN_TICKS of stun. */
 export const TRAP_TUSK_DEF = 0x104;
-/** Def id of the Rime Urchin hit (dark flag RIME_URCHIN_ENABLED): a Spike hit with URCHIN_STUN_TICKS of plain hit-stun and no TRAP_HIT_FLOOR. */
+/** Def id of the Rime Urchin hit (flag RIME_URCHIN_ENABLED): a Spike hit with URCHIN_STUN_TICKS of plain hit-stun and no TRAP_HIT_FLOOR. */
 export const TRAP_URCHIN_DEF = 0x105;
-/** Def id of the Resonance Chime ring (dark flag RESONANCE_CHIME_ENABLED): a medium trap hit with plain hit-stun and no TRAP_HIT_FLOOR. */
+/** Def id of the Resonance Chime ring (flag RESONANCE_CHIME_ENABLED): a medium trap hit with plain hit-stun and no TRAP_HIT_FLOOR. */
 export const TRAP_CHIME_DEF = 0x106;
 /** Ash Maw bite (Sindarosa slot 3): a medium trap hit that roots and burns but never stuns (design: a root instead of a stun). */
 export const TRAP_MAW_DEF = 0x107;

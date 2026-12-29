@@ -119,7 +119,7 @@ export function overTimeSystem(world: SimWorld, _cmds: unknown, sink: EventSink,
   const s = world.state;
   if (!otOn(s) || !inFight(s)) return;
   const g = now(s);
-  // Weather effect (dark, WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
+  // Weather effect (WEATHER_EFFECTS_ENABLED): in rain, burning loses one tick of time every WEATHER_RAIN_BURN_TRIM_EVERY ticks.
   const trimEvery = weatherEffects && !weatherCalled(s) ? weatherEffectRow(ambientWeatherOf(s).kind).burnTrimEvery : 0;
   const rainTrim = trimEvery > 0 && g % trimEvery === 0;
   for (let id = 0; id < MAX_ENTITIES; id++) {

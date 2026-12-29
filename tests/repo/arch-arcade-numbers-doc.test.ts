@@ -25,8 +25,9 @@ const claims: readonly (readonly [string, string])[] = [
     'charge hit',
     p`the ${A.CHARGE_DAMAGE}-damage hit with ${A.CHARGE_STUN_TICKS} ticks of stun, ${A.METER_CHARGE} meter`,
   ],
-  ['run length', p`for ${A.RUN_TICKS} ticks`],
-  ['run cooldown', p`the ${A.RUN_COOLDOWN_TICKS}-tick cooldown`],
+  ['run length', p`for ${A.RUN_BOOST_TICKS} ticks`],
+  ['run cooldown', p`the ${A.RUN_BOOST_COOLDOWN_TICKS}-tick cooldown`],
+  ['run numbers with the Run switches off', p`a run is ${A.RUN_TICKS} ticks, the cooldown ${A.RUN_COOLDOWN_TICKS}`],
   ['weather length', p`weather for ${A.WEATHER_TICKS} game ticks`],
   ['weather lockout', p`a ${A.WEATHER_COOLDOWN_TICKS}-tick lockout`],
   ['weather recovery', p`first ${A.WEATHER_RECOVERY_TICKS} ticks are cast recovery`],
@@ -44,9 +45,9 @@ describe('ARCHITECTURE.md Arcade numbers match src/core/data/arcade.ts', () => {
     expect(doc, `docs/ARCHITECTURE.md should contain "${phrase}"`).toContain(phrase);
   });
 
-  it('the run lasts 5 s with a 7 s cooldown and the weather 10 s (50 ticks per second)', () => {
-    expect(A.RUN_TICKS / 50).toBe(5);
-    expect(A.RUN_COOLDOWN_TICKS / 50).toBe(7);
+  it('the run lasts 3 s with a 5 s cooldown and the weather 10 s (50 ticks per second)', () => {
+    expect(A.RUN_BOOST_TICKS / 50).toBe(3);
+    expect(A.RUN_BOOST_COOLDOWN_TICKS / 50).toBe(5);
     expect(A.WEATHER_TICKS / 50).toBe(10);
   });
 });

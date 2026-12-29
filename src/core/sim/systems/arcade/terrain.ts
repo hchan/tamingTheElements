@@ -90,7 +90,7 @@ export function slowOn(stage: number, water: boolean, air: boolean): boolean {
 }
 
 /**
- * Fire patch burn (dark, TERRAIN_FIRE_BURN_ENABLED): true when the stage is fire and the centre of `id`, a hero of
+ * Fire patch burn (TERRAIN_FIRE_BURN_ENABLED): true when the stage is fire and the centre of `id`, a hero of
  * another element, is on a patch. The caller applies the burning over-time status.
  */
 export function fireBurns(s: SimState, id: number, on: boolean = TERRAIN_FIRE_BURN_ENABLED): boolean {

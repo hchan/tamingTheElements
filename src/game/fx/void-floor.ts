@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { mix } from './status-ring';
 import { WALL_Y } from './terrain-stage-layout';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 
 /**
  * The Void's floor (ideas/done/tour-void-floor.md, view only): the Tour's last fight has no element floor, so instead of the
@@ -51,6 +52,7 @@ export function mountVoidFloor(scene: Phaser.Scene, w: number, h: number, depth:
   const build = (): void => {
     slab = scene.add.graphics().setDepth(depth);
     for (const b of voidFloorBands(WALL_Y, h)) slab.fillStyle(b.color, 1).fillRect(0, b.y, w, b.h);
+    slab.fillStyle(VOID_BOTTOM, 1).fillRect(0, h, w, FLOOR_OVERHANG_H); // the zoomed-out camera sees below the arena
     slab.fillStyle(VOID_EDGE, 0.55).fillRect(0, WALL_Y, w, 2);
     pool = scene.add.graphics().setDepth(depth + 0.01);
     const cy = WALL_Y + Math.round((h - WALL_Y) * 0.55);

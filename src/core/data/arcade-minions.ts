@@ -1,6 +1,6 @@
 /**
- * Temporary minion tuning and pure helpers (first slice of ideas/done/summon-temporary-minions.md). Data only:
- * no SimState, no event and no system uses it yet, so no hash moves and SIM_VERSION is unchanged. All integers, game ticks and px.
+ * Temporary minion tuning and pure helpers (ideas/done/summon-temporary-minions.md). Data only, no SimState or
+ * events here; minions are live since SIM_VERSION 184 (MINIONS_ENABLED). All integers, game ticks and px.
  * The Ember Moth minion itself is TrapKind.moth (arcade-traps.ts: MOTH_* tuning, TRAP_LIFE_TICKS[5]); a minion is a trap kind, not an entity kind.
  */
 export const MINION_CAP_PER_TEAM = 2;
@@ -30,7 +30,7 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
 }
 
 /**
- * Minion foundation (ideas/brainstorm/archon-adept-minion-foundation.md; live since SIM_VERSION 184): a minion is trap-table kind
+ * Minion foundation (ideas/done/archon-adept-minion-foundation.md; live since SIM_VERSION 184): a minion is trap-table kind
  * `TrapKind.minion` (6) in the existing seven TrapF ints, whose per-hero row is looked up by owner hero id. `MINIONS_ENABLED` is
  * the default of the trailing `minions` parameter of castTrap, stepTraps, trapCooldownTicks and inTrapRecovery. It is true:
  * the map is `MINION_HERO_ROWS`, which holds only wispera (Mote Swarm). False would make it `NO_MINIONS`, and nothing would plant or step a minion.
@@ -39,10 +39,10 @@ export function canSummonMinion(liveCount: number, energy: number): boolean {
 export const MINIONS_ENABLED = true;
 
 /**
- * Dark (built 2026-12-27, not measured): the Tidal Wave and the Ember Flutter burst damage foe minions, once per cast or burst
- * (ideas/brainstorm/archon-adept-minion-foundation.md). Off, both pass over a minion as before.
+ * Live since SIM_VERSION 192: the Tidal Wave and the Ember Flutter burst damage foe minions, once per cast or burst
+ * (ideas/done/archon-adept-minion-foundation.md). False, both would pass over a minion.
  */
-export const MINION_AREA_HITS_ON: boolean = false;
+export const MINION_AREA_HITS_ON: boolean = true;
 
 /** One minion row (integers; game ticks and px): lifetime after arming, cast cooldown, live-trap cap per team, HP tithe at cast, step per axis, chase on, hp, touch damage and rhythm, steal on. */
 export interface MinionRow {

@@ -167,7 +167,7 @@ function runTide(world: SimWorld, sink: EventSink, team: number, fx: number, spe
   if (spec.icicles > 0 && t % SUPER_ICICLE_EVERY === 0 && t / SUPER_ICICLE_EVERY < spec.icicles) {
     fireIcicle(world, fx, caster, t / SUPER_ICICLE_EVERY);
   }
-  waveMinionHit(s, sink, team, fx, spec.opener); // dark (MINION_AREA_HITS_ON): once per foe minion per wave
+  waveMinionHit(s, sink, team, fx, spec.opener); // MINION_AREA_HITS_ON: once per foe minion per wave
   if ((s.hp[fx] ?? 0) === 0) {
     const victim = targetOf(world, team);
     if (victim >= 0 && aabbOverlap(box(s, fx), box(s, victim))) {

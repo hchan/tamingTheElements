@@ -158,7 +158,7 @@ export interface RenderArcade {
    */
   readonly traps: number[];
   /**
-   * Resonance Chime stage-2 field (dark flag): TRAP_WORLD_MAX ints, one per trap slot, the game ticks until the second ring for a
+   * Resonance Chime stage-2 field: TRAP_WORLD_MAX ints, one per trap slot, the game ticks until the second ring for a
    * chime waiting on it, else -1 (every other trap, and every slot while the chime flag is off). The array is reused.
    */
   readonly trapRing: number[];
@@ -170,7 +170,7 @@ export interface RenderArcade {
   readonly trapOwner: string[];
   readonly trapLatched: number[];
   /**
-   * Live moments for the dark trap painters (view only, read from the trap table, nothing feeds the sim; arrays are reused).
+   * Live moments for the signature trap painters (view only, read from the trap table, nothing feeds the sim; arrays are reused).
    * `trapPool`: per slot, 1 for a Lavax Fire Bomb in its lava pool stage (armAt < 0), else 0. `trapMoment`: TRAP_MOMENT_STRIDE ints per
    * slot (TrapMoment code, game ticks of hold left, x, y of the trap's top-left corner): the code is non-zero for TRAP_MOMENT_HOLD ticks
    * after the moment (vent erupt, maw bite, urchin burst or fire douse, chime ring 2) so a trap that vanished the same tick can be drawn as

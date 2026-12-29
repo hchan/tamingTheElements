@@ -4,7 +4,7 @@ import { trapField } from './arcade-read';
 import { TRAP_WORLD_MAX, TrapF, type SimState } from './state';
 
 /**
- * Live trap moments for the dark trap painters (view only: nothing here is sim state, no SIM_VERSION). The code in
+ * Live trap moments for the signature trap painters (view only: nothing here is sim state, no SIM_VERSION). The code in
  * `RenderArcade.trapMoment` per slot: what just happened to the trap there. A moment holds TRAP_MOMENT_HOLD game ticks so a trap that
  * vanished on the same tick (maw bite, urchin burst, chime ring 2) can still be drawn as a ghost at its last position.
  */

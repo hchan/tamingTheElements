@@ -471,7 +471,9 @@ System slots in `SYSTEMS` (`src/core/sim/step.ts`) are reused, so Classic order 
   time at half speed for the first 60, plus a 30-tick KO hit-stop), `roundEnd` 60 ticks, then the next `intro` or the
   match end.
 - Round timer: 4500 ticks (90 s), counted in game ticks, so it pauses during freezes. Time over: the team with the higher
-  sum of `hp * 1000 / maxHp` over its roster (integer compare) wins; equal gives a draw round, and both score.
+  sum of `hp * 1000 / maxHp` over its roster, rounded down once per team (integer compare), wins; equal gives a draw
+  round, and both score. In sudden death life is measured against each hero's starting share instead of `maxHp`, so an
+  unhurt sudden death is a draw.
 - A round ends when a whole team is KO'd. A KO with the winner at full HP is `perfect`. Between rounds everyone is reset
   to full HP and the start positions; meter carries over.
 - `endSystem` (Arcade branch) emits the existing `matchEnded` once a team has 2 round wins (draw: both on 2), so
@@ -1792,18 +1794,20 @@ Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nigh
 
 ### 2.29 Run Away / Run Towards (Tab)
 
-`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is the Run key, live on Tab: ranged heroes Run Away, melee heroes Run Towards, and a direction press stops the run
+`Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is the Run key, live on Tab: ranged heroes Run Away, melee heroes Run Towards, and a direction press or a second Run press stops the run
 (`src/core/sim/systems/arcade/run.ts`). `pressUsed` bit 10 is Run's, and `ArcadeT.dirRise` records the direction press.
 Plan: `ideas/done/run-away-run-towards.md`.
 
 SIM_VERSION 125: a Run Away is invulnerable for its first `RUN_INVULN_TICKS` (6) ticks (`invulnUntil`, never shortening a longer tag or KO window); projectiles pass and melee, charge, traps and hazards do not touch it. Run Towards gets nothing.
 
-**Built and switched off, not live (idea `run-boost-and-stun-break-1227`).** Two sim flags, both false in `DEFAULT_SIM_FLAGS`:
+**Boost and stun break (live since SIM_VERSION 192, idea `run-boost-and-stun-break-1227`).** Two sim flags, both on in `DEFAULT_SIM_FLAGS`; a replay that does not name them plays the old 5 s run, ready 7 s after it ends, with no stun break:
 
 - `experimentalRunBoost`: a run lasts 3 s (`RUN_BOOST_TICKS`) at 1.2 times walking speed (`RUN_BOOST_SPEED_PM`), both directions, and is ready 5 s after it ends (`RUN_BOOST_COOLDOWN_TICKS`).
-- `experimentalRunStunBreak`: a Run press made after a hit ends the stun and starts the run, with no invulnerability. It is refused while Run is on cooldown, for a Super's stun or while the foe's Super runs, while rooted or held by crowd control, while guarding, and in the hero's own attack or dash recovery. A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable.
+- `experimentalRunStunBreak`: a Run press made after a hit ends the stun and starts the run, with no invulnerability. It is refused while Run is on cooldown, for a Super's stun or while the foe's Super runs, while rooted or held by crowd control, while guarding, and in the hero's own attack or dash recovery. A plain hit that lengthens a Super's stun past the raised cooldown leaves that last part breakable. A second Run press does not stop a run in its first 15 ticks (`RUN_BREAK_HOLD_TICKS`), because players mash Run while stunned.
 
-Help's "How to fight" words follow the same two flags (`src/ui/screens/help-guide.ts`), so they stay hidden while the change is off.
+The computer opponent uses the break on Normal and Hard, never on Easy (`runStep` in `src/core/agents/scripted-ai/arcade-movement.ts`, pinned by `arcade-run.test.ts`): stunned after two or more hits, with Run ready and not held, not rooted and no Super of the foe running, it presses Run alone on the first tick it may.
+
+A knockout ends the hero's run (`death.ts`). While a press would break a stun, the Run tile reads "Run: break free". The Run tooltips and Help's "How to fight" (`src/ui/screens/help-guide.ts`) say the same.
 
 ### 2.30 Strategic board: paper prototype (design only, no code; idea `archon-board-paper-prototype`)
 

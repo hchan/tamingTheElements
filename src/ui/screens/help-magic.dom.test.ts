@@ -54,7 +54,7 @@ function elementIntro(): string {
   return intros.find((t) => t.startsWith('One extra button')) ?? '';
 }
 const statusText = (word: string): string => statusWordCards().find((c) => c.word === word)?.text ?? '';
-const SNAGGED_TEXT = 'Held in place by a rope, so you cannot walk until it wears off. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
+const SNAGGED_TEXT = 'Held in place by a rope: no walking, Dash, Charge or Run until it wears off. Cleanse, the Sun, a Fire Bomb, Fireball, Crimson Fire or Fire Blast ends it early.';
 
 afterEach(() => {
   localStorage.clear();
@@ -120,7 +120,7 @@ describe('Help and Guide with the magic switch on', () => {
   });
 
   it('shows a Freeze root under FREEZE, not SNAGGED', () => {
-    expect(statusText('FREEZE')).toBe('Rooted by a Freeze. You cannot walk until it wears off.');
+    expect(statusText('FREEZE')).toBe('Rooted by a Freeze: no walking, Dash, Charge or Run until it wears off.');
     expect(statusText('SNAGGED')).toBe(SNAGGED_TEXT);
   });
 
