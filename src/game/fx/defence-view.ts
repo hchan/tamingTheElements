@@ -12,6 +12,7 @@ import { ELEMENT_COLORS } from './element-colors';
 import { localSideOf, localTwoOf, teamFor } from '../platform/local-side';
 import { BENCHED_OR_DEAD, DashGhosts, drawGuardCues, resetDrawn, type Drawn, RingPool, SparkPool, createLocator, drawRoot, drawnBars, drawTrailDots } from './defence-draw';
 import { HealWatch, announceHeal, drawHealLayer } from './heal-fx';
+import { onRetracted } from '../net/withdrawn';
 import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx';
 
 /**
@@ -141,7 +142,7 @@ export function mountDefenceView(
     drawn.trails += drawTrailDots(under, trails, p, teamColor[p.team] ?? GUARD_COLOR, tick);
   };
 
-  const heal = new HealWatch(); // heal pulse and frozen rim (fx/heal-fx.ts)
+  const heal = new HealWatch(), offRetracted = onRetracted(scene, (gone) => { heal.takeBack(gone); }); // heal pulse, frozen rim (fx/heal-fx.ts)
   const rootSince = new Float64Array(SLOTS).fill(-1);
   let ar: RenderArcade | undefined;
   const fighterBox = { x: 0, y: 0, w: 0, h: 0 };
@@ -207,7 +208,7 @@ export function mountDefenceView(
     states.delete(scene);
     for (const o of [under, over, ropeBack, ...dash.images]) o.destroy();
     dash.images.length = 0;
-    echo.destroy(); superArea.destroy();
+    echo.destroy(); superArea.destroy(); offRetracted();
     pops.destroy();
   };
   scene.events.on('postupdate', draw);

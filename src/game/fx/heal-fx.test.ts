@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
+import { rollbackPlayOnce } from '../net/withdrawn';
+import { mount, state } from './defence-view-rig';
 import { HEALED, HEAL_MOTES, HEAL_TICKS, HealWatch, announceHeal, drawFrozenRim, drawHeal, type HealDrawn } from './heal-fx';
 
 const box = { cx: 100, by: 50, w: 40, h: 80 };
@@ -108,5 +110,31 @@ describe('announceHeal', () => {
     expect(() => { announceHeal({ audio: {} }, false, say); }).not.toThrow();
     expect(() => { announceHeal({ audio: { audio: {} } }, false, say); }).not.toThrow();
     expect(say).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('a hit taken back by an online rollback', () => {
+  it('is not called a heal, and the next real heal still is', () => {
+    const m = mount();
+    const target = m.chars[1] as { hp: number };
+    const once = rollbackPlayOnce(m.scene, () => undefined);
+    m.frame();
+    const hit = { tick: 101, seq: 0, sourceId: 0, kind: SimEventKind.damage as SimEvent['kind'], target: 1 };
+    m.feed(101, [...once.fresh([hit])]);
+    target.hp = 80;
+    m.frame();
+    // The correction: no hit after all, so the health comes back.
+    m.feed(102, [...once.fresh([], [hit])]);
+    target.hp = 100;
+    m.frame();
+    expect(m.lines).toEqual([]);
+    expect(state(m.scene).heals).toBe(0);
+    m.feed(103);
+    target.hp = 90;
+    m.frame();
+    m.feed(104);
+    target.hp = 95;
+    m.frame();
+    expect(m.lines.map((l) => l.text)).toEqual(['Healed.']);
   });
 });

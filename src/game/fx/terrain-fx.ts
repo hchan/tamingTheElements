@@ -3,6 +3,7 @@ import type { Announcement } from '../a11y/announcer';
 import { playerName } from '../platform/local-side';
 import { progress } from './defence-fx';
 import { STAGE_ELEMENTS } from './element-colors';
+import { EventDeduper } from './event-deduper';
 
 /**
  * Pure rules of the Arcade terrain view (FUN-DESIGN 2.15 and section 3, WP-arcade-terrain-view): what each terrain event
@@ -96,12 +97,11 @@ export interface TerrainSink {
 }
 
 /**
- * Turns the six terrain events into effects, once each: the Arena delivers every tick's events in order, so an event at
- * or before the last one seen (tick, then seq) is a re-delivery and is skipped.
+ * Turns the six terrain events into effects, once each: only an event already seen is skipped, because online a
+ * rollback hands one on late, behind newer ones.
  */
 export class TerrainFx {
-  private lastTick = -1;
-  private lastSeq = -1;
+  private readonly seen = new EventDeduper();
   private stage = 0;
 
   constructor(private readonly sink: TerrainSink, private readonly localTwo = false, private readonly inVoid: () => boolean = () => false) {}
@@ -114,9 +114,7 @@ export class TerrainFx {
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.kind !== SimEventKind.blastBlocked && e.kind !== SimEventKind.projectileDiverted && (e.kind < SimEventKind.terrainChanged || e.kind > SimEventKind.projectileBlocked)) continue;
-      if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
-      this.lastTick = e.tick;
-      this.lastSeq = e.seq;
+      if (!this.seen.firstSeen(e)) continue;
       switch (e.kind) {
         case SimEventKind.terrainSwap:
           this.sink.swap(e['stage'] ?? 0, e['ticks'] ?? SWAP_TICKS);

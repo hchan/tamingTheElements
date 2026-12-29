@@ -37,11 +37,11 @@ describe('clash burst rules (FUN-DESIGN section 3: two-colour ring, winner eleme
     expect(calls[0]).toMatchObject({ over: ELEMENT_COLORS.void, under: ELEMENT_COLORS.air, cancel: true });
   });
 
-  it('re-delivered events (same or older tick and seq) are skipped; other kinds are ignored', () => {
+  it('re-delivered events are skipped; other kinds are ignored', () => {
     const { calls, fx } = fake();
     const e = clash(20, 'a');
     fx.consume([e]);
-    fx.consume([e, clash(19, 'a')]);
+    fx.consume([e]);
     fx.consume([{ tick: 21, sourceId: 0, kind: SimEventKind.parried, seq: 0 }]);
     expect(calls).toHaveLength(1);
   });

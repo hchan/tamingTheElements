@@ -92,9 +92,10 @@ export function helpScreen(): Screen {
       const list = helpLinkList(getTutorialDone());
       node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
+      // The lessons sit above the columns, not spanning them: WebKit painted the closed headings over a `column-span: all` panel.
       const cols = el('div', 'helpColumns');
-      cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), boardSection(), arenaSection());
-      node.append(cols);
+      cols.append(controlsSection(), pickerSection(), movesSection(), modesSection(), boardSection(), arenaSection());
+      node.append(howToFight(), cols);
       const back = el('a', 'menuLink', 'Back');
       back.setAttribute('href', '#main');
       node.append(back);

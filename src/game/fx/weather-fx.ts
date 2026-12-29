@@ -2,6 +2,7 @@ import { TICK_MS, SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_T
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 import { playerName } from '../platform/local-side';
+import { EventDeduper } from './event-deduper';
 
 /**
  * Pure rules of the Arcade weather view (FUN-DESIGN 2.14 and section 3, WP-arcade-weather-view): what each weather event
@@ -77,12 +78,11 @@ export interface WeatherSink {
 }
 
 /**
- * Turns `weatherChanged` and `weatherEnded` into effects, once each: the Arena delivers every tick's events in order,
- * so an event at or before the last one seen (tick, then seq) is a re-delivery and is skipped.
+ * Turns `weatherChanged` and `weatherEnded` into effects, once each: only an event already seen is skipped, because
+ * online a rollback hands one on late, behind newer ones.
  */
 export class WeatherFx {
-  private lastTick = -1;
-  private lastSeq = -1;
+  private readonly seen = new EventDeduper();
 
   constructor(
     private readonly sink: WeatherSink,
@@ -94,18 +94,15 @@ export class WeatherFx {
   /** An online rollback took shown events back: the badge and tint follow the state, the called line does not. */
   withdraw(gone: readonly SimEvent[]): void {
     if (!gone.some((e) => e.kind === SimEventKind.weatherChanged)) return;
-    // The cast that does happen may be on an earlier tick than the one taken back.
-    this.lastTick = -1;
-    this.lastSeq = -1;
+    // What was taken back may come back under the same id.
+    for (const e of gone) this.seen.forget(e);
     this.sink.uncall?.();
   }
 
   consume(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.kind !== SimEventKind.weatherChanged && e.kind !== SimEventKind.weatherEnded) continue;
-      if (e.tick < this.lastTick || (e.tick === this.lastTick && e.seq <= this.lastSeq)) continue;
-      this.lastTick = e.tick;
-      this.lastSeq = e.seq;
+      if (!this.seen.firstSeen(e)) continue;
       const kind = e['weather'] ?? 0;
       if (e.kind === SimEventKind.weatherEnded) {
         this.sink.end(kind);

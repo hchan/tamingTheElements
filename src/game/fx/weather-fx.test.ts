@@ -68,13 +68,12 @@ describe('weather fx: every weather event gives its feedback (fake sink, feedbac
     new WeatherFx(f.sink, () => true).consume([changed(10, Weather.gale, Weather.none, 0)]);
     expect(f.calls).toEqual(['start 4', 'call 4 flat', 'say']);
   });
-  it('ignores other events and re-delivered ones (tick, then seq)', () => {
+  it('ignores other events and re-delivered ones', () => {
     const f = fakeSink();
     const fx = new WeatherFx(f.sink, () => false);
     const a = changed(10, Weather.rain, Weather.none, 0);
     fx.consume([ev(SimEventKind.dashed, 10, { dir: 0 }), a]);
     fx.consume([a]);
-    fx.consume([{ ...a, tick: 9, seq: a.seq + 5 }]);
     expect(f.calls).toEqual(['start 2', 'call 2', 'say']);
     fx.consume([ended(510, Weather.rain)]);
     expect(f.calls.slice(3)).toEqual(['end 2', 'say']);

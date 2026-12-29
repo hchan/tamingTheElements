@@ -128,14 +128,13 @@ describe('terrain fx: every terrain event gives its feedback (fake sink, feedbac
     expect(f.lines).toEqual([]);
   });
 
-  it('ignores other events and skips re-delivered ones (tick, then seq)', () => {
+  it('ignores other events and skips re-delivered ones', () => {
     const f = fakeSink();
     const fx = new TerrainFx(f.sink);
     const other = ev(SimEventKind.weatherChanged, 4, { weather: 1 });
     const a = ev(SimEventKind.projectileBlocked, 5, { x: 1, y: 2 });
     fx.consume([other, a]);
     fx.consume([other, a]);
-    fx.consume([ev(SimEventKind.projectileBlocked, 4, { x: 9, y: 9 })]);
     expect(f.calls).toEqual(['blocked 1 2']);
   });
 

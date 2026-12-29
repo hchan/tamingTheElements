@@ -52,3 +52,14 @@ describe('once-a-round stingers moved by a rollback', () => {
     expect(moved.repeat(ev(SimEventKind.hitConfirmed, {}, 101))).toBe(false);
   });
 });
+
+describe('a result a rollback gives to the other side', () => {
+  it.each(['roundEnded', 'matchEnded'] as const)('sounds %s again for the other winner, not for the same one', (name) => {
+    const moved = new MovedStingers();
+    const end = (winner: number, tick: number) => ev(SimEventKind[name], { winner }, tick);
+    expect(moved.repeat(end(0, 500))).toBe(false);
+    expect(moved.repeat(end(1, 500))).toBe(false);
+    expect(moved.repeat(end(1, 503))).toBe(true);
+    expect(moved.repeat(end(0, 503))).toBe(false);
+  });
+});
