@@ -11,6 +11,9 @@ One SIM_VERSION 191 batch, Arcade only. Classic goldens change only in the simVe
 
 ## Files
 `src/core/version.ts`
+`src/ui/screens/signature-traps.ts`
+`tests/repo/help-words-match-rules.test.ts`
+`docs/design/archon-magic.md`
 `src/core/sim/view.ts`
 `src/core/sim/systems/status.ts`
 `src/core/sim/systems/debuffs.ts`
@@ -87,7 +90,9 @@ Fixed in SIM_VERSION 191.
 - Defence, carried here from the idea defending-works-as-shown-1228 (its own file ships elsewhere): parrying a partner's
   swing does not stun the point hero, a parried Snag does not root and a held guard stops the Brine Leech latch and the
   Lava Crack drip. Test: `src/core/sim/systems/arcade/defence-rules.test.ts`.
+- Help words for the Brine Leech and Lava Crack now name the held guard. Test: `tests/repo/help-words-match-rules.test.ts`.
 - Quake step obeys the stun-immune window (no-endless-locks-1228). Test: `src/core/sim/systems/arcade/gem-quake-immune.test.ts`.
 
-The new behaviour was not measured for balance, and no baseline was recorded. The game view still sizes a turned shot's
-picture from the turned box; drawing it at its old size needs a change in `src/game/views/projectile-view.ts`.
+The new behaviour was not measured for balance, and no baseline was recorded. The render view reports `drawW` and
+`drawH` (the picture size of a turned shot), and `src/game/views/projectile-view.ts` must read them; until it does, upright
+and diagonal shots are drawn at the wrong size and `tests/repo/presentation-coverage.test.ts` is red.
