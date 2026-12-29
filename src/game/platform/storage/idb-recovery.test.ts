@@ -6,7 +6,7 @@ import { newEmptyState } from '@core/index';
 import { migrate } from '@core/menu-index';
 import { DB_NAME, createIdbSaveStore, type ChannelLike } from './idb-save-store';
 import { notify, onNotice, resetNotices } from './notices';
-import { SAVE_KEY, createMemoryStorage } from './save-store';
+import { AHEAD_KEY, DAMAGED_KEY, SAVE_KEY, UNTIED_KEY, createMemoryStorage } from './save-store';
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -221,5 +221,49 @@ describe('backup recovery edge cases', () => {
     mirror.removeItem(SAVE_KEY);
     const r = await s.load();
     expect(r.ok && r.value.chapter).toBe(3);
+  });
+
+  /** A backup of chapter 3 saved at 50, no live record, and `copy` in localStorage. */
+  const recordGone = async (copy: string, mark?: readonly [string, string]) => {
+    const mirror = createMemoryStorage();
+    const s = createIdbSaveStore(mirror, () => 50, { channel: null, notify: () => undefined });
+    await s.save({ ...newEmptyState(), chapter: 3 });
+    const d = await openDB(DB_NAME);
+    await d.delete('saves', 'main');
+    d.close();
+    mirror.setItem(SAVE_KEY, copy);
+    if (mark) mirror.setItem(...mark);
+    return { mirror, s };
+  };
+  const copyAt = (savedAt: number): string => JSON.stringify({ ...newEmptyState(), chapter: 1, savedAt });
+
+  it.each<[string, string, (readonly [string, string])?]>([
+    ['was begun from nothing while the database did not answer', copyAt(100), [UNTIED_KEY, 'yes']],
+    ['is older', copyAt(10)],
+    ['cannot be read', '{"chapter":', [AHEAD_KEY, 'saved']],
+  ])('with no live record, loads the backup over a copy that %s', async (_name, copy, mark) => {
+    const { s } = await recordGone(copy, mark);
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(3);
+  });
+
+  it('keeps the text of an unreadable copy that a backup replaces', async () => {
+    const { mirror, s } = await recordGone('{"chapter":');
+    await s.load();
+    expect(mirror.getItem(DAMAGED_KEY)).toBe('{"chapter":');
+  });
+
+  it.each([['newer', 100], ['as new', 50]])('with no live record, loads a copy that is %s than the backup', async (_name, at) => {
+    const { s } = await recordGone(copyAt(at));
+    const r = await s.load();
+    expect(r.ok && r.value.chapter).toBe(1);
+  });
+
+  it('with no live record, leaves a copy from a newer version of the game alone', async () => {
+    const copy = JSON.stringify({ ...newEmptyState(), schemaVersion: 99 });
+    const { mirror, s } = await recordGone(copy);
+    const r = await s.load();
+    expect(!r.ok && r.error.kind).toBe('future-version');
+    expect(mirror.getItem(SAVE_KEY)).toBe(copy);
   });
 });

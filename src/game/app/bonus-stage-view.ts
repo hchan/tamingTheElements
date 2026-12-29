@@ -99,7 +99,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
  */
 export function withBonusRewards(card: HTMLElement, tier: BonusTier, { totals, saved, already }: RewardGrant): HTMLElement {
   const won = tier === 'none' ? 'No medal this time.' : `${bonusTierLabel(tier)} medal earned${saved ? '.' : ', but it could not be saved in this browser.'}`;
-  const earned = already ? 'The medal for this stage was already given in another tab.' : won;
+  const earned = already ? 'This stage was already finished in another tab.' : won;
   const tally = `${String(totals.gold)} gold, ${String(totals.silver)} silver, ${String(totals.bronze)} bronze.`;
   const medals = el('p', 'bonusMedals', `${earned} ${saved ? 'Medals so far' : 'Saved medals'}: ${tally}`);
   const button = card.querySelector('#bonusContinue');
