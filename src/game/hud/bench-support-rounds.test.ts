@@ -25,7 +25,8 @@ function match() {
 }
 
 describe('a tag while a number is on a bench chip (hud-pictures-left-between-rounds-1229)', () => {
-  it('never leaves a healed hero\'s number on another hero\'s chip', () => {
+  /** A 3v3 in the fight with the first benched hero hurt and just healed by the chord; `first` is that hero's id. */
+  function healed() {
     const m = match();
     const bench = (): number[] => {
       const ids: number[] = [];
@@ -38,10 +39,24 @@ describe('a tag while a number is on a bench chip (hud-pictures-left-between-rou
     m.world.state.restCap[first] = max;
     m.world.state.hp[first] = max >> 2;
     m.tick(Cmd.elemental | Cmd.down);
+    return { ...m, bench, first };
+  }
+
+  it('never leaves a healed hero\'s number on another hero\'s chip', () => {
+    const m = healed();
     for (let t = 0; t < 30; t++) m.tick(); // the cast ends, the number stays up for 75 ticks
     expect(m.labels()).toHaveLength(1);
     m.tick(Cmd.swap1); // the healed hero comes in
-    expect(bench()).not.toContain(first);
+    expect(m.bench()).not.toContain(m.first);
+    expect(m.labels()).toEqual([]);
+  });
+
+  it('a heal pulse on the very tick its hero is tagged in shows on no chip', () => {
+    const m = healed();
+    for (let t = 0; t < 74; t++) m.tick(); // the heal pulses again 75 ticks after the cast
+    const events = m.tick(Cmd.swap1);
+    expect(events.some((e) => e.kind === SimEventKind.otPulse && e['id'] === m.first)).toBe(true);
+    expect(m.bench()).not.toContain(m.first);
     expect(m.labels()).toEqual([]);
   });
 });

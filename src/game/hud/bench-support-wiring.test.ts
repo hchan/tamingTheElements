@@ -45,19 +45,20 @@ describe('feedBenchSupport', () => {
   });
 });
 
-describe('BenchSupportStep (same-tick tag swap)', () => {
+describe('BenchSupportStep (tags)', () => {
   const walk = (chars: RenderCharacter[]) => ({ forEachCharacter: (visit: (c: RenderCharacter) => void): void => { for (const c of chars) visit(c); } });
-  // Before: 1 active, 2 and 4 benched. After a swap in the same tick: 2 active, 1 and 4 benched (1 now holds slot 0).
+  // Before: 1 active, 2 and 4 benched. After a swap: 2 active, 1 and 4 benched (1 now holds slot 0).
   const before = walk([ch(1, 0, 0), ch(2, 0, EntityFlag.benched), ch(4, 0, EntityFlag.benched)]);
   const after = walk([ch(1, 0, EntityFlag.benched), ch(2, 0, 0), ch(4, 0, EntityFlag.benched)]);
-  const heal = ev({ kind: SimEventKind.otPulse, tick: 100, id: 2, heal: 1, amount: 9 });
+  const pulse = (id: number, amount: number): SimEvent => ev({ kind: SimEventKind.otPulse, tick: 100, id, heal: 1, amount });
+  const chips = (feed: BenchSupportFeed): string[][] => (feed.markers(101, false)[0] ?? []).map((row) => row.map((m) => m.label));
 
-  it('resolves a heal on hero 2 to its pre-swap bench slot, not nothing', () => {
+  it('on the tick of the swap, shows nothing for the hero who went in and the rest on their own new chips', () => {
     const feed = new BenchSupportFeed();
     const step = new BenchSupportStep();
     step.feed(feed, before, []);
-    step.feed(feed, after, [heal]);
-    expect(feed.markers(101, false)[0]?.[0]?.map((m) => m.label)).toEqual(['9']);
+    step.feed(feed, after, [pulse(2, 9), pulse(1, 3)]);
+    expect(chips(feed)).toEqual([['3'], [], [], []]);
   });
 
   it('moves a number with its hero to another chip on a later tag, and drops it when that hero goes in', () => {
@@ -75,9 +76,4 @@ describe('BenchSupportStep (same-tick tag swap)', () => {
     expect(onChips()).toEqual([['7'], [], [], []]);
   });
 
-  it('the stateless feed misses it (post-step view shows hero 2 active)', () => {
-    const feed = new BenchSupportFeed();
-    feedBenchSupport(feed, after, [heal]);
-    expect(feed.size).toBe(0);
-  });
 });

@@ -44,24 +44,23 @@ export function feedBenchSupport(feed: BenchSupportFeed | undefined, view: Chara
 }
 
 /**
- * Feeds bench support events resolved against the bench order from BEFORE the tick step. A heal or cleanse that lands in
- * the same tick as a tag swap names the hero that was benched when it happened; the view read after the step would
- * already show the swapped order. The bench order after this tick becomes the resolver of the next one.
- * A number already on a chip follows its hero when a tag reorders the bench. A new round forgets them all.
+ * Feeds bench support events against the chips as they are drawn after the tick step, so a number is only ever on its own
+ * hero's chip: one for a hero a tag brought in on the same tick has no chip to sit on. A number already on a chip follows
+ * its hero when a tag reorders the bench, which needs the order of the tick before. A new round forgets them all.
  */
 export class BenchSupportStep {
   private before: number[][] | undefined;
 
   feed(feed: BenchSupportFeed | undefined, view: CharacterWalk | undefined, events: readonly SimEvent[]): void {
     if (!feed || !view) { this.before = undefined; return; }
-    const after = benchOrder(view);
+    const order = benchOrder(view);
     const before = this.before;
+    this.before = order;
     if (events.some((e) => e.kind === SimEventKind.roundStarted)) feed.clear();
     else if (before) feed.reslot((team, slot) => {
-      const at = after[team]?.indexOf(before[team]?.[slot] ?? -1) ?? -1;
+      const at = order[team]?.indexOf(before[team]?.[slot] ?? -1) ?? -1;
       return at < 0 ? undefined : at;
     });
-    if (events.length > 0) feed.push(simEventsToBenchSupport(events, resolverOf(before ?? after)));
-    this.before = after;
+    if (events.length > 0) feed.push(simEventsToBenchSupport(events, resolverOf(order)));
   }
 }

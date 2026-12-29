@@ -19,7 +19,8 @@ A 3v3 knockout left a spare bench portrait on screen into the next round (fixed 
 
 `src/game/views/pose-ghosts.ts`, `src/game/views/projectile-view.ts`, `src/game/views/character-view.ts`,
 `src/game/views/pose-layer.ts`, `src/game/scenes/Hud.ts`, `src/game/hud/hud-bar-painter.ts`,
-`src/game/hud/bench-support-feed.ts`, `src/game/hud/bench-support-wiring.ts` and their tests.
+`src/game/hud/bench-support-feed.ts`, `src/game/hud/bench-support-wiring.ts` and their tests, and
+`tests/e2e/bench-support-real-sim.spec.ts`.
 
 ## Outcome
 
@@ -46,9 +47,15 @@ Second pass, the points the first one left open. Four faults, each with a test t
   (`src/game/scenes/hud-left-over.dom.test.ts`). There is no in-match switch: this needs the system's contrast setting
   to change mid-match, with no saved choice, in a match with the full life plates (reached by typed address only).
 - A number on a bench chip stayed on that chip after a later tag, so it sat on another hero
-  (`src/game/hud/bench-support-rounds.test.ts`, `src/game/hud/bench-support-wiring.test.ts`). A support landing on the
-  same tick as a tag still shows on the chip the hero had before it, as designed
-  ([support-bench-hud-swap-tick-slice](support-bench-hud-swap-tick-slice.md)).
+  (`src/game/hud/bench-support-rounds.test.ts`, `src/game/hud/bench-support-wiring.test.ts`).
+
+A support chord and a tag are never taken on the same tick, but a heal pulse can land on the tick of a tag, and its
+number then sat on the hero who had just gone out. Numbers are now placed on the chips as drawn after the step, so a
+hero who came in shows none (`src/game/hud/bench-support-rounds.test.ts`, seen failing on the old code, and
+`tests/e2e/bench-support-real-sim.spec.ts`). This replaces the rule of
+[support-bench-hud-swap-tick-slice](support-bench-hud-swap-tick-slice.md), which showed such a number on the chip the
+hero held before the step. That spec had pressed swap 2, which tags nobody in 2v2; it now presses swap 1 and checks
+who is on stage.
 
 Settled as not visible to a player:
 
@@ -62,4 +69,4 @@ Settled as not visible to a player:
   hidden or rewritten with its slot, a swarm only ends during the fight or at a knockout (both more than the 36 ticks
   of its ending picture before a reset), and a waiting press is forgotten when the fight stops.
 
-Not seen in a real browser (unit tests only).
+The other faults in this file were not seen in a real browser (unit tests only).
