@@ -100,6 +100,17 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   return recent;
 }
 
+/**
+ * Keeps `--replay-bar-h` on the screen at the bar's height, which changes with the window and with what the bar holds: the
+ * arena is sized to end where the bar starts (replay-share.css). Returns the stop.
+ */
+function trackBarHeight(root: HTMLElement, bar: HTMLElement): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  const observer = new ResizeObserver(() => { root.style.setProperty('--replay-bar-h', `${String(bar.offsetHeight)}px`); });
+  observer.observe(bar, { box: 'border-box' });
+  return () => { observer.disconnect(); };
+}
+
 type Open = (candidate: ReplayFile) => Promise<void>;
 type StatusLine = { textContent: string | null };
 
@@ -403,6 +414,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
   const life = { disposed: false, generation: 0 };
   const session: ViewerCtx['session'] = { game: undefined, host: undefined };
+  let stopTracking: (() => void) | undefined;
 
   return {
     mount: (container) => {
@@ -418,6 +430,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       container.append(root);
       const shareParts = buildShare();
       bar.after(shareParts.share);
+      stopTracking = trackBarHeight(root, bar);
       const ctx: ViewerCtx = { deps, root, bar, status, progress, controls, inputs, view, current, life, session };
       const open: Open = (candidate) => openReplay(ctx, candidate);
 
@@ -437,6 +450,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
     },
     unmount: () => {
       life.disposed = true;
+      stopTracking?.();
       // Phaser removes the canvas itself on destroy, so the DOM stays until then.
       destroyGame(session.game, node);
       session.game = undefined;

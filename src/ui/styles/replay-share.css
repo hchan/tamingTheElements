@@ -1,17 +1,57 @@
 /*
+ * The arena ends where the control bar starts, so the bar hides no floor and no fighter. --replay-bar-h is the bar's measured
+ * height (replay-viewer.ts); Phaser FIT watches this box and refits the canvas, aspect kept, when the window or the bar changes.
+ */
+#replayViewer #game {
+  --arena-h: calc(var(--view-h) - var(--replay-bar-h, 0px));
+  height: calc(var(--arena-h) * var(--canvas-fraction, 1));
+  margin-top: calc(env(safe-area-inset-top, 0px) + var(--arena-h) * (1 - var(--canvas-fraction, 1)) / 2);
+}
+
+/* While the input columns show, the arena leaves each a band at its side, so they cover no fighter either. Not on a very short
+   window, where the scrolling bar clips the columns away. */
+@media (min-height: 501px) {
+  #replayViewer:has(#inputDisplay:not([hidden])) #game {
+    width: calc((100vw - var(--safe-x) - 2 * 130px) * var(--canvas-fraction, 1));
+  }
+}
+
+/* The copy and paste row stays below the fold while a fight is on, not faintly behind the bar. */
+#replayViewer #game:not(:empty) ~ .replayShare {
+  margin-top: var(--replay-bar-h, 0px);
+}
+
+/*
  * Replay viewer copy and paste row. It follows the full-height arena in the page, and the control bar is fixed over the
  * bottom of the window: without the room below, the bar covers the row even when scrolled to the end. Centred so the
  * input display in the two bottom corners does not hide it.
  */
 #replayViewer .replayShare {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
   padding: 8px 8px 9em;
-  text-align: center;
 }
 
-/* The input columns hang above the control bar (their parent), so they never cover "Choose File" or a button. */
+/* The input columns hang above the control bar (their parent), so they never cover "Choose File" or a button. Each fits the
+   130px band beside the arena (4px edge, 122px column, 4px gap). */
 #replayViewer #inputDisplay {
   position: absolute;
   bottom: 100%;
+  padding: 4px;
+}
+
+#replayViewer #inputDisplay .inputCol {
+  box-sizing: border-box;
+  width: 122px;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+#replayViewer #inputDisplay .inputRun {
+  gap: 4px;
 }
 
 /* The recent fights: rows of their own in the bar, so the running frame counter cannot push them about, spaced like the

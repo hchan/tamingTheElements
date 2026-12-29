@@ -53,3 +53,14 @@ describe('training ghost picks from another game version', () => {
     expect(ghostReplayLabel(list, 2)).toBe('Replay 2 of 2 (2033\u201105\u201118)');
   });
 });
+
+describe('training ghost picks name the fighters', () => {
+  it('says who fought, so two saves of one day read apart', () => {
+    const fight = (one: string, two: string): ReplayFile =>
+      ({ ...replay, header: { simVersion: SIM_VERSION, setup: { p1: [{ character: one }], p2: [{ character: two }] } } }) as unknown as ReplayFile;
+    const day = 2_000_000_000_000;
+    const list = listGhostChoices([{ id: 1, savedAt: day, replay: fight('fiara', 'pax') }, { id: 2, savedAt: day, replay: fight('eternal-void', 'lavax') }]);
+    expect(ghostReplayLabel(list, 1)).toBe('Newest, Fiara vs Pax (2033\u201105\u201118)');
+    expect(ghostReplayLabel(list, 2)).toBe('Replay 2 of 2, Eternal Void vs Lavax (2033\u201105\u201118)');
+  });
+});
