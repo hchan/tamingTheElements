@@ -34,7 +34,7 @@ function download(file: { filename: string; text: string }): void {
 
 const LOCAL_ONLY_NOTE =
   'Not in the export: World Tour and Board progress, best scores, volume, game speed, damage numbers, playtest recording, ' +
-  'gamepad buttons and deadzone. These stay on this device.';
+  'gamepad buttons and deadzone.';
 
 /**
  * Export save / Import save buttons with a status line for validation errors.
@@ -103,7 +103,7 @@ export function transferControls(
 
   if (withExport) box.append(exportBtn);
   box.append(importBtn, fileInput, status);
-  if (withExport) box.append(el('p', 'settingsNote', LOCAL_ONLY_NOTE));
+  if (withExport) box.append(el('p', 'settingsNote', safeLocalStorage() ? `${LOCAL_ONLY_NOTE} These stay on this device.` : LOCAL_ONLY_NOTE));
   return box;
 }
 

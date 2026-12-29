@@ -84,6 +84,15 @@ describe('transfer controls local-only note (DOM)', () => {
     expect(box.textContent).toContain('stay on this device');
     expect(box.querySelector('[role=status]')?.textContent).toBe('');
   });
+  it('does not say they stay on the device when the browser blocks storage', () => {
+    vi.spyOn(globalThis, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError');
+    });
+    const text = transferControls(store, () => undefined).textContent;
+    vi.restoreAllMocks();
+    expect(text).toContain('Not in the export');
+    expect(text).not.toContain('stay on this device');
+  });
   it('the import-only recovery control has no note', () => {
     expect(transferControls(store, () => undefined, '', false).textContent).not.toContain('stay on this device');
   });
