@@ -11,7 +11,7 @@ function front(dir: number): string[] {
   const turned = orient(painted, dir);
   const at: string[] = [];
   for (let i = 0; i < turned.w * turned.h; i++) {
-    if (turned.data[i * 4] === 255) at.push(`${i % turned.w},${Math.floor(i / turned.w)}`);
+    if (turned.data[i * 4] === 255) at.push([i % turned.w, Math.floor(i / turned.w)].join());
   }
   return at;
 }
