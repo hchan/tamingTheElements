@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
+import { existsInRepo, repoEntries } from './helpers/repo-files';
 
 // Batch 10: claims made by README.md, ideas/README.md, .claude/rules/*.md and .claude/skills/*/SKILL.md,
 // pinned against the real constants, scripts and files. Test-only: docs and source are not edited.
@@ -199,7 +200,7 @@ describe('README.md claims', () => {
     const tags = execFileSync('git', ['tag', '-l', 'legacy-crafty-1.0'], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
     expect(readme).toContain('legacy-crafty-1.0');
     expect(tags.trim()).toBe('legacy-crafty-1.0');
-    expect(exists('war')).toBe(false);
+    expect(existsInRepo(ROOT, 'war')).toBe(false);
   });
 
   it('every script in the Scripts table is in package.json', () => {
@@ -247,7 +248,7 @@ describe('ideas/README.md claims', () => {
 
 describe('.claude/skills claims', () => {
   const dir = join(ROOT, '.claude/skills');
-  const names = readdirSync(dir).sort();
+  const names = repoEntries(ROOT, '.claude/skills');
 
   it('each skill folder has a SKILL.md whose name matches the folder', () => {
     expect(names.length).toBe(12);

@@ -28,9 +28,10 @@ test('Help has no crest orb over the hero art', async ({ page }) => {
 
 // QA r63 #3: the Help page was 4863 px tall at desktop and 6674 px on a phone; sections now collapse.
 // help-page-height-over-2000: the open "How to fight" lessons grew (BURN/MEND, Sky, Changing sky, the number-keys note, arena notes) and measured 2034 px
-// at 1280x720; merging lessons and a 3-column list did not shorten it (2025 / 2041), so the budget is 2100 (measured plus about 3 %).
+// at 1280x720; merging lessons and a 3-column list did not shorten it (2025 / 2041), so the budget became 2100.
+// SIM 192 added the Run stun break and said that rooted heroes cannot Dash, Charge or Run: 2120 to 2140 px, so 2200 (measured plus about 3 %).
 for (const [w, h, max] of [
-  [1280, 720, 2100],
+  [1280, 720, 2200],
 ] as const) {
   test(`Help page height at ${String(w)}x${String(h)} stays within ${String(max)}px with the default sections`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });

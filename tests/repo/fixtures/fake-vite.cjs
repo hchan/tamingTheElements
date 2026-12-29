@@ -7,11 +7,14 @@
 //           preview start on a starved machine
 //           FAKE_MODE=slow-restart: the same, but the second instance (the restart after the first one dies) is the slow one
 //           FAKE_MODE=busy-port: the port of the first instance (kept in FAKE_STATE_DIR) is "taken" for every later start, so only a new port works
+//           FAKE_MODE=late-stderr: as busy-port, but the "port in use" line is written by a child that inherits stderr, after the exit
+//           FAKE_MODE=held-stderr: as busy-port, and a child that inherits stderr keeps the pipe open long after the exit
 //           FAKE_MODE=busy-restart: the second instance finds its port taken, as when another process grabbed it during the restart
 //           FAKE_MODE=hang-first: the first instance (counted in FAKE_STATE_DIR) accepts connections and never answers
 const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 
 const [cmd, ...args] = process.argv.slice(2);
 const flag = (name) => {
@@ -40,12 +43,18 @@ if (cmd === 'preview') {
     if (instance === 0 && mode === 'hang-first') hang = true;
     if ((instance === 0 && mode === 'slow-first') || (instance === 1 && mode === 'slow-restart')) slowMs = Number(process.env.FAKE_SLOW_MS ?? 0);
   }
-  if ((mode === 'busy-port' || mode === 'busy-restart') && process.env.FAKE_STATE_DIR) {
+  const busyPort = ['busy-port', 'late-stderr', 'held-stderr'].includes(mode);
+  if ((busyPort || mode === 'busy-restart') && process.env.FAKE_STATE_DIR) {
     const bad = path.join(process.env.FAKE_STATE_DIR, 'badport');
     const port = String(flag('--port'));
-    if (mode === 'busy-port' ? !fs.existsSync(bad) : instance === 1) fs.writeFileSync(bad, port);
+    if (busyPort ? !fs.existsSync(bad) : instance === 1) fs.writeFileSync(bad, port);
     if (fs.existsSync(bad) && fs.readFileSync(bad, 'utf8') === port) {
-      process.stderr.write(`Error: listen EADDRINUSE: address already in use localhost:${port}\n`);
+      const line = `Error: listen EADDRINUSE: address already in use localhost:${port}`;
+      // In this process group, so a test's cleanup reaches it.
+      const keep = (script) => spawn('sh', ['-c', script], { stdio: ['ignore', 'ignore', 'inherit'] }).unref();
+      if (mode === 'late-stderr') keep(`sleep 0.1; echo "${line}" >&2`);
+      else process.stderr.write(`${line}\n`);
+      if (mode === 'held-stderr') keep('exec sleep 30');
       process.exit(1);
     }
   }

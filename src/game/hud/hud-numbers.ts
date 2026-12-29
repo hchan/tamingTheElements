@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
+import { ceilUnderChip } from '../fx/pop-lanes';
 import { coreDisplayWidth, viewHeight } from '../boot/viewport';
-import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
+import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, HUD_AVOID_KEY, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_TOP, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
 import { bottomCentreRect, originRect } from './avoid-rects';
 import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
@@ -135,9 +136,13 @@ export class HudNumbers {
       }
       const p = from ? projectToHud(n.x, n.y, from, frame, this.projected) : this.projected;
       if (!from) { p.x = n.x; p.y = n.y; }
-      const baseY = p.y + numberRise(n.age, reduced);
       const halfW = t.displayWidth / 2;
       const h = t.displayHeight;
+      let baseY = p.y + numberRise(n.age, reduced);
+      // A number whose path would cross the time-of-day chip floats up to its lower edge instead (it spawned at p.y).
+      const hx = p.x + (this.shift[i * 2] ?? 0);
+      const ceil = ceilUnderChip(NUMBER_TOP, this.scene.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined, hx - halfW, hx + halfW, p.y, h);
+      if (ceil > NUMBER_TOP) baseY = Math.max(baseY, ceil + h + (reduced ? 0 : NUMBER_RISE_PX + numberRise(n.age, false)));
       if (h > this.numberH) this.numberH = h;
       const moved = clearOfPops(p.x + (this.shift[i * 2] ?? 0), baseY + (this.shift[i * 2 + 1] ?? 0), halfW, h, frame, this.obstacles, this.obstacleCount, this.cleared);
       this.shift[i * 2] = moved.x - p.x;

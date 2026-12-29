@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { CHIP_RECTS_KEY, POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
-import { ORB_RECTS_KEY, dropTextsBelowOrbs } from '../hud/orb-clear';
+import { CHIP_RECTS_KEY, HUD_AVOID_KEY, HUD_AVOID_LUMINANCE, POP_RECTS_KEY, hudFrame, numberBounds, spaceNumber, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { ORB_CLEAR_GAP, ORB_RECTS_KEY, dropTextsBelowOrbs, orbDrop } from '../hud/orb-clear';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
 import { readDamageNumbers } from '../platform/damage-numbers-setting';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
-import { popFrame, superNumberFrame } from './hit-feel';
+import { POP_MS, SUPER_NUMBER_RISE_PX, popFrame, superNumberFrame } from './hit-feel';
 import { POP_CEIL_FLOOR } from './pop-lanes';
 import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNums, stepPops } from './shock-parts';
 import type { Cursor, Num, Pop, Rect } from './shock-parts';
@@ -62,7 +62,35 @@ export function createNumberPool(scene: Phaser.Scene): NumberPool {
     const band = { x: frame.x, y: frame.y - frame.h, w: frame.w, h: frame.h + POP_CEIL_FLOOR };
     const chips = (registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? [];
     const orbs = (registry.get(ORB_RECTS_KEY) as HudRect[] | undefined) ?? [];
-    dropTextsBelowOrbs(live, [band, ...chips.flat(), ...orbs], viewOfCamera(cam, camView), frame);
+    const view = viewOfCamera(cam, camView);
+    dropTextsBelowOrbs(live, [band, ...chips.flat(), ...orbs], view, frame);
+    const avoid = registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
+    for (const chip of avoid?.[HUD_AVOID_LUMINANCE] ?? []) clearLuminanceChip(chip, view);
+  };
+  /**
+   * The HUD draws the time-of-day chip over the arena too: a number whose path would cross it floats up to its lower edge instead
+   * (`start` is where the number's bottom began, `rise` what it has yet to climb). Numbers that start clear above stay up there.
+   */
+  const clearLuminanceChip = (chip: HudRect, view: HudRect): void => {
+    const sx = view.w / frame.w;
+    const sy = view.h / frame.h;
+    const rect = { x: view.x + (chip.x - frame.x) * sx, y: view.y + (chip.y - frame.y) * sy, w: chip.w * sx, h: chip.h * sy };
+    const all = [
+      ...pops.filter((p) => p.live).map((p) => ({ t: p.text, age: p.age, start: p.y, rise: popY(p) - popY({ ...p, age: POP_MS }) })),
+      ...nums.filter((n) => n.live).map((n) => {
+        const now = superNumberFrame(n.age, n.reduced)?.rise ?? 0;
+        return { t: n.text, age: n.age, start: n.y + (n.dy ?? 0), rise: n.reduced ? 0 : SUPER_NUMBER_RISE_PX - now };
+      }),
+    ].sort((a, b) => b.age - a.age); // oldest first: a newer number goes under an older one
+    const taken: HudRect[] = [];
+    for (const { t, start, rise } of all) {
+      const box = { x: t.x - t.displayWidth * t.originX, y: t.y - t.displayHeight * t.originY, w: t.displayWidth, h: t.displayHeight };
+      const path = Math.max(box.h, start + box.h * (1 - t.originY) - box.y);
+      const to = { x: rect.x, y: rect.y, w: rect.w, h: rect.h + rise };
+      const d = orbDrop([to], box.x, box.y, box.w, path, ORB_CLEAR_GAP * sy, taken);
+      if (d > 0) t.setPosition(t.x, t.y + d);
+      taken.push({ ...box, y: box.y + d });
+    }
   };
   /** A new gold number that would sit within a digit of another gold one moves clear of it (and of the white pops). */
   const spaceGold = (n: Num): void => {

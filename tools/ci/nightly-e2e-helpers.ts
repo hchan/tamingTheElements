@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from '
 import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
+import { STOPPED_FOLLOWING } from './e2e-route-remote';
 export { collectRestamp, spawnRun } from './e2e-restamp';
 export { tierSpecEnv } from './nightly-e2e-flags';
 import { exitToResult } from './exit-result';
@@ -97,4 +98,11 @@ export function knownRedOrUndefined(repo: string): KnownRed[] | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** True (and says so) when the collect itself was stopped while the PC job goes on: the run stays pending for the next collect. */
+export function stoppedFollowing(r: { readonly code: number; readonly stderr: string }, rawId: string, out: (s: string) => void): boolean {
+  if (r.code !== 130 || !r.stderr.includes(`${STOPPED_FOLLOWING} ${rawId}`)) return false;
+  out(`nightly: collect was stopped; ${rawId} goes on running and stays pending\n`);
+  return true;
 }

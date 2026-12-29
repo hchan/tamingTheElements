@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { existsInRepo } from './helpers/repo-files';
 
 /** Factual claims in docs/multiplayer-design.md, docs/online-live-lobby-runbook.md and docs/webrtc-plan.md match the code (source-text based). */
 const root = resolve(import.meta.dirname, '../..');
@@ -91,7 +92,7 @@ describe('docs/webrtc-plan.md claims', () => {
   it('is marked retired; the net/ rows it calls live exist and tools/signal-relay is gone', () => {
     expect(plan).toContain('**Retired (2026-11-19');
     for (const p of ['src/core/net/session.ts', 'src/core/net/handshake.ts', 'src/core/net/control.ts', 'src/testing/net']) expect(existsSync(resolve(root, p)), p).toBe(true);
-    expect(existsSync(resolve(root, 'tools/signal-relay'))).toBe(false);
+    expect(existsInRepo(root, 'tools/signal-relay')).toBe(false);
   });
   it('rollback is the Arena default and ?ff=lockstep opts out', () => {
     expect(plan).toContain('?ff=lockstep');

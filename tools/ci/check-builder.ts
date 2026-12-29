@@ -1,7 +1,8 @@
 /**
  * `pnpm check:builder [--base <ref>]`: the builder-only targeted check (always-5 S7). Changed files (vs base, default main, plus
  * untracked) -> `vitest related --run` + `tsc -b` + eslint on the changed files, run one after another under cpu-slot.ts so only
- * TTE_CPU_SLOTS run at once. A risky path (risk-paths.ts) prints "risky: run full gate:fast" and runs gate:fast instead. The
+ * TTE_CPU_SLOTS run at once. Before a risk row goes anywhere it runs mq-add's own tests/repo guards
+ * (exit 88 on a red). A risky path (risk-paths.ts) prints "risky: run full gate:fast" and runs gate:fast instead. The
  * vitest worker cap (VITEST_MAX_WORKERS, load-aware via loadEnv) applies. What the merger runs after the merge depends on its switches
  * (tools/ci/merge-queue-pure.ts `postMergeSteps`; docs/PROCESS-FLOW.md): not always gate:fast.
  */
@@ -21,6 +22,8 @@ import { dataFileTests } from './data-file-tests';
 import { domAffectedTests, loadUiSources } from './dom-affected-tests';
 import { precheckSteps, precheckThenSubmit } from './check-builder-precheck';
 import { decidePlacement } from './check-builder-route';
+import { failingTests } from './mq-add-guards-precheck-pure';
+import { realGuardDeps, touchedGuards, type TouchedGuards } from './mq-add-guards-precheck';
 import { needsCleanTree } from './clean-tree-test';
 import { queueLength, runWithRc124Requeue } from './rc124-requeue';
 import { cacheFile, readCache } from './pc-probe';
@@ -110,6 +113,21 @@ function realGuardRun(guards: string[]): number {
 }
 
 export { parseBase };
+
+/** A tests/repo guard that mq-add runs is red; nothing was submitted. */
+export const EXIT_GUARDS_RED = 88;
+
+/** mq-add's guard precheck of HEAD, before anything goes to the PC: EXIT_GUARDS_RED on a red, undefined to carry on. Only a green run is called a pass. */
+export function mqGuardsFirst(run: () => TouchedGuards = () => touchedGuards('HEAD', realGuardDeps(loadEnv())), log: (s: string) => void = (s) => { console.log(s); }): number | undefined {
+  const r = run();
+  if (r.state === 'green') { log(`check:builder: mq-add guards green (${String(r.guards.length)} test files)`); return undefined; }
+  if (r.state !== 'red') { log(`check:builder: mq-add guards NOT run, not a pass (${r.why}); carrying on`); return undefined; }
+  log(r.output);
+  const names = failingTests(r.output);
+  if (!names.length && r.output.includes('No test files found')) { log('check:builder: mq-add guards NOT run, not a pass (vitest found no test files); carrying on'); return undefined; }
+  log(`check:builder FAIL: tests/repo guards that mq-add runs are red; nothing submitted (exit ${String(EXIT_GUARDS_RED)}):\n${names.map((n) => `  ${n}`).join('\n') || '  (no FAIL line parsed; read the vitest output above)'}`);
+  return EXIT_GUARDS_RED;
+}
 
 export const EXIT_PC_BUSY = 95;
 /** Bounded pause before the one busy retry: wait-until.sh with a probe that never succeeds, so it ends at its timeout (124). No bare sleep loop. */
@@ -238,6 +256,9 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   // (returns undefined) when the PC is unreachable or busy, and a red PC result is final.
   const pcOnly = argv.includes('--pc-only');
   const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '';
+  // Seconds, and first: a red here would make mq-add refuse the commit after a long PC round.
+  const guardsRed = plan.risky ? mqGuardsFirst() : undefined;
+  if (guardsRed !== undefined) return guardsRed;
   // Risk rows under tools/ci or tests/repo: also run the related repo tests in a clean Linux-like worktree of HEAD (clean-tree-test.ts).
   if (plan.risky && needsCleanTree(changed)) {
     if (dirty) console.log('check:builder: tree not committed; skipping test:clean-tree (commit first)');

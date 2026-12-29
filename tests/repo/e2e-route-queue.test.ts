@@ -161,6 +161,19 @@ describe('runPc against the fake ssh', () => {
         expect(q.cancels).toEqual([expect.stringMatching(/^raw-\d{8}-\d{6}-full-/)]);
       });
 
+      it('stopping a follower that only attached leaves the job running', async () => {
+        const q = fakeQueue();
+        q.waitRaw = () => new Promise<number>(() => undefined);
+        const ctl = new AbortController();
+        const err = sink();
+        const id = 'raw-20261229-151058-full-231473';
+        const pr = runPc(P('run', '--pc-attach', id), ENV, root, { ...deps(okBody, sink(), err), queue: q }, ctl.signal);
+        ctl.abort();
+        expect(await pr).toBe(130);
+        expect(q.cancels).toEqual([]);
+        expect(err.text()).toContain(`stopped following ${id}; it goes on running`);
+      });
+
       it('abort with a failing cancel prints the --pc-cancel hint and still gives 130', async () => {
         const q = fakeQueue();
         q.waitRaw = () => new Promise<number>(() => undefined);

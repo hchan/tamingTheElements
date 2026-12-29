@@ -125,7 +125,9 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` with run_in_background or `sh tools/ci/wait-until.sh` (foreground Bash times out at 120 s; a final exit 19 means no claim recorded) BEFORE moving the idea to `ideas/done`
   (after that it exits 10 and records no claim); ideas in `ideas/brainstorm` use `status: idea`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
-  each) and the PC gate status; the SessionStart hook prints it.
+  each) and the PC gate status; the SessionStart hook prints it. It first drops a `resolve-<branch>` row (and its note) from `ready.md`
+  when the branch is gone or main lacks none of its commits; at most 10 `git cherry` checks a run, a git failure keeps the row, and no
+  branch is deleted (`tools/ci/coord-ready-notes.ts`).
 - **Red-main fixer** (`tools/ci/redmain-state.ts`, `redmain-bisect.ts`, `redmain-fix.ts`, `redmain-fix-logic.ts`,
   `pnpm redmain:fix [tick|status] [--dry-run]`): reads the PC verdict, decides none, bisect, fix, revert or needs-human (known red and
   not-run do nothing; revert-of-revert refused; the never-revert fence gives needs-human), finds the culprit (flake guard, cheap blame, then
@@ -172,7 +174,7 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
 | `pnpm check:pc [--base <ref>]` | builder targeted check on the PC unit lane (default for builders; PC only, exit 94 when the PC is down; live-verified 2026-11-30, `firstFailure` parsed tsc and vitest reds) |
-| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
+| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees); risk rows first run mq-add's own `tests/repo` guards, exit 88 on a red, nothing submitted |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
 ## Merge runner: one start path (tools/ci/mq-runner.sh)

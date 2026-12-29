@@ -365,7 +365,7 @@ export function statusWordCards(magic: boolean = MAGIC_ENABLED, cc: boolean = DE
     { word: 'DANCE', hostile: false, text: 'Fire Dance: you walk faster for a few seconds.' },
     { word: 'STONE', hostile: false, text: 'Rock Armour: you take 75% less damage for a few seconds.' },
     { word: 'THORNS', hostile: false, text: `Molten Hide: you take ${String(THORNS?.damageDecreasePercentage)}% less damage, and each melee strike that lands on you costs the attacker ${String(THORNS?.thornsDamage)} health.` },
-    { word: 'FADE', hostile: false, text: 'See-through: attacks and Supers pass through you.' },
+    { word: 'FADE', hostile: false, text: 'See-through: shots, most strikes and Supers pass through you.' },
     { word: 'SPEED', hostile: false, text: 'A Super boost: you walk faster for a few seconds.' },
     { word: 'ARMOR', hostile: false, text: 'A Super boost: you take 50% less damage for a few seconds.' },
     { word: 'SNAGGED', hostile: true, text: `Held in place by a rope: ${ROOT_BLOCKS} until it wears off. ${SNAG_ENDS} ends it early.` },

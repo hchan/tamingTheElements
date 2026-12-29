@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { existsInRepo } from './helpers/repo-files';
+import { repoRoot } from './helpers/repo-root';
 
 const doc = readFileSync('docs/legacy/INVENTORY.md', 'utf8');
 const firstTable = doc.split('## Other legacy files')[0] ?? '';
@@ -54,7 +56,7 @@ describe('docs/legacy/INVENTORY.md claims', () => {
   });
 
   it('legacy retirement claims: war/ is gone, linked docs exist', () => {
-    expect(existsSync('war')).toBe(false);
+    expect(existsInRepo(repoRoot, 'war')).toBe(false);
     for (const f of ['ARCHIVE.md', 'KNOWN-BUGS.md', 'home.md', 'TODO-legacy.md']) {
       expect(existsSync(`docs/legacy/${f}`), f).toBe(true);
     }
@@ -67,8 +69,8 @@ describe('docs/legacy/INVENTORY.md claims', () => {
     // Sprites live under public/assets/img, sounds under public/assets/audio.
     expect(existsSync('public/assets/audio')).toBe(true);
     expect(existsSync('public/assets/img')).toBe(true);
-    expect(existsSync('public/assets/atlases')).toBe(false);
-    expect(existsSync('public/assets/backgrounds')).toBe(false);
-    expect(existsSync('art/png')).toBe(false);
+    expect(existsInRepo(repoRoot, 'public/assets/atlases')).toBe(false);
+    expect(existsInRepo(repoRoot, 'public/assets/backgrounds')).toBe(false);
+    expect(existsInRepo(repoRoot, 'art/png')).toBe(false);
   });
 });

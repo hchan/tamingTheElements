@@ -68,6 +68,7 @@ describe('signature trap and run text', () => {
       expect(t).toContain(`for ${String(RUN_BOOST_TICKS / 50)} s`);
       expect(t).toContain(`Ready ${String(RUN_BOOST_COOLDOWN_TICKS / 50)} s after it ends.`);
       expect(t).toContain("break free, but not from a Super's stun.");
+      expect(t).toContain('A stun mid-run spends it.');
     }
   });
 

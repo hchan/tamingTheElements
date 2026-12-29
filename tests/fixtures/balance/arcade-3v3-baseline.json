@@ -1,0 +1,134 @@
+{
+  "params": {
+    "agents": [
+      "scripted",
+      "scripted"
+    ],
+    "seeds": 16,
+    "seed": 1,
+    "level": 1,
+    "difficulty": 1,
+    "maxTicks": 54000,
+    "ruleset": "arcade",
+    "aiLevel": 3,
+    "teamSize": 3
+  },
+  "matches": 4416,
+  "stalemates": 1,
+  "timeouts": 0,
+  "winRates": {
+    "abyssor": 0.514,
+    "brazgor": 0.484,
+    "curomo": 0.451,
+    "cyclonius": 0.459,
+    "durrok": 0.516,
+    "echo": 0.484,
+    "fiara": 0.549,
+    "glimmaw": 0.451,
+    "hyalia": 0.48,
+    "ishimi": 0.459,
+    "kindrel": 0.489,
+    "lavax": 0.486,
+    "morblass": 0.489,
+    "nykra": 0.552,
+    "ouroth": 0.473,
+    "pax": 0.535,
+    "quarrak": 0.56,
+    "rokcore": 0.446,
+    "sindarosa": 0.549,
+    "treenoc": 0.467,
+    "umbrel": 0.543,
+    "vortigal": 0.524,
+    "wispera": 0.554,
+    "zephra": 0.485
+  },
+  "styleSummary": {
+    "styles": [
+      "melee",
+      "ranged"
+    ],
+    "cells": [
+      [
+        {
+          "games": 2112,
+          "winRate": 0.5
+        },
+        {
+          "games": 2304,
+          "winRate": 0.507
+        }
+      ],
+      [
+        {
+          "games": 2304,
+          "winRate": 0.493
+        },
+        {
+          "games": 2112,
+          "winRate": 0.5
+        }
+      ]
+    ],
+    "crossMeleeVsRanged": {
+      "games": 2304,
+      "winRate": 0.507,
+      "stdErr": 0.01
+    },
+    "meanWinRate": {
+      "melee": 0.504,
+      "ranged": 0.496
+    },
+    "heroCount": {
+      "melee": 12,
+      "ranged": 12
+    },
+    "byElement": {
+      "air": {
+        "melee": 0.521,
+        "ranged": 0.475,
+        "gap": 0.046
+      },
+      "earth": {
+        "melee": 0.506,
+        "ranged": 0.516,
+        "gap": -0.01
+      },
+      "fire": {
+        "melee": 0.482,
+        "ranged": 0.528,
+        "gap": -0.046
+      },
+      "water": {
+        "melee": 0.506,
+        "ranged": 0.466,
+        "gap": 0.04
+      }
+    },
+    "top6": {
+      "melee": 2,
+      "ranged": 4
+    },
+    "bottom6": {
+      "melee": 2,
+      "ranged": 4
+    },
+    "compositions": {
+      "MMM": {
+        "games": 1104,
+        "winRate": 0.489
+      },
+      "MMR": {
+        "games": 3312,
+        "winRate": 0.484
+      },
+      "MRR": {
+        "games": 3312,
+        "winRate": 0.524
+      },
+      "RRR": {
+        "games": 1104,
+        "winRate": 0.486
+      }
+    }
+  }
+}

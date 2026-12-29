@@ -1825,8 +1825,8 @@ changed by playtest; the simulation numbers are measurements of a throwaway scri
   1, otherwise 2, in any of the 8 directions, no jumping over pieces (every hero walks; no fliers in the first slice).
 - **Contest:** moving onto an enemy piece starts a fight in the arena of that square's band (section 2.15 rules apply from the
   fight start; weather can still change the stage mid-fight). The winner keeps the square and loses half of the loser's maximum
-  health from its board health, never below 1; the loser leaves the board. A drawn fight (time over) is decided by remaining
-  health, as in a normal round.
+  health from its board health, never below 1; the loser leaves the board. A drawn fight (the sudden-death round ends level)
+  goes to the defender: time over compares each hero's share of life, as in any round, so more life points give no edge.
 - **Healing:** at the start of your turn each of your pieces standing on a square of its own element recovers 10% of its max health.
 - **Win:** remove all enemy pieces, or keep a piece on the Nexus for 3 of your own consecutive turns. After 40 rounds the side with
   more total board health wins (equal is a tie). Holding all six power points does not win.

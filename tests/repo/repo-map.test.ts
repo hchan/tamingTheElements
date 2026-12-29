@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { repoRoot as root } from './helpers/repo-root';
+import { repoEntries } from './helpers/repo-files';
 const repoMap = readFileSync(resolve(root, 'docs/REPO-MAP.md'), 'utf8');
 
 const topLevelDirs = [
@@ -14,7 +15,7 @@ const topLevelDirs = [
       .map((f) => f.slice(0, f.indexOf('/'))),
   ),
 ];
-const srcDirs = readdirSync(resolve(root, 'src')).filter((d) =>
+const srcDirs = repoEntries(root, 'src').filter((d) =>
   statSync(resolve(root, 'src', d)).isDirectory(),
 );
 
