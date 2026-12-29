@@ -317,10 +317,15 @@ if tier_due 3 "$T3"; then run_body tier3; fi
 tier_done
 
 # --- tier 4: package-manager and tool caches (all re-downloadable) ---
+pip_purge() {  # pip 21.x (Apple's) exits 1 when the cache is already empty; nothing to purge is not a failure
+  local out rc; out=$(pip3 cache purge 2>&1); rc=$?
+  case "$out" in *"ERROR: No matching packages"*) return 0;; esac
+  printf '%s\n' "$out"; return "$rc"
+}
 tier4() {
   echo "== tier 4: caches"
   act "pnpm store prune ($(du -sh "$HOME/Library/pnpm/store" 2>/dev/null | cut -f1))" sh -c "cd '$REPO' && corepack pnpm store prune"
-  command -v pip3 >/dev/null && act "pip cache purge ($(du -sh "$HOME/Library/Caches/pip" 2>/dev/null | cut -f1))" pip3 cache purge
+  command -v pip3 >/dev/null && act "pip cache purge ($(du -sh "$HOME/Library/Caches/pip" 2>/dev/null | cut -f1))" pip_purge
   [ -d "$HOME/Library/Caches/trivy" ] && rmpath "$HOME/Library/Caches/trivy"
 }
 if tier_due 4 "$T4"; then run_body tier4; fi

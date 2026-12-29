@@ -4,11 +4,13 @@ import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queueClient, type Env, type QueueClient } from '../../tools/gpu-queue/client';
 import { CtlError, run } from '../../tools/gpu-queue/jobs';
+import { HAS_WAITID, NO_WAITID } from './python-features';
 
 // Raw-job queue client against the real ctl.py: fake ssh runs the remote command locally in a temp HOME, fake pueue/nvidia-smi stand in for the PC.
 const FAKE_SSH = resolve('tests/repo/fixtures/fake-ssh.sh');
 const TD = resolve('tools/gpu-queue/testdata');
 const FAKE_GQ = 'import sys\nif "--dry-run" in sys.argv:\n    print("eta 1h")\nsys.exit(0)\n';
+if (!HAS_WAITID) console.warn(`SKIPPED: the two tests that execute a raw job, because ${NO_WAITID}.`);
 let root: string;
 let home: string;
 let saved: NodeJS.ProcessEnv;
@@ -122,7 +124,7 @@ describe('raw-job queue client', () => {
     await expect(q.submitRaw('cpu-full', id, jobDir('x\n'))).rejects.toMatchObject({ code: 2 });
   });
 
-  it('waitRaw returns the job rc, 93 for lost, 130 for cancelled, and redacts output', async () => {
+  it.skipIf(!HAS_WAITID)('waitRaw returns the job rc, 93 for lost, 130 for cancelled, and redacts output', async () => {
     await setup();
     const { q, err } = mkClient();
     const alias = process.env['TTE_REMOTE'] as string;
@@ -147,7 +149,7 @@ describe('raw-job queue client', () => {
     expect(await q.waitRaw('raw-r5')).toBe(130);
   });
 
-  it('fetchRaw unpacks results and status', async () => {
+  it.skipIf(!HAS_WAITID)('fetchRaw unpacks results and status', async () => {
     await setup();
     const { q } = mkClient();
     await q.submitRaw('cpu-full', 'r6', jobDir('echo {} > out/results.json\necho \'{"rc":0}\' > status.json\n'));
