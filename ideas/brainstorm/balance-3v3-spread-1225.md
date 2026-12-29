@@ -17,3 +17,5 @@ Test: a data test pinning the 3v3 factors; the measurement is `sim:match --tourn
 Acceptance: every hero inside 40 to 60 % in 3v3 at 64 seeds; 1v1 and 2v2 results unchanged.
 
 Progress 2026-12-27: tool slice done (`balance:pc --team-size 3 --seeds-3v3 N`, docs/BALANCE.md "3v3 (no baseline yet)"). Next: measure on main after the partner assist merge, then tune the 3v3 life factors (`ARCADE_3V3_LIFE_ADJ_PM` in `src/core/sim/arcade-numbers.ts`; it is not in src/core/data).
+
+Progress 2026-12-29: `ARCADE_3V3_LIFE_ADJ_PM` re-fit on SIM_VERSION 192 (docs/BALANCE.md "3v3 re-fit"): 44.0 to 55.4 % at 32 seeds (measurement; 29.7 to 71.3 % before at 64 seeds). Next: the full 24-hero 64-seed run on the committed table; the idea is done only if every hero is inside 40 to 60 %.

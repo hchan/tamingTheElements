@@ -885,3 +885,42 @@ measured again. 3v3 was not measured.
 Accepted without tuning: Ishimi's 1v1 moved 44.6 to 50.5 % (+5.9) and Brazgor's 46.5 to 51.7 % (+5.2). Both are over the 5-point
 limit, but towards 50 %. In the 1v1 measurement before Quarrak's rise no other hero moved more than 4 points, and all the others were
 between 42 and 60 %.
+
+## 3v3 re-fit (SIM_VERSION 192)
+
+Goal (idea `balance-3v3-spread-1225`): every hero wins 40 to 60 % in 3v3, computer against computer, at 64 seeds. The only lever is `ARCADE_3V3_LIFE_ADJ_PM`, which no side of one or two heroes reads, so 1v1 and 2v2 play as before (their goldens do not move). Any side that fields three heroes reads it, the three-against-two goldens included.
+
+MEASUREMENT before the re-fit (64 seeds, seed 1, released roster, 1472 games per hero, on the same play before the table changed): 29.7 % (lavax) to 71.3 % (sindarosa), nine heroes outside the band.
+
+The eight 3v3 line-ups are fixed trios, so one row also moves its two trio mates, and the three are re-fit together. ESTIMATE, from the step measurements below (other rows moved at the same time): 1 % of life on a whole trio moved its members by about 1 to 2.5 points, more than the 1 point per 1 % first assumed.
+
+Rates below are MEASUREMENT: `tools/sim/balance.ts --ruleset arcade --team-size 3 --roster released --seed 1`, the pairings `--heroes` plays; 16 seeds are 368 games per hero, 32 seeds 736. Factors are per mille; 3v3 life is exact (read from the tables). Step 1 and step 2 are the trial factors. The kept factor is step 2 except for ishimi, whose trio was measured again at 1070.
+
+| trio | hero | factor before | step 1 | step 2 | factor after | 3v3 life before -> after | before, 64 seeds | before, 16 seeds | step 1, 16 seeds | step 2, 32 seeds | after, 16 seeds | after, 32 seeds | after, 64 seeds |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | curomo | 940 | 940 | 958 | 958 | 4293 -> 4376 (+1.9 %) | 47.9 | 47.6 | 43.2 | 46.9 | 45.1 | 45.4 | to be measured |
+| 1 | rokcore | 880 | 880 | 898 | 898 | 1268 -> 1294 (+2.1 %) | 45.4 | 46.5 | 41.0 | 44.7 | 44.3 | 44.2 | to be measured |
+| 1 | brazgor | 1035 | 1035 | 1052 | 1052 | 2240 -> 2277 (+1.7 %) | 45.9 | 44.8 | 43.8 | 49.9 | 48.6 | 50.4 | to be measured |
+| 2 | cyclonius | 1000 | 850 | 850 | 850 | 4763 -> 4048 (-15.0 %) | 67.6 | 70.1 | 49.2 | 46.2 | 45.9 | 46.3 | to be measured |
+| 2 | sindarosa | 1040 | 884 | 884 | 884 | 2359 -> 2005 (-15.0 %) | 71.3 | 66.6 | 48.6 | 51.9 | 54.6 | 53.3 | to be measured |
+| 2 | glimmaw | 1000 | 850 | 850 | 850 | 4117 -> 3499 (-15.0 %) | 68.0 | 69.6 | 50.3 | 45.2 | 45.1 | 44.0 | to be measured |
+| 3 | echo | 964 | 1051 | 1012 | 1012 | 5077 -> 5330 (+5.0 %) | 41.0 | 39.1 | 57.6 | 47.7 | 48.4 | 48.5 | to be measured |
+| 3 | treenoc | 1000 | 1090 | 1050 | 1050 | 4793 -> 5032 (+5.0 %) | 39.0 | 38.0 | 59.2 | 46.1 | 46.7 | 45.4 | to be measured |
+| 3 | durrok | 1000 | 1090 | 1050 | 1050 | 3198 -> 3357 (+5.0 %) | 38.2 | 40.8 | 61.4 | 48.0 | 51.6 | 47.8 | to be measured |
+| 4 | fiara | 1120 | 1120 | 1120 | 1120 | 3030 -> 3030 (0 %) | 53.2 | 53.0 | 53.5 | 54.5 | 53.5 | 55.2 | to be measured |
+| 4 | wispera | 1050 | 1050 | 1035 | 1035 | 4994 -> 4923 (-1.4 %) | 56.0 | 56.5 | 57.6 | 54.5 | 55.7 | 53.3 | to be measured |
+| 4 | zephra | 1000 | 1000 | 1000 | 1000 | 5599 -> 5599 (0 %) | 47.6 | 49.5 | 47.6 | 47.8 | 49.0 | 48.0 | to be measured |
+| 5 | ishimi | 1004 | 1034 | 1055 | 1070 | 3965 -> 4226 (+6.6 %) | 42.8 | 39.4 | 40.5 | 42.7 | 46.2 | 46.6 | to be measured |
+| 5 | kindrel | 1000 | 1000 | 1000 | 1000 | 5287 -> 5287 (0 %) | 53.5 | 53.0 | 50.0 | 48.9 | 48.9 | 51.4 | to be measured |
+| 5 | ouroth | 1000 | 1000 | 1000 | 1000 | 3670 -> 3670 (0 %) | 51.4 | 53.3 | 51.3 | 52.4 | 47.3 | 51.4 | to be measured |
+| 6 | lavax | 1050 | 1218 | 1218 | 1218 | 3013 -> 3495 (+16.0 %) | 29.7 | 28.8 | 48.6 | 48.6 | 48.6 | 48.8 | to be measured |
+| 6 | nykra | 1000 | 1160 | 1150 | 1150 | 3443 -> 3959 (+15.0 %) | 36.3 | 38.3 | 53.0 | 55.0 | 55.2 | 54.5 | to be measured |
+| 6 | abyssor | 1000 | 1160 | 1150 | 1150 | 2565 -> 2949 (+15.0 %) | 30.2 | 31.3 | 52.5 | 50.4 | 51.4 | 50.8 | to be measured |
+| 7 | morblass | 1000 | 1000 | 1015 | 1015 | 3456 -> 3507 (+1.5 %) | 49.5 | 48.6 | 48.4 | 48.0 | 48.6 | 48.6 | to be measured |
+| 7 | quarrak | 1046 | 1046 | 1010 | 1010 | 2429 -> 2346 (-3.4 %) | 55.7 | 54.9 | 60.1 | 56.0 | 56.0 | 54.6 | to be measured |
+| 7 | vortigal | 957 | 957 | 957 | 957 | 3971 -> 3971 (0 %) | 53.4 | 53.5 | 48.4 | 54.3 | 53.3 | 54.1 | to be measured |
+| 8 | pax | 1060 | 1018 | 1048 | 1048 | 3044 -> 3009 (-1.1 %) | 59.5 | 58.7 | 47.0 | 53.7 | 53.5 | 52.2 | to be measured |
+| 8 | hyalia | 1000 | 960 | 988 | 988 | 4495 -> 4441 (-1.2 %) | 58.4 | 59.2 | 41.3 | 50.7 | 48.0 | 49.9 | to be measured |
+| 8 | umbrel | 1000 | 960 | 988 | 988 | 5973 -> 5901 (-1.2 %) | 58.5 | 59.0 | 45.6 | 56.0 | 54.3 | 55.4 | to be measured |
+
+MEASUREMENT after the re-fit: 44.0 to 55.4 % at 32 seeds and 44.3 to 56.0 % at 16 seeds. The 64-seed run decides the idea. Not measured: match length and time-over share in 3v3 (`fun:gates`).

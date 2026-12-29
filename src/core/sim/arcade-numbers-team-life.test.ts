@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_2V2_LIFE_PM, ARCADE_3V3_LIFE_ADJ_PM, ARCADE_RACE_NUMBERS, arcadeLifePm } from './arcade-numbers';
 
-/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). SIM_VERSION 192 moved the 2v2 life of echo, ishimi, brazgor, vortigal and quarrak and kept their 3v3 life. */
+/** Pinned team life (2v2 before the x1.3 scale = 3v3 life, then the 2v2 value) of all 24 heroes, as of SIM_VERSION 135 (3v3 column includes ARCADE_3V3_LIFE_ADJ_PM; 2v2 column unchanged since v132; the 2v2 life re-fit moved 10 rows: lavax, morblass, pax, wispera, quarrak, kindrel, glimmaw, durrok, abyssor, umbrel; the table also sets 3v3 life). SIM_VERSION 192 moved the 2v2 life of echo, ishimi, brazgor, vortigal and quarrak, and re-fit the 3v3 column against the 3v3 tournament (fiara, kindrel, ouroth, vortigal and zephra keep their 3v3 life). */
 const TEAM_LIFE: Record<string, readonly [team3: number, team2: number]> = {
-  curomo: [4293, 5938],
-  cyclonius: [4763, 6191],
-  echo: [5077, 6847],
+  curomo: [4376, 5938],
+  cyclonius: [4048, 6191],
+  echo: [5330, 6847],
   fiara: [3030, 3517],
-  ishimi: [3965, 5135],
-  lavax: [3013, 3731],
-  morblass: [3456, 4492],
-  pax: [3044, 3733],
-  rokcore: [1268, 1874],
-  sindarosa: [2359, 2949],
-  treenoc: [4793, 6230],
-  wispera: [4994, 6184],
+  ishimi: [4226, 5135],
+  lavax: [3495, 3731],
+  morblass: [3507, 4492],
+  pax: [3009, 3733],
+  rokcore: [1294, 1874],
+  sindarosa: [2005, 2949],
+  treenoc: [5032, 6230],
+  wispera: [4923, 6184],
   kindrel: [5287, 6873],
-  nykra: [3443, 4475],
-  quarrak: [2429, 3019],
-  hyalia: [4495, 5843],
-  brazgor: [2240, 2814],
-  glimmaw: [4117, 5352],
-  durrok: [3198, 4157],
+  nykra: [3959, 4475],
+  quarrak: [2346, 3019],
+  hyalia: [4441, 5843],
+  brazgor: [2277, 2814],
+  glimmaw: [3499, 5352],
+  durrok: [3357, 4157],
   zephra: [5599, 7278],
   ouroth: [3670, 4771],
-  abyssor: [2565, 3334],
+  abyssor: [2949, 3334],
   vortigal: [3971, 5395],
-  umbrel: [5973, 7764],
+  umbrel: [5901, 7764],
 };
 
 /** 1v1 life `hpPm` of all 24 heroes: the SIM_VERSION 127 values (12 rows changed from v120: nykra, durrok, curomo, treenoc, kindrel, abyssor, wispera, vortigal, ouroth, pax, brazgor, glimmaw), with treenoc raised 6789 -> 6987 at SIM_VERSION 185 and quarrak 3796 -> 3872 at SIM_VERSION 192. */
