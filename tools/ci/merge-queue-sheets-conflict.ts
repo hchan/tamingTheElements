@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { queueTestEnv } from './mq-test-env';
 /**
  * `merge:queue` auto-resolution of a conflict limited to the generated sprite-sheet index: take the branch's file, run
  * `assets:sheets` to repack it from the merged assets, check tests/repo/sprite-sheets.test.ts, then the caller commits.
@@ -34,7 +35,7 @@ export function resolveSheetsConflict(io: SheetsIo): boolean {
 
 /** Runs the sheets auto-resolve in the repo; 0 = merge committed, else the exit code (merge aborted). */
 export function autoResolveSheets(git: (a: string[]) => string): number {
-  const cp = (a: string[]): number => spawnSync('corepack', a, { stdio: 'inherit' }).status ?? 1;
+  const cp = (a: string[]): number => spawnSync('corepack', a, { stdio: 'inherit', env: queueTestEnv() }).status ?? 1;
   if (resolveSheetsConflict({ git: (a) => spawnSync('git', a, { stdio: 'inherit' }).status ?? 1, corepack: cp })) {
     git(['commit', '--no-edit']);
     console.log('merge:queue: auto-resolved sheets.generated.json (took theirs, assets:sheets, sprite-sheets test passed)');

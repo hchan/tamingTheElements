@@ -26,6 +26,7 @@ import { mergedPathsNoRenames, repoTestSelection, repoTestsGuard, repoTestsShoul
 import { pcPassForMerge, pcPassLine } from './merge-queue-pc-pass';
 import { conflictEntries, repoRedLine, writeConflicts, writeRepoRed } from './mq-repo-red-note';
 import { mqDir } from './mq-dir';
+import { queueTestEnv } from './mq-test-env';
 import { EXIT_NEW_REPO_RED, EXIT_SILENT_REVERT, EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC, EXIT_REVERTED_SHA } from './mq-rc';
 import { autoResolveSheets, sheetsConflictPlan } from './merge-queue-sheets-conflict';
 import { branchHasWorktree, mergeMainInWorktree, refreshWithoutWorktree, rebaseInWorktree, ledgerResolution, removeBranchWorktree, worktreeBusy, prepareParentTree } from './merge-queue-worktree';
@@ -319,7 +320,7 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
 function runOnParent(parent: string, step: string[]): { passed: boolean; out: string } {
   const dir = resolve('.scratch', 'merge-queue-parent');
   prepareParentTree(process.cwd(), dir, parent);
-  const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28, env: queueTestEnv() });
   return { passed: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(dir).join(process.cwd()) };
 }
 
@@ -368,7 +369,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   const cmds = postMergeSteps(plan.mode, changed, existsSync);
   const res = timedStep(args.branch, 'cheap-check', () => runSteps(cmds, (c) => {
     const tStep = Date.now();
-    const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } });
+    const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...queueTestEnv(), TTE_CPU_SLOT_QUEUE: '1', TTE_CPU_SLOT_PRIORITY: 'high' } });
     const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
     if (slow) console.error(slow);
     process.stdout.write(r.stdout ?? '');

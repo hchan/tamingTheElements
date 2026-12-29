@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { ideaNotMovedMessage } from './merge-queue-ideas';
 import { isEvidenceOnly } from './merge-queue-evidence-only';
+import { queueTestEnv } from './mq-test-env';
 
 export const IDEA_CHECK_TESTS = ['tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-done-added.test.ts', 'tests/repo/e2e-idea-paths.test.ts'] as const;
 
@@ -35,7 +36,7 @@ export function ideaChecks(branch: string, changed: string[], run: IdeaCheckRunn
 
 export function realRunners(repo: string): IdeaCheckRunners {
   const go = (args: string[]): RunResult => {
-    const r = spawnSync('corepack', ['pnpm', '-s', ...args], { cwd: repo, encoding: 'utf8', timeout: 300_000 });
+    const r = spawnSync('corepack', ['pnpm', '-s', ...args], { cwd: repo, encoding: 'utf8', timeout: 300_000, env: queueTestEnv() });
     return { status: r.status ?? 1, output: `${r.stderr ?? ''}\n${r.stdout ?? ''}` };
   };
   return { lint: () => go(['idea:lint']), vitest: (files) => go(['exec', 'vitest', 'run', ...files]) };

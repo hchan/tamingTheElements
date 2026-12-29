@@ -22,6 +22,7 @@ import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, 
 import { deriveWpId } from './mq-wp-id-pure';
 import { statusFileName, statusText, zeroAheadStatus, type ZeroAheadFacts } from './mq-status-pure';
 import { queueLine, skipLine, upgradeToFix } from './mq-runner-pure';
+import { queueTestEnv } from './mq-test-env';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 import { blockingSleep } from '../sleep';
 
@@ -297,7 +298,7 @@ const real: MqDeps = {
   ideasCheck: (tests, branch) => {
     const wt = branchWorktree(branch);
     if (!wt) return 0; // no checkout of the branch to test; the merge-time gate still covers it
-    return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit' }).status ?? 1;
+    return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit', env: queueTestEnv() }).status ?? 1;
   },
   zeroAheadFacts: (b) => gitZeroAheadFacts(b),
   writeStatus: (b, text) => { writeStatusFile(b, text); },

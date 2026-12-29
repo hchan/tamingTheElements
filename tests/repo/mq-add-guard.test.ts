@@ -193,6 +193,30 @@ describe('mq-add own checks', () => {
   });
 });
 
+describe('mq-add brief check on a branch joining several ideas', () => {
+  it('compares with the brief of the idea the row subject names, else with the newest commit\'s', () => {
+    const { repo, git } = tempRepo('mq-joined-');
+    git('checkout', '-q', '-b', 'feat');
+    mkdirSync(join(repo, 'ideas', 'done'), { recursive: true });
+    mkdirSync(join(repo, 'src'));
+    for (const n of ['a', 'b']) {
+      writeFileSync(join(repo, 'ideas', 'done', `wp-${n}.md`), `---\nstatus: done\n---\n# i\n\n## Files\nsrc/${n}.ts\n`);
+      writeFileSync(join(repo, 'src', `${n}.ts`), 'export const x = 1;\n');
+      git('add', '-A');
+      git('commit', '-q', '-m', `Add ${n} (wp-${n})`);
+    }
+    git('checkout', '-q', 'main'); // no eslint or vitest run: the branch is not the checked-out one
+    for (const args of [['feat'], ['feat', 'Merge b (wp-b)'], ['feat', 'Merge both, no tag']]) {
+      const r = run(repo, args);
+      expect(r.status, args.join(' ')).toBe(78);
+      expect(r.stderr).toContain('files outside the brief (ideas/done/wp-b.md):\n  src/a.ts');
+    }
+    expect(existsSync(join(repo, 'mq.queue'))).toBe(false);
+    const joined = run(repo, ['feat', 'Merge a and b (joined-1)']);
+    expect(joined.status, joined.stderr).toBe(0);
+  });
+});
+
 describe('treeGuardTests', () => {
   it('lists the whole-tree guards when a test file or tests/ path changed', () => {
     expect(treeGuardTests(['tests/repo/x.test.ts'])).toEqual(TREE_GUARD_TESTS);
