@@ -174,7 +174,7 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
 | `pnpm check:pc [--base <ref>]` | builder targeted check on the PC unit lane (default for builders; PC only, exit 94 when the PC is down; live-verified 2026-11-30, `firstFailure` parsed tsc and vitest reds) |
-| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
+| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees); risk rows first run mq-add's own `tests/repo` guards, exit 88 on a red, nothing submitted |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
 ## Merge runner: one start path (tools/ci/mq-runner.sh)
