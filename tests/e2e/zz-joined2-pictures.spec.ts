@@ -83,8 +83,8 @@ test.describe('camera with motion', () => {
     await test.info().attach('ko-camera', { body: JSON.stringify(seen), contentType: 'application/json' });
     for (let i = 0; i < 80; i++) {
       await run(page, 'a.step(10, [0, 0]);');
-      const r = await page.evaluate<{ round?: number } | undefined>('window.__TTE__.arena.rounds()');
-      if ((r?.round ?? 1) >= 2) break;
+      const r = await page.evaluate<{ main?: string } | undefined>('window.__TTE__.arena.rounds()');
+      if (r?.main === 'ROUND 2') break;
     }
     await framesN(page, 1);
     await shot(page, 'round2-first-frame');
