@@ -214,7 +214,8 @@ function holdAction(b: HTMLButtonElement, action: Parameters<typeof actionKeyLab
   // least MIN_KEY_HOLD_MS, so the 50 Hz sim always sees the key down for a tick or more.
   const activation = (e: KeyboardEvent): boolean => e.key === 'Enter' || e.key === ' ';
   b.addEventListener('keydown', (e) => {
-    if (!activation(e)) return;
+    // A Ctrl, Command or Alt chord is not a game press; its keyup still lets a held key go.
+    if (!activation(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault();
     e.stopPropagation();
     if (e.repeat) return;

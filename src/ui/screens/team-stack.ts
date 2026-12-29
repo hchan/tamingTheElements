@@ -262,6 +262,8 @@ export function teamStack(initial: TeamStackProps): TeamStack {
     if (i >= 0 && views[i]?.btn.disabled === false) props.onRowClick(i);
   });
   list.addEventListener('keydown', (e) => {
+    // Alt+Left and Cmd+Left are Back, Ctrl+Shift+Delete clears browsing data: chords are the browser's.
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       const p = views.findIndex((v) => v.pick === e.target);
       if (p < 0) return;
