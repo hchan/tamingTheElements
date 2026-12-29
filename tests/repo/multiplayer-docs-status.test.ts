@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { existsInRepo } from './helpers/repo-files';
+import { repoRoot } from './helpers/repo-root';
 
 const read = (p: string): string => readFileSync(p, 'utf8');
 const design = read('docs/MULTIPLAYER-DESIGN.md');
@@ -9,7 +11,7 @@ describe('multiplayer docs status markers', () => {
   it('WEBRTC-PLAN is marked retired and its removed files stay marked (removed)', () => {
     expect(webrtc).toMatch(/\*\*Retired \(2026-11-19/);
     for (const p of ['src/game/net/peer.ts', 'src/game/net/rtc-channels.ts', 'src/game/app/online-versus.ts', 'tools/signal-relay']) {
-      expect(existsSync(p), `${p} should be gone`).toBe(false);
+      expect(existsInRepo(repoRoot, p), `${p} should be gone`).toBe(false);
     }
     expect(webrtc).toContain('`src/game/net/peer.ts` (removed)');
     expect(webrtc).toContain('`src/game/app/online-versus.ts` (removed)');

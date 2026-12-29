@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { repoRoot as root } from './helpers/repo-root';
+import { existsInRepo } from './helpers/repo-files';
 
 /** Checkable claims of ADR-0016 (art sources in Git LFS). Drift pinned: LFS is still commented out, there is no art/ dir; the ADR now says so. */
 const read = (p: string): string => readFileSync(resolve(root, p), 'utf8');
@@ -26,7 +27,7 @@ describe('ADR-0016 art sources in Git LFS', () => {
     expect(ga).toMatch(/^\*\.vsd binary$/m);
   });
   it('drift: there is no art/ directory (ADR says sources move under art/)', () => {
-    expect(existsSync(resolve(root, 'art'))).toBe(false);
+    expect(existsInRepo(root, 'art')).toBe(false);
   });
   it('states no stale xcf count and the in-place LFS decision (1218ch fix)', () => {
     expect(adr).not.toContain('87 xcf files');
