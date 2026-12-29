@@ -41,7 +41,9 @@ export async function freshPage(): Promise<void> {
   unlisten();
   vi.clearAllTimers();
   vi.resetModules();
-  document.body.innerHTML = '<div id="app"></div>';
+  const app = document.createElement('div');
+  app.id = 'app';
+  document.body.replaceChildren(app);
   document.head.replaceChildren();
   if (!hands) {
     hands = await import('./menu-walk-kit');
