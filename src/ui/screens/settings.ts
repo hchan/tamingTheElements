@@ -1,15 +1,10 @@
-import {
-  DEFAULT_DISPLAY_SCALE,
-  DISPLAY_SCALE,
-  newEmptyState,
-  type SaveV2,
-} from '@core/menu-index';
+import { DEFAULT_DISPLAY_SCALE, DISPLAY_SCALE, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { screenBackdrop } from './screen-backdrop';
 import '../styles/screen-backdrop.css';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
 import { damageNumbersControl } from './settings-damage-numbers';
-import { settingsRankRow, settingsRatingRow, settingsTitleRow } from './settings-title';
+import { settingsHeaderRows } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
   applyPrefsToSave,
@@ -56,7 +51,11 @@ export interface SettingsForm {
   readonly arcadePreview?: boolean;
 }
 
-function pick(table: Readonly<Record<string, number>>, raw: string | number, fallback: number): number {
+function pick(
+  table: Readonly<Record<string, number>>,
+  raw: string | number,
+  fallback: number,
+): number {
   const n = typeof raw === 'number' ? raw : raw === '' ? Number.NaN : Number(raw);
   return Object.values(table).includes(n) ? n : fallback;
 }
@@ -65,7 +64,11 @@ function pick(table: Readonly<Record<string, number>>, raw: string | number, fal
  * Pure: returns a new save with the form applied. Values are written as NUMBERS (legacy wrote strings). The save's
  * `difficulty` and `garrisonSortOrder` are kept as they are: only the garrison battles read them and no menu reaches those.
  */
-export function applySettings(save: SaveV2, form: SettingsForm, os: OsA11y = readOsPrefs()): SaveV2 {
+export function applySettings(
+  save: SaveV2,
+  form: SettingsForm,
+  os: OsA11y = readOsPrefs(),
+): SaveV2 {
   const base: SaveV2 = {
     ...save,
     displaySettings: pick(DISPLAY_SCALE, form.displaySettings, save.displaySettings),
@@ -80,11 +83,13 @@ export function applySettings(save: SaveV2, form: SettingsForm, os: OsA11y = rea
   const current = resolvePrefs(savedPrefs(save), os);
   return applyPrefsToSave(
     base,
-    { reduceMotion: form.reduceMotion ?? current.reduceMotion, highContrast: form.highContrast ?? current.highContrast },
+    {
+      reduceMotion: form.reduceMotion ?? current.reduceMotion,
+      highContrast: form.highContrast ?? current.highContrast,
+    },
     os,
   );
 }
-
 
 export function loadSave(): SaveV2 {
   try {
@@ -117,7 +122,12 @@ function radioGroup(
   return set;
 }
 
-function checkbox(name: 'reduceMotion' | 'highContrast', label: string, hint: string, checked: boolean): HTMLElement {
+function checkbox(
+  name: 'reduceMotion' | 'highContrast',
+  label: string,
+  hint: string,
+  checked: boolean,
+): HTMLElement {
   const row = el('div', 'settingsOption');
   const id = `setting-${name}`;
   const input = el('input');
@@ -170,7 +180,9 @@ function readForm(form: HTMLFormElement): SettingsForm {
 
 /** Only these wait for the Save button (see `applySettings`); every other control writes as it changes. */
 function introText(touchShown: boolean): string {
-  const waiting = touchShown ? 'Size, Accessibility and On-screen buttons' : 'Size and Accessibility';
+  const waiting = touchShown
+    ? 'Size, Accessibility and On-screen buttons'
+    : 'Size and Accessibility';
   return `Sound, controls and display. ${waiting} choices need Save; everything else changes at once.`;
 }
 
@@ -215,31 +227,35 @@ function submitHandler(
     const touch = touchShown ? readTouchForm(form) : readTouchLayout();
     // Apply onto the freshest stored save (an import or another tab may have changed it) and never
     // write when it could not be read: that would replace real progress with an empty save.
-    void store.load().then(async (r) => {
-      if (!isAlive()) return;
-      if (!r.ok) {
-        failed(`Could not load your save, so nothing was changed. ${describeError(r.error)}`);
-        return;
-      }
-      const change = (latest: SaveV2): SaveV2 => applySettings(latest, values);
-      let next = change(r.value);
-      const w = await store.save(next, (latest) => (next = change(latest)));
-      if (!w.ok) {
-        if (isAlive()) failed(`Could not save settings. ${describeError(w.error)}`);
-        return;
-      }
-      // The write succeeded, so the global effects apply even if the player already left the screen.
-      applyUiScale(next.displaySettings);
-      applyA11y(next);
-      writeTouchLayout(touch);
-      applyTouchLayout(touch);
-      if (isAlive()) navigateHash('main');
-    }).catch(() => {
-      // A rejecting store (not a failed Result) must still tell the user the save did not happen.
-      if (isAlive()) failed('Could not save settings.');
-    }).finally(() => {
-      inFlight = false;
-    });
+    void store
+      .load()
+      .then(async (r) => {
+        if (!isAlive()) return;
+        if (!r.ok) {
+          failed(`Could not load your save, so nothing was changed. ${describeError(r.error)}`);
+          return;
+        }
+        const change = (latest: SaveV2): SaveV2 => applySettings(latest, values);
+        let next = change(r.value);
+        const w = await store.save(next, (latest) => (next = change(latest)));
+        if (!w.ok) {
+          if (isAlive()) failed(`Could not save settings. ${describeError(w.error)}`);
+          return;
+        }
+        // The write succeeded, so the global effects apply even if the player already left the screen.
+        applyUiScale(next.displaySettings);
+        applyA11y(next);
+        writeTouchLayout(touch);
+        applyTouchLayout(touch);
+        if (isAlive()) navigateHash('main');
+      })
+      .catch(() => {
+        // A rejecting store (not a failed Result) must still tell the user the save did not happen.
+        if (isAlive()) failed('Could not save settings.');
+      })
+      .finally(() => {
+        inFlight = false;
+      });
   };
 }
 
@@ -262,10 +278,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     const lostFocus = page.contains(document.activeElement) && document.activeElement !== heading;
     keepHeadingOnly(page, heading);
     const touchShown = hasTouchScreen();
-    page.append(
-      ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder), settingsRatingRow(save.ladder)].filter((n) => n !== null),
-      el('p', 'settingsIntro', introText(touchShown)),
-    );
+    page.append(...settingsHeaderRows(save), el('p', 'settingsIntro', introText(touchShown)));
     const form = el('form', 'settingsForm');
     // Firefox makes this scroll box a Tab stop (arrows and Page keys scroll it from there), so it needs a name.
     form.setAttribute('aria-label', 'Settings options');
@@ -290,7 +303,13 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     audio.append(audioControls());
     const display = section('Display', 'settingsDisplay');
     display.append(
-      radioGroup('displaySettings', 'Size', DISPLAY_SCALE, save.displaySettings, DEFAULT_DISPLAY_SCALE),
+      radioGroup(
+        'displaySettings',
+        'Size',
+        DISPLAY_SCALE,
+        save.displaySettings,
+        DEFAULT_DISPLAY_SCALE,
+      ),
       gameSpeedControls(),
       damageNumbersControl(),
       accessibilityGroup(save),
@@ -303,7 +322,10 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       heading.focus();
     }
     // What an import or a new save did is said far down, in Advanced; filled late, so a screen reader reads it.
-    const told = notice === '' ? null : advanced.querySelector<HTMLElement>('.settingsTransfer .settingsStatus');
+    const told =
+      notice === ''
+        ? null
+        : advanced.querySelector<HTMLElement>('.settingsTransfer .settingsStatus');
     if (told) {
       announceLater(told, notice);
       reveal(told);
@@ -328,26 +350,36 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
         back.href = '#main';
         keepHeadingOnly(page, heading);
         // Import, or a new save when this one is damaged, is the way out; the form and Save stay hidden so nothing else overwrites it.
-        const replaced = (note: string) => (next: SaveV2): void => {
-          withdraw(SAVE_UNREADABLE);
-          if (alive) renderForm(page, heading, next, note);
-        };
+        const replaced =
+          (note: string) =>
+          (next: SaveV2): void => {
+            withdraw(SAVE_UNREADABLE);
+            if (alive) renderForm(page, heading, next, note);
+          };
         page.append(msg, transferControls(store, replaced('Save imported.'), '', false));
-        if (damaged) page.append(startOverControls(store, (next, note) => { replaced(note)(next); }));
+        if (damaged)
+          page.append(
+            startOverControls(store, (next, note) => {
+              replaced(note)(next);
+            }),
+          );
         page.append(back);
       };
-      void store.load().then((r) => {
-        if (!alive) return;
-        if (r.ok) {
-          renderForm(page, heading, r.value);
-          return;
-        }
-        // The validator's own words mean nothing to a player.
-        const damaged = isDamaged(r.error);
-        showLoadError(damaged ? 'It is damaged.' : describeError(r.error), damaged);
-      }).catch(() => {
-        if (alive) showLoadError('');
-      });
+      void store
+        .load()
+        .then((r) => {
+          if (!alive) return;
+          if (r.ok) {
+            renderForm(page, heading, r.value);
+            return;
+          }
+          // The validator's own words mean nothing to a player.
+          const damaged = isDamaged(r.error);
+          showLoadError(damaged ? 'It is damaged.' : describeError(r.error), damaged);
+        })
+        .catch(() => {
+          if (alive) showLoadError('');
+        });
     },
     unmount() {
       alive = false;
