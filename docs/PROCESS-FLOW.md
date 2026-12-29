@@ -117,7 +117,7 @@ The router exit table. Codes come from `E2E_EXITS` in `tools/ci/e2e-result.ts`; 
 | bundle verify | `92` | built bundle fails verification | stop and report | check build output and the PC clone |
 | job lost | `93` | PC job vanished or memory guard | stop and report | resubmit when idle |
 | PC down | `94` | ssh or probe failed | stop and report | `pnpm pc:probe`, start no e2e briefs |
-| PC busy | `95` | another job holds the PC | stop and report | wait, never kill it |
+| PC busy | `95` | another job holds the PC; nothing was tested (also `check:builder` and `gate:fast`) | stop and report | wait, never kill it |
 | frames stall | `96` | frame counter stopped | stop and report | check PC health, rerun once alone |
 | setup or disk | `97` | missing token, setup or disk | stop and report | `pnpm gpu:setup`, check `tte.remote` |
 | teardown hang | `125` | vitest printed its summary or stalled and the watchdog killed the job | not a test failure: report, rerun when idle | `docs/OPTIMISTIC-CI.md`, idea `pc-gate-vitest-teardown-hang-watchdog` |

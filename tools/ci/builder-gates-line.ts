@@ -1,12 +1,13 @@
 // One coord:tick line with the gate state of builder worktrees, read from each `.scratch/resubmit.log`.
-// rc=0 green; rc=75 or rc=94 retry (counted pending); no rc line pending; any other rc red (with `  failing: ` lines).
+// rc=0 green; rc=75, rc=94 or rc=95 (PC busy, nothing tested) retry (counted pending); no rc line pending; any other rc red (with `  failing: ` lines).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { EXIT_PC_BUSY } from './pc-gate-logic';
 
 export interface BuilderLog { name: string; logText: string }
 export type GateState = { kind: 'pending' } | { kind: 'green' } | { kind: 'red'; rc: number; failing: string[] };
 
-const RETRY_RCS = new Set([75, 94]);
+const RETRY_RCS = new Set([75, 94, EXIT_PC_BUSY]);
 
 export function gateState(logText: string): GateState {
   const rcs = [...logText.matchAll(/^rc=(\d+)\s*$/gm)];

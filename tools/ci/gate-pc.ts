@@ -3,7 +3,7 @@
  * `gate:fast --pc` or `TTE_GATE_FAST_PC=1` (always) / `=auto` (only when Mac load1 exceeds the core count) is set.
  * It ships the COMMITTED HEAD to the `cpu-short` lane as the same unit job pc-gate uses (kind gate, runs `gate:commit`, a superset
  * of gate:fast), waits, and prints `gate ran on: ...`. Unreachable or not-set-up PC (not a verdict) falls back to the Mac with the
- * reason printed; a PC job that was submitted but not run, timed out or errored exits 93/94/97 with no Mac run (`--mac` forces the Mac); a red PC result is final. Uncommitted edits are not tested; the caller is told.
+ * reason printed; a PC job that was submitted but not run, timed out or errored exits 93/94/97 with no Mac run (`--mac` forces the Mac); a job that only timed out waiting for the PC exits 95 ("PC busy, nothing was tested"); a red PC result is final. Uncommitted edits are not tested; the caller is told.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 import { releaseCpuSlotFromEnv } from './cpu-slot-release';
 import { newId } from './e2e-route-remote';
 import { realPrepare, realQueue, type GateQueue } from './pc-gate';
-import { NOT_RUN_RCS } from './pc-gate-logic';
+import { EXIT_PC_BUSY, NOT_RUN_RCS } from './pc-gate-logic';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
@@ -163,6 +163,11 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
       const rc = await d.queue.poll(rawId);
       if (rc !== undefined) {
         if (NOT_RUN_RCS.includes(rc)) return stop(`job not run, exit ${String(rc)}`, rc);
+        if (rc === EXIT_PC_BUSY) {
+          await noteInfra(d, rawId); // the log tail names what was waited for
+          d.out(`gate not run on the PC (PC busy, nothing was tested; job ${rawId} gave up waiting, exit ${String(rc)}); not a red test, rerun later, no Mac fallback\n`);
+          return rc;
+        }
         d.out(`gate ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}\n`);
         if (rc !== 0) await noteInfra(d, rawId);
         // rc 124 (hard timeout) stays 124: not a verdict about the code, check:builder --pc-only may requeue it (rc124-requeue.ts).

@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { TEARDOWN_HANG_EXIT } from '../../tools/ci/e2e-result';
 import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
+import { runPcRetryOnBusy } from '../../tools/ci/check-builder';
+import { parseCheckLine } from '../../tools/ci/pc-checks-status';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { scratchRoot } from './helpers/scratch-root';
 
@@ -70,6 +72,20 @@ describe('gate:fast PC offload', () => {
     t.d.now = () => (n++ === 0 ? 0 : PC_WAIT_MS + 1);
     expect(await runOnPc(t.d)).toBe(94);
     expect(t.lines.join('')).not.toContain('gate ran on: Mac');
+  });
+  it('a PC lane timeout (95) is its own result, not a red: exit 95, a plain sentence and no PC verdict line', async () => {
+    const g = mk({ rc: 95 });
+    expect(await runOnPc(g.d)).toBe(95);
+    const out = g.lines.join('');
+    expect(out).toContain('PC busy, nothing was tested');
+    expect(out).not.toContain('gate ran on:');
+    expect(parseCheckLine(out.trim().split('\n').at(-1) ?? '')).toMatchObject({ state: 'exit95', exitCode: 95 });
+  });
+  it('a lane timeout reaches the one busy retry of check:builder --pc-only', async () => {
+    const g = mk({ polls: [95, 0] });
+    let pauses = 0;
+    expect(await runPcRetryOnBusy(() => runOnPc(g.d), () => { pauses++; })).toBe(0);
+    expect(pauses).toBe(1);
   });
   it('a vitest teardown hang (exit 125) is not-run, not red: job not run, no "-> exit 125"', async () => {
     const g = mk({ rc: TEARDOWN_HANG_EXIT });

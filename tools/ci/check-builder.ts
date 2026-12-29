@@ -26,6 +26,7 @@ import { failingTests } from './mq-add-guards-precheck-pure';
 import { realGuardDeps, touchedGuards, type TouchedGuards } from './mq-add-guards-precheck';
 import { needsCleanTree } from './clean-tree-test';
 import { queueLength, runWithRc124Requeue } from './rc124-requeue';
+import { EXIT_PC_BUSY } from './pc-gate-logic';
 import { cacheFile, readCache } from './pc-probe';
 import { EXIT_PC_NOT_RUN, realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 import { ensureNodeModules } from './link-node-modules';
@@ -129,7 +130,7 @@ export function mqGuardsFirst(run: () => TouchedGuards = () => touchedGuards('HE
   return EXIT_GUARDS_RED;
 }
 
-export const EXIT_PC_BUSY = 95;
+export { EXIT_PC_BUSY };
 /** Bounded pause before the one busy retry: wait-until.sh with a probe that never succeeds, so it ends at its timeout (124). No bare sleep loop. */
 export const BUSY_RETRY_WAIT_SEC = 60;
 export function realBusyPause(): void {
