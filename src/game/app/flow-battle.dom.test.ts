@@ -23,7 +23,7 @@ vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.per
 vi.mock('./download', () => ({ downloadReplay: m.download }));
 vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
 
-const { AppFlow } = await import('./flow');
+const { AppFlow, RETRY_SAVE_ID } = await import('./flow');
 const { rig, pendingRig } = createRigs(AppFlow);
 const started = (): Promise<void> => startedKit(m);
 const launchOf = (): ArenaLaunch => launchOfKit(m);
@@ -233,25 +233,37 @@ describe('battle screen', () => {
     expect(r.navigate).not.toHaveBeenCalledWith('victory');
   });
 
-  it('a load failure after the match reports a lost result', async () => {
+  it.each([
+    ['answers with an error', () => Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV2>)],
+    ['rejects', () => Promise.reject(new Error('gone'))],
+  ])('keeps a win when the save read at match end %s, and Retry saving adds it', async (_, broken: () => Promise<Result<SaveV2>>) => {
     m.createGame.mockReturnValue(fakeGame());
     const real = createLocalSaveStore(createMemoryStorage(), clock);
-    let calls = 0;
-    const flaky: SaveStore = {
-      ...real,
-      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV2>)),
-    };
+    let failing = false;
+    const flaky: SaveStore = { ...real, load: () => (failing ? broken() : real.load()) };
     const r = await pendingRig({}, { store: flaky });
     await real.save(r.save);
+    const xp = async (): Promise<number | undefined> => {
+      const res = await real.load();
+      return res.ok ? res.value.garrison[0]?.experience : undefined;
+    };
+    const before = await xp();
     r.screens.loading(null).mount(r.host);
     await started();
+    failing = true;
     launchOf().onEnd?.(WIN);
     await flush();
-    expect(r.navigate).toHaveBeenCalledWith('victory');
+    expect(await xp()).toBe(before);
     const page = document.createElement('div');
+    document.body.append(page);
     r.screens.victory(null).mount(page);
-    expect(page.textContent).toContain('Match result lost');
-    expect(page.textContent).toContain('Could not apply the match result');
+    expect(page.textContent).toContain('Victory!');
+    expect(page.textContent).toContain('Could not save progress');
+    failing = false;
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
+    await flush();
+    expect(await xp()).toBeGreaterThan(before ?? Number.NaN);
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
   });
 });
 

@@ -265,7 +265,7 @@ async function startBattle(
     // Recorded at the knockout, once: leaving in the beat before the results screen must not lose the fight.
     let recorded: Promise<void> | undefined;
     const record = (end: MatchEnd): Promise<void> =>
-      (recorded ??= finish(ctx, pending, setup, end, recorder?.finish()));
+      (recorded ??= finish(ctx, pending, setup, end, recorder?.finish(), r.value));
     const launch: ArenaLaunch = {
       setup,
       enemy,
@@ -292,15 +292,20 @@ async function startBattle(
   }
 }
 
-async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: MatchEnd, replay: ReplayFile | undefined): Promise<void> {
+async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: MatchEnd, replay: ReplayFile | undefined, atStart: SaveV2): Promise<void> {
   if (replay) {
     ctx.state.lastReplay = replay;
     void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
   }
   const throwaway = ctx.session.usesThrowawaySlot();
   try {
-    const loaded = await ctx.deps.store.load();
-    if (!loaded.ok) throw new Error(describeError(loaded.error));
+    // A read that fails now must not cost the fight: it is shown from the save it started with, and owed like a failed write.
+    const loaded = await ctx.deps.store.load().catch((e: unknown): Result<SaveV2> => ({
+      ok: false,
+      error: { kind: 'storage', message: e instanceof Error ? e.message : String(e) },
+    }));
+    const base = loaded.ok ? loaded.value : atStart;
+    if (!loaded.ok) ctx.state.saveError = describeError(loaded.error);
     // Reseeded on every call, so a retry gives the same XP and capture ids.
     const own = (base: SaveV2) => {
       const now = ctx.deps.now();
@@ -322,7 +327,7 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     // Retry has in hand is left to it, or it would be saved twice.
     const batch = ctx.state.owed.waiting(throwaway);
     const apply = (latest: SaveV2) => own(addOwed(batch, latest));
-    let result = apply(loaded.value);
+    let result = apply(base);
     const show = (): void => {
       ctx.state.report = result.report;
       ctx.state.writtenTo = undefined;
@@ -333,13 +338,14 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     ctx.state.matchSeed = setup.seed;
     ctx.state.pending = undefined;
     // Added again to the save as stored when it is written: another tab may have finished a fight since the read above.
-    const write = persist(ctx, result.save, (latest) => (result = apply(latest)).save);
+    // Nothing is written over a save that could not be read.
+    const write = loaded.ok ? persist(ctx, result.save, (latest) => (result = apply(latest)).save) : Promise.resolve(false);
     const saved = (await ctx.state.owed.carry(batch, write.then((ok) => (ok ? 'saved' : 'failed')))) === 'saved';
     show();
     if (saved) ctx.state.writtenTo = throwaway ? 'throwaway' : 'real';
     // Never added to another game: a new save or an import may have taken this one's place by then.
     const sameGame = (latest: SaveV2): boolean =>
-      latest.createdTime === loaded.value.createdTime && pending.ui.heroes.every((h) => latest.garrison.some((g) => g.id === h.id));
+      latest.createdTime === base.createdTime && pending.ui.heroes.every((h) => latest.garrison.some((g) => g.id === h.id));
     if (!saved) ctx.state.owed.add({ throwaway, fits: sameGame, add: (latest) => own(latest).save });
     if (saved && (result.report.captured.length > 0 || result.report.xp?.leveledUp === true)) void requestPersistence();
   } catch (e) {
