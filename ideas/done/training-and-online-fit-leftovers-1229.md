@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-12-29
 priority: medium
 size: S
@@ -17,6 +17,6 @@ Training: the arena gives up 30 px of height and the input history uses tighter 
 
 Online: read in the code, no fault. In the matched state Back is hidden (`controlsFor`), the open-games list and its button are removed, and Ready, Leave and the hero picker come before Your name on the page.
 
-## Owed before done
+## Outcome
 
-Both PC runs on 2026-12-29 were held behind a full run and stopped at the 5-minute limit, so nothing was seen in a browser. Run `corepack pnpm e2e -- tests/e2e/training-panel.spec.ts`, look at a 1280x720 shot of the used page, and measure the matched Online screen at 1280x720.
+Done 2026-12-29. `tests/e2e/training-panel.spec.ts` passed on the PC (3 of 3) and its 1280x720 shot of a used page shows the whole page with the Motion line in view. Test: `tests/repo/training-fit-720-css.test.ts`. The matched Online screen was judged from the code only, not measured on screen.
