@@ -2,7 +2,7 @@
 import { withTimeout, STATUS_PROBE_TIMEOUT_MS } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { failureLabel, failureLines, needsReportLine, pendingLine, probeLine, tickStale, unreachableLine } from './pc-gate-logic';
-import { readStored, type StoredStatus } from './pc-gate-store';
+import { readStored, type StoredStatus, readLastTick } from './pc-gate-store';
 import { join } from 'node:path';
 import { worktreeCheckLines } from './pc-gate-worktree-checks';
 import { logFb } from './pc-gate-collect';
@@ -63,13 +63,14 @@ export async function downLine(d: Deps): Promise<string | undefined> {
 
 export async function status(d: Deps): Promise<number> {
   const st = readStored(d.dir);
+  const ticked = { ...st, lastTickAt: readLastTick(d.dir) };
   let head: string | undefined;
   try {
     head = d.mainSha();
   } catch {
     head = undefined;
   }
-  const stale0 = freshSubmitHint(st, head, d.now()) !== null || tickStale(d.now(), st, d.localOffsetMin?.() ?? 0) !== null;
+  const stale0 = freshSubmitHint(st, head, d.now()) !== null || tickStale(d.now(), ticked, d.localOffsetMin?.() ?? 0) !== null;
   const down = await downLine(d);
   if (down) d.out(`pc-gate: PC down (same verdict as pc:probe): ${down}\n`);
   if (!down && (st.state === 'pending' || st.state === 'unreachable' || stale0)) {
@@ -108,7 +109,7 @@ export async function status(d: Deps): Promise<number> {
   // PC down: "start fresh" and "no tick" hints would send the reader to a submit that cannot run; the down line above is the answer.
   const fresh = down ? null : freshSubmitHint(st, head, d.now());
   if (fresh) d.out(`${fresh}\n`);
-  const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
+  const stale = down ? null : tickStale(d.now(), ticked, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);
   // Builder worktrees' PC checks (cb.log): tells 'still running' from 'failed'.
   for (const l of worktreeCheckLines(d.worktreesDir ?? join(d.dir, '..', '..', '.claude', 'worktrees'), join(d.dir, 'wt-checks-seen.txt'))) d.out(`${l}\n`);

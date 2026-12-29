@@ -17,6 +17,7 @@ import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
 import { sleep as realSleep } from '../sleep';
 import { EXIT_GATE_DIRTY_TREE, dirtyTreeLine, readTreeFacts, sameAsMainLine } from './gate-dirty-tree';
+import { logCrashes } from './gate-pure';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** gate:fast jobs use their own lane (server cap raw-lane-unit; older servers get cpu-short) so e2e or pc-gate in cpu-short/cpu-full never holds them. */
@@ -100,6 +101,8 @@ async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
     const sig = classifyInfraFailure(text);
     if (sig) d.out(`${infraFailureLine(sig)}\n`);
     d.out(logTailBlock(text));
+    // last, so it is the line a reader of a failed builder job ends on; the reason is usually far above the tail
+    for (const l of logCrashes(text)) d.out(`${l}\n`);
   } catch (e) {
     // log unavailable: no classification, but say why there is no tail (the verdict is unchanged)
     d.out(`PC job log tail unavailable: fetch failed: ${(e instanceof Error ? e.message : String(e)).split('\n')[0] ?? ''}\n`);

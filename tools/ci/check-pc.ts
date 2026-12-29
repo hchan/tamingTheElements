@@ -28,6 +28,7 @@ import { CHECK_PC_BASE_CONTAMINATED } from './mq-rc';
 import { realRunner, runPreflight, type PreflightResult, type PreflightRunner } from './check-pc-preflight';
 import { queueGuards, scanTests } from './check-pc-scan-tests';
 import { CHECK_PC_STALE_SRCTESTS, realStaleSrcTestsLines } from './check-pc-srctests';
+import { logCrashes } from './gate-pure';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -63,7 +64,7 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }
 
-/** Pure: first failing `file:line` in tsc, eslint (stylish) or vitest output; a failing test file without a line is returned bare. */
+/** Pure: first failing `file:line` in tsc, eslint (stylish) or vitest output; a failing test file without a line is returned bare. With no finding at all, why a step died. */
 export function firstFailure(log: string): string | null {
   const lines = log.split('\n').map((l) => l.replace(ANSI, ''));
   let eslintFile: string | null = null;
@@ -79,7 +80,7 @@ export function firstFailure(log: string): string | null {
     const fail = /^\s*(?:FAIL|×)\s+(?:\|[^|]+\|\s+)?((?:src|tests|tools)\/\S+\.[cm]?[jt]sx?)/.exec(l);
     if (fail && !bare) bare = fail[1] as string;
   }
-  return bare;
+  return bare ?? logCrashes(log)[0] ?? null;
 }
 
 export interface CheckDeps {

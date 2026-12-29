@@ -113,15 +113,20 @@ export function hourStartMs(now: Date, localOffsetMin = 0): number {
   return new Date(l.getFullYear(), l.getMonth(), l.getDate(), l.getHours()).getTime() - localOffsetMin * 60_000;
 }
 
-/** STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write. No alarm inside the nightly window. */
-export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string }, localOffsetMin = 0): string | null {
+/**
+ * STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write, `lastTickAt` of the last completed tick
+ * (a tick need not write the status); the newer one counts. No alarm inside the nightly window.
+ */
+export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string; lastTickAt?: string }, localOffsetMin = 0): string | null {
   if (inNightlyWindow(now, localOffsetMin)) return null;
   const nowMs = now.getTime();
   if (status.state === 'pending' && status.pendingSince !== null && nowMs - status.pendingSince > STALE_PENDING_MS) {
     return `STALE: job pending for ${String(Math.round((nowMs - status.pendingSince) / 60_000))} min`;
   }
-  const last = status.updatedAt ? Date.parse(status.updatedAt) : NaN;
-  if (Number.isNaN(last) || nowMs - last <= TICK_STALE_MS) return null;
+  const stamps = [status.updatedAt, status.lastTickAt].map((t) => (t ? Date.parse(t) : NaN)).filter((t) => !Number.isNaN(t));
+  if (stamps.length === 0) return null;
+  const last = Math.max(...stamps);
+  if (nowMs - last <= TICK_STALE_MS) return null;
   return `STALE: no tick for ${String(Math.round((nowMs - last) / 60_000))} min`;
 }
 

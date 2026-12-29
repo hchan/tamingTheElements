@@ -38,6 +38,29 @@ export type StoredStatus = PcGateStatus & {
 
 export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.json');
 export const historyFile = (dir: string): string => join(dir, 'pc-gate-history.jsonl');
+const tickFile = (dir: string): string => join(dir, 'pc-gate-tick.json');
+
+/**
+ * The time of the last completed tick, for the `no tick` alarm only. Apart from the status file, which a tick with nothing to
+ * say does not write and whose `updatedAt` other readers take as the time of the state. Never throws.
+ */
+export function markTick(dir: string, now: Date): void {
+  try {
+    mkdirSync(dir, { recursive: true });
+    const tmp = `${tickFile(dir)}.${String(process.pid)}.tmp`;
+    writeFileSync(tmp, `${JSON.stringify({ lastTickAt: now.toISOString() })}\n`);
+    renameSync(tmp, tickFile(dir));
+  } catch { /* a missing trace only raises the alarm */ }
+}
+
+export function readLastTick(dir: string): string | undefined {
+  try {
+    const at = (JSON.parse(readFileSync(tickFile(dir), 'utf8')) as { lastTickAt?: unknown }).lastTickAt;
+    return typeof at === 'string' ? at : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export function readStored(dir: string): StoredStatus {
   const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', failure: null };
