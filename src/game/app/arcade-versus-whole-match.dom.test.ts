@@ -82,7 +82,7 @@ describe('a whole match shows what the fight did', () => {
     const at = end.winner === 0 ? 0 : end.winner === 1 ? 1 : 2;
     expect(heading()).toBe(HEADINGS[mode][at]);
     const [a, b] = end.rounds ?? [-1, -1];
-    expect(ctx.host.textContent).toContain(`Rounds ${String(a)}-${String(b)}`);
+    expect(ctx.host.textContent).toContain(mode === 'local' ? `Rounds: P1 ${String(a)}, P2 ${String(b)}` : `Rounds ${String(a)}-${String(b)}`);
     // The winner of the match is the side with more rounds.
     expect(Math.sign(a - b)).toBe(at === 0 ? 1 : at === 1 ? -1 : 0);
 
