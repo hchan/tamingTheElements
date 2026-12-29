@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SFX_MUTE_KEY } from '../../src/game/audio/mute-key';
+import { SFX_MUTE_KEY } from '../../src/game/platform/mute-key';
 import { SERIF_FONT } from '../../src/game/fx/fx-font';
 
 const ROOT = resolve(__dirname, '../..');
 
 /** Leaf modules whose header promises they import nothing (mute-key is a one-constant leaf). */
 const LEAVES = [
-  'src/game/audio/mute-key.ts',
+  'src/game/platform/mute-key.ts',
   'src/game/fx/fx-font.ts',
   'src/game/platform/battle-window-events.ts',
   'src/game/views/floor-state.ts',

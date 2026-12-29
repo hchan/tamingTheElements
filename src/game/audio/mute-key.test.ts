@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MUTE_STORAGE_KEY } from './arena-audio';
-import { SFX_MUTE_KEY } from './mute-key';
+import { SFX_MUTE_KEY } from '../platform/mute-key';
 import { SFX_MUTE_KEY as REEXPORT } from './sfx';
 
 describe('SFX_MUTE_KEY', () => {

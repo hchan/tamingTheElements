@@ -8,10 +8,11 @@ import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
 import { percentWords } from '../../game/platform/text';
+import { readMuted, writeMuted } from '../../game/platform/mute-choice';
 import { canvasFraction } from '../display-scale';
 import { isDamaged, type SaveStore } from '../../game/platform/storage/save-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
-import { el, statusEl } from '../dom';
+import { announceLater, el, statusEl } from '../dom';
 import { askConfirm } from '../in-page-dialog';
 
 export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
@@ -154,11 +155,37 @@ export function startOverControls(store: SaveStore, onDone: (save: SaveV2, note:
 
 const VOLUME_LABELS: Readonly<Record<VolumeBus, string>> = { music: 'Music volume', sfx: 'Sound effects volume' };
 
+const MUTED_ID = 'soundMuted';
+
+/**
+ * While Ctrl-M's saved mute is on the sliders are heard by nobody: says so above them (and to a screen reader on each), with the
+ * way to unmute. Menu sounds and the next battle read the saved choice, so it takes effect at once.
+ */
+function mutedNotice(sliders: readonly HTMLInputElement[]): HTMLElement {
+  const box = el('div', 'settingsOption');
+  const line = statusEl('div', 'settingsMuted');
+  line.id = MUTED_ID;
+  line.textContent = 'Sound is muted. You will hear nothing until you unmute.';
+  const unmute = el('button', 'menuButton', 'Unmute sound');
+  unmute.type = 'button';
+  unmute.addEventListener('click', () => {
+    writeMuted(false, safeLocalStorage());
+    for (const s of sliders) s.removeAttribute('aria-describedby');
+    sliders[0]?.focus();
+    unmute.remove();
+    announceLater(line, 'Sound is on.');
+  });
+  for (const s of sliders) s.setAttribute('aria-describedby', MUTED_ID);
+  box.append(line, unmute);
+  return box;
+}
+
 /** Immediate (not part of Save, device-local) volume sliders; the next battle uses them. */
 export function audioControls(): HTMLElement {
   const box = el('fieldset', 'settingsGroup');
   box.append(el('legend', 'heading', 'Audio'));
   const vols = readVolumes(safeLocalStorage());
+  const sliders: HTMLInputElement[] = [];
   for (const bus of VOLUME_BUSES) {
     const row = el('div', 'settingsOption');
     const id = `volume-${bus}`;
@@ -184,7 +211,9 @@ export function audioControls(): HTMLElement {
     });
     row.append(lab, ' ', input);
     box.append(row);
+    sliders.push(input);
   }
+  if (readMuted(safeLocalStorage())) box.querySelector('legend')?.after(mutedNotice(sliders));
   box.append(el('p', 'settingsNote', `Press Ctrl-${codeLabel('KeyM')} in a fight to mute or unmute.`));
   return box;
 }
