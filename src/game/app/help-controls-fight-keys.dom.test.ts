@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
-import { commandFromHeld } from '../../game/input/key-map';
-import { DEFAULT_BINDINGS, rebind, setBindings, type Bindings } from '../../game/platform/input/bindings';
-import { helpScreen } from './help';
+import { commandFromHeld } from '../input/key-map';
+import { DEFAULT_BINDINGS, rebind, setBindings, type Bindings } from '../platform/input/bindings';
+import { helpScreen } from '../../ui/screens/help';
 
 /** Help's Player 1 table against the keys a fight really reads. */
 const inputOf = (action: string): string => {

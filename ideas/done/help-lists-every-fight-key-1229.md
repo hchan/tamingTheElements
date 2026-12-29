@@ -20,7 +20,7 @@ Live bindings were already followed. Two keys that work in a fight were missing 
   named in the Player 1 Cleanse row, and a rebind of it shows there.
 - Escape pauses a local fight but Shortcuts named only Shift-P. It now reads "Escape or Shift-P".
 
-Test, seen failing first (3 of 3): `src/ui/screens/help-controls-fight-keys.dom.test.ts`.
+Test, seen failing first (3 of 3): `src/game/app/help-controls-fight-keys.dom.test.ts`.
 
 Not changed: the first-fight card and the action bar name one key for Cleanse by design (they are not the full list).
 
