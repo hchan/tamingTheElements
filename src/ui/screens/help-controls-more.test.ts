@@ -69,7 +69,7 @@ describe('help controls (more)', () => {
 
   it('pins shortcuts', () => {
     expect(SYSTEM_ROWS).toEqual([
-      { action: 'Pause (in a fight)', keys: 'Shift-P' },
+      { action: 'Pause (in a fight)', keys: 'Escape or Shift-P' },
       { action: 'Mute (in a fight)', keys: 'Ctrl-M' },
       { action: 'Fullscreen', keys: 'F' },
       { action: 'Back (menus)', keys: 'Escape' },
