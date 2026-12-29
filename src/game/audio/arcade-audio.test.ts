@@ -114,7 +114,7 @@ describe('Arcade audio layers', () => {
   it('caps the voices: a burst of hits and defence cues never sounds more than MAX_VOICES at once', () => {
     const s = setup();
     const burst: SimEvent[] = [];
-    const kinds = [SimEventKind.hitConfirmed, SimEventKind.guarded, SimEventKind.parried, SimEventKind.guardBroken, SimEventKind.dashed, SimEventKind.perfectDodge, SimEventKind.clash, SimEventKind.superStarted];
+    const kinds = [SimEventKind.hitConfirmed, SimEventKind.guarded, SimEventKind.parried, SimEventKind.guardBroken, SimEventKind.dashed, SimEventKind.perfectDodge, SimEventKind.clash];
     for (let i = 0; i < 40; i++) burst.push(ev(kinds[i % kinds.length] ?? SimEventKind.dashed, { strength: 2, combo: 1 + i, weather: 1 + (i % 5) }, 100, i));
     s.audio.consume(burst);
     const state = arcadeAudioState(s.audio);

@@ -26,6 +26,36 @@ export function announceLater(node: HTMLElement, text: string): void {
   setTimeout(() => { node.textContent = text; }, ANNOUNCE_DELAY_MS);
 }
 
+const written = new WeakMap<Node, string>();
+
+/**
+ * Writes `text` into `node` unless it was the last text written there; true when it wrote. For lines that are painted again and
+ * again: never ask the page what they say, since the browser's "Translate this page" changes the words and every comparison would
+ * then rewrite (and re-announce) them for ever. Every later write to `node` must come through here.
+ */
+export function writeWords(node: Node, text: string): boolean {
+  const last = written.get(node) ?? node.textContent;
+  written.set(node, text);
+  if (last === text) return false;
+  node.textContent = text;
+  return true;
+}
+
+const arrived = new WeakMap<Element, string>();
+
+/** What `node` said when it was first asked, before the browser's page translator could change it (for a heading read as a flag). */
+export function firstWords(node: Element): string {
+  const words = arrived.get(node) ?? node.textContent;
+  arrived.set(node, words);
+  return words;
+}
+
+/** Marks key names, hero names, codes and players' own words: the browser's page translator leaves them as written. */
+export function asWritten<T extends Element>(node: T): T {
+  node.setAttribute('translate', 'no');
+  return node;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Create an SVG element with attributes and optional text (textContent, never innerHTML). */

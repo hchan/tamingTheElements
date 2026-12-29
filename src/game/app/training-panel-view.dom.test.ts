@@ -1,9 +1,13 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { assistFrameData, teamHyperFrameData } from './training-frame-data';
 import { CancelWindowTracker, cancelWindowText, LINK_WINDOW_TICKS } from '../hud/cancel-window';
 import { clipRowsFor, trainingPanel } from './training-panel-view';
+
+// The expected dates are UTC ones; the label shows the local day (ghost-label-local-day.test.ts).
+beforeAll(() => { vi.stubEnv('TZ', 'UTC'); });
+afterAll(() => { vi.unstubAllEnvs(); });
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
   const b = root.querySelector<HTMLButtonElement>(`[data-row=${id}]`);

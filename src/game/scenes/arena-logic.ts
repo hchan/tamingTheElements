@@ -1,4 +1,4 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_ENABLED, METER_BAR,RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, MAGIC_ENABLED, METER_BAR,RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type Element, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
 import { runBreakReady } from '../hud/run-break';
 import { TICKS_PER_SEC } from '../hud/stun-secs';
@@ -191,6 +191,28 @@ export function firstBackdropElement(stage: number, heroElement: string | undefi
   if (voidFight) return 'void';
   if (heroElement === 'void') return heroElement;
   return STAGE_ELEMENTS[stage - 1] ?? heroElement;
+}
+
+/** True when a void character is on the field (the Tour's last boss). */
+export function hasVoidFighter(view: RenderView): boolean {
+  let found = false;
+  view.forEachCharacter((c) => { if (c.element === 'void') found = true; });
+  return found;
+}
+
+/**
+ * The element whose ambient motion and music the match wears, asked each frame: Classic, the hero's; Arcade, the sim
+ * stage's (it swaps with the weather), or the Void's against a void fighter; undefined until the sim has drawn the stage.
+ */
+export function sceneryElementOf(view: RenderView): () => Element | undefined {
+  let voidFight: boolean | undefined;
+  return () => {
+    const arcade = view.arcade();
+    if (!arcade) return view.heroElement();
+    if (arcade.stage <= 0) return undefined;
+    voidFight ??= hasVoidFighter(view);
+    return firstBackdropElement(arcade.stage, view.heroElement(), voidFight) as Element | undefined;
+  };
 }
 
 /** The Arcade floor image the Arena adds under the terrain view: duck-typed so the pure logic needs no Phaser. */

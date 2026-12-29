@@ -1,10 +1,18 @@
 /** Tab wraps inside a screen: the last stop forward and the first stop backward never fall to the browser chrome or the BODY stop (idea b88, b104). */
 const STOPS = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]';
 
+/** Not hidden by CSS. */
+function shown(el: HTMLElement): boolean {
+  if (typeof el.checkVisibility === 'function') return el.checkVisibility();
+  // Safari before 17.4 has no checkVisibility: read the styles.
+  if (getComputedStyle(el).visibility === 'hidden') return false;
+  for (let node: HTMLElement | null = el; node; node = node.parentElement) if (getComputedStyle(node).display === 'none') return false;
+  return true;
+}
+
 function reachable(el: HTMLElement, root: HTMLElement): boolean {
   if (Number(el.getAttribute('tabindex') ?? 0) < 0 || el.closest('[hidden], [inert]') !== null) return false;
-  // display:none and visibility:hidden stops (engines without checkVisibility skip this).
-  if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return false;
+  if (!shown(el)) return false;
   if ((el as HTMLButtonElement).disabled || el.closest('fieldset[disabled]') !== null) return false;
   const closed = el.closest('details:not([open])');
   // A closed section only exposes its own summary.

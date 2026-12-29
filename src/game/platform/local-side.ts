@@ -18,6 +18,25 @@ export function localTwoOf(scene: { readonly registry?: { get(key: string): unkn
   return scene.registry?.get(LOCAL_TWO_KEY) === true;
 }
 
+/** Set while a replay is watched: the watcher fought on neither side. Marks and labels stay as they are in a fight. */
+export const WATCHING_KEY = 'tte-watching';
+
+/** Whether the round and match verdicts name "Player n" instead of "you": two players at one screen, or a watched replay. */
+export function namesPlayersOf(scene: { readonly registry?: { get(key: string): unknown } | undefined }): boolean {
+  return localTwoOf(scene) || scene.registry?.get(WATCHING_KEY) === true;
+}
+
+/** The Arena says who is at this screen for this match; `clearSeats` takes it back when the match leaves. */
+export function publishSeats(registry: { set(key: string, value: unknown): unknown }, launch: { readonly local2?: boolean | undefined; readonly playback?: unknown } | undefined): void {
+  registry.set(LOCAL_TWO_KEY, !!launch?.local2);
+  registry.set(WATCHING_KEY, !!launch?.playback);
+}
+
+export function clearSeats(registry: { remove(key: string): unknown }): void {
+  registry.remove(LOCAL_TWO_KEY);
+  registry.remove(WATCHING_KEY);
+}
+
 /** What a team is called when two players share the screen. */
 export const playerName = (team: number): string => `Player ${String(team + 1)}`;
 

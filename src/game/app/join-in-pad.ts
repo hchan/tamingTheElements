@@ -38,8 +38,12 @@ function read(pad: PadSnapshot): ReadonlySet<Act> {
 }
 
 function readPads(): PadSnapshot[] {
-  const all: ArrayLike<PadSnapshot | null> = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
-  return Array.from(all).filter((p): p is PadSnapshot => p !== null && p.connected !== false);
+  try {
+    const all: ArrayLike<PadSnapshot | null> = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+    return Array.from(all).filter((p): p is PadSnapshot => p !== null && p.connected !== false);
+  } catch {
+    return []; // refused by a permissions policy (the game framed in another page)
+  }
 }
 
 /** A dialog over the fight (the pause screen) keeps Start for itself. */

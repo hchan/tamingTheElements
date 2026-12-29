@@ -11,6 +11,7 @@ import { mayTakeOver } from '../game/platform/input/pad-join';
 import { padClaimed } from '../game/platform/input/pad-owner';
 import { createPinnedPad, firstPad, type PadSeats, type PadSnapshot } from '../game/platform/input/pad-select';
 import { noteDevice, notePadUsed } from '../game/platform/input/pad-used';
+import { firstWords } from './dom';
 import { tabStops } from './tab-wrap';
 
 export const REPEAT_DELAY_MS = 400;
@@ -47,7 +48,7 @@ function loadingFight(doc: Document): boolean {
   const training = doc.querySelector('[data-fight]');
   if (training !== null && training.querySelector('[role="alert"]') === null) return true;
   if (doc.querySelector('#battle > #game') !== null) return true;
-  return [...doc.querySelectorAll('#battle > h1')].some((h) => h.textContent === 'Loading...');
+  return [...doc.querySelectorAll('#battle > h1')].some((h) => firstWords(h) === 'Loading...');
 }
 
 /**

@@ -1,7 +1,7 @@
 // Plays a versus or match-end montage plan on a DOM node (idea splash-and-montage-art, S6). Wired by `vs-montage-wire.ts`; no new art.
 // Each step sets data attributes and a class on the node at its start time; CSS decides how that looks.
 // Reduced motion is already in the plan: it is a single untimed step, which this plays at once.
-import { el } from '@ui/dom';
+import { asWritten, el } from '@ui/dom';
 import type { MontageStep } from './vs-montage';
 
 /** Schedules `fn` after `ms` and returns a cancel function. Injected so tests need no real clock. */
@@ -56,7 +56,7 @@ function fighterNode(f: VsFighter, side: 'left' | 'right'): HTMLElement {
   art.alt = ''; // decoration: the plate below names the hero and element
   art.src = f.art;
   const plate = el('div', 'montagePlate');
-  plate.append(el('p', 'montageName', f.name), el('p', 'montageElement', f.element));
+  plate.append(asWritten(el('p', 'montageName', f.name)), el('p', 'montageElement', f.element));
   node.append(art, plate);
   return node;
 }

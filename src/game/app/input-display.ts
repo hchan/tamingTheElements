@@ -169,7 +169,7 @@ export function createInputDisplay(): InputDisplay {
           const d = describeCommand(r.cmd, versusNames);
           const li = el('li', i === 0 ? 'inputRun inputNow' : 'inputRun');
           li.dataset['cmd'] = String(r.cmd);
-          li.setAttribute('aria-label', `${d.spoken}, ${plural(r.ticks, 'tick')}`);
+          li.setAttribute('aria-label', `${d.spoken}, ${plural(r.ticks, 'frame')}`);
           li.append(el('span', 'inputKeys', d.text), el('span', 'inputTicks', `×${String(r.ticks)}`));
           return li;
         }),

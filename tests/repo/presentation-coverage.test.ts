@@ -25,7 +25,6 @@ const EXEMPT_EVENTS: Readonly<Partial<Record<keyof typeof SimEventKind, string>>
   patchHeal: 'fx/heal-fx.ts pulses on any life rise',
   elementalEnded: 'the effect is drawn from state and goes with it',
   otEnded: 'the status chip leaves with the status',
-  assistCast: 'what the entry cast makes announces itself',
 };
 
 /** Where an `effect` entity is made in core: `RenderView` shows none of them, so each maker needs its own drawing. */

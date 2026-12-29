@@ -58,6 +58,11 @@ describe('online quick match model', () => {
     expect(failureView({ kind: 'not-configured' }).state).toBe('unavailable');
   });
 
+  it('never shows the handshake field name of a rejected setup', () => {
+    const reasons = ['flags', 'cheats', 'seed', 'chapter', 'difficulty', 'roster', 'malformed', 'peer-rejected', undefined];
+    for (const r of reasons) expect(rejectText(r), String(r)).toBe('The two games do not match. Reload the page and try again.');
+  });
+
   it('never shows forbidden words for any failure, server code or state text', () => {
     const fs: OnlineFailure[] = [
       { kind: 'not-configured' }, { kind: 'network' }, { kind: 'match-lost' }, { kind: 'update-needed' }, { kind: 'bad-response' },

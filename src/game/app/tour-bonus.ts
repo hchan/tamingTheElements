@@ -30,10 +30,13 @@ function settlePresses(button: HTMLElement | null): void {
   button?.addEventListener(PAD_PRESS_EVENT, hold);
 }
 
-/** The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. */
-export function tourBonus(wins: number, storage: TourStorage | undefined, on: TourBonusHooks): ReturnType<typeof bonusStageView> {
+/**
+ * The Bonus Stage earned at `wins` tour wins, then its result card with the medal. Returns the stage's view and stop. A run
+ * has three of them for four elements, so its `seed` says where the cycle starts.
+ */
+export function tourBonus(wins: number, storage: TourStorage | undefined, on: TourBonusHooks, seed = 0): ReturnType<typeof bonusStageView> {
   return bonusStageView({
-    element: bonusElementFor(wins),
+    element: bonusElementFor(wins + (seed >>> 30) * 3),
     onDone: (final) => {
       const tier = bonusTier(final.score);
       on.ended();

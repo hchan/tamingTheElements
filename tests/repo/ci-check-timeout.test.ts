@@ -14,3 +14,12 @@ describe('ci.yml job time limits', () => {
     expect(Number(m?.[1])).toBeGreaterThanOrEqual(min);
   });
 });
+
+// Linting the whole repo with type information outgrew Node's default 4 GB heap on the runner (2026-12-28: exit 134, no deploy).
+describe('ci.yml lint memory', () => {
+  it('gives the lint step at least 8 GB of heap', () => {
+    const yml = readFileSync('.github/workflows/ci.yml', 'utf8');
+    const m = /- run: corepack pnpm lint\n {8}env:\n {10}NODE_OPTIONS: --max-old-space-size=(\d+)/.exec(yml);
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(8192);
+  });
+});

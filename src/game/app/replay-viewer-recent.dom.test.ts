@@ -22,7 +22,7 @@ describe('replay viewer screen', () => {
     mount({ replays: { list } as unknown as ReplayStore });
     await flush();
     const buttons = [...host.querySelectorAll('button')].filter((b) => b.textContent.startsWith('#'));
-    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (40 ticks)', '#2 (80 ticks)']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (0:00)', '#2 (0:01)']);
     buttons[1]?.click();
     await flush();
     expect(h.created).toHaveLength(1);
@@ -34,7 +34,7 @@ describe('replay viewer screen', () => {
     mount({ replays: { list } as unknown as ReplayStore });
     await flush();
     const buttons = [...host.querySelectorAll('button')].filter((b) => b.textContent.startsWith('#'));
-    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (40 ticks, older version)', '#2 (80 ticks)', '#3 (90 ticks, newer version)']);
+    expect(buttons.map((b) => b.textContent)).toEqual(['#1 (0:00, older version)', '#2 (0:01)', '#3 (0:01, newer version)']);
   });
 
   it('shows no recent list when empty or after unmount', async () => {

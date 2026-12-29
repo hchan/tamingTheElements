@@ -76,12 +76,18 @@ export class Cinematic extends Phaser.Scene {
     write(this.caption, '');
     const skip = this.add
       // Left of the DOM fullscreen button (44 css px, top right of the canvas), never under it; padded to a usable touch target.
-      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: TEXT_BACKING.backgroundColor, padding: { x: 12, y: 8 } }))
+      // The page says any key continues, but Enter ends the whole story (keys.ts), so the button says so.
+      .text(width - 24 - fullscreenClearance(this), 24, padUsed() ? 'Skip (B)' : 'Skip (Enter)', crisp(this, { fontSize: `${String(Math.round(28 * phoneBoost(this)))}px`, color: '#ffff88', backgroundColor: TEXT_BACKING.backgroundColor, padding: { x: 12, y: 8 } }))
       .setOrigin(1, 0)
       .setDepth(20)
       .setInteractive({ useHandCursor: true });
     // The main button only: a right or middle click must not throw the story away.
     skip.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { if (!(p.button > 0)) this.runner?.skip(); });
+
+    // A left click on the page does what any key does. A press on the Skip button is the button's alone.
+    const onClick = (p: Phaser.Input.Pointer, over: readonly unknown[]): void => { if (p.button === 0 && over.length === 0) this.runner?.key(); };
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, onClick);
+    this.cleanups.push(() => { this.input.off(Phaser.Input.Events.POINTER_DOWN, onClick); });
 
     const win = counted(window);
     const onKey = (e: KeyboardEvent): void => {

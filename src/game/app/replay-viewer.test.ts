@@ -41,7 +41,7 @@ describe('replay clock', () => {
   });
 
   it('shows elapsed and total time in the visible progress only, without the state', () => {
-    expect(describeProgress(at(150, { total: 3000 }))).toBe('tick 150 / 3000 (0:03 / 1:00)');
+    expect(describeProgress(at(150, { total: 3000 }))).toBe('frame 150 / 3000 (0:03 / 1:00)');
     expect(describeAnnouncement(at(150))).not.toContain('0:03');
   });
 });
