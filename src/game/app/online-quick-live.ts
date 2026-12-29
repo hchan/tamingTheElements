@@ -6,6 +6,8 @@ import { QUICK_BACK_ID, type QuickView } from './online-quick-view';
 import type { LobbyChatDock } from './lobby-chat-dock';
 import { failureView } from './online-quick-model';
 
+const OPEN_GAMES_ID = 'openGames';
+
 export interface LiveOptions {
   readonly deps: QuickDeps;
   readonly view: QuickView;
@@ -25,12 +27,12 @@ export interface LiveOptions {
 export function openQuickLive(o: LiveOptions): QuickLobby {
   const { deps, view } = o;
   let live: QuickLobby;
-  /** A list button removes itself when pressed: keep keyboard focus on a control, not on the page body. */
+  /** A list button removes itself when pressed: the keys go to the list it asked for, never to an action nobody asked for. */
   const askAgain = (gone: HTMLElement): void => {
     const hadFocus = gone.contains(document.activeElement);
     gone.remove();
     o.onAsk();
-    if (hadFocus) view.root.querySelector<HTMLElement>(`#quickFind:not([hidden]), #${QUICK_BACK_ID}`)?.focus({ preventScroll: true });
+    if (hadFocus) view.root.querySelector<HTMLElement>(`#${OPEN_GAMES_ID}, #${QUICK_BACK_ID}`)?.focus({ preventScroll: true });
   };
   if (!o.wanted) {
     const ask = showListButton(() => { askAgain(ask); });
@@ -56,6 +58,11 @@ export function openQuickLive(o: LiveOptions): QuickLobby {
         if (hadKeys) n.querySelector('button')?.focus({ preventScroll: true });
       },
     });
+    // One box for the "Connecting..." line and then the list, so it can keep the keys while the one becomes the other.
+    inner.holder.id = OPEN_GAMES_ID;
+    inner.holder.tabIndex = -1;
+    inner.holder.setAttribute('role', 'group');
+    inner.holder.setAttribute('aria-label', 'Open games');
     live = { holder: inner.holder, stop: () => { inner.stop(); note?.remove(); note = undefined; } };
   }
   view.root.querySelector(`#${QUICK_BACK_ID}`)?.before(live.holder);
