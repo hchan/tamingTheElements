@@ -8,7 +8,7 @@ describe('FlowState defaults', () => {
     expect(s.report).toBeUndefined();
     expect(s.opponentName).toBeUndefined();
     expect(s.lastReplay).toBeUndefined();
-    expect(s.unsaved).toBeUndefined();
+    expect([s.owed.has(false), s.owed.has(true)]).toEqual([false, false]);
     expect(s.objectivesChapter).toBeUndefined();
     expect(s.saveError).toBe('');
     expect(s.failedOnce).toBe(false);
