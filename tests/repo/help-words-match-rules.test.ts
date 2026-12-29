@@ -22,7 +22,7 @@ import type { SimWorld } from '../../src/core/sim/world';
 import { COMMON_EFFECT } from '../../src/game/platform/ability-text';
 import { SNAG_WORDS } from '../../src/game/platform/cleanse-info';
 import { statusWordCards } from '../../src/ui/screens/guide-data';
-import { LESSONS } from '../../src/ui/screens/help-guide';
+import { LESSONS, lessons } from '../../src/ui/screens/help-guide';
 import { SIGNATURE_TRAP_COUNTERPLAY } from '../../src/ui/screens/signature-traps';
 
 const shell = (s: SimWorld['state'], f: number): number => s.arcade[ARCADE_WORLD_BASE + TRAP_TABLE + 0 * TRAP_STRIDE + f] ?? 0;
@@ -162,6 +162,16 @@ describe('Run words', () => {
     expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.runReadyAt] = until; })).toBe(false);
     expect(breaksFree((w, until) => { w.state.arcade[ArcadeE.rootUntil] = until; })).toBe(false);
     for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION]) expect(text).toContain('If ready and not rooted, press while stunned to break free');
+  });
+
+  it('a stun during a run spends it, so no break, and the words say so', () => {
+    const w = duel('fiara');
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(true);
+    w.state.arcade[ArcadeE.stunUntil] = now(w.state) + 100;
+    expect(step(w, [0, 0]).some((e) => e.kind === SimEventKind.runEnded)).toBe(true);
+    expect(step(w, [Cmd.run, 0]).some((e) => e.kind === SimEventKind.runStarted)).toBe(false);
+    const help = lessons().find((l) => l.title === 'Break free')?.text;
+    for (const text of [RUN_AWAY_DESCRIPTION, RUN_TOWARDS_DESCRIPTION, help]) expect(text).toContain('A stun mid-run spends it.');
   });
 
   it('a snagged hero cannot Run, and the Snag line lists Run with the other moves', () => {
