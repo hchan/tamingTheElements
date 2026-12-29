@@ -328,7 +328,7 @@ function playbackOptions(ctx: ViewerCtx, replay: ReplayFile): { replay: ReplayFi
       if (text !== announced) status.textContent = text;
       announced = text;
       // A message (copy, error) that took the status line would hide the state, so the progress carries it until the next change.
-      progress.textContent = status.textContent?.startsWith(text) ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
+      progress.textContent = status.textContent.startsWith(text) ? describeProgress(s) : `${text}, ${describeProgress(s)}`;
       status.dataset['state'] = s.state;
       if (s.state === 'playing') delete status.dataset['ended'];
       else status.dataset['ended'] = text;
