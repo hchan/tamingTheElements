@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CC_GYRE_COLOR, CC_LOOKS, CcLineKind, MAX_CC_SEGS_TOTAL } from './cc-fx';
 import { mute } from './grim-fx';
-import { CC_DEPTH, drawCrack, drawLines, drawPuff, drawRing } from './cc-view-painters';
+import { CC_DEPTH, drawCrack, drawLines, drawPuff, drawRing, GRIT_COLOR, PUFF_COLOR } from './cc-view-painters';
 import { makePaint, putLine, recGraphics, type Rec } from './cc-view-painters-testkit';
 
 describe('drawLines', () => {
@@ -153,34 +153,35 @@ describe('drawRing', () => {
 });
 
 describe('drawPuff', () => {
-  it('places two tinted puff images, the second smaller, behind and lower, and counts one puff', () => {
+  it('places a cloud of motes and flying grit on the play side of the wall and counts one puff', () => {
     const { s, arena } = makePaint();
     s.puffX[2] = 180;
     s.puffY[2] = 328;
     s.puffDir[2] = 1;
     drawPuff(s, 2, 0, 6.26);
-    expect(arena.imgs).toHaveLength(2);
-    const [a, b] = arena.imgs;
-    expect(a).toMatchObject({ frame: 'puff', x: 158, y: 328, rot: 0, tint: mute(0xd8cbaa), blend: 0, depth: 6.26, visible: true });
-    expect(a?.alpha).toBeCloseTo(1, 9);
-    expect(b).toMatchObject({ x: 152, rot: 0.9, tint: mute(0xd8cbaa) });
-    expect(b?.y).toBeCloseTo(328 - 0, 9);
-    expect(b?.alpha).toBeCloseTo(0.7, 9);
-    expect(b?.sx).toBeCloseTo((a?.sx ?? 0) * 0.7, 9);
-    expect(b?.sy).toBeCloseTo((b?.sx ?? 0) * 0.8, 9);
-    expect(s.usedParts).toBe(2);
+    const motes = arena.imgs.filter((i) => i.frame === 'mote');
+    const grit = arena.imgs.filter((i) => i.frame === 'chip');
+    expect([motes.length, grit.length, arena.imgs.length]).toEqual([7, 3, 10]);
+    for (const i of arena.imgs) expect(i).toMatchObject({ blend: 0, depth: 6.26, visible: true });
+    for (const i of arena.imgs) expect(i.x).toBeLessThan(180);
+    for (const m of motes) expect(m).toMatchObject({ tint: PUFF_COLOR, rot: 0 });
+    for (const g of grit) expect(g.tint).toBe(GRIT_COLOR);
+    expect(motes[0]?.y).toBeCloseTo(328 + 0.02 * 70, 9);
+    expect(motes[0]?.alpha).toBeCloseTo(0.82, 9);
+    expect(grit[0]?.alpha).toBeCloseTo(1, 9);
+    expect(s.usedParts).toBe(10);
     expect(s.nPuff).toBe(1);
   });
 
-  it('rises with age, reduced motion holds still, and a faded puff draws nothing', () => {
+  it('rises and grows with age, reduced motion holds still, and a faded puff draws nothing', () => {
     const { s, arena } = makePaint();
     s.puffY[0] = 300;
     drawPuff(s, 0, 7, CC_DEPTH);
     expect(arena.imgs[0]?.y).toBeCloseTo(300 - 0.5 * 12, 9);
-    expect(arena.imgs[1]?.y).toBeCloseTo(300 - 0.5 * 24, 9);
+    expect(arena.imgs[0]?.sx).toBeCloseTo((87 * 0.82) / 32, 9);
     s.reducedNow = true;
     drawPuff(s, 0, 2, CC_DEPTH);
-    expect(arena.imgs[2]?.y).toBe(300);
+    expect(arena.imgs[10]?.y).toBe(300);
     const n = s.usedParts;
     drawPuff(s, 0, 14, CC_DEPTH);
     expect(s.usedParts).toBe(n);

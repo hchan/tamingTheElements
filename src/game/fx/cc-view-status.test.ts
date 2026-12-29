@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL } from './cc-view-atlas';
-import { BENCHED_OR_DEAD, CC_DEPTH, onMelee, onStatus, onTeam, resetCcPaint, visitHero } from './cc-view-painters';
+import { BENCHED_OR_DEAD, CC_DEPTH, GRIT_COLOR, onMelee, onStatus, onTeam, PUFF_COLOR, resetCcPaint, visitHero } from './cc-view-painters';
 import { hero, makePaint, proj, st } from './cc-view-painters-testkit';
 
 describe('status and team read-outs', () => {
@@ -104,7 +104,7 @@ describe('visitHero', () => {
     expect(s.sPuff).toBe(1);
     expect(s.puffDir[0]).toBe(1);
     expect(s.nPuff).toBe(1);
-    expect(arena.imgs.filter((i) => i.frame === 'puff')).toHaveLength(2);
+    expect(arena.imgs.filter((i) => i.tint === PUFF_COLOR || i.tint === GRIT_COLOR)).toHaveLength(10);
     visitHero(s, atRightWall, still, still);
     expect(s.sPuff).toBe(1);
   });

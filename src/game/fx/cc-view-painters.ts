@@ -31,8 +31,17 @@ const [STATUS_DAZED, STATUS_ICED, STATUS_DOWNED, STATUS_SILENCED] = [10, 11, 12,
 const SIZE_BOOST = 1.7;
 const PUFF_TICKS = 14;
 const GLOW_FRAMES: Readonly<Record<string, boolean>> = {};
-/** Pale dust: the atlas cell is itself translucent, so a darker tone vanished against stone heroes. */
-const PUFF_COLOR = mute(0xd8cbaa);
+/** Pale dust and darker grit: the soft `puff` gradient was too faint to see over a stone hero. */
+export const PUFF_COLOR = mute(0xe8dcbc);
+export const GRIT_COLOR = mute(0x6b5a44);
+/** Wall-dust pieces as shares of the cloud's size: [out from the wall, along the wall, width, grit chip]. */
+const PUFF_LOBES: readonly (readonly [number, number, number, boolean])[] = [
+  [0.34, 0.02, 0.82, false], [0.25, -0.34, 0.6, false], [0.24, 0.34, 0.58, false], [0.66, 0.14, 0.56, false],
+  [0.18, -0.6, 0.42, false], [0.6, -0.26, 0.5, false], [0.19, 0.58, 0.44, false],
+  [1.0, -0.46, 0.36, true], [0.94, 0.42, 0.3, true], [0.6, -0.72, 0.26, true],
+];
+/** Drawn radius of a mote in its cell: a piece this share of its width from the wall touches it. */
+const MOTE_RIM = 13 / CELL;
 /** The drawn box where the hero touched the wall (scratch: the frame's own box is interpolated, short of the wall). */
 const CONTACT: Box = { x: 0, y: 0, w: 0, h: 0 };
 
@@ -132,15 +141,20 @@ function imageAt(s: CcPaint, n: number, frame: string): Phaser.GameObjects.Image
 export function drawPuff(s: CcPaint, slot: number, age: number, depth: number): void {
   const u = Math.min(1, age / PUFF_TICKS);
   const fade = s.reducedNow ? 1 - Math.min(1, age / 6) : 1 - u * u;
-  if (fade <= 0.02 || s.usedParts + 2 > MAX_CC_PARTS_TOTAL) return;
-  const size = s.reducedNow ? 58 : 44 + 32 * u;
-  // A side wall is also the screen edge: the dust sits wholly on the play side of it, its outer rim touching the wall.
-  const x = (s.puffX[slot] ?? 0) - (s.puffDir[slot] ?? 0) * size / 2;
-  for (let i = 0; i < 2; i++) {
-    const im = imageAt(s, s.usedParts++, 'puff');
-    const sc = size * (i ? 0.7 : 1) / CELL;
-    im.setVisible(true).setPosition(x + (i ? -(s.puffDir[slot] || -1) * 6 : 0), (s.puffY[slot] ?? 0) - (s.reducedNow ? 0 : u * 12 * (i + 1)))
-      .setScale(sc, sc * 0.8).setRotation(i * 0.9).setAlpha(fade * (i ? 0.7 : 1)).setTint(PUFF_COLOR).setBlendMode(0);
+  if (fade <= 0.02 || s.usedParts + PUFF_LOBES.length > MAX_CC_PARTS_TOTAL) return;
+  const size = s.reducedNow ? 84 : 70 + 34 * u;
+  const dir = s.puffDir[slot] ?? 0;
+  const drift = s.reducedNow ? 0 : u;
+  for (let i = 0; i < PUFF_LOBES.length; i++) {
+    const [out, along, share, grit] = PUFF_LOBES[i] ?? [0, 0, 1, false];
+    const im = imageAt(s, s.usedParts++, grit ? 'chip' : 'mote');
+    const sc = size * share / CELL;
+    // The cloud spreads along the wall, past the hero's outline; the grit flies out of it. A side wall is also the screen
+    // edge, so every piece stays on the play side of it, the nearest ones touching it.
+    const away = Math.max(out + (grit ? drift * 0.3 : 0), share * MOTE_RIM) * size;
+    const x = (s.puffX[slot] ?? 0) + (dir === 0 ? along * size : -dir * away);
+    const y = (s.puffY[slot] ?? 0) + (dir === 0 ? 0 : along * size) - drift * 12;
+    im.setVisible(true).setPosition(x, y).setScale(sc, sc).setRotation(grit ? i + drift * 2 : 0).setAlpha(grit ? fade : fade * 0.82).setTint(grit ? GRIT_COLOR : PUFF_COLOR).setBlendMode(0);
     if (im.depth !== depth) im.setDepth(depth);
   }
   s.nPuff++;
