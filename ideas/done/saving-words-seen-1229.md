@@ -30,8 +30,7 @@ No fault found in what was seen, so no code changed.
 - Settings export note with normal storage: reads and fits, device sentence included. Test:
   `src/ui/screens/settings-export.dom.test.ts`.
 
-Not seen in a browser:
-- The Settings export note with storage blocked (the DOM test above is its only proof). The temporary spec stopped on its own
-  wrong route name before it got there.
-- Console errors with storage blocked were checked for the main menu and the team picker only, not for Help, Versus or
-  Settings.
+- Settings export note with storage blocked: it ends at "gamepad buttons and deadzone.", without the device sentence, and
+  fits. The main menu, Help, Versus, World Tour and Settings opened with storage blocked and logged no console error.
+
+The temporary spec ran on uncommitted snapshots and was then deleted.
