@@ -26,6 +26,14 @@ describe('createQuickView behaviour', () => {
     expect(v.root.classList.contains('panelOpen')).toBe(false);
   });
 
+  it('the first idle draw puts the keys on the gold "Find an opponent"', () => {
+    const v = view();
+    document.body.append(v.root);
+    v.show('idle');
+    expect(document.activeElement).toBe(v.root.querySelector('#quickFind'));
+    v.root.remove();
+  });
+
   it('the match menu icon toggles the panel and aria-expanded', () => {
     const v = view();
     const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');

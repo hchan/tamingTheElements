@@ -160,6 +160,16 @@ describe('Ladder fight result', () => {
     expect(card()).toContain('No rung lost: this is the lowest rung of your tier.');
   });
 
+  it('a result card has the keys on its gold action', async () => {
+    mount();
+    $('tourChallenges').click();
+    $('tourDaily').click();
+    await vi.waitFor(() => { expect(m.results).toHaveLength(1); });
+    m.results[0]?.(result('win'));
+    expect($('tourDaily').classList.contains('tourPanelCta')).toBe(true);
+    expect(document.activeElement).toBe($('tourDaily'));
+  });
+
   it('Back from the result returns to the picker with its Start button', async () => {
     const { climb } = mount();
     await fightLadder(climb, 'win');

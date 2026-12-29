@@ -258,7 +258,9 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const lead = on[0];
       const before = shownState;
       shownState = state;
-      if (before === undefined) {
+      if (before === undefined && state === 'idle') {
+        buttons.quickFind.focus({ preventScroll: true }); // the gold action takes the keys, as on the World Tour cards (a held Enter is already ignored)
+      } else if (before === undefined) {
         focusHeading(root);
       } else if (lead !== undefined && !padLeave.isOpen && !root.querySelector('[data-keep-focus]:focus-within') && !keepsFocus(root, before === state, live)) {
         const target = state === 'matched' ? sels[0] : control(lead);
