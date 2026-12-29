@@ -9,6 +9,7 @@ import {
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { createFakePair } from '../../testing/net/fake-transport';
+import { pickCues } from '../audio/arcade-cues';
 import { createRunCue } from '../fx/run-cue-view';
 import { PlayOnce } from '../net/play-once';
 import { onlineSetup } from './online-pick';
@@ -61,7 +62,7 @@ function play(seed: number) {
     const session = new LockstepSession({
       world, side, transport: side === 0 ? net.a : net.b, tickLimit: TICKS, hashInterval: 1, rollbackWindow: ROLLBACK_WINDOW,
     });
-    return { side, world, session, input: player(seed, side), cue: cueFor(world), once: new PlayOnce(), broke: [] as Start[], heard: [] as Start[], late: 0 };
+    return { side, world, session, input: player(seed, side), cue: cueFor(world), once: new PlayOnce(), broke: [] as Start[], heard: [] as Start[], late: 0, restated: 0 };
   });
   for (let wall = 0; wall < TICKS * 4 && !sides.every((s) => s.session.status === 'ended'); wall++) {
     net.advance();
@@ -73,7 +74,8 @@ function play(seed: number) {
       const broke = s.cue(events);
       for (const e of events) {
         if (e.kind !== SimEventKind.runStarted) continue;
-        s.heard.push({ tick: e.tick, id: e.sourceId });
+        pickCues(e, (name) => { if (name === 'dash') s.heard.push({ tick: e.tick, id: e.sourceId }); });
+        if (e['heard'] === 1) s.restated++;
         if (broke.includes(e.sourceId)) s.broke.push({ tick: e.tick, id: e.sourceId });
         if (s.session.simTick > e.tick + 1) s.late++;
       }
@@ -112,9 +114,9 @@ const times = (shown: readonly Start[], x: Start): number => shown.filter((y) =>
 
 describe('Run and the stun break under rollback', () => {
   it('stays in step and cues every run start and break exactly once', () => {
-    const seen = { breaks: 0, fromGuard: 0, midRunStuns: 0, late: 0, rollbacks: 0 };
+    const seen = { breaks: 0, fromGuard: 0, midRunStuns: 0, late: 0, restated: 0, rollbacks: 0 };
     const wrong: string[] = [];
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2, 53]) {
       const { setup, sides } = play(seed);
       const [a] = sides;
       const ticks = Math.min(...sides.map((s) => s.session.simTick));
@@ -130,6 +132,7 @@ describe('Run and the stun break under rollback', () => {
         check('BREAK FREE', s.broke, ref.breaks);
         check('dash', s.heard, ref.starts);
         seen.late += s.late;
+        seen.restated += s.restated;
         seen.rollbacks += s.session.stats.rollbacks;
       }
       seen.breaks += ref.breaks.length;

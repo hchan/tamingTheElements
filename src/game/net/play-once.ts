@@ -59,10 +59,20 @@ export class PlayOnce {
     const unseen = events.filter((e) => this.show(e));
     const gone = this.takeBack(dropped);
     this.owed.push(...gone.filter((e) => ONE_OFF.has(e.kind)));
-    const out = unseen.filter((e) => !this.cameBack(e));
+    const passed = unseen.filter((e) => !this.cameBack(e));
+    const out = passed.map((e) => this.restated(e));
     this.tellLost(gone);
     if (events.length > 0) this.forget((events[events.length - 1] as SimEvent).tick);
-    return out.length === events.length ? events : out;
+    return out.length === events.length && out.every((e, i) => e === events[i]) ? events : out;
+  }
+
+  /** A run start a rollback turned into a break (or back) is still one start: passed on for its call-out, marked `heard` so it sounds once. */
+  private restated(e: SimEvent): SimEvent {
+    if (e.kind !== SimEventKind.runStarted) return e;
+    const at = this.owed.findIndex((o) => o.kind === e.kind && o.sourceId === e.sourceId && Math.abs(o.tick - e.tick) <= ROLLBACK_WINDOW);
+    if (at >= 0) this.owed.splice(at, 1);
+    else if (!this.seen.get(e.tick)?.groups.get(group({ ...e, broke: e['broke'] === 1 ? 0 : 1 }))?.shown) return e;
+    return { ...e, heard: 1 };
   }
 
   /** Of the dropped events, those no new one of the same tick stands in for (a renumbered event is still there): they count as not shown. */

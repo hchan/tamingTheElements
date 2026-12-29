@@ -185,12 +185,17 @@ describe('PlayOnce: a run start a rollback moved', () => {
     expect(p.fresh([run(10, 0)])).toHaveLength(1);
     expect(p.fresh([run(12, 0)], [run(10, 0)])).toEqual([]);
   });
-  it('still passes when the corrected start turns out to break a stun', () => {
+  it('passes a start that turns out to break a stun for its call-out, marked as already heard', () => {
     const p = new PlayOnce();
     p.fresh([run(10, 0)]);
-    expect(p.fresh([run(12, 1)], [run(10, 0)])).toEqual([run(12, 1)]);
+    expect(p.fresh([run(12, 1)], [run(10, 0)])).toEqual([{ ...run(12, 1), heard: 1 }]);
     const same = new PlayOnce();
     same.fresh([run(10, 0)]);
-    expect(same.fresh([run(10, 1)])).toEqual([run(10, 1)]);
+    expect(same.fresh([run(10, 1)])).toEqual([{ ...run(10, 1), heard: 1 }]);
+  });
+  it('leaves a later start of the same hero unmarked', () => {
+    const p = new PlayOnce();
+    p.fresh([run(10, 0)]);
+    expect(p.fresh([run(14, 1)])).toEqual([run(14, 1)]);
   });
 });

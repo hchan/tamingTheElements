@@ -350,7 +350,7 @@ export function pickCues(e: SimEvent, play: PlayCue, sudden: () => boolean = () 
   } else if (e.kind === TRAP_TRIGGERED && e['reason'] === TRAP_TIMEOUT && e['trap'] === TRAP_PUDDLE) {
     // a Puddle drying up is not a blast: silent (its ring fades in the view)
   } else {
-    const cue = KIND_CUES[e.kind];
+    const cue = e['heard'] === 1 ? undefined : KIND_CUES[e.kind]; // `heard`: a restated run start (PlayOnce)
     if (cue) play(cue, 1, 1);
   }
 }

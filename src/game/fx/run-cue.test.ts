@@ -76,7 +76,7 @@ function cue(flags: Partial<SimFlags>) {
     run.draw(layer, layer, view.tick, reducedMotion, false);
     return { broke, events, drawn: fills };
   };
-  return { world, tick };
+  return { world, tick, run };
 }
 
 /** Both fighters hammer each other while P1 taps Run: stuns, runs, natural recoveries and (flag on) breaks. */
@@ -114,6 +114,16 @@ describe('Run cues over a stepped match', () => {
     const r = brawl({ experimentalRunStunBreak: false, experimentalRunBoost: false });
     expect(r.runs).toBeGreaterThan(0);
     expect(r).toMatchObject({ broke: 0, drawn: 0 });
+  });
+
+  it('keeps the trail when a rollback takes back an end it had predicted, and needs no start event', () => {
+    const { world, run } = cue({ experimentalRunBoost: true });
+    let fills = 0;
+    const layer = { lineStyle: () => undefined, strokeTriangle: () => undefined, fillStyle: () => undefined, fillTriangle: () => { fills++; } } as unknown as Phaser.GameObjects.Graphics;
+    step(world, [Cmd.run, 0]);
+    run.consume([ev(SimEventKind.runEnded, 0, { reason: 1 })]);
+    run.draw(layer, layer, 0, true, false);
+    expect(fills).toBeGreaterThan(0);
   });
 
   it.each([false, true])('draws the boosted run (reduced motion %s) only while it runs', (reducedMotion) => {
