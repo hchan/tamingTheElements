@@ -1,3 +1,4 @@
+import { createPadRelease } from '../platform/input/pad-hand';
 import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
 
 /** The story's gamepad buttons: A turns the page, B skips the story (the menus' own "choose" and "back"). */
@@ -7,12 +8,12 @@ type CinematicPadAction = 'advance' | 'skip' | 'none';
 
 export const padCaption = (text: string): string => text.replace('Press any key to continue', 'Press A to continue, B to skip');
 
-/** The connected pad, or null (also when the browser refuses the read). */
-function readPad(): PadSnapshot | null {
+/** The listed pads; none when the browser refuses the read. */
+function listPads(): ArrayLike<PadSnapshot | null> {
   try {
-    return typeof navigator.getGamepads === 'function' ? firstPad(navigator.getGamepads()) : null;
+    return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -21,20 +22,11 @@ function readPad(): PadSnapshot | null {
  * and a press never carries on to the next screen.
  */
 export function cinematicPad(): () => CinematicPadAction {
-  const up = new Set<number>();
-  const armed = new Set<number>();
+  const released = createPadRelease(ACTIONS.map(([button]) => button));
   return () => {
-    const pad = readPad();
-    let action: CinematicPadAction = 'none';
-    for (const [button, name] of ACTIONS) {
-      if (pad?.buttons.at(button)?.pressed === true) {
-        if (up.has(button)) armed.add(button);
-        continue;
-      }
-      if (pad && armed.has(button)) action = name;
-      armed.delete(button);
-      if (pad) up.add(button);
-    }
-    return action;
+    const pads = listPads();
+    const letGo = released(pads, firstPad(pads));
+    // Both at once: the later one, skip.
+    return ACTIONS.filter(([button]) => letGo.includes(button)).at(-1)?.[1] ?? 'none';
   };
 }

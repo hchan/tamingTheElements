@@ -1,18 +1,17 @@
 import Phaser from 'phaser';
-import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel } from '../app/board-frame';
+import { frameStep, newBoardFrameModel, swallowHeldDir, type BoardFrameModel, type FrameInput } from '../app/board-frame';
 import { enableDemoPowerPoints } from '../app/board-demo-points';
 import { cancel, newCursor } from '../app/board-cursor';
 import { BoardAiTurn, isAiTurn } from '../app/board-ai-turn';
 import { BoardKeys } from '../app/board-held';
 import { boardTakesKey, holdEscape, leaveControl } from '../app/board-keys';
-import { padFrameInput } from '../app/board-pad-poll';
+import { createBoardPad } from '../app/board-pad-poll';
 import { newBoardRun, type BoardRun, type FightRequest } from '../app/board-run';
 import type { DrawItem, DrawPoint } from '../app/board-draw';
 import { heroPortrait, pieceLabels } from '../app/board-piece-label';
 import { paintItems, paintOverlay, PieceLabelPool } from './board-paint';
 import { BoardArt, hudStyle } from './board-art';
 import { resolutionOf } from '../boot/viewport';
-import { nthPad } from '../input/gamepad';
 import { isMeta } from '../input/key-map';
 import { readPads } from './arena-faults';
 import { finishFight } from '../app/board-fight';
@@ -62,8 +61,7 @@ export class Board extends Phaser.Scene {
   private said = 0;
   /** Leaves for the menu from the end card; replaceable in tests. */
   leave: () => void = openMenu;
-  /** Buttons down at the last poll; undefined after a sleep, so one still held on wake is not a new press. */
-  private padDown: boolean[] | undefined = [];
+  private boardPad = createBoardPad();
   private releaseEscape: (() => void) | undefined;
   private stopWatch: (() => void) | undefined;
   private caption: Phaser.GameObjects.Text | undefined;
@@ -145,7 +143,7 @@ export class Board extends Phaser.Scene {
     leaveControl(document.activeElement);
     this.closeLive();
     this.keys.blur();
-    this.padDown = undefined;
+    this.boardPad = createBoardPad(true); // a button still held on wake is not a new press
     if (this.model !== undefined) this.model.concedeAskedAt = undefined;
     this.flashBand = this.flashAt = undefined;
     this.flashGfx?.clear();
@@ -223,10 +221,8 @@ export class Board extends Phaser.Scene {
     this.drawFlash(time);
     this.announcer?.flush(); // releases a line queued inside the announcer gap, also while the card waits
     const pads = readPads();
-    const polled = padFrameInput(nthPad(pads, 0), this.padDown);
-    this.padDown = polled.down;
     let pressed = this.keys.drain();
-    let pad = polled.pad;
+    let pad = this.boardPad(pads);
     // A contest is waiting for its fight: nothing on the board moves until the result is in.
     if (this.fighting) return;
     if (this.greeting !== undefined) {
@@ -388,7 +384,7 @@ export class Board extends Phaser.Scene {
     this.events.emit('board-line', card.spoken, true);
   }
 
-  private choose(choice: ReturnType<typeof endChoice>, pad: ReturnType<typeof padFrameInput>['pad'], time: number): void {
+  private choose(choice: ReturnType<typeof endChoice>, pad: FrameInput['pad'], time: number): void {
     if (choice === 'menu') this.leave();
     if (choice !== 'new' || this.model === undefined) return;
     this.hideCard();
@@ -467,6 +463,6 @@ export class Board extends Phaser.Scene {
     this.fighting = false;
     this.ai.reset();
     this.keys.blur();
-    this.padDown = [];
+    this.boardPad = createBoardPad();
   }
 }

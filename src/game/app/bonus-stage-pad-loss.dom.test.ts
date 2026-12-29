@@ -55,6 +55,18 @@ describe('a pad unplugged in a Bonus Stage', () => {
     expect(pause.paused).toBe(false);
   });
 
+  it.each([['pad', true], ['keys', false]] as const)('takes no press from a second pad whose pause button is stuck down (last played with %s)', (device, paused) => {
+    const START = 9;
+    const stuck = { ...pad(1), buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === START, value: i === START ? 1 : 0 })) };
+    pads = [pad(0), stuck as unknown as ReturnType<typeof pad>];
+    noteDevice(device);
+    pause = open();
+    unplug(0);
+    pause.pollPad();
+    pause.pollPad();
+    expect(pause.paused).toBe(paused);
+  });
+
   it('says nothing once the stage is over', () => {
     noteDevice('pad');
     const over = open();

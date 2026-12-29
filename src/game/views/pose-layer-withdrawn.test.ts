@@ -11,12 +11,20 @@ const of = (kind: number, extra: Record<string, number> = {}): SimEvent => ({ ti
 function mounted() {
   vi.stubGlobal('window', {});
   const { scene, images } = rig();
-  Object.assign(scene, { events: new Emitter() });
+  const events = new Emitter();
+  Object.assign(scene, { events });
   const c = char();
   const drawn = new FakeImage();
-  const feed = mountPoseLayer(scene, { tick: 5, arcade: () => ({}) } as unknown as RenderView,
-    { peek: () => ({ image: drawn }) } as never, { peek: () => undefined }, () => ({ reduceMotion: false }));
+  const view = {
+    tick: 5,
+    arcade: () => ({ frozen: false, aim: () => 0, guarding: () => false, stunned: () => false, rooted: () => false, active: () => -1 }),
+    forEachCharacter: (visit: (x: typeof c) => void) => { visit(c); },
+    forEachProjectile: () => undefined,
+  } as unknown as RenderView;
+  const feed = mountPoseLayer(scene, view, { peek: () => ({ image: drawn, drawnScale: 1 }) } as never, { peek: () => undefined }, () => ({ reduceMotion: false }));
   const once = rollbackPlayOnce(scene, () => undefined);
+  // One drawn frame: only a hero shown on stage has a picture to fall.
+  events.emit('postupdate', 16, 16);
   return { c, images, show: (e: SimEvent) => { feed(once.fresh([e])); }, takeBack: (e: SimEvent) => { once.fresh([], [e]); } };
 }
 

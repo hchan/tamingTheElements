@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { LEGACY_CHARACTERS } from '../data/characters';
 import { CHARACTER_TEXT } from '../data/text-ids';
 import { seedSfc32 } from '../rng/seed';
 import { newGame } from './new-game';
+import { OPPONENT_POOL } from './opponents';
 
-// Equivalent mutant: `?? character.id` -> `?? ''` survives because every legacy character has a text entry, so the
-// fallback is unreachable (pinned by the first test below).
 describe('newGame mutation probes (1218cg)', () => {
-  it('every legacy character has a text name, so the id fallback is unreachable', () => {
-    for (const c of LEGACY_CHARACTERS) expect(CHARACTER_TEXT.get(c.id)?.name).toBeTruthy();
+  it('every name in the starter pool is a character display name', () => {
+    const names = [...CHARACTER_TEXT.values()].map((t) => t.name);
+    for (const name of OPPONENT_POOL) expect(names).toContain(name);
   });
   it('pins every fixed field of the new save', () => {
     let calls = 0;
@@ -34,13 +33,11 @@ describe('newGame mutation probes (1218cg)', () => {
     expect(g?.experience).toBe(1);
     expect(g?.createdTime).toBe(42);
     expect(g?.lastModifiedTime).toBe(42);
-    const names = LEGACY_CHARACTERS.map((c) => CHARACTER_TEXT.get(c.id)?.name ?? c.id);
-    expect(names).toContain(g?.characterName);
+    expect(OPPONENT_POOL).toContain(g?.characterName);
   });
   it('picks the character first, then the id, from the same meta stream', () => {
     const a = seedSfc32(5, 'meta');
-    const expected = a.pick(LEGACY_CHARACTERS);
-    const expectedName = CHARACTER_TEXT.get(expected.id)?.name ?? expected.id;
+    const expectedName = a.pick(OPPONENT_POOL);
     const s = newGame(seedSfc32(5, 'meta'), { now: () => 1 });
     expect(s.garrison[0]?.characterName).toBe(expectedName);
     const ids = new Set<string>();

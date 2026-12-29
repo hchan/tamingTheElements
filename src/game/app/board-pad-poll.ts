@@ -1,4 +1,7 @@
 import type { PadSnapshot } from '../input/gamepad';
+import { createPadMemory } from '../platform/input/pad-hand';
+import { nthPad } from '../platform/input/pad-select';
+import { dirFromPad, type BoardDir } from './board-cursor';
 import type { FrameInput } from './board-frame';
 
 /**
@@ -18,4 +21,37 @@ export function padFrameInput(pad: PadSnapshot | null, prevDown: readonly boolea
   const dx = Number(down[15] === true) - Number(down[14] === true);
   const dy = Number(down[13] === true) - Number(down[12] === true);
   return { pad: { pressed, axes: dx !== 0 || dy !== 0 ? [dx, dy] : [pad.axes[0] ?? 0, pad.axes[1] ?? 0] }, down };
+}
+
+interface BoardPadSeen {
+  readonly polled: ReturnType<typeof padFrameInput>;
+  /** The direction on this pad at its last reading, and at the one before. */
+  readonly dir: BoardDir | undefined;
+  readonly before: BoardDir | undefined;
+}
+
+/**
+ * The Board's pad from one frame to the next, each pad on its own: what a second pad already holds when the first is pulled out is
+ * not a new press, and its resting direction does not steer until it changes. After a sleep the first reading presses nothing.
+ */
+export function createBoardPad(asleep = false): (pads: ArrayLike<PadSnapshot | null> | null | undefined) => FrameInput['pad'] {
+  let first = asleep;
+  let index: number | undefined;
+  let resting: BoardDir | undefined;
+  const read = createPadMemory<BoardPadSeen>((p, was) => {
+    const polled = padFrameInput(p, was ? was.polled.down : first ? undefined : []);
+    const [ax = 0, ay = 0] = polled.pad?.axes ?? [];
+    return { polled, dir: dirFromPad(ax, ay), before: was?.dir };
+  });
+  return (pads) => {
+    const pad = nthPad(pads, 0);
+    const seen = read(pads, pad);
+    first = false;
+    if (pad === null || seen === undefined) return undefined;
+    if (index !== undefined && pad.index !== index) resting = seen.before;
+    index = pad.index;
+    if (seen.dir !== resting) resting = undefined;
+    const input = seen.polled.pad;
+    return input !== undefined && resting !== undefined ? { ...input, axes: [0, 0] } : input;
+  };
 }

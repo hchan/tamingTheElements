@@ -1,19 +1,17 @@
-/** New-game save (legacy GamePersist.saveStart): a random race at XP 1, chapter 1, default settings. */
-import { LEGACY_CHARACTERS } from '../data/characters';
+/** New-game save (legacy GamePersist.saveStart): a random playable race at XP 1, chapter 1, default settings. */
 import {
   DEFAULT_DIFFICULTY,
   DISPLAY_SCALE,
   DEFAULT_GARRISON_SORT_ORDER,
 } from '../data/settings';
-import { CHARACTER_TEXT } from '../data/text-ids';
 import type { Sfc32 } from '../rng/sfc32';
 import { newLadderRecord, type SaveV2 } from '../save/v2';
 import { metaIdSource } from './garrison';
 import type { Clock } from './garrison';
+import { OPPONENT_POOL } from './opponents';
 
 export function newGame(meta: Sfc32, clock: Clock): SaveV2 {
-  const character = meta.pick(LEGACY_CHARACTERS);
-  const characterName = CHARACTER_TEXT.get(character.id)?.name ?? character.id;
+  const characterName = meta.pick(OPPONENT_POOL); // legacy charactersArray: no last boss, no Dummy
   const id = metaIdSource(meta).next();
   const now = clock.now();
   return {

@@ -123,7 +123,8 @@ function gatherTagIn(arena: Phaser.Scene, view: RenderView, e: SimEvent, fighter
       // The outgoing hero is down: the death auto-swap's KO entrance.
       out.ko = (c.flags & EntityFlag.dead) !== 0;
       const src = fighters?.peek(c.id)?.image;
-      if (src) out.flash.out = cloneOf(arena, src, c.h);
+      // Hidden: tagged in and gone before a frame drew it, so its image is empty or from an earlier spell on stage.
+      if (src?.visible) out.flash.out = cloneOf(arena, src, c.h);
     }
     if (c.id === e['to']) {
       out.to = c.sprite;

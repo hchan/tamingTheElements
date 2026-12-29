@@ -1,7 +1,8 @@
 import { el } from '@ui/dom';
 import '@ui/styles/online-leave.css';
 import { getPadOverrides, padButtonFor, padButtonLabel } from '../platform/input/pad-bindings';
-import { firstPad } from '../platform/input/pad-select';
+import { createPadPress } from '../platform/input/pad-hand';
+import { firstPad, type PadSnapshot } from '../platform/input/pad-select';
 
 /**
  * A gamepad's way out of a live online match: the pause button opens a small Leave prompt. An online match never pauses, so
@@ -16,13 +17,17 @@ export interface PadLeave {
 
 export const LEAVE_PROMPT_ID = 'onlineLeavePrompt';
 
-function pauseDown(): boolean {
+function listPads(): ArrayLike<PadSnapshot | null> {
   try {
-    const b = firstPad(typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [])?.buttons[padButtonFor(getPadOverrides(), 'pause')];
-    return b !== undefined && (b.pressed || (b.value ?? 0) > 0.5);
+    return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
   } catch {
-    return false; // the browser refuses the read
+    return []; // the browser refuses the read
   }
+}
+
+function pauseDown(pad: PadSnapshot): boolean {
+  const b = pad.buttons[padButtonFor(getPadOverrides(), 'pause')];
+  return b !== undefined && (b.pressed || (b.value ?? 0) > 0.5);
 }
 
 interface Prompt {
@@ -72,7 +77,7 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
   let prompt: Prompt | undefined;
   let returnTo: Element | null = null;
   let raf: number | undefined;
-  let wasDown = true;
+  let pausePressed = createPadPress(pauseDown);
 
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return;
@@ -108,10 +113,8 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
       return;
     }
     raf = requestAnimationFrame(poll);
-    const down = pauseDown();
-    const pressed = down && !wasDown;
-    wasDown = down;
-    if (!pressed) return;
+    const pads = listPads();
+    if (!pausePressed(pads, firstPad(pads))) return;
     if (!prompt) open();
     // A pause button rebound to A or B is a menu key while the prompt is up.
     else if (padButtonFor(getPadOverrides(), 'pause') > 1) close();
@@ -127,7 +130,7 @@ export function createPadLeave(screen: HTMLElement, onLeave: () => void): PadLea
         return;
       }
       if (raf !== undefined || typeof requestAnimationFrame !== 'function' || typeof navigator.getGamepads !== 'function') return;
-      wasDown = true; // a button still held from the pick is not a press
+      pausePressed = createPadPress(pauseDown); // a button still held from the pick is not a press
       raf = requestAnimationFrame(poll);
     },
   };

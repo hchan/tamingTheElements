@@ -32,6 +32,7 @@ import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 import { persist, resultsScreen } from './flow-results';
+import { addOwed } from './owed-fights';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
 import { capGarrison } from './garrison-cap';
 import { FlowState, type FlowCtx, type FlowDeps, type Pending } from './flow-ctx';
@@ -114,10 +115,14 @@ function newGameScreen(ctx: FlowCtx): Screen {
     const fail = (message: string): void => {
       if (!life.disposed) showErrorScreen(node, 'Could not start a new game', message);
     };
+    const throwaway = ctx.session.usesThrowawaySlot();
     ctx.deps.store
       .save(newGame(meta, { now: ctx.deps.now }))
       .then((r) => {
-        if (r.ok) withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
+        if (r.ok) {
+          withdraw(SAVE_UNREADABLE); // the save that could not be read is gone
+          ctx.state.owed.drop(throwaway); // and so is the game any unsaved fight belonged to
+        }
         if (life.disposed) return;
         if (r.ok) ctx.deps.replace('garrison'); // Back must not run the intro, and write another new save, again
         else fail(describeError(r.error));
@@ -292,15 +297,13 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     ctx.state.lastReplay = replay;
     void ctx.deps.replays.add(replay).catch((e: unknown) => { console.warn('replay save failed', e); });
   }
-  // A fight that did not save is still owed: this one is added on top of it, so playing on does not drop it.
-  const owed = ctx.state.unsaved;
+  const throwaway = ctx.session.usesThrowawaySlot();
   try {
     const loaded = await ctx.deps.store.load();
     if (!loaded.ok) throw new Error(describeError(loaded.error));
     // Reseeded on every call, so a retry gives the same XP and capture ids.
-    const apply = (latest: SaveV2) => {
+    const own = (base: SaveV2) => {
       const now = ctx.deps.now();
-      const base = owed ? owed(latest) : latest;
       // Results rules need stamped garrison entries; older saves may lack the timestamps.
       const current = {
         ...base,
@@ -315,6 +318,10 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
         applyMatchResult(current, setup, toOutcome(pending.ui, current, end), seedSfc32(pending.seed, 'results'), { now: ctx.deps.now }),
       );
     };
+    // A fight that did not save is still owed: this one is added on top of it, so playing on does not drop it. One a
+    // Retry has in hand is left to it, or it would be saved twice.
+    const batch = ctx.state.owed.waiting(throwaway);
+    const apply = (latest: SaveV2) => own(addOwed(batch, latest));
     let result = apply(loaded.value);
     const show = (): void => {
       ctx.state.report = result.report;
@@ -325,12 +332,13 @@ async function finish(ctx: FlowCtx, pending: Pending, setup: CoreSetup, end: Mat
     ctx.state.matchSeed = setup.seed;
     ctx.state.pending = undefined;
     // Added again to the save as stored when it is written: another tab may have finished a fight since the read above.
-    const saved = await persist(ctx, result.save, (latest) => (result = apply(latest)).save);
+    const write = persist(ctx, result.save, (latest) => (result = apply(latest)).save);
+    const saved = (await ctx.state.owed.carry(batch, write.then((ok) => (ok ? 'saved' : 'failed')))) === 'saved';
     show();
     // Never added to another game: a new save or an import may have taken this one's place by then.
     const sameGame = (latest: SaveV2): boolean =>
       latest.createdTime === loaded.value.createdTime && pending.ui.heroes.every((h) => latest.garrison.some((g) => g.id === h.id));
-    ctx.state.unsaved = saved ? undefined : (latest) => (sameGame(latest) ? apply(latest).save : latest);
+    if (!saved) ctx.state.owed.add({ throwaway, fits: sameGame, add: (latest) => own(latest).save });
     if (saved && (result.report.captured.length > 0 || result.report.xp?.leveledUp === true)) void requestPersistence();
   } catch (e) {
     // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.

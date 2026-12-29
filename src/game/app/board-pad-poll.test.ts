@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PadSnapshot } from '../input/gamepad';
 import { newCursor } from './board-cursor';
 import { frameStep, newBoardFrameModel } from './board-frame';
-import { padFrameInput } from './board-pad-poll';
+import { createBoardPad, padFrameInput } from './board-pad-poll';
 import { newBoardRun } from './board-run';
 
 function snap(down: number[], axes: number[] = [0, 0]): PadSnapshot {
@@ -47,5 +47,25 @@ describe('padFrameInput', () => {
     const { pad } = padFrameInput(snap([8]), []);
     const r = frameStep(m, { width: 800, height: 600, held: [], pressed: ['Backspace'], nowMs: 0, pad });
     expect(r.line).toContain('You concede, the computer wins.');
+  });
+});
+
+describe('createBoardPad', () => {
+  const at = (index: number, down: number[]): PadSnapshot => ({ ...snap(down), index });
+
+  it('a direction resting on the second pad steers only once it changes', () => {
+    const read = createBoardPad();
+    read([at(0, []), at(1, [13])]);
+    expect(read([null, at(1, [13])])?.axes).toEqual([0, 0]);
+    expect(read([null, at(1, [13])])?.axes).toEqual([0, 0]);
+    expect(read([null, at(1, [])])?.axes).toEqual([0, 0]);
+    expect(read([null, at(1, [13])])?.axes).toEqual([0, 1]);
+  });
+
+  it('after a sleep a held button is not a press, and a later one is', () => {
+    const read = createBoardPad(true);
+    expect(read([at(0, [8])])?.pressed).toEqual([]);
+    expect(read([at(0, [])])?.pressed).toEqual([]);
+    expect(read([at(0, [8])])?.pressed).toEqual([8]);
   });
 });
