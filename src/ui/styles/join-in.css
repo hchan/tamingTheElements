@@ -115,3 +115,16 @@
   width: 22px;
   height: 22px;
 }
+/* The fight prompt and picker are sized in px (13 px words) while the canvas HUD around them doubles on a 1440p screen, so they are scaled up
+   there (big-and-ultra-wide-screens-1228). From the top left, so translateX(-50%) still centres the box. The results column keeps its size. */
+@media (min-width: 2400px) and (min-height: 1200px) {
+  #joinIn[data-place='fight'] {
+    transform-origin: 0 0;
+    scale: 1.6;
+  }
+}
+@media (min-width: 2400px) and (min-height: 1800px) {
+  #joinIn[data-place='fight'] {
+    scale: 2.2;
+  }
+}

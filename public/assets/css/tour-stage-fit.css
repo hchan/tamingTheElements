@@ -51,3 +51,7 @@
   #tourStage .tsMine figcaption { font-size: max(10px, 0.7em); }
   #tourStage .tsFoe figcaption { font-size: max(11px, 0.8em); }
 }
+/* 1440p and 4K windows: the menus' text grows to 24-26 px there, but this card stayed at 17 px (big-and-ultra-wide-screens-1228). */
+@media (min-width: 2400px) and (min-height: 1200px) {
+  #menu #tourStage.tsGrim { font-size: clamp(20px, 1.4vh, 28px); }
+}
