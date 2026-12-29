@@ -1,4 +1,4 @@
-import type { ControlPipe, Transport } from '@core/index';
+import { decodePacket, encodePacket, PacketFlag, type ControlPipe, type Transport } from '@core/index';
 import { ControlLink } from './control-link';
 import { RTT_WINDOW } from '../link-quality';
 import { ReorderBuffer } from './reorder';
@@ -45,6 +45,8 @@ export class WebSocketTransport implements Transport {
   /** Latest peer PAUSE frame, if any; `lastError` is the latest ERROR frame from the server. */
   peerPause: { readonly matchId: number; readonly flags: number } | undefined;
   lastError: Extract<Frame, { t: 'error' }> | undefined;
+  /** The peer's concede of this match has arrived, whether or not the session has read it yet. */
+  peerConceded = false;
   closed = false;
   malformed = 0;
   /** Match-phase frames dropped for carrying another matchId than the current one. */
@@ -89,6 +91,7 @@ export class WebSocketTransport implements Transport {
     this.retries.clear();
     this.lastResult = undefined;
     this.peerPause = undefined;
+    this.peerConceded = false;
   }
 
   /** The match is over: stop sending match frames until the next `startMatch`. */
@@ -203,6 +206,7 @@ export class WebSocketTransport implements Transport {
           this.staleMatch++;
           break;
         }
+        this.noteConcede(f);
         for (const d of this.reorder.push((f as Match).seq, f, this.now(), f.t === 'batch', f.t === 'batch')) this.deliver(d);
         break;
       case 'setup':
@@ -222,6 +226,17 @@ export class WebSocketTransport implements Transport {
       default:
         break;
     }
+  }
+
+  /**
+   * A player who leaves says so twice, in a BATCH and in a PAUSE (`sayLeaving`), so that one lost frame does not turn it into a
+   * dropped connection. A PAUSE that says it reaches the session as the packet would, at once: its order no longer matters.
+   */
+  private noteConcede(f: Extract<Frame, { t: 'batch' | 'pause' }>): void {
+    const flags = f.t === 'batch' ? decodePacket(f.packet)?.flags : f.flags;
+    if (flags === undefined || (flags & PacketFlag.forfeit) === 0) return;
+    this.peerConceded = true;
+    if (f.t === 'pause') this.queue.push(encodePacket({ match: f.matchId, flags: PacketFlag.forfeit, ack: 0, firstTick: 0, inputs: [], hashes: [] }));
   }
 
   private deliver(f: Frame): void {

@@ -181,6 +181,8 @@ function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
   const act = peerAction(e, h.current, h.state, h.stoppedMatch);
   if (act === 'ignore') return;
   h.chat?.peerAway(e.status !== 'back');
+  // Their concede is here but the fight has not run since (a tab in the background): the session reads it and ends it as theirs.
+  if (act === 'left' && h.state === 'playing' && h.client?.transport.peerConceded === true) return;
   if (act === 'away') {
     h.peerAway = true;
     h.session?.setPeerAway(true);
