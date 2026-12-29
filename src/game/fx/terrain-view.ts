@@ -11,6 +11,7 @@ import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-
 import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
 import { mountFloorLight } from './floor-light';
 import { mountStageNoise } from './stage-noise';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 import { paintParticles } from './terrain-particle-paint';
 import {
   ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
@@ -217,7 +218,7 @@ export function mountTerrainView(
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
   const layers = mountLayers(arena, base, seed);
-  const noise = mountStageNoise(arena, ARENA_W, ARENA_H); const floorLight = mountFloorLight(arena, ARENA_W, ARENA_H);
+  const noise = mountStageNoise(arena, ARENA_W, ARENA_H + FLOOR_OVERHANG_H); const floorLight = mountFloorLight(arena, ARENA_W, ARENA_H + FLOOR_OVERHANG_H);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;

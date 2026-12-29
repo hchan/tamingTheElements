@@ -83,7 +83,7 @@ export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): Stag
           return;
         }
         try {
-          obj = make({ noiseCells: [6, 4], noiseIterations: 3, noiseWarpAmount: 0.4, noiseSeed: stage * 17 }, 0, 0, w, h);
+          obj = make({ noiseCells: [6, (4 * h) / 720], noiseIterations: 3, noiseWarpAmount: 0.4, noiseSeed: stage * 17 }, 0, 0, w, h);
           obj.setOrigin(0, 0);
           obj.setDepth(NOISE_DEPTH);
           kind = stage;

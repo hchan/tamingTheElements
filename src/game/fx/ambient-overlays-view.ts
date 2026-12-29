@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield, TICK_MS, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
+import { FLOOR_OVERHANG_H } from './arena-camera';
 import type { AmbientState } from './ambient-weather';
 import { Lightning, overlayLayers } from './ambient-overlays';
 import { emittersFrozen, type WeatherLayer } from './weather-particles';
@@ -107,7 +108,7 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
     }
     flash = lightning.alpha(seed, state, tick, reduced);
     if (flash > 0) {
-      wash ??= scene.add.rectangle(0, 0, w, LOGICAL_HEIGHT, 0xdfe6ea).setOrigin(0, 0).setDepth(FLASH_DEPTH);
+      wash ??= scene.add.rectangle(0, 0, w, LOGICAL_HEIGHT + FLOOR_OVERHANG_H, 0xdfe6ea).setOrigin(0, 0).setDepth(FLASH_DEPTH);
       wash.setAlpha(flash).setVisible(true);
     } else wash?.setVisible(false);
   };
