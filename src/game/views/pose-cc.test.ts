@@ -65,6 +65,21 @@ describe('PoseCc wiring', () => {
     expect(Math.abs(q.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
   });
 
+  // The release beat used to take its side from where the foe stood when the hold ended, so it mirrored the hold pose.
+  it.each([
+    ['gets up leaning the way it lay after the foe walked past', { downedLeft: 60, awaySide: 1 }, { awaySide: -1 }],
+    ['thrown right past its foe settles leaning the way it went', { kbSpeed: 12, dx: 12, awaySide: -1 }, { awaySide: -1 }],
+    ['gets up the same way when a slow outlasts the knockdown', { downedLeft: 60, awaySide: 1 }, { awaySide: -1, slowed: true }],
+  ])('a hero %s', (_name, held, after) => {
+    const { cc, t, img } = setup();
+    for (let k = 0; k < 10; k++) t.update(1, 10 + k, { ...makeRead(), ...held });
+    t.update(1, 20, { ...makeRead(), ...after });
+    expect(t.state(1).release).not.toBe('none');
+    const p = fresh();
+    cc.apply(p, img as never, char({ id: 1 }), 1, 0, false);
+    expect(p.rot).toBeGreaterThan(0);
+  });
+
   it('a release beat poses the body after the hold ends', () => {
     const { cc, t, img } = setup();
     for (let k = 0; k < 10; k++) t.update(1, 10 + k, { ...makeRead(), downedLeft: 60 });

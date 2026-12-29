@@ -112,11 +112,11 @@ describe('helpers', () => {
     const def = ALL_ABILITIES.find((a) => a.id === 'steal-health');
     if (def === undefined) throw new Error('no steal-health');
     const line = (healMultiplier: number): string | undefined =>
-      descriptionLines(def, 0, { damageMultiplier: 1, healMultiplier }).find((l) => l.startsWith('Addtional info'));
+      descriptionLines(def, 0, { damageMultiplier: 1, healMultiplier }).find((l) => l.startsWith('Additional info'));
     // The sim heals the damage dealt times the caster's heal multiplier (1 / difficulty, times the level bonus).
-    expect(line(1 / DEFAULT_DIFFICULTY)).toBe('Addtional info : Will heal you for 1.5 times the damage done');
-    expect(line(2)).toBe('Addtional info : Will heal you for 2 times the damage done');
-    expect(line(1)).toBe('Addtional info : Will heal you for the amount of damage done');
+    expect(line(1 / DEFAULT_DIFFICULTY)).toBe('Additional info : Will heal you for 1.5 times the damage done');
+    expect(line(2)).toBe('Additional info : Will heal you for 2 times the damage done');
+    expect(line(1)).toBe('Additional info : Will heal you for the amount of damage done');
   });
 
   it('splits legacy markup into plain lines', () => {

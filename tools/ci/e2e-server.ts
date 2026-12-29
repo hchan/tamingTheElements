@@ -52,47 +52,68 @@ function freePort(): Promise<number> {
   });
 }
 
+/** `work`, or a rejection naming `what` after `ms`. The work itself is not stopped: callers exit or give up on it. */
+export function withLimit<T>(work: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const over = new Promise<never>((_res, rej) => {
+    timer = setTimeout(() => rej(new Error(`${what} did not finish within ${String(ms / 1000)} s`)), ms);
+  });
+  return Promise.race([work, over]).finally(() => clearTimeout(timer));
+}
+
 const noop = (): void => undefined;
 const execFileP = promisify(execFile);
 const STDERR_LINES = 40;
 const LOG_ROTATE_BYTES = 2 * 1024 * 1024;
 
 /**
- * Best-effort command output (the tool may be missing, e.g. lsof on the PC). The timeout is generous because lsof walks every
+ * Best-effort command output (the tool may be missing, e.g. lsof on the PC). The limit is generous because lsof walks every
  * process and takes well over 2 s on a machine at load 20-30 (parallel agents); a short one made the holder report "unknown"
  * and flaked tests/repo/e2e-server.test.ts case E. This runs only on a failed start, never on a healthy path.
+ * SIGKILL: after a SIGTERM that the tool ignores, execFile waits for it to end on its own, however long that takes.
  */
-async function tryRun(cmd: string, args: string[]): Promise<string> {
+async function tryRun(cmd: string, args: string[], limitMs: number, overran: (what: string) => void): Promise<string> {
   try {
-    return (await execFileP(cmd, args, { timeout: 20_000, encoding: 'utf8' })).stdout;
+    return (await execFileP(cmd, args, { timeout: limitMs, killSignal: 'SIGKILL', encoding: 'utf8' })).stdout;
   } catch (e: unknown) {
+    if (typeof e === 'object' && e !== null && 'killed' in e && e.killed === true) overran(`${cmd} did not finish within ${String(limitMs / 1000)} s`);
     // lsof exits 1 when nothing listens but may still have printed; anything else is just "unknown".
     return typeof e === 'object' && e !== null && 'stdout' in e && typeof e.stdout === 'string' ? e.stdout : '';
   }
 }
 
 /** Who listens on a port: `pid N (command), ppid P, up T: full command` per listener; "orphan" when ppid is 1. */
-async function portHolders(port: string): Promise<string> {
-  const holders = parseLsof(await tryRun('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc']));
-  if (holders.length === 0) return 'holder unknown (lsof found no listener or is missing)';
+async function portHolders(port: string, limitMs: number): Promise<string> {
+  const slow: string[] = [];
+  const overran = (what: string): void => void slow.push(what);
+  const holders = parseLsof(await tryRun('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fpc'], limitMs, overran));
+  if (holders.length === 0) return `holder unknown (${slow[0] ?? 'lsof found no listener or is missing'})`;
   const parts: string[] = [];
   for (const h of holders) {
-    const ps = (await tryRun('ps', ['-o', 'ppid=,etime=,command=', '-p', String(h.pid)])).trim().replace(/\s+/g, ' ');
+    const ps = (await tryRun('ps', ['-o', 'ppid=,etime=,command=', '-p', String(h.pid)], limitMs, overran)).trim().replace(/\s+/g, ' ');
     const [ppid = '?', etime = '?', ...cmd] = ps.split(' ');
     parts.push(`pid ${String(h.pid)} (${h.command}), ppid ${ppid}${ppid === '1' ? ' ORPHAN' : ''}, up ${etime}: ${cmd.join(' ').slice(0, 160)}`);
   }
-  return parts.join('; ');
+  return [...parts, ...slow].join('; ');
 }
 
 /** Runs `vite build` and resolves with its exit code; `setChild` hands the process to the caller so a stop can kill it. */
-function runBuild(viteBin: string, mode: string, outDir: string, base: string, setChild: (c: ChildProcess) => void): Promise<number> {
+function runBuild(viteBin: string, mode: string, outDir: string, base: string, setChild: (c: ChildProcess) => void, limit: { ms: number; over: () => void }): Promise<number> {
   return new Promise<number>((res) => {
     const b = spawn(process.execPath, [viteBin, 'build', '--mode', mode, '--outDir', outDir, '--base', base, '--emptyOutDir'], {
       stdio: ['ignore', 'inherit', 'inherit'],
     });
     setChild(b);
-    b.on('error', () => res(1));
-    b.on('exit', (code, signal) => res(code ?? (signal ? 1 : 0)));
+    const timer = setTimeout(() => {
+      limit.over();
+      b.kill('SIGKILL');
+    }, limit.ms);
+    const done = (code: number): void => {
+      clearTimeout(timer);
+      res(code);
+    };
+    b.on('error', () => done(1));
+    b.on('exit', (code, signal) => done(code ?? (signal ? 1 : 0)));
   });
 }
 
@@ -141,7 +162,9 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   };
 
   const git = (args: string[]): string => {
-    const r = spawnSync('git', args, { encoding: 'utf8', timeout: 5_000 });
+    // SIGKILL: spawnSync blocks the whole supervisor until the child is gone, so a soft limit is no limit.
+    const r = spawnSync('git', args, { encoding: 'utf8', timeout: timing.gitLimitMs, killSignal: 'SIGKILL' });
+    if (r.error && 'code' in r.error && r.error.code === 'ETIMEDOUT') log(`git ${args[0] ?? ''} did not finish within ${String(timing.gitLimitMs / 1000)} s; going on without it`);
     return r.status === 0 ? r.stdout.trim() : '';
   };
   log(`start: mode ${mode}, base ${base}, outDir ${outDir}, node ${process.version}, HEAD ${git(['rev-parse', '--short', 'HEAD']) || '?'}${git(['status', '--porcelain']) ? ' (dirty)' : ''}`);
@@ -182,7 +205,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   const started = Date.now();
   const buildCode = await runBuild(viteBin, mode, outDir, base, (b) => {
     child = b;
-  });
+  }, { ms: timing.buildLimitMs, over: () => log(`build did not finish within ${String(timing.buildLimitMs / 1000)} s; killing it`) });
   child = undefined;
   if (stopping) return;
   if (buildCode !== 0) {
@@ -193,9 +216,11 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
 
   let front: HoldFront | undefined;
   let previewPort = port;
+  const pickPort = (): Promise<number> => withLimit(freePort(), timing.portLimitMs, 'picking a free port');
   if (holdFrontOn(env)) {
-    previewPort = String(await freePort());
-    front = await startHoldFront({ listenPort: Number(port), upstreamPort: Number(previewPort), host: 'localhost' });
+    previewPort = String(await pickPort());
+    const listening = startHoldFront({ listenPort: Number(port), upstreamPort: Number(previewPort), host: 'localhost', onStall: log });
+    front = await withLimit(listening, timing.portLimitMs, `the hold front's listen on port ${port}`);
     log(`hold front on port ${port} -> preview on internal port ${previewPort}`);
   }
 
@@ -246,7 +271,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
       );
       // The port the preview wanted: behind the front that is the internal one (the public one is the front's own).
       const taken = previewPort;
-      if (cls === 'port in use') holderLogged = portHolders(taken).then((who) => log(`port ${taken} holder: ${who}`));
+      if (cls === 'port in use') holderLogged = portHolders(taken, timing.holderLimitMs).then((who) => log(`port ${taken} holder: ${who}`));
     } else if (n === 4) {
       log(`same failure again (${how}${cls ? `, ${cls}` : ''}); further identical exits are not logged one by one`);
     }
@@ -258,7 +283,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     // the preview bound it: restarting on the same port can never succeed, so move the preview and the front to a fresh port.
     if (front && cls === 'port in use' && decision.action === 'restart') {
       try {
-        previewPort = String(await freePort());
+        previewPort = String(await pickPort());
         front.setUpstream(Number(previewPort));
         log(`internal preview port was taken; moved the preview to internal port ${previewPort}`);
       } catch (e: unknown) {

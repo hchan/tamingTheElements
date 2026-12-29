@@ -242,6 +242,10 @@ save-backed screens show "Loading...") still need their own wait (`loaded()` in 
   It restarts with backoff (250 ms doubling to 15 s), and gives up (`gave up:`, exit 1) after 20 fast failures or 50 restarts. A probe
   every 5 s kills a preview that accepts connections but never answers (4 refusals or timeouts in a row and 60 s since the last good
   answer; ticks late because the machine was starved do not count); a non-2xx answer is logged once and never kills.
+  Each wait on something outside the supervisor has a limit and says so in the log (`did not finish within`): git, `lsof`/`ps` and the
+  build are ended with SIGKILL, port picking and the front's listen fail, and a stalled upstream connect is dropped (limits in
+  `DEFAULT_TIMING`). A timed-out wait in `tests/repo/e2e-server.test.ts` prints the step, the times, the last port probe, the child's
+  last output and its processes (`tests/repo/helpers/e2e-server-waits.ts`).
   The log is `.scratch/e2e-server.log` in the checkout on the Mac (`TTE_E2E_SERVER_LOG` overrides; rotated to `.1` over 2 MB), and
   `e2e-server.log` in the results directory on the PC (fetched to `.scratch/remote-e2e/<id>/`). A healthy run starts with `start:`,
   then `build ok`, `preview started`, and ends with `stop: SIGTERM`. After a failed run the router prints the run's trouble lines

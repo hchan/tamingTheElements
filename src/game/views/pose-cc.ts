@@ -36,6 +36,6 @@ export class PoseCc {
     const family = ccFamilyOf(c.sprite, c.element);
     const style = ccStyleOf(c.sprite);
     if (st.kind !== 'none') applyCcPose(p, st.kind, family, style, st.hold, st.age * TICK_MS, st.side, move, reduced);
-    if (st.release !== 'none') applyCcRelease(p, st.release, family, style, st.releaseAge * TICK_MS, st.side, reduced);
+    if (st.release !== 'none') applyCcRelease(p, st.release, family, style, st.releaseAge * TICK_MS, st.releaseSide, reduced);
   }
 }

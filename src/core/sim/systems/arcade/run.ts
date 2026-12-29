@@ -36,7 +36,7 @@ export function runBreakReady(world: SimWorld, id: number): boolean {
  * stops the run. A direction that rose on or after the press wins (nothing starts). Otherwise it starts when there is a
  * foe, the hero is ready, can act (not frozen, stunned, guarding...) and is not rooted; else the press stays buffered.
  * A start sets `runUntil` to now + `runTicks` and a provisional `runReadyAt` (`runCooldownTicks` after that end, for the
- * HUD; `endRun` counts the real one), a Run Away also sets `invulnUntil` to max(current, now + RUN_INVULN_TICKS), clears `dirRise` and emits `runStarted {away, until}`. Called by the `input` slot on
+ * HUD; `endRun` counts the real one), a Run Away also sets `invulnUntil` to max(current, now + RUN_INVULN_TICKS), clears `dirRise` and emits `runStarted {away, until, broke}` (`broke`: 1 when this start ended a stun). Called by the `input` slot on
  * unfrozen ticks; movement (arcade/run-move.ts `runTick`) ends it and steps it.
  *
  * Flag experimentalRunStunBreak: a press made after the hit (age 0, so one made during the hit-stop counts) also starts
@@ -72,5 +72,5 @@ export function startRun(world: SimWorld, sink: EventSink, team: number): void {
   usePress(s, team, Press.run);
   const away = runsAway(s, id);
   if (away && !breaking) s.arcade[e + ArcadeE.invulnUntil] = Math.max(s.arcade[e + ArcadeE.invulnUntil] ?? 0, g + RUN_INVULN_TICKS);
-  sink.emit(id, SimEventKind.runStarted, { away: away ? 1 : 0, until });
+  sink.emit(id, SimEventKind.runStarted, { away: away ? 1 : 0, until, broke: breaking ? 1 : 0 });
 }
