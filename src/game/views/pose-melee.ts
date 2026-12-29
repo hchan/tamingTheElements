@@ -21,6 +21,8 @@ export class PoseMelee {
   /** Caster slot of the melee box (-1: none found) and its smooth kind (undefined: no smoothing entry). */
   private readonly meleeCaster = new Int8Array(SLOTS).fill(-1);
   private readonly meleeKind: (SmoothKind | undefined)[] = new Array<SmoothKind | undefined>(SLOTS).fill(undefined);
+  /** 1: the box found no caster when first seen, and gets one more look once this frame's characters are drawn. */
+  private readonly late = new Uint8Array(SLOTS);
   readonly lungeOn = new Uint8Array(SLOTS);
   readonly lungeAcc = new Float64Array(SLOTS);
   readonly settleAt = new Float64Array(SLOTS).fill(-1e9);
@@ -44,20 +46,33 @@ export class PoseMelee {
     if (this.meleeId[i] !== p.id) {
       if (this.meleeId[i] !== -1) this.end(i); // the slot's previous box ended and its id was reused in one frame
       this.meleeId[i] = p.id;
-      const kind = SMOOTH_KIND[p.sprite];
-      this.meleeKind[i] = kind;
-      const best = this.host.nearestCaster(p);
-      this.meleeCaster[i] = best;
-      if (best >= 0) {
-        this.host.castFrom(best, p);
-        if (kind === 'lunge') {
-          this.lungeOn[best] = 1;
-          this.lungeAcc[best] = 0;
-          this.host.dustAt(best);
-        } else if (kind !== undefined) this.settleAt[best] = this.clk.fxMs;
-      }
+      this.meleeKind[i] = SMOOTH_KIND[p.sprite];
+      this.late[i] = this.cast(i, p) ? 0 : 1;
     }
     this.meleeSeen[i] = this.clk.frameNo;
+  }
+
+  /** The second look: a hero that tags in with a melee entrance attack was not drawn yet when its box was first seen. */
+  retry(p: RenderProjectile): void {
+    const i = p.id & (SLOTS - 1);
+    if (this.meleeId[i] !== p.id || this.late[i] !== 1) return;
+    this.late[i] = 0;
+    this.cast(i, p);
+  }
+
+  /** The cast cue for the new box in slot `i`; false when no caster is drawn. */
+  private cast(i: number, p: RenderProjectile): boolean {
+    const best = this.host.nearestCaster(p);
+    this.meleeCaster[i] = best;
+    if (best < 0) return false;
+    this.host.castFrom(best, p);
+    const kind = this.meleeKind[i];
+    if (kind === 'lunge') {
+      this.lungeOn[best] = 1;
+      this.lungeAcc[best] = 0;
+      this.host.dustAt(best);
+    } else if (kind !== undefined) this.settleAt[best] = this.clk.fxMs;
+    return true;
   }
 
   /** A melee box that is no longer live: ends a lunge (dust puff, settle). Never an impact burst or a ghost: it is not a projectile. */

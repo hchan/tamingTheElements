@@ -82,6 +82,7 @@ export class PoseLayer {
   private readonly readSimX = (): void => { this.deps.view.forEachCharacter(this.eachX); };
   private readonly eachProj = (p: RenderProjectile): void => { this.projectiles.update(p); };
   private readonly eachMelee = (p: RenderProjectile): void => { this.abil.update(p); };
+  private readonly eachLateMelee = (p: RenderProjectile): void => { this.abil.retry(p); };
 
   private readonly ghosts: GhostPool;
   private readonly projectiles: PoseProjectiles;
@@ -213,6 +214,8 @@ export class PoseLayer {
       this.abil.endFrame();
     }
     view.forEachCharacter(this.eachChar);
+    // A hero drawn for the first time just now (tag-in) may own a box that found no caster above.
+    if (this.clk.arcade) view.forEachProjectile(this.eachLateMelee, true);
     view.forEachProjectile(this.eachProj);
     this.projectiles.endFrame();
     this.ghosts.fade();
