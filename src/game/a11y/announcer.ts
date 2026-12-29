@@ -213,7 +213,8 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number, heroI
   const side = mine ? `trapMine${kind}` : `trapFoe${kind}`;
   if (e['trap'] === TrapKind.minion) return swarmAnnouncement(e, who, name, own, side);
   if (e.kind === SimEventKind.trapPlaced) return { key: `${side}Placed`, text: `${who} ${name} placed.`, important: false, low: true };
-  if (e.kind === SimEventKind.trapArmed) return own ? { key: `${side}Armed`, text: `${who} ${name} is armed.`, important: false, low: true } : undefined;
+  // "Grave Tusks" is the one plural trap name.
+  if (e.kind === SimEventKind.trapArmed) return own ? { key: `${side}Armed`, text: `${who} ${name} ${name.endsWith('s') ? 'are' : 'is'} armed.`, important: false, low: true } : undefined;
   const reason = e['reason'] ?? TrapReason.overlap;
   if (reason === TrapReason.doused) return { key: `${side}Doused`, text: `${who} ${name} doused.`, important: false, low: true };
   if (reason === TrapReason.broken) return { key: `${side}Broken`, text: `${who} ${name} broken.`, important: false, low: true };
