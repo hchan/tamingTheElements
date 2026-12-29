@@ -54,10 +54,18 @@ export function keysLostToPlayerTwo(b: Bindings): string[] {
   return boundCodes(b).filter((c) => p2.has(c)).map(codeLabel);
 }
 
+/** Every default key, then keys no default uses: more than the other actions can hold at two keys each, so one is always free. */
+const SPARE_CODES: readonly string[] = [
+  ...GAME_ACTIONS.flatMap((a) => [...DEFAULT_BINDINGS[a]]),
+  'KeyP', // plain P: only Shift-P pauses
+  ...Array.from({ length: 10 }, (_, i) => `Numpad${String(i)}`),
+];
+
 /**
  * Player 1's keys for a local two-player match: every code Player 2 uses is dropped from them, so one key never drives both
  * players (the fighting-game preset puts P1 on J K L I U O N M, which are P2's). P1 keeps its other keys (Space, Enter, the number
- * row); an action left with none falls back to the default keys that P2 does not use. Returns `b` itself when nothing clashes.
+ * row); an action left with none falls back to its default keys, or, when other actions hold those, to one spare key, so no
+ * action the player had a key for is dead. Returns `b` itself when nothing clashes.
  */
 export function playerOneForLocalTwo(b: Bindings): Bindings {
   const p2 = new Set(boundCodes(P2_BINDINGS));
@@ -72,6 +80,12 @@ export function playerOneForLocalTwo(b: Bindings): Bindings {
   for (const a of GAME_ACTIONS) {
     if (out[a].length > 0 || b[a].length === 0) continue;
     out[a] = DEFAULT_BINDINGS[a].filter((c) => !p2.has(c) && !taken.has(c));
+    for (const c of out[a]) taken.add(c);
+  }
+  // Spares come after every own default is claimed.
+  for (const a of GAME_ACTIONS) {
+    if (out[a].length > 0 || b[a].length === 0) continue;
+    out[a] = SPARE_CODES.filter((c) => !p2.has(c) && !taken.has(c)).slice(0, 1);
     for (const c of out[a]) taken.add(c);
   }
   return out;
