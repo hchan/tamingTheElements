@@ -1,18 +1,16 @@
 // @vitest-environment node
 /** balance:compare and balance:pc 3v3: the flags, the same line-ups and seeds as sim:match, and split equals unsplit. */
-import { existsSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mergeChunks } from '../../tools/ci/balance-pc-chunks';
 import { balanceRoute } from '../../tools/ci/balance-route';
 import {
-  ARCADE_3V3_BASELINE_PATH, ARCADE_3V3_PARAMS, formatWinRates, main, parseBalanceArgs, selectRun, toReport,
-  type ChunkCounts, type ReportParams,
+  ARCADE_2V2_BASELINE_PATH, ARCADE_2V2_PARAMS, ARCADE_3V3_BASELINE_PATH, ARCADE_3V3_PARAMS, formatWinRates, main, parseBalanceArgs,
+  readBaselineFor, selectRun, toReport, type BalanceReport, type ChunkCounts, type ReportParams,
 } from '../../tools/sim/balance';
 import {
   ARCADE_MAX_TICKS, DEFAULT_STALEMATE_TICKS, RELEASED_RACES, main as simMatch, runTournament,
 } from '../../tools/sim/run-match';
-import { scratchDir } from './helpers/scratch-root';
 
 // Delegates to the real tournament except where a test queues a stub with mockImplementationOnce.
 vi.mock('../../tools/sim/run-match-tournament', async (orig) => {
@@ -81,20 +79,27 @@ describe('3v3 matches', () => {
     expect(whole.matches).toBe(30);
   });
 
-  // Only while no 3v3 baseline is recorded.
-  it.skipIf(existsSync(ARCADE_3V3_BASELINE_PATH))('without a baseline prints the table, exits 0 and writes only --out', () => {
+  it('compares a run with the recorded baseline: exit 0 when nothing moved, exit 1 when a hero moved 6 points', () => {
     const lines: string[] = [];
     vi.spyOn(console, 'log').mockImplementation((s: unknown) => { lines.push(String(s)); });
-    const pairs = [{ a: 'fiara', b: 'pax', matches: 2, winsA: 2, winsB: 0, draws: 0, endReasons: { ko: 2, timeout: 0, stalemate: 0 } }];
-    const ranking = [{ race: 'fiara', winRate: 1 }, { race: 'pax', winRate: 0 }];
-    vi.mocked(runTournament).mockImplementationOnce(() => ({ pairs, ranking, matches: 2 }) as unknown as ReturnType<typeof runTournament>);
-    const dir = scratchDir('balance-3v3-');
-    const out = join(dir, 'report.json');
-    expect(main([...TRIO, '--seeds-3v3', '2', '--out', out])).toBe(0);
-    expect(lines.join('\n')).toContain('no baseline');
-    expect(lines.join('\n')).toMatch(/fiara +100\.0%\npax +0\.0%/);
-    expect(JSON.parse(readFileSync(out, 'utf8'))).toMatchObject({ failed: false, noBaseline: true, current: { winRates: { fiara: 1, pax: 0 } } });
-    expect(existsSync(ARCADE_3V3_BASELINE_PATH)).toBe(false);
-    rmSync(dir, { recursive: true, force: true });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const recorded = JSON.parse(readFileSync(ARCADE_3V3_BASELINE_PATH, 'utf8')) as BalanceReport;
+    const stub = (rates: BalanceReport['winRates']): void => {
+      const ranking = Object.entries(rates).map(([race, winRate]) => ({ race, winRate }));
+      vi.mocked(runTournament).mockImplementationOnce(() => ({ pairs: [], ranking, matches: recorded.matches }) as unknown as ReturnType<typeof runTournament>);
+    };
+    stub(recorded.winRates);
+    expect(main(TRIO)).toBe(0);
+    expect(lines.join('\n')).toMatch(/fiara .*\+0\.0pp/);
+    stub({ ...recorded.winRates, fiara: (recorded.winRates['fiara'] ?? 0) + 0.06 });
+    expect(main(TRIO)).toBe(1);
+    expect(lines.join('\n')).toMatch(/fiara .*\+6\.0pp +FAIL/);
+  });
+
+  it('reads its baseline as 2v2 does, but still reports only when the default 3v3 file is missing', () => {
+    const missing = (): string => { throw Object.assign(new Error('no such file'), { code: 'ENOENT' }); };
+    expect(readBaselineFor({}, ARCADE_3V3_PARAMS, ARCADE_3V3_BASELINE_PATH, missing)).toBeUndefined();
+    expect(() => readBaselineFor({ baseline: 'x.json' }, ARCADE_3V3_PARAMS, 'x.json', missing)).toThrow('no such file');
+    expect(() => readBaselineFor({}, ARCADE_2V2_PARAMS, ARCADE_2V2_BASELINE_PATH, missing)).toThrow('no such file');
   });
 });
